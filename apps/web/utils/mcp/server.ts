@@ -34,6 +34,10 @@ import {
 } from "@/utils/mcp/email-tools";
 import { isMcpSendAvailable } from "@/utils/mcp/config";
 import { sendDraftForMcp, sendDraftInputShape } from "@/utils/mcp/send-draft";
+import {
+  attachToDraftForMcp,
+  attachToDraftInputShape,
+} from "@/utils/mcp/attach-draft";
 
 const logger = createScopedLogger("mcp-server");
 type ToolResultData = Record<string, unknown>;
@@ -85,7 +89,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends; send_draft (requires send permission) sends an existing draft after the recipient is confirmed. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends; attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -209,6 +213,47 @@ export async function handleMcpServerRequest(
             typeof args.emailAddress === "string"
               ? args.emailAddress
               : undefined,
+          logger: toolLogger,
+        }),
+      ),
+    );
+  }
+
+  if (isMcpSendAvailable()) {
+    server.registerTool(
+      "attach_to_draft",
+      {
+        title: "Attach file to draft",
+        description:
+          "Add one file (up to 18 MB, 18 MB total per draft) to an existing draft from create_draft. Source is an attachment on an existing email (fromMessageId + attachmentId from read_thread), a public https link that downloads the file, or base64 content with a filename. Files over 18 MB cannot be attached; share a link instead.",
+        inputSchema: attachToDraftInputShape,
+        annotations: {
+          ...mailboxWriteAnnotations,
+          title: "Attach file to draft",
+        },
+      },
+      runTool("attach_to_draft", "mcp:write", async (args) =>
+        attachToDraftForMcp({
+          userId,
+          draftId: String(args.draftId),
+          fromMessageId:
+            typeof args.fromMessageId === "string"
+              ? args.fromMessageId
+              : undefined,
+          attachmentId:
+            typeof args.attachmentId === "string"
+              ? args.attachmentId
+              : undefined,
+          url: typeof args.url === "string" ? args.url : undefined,
+          contentBase64:
+            typeof args.contentBase64 === "string"
+              ? args.contentBase64
+              : undefined,
+          filename:
+            typeof args.filename === "string" ? args.filename : undefined,
+          mimeType:
+            typeof args.mimeType === "string" ? args.mimeType : undefined,
+          ...accountSelector(args),
           logger: toolLogger,
         }),
       ),
