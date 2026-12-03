@@ -7,7 +7,7 @@ import { extractPptxText, extractXlsxText } from "@/utils/mcp/office-text";
 import { extractTextFromDocument } from "@/utils/drive/document-extraction";
 import type { Logger } from "@/utils/logger";
 
-const MAX_READ_BYTES = 25 * 1024 * 1024;
+const MAX_READ_BYTES = 100 * 1024 * 1024;
 const DEFAULT_CHARS = 20_000;
 const MAX_CHARS = 50_000;
 
@@ -135,7 +135,7 @@ export async function readAttachmentForMcp({
         emailAccount,
         file,
         readable: false,
-        note: "This image is over 4 MB, too large to show here. Use save_to_drive to keep it and share its link.",
+        note: "This image is over 4 MB, too large for an AI reply to carry. Use save_to_drive to keep it and share its link.",
       };
     logger.info("Read attachment", { size: file.size, type });
     return {
