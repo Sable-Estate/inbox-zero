@@ -20,6 +20,26 @@ import type { Logger } from "@/utils/logger";
 const { fromMessageId, attachmentId, url, contentBase64, filename, mimeType } =
   attachToDraftInputShape;
 
+function readDays(value: string | undefined, fallback: number) {
+  const parsed = Number.parseInt(value ?? "", 10);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 90
+    ? parsed
+    : fallback;
+}
+
+/** Same expiry for everyone: a default, and a cap nobody can raise per call. */
+export function getShareExpiry(
+  requested?: number,
+  env: Record<string, string | undefined> = process.env,
+) {
+  const maxDays = readDays(env.PDS_SHARE_MAX_DAYS, 30);
+  const defaultDays = Math.min(
+    readDays(env.PDS_SHARE_DEFAULT_DAYS, 7),
+    maxDays,
+  );
+  return Math.min(requested ?? defaultDays, maxDays);
+}
+
 export const saveToDriveInputShape = {
   ...mcpAccountSelectorShape,
   fromMessageId,
@@ -47,7 +67,9 @@ export const saveToDriveInputShape = {
     .min(1)
     .max(90)
     .optional()
-    .describe("Days the share link works (default 7)."),
+    .describe(
+      "Days the share link works. Optional; the server default is used when omitted and its maximum is never exceeded.",
+    ),
   linkPassword: z
     .string()
     .trim()
@@ -68,7 +90,7 @@ export async function saveToDriveForMcp({
   mimeType,
   folderId,
   createLink = true,
-  expiresInDays = 7,
+  expiresInDays,
   linkPassword,
   emailAccountId,
   emailAddress,
@@ -139,7 +161,7 @@ export async function saveToDriveForMcp({
     ? await createPdsShareLink({
         config,
         fileId: file.fileId,
-        expiresInDays,
+        expiresInDays: getShareExpiry(expiresInDays),
         password: linkPassword,
         fetchFn,
       })
