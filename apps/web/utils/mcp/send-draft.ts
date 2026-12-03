@@ -90,6 +90,23 @@ export async function sendDraftForMcp({
   )
     throw new Error("confirmRecipients does not match the draft's recipients.");
 
+  // The durable path rebuilds the message from the draft's text, which would
+  // leave attachments behind. A draft with files is sent as the mailbox holds
+  // it, so every attachment goes out with it.
+  const draftAttachments = await provider.getDraftAttachments(draftId);
+  if (draftAttachments?.attachments.length) {
+    const result = await provider.sendDraft(draftId);
+    return {
+      emailAccount,
+      draftId,
+      sent: true,
+      status: "applied" as const,
+      messageId: result.messageId,
+      threadId: result.threadId,
+      attachmentCount: draftAttachments.attachments.length,
+    };
+  }
+
   const messageHtml =
     draft.textHtml || textToHtmlParagraphs(draft.textPlain ?? "");
 
