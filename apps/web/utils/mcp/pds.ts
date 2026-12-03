@@ -155,7 +155,9 @@ export async function pdsCall<T>(
       `The drive refused the request (${response.status} on ${path}): ${text}`,
     );
   }
-  return (await response.json()) as T;
+  // Some calls (restore, trash) succeed with an empty body.
+  const raw = await response.text();
+  return (raw.trim() ? JSON.parse(raw) : {}) as T;
 }
 
 type CreateFileResponse = {
