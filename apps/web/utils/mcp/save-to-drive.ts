@@ -40,6 +40,22 @@ export function getShareExpiry(
   return Math.min(requested ?? defaultDays, maxDays);
 }
 
+/**
+ * The shared drive key belongs to one person's space. Only the mailboxes listed
+ * in PDS_API_KEY_OWNER_EMAILS may use it; everyone else needs a space of their
+ * own and gets a clear message until it is set up.
+ */
+export function canUseSharedDriveKey(
+  email: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+) {
+  const allowed = (env.PDS_API_KEY_OWNER_EMAILS ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  return !!email && allowed.includes(email.trim().toLowerCase());
+}
+
 export const saveToDriveInputShape = {
   ...mcpAccountSelectorShape,
   fromMessageId,
@@ -132,6 +148,10 @@ export async function saveToDriveForMcp({
     emailAccountId,
     emailAddress,
   });
+  if (config.apiKey && !canUseSharedDriveKey(emailAccount.email))
+    throw new Error(
+      "Your own drive space is not set up yet, so files cannot be saved to the drive for this mailbox.",
+    );
   const provider = await createEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
