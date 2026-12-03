@@ -8,10 +8,11 @@ import { createHash, createHmac } from "node:crypto";
  *   PDS_DOMAIN_ID plus ONE way to sign in:
  *     - PDS_API_KEY (the drive's own user key; sent as a Bearer token; it
  *       acts as that user, so PDS_USER_ID is not needed), or
- *     - PDS_ACCESS_KEY_ID + PDS_ACCESS_KEY_SECRET + PDS_USER_ID (Alibaba Cloud
- *       AccessKey pair; PDS_USER_ID is the drive user that owns the links)
- *   PDS_DRIVE_ID (optional with an API key: the personal drive is found
- *   automatically; required with an AccessKey pair)
+ *     - PDS_ACCESS_KEY_ID + PDS_ACCESS_KEY_SECRET (Alibaba Cloud AccessKey
+ *       pair: finds each person's own drive user and personal space, creating
+ *       the space with PDS_USER_QUOTA_GB (default 5) when they have none)
+ *   PDS_DRIVE_ID / PDS_USER_ID (optional fixed drive and owner)
+ *   PDS_EMAIL_ALIASES (optional: mailbox=driveEmail pairs, comma separated)
  *   PDS_PARENT_FILE_ID (optional folder id, default "root")
  *   PDS_ENDPOINT (optional, default https://<domain>.api.aliyunpds.com)
  *   PDS_SHARE_BASE_URL (optional, default https://drive.gfmwy.com/s/)
@@ -40,9 +41,7 @@ export function getPdsConfig(
   const driveId = env.PDS_DRIVE_ID?.trim() || undefined;
   const userId = env.PDS_USER_ID?.trim() || undefined;
   if (!domainId) return null;
-  const hasAccessKey = Boolean(
-    accessKeyId && accessKeySecret && driveId && userId,
-  );
+  const hasAccessKey = Boolean(accessKeyId && accessKeySecret);
   if (!apiKey && !hasAccessKey) return null;
   const endpoint = (
     env.PDS_ENDPOINT?.trim() || `https://${domainId}.api.aliyunpds.com`
@@ -114,6 +113,7 @@ export async function resolvePdsDriveId(
   fetchFn: FetchLike = fetch,
 ): Promise<string> {
   if (config.driveId) return config.driveId;
+  if (!config.apiKey) throw new Error("No drive is selected for this request.");
   const result = await pdsCall<{
     items?: { drive_id: string; drive_type?: string; owner_type?: string }[];
   }>(config, "/v2/drive/list_my_drives", {}, fetchFn);
@@ -126,7 +126,7 @@ export async function resolvePdsDriveId(
   return personal.drive_id;
 }
 
-async function pdsCall<T>(
+export async function pdsCall<T>(
   config: PdsConfig,
   path: string,
   body: Record<string, unknown>,
@@ -276,4 +276,93 @@ export async function createPdsShareLink({
     password: share.share_pwd || undefined,
     expiresAt: expiresAt.toISOString(),
   };
+}
+
+const GB = 1024 * 1024 * 1024;
+
+export function getUserQuotaBytes(
+  env: Record<string, string | undefined> = process.env,
+) {
+  const gb = Number.parseFloat(env.PDS_USER_QUOTA_GB ?? "");
+  return Math.round((Number.isFinite(gb) && gb > 0 ? gb : 5) * GB);
+}
+
+/** The drive account email for a mailbox (aliases cover different domains). */
+export function driveEmailFor(
+  email: string,
+  env: Record<string, string | undefined> = process.env,
+) {
+  const wanted = email.trim().toLowerCase();
+  for (const pair of (env.PDS_EMAIL_ALIASES ?? "").split(",")) {
+    const [from, to] = pair
+      .split("=")
+      .map((part) => part?.trim().toLowerCase());
+    if (from && to && from === wanted) return to;
+  }
+  return wanted;
+}
+
+/**
+ * Finds the person's own drive account and personal space, and creates the
+ * space (with the standard quota) when none exists yet. Never touches anyone
+ * else's space and never raises or lowers an existing quota.
+ */
+export async function ensureUserSpace({
+  config,
+  email,
+  quotaBytes = getUserQuotaBytes(),
+  fetchFn = fetch,
+  env = process.env,
+}: {
+  config: PdsConfig;
+  email: string;
+  quotaBytes?: number;
+  fetchFn?: FetchLike;
+  env?: Record<string, string | undefined>;
+}) {
+  if (!config.accessKeyId || !config.accessKeySecret)
+    throw new Error("The drive admin key is not set up.");
+  const adminConfig = { ...config, apiKey: undefined };
+  const driveEmail = driveEmailFor(email, env);
+
+  const found = await pdsCall<{
+    items?: { user_id: string; email?: string; nick_name?: string }[];
+  }>(adminConfig, "/v2/user/search", { email: driveEmail, limit: 10 }, fetchFn);
+  const user = (found.items ?? []).find(
+    (item) => item.email?.trim().toLowerCase() === driveEmail,
+  );
+  if (!user?.user_id)
+    throw new Error(
+      `No drive account was found for ${driveEmail}. Ask an admin to add this person to the drive.`,
+    );
+
+  const drives = await pdsCall<{ items?: { drive_id: string }[] }>(
+    adminConfig,
+    "/v2/drive/list",
+    { owner: user.user_id, owner_type: "user", limit: 10 },
+    fetchFn,
+  );
+  const existing = drives.items?.[0];
+  if (existing?.drive_id)
+    return { userId: user.user_id, driveId: existing.drive_id, created: false };
+
+  const created = await pdsCall<{ drive_id: string }>(
+    adminConfig,
+    "/v2/drive/create",
+    {
+      drive_name: `${user.nick_name || driveEmail} personal space`.slice(
+        0,
+        128,
+      ),
+      owner: user.user_id,
+      owner_type: "user",
+      drive_type: "normal",
+      total_size: quotaBytes,
+      default: true,
+    },
+    fetchFn,
+  );
+  if (!created.drive_id)
+    throw new Error("The drive did not create a personal space.");
+  return { userId: user.user_id, driveId: created.drive_id, created: true };
 }

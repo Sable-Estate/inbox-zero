@@ -12,6 +12,7 @@ import {
 import {
   PDS_MAX_FILE_BYTES,
   createPdsShareLink,
+  ensureUserSpace,
   getPdsConfig,
   uploadToPds,
 } from "@/utils/mcp/pds";
@@ -148,10 +149,32 @@ export async function saveToDriveForMcp({
     emailAccountId,
     emailAddress,
   });
-  if (config.apiKey && !canUseSharedDriveKey(emailAccount.email))
-    throw new Error(
-      "Your own drive space is not set up yet, so files cannot be saved to the drive for this mailbox.",
-    );
+  // Your own key only serves the listed mailboxes; everyone else gets their
+  // own personal space, found (or created at the standard quota) by email.
+  let driveConfig = config;
+  if (config.apiKey && canUseSharedDriveKey(emailAccount.email)) {
+    driveConfig = {
+      ...config,
+      accessKeyId: undefined,
+      accessKeySecret: undefined,
+    };
+  } else {
+    if (!config.accessKeyId || !config.accessKeySecret)
+      throw new Error(
+        "Your own drive space is not set up yet, so files cannot be saved to the drive for this mailbox.",
+      );
+    const space = await ensureUserSpace({
+      config,
+      email: emailAccount.email,
+      fetchFn,
+    });
+    driveConfig = {
+      ...config,
+      apiKey: undefined,
+      driveId: space.driveId,
+      userId: space.userId,
+    };
+  }
   const provider = await createEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
@@ -169,7 +192,7 @@ export async function saveToDriveForMcp({
   });
 
   const file = await uploadToPds({
-    config,
+    config: driveConfig,
     name: sourceFileName(source, filename),
     content: source.content,
     mimeType: sourceMimeType(source, mimeType),
@@ -179,7 +202,7 @@ export async function saveToDriveForMcp({
 
   const link = createLink
     ? await createPdsShareLink({
-        config,
+        config: driveConfig,
         fileId: file.fileId,
         driveId: file.driveId,
         expiresInDays: getShareExpiry(expiresInDays),
