@@ -42,6 +42,20 @@ import {
   saveToDriveForMcp,
   saveToDriveInputShape,
 } from "@/utils/mcp/save-to-drive";
+import {
+  readAttachmentForMcp,
+  readAttachmentInputShape,
+} from "@/utils/mcp/read-attachment";
+import {
+  createDriveFolderForMcp,
+  createDriveFolderInputShape,
+  listDriveFilesForMcp,
+  listDriveFilesInputShape,
+  moveDriveItemForMcp,
+  moveDriveItemInputShape,
+  renameDriveItemForMcp,
+  renameDriveItemInputShape,
+} from "@/utils/mcp/drive-folders";
 
 const logger = createScopedLogger("mcp-server");
 type ToolResultData = Record<string, unknown>;
@@ -93,7 +107,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends; attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to the company drive and returns an expiring share link, which is how files over 18 MB are sent; send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends; attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to the company drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV and pictures). list_drive_files, create_drive_folder, rename_drive_item and move_drive_item manage only the signed-in person's own drive space (no delete). send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -229,7 +243,7 @@ export async function handleMcpServerRequest(
       {
         title: "Attach file to draft",
         description:
-          "Add one file (up to 18 MB, 18 MB total per draft) to an existing draft from create_draft. Source is an attachment on an existing email (fromMessageId + attachmentId from read_thread), a public https link that downloads the file, or base64 content with a filename. Files over 18 MB cannot be attached; use save_to_drive and put the link in the email instead.",
+          "Add one file (up to 18 MB, 18 MB total per draft) to an existing draft from create_draft. Source is an attachment on an existing email (fromMessageId + attachmentId from read_thread), a public https link that downloads the file, or base64 content with a filename (base64 only for small files under about 3 MB; larger files must come from an email attachment or a link). Files over 18 MB cannot be attached; use save_to_drive and put the link in the email instead.",
         inputSchema: attachToDraftInputShape,
         annotations: {
           ...mailboxWriteAnnotations,
@@ -270,7 +284,7 @@ export async function handleMcpServerRequest(
       {
         title: "Save file to drive",
         description:
-          "Save one file (up to 100 MB) to the company drive and return an expiring share link. Source is an attachment on an email (fromMessageId + attachmentId from read_thread), a public https link, or base64 content with a filename. Use this for files over 18 MB, then put the link in the email body.",
+          "Save one file (up to 100 MB) to the company drive and return an expiring share link. Source is an attachment on an email (fromMessageId + attachmentId from read_thread), a public https link, or base64 content with a filename. Use this for files over 18 MB, then put the link in the email body. The original file name is kept when the source is an email attachment or a link.",
         inputSchema: saveToDriveInputShape,
         annotations: {
           ...mailboxWriteAnnotations,
@@ -309,6 +323,114 @@ export async function handleMcpServerRequest(
             typeof args.linkPassword === "string"
               ? args.linkPassword
               : undefined,
+          ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+  }
+
+  if (env.MCP_MAILBOX_TOOLS_ENABLED) {
+    server.registerTool(
+      "read_attachment",
+      {
+        title: "Read attachment",
+        description:
+          "Open an email attachment and read it: PDF, Word (.docx), Excel (.xlsx, returned sheet by sheet), PowerPoint (.pptx), CSV/text/JSON/HTML files, and pictures (PNG, JPEG, GIF, WebP up to 4 MB, returned as an image). Get messageId and attachmentId from read_thread. Anything else cannot be opened; use save_to_drive for a link instead.",
+        inputSchema: readAttachmentInputShape,
+        annotations: { ...mailboxReadAnnotations, title: "Read attachment" },
+      },
+      runTool("read_attachment", "mcp:read", async (args) =>
+        readAttachmentForMcp({
+          userId,
+          messageId: String(args.messageId),
+          attachmentId: String(args.attachmentId),
+          maxChars:
+            typeof args.maxChars === "number" ? args.maxChars : undefined,
+          ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+  }
+
+  if (isMcpSendAvailable()) {
+    const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+    server.registerTool(
+      "list_drive_files",
+      {
+        title: "List drive files",
+        description:
+          "List files and folders in the signed-in person's own drive space (never anyone else's, never team spaces). Defaults to the top folder; pass folderId to open a folder.",
+        inputSchema: listDriveFilesInputShape,
+        annotations: { ...mailboxReadAnnotations, title: "List drive files" },
+      },
+      runTool("list_drive_files", "mcp:read", async (args) =>
+        listDriveFilesForMcp({
+          userId,
+          folderId: str(args.folderId),
+          marker: str(args.marker),
+          limit: typeof args.limit === "number" ? args.limit : undefined,
+          ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+    server.registerTool(
+      "create_drive_folder",
+      {
+        title: "Create drive folder",
+        description:
+          "Create a folder in the signed-in person's own drive space.",
+        inputSchema: createDriveFolderInputShape,
+        annotations: {
+          ...mailboxWriteAnnotations,
+          title: "Create drive folder",
+        },
+      },
+      runTool("create_drive_folder", "mcp:write", async (args) =>
+        createDriveFolderForMcp({
+          userId,
+          name: String(args.name),
+          parentFolderId: str(args.parentFolderId),
+          ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+    server.registerTool(
+      "rename_drive_item",
+      {
+        title: "Rename drive item",
+        description:
+          "Rename a file or folder in the signed-in person's own drive space.",
+        inputSchema: renameDriveItemInputShape,
+        annotations: { ...mailboxWriteAnnotations, title: "Rename drive item" },
+      },
+      runTool("rename_drive_item", "mcp:write", async (args) =>
+        renameDriveItemForMcp({
+          userId,
+          itemId: String(args.itemId),
+          newName: String(args.newName),
+          ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+    server.registerTool(
+      "move_drive_item",
+      {
+        title: "Move drive item",
+        description:
+          "Move a file or folder to another folder inside the signed-in person's own drive space.",
+        inputSchema: moveDriveItemInputShape,
+        annotations: { ...mailboxWriteAnnotations, title: "Move drive item" },
+      },
+      runTool("move_drive_item", "mcp:write", async (args) =>
+        moveDriveItemForMcp({
+          userId,
+          itemId: String(args.itemId),
+          toFolderId: String(args.toFolderId),
           ...accountSelector(args),
           logger: toolLogger,
         }),
@@ -657,9 +779,24 @@ export async function handleMcpServerRequest(
 }
 
 function createToolResult(data: ToolResultData) {
+  // Pictures go back as an image block so the AI can look at them.
+  const { imageBase64, imageMimeType, ...rest } = data;
+  const image =
+    typeof imageBase64 === "string" && typeof imageMimeType === "string"
+      ? [
+          {
+            type: "image" as const,
+            data: imageBase64,
+            mimeType: imageMimeType,
+          },
+        ]
+      : [];
   return {
-    content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
-    structuredContent: data,
+    content: [
+      { type: "text" as const, text: JSON.stringify(rest, null, 2) },
+      ...image,
+    ],
+    structuredContent: rest,
   };
 }
 
