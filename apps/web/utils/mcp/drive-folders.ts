@@ -90,7 +90,7 @@ function present(item: DriveItem) {
   };
 }
 
-async function ownDrive({
+export async function ownDrive({
   userId,
   emailAccountId,
   emailAddress,
@@ -120,7 +120,7 @@ async function ownDrive({
   return { emailAccount, driveConfig, driveId, fetchFn: fetchFn ?? fetch };
 }
 
-type Base = {
+export type Base = {
   userId: string;
   emailAccountId?: string;
   emailAddress?: string;
@@ -268,7 +268,68 @@ export async function deleteDriveItemForMcp({
   return {
     emailAccount,
     item: { id: itemId, status: "in recycle bin" },
-    note: "The item is in the recycle bin and can be restored there until it is cleared.",
+    note: "The item is in the recycle bin for up to 180 days and can be restored with restore_drive_item. It is not erased permanently.",
+    completed: !result.async_task_id,
+  };
+}
+
+export const listRecycleBinInputShape = {
+  ...mcpAccountSelectorShape,
+  limit: z.number().int().min(1).max(100).optional(),
+  marker: z
+    .string()
+    .trim()
+    .max(2048)
+    .optional()
+    .describe("nextMarker from the previous page."),
+};
+
+export const restoreDriveItemInputShape = {
+  ...mcpAccountSelectorShape,
+  itemId: idShape.describe(
+    "File or folder ID from list_recycle_bin (or from the delete result).",
+  ),
+};
+
+export async function listRecycleBinForMcp({
+  limit = 50,
+  marker,
+  logger,
+  ...rest
+}: Base & { limit?: number; marker?: string }) {
+  const { emailAccount, driveConfig, driveId, fetchFn } = await ownDrive(rest);
+  const result = await pdsCall<{ items?: DriveItem[]; next_marker?: string }>(
+    driveConfig,
+    "/v2/recyclebin/list",
+    { drive_id: driveId, limit, ...(marker ? { marker } : {}) },
+    fetchFn,
+  );
+  logger.info("Listed recycle bin", { count: result.items?.length ?? 0 });
+  return {
+    emailAccount,
+    items: (result.items ?? []).map(present),
+    nextMarker: result.next_marker || undefined,
+  };
+}
+
+export async function restoreDriveItemForMcp({
+  itemId,
+  logger,
+  ...rest
+}: Base & { itemId: string }) {
+  assertNotRoot(itemId);
+  const { emailAccount, driveConfig, driveId, fetchFn } = await ownDrive(rest);
+  // Same drive as the caller's own space: nothing outside it can be restored.
+  const result = await pdsCall<{ async_task_id?: string }>(
+    driveConfig,
+    "/v2/recyclebin/restore",
+    { drive_id: driveId, file_id: itemId },
+    fetchFn,
+  );
+  logger.info("Restored drive item from the recycle bin");
+  return {
+    emailAccount,
+    item: { id: itemId, status: "restored" },
     completed: !result.async_task_id,
   };
 }

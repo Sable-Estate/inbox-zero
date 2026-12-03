@@ -13,8 +13,10 @@ import {
   createDriveFolderForMcp,
   deleteDriveItemForMcp,
   listDriveFilesForMcp,
+  listRecycleBinForMcp,
   moveDriveItemForMcp,
   renameDriveItemForMcp,
+  restoreDriveItemForMcp,
 } from "@/utils/mcp/drive-folders";
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
@@ -47,6 +49,10 @@ function drive() {
     if (url.endsWith("/v2/file/create"))
       return json({ file_id: "new1", name: "Taxes" });
     if (url.endsWith("/v2/file/update")) return json({ name: "Renamed" });
+    if (url.endsWith("/v2/recyclebin/list"))
+      return json({
+        items: [{ file_id: "f9", name: "old.pdf", type: "file" }],
+      });
     return json({ file_id: "f2" });
   }) as unknown as typeof fetch;
   return { calls, fetchFn };
@@ -118,6 +124,25 @@ describe("own-space drive folders", () => {
     expect(calls.some((c) => /delete/.test(c.url))).toBe(false);
     await expect(
       deleteDriveItemForMcp({ ...base, fetchFn, itemId: "root" }),
+    ).rejects.toThrow("top of your drive");
+  });
+
+  it("lists the recycle bin and restores inside the caller's own drive", async () => {
+    const { calls, fetchFn } = drive();
+    const bin = await listRecycleBinForMcp({ ...base, fetchFn });
+    expect(bin.items[0]).toMatchObject({ id: "f9", name: "old.pdf" });
+    const restored = await restoreDriveItemForMcp({
+      ...base,
+      fetchFn,
+      itemId: "f9",
+    });
+    expect(restored.item.status).toBe("restored");
+    const restore = calls.find((c) =>
+      c.url.endsWith("/v2/recyclebin/restore"),
+    )!;
+    expect(restore.body).toMatchObject({ drive_id: "mine", file_id: "f9" });
+    await expect(
+      restoreDriveItemForMcp({ ...base, fetchFn, itemId: "root" }),
     ).rejects.toThrow("top of your drive");
   });
 
