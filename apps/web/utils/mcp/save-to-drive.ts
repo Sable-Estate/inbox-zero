@@ -15,6 +15,7 @@ import {
   ensureUserSpace,
   getPdsConfig,
   uploadToPds,
+  type PdsConfig,
 } from "@/utils/mcp/pds";
 import type { Logger } from "@/utils/logger";
 
@@ -55,6 +56,35 @@ export function canUseSharedDriveKey(
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean);
   return !!email && allowed.includes(email.trim().toLowerCase());
+}
+
+/**
+ * The drive settings for one mailbox, and only that person's space. Listed
+ * mailboxes use the shared key (their own space); everyone else gets their own
+ * personal space, found or created at the standard quota, by email.
+ */
+export async function resolveUserDriveConfig({
+  config,
+  email,
+  fetchFn,
+}: {
+  config: PdsConfig;
+  email: string;
+  fetchFn?: typeof fetch;
+}): Promise<PdsConfig> {
+  if (config.apiKey && canUseSharedDriveKey(email))
+    return { ...config, accessKeyId: undefined, accessKeySecret: undefined };
+  if (!config.accessKeyId || !config.accessKeySecret)
+    throw new Error(
+      "Your own drive space is not set up yet, so files cannot be saved to the drive for this mailbox.",
+    );
+  const space = await ensureUserSpace({ config, email, fetchFn });
+  return {
+    ...config,
+    apiKey: undefined,
+    driveId: space.driveId,
+    userId: space.userId,
+  };
 }
 
 export const saveToDriveInputShape = {
@@ -149,32 +179,11 @@ export async function saveToDriveForMcp({
     emailAccountId,
     emailAddress,
   });
-  // Your own key only serves the listed mailboxes; everyone else gets their
-  // own personal space, found (or created at the standard quota) by email.
-  let driveConfig = config;
-  if (config.apiKey && canUseSharedDriveKey(emailAccount.email)) {
-    driveConfig = {
-      ...config,
-      accessKeyId: undefined,
-      accessKeySecret: undefined,
-    };
-  } else {
-    if (!config.accessKeyId || !config.accessKeySecret)
-      throw new Error(
-        "Your own drive space is not set up yet, so files cannot be saved to the drive for this mailbox.",
-      );
-    const space = await ensureUserSpace({
-      config,
-      email: emailAccount.email,
-      fetchFn,
-    });
-    driveConfig = {
-      ...config,
-      apiKey: undefined,
-      driveId: space.driveId,
-      userId: space.userId,
-    };
-  }
+  const driveConfig = await resolveUserDriveConfig({
+    config,
+    email: emailAccount.email,
+    fetchFn,
+  });
   const provider = await createEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
