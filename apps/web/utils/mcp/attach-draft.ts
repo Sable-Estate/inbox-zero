@@ -200,6 +200,13 @@ export async function loadAttachmentSource({
       messageId: string,
       attachmentId: string,
     ) => Promise<{ data: string; size: number }>;
+    getMessage?: (messageId: string) => Promise<{
+      attachments?: {
+        attachmentId: string;
+        filename: string;
+        mimeType: string;
+      }[];
+    }>;
   };
   maxBytes: number;
 }): Promise<AttachSource> {
@@ -218,10 +225,20 @@ export async function loadAttachmentSource({
   if (content.length === 0)
     throw new Error("That attachment was not found or is empty.");
   if (content.length > maxBytes) tooLarge(maxBytes);
+  // Use the attachment's real name and type when the caller did not give one.
+  let known: { filename: string; mimeType: string } | undefined;
+  if (!filename && provider.getMessage) {
+    try {
+      const message = await provider.getMessage(fromMessageId);
+      known = message.attachments?.find((a) => a.attachmentId === attachmentId);
+    } catch {
+      known = undefined;
+    }
+  }
   return {
     content,
-    filename: filename || "attachment",
-    mimeType: "application/octet-stream",
+    filename: filename || known?.filename || "attachment",
+    mimeType: known?.mimeType || "application/octet-stream",
   };
 }
 
