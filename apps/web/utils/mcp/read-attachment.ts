@@ -8,7 +8,7 @@ import { extractPptxText, extractXlsxText } from "@/utils/mcp/office-text";
 import { extractTextFromDocument } from "@/utils/drive/document-extraction";
 import type { Logger } from "@/utils/logger";
 
-const MAX_READ_BYTES = 100 * 1024 * 1024;
+export const MAX_READ_BYTES = 100 * 1024 * 1024;
 const DEFAULT_CHARS = 20_000;
 const MAX_CHARS = 50_000;
 
@@ -91,7 +91,7 @@ export function extractionTypeFor(filename: string, mimeType: string) {
   return IMAGE_TYPES[ext] ?? PLAIN_EXTENSIONS[ext] ?? null;
 }
 
-type Content = {
+export type Content = {
   readable: boolean;
   note?: string;
   text?: string;
@@ -111,7 +111,7 @@ const MAX_LISTED = 200;
 const PREVIEW_ENTRY_BYTES = 5 * 1024 * 1024;
 
 /** Reads one file's bytes (or lists an archive), whatever its type. */
-async function readContent({
+export async function readContent({
   content,
   filename,
   mimeType,
