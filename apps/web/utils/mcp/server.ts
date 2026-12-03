@@ -107,7 +107,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends; attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to the company drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV and pictures). list_drive_files, create_drive_folder, rename_drive_item and move_drive_item manage only the signed-in person's own drive space (no delete). send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends; attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to the company drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, create_drive_folder, rename_drive_item and move_drive_item manage only the signed-in person's own drive space (no delete). send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -336,7 +336,7 @@ export async function handleMcpServerRequest(
       {
         title: "Read attachment",
         description:
-          "Open an email attachment and read it: PDF, Word (.docx), Excel (.xlsx, returned sheet by sheet), PowerPoint (.pptx), CSV/text/JSON/HTML files, and pictures (PNG, JPEG, GIF, WebP up to 4 MB, returned as an image). Get messageId and attachmentId from read_thread. Anything else cannot be opened; use save_to_drive for a link instead.",
+          "Open an email attachment and read it: PDF, Word (.docx), Excel (.xlsx, returned sheet by sheet), PowerPoint (.pptx), CSV/text/JSON/HTML files, and pictures (PNG, JPEG, GIF, WebP up to 4 MB, returned as an image). Get messageId and attachmentId from read_thread. Archives (zip, tar, tar.gz, gz) are listed with a preview of the readable files inside; pass entryPath to open one file in full. 7z, rar and old .xls/.doc/.ppt cannot be opened; use save_to_drive for a link instead.",
         inputSchema: readAttachmentInputShape,
         annotations: { ...mailboxReadAnnotations, title: "Read attachment" },
       },
@@ -345,6 +345,8 @@ export async function handleMcpServerRequest(
           userId,
           messageId: String(args.messageId),
           attachmentId: String(args.attachmentId),
+          entryPath:
+            typeof args.entryPath === "string" ? args.entryPath : undefined,
           maxChars:
             typeof args.maxChars === "number" ? args.maxChars : undefined,
           ...accountSelector(args),
