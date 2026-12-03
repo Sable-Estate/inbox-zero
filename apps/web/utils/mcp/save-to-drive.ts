@@ -1,0 +1,151 @@
+import { z } from "zod";
+import { createEmailProvider } from "@/utils/email/provider";
+import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
+import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
+import {
+  attachToDraftInputShape,
+  countSources,
+  loadAttachmentSource,
+  sourceFileName,
+  sourceMimeType,
+} from "@/utils/mcp/attach-draft";
+import {
+  PDS_MAX_FILE_BYTES,
+  createPdsShareLink,
+  getPdsConfig,
+  uploadToPds,
+} from "@/utils/mcp/pds";
+import type { Logger } from "@/utils/logger";
+
+const { fromMessageId, attachmentId, url, contentBase64, filename, mimeType } =
+  attachToDraftInputShape;
+
+export const saveToDriveInputShape = {
+  ...mcpAccountSelectorShape,
+  fromMessageId,
+  attachmentId,
+  url,
+  contentBase64,
+  filename,
+  mimeType,
+  folderId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      "Drive folder ID to save into. Defaults to the configured folder.",
+    ),
+  createLink: z
+    .boolean()
+    .optional()
+    .describe("Also create a share link (default true)."),
+  expiresInDays: z
+    .number()
+    .int()
+    .min(1)
+    .max(90)
+    .optional()
+    .describe("Days the share link works (default 7)."),
+  linkPassword: z
+    .string()
+    .trim()
+    .min(4)
+    .max(64)
+    .regex(/^[\x20-\x7e]+$/u)
+    .optional()
+    .describe("Optional password for the share link."),
+};
+
+export async function saveToDriveForMcp({
+  userId,
+  fromMessageId,
+  attachmentId,
+  url,
+  contentBase64,
+  filename,
+  mimeType,
+  folderId,
+  createLink = true,
+  expiresInDays = 7,
+  linkPassword,
+  emailAccountId,
+  emailAddress,
+  logger,
+  fetchFn,
+}: {
+  userId: string;
+  fromMessageId?: string;
+  attachmentId?: string;
+  url?: string;
+  contentBase64?: string;
+  filename?: string;
+  mimeType?: string;
+  folderId?: string;
+  createLink?: boolean;
+  expiresInDays?: number;
+  linkPassword?: string;
+  emailAccountId?: string;
+  emailAddress?: string;
+  logger: Logger;
+  fetchFn?: typeof fetch;
+}) {
+  const config = getPdsConfig();
+  if (!config)
+    throw new Error(
+      "The drive is not set up on this server (PDS_* settings are missing).",
+    );
+
+  if (
+    countSources({ fromMessageId, attachmentId, url, contentBase64 }).length !==
+    1
+  )
+    throw new Error(
+      "Give exactly one source: fromMessageId with attachmentId, url, or contentBase64 with filename.",
+    );
+
+  const emailAccount = await resolveMcpEmailAccount({
+    userId,
+    emailAccountId,
+    emailAddress,
+  });
+  const provider = await createEmailProvider({
+    emailAccountId: emailAccount.id,
+    provider: emailAccount.provider,
+    logger,
+  });
+
+  const source = await loadAttachmentSource({
+    provider,
+    fromMessageId,
+    attachmentId,
+    url,
+    contentBase64,
+    filename,
+    maxBytes: PDS_MAX_FILE_BYTES,
+  });
+
+  const file = await uploadToPds({
+    config,
+    name: sourceFileName(source, filename),
+    content: source.content,
+    mimeType: sourceMimeType(source, mimeType),
+    parentFileId: folderId,
+    fetchFn,
+  });
+
+  const link = createLink
+    ? await createPdsShareLink({
+        config,
+        fileId: file.fileId,
+        expiresInDays,
+        password: linkPassword,
+        fetchFn,
+      })
+    : undefined;
+
+  logger.info("Saved file to drive", { size: file.size, linked: !!link });
+
+  return { emailAccount, file, link };
+}

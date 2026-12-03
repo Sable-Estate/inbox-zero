@@ -66,16 +66,18 @@ export const attachToDraftInputShape = {
     .describe("MIME type. Optional; guessed from the source when omitted."),
 };
 
-type AttachSource = {
+export type AttachSource = {
   filename: string;
   mimeType: string;
   content: Buffer;
 };
 
-function tooLarge(): never {
-  const mb = MAX_BYTES / (1024 * 1024);
+function tooLarge(maxBytes = MAX_BYTES): never {
+  const mb = maxBytes / (1024 * 1024);
   throw new Error(
-    `Attachments must be ${mb} MB or smaller. Share a link to the file instead of attaching it.`,
+    maxBytes === MAX_BYTES
+      ? `Attachments must be ${mb} MB or smaller. Save the file to the drive and share a link instead (save_to_drive).`
+      : `Files must be ${mb} MB or smaller.`,
   );
 }
 
@@ -110,9 +112,9 @@ function normalizeMimeType(value: string | null | undefined) {
     : "application/octet-stream";
 }
 
-async function readCapped(response: Response) {
+async function readCapped(response: Response, maxBytes: number) {
   const declared = Number(response.headers.get("content-length") ?? "0");
-  if (declared > MAX_BYTES) tooLarge();
+  if (declared > maxBytes) tooLarge(maxBytes);
   const body = response.body;
   if (!body) throw new Error("The link returned no content.");
   const chunks: Uint8Array[] = [];
@@ -122,16 +124,19 @@ async function readCapped(response: Response) {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > MAX_BYTES) {
+    if (total > maxBytes) {
       await reader.cancel();
-      tooLarge();
+      tooLarge(maxBytes);
     }
     chunks.push(value);
   }
   return Buffer.concat(chunks, total);
 }
 
-async function downloadFromUrl(url: string): Promise<AttachSource> {
+async function downloadFromUrl(
+  url: string,
+  maxBytes: number,
+): Promise<AttachSource> {
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const response = await safePublicFetch(current, {
@@ -146,7 +151,7 @@ async function downloadFromUrl(url: string): Promise<AttachSource> {
     }
     if (!response.ok)
       throw new Error(`The link could not be downloaded (${response.status}).`);
-    const content = await readCapped(response);
+    const content = await readCapped(response, maxBytes);
     const fromPath = cleanFilename(
       decodeURIComponent(new URL(current).pathname.split("/").pop() ?? ""),
     );
@@ -162,6 +167,76 @@ async function downloadFromUrl(url: string): Promise<AttachSource> {
     };
   }
   throw new Error("The link redirected too many times.");
+}
+
+export type AttachmentSourceInput = {
+  fromMessageId?: string;
+  attachmentId?: string;
+  url?: string;
+  contentBase64?: string;
+  filename?: string;
+};
+
+export function countSources(input: AttachmentSourceInput) {
+  return [
+    input.fromMessageId || input.attachmentId ? "email" : null,
+    input.url ? "url" : null,
+    input.contentBase64 ? "content" : null,
+  ].filter(Boolean) as string[];
+}
+
+/** Reads the file from an email attachment, a public link or base64 content. */
+export async function loadAttachmentSource({
+  provider,
+  fromMessageId,
+  attachmentId,
+  url,
+  contentBase64,
+  filename,
+  maxBytes,
+}: AttachmentSourceInput & {
+  provider: {
+    getAttachment: (
+      messageId: string,
+      attachmentId: string,
+    ) => Promise<{ data: string; size: number }>;
+  };
+  maxBytes: number;
+}): Promise<AttachSource> {
+  if (url) return downloadFromUrl(url, maxBytes);
+  if (contentBase64) {
+    if (!filename) throw new Error("filename is required with contentBase64.");
+    const content = Buffer.from(contentBase64, "base64");
+    if (content.length === 0) throw new Error("The file is empty.");
+    if (content.length > maxBytes) tooLarge(maxBytes);
+    return { content, filename, mimeType: "application/octet-stream" };
+  }
+  if (!fromMessageId || !attachmentId)
+    throw new Error("fromMessageId and attachmentId must be given together.");
+  const fetched = await provider.getAttachment(fromMessageId, attachmentId);
+  const content = Buffer.from(fetched.data, "base64");
+  if (content.length === 0)
+    throw new Error("That attachment was not found or is empty.");
+  if (content.length > maxBytes) tooLarge(maxBytes);
+  return {
+    content,
+    filename: filename || "attachment",
+    mimeType: "application/octet-stream",
+  };
+}
+
+export function sourceFileName(
+  source: { filename: string },
+  override?: string,
+) {
+  return cleanFilename(override ?? "") || source.filename;
+}
+
+export function sourceMimeType(
+  source: { mimeType: string },
+  override?: string,
+) {
+  return normalizeMimeType(override || source.mimeType);
 }
 
 export async function attachToDraftForMcp({
@@ -191,11 +266,12 @@ export async function attachToDraftForMcp({
 }) {
   ensureEmailSendingEnabled();
 
-  const sources = [
-    fromMessageId || attachmentId ? "email" : null,
-    url ? "url" : null,
-    contentBase64 ? "content" : null,
-  ].filter(Boolean);
+  const sources = countSources({
+    fromMessageId,
+    attachmentId,
+    url,
+    contentBase64,
+  });
   if (sources.length !== 1)
     throw new Error(
       "Give exactly one source: fromMessageId with attachmentId, url, or contentBase64 with filename.",
@@ -215,29 +291,15 @@ export async function attachToDraftForMcp({
   const draft = await provider.getDraft(draftId);
   if (!draft) throw new Error("Draft not found in the selected mailbox.");
 
-  let source: AttachSource;
-  if (url) {
-    source = await downloadFromUrl(url);
-  } else if (contentBase64) {
-    if (!filename) throw new Error("filename is required with contentBase64.");
-    const content = Buffer.from(contentBase64, "base64");
-    if (content.length === 0) throw new Error("The file is empty.");
-    if (content.length > MAX_BYTES) tooLarge();
-    source = { content, filename, mimeType: "application/octet-stream" };
-  } else {
-    if (!fromMessageId || !attachmentId)
-      throw new Error("fromMessageId and attachmentId must be given together.");
-    const fetched = await provider.getAttachment(fromMessageId, attachmentId);
-    const content = Buffer.from(fetched.data, "base64");
-    if (content.length === 0)
-      throw new Error("That attachment was not found or is empty.");
-    if (content.length > MAX_BYTES) tooLarge();
-    source = {
-      content,
-      filename: filename || "attachment",
-      mimeType: "application/octet-stream",
-    };
-  }
+  const source = await loadAttachmentSource({
+    provider,
+    fromMessageId,
+    attachmentId,
+    url,
+    contentBase64,
+    filename,
+    maxBytes: MAX_BYTES,
+  });
 
   const finalName = cleanFilename(filename ?? "") || source.filename;
   const finalType = normalizeMimeType(mimeType || source.mimeType);
