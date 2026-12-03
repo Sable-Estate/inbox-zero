@@ -13,7 +13,8 @@ import type { Logger } from "@/utils/logger";
 /**
  * Folder tools for a person's OWN drive space only. Every call is pinned to the
  * drive resolved from the caller's mailbox, so another person's space, and the
- * team or enterprise spaces, can never be reached. There is no delete.
+ * team or enterprise spaces, can never be reached. Delete only moves an item
+ * to the drive's recycle bin (restorable); nothing is erased for good.
  */
 
 const idShape = z.string().trim().min(1).max(128);
@@ -59,6 +60,13 @@ export const moveDriveItemInputShape = {
   itemId: idShape.describe("File or folder ID (from list_drive_files)."),
   toFolderId: idShape.describe(
     'Destination folder ID, or "root" for the top of your space.',
+  ),
+};
+
+export const deleteDriveItemInputShape = {
+  ...mcpAccountSelectorShape,
+  itemId: idShape.describe(
+    "File or folder ID (from list_drive_files). It goes to the recycle bin and can be restored there.",
   ),
 };
 
@@ -239,5 +247,28 @@ export async function moveDriveItemForMcp({
   return {
     emailAccount,
     item: { id: moved.file_id ?? itemId, movedTo: toFolderId },
+  };
+}
+
+export async function deleteDriveItemForMcp({
+  itemId,
+  logger,
+  ...rest
+}: Base & { itemId: string }) {
+  assertNotRoot(itemId);
+  const { emailAccount, driveConfig, driveId, fetchFn } = await ownDrive(rest);
+  // Recycle bin only: restorable, never a permanent erase.
+  const result = await pdsCall<{ async_task_id?: string }>(
+    driveConfig,
+    "/v2/recyclebin/trash",
+    { drive_id: driveId, file_id: itemId },
+    fetchFn,
+  );
+  logger.info("Moved drive item to the recycle bin");
+  return {
+    emailAccount,
+    item: { id: itemId, status: "in recycle bin" },
+    note: "The item is in the recycle bin and can be restored there until it is cleared.",
+    completed: !result.async_task_id,
   };
 }

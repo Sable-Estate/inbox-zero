@@ -49,6 +49,8 @@ import {
 import {
   createDriveFolderForMcp,
   createDriveFolderInputShape,
+  deleteDriveItemForMcp,
+  deleteDriveItemInputShape,
   listDriveFilesForMcp,
   listDriveFilesInputShape,
   moveDriveItemForMcp,
@@ -107,7 +109,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends; attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to the company drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, create_drive_folder, rename_drive_item and move_drive_item manage only the signed-in person's own drive space (no delete). send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends; attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to the company drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, create_drive_folder, rename_drive_item, move_drive_item and delete_drive_item (recycle bin only, restorable) manage only the signed-in person's own drive space. send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -433,6 +435,29 @@ export async function handleMcpServerRequest(
           userId,
           itemId: String(args.itemId),
           toFolderId: String(args.toFolderId),
+          ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+    server.registerTool(
+      "delete_drive_item",
+      {
+        title: "Delete drive item",
+        description:
+          "Move a file or folder in the signed-in person's own drive space to the recycle bin. It can be restored from the recycle bin; it is not erased permanently. Confirm with the person before deleting.",
+        inputSchema: deleteDriveItemInputShape,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: true,
+          openWorldHint: true,
+          title: "Delete drive item",
+        },
+      },
+      runTool("delete_drive_item", "mcp:write", async (args) =>
+        deleteDriveItemForMcp({
+          userId,
+          itemId: String(args.itemId),
           ...accountSelector(args),
           logger: toolLogger,
         }),

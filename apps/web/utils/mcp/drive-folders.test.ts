@@ -11,6 +11,7 @@ vi.mock("@/utils/mcp/email-tools", () => ({ mcpAccountSelectorShape: {} }));
 
 import {
   createDriveFolderForMcp,
+  deleteDriveItemForMcp,
   listDriveFilesForMcp,
   moveDriveItemForMcp,
   renameDriveItemForMcp,
@@ -102,6 +103,22 @@ describe("own-space drive folders", () => {
       to_drive_id: "mine",
       to_parent_file_id: "f1",
     });
+  });
+
+  it("delete only moves to the recycle bin, inside the caller's own drive", async () => {
+    const { calls, fetchFn } = drive();
+    const result = await deleteDriveItemForMcp({
+      ...base,
+      fetchFn,
+      itemId: "f2",
+    });
+    expect(result.item.status).toBe("in recycle bin");
+    const trash = calls.find((c) => c.url.endsWith("/v2/recyclebin/trash"))!;
+    expect(trash.body).toMatchObject({ drive_id: "mine", file_id: "f2" });
+    expect(calls.some((c) => /delete/.test(c.url))).toBe(false);
+    await expect(
+      deleteDriveItemForMcp({ ...base, fetchFn, itemId: "root" }),
+    ).rejects.toThrow("top of your drive");
   });
 
   it("refuses to rename or move the top of the space", async () => {
