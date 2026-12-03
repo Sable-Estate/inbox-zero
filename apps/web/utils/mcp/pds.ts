@@ -5,18 +5,24 @@ import { createHash, createHmac } from "node:crypto";
  * AccessKey pair and make a share link. Settings come from environment
  * variables so the key never sits in code:
  *
- *   PDS_DOMAIN_ID, PDS_ACCESS_KEY_ID, PDS_ACCESS_KEY_SECRET, PDS_DRIVE_ID,
- *   PDS_USER_ID  (the drive user that owns the share links)
+ *   PDS_DOMAIN_ID plus ONE way to sign in:
+ *     - PDS_API_KEY (the drive's own user key; sent as a Bearer token; it
+ *       acts as that user, so PDS_USER_ID is not needed), or
+ *     - PDS_ACCESS_KEY_ID + PDS_ACCESS_KEY_SECRET + PDS_USER_ID (Alibaba Cloud
+ *       AccessKey pair; PDS_USER_ID is the drive user that owns the links)
+ *   PDS_DRIVE_ID (optional with an API key: the personal drive is found
+ *   automatically; required with an AccessKey pair)
  *   PDS_PARENT_FILE_ID (optional folder id, default "root")
  *   PDS_ENDPOINT (optional, default https://<domain>.api.aliyunpds.com)
  *   PDS_SHARE_BASE_URL (optional, default https://drive.gfmwy.com/s/)
  */
 export type PdsConfig = {
   domainId: string;
-  accessKeyId: string;
-  accessKeySecret: string;
-  driveId: string;
-  userId: string;
+  apiKey?: string;
+  accessKeyId?: string;
+  accessKeySecret?: string;
+  driveId?: string;
+  userId?: string;
   parentFileId: string;
   endpoint: string;
   shareBaseUrl: string;
@@ -28,12 +34,16 @@ export function getPdsConfig(
   env: Record<string, string | undefined> = process.env,
 ): PdsConfig | null {
   const domainId = env.PDS_DOMAIN_ID?.trim();
-  const accessKeyId = env.PDS_ACCESS_KEY_ID?.trim();
-  const accessKeySecret = env.PDS_ACCESS_KEY_SECRET?.trim();
-  const driveId = env.PDS_DRIVE_ID?.trim();
-  const userId = env.PDS_USER_ID?.trim();
-  if (!domainId || !accessKeyId || !accessKeySecret || !driveId || !userId)
-    return null;
+  const apiKey = env.PDS_API_KEY?.trim() || undefined;
+  const accessKeyId = env.PDS_ACCESS_KEY_ID?.trim() || undefined;
+  const accessKeySecret = env.PDS_ACCESS_KEY_SECRET?.trim() || undefined;
+  const driveId = env.PDS_DRIVE_ID?.trim() || undefined;
+  const userId = env.PDS_USER_ID?.trim() || undefined;
+  if (!domainId) return null;
+  const hasAccessKey = Boolean(
+    accessKeyId && accessKeySecret && driveId && userId,
+  );
+  if (!apiKey && !hasAccessKey) return null;
   const endpoint = (
     env.PDS_ENDPOINT?.trim() || `https://${domainId}.api.aliyunpds.com`
   ).replace(/\/+$/, "");
@@ -41,6 +51,7 @@ export function getPdsConfig(
     throw new Error("PDS_ENDPOINT must use https.");
   return {
     domainId,
+    apiKey,
     accessKeyId,
     accessKeySecret,
     driveId,
@@ -58,7 +69,7 @@ export function signPdsRequest({
   bodyMd5,
   date,
 }: {
-  config: Pick<PdsConfig, "accessKeyId" | "accessKeySecret">;
+  config: { accessKeyId: string; accessKeySecret: string };
   path: string;
   bodyMd5: string;
   date: string;
@@ -79,6 +90,42 @@ export function signPdsRequest({
 
 type FetchLike = typeof fetch;
 
+function authHeader(
+  config: PdsConfig,
+  path: string,
+  bodyMd5: string,
+  date: string,
+) {
+  if (config.apiKey) return `Bearer ${config.apiKey}`;
+  return signPdsRequest({
+    config: {
+      accessKeyId: config.accessKeyId!,
+      accessKeySecret: config.accessKeySecret!,
+    },
+    path,
+    bodyMd5,
+    date,
+  });
+}
+
+/** The drive to save into: the configured one, or the user's personal drive. */
+export async function resolvePdsDriveId(
+  config: PdsConfig,
+  fetchFn: FetchLike = fetch,
+): Promise<string> {
+  if (config.driveId) return config.driveId;
+  const result = await pdsCall<{
+    items?: { drive_id: string; drive_type?: string; owner_type?: string }[];
+  }>(config, "/v2/drive/list_my_drives", {}, fetchFn);
+  const items = result.items ?? [];
+  const personal =
+    items.find((d) => d.drive_type === "normal" || d.owner_type === "user") ??
+    items[0];
+  if (!personal?.drive_id)
+    throw new Error("The drive did not list a personal drive for this key.");
+  return personal.drive_id;
+}
+
 async function pdsCall<T>(
   config: PdsConfig,
   path: string,
@@ -95,7 +142,7 @@ async function pdsCall<T>(
       "Content-Type": "application/json; charset=UTF-8",
       "Content-MD5": bodyMd5,
       Date: date,
-      Authorization: signPdsRequest({ config, path, bodyMd5, date }),
+      Authorization: authHeader(config, path, bodyMd5, date),
     },
     body: payload,
     redirect: "error",
@@ -138,11 +185,12 @@ export async function uploadToPds({
       `Files must be ${PDS_MAX_FILE_BYTES / (1024 * 1024)} MB or smaller.`,
     );
 
+  const driveId = await resolvePdsDriveId(config, fetchFn);
   const created = await pdsCall<CreateFileResponse>(
     config,
     "/v2/file/create",
     {
-      drive_id: config.driveId,
+      drive_id: driveId,
       parent_file_id: parentFileId || config.parentFileId,
       name,
       type: "file",
@@ -171,7 +219,7 @@ export async function uploadToPds({
     config,
     "/v2/file/complete",
     {
-      drive_id: config.driveId,
+      drive_id: driveId,
       file_id: created.file_id,
       upload_id: created.upload_id,
     },
@@ -179,6 +227,7 @@ export async function uploadToPds({
   );
 
   return {
+    driveId,
     fileId: created.file_id,
     name: completed.name ?? name,
     size: completed.size ?? content.length,
@@ -188,6 +237,7 @@ export async function uploadToPds({
 export async function createPdsShareLink({
   config,
   fileId,
+  driveId,
   expiresInDays,
   password,
   fetchFn = fetch,
@@ -195,18 +245,20 @@ export async function createPdsShareLink({
 }: {
   config: PdsConfig;
   fileId: string;
+  driveId?: string;
   expiresInDays: number;
   password?: string;
   fetchFn?: FetchLike;
   now?: Date;
 }) {
+  const resolvedDriveId = driveId ?? (await resolvePdsDriveId(config, fetchFn));
   const expiresAt = new Date(now.getTime() + expiresInDays * 86_400_000);
   const share = await pdsCall<{ share_id: string; share_pwd?: string }>(
     config,
     "/v2/share_link/create",
     {
-      drive_id: config.driveId,
-      user_id: config.userId,
+      drive_id: resolvedDriveId,
+      ...(config.userId ? { user_id: config.userId } : {}),
       file_id_list: [fileId],
       expiration: expiresAt.toISOString(),
       ...(password ? { share_pwd: password } : {}),

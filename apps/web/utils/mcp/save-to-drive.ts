@@ -116,7 +116,7 @@ export async function saveToDriveForMcp({
   const config = getPdsConfig();
   if (!config)
     throw new Error(
-      "The drive is not set up on this server (PDS_* settings are missing).",
+      "The drive is not set up on this server (PDS_DOMAIN_ID plus PDS_API_KEY or the AccessKey settings are missing).",
     );
 
   if (
@@ -161,6 +161,7 @@ export async function saveToDriveForMcp({
     ? await createPdsShareLink({
         config,
         fileId: file.fileId,
+        driveId: file.driveId,
         expiresInDays: getShareExpiry(expiresInDays),
         password: linkPassword,
         fetchFn,
