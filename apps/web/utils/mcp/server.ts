@@ -38,6 +38,10 @@ import {
   attachToDraftForMcp,
   attachToDraftInputShape,
 } from "@/utils/mcp/attach-draft";
+import {
+  saveToDriveForMcp,
+  saveToDriveInputShape,
+} from "@/utils/mcp/save-to-drive";
 
 const logger = createScopedLogger("mcp-server");
 type ToolResultData = Record<string, unknown>;
@@ -89,7 +93,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends; attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends; attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to the company drive and returns an expiring share link, which is how files over 18 MB are sent; send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -225,7 +229,7 @@ export async function handleMcpServerRequest(
       {
         title: "Attach file to draft",
         description:
-          "Add one file (up to 18 MB, 18 MB total per draft) to an existing draft from create_draft. Source is an attachment on an existing email (fromMessageId + attachmentId from read_thread), a public https link that downloads the file, or base64 content with a filename. Files over 18 MB cannot be attached; share a link instead.",
+          "Add one file (up to 18 MB, 18 MB total per draft) to an existing draft from create_draft. Source is an attachment on an existing email (fromMessageId + attachmentId from read_thread), a public https link that downloads the file, or base64 content with a filename. Files over 18 MB cannot be attached; use save_to_drive and put the link in the email instead.",
         inputSchema: attachToDraftInputShape,
         annotations: {
           ...mailboxWriteAnnotations,
@@ -253,6 +257,58 @@ export async function handleMcpServerRequest(
             typeof args.filename === "string" ? args.filename : undefined,
           mimeType:
             typeof args.mimeType === "string" ? args.mimeType : undefined,
+          ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+  }
+
+  if (isMcpSendAvailable()) {
+    server.registerTool(
+      "save_to_drive",
+      {
+        title: "Save file to drive",
+        description:
+          "Save one file (up to 100 MB) to the company drive and return an expiring share link. Source is an attachment on an email (fromMessageId + attachmentId from read_thread), a public https link, or base64 content with a filename. Use this for files over 18 MB, then put the link in the email body.",
+        inputSchema: saveToDriveInputShape,
+        annotations: {
+          ...mailboxWriteAnnotations,
+          title: "Save file to drive",
+        },
+      },
+      runTool("save_to_drive", "mcp:write", async (args) =>
+        saveToDriveForMcp({
+          userId,
+          fromMessageId:
+            typeof args.fromMessageId === "string"
+              ? args.fromMessageId
+              : undefined,
+          attachmentId:
+            typeof args.attachmentId === "string"
+              ? args.attachmentId
+              : undefined,
+          url: typeof args.url === "string" ? args.url : undefined,
+          contentBase64:
+            typeof args.contentBase64 === "string"
+              ? args.contentBase64
+              : undefined,
+          filename:
+            typeof args.filename === "string" ? args.filename : undefined,
+          mimeType:
+            typeof args.mimeType === "string" ? args.mimeType : undefined,
+          folderId:
+            typeof args.folderId === "string" ? args.folderId : undefined,
+          createLink:
+            typeof args.createLink === "boolean" ? args.createLink : undefined,
+          expiresInDays:
+            typeof args.expiresInDays === "number"
+              ? args.expiresInDays
+              : undefined,
+          linkPassword:
+            typeof args.linkPassword === "string"
+              ? args.linkPassword
+              : undefined,
           ...accountSelector(args),
           logger: toolLogger,
         }),
