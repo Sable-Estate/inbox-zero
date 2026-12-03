@@ -8,7 +8,7 @@ import { inflateRawSync } from "node:zlib";
 const MAX_ENTRY_BYTES = 50 * 1024 * 1024;
 
 export function readZipEntries(buffer: Buffer) {
-  const entries = new Map<string, () => Buffer>();
+  const entries = new Map<string, (() => Buffer) & { size: number }>();
   let eocd = -1;
   for (
     let i = buffer.length - 22;
@@ -25,6 +25,7 @@ export function readZipEntries(buffer: Buffer) {
   let pos = buffer.readUInt32LE(eocd + 16);
   for (let n = 0; n < count; n++) {
     if (buffer.readUInt32LE(pos) !== 0x02014b50) break;
+    const flags = buffer.readUInt16LE(pos + 8);
     const method = buffer.readUInt16LE(pos + 10);
     const compressedSize = buffer.readUInt32LE(pos + 20);
     const size = buffer.readUInt32LE(pos + 24);
@@ -34,7 +35,12 @@ export function readZipEntries(buffer: Buffer) {
     const localOffset = buffer.readUInt32LE(pos + 42);
     const name = buffer.toString("utf8", pos + 46, pos + 46 + nameLen);
     pos += 46 + nameLen + extraLen + commentLen;
-    entries.set(name, () => {
+    if (flags & 1) throw new Error("This zip file is password protected.");
+    if (compressedSize === 0xffffffff || size === 0xffffffff)
+      throw new Error(
+        "This zip file is too large or uses an unsupported format.",
+      );
+    const reader = () => {
       if (size > MAX_ENTRY_BYTES)
         throw new Error("A part of the file is too large.");
       const dataStart =
@@ -46,7 +52,8 @@ export function readZipEntries(buffer: Buffer) {
       return method === 0
         ? raw
         : inflateRawSync(raw, { maxOutputLength: MAX_ENTRY_BYTES });
-    });
+    };
+    entries.set(name, Object.assign(reader, { size }));
   }
   return entries;
 }
