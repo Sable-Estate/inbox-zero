@@ -98,3 +98,32 @@ it("initializes a real MCP client and handles scoped tool calls over stateless H
     await client.close();
   }
 });
+
+it("serves clients that send a protocol version newer than the SDK knows", async () => {
+  const incoming = new Request("http://localhost/mcp", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2099-01-01",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  // Next.js's request object is not a Request that `new Request(request)`
+  // accepts, so only the public surface may be used.
+  const request = {
+    url: incoming.url,
+    method: incoming.method,
+    headers: incoming.headers,
+    text: () => incoming.text(),
+  } as unknown as Request;
+
+  const response = await handleMcpServerRequest(request, {
+    userId: "owner",
+    scopes: ["mcp:read"],
+  });
+
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body.result.tools.length).toBeGreaterThan(0);
+});

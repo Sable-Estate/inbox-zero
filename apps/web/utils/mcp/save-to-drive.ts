@@ -1,0 +1,226 @@
+import { z } from "zod";
+import { createEmailProvider } from "@/utils/email/provider";
+import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
+import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
+import {
+  attachToDraftInputShape,
+  countSources,
+  loadAttachmentSource,
+  sourceFileName,
+  sourceMimeType,
+} from "@/utils/mcp/attach-draft";
+import {
+  PDS_MAX_FILE_BYTES,
+  createPdsShareLink,
+  ensureUserSpace,
+  getPdsConfig,
+  uploadToPds,
+  type PdsConfig,
+} from "@/utils/mcp/pds";
+import type { Logger } from "@/utils/logger";
+
+const { fromMessageId, attachmentId, url, contentBase64, filename, mimeType } =
+  attachToDraftInputShape;
+
+function readDays(value: string | undefined, fallback: number) {
+  const parsed = Number.parseInt(value ?? "", 10);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 90
+    ? parsed
+    : fallback;
+}
+
+/** Same expiry for everyone: a default, and a cap nobody can raise per call. */
+export function getShareExpiry(
+  requested?: number,
+  env: Record<string, string | undefined> = process.env,
+) {
+  const maxDays = readDays(env.PDS_SHARE_MAX_DAYS, 30);
+  const defaultDays = Math.min(
+    readDays(env.PDS_SHARE_DEFAULT_DAYS, 7),
+    maxDays,
+  );
+  return Math.min(requested ?? defaultDays, maxDays);
+}
+
+/**
+ * The shared drive key belongs to one person's space. Only the mailboxes listed
+ * in PDS_API_KEY_OWNER_EMAILS may use it; everyone else needs a space of their
+ * own and gets a clear message until it is set up.
+ */
+export function canUseSharedDriveKey(
+  email: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+) {
+  const allowed = (env.PDS_API_KEY_OWNER_EMAILS ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  return !!email && allowed.includes(email.trim().toLowerCase());
+}
+
+/**
+ * The drive settings for one mailbox, and only that person's space. Listed
+ * mailboxes use the shared key (their own space); everyone else gets their own
+ * personal space, found or created at the standard quota, by email.
+ */
+export async function resolveUserDriveConfig({
+  config,
+  email,
+  fetchFn,
+}: {
+  config: PdsConfig;
+  email: string;
+  fetchFn?: typeof fetch;
+}): Promise<PdsConfig> {
+  if (config.apiKey && canUseSharedDriveKey(email))
+    return { ...config, accessKeyId: undefined, accessKeySecret: undefined };
+  if (!config.accessKeyId || !config.accessKeySecret)
+    throw new Error(
+      "Your own drive space is not set up yet, so files cannot be saved to the drive for this mailbox.",
+    );
+  const space = await ensureUserSpace({ config, email, fetchFn });
+  return {
+    ...config,
+    apiKey: undefined,
+    driveId: space.driveId,
+    userId: space.userId,
+  };
+}
+
+export const saveToDriveInputShape = {
+  ...mcpAccountSelectorShape,
+  fromMessageId,
+  attachmentId,
+  url,
+  contentBase64,
+  filename,
+  mimeType,
+  folderId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      "Drive folder ID to save into. Defaults to the configured folder.",
+    ),
+  createLink: z
+    .boolean()
+    .optional()
+    .describe("Also create a share link (default true)."),
+  expiresInDays: z
+    .number()
+    .int()
+    .min(1)
+    .max(90)
+    .optional()
+    .describe(
+      "Days the share link works. Optional; the server default is used when omitted and its maximum is never exceeded.",
+    ),
+  linkPassword: z
+    .string()
+    .trim()
+    .min(4)
+    .max(64)
+    .regex(/^[\x20-\x7e]+$/u)
+    .optional()
+    .describe("Optional password for the share link."),
+};
+
+export async function saveToDriveForMcp({
+  userId,
+  fromMessageId,
+  attachmentId,
+  url,
+  contentBase64,
+  filename,
+  mimeType,
+  folderId,
+  createLink = true,
+  expiresInDays,
+  linkPassword,
+  emailAccountId,
+  emailAddress,
+  logger,
+  fetchFn,
+}: {
+  userId: string;
+  fromMessageId?: string;
+  attachmentId?: string;
+  url?: string;
+  contentBase64?: string;
+  filename?: string;
+  mimeType?: string;
+  folderId?: string;
+  createLink?: boolean;
+  expiresInDays?: number;
+  linkPassword?: string;
+  emailAccountId?: string;
+  emailAddress?: string;
+  logger: Logger;
+  fetchFn?: typeof fetch;
+}) {
+  const config = getPdsConfig();
+  if (!config)
+    throw new Error(
+      "The drive is not set up on this server (PDS_DOMAIN_ID plus PDS_API_KEY or the AccessKey settings are missing).",
+    );
+
+  if (
+    countSources({ fromMessageId, attachmentId, url, contentBase64 }).length !==
+    1
+  )
+    throw new Error(
+      "Give exactly one source: fromMessageId with attachmentId, url, or contentBase64 with filename.",
+    );
+
+  const emailAccount = await resolveMcpEmailAccount({
+    userId,
+    emailAccountId,
+    emailAddress,
+  });
+  const driveConfig = await resolveUserDriveConfig({
+    config,
+    email: emailAccount.email,
+    fetchFn,
+  });
+  const provider = await createEmailProvider({
+    emailAccountId: emailAccount.id,
+    provider: emailAccount.provider,
+    logger,
+  });
+
+  const source = await loadAttachmentSource({
+    provider,
+    fromMessageId,
+    attachmentId,
+    url,
+    contentBase64,
+    filename,
+    maxBytes: PDS_MAX_FILE_BYTES,
+  });
+
+  const file = await uploadToPds({
+    config: driveConfig,
+    name: sourceFileName(source, filename),
+    content: source.content,
+    mimeType: sourceMimeType(source, mimeType),
+    parentFileId: folderId,
+    fetchFn,
+  });
+
+  const link = createLink
+    ? await createPdsShareLink({
+        config: driveConfig,
+        fileId: file.fileId,
+        driveId: file.driveId,
+        expiresInDays: getShareExpiry(expiresInDays),
+        password: linkPassword,
+        fetchFn,
+      })
+    : undefined;
+
+  logger.info("Saved file to drive", { size: file.size, linked: !!link });
+
+  return { emailAccount, file, link };
+}
