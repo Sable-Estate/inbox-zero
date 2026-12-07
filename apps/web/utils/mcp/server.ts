@@ -875,19 +875,26 @@ export async function handleMcpServerRequest(
 
   await server.connect(transport);
 
-  return transport.handleRequest(withSupportedProtocolVersion(request));
+  return transport.handleRequest(await withSupportedProtocolVersion(request));
 }
 
 // The SDK answers 400 to any protocol version it does not know, which makes
 // clients on a newer spec revision fail to connect. Our tools behave the same
 // across revisions, so serve them at the newest version the SDK supports.
-function withSupportedProtocolVersion(request: Request) {
+async function withSupportedProtocolVersion(request: Request) {
   const version = request.headers.get("mcp-protocol-version");
   if (!version || SUPPORTED_PROTOCOL_VERSIONS.includes(version)) return request;
 
-  const headers = new Headers(request.headers);
+  // Built from plain parts: the request Next.js passes in cannot be cloned
+  // with `new Request(request, init)` (it throws on a private-field check).
+  const headers = new Headers();
+  request.headers.forEach((value, key) => headers.set(key, value));
   headers.set("mcp-protocol-version", LATEST_PROTOCOL_VERSION);
-  return new Request(request, { headers });
+  return new Request(request.url, {
+    method: request.method,
+    headers,
+    body: await request.text(),
+  });
 }
 
 function createToolResult(data: ToolResultData) {
