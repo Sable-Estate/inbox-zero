@@ -1,6 +1,10 @@
 import { assertCanUseDigestsIfNeeded } from "@/utils/premium/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import {
+  LATEST_PROTOCOL_VERSION,
+  SUPPORTED_PROTOCOL_VERSIONS,
+} from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { getStatsByPeriod } from "@/app/api/user/stats/by-period/controller";
 import { getResponseTimeStats } from "@/utils/stats/response-time/controller";
@@ -871,7 +875,19 @@ export async function handleMcpServerRequest(
 
   await server.connect(transport);
 
-  return transport.handleRequest(request);
+  return transport.handleRequest(withSupportedProtocolVersion(request));
+}
+
+// The SDK answers 400 to any protocol version it does not know, which makes
+// clients on a newer spec revision fail to connect. Our tools behave the same
+// across revisions, so serve them at the newest version the SDK supports.
+function withSupportedProtocolVersion(request: Request) {
+  const version = request.headers.get("mcp-protocol-version");
+  if (!version || SUPPORTED_PROTOCOL_VERSIONS.includes(version)) return request;
+
+  const headers = new Headers(request.headers);
+  headers.set("mcp-protocol-version", LATEST_PROTOCOL_VERSION);
+  return new Request(request, { headers });
 }
 
 function createToolResult(data: ToolResultData) {
