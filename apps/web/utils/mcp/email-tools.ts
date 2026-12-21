@@ -3,7 +3,11 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { getEmailForLLM } from "@/utils/get-email-from-message";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { textToHtmlParagraphs } from "@/utils/string";
-import { extractEmailAddress, splitRecipientList } from "@/utils/email";
+import {
+  buildReplyAllRecipients,
+  formatCcList,
+  mergeAndDedupeRecipients,
+} from "@/utils/email/reply-all";
 import { formatReplySubject } from "@/utils/email/subject";
 import { forwardEmailSubject } from "@/utils/gmail/forward";
 import type { Logger } from "@/utils/logger";
@@ -284,28 +288,15 @@ function replyRecipients({
   to?: string;
   cc?: string;
 }) {
-  const sender = original.headers["reply-to"] || original.headers.from;
-  const primary = to || sender;
-  if (!replyAll) return { to: primary, cc };
+  if (!replyAll)
+    return {
+      to: to || original.headers["reply-to"] || original.headers.from,
+      cc,
+    };
 
-  const seen = new Set([ownAddress.toLowerCase()]);
-  const keep = (list: string[]) =>
-    list.filter((entry) => {
-      const address = extractEmailAddress(entry).trim().toLowerCase();
-      if (!address || seen.has(address)) return false;
-      seen.add(address);
-      return true;
-    });
-  const toList = keep(splitRecipientList(primary));
-  const ccList = keep([
-    ...splitRecipientList(original.headers.to ?? ""),
-    ...splitRecipientList(original.headers.cc ?? ""),
-    ...splitRecipientList(cc ?? ""),
-  ]);
-  return {
-    to: toList.join(", "),
-    cc: ccList.length ? ccList.join(", ") : undefined,
-  };
+  const recipients = buildReplyAllRecipients(original.headers, to, ownAddress);
+  const ccList = mergeAndDedupeRecipients(recipients.cc, cc);
+  return { to: recipients.to, cc: formatCcList(ccList) };
 }
 
 function toSearchResultMessage(message: ParsedMessage) {

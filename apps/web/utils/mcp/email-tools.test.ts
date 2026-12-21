@@ -1,3 +1,4 @@
+import { buildReplyAllRecipients } from "@/utils/email/reply-all";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmailProvider } from "@/utils/email/provider";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
@@ -188,8 +189,38 @@ describe("MCP email tools", () => {
       const params = createDraft.mock.calls[0][0];
       expect(params.to).toBe("replies@example.com");
       expect(params.cc).toBe(
-        "Bob <bob@example.com>, CAROL@example.com, Sender <SENDER@example.com>",
+        "CAROL@example.com, SENDER@example.com, bob@example.com",
       );
+    });
+
+    it("reply all gives the same lists as the mail screen", async () => {
+      const headers = {
+        from: "Sender <sender@example.com>",
+        "reply-to": "r1@example.com, R2@example.com",
+        to: "OWNER@example.com, Bob <bob@example.com>, bob@example.com",
+        cc: "Owner <owner@example.com>, r1@example.com, dave@example.com",
+        subject: "Q",
+        date: "2026-02-18T00:00:00.000Z",
+      };
+      const { createDraft } = setup(
+        vi.fn().mockResolvedValue(message({ headers })),
+      );
+      await createDraftForMcp({
+        userId: "user_1",
+        replyToMessageId: "message-1",
+        replyAll: true,
+        body: "ok",
+        logger,
+      });
+      const params = createDraft.mock.calls[0][0];
+      const expected = buildReplyAllRecipients(
+        headers,
+        undefined,
+        "owner@example.com",
+      );
+      expect(params.to).toBe(expected.to);
+      expect(params.cc).toBe(expected.cc.join(", "));
+      expect(expected.cc).toEqual(["dave@example.com", "bob@example.com"]);
     });
 
     it("forwards with Fwd:, the given recipient and forwardedMessageId", async () => {

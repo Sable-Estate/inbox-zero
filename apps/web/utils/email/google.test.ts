@@ -1161,6 +1161,32 @@ describe("GmailProvider.createDraft quoting the source", () => {
     expect(mime).not.toContain("plan.pdf");
   });
 
+  it("a reply stays in its thread without the quote when the image fetch fails", async () => {
+    const create = vi.fn().mockResolvedValue({ data: { id: "draft-1" } });
+    const provider = new GmailProvider({
+      context: { _options: {} },
+      users: { drafts: { create } },
+    } as any);
+    vi.spyOn(provider, "getMessage").mockResolvedValue(original());
+    gmailMailMock.getForwardedMessage.mockRejectedValue(new Error("boom"));
+
+    await provider.createDraft({
+      to: "sender@example.com",
+      subject: "Re: Plan",
+      messageHtml: "<p>New text</p>",
+      replyToMessageId: "orig-1",
+      quoteSource: true,
+    });
+
+    const upload = create.mock.calls[0][0];
+    expect(upload.requestBody).toEqual({ message: { threadId: "thread-1" } });
+    const mime = await readStream(upload.media.body);
+    expect(mime).toContain("In-Reply-To: <orig@example.com>");
+    expect(mime).toContain("References: <older@example.com>");
+    expect(mime).toContain("New text");
+    expect(mime).not.toContain("wrote:");
+  });
+
   it("a forward has the header block, the body, the logo and the files", async () => {
     const mime = await draft({
       subject: "Fwd: Plan",

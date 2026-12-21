@@ -1017,24 +1017,36 @@ export class GmailProvider implements EmailProvider {
     let inlineAttachments: MailAttachment[] = [];
 
     if (params.replyToMessageId) {
+      let originalMessage: ParsedMessage | undefined;
       try {
-        const originalMessage = await this.getMessage(params.replyToMessageId);
-        if (params.quoteSource) {
-          messageHtml = createReplyContent({
-            htmlContent: params.messageHtml,
-            message: originalMessage,
-          }).html;
-          // The quoted body points at its images by Content-ID, so they travel
-          // with the draft or they show broken.
-          inlineAttachments = (
-            await getForwardedMessage(this.client, params.replyToMessageId)
-          ).attachments.filter((attachment) => attachment.cid);
-        }
+        originalMessage = await this.getMessage(params.replyToMessageId);
+      } catch {
+        this.logger.warn("Could not get original message for threading");
+      }
+
+      if (originalMessage) {
+        // Threading is set before quoting so a quoting failure cannot unthread the reply.
         threadId = originalMessage.threadId;
         headerMessageId = originalMessage.headers?.["message-id"] || "";
         parentReferences = originalMessage.headers?.references;
-      } catch {
-        this.logger.warn("Could not get original message for threading");
+
+        if (params.quoteSource) {
+          try {
+            messageHtml = createReplyContent({
+              htmlContent: params.messageHtml,
+              message: originalMessage,
+            }).html;
+            // The quoted body points at its images by Content-ID, so they travel
+            // with the draft or they show broken.
+            inlineAttachments = (
+              await getForwardedMessage(this.client, params.replyToMessageId)
+            ).attachments.filter((attachment) => attachment.cid);
+          } catch {
+            messageHtml = params.messageHtml;
+            inlineAttachments = [];
+            this.logger.warn("Could not quote original message for reply");
+          }
+        }
       }
     }
 
