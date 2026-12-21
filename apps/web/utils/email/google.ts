@@ -1,4 +1,6 @@
 import type { ProviderMailboxSearch } from "@/utils/email/types";
+import { createReplyContent } from "@/utils/gmail/reply";
+import { forwardEmailHtml } from "@/utils/gmail/forward";
 import { getCompleteGmailThread } from "@/utils/gmail/thread";
 import type { LocalMailSyncRequest } from "@/utils/actions/local-mail-sync.validation";
 import type { LocalMailSyncResponse } from "@/utils/email/local-mail-sync-types";
@@ -1001,6 +1003,7 @@ export class GmailProvider implements EmailProvider {
     messageHtml: string;
     replyToMessageId?: string;
     forwardedMessageId?: string;
+    quoteSource?: boolean;
   }): Promise<{ id: string }> {
     this.logger.info("Creating Gmail draft", {
       replyToMessageId: params.replyToMessageId,
@@ -1010,10 +1013,23 @@ export class GmailProvider implements EmailProvider {
     let threadId: string | undefined;
     let headerMessageId = "";
     let parentReferences: string | undefined;
+    let messageHtml = params.messageHtml;
+    let inlineAttachments: MailAttachment[] = [];
 
     if (params.replyToMessageId) {
       try {
         const originalMessage = await this.getMessage(params.replyToMessageId);
+        if (params.quoteSource) {
+          messageHtml = createReplyContent({
+            htmlContent: params.messageHtml,
+            message: originalMessage,
+          }).html;
+          // The quoted body points at its images by Content-ID, so they travel
+          // with the draft or they show broken.
+          inlineAttachments = (
+            await getForwardedMessage(this.client, params.replyToMessageId)
+          ).attachments.filter((attachment) => attachment.cid);
+        }
         threadId = originalMessage.threadId;
         headerMessageId = originalMessage.headers?.["message-id"] || "";
         parentReferences = originalMessage.headers?.references;
@@ -1032,6 +1048,10 @@ export class GmailProvider implements EmailProvider {
       );
       threadId = forwarded.threadId;
       forwardedAttachments = forwarded.attachments;
+      if (params.quoteSource) {
+        const original = await this.getMessage(params.forwardedMessageId);
+        messageHtml = `${params.messageHtml}<br><br>${forwardEmailHtml({ content: "", message: original })}`;
+      }
     }
 
     const message = await buildMailMessage({
@@ -1040,9 +1060,9 @@ export class GmailProvider implements EmailProvider {
       cc: params.cc,
       bcc: params.bcc,
       subject: params.subject,
-      text: convertEmailHtmlToText({ htmlText: params.messageHtml }),
-      html: params.messageHtml,
-      attachments: forwardedAttachments,
+      text: convertEmailHtmlToText({ htmlText: messageHtml }),
+      html: messageHtml,
+      attachments: [...forwardedAttachments, ...inlineAttachments],
       ...buildThreadingHeaders({
         headerMessageId,
         references: parentReferences,
