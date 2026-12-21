@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { attachToDraftForMcp } from "@/utils/mcp/attach-draft";
 
 const getDraft = vi.fn();
@@ -27,6 +28,7 @@ vi.mock("@/utils/mcp/safe-fetch", () => ({
 
 const logger = { with: () => logger, info: vi.fn(), warn: vi.fn() } as never;
 const MB = 1024 * 1024;
+const LIMIT_MB = EMAIL_ATTACHMENT_LIMITS.maxFileBytes / MB;
 
 function run(extra: Record<string, unknown>) {
   return attachToDraftForMcp({
@@ -52,34 +54,39 @@ describe("attachToDraftForMcp", () => {
     }));
   });
 
-  it("attaches a 17 MB file from a link", async () => {
+  it("attaches a file just under the limit from a link", async () => {
     safePublicFetch.mockResolvedValue(
-      streamOf(17 * MB, {
+      streamOf((LIMIT_MB - 1) * MB, {
         "content-type": "application/pdf",
         "content-disposition": 'attachment; filename="plan.pdf"',
       }),
     );
     const result = await run({ url: "https://files.example.com/x?dl=1" });
-    expect(result.attached).toEqual({ filename: "plan.pdf", size: 17 * MB });
+    expect(result.attached).toEqual({
+      filename: "plan.pdf",
+      size: (LIMIT_MB - 1) * MB,
+    });
     expect(addDraftAttachment.mock.calls[0][1].mimeType).toBe(
       "application/pdf",
     );
   });
 
-  it("refuses a link over 18 MB without attaching", async () => {
+  it("refuses a link over the file limit without attaching", async () => {
     safePublicFetch.mockResolvedValue(
-      streamOf(19 * MB, { "content-length": String(19 * MB) }),
+      streamOf((LIMIT_MB + 1) * MB, {
+        "content-length": String((LIMIT_MB + 1) * MB),
+      }),
     );
     await expect(run({ url: "https://files.example.com/x" })).rejects.toThrow(
-      "18 MB or smaller",
+      `${LIMIT_MB} MB or smaller`,
     );
     expect(addDraftAttachment).not.toHaveBeenCalled();
   });
 
-  it("refuses a link whose body exceeds 18 MB with no length header", async () => {
-    safePublicFetch.mockResolvedValue(streamOf(19 * MB));
+  it("refuses a link whose body exceeds the file limit with no length header", async () => {
+    safePublicFetch.mockResolvedValue(streamOf((LIMIT_MB + 1) * MB));
     await expect(run({ url: "https://files.example.com/x" })).rejects.toThrow(
-      "18 MB or smaller",
+      `${LIMIT_MB} MB or smaller`,
     );
   });
 

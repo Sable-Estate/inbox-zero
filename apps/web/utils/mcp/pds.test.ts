@@ -111,7 +111,7 @@ describe("pds", () => {
         mimeType: "application/octet-stream",
         fetchFn,
       }),
-    ).rejects.toThrow("100 MB");
+    ).rejects.toThrow(`${PDS_MAX_FILE_BYTES / (1024 * 1024)} MB`);
     expect(fetchFn).not.toHaveBeenCalled();
   });
 

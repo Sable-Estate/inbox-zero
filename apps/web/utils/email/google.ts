@@ -1061,8 +1061,12 @@ export class GmailProvider implements EmailProvider {
       threadId = forwarded.threadId;
       forwardedAttachments = forwarded.attachments;
       if (params.quoteSource) {
-        const original = await this.getMessage(params.forwardedMessageId);
-        messageHtml = `${params.messageHtml}<br><br>${forwardEmailHtml({ content: "", message: original })}`;
+        try {
+          const original = await this.getMessage(params.forwardedMessageId);
+          messageHtml = `${params.messageHtml}<br><br>${forwardEmailHtml({ content: "", message: original })}`;
+        } catch {
+          this.logger.warn("Could not quote original message for forward");
+        }
       }
     }
 
