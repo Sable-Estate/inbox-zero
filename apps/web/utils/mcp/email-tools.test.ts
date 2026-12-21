@@ -132,4 +132,106 @@ describe("MCP email tools", () => {
       sent: false,
     });
   });
+
+  describe("reply and forward", () => {
+    const original = message({
+      headers: {
+        from: "Sender <sender@example.com>",
+        to: "Me <owner@example.com>, Bob <bob@example.com>",
+        cc: "CAROL@example.com, Sender <SENDER@example.com>",
+        "reply-to": "replies@example.com",
+        subject: "Re: Question",
+        date: "2026-02-18T00:00:00.000Z",
+      },
+      textHtml: "<p>Original <b>body</b></p><script>alert(1)</script>",
+    });
+
+    function setup(getMessage = vi.fn().mockResolvedValue(original)) {
+      const createDraft = vi.fn().mockResolvedValue({ id: "draft-1" });
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage,
+        createDraft,
+      } as never);
+      return { createDraft, getMessage };
+    }
+
+    it("replies in the thread to Reply-To with one Re: and quoteSource", async () => {
+      const { createDraft } = setup();
+      await createDraftForMcp({
+        userId: "user_1",
+        replyToMessageId: "message-1",
+        body: "Thanks <script>x</script>",
+        logger,
+      });
+      const params = createDraft.mock.calls[0][0];
+      expect(params).toMatchObject({
+        to: "replies@example.com",
+        subject: "Re: Question",
+        replyToMessageId: "message-1",
+        quoteSource: true,
+      });
+      expect(params.messageHtml).toContain("&lt;script&gt;");
+      expect(params.messageHtml).not.toContain("<script>");
+    });
+
+    it("reply all addresses everyone once, without the user", async () => {
+      const { createDraft } = setup();
+      await createDraftForMcp({
+        userId: "user_1",
+        replyToMessageId: "message-1",
+        replyAll: true,
+        body: "ok",
+        logger,
+      });
+      const params = createDraft.mock.calls[0][0];
+      expect(params.to).toBe("replies@example.com");
+      expect(params.cc).toBe(
+        "Bob <bob@example.com>, CAROL@example.com, Sender <SENDER@example.com>",
+      );
+    });
+
+    it("forwards with Fwd:, the given recipient and forwardedMessageId", async () => {
+      const { createDraft } = setup();
+      await createDraftForMcp({
+        userId: "user_1",
+        forwardMessageId: "message-1",
+        to: "dest@example.com",
+        body: "FYI",
+        logger,
+      });
+      expect(createDraft.mock.calls[0][0]).toMatchObject({
+        to: "dest@example.com",
+        subject: "Fwd: Re: Question",
+        forwardedMessageId: "message-1",
+        quoteSource: true,
+      });
+    });
+
+    it("refuses a message of another account, and bad combinations", async () => {
+      const { createDraft } = setup(
+        vi.fn().mockRejectedValue(new Error("Message not found")),
+      );
+      await expect(
+        createDraftForMcp({
+          userId: "user_1",
+          replyToMessageId: "someone-elses",
+          body: "x",
+          logger,
+        }),
+      ).rejects.toThrow("not found");
+      await expect(
+        createDraftForMcp({
+          userId: "user_1",
+          forwardMessageId: "m",
+          replyToMessageId: "m",
+          body: "x",
+          logger,
+        }),
+      ).rejects.toThrow("not both");
+      await expect(
+        createDraftForMcp({ userId: "user_1", body: "x", logger }),
+      ).rejects.toThrow("needs to and subject");
+      expect(createDraft).not.toHaveBeenCalled();
+    });
+  });
 });

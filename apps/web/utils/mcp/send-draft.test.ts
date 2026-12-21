@@ -3,6 +3,9 @@ import { sendDraftForMcp } from "@/utils/mcp/send-draft";
 
 const getDraft = vi.fn();
 const executeDurableEmailSend = vi.fn();
+const scheduleEmail = vi.fn();
+const getDraftAttachments = vi.fn();
+const sendDraft = vi.fn();
 
 vi.mock("@/utils/mail", () => ({ ensureEmailSendingEnabled: vi.fn() }));
 vi.mock("@/utils/mcp/account-selection", () => ({
@@ -13,7 +16,14 @@ vi.mock("@/utils/mcp/account-selection", () => ({
   })),
 }));
 vi.mock("@/utils/email/provider", () => ({
-  createEmailProvider: vi.fn(async () => ({ getDraft })),
+  createEmailProvider: vi.fn(async () => ({
+    getDraft,
+    getDraftAttachments,
+    sendDraft,
+  })),
+}));
+vi.mock("@/utils/scheduled-email/service", () => ({
+  scheduleEmail: (...args: unknown[]) => scheduleEmail(...args),
 }));
 vi.mock("@/utils/email/durable-email-send", () => ({
   executeDurableEmailSend: (...args: unknown[]) =>
@@ -40,6 +50,48 @@ describe("sendDraftForMcp", () => {
       status: "applied",
       result: {},
     });
+    getDraftAttachments.mockResolvedValue({ attachments: [] });
+    scheduleEmail.mockImplementation(async (_account, input) => ({
+      id: "sched-1",
+      sendAt: new Date(input.sendAt),
+    }));
+  });
+
+  const runAt = (sendAt: string, confirmRecipients = "a@x.com") =>
+    sendDraftForMcp({
+      userId: "u1",
+      draftId: "d1",
+      confirmRecipients,
+      sendAt,
+      logger,
+    });
+
+  it("holds a future send through the scheduler and does not send now", async () => {
+    getDraft.mockResolvedValue(draft({ to: "a@x.com" }));
+    const at = new Date(Date.now() + 5 * 60_000).toISOString();
+    const result = await runAt(at);
+    expect(result).toMatchObject({
+      sent: false,
+      scheduled: true,
+      scheduledEmailId: "sched-1",
+      sendAt: at,
+    });
+    expect(scheduleEmail).toHaveBeenCalledTimes(1);
+    expect(scheduleEmail.mock.calls[0][0]).toBe("acc-1");
+    expect(scheduleEmail.mock.calls[0][1].email.providerDraftId).toBe("d1");
+    expect(executeDurableEmailSend).not.toHaveBeenCalled();
+    expect(sendDraft).not.toHaveBeenCalled();
+  });
+
+  it("refuses a past time by name and a mismatched confirmRecipients", async () => {
+    getDraft.mockResolvedValue(draft({ to: "a@x.com" }));
+    await expect(runAt("2020-01-01T00:00:00Z")).rejects.toThrow(
+      "sendAt must be a time in the future",
+    );
+    await expect(
+      runAt(new Date(Date.now() + 60_000).toISOString(), "other@x.com"),
+    ).rejects.toThrow("does not match");
+    expect(scheduleEmail).not.toHaveBeenCalled();
   });
 
   const run = (confirmRecipients: string) =>

@@ -2679,6 +2679,31 @@ describe("OutlookProvider.createDraft", () => {
     });
   });
 
+  it("puts the new text above Outlook's own quote when quoteSource is set", async () => {
+    const post = vi.fn().mockResolvedValue({
+      id: "reply-draft",
+      body: { content: "<div>From: Sender</div><img src='cid:logo'>" },
+    });
+    const patch = vi.fn().mockResolvedValue({});
+    const provider = new OutlookProvider(
+      { getClient: () => ({ api: () => ({ post, patch }) }) } as never,
+      createTestLogger(),
+    );
+
+    await provider.createDraft({
+      to: "recipient@example.com",
+      subject: "Re: Example",
+      messageHtml: "<p>New</p>",
+      replyToMessageId: "parent-1",
+      quoteSource: true,
+    });
+
+    const content = patch.mock.calls[0]?.[0].body.content as string;
+    expect(content.startsWith("<p>New</p>")).toBe(true);
+    expect(content).toContain("From: Sender");
+    expect(content).toContain("cid:logo");
+  });
+
   it("leaves the recipients createReply set when the draft has none yet", async () => {
     const post = vi.fn().mockResolvedValue({ id: "reply-draft" });
     const patch = vi.fn().mockResolvedValue({});
