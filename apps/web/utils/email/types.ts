@@ -237,6 +237,12 @@ export interface EmailProvider {
     replyToMessageId?: string; // For proper threading
     /** Starts the draft as a forward of this message, carrying its files. */
     forwardedMessageId?: string;
+    /**
+     * With replyToMessageId or forwardedMessageId: messageHtml is only the new
+     * text, and the provider puts the original message (body, inline images)
+     * below it the way the mail screen does.
+     */
+    quoteSource?: boolean;
   }): Promise<{ id: string }>;
   createFilter(options: {
     from: string;

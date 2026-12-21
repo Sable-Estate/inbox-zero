@@ -738,6 +738,7 @@ export class OutlookProvider implements EmailProvider {
     messageHtml: string;
     replyToMessageId?: string;
     forwardedMessageId?: string;
+    quoteSource?: boolean;
   }): Promise<{ id: string }> {
     this.logger.info("Creating draft", {
       replyToMessageId: params.replyToMessageId,
@@ -770,6 +771,15 @@ export class OutlookProvider implements EmailProvider {
         this.logger,
       );
 
+      // Outlook's own quote (header block, original body, inline images
+      // already attached to the draft) goes below the new text.
+      const sourceHtml: string | undefined = params.quoteSource
+        ? draft.body?.content
+        : undefined;
+      const messageHtml = sourceHtml
+        ? `${params.messageHtml}<br>${sourceHtml}`
+        : params.messageHtml;
+
       // Update the draft with our content
       await withMicrosoftGraphWriteRetry(
         () =>
@@ -777,7 +787,7 @@ export class OutlookProvider implements EmailProvider {
             .getClient()
             .api(`/me/messages/${draft.id}`)
             .patch({
-              body: { contentType: "html", content: params.messageHtml },
+              body: { contentType: "html", content: messageHtml },
               subject: params.subject,
               ...recipients,
             }),

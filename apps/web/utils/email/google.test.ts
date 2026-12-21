@@ -26,6 +26,7 @@ const {
     replyToEmail: vi.fn(),
     sendEmailWithPlainText: vi.fn(),
     sendEmailWithHtml: vi.fn(),
+    getForwardedMessage: vi.fn(),
   },
   gmailDraftMock: {
     getDraft: vi.fn(),
@@ -1091,6 +1092,119 @@ describe("GmailProvider.createDraft", () => {
     expect(mime).toContain("Cc: copied@example.com");
     expect(mime).toContain("Bcc: hidden@example.com");
     expect(mime).toContain("In-Reply-To: <parent@example.com>");
+  });
+});
+
+describe("GmailProvider.createDraft quoting the source", () => {
+  const logo = {
+    filename: "logo.png",
+    contentType: "image/png",
+    content: Buffer.from("PNGDATA"),
+    cid: "logo@sig",
+    contentDisposition: "inline" as const,
+  };
+  const file = {
+    filename: "plan.pdf",
+    contentType: "application/pdf",
+    content: Buffer.from("PDFDATA"),
+    contentDisposition: "attachment" as const,
+  };
+  const original = () => ({
+    ...createParsedMessage({
+      id: "orig-1",
+      internalDate: "1000",
+      threadId: "thread-1",
+      headers: {
+        "message-id": "<orig@example.com>",
+        references: "<older@example.com>",
+        from: "Sender <sender@example.com>",
+        to: "me@example.com",
+        subject: "Plan",
+        date: "2026-02-18T10:00:00.000Z",
+      },
+    }),
+    textHtml: '<p>Original body</p><img src="cid:logo@sig">',
+  });
+
+  async function draft(params: Record<string, unknown>) {
+    const create = vi.fn().mockResolvedValue({ data: { id: "draft-1" } });
+    const provider = new GmailProvider({
+      context: { _options: {} },
+      users: { drafts: { create } },
+    } as any);
+    vi.spyOn(provider, "getMessage").mockResolvedValue(original());
+    gmailMailMock.getForwardedMessage.mockResolvedValue({
+      threadId: "thread-1",
+      attachments: [logo, file],
+    });
+    await provider.createDraft({
+      to: "sender@example.com",
+      subject: "Re: Plan",
+      messageHtml: "<p>New text</p>",
+      ...params,
+    } as any);
+    return readStream(create.mock.calls[0][0].media.body);
+  }
+
+  it("a reply quotes the original and keeps its logo, but not its files", async () => {
+    const mime = await draft({
+      replyToMessageId: "orig-1",
+      quoteSource: true,
+    });
+    expect(mime).toContain("In-Reply-To: <orig@example.com>");
+    expect(mime).toContain("References: <older@example.com>");
+    expect(mime.indexOf("New text")).toBeLessThan(mime.indexOf("wrote:"));
+    expect(mime).toContain("sender@example.com");
+    expect(mime).toContain("Original body");
+    expect(mime).toContain("cid:logo@sig");
+    expect(mime).toContain("Content-ID: <logo@sig>");
+    expect(mime).not.toContain("plan.pdf");
+  });
+
+  it("a reply stays in its thread without the quote when the image fetch fails", async () => {
+    const create = vi.fn().mockResolvedValue({ data: { id: "draft-1" } });
+    const provider = new GmailProvider({
+      context: { _options: {} },
+      users: { drafts: { create } },
+    } as any);
+    vi.spyOn(provider, "getMessage").mockResolvedValue(original());
+    gmailMailMock.getForwardedMessage.mockRejectedValue(new Error("boom"));
+
+    await provider.createDraft({
+      to: "sender@example.com",
+      subject: "Re: Plan",
+      messageHtml: "<p>New text</p>",
+      replyToMessageId: "orig-1",
+      quoteSource: true,
+    });
+
+    const upload = create.mock.calls[0][0];
+    expect(upload.requestBody).toEqual({ message: { threadId: "thread-1" } });
+    const mime = await readStream(upload.media.body);
+    expect(mime).toContain("In-Reply-To: <orig@example.com>");
+    expect(mime).toContain("References: <older@example.com>");
+    expect(mime).toContain("New text");
+    expect(mime).not.toContain("wrote:");
+  });
+
+  it("a forward has the header block, the body, the logo and the files", async () => {
+    const mime = await draft({
+      subject: "Fwd: Plan",
+      replyToMessageId: undefined,
+      forwardedMessageId: "orig-1",
+      quoteSource: true,
+    });
+    expect(mime).toContain("Forwarded message");
+    expect(mime).toContain("Subject: Plan");
+    expect(mime).toContain("Original body");
+    expect(mime).toContain("Content-ID: <logo@sig>");
+    expect(mime).toContain("plan.pdf");
+  });
+
+  it("leaves the html alone without quoteSource", async () => {
+    const mime = await draft({ replyToMessageId: "orig-1" });
+    expect(mime).not.toContain("wrote:");
+    expect(mime).not.toContain("Content-ID: <logo@sig>");
   });
 });
 

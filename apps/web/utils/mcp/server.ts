@@ -39,6 +39,11 @@ import {
 import { isMcpSendAvailable } from "@/utils/mcp/config";
 import { sendDraftForMcp, sendDraftInputShape } from "@/utils/mcp/send-draft";
 import {
+  cancelScheduledSendForMcp,
+  cancelScheduledSendInputShape,
+  listScheduledSendsForMcp,
+} from "@/utils/mcp/scheduled-sends";
+import {
   attachToDraftForMcp,
   attachToDraftInputShape,
 } from "@/utils/mcp/attach-draft";
@@ -121,7 +126,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends; attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to the company drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in the drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item manage only the signed-in person's own drive space. send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use list_email_accounts when targeting a specific inbox. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to the company drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in the drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item manage only the signed-in person's own drive space. send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -234,9 +239,16 @@ export async function handleMcpServerRequest(
       runTool("create_draft", "mcp:write", async (args) =>
         createDraftForMcp({
           userId,
-          to: String(args.to),
-          subject: String(args.subject),
+          to: typeof args.to === "string" ? args.to : undefined,
+          subject: typeof args.subject === "string" ? args.subject : undefined,
           body: String(args.body),
+          ...optionalStrings(args, [
+            "cc",
+            "bcc",
+            "replyToMessageId",
+            "forwardMessageId",
+          ]),
+          replyAll: args.replyAll === true,
           emailAccountId:
             typeof args.emailAccountId === "string"
               ? args.emailAccountId
@@ -562,8 +574,45 @@ export async function handleMcpServerRequest(
             typeof args.mutationId === "string" ? args.mutationId : undefined,
           queuedAt:
             typeof args.queuedAt === "number" ? args.queuedAt : undefined,
+          sendAt: typeof args.sendAt === "string" ? args.sendAt : undefined,
           ...accountSelector(args),
           logger: toolLogger,
+        }),
+      ),
+    );
+
+    server.registerTool(
+      "list_scheduled_sends",
+      {
+        title: "List scheduled sends",
+        description:
+          "List emails waiting to be sent later (set with send_draft sendAt): id, recipient, subject and send time.",
+        inputSchema: mcpAccountSelectorShape,
+        annotations: { ...readOnlyAnnotations, title: "List scheduled sends" },
+      },
+      runTool("list_scheduled_sends", "mcp:send", async (args) =>
+        listScheduledSendsForMcp({ userId, ...accountSelector(args) }),
+      ),
+    );
+
+    server.registerTool(
+      "cancel_scheduled_send",
+      {
+        title: "Cancel scheduled send",
+        description:
+          "Cancel a scheduled email by the id from list_scheduled_sends before it is sent. The draft stays in the mailbox.",
+        inputSchema: cancelScheduledSendInputShape,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          title: "Cancel scheduled send",
+        },
+      },
+      runTool("cancel_scheduled_send", "mcp:send", async (args) =>
+        cancelScheduledSendForMcp({
+          userId,
+          scheduledEmailId: String(args.scheduledEmailId),
+          ...accountSelector(args),
         }),
       ),
     );
@@ -959,4 +1008,16 @@ function emailAccountLogFields(data: ToolResultData) {
     return {};
   }
   return { emailAccountId: emailAccount.id };
+}
+
+function optionalStrings<K extends string>(
+  args: Record<string, unknown>,
+  keys: K[],
+) {
+  const out: Partial<Record<K, string>> = {};
+  for (const key of keys) {
+    const value = args[key];
+    if (typeof value === "string") out[key] = value;
+  }
+  return out;
 }
