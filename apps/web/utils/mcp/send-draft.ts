@@ -4,6 +4,7 @@ import { executeDurableEmailSend } from "@/utils/email/durable-email-send";
 import { extractEmailAddress, splitRecipientList } from "@/utils/email";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
+import { scheduleEmail } from "@/utils/scheduled-email/service";
 import { ensureEmailSendingEnabled } from "@/utils/mail";
 import { textToHtmlParagraphs } from "@/utils/string";
 import type { Logger } from "@/utils/logger";
@@ -28,6 +29,13 @@ export const sendDraftInputShape = {
     .optional()
     .describe("Reuse the same value (with queuedAt) when retrying a send."),
   queuedAt: z.number().int().nonnegative().optional(),
+  sendAt: z
+    .string()
+    .datetime({ offset: true })
+    .optional()
+    .describe(
+      "ISO 8601 time with offset (e.g. 2026-12-25T09:00:00-05:00) to send later instead of now. Must be in the future. The email is held and sent at that time; list_scheduled_sends shows it and cancel_scheduled_send stops it.",
+    ),
 };
 
 function addressSet(...values: Array<string | undefined>) {
@@ -49,6 +57,7 @@ export async function sendDraftForMcp({
   confirmRecipients,
   mutationId,
   queuedAt,
+  sendAt,
   emailAccountId,
   emailAddress,
   logger,
@@ -58,11 +67,16 @@ export async function sendDraftForMcp({
   confirmRecipients: string;
   mutationId?: string;
   queuedAt?: number;
+  sendAt?: string;
   emailAccountId?: string;
   emailAddress?: string;
   logger: Logger;
 }) {
   ensureEmailSendingEnabled();
+  // Checked first, so a bad time is refused before anything is read.
+  const sendAtDate = sendAt ? new Date(sendAt) : undefined;
+  if (sendAtDate && !(sendAtDate.getTime() > Date.now()))
+    throw new Error("sendAt must be a time in the future.");
   const emailAccount = await resolveMcpEmailAccount({
     userId,
     emailAccountId,
@@ -89,6 +103,33 @@ export async function sendDraftForMcp({
     ![...expected].every((address) => actual.has(address))
   )
     throw new Error("confirmRecipients does not match the draft's recipients.");
+
+  if (sendAtDate) {
+    const row = await scheduleEmail(emailAccount.id, {
+      clientMutationId: mutationId ?? crypto.randomUUID(),
+      threadId: draft.threadId ?? null,
+      messageIds: [],
+      email: {
+        to: draft.headers.to ?? "",
+        cc: draft.headers.cc || undefined,
+        bcc: draft.headers.bcc || undefined,
+        subject: draft.subject,
+        messageHtml:
+          draft.textHtml || textToHtmlParagraphs(draft.textPlain ?? ""),
+        providerDraftId: draftId,
+      },
+      sendAt: sendAtDate.toISOString(),
+      remindAt: null,
+    });
+    return {
+      emailAccount,
+      draftId,
+      sent: false,
+      scheduled: true,
+      scheduledEmailId: row.id,
+      sendAt: row.sendAt.toISOString(),
+    };
+  }
 
   // The durable path rebuilds the message from the draft's text, which would
   // leave attachments behind. A draft with files is sent as the mailbox holds
