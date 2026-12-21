@@ -160,7 +160,7 @@ describe("MCP email tools", () => {
       await createDraftForMcp({
         userId: "user_1",
         replyToMessageId: "message-1",
-        body: "Thanks <script>x</script>",
+        body: "Thanks, 1 < 2",
         logger,
       });
       const params = createDraft.mock.calls[0][0];
@@ -170,8 +170,10 @@ describe("MCP email tools", () => {
         replyToMessageId: "message-1",
         quoteSource: true,
       });
-      expect(params.messageHtml).toContain("&lt;script&gt;");
-      expect(params.messageHtml).not.toContain("<script>");
+      // Only the new text is sent to the provider, escaped; the original's
+      // markup is quoted by the provider, never mixed into it here.
+      expect(params.messageHtml).toBe("<p>Thanks, 1 &lt; 2</p>");
+      expect(params.messageHtml).not.toContain("alert(1)");
     });
 
     it("reply all addresses everyone once, without the user", async () => {

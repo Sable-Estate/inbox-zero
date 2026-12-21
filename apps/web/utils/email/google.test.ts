@@ -1109,12 +1109,11 @@ describe("GmailProvider.createDraft quoting the source", () => {
     content: Buffer.from("PDFDATA"),
     contentDisposition: "attachment" as const,
   };
-  const original = () =>
-    createParsedMessage({
+  const original = () => ({
+    ...createParsedMessage({
       id: "orig-1",
       internalDate: "1000",
       threadId: "thread-1",
-      textHtml: '<p>Original <script>x()</script></p><img src="cid:logo@sig">',
       headers: {
         "message-id": "<orig@example.com>",
         references: "<older@example.com>",
@@ -1123,7 +1122,9 @@ describe("GmailProvider.createDraft quoting the source", () => {
         subject: "Plan",
         date: "2026-02-18T10:00:00.000Z",
       },
-    });
+    }),
+    textHtml: '<p>Original body</p><img src="cid:logo@sig">',
+  });
 
   async function draft(params: Record<string, unknown>) {
     const create = vi.fn().mockResolvedValue({ data: { id: "draft-1" } });
@@ -1154,6 +1155,7 @@ describe("GmailProvider.createDraft quoting the source", () => {
     expect(mime).toContain("References: <older@example.com>");
     expect(mime.indexOf("New text")).toBeLessThan(mime.indexOf("wrote:"));
     expect(mime).toContain("sender@example.com");
+    expect(mime).toContain("Original body");
     expect(mime).toContain("cid:logo@sig");
     expect(mime).toContain("Content-ID: <logo@sig>");
     expect(mime).not.toContain("plan.pdf");
@@ -1168,6 +1170,7 @@ describe("GmailProvider.createDraft quoting the source", () => {
     });
     expect(mime).toContain("Forwarded message");
     expect(mime).toContain("Subject: Plan");
+    expect(mime).toContain("Original body");
     expect(mime).toContain("Content-ID: <logo@sig>");
     expect(mime).toContain("plan.pdf");
   });

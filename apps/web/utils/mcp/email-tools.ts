@@ -196,7 +196,9 @@ export async function createDraftForMcp({
   logger: Logger;
 }) {
   if (replyToMessageId && forwardMessageId)
-    throw new Error("Use either replyToMessageId or forwardMessageId, not both.");
+    throw new Error(
+      "Use either replyToMessageId or forwardMessageId, not both.",
+    );
   if (replyAll && !replyToMessageId)
     throw new Error("replyAll needs replyToMessageId.");
   const sourceId = replyToMessageId ?? forwardMessageId;
