@@ -232,7 +232,7 @@ export async function handleMcpServerRequest(
       {
         title: "Create draft",
         description:
-          "Create a mailbox draft with a recipient, subject, and body. Saves the draft for review without sending email.",
+          "Create a mailbox draft with a recipient, subject, and body. Also makes a reply (replyToMessageId), a reply all (replyAll), or a forward with the quoted original (forwardMessageId). Saves the draft for review without sending email.",
         inputSchema: createDraftInputShape,
         annotations: { ...mailboxWriteAnnotations, title: "Create draft" },
       },
@@ -556,7 +556,7 @@ export async function handleMcpServerRequest(
       {
         title: "Send draft",
         description:
-          "Send an existing mailbox draft (from create_draft). Requires the send permission and confirmRecipients listing every recipient of the draft. This sends real email.",
+          "Send an existing mailbox draft (from create_draft), now or later with sendAt (delayed send). Requires the send permission and confirmRecipients listing every recipient of the draft. This sends real email.",
         inputSchema: sendDraftInputShape,
         annotations: {
           readOnlyHint: false,

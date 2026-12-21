@@ -1201,6 +1201,34 @@ describe("GmailProvider.createDraft quoting the source", () => {
     expect(mime).toContain("plan.pdf");
   });
 
+  it("a forward still creates the draft, unquoted, when the original cannot be read", async () => {
+    const create = vi.fn().mockResolvedValue({ data: { id: "draft-1" } });
+    const provider = new GmailProvider({
+      context: { _options: {} },
+      users: { drafts: { create } },
+    } as any);
+    vi.spyOn(provider, "getMessage").mockRejectedValue(new Error("gone"));
+    gmailMailMock.getForwardedMessage.mockResolvedValue({
+      threadId: "thread-1",
+      attachments: [file],
+    });
+
+    await expect(
+      provider.createDraft({
+        to: "someone@example.com",
+        subject: "Fwd: Plan",
+        messageHtml: "<p>New text</p>",
+        forwardedMessageId: "orig-1",
+        quoteSource: true,
+      } as any),
+    ).resolves.toEqual({ id: "draft-1" });
+
+    const mime = await readStream(create.mock.calls[0][0].media.body);
+    expect(mime).toContain("New text");
+    expect(mime).toContain("plan.pdf");
+    expect(mime).not.toContain("Forwarded message");
+  });
+
   it("leaves the html alone without quoteSource", async () => {
     const mime = await draft({ replyToMessageId: "orig-1" });
     expect(mime).not.toContain("wrote:");
