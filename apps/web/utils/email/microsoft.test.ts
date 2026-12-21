@@ -2704,6 +2704,40 @@ describe("OutlookProvider.createDraft", () => {
     expect(content).toContain("cid:logo");
   });
 
+  it("drafts a forward from the forwarded message with the new text above the original", async () => {
+    const post = vi.fn().mockResolvedValue({
+      id: "forward-draft",
+      body: {
+        content:
+          "<div>From: Sender<br>Subject: Plan</div><p>Original body</p><img src='cid:logo'>",
+      },
+    });
+    const patch = vi.fn().mockResolvedValue({});
+    const api = vi.fn(() => ({ post, patch }));
+    const provider = new OutlookProvider(
+      { getClient: () => ({ api }) } as never,
+      createTestLogger(),
+    );
+
+    await provider.createDraft({
+      to: "recipient@example.com",
+      subject: "Fwd: Plan",
+      messageHtml: "<p>New</p>",
+      forwardedMessageId: "orig-1",
+      quoteSource: true,
+    });
+
+    expect(api).toHaveBeenCalledWith("/me/messages/orig-1/createForward");
+    const content = patch.mock.calls[0]?.[0].body.content as string;
+    expect(content.startsWith("<p>New</p>")).toBe(true);
+    expect(content.indexOf("<p>New</p>")).toBeLessThan(
+      content.indexOf("From: Sender"),
+    );
+    expect(content).toContain("Subject: Plan");
+    expect(content).toContain("Original body");
+    expect(content).toContain("cid:logo");
+  });
+
   it("leaves the recipients createReply set when the draft has none yet", async () => {
     const post = vi.fn().mockResolvedValue({ id: "reply-draft" });
     const patch = vi.fn().mockResolvedValue({});
