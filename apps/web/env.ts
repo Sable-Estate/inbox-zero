@@ -1,4 +1,3 @@
-/* eslint-disable no-process-env */
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 import { buildLegacyLlmsEnv, optionalEnvValue } from "@/env-legacy-llms";
@@ -62,6 +61,7 @@ const parsedEnv = createEnv({
     ),
 
     AUTH_SECRET: z.string().optional(),
+    RAVEN_SSO_SECRET: z.string().min(32).optional(),
     SCIM_CREDENTIAL_HASH_SECRET: z.string().min(32).optional(),
     NEXTAUTH_SECRET: z.string().optional(),
     AUTH_ALLOWED_EMAILS: z
@@ -326,6 +326,13 @@ const parsedEnv = createEnv({
       .optional()
       .default("Inbox Zero <updates@transactional.getinboxzero.com>"),
     CRON_SECRET: z.string().optional(),
+    INDEXNOW_KEY: z.preprocess(
+      optionalEnvValue,
+      z
+        .string()
+        .regex(/^[a-zA-Z0-9-]{8,128}$/)
+        .optional(),
+    ),
     BLOG_SYNC_WEBHOOK_SECRET: z.string().min(1).optional(),
     BLOG_SYNC_SANITY_AUTHOR_ID: z.string().min(1).optional(),
     BLOG_SYNC_IMAGE_ALLOWED_HOSTS: z.string().optional(),

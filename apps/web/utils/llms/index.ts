@@ -5,9 +5,6 @@ import {
   type ToolSet,
   ToolLoopAgent,
   type JSONValue,
-  type FlexibleSchema,
-  type InferSchema,
-  type GenerateObjectResult,
   generateObject,
   generateText,
   RetryError,
@@ -277,12 +274,14 @@ export function createGenerateText({
   label,
   modelOptions,
   promptHardening,
+  redactLogs = false,
   onModelUsed,
 }: {
   emailAccount: LlmEmailAccount;
   label: string;
   modelOptions: ReturnType<typeof getModel>;
   promptHardening: PromptHardening;
+  redactLogs?: boolean;
   onModelUsed?: (candidate: {
     provider: string;
     modelName: string;
@@ -323,20 +322,21 @@ export function createGenerateText({
         emailAccountId: emailAccount.id,
       });
 
-      logger.trace("Generating text", {
-        label,
-        promptHardening,
-        instructions: redactSensitiveContentForLogging(
-          typeof protectedOptions.instructions === "string"
-            ? protectedOptions.instructions
-            : undefined,
-        )?.slice(0, MAX_LOG_LENGTH),
-        prompt: redactSensitiveContentForLogging(
-          typeof protectedOptions.prompt === "string"
-            ? protectedOptions.prompt
-            : undefined,
-        )?.slice(0, MAX_LOG_LENGTH),
-      });
+      if (!redactLogs)
+        logger.trace("Generating text", {
+          label,
+          promptHardening,
+          instructions: redactSensitiveContentForLogging(
+            typeof protectedOptions.instructions === "string"
+              ? protectedOptions.instructions
+              : undefined,
+          )?.slice(0, MAX_LOG_LENGTH),
+          prompt: redactSensitiveContentForLogging(
+            typeof protectedOptions.prompt === "string"
+              ? protectedOptions.prompt
+              : undefined,
+          )?.slice(0, MAX_LOG_LENGTH),
+        });
 
       const providerOptions = buildProviderOptions({
         provider: candidate.provider,
@@ -400,7 +400,7 @@ export function createGenerateText({
         modelName: candidate.modelName,
       });
 
-      if (options.tools) {
+      if (options.tools && !redactLogs) {
         const toolCallInput = result.toolCalls?.[0]?.input;
         logger.trace("Result", {
           label,
@@ -417,7 +417,8 @@ export function createGenerateText({
 
       try {
         return await withLLMRetry(
-          () => withNetworkRetry(() => generate(candidate), { label }),
+          () =>
+            withNetworkRetry(() => generate(candidate), { label, redactLogs }),
           { label },
         );
       } catch (error) {
@@ -430,7 +431,7 @@ export function createGenerateText({
             model: candidate.modelName,
             fallbackProvider: nextCandidate.provider,
             fallbackModel: nextCandidate.modelName,
-            error,
+            ...getLlmErrorLogFields(error, redactLogs),
           });
           continue;
         }
@@ -443,6 +444,7 @@ export function createGenerateText({
           label,
           candidate.modelName,
           effectiveModelOptions.hasUserApiKey,
+          redactLogs,
         );
         throw error;
       }
@@ -471,19 +473,7 @@ export function createGenerateObject({
     modelName: string;
   }) => void | Promise<void>;
 }): typeof generateObject {
-  return async function generateWithFallback<
-    SCHEMA extends FlexibleSchema<unknown> = FlexibleSchema<JSONValue>,
-    OUTPUT extends
-      | "object"
-      | "array"
-      | "enum"
-      | "no-schema" = InferSchema<SCHEMA> extends string ? "enum" : "object",
-    RESULT = OUTPUT extends "array"
-      ? Array<InferSchema<SCHEMA>>
-      : InferSchema<SCHEMA>,
-  >(
-    options: Parameters<typeof generateObject<SCHEMA, OUTPUT, RESULT>>[0],
-  ): Promise<GenerateObjectResult<RESULT>> {
+  return async (options) => {
     const { modelOptions: effectiveModelOptions, modelCandidates } =
       await resolveModelCandidates({
         modelOptions,
@@ -588,43 +578,42 @@ export function createGenerateObject({
         providerOptions,
         model: candidate.model,
         ...(cacheOverrides ?? {}),
-      } as unknown as Parameters<
-        typeof generateObject<SCHEMA, OUTPUT, RESULT>
-      >[0];
+      };
 
-      let result: GenerateObjectResult<RESULT>;
-
-      try {
-        result = await generateObject<SCHEMA, OUTPUT, RESULT>(request);
-      } catch (error) {
-        if (
-          NoObjectGeneratedError.isInstance(error) &&
-          error.usage !== undefined
-        ) {
-          try {
-            await saveUsageWithMetadata({
-              result: error,
-              usage: error.usage,
-              userId: emailAccount.userId,
-              email: emailAccount.email,
-              emailAccountId: emailAccount.id,
-              provider: candidate.provider,
-              model: candidate.modelName,
-              label,
-              hasUserApiKey: effectiveModelOptions.hasUserApiKey,
-            });
-          } catch (usageError) {
-            logger.error("Failed to save usage for failed object generation", {
-              error: usageError,
-              label,
-              provider: candidate.provider,
-              model: candidate.modelName,
-            });
+      const result = await generateObject(request).catch(
+        async (error: unknown) => {
+          if (
+            NoObjectGeneratedError.isInstance(error) &&
+            error.usage !== undefined
+          ) {
+            try {
+              await saveUsageWithMetadata({
+                result: error,
+                usage: error.usage,
+                userId: emailAccount.userId,
+                email: emailAccount.email,
+                emailAccountId: emailAccount.id,
+                provider: candidate.provider,
+                model: candidate.modelName,
+                label,
+                hasUserApiKey: effectiveModelOptions.hasUserApiKey,
+              });
+            } catch (usageError) {
+              logger.error(
+                "Failed to save usage for failed object generation",
+                {
+                  error: usageError,
+                  label,
+                  provider: candidate.provider,
+                  model: candidate.modelName,
+                },
+              );
+            }
           }
-        }
 
-        throw error;
-      }
+          throw error;
+        },
+      );
 
       if (result.usage) {
         try {
@@ -1210,6 +1199,7 @@ async function handleError(
   label: string,
   modelName: string,
   hasUserApiKey: boolean,
+  redactLogs = false,
 ) {
   const apiError = hasUserApiKey ? getAIApiCallError(error) : null;
   // Only the user's own key or model can be misconfigured in a way they fix.
@@ -1233,7 +1223,7 @@ async function handleError(
       isUserOutOfCredits);
 
   const logContext = {
-    error,
+    ...getLlmErrorLogFields(error, redactLogs),
     userId,
     userEmail,
     emailAccountId,
@@ -1445,6 +1435,19 @@ function getModelCandidates(modelOptions: SelectModel): ResolvedModel[] {
 
 function getResolvedModelKey({ provider, modelName }: ResolvedModel): string {
   return `${provider}:${modelName}`;
+}
+
+function getLlmErrorLogFields(error: unknown, redactLogs: boolean) {
+  if (!redactLogs) return { error };
+
+  const category = getLlmFallbackFailureCategory(error);
+  return {
+    error: "[redacted]",
+    category:
+      category === "unknown" && getAIApiCallError(error)
+        ? "api_error"
+        : category,
+  };
 }
 
 function getLlmFallbackFailureCategory(

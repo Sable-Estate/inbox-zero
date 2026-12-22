@@ -87,7 +87,10 @@ import {
   createAutoArchiveFilter,
 } from "@/utils/outlook/filter";
 import { queryMessagesWithFilters } from "@/utils/outlook/message";
-import { resolveMicrosoftGraphNextLink } from "@/utils/outlook/page-token";
+import {
+  GraphPagination,
+  resolveMicrosoftGraphNextLink,
+} from "@/utils/outlook/page-token";
 import type {
   EmailProvider,
   EmailThread,
@@ -323,7 +326,10 @@ export class OutlookProvider implements EmailProvider {
 
   async getMessage(
     messageId: string,
-    options?: { includeCalendarContent?: boolean },
+    options?: {
+      includeCalendarContent?: boolean;
+      format?: "full" | "metadata";
+    },
   ): Promise<ParsedMessage> {
     return getMessage(messageId, this.client, this.logger, options);
   }
@@ -370,6 +376,7 @@ export class OutlookProvider implements EmailProvider {
     maxResults?: number;
   }): Promise<ParsedMessage[]> {
     const allMessages: ParsedMessage[] = [];
+    const pagination = new GraphPagination();
     let pageToken: string | undefined;
     const pageSize = 20; // Outlook API limit
 
@@ -389,11 +396,12 @@ export class OutlookProvider implements EmailProvider {
       allMessages.push(...messages);
 
       // If we got fewer messages than requested, we've reached the end
-      if (messages.length < pageSize || !response.nextPageToken) {
+      if (messages.length < pageSize) {
         break;
       }
 
-      pageToken = response.nextPageToken;
+      pageToken = pagination.next(response.nextPageToken);
+      if (!pageToken) break;
     }
 
     return allMessages;
@@ -487,7 +495,9 @@ export class OutlookProvider implements EmailProvider {
           ? [{ id: m.id, threadId: m.conversationId }]
           : [],
       ),
-      nextPageToken: response["@odata.nextLink"],
+      nextPageToken: new GraphPagination(pageToken).next(
+        response["@odata.nextLink"],
+      ),
     };
   }
 
@@ -692,10 +702,7 @@ export class OutlookProvider implements EmailProvider {
     });
   }
 
-  async getDraft(
-    draftId: string,
-    options?: { includeAttachments?: boolean },
-  ): Promise<ParsedMessage | null> {
+  async getDraft(draftId: string, options?: { includeAttachments?: boolean }) {
     return getDraft({
       client: this.client,
       draftId,
@@ -1901,6 +1908,7 @@ export class OutlookProvider implements EmailProvider {
       // search is fuzzy, so lookalike addresses can fill the first page.
       const participant = senderEmail.toLowerCase();
       let sent = false;
+      const pagination = new GraphPagination();
       let pageToken: string | undefined;
       for (let page = 0; page < REPLY_SEARCH_MAX_PAGES && !sent; page++) {
         const response = await queryBatchMessages(
@@ -1916,7 +1924,7 @@ export class OutlookProvider implements EmailProvider {
         sent =
           filterMessagesForParticipant(response.messages, participant).length >
           0;
-        pageToken = response.nextPageToken;
+        pageToken = pagination.next(response.nextPageToken);
         if (!pageToken) break;
       }
       this.logger.info("Checked for sent reply", { senderEmail, sent });
@@ -1943,6 +1951,7 @@ export class OutlookProvider implements EmailProvider {
       // queryBatchMessages returns at most 20 messages a page, so page until
       // the threshold is reached.
       let count = 0;
+      const pagination = new GraphPagination();
       let pageToken: string | undefined;
       do {
         const response = await queryBatchMessages(
@@ -1956,7 +1965,7 @@ export class OutlookProvider implements EmailProvider {
         );
         count += response.messages.length;
         pageToken = response.messages.length
-          ? response.nextPageToken
+          ? pagination.next(response.nextPageToken)
           : undefined;
       } while (pageToken && count < threshold);
       count = Math.min(count, threshold);
@@ -2017,6 +2026,9 @@ export class OutlookProvider implements EmailProvider {
     messageFormat?: "full" | "metadata";
     includeBccRecipients?: boolean;
     skipParticipantMessages?: boolean;
+    filterThreadsBeforeHydration?: (
+      candidates: Array<{ id: string; historyId?: string }>,
+    ) => Promise<Set<string>>;
   }): Promise<{
     threads: EmailThread[];
     nextPageToken?: string;
@@ -2164,11 +2176,15 @@ export class OutlookProvider implements EmailProvider {
 
       const filter = filters.length > 0 ? filters.join(" and ") : undefined;
 
+      const metadataSelectFields = options.includeBccRecipients
+        ? `${MESSAGE_LIST_SELECT_FIELDS},bccRecipients`
+        : MESSAGE_LIST_SELECT_FIELDS;
+
       let request = client
         .api(endpoint)
         .select(
           options.messageFormat === "metadata"
-            ? MESSAGE_LIST_SELECT_FIELDS
+            ? metadataSelectFields
             : MESSAGE_SELECT_FIELDS,
         )
         .top(maxResults);
@@ -2185,12 +2201,13 @@ export class OutlookProvider implements EmailProvider {
     };
 
     const localPageState = parseOutlookThreadPageToken(options.pageToken);
-    let nextPageTokenToFetch =
-      localPageState?.pageToken ?? (options.pageToken || undefined);
+    let nextPageTokenToFetch = localPageState
+      ? localPageState.pageToken
+      : options.pageToken || undefined;
+    const pagination = new GraphPagination(nextPageTokenToFetch);
     let nextPageToken: string | undefined;
     const collectedMessages: Message[] = [];
-    const fetchedPages: Array<{ pageToken?: string; nextPageToken?: string }> =
-      [];
+    const fetchedPages: Array<{ pageToken?: string }> = [];
     const threadFirstPageIndex = new Map<string, number>();
 
     do {
@@ -2228,7 +2245,6 @@ export class OutlookProvider implements EmailProvider {
       const currentPageIndex = fetchedPages.length;
       fetchedPages.push({
         pageToken: nextPageTokenToFetch,
-        nextPageToken: response["@odata.nextLink"],
       });
 
       for (const message of response.value) {
@@ -2241,7 +2257,7 @@ export class OutlookProvider implements EmailProvider {
       }
 
       collectedMessages.push(...response.value);
-      nextPageToken = response["@odata.nextLink"];
+      nextPageToken = pagination.next(response["@odata.nextLink"]);
 
       // Graph search caps results and cannot preserve OData filters. Scan
       // normal query pages instead, bounding sparse local scans per request.
@@ -2277,8 +2293,8 @@ export class OutlookProvider implements EmailProvider {
       logger: this.logger,
     });
 
-    if (localPageState?.skipThreadIds.length) {
-      const skippedThreadIds = new Set(localPageState.skipThreadIds);
+    const skippedThreadIds = new Set(localPageState?.skipThreadIds);
+    if (skippedThreadIds.size) {
       threads = threads.filter((thread) => {
         const firstPageIndex = threadFirstPageIndex.get(thread.id);
         return !(firstPageIndex === 0 && skippedThreadIds.has(thread.id));
@@ -2290,12 +2306,14 @@ export class OutlookProvider implements EmailProvider {
         threadFirstPageIndex.get(threads[maxResults]!.id) ??
         fetchedPages.length - 1;
       const resumePage = fetchedPages[resumePageIndex];
-      const skipThreadIds = threads
-        .slice(0, maxResults)
-        .filter(
-          (thread) => threadFirstPageIndex.get(thread.id) === resumePageIndex,
-        )
-        .map((thread) => thread.id);
+      // Preserve earlier results only while resuming the same Graph page.
+      if (resumePageIndex !== 0) skippedThreadIds.clear();
+      for (const thread of threads.slice(0, maxResults)) {
+        if (threadFirstPageIndex.get(thread.id) === resumePageIndex) {
+          skippedThreadIds.add(thread.id);
+        }
+      }
+      const skipThreadIds = [...skippedThreadIds];
 
       nextPageToken = skipThreadIds.length
         ? encodeOutlookThreadPageToken({
@@ -2379,6 +2397,7 @@ export class OutlookProvider implements EmailProvider {
     const needsLocalScopeFilter = requiredLabelIds.length > 0;
     const collectedMessages: Message[] = [];
     let nextPageTokenToFetch = options.pageToken;
+    const pagination = new GraphPagination(nextPageTokenToFetch);
     let nextPageToken: string | undefined;
 
     do {
@@ -2395,7 +2414,7 @@ export class OutlookProvider implements EmailProvider {
             });
 
       collectedMessages.push(...response.value);
-      nextPageToken = response["@odata.nextLink"];
+      nextPageToken = pagination.next(response["@odata.nextLink"]);
 
       if (!needsLocalScopeFilter || !nextPageToken) break;
 

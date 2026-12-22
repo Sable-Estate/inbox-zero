@@ -24,9 +24,11 @@ import {
   type ValidatedWebhookAccountData,
 } from "@/utils/webhook/validate-webhook-account";
 import {
+  type EmailProviderRateLimitState,
   getEmailProviderRateLimitState,
   withRateLimitRecording,
 } from "@/utils/email/rate-limit";
+import { createEmailProvider } from "@/utils/email/provider";
 import prisma from "@/utils/prisma";
 import { getBulkRemovedLabelIds } from "@/utils/rule/record-label-removal-learning";
 import {
@@ -103,9 +105,7 @@ export async function processHistoryForUser(
   const accountProvider = validatedEmailAccount.account.provider || "google";
 
   try {
-    let activeRateLimit: Awaited<
-      ReturnType<typeof getEmailProviderRateLimitState>
-    > = null;
+    let activeRateLimit: EmailProviderRateLimitState | null = null;
     try {
       activeRateLimit = await getEmailProviderRateLimitState({
         emailAccountId: validatedEmailAccount.id,
@@ -172,11 +172,11 @@ export async function processHistoryForUser(
         });
 
         if (historyResult.status === "expired") {
-          await updateLastSyncedHistoryId({
+          const cursorAdvanced = await updateLastSyncedHistoryId({
             emailAccountId: validatedEmailAccount.id,
             lastSyncedHistoryId: historyId,
           });
-          if (catchUpToken) {
+          if (catchUpToken && cursorAdvanced) {
             await clearGmailHistoryCatchUp({
               emailAccountId: validatedEmailAccount.id,
               token: catchUpToken,
@@ -198,11 +198,20 @@ export async function processHistoryForUser(
             historyItemCount: historyResult.historyItemCount,
           });
 
+          const provider = await createEmailProvider({
+            emailAccountId: validatedEmailAccount.id,
+            provider: accountProvider,
+            logger,
+            gmailClient: gmail,
+            rateLimitState: activeRateLimit,
+          });
+
           const completed = await processHistory(
             {
               history: historyEntries,
               spamLearnedThreadIds: new Set<string>(),
               gmail,
+              provider,
               accessToken: accountAccessToken,
               hasAutomationRules,
               hasAiAccess: userHasAiAccess,
@@ -296,6 +305,8 @@ async function processHistory(
     history.flatMap((h) => h.labelsRemoved || []),
   );
 
+  let lastWrittenHistoryId: string | null | undefined;
+
   for (const h of history) {
     const historyMessages = [
       ...(h.messagesAdded || []),
@@ -377,14 +388,17 @@ async function processHistory(
       emailAccountId,
       lastSyncedHistoryId: h.id,
     });
+    lastWrittenHistoryId = h.id;
   }
 
   const lastSyncedHistoryId = history[history.length - 1].id;
 
-  await updateLastSyncedHistoryId({
-    emailAccountId,
-    lastSyncedHistoryId,
-  });
+  if (lastSyncedHistoryId && lastSyncedHistoryId !== lastWrittenHistoryId) {
+    await updateLastSyncedHistoryId({
+      emailAccountId,
+      lastSyncedHistoryId,
+    });
+  }
 
   return true;
 }
@@ -400,13 +414,13 @@ async function updateLastSyncedHistoryId({
 }: {
   emailAccountId: string;
   lastSyncedHistoryId?: string | null;
-}) {
-  if (!lastSyncedHistoryId) return;
+}): Promise<boolean> {
+  if (!lastSyncedHistoryId) return false;
 
   // Use conditional update: only set if new value > current value (or current is null)
   // This prevents race conditions where slower webhook processors with older
   // history IDs could overwrite progress from faster processors with newer IDs
-  await prisma.$executeRaw`
+  const updatedRows = await prisma.$executeRaw`
     UPDATE "EmailAccount"
     SET "lastSyncedHistoryId" = ${lastSyncedHistoryId}, "updatedAt" = NOW()
     WHERE id = ${emailAccountId}
@@ -415,6 +429,7 @@ async function updateLastSyncedHistoryId({
       OR CAST("lastSyncedHistoryId" AS NUMERIC) < CAST(${lastSyncedHistoryId} AS NUMERIC)
     )
   `;
+  return updatedRows > 0;
 }
 
 const isInboxOrSentMessage = (message: {

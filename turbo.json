@@ -1,6 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "globalDependencies": ["**/.env.*local"],
+  "globalEnv": ["pnpm_config_enable_global_virtual_store"],
   "tasks": {
     "build": {
       "env": [
@@ -16,6 +17,7 @@
         "PREVIEW_DATABASE_URL_UNPOOLED",
         "NEXTAUTH_SECRET",
         "AUTH_SECRET",
+        "RAVEN_SSO_SECRET",
         "SCIM_CREDENTIAL_HASH_SECRET",
         "AUTH_ALLOWED_EMAILS",
         "AUTH_ALLOWED_EMAIL_DOMAINS",
@@ -157,6 +159,7 @@
         "DIGEST_MAX_SUMMARIES_PER_24H",
         "REASONING_RETENTION_DAYS",
         "DRAFT_SENT_TEXT_RETENTION_DAYS",
+        "INDEXNOW_KEY",
 
         "LEMON_SQUEEZY_SIGNING_SECRET",
         "LEMON_SQUEEZY_API_KEY",

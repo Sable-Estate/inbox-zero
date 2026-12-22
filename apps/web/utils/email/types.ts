@@ -294,7 +294,7 @@ export interface EmailProvider {
   getDraft(
     draftId: string,
     options?: { includeAttachments?: boolean },
-  ): Promise<ParsedMessage | null>;
+  ): Promise<(ParsedMessage & { draftVersion?: string }) | null>;
   getDraftAttachments(draftId: string): Promise<DraftAttachmentsResult | null>;
   getDraftReferenceForMessage(
     messageId: string,
@@ -306,9 +306,13 @@ export interface EmailProvider {
   getForwardingAddresses(): Promise<string[]>;
   getInboxMessages(maxResults?: number): Promise<ParsedMessage[]>;
   getInboxStats(): Promise<{ total: number; unread: number }>;
-  getLabelById(labelId: string): Promise<EmailLabel | null>;
+  getLabelById(
+    labelId: string,
+    options?: { throwOnError?: boolean },
+  ): Promise<EmailLabel | null>;
   getLabelByName(name: string): Promise<EmailLabel | null>;
   getLabels(options?: { includeHidden?: boolean }): Promise<EmailLabel[]>;
+  getLabelsByIds?(labelIds: string[]): Promise<Map<string, EmailLabel>>;
   getLatestMessageFromThreadSnapshot(
     thread: Pick<EmailThread, "id" | "messages">,
   ): Promise<ParsedMessage | null>;
@@ -318,11 +322,15 @@ export interface EmailProvider {
     cursor?: string;
     folderId?: string;
     limit: number;
+    includeBodies?: boolean;
     signal?: AbortSignal;
   }): Promise<MailboxSyncPage>;
   getMessage(
     messageId: string,
-    options?: { includeCalendarContent?: boolean },
+    options?: {
+      includeCalendarContent?: boolean;
+      format?: "full" | "metadata";
+    },
   ): Promise<ParsedMessage>;
   getMessageByRfc822MessageId(
     rfc822MessageId: string,
@@ -411,6 +419,12 @@ export interface EmailProvider {
     // Outlook metadata pages otherwise make an extra Graph request per thread
     // to fill participantMessages for mail list rows.
     skipParticipantMessages?: boolean;
+    // Optional pre-hydration filter for providers that list thread stubs before
+    // fetching each thread (e.g. Gmail `threads.list` -> `threads.get`).
+    // Returns the subset of thread IDs that still need hydration.
+    filterThreadsBeforeHydration?: (
+      candidates: Array<{ id: string; historyId?: string }>,
+    ) => Promise<Set<string>>;
   }): Promise<{
     threads: EmailThread[];
     nextPageToken?: string;

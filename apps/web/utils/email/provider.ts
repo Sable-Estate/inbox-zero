@@ -1,11 +1,16 @@
+import type { gmail_v1 } from "@googleapis/gmail";
 import {
+  type EmailAccountTokens,
   getGmailClientForEmail,
   getOutlookClientForEmail,
 } from "@/utils/email-account-client";
 import { GmailProvider } from "@/utils/email/google";
 import { OutlookProvider } from "@/utils/email/microsoft";
 import type { EmailProvider } from "@/utils/email/types";
-import { assertProviderNotRateLimited } from "@/utils/email/rate-limit";
+import {
+  assertProviderNotRateLimited,
+  type EmailProviderRateLimitState,
+} from "@/utils/email/rate-limit";
 import { toRateLimitProvider } from "@/utils/email/rate-limit-mode-error";
 import { recordEmailAccountProviderIssue } from "@/utils/email/provider-health";
 import prisma from "@/utils/prisma";
@@ -16,10 +21,16 @@ export async function createEmailProvider({
   emailAccountId,
   provider,
   logger,
+  tokens,
+  gmailClient,
+  rateLimitState,
 }: {
   emailAccountId: string;
   provider: string;
   logger: Logger;
+  tokens?: EmailAccountTokens;
+  gmailClient?: gmail_v1.Gmail;
+  rateLimitState?: EmailProviderRateLimitState | null;
 }): Promise<EmailProvider> {
   const rateLimitProvider = toRateLimitProvider(provider);
   if (!rateLimitProvider) throw new Error(`Unsupported provider: ${provider}`);
@@ -30,20 +41,31 @@ export async function createEmailProvider({
       provider: rateLimitProvider,
       logger,
       source: "create-email-provider",
+      prefetchedState: rateLimitState,
     });
 
     // Quoted reply and forward headers show the date in the account's zone.
     const timeZone = await getAccountTimeZone(emailAccountId);
 
     if (rateLimitProvider === "google") {
-      const client = await getGmailClientForEmail({ emailAccountId, logger });
+      const client =
+        gmailClient ??
+        (await getGmailClientForEmail({
+          emailAccountId,
+          logger,
+          tokens,
+        }));
       return withProviderFailureLogging(
         new GmailProvider(client, logger, emailAccountId, timeZone),
         { emailAccountId, provider: rateLimitProvider, logger },
       );
     }
 
-    const client = await getOutlookClientForEmail({ emailAccountId, logger });
+    const client = await getOutlookClientForEmail({
+      emailAccountId,
+      logger,
+      tokens,
+    });
     return withProviderFailureLogging(
       new OutlookProvider(client, logger, timeZone),
       {

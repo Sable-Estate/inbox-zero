@@ -1388,8 +1388,8 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
     undefined,
     ["INBOX"],
   ])("bounds domain scans with local label filters %s", async (labelIds) => {
-    const next =
-      "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=domain";
+    const next = (i: number) =>
+      `https://graph.microsoft.com/v1.0/me/messages?$skiptoken=domain${i}`;
     const miss = createMessage({
       id: "miss",
       parentFolderId: "inbox-folder-id",
@@ -1397,14 +1397,18 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
     miss.from = { emailAddress: { address: "user@other.com" } };
     const client = createMockOutlookClient([], {
       responsesByApiPath: {
-        "/me/messages": { value: [miss], "@odata.nextLink": next },
-        [next]: { value: [miss], "@odata.nextLink": next },
+        ...Object.fromEntries(
+          Array.from({ length: 5 }, (_, i) => [
+            i ? next(i) : "/me/messages",
+            { value: [miss], "@odata.nextLink": next(i + 1) },
+          ]),
+        ),
       },
     });
     const result = await new OutlookProvider(client).getThreadsWithQuery({
       query: { type: "inbox", fromEmail: "@example.com", labelIds },
     });
-    expect(result).toEqual({ threads: [], nextPageToken: next });
+    expect(result).toEqual({ threads: [], nextPageToken: next(5) });
     expect(client.getRequestLog()).toHaveLength(5);
   });
 
@@ -1774,7 +1778,10 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
     ]);
   });
 
-  it("returns a resumable token when a buffered page has more matches than fit in maxResults", async () => {
+  it.each([
+    false,
+    true,
+  ])("drains a buffered Graph page without replaying threads (temporarily missing first thread: %s)", async (temporarilyMissing) => {
     getFolderIdsMock.mockResolvedValue({
       inbox: "folder-inbox",
       archive: "folder-archive",
@@ -1787,6 +1794,7 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
       new Map([["To Reply", "label-to-reply"]]),
     );
 
+    let visibleThreads = ["a", "b", "c"];
     const client = createMockOutlookClient([], {
       responsesByApiPath: {
         "/me/messages": {
@@ -1800,24 +1808,19 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
           "@odata.nextLink":
             "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-2",
         },
-        "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-2": {
-          value: [
-            createMessage({
-              id: "message-second-page-a",
-              conversationId: "thread-second-page-a",
-              categories: ["To Reply"],
-              parentFolderId: "folder-inbox",
-            }),
-            createMessage({
-              id: "message-second-page-b",
-              conversationId: "thread-second-page-b",
-              categories: ["To Reply"],
-              parentFolderId: "folder-inbox",
-            }),
-          ],
-          "@odata.nextLink":
-            "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-3",
-        },
+        "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-2":
+          () => ({
+            value: visibleThreads.map((id) =>
+              createMessage({
+                id: `message-second-page-${id}`,
+                conversationId: `thread-second-page-${id}`,
+                categories: ["To Reply"],
+                parentFolderId: "folder-inbox",
+              }),
+            ),
+            "@odata.nextLink":
+              "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-3",
+          }),
         "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-3": {
           value: [],
         },
@@ -1835,6 +1838,7 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
     ]);
     expect(firstPage.nextPageToken).toContain("outlook-threads:");
 
+    if (temporarilyMissing) visibleThreads = ["b", "c"];
     const secondPage = await provider.getThreadsWithQuery({
       query: { labelIds: ["label-to-reply"] },
       maxResults: 1,
@@ -1844,7 +1848,17 @@ describe("OutlookProvider.getThreadsWithQuery", () => {
     expect(secondPage.threads.map((thread) => thread.id)).toEqual([
       "thread-second-page-b",
     ]);
-    expect(secondPage.nextPageToken).toBe(
+    expect(secondPage.nextPageToken).toContain("outlook-threads:");
+    visibleThreads = ["a", "b", "c"];
+    const thirdPage = await provider.getThreadsWithQuery({
+      query: { labelIds: ["label-to-reply"] },
+      maxResults: 1,
+      pageToken: secondPage.nextPageToken,
+    });
+    expect(thirdPage.threads.map((thread) => thread.id)).toEqual([
+      "thread-second-page-c",
+    ]);
+    expect(thirdPage.nextPageToken).toBe(
       "https://graph.microsoft.com/v1.0/me/messages?$skiptoken=page-3",
     );
   });
