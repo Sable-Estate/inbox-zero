@@ -802,7 +802,7 @@ function ReplyPanel({
   quote?: string;
   onQuoteInserted?: () => void;
 }) {
-  const { emailAccountId, userEmail } = useAccount();
+  const { emailAccount, emailAccountId, userEmail } = useAccount();
   const { popOutReply } = useComposeModal();
   const [handingOffSend, setHandingOffSend] = useState(false);
   const handoffStarted = useRef(false);
@@ -859,10 +859,15 @@ function ReplyPanel({
         threadOn: replyAnchor,
         replyAll,
         userEmail,
+        timeZone: emailAccount?.timezone,
       });
     }
     return forwardSource
-      ? prepareForwardingEmail(forwardSource, Boolean(replyAnchor))
+      ? prepareForwardingEmail(
+          forwardSource,
+          Boolean(replyAnchor),
+          emailAccount?.timezone,
+        )
       : undefined;
   }, [
     composeMode,
@@ -872,6 +877,7 @@ function ReplyPanel({
     replyAnchor,
     replyAll,
     userEmail,
+    emailAccount?.timezone,
   ]);
 
   const client = useOptionalMailClient();
@@ -1016,15 +1022,20 @@ const prepareReplyingToEmail = ({
   threadOn = message,
   replyAll,
   userEmail,
+  timeZone,
 }: {
   message: ParsedMessage;
   threadOn?: ParsedMessage;
   replyAll: boolean;
   userEmail: string;
+  timeZone?: string | null;
 }): ReplyingToEmail => {
   const sentFromUser = message.labelIds?.includes("SENT");
 
-  const { html } = createReplyContent({ message });
+  const { html } = createReplyContent({
+    message,
+    timeZone: timeZone ?? undefined,
+  });
   const replyTo = message.headers["reply-to"] || message.headers.from;
   const replyAllCc =
     replyAll && !sentFromUser
@@ -1055,6 +1066,7 @@ const prepareReplyingToEmail = ({
 const prepareForwardingEmail = (
   message: ParsedMessage,
   unsent = false,
+  timeZone?: string | null,
 ): ReplyingToEmail => ({
   to: "",
   fromHint: getFromHint(message),
@@ -1071,7 +1083,11 @@ const prepareForwardingEmail = (
   })),
   cc: "",
   references: "",
-  draftHtml: forwardEmailHtml({ content: "", message }),
+  draftHtml: forwardEmailHtml({
+    content: "",
+    message,
+    timeZone: timeZone ?? undefined,
+  }),
   quotedContentHtml: "",
 });
 

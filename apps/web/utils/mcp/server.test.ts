@@ -179,6 +179,25 @@ describe("mcp-server", () => {
     expect(registered()).toContain("send_mail");
   });
 
+  it("tells clients that create_draft can reply, reply all and forward and send_draft can delay", async () => {
+    await handleMcpServerRequest(
+      new Request("http://localhost/mcp", { method: "POST" }),
+      {
+        userId: "user_1",
+        scopes: ["mcp:read", "mcp:write", "mcp:send"],
+      } as never,
+    );
+    const description = (name: string) =>
+      registerTool.mock.calls.find(([n]) => n === name)?.[1].description;
+
+    expect(description("create_draft")).toContain("replyToMessageId");
+    expect(description("create_draft")).toContain("replyAll");
+    expect(description("create_draft")).toContain("forwardMessageId");
+    expect(description("create_draft")).toContain("without sending");
+    expect(description("send_draft")).toContain("sendAt");
+    expect(description("send_draft")).toContain("sends real email");
+  });
+
   describe("deployment flags", () => {
     const allScopes = ["mcp:read", "mcp:write", "mcp:send"];
     const registered = async () => {

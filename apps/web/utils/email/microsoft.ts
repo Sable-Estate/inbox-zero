@@ -165,9 +165,11 @@ export class OutlookProvider implements EmailProvider {
   readonly localMailSyncStrategy = "folder-delta";
   private readonly client: OutlookClient;
   private readonly logger: Logger;
+  private readonly timeZone?: string;
 
-  constructor(client: OutlookClient, logger?: Logger) {
+  constructor(client: OutlookClient, logger?: Logger, timeZone?: string) {
     this.client = client;
+    this.timeZone = timeZone ?? undefined;
     this.logger = (logger || createScopedLogger("outlook-provider")).with({
       provider: "microsoft",
     });
@@ -738,6 +740,7 @@ export class OutlookProvider implements EmailProvider {
     messageHtml: string;
     replyToMessageId?: string;
     forwardedMessageId?: string;
+    quoteSource?: boolean;
   }): Promise<{ id: string }> {
     this.logger.info("Creating draft", {
       replyToMessageId: params.replyToMessageId,
@@ -770,6 +773,15 @@ export class OutlookProvider implements EmailProvider {
         this.logger,
       );
 
+      // Outlook's own quote (header block, original body, inline images
+      // already attached to the draft) goes below the new text.
+      const sourceHtml: string | undefined = params.quoteSource
+        ? draft.body?.content
+        : undefined;
+      const messageHtml = sourceHtml
+        ? `${params.messageHtml}<br>${sourceHtml}`
+        : params.messageHtml;
+
       // Update the draft with our content
       await withMicrosoftGraphWriteRetry(
         () =>
@@ -777,7 +789,7 @@ export class OutlookProvider implements EmailProvider {
             .getClient()
             .api(`/me/messages/${draft.id}`)
             .patch({
-              body: { contentType: "html", content: params.messageHtml },
+              body: { contentType: "html", content: messageHtml },
               subject: params.subject,
               ...recipients,
             }),
@@ -940,7 +952,13 @@ export class OutlookProvider implements EmailProvider {
     if (executedRule) {
       // Run draft creation and previous draft deletion in parallel
       const [result] = await Promise.all([
-        draftEmail(this.client, email, args, userEmail, this.logger),
+        draftEmail(
+          this.client,
+          email,
+          { ...args, timeZone: this.timeZone },
+          userEmail,
+          this.logger,
+        ),
         handlePreviousDraftDeletion({
           client: this,
           executedRule,
@@ -956,7 +974,7 @@ export class OutlookProvider implements EmailProvider {
       const result = await draftEmail(
         this.client,
         email,
-        args,
+        { ...args, timeZone: this.timeZone },
         userEmail,
         this.logger,
       );
@@ -984,7 +1002,7 @@ export class OutlookProvider implements EmailProvider {
       email,
       content,
       this.logger,
-      options,
+      { ...options, timeZone: this.timeZone },
     );
     return { messageId: requireSentMessageId(result.id) };
   }
@@ -1029,7 +1047,7 @@ export class OutlookProvider implements EmailProvider {
   ): Promise<{ messageId: string }> {
     const result = await forwardEmail(
       this.client,
-      { messageId: email.id, ...args },
+      { messageId: email.id, ...args, timeZone: this.timeZone },
       this.logger,
     );
     return { messageId: requireSentMessageId(result.id) };

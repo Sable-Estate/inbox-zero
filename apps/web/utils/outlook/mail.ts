@@ -83,6 +83,7 @@ export async function replyToEmail(
     cc?: string;
     bcc?: string;
     attachments?: Attachment[];
+    timeZone?: string;
   },
 ) {
   ensureEmailSendingEnabled();
@@ -90,6 +91,7 @@ export async function replyToEmail(
   const { html } = createOutlookReplyContent({
     textContent: reply,
     message,
+    timeZone: options?.timeZone,
   });
 
   // Use createReply to create a properly threaded draft
@@ -158,6 +160,7 @@ export async function forwardEmail(
     bcc?: string;
     content?: string;
     from?: string;
+    timeZone?: string;
   },
   logger: Logger,
 ) {
@@ -227,6 +230,7 @@ export async function forwardEmail(
             content: forwardEmailHtml({
               content: options.content ?? "",
               message,
+              timeZone: options.timeZone,
             }),
           },
         }),
@@ -255,6 +259,7 @@ export async function draftEmail(
     cc?: string;
     bcc?: string;
     attachments?: Attachment[];
+    timeZone?: string;
   },
   userEmails: string | string[],
   logger: Logger,
@@ -262,6 +267,7 @@ export async function draftEmail(
   const { html } = createOutlookReplyContent({
     textContent: args.content,
     message: originalEmail,
+    timeZone: args.timeZone,
   });
 
   const recipients = buildReplyAllRecipients(

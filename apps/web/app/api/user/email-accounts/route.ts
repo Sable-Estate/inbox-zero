@@ -29,6 +29,7 @@ async function getEmailAccounts({ userId }: { userId: string }) {
       accountId: true,
       name: true,
       image: true,
+      timezone: true,
       includeInAllAccounts: true,
       account: {
         select: {
