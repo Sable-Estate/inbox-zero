@@ -1,3 +1,4 @@
+import { mailHealthLogger } from "@/utils/email/mail-health";
 import { describe, expect, it, vi } from "vitest";
 import {
   compactMailboxSyncMessage,
@@ -6,6 +7,7 @@ import {
   InvalidMailboxSyncCursorError,
 } from "@/utils/email/mailbox-sync";
 import { ProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
+import { bootstrapRequestSchema } from "@inboxzero/mail-core/protocol/mail-http";
 import { syncPageSchema } from "@inboxzero/mail-core/sync";
 import { createEmailProviderMailboxSource } from "./source";
 import type { EmailProvider } from "@/utils/email/types";
@@ -288,15 +290,48 @@ describe("createEmailProviderMailboxSource", () => {
     });
   });
 
-  it("does not replace a failed delta cursor with a mailbox list page token", async () => {
+  it("does not count a malformed enumeration token as an outage", async () => {
+    using warn = vi.spyOn(mailHealthLogger, "warn");
+    const source = createEmailProviderMailboxSource({
+      accountId: "acc-1",
+      provider: { name: "google" } as unknown as EmailProvider,
+    });
+    const result = await source.enumerate({
+      session: { accountId: "acc-1", generation: "g1" },
+      requestId: "r1",
+      signal: new AbortController().signal,
+      bootstrapId: "mailbox",
+      page: "invalid json",
+      pageSize: 25,
+    });
+    expect(result.status).toBe("paused");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["provider down", ["Mail sync provider unavailable"]],
+    [
+      "Outlook pagination returned an invalid or repeated page",
+      [
+        "Mail sync provider unavailable",
+        {
+          errorMessage:
+            "Outlook pagination returned an invalid or repeated page",
+        },
+      ],
+    ],
+  ] as const)("preserves a failed delta cursor and logs only safe diagnostics for %s", async (message, diagnostic) => {
     const getMessagesWithPagination = vi.fn();
+    using warn = vi.spyOn(mailHealthLogger, "warn");
     const source = createEmailProviderMailboxSource({
       accountId: "acc-1",
       provider: {
         name: "google",
         localMailSyncStrategy: "history",
         async getMailboxSyncPage() {
-          throw new Error("provider down");
+          throw Object.assign(new Error(message), {
+            statusCode: message === "provider down" ? 503 : undefined,
+          });
         },
         getMessagesWithPagination,
       } as unknown as EmailProvider,
@@ -317,6 +352,7 @@ describe("createEmailProviderMailboxSource", () => {
       retryAfterMs: 1000,
       reason: "unavailable",
     });
+    expect(warn.mock.calls).toEqual([diagnostic]);
     expect(getMessagesWithPagination).not.toHaveBeenCalled();
   });
 
@@ -776,6 +812,63 @@ describe("createEmailProviderMailboxSource", () => {
     });
   });
 
+  it.each([
+    undefined,
+    "old-all-mail-cursor",
+  ])("keeps Gmail priority pages scoped to the inbox (previous cursor %s)", async (pageToken) => {
+    const getMessagesWithPagination = vi
+      .fn()
+      .mockResolvedValueOnce({ messages: [], nextPageToken: "inbox-next" })
+      .mockResolvedValueOnce({ messages: [] });
+    const source = createEmailProviderMailboxSource({
+      accountId: "acc-1",
+      provider: {
+        name: "google",
+        getMessagesWithPagination,
+        getMailboxSyncPage: vi.fn().mockResolvedValue({ cursor: null }),
+      } as unknown as EmailProvider,
+    });
+    // Native clients request this priority scan alongside the primary scope.
+    const input = bootstrapRequestSchema.parse({
+      protocolVersion: 1,
+      session: { accountId: "acc-1", generation: "g1" },
+      requestId: "r1",
+      scope: { id: "scan:inbox", kind: "folder", folderId: "INBOX" },
+      afterMs: null,
+    });
+    const signal = new AbortController().signal;
+    const bootstrap = await source.beginBootstrap({ ...input, signal });
+    if (bootstrap.status !== "ok") throw new Error("Expected inbox bootstrap");
+    const { bootstrapId, enumerationToken } = bootstrap.value;
+    const request = {
+      session: input.session,
+      requestId: "r2",
+      signal,
+      bootstrapId,
+      pageSize: 50,
+    };
+    const first = await source.enumerate({
+      ...request,
+      // Only the legacy case adds a cursor issued before inbox scoping.
+      page: pageToken
+        ? JSON.stringify({ ...JSON.parse(enumerationToken), pageToken })
+        : enumerationToken,
+    });
+    if (first.status !== "ok" || !first.value.nextPage)
+      throw new Error("Expected a second inbox page");
+    // Older servers only read pageToken and must restart on rollback.
+    expect(JSON.parse(first.value.nextPage)).not.toHaveProperty("pageToken");
+    await source.enumerate({ ...request, page: first.value.nextPage });
+    expect(getMessagesWithPagination).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ inboxOnly: true, pageToken: undefined }),
+    );
+    expect(getMessagesWithPagination).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ inboxOnly: true, pageToken: "inbox-next" }),
+    );
+  });
+
   it("advertises and uses the Outlook list page size for Microsoft enumeration", async () => {
     const getMessagesWithPagination = vi.fn().mockResolvedValue({
       messages: [],
@@ -1043,7 +1136,7 @@ describe("createEmailProviderMailboxSource", () => {
         key: { accountId: "acc-1", messageId: "draft-1" },
         version: "9",
         html: "<p>First saved reply</p>",
-        text: "First saved reply",
+        text: null,
         attachments: [
           {
             attachmentId: "att-1",
@@ -1633,5 +1726,106 @@ describe("structured mailbox search", () => {
       status: "ok",
       value: { matches: [{ messageId: "custom" }] },
     });
+  });
+
+  it("marks omitted Outlook batch keys as not_found without re-fetching individually", async () => {
+    const getMessage = vi.fn();
+    const getMessagesBatch = vi.fn().mockResolvedValue([
+      {
+        id: "m-1",
+        threadId: "t-1",
+        headers: {
+          from: "a@example.com",
+          to: "b@example.com",
+          subject: "Hello",
+          date: "Mon, 1 Jan 2024 00:00:00 +0000",
+        },
+        textPlain: "hi",
+        textHtml: "<p>hi</p>",
+        snippet: "hi",
+        labelIds: ["INBOX"],
+      },
+    ]);
+    const source = createEmailProviderMailboxSource({
+      accountId: "acc-1",
+      provider: {
+        name: "microsoft",
+        getMessage,
+        getMessagesBatch,
+      } as unknown as EmailProvider,
+    });
+
+    const result = await source.hydrate({
+      session: { accountId: "acc-1", generation: "g1" },
+      requestId: "r-1",
+      signal: new AbortController().signal,
+      purpose: "body",
+      keys: [
+        { accountId: "acc-1", messageId: "m-1" },
+        { accountId: "acc-1", messageId: "m-missing" },
+      ],
+    });
+
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.value.unresolved).toEqual([
+        {
+          key: { accountId: "acc-1", messageId: "m-missing" },
+          reason: "not_found",
+        },
+      ]);
+    }
+    expect(getMessagesBatch).toHaveBeenCalledWith(["m-1", "m-missing"]);
+    expect(getMessage).not.toHaveBeenCalled();
+  });
+
+  it("reuses Gmail delta-sync bodies inline without queueing duplicate hydration", async () => {
+    const getMailboxSyncPage = vi.fn().mockResolvedValue({
+      cursor: "next-cursor",
+      deletedMessageIds: [],
+      hasMore: false,
+      reset: false,
+      upsertedMessages: [
+        {
+          id: "m-1",
+          threadId: "t-1",
+          headers: {
+            from: "a@example.com",
+            to: "b@example.com",
+            subject: "Hello",
+            date: "Mon, 1 Jan 2024 00:00:00 +0000",
+          },
+          textPlain: "hello world",
+          textHtml: "<p>hello world</p>",
+          snippet: "hello world",
+          labelIds: ["INBOX"],
+        },
+      ],
+    });
+    const source = createEmailProviderMailboxSource({
+      accountId: "acc-1",
+      provider: {
+        name: "google",
+        getMailboxSyncPage,
+      } as unknown as EmailProvider,
+    });
+
+    const result = await source.readChanges({
+      session: { accountId: "acc-1", generation: "g1" },
+      requestId: "r-1",
+      position: { streamId: "primary", generation: "g1", checkpoint: "c0" },
+      pageSize: 50,
+      signal: new AbortController().signal,
+    });
+
+    expect(getMailboxSyncPage).toHaveBeenCalledWith(
+      expect.objectContaining({ includeBodies: true }),
+    );
+    expect(result.status).toBe("page");
+    if (result.status === "page") {
+      expect(result.page.requiredHydration).toEqual([]);
+      expect(result.page.bodies).toHaveLength(1);
+      expect(result.page.bodies?.[0]?.html).toBe("<p>hello world</p>");
+    }
   });
 });

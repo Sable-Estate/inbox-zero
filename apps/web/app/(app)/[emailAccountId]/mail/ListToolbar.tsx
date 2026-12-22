@@ -33,7 +33,6 @@ import {
 } from "lucide-react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { MailSearchFiltersForm } from "@/app/(app)/[emailAccountId]/mail/MailSearchFilters";
-import { OutlookSearchFiltersForm } from "@/app/(app)/[emailAccountId]/mail/OutlookSearchFilters";
 import {
   MailSearchHint,
   MailSearchSuggestionList,
@@ -44,9 +43,8 @@ import {
   readRecentSearches,
   rememberRecentSearch,
 } from "@/store/mail-search-history";
-import { parseMailSearchQuery } from "@/app/(app)/[emailAccountId]/mail/mail-search-query";
-import { parseOutlookSearchQuery } from "@/app/(app)/[emailAccountId]/mail/outlook-search-query";
 import type { MailLayoutMode } from "@/app/(app)/[emailAccountId]/mail/types";
+import { SnoozeButton } from "@/app/(app)/[emailAccountId]/mail/SnoozeButton";
 import { Tooltip } from "@/components/Tooltip";
 import { useSidebar } from "@/components/ui/sidebar";
 import { getShortcutHint } from "@/lib/shortcuts/registry";
@@ -99,6 +97,7 @@ export type ListToolbarProps = {
   /** Rendered here only when the split tabs row isn't showing to hold it. */
   selectAll?: ReactNode;
   selectedCount: number;
+  onSnoozeSelected: () => void;
   onArchiveSelected: () => void;
   /** Set when every selected conversation is already archived; replaces Archive. */
   onMoveToInboxSelected?: () => void;
@@ -141,6 +140,7 @@ export const ListToolbar = memo(function ListToolbar({
   isSetupSuggested,
   selectAll,
   selectedCount,
+  onSnoozeSelected,
   onArchiveSelected,
   onMoveToInboxSelected,
   onDeleteSelected,
@@ -162,6 +162,7 @@ export const ListToolbar = memo(function ListToolbar({
     <MailListToolbarSurface
       className={cn(
         "mail-list-toolbar",
+        selectedCount > 0 && "flex-wrap !gap-1",
         isSidebarCollapsed && "sidebar-collapsed",
       )}
     >
@@ -175,13 +176,11 @@ export const ListToolbar = memo(function ListToolbar({
       </button>
       {selectAll}
 
-      {/* Selection swaps the toolbar's controls in place so the list never
-          shifts down to make room for a new row. */}
       {selectedCount > 0 ? (
         <>
           <span
             aria-live="polite"
-            className="min-w-0 flex-1 truncate font-medium text-sm"
+            className="min-w-16 flex-1 truncate font-medium text-sm"
           >
             <Plural value={selectedCount} one="# selected" other="# selected" />
           </span>
@@ -231,6 +230,11 @@ export const ListToolbar = memo(function ListToolbar({
               )}
             </button>
           </Tooltip>
+
+          <SnoozeButton
+            onClick={onSnoozeSelected}
+            compactClassName={cn(toolbarButton, "w-8 justify-center px-0")}
+          />
 
           <Tooltip shortcuts={["star"]}>
             <button
@@ -555,7 +559,8 @@ function MailSearchInput({
         }}
       >
         {filtersOpen ? (
-          <AdvancedSearchForm
+          <MailSearchFiltersForm
+            key={JSON.stringify([searchVariant, filterDraft])}
             filterDraft={filterDraft}
             searchFolders={searchFolders}
             searchLabels={searchLabels}
@@ -568,42 +573,6 @@ function MailSearchInput({
         ) : null}
       </PopoverContent>
     </Popover>
-  );
-}
-
-function AdvancedSearchForm({
-  filterDraft,
-  searchFolders,
-  searchLabels,
-  searchVariant,
-  onSearch,
-}: {
-  filterDraft: string;
-  searchFolders: { name: string }[];
-  searchLabels: { name: string }[];
-  searchVariant: "gmail" | "outlook" | "common";
-  onSearch: (query: string) => void;
-}) {
-  if (searchVariant === "outlook") {
-    return (
-      <OutlookSearchFiltersForm
-        key={filterDraft}
-        initialFields={parseOutlookSearchQuery(filterDraft)}
-        folders={searchFolders}
-        categories={searchLabels}
-        onSearch={onSearch}
-      />
-    );
-  }
-
-  return (
-    <MailSearchFiltersForm
-      key={filterDraft}
-      initialFields={parseMailSearchQuery(filterDraft)}
-      extraLocations={searchLabels}
-      variant={searchVariant === "common" ? "common" : "gmail"}
-      onSearch={onSearch}
-    />
   );
 }
 

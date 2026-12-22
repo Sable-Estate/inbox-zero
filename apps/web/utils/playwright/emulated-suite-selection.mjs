@@ -73,6 +73,19 @@ const sharedAppEntryFiles = [
 const sharedFeatureMappings = [
   {
     files: [
+      "app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx",
+      "app/(app)/[emailAccountId]/compose/delivery-times.ts",
+    ],
+    targets: [
+      "mail/send-later/presets.spec.ts",
+      "mail/scheduled-replies.spec.ts",
+      "mail/composer-editing.spec.ts",
+      "mail/compose-and-reply.spec.ts",
+      "mail/latency-compose.spec.ts",
+    ],
+  },
+  {
+    files: [
       "components/CommandK.tsx",
       "hooks/useCommandPaletteCommands.ts",
       "store/command-palette.ts",
@@ -83,6 +96,58 @@ const sharedFeatureMappings = [
       "mail/theme.spec.ts",
       "settings/settings-dialog.spec.ts",
     ],
+  },
+];
+
+// The shared layout imports both mail providers through auth and server actions
+// through the sidebar. Only bypass that graph for a single known backend area.
+const outlookMailFiles = [
+  "utils/email/microsoft.ts",
+  "utils/outlook/backfill-recent-messages.ts",
+  "utils/outlook/batch.ts",
+  "utils/outlook/contact.ts",
+  "utils/outlook/local-mail-sync.ts",
+  "utils/outlook/mailbox-sync.ts",
+  "utils/outlook/message.ts",
+  "utils/outlook/thread-helpers.ts",
+  "utils/outlook/thread.ts",
+];
+
+const outlookSearchFiles = [
+  ...outlookMailFiles,
+  "utils/outlook/assistant-search.ts",
+  "utils/outlook/folders.ts",
+];
+
+const backendAreas = [
+  { files: outlookMailFiles, suites: ["mail"] },
+  {
+    // Folder selection also appears in rule actions, and chat uses Outlook search.
+    files: outlookSearchFiles,
+    suites: ["mail", "automation", "chat"],
+  },
+  {
+    // Bulk archive also uses the shared thread query validation.
+    files: [...outlookSearchFiles, "utils/outlook/page-token.ts"],
+    suites: ["mail", "automation", "chat", "cleanup/bulk-archive.spec.ts"],
+  },
+  {
+    files: [
+      "utils/actions/assistant-chat-confirmation.ts",
+      "utils/ai/assistant/chat-inbox-tools.ts",
+    ],
+    suites: ["chat", "channels"],
+  },
+  {
+    files: [
+      "utils/actions/automation-jobs.ts",
+      "utils/actions/automation-jobs.helpers.ts",
+    ],
+    suites: ["automation", "channels", "chat", "settings"],
+  },
+  {
+    files: ["utils/organizations/rules.ts"],
+    suites: ["automation", "channels", "chat", "settings"],
   },
 ];
 
@@ -160,6 +225,28 @@ export function selectChangedPlaywrightTargets(changedFilesInput, appRoot) {
       runFullSuite: true,
       reason: `${highRiskFile.repoPath} affects shared Playwright infrastructure.`,
       targetFiles: [],
+    };
+  }
+
+  const runtimeFiles = changedFiles.filter(
+    ({ repoPath }) =>
+      !/^apps\/web\/(?:utils|__tests__\/eval)\/.*\.test\.tsx?$/.test(repoPath),
+  );
+  const backendArea =
+    runtimeFiles.length &&
+    backendAreas.find(({ files }) =>
+      runtimeFiles.every(
+        ({ repoPath, appPath }) =>
+          repoPath.startsWith("apps/web/") &&
+          files.includes(appPath) &&
+          existsSync(path.join(appRoot, appPath)),
+      ),
+    );
+  if (backendArea) {
+    return {
+      runFullSuite: false,
+      reason: `Isolated backend changes covered by: ${backendArea.suites.join(", ")}.`,
+      targetFiles: backendArea.suites.map(getPlaywrightTargetPath),
     };
   }
 
@@ -478,6 +565,7 @@ function isFullSuiteFile({ repoPath, appPath }) {
     repoPath === "apps/web/instrumentation.ts" ||
     repoPath === "apps/web/package.json" ||
     repoPath === "pnpm-lock.yaml" ||
+    repoPath === "scripts/ensure-ubuntu-apt-sources.sh" ||
     repoPath === "scripts/pnpm-install-without-desktop.sh" ||
     repoPath.startsWith("apps/web/next.config.") ||
     repoPath === "apps/web/__tests__/playwright/run-emulated-suite.mjs" ||

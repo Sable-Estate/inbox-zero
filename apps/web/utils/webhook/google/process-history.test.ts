@@ -58,6 +58,7 @@ vi.mock("@/utils/auth/cleanup-invalid-tokens", () => ({
 }));
 
 vi.mock("@/utils/email/rate-limit", () => ({
+  assertProviderNotRateLimited: vi.fn().mockResolvedValue(undefined),
   getEmailProviderRateLimitState: vi.fn().mockResolvedValue(null),
   withRateLimitRecording: vi.fn(async (context, operation) => {
     try {
@@ -142,6 +143,48 @@ describe("processHistoryForUser - 404 Handling", () => {
 
     // Verify lastSyncedHistoryId was updated to the current historyId via conditional update
     expect(prisma.$executeRaw).toHaveBeenCalled();
+  });
+
+  it("preserves the catch-up token when a stale 404 webhook does not advance the cursor", async () => {
+    const email = "user@test.com";
+    const emailAccount = {
+      id: "account-123",
+      email,
+      lastSyncedHistoryId: "1000",
+    };
+
+    vi.mocked(getWebhookEmailAccount).mockResolvedValue(emailAccount as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: {
+          ...emailAccount,
+          account: {
+            access_token: "token",
+            refresh_token: "refresh",
+            expires_at: new Date(Date.now() + 3_600_000),
+          },
+          rules: [],
+        },
+        hasAutomationRules: false,
+        hasAiAccess: false,
+      },
+    } as any);
+    vi.mocked(getGmailHistoryCatchUp).mockResolvedValueOnce("catch-up-token");
+    vi.mocked(prisma.$executeRaw).mockResolvedValueOnce(0);
+
+    const error404 = new Error("Requested entity was not found");
+    (error404 as any).status = 404;
+    vi.mocked(getHistory).mockRejectedValueOnce(error404);
+
+    const result = await processHistoryForUser(
+      { emailAddress: email, historyId: 1000 },
+      {},
+      logger,
+    );
+
+    expect(await (result as any).json()).toEqual({ ok: true });
+    expect(clearGmailHistoryCatchUp).not.toHaveBeenCalled();
   });
 
   it("processes Gmail history", async () => {
@@ -761,5 +804,41 @@ describe("processHistoryForUser - authentication failures", () => {
     );
 
     expect(cleanupInvalidTokens).not.toHaveBeenCalled();
+  });
+
+  it("reuses one provider across history items and avoids trailing cursor rewrite", async () => {
+    vi.mocked(processHistoryItem).mockResolvedValue(undefined);
+    vi.mocked(getHistory).mockResolvedValueOnce({
+      history: [
+        {
+          id: "1100",
+          messagesAdded: [
+            { message: { id: "m1", threadId: "t1", labelIds: ["INBOX"] } },
+          ],
+        },
+        {
+          id: "1200",
+          messagesAdded: [
+            { message: { id: "m2", threadId: "t2", labelIds: ["INBOX"] } },
+          ],
+        },
+      ],
+    } as any);
+
+    await processHistoryForUser(
+      { emailAddress: "user@example.com", historyId: 1200 },
+      {},
+      logger,
+    );
+
+    expect(getEmailProviderRateLimitState).toHaveBeenCalledTimes(1);
+    expect(processHistoryItem).toHaveBeenCalledTimes(2);
+    const firstProvider =
+      vi.mocked(processHistoryItem).mock.calls[0]?.[1].provider;
+    const secondProvider =
+      vi.mocked(processHistoryItem).mock.calls[1]?.[1].provider;
+    expect(firstProvider).toBeDefined();
+    expect(secondProvider).toBe(firstProvider);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
   });
 });

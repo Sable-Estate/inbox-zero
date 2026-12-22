@@ -5,6 +5,7 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { isThreadStarred } from "@/app/(app)/[emailAccountId]/mail/star-state";
 import * as React from "react";
+import dynamic from "next/dynamic";
 import {
   Loader2Icon,
   MessageSquarePlusIcon,
@@ -16,7 +17,6 @@ import {
 import { useTheme } from "next-themes";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { buildMailCommandPalette } from "@/app/(app)/[emailAccountId]/mail/mail-command-palette";
-import { buildSnoozeCommandPalette } from "@/app/(app)/[emailAccountId]/mail/snooze-command-palette";
 import { ShortcutsDialog } from "@/app/(app)/[emailAccountId]/mail/ShortcutsDialog";
 import {
   CommandDialog,
@@ -31,8 +31,9 @@ import {
 import { useComposeModal } from "@/providers/ComposeModalProvider";
 import { env } from "@/env";
 import {
-  commandPaletteOpenAtom,
+  commandPalettePageAtom,
   feedbackDialogOpenAtom,
+  getActiveSnooze,
   mailCommandContextAtom,
   senderCommandContextAtom,
   shortcutsDialogOpenAtom,
@@ -61,6 +62,22 @@ import { admissionRejectionCopy } from "@/utils/mail-engine/admission-notice";
 import { AccountCommandList } from "@/components/AccountCommandList";
 import { toastError } from "@/components/Toast";
 import { trackMailAction } from "@/utils/analytics/mail-usage";
+
+// Split chrono-node and its 8 locale parsers out of the app-wide CommandK
+// startup bundle; they only load when the user opens the snooze sub-palette.
+const SnoozeCommandList = dynamic(
+  () =>
+    import("@/components/SnoozeCommandList").then(
+      (mod) => mod.SnoozeCommandList,
+    ),
+  {
+    loading: () => (
+      <div className="flex items-center justify-center py-6">
+        <Loader2Icon className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    ),
+  },
+);
 
 const SECTION_ORDER: CommandSection[] = [
   "actions",
@@ -132,17 +149,30 @@ function CommandPaletteContent({
   senderCommandContext: SenderCommandContext | null;
 }) {
   const { i18n, t } = useLingui();
-  const [open, setOpen] = useAtom(commandPaletteOpenAtom);
+  const [activePage, setPage] = useAtom(commandPalettePageAtom);
   const setShortcutsOpen = useSetAtom(shortcutsDialogOpenAtom);
   const setFeedbackOpen = useSetAtom(feedbackDialogOpenAtom);
-  const [activePage, setPage] = React.useState<"root" | "snooze" | "accounts">(
-    "root",
-  );
   const [search, setSearch] = React.useState("");
-  const page =
-    activePage === "snooze" && !mailCommandContext?.actions.snooze
-      ? "root"
-      : activePage;
+  const page = activePage?.page ?? "root";
+  const snooze = mailCommandContext?.actions.snooze;
+  const onSnooze =
+    activePage?.page === "snooze"
+      ? getActiveSnooze(activePage, mailCommandContext?.actions)
+      : undefined;
+  const invalidSnooze = page === "snooze" && !onSnooze;
+  const open = activePage !== null && !invalidSnooze;
+  React.useEffect(() => {
+    if (invalidSnooze) {
+      setPage(null);
+      setSearch("");
+    }
+  }, [invalidSnooze, setPage]);
+  const openSnooze = snooze
+    ? () => {
+        setSearch("");
+        setPage({ page: "snooze", source: "snooze", targets: snooze.targets });
+      }
+    : undefined;
   const { setTheme } = useTheme();
 
   const { emailAccountId } = useAccount();
@@ -152,14 +182,13 @@ function CommandPaletteContent({
     useThread({ id: threadId });
   const { onOpen: onOpenComposeModal } = useComposeModal();
   const { commands, isLoading } = useCommandPaletteCommands({
-    enabled: !mailCommandContext,
+    enabled: open && !mailCommandContext,
   });
 
   const shortcutHandlers: ShortcutHandlers = {
     commandPalette: () => {
-      setPage("root");
       setSearch("");
-      setOpen((wasOpen) => !wasOpen);
+      setPage((current) => (current === null ? { page: "root" } : null));
     },
     compose: env.NEXT_PUBLIC_MAIL_APP_ENABLED ? onOpenComposeModal : undefined,
     help: () => setShortcutsOpen(true),
@@ -250,13 +279,7 @@ function CommandPaletteContent({
             });
           }
         : undefined,
-    snooze: mailCommandContext?.actions.snooze
-      ? () => {
-          setSearch("");
-          setPage("snooze");
-          setOpen(true);
-        }
-      : undefined,
+    snooze: openSnooze,
     // While the palette is open, Escape belongs to the dialog.
     backToList: open || !threadId ? undefined : () => showEmail(null),
   };
@@ -277,9 +300,7 @@ function CommandPaletteContent({
           markSpam: mailCommandContext.actions.markSpam,
           markUnread: mailCommandContext.actions.markUnread,
           move: mailCommandContext.actions.move,
-          openSnooze: mailCommandContext.actions.snooze
-            ? () => setPage("snooze")
-            : undefined,
+          openSnooze,
           trash: mailCommandContext.actions.trash,
           openExternal: mailCommandContext.actions.openExternal,
           translate: mailCommandContext.actions.translate,
@@ -301,83 +322,69 @@ function CommandPaletteContent({
       })
     : [];
 
-  let allCommands: Command[];
-  if (page === "snooze" && mailCommandContext?.actions.snooze) {
-    allCommands = buildSnoozeCommandPalette({
-      onSnooze: mailCommandContext.actions.snooze,
-      query: search,
-      i18n,
-    });
-  } else {
-    const actionCommands = mailCommandContext
-      ? [
-          ...mailCommands,
-          ...shortcutCommands.filter((command) =>
-            ALWAYS_VISIBLE_SHORTCUT_COMMANDS.has(command.id),
-          ),
-        ]
-      : shortcutCommands;
-    const themeCommands: Command[] = [
-      { theme: "dark", label: t`Set Theme: Dark`, icon: MoonIcon },
-      { theme: "light", label: t`Set Theme: Light`, icon: SunIcon },
-      { theme: "system", label: t`Set Theme: System`, icon: MonitorIcon },
-    ].map(({ theme, label, icon }) => ({
-      id: `theme-${theme}`,
-      label,
-      icon,
+  const actionCommands = mailCommandContext
+    ? [
+        ...mailCommands,
+        ...shortcutCommands.filter((command) =>
+          ALWAYS_VISIBLE_SHORTCUT_COMMANDS.has(command.id),
+        ),
+      ]
+    : shortcutCommands;
+  const themeCommands: Command[] = [
+    { theme: "dark", label: t`Set Theme: Dark`, icon: MoonIcon },
+    { theme: "light", label: t`Set Theme: Light`, icon: SunIcon },
+    { theme: "system", label: t`Set Theme: System`, icon: MonitorIcon },
+  ].map(({ theme, label, icon }) => ({
+    id: `theme-${theme}`,
+    label,
+    icon,
+    section: "settings",
+    keywords: ["theme", "appearance", "mode", theme],
+    action: () => setTheme(theme),
+  }));
+  const allCommands: Command[] = [
+    ...actionCommands,
+    {
+      id: "switch-accounts",
+      label: t`Switch accounts`,
+      icon: UsersIcon,
+      section: "accounts",
+      keywords: ["switch", "accounts", "email", "inbox"],
+      closeOnSelect: false,
+      action: () => setPage({ page: "accounts" }),
+    },
+    ...commands,
+    ...themeCommands,
+  ];
+  if (feedbackEnabled) {
+    allCommands.push({
+      id: "send-feedback",
+      label: t`Send feedback`,
+      icon: MessageSquarePlusIcon,
       section: "settings",
-      keywords: ["theme", "appearance", "mode", theme],
-      action: () => setTheme(theme),
-    }));
-    allCommands = [
-      ...actionCommands,
-      {
-        id: "switch-accounts",
-        label: t`Switch accounts`,
-        icon: UsersIcon,
-        section: "accounts",
-        keywords: ["switch", "accounts", "email", "inbox"],
-        closeOnSelect: false,
-        action: () => setPage("accounts"),
-      },
-      ...commands,
-      ...themeCommands,
-    ];
-    if (feedbackEnabled) {
-      allCommands.push({
-        id: "send-feedback",
-        label: t`Send feedback`,
-        icon: MessageSquarePlusIcon,
-        section: "settings",
-        keywords: ["feedback", "bug", "report", "suggestion", "idea"],
-        action: () => setFeedbackOpen(true),
-      });
-    }
+      keywords: ["feedback", "bug", "report", "suggestion", "idea"],
+      action: () => setFeedbackOpen(true),
+    });
   }
 
-  const filteredCommands =
-    page === "snooze" || !search.trim()
-      ? allCommands
-      : fuzzySearch(search, allCommands);
+  const filteredCommands = !search.trim()
+    ? allCommands
+    : fuzzySearch(search, allCommands);
   const groupedCommands = groupCommands(filteredCommands);
 
   const executeCommand = (command: Command) => {
     if (command.disabled) return;
     setSearch("");
     if (command.closeOnSelect !== false) {
-      setOpen(false);
-      setPage("root");
+      setPage(null);
     }
     command.action();
     trackMailAction({ action: command.id, source: "palette" });
   };
 
   const handleOpenChange = (isOpen: boolean) => {
-    setOpen(isOpen);
-    if (!isOpen) {
-      setPage("root");
-      setSearch("");
-    }
+    setPage(isOpen ? { page: "root" } : null);
+    setSearch("");
   };
 
   return (
@@ -387,7 +394,7 @@ function CommandPaletteContent({
       onEscapeKeyDown={(event) => {
         if (page === "root") return;
         event.preventDefault();
-        setPage("root");
+        setPage({ page: "root" });
         setSearch("");
       }}
       commandProps={{
@@ -417,9 +424,15 @@ function CommandPaletteContent({
             search={search}
             onClose={() => handleOpenChange(false)}
             onBack={() => {
-              setPage("root");
+              setPage({ page: "root" });
               setSearch("");
             }}
+          />
+        ) : onSnooze ? (
+          <SnoozeCommandList
+            search={search}
+            onSnooze={onSnooze}
+            onExecute={executeCommand}
           />
         ) : isLoading ? (
           <div className="flex items-center justify-center py-6">
@@ -427,11 +440,7 @@ function CommandPaletteContent({
           </div>
         ) : (
           <>
-            <CommandEmpty>
-              {page === "snooze"
-                ? t`Try a date like tomorrow at 3pm.`
-                : t`No results found.`}
-            </CommandEmpty>
+            <CommandEmpty>{t`No results found.`}</CommandEmpty>
             {SECTION_ORDER.map((section, index) => {
               const sectionCommands = groupedCommands[section];
               if (sectionCommands.length === 0) return null;
@@ -445,13 +454,7 @@ function CommandPaletteContent({
               return (
                 <React.Fragment key={section}>
                   {showSeparator && <CommandSeparator />}
-                  <CommandGroup
-                    heading={
-                      page === "snooze" && section === "actions"
-                        ? t`Snooze until`
-                        : i18n._(SECTION_LABELS[section])
-                    }
-                  >
+                  <CommandGroup heading={i18n._(SECTION_LABELS[section])}>
                     {sectionCommands.map((command) => (
                       <CommandItem
                         key={command.id}
