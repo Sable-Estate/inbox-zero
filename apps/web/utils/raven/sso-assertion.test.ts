@@ -20,7 +20,7 @@ function forge(claims: Record<string, unknown>, key = secret) {
 const goodClaims = {
   iss: "raven-elite",
   aud: "raven",
-  iat: 1_000,
+  iat: 1000,
   exp: Math.floor(now.getTime() / 1000) + 300,
   sid,
   personId: "user_1",
