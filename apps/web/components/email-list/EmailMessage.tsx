@@ -1032,7 +1032,10 @@ const prepareReplyingToEmail = ({
 }): ReplyingToEmail => {
   const sentFromUser = message.labelIds?.includes("SENT");
 
-  const { html } = createReplyContent({ message, timeZone: timeZone ?? undefined });
+  const { html } = createReplyContent({
+    message,
+    timeZone: timeZone ?? undefined,
+  });
   const replyTo = message.headers["reply-to"] || message.headers.from;
   const replyAllCc =
     replyAll && !sentFromUser

@@ -43,7 +43,7 @@ export const forwardEmailText = ({
         
 ---------- Forwarded message ----------
 From: ${message.headers.from}
-Date: ${formatEmailDate(new Date(message.headers.date), timeZone)}
+Date: ${formatEmailDate(new Date(message.headers.date), timeZone) || message.headers.date}
 Subject: ${message.headers.subject}
 To: ${message.headers.to}
 ${message.headers.cc ? `Cc: ${message.headers.cc}\n` : ""}

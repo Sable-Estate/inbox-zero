@@ -46,6 +46,7 @@ export function formatEmailDate(
   date: Date,
   timeZone: string = DEFAULT_QUOTE_TIME_ZONE,
 ): string {
+  if (Number.isNaN(date.getTime())) return "";
   const parts = quoteDateParts(date, timeZone);
   const get = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((part) => part.type === type)?.value ?? "";

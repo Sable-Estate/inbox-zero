@@ -260,12 +260,17 @@ export async function loadAttachmentSource({
  */
 function findKnownAttachment(
   attachments:
-    | { attachmentId: string; filename: string; mimeType: string; size?: number }[]
+    | {
+        attachmentId: string;
+        filename: string;
+        mimeType: string;
+        size?: number;
+      }[]
     | undefined,
   attachmentId: string,
   size: number,
 ) {
-  if (!attachments?.length) return undefined;
+  if (!attachments?.length) return;
   const exact = attachments.find((a) => a.attachmentId === attachmentId);
   if (exact) return exact;
   const sameSize = attachments.filter((a) => a.size === size);
