@@ -8,11 +8,13 @@ export const forwardEmailSubject = (subject: string) => `Fwd: ${subject}`;
 export const forwardEmailHtml = ({
   content,
   message,
+  timeZone,
 }: {
   content: string;
   message: ParsedMessage;
+  timeZone?: string;
 }) => {
-  const quotedDate = formatEmailDate(new Date(message.headers.date));
+  const quotedDate = formatEmailDate(new Date(message.headers.date), timeZone);
   const messageContent =
     message.textHtml || textToHtmlParagraphs(message.textPlain);
 
@@ -32,14 +34,16 @@ ${messageContent}
 export const forwardEmailText = ({
   content,
   message,
+  timeZone,
 }: {
   content: string;
   message: ParsedMessage;
+  timeZone?: string;
 }) => `${content}
         
 ---------- Forwarded message ----------
 From: ${message.headers.from}
-Date: ${message.headers.date}
+Date: ${formatEmailDate(new Date(message.headers.date), timeZone)}
 Subject: ${message.headers.subject}
 To: ${message.headers.to}
 ${message.headers.cc ? `Cc: ${message.headers.cc}\n` : ""}

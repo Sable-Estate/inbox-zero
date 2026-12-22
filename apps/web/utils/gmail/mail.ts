@@ -211,6 +211,7 @@ export async function replyToEmail(
     cc?: string;
     bcc?: string;
     attachments?: Attachment[];
+    timeZone?: string;
   },
 ) {
   ensureEmailSendingEnabled();
@@ -219,10 +220,12 @@ export async function replyToEmail(
     textContent: reply,
     htmlContent: renderReplyBodyHtml(reply),
     message,
+    timeZone: options?.timeZone,
   });
   const messageText = buildReplyMessageText({
     textContent: reply,
     message,
+    timeZone: options?.timeZone,
   });
 
   // Only replying to the original sender
@@ -265,6 +268,7 @@ export async function forwardEmail(
     bcc?: string;
     content?: string;
     from?: string;
+    timeZone?: string;
   },
 ) {
   ensureEmailSendingEnabled();
@@ -310,8 +314,16 @@ export async function forwardEmail(
     cc: options.cc,
     bcc: options.bcc,
     subject: forwardEmailSubject(message.headers.subject),
-    messageText: forwardEmailText({ content: options.content ?? "", message }),
-    messageHtml: forwardEmailHtml({ content: options.content ?? "", message }),
+    messageText: forwardEmailText({
+      content: options.content ?? "",
+      message,
+      timeZone: options.timeZone,
+    }),
+    messageHtml: forwardEmailHtml({
+      content: options.content ?? "",
+      message,
+      timeZone: options.timeZone,
+    }),
     replyToEmail: {
       threadId: message.threadId || "",
       references: "",
@@ -345,6 +357,7 @@ export async function draftEmail(
     cc?: string;
     bcc?: string;
     attachments?: Attachment[];
+    timeZone?: string;
   },
   userEmails: string | string[],
 ) {
@@ -352,10 +365,12 @@ export async function draftEmail(
     textContent: args.content,
     htmlContent: renderReplyBodyHtml(args.content),
     message: originalEmail,
+    timeZone: args.timeZone,
   });
   const messageText = buildReplyMessageText({
     textContent: args.content,
     message: originalEmail,
+    timeZone: args.timeZone,
   });
 
   const recipients = buildReplyAllRecipients(
@@ -427,13 +442,15 @@ export function convertTextToHtmlParagraphs(text?: string | null): string {
 export function buildReplyMessageText({
   textContent,
   message,
+  timeZone,
 }: {
   textContent?: string;
   message: Pick<ParsedMessage, "headers" | "textPlain">;
+  timeZone?: string;
 }) {
   return buildQuotedPlainText({
     textContent: renderReplyBodyAsPlainText(textContent),
-    quotedHeader: formatReplyQuotedHeader(message.headers),
+    quotedHeader: formatReplyQuotedHeader(message.headers, timeZone),
     quotedContent: quotePlainTextContent(message.textPlain),
   });
 }

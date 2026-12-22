@@ -3,6 +3,7 @@ import { z } from "zod";
 import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { createEmailProvider } from "@/utils/email/provider";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
+import { resolveMimeType } from "@/utils/mcp/attachment-type";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import { safePublicFetch } from "@/utils/mcp/safe-fetch";
 import { draftAttachmentMetadataSchema } from "@/utils/actions/draft-attachments.validation";
@@ -205,6 +206,7 @@ export async function loadAttachmentSource({
         attachmentId: string;
         filename: string;
         mimeType: string;
+        size?: number;
       }[];
     }>;
   };
@@ -227,19 +229,55 @@ export async function loadAttachmentSource({
   if (content.length > maxBytes) tooLarge(maxBytes);
   // Use the attachment's real name and type when the caller did not give one.
   let known: { filename: string; mimeType: string } | undefined;
-  if (!filename && provider.getMessage) {
+  if (provider.getMessage) {
     try {
       const message = await provider.getMessage(fromMessageId);
-      known = message.attachments?.find((a) => a.attachmentId === attachmentId);
+      known = findKnownAttachment(
+        message.attachments,
+        attachmentId,
+        fetched.size || content.length,
+      );
     } catch {
       known = undefined;
     }
   }
+  const name = filename || known?.filename || "attachment";
   return {
     content,
-    filename: filename || known?.filename || "attachment",
-    mimeType: known?.mimeType || "application/octet-stream",
+    filename: name,
+    mimeType: resolveMimeType({
+      filename: name === "attachment" ? "" : name,
+      mimeType: known?.mimeType,
+      content,
+    }),
   };
+}
+
+/**
+ * Gmail issues a new attachmentId on every fetch of a message, so an id that
+ * came from an earlier read no longer matches. Fall back to the file's size,
+ * then to the id that looks most like the one given.
+ */
+function findKnownAttachment(
+  attachments:
+    | { attachmentId: string; filename: string; mimeType: string; size?: number }[]
+    | undefined,
+  attachmentId: string,
+  size: number,
+) {
+  if (!attachments?.length) return undefined;
+  const exact = attachments.find((a) => a.attachmentId === attachmentId);
+  if (exact) return exact;
+  const sameSize = attachments.filter((a) => a.size === size);
+  if (sameSize.length <= 1) return sameSize[0];
+  const prefix = (id: string) => {
+    let i = 0;
+    while (i < id.length && id[i] === attachmentId[i]) i++;
+    return i;
+  };
+  return sameSize.reduce((best, a) =>
+    prefix(a.attachmentId) > prefix(best.attachmentId) ? a : best,
+  );
 }
 
 export function sourceFileName(

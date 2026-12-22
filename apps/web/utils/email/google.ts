@@ -162,14 +162,17 @@ export class GmailProvider implements EmailProvider {
   private readonly client: gmail_v1.Gmail;
   private readonly logger: Logger;
   private readonly emailAccountId?: string;
+  private readonly timeZone?: string;
   private sendAsPromise?: Promise<GmailSignature[]>;
 
   constructor(
     client: gmail_v1.Gmail,
     logger?: Logger,
     emailAccountId?: string,
+    timeZone?: string,
   ) {
     this.client = client;
+    this.timeZone = timeZone ?? undefined;
     this.emailAccountId = emailAccountId;
     this.logger = (logger || createScopedLogger("gmail-provider")).with({
       provider: "google",
@@ -1035,6 +1038,7 @@ export class GmailProvider implements EmailProvider {
             messageHtml = createReplyContent({
               htmlContent: params.messageHtml,
               message: originalMessage,
+              timeZone: this.timeZone,
             }).html;
             // The quoted body points at its images by Content-ID, so they travel
             // with the draft or they show broken.
@@ -1063,7 +1067,7 @@ export class GmailProvider implements EmailProvider {
       if (params.quoteSource) {
         try {
           const original = await this.getMessage(params.forwardedMessageId);
-          messageHtml = `${params.messageHtml}<br><br>${forwardEmailHtml({ content: "", message: original })}`;
+          messageHtml = `${params.messageHtml}<br><br>${forwardEmailHtml({ content: "", message: original, timeZone: this.timeZone })}`;
         } catch {
           this.logger.warn("Could not quote original message for forward");
         }
@@ -1190,7 +1194,7 @@ export class GmailProvider implements EmailProvider {
     const draftPromise = draftEmail(
       this.client,
       email,
-      { ...args, from },
+      { ...args, from, timeZone: this.timeZone },
       userEmails,
     );
     let result: Awaited<typeof draftPromise>;
@@ -1233,7 +1237,7 @@ export class GmailProvider implements EmailProvider {
       email,
       content,
       options?.from ?? (await this.getReplyFromAddress(email)),
-      options,
+      { ...options, timeZone: this.timeZone },
     );
     return { messageId: requireSentMessageId(result.data.id) };
   }
@@ -1277,7 +1281,10 @@ export class GmailProvider implements EmailProvider {
   ): Promise<{ messageId: string }> {
     const parsedMessage = await this.getMessage(email.id);
 
-    const result = await forwardEmail(this.client, parsedMessage, args);
+    const result = await forwardEmail(this.client, parsedMessage, {
+      ...args,
+      timeZone: this.timeZone,
+    });
     return { messageId: requireSentMessageId(result.data.id) };
   }
 
