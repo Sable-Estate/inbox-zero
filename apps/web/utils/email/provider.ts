@@ -8,6 +8,7 @@ import type { EmailProvider } from "@/utils/email/types";
 import { assertProviderNotRateLimited } from "@/utils/email/rate-limit";
 import { toRateLimitProvider } from "@/utils/email/rate-limit-mode-error";
 import { recordEmailAccountProviderIssue } from "@/utils/email/provider-health";
+import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
 import { flushLoggerSafely } from "@/utils/logger-flush";
 
@@ -31,20 +32,26 @@ export async function createEmailProvider({
       source: "create-email-provider",
     });
 
+    // Quoted reply and forward headers show the date in the account's zone.
+    const timeZone = await getAccountTimeZone(emailAccountId);
+
     if (rateLimitProvider === "google") {
       const client = await getGmailClientForEmail({ emailAccountId, logger });
       return withProviderFailureLogging(
-        new GmailProvider(client, logger, emailAccountId),
+        new GmailProvider(client, logger, emailAccountId, timeZone),
         { emailAccountId, provider: rateLimitProvider, logger },
       );
     }
 
     const client = await getOutlookClientForEmail({ emailAccountId, logger });
-    return withProviderFailureLogging(new OutlookProvider(client, logger), {
-      emailAccountId,
-      provider: rateLimitProvider,
-      logger,
-    });
+    return withProviderFailureLogging(
+      new OutlookProvider(client, logger, timeZone),
+      {
+        emailAccountId,
+        provider: rateLimitProvider,
+        logger,
+      },
+    );
   } catch (error) {
     logger.warn("Failed to create email provider", {
       error,
@@ -223,4 +230,11 @@ function isPromiseLike(value: unknown): value is Promise<unknown> {
     "catch" in value &&
     typeof value.catch === "function"
   );
+}
+
+async function getAccountTimeZone(emailAccountId: string) {
+  const account = await prisma.emailAccount
+    .findUnique({ where: { id: emailAccountId }, select: { timezone: true } })
+    .catch(() => null);
+  return account?.timezone ?? undefined;
 }
