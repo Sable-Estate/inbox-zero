@@ -11,8 +11,10 @@ const { envMock } = vi.hoisted(() => ({
 vi.mock("@/utils/prisma");
 vi.mock("@/env", () => ({ env: envMock }));
 vi.mock("@/utils/middleware", () => ({
-  withError: (_scope: string, handler: (req: unknown) => Promise<Response>) =>
-    (req: NextRequest) => handler(req),
+  withError:
+    (_scope: string, handler: (req: unknown) => Promise<Response>) =>
+    (req: NextRequest) =>
+      handler(req),
 }));
 
 const secret = "test-secret-test-secret-test-secret-1234";

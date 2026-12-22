@@ -60,15 +60,16 @@ model Session {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  name          String?
-  email         String    @unique
-  emailVerified Boolean?  @default(false)
-  image         String?
-  accounts      Account[]
-  sessions      Session[]
+  id               String            @id @default(cuid())
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  name             String?
+  email            String            @unique
+  emailVerified    Boolean?          @default(false)
+  image            String?
+  accounts         Account[]
+  sessions         Session[]
+  sharedPersonLink SharedPersonLink?
 
   // additional fields
   completedOnboardingAt   DateTime? // questions about the user. e.g. their role
@@ -962,19 +963,19 @@ model ScheduledAction {
 }
 
 model SnoozedThread {
-  id                        String              @id @default(cuid())
-  updatedAt                 DateTime            @updatedAt
-  threadId                  String
-  scheduledFor              DateTime
-  status                    SnoozedThreadStatus @default(PENDING)
-  clientMutationId          String?
-  clientMutationPayloadHash String?
-  archiveStarted            Boolean             @default(false)
-  archiveClaimedAt          DateTime?
-  pendingArchiveMessageId   String?
+  id                         String              @id @default(cuid())
+  updatedAt                  DateTime            @updatedAt
+  threadId                   String
+  scheduledFor               DateTime
+  status                     SnoozedThreadStatus @default(PENDING)
+  clientMutationId           String?
+  clientMutationPayloadHash  String?
+  archiveStarted             Boolean             @default(false)
+  archiveClaimedAt           DateTime?
+  pendingArchiveMessageId    String?
   pendingArchiveDispatchedAt DateTime?
-  archiveFolderId           String?
-  inboxFolderId             String?
+  archiveFolderId            String?
+  inboxFolderId              String?
   restoreMessageIds          String[]            @default([])
   targetOutcomes             Json?
   pendingRollbackMessageIds  String[]            @default([])
@@ -3041,4 +3042,14 @@ model LoopsEmailSource {
   @@unique([campaignId], map: "LoopsEmailSource_campaignId_unversioned_key", where: { emailMessageId: null, campaignId: { not: null } })
   @@index([loopId])
   @@index([campaignId])
+}
+
+// One person across Elite and Raven. matchedBy: "verified-email" | "created".
+model SharedPersonLink {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  ravenPersonId String?  @unique
+  linkedAt      DateTime @default(now())
+  matchedBy     String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

@@ -4,7 +4,11 @@ import { linkRavenPerson } from "./link-raven-person";
 
 vi.mock("@/utils/prisma");
 
-const candidate = (id: string, email = "ada@example.test", verified = true) => ({
+const candidate = (
+  id: string,
+  email = "ada@example.test",
+  verified = true,
+) => ({
   ravenPersonId: id,
   email,
   emailVerified: verified,
@@ -19,7 +23,9 @@ describe("linkRavenPerson", () => {
       emailVerified: true,
     } as never);
     prisma.sharedPersonLink.findUnique.mockResolvedValue(null);
-    prisma.sharedPersonLink.create.mockImplementation((async ({ data }: any) => ({
+    prisma.sharedPersonLink.create.mockImplementation((async ({
+      data,
+    }: any) => ({
       id: "link_1",
       ...data,
     })) as never);
@@ -28,17 +34,27 @@ describe("linkRavenPerson", () => {
   it("links when exactly one candidate has the same verified email", async () => {
     const result = await linkRavenPerson({
       userId: "user_1",
-      candidates: [candidate("rp_1", " ADA@example.test "), candidate("rp_2", "other@example.test")],
+      candidates: [
+        candidate("rp_1", " ADA@example.test "),
+        candidate("rp_2", "other@example.test"),
+      ],
     });
     expect(result).toMatchObject({ status: "linked" });
     expect(prisma.sharedPersonLink.create).toHaveBeenCalledWith({
-      data: { userId: "user_1", ravenPersonId: "rp_1", matchedBy: "verified-email" },
+      data: {
+        userId: "user_1",
+        ravenPersonId: "rp_1",
+        matchedBy: "verified-email",
+      },
     });
   });
 
   it("refuses zero candidates with a reason of counts only", async () => {
     const result = await linkRavenPerson({ userId: "user_1", candidates: [] });
-    expect(result).toEqual({ status: "refused", reason: "no-match (0 candidates)" });
+    expect(result).toEqual({
+      status: "refused",
+      reason: "no-match (0 candidates)",
+    });
     expect(prisma.sharedPersonLink.create).not.toHaveBeenCalled();
   });
 
@@ -69,7 +85,10 @@ describe("linkRavenPerson", () => {
       email: "ada@example.test",
       emailVerified: false,
     } as never);
-    const result = await linkRavenPerson({ userId: "user_1", candidates: [candidate("rp_1")] });
+    const result = await linkRavenPerson({
+      userId: "user_1",
+      candidates: [candidate("rp_1")],
+    });
     expect(result).toEqual({ status: "refused", reason: "unverified-email" });
     expect(prisma.sharedPersonLink.create).not.toHaveBeenCalled();
   });
@@ -80,7 +99,10 @@ describe("linkRavenPerson", () => {
       userId: "user_1",
       ravenPersonId: "rp_old",
     } as never);
-    const result = await linkRavenPerson({ userId: "user_1", candidates: [candidate("rp_1")] });
+    const result = await linkRavenPerson({
+      userId: "user_1",
+      candidates: [candidate("rp_1")],
+    });
     expect(result).toMatchObject({ status: "kept" });
     expect(prisma.sharedPersonLink.create).not.toHaveBeenCalled();
   });
@@ -89,7 +111,13 @@ describe("linkRavenPerson", () => {
     prisma.sharedPersonLink.findUnique
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: "link_9", userId: "user_9" } as never);
-    const result = await linkRavenPerson({ userId: "user_1", candidates: [candidate("rp_1")] });
-    expect(result).toEqual({ status: "refused", reason: "already-linked (rp_1)" });
+    const result = await linkRavenPerson({
+      userId: "user_1",
+      candidates: [candidate("rp_1")],
+    });
+    expect(result).toEqual({
+      status: "refused",
+      reason: "already-linked (rp_1)",
+    });
   });
 });

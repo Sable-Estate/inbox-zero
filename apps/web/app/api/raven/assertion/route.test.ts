@@ -15,7 +15,8 @@ vi.mock("@/utils/auth", () => ({
   betterAuthConfig: { api: { getSession } },
 }));
 vi.mock("@/utils/middleware", () => ({
-  withAuth: (_scope: string, handler: (req: unknown) => Promise<Response>) =>
+  withAuth:
+    (_scope: string, handler: (req: unknown) => Promise<Response>) =>
     (req: NextRequest) =>
       handler(Object.assign(req, { auth: { userId: "user_1" } })),
 }));
@@ -50,7 +51,9 @@ describe("GET /api/raven/assertion", () => {
     const res = await call();
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(verifyRavenAssertion({ token: body.assertion, secret })).toMatchObject({
+    expect(
+      verifyRavenAssertion({ token: body.assertion, secret }),
+    ).toMatchObject({
       personId: "user_1",
       sid: "sess_1",
     });
