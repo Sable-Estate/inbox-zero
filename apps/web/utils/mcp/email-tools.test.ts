@@ -302,6 +302,7 @@ describe("MCP email tools", () => {
       bcc: "bcc@example.com",
       subject: "Re: Question",
       messageHtml: "<p>Works for me.</p>",
+      quoteSource: true,
       replyToMessageId: "msg-orig",
     });
     expect(result.draftId).toBe("draft-2");

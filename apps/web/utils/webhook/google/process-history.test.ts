@@ -41,6 +41,7 @@ vi.mock("@/utils/prisma", () => ({
   default: {
     emailAccount: {
       update: vi.fn().mockResolvedValue({}),
+      findUnique: vi.fn().mockResolvedValue(null),
     },
     $executeRaw: vi.fn().mockResolvedValue(1),
     classificationFeedback: { count: vi.fn().mockResolvedValue(0) },
