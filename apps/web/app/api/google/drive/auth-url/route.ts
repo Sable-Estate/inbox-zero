@@ -51,5 +51,7 @@ const getAuthUrl = ({
 };
 
 function getAccessLevel(params: URLSearchParams): GoogleDriveAccessLevel {
-  return params.get("access") === "full" ? "full" : "limited";
+  const access = params.get("access");
+  if (access === "full" || access === "metadata") return access;
+  return "limited";
 }

@@ -12,6 +12,7 @@ import {
 } from "@/utils/outlook/oauth";
 import {
   GOOGLE_DRIVE_FULL_SCOPES,
+  GOOGLE_DRIVE_METADATA_SCOPES,
   GOOGLE_DRIVE_SCOPES,
   MICROSOFT_DRIVE_SCOPES,
 } from "./scopes";
@@ -34,15 +35,18 @@ export function getGoogleDriveOAuth2Client() {
 /**
  * Generates the OAuth2 URL for Google Drive
  */
-export type GoogleDriveAccessLevel = "limited" | "full";
+export type GoogleDriveAccessLevel = "limited" | "full" | "metadata";
 
 export function getGoogleDriveOAuth2Url(
   state: string,
   accessLevel: GoogleDriveAccessLevel = "limited",
 ): string {
   const oauth2Client = getGoogleDriveOAuth2Client();
-  const scopes =
-    accessLevel === "full" ? GOOGLE_DRIVE_FULL_SCOPES : GOOGLE_DRIVE_SCOPES;
+  const scopes = {
+    full: GOOGLE_DRIVE_FULL_SCOPES,
+    metadata: GOOGLE_DRIVE_METADATA_SCOPES,
+    limited: GOOGLE_DRIVE_SCOPES,
+  }[accessLevel];
   return oauth2Client.generateAuthUrl({
     access_type: "offline",
     scope: [...scopes],

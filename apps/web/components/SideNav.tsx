@@ -195,6 +195,13 @@ export const useNavigation = () => {
               icon: HardDriveIcon,
               new: false,
             },
+            {
+              name: "Storage",
+              label: msg`Storage`,
+              href: prefixPath(currentEmailAccountId, "/storage"),
+              icon: HardDriveIcon,
+              new: true,
+            },
           ]),
       ...(showIntegrations
         ? [
