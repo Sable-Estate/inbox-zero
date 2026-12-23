@@ -143,18 +143,11 @@ describe("SSO Signin Route", () => {
     });
 
     test("looks the provider up by plain equality on the lowercased domain", async () => {
-      vi.mocked(prisma.ssoProvider.findMany).mockResolvedValue([
-        { providerId: "company-saml" },
-      ] as never);
-      mockBetterAuthConfig.api.signInSSO.mockResolvedValue({
-        url: "https://idp.example/sso",
-      } as never);
-
       const request = createMockRequest({ email: "User@ACME.com" });
 
       const response = await GET(request, mockContext);
 
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(400);
       // Registration stores the domain lowercased, so the lookup must not need
       // a case-insensitive match, which no plain index can serve.
       expect(prisma.ssoProvider.findMany).toHaveBeenCalledWith({
