@@ -310,4 +310,71 @@ describe("registerSSOProviderAction", () => {
       }),
     );
   });
+
+  it("stores the domain trimmed and lowercased so sign-in can match it", async () => {
+    prisma.organization.findUnique.mockResolvedValue(null);
+    prisma.organization.create.mockResolvedValue({
+      id: "org-new",
+      name: "Acme Corp",
+      slug: "acme-corp",
+    } as never);
+
+    const result = await registerSSOProviderAction({
+      ...input,
+      domain: "  ACME.com ",
+    });
+
+    expect(result?.serverError).toBeUndefined();
+    expect(prisma.ssoProvider.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ domain: "acme.com" }),
+      }),
+    );
+  });
+
+  it.each([
+    "not a domain",
+    "acme..com",
+    "-acme.com",
+    "acme-.com",
+    "acme",
+    "acme.com/path",
+    "acme@corp.com",
+  ])("rejects a malformed domain: %s", async (domain) => {
+    const result = await registerSSOProviderAction({ ...input, domain });
+
+    expect(result?.validationErrors?.fieldErrors?.domain).toBeDefined();
+    expect(prisma.organization.create).not.toHaveBeenCalled();
+    expect(prisma.ssoProvider.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "not-a-url",
+    "idp.example.com/oidc",
+    "http://idp.example.com/oidc",
+    "ftp://idp.example.com/oidc",
+    "https://idp.example .com/oidc",
+  ])("rejects an OIDC issuer that is not an https URL: %s", async (issuer) => {
+    const result = await registerSSOProviderAction({
+      ...oidcInput,
+      oidcIssuer: issuer,
+    });
+
+    expect(result?.validationErrors?.fieldErrors?.oidcIssuer).toBeDefined();
+    expect(JSON.stringify(result?.validationErrors)).toMatch(/https|issuer/i);
+    expect(prisma.organization.create).not.toHaveBeenCalled();
+    expect(prisma.ssoProvider.create).not.toHaveBeenCalled();
+  });
+
+  it("reports a blank OIDC issuer as missing rather than as a bad URL", async () => {
+    const result = await registerSSOProviderAction({
+      ...oidcInput,
+      oidcIssuer: "   ",
+    });
+
+    expect(result?.validationErrors?.fieldErrors?.oidcIssuer).toBeDefined();
+    expect(JSON.stringify(result?.validationErrors)).toMatch(/required/i);
+    expect(JSON.stringify(result?.validationErrors)).not.toMatch(/https/i);
+    expect(prisma.ssoProvider.create).not.toHaveBeenCalled();
+  });
 });

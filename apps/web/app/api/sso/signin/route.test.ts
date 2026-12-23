@@ -135,11 +135,32 @@ describe("SSO Signin Route", () => {
         isKnownError: true,
       });
       expect(prisma.ssoProvider.findMany).toHaveBeenCalledWith({
-        where: { domain: { equals: "unknown.example", mode: "insensitive" } },
+        where: { domain: "unknown.example" },
         select: { providerId: true },
       });
       expect(prisma.ssoProvider.findFirst).not.toHaveBeenCalled();
       expect(mockBetterAuthConfig.api.signInSSO).not.toHaveBeenCalled();
+    });
+
+    test("looks the provider up by plain equality on the lowercased domain", async () => {
+      vi.mocked(prisma.ssoProvider.findMany).mockResolvedValue([
+        { providerId: "company-saml" },
+      ] as never);
+      mockBetterAuthConfig.api.signInSSO.mockResolvedValue({
+        url: "https://idp.example/sso",
+      } as never);
+
+      const request = createMockRequest({ email: "User@ACME.com" });
+
+      const response = await GET(request, mockContext);
+
+      expect(response.status).toBe(200);
+      // Registration stores the domain lowercased, so the lookup must not need
+      // a case-insensitive match, which no plain index can serve.
+      expect(prisma.ssoProvider.findMany).toHaveBeenCalledWith({
+        where: { domain: "acme.com" },
+        select: { providerId: true },
+      });
     });
 
     test("should return 400 when two SSO providers claim one email domain", async () => {
@@ -173,7 +194,7 @@ describe("SSO Signin Route", () => {
 
       expect(response.status).toBe(400);
       expect(prisma.ssoProvider.findMany).toHaveBeenCalledWith({
-        where: { domain: { equals: "notexample.com", mode: "insensitive" } },
+        where: { domain: "notexample.com" },
         select: { providerId: true },
       });
       expect(mockBetterAuthConfig.api.signInSSO).not.toHaveBeenCalled();
@@ -222,7 +243,7 @@ describe("SSO Signin Route", () => {
 
       expect(response.status).toBe(200);
       expect(prisma.ssoProvider.findMany).toHaveBeenCalledWith({
-        where: { domain: { equals: "company.example", mode: "insensitive" } },
+        where: { domain: "company.example" },
         select: { providerId: true },
       });
     });
