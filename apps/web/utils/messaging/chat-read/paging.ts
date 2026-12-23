@@ -69,21 +69,21 @@ export async function callWithBackoff<T>(
   const sleep = options.sleep ?? defaultSleep;
   let lastError: unknown;
 
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+  for (let round = 1; round <= maxAttempts; round++) {
     try {
-      return await attempt({ attempt });
+      return await attempt({ attempt: round });
     } catch (error) {
       lastError = error;
       const isRateLimited = error instanceof ChatReadRateLimited;
       if (!isRateLimited && !isTransient(error)) throw error;
-      if (attempt === maxAttempts) break;
+      if (round === maxAttempts) break;
 
       const waitSeconds = isRateLimited
         ? error.retryAfterSeconds
-        : Math.min(32, 2 ** (attempt - 1));
+        : Math.min(32, 2 ** (round - 1));
       options.logger?.warn("Chat read request backed off", {
         label: options.label,
-        attempt,
+        attempt: round,
         waitSeconds,
         rateLimited: isRateLimited,
       });

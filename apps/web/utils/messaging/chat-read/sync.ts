@@ -465,7 +465,6 @@ function slackTimestamp(ts: string): Date | null {
 
 function toSlackStoredMessage(
   message: SlackMessage,
-  channelId: string,
   nameById: Map<string, string>,
 ) {
   const senderId = message.user ?? null;
@@ -481,7 +480,6 @@ function toSlackStoredMessage(
     threadId: message.thread_ts && message.thread_ts !== message.ts
       ? message.thread_ts
       : null,
-    channelId,
   };
 }
 
