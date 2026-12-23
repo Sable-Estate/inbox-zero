@@ -3559,7 +3559,9 @@ msgid "Connect"
 msgstr "Bağla"
 
 #. placeholder {0}: config.name
+#. placeholder {0}: names[provider]
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 msgid "Connect {0}"
 msgstr "{0} bağla"
 
@@ -3932,6 +3934,10 @@ msgstr "Bu kural silinemedi."
 msgid "Could not discard this draft."
 msgstr "Bu taslak silinemedi."
 
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not disconnect"
+msgstr "Bağlantı kesilemedi"
+
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not find this draft in your mailbox to send its attachments. Reopen it and try again."
 msgstr "Ekleri göndermek için bu taslak posta kutunuzda bulunamadı. Yeniden açıp tekrar deneyin."
@@ -4001,6 +4007,10 @@ msgstr "Bu yanıt zamanlanamadı"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start a live conversation."
 msgstr "Canlı konuşma başlatılamadı."
+
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not start the connection"
+msgstr "Bağlantı başlatılamadı"
 
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
@@ -4787,9 +4797,16 @@ msgstr "Bağlantıyı kes"
 msgid "Disconnect {0}"
 msgstr "{0} bağlantısını kes"
 
+#. placeholder {0}: names[provider]
+#. placeholder {1}: connection.email
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Disconnect {0} ({1})"
+msgstr "{0} bağlantısını kes ({1})"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Disconnected"
 msgstr "Bağlantı kesildi"
@@ -5777,8 +5794,8 @@ msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "Yanıt gerektiren her e-posta için sizin üslubunuzla yazılmış bir taslak hazırlanır."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive and OneDrive. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Raven Drive, Google Drive ve OneDrive'daki tüm dosyalar. Yalnızca dosya ayrıntıları saklanır, içerik asla. Sınırlı erişimle bağlanan Google Drive yalnızca Elite'in oluşturduğu veya açtığı dosyaları gösterir."
+msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
+msgstr "Raven Drive, Google Drive, OneDrive, Dropbox ve Box'taki tüm dosyalar. Yalnızca dosya ayrıntıları saklanır, içerik asla. Sınırlı erişimle bağlanan Google Drive yalnızca Elite'in oluşturduğu veya açtığı dosyaları gösterir."
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -10408,6 +10425,7 @@ msgstr "Lütfen tekrar deneyin"
 
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/accounts/AddAccount.tsx
 #: components/PermissionsConsent.tsx
 msgid "Please try again or contact support"
