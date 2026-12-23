@@ -128,6 +128,11 @@ msgstr "{0, plural, other {# 行}}"
 msgid "{0, plural, one {# marked read.} other {# marked read.}}"
 msgstr "{0, plural, other {已标为已读 #。}}"
 
+#. placeholder {0}: team.memberCount
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "{0, plural, one {# member} other {# members}}"
+msgstr "{0, plural, other {#名成员}}"
+
 #. placeholder {0}: selectedRuleIds.size
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 msgid "{0, plural, one {# of {ruleCount} selected} other {# of {ruleCount} selected}}"
@@ -1212,6 +1217,7 @@ msgstr "动态已隐藏"
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/sidebar-cards/useSignatureSidebarCard.tsx
 #: components/snippets/SnippetsManager.tsx
 msgid "Add"
@@ -3206,6 +3212,10 @@ msgstr "请从“更多选项”中选择送达位置。"
 msgid "Choose a destination"
 msgstr "选择目标位置"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Choose a person"
+msgstr "选择人员"
+
 #: app/(app)/[emailAccountId]/assistant/PersonaDialog.tsx
 msgid "Choose a persona"
 msgstr "选择角色"
@@ -4256,6 +4266,10 @@ msgstr "为发件人创建规则"
 msgid "Create rules"
 msgstr "创建规则"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Create team"
+msgstr "创建团队"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "Create your first rule"
 msgstr "创建你的第一条规则"
@@ -4548,9 +4562,17 @@ msgstr "删除片段"
 msgid "Delete split"
 msgstr "删除拆分"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Delete team"
+msgstr "删除团队"
+
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 msgid "Delete this booking link permanently? This cannot be undone."
 msgstr "永久删除此预约链接？此操作无法撤销。"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Delete this team?"
+msgstr "删除此团队？"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "Delete your Inbox Zero account?"
@@ -5521,6 +5543,10 @@ msgstr "激活许可证时出错！"
 msgid "Error adding folder"
 msgstr "添加文件夹时出错"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error adding member"
+msgstr "添加成员时出错"
+
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Error cancelling invitation"
 msgstr "取消邀请时出错"
@@ -5528,6 +5554,10 @@ msgstr "取消邀请时出错"
 #: app/(app)/[emailAccountId]/smart-categories/CategorizeWithAiButton.tsx
 msgid "Error categorizing senders: {message}"
 msgstr "为发件人分类时出错：{message}"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error changing role"
+msgstr "更改角色时出错"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "Error checking whether it's a cold email."
@@ -5570,6 +5600,10 @@ msgstr "创建组织时出错"
 msgid "Error creating snippet"
 msgstr "创建片段时出错"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Error creating team"
+msgstr "创建团队时出错"
+
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "Error deleting account: {message}"
 msgstr "删除账号时出错：{message}"
@@ -5594,6 +5628,10 @@ msgstr "删除签名时出错"
 #: components/snippets/SnippetsManager.tsx
 msgid "Error deleting snippet"
 msgstr "删除片段时出错"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error deleting team"
+msgstr "删除团队时出错"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Error disconnecting"
@@ -5681,8 +5719,13 @@ msgid "Error removing folder"
 msgstr "移除文件夹时出错"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Error removing member"
 msgstr "移除成员时出错"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error renaming team"
+msgstr "重命名团队时出错"
 
 #: app/(app)/[emailAccountId]/settings/ResetAnalyticsSection.tsx
 msgid "Error resetting analytics: {message}"
@@ -5712,6 +5755,10 @@ msgstr "搜索已发送邮件时出错"
 #: components/InviteMemberModal.tsx
 msgid "Error sending invitations"
 msgstr "发送邀请时出错"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error setting up the team space"
+msgstr "设置团队空间时出错"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Error starting auto-filing"
@@ -5906,6 +5953,7 @@ msgstr "额外内容"
 
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 #: components/BulkArchiveCards.tsx
 #: components/GroupedTable.tsx
 #: components/InviteMemberModal.tsx
@@ -8213,6 +8261,10 @@ msgstr "去年"
 msgid "Layout, tabs and bundles"
 msgstr "布局、标签页和合集"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Lead"
+msgstr "负责人"
+
 #: app/(app)/[emailAccountId]/onboarding/page.tsx
 msgid "Learn how {BRAND_NAME} works and get set up."
 msgstr "了解 {BRAND_NAME} 的工作方式并完成设置。"
@@ -8514,6 +8566,14 @@ msgstr "邮件导航"
 #: hooks/useCommandPaletteCommands.ts
 msgid "Mail setup"
 msgstr "邮件设置"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Make lead"
+msgstr "设为负责人"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Make member"
+msgstr "设为成员"
 
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Make sure your Drive connection contains PDF files or folders."
@@ -8817,6 +8877,7 @@ msgid "Meetings"
 msgstr "会议"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/InviteMemberModal.tsx
 msgid "Member"
 msgstr "成员"
@@ -8826,6 +8887,7 @@ msgid "Member removed successfully"
 msgstr "成员移除成功"
 
 #: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Members"
 msgstr "成员"
 
@@ -9798,6 +9860,10 @@ msgstr "尚未打开"
 msgid "Not recorded"
 msgstr "未录制"
 
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Not set up"
+msgstr "未设置"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "尚未分享"
@@ -10344,6 +10410,10 @@ msgstr "权限"
 msgid "Permissions updated"
 msgstr "权限已更新"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Person to add"
+msgstr "要添加的人员"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: components/SideNav.tsx
@@ -10722,6 +10792,10 @@ msgstr "简短介绍"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "归档旧邮件，快速清理你的收件箱"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Raven Drive team space"
+msgstr "Raven Drive 团队空间"
+
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
 msgstr "重新处理你已经处理过的邮件，需要 Professional 套餐。"
@@ -10821,6 +10895,10 @@ msgstr "正在读取规则执行详情..."
 #: components/assistant-chat/message-part.tsx
 msgid "Reading rules and settings..."
 msgstr "正在读取规则和设置..."
+
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Ready"
+msgstr "就绪"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Ready to Clean Up"
@@ -11031,6 +11109,7 @@ msgstr "如果在 {0} 前无回复则提醒"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Remove"
 msgstr "移除"
 
@@ -11139,6 +11218,7 @@ msgstr "正在移除标签"
 msgid "Removing..."
 msgstr "正在移除..."
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
 msgid "Rename"
 msgstr "重命名"
@@ -12261,6 +12341,10 @@ msgstr "设置规则"
 msgid "Set up sender categories"
 msgstr "设置发件人类别"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Set up team space"
+msgstr "设置团队空间"
+
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Set up your inbox"
 msgstr "设置你的收件箱"
@@ -12284,6 +12368,10 @@ msgstr "设置邮件签名，将包含在起草的邮件中。"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Setting auto archive for {count, plural, one {# sender} other {# senders}}..."
 msgstr "正在为 {count, plural, other {# 位发件人}}设置自动归档..."
+
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Setting up"
+msgstr "设置中"
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -12537,6 +12625,11 @@ msgstr "大小数值"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Size comparison"
 msgstr "大小比较"
+
+#. placeholder {0}: formatGb(data.team.quotaBytes)
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Size limit: {0}"
+msgstr "大小限制：{0}"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Size unit"
@@ -13038,11 +13131,17 @@ msgstr "教我如何替你处理收到的邮件"
 msgid "Team"
 msgstr "团队"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Team name"
+msgstr "团队名称"
+
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
 msgstr "队友可以阅读此会话（包括之后的回复）并留下内部评论，但不能通过你的账号发送邮件。"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
 msgid "Teams"
 msgstr "Teams"
 
@@ -13256,6 +13355,10 @@ msgstr "摘要和文字记录将从 Inbox Zero 中永久删除。已发送的回
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
 msgstr "摘要仍在撰写中。"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "The team is removed. Its Raven Drive space and files are kept."
+msgstr "团队将被移除，其 Raven Drive 空间和文件会保留。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The transcript is still available below."
@@ -15018,6 +15121,10 @@ msgstr "昨天"
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
 msgstr "你已在使用此套餐"
+
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "You are not on any team yet."
+msgstr "你还没有加入任何团队。"
 
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "You can also chat with your assistant on Slack."

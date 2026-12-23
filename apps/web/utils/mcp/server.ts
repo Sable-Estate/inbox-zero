@@ -1,3 +1,7 @@
+import {
+  listMyTeamsForMcp,
+  listMyTeamsInputShape,
+} from "@/utils/mcp/team-spaces";
 import { assertCanUseDigestsIfNeeded } from "@/utils/premium/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -88,6 +92,8 @@ import {
   deleteDriveItemInputShape,
   listDriveFilesForMcp,
   listDriveFilesInputShape,
+  listDriveSpacesForMcp,
+  listDriveSpacesInputShape,
   listRecycleBinForMcp,
   listRecycleBinInputShape,
   moveDriveItemForMcp,
@@ -175,7 +181,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use list_email_accounts when targeting a specific inbox. Browse and search mail with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email send or schedule after explicit confirmation. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item manage only the signed-in person's own Raven Drive space; search_storage_files searches the ledger of files across Raven Drive, Google Drive, OneDrive, Dropbox and Box. send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use list_email_accounts when targeting a specific inbox. Browse and search mail with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email send or schedule after explicit confirmation. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item work in the signed-in person's own Raven Drive space, or in a team space of theirs when given its spaceId from list_drive_spaces; search_storage_files searches the ledger of files across Raven Drive, Google Drive, OneDrive, Dropbox and Box. send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -920,6 +926,7 @@ export async function handleMcpServerRequest(
             typeof args.filename === "string" ? args.filename : undefined,
           mimeType:
             typeof args.mimeType === "string" ? args.mimeType : undefined,
+          spaceId: typeof args.spaceId === "string" ? args.spaceId : undefined,
           folderId:
             typeof args.folderId === "string" ? args.folderId : undefined,
           createLink:
@@ -987,17 +994,52 @@ export async function handleMcpServerRequest(
   if (isMcpSendAvailable()) {
     const str = (v: unknown) => (typeof v === "string" ? v : undefined);
     server.registerTool(
+      "list_my_teams",
+      {
+        title: "List my teams",
+        description:
+          "List the teams the signed-in person is on in their organization, with their role in each team and the ID, name and size of each team's Raven Drive team space (spaceId for the drive tools). Read-only; teams are managed in the app, not here.",
+        inputSchema: listMyTeamsInputShape,
+        annotations: { ...mailboxReadAnnotations, title: "List my teams" },
+      },
+      runTool("list_my_teams", "mcp:read", async (args) =>
+        listMyTeamsForMcp({
+          userId,
+          ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+    server.registerTool(
+      "list_drive_spaces",
+      {
+        title: "List drive spaces",
+        description:
+          "List the drive spaces the signed-in person can use: their own Raven Drive space and the Raven Drive team spaces of the teams they are on, with each space's ID, name and size. Pass a space ID as spaceId to the other drive tools. It never lists another person's own space.",
+        inputSchema: listDriveSpacesInputShape,
+        annotations: { ...mailboxReadAnnotations, title: "List drive spaces" },
+      },
+      runTool("list_drive_spaces", "mcp:read", async (args) =>
+        listDriveSpacesForMcp({
+          userId,
+          ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+    server.registerTool(
       "list_drive_files",
       {
         title: "List drive files",
         description:
-          "List files and folders in the signed-in person's own Raven Drive space (never anyone else's, never team spaces). Defaults to the top folder; pass folderId to open a folder.",
+          "List files and folders in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given (spaces from list_drive_spaces; never another person's own space). Defaults to the top folder; pass folderId to open a folder.",
         inputSchema: listDriveFilesInputShape,
         annotations: { ...mailboxReadAnnotations, title: "List drive files" },
       },
       runTool("list_drive_files", "mcp:read", async (args) =>
         listDriveFilesForMcp({
           userId,
+          spaceId: str(args.spaceId),
           folderId: str(args.folderId),
           marker: str(args.marker),
           limit: typeof args.limit === "number" ? args.limit : undefined,
@@ -1011,7 +1053,7 @@ export async function handleMcpServerRequest(
       {
         title: "Create drive folder",
         description:
-          "Create a folder in the signed-in person's own Raven Drive space.",
+          "Create a folder in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given (from list_drive_spaces).",
         inputSchema: createDriveFolderInputShape,
         annotations: {
           ...mailboxWriteAnnotations,
@@ -1021,6 +1063,7 @@ export async function handleMcpServerRequest(
       runTool("create_drive_folder", "mcp:write", async (args) =>
         createDriveFolderForMcp({
           userId,
+          spaceId: str(args.spaceId),
           name: String(args.name),
           parentFolderId: str(args.parentFolderId),
           ...accountSelector(args),
@@ -1033,13 +1076,14 @@ export async function handleMcpServerRequest(
       {
         title: "Rename drive item",
         description:
-          "Rename a file or folder in the signed-in person's own Raven Drive space.",
+          "Rename a file or folder in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given (from list_drive_spaces).",
         inputSchema: renameDriveItemInputShape,
         annotations: { ...mailboxWriteAnnotations, title: "Rename drive item" },
       },
       runTool("rename_drive_item", "mcp:write", async (args) =>
         renameDriveItemForMcp({
           userId,
+          spaceId: str(args.spaceId),
           itemId: String(args.itemId),
           newName: String(args.newName),
           ...accountSelector(args),
@@ -1052,13 +1096,15 @@ export async function handleMcpServerRequest(
       {
         title: "Move drive item",
         description:
-          "Move a file or folder to another folder inside the signed-in person's own Raven Drive space.",
+          "Move a file or folder to another folder. Works inside the signed-in person's own Raven Drive space, inside one of their Raven Drive team spaces (spaceId), or between those spaces (toSpaceId), using space IDs from list_drive_spaces. To put a new file in a team space, save it with save_to_drive first, then move it here.",
         inputSchema: moveDriveItemInputShape,
         annotations: { ...mailboxWriteAnnotations, title: "Move drive item" },
       },
       runTool("move_drive_item", "mcp:write", async (args) =>
         moveDriveItemForMcp({
           userId,
+          spaceId: str(args.spaceId),
+          toSpaceId: str(args.toSpaceId),
           itemId: String(args.itemId),
           toFolderId: String(args.toFolderId),
           ...accountSelector(args),
@@ -1071,7 +1117,7 @@ export async function handleMcpServerRequest(
       {
         title: "Delete drive item",
         description:
-          "Move a file or folder in the signed-in person's own Raven Drive space to the recycle bin. It stays there for up to 180 days and can be restored with restore_drive_item; it is not erased permanently. Confirm with the person before deleting.",
+          "Move a file or folder in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given, to that space's recycle bin. It stays there for up to 180 days and can be restored with restore_drive_item; it is not erased permanently. Confirm with the person before deleting.",
         inputSchema: deleteDriveItemInputShape,
         annotations: {
           readOnlyHint: false,
@@ -1083,6 +1129,7 @@ export async function handleMcpServerRequest(
       runTool("delete_drive_item", "mcp:write", async (args) =>
         deleteDriveItemForMcp({
           userId,
+          spaceId: str(args.spaceId),
           itemId: String(args.itemId),
           ...accountSelector(args),
           logger: toolLogger,
@@ -1094,13 +1141,14 @@ export async function handleMcpServerRequest(
       {
         title: "Read drive file",
         description:
-          "Open a file already saved in the signed-in person's own Raven Drive space and read it: PDF, Word, Excel, PowerPoint, CSV/text files, pictures (up to 4 MB) and zip/tar archives (pass entryPath to open one file inside). Get itemId from list_drive_files. Files over 100 MB cannot be opened.",
+          "Open a file already saved in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given (from list_drive_spaces), and read it: PDF, Word, Excel, PowerPoint, CSV/text files, pictures (up to 4 MB) and zip/tar archives (pass entryPath to open one file inside). Get itemId from list_drive_files. Files over 100 MB cannot be opened.",
         inputSchema: readDriveFileInputShape,
         annotations: { ...mailboxReadAnnotations, title: "Read drive file" },
       },
       runTool("read_drive_file", "mcp:read", async (args) =>
         readDriveFileForMcp({
           userId,
+          spaceId: str(args.spaceId),
           itemId: String(args.itemId),
           entryPath: str(args.entryPath),
           maxChars:
@@ -1115,13 +1163,14 @@ export async function handleMcpServerRequest(
       {
         title: "List recycle bin",
         description:
-          "List files and folders the signed-in person deleted from their own Raven Drive space and that are still in the recycle bin (kept up to 180 days).",
+          "List files and folders deleted from the signed-in person's own Raven Drive space, or from one of their Raven Drive team spaces when spaceId is given, that are still in the recycle bin (kept up to 180 days).",
         inputSchema: listRecycleBinInputShape,
         annotations: { ...mailboxReadAnnotations, title: "List recycle bin" },
       },
       runTool("list_recycle_bin", "mcp:read", async (args) =>
         listRecycleBinForMcp({
           userId,
+          spaceId: str(args.spaceId),
           marker: str(args.marker),
           limit: typeof args.limit === "number" ? args.limit : undefined,
           ...accountSelector(args),
@@ -1134,7 +1183,7 @@ export async function handleMcpServerRequest(
       {
         title: "Restore drive item",
         description:
-          "Restore a file or folder from the signed-in person's Raven Drive recycle bin back into their own Raven Drive space. Get itemId from list_recycle_bin.",
+          "Restore a file or folder from a Raven Drive recycle bin back into the space it was deleted from: the signed-in person's own Raven Drive space, or one of their Raven Drive team spaces when spaceId is given. Get itemId from list_recycle_bin with the same spaceId.",
         inputSchema: restoreDriveItemInputShape,
         annotations: {
           ...mailboxWriteAnnotations,
@@ -1144,6 +1193,7 @@ export async function handleMcpServerRequest(
       runTool("restore_drive_item", "mcp:write", async (args) =>
         restoreDriveItemForMcp({
           userId,
+          spaceId: str(args.spaceId),
           itemId: String(args.itemId),
           ...accountSelector(args),
           logger: toolLogger,

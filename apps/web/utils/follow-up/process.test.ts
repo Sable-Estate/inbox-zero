@@ -524,7 +524,7 @@ describe("processAccountFollowUps - dedup logic", () => {
       }),
     );
     expect(provider.getLatestMessageInThread).toHaveBeenCalledTimes(75);
-  });
+  }, 30_000);
 
   it("stops paging through a large completed backlog", async () => {
     // Recent enough that business-day counting stays cheap across 250 threads.

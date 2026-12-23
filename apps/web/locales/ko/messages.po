@@ -128,6 +128,11 @@ msgstr "{0, plural, one {#줄} other {#줄}}"
 msgid "{0, plural, one {# marked read.} other {# marked read.}}"
 msgstr "{0, plural, one {#개 읽음 처리됨.} other {#개 읽음 처리됨.}}"
 
+#. placeholder {0}: team.memberCount
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "{0, plural, one {# member} other {# members}}"
+msgstr "{0, plural, other {멤버 #명}}"
+
 #. placeholder {0}: selectedRuleIds.size
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 msgid "{0, plural, one {# of {ruleCount} selected} other {# of {ruleCount} selected}}"
@@ -1212,6 +1217,7 @@ msgstr "활동 숨김"
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/sidebar-cards/useSignatureSidebarCard.tsx
 #: components/snippets/SnippetsManager.tsx
 msgid "Add"
@@ -3206,6 +3212,10 @@ msgstr "추가 옵션에서 전달 대상을 선택하세요."
 msgid "Choose a destination"
 msgstr "전달 대상 선택"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Choose a person"
+msgstr "사람 선택"
+
 #: app/(app)/[emailAccountId]/assistant/PersonaDialog.tsx
 msgid "Choose a persona"
 msgstr "페르소나 선택"
@@ -4256,6 +4266,10 @@ msgstr "보낸 사람 규칙 만들기"
 msgid "Create rules"
 msgstr "규칙 만들기"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Create team"
+msgstr "팀 만들기"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "Create your first rule"
 msgstr "첫 규칙 만들기"
@@ -4548,9 +4562,17 @@ msgstr "스니펫 삭제"
 msgid "Delete split"
 msgstr "분할 삭제"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Delete team"
+msgstr "팀 삭제"
+
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 msgid "Delete this booking link permanently? This cannot be undone."
 msgstr "이 예약 링크를 영구적으로 삭제할까요? 이 작업은 되돌릴 수 없어요."
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Delete this team?"
+msgstr "이 팀을 삭제할까요?"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "Delete your Inbox Zero account?"
@@ -5521,6 +5543,10 @@ msgstr "라이선스를 활성화하는 중 오류가 발생했어요!"
 msgid "Error adding folder"
 msgstr "폴더를 추가하는 중 오류가 발생했어요"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error adding member"
+msgstr "멤버 추가 중 오류가 발생했습니다"
+
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Error cancelling invitation"
 msgstr "초대를 취소하는 중 오류가 발생했어요"
@@ -5528,6 +5554,10 @@ msgstr "초대를 취소하는 중 오류가 발생했어요"
 #: app/(app)/[emailAccountId]/smart-categories/CategorizeWithAiButton.tsx
 msgid "Error categorizing senders: {message}"
 msgstr "보낸 사람을 분류하는 중 오류가 발생했어요: {message}"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error changing role"
+msgstr "역할 변경 중 오류가 발생했습니다"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "Error checking whether it's a cold email."
@@ -5570,6 +5600,10 @@ msgstr "조직을 만드는 중 오류가 발생했어요"
 msgid "Error creating snippet"
 msgstr "스니펫을 만드는 중 오류가 발생했어요"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Error creating team"
+msgstr "팀 생성 중 오류가 발생했습니다"
+
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "Error deleting account: {message}"
 msgstr "계정을 삭제하는 중 오류가 발생했어요: {message}"
@@ -5594,6 +5628,10 @@ msgstr "서명을 삭제하는 중 오류가 발생했어요"
 #: components/snippets/SnippetsManager.tsx
 msgid "Error deleting snippet"
 msgstr "스니펫을 삭제하는 중 오류가 발생했어요"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error deleting team"
+msgstr "팀 삭제 중 오류가 발생했습니다"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Error disconnecting"
@@ -5681,8 +5719,13 @@ msgid "Error removing folder"
 msgstr "폴더를 제거하는 중 오류가 발생했어요"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Error removing member"
 msgstr "멤버를 제거하는 중 오류가 발생했어요"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error renaming team"
+msgstr "팀 이름 변경 중 오류가 발생했습니다"
 
 #: app/(app)/[emailAccountId]/settings/ResetAnalyticsSection.tsx
 msgid "Error resetting analytics: {message}"
@@ -5712,6 +5755,10 @@ msgstr "보낸 메일을 검색하는 중 오류가 발생했어요"
 #: components/InviteMemberModal.tsx
 msgid "Error sending invitations"
 msgstr "초대를 보내는 중 오류가 발생했어요"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error setting up the team space"
+msgstr "팀 공간 설정 중 오류가 발생했습니다"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Error starting auto-filing"
@@ -5906,6 +5953,7 @@ msgstr "추가 콘텐츠"
 
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 #: components/BulkArchiveCards.tsx
 #: components/GroupedTable.tsx
 #: components/InviteMemberModal.tsx
@@ -8213,6 +8261,10 @@ msgstr "작년"
 msgid "Layout, tabs and bundles"
 msgstr "레이아웃, 탭, 묶음"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Lead"
+msgstr "리더"
+
 #: app/(app)/[emailAccountId]/onboarding/page.tsx
 msgid "Learn how {BRAND_NAME} works and get set up."
 msgstr "{BRAND_NAME}의 작동 방식을 알아보고 설정해 보세요."
@@ -8514,6 +8566,14 @@ msgstr "메일 탐색"
 #: hooks/useCommandPaletteCommands.ts
 msgid "Mail setup"
 msgstr "메일 설정"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Make lead"
+msgstr "리더로 지정"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Make member"
+msgstr "멤버로 변경"
 
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Make sure your Drive connection contains PDF files or folders."
@@ -8817,6 +8877,7 @@ msgid "Meetings"
 msgstr "회의"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/InviteMemberModal.tsx
 msgid "Member"
 msgstr "멤버"
@@ -8826,6 +8887,7 @@ msgid "Member removed successfully"
 msgstr "멤버를 제거했어요"
 
 #: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Members"
 msgstr "멤버"
 
@@ -9798,6 +9860,10 @@ msgstr "아직 열람하지 않음"
 msgid "Not recorded"
 msgstr "녹화되지 않음"
 
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Not set up"
+msgstr "설정되지 않음"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "아직 공유되지 않음"
@@ -10344,6 +10410,10 @@ msgstr "권한"
 msgid "Permissions updated"
 msgstr "권한을 업데이트했어요"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Person to add"
+msgstr "추가할 사람"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: components/SideNav.tsx
@@ -10722,6 +10792,10 @@ msgstr "간단한 소개"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "오래된 이메일을 보관해 받은편지함을 빠르게 정리하세요"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Raven Drive team space"
+msgstr "Raven Drive 팀 공간"
+
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
 msgstr "이미 처리한 이메일을 다시 처리하는 기능은 Professional 요금제에서 사용할 수 있어요."
@@ -10821,6 +10895,10 @@ msgstr "규칙 실행 세부 정보를 읽는 중..."
 #: components/assistant-chat/message-part.tsx
 msgid "Reading rules and settings..."
 msgstr "규칙 및 설정을 읽는 중..."
+
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Ready"
+msgstr "준비됨"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Ready to Clean Up"
@@ -11031,6 +11109,7 @@ msgstr "{0}까지 답장이 없으면 알림"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Remove"
 msgstr "제거"
 
@@ -11139,6 +11218,7 @@ msgstr "라벨 제거 중"
 msgid "Removing..."
 msgstr "제거 중..."
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
 msgid "Rename"
 msgstr "이름 바꾸기"
@@ -12261,6 +12341,10 @@ msgstr "규칙 설정"
 msgid "Set up sender categories"
 msgstr "발신자 카테고리 설정"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Set up team space"
+msgstr "팀 공간 설정"
+
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Set up your inbox"
 msgstr "받은편지함 설정"
@@ -12284,6 +12368,10 @@ msgstr "작성되는 메시지에 포함할 이메일 서명을 설정하세요.
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Setting auto archive for {count, plural, one {# sender} other {# senders}}..."
 msgstr "발신자 {count, plural, other {#명}}의 자동 보관 설정 중..."
+
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Setting up"
+msgstr "설정 중"
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -12537,6 +12625,11 @@ msgstr "크기 값"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Size comparison"
 msgstr "크기 비교"
+
+#. placeholder {0}: formatGb(data.team.quotaBytes)
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Size limit: {0}"
+msgstr "크기 제한: {0}"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Size unit"
@@ -13038,11 +13131,17 @@ msgstr "받은 이메일을 어떻게 처리하면 되는지 알려 주세요"
 msgid "Team"
 msgstr "팀"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Team name"
+msgstr "팀 이름"
+
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
 msgstr "팀원은 이후 답장을 포함해 이 대화를 읽고 내부 댓글을 남길 수 있어요. 내 계정으로 이메일을 보낼 수는 없어요."
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
 msgid "Teams"
 msgstr "Teams"
 
@@ -13256,6 +13355,10 @@ msgstr "요약과 녹취록이 Inbox Zero에서 영구적으로 삭제돼요. �
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
 msgstr "요약을 아직 작성하는 중이에요."
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "The team is removed. Its Raven Drive space and files are kept."
+msgstr "팀이 삭제됩니다. Raven Drive 공간과 파일은 유지됩니다."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The transcript is still available below."
@@ -15018,6 +15121,10 @@ msgstr "어제"
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
 msgstr "이미 이 요금제를 사용 중이에요"
+
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "You are not on any team yet."
+msgstr "아직 소속된 팀이 없습니다."
 
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "You can also chat with your assistant on Slack."
