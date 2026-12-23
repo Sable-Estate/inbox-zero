@@ -8,15 +8,23 @@ export async function getJsonWithBackoff<T>({
   token,
   fetchFn,
   sleep = defaultSleep,
+  body,
 }: {
   url: string;
   token: string;
   fetchFn: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
+  /** When set the request is a JSON POST (Dropbox's RPC endpoints). */
+  body?: unknown;
 }): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     const response = await fetchFn(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+      },
+      ...(body !== undefined && { method: "POST", body: JSON.stringify(body) }),
     });
     if (response.ok) return (await response.json()) as T;
 
@@ -28,6 +36,7 @@ export async function getJsonWithBackoff<T>({
     throw new StorageSyncHttpError(
       response.status,
       `Storage sync request failed (${response.status})`,
+      (await response.text().catch(() => "")).slice(0, 300),
     );
   }
 }

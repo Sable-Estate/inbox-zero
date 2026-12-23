@@ -19,7 +19,7 @@ export const searchStorageFilesInputShape = {
     .describe("Part of the file name."),
   type: storageSearchSchema.shape.type.describe("Kind of file."),
   source: storageSearchSchema.shape.source.describe(
-    "raven_drive (Raven Drive), google (Google Drive) or microsoft (OneDrive).",
+    "raven_drive (Raven Drive), google (Google Drive), microsoft (OneDrive), dropbox (Dropbox) or box (Box).",
   ),
   modifiedFrom: z
     .string()

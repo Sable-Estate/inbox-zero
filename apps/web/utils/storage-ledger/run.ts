@@ -3,6 +3,9 @@ import type { Logger } from "@/utils/logger";
 import { createDriveProviderWithRefresh } from "@/utils/drive/provider";
 import { getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 import { ownDrive } from "@/utils/mcp/drive-folders";
+import { runBoxSource } from "@/utils/storage-ledger/box-source";
+import { runDropboxSource } from "@/utils/storage-ledger/dropbox-source";
+import { getStorageAccessToken } from "@/utils/storage/token";
 import { runGoogleSource } from "@/utils/storage-ledger/google-source";
 import { runMicrosoftSource } from "@/utils/storage-ledger/microsoft-source";
 import {
@@ -54,6 +57,29 @@ export async function syncStorageForEmailAccount({
       return source === "google"
         ? runGoogleSource({ token, cursor, onPage })
         : runMicrosoftSource({ token, cursor, onPage });
+    };
+    outcomes.push({
+      source,
+      outcome: await syncStorageConnection({ target, run, logger }),
+    });
+  }
+
+  const storageConnections = await prisma.storageConnection.findMany({
+    where: { emailAccountId, isConnected: true },
+  });
+  for (const connection of storageConnections) {
+    const source = connection.provider;
+    const target = {
+      source,
+      emailAccountId,
+      driveConnectionId: null,
+      storageConnectionId: connection.id,
+    } as const;
+    const run: RunSource = async (cursor, onPage) => {
+      const token = await getStorageAccessToken({ connection, logger });
+      return source === "dropbox"
+        ? runDropboxSource({ token, cursor, onPage })
+        : runBoxSource({ token, cursor, onPage });
     };
     outcomes.push({
       source,

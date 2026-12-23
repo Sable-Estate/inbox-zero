@@ -24,6 +24,7 @@ import { toastError, toastSuccess } from "@/components/Toast";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { syncStorageAction } from "@/utils/actions/storage";
 import { getActionErrorMessage } from "@/utils/error";
+import { ConnectStorage } from "@/app/(app)/[emailAccountId]/storage/ConnectStorage";
 import type { GetStorageFilesResponse } from "@/app/api/user/storage/files/route";
 
 const selectClass =
@@ -90,11 +91,12 @@ export default function StoragePage() {
       </div>
       <MutedText className="mt-2">
         <Trans>
-          Every file across Raven Drive, Google Drive and OneDrive. Only file
+          Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file
           details are kept, never contents. Google Drive connected with limited
           access only shows files Elite made or opened.
         </Trans>
       </MutedText>
+      <ConnectStorage onChanged={() => mutate()} />
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Input
@@ -119,6 +121,8 @@ export default function StoragePage() {
           <option value="raven_drive">Raven Drive</option>
           <option value="google">Google Drive</option>
           <option value="microsoft">OneDrive</option>
+          <option value="dropbox">Dropbox</option>
+          <option value="box">Box</option>
         </select>
         <select
           className={selectClass}
