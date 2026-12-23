@@ -237,6 +237,56 @@ describe("runGoogleSource", () => {
     expect(pages[0].upserts).toHaveLength(1);
   });
 
+  it("lists Shared Drive files and resolves their folder names with every Drive call opted in", async () => {
+    const { calls, fetchFn } = router({
+      "/files/sharedDir": () => json({ id: "sharedDir", name: "Team Drive" }),
+      "/changes/startPageToken": () => json({ startPageToken: "P1" }),
+      "/drive/v3/files?": () =>
+        json({ files: [file("s1", { parents: ["sharedDir"] })] }),
+    });
+    const { pages, onPage } = collector();
+    await runGoogleSource({ token: "t", cursor: null, fetchFn, onPage });
+
+    expect(pages[0].upserts[0]).toMatchObject({
+      fileId: "s1",
+      folderPath: "/Team Drive",
+    });
+    expect(calls).toHaveLength(3);
+    for (const url of calls) {
+      expect(new URL(url).searchParams.get("supportsAllDrives")).toBe("true");
+    }
+    const list = calls.find((url) => url.includes("/drive/v3/files?"));
+    expect(
+      new URL(list as string).searchParams.get("includeItemsFromAllDrives"),
+    ).toBe("true");
+
+    const changes = router({
+      "/files/sharedDir": () => json({ id: "sharedDir", name: "Team Drive" }),
+      "/changes?": () =>
+        json({
+          changes: [
+            { fileId: "s2", file: file("s2", { parents: ["sharedDir"] }) },
+          ],
+          newStartPageToken: "P2",
+        }),
+    });
+    await runGoogleSource({
+      token: "t",
+      cursor: "P1",
+      fetchFn: changes.fetchFn,
+      onPage,
+    });
+    for (const url of changes.calls) {
+      expect(new URL(url).searchParams.get("supportsAllDrives")).toBe("true");
+    }
+    const changeCall = changes.calls.find((url) => url.includes("/changes?"));
+    expect(
+      new URL(changeCall as string).searchParams.get(
+        "includeItemsFromAllDrives",
+      ),
+    ).toBe("true");
+  });
+
   it("returns only what the API shows a drive.file connection", async () => {
     const { fetchFn } = router({
       "/changes/startPageToken": () => json({ startPageToken: "P1" }),

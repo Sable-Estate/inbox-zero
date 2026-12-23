@@ -1543,6 +1543,7 @@ msgstr "tümü"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailAccountTabs.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
@@ -1609,7 +1610,7 @@ msgstr "Tüm göndericiler"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "All sources"
-msgstr ""
+msgstr "Tüm kaynaklar"
 
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
@@ -1621,7 +1622,7 @@ msgstr "Tüm zamanlar"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "All types"
-msgstr ""
+msgstr "Tüm türler"
 
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Allow Access"
@@ -3119,6 +3120,10 @@ msgstr "Bu e-posta hakkında sohbet et"
 msgid "Chat app"
 msgstr "Sohbet uygulaması"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Chat connection removed"
+msgstr "Sohbet bağlantısı kaldırıldı"
+
 #: components/assistant-chat/DeleteChatDialog.tsx
 msgid "Chat deleted."
 msgstr "Sohbet silindi."
@@ -3150,6 +3155,11 @@ msgstr "Bilgi bulmak ve eylem yapmak için gelen kutunuzla sohbet edin"
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT, Claude veya başka bir YZ"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+msgid "Chats"
+msgstr "Sohbetler"
 
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
@@ -3557,6 +3567,10 @@ msgstr "{0} bağla"
 msgid "Connect {displayName}"
 msgstr "{displayName} bağla"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Connect {name}"
+msgstr "{name} bağla"
+
 #: utils/messaging/platforms.ts
 msgid "Connect {providerList}"
 msgstr "{providerList} bağla"
@@ -3593,6 +3607,10 @@ msgstr "Slack bağla"
 #: components/messaging/DeliveryChannelsSetting.tsx
 msgid "Connect Slack in Settings"
 msgstr "Slack'i Ayarlar'dan bağlayın"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
+msgstr "Konuşmalarınızı burada görmek için Ayarlar'da Slack veya Teams'i bağlayın. Salt okunurdur ve bağlamak bildirim botunuzu asla değiştirmez."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3759,6 +3777,7 @@ msgid "Contracts go to Transactions by property address.\n"
 msgstr "Sözleşmeler mülk adresine göre İşlemler klasörüne gider.\n"
 "Makbuzlar aya göre Makbuzlar klasörüne gider."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
 msgstr "Konuşma"
@@ -3998,7 +4017,7 @@ msgstr "Teslimat güncellenemedi."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Could not update the storage list"
-msgstr ""
+msgstr "Depolama listesi güncellenemedi"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not upload the attachment. Try again."
@@ -4827,7 +4846,7 @@ msgstr "Docs ve OneDrive"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Document"
-msgstr ""
+msgstr "Belge"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Document filing alerts"
@@ -5759,7 +5778,7 @@ msgstr "Yanıt gerektiren her e-posta için sizin üslubunuzla yazılmış bir t
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Every file across Raven Drive, Google Drive and OneDrive. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr ""
+msgstr "Raven Drive, Google Drive ve OneDrive'daki tüm dosyalar. Yalnızca dosya ayrıntıları saklanır, içerik asla. Sınırlı erişimle bağlanan Google Drive yalnızca Elite'in oluşturduğu veya açtığı dosyaları gösterir."
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -5854,7 +5873,7 @@ msgstr "Dışa aktar"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Export CSV"
-msgstr ""
+msgstr "CSV olarak dışa aktar"
 
 #: lib/shortcuts/registry.ts
 msgid "Extend the selection down"
@@ -6161,6 +6180,10 @@ msgstr "Bu adım atlanamadı. Lütfen tekrar deneyin."
 msgid "Failed to start"
 msgstr "Başlatılamadı"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Failed to start the connection"
+msgstr "Bağlantı başlatılamadı"
+
 #. placeholder {0}: item.name
 #. placeholder {1}: label.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
@@ -6314,7 +6337,7 @@ msgstr "Dosya"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "File name"
-msgstr ""
+msgstr "Dosya adı"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
@@ -7314,7 +7337,7 @@ msgstr "Kuruluşunuz kullanıcı iznini kısıtlıyorsa Microsoft 365 yöneticin
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Image"
-msgstr ""
+msgstr "Resim"
 
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
@@ -8298,7 +8321,7 @@ msgstr "Liste"
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "List all files"
-msgstr ""
+msgstr "Tüm dosyaları listele"
 
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "List and inspect automation rules for this inbox."
@@ -8899,15 +8922,15 @@ msgstr "Model"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Modified"
-msgstr ""
+msgstr "Değiştirilme"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Modified from"
-msgstr ""
+msgstr "Değiştirilme başlangıcı"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Modified to"
-msgstr ""
+msgstr "Değiştirilme bitişi"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Mon"
@@ -9223,7 +9246,7 @@ msgstr "Sonraki mesajlar"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Next page"
-msgstr ""
+msgstr "Sonraki sayfa"
 
 #: lib/shortcuts/registry.ts
 msgid "Next split"
@@ -9330,6 +9353,10 @@ msgstr "Bağlı hedef yok"
 msgid "No content available."
 msgstr "Kullanılabilir içerik yok."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "No conversations yet."
+msgstr "Henüz konuşma yok."
+
 #: app/(app)/[emailAccountId]/stats/BarListCard.tsx
 msgid "No data available"
 msgstr "Kullanılabilir veri yok"
@@ -9420,7 +9447,7 @@ msgstr "Süre sınırı yok"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "No files yet. Connect a drive, then choose Update list."
-msgstr ""
+msgstr "Henüz dosya yok. Bir sürücü bağlayın, ardından Listeyi güncelle'yi seçin."
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -9510,6 +9537,10 @@ msgstr "Kuruluşunuzda üye bulunamadı."
 #: components/assistant-chat/tools.tsx
 msgid "No messages archived in \"{categoryName}\""
 msgstr "“{categoryName}” kategorisinde arşivlenmiş mesaj yok"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "No messages synced for this conversation yet."
+msgstr "Bu konuşma için henüz senkronize edilmiş mesaj yok."
 
 #: components/ai-elements/conversation.tsx
 msgid "No messages yet"
@@ -10018,6 +10049,14 @@ msgstr "E-posta sağlayıcısında aç"
 msgid "Open in reader"
 msgstr "Okuyucuda aç"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Open in Slack"
+msgstr "Slack'te aç"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Open in Teams"
+msgstr "Teams'te aç"
+
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
 msgstr "E-postayı aç"
@@ -10468,7 +10507,7 @@ msgstr "E-postalar çöp kutusuna taşınmak için hazırlanıyor..."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Presentation"
-msgstr ""
+msgstr "Sunum"
 
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 msgid "Preset"
@@ -10744,6 +10783,10 @@ msgstr "Bölünmüş gelen kutunuzu okuyun"
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Read-only tools are enabled automatically. Other tools stay off until you turn them on."
 msgstr "Salt okunur araçlar otomatik olarak etkinleştirilir. Diğer araçlar siz açana kadar kapalı kalır."
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Read-only. Nothing is sent, edited or deleted."
+msgstr "Salt okunur. Hiçbir şey gönderilmez, düzenlenmez veya silinmez."
 
 #: components/assistant-chat/message-part.tsx
 msgid "Reading email..."
@@ -11719,6 +11762,10 @@ msgstr "Seç: {fromEmail}"
 msgid "Select {senderName}"
 msgstr "Seç: {senderName}"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Select a conversation"
+msgstr "Bir konuşma seçin"
+
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Select a destination in <0>Channels</0> to enable app notifications."
 msgstr "Uygulama bildirimlerini etkinleştirmek için <0>Kanallar</0> bölümünden bir hedef seçin."
@@ -12023,7 +12070,7 @@ msgstr "Gönderen kategorilendirmesi için yapay zeka erişimi gerekir"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Sender email"
-msgstr ""
+msgstr "Gönderen e-postası"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Sender kept"
@@ -12370,6 +12417,14 @@ msgstr "Eşleşen e-postaları özet bölümünüzde gösterin."
 msgid "Show more"
 msgstr "Daha fazla göster"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Show my Slack conversations in the inbox"
+msgstr "Slack konuşmalarımı gelen kutusunda göster"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Show my Teams chats in the inbox"
+msgstr "Teams sohbetlerimi gelen kutusunda göster"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Show original"
 msgstr "Orijinali göster"
@@ -12407,7 +12462,7 @@ msgstr "İlk {0} gösteriliyor. Inbox Zero'yu kullandıkça daha fazlasını bul
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
-msgstr ""
+msgstr "Depolama sayfasındaki tüm dosyaları gösterir. Yalnızca dosya ayrıntılarını okur, içeriği asla."
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -12509,6 +12564,10 @@ msgstr "{skippedCount, plural, one {# ek} other {# ek}} atlandı (dosyalama terc
 msgid "Skipped: {0}"
 msgstr "Atlandı: {0}"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Slack"
+msgstr "Slack"
+
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Slack connected"
 msgstr "Slack bağlandı"
@@ -12608,7 +12667,7 @@ msgstr "Otomatik olarak sıralandı"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Source"
-msgstr ""
+msgstr "Kaynak"
 
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -12645,7 +12704,7 @@ msgstr "Kendi oluşturduğunuz sekmeler burada görünür."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Spreadsheet"
-msgstr ""
+msgstr "Elektronik tablo"
 
 #: app/(app)/premium/PremiumModal.tsx
 msgid "SSO, SCIM, on-premise deployment, and dedicated support for large teams."
@@ -12770,11 +12829,11 @@ msgstr "{0} öğesini {1} olarak etiketleme durduruldu"
 #: app/(app)/[emailAccountId]/storage/page.tsx
 #: components/SideNav.tsx
 msgid "Storage"
-msgstr ""
+msgstr "Depolama"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Storage list updated"
-msgstr ""
+msgstr "Depolama listesi güncellendi"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
@@ -12908,6 +12967,14 @@ msgstr "Eşitle"
 msgid "Sync {0, plural, one {# tab} other {# tabs}}"
 msgstr "{0, plural, one {# sekmeyi} other {# sekmeyi}} eşitle"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Sync failed"
+msgstr "Senkronizasyon başarısız"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Sync now"
+msgstr "Şimdi senkronize et"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync tabs to extension"
 msgstr "Sekmeleri uzantıyla eşitle"
@@ -12920,6 +12987,11 @@ msgstr "Tarayıcı uzantısıyla eşitle"
 msgid "Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail."
 msgstr "Kurallarınızı Inbox Zero Tabs tarayıcı uzantısıyla eşitleyin. Her etiket kuralı Gmail'de bir sekme olur."
 
+#. placeholder {0}: synced?.conversations ?? 0
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Synced {0} conversations"
+msgstr "{0} konuşma senkronize edildi"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Synced tabs to extension: {summary}"
 msgstr "Sekmeler uzantıyla eşitlendi: {summary}"
@@ -12931,6 +13003,10 @@ msgstr "Uzantıyla eşitleme için Chromium tabanlı bir tarayıcı gerekir"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Syncing your mail…"
 msgstr "E-postalarınız eşitleniyor…"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Syncing..."
+msgstr "Senkronize ediliyor..."
 
 #: utils/mcp/tool-specs-messages.ts
 msgid "Task"
@@ -12947,6 +13023,10 @@ msgstr "Ekip"
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
 msgstr "Ekip arkadaşları bu konuşmayı, gelecekteki yanıtlar dahil, okuyabilir ve dahili yorum bırakabilir. Hesabınızdan e-posta gönderemezler."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Teams"
+msgstr "Teams"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Tell guests what to expect."
@@ -13802,7 +13882,7 @@ msgstr "Günde iki kez"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Type"
-msgstr ""
+msgstr "Tür"
 
 #: components/CommandK.tsx
 msgid "Type a command or search..."
@@ -13933,6 +14013,10 @@ msgstr "Bilinmeyen tarih"
 msgid "Unknown error"
 msgstr "Bilinmeyen hata"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Unknown sender"
+msgstr "Bilinmeyen gönderen"
+
 #: app/(app)/[emailAccountId]/usage/usage.tsx
 msgid "Unlimited"
 msgstr "Sınırsız"
@@ -13940,6 +14024,10 @@ msgstr "Sınırsız"
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Unmute"
 msgstr "Sesi aç"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Unnamed conversation"
+msgstr "Adsız konuşma"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/stats/EmailsToIncludeFilter.tsx
@@ -14048,7 +14136,7 @@ msgstr "Bu gelen kutusunun ayarlarını güncelleyin."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Update list"
-msgstr ""
+msgstr "Listeyi güncelle"
 
 #: components/PremiumCard.tsx
 msgid "Update payment to continue AI features"
@@ -14358,6 +14446,10 @@ msgstr "Daha fazlasını görüntüle"
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "View options"
 msgstr "Görünüm seçenekleri"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "View original"
+msgstr "Orijinali görüntüle"
 
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"

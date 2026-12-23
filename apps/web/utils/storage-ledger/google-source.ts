@@ -85,7 +85,7 @@ export async function runGoogleSource({
 
   async function runFull(): Promise<PassResult> {
     const start = await get<{ startPageToken: string }>(
-      `${API}/changes/startPageToken`,
+      `${API}/changes/startPageToken?supportsAllDrives=true`,
     );
     let pageToken: string | undefined;
     do {
@@ -93,6 +93,8 @@ export async function runGoogleSource({
         q: `trashed = false and mimeType != '${FOLDER_MIME}'`,
         fields: `nextPageToken,files(${FILE_FIELDS})`,
         pageSize: "200",
+        supportsAllDrives: "true",
+        includeItemsFromAllDrives: "true",
         ...(pageToken ? { pageToken } : {}),
       });
       const list = await get<FileList>(`${API}/files?${query}`);
@@ -113,6 +115,8 @@ export async function runGoogleSource({
         pageToken,
         fields: `nextPageToken,newStartPageToken,changes(fileId,removed,file(${FILE_FIELDS}))`,
         pageSize: "200",
+        supportsAllDrives: "true",
+        includeItemsFromAllDrives: "true",
       });
       const list: ChangeList = await get<ChangeList>(`${API}/changes?${query}`);
       const upserts: LedgerEntry[] = [];
@@ -142,7 +146,7 @@ async function folderPathOf(
   let path = "/";
   try {
     const folder = await get<GoogleFile>(
-      `${API}/files/${encodeURIComponent(parentId)}?fields=id,name,parents`,
+      `${API}/files/${encodeURIComponent(parentId)}?fields=id,name,parents&supportsAllDrives=true`,
     );
     const parent = await folderPathOf(folder.parents?.[0], get, cache);
     path = `${parent === "/" ? "" : parent}/${folder.name ?? ""}`;

@@ -398,7 +398,7 @@ async function ingestIntoConversation(input: {
     threadId: string | null;
   };
 }): Promise<{ stored: boolean }> {
-  await upsertChatMessages({
+  const written = await upsertChatMessages({
     connectionId: input.connectionId,
     conversationId: input.conversationId,
     messages: [input.message],
@@ -407,7 +407,8 @@ async function ingestIntoConversation(input: {
     where: { id: input.conversationId },
     data: {
       lastMessageAt: input.message.sentAt,
-      unreadCount: { increment: 1 },
+      // Providers deliver at least once; a redelivery must not count again.
+      ...(written.created > 0 ? { unreadCount: { increment: 1 } } : {}),
       syncCursor: input.message.sentAt.toISOString(),
     },
   });

@@ -14,7 +14,11 @@ import {
   type MemoryChatReadPrisma,
 } from "@/__tests__/helpers/memory-chat-read-prisma";
 import { SLACK_CHAT_READ_METHODS } from "./slack-client";
-import { syncSlackChatRead, syncTeamsChatRead } from "./sync";
+import {
+  ingestLiveChatMessage,
+  syncSlackChatRead,
+  syncTeamsChatRead,
+} from "./sync";
 import { createTeamsChatReadClient } from "./teams-client";
 
 const logger = createTestLogger();
@@ -452,5 +456,46 @@ describe("syncTeamsChatRead", () => {
       expect(call.method).toBe("GET");
       expect(call.url).toMatch(/\/me(\/chats|\/chats\/[^/]+\/messages)/);
     }
+  });
+});
+
+describe("ingestLiveChatMessage", () => {
+  it("counts a redelivered event once", async () => {
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "SLACK",
+        workspaceId: "T_FIXTURE",
+        emailAccountId: "account-1",
+        scopes: "channels:history",
+        accessToken: "xoxp-fixture",
+        isConnected: true,
+      },
+    });
+    const event = {
+      connectionId: connection.id as string,
+      providerConversationId: "C_ONE",
+      message: {
+        providerMessageId: "1700000000.000100",
+        senderId: "U_OTHER",
+        senderName: "Other",
+        sentAt: new Date("2026-12-20T09:00:00Z"),
+        text: "fixture",
+        permalink: null,
+        threadId: null,
+      },
+      logger,
+    };
+
+    await ingestLiveChatMessage(event);
+    await ingestLiveChatMessage(event);
+    await ingestLiveChatMessage({
+      ...event,
+      message: { ...event.message, providerMessageId: "1700000001.000100" },
+    });
+
+    expect(prisma.__store.chatReadMessage).toHaveLength(2);
+    expect(prisma.__store.chatReadConversation[0].unreadCount).toBe(2);
   });
 });

@@ -1543,6 +1543,7 @@ msgstr "all"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailAccountTabs.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
@@ -3119,6 +3120,10 @@ msgstr "Chat about this email"
 msgid "Chat app"
 msgstr "Chat app"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Chat connection removed"
+msgstr "Chat connection removed"
+
 #: components/assistant-chat/DeleteChatDialog.tsx
 msgid "Chat deleted."
 msgstr "Chat deleted."
@@ -3150,6 +3155,11 @@ msgstr "Chat with your inbox to find information and take actions"
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT, Claude, or other AI"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+msgid "Chats"
+msgstr "Chats"
 
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
@@ -3557,6 +3567,10 @@ msgstr "Connect {0}"
 msgid "Connect {displayName}"
 msgstr "Connect {displayName}"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Connect {name}"
+msgstr "Connect {name}"
+
 #: utils/messaging/platforms.ts
 msgid "Connect {providerList}"
 msgstr "Connect {providerList}"
@@ -3593,6 +3607,10 @@ msgstr "Connect Slack"
 #: components/messaging/DeliveryChannelsSetting.tsx
 msgid "Connect Slack in Settings"
 msgstr "Connect Slack in Settings"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
+msgstr "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3759,6 +3777,7 @@ msgid "Contracts go to Transactions by property address.\n"
 msgstr "Contracts go to Transactions by property address.\n"
 "Receipts go to Receipts by month."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
 msgstr "Conversation"
@@ -6160,6 +6179,10 @@ msgstr "Failed to skip this step. Please try again."
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
 msgid "Failed to start"
 msgstr "Failed to start"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Failed to start the connection"
+msgstr "Failed to start the connection"
 
 #. placeholder {0}: item.name
 #. placeholder {1}: label.name
@@ -9330,6 +9353,10 @@ msgstr "No connected destinations"
 msgid "No content available."
 msgstr "No content available."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "No conversations yet."
+msgstr "No conversations yet."
+
 #: app/(app)/[emailAccountId]/stats/BarListCard.tsx
 msgid "No data available"
 msgstr "No data available"
@@ -9510,6 +9537,10 @@ msgstr "No members found in your organization."
 #: components/assistant-chat/tools.tsx
 msgid "No messages archived in \"{categoryName}\""
 msgstr "No messages archived in \"{categoryName}\""
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "No messages synced for this conversation yet."
+msgstr "No messages synced for this conversation yet."
 
 #: components/ai-elements/conversation.tsx
 msgid "No messages yet"
@@ -10017,6 +10048,14 @@ msgstr "Open in email provider"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "Open in reader"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Open in Slack"
+msgstr "Open in Slack"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Open in Teams"
+msgstr "Open in Teams"
 
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
@@ -10744,6 +10783,10 @@ msgstr "Read your split inbox"
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Read-only tools are enabled automatically. Other tools stay off until you turn them on."
 msgstr "Read-only tools are enabled automatically. Other tools stay off until you turn them on."
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Read-only. Nothing is sent, edited or deleted."
+msgstr "Read-only. Nothing is sent, edited or deleted."
 
 #: components/assistant-chat/message-part.tsx
 msgid "Reading email..."
@@ -11719,6 +11762,10 @@ msgstr "Select {fromEmail}"
 msgid "Select {senderName}"
 msgstr "Select {senderName}"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Select a conversation"
+msgstr "Select a conversation"
+
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Select a destination in <0>Channels</0> to enable app notifications."
 msgstr "Select a destination in <0>Channels</0> to enable app notifications."
@@ -12370,6 +12417,14 @@ msgstr "Show matched emails in your digest summary."
 msgid "Show more"
 msgstr "Show more"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Show my Slack conversations in the inbox"
+msgstr "Show my Slack conversations in the inbox"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Show my Teams chats in the inbox"
+msgstr "Show my Teams chats in the inbox"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Show original"
 msgstr "Show original"
@@ -12508,6 +12563,10 @@ msgstr "Skipped {skippedCount, plural, one {# attachment} other {# attachments}}
 #: app/(app)/[emailAccountId]/assistant/ThreadSkipHint.tsx
 msgid "Skipped: {0}"
 msgstr "Skipped: {0}"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Slack"
+msgstr "Slack"
 
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Slack connected"
@@ -12908,6 +12967,14 @@ msgstr "Sync"
 msgid "Sync {0, plural, one {# tab} other {# tabs}}"
 msgstr "Sync {0, plural, one {# tab} other {# tabs}}"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Sync failed"
+msgstr "Sync failed"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Sync now"
+msgstr "Sync now"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync tabs to extension"
 msgstr "Sync tabs to extension"
@@ -12920,6 +12987,11 @@ msgstr "Sync to browser extension"
 msgid "Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail."
 msgstr "Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail."
 
+#. placeholder {0}: synced?.conversations ?? 0
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Synced {0} conversations"
+msgstr "Synced {0} conversations"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Synced tabs to extension: {summary}"
 msgstr "Synced tabs to extension: {summary}"
@@ -12931,6 +13003,10 @@ msgstr "Syncing to extension requires a Chromium browser"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Syncing your mail…"
 msgstr "Syncing your mail…"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Syncing..."
+msgstr "Syncing..."
 
 #: utils/mcp/tool-specs-messages.ts
 msgid "Task"
@@ -12947,6 +13023,10 @@ msgstr "Team"
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
 msgstr "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Teams"
+msgstr "Teams"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Tell guests what to expect."
@@ -13933,6 +14013,10 @@ msgstr "Unknown date"
 msgid "Unknown error"
 msgstr "Unknown error"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Unknown sender"
+msgstr "Unknown sender"
+
 #: app/(app)/[emailAccountId]/usage/usage.tsx
 msgid "Unlimited"
 msgstr "Unlimited"
@@ -13940,6 +14024,10 @@ msgstr "Unlimited"
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Unmute"
 msgstr "Unmute"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Unnamed conversation"
+msgstr "Unnamed conversation"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/stats/EmailsToIncludeFilter.tsx
@@ -14358,6 +14446,10 @@ msgstr "View more"
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "View options"
 msgstr "View options"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "View original"
+msgstr "View original"
 
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"
