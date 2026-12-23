@@ -388,4 +388,62 @@ describe("SSO Signin Route", () => {
       });
     });
   });
+
+  describe("Logging", () => {
+    // The real logger is used (never mocked), and without an Axiom token it
+    // writes to console, so the console sinks are what the route hands it.
+    const spyOnConsole = () => ({
+      logSpy: vi.spyOn(console, "log").mockImplementation(() => {}),
+      errorSpy: vi.spyOn(console, "error").mockImplementation(() => {}),
+    });
+
+    test("logs a sign-in request without the caller's email address", async () => {
+      vi.mocked(prisma.ssoProvider.findMany).mockResolvedValue([
+        { providerId: "company-saml" },
+      ] as never);
+      mockBetterAuthConfig.api.signInSSO.mockResolvedValue({
+        url: "https://idp.example/sso",
+      } as never);
+
+      const email = "person@company.example";
+      const { logSpy, errorSpy } = spyOnConsole();
+      try {
+        const response = await GET(createMockRequest({ email }), mockContext);
+
+        expect(response.status).toBe(200);
+        const infoLogs = logSpy.mock.calls.flat().join("\n");
+        // Assert the request really was logged, so the next line cannot pass
+        // vacuously if the sink ever changes.
+        expect(infoLogs).toContain("SSO sign-in requested");
+        expect(infoLogs).not.toContain(email);
+        expect(errorSpy).not.toHaveBeenCalled();
+      } finally {
+        logSpy.mockRestore();
+        errorSpy.mockRestore();
+      }
+    });
+
+    test("logs the missing-provider failure with the email domain, not the address", async () => {
+      vi.mocked(prisma.ssoProvider.findFirst).mockResolvedValue(null as never);
+
+      const email = "person@unknown.example";
+      const { logSpy, errorSpy } = spyOnConsole();
+      try {
+        const response = await GET(
+          createMockRequest({ email, organizationSlug: "test-org" }),
+          mockContext,
+        );
+
+        expect(response.status).toBe(400);
+        const errorLogs = errorSpy.mock.calls.flat().join("\n");
+        expect(errorLogs).toContain("No SSO provider found for sign-in");
+        expect(errorLogs).not.toContain(email);
+        expect(errorLogs).toContain("unknown.example");
+        expect(logSpy.mock.calls.flat().join("\n")).not.toContain(email);
+      } finally {
+        logSpy.mockRestore();
+        errorSpy.mockRestore();
+      }
+    });
+  });
 });
