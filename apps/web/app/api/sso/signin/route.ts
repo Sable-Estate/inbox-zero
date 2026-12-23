@@ -31,10 +31,11 @@ export const GET = withError("sso/signin", async (request) => {
   }
 
   // Exact match only: a suffix match would let an attacker-registered
-  // look-alike domain resolve to our provider.
+  // look-alike domain resolve to our provider. Registration lowercases the
+  // stored domain, so equality needs no case-insensitive mode.
   const domain = email.split("@")[1]?.toLowerCase() ?? "";
   const providersForDomain = await prisma.ssoProvider.findMany({
-    where: { domain: { equals: domain, mode: "insensitive" } },
+    where: { domain },
     select: { providerId: true },
   });
 

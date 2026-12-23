@@ -26,6 +26,10 @@ const ENCRYPTED_FIELDS = {
   // queries use normalizedMeetingUrl and activeKey, never this field, so
   // encrypting it does not break any lookup.
   meetingRecording: ["meetingUrl"],
+  // Holds the OIDC client secret. Providers are looked up by providerId,
+  // domain or organization slug, never by this field, and better-auth's SSO
+  // plugin reads and writes them through this same extended client.
+  ssoProvider: ["oidcConfig"],
   user: ["aiApiKey", "webhookSecret"],
 } as const satisfies Record<string, readonly string[]>;
 
