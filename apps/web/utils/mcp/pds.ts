@@ -113,7 +113,7 @@ export async function resolvePdsDriveId(
   fetchFn: FetchLike = fetch,
 ): Promise<string> {
   if (config.driveId) return config.driveId;
-  if (!config.apiKey) throw new Error("No drive is selected for this request.");
+  if (!config.apiKey) throw new Error("No Raven Drive is selected for this request.");
   const result = await pdsCall<{
     items?: { drive_id: string; drive_type?: string; owner_type?: string }[];
   }>(config, "/v2/drive/list_my_drives", {}, fetchFn);
@@ -122,7 +122,7 @@ export async function resolvePdsDriveId(
     items.find((d) => d.drive_type === "normal" || d.owner_type === "user") ??
     items[0];
   if (!personal?.drive_id)
-    throw new Error("The drive did not list a personal drive for this key.");
+    throw new Error("Raven Drive did not list a personal drive for this key.");
   return personal.drive_id;
 }
 
@@ -152,7 +152,7 @@ export async function pdsCall<T>(
     // The response can echo the string to sign; keep only a short summary.
     const text = (await response.text().catch(() => "")).slice(0, 200);
     throw new Error(
-      `The drive refused the request (${response.status} on ${path}): ${text}`,
+      `Raven Drive refused the request (${response.status} on ${path}): ${text}`,
     );
   }
   // Some calls (restore, trash) succeed with an empty body.
@@ -206,7 +206,7 @@ export async function uploadToPds({
 
   const uploadUrl = created.part_info_list?.[0]?.upload_url;
   if (!created.file_id || !created.upload_id || !uploadUrl)
-    throw new Error("The drive did not return an upload address.");
+    throw new Error("Raven Drive did not return an upload address.");
 
   const put = await fetchFn(uploadUrl, {
     method: "PUT",
@@ -215,7 +215,7 @@ export async function uploadToPds({
     signal: AbortSignal.timeout(10 * 60_000),
   });
   if (!put.ok)
-    throw new Error(`The drive refused the file upload (${put.status}).`);
+    throw new Error(`Raven Drive refused the file upload (${put.status}).`);
 
   const completed = await pdsCall<{ name?: string; size?: number }>(
     config,
@@ -268,7 +268,7 @@ export async function createPdsShareLink({
     fetchFn,
   );
   if (!share.share_id)
-    throw new Error("The drive did not return a share link.");
+    throw new Error("Raven Drive did not return a share link.");
   const base = config.shareBaseUrl.endsWith("/")
     ? config.shareBaseUrl
     : `${config.shareBaseUrl}/`;
@@ -323,7 +323,7 @@ export async function ensureUserSpace({
   env?: Record<string, string | undefined>;
 }) {
   if (!config.accessKeyId || !config.accessKeySecret)
-    throw new Error("The drive admin key is not set up.");
+    throw new Error("The Raven Drive admin key is not set up.");
   const adminConfig = { ...config, apiKey: undefined };
   const driveEmail = driveEmailFor(email, env);
 
@@ -335,7 +335,7 @@ export async function ensureUserSpace({
   );
   if (!user?.user_id)
     throw new Error(
-      `No drive account was found for ${driveEmail}. Ask an admin to add this person to the drive.`,
+      `No Raven Drive account was found for ${driveEmail}. Ask an admin to add this person to Raven Drive.`,
     );
 
   const drives = await pdsCall<{ items?: { drive_id: string }[] }>(
@@ -365,6 +365,6 @@ export async function ensureUserSpace({
     fetchFn,
   );
   if (!created.drive_id)
-    throw new Error("The drive did not create a personal space.");
+    throw new Error("Raven Drive did not create a personal space.");
   return { userId: user.user_id, driveId: created.drive_id, created: true };
 }
