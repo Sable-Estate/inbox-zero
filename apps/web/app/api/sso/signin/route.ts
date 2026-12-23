@@ -9,7 +9,7 @@ import prisma from "@/utils/prisma";
 
 const getSsoSignInSchema = z.object({
   email: z.string().email(),
-  organizationSlug: z.string(),
+  organizationSlug: z.string().optional(),
 });
 export type GetSsoSignInParams = z.infer<typeof getSsoSignInSchema>;
 export type GetSsoSignInResponse = {
@@ -21,7 +21,7 @@ export const GET = withError("sso/signin", async (request) => {
   const { searchParams } = new URL(request.url);
   const { email, organizationSlug } = getSsoSignInSchema.parse({
     email: searchParams.get("email"),
-    organizationSlug: searchParams.get("organizationSlug"),
+    organizationSlug: searchParams.get("organizationSlug") ?? undefined,
   });
 
   request.logger.info("SSO sign-in requested", { email, organizationSlug });
@@ -30,23 +30,48 @@ export const GET = withError("sso/signin", async (request) => {
     throw new SafeError("SSO login is not enabled");
   }
 
-  const provider = await prisma.ssoProvider.findFirst({
-    where: {
-      organization: {
-        slug: organizationSlug,
-      },
-    },
-    select: {
-      providerId: true,
-    },
+  // Exact match only: a suffix match would let an attacker-registered
+  // look-alike domain resolve to our provider.
+  const domain = email.split("@")[1]?.toLowerCase() ?? "";
+  const providersForDomain = await prisma.ssoProvider.findMany({
+    where: { domain: { equals: domain, mode: "insensitive" } },
+    select: { providerId: true },
   });
+
+  if (providersForDomain.length > 1) {
+    request.logger.error("Multiple SSO providers claim one email domain", {
+      providerIds: providersForDomain.map((provider) => provider.providerId),
+    });
+    throw new SafeError(
+      "Multiple SSO providers are registered for this email domain",
+    );
+  }
+
+  const provider =
+    providersForDomain[0] ??
+    (organizationSlug
+      ? await prisma.ssoProvider.findFirst({
+          where: {
+            organization: {
+              slug: organizationSlug,
+            },
+          },
+          select: {
+            providerId: true,
+          },
+        })
+      : null);
 
   if (!provider) {
     request.logger.error("No SSO provider found for sign-in", {
       email,
       organizationSlug,
     });
-    throw new SafeError("No SSO provider found for this organization");
+    throw new SafeError(
+      organizationSlug
+        ? "No SSO provider found for this organization"
+        : "No SSO provider found for this email domain",
+    );
   }
 
   const ssoResponse = await betterAuthConfig.api.signInSSO({

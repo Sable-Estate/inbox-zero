@@ -30,6 +30,7 @@ vi.mock("@/utils/prisma", () => ({
   default: {
     ssoProvider: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
   },
 }));
@@ -50,6 +51,7 @@ describe("SSO Signin Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetEnabledLoginProviders.mockReturnValue(new Set(["sso"]));
+    vi.mocked(prisma.ssoProvider.findMany).mockResolvedValue([] as never);
   });
 
   // Helper function to create mock NextRequest with search params
@@ -104,17 +106,145 @@ describe("SSO Signin Route", () => {
       expect(responseBody.error.issues[0].path).toEqual(["email"]);
     });
 
-    test("should return 400 when organization name parameter is missing", async () => {
+    test("should accept a request without an organization slug", async () => {
+      vi.mocked(prisma.ssoProvider.findMany).mockResolvedValue([
+        { providerId: "company-saml" },
+      ] as never);
+      mockBetterAuthConfig.api.signInSSO.mockResolvedValue({
+        url: "https://idp.example/sso",
+      } as never);
+
       const request = createMockRequest({ email: "user@example.com" });
+
+      const response = await GET(request, mockContext);
+
+      expect(response.status).toBe(200);
+    });
+  });
+
+  describe("Domain-based provider lookup", () => {
+    test("should return 400 when an email domain has no SSO provider", async () => {
+      const request = createMockRequest({ email: "user@unknown.example" });
 
       const response = await GET(request, mockContext);
       const responseBody = await response.json();
 
       expect(response.status).toBe(400);
-      expect(responseBody.isKnownError).toBe(true);
-      expect(responseBody.error.issues).toHaveLength(1);
-      expect(responseBody.error.issues[0].code).toBe("invalid_type");
-      expect(responseBody.error.issues[0].path).toEqual(["organizationSlug"]);
+      expect(responseBody).toEqual({
+        error: "No SSO provider found for this email domain",
+        isKnownError: true,
+      });
+      expect(prisma.ssoProvider.findMany).toHaveBeenCalledWith({
+        where: { domain: { equals: "unknown.example", mode: "insensitive" } },
+        select: { providerId: true },
+      });
+      expect(prisma.ssoProvider.findFirst).not.toHaveBeenCalled();
+      expect(mockBetterAuthConfig.api.signInSSO).not.toHaveBeenCalled();
+    });
+
+    test("should return 400 when two SSO providers claim one email domain", async () => {
+      vi.mocked(prisma.ssoProvider.findMany).mockResolvedValue([
+        { providerId: "provider-a" },
+        { providerId: "provider-b" },
+      ] as never);
+
+      const request = createMockRequest({
+        email: "user@example.com",
+        organizationSlug: "test-org",
+      });
+
+      const response = await GET(request, mockContext);
+      const responseBody = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(responseBody).toEqual({
+        error: "Multiple SSO providers are registered for this email domain",
+        isKnownError: true,
+      });
+      // A supplied slug must not quietly pick one of the two providers.
+      expect(prisma.ssoProvider.findFirst).not.toHaveBeenCalled();
+      expect(mockBetterAuthConfig.api.signInSSO).not.toHaveBeenCalled();
+    });
+
+    test("should not resolve a look-alike domain by suffix", async () => {
+      const request = createMockRequest({ email: "user@notexample.com" });
+
+      const response = await GET(request, mockContext);
+
+      expect(response.status).toBe(400);
+      expect(prisma.ssoProvider.findMany).toHaveBeenCalledWith({
+        where: { domain: { equals: "notexample.com", mode: "insensitive" } },
+        select: { providerId: true },
+      });
+      expect(mockBetterAuthConfig.api.signInSSO).not.toHaveBeenCalled();
+    });
+
+    test("should resolve the provider from the email domain alone", async () => {
+      vi.mocked(prisma.ssoProvider.findMany).mockResolvedValue([
+        { providerId: "company-saml" },
+      ] as never);
+      mockBetterAuthConfig.api.signInSSO.mockResolvedValue({
+        url: "https://idp.example/sso",
+      } as never);
+
+      const request = createMockRequest({ email: "person@company.example" });
+
+      const response = await GET(request, mockContext);
+      const responseBody = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(responseBody).toEqual({
+        redirectUrl: "https://idp.example/sso",
+        providerId: "company-saml",
+      });
+      expect(prisma.ssoProvider.findFirst).not.toHaveBeenCalled();
+      expect(mockBetterAuthConfig.api.signInSSO).toHaveBeenCalledWith({
+        body: {
+          providerId: "company-saml",
+          callbackURL: "/accounts",
+          email: "person@company.example",
+          loginHint: "person@company.example",
+        },
+      });
+    });
+
+    test("should compare the domain exactly, ignoring its case", async () => {
+      vi.mocked(prisma.ssoProvider.findMany).mockResolvedValue([
+        { providerId: "company-saml" },
+      ] as never);
+      mockBetterAuthConfig.api.signInSSO.mockResolvedValue({
+        url: "https://idp.example/sso",
+      } as never);
+
+      const request = createMockRequest({ email: "Person@Company.Example" });
+
+      const response = await GET(request, mockContext);
+
+      expect(response.status).toBe(200);
+      expect(prisma.ssoProvider.findMany).toHaveBeenCalledWith({
+        where: { domain: { equals: "company.example", mode: "insensitive" } },
+        select: { providerId: true },
+      });
+    });
+
+    test("should fall back to the organization slug when no provider claims the domain", async () => {
+      vi.mocked(prisma.ssoProvider.findFirst).mockResolvedValue({
+        providerId: "slug-provider",
+      } as never);
+      mockBetterAuthConfig.api.signInSSO.mockResolvedValue({
+        url: "https://idp.example/sso",
+      } as never);
+
+      const request = createMockRequest({
+        email: "user@example.com",
+        organizationSlug: "test-org",
+      });
+
+      const response = await GET(request, mockContext);
+      const responseBody = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(responseBody.providerId).toBe("slug-provider");
     });
   });
 
