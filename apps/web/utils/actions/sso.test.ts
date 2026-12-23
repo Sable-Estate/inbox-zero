@@ -35,8 +35,19 @@ const input = {
   organizationName: "Acme Corp",
   providerId: "acme-saml",
   domain: "acme.com",
+  protocol: "saml",
   idpMetadata: IDP_METADATA,
-};
+} as const;
+
+const oidcInput = {
+  organizationName: "Acme Corp",
+  providerId: "acme-oidc",
+  domain: "acme.com",
+  protocol: "oidc",
+  oidcIssuer: "https://idp.example.com/oidc",
+  oidcClientId: "test-client-id",
+  oidcClientSecret: "test-client-secret",
+} as const;
 
 const EXISTING_ORGANIZATION = {
   id: "org-existing",
@@ -220,5 +231,83 @@ describe("registerSSOProviderAction", () => {
     expect(result?.serverError).toMatch(/none of its owners or admins/i);
     expect(prisma.organization.create).not.toHaveBeenCalled();
     expect(prisma.ssoProvider.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a SAML registration with no IDP metadata", async () => {
+    const result = await registerSSOProviderAction({
+      organizationName: "Acme Corp",
+      providerId: "acme-saml",
+      domain: "acme.com",
+      protocol: "saml",
+    });
+
+    expect(result?.validationErrors).toBeDefined();
+    expect(prisma.organization.create).not.toHaveBeenCalled();
+    expect(prisma.ssoProvider.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects an OIDC registration with no client secret", async () => {
+    const result = await registerSSOProviderAction({
+      ...oidcInput,
+      oidcClientSecret: undefined,
+    });
+
+    expect(result?.validationErrors).toBeDefined();
+    expect(prisma.organization.create).not.toHaveBeenCalled();
+    expect(prisma.ssoProvider.create).not.toHaveBeenCalled();
+  });
+
+  it("registers an OIDC provider and returns its redirect URI", async () => {
+    prisma.organization.findUnique.mockResolvedValue(null);
+    prisma.organization.create.mockResolvedValue({
+      id: "org-new",
+      name: "Acme Corp",
+      slug: "acme-corp",
+    } as never);
+
+    const result = await registerSSOProviderAction(oidcInput);
+
+    expect(result?.serverError).toBeUndefined();
+    expect(result?.data?.callbackUrl).toBe(
+      "https://example.com/api/auth/sso/callback/acme-oidc",
+    );
+    expect(prisma.ssoProvider.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          issuer: oidcInput.oidcIssuer,
+          samlConfig: null,
+          // Endpoints are hydrated from the issuer's discovery document at
+          // sign-in, so no endpoint URL is stored here.
+          oidcConfig: JSON.stringify({
+            issuer: oidcInput.oidcIssuer,
+            clientId: oidcInput.oidcClientId,
+            clientSecret: oidcInput.oidcClientSecret,
+            pkce: true,
+            scopes: ["openid", "email", "profile"],
+          }),
+        }),
+      }),
+    );
+  });
+
+  it("keeps a SAML registration on the SAML callback path", async () => {
+    prisma.organization.findUnique.mockResolvedValue(null);
+    prisma.organization.create.mockResolvedValue({
+      id: "org-new",
+      name: "Acme Corp",
+      slug: "acme-corp",
+    } as never);
+
+    const result = await registerSSOProviderAction(input);
+
+    expect(result?.serverError).toBeUndefined();
+    expect(result?.data?.callbackUrl).toBe(
+      "https://example.com/api/auth/sso/saml2/sp/acs/acme-saml",
+    );
+    expect(prisma.ssoProvider.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ oidcConfig: null }),
+      }),
+    );
   });
 });
