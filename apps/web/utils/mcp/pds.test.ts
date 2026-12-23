@@ -300,6 +300,6 @@ describe("personal spaces", () => {
         fetchFn,
         env: {},
       }),
-    ).rejects.toThrow("No drive account");
+    ).rejects.toThrow("No Raven Drive account");
   });
 });
