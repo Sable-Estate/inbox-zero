@@ -29,6 +29,7 @@ import {
   UserIcon,
   Users2Icon,
 } from "lucide-react";
+import { useChatReadEnabled } from "@/hooks/useFeatureFlags";
 import type { MailboxLabelCount } from "@/utils/mail-engine/label-count-targets";
 import { Kbd } from "@/components/Kbd";
 import { Tooltip as ShortcutTooltip } from "@/components/Tooltip";
@@ -258,6 +259,7 @@ export function MailSidebar({
   className,
 }: MailSidebarProps) {
   const { t, i18n } = useLingui();
+  const chatReadEnabled = useChatReadEnabled();
   const [isAddingLabel, setIsAddingLabel] = useState(false);
   const [newLabelName, setNewLabelName] = useState("");
   const sidebarFolders = getMailSidebarFolders(folders);
@@ -391,6 +393,17 @@ export function MailSidebar({
             emphasizeCount
             collapsed={collapsed}
           />
+          {unified && chatReadEnabled && (
+            <NavRow
+              href={`/${emailAccountId}/mail/chats`}
+              onNavigate={onNavigate}
+              active={false}
+              icon={<MessagesSquareIcon className="size-4 shrink-0" />}
+              name={t`Chats`}
+              count={null}
+              collapsed={collapsed}
+            />
+          )}
         </nav>
 
         {!unified && (!collapsed || showMailboxRows) && (

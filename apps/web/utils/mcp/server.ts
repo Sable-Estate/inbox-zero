@@ -24,6 +24,11 @@ import {
 import type { MCP_SCOPES } from "@/utils/mcp/config";
 import { isMcpServerEnabledForUser } from "@/utils/mcp/access";
 import {
+  searchChatsForMcp,
+  searchChatsInputShape,
+} from "@/utils/mcp/chat-tools";
+import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
+import {
   registerMailClient,
   getMailPermissions,
 } from "@/utils/mcp/mail-client-ui";
@@ -207,6 +212,44 @@ export async function handleMcpServerRequest(
       permissions: getMailPermissions(session.scopes),
     })),
   );
+
+  if (isChatReadEnabled()) {
+    server.registerTool(
+      "search_chats",
+      {
+        title: "Search chats",
+        description:
+          "Search the signed-in person's own Slack conversations and Microsoft Teams chats, synced from the separate read-only chat connection they opted into. Filter by source (SLACK, TEAMS or ALL), person (sender display name or provider id), text substring and from/to dates. Returns message text, sender, time, conversation name and a permalink to open it in Slack or Teams. Read-only: it cannot post, edit, react to or delete anything. Teams channel messages are not included, only 1:1 and group chats.",
+        inputSchema: searchChatsInputShape,
+        annotations: { ...readOnlyAnnotations, title: "Search chats" },
+      },
+      runTool("search_chats", "mcp:read", async (args) =>
+        searchChatsForMcp({
+          userId,
+          source:
+            args.source === "SLACK" ||
+            args.source === "TEAMS" ||
+            args.source === "ALL"
+              ? args.source
+              : undefined,
+          person: typeof args.person === "string" ? args.person : undefined,
+          text: typeof args.text === "string" ? args.text : undefined,
+          from: typeof args.from === "string" ? args.from : undefined,
+          to: typeof args.to === "string" ? args.to : undefined,
+          maxResults:
+            typeof args.maxResults === "number" ? args.maxResults : undefined,
+          emailAccountId:
+            typeof args.emailAccountId === "string"
+              ? args.emailAccountId
+              : undefined,
+          emailAddress:
+            typeof args.emailAddress === "string"
+              ? args.emailAddress
+              : undefined,
+        }),
+      ),
+    );
+  }
 
   if (env.MCP_MAILBOX_TOOLS_ENABLED) {
     server.registerTool(

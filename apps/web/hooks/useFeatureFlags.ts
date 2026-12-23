@@ -45,3 +45,7 @@ export function useTeamsEnabled() {
   const posthogEnabled = useFeatureFlagEnabled("microsoft-teams");
   return env.NEXT_PUBLIC_TEAMS_ENABLED || posthogEnabled;
 }
+
+export function useChatReadEnabled() {
+  return env.NEXT_PUBLIC_CHAT_READ_ENABLED === true;
+}
