@@ -152,7 +152,12 @@ export async function runBoxSource({
         if (isLiveFile(item)) upserts.push(toEntry(item));
         else deletedIds.push(id);
       } catch (error) {
-        if (!(error instanceof StorageSyncHttpError && [403, 404, 410].includes(error.status)))
+        if (
+          !(
+            error instanceof StorageSyncHttpError &&
+            [403, 404, 410].includes(error.status)
+          )
+        )
           throw error;
         deletedIds.push(id);
       }

@@ -113,7 +113,8 @@ export async function fetchStorageAccount({
       "https://api.dropboxapi.com/2/users/get_current_account",
       { method: "POST", headers },
     );
-    if (!response.ok) throw new Error(`Dropbox account lookup failed (${response.status})`);
+    if (!response.ok)
+      throw new Error(`Dropbox account lookup failed (${response.status})`);
     const account = (await response.json()) as {
       email?: string;
       account_id?: string;
@@ -122,8 +123,11 @@ export async function fetchStorageAccount({
       throw new Error("Dropbox account lookup returned no email");
     return { email: account.email, accountId: account.account_id };
   }
-  const response = await fetchFn("https://api.box.com/2.0/users/me", { headers });
-  if (!response.ok) throw new Error(`Box account lookup failed (${response.status})`);
+  const response = await fetchFn("https://api.box.com/2.0/users/me", {
+    headers,
+  });
+  if (!response.ok)
+    throw new Error(`Box account lookup failed (${response.status})`);
   const account = (await response.json()) as { login?: string; id?: string };
   if (!account.login || !account.id)
     throw new Error("Box account lookup returned no email");
@@ -147,7 +151,10 @@ async function requestToken(
   fetchFn: typeof fetch,
 ): Promise<StorageTokens> {
   const dropbox = provider === "dropbox";
-  const clientId = requireValue(dropbox ? env.DROPBOX_CLIENT_ID : env.BOX_CLIENT_ID, provider);
+  const clientId = requireValue(
+    dropbox ? env.DROPBOX_CLIENT_ID : env.BOX_CLIENT_ID,
+    provider,
+  );
   const clientSecret = requireValue(
     dropbox ? env.DROPBOX_CLIENT_SECRET : env.BOX_CLIENT_SECRET,
     provider,

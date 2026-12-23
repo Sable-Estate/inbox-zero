@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { withEmailAccount } from "@/utils/middleware";
-import { generateSignedOAuthState, oauthStateCookieOptions } from "@/utils/oauth/state";
+import {
+  generateSignedOAuthState,
+  oauthStateCookieOptions,
+} from "@/utils/oauth/state";
 import {
   buildStorageAuthUrl,
   isStorageProviderEnabled,
@@ -19,7 +22,13 @@ export const GET = withEmailAccount("storage/box/auth-url", async (request) => {
   });
   const url = buildStorageAuthUrl({ provider: "box", state });
 
-  const response = NextResponse.json({ url } satisfies GetStorageAuthUrlResponse);
-  response.cookies.set(STORAGE_STATE_COOKIE_NAME, state, oauthStateCookieOptions);
+  const response = NextResponse.json({
+    url,
+  } satisfies GetStorageAuthUrlResponse);
+  response.cookies.set(
+    STORAGE_STATE_COOKIE_NAME,
+    state,
+    oauthStateCookieOptions,
+  );
   return response;
 });

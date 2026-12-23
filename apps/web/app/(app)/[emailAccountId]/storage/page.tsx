@@ -91,9 +91,9 @@ export default function StoragePage() {
       </div>
       <MutedText className="mt-2">
         <Trans>
-          Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file
-          details are kept, never contents. Google Drive connected with limited
-          access only shows files Elite made or opened.
+          Every file across Raven Drive, Google Drive, OneDrive, Dropbox and
+          Box. Only file details are kept, never contents. Google Drive
+          connected with limited access only shows files Elite made or opened.
         </Trans>
       </MutedText>
       <ConnectStorage onChanged={() => mutate()} />

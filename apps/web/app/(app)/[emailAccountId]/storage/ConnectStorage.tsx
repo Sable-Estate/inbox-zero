@@ -70,7 +70,9 @@ export function ConnectStorage({ onChanged }: { onChanged: () => void }) {
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
       {available.map((provider) => {
-        const connection = data?.connections.find((c) => c.provider === provider);
+        const connection = data?.connections.find(
+          (c) => c.provider === provider,
+        );
         return connection ? (
           <Button
             key={provider}

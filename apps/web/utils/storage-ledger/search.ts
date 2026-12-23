@@ -15,7 +15,9 @@ export const storageSearchSchema = z.object({
   type: z
     .enum(["document", "spreadsheet", "presentation", "image", "pdf", "other"])
     .optional(),
-  source: z.enum(["raven_drive", "google", "microsoft", "dropbox", "box"]).optional(),
+  source: z
+    .enum(["raven_drive", "google", "microsoft", "dropbox", "box"])
+    .optional(),
   modifiedFrom: z.coerce.date().optional(),
   modifiedTo: z.coerce.date().optional(),
   senderEmail: z.string().trim().max(320).optional(),

@@ -24,7 +24,8 @@ export type StorageSyncOutcome =
   | { status: "error" };
 
 export function getConnectionKey(target: StorageSyncTarget) {
-  if (target.storageConnectionId) return `storage:${target.storageConnectionId}`;
+  if (target.storageConnectionId)
+    return `storage:${target.storageConnectionId}`;
   return target.driveConnectionId ?? `raven:${target.emailAccountId}`;
 }
 

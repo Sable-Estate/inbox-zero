@@ -22,8 +22,11 @@ type DropboxEntry = {
   sharing_info?: unknown;
 };
 
-type ListResult = { entries: DropboxEntry[]; cursor: string; has_more: boolean };
-
+type ListResult = {
+  entries: DropboxEntry[];
+  cursor: string;
+  has_more: boolean;
+};
 
 /**
  * Dropbox: list_folder over the whole tree, followed to the last page, then
@@ -45,7 +48,13 @@ export async function runDropboxSource({
   onPage: (page: PassPage) => Promise<void>;
 }): Promise<PassResult> {
   const post = <T>(path: string, body: unknown) =>
-    getJsonWithBackoff<T>({ url: `${API}/${path}`, token, fetchFn, sleep, body });
+    getJsonWithBackoff<T>({
+      url: `${API}/${path}`,
+      token,
+      fetchFn,
+      sleep,
+      body,
+    });
 
   if (cursor) {
     try {
@@ -65,9 +74,14 @@ export async function runDropboxSource({
       include_deleted: false,
     });
     while (true) {
-      await onPage({ upserts: list.entries.filter(isFile).map(toEntry), deletedIds: [] });
+      await onPage({
+        upserts: list.entries.filter(isFile).map(toEntry),
+        deletedIds: [],
+      });
       if (!list.has_more) return { cursor: list.cursor, full: true };
-      list = await post<ListResult>("list_folder/continue", { cursor: list.cursor });
+      list = await post<ListResult>("list_folder/continue", {
+        cursor: list.cursor,
+      });
     }
   }
 
@@ -76,9 +90,14 @@ export async function runDropboxSource({
     let next = startCursor;
     let sawRemoval = false;
     while (true) {
-      const list = await post<ListResult>("list_folder/continue", { cursor: next });
+      const list = await post<ListResult>("list_folder/continue", {
+        cursor: next,
+      });
       sawRemoval ||= list.entries.some((entry) => entry[".tag"] === "deleted");
-      await onPage({ upserts: list.entries.filter(isFile).map(toEntry), deletedIds: [] });
+      await onPage({
+        upserts: list.entries.filter(isFile).map(toEntry),
+        deletedIds: [],
+      });
       next = list.cursor;
       if (!list.has_more) break;
     }
@@ -94,9 +113,10 @@ function isInvalidCursor(error: unknown) {
   if (!(error instanceof StorageSyncHttpError)) return false;
   // list_folder/continue answers 409 with a "reset" error when the cursor is no longer usable.
   return (
-    error.status === 409 &&
-    (error.detail.includes('"reset"') || error.detail.includes("reset/"))
-  ) || error.status === 400 && error.detail.toLowerCase().includes("cursor");
+    (error.status === 409 &&
+      (error.detail.includes('"reset"') || error.detail.includes("reset/"))) ||
+    (error.status === 400 && error.detail.toLowerCase().includes("cursor"))
+  );
 }
 
 function toEntry(entry: DropboxEntry & { id: string }): LedgerEntry {
@@ -108,8 +128,12 @@ function toEntry(entry: DropboxEntry & { id: string }): LedgerEntry {
     mimeType: mimeTypeFromName(entry.name),
     sizeBytes: entry.size,
     folderPath,
-    createdAt: entry.client_modified ? new Date(entry.client_modified) : undefined,
-    modifiedAt: entry.server_modified ? new Date(entry.server_modified) : undefined,
+    createdAt: entry.client_modified
+      ? new Date(entry.client_modified)
+      : undefined,
+    modifiedAt: entry.server_modified
+      ? new Date(entry.server_modified)
+      : undefined,
     shared: !!entry.sharing_info,
     webUrl: `https://www.dropbox.com/home${encodeURI(folderPath === "/" ? "" : folderPath)}?preview=${encodeURIComponent(entry.name)}`,
     checksum: entry.content_hash,

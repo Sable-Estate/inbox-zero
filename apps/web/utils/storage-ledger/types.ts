@@ -1,4 +1,9 @@
-export type StorageSourceName = "raven_drive" | "google" | "microsoft" | "dropbox" | "box";
+export type StorageSourceName =
+  | "raven_drive"
+  | "google"
+  | "microsoft"
+  | "dropbox"
+  | "box";
 
 export type LedgerEntry = {
   checksum?: string;

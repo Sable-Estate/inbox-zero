@@ -5,9 +5,12 @@ import { env } from "@/env";
 
 export type GetStorageConnectionsResponse = Awaited<ReturnType<typeof getData>>;
 
-export const GET = withEmailAccount("user/storage/connections", async (request) => {
-  return NextResponse.json(await getData(request.auth.emailAccountId));
-});
+export const GET = withEmailAccount(
+  "user/storage/connections",
+  async (request) => {
+    return NextResponse.json(await getData(request.auth.emailAccountId));
+  },
+);
 
 async function getData(emailAccountId: string) {
   const connections = await prisma.storageConnection.findMany({
