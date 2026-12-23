@@ -22,7 +22,12 @@ function router(routes: Record<string, () => Response>) {
 
 function collector() {
   const pages: PassPage[] = [];
-  return { pages, onPage: async (page: PassPage) => void pages.push(page) };
+  return {
+    pages,
+    onPage: async (page: PassPage) => {
+      pages.push(page);
+    },
+  };
 }
 
 const noSleep = async () => undefined;
@@ -30,7 +35,11 @@ const noSleep = async () => undefined;
 describe("runMicrosoftSource", () => {
   const folder = {
     "/me/drive/items/dir1": () =>
-      json({ id: "dir1", name: "Taxes", parentReference: { path: "/drive/root:" } }),
+      json({
+        id: "dir1",
+        name: "Taxes",
+        parentReference: { path: "/drive/root:" },
+      }),
   };
 
   it("enumerates first, stores the deltaLink, and skips folders", async () => {
@@ -44,7 +53,10 @@ describe("runMicrosoftSource", () => {
               id: "f1",
               name: "a.pdf",
               size: 10,
-              file: { mimeType: "application/pdf", hashes: { quickXorHash: "qx" } },
+              file: {
+                mimeType: "application/pdf",
+                hashes: { quickXorHash: "qx" },
+              },
               parentReference: { id: "dir1" },
               webUrl: "https://onedrive/a",
               lastModifiedDateTime: "2026-12-01T00:00:00Z",
@@ -55,8 +67,16 @@ describe("runMicrosoftSource", () => {
         }),
     });
     const { pages, onPage } = collector();
-    const result = await runMicrosoftSource({ token: "t", cursor: null, fetchFn, onPage });
-    expect(result).toEqual({ cursor: "https://graph/delta?token=T1", full: true });
+    const result = await runMicrosoftSource({
+      token: "t",
+      cursor: null,
+      fetchFn,
+      onPage,
+    });
+    expect(result).toEqual({
+      cursor: "https://graph/delta?token=T1",
+      full: true,
+    });
     expect(pages[0].upserts).toHaveLength(1);
     expect(pages[0].upserts[0]).toMatchObject({
       fileId: "f1",
@@ -81,7 +101,10 @@ describe("runMicrosoftSource", () => {
       fetchFn,
       onPage,
     });
-    expect(result).toEqual({ cursor: "https://graph/delta?token=T2", full: false });
+    expect(result).toEqual({
+      cursor: "https://graph/delta?token=T2",
+      full: false,
+    });
     expect(pages[0].deletedIds).toEqual(["f1"]);
     expect(calls).toHaveLength(1);
   });
@@ -92,7 +115,10 @@ describe("runMicrosoftSource", () => {
       "token=OLD": () => json({ error: "resyncRequired" }, 410),
       "/root/delta": () => {
         first = false;
-        return json({ value: [], "@odata.deltaLink": "https://graph/delta?token=NEW" });
+        return json({
+          value: [],
+          "@odata.deltaLink": "https://graph/delta?token=NEW",
+        });
       },
     });
     const { onPage } = collector();
@@ -103,7 +129,10 @@ describe("runMicrosoftSource", () => {
       onPage,
     });
     expect(first).toBe(false);
-    expect(result).toEqual({ cursor: "https://graph/delta?token=NEW", full: true });
+    expect(result).toEqual({
+      cursor: "https://graph/delta?token=NEW",
+      full: true,
+    });
     expect(calls[0]).toContain("token=OLD");
   });
 
@@ -117,7 +146,13 @@ describe("runMicrosoftSource", () => {
     });
     const sleep = vi.fn(noSleep);
     const { onPage } = collector();
-    await runMicrosoftSource({ token: "t", cursor: null, fetchFn, sleep, onPage });
+    await runMicrosoftSource({
+      token: "t",
+      cursor: null,
+      fetchFn,
+      sleep,
+      onPage,
+    });
     expect(sleep).toHaveBeenCalledWith(2000);
   });
 });
@@ -144,7 +179,12 @@ describe("runGoogleSource", () => {
       "/drive/v3/files?": () => json({ files: [file("g1")] }),
     });
     const { pages, onPage } = collector();
-    const result = await runGoogleSource({ token: "t", cursor: null, fetchFn, onPage });
+    const result = await runGoogleSource({
+      token: "t",
+      cursor: null,
+      fetchFn,
+      onPage,
+    });
     expect(result).toEqual({ cursor: "P1", full: true });
     expect(pages[0].upserts[0]).toMatchObject({
       fileId: "g1",
@@ -168,7 +208,12 @@ describe("runGoogleSource", () => {
         }),
     });
     const { pages, onPage } = collector();
-    const result = await runGoogleSource({ token: "t", cursor: "P1", fetchFn, onPage });
+    const result = await runGoogleSource({
+      token: "t",
+      cursor: "P1",
+      fetchFn,
+      onPage,
+    });
     expect(result).toEqual({ cursor: "P2", full: false });
     expect(pages[0].deletedIds).toEqual(["g1", "g2"]);
     expect(pages[0].upserts.map((e) => e.fileId)).toEqual(["g3"]);
@@ -182,7 +227,12 @@ describe("runGoogleSource", () => {
       "/drive/v3/files?": () => json({ files: [file("g4")] }),
     });
     const { pages, onPage } = collector();
-    const result = await runGoogleSource({ token: "t", cursor: "BAD", fetchFn, onPage });
+    const result = await runGoogleSource({
+      token: "t",
+      cursor: "BAD",
+      fetchFn,
+      onPage,
+    });
     expect(result).toEqual({ cursor: "P9", full: true });
     expect(pages[0].upserts).toHaveLength(1);
   });

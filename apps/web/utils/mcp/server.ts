@@ -930,7 +930,10 @@ export async function handleMcpServerRequest(
         description:
           "Search the ledger of every file across the signed-in person's linked drives (Raven Drive, Google Drive, OneDrive) by name, type, source, modified date range and the sender of the email the file was saved from. Returns name, source, folder, modified date, size, link and the source email subject. It lists file details only, never file contents, and only the person's own files. Files in Google Drive connected with limited access are only those Elite made or opened.",
         inputSchema: searchStorageFilesInputShape,
-        annotations: { ...mailboxReadAnnotations, title: "Search storage files" },
+        annotations: {
+          ...mailboxReadAnnotations,
+          title: "Search storage files",
+        },
       },
       runTool("search_storage_files", "mcp:read", async (args) =>
         searchStorageFilesForMcp({ ...args, userId, logger: toolLogger }),

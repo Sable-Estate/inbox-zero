@@ -102,7 +102,11 @@ export async function syncStorageForEmailAccount({
     };
     outcomes.push({
       source: "raven_drive",
-      outcome: await syncStorageConnection({ target: ravenTarget, run, logger }),
+      outcome: await syncStorageConnection({
+        target: ravenTarget,
+        run,
+        logger,
+      }),
     });
   }
 

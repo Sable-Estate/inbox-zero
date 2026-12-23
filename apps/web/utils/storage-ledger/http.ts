@@ -35,7 +35,9 @@ export async function getJsonWithBackoff<T>({
 function retryDelayMs(header: string | null, attempt: number) {
   const seconds = Number(header);
   const wait =
-    Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 1000 * 2 ** attempt;
+    Number.isFinite(seconds) && seconds > 0
+      ? seconds * 1000
+      : 1000 * 2 ** attempt;
   return Math.min(wait, MAX_WAIT_MS);
 }
 

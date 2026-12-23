@@ -150,8 +150,10 @@ async function resolveParentPath({
 }
 
 function cleanPath(path: string | undefined) {
-  if (!path) return undefined;
-  const cleaned = path.replace(/^\/drive\/root:?/, "").replace(/^\/drives\/[^/]+\/root:?/, "");
+  if (!path) return;
+  const cleaned = path
+    .replace(/^\/drive\/root:?/, "")
+    .replace(/^\/drives\/[^/]+\/root:?/, "");
   return cleaned || "/";
 }
 

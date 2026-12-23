@@ -60,7 +60,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
   });
 
   const runWith =
-    (upserts: LedgerEntry[], opts: { full: boolean; deletedIds?: string[] }): RunSource =>
+    (
+      upserts: LedgerEntry[],
+      opts: { full: boolean; deletedIds?: string[] },
+    ): RunSource =>
     async (_cursor, onPage) => {
       await onPage({ upserts, deletedIds: opts.deletedIds ?? [] });
       return { cursor: "C1", full: opts.full };
@@ -136,7 +139,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
     const row = await prisma.storageFile.findFirstOrThrow({
       where: { fileId: "f1" },
     });
-    expect([row.sourceMessageId, row.sourceAttachmentId]).toEqual(["msg-1", "att-1"]);
+    expect([row.sourceMessageId, row.sourceAttachmentId]).toEqual([
+      "msg-1",
+      "att-1",
+    ]);
   });
 
   it("stops without writing when the connection is disconnected mid-sync", async () => {
@@ -152,7 +158,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
       logger,
     });
     expect(outcome.status).toBe("disconnected");
-    expect(await prisma.storageFile.count({ where: { emailAccountId: userA } })).toBe(0);
+    expect(
+      await prisma.storageFile.count({ where: { emailAccountId: userA } }),
+    ).toBe(0);
   });
 
   it("deletes ledger rows when the connection is removed", async () => {
@@ -162,23 +170,31 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
       logger,
     });
     await prisma.driveConnection.delete({ where: { id: `${userA}-conn` } });
-    expect(await prisma.storageFile.count({ where: { emailAccountId: userA } })).toBe(0);
+    expect(
+      await prisma.storageFile.count({ where: { emailAccountId: userA } }),
+    ).toBe(0);
   });
 
   it("never returns another user's rows, with or without a mailbox id", async () => {
     await syncStorageConnection({
       target: target(userA),
-      run: runWith([entry("mine", { name: "shared-name.pdf" })], { full: true }),
+      run: runWith([entry("mine", { name: "shared-name.pdf" })], {
+        full: true,
+      }),
       logger,
     });
     await syncStorageConnection({
       target: target(userB),
-      run: runWith([entry("theirs", { name: "shared-name.pdf" })], { full: true }),
+      run: runWith([entry("theirs", { name: "shared-name.pdf" })], {
+        full: true,
+      }),
       logger,
     });
     const filters = storageSearchSchema.parse({ query: "shared-name" });
     const own = await searchStorageFiles({ userId: userA, filters });
-    expect(own.files.map((f) => f.id.length > 0 && f.emailAccountId)).toEqual([userA]);
+    expect(own.files.map((f) => f.id.length > 0 && f.emailAccountId)).toEqual([
+      userA,
+    ]);
     const crossed = await searchStorageFiles({
       userId: userA,
       emailAccountId: userB,
@@ -219,7 +235,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
       run: runWith(
         [
           entry("inv"),
-          entry("img", { mimeType: "image/png", modifiedAt: new Date("2025-01-01") }),
+          entry("img", {
+            mimeType: "image/png",
+            modifiedAt: new Date("2025-01-01"),
+          }),
           entry("gone"),
         ],
         { full: true },
@@ -232,12 +251,21 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
       logger,
     });
     const search = (raw: object) =>
-      searchStorageFiles({ userId: userA, filters: storageSearchSchema.parse(raw) });
+      searchStorageFiles({
+        userId: userA,
+        filters: storageSearchSchema.parse(raw),
+      });
     expect((await search({})).files).toHaveLength(2);
-    expect((await search({ type: "image" })).files.map((f) => f.name)).toEqual(["img.pdf"]);
+    expect((await search({ type: "image" })).files.map((f) => f.name)).toEqual([
+      "img.pdf",
+    ]);
     expect((await search({ source: "microsoft" })).files).toEqual([]);
-    expect((await search({ modifiedFrom: "2026-01-01" })).files.map((f) => f.name)).toEqual(["inv.pdf"]);
-    expect((await search({ senderEmail: "kris@vendor" })).files.map((f) => f.name)).toEqual(["inv.pdf"]);
+    expect(
+      (await search({ modifiedFrom: "2026-01-01" })).files.map((f) => f.name),
+    ).toEqual(["inv.pdf"]);
+    expect(
+      (await search({ senderEmail: "kris@vendor" })).files.map((f) => f.name),
+    ).toEqual(["inv.pdf"]);
   });
 });
 

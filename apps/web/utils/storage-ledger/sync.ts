@@ -54,7 +54,11 @@ export async function syncStorageConnection({
     if (result.full) {
       await assertStillConnected(target);
       await prisma.storageFile.updateMany({
-        where: { connectionKey, deletedAt: null, lastSeenAt: { lt: startedAt } },
+        where: {
+          connectionKey,
+          deletedAt: null,
+          lastSeenAt: { lt: startedAt },
+        },
         data: { deletedAt: new Date() },
       });
     }

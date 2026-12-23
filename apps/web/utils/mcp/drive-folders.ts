@@ -179,7 +179,8 @@ export async function createDriveFolderForMcp({
     },
     fetchFn,
   );
-  if (!created.file_id) throw new Error("Raven Drive did not create the folder.");
+  if (!created.file_id)
+    throw new Error("Raven Drive did not create the folder.");
   logger.info("Created drive folder");
   return {
     emailAccount,

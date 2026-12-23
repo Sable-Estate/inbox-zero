@@ -47,7 +47,12 @@ export async function searchStorageFiles({
   const senderMessageIds = filters.senderEmail
     ? await findMessageIdsFromSender({ userId, emailAccountId, filters })
     : undefined;
-  const where = buildWhere({ userId, emailAccountId, filters, senderMessageIds });
+  const where = buildWhere({
+    userId,
+    emailAccountId,
+    filters,
+    senderMessageIds,
+  });
   const rows = await prisma.storageFile.findMany({
     where,
     orderBy: [{ providerModifiedAt: "desc" }, { id: "asc" }],
@@ -147,7 +152,15 @@ async function findMessageIdsFromSender({
 export function storageFilesToCsv(
   files: Awaited<ReturnType<typeof searchStorageFiles>>["files"],
 ) {
-  const header = ["Name", "Source", "Folder", "Type", "Size (bytes)", "Modified", "Link"];
+  const header = [
+    "Name",
+    "Source",
+    "Folder",
+    "Type",
+    "Size (bytes)",
+    "Modified",
+    "Link",
+  ];
   const rows = files.map((file) => [
     file.name,
     file.sourceLabel,
@@ -157,7 +170,9 @@ export function storageFilesToCsv(
     file.modifiedAt?.toISOString() ?? "",
     file.link ?? "",
   ]);
-  return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+  return [header, ...rows]
+    .map((row) => row.map(csvCell).join(","))
+    .join("\r\n");
 }
 
 // Leading = + - @ are prefixed so spreadsheets do not run a file name as a formula.

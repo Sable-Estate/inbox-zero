@@ -114,13 +114,12 @@ export async function runGoogleSource({
         fields: `nextPageToken,newStartPageToken,changes(fileId,removed,file(${FILE_FIELDS}))`,
         pageSize: "200",
       });
-      const list: ChangeList = await get<ChangeList>(
-        `${API}/changes?${query}`,
-      );
+      const list: ChangeList = await get<ChangeList>(`${API}/changes?${query}`);
       const upserts: LedgerEntry[] = [];
       const deletedIds: string[] = [];
       for (const change of list.changes ?? []) {
-        if (change.removed || change.file?.trashed) deletedIds.push(change.fileId);
+        if (change.removed || change.file?.trashed)
+          deletedIds.push(change.fileId);
         else if (change.file && isLiveFile(change.file))
           upserts.push(await toEntry(change.file));
       }

@@ -1,4 +1,8 @@
-import type { LedgerEntry, PassPage, PassResult } from "@/utils/storage-ledger/types";
+import type {
+  LedgerEntry,
+  PassPage,
+  PassResult,
+} from "@/utils/storage-ledger/types";
 
 const PAGE_SIZE = 100;
 

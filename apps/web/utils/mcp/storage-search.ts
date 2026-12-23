@@ -11,7 +11,12 @@ import {
 
 export const searchStorageFilesInputShape = {
   ...mcpAccountSelectorShape,
-  query: z.string().trim().max(200).optional().describe("Part of the file name."),
+  query: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe("Part of the file name."),
   type: storageSearchSchema.shape.type.describe("Kind of file."),
   source: storageSearchSchema.shape.source.describe(
     "raven_drive (Raven Drive), google (Google Drive) or microsoft (OneDrive).",
@@ -33,7 +38,11 @@ export const searchStorageFilesInputShape = {
     .optional()
     .describe("Only files saved from an email sent by this address."),
   limit: z.number().int().min(1).max(100).optional(),
-  cursor: z.string().max(128).optional().describe("nextCursor from the previous page."),
+  cursor: z
+    .string()
+    .max(128)
+    .optional()
+    .describe("nextCursor from the previous page."),
 };
 
 /** Reads the signed-in user's own file ledger; never another user's rows. */
@@ -106,7 +115,10 @@ async function findSourceSubjects(
       });
       const messages = await provider.getMessagesBatch([...messageIds]);
       for (const message of messages)
-        subjects.set(`${emailAccountId}:${message.id}`, message.headers.subject);
+        subjects.set(
+          `${emailAccountId}:${message.id}`,
+          message.headers.subject,
+        );
     } catch (error) {
       // The subject is a nicety; the file rows are still returned.
       logger.warn("Could not read source email subjects", { error });

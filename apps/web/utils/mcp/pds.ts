@@ -113,7 +113,8 @@ export async function resolvePdsDriveId(
   fetchFn: FetchLike = fetch,
 ): Promise<string> {
   if (config.driveId) return config.driveId;
-  if (!config.apiKey) throw new Error("No Raven Drive is selected for this request.");
+  if (!config.apiKey)
+    throw new Error("No Raven Drive is selected for this request.");
   const result = await pdsCall<{
     items?: { drive_id: string; drive_type?: string; owner_type?: string }[];
   }>(config, "/v2/drive/list_my_drives", {}, fetchFn);

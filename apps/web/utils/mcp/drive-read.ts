@@ -75,7 +75,9 @@ export async function readDriveFileForMcp({
   if (!download.url) throw new Error("Raven Drive did not return the file.");
   const response = await fetchFn(download.url);
   if (!response.ok)
-    throw new Error(`Raven Drive could not send the file (${response.status}).`);
+    throw new Error(
+      `Raven Drive could not send the file (${response.status}).`,
+    );
   const content = Buffer.from(await response.arrayBuffer());
   if (content.length > MAX_READ_BYTES)
     throw new Error("That file is over 100 MB and is too large to open here.");

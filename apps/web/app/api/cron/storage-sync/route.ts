@@ -65,7 +65,10 @@ async function syncStaleAccounts(logger: Logger) {
       includeRaven: false,
       logger: logger.with({ emailAccountId }),
     }).catch((error) => {
-      logger.error("Storage sync failed for mailbox", { emailAccountId, error });
+      logger.error("Storage sync failed for mailbox", {
+        emailAccountId,
+        error,
+      });
       return null;
     });
     if (outcomes) synced += 1;
