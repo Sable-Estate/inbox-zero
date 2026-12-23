@@ -24,7 +24,16 @@ export const GET = withError("sso/signin", async (request) => {
     organizationSlug: searchParams.get("organizationSlug") ?? undefined,
   });
 
-  request.logger.info("SSO sign-in requested", { email, organizationSlug });
+  const domain = email.split("@")[1]?.toLowerCase() ?? "";
+
+  // This route is public, so the address belongs to someone who is not signed
+  // in: the domain is what identifies a failing company at info, the address
+  // itself stays at trace.
+  request.logger.info("SSO sign-in requested", {
+    organizationSlug,
+    emailDomain: domain,
+  });
+  request.logger.trace("SSO sign-in requested", { email });
 
   if (!getEnabledLoginProviders().has("sso")) {
     throw new SafeError("SSO login is not enabled");
@@ -33,7 +42,6 @@ export const GET = withError("sso/signin", async (request) => {
   // Exact match only: a suffix match would let an attacker-registered
   // look-alike domain resolve to our provider. Registration lowercases the
   // stored domain, so equality needs no case-insensitive mode.
-  const domain = email.split("@")[1]?.toLowerCase() ?? "";
   const providersForDomain = await prisma.ssoProvider.findMany({
     where: { domain },
     select: { providerId: true },
@@ -65,7 +73,7 @@ export const GET = withError("sso/signin", async (request) => {
 
   if (!provider) {
     request.logger.error("No SSO provider found for sign-in", {
-      email,
+      emailDomain: domain,
       organizationSlug,
     });
     throw new SafeError(
