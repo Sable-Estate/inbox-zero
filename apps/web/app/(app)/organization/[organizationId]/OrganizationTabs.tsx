@@ -31,6 +31,11 @@ export function OrganizationTabs({ organizationId }: OrganizationTabsProps) {
       label: t`Members`,
       href: `/organization/${organizationId}`,
     },
+    {
+      id: "teams",
+      label: t`Teams`,
+      href: `/organization/${organizationId}/teams`,
+    },
     ...(isAdmin
       ? [
           {
@@ -48,8 +53,11 @@ export function OrganizationTabs({ organizationId }: OrganizationTabsProps) {
   ];
 
   const selected =
-    tabs.find((tab) => tab.id !== "members" && pathname.endsWith(`/${tab.id}`))
-      ?.id ?? "members";
+    tabs.find(
+      (tab) =>
+        tab.id !== "members" &&
+        (pathname.endsWith(`/${tab.id}`) || pathname.includes(`/${tab.id}/`)),
+    )?.id ?? "members";
 
   return (
     <div>

@@ -326,6 +326,7 @@ const parsedEnv = createEnv({
       .optional()
       .default("Inbox Zero <updates@transactional.getinboxzero.com>"),
     CRON_SECRET: z.string().optional(),
+    PDS_TEAM_QUOTA_GB: z.coerce.number().positive().optional(),
     INDEXNOW_KEY: z.preprocess(
       optionalEnvValue,
       z
