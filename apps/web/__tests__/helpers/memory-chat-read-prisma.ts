@@ -138,6 +138,9 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
       return project(row, args);
     },
 
+    count: async (args: { where?: Row } = {}) =>
+      store[name].filter((row) => matches(row, args.where)).length,
+
     updateMany: async (args: { where?: Row; data: Row }) => {
       const rows = store[name].filter((row) => matches(row, args.where));
       for (const row of rows) applyData(row, args.data);

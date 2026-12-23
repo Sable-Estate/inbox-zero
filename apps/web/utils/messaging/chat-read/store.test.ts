@@ -12,7 +12,6 @@ import { ChatReadProvider } from "@/generated/prisma/enums";
 import {
   createMemoryChatReadPrisma,
   snapshotStore,
-  type MemoryChatReadPrisma,
 } from "@/__tests__/helpers/memory-chat-read-prisma";
 import {
   disconnectChatReadConnection,
@@ -42,7 +41,9 @@ const BOT_ROW = {
 };
 
 async function seedConnectedAccount() {
-  const prisma = createMemoryChatReadPrisma({ messagingChannel: [{ ...BOT_ROW }] });
+  const prisma = createMemoryChatReadPrisma({
+    messagingChannel: [{ ...BOT_ROW }],
+  });
   prismaMock.current = prisma;
 
   const { id: connectionId } = await upsertChatReadConnection({
@@ -149,11 +150,17 @@ describe("chat read store", () => {
     await seedConnectedAccount();
 
     expect(
-      await searchChatMessages({ emailAccountId: "account-1", source: "TEAMS" }),
+      await searchChatMessages({
+        emailAccountId: "account-1",
+        source: "TEAMS",
+      }),
     ).toEqual([]);
 
     expect(
-      await searchChatMessages({ emailAccountId: "account-1", source: "SLACK" }),
+      await searchChatMessages({
+        emailAccountId: "account-1",
+        source: "SLACK",
+      }),
     ).toHaveLength(2);
 
     expect(
@@ -186,7 +193,8 @@ describe("chat read store", () => {
   });
 
   it("upserts a re-synced message instead of storing a second copy", async () => {
-    const { prisma, connectionId, conversationId } = await seedConnectedAccount();
+    const { prisma, connectionId, conversationId } =
+      await seedConnectedAccount();
 
     await upsertChatMessages({
       connectionId,
@@ -222,9 +230,9 @@ describe("chat read store", () => {
       emailAccountId: "account-1",
       conversationId,
     });
-    expect(prisma.__store.chatReadMessage.every((row) => row.isRead === true)).toBe(
-      true,
-    );
+    expect(
+      prisma.__store.chatReadMessage.every((row) => row.isRead === true),
+    ).toBe(true);
   });
 
   it("disconnect deletes tokens, conversations and messages, and leaves the bot row byte-for-byte unchanged", async () => {
@@ -258,5 +266,78 @@ describe("chat read store", () => {
 
     expect(removed).toEqual({ removedMessages: 0, removedConversations: 0 });
     expect(prisma.__store.chatReadMessage).toHaveLength(2);
+  });
+
+  it("counts a message as created only when its row did not exist, however recent the row is", async () => {
+    const { connectionId, conversationId } = await seedConnectedAccount();
+    const message = {
+      providerMessageId: "1700000000.000100",
+      senderId: "U_OTHER",
+      senderName: "Fixture Person",
+      sentAt: new Date("2026-12-20T09:00:00Z"),
+      text: "fixture message one",
+      permalink: null,
+      threadId: null,
+    };
+
+    // The seeded row was written moments ago, so a createdAt-vs-clock guess
+    // would call this redelivery "created".
+    const again = await upsertChatMessages({
+      connectionId,
+      conversationId,
+      messages: [message],
+    });
+    expect(again).toEqual({ created: 0, unchanged: 1 });
+
+    const fresh = await upsertChatMessages({
+      connectionId,
+      conversationId,
+      messages: [{ ...message, providerMessageId: "1700000009.000100" }],
+    });
+    expect(fresh).toEqual({ created: 1, unchanged: 0 });
+  });
+
+  it("sets the unread count from the messages still unread when marking read", async () => {
+    const { prisma, conversationId } = await seedConnectedAccount();
+    prisma.__store.chatReadConversation[0].unreadCount = 7;
+    const messageUpdateMany = prisma.chatReadMessage.updateMany;
+    // A message that arrives after the update but before the count stays unread.
+    prisma.chatReadMessage.updateMany = async (args) => {
+      const result = await messageUpdateMany(args);
+      prisma.__store.chatReadMessage.push({
+        id: "late",
+        connectionId: prisma.__store.chatReadMessage[0].connectionId,
+        conversationId,
+        isRead: false,
+      });
+      return result;
+    };
+
+    await markChatConversationRead({
+      emailAccountId: "account-1",
+      conversationId,
+    });
+
+    expect(prisma.__store.chatReadConversation[0].unreadCount).toBe(1);
+  });
+
+  it("skips a search hit whose connection is not one of the caller's", async () => {
+    const { prisma } = await seedConnectedAccount();
+    const findMany = prisma.chatReadMessage.findMany;
+    prisma.chatReadMessage.findMany = async (args) => {
+      const rows = await findMany(args);
+      return [
+        ...rows,
+        { ...rows[0], id: "orphan", connectionId: "missing-connection" },
+      ];
+    };
+
+    const hits = await searchChatMessages({ emailAccountId: "account-1" });
+
+    expect(hits).toHaveLength(2);
+    expect(hits.every((hit) => hit.provider === ChatReadProvider.SLACK)).toBe(
+      true,
+    );
+    expect(hits.some((hit) => hit.id === "orphan")).toBe(false);
   });
 });

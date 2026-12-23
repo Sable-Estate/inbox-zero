@@ -1,4 +1,4 @@
-import { ChatReadProvider } from "@/generated/prisma/enums";
+import type { ChatReadProvider } from "@/generated/prisma/enums";
 import type { ChatReadConversationKind } from "@/generated/prisma/enums";
 import prisma from "@/utils/prisma";
 
@@ -124,52 +124,59 @@ export async function upsertChatConversations(
   return ids;
 }
 
-export async function upsertChatMessages(
-  input: {
-    connectionId: string;
-    conversationId: string;
-    messages: Array<{
-      providerMessageId: string;
-      senderId: string | null;
-      senderName: string | null;
-      sentAt: Date;
-      text: string;
-      permalink: string | null;
-      threadId: string | null;
-    }>;
-  },
-): Promise<{ created: number; unchanged: number }> {
+export async function upsertChatMessages(input: {
+  connectionId: string;
+  conversationId: string;
+  messages: Array<{
+    providerMessageId: string;
+    senderId: string | null;
+    senderName: string | null;
+    sentAt: Date;
+    text: string;
+    permalink: string | null;
+    threadId: string | null;
+  }>;
+}): Promise<{ created: number; unchanged: number }> {
   let created = 0;
   let unchanged = 0;
 
   for (const message of input.messages) {
+    const where = {
+      connectionId_providerMessageId: {
+        connectionId: input.connectionId,
+        providerMessageId: message.providerMessageId,
+      },
+    };
+    const { providerMessageId: _id, ...fields } = message;
+    const update = { conversationId: input.conversationId, ...fields };
+
     // (connectionId, providerMessageId) is unique, so a re-sync or a duplicate
     // webhook lands as an update of the same row rather than a second copy.
-    const result = await prisma.chatReadMessage.upsert({
-      where: {
-        connectionId_providerMessageId: {
-          connectionId: input.connectionId,
-          providerMessageId: message.providerMessageId,
-        },
-      },
-      update: {
-        conversationId: input.conversationId,
-        senderId: message.senderId,
-        senderName: message.senderName,
-        sentAt: message.sentAt,
-        text: message.text,
-        permalink: message.permalink,
-        threadId: message.threadId,
-      },
-      create: {
-        connectionId: input.connectionId,
-        conversationId: input.conversationId,
-        ...message,
-      },
-      select: { id: true, createdAt: true },
+    const existing = await prisma.chatReadMessage.findUnique({
+      where,
+      select: { id: true },
     });
-    if (result.createdAt.getTime() > Date.now() - 5_000) created++;
-    else unchanged++;
+    if (existing) {
+      await prisma.chatReadMessage.update({ where, data: update });
+      unchanged++;
+      continue;
+    }
+
+    try {
+      await prisma.chatReadMessage.create({
+        data: {
+          connectionId: input.connectionId,
+          conversationId: input.conversationId,
+          ...message,
+        },
+      });
+      created++;
+    } catch (error) {
+      // A concurrent delivery created the row between the read and the write.
+      if (!isUniqueConstraintError(error)) throw error;
+      await prisma.chatReadMessage.update({ where, data: update });
+      unchanged++;
+    }
   }
 
   return { created, unchanged };
@@ -207,7 +214,9 @@ export async function listChatConversations(input: {
   const rows = await prisma.chatReadConversation.findMany({
     where: { connectionId: { in: connections.map((c) => c.id) } },
     orderBy: { lastMessageAt: { sort: "desc", nulls: "last" } },
-    include: { connection: { select: { provider: true, workspaceName: true } } },
+    include: {
+      connection: { select: { provider: true, workspaceName: true } },
+    },
   });
 
   return rows.map((row) => ({
@@ -232,13 +241,18 @@ export async function listChatMessages(input: {
   emailAccountId: string;
   conversationId: string;
   limit?: number;
-}): Promise<{ conversation: StoredConversation | null; messages: StoredMessage[] }> {
+}): Promise<{
+  conversation: StoredConversation | null;
+  messages: StoredMessage[];
+}> {
   const conversation = await prisma.chatReadConversation.findFirst({
     where: {
       id: input.conversationId,
       connection: { emailAccountId: input.emailAccountId, isConnected: true },
     },
-    include: { connection: { select: { provider: true, workspaceName: true } } },
+    include: {
+      connection: { select: { provider: true, workspaceName: true } },
+    },
   });
   if (!conversation) return { conversation: null, messages: [] };
 
@@ -276,12 +290,17 @@ export async function markChatConversationRead(input: {
     },
     data: { isRead: true },
   });
+  // Recount rather than zero, so a drifted counter is corrected and a message
+  // that arrived meanwhile stays counted.
+  const unreadCount = await prisma.chatReadMessage.count({
+    where: { conversationId: input.conversationId, isRead: false },
+  });
   await prisma.chatReadConversation.updateMany({
     where: {
       id: input.conversationId,
       connection: { emailAccountId: input.emailAccountId },
     },
-    data: { unreadCount: 0 },
+    data: { unreadCount },
   });
   return result.count >= 0;
 }
@@ -344,12 +363,18 @@ export async function searchChatMessages(
     include: { conversation: { select: { id: true, name: true } } },
   });
 
-  return rows.map((row) => ({
-    ...toStoredMessage(row),
-    conversationId: row.conversation.id,
-    conversationName: row.conversation.name,
-    provider: providerByConnection.get(row.connectionId) ?? ChatReadProvider.SLACK,
-  }));
+  return rows.flatMap((row) => {
+    const provider = providerByConnection.get(row.connectionId);
+    if (!provider) return [];
+    return [
+      {
+        ...toStoredMessage(row),
+        conversationId: row.conversation.id,
+        conversationName: row.conversation.name,
+        provider,
+      },
+    ];
+  });
 }
 
 /**
@@ -444,4 +469,12 @@ function toStoredMessage(row: {
     threadId: row.threadId,
     isRead: row.isRead,
   };
+}
+
+function isUniqueConstraintError(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: unknown }).code === "P2002"
+  );
 }
