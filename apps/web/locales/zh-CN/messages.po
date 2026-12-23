@@ -3559,7 +3559,9 @@ msgid "Connect"
 msgstr "连接"
 
 #. placeholder {0}: config.name
+#. placeholder {0}: names[provider]
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 msgid "Connect {0}"
 msgstr "连接 {0}"
 
@@ -3932,6 +3934,10 @@ msgstr "无法删除此规则。"
 msgid "Could not discard this draft."
 msgstr "无法放弃此草稿。"
 
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not disconnect"
+msgstr "无法断开连接"
+
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not find this draft in your mailbox to send its attachments. Reopen it and try again."
 msgstr "在你的邮箱中找不到此草稿，无法发送其附件。请重新打开后再试。"
@@ -4001,6 +4007,10 @@ msgstr "无法定时发送此回复"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start a live conversation."
 msgstr "无法开始实时对话。"
+
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not start the connection"
+msgstr "无法开始连接"
 
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
@@ -4787,9 +4797,16 @@ msgstr "断开连接"
 msgid "Disconnect {0}"
 msgstr "断开 {0} 的连接"
 
+#. placeholder {0}: names[provider]
+#. placeholder {1}: connection.email
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Disconnect {0} ({1})"
+msgstr "断开 {0}（{1}）"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Disconnected"
 msgstr "已断开连接"
@@ -5777,8 +5794,8 @@ msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "每封需要回复的邮件都会生成一份草稿，用你的语气撰写。"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive and OneDrive. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Raven Drive、Google Drive 和 OneDrive 中的所有文件。只保留文件详情，不保留内容。以有限权限连接的 Google Drive 只显示 Elite 创建或打开过的文件。"
+msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
+msgstr "Raven Drive、Google Drive、OneDrive、Dropbox 和 Box 中的所有文件。仅保存文件详情，从不保存内容。以受限权限连接的 Google Drive 仅显示 Elite 创建或打开的文件。"
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -10408,6 +10425,7 @@ msgstr "请重试"
 
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/accounts/AddAccount.tsx
 #: components/PermissionsConsent.tsx
 msgid "Please try again or contact support"

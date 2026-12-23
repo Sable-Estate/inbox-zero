@@ -3559,7 +3559,9 @@ msgid "Connect"
 msgstr "연결"
 
 #. placeholder {0}: config.name
+#. placeholder {0}: names[provider]
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 msgid "Connect {0}"
 msgstr "{0} 연결"
 
@@ -3932,6 +3934,10 @@ msgstr "이 규칙을 삭제하지 못했어요."
 msgid "Could not discard this draft."
 msgstr "이 초안을 삭제하지 못했어요."
 
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not disconnect"
+msgstr "연결을 해제할 수 없습니다"
+
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not find this draft in your mailbox to send its attachments. Reopen it and try again."
 msgstr "첨부 파일을 보내려 했지만 메일함에서 이 초안을 찾지 못했어요. 다시 열고 시도해 주세요."
@@ -4001,6 +4007,10 @@ msgstr "이 답장을 예약하지 못했어요"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start a live conversation."
 msgstr "실시간 대화를 시작하지 못했어요."
+
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not start the connection"
+msgstr "연결을 시작할 수 없습니다"
 
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
@@ -4787,9 +4797,16 @@ msgstr "연결 해제"
 msgid "Disconnect {0}"
 msgstr "{0} 연결 해제"
 
+#. placeholder {0}: names[provider]
+#. placeholder {1}: connection.email
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Disconnect {0} ({1})"
+msgstr "{0}({1}) 연결 해제"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Disconnected"
 msgstr "연결 해제됨"
@@ -5777,8 +5794,8 @@ msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "답장이 필요한 모든 이메일에 내 말투로 쓴 초안이 만들어져요."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive and OneDrive. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Raven Drive, Google Drive, OneDrive의 모든 파일입니다. 파일 정보만 보관하며 내용은 보관하지 않습니다. 제한된 권한으로 연결된 Google Drive는 Elite가 만들었거나 연 파일만 표시합니다."
+msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
+msgstr "Raven Drive, Google Drive, OneDrive, Dropbox, Box의 모든 파일입니다. 파일 정보만 저장되며 내용은 저장되지 않습니다. 제한된 권한으로 연결된 Google Drive에는 Elite가 만들었거나 연 파일만 표시됩니다."
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -10408,6 +10425,7 @@ msgstr "다시 시도해 주세요"
 
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/accounts/AddAccount.tsx
 #: components/PermissionsConsent.tsx
 msgid "Please try again or contact support"
