@@ -72,4 +72,3 @@ ALTER TABLE "StorageSyncState" ADD CONSTRAINT "StorageSyncState_driveConnectionI
 
 -- AddForeignKey
 ALTER TABLE "StorageSyncState" ADD CONSTRAINT "StorageSyncState_emailAccountId_fkey" FOREIGN KEY ("emailAccountId") REFERENCES "EmailAccount"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
