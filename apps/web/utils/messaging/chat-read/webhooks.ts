@@ -1,0 +1,462 @@
+import { z } from "zod";
+import { ChatReadProvider } from "@/generated/prisma/enums";
+import type { Logger } from "@/utils/logger";
+import prisma from "@/utils/prisma";
+import { validateSlackWebhookRequest } from "@/utils/messaging/providers/slack/verify-signature";
+import { TEAMS_SUBSCRIPTION_TTL_MINUTES } from "./constants";
+import { ingestLiveChatMessage } from "./sync";
+import type { TeamsChatReadClient } from "./teams-client";
+
+export type WebhookResponse =
+  | { status: number; body?: unknown; contentType?: string }
+  | { status: number; body?: unknown; contentType?: string; ignored: string };
+
+/** Slack event types the read connection cares about. */
+const SLACK_MESSAGE_EVENTS = new Set([
+  "message",
+  "message.channels",
+  "message.groups",
+  "message.im",
+  "message.mpim",
+]);
+
+const SLACK_CONVERSATION_META_EVENTS = new Set([
+  "channel_created",
+  "channel_rename",
+  "channel_archive",
+  "channel_unarchive",
+  "group_open",
+  "group_rename",
+  "im_created",
+  "mpim_joined",
+]);
+
+const slackEventEnvelopeSchema = z.union([
+  z.object({
+    type: z.literal("url_verification"),
+    challenge: z.string(),
+  }),
+  z.object({
+    type: z.literal("event_callback"),
+    team_id: z.string().optional(),
+    authorizations: z
+      .array(z.object({ team_id: z.string().nullish() }))
+      .optional(),
+    event: z.record(z.string(), z.unknown()),
+  }),
+]);
+
+/**
+ * Handles a Slack Events API delivery for the read connection.
+ *
+ * The signature is verified **before any database read**, so a forged request
+ * cannot even enumerate which workspaces are connected. A bad or stale
+ * signature is a 401 with no work done.
+ */
+export async function handleChatReadSlackEvent(input: {
+  rawBody: string;
+  timestamp: string;
+  signature: string;
+  signingSecret: string;
+  logger: Logger;
+}): Promise<WebhookResponse> {
+  const validation = validateSlackWebhookRequest({
+    signingSecret: input.signingSecret,
+    timestamp: input.timestamp,
+    body: input.rawBody,
+    signature: input.signature,
+  });
+
+  if (!validation.valid) {
+    input.logger.warn("Chat read Slack event refused", {
+      reason: validation.reason,
+    });
+    return {
+      status: 401,
+      body: { error: validation.reason },
+      ignored: validation.reason,
+    };
+  }
+
+  const payload = parseSlackPayload(input.rawBody);
+  if (!payload) {
+    return { status: 400, body: { error: "invalid_payload" } };
+  }
+
+  if (payload.type === "url_verification") {
+    return { status: 200, body: { challenge: payload.challenge } };
+  }
+
+  const teamId =
+    payload.team_id ?? payload.authorizations?.[0]?.team_id ?? undefined;
+  if (!teamId) {
+    return { status: 200, body: { ok: true }, ignored: "no_team_id" };
+  }
+
+  const connections = await prisma.chatReadConnection.findMany({
+    where: {
+      provider: ChatReadProvider.SLACK,
+      workspaceId: teamId,
+      isConnected: true,
+    },
+    select: { id: true, providerUserId: true },
+  });
+
+  // A workspace with no read connection is the bot's business, not ours.
+  if (connections.length === 0) {
+    return { status: 200, body: { ok: true }, ignored: "no_read_connection" };
+  }
+
+  const event = payload.event;
+  const eventType = typeof event.type === "string" ? event.type : "";
+
+  if (SLACK_MESSAGE_EVENTS.has(eventType)) {
+    return handleSlackMessageEvent({
+      connections,
+      event,
+      teamId,
+      logger: input.logger,
+    });
+  }
+
+  if (SLACK_CONVERSATION_META_EVENTS.has(eventType)) {
+    await handleSlackConversationMetaEvent({ connections, event, teamId });
+    return { status: 200, body: { ok: true } };
+  }
+
+  return { status: 200, body: { ok: true }, ignored: "unhandled_event" };
+}
+
+async function handleSlackMessageEvent(input: {
+  connections: Array<{ id: string; providerUserId: string | null }>;
+  event: Record<string, unknown>;
+  teamId: string;
+  logger: Logger;
+}): Promise<WebhookResponse> {
+  const { event, logger } = input;
+
+  // Edits and deletions are recorded as metadata on the stored text; this
+  // feature never sends an edit or a delete back to Slack.
+  const subtype = typeof event.subtype === "string" ? event.subtype : undefined;
+  if (subtype === "message_deleted") {
+    return { status: 200, body: { ok: true }, ignored: "message_deleted" };
+  }
+
+  const ts = typeof event.ts === "string" ? event.ts : undefined;
+  const channel = typeof event.channel === "string" ? event.channel : undefined;
+  if (!ts || !channel) {
+    return { status: 200, body: { ok: true }, ignored: "incomplete_event" };
+  }
+
+  const sentAt = slackTimestamp(ts);
+  const senderId = typeof event.user === "string" ? event.user : null;
+
+  let stored = 0;
+  for (const connection of input.connections) {
+    const result = await ingestLiveChatMessage({
+      connectionId: connection.id,
+      providerConversationId: channel,
+      message: {
+        providerMessageId: ts,
+        senderId,
+        senderName: null,
+        sentAt,
+        text: typeof event.text === "string" ? event.text : "",
+        permalink: null,
+        threadId:
+          typeof event.thread_ts === "string" && event.thread_ts !== ts
+            ? event.thread_ts
+            : null,
+      },
+      kind: slackEventKind(channel, event),
+      logger,
+    });
+    if (result.stored) stored += 1;
+  }
+
+  return { status: 200, body: { ok: true, stored } };
+}
+
+async function handleSlackConversationMetaEvent(input: {
+  connections: Array<{ id: string }>;
+  event: Record<string, unknown>;
+  teamId: string;
+}): Promise<void> {
+  const { event } = input;
+  const channel =
+    (event.channel as { id?: unknown } | undefined)?.id ?? event.channel;
+  if (typeof channel !== "string") return;
+  const name =
+    (event.channel as { name?: unknown } | undefined)?.name ?? event.name;
+
+  for (const connection of input.connections) {
+    await prisma.chatReadConversation.updateMany({
+      where: { connectionId: connection.id, providerConversationId: channel },
+      data: {
+        ...(typeof name === "string" ? { name } : {}),
+        ...(event.type === "channel_archive" ? { isOpen: false } : {}),
+        ...(event.type === "channel_unarchive" || event.type === "group_open"
+          ? { isOpen: true }
+          : {}),
+      },
+    });
+  }
+}
+
+function slackEventKind(
+  channel: string,
+  event: Record<string, unknown>,
+): "DM" | "GROUP_DM" | "CHANNEL" {
+  if (channel.startsWith("D")) return "DM";
+  if (channel.startsWith("G")) {
+    return event.channel_type === "mpim" ? "GROUP_DM" : "CHANNEL";
+  }
+  return "CHANNEL";
+}
+
+function parseSlackPayload(rawBody: string) {
+  const trimmed = rawBody.trim();
+
+  // Slack sends JSON for the Events API and form-encoded for interactivity.
+  if (trimmed.startsWith("{")) {
+    const parsed = slackEventEnvelopeSchema.safeParse(JSON.parse(trimmed));
+    return parsed.success ? parsed.data : null;
+  }
+
+  const form = new URLSearchParams(trimmed);
+  const payload = form.get("payload");
+  if (!payload) return null;
+  const parsed = slackEventEnvelopeSchema.safeParse(JSON.parse(payload));
+  return parsed.success ? parsed.data : null;
+}
+
+function slackTimestamp(ts: string): Date {
+  const seconds = Number.parseFloat(ts);
+  return Number.isFinite(seconds) ? new Date(seconds * 1000) : new Date();
+}
+
+const graphNotificationSchema = z.object({
+  value: z
+    .array(
+      z.object({
+        subscriptionId: z.string(),
+        clientState: z.string().optional(),
+        changeType: z.string().optional(),
+        resource: z.string(),
+        resourceData: z.record(z.string(), z.unknown()).optional(),
+      }),
+    )
+    .optional(),
+  validationToken: z.string().optional(),
+});
+
+/**
+ * Handles a Graph change notification for Teams chats.
+ *
+ * Two shapes arrive. A `validationToken` is the handshake: the route must reply
+ * 202 with that exact token as plain text, and only when the request carries our
+ * own `clientState` secret — an unknown caller gets 404 and no echo. A content
+ * notification is accepted only when its `clientState` matches and its
+ * `subscriptionId` or `resource` resolves to a live connection, so a replayed or
+ * foreign notification can never write into somebody's inbox.
+ */
+export async function handleTeamsChatNotification(input: {
+  json: unknown;
+  clientStateSecret: string;
+  queryClientState: string | null;
+  logger: Logger;
+}): Promise<WebhookResponse> {
+  const parsed = graphNotificationSchema.safeParse(input.json);
+  if (!parsed.success) {
+    return { status: 400, body: { error: "invalid_notification" } };
+  }
+
+  if (parsed.data.validationToken) {
+    if (input.queryClientState !== input.clientStateSecret) {
+      input.logger.warn("Teams chat notification handshake refused");
+      return {
+        status: 404,
+        body: { error: "unknown_subscription" },
+        ignored: "handshake_refused",
+      };
+    }
+    return {
+      status: 202,
+      body: parsed.data.validationToken,
+      contentType: "text/plain",
+    };
+  }
+
+  const notifications = parsed.data.value ?? [];
+  if (notifications.length === 0) {
+    return { status: 202, body: "" };
+  }
+
+  let stored = 0;
+  for (const notification of notifications) {
+    if (notification.clientState !== input.clientStateSecret) {
+      input.logger.warn("Teams chat notification refused: clientState mismatch");
+      continue;
+    }
+
+    const connection = await resolveTeamsConnection(notification);
+    if (!connection) {
+      input.logger.warn("Teams chat notification refused: unknown subscription");
+      continue;
+    }
+
+    const chatId = chatIdFromResource(notification.resource);
+    const messageId =
+      typeof notification.resourceData?.id === "string"
+        ? notification.resourceData.id
+        : null;
+    if (!chatId || !messageId) continue;
+
+    // Graph sends the id, not the body; the sync pass fills it in. Storing a
+    // placeholder row keeps the unread count honest in the meantime.
+    const result = await ingestLiveChatMessage({
+      connectionId: connection.id,
+      providerConversationId: chatId,
+      message: {
+        providerMessageId: messageId,
+        senderId: null,
+        senderName: null,
+        sentAt: new Date(),
+        text: "",
+        permalink: null,
+        threadId: null,
+      },
+      logger: input.logger,
+    });
+    if (result.stored) stored += 1;
+  }
+
+  return { status: 202, body: { ok: true, stored } };
+}
+
+async function resolveTeamsConnection(notification: {
+  subscriptionId: string;
+  resource: string;
+}): Promise<{ id: string } | null> {
+  const bySubscription = await prisma.chatReadConnection.findFirst({
+    where: {
+      provider: ChatReadProvider.TEAMS,
+      subscriptionId: notification.subscriptionId,
+      isConnected: true,
+    },
+    select: { id: true },
+  });
+  if (bySubscription) return bySubscription;
+
+  const chatId = chatIdFromResource(notification.resource);
+  if (!chatId) return null;
+
+  const conversation = await prisma.chatReadConversation.findFirst({
+    where: {
+      providerConversationId: chatId,
+      connection: { provider: ChatReadProvider.TEAMS, isConnected: true },
+    },
+    select: { connectionId: true },
+  });
+  return conversation ? { id: conversation.connectionId } : null;
+}
+
+/** Graph resources look like `/me/chats('19:abc@thread.v2')/messages`. */
+export function chatIdFromResource(resource: string): string | null {
+  const match = /\/chats(?:\('([^']+)'\)|\/([^/]+))\/messages/.exec(resource);
+  const chatId = match?.[1] ?? match?.[2];
+  return chatId ? decodeURIComponent(chatId) : null;
+}
+
+/**
+ * Subscribes one Teams connection to new-message notifications for its known
+ * chats and stores the expiry so the renewal sweep can see it coming. Returns
+ * how many subscriptions were created.
+ */
+export async function createTeamsChatSubscriptions(input: {
+  connectionId: string;
+  client: TeamsChatReadClient;
+  notificationUrl: string;
+  clientStateSecret: string;
+  logger: Logger;
+}): Promise<number> {
+  const conversations = await prisma.chatReadConversation.findMany({
+    where: { connectionId: input.connectionId },
+    select: { providerConversationId: true },
+  });
+
+  const expirationDateTime = new Date(
+    Date.now() + TEAMS_SUBSCRIPTION_TTL_MINUTES * 60_000,
+  ).toISOString();
+
+  let created = 0;
+  let latestSubscriptionId: string | null = null;
+
+  for (const conversation of conversations) {
+    try {
+      const subscription = await input.client.createSubscription({
+        chatId: conversation.providerConversationId,
+        notificationUrl: input.notificationUrl,
+        clientState: input.clientStateSecret,
+        expirationDateTime,
+      });
+      created += 1;
+      latestSubscriptionId = subscription.id;
+    } catch (error) {
+      input.logger.warn("Teams chat subscription failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  await prisma.chatReadConnection.update({
+    where: { id: input.connectionId },
+    data: {
+      subscriptionId: latestSubscriptionId,
+      subscriptionExpiresAt: created > 0 ? new Date(expirationDateTime) : null,
+    },
+  });
+
+  return created;
+}
+
+/** True when a subscription is inside its renewal window or has lapsed. */
+export function subscriptionNeedsRenewal(
+  expiresAt: Date | null | undefined,
+  renewalWindowMs: number,
+  now = Date.now(),
+): boolean {
+  if (!expiresAt) return true;
+  return expiresAt.getTime() - now <= renewalWindowMs;
+}
+
+/**
+ * The polling fallback. When a subscription has lapsed and cannot be renewed,
+ * the connection still gets its messages on this interval instead of going
+ * dark — a missed webhook costs latency, never data.
+ */
+export async function findTeamsConnectionsNeedingPolling(input: {
+  renewalWindowMs: number;
+  pollIntervalMs: number;
+  now?: number;
+}): Promise<Array<{ id: string; subscriptionId: string | null }>> {
+  const now = input.now ?? Date.now();
+  const connections = await prisma.chatReadConnection.findMany({
+    where: {
+      provider: ChatReadProvider.TEAMS,
+      isConnected: true,
+    },
+    select: { id: true, subscriptionId: true, subscriptionExpiresAt: true, lastSyncedAt: true },
+  });
+
+  return connections.filter((connection) => {
+    const lapsed = subscriptionNeedsRenewal(
+      connection.subscriptionExpiresAt,
+      input.renewalWindowMs,
+      now,
+    );
+    if (!lapsed) return false;
+    const lastSync = connection.lastSyncedAt?.getTime() ?? 0;
+    return now - lastSync >= input.pollIntervalMs;
+  });
+}

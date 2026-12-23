@@ -277,6 +277,7 @@ model EmailAccount {
   meetingRecordings      MeetingRecording[]
   driveConnections       DriveConnection[]
   messagingChannels      MessagingChannel[]
+  chatReadConnections    ChatReadConnection[]
   documentFilings        DocumentFiling[]
   filingFolders          FilingFolder[]
   storageFiles           StorageFile[]
@@ -1969,6 +1970,102 @@ model MessagingRoute {
   @@unique([messagingChannelId, purpose])
 }
 
+/// An opt-in, read-only connection that lets the signed-in person see their own
+/// Slack conversations or Teams chats in the inbox. Deliberately separate from
+/// MessagingChannel, which holds the notification bot's install and its
+/// (emailAccountId, provider, teamId) uniqueness.
+model ChatReadConnection {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  provider       ChatReadProvider
+  isConnected    Boolean          @default(true)
+  workspaceId    String // Slack workspace ID, or the Microsoft tenant ID
+  workspaceName  String?
+  providerUserId String?
+
+  // OAuth credentials (encrypted via prisma-extensions). Never queried by value.
+  accessToken  String?   @db.Text
+  refreshToken String?   @db.Text
+  expiresAt    DateTime?
+  scopes       String
+
+  // Graph change-notification subscription, when live sync is subscribed.
+  subscriptionId        String?
+  subscriptionExpiresAt DateTime?
+
+  lastSyncedAt DateTime?
+
+  emailAccountId String
+  emailAccount   EmailAccount           @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  conversations  ChatReadConversation[]
+  messages       ChatReadMessage[]
+
+  @@unique([emailAccountId, provider])
+  @@index([emailAccountId])
+  @@index([provider, workspaceId])
+  // The renewal and polling sweep looks for lapsing subscriptions across accounts.
+  @@index([isConnected, subscriptionExpiresAt])
+}
+
+model ChatReadConversation {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Provider-native conversation ID: a Slack channel ID or a Graph `chat.id`.
+  providerConversationId String
+  name                   String?
+  kind                   ChatReadConversationKind
+  /// Provider-native member IDs, for the "person" filter.
+  participantIds         String[]
+  lastMessageAt          DateTime?
+  unreadCount            Int                      @default(0)
+  isOpen                 Boolean                  @default(false)
+  /// Where the next sync continues from: a Slack `ts`, or a Graph timestamp.
+  syncCursor             String?
+  syncedAt               DateTime?
+  /// Set when a sync attempt hit a provider limit; the cursor stays behind it.
+  syncError              String?
+
+  connectionId String
+  connection   ChatReadConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  messages     ChatReadMessage[]
+
+  @@unique([connectionId, providerConversationId])
+  @@index([connectionId, lastMessageAt])
+  @@index([connectionId, kind])
+}
+
+model ChatReadMessage {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  /// Provider-native message ID: a Slack `ts`, or a Graph message id. Together
+  /// with the connection this is the idempotency key for syncs and webhooks.
+  providerMessageId String
+  senderId          String?
+  senderName        String?
+  sentAt            DateTime
+  /// Stored exactly as the provider returned it. Attachments are never
+  /// downloaded; only their link survives, in the permalink or the text.
+  text              String   @db.Text
+  permalink         String?
+  threadId          String?
+  isRead            Boolean  @default(false)
+
+  connectionId   String
+  connection     ChatReadConnection   @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  conversationId String
+  conversation   ChatReadConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, providerMessageId])
+  @@index([conversationId, sentAt])
+  @@index([conversationId, isRead])
+  @@index([connectionId, sentAt])
+}
+
 model AutomationJob {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
@@ -2658,6 +2755,20 @@ enum MessagingRoutePurpose {
 enum MessagingRouteTargetType {
   CHANNEL
   DIRECT_MESSAGE
+}
+
+/// Providers the read-only chat connection supports. Kept apart from
+/// MessagingProvider so the bot install and the read connection can never be
+/// confused for one another.
+enum ChatReadProvider {
+  SLACK
+  TEAMS
+}
+
+enum ChatReadConversationKind {
+  DM
+  GROUP_DM
+  CHANNEL
 }
 
 enum AutomationJobRunStatus {

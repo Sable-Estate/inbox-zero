@@ -17,6 +17,9 @@ const ENCRYPTED_FIELDS = {
   calendarConnection: ["accessToken", "refreshToken"],
   driveConnection: ["accessToken", "refreshToken"],
   messagingChannel: ["accessToken", "refreshToken"],
+  // The read-only chat connection's OAuth tokens. Lookups use
+  // (emailAccountId, provider), never a token value.
+  chatReadConnection: ["accessToken", "refreshToken"],
   mcpConnection: ["accessToken", "refreshToken", "apiKey"],
   mcpIntegration: ["oauthClientSecret"],
   // The raw join link carries the meeting password for Zoom and Teams. Dedup
