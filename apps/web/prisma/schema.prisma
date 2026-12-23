@@ -346,6 +346,7 @@ model Organization {
   sessions      Session[]
   invitations   Invitation[]
   rules         OrganizationRule[]
+  orgTeams      OrgTeam[]
   conversations Conversation[]
 }
 
@@ -419,6 +420,8 @@ model Member {
 
   @@unique([organizationId, emailAccountId])
   @@unique([emailAccountId])
+
+  orgTeamMemberships OrgTeamMember[]
 }
 
 model Conversation {
@@ -503,6 +506,58 @@ model Invitation {
   @@index([organizationId])
   @@index([inviterId])
   @@map("invitation")
+}
+
+model OrgTeam {
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  slug           String
+  description    String?
+
+  // Raven Drive team space. Nullable until provisioned; never reused across teams.
+  pdsGroupId  String?         @unique
+  pdsDriveId  String?         @unique
+  quotaBytes  BigInt
+  spaceStatus TeamSpaceStatus @default(NONE)
+  spaceError  String?
+
+  members OrgTeamMember[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+  @@map("orgTeam")
+}
+
+model OrgTeamMember {
+  id        String      @id @default(cuid())
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  teamId    String
+  team      OrgTeam     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  role      OrgTeamRole @default(MEMBER)
+  pdsUserId String?
+
+  @@unique([teamId, memberId])
+  @@index([memberId])
+  @@map("orgTeamMember")
+}
+
+enum OrgTeamRole {
+  LEAD
+  MEMBER
+}
+
+enum TeamSpaceStatus {
+  NONE
+  PROVISIONING
+  READY
+  FAILED
 }
 
 model Verification {
