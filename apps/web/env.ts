@@ -419,6 +419,17 @@ const parsedEnv = createEnv({
     SLACK_CLIENT_SECRET: z.string().optional(),
     SLACK_SIGNING_SECRET: z.string().optional(),
 
+    // Read-only Slack/Teams chat connection. Deliberately separate credentials
+    // from the notification bot above: connecting this never touches the bot's
+    // install, its scopes or its MessagingChannel row.
+    CHAT_READ_SLACK_CLIENT_ID: z.string().optional(),
+    CHAT_READ_SLACK_CLIENT_SECRET: z.string().optional(),
+    CHAT_READ_SLACK_SIGNING_SECRET: z.string().optional(),
+    CHAT_READ_TEAMS_CLIENT_ID: z.string().optional(),
+    CHAT_READ_TEAMS_CLIENT_SECRET: z.string().optional(),
+    CHAT_READ_TEAMS_TENANT_ID: z.string().optional(),
+    CHAT_READ_TEAMS_NOTIFICATION_SECRET: z.string().optional(),
+
     // Chat SDK messaging adapters
     TEAMS_BOT_APP_ID: z.string().optional(),
     TEAMS_BOT_APP_PASSWORD: z.string().optional(),
@@ -518,6 +529,7 @@ const parsedEnv = createEnv({
     NEXT_PUBLIC_FOLLOW_UP_REMINDERS_ENABLED: booleanString.optional(),
     NEXT_PUBLIC_INTEGRATIONS_ENABLED: booleanString.optional(),
     NEXT_PUBLIC_TEAMS_ENABLED: booleanString.optional(),
+    NEXT_PUBLIC_CHAT_READ_ENABLED: booleanString.optional(),
     NEXT_PUBLIC_SMART_FILING_ENABLED: booleanString.optional(),
     NEXT_PUBLIC_CLEANER_ENABLED: booleanString.optional(),
     NEXT_PUBLIC_DELETE_EMAIL_ACTION_ENABLED: booleanString.optional(),
@@ -632,6 +644,7 @@ const parsedEnv = createEnv({
     NEXT_PUBLIC_INTEGRATIONS_ENABLED:
       process.env.NEXT_PUBLIC_INTEGRATIONS_ENABLED,
     NEXT_PUBLIC_TEAMS_ENABLED: process.env.NEXT_PUBLIC_TEAMS_ENABLED,
+    NEXT_PUBLIC_CHAT_READ_ENABLED: process.env.NEXT_PUBLIC_CHAT_READ_ENABLED,
     NEXT_PUBLIC_SMART_FILING_ENABLED:
       process.env.NEXT_PUBLIC_SMART_FILING_ENABLED,
     NEXT_PUBLIC_CLEANER_ENABLED: process.env.NEXT_PUBLIC_CLEANER_ENABLED,
