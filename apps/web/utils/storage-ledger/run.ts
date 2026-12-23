@@ -1,0 +1,118 @@
+import prisma from "@/utils/prisma";
+import type { Logger } from "@/utils/logger";
+import { createDriveProviderWithRefresh } from "@/utils/drive/provider";
+import { getPdsConfig, pdsCall } from "@/utils/mcp/pds";
+import { ownDrive } from "@/utils/mcp/drive-folders";
+import { runGoogleSource } from "@/utils/storage-ledger/google-source";
+import { runMicrosoftSource } from "@/utils/storage-ledger/microsoft-source";
+import {
+  runRavenSource,
+  type RavenItem,
+} from "@/utils/storage-ledger/raven-source";
+import {
+  getConnectionKey,
+  syncStorageConnection,
+  type StorageSyncOutcome,
+} from "@/utils/storage-ledger/sync";
+import type { RunSource } from "@/utils/storage-ledger/types";
+
+/**
+ * Syncs every connected drive of one mailbox. Raven Drive is included when
+ * asked for (the Storage screen) or when it has synced before (the cron), so
+ * the cron never creates a drive space for anyone.
+ */
+export async function syncStorageForEmailAccount({
+  emailAccountId,
+  includeRaven,
+  logger,
+}: {
+  emailAccountId: string;
+  includeRaven: boolean;
+  logger: Logger;
+}) {
+  const emailAccount = await prisma.emailAccount.findUnique({
+    where: { id: emailAccountId },
+    select: { userId: true },
+  });
+  if (!emailAccount) return [];
+
+  const connections = await prisma.driveConnection.findMany({
+    where: { emailAccountId, isConnected: true },
+  });
+  const outcomes: { source: string; outcome: StorageSyncOutcome }[] = [];
+
+  for (const connection of connections) {
+    const source = connection.provider === "google" ? "google" : "microsoft";
+    const target = {
+      source,
+      emailAccountId,
+      driveConnectionId: connection.id,
+    } as const;
+    const run: RunSource = async (cursor, onPage) => {
+      const provider = await createDriveProviderWithRefresh(connection, logger);
+      const token = provider.getAccessToken();
+      return source === "google"
+        ? runGoogleSource({ token, cursor, onPage })
+        : runMicrosoftSource({ token, cursor, onPage });
+    };
+    outcomes.push({
+      source,
+      outcome: await syncStorageConnection({ target, run, logger }),
+    });
+  }
+
+  const ravenTarget = {
+    source: "raven_drive",
+    emailAccountId,
+    driveConnectionId: null,
+  } as const;
+  if (
+    getPdsConfig() &&
+    (includeRaven || (await hasSyncedBefore(getConnectionKey(ravenTarget))))
+  ) {
+    const run: RunSource = async (_cursor, onPage) => {
+      const { driveConfig, driveId, fetchFn } = await ownDrive({
+        userId: emailAccount.userId,
+        emailAccountId,
+      });
+      return runRavenSource({
+        onPage,
+        listFolder: async ({ folderId, marker, limit }) => {
+          const result = await pdsCall<{
+            items?: RavenItem[];
+            next_marker?: string;
+          }>(
+            driveConfig,
+            "/v2/file/list",
+            {
+              drive_id: driveId,
+              parent_file_id: folderId,
+              limit,
+              ...(marker ? { marker } : {}),
+              fields: "*",
+            },
+            fetchFn,
+          );
+          return {
+            items: result.items ?? [],
+            nextMarker: result.next_marker || undefined,
+          };
+        },
+      });
+    };
+    outcomes.push({
+      source: "raven_drive",
+      outcome: await syncStorageConnection({ target: ravenTarget, run, logger }),
+    });
+  }
+
+  return outcomes;
+}
+
+async function hasSyncedBefore(connectionKey: string) {
+  const state = await prisma.storageSyncState.findUnique({
+    where: { connectionKey },
+    select: { id: true },
+  });
+  return !!state;
+}

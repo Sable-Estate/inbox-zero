@@ -1,0 +1,168 @@
+import { z } from "zod";
+import prisma from "@/utils/prisma";
+import type { Prisma } from "@/generated/prisma/client";
+
+export const storageSourceLabels = {
+  raven_drive: "Raven Drive",
+  google: "Google Drive",
+  microsoft: "OneDrive",
+} as const;
+
+export const storageSearchSchema = z.object({
+  query: z.string().trim().max(200).optional(),
+  type: z
+    .enum(["document", "spreadsheet", "presentation", "image", "pdf", "other"])
+    .optional(),
+  source: z.enum(["raven_drive", "google", "microsoft"]).optional(),
+  modifiedFrom: z.coerce.date().optional(),
+  modifiedTo: z.coerce.date().optional(),
+  senderEmail: z.string().trim().max(320).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.string().max(128).optional(),
+});
+
+export type StorageSearchFilters = z.infer<typeof storageSearchSchema>;
+
+const mimeFragments: Record<
+  Exclude<StorageSearchFilters["type"], undefined | "other">,
+  string[]
+> = {
+  pdf: ["pdf"],
+  image: ["image/"],
+  spreadsheet: ["spreadsheet", "excel", "csv"],
+  presentation: ["presentation", "powerpoint"],
+  document: ["wordprocessing", "msword", "document", "text/"],
+};
+
+/** Always scoped to mailboxes the user owns; there is no way to widen it. */
+export async function searchStorageFiles({
+  userId,
+  emailAccountId,
+  filters,
+}: {
+  userId: string;
+  emailAccountId?: string;
+  filters: StorageSearchFilters;
+}) {
+  const senderMessageIds = filters.senderEmail
+    ? await findMessageIdsFromSender({ userId, emailAccountId, filters })
+    : undefined;
+  const where = buildWhere({ userId, emailAccountId, filters, senderMessageIds });
+  const rows = await prisma.storageFile.findMany({
+    where,
+    orderBy: [{ providerModifiedAt: "desc" }, { id: "asc" }],
+    take: filters.limit + 1,
+    ...(filters.cursor && { cursor: { id: filters.cursor }, skip: 1 }),
+  });
+  const hasMore = rows.length > filters.limit;
+  const page = hasMore ? rows.slice(0, filters.limit) : rows;
+  return {
+    files: page.map((row) => ({
+      id: row.id,
+      emailAccountId: row.emailAccountId,
+      name: row.name,
+      source: row.source,
+      sourceLabel:
+        storageSourceLabels[row.source as keyof typeof storageSourceLabels] ??
+        row.source,
+      mimeType: row.mimeType,
+      folder: row.folderPath,
+      sizeBytes: row.sizeBytes === null ? null : Number(row.sizeBytes),
+      modifiedAt: row.providerModifiedAt,
+      link: row.webUrl,
+      sourceMessageId: row.sourceMessageId,
+    })),
+    nextCursor: hasMore ? page[page.length - 1]?.id : undefined,
+  };
+}
+
+function buildWhere({
+  userId,
+  emailAccountId,
+  filters,
+  senderMessageIds,
+}: {
+  userId: string;
+  emailAccountId?: string;
+  filters: StorageSearchFilters;
+  senderMessageIds?: string[];
+}): Prisma.StorageFileWhereInput {
+  const and: Prisma.StorageFileWhereInput[] = [];
+  if (filters.query)
+    and.push({ name: { contains: filters.query, mode: "insensitive" } });
+  if (filters.source) and.push({ source: filters.source });
+  if (filters.modifiedFrom)
+    and.push({ providerModifiedAt: { gte: filters.modifiedFrom } });
+  if (filters.modifiedTo)
+    and.push({ providerModifiedAt: { lte: filters.modifiedTo } });
+  if (filters.type) and.push(typeFilter(filters.type));
+  if (senderMessageIds) and.push({ sourceMessageId: { in: senderMessageIds } });
+  return {
+    deletedAt: null,
+    emailAccount: { userId, ...(emailAccountId && { id: emailAccountId }) },
+    AND: and,
+  };
+}
+
+function typeFilter(
+  type: NonNullable<StorageSearchFilters["type"]>,
+): Prisma.StorageFileWhereInput {
+  if (type === "other")
+    return {
+      NOT: Object.values(mimeFragments)
+        .flat()
+        .map((fragment) => ({
+          mimeType: { contains: fragment, mode: "insensitive" as const },
+        })),
+    };
+  return {
+    OR: mimeFragments[type].map((fragment) => ({
+      mimeType: { contains: fragment, mode: "insensitive" as const },
+    })),
+  };
+}
+
+// The sender is not copied into the ledger; it is read from the mailbox's own
+// message records through the file's sourceMessageId.
+async function findMessageIdsFromSender({
+  userId,
+  emailAccountId,
+  filters,
+}: {
+  userId: string;
+  emailAccountId?: string;
+  filters: StorageSearchFilters;
+}) {
+  const messages = await prisma.emailMessage.findMany({
+    where: {
+      emailAccount: { userId, ...(emailAccountId && { id: emailAccountId }) },
+      from: { contains: filters.senderEmail, mode: "insensitive" },
+    },
+    select: { messageId: true },
+    take: 5000,
+  });
+  return messages.map((message) => message.messageId);
+}
+
+export function storageFilesToCsv(
+  files: Awaited<ReturnType<typeof searchStorageFiles>>["files"],
+) {
+  const header = ["Name", "Source", "Folder", "Type", "Size (bytes)", "Modified", "Link"];
+  const rows = files.map((file) => [
+    file.name,
+    file.sourceLabel,
+    file.folder ?? "",
+    file.mimeType ?? "",
+    file.sizeBytes ?? "",
+    file.modifiedAt?.toISOString() ?? "",
+    file.link ?? "",
+  ]);
+  return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+}
+
+// Leading = + - @ are prefixed so spreadsheets do not run a file name as a formula.
+function csvCell(value: string | number) {
+  let text = String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}

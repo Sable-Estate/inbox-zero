@@ -1,0 +1,231 @@
+import prisma from "@/utils/prisma";
+import type { Logger } from "@/utils/logger";
+import type {
+  LedgerEntry,
+  PassPage,
+  RunSource,
+  StorageSourceName,
+} from "@/utils/storage-ledger/types";
+
+const UPSERT_BATCH = 50;
+
+export type StorageSyncTarget = {
+  /** Null for Raven Drive, which has no DriveConnection row. */
+  driveConnectionId: string | null;
+  emailAccountId: string;
+  source: StorageSourceName;
+};
+
+export type StorageSyncOutcome =
+  | { files: number; status: "synced" }
+  | { status: "disconnected" }
+  | { status: "error" };
+
+export function getConnectionKey(target: StorageSyncTarget) {
+  return target.driveConnectionId ?? `raven:${target.emailAccountId}`;
+}
+
+/** Runs one source for one connection and records the result in the ledger. */
+export async function syncStorageConnection({
+  target,
+  run,
+  logger,
+}: {
+  target: StorageSyncTarget;
+  run: RunSource;
+  logger: Logger;
+}): Promise<StorageSyncOutcome> {
+  const connectionKey = getConnectionKey(target);
+  const startedAt = new Date();
+  let files = 0;
+
+  try {
+    const state = await prisma.storageSyncState.findUnique({
+      where: { connectionKey },
+      select: { cursor: true },
+    });
+
+    const result = await run(state?.cursor ?? null, async (page) => {
+      await assertStillConnected(target);
+      files += page.upserts.length;
+      await writePage({ target, connectionKey, page, now: startedAt });
+    });
+
+    if (result.full) {
+      await assertStillConnected(target);
+      await prisma.storageFile.updateMany({
+        where: { connectionKey, deletedAt: null, lastSeenAt: { lt: startedAt } },
+        data: { deletedAt: new Date() },
+      });
+    }
+
+    await saveState({
+      target,
+      connectionKey,
+      data: {
+        cursor: result.cursor,
+        lastSyncAt: new Date(),
+        lastError: null,
+        ...(result.full && { lastFullSyncAt: new Date() }),
+      },
+    });
+    return { status: "synced", files };
+  } catch (error) {
+    if (error instanceof ConnectionGoneError || isForeignKeyError(error)) {
+      logger.info("Drive connection went away during storage sync", {
+        connectionKey,
+      });
+      return { status: "disconnected" };
+    }
+    logger.error("Storage sync failed", { connectionKey, error });
+    // Keep the cursor so the next run resumes where this one stopped.
+    await saveState({
+      target,
+      connectionKey,
+      data: { lastError: describeError(error) },
+    }).catch(() => undefined);
+    return { status: "error" };
+  }
+}
+
+class ConnectionGoneError extends Error {}
+
+async function assertStillConnected(target: StorageSyncTarget) {
+  if (!target.driveConnectionId) return;
+  const connection = await prisma.driveConnection.findUnique({
+    where: { id: target.driveConnectionId },
+    select: { isConnected: true },
+  });
+  if (!connection?.isConnected) throw new ConnectionGoneError();
+}
+
+async function writePage({
+  target,
+  connectionKey,
+  page,
+  now,
+}: {
+  target: StorageSyncTarget;
+  connectionKey: string;
+  page: PassPage;
+  now: Date;
+}) {
+  for (let i = 0; i < page.upserts.length; i += UPSERT_BATCH) {
+    const batch = page.upserts.slice(i, i + UPSERT_BATCH);
+    const filings = await findFilings(target, batch);
+    await prisma.$transaction(
+      batch.map((entry) => {
+        const data = toRow(entry, now);
+        const filing = filings.get(entry.fileId);
+        return prisma.storageFile.upsert({
+          where: {
+            connectionKey_fileId: { connectionKey, fileId: entry.fileId },
+          },
+          create: {
+            ...data,
+            ...filing,
+            fileId: entry.fileId,
+            connectionKey,
+            source: target.source,
+            driveConnectionId: target.driveConnectionId,
+            emailAccountId: target.emailAccountId,
+          },
+          update: { ...data, ...filing, deletedAt: null },
+        });
+      }),
+    );
+  }
+
+  if (page.deletedIds.length) {
+    await prisma.storageFile.updateMany({
+      where: {
+        connectionKey,
+        fileId: { in: page.deletedIds },
+        deletedAt: null,
+      },
+      data: { deletedAt: new Date() },
+    });
+  }
+}
+
+// A DocumentFiling row with the same connection and drive file id says which
+// email attachment the file came from.
+async function findFilings(target: StorageSyncTarget, batch: LedgerEntry[]) {
+  const filings = new Map<
+    string,
+    { sourceAttachmentId: string; sourceMessageId: string }
+  >();
+  if (!target.driveConnectionId) return filings;
+  const rows = await prisma.documentFiling.findMany({
+    where: {
+      emailAccountId: target.emailAccountId,
+      driveConnectionId: target.driveConnectionId,
+      fileId: { in: batch.map((entry) => entry.fileId) },
+    },
+    select: { fileId: true, messageId: true, attachmentId: true },
+  });
+  for (const row of rows) {
+    if (row.fileId)
+      filings.set(row.fileId, {
+        sourceMessageId: row.messageId,
+        sourceAttachmentId: row.attachmentId,
+      });
+  }
+  return filings;
+}
+
+function toRow(entry: LedgerEntry, now: Date) {
+  return {
+    name: entry.name,
+    mimeType: entry.mimeType ?? null,
+    sizeBytes: entry.sizeBytes === undefined ? null : BigInt(entry.sizeBytes),
+    folderPath: entry.folderPath ?? null,
+    providerCreatedAt: entry.createdAt ?? null,
+    providerModifiedAt: entry.modifiedAt ?? null,
+    ownerEmail: entry.ownerEmail ?? null,
+    shared: entry.shared,
+    webUrl: entry.webUrl ?? null,
+    checksum: entry.checksum ?? null,
+    lastSeenAt: now,
+  };
+}
+
+async function saveState({
+  target,
+  connectionKey,
+  data,
+}: {
+  target: StorageSyncTarget;
+  connectionKey: string;
+  data: {
+    cursor?: string | null;
+    lastError: string | null;
+    lastFullSyncAt?: Date;
+    lastSyncAt?: Date;
+  };
+}) {
+  await prisma.storageSyncState.upsert({
+    where: { connectionKey },
+    create: {
+      ...data,
+      connectionKey,
+      source: target.source,
+      driveConnectionId: target.driveConnectionId,
+      emailAccountId: target.emailAccountId,
+    },
+    update: data,
+  });
+}
+
+function isForeignKeyError(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: string }).code === "P2003"
+  );
+}
+
+function describeError(error: unknown) {
+  const message = error instanceof Error ? error.message : "Sync failed";
+  return message.slice(0, 200);
+}
