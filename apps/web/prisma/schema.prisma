@@ -587,6 +587,7 @@ model SsoProvider {
   domain         String
 
   @@index([emailAccountId])
+  @@index([domain])
   @@map("ssoProvider")
 }
 

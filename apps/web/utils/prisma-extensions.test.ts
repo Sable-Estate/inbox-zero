@@ -14,7 +14,7 @@ vi.mock("@/generated/prisma/client", () => ({
   },
 }));
 
-import { __testing__ } from "./prisma-extensions";
+import { encryptedTokens, __testing__ } from "./prisma-extensions";
 
 const { buildQuery, encryptCreateData, encryptUpdateData, ENCRYPTED_FIELDS } =
   __testing__;
@@ -146,5 +146,90 @@ describe("buildQuery handlers", () => {
     await handlers.user.upsert({ args, query: queryFn });
     expect(args.create.webhookSecret).toMatch(/^v1:[0-9a-f]+$/);
     expect(args.update.webhookSecret.set).toMatch(/^v1:[0-9a-f]+$/);
+  });
+});
+
+const OIDC_CONFIG = {
+  issuer: "https://idp.example.com/oidc",
+  clientId: "test-client-id",
+  clientSecret: "test-client-secret",
+  pkce: true,
+  scopes: ["openid", "email", "profile"],
+};
+
+type Extension = {
+  result: Record<
+    string,
+    Record<
+      string,
+      { compute(row: Record<string, string | null>): string | null }
+    >
+  >;
+  query: Record<
+    string,
+    Record<
+      string,
+      (options: {
+        args: { data: Record<string, unknown> };
+        query: (args: unknown) => Promise<unknown>;
+      }) => Promise<unknown>
+    >
+  >;
+};
+
+// `Prisma.defineExtension` is mocked to hand back its callback, so applying the
+// real extension to a stub client exposes the result/query handlers built from
+// the real ENCRYPTED_FIELDS: no database and no test-only export needed.
+const extension = (
+  encryptedTokens as unknown as (client: {
+    $extends: (config: unknown) => unknown;
+  }) => Extension
+)({ $extends: (config) => config });
+
+describe("ssoProvider.oidcConfig", () => {
+  const writeRow = async (oidcConfig: string | null) => {
+    const args = { data: { providerId: "acme-oidc", oidcConfig } };
+    const query = vi.fn(async (forwarded: unknown) => forwarded);
+    await extension.query.ssoProvider.create({ args, query });
+    return { raw: args.data.oidcConfig as string | null, query, args };
+  };
+
+  it("keeps the client secret out of the raw stored value", async () => {
+    const { raw, query, args } = await writeRow(JSON.stringify(OIDC_CONFIG));
+
+    expect(raw).toMatch(/^v1:[0-9a-f]+$/);
+    expect(raw).not.toContain(OIDC_CONFIG.clientSecret);
+    expect(raw).not.toContain(OIDC_CONFIG.clientId);
+    expect(raw).not.toContain(OIDC_CONFIG.issuer);
+    expect(query).toHaveBeenCalledWith(args);
+  });
+
+  it("reads the stored value back as the config SSO sign-in uses", async () => {
+    const { raw } = await writeRow(JSON.stringify(OIDC_CONFIG));
+
+    const readBack = extension.result.ssoProvider.oidcConfig.compute({
+      oidcConfig: raw,
+    });
+
+    expect(JSON.parse(readBack as string)).toEqual(OIDC_CONFIG);
+  });
+
+  it("still reads a provider registered before encryption was added", () => {
+    const plaintext = JSON.stringify(OIDC_CONFIG);
+
+    expect(
+      extension.result.ssoProvider.oidcConfig.compute({
+        oidcConfig: plaintext,
+      }),
+    ).toBe(plaintext);
+  });
+
+  it("leaves a SAML provider's null oidcConfig untouched", async () => {
+    const { raw } = await writeRow(null);
+
+    expect(raw).toBeNull();
+    expect(
+      extension.result.ssoProvider.oidcConfig.compute({ oidcConfig: null }),
+    ).toBeNull();
   });
 });
