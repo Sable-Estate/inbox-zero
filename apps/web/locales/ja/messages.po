@@ -128,6 +128,11 @@ msgstr "{0, plural, other {# 行}}"
 msgid "{0, plural, one {# marked read.} other {# marked read.}}"
 msgstr "{0, plural, other {# 件を既読にしました。}}"
 
+#. placeholder {0}: team.memberCount
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "{0, plural, one {# member} other {# members}}"
+msgstr "{0, plural, other {#人のメンバー}}"
+
 #. placeholder {0}: selectedRuleIds.size
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 msgid "{0, plural, one {# of {ruleCount} selected} other {# of {ruleCount} selected}}"
@@ -1212,6 +1217,7 @@ msgstr "アクティビティは非表示です"
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/sidebar-cards/useSignatureSidebarCard.tsx
 #: components/snippets/SnippetsManager.tsx
 msgid "Add"
@@ -3206,6 +3212,10 @@ msgstr "「その他のオプション」から配信先を選んでください
 msgid "Choose a destination"
 msgstr "配信先を選択"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Choose a person"
+msgstr "ユーザーを選択"
+
 #: app/(app)/[emailAccountId]/assistant/PersonaDialog.tsx
 msgid "Choose a persona"
 msgstr "ペルソナを選択"
@@ -4246,6 +4256,10 @@ msgstr "送信者のルールを作成"
 msgid "Create rules"
 msgstr "ルールを作成"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Create team"
+msgstr "チームを作成"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "Create your first rule"
 msgstr "最初のルールを作成"
@@ -4538,9 +4552,17 @@ msgstr "スニペットを削除"
 msgid "Delete split"
 msgstr "分割を削除"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Delete team"
+msgstr "チームを削除"
+
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 msgid "Delete this booking link permanently? This cannot be undone."
 msgstr "この予約リンクを完全に削除しますか？この操作は元に戻せません。"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Delete this team?"
+msgstr "このチームを削除しますか？"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "Delete your Inbox Zero account?"
@@ -5504,6 +5526,10 @@ msgstr "ライセンスの有効化中にエラーが発生しました！"
 msgid "Error adding folder"
 msgstr "フォルダの追加中にエラーが発生しました"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error adding member"
+msgstr "メンバーの追加中にエラーが発生しました"
+
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Error cancelling invitation"
 msgstr "招待のキャンセル中にエラーが発生しました"
@@ -5511,6 +5537,10 @@ msgstr "招待のキャンセル中にエラーが発生しました"
 #: app/(app)/[emailAccountId]/smart-categories/CategorizeWithAiButton.tsx
 msgid "Error categorizing senders: {message}"
 msgstr "送信者の分類中にエラーが発生しました：{message}"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error changing role"
+msgstr "ロールの変更中にエラーが発生しました"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "Error checking whether it's a cold email."
@@ -5553,6 +5583,10 @@ msgstr "組織の作成中にエラーが発生しました"
 msgid "Error creating snippet"
 msgstr "スニペットの作成中にエラーが発生しました"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Error creating team"
+msgstr "チームの作成中にエラーが発生しました"
+
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "Error deleting account: {message}"
 msgstr "アカウントの削除中にエラーが発生しました：{message}"
@@ -5577,6 +5611,10 @@ msgstr "署名の削除中にエラーが発生しました"
 #: components/snippets/SnippetsManager.tsx
 msgid "Error deleting snippet"
 msgstr "スニペットの削除中にエラーが発生しました"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error deleting team"
+msgstr "チームの削除中にエラーが発生しました"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Error disconnecting"
@@ -5664,8 +5702,13 @@ msgid "Error removing folder"
 msgstr "フォルダの削除中にエラーが発生しました"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Error removing member"
 msgstr "メンバーの削除中にエラーが発生しました"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error renaming team"
+msgstr "チーム名の変更中にエラーが発生しました"
 
 #: app/(app)/[emailAccountId]/settings/ResetAnalyticsSection.tsx
 msgid "Error resetting analytics: {message}"
@@ -5695,6 +5738,10 @@ msgstr "送信済みメールの検索中にエラーが発生しました"
 #: components/InviteMemberModal.tsx
 msgid "Error sending invitations"
 msgstr "招待の送信中にエラーが発生しました"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error setting up the team space"
+msgstr "チームスペースの設定中にエラーが発生しました"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Error starting auto-filing"
@@ -5889,6 +5936,7 @@ msgstr "追加コンテンツ"
 
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 #: components/BulkArchiveCards.tsx
 #: components/GroupedTable.tsx
 #: components/InviteMemberModal.tsx
@@ -8196,6 +8244,10 @@ msgstr "昨年"
 msgid "Layout, tabs and bundles"
 msgstr "レイアウト、タブ、バンドル"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Lead"
+msgstr "リーダー"
+
 #: app/(app)/[emailAccountId]/onboarding/page.tsx
 msgid "Learn how {BRAND_NAME} works and get set up."
 msgstr "{BRAND_NAME}の仕組みを学んで、セットアップしましょう。"
@@ -8497,6 +8549,14 @@ msgstr "メールのナビゲーション"
 #: hooks/useCommandPaletteCommands.ts
 msgid "Mail setup"
 msgstr "メールのセットアップ"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Make lead"
+msgstr "リーダーにする"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Make member"
+msgstr "メンバーにする"
 
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Make sure your Drive connection contains PDF files or folders."
@@ -8800,6 +8860,7 @@ msgid "Meetings"
 msgstr "会議"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/InviteMemberModal.tsx
 msgid "Member"
 msgstr "メンバー"
@@ -8809,6 +8870,7 @@ msgid "Member removed successfully"
 msgstr "メンバーを削除しました"
 
 #: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Members"
 msgstr "メンバー"
 
@@ -9781,6 +9843,10 @@ msgstr "まだ開かれていません"
 msgid "Not recorded"
 msgstr "録画なし"
 
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Not set up"
+msgstr "未設定"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "まだ共有されていません"
@@ -10327,6 +10393,10 @@ msgstr "権限"
 msgid "Permissions updated"
 msgstr "権限を更新しました"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Person to add"
+msgstr "追加するユーザー"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: components/SideNav.tsx
@@ -10704,6 +10774,10 @@ msgstr "簡単な自己紹介"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "古いメールをアーカイブして、受信トレイを素早く整理します"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Raven Drive team space"
+msgstr "Raven Drive チームスペース"
+
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
 msgstr "すでに処理済みのメールの再処理は、Professionalプランで利用できます。"
@@ -10803,6 +10877,10 @@ msgstr "ルール実行の詳細を読み取り中..."
 #: components/assistant-chat/message-part.tsx
 msgid "Reading rules and settings..."
 msgstr "ルールと設定を読み取り中..."
+
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Ready"
+msgstr "準備完了"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Ready to Clean Up"
@@ -11013,6 +11091,7 @@ msgstr "{0}までに返信がない場合のリマインダー"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Remove"
 msgstr "削除"
 
@@ -11121,6 +11200,7 @@ msgstr "ラベルを削除中"
 msgid "Removing..."
 msgstr "削除中..."
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
 msgid "Rename"
 msgstr "名前を変更"
@@ -12243,6 +12323,10 @@ msgstr "ルールを設定"
 msgid "Set up sender categories"
 msgstr "送信者カテゴリを設定"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Set up team space"
+msgstr "チームスペースを設定"
+
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Set up your inbox"
 msgstr "受信トレイを設定"
@@ -12266,6 +12350,10 @@ msgstr "下書きに含めるメール署名を設定します。"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Setting auto archive for {count, plural, one {# sender} other {# senders}}..."
 msgstr "{count, plural, other {# 件の送信者}}の自動アーカイブを設定中..."
+
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Setting up"
+msgstr "設定中"
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -12519,6 +12607,11 @@ msgstr "サイズの量"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Size comparison"
 msgstr "サイズの比較"
+
+#. placeholder {0}: formatGb(data.team.quotaBytes)
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Size limit: {0}"
+msgstr "容量の上限: {0}"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Size unit"
@@ -13020,11 +13113,17 @@ msgstr "受信メールの対応方法を教える"
 msgid "Team"
 msgstr "チーム"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Team name"
+msgstr "チーム名"
+
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
 msgstr "チームメイトは、今後の返信を含めてこの会話を読み、社内コメントを残せます。あなたのアカウントからメールを送信することはできません。"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
 msgid "Teams"
 msgstr "Teams"
 
@@ -13238,6 +13337,10 @@ msgstr "要約と文字起こしは Inbox Zero から完全に削除されます
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
 msgstr "要約はまだ作成中です。"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "The team is removed. Its Raven Drive space and files are kept."
+msgstr "チームを削除します。Raven Drive のスペースとファイルは保持されます。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The transcript is still available below."
@@ -15000,6 +15103,10 @@ msgstr "昨日"
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
 msgstr "すでにこのプランをご利用中です"
+
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "You are not on any team yet."
+msgstr "まだどのチームにも参加していません。"
 
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "You can also chat with your assistant on Slack."

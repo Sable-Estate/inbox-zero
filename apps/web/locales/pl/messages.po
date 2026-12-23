@@ -128,6 +128,11 @@ msgstr "{0, plural, one {# linia} few {# linie} many {# linii} other {# linii}}"
 msgid "{0, plural, one {# marked read.} other {# marked read.}}"
 msgstr "{0, plural, one {Oznaczono jako przeczytane: #.} few {Oznaczono jako przeczytane: #.} many {Oznaczono jako przeczytane: #.} other {Oznaczono jako przeczytane: #.}}"
 
+#. placeholder {0}: team.memberCount
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "{0, plural, one {# member} other {# members}}"
+msgstr "{0, plural, one {# członek} few {# członków} many {# członków} other {# członka}}"
+
 #. placeholder {0}: selectedRuleIds.size
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 msgid "{0, plural, one {# of {ruleCount} selected} other {# of {ruleCount} selected}}"
@@ -1212,6 +1217,7 @@ msgstr "Aktywność ukryta"
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/sidebar-cards/useSignatureSidebarCard.tsx
 #: components/snippets/SnippetsManager.tsx
 msgid "Add"
@@ -3206,6 +3212,10 @@ msgstr "Wybierz miejsce dostarczania w sekcji Więcej opcji."
 msgid "Choose a destination"
 msgstr "Wybierz miejsce docelowe"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Choose a person"
+msgstr "Wybierz osobę"
+
 #: app/(app)/[emailAccountId]/assistant/PersonaDialog.tsx
 msgid "Choose a persona"
 msgstr "Wybierz personę"
@@ -4246,6 +4256,10 @@ msgstr "Utwórz regułę dla nadawcy"
 msgid "Create rules"
 msgstr "Utwórz reguły"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Create team"
+msgstr "Utwórz zespół"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "Create your first rule"
 msgstr "Utwórz swoją pierwszą regułę"
@@ -4538,9 +4552,17 @@ msgstr "Usuń fragment"
 msgid "Delete split"
 msgstr "Usuń zakładkę"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Delete team"
+msgstr "Usuń zespół"
+
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 msgid "Delete this booking link permanently? This cannot be undone."
 msgstr "Trwale usunąć ten link do rezerwacji? Tej czynności nie można cofnąć."
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Delete this team?"
+msgstr "Usunąć ten zespół?"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "Delete your Inbox Zero account?"
@@ -5504,6 +5526,10 @@ msgstr "Błąd aktywacji licencji!"
 msgid "Error adding folder"
 msgstr "Błąd dodawania folderu"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error adding member"
+msgstr "Błąd podczas dodawania członka"
+
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Error cancelling invitation"
 msgstr "Błąd anulowania zaproszenia"
@@ -5511,6 +5537,10 @@ msgstr "Błąd anulowania zaproszenia"
 #: app/(app)/[emailAccountId]/smart-categories/CategorizeWithAiButton.tsx
 msgid "Error categorizing senders: {message}"
 msgstr "Błąd kategoryzowania nadawców: {message}"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error changing role"
+msgstr "Błąd podczas zmiany roli"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "Error checking whether it's a cold email."
@@ -5553,6 +5583,10 @@ msgstr "Błąd tworzenia organizacji"
 msgid "Error creating snippet"
 msgstr "Błąd tworzenia fragmentu"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Error creating team"
+msgstr "Błąd podczas tworzenia zespołu"
+
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "Error deleting account: {message}"
 msgstr "Błąd usuwania konta: {message}"
@@ -5577,6 +5611,10 @@ msgstr "Błąd usuwania podpisu"
 #: components/snippets/SnippetsManager.tsx
 msgid "Error deleting snippet"
 msgstr "Błąd usuwania fragmentu"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error deleting team"
+msgstr "Błąd podczas usuwania zespołu"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Error disconnecting"
@@ -5664,8 +5702,13 @@ msgid "Error removing folder"
 msgstr "Błąd usuwania folderu"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Error removing member"
 msgstr "Błąd usuwania członka"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error renaming team"
+msgstr "Błąd podczas zmiany nazwy zespołu"
 
 #: app/(app)/[emailAccountId]/settings/ResetAnalyticsSection.tsx
 msgid "Error resetting analytics: {message}"
@@ -5695,6 +5738,10 @@ msgstr "Błąd wyszukiwania w wysłanych"
 #: components/InviteMemberModal.tsx
 msgid "Error sending invitations"
 msgstr "Błąd wysyłania zaproszeń"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error setting up the team space"
+msgstr "Błąd podczas konfigurowania przestrzeni zespołu"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Error starting auto-filing"
@@ -5889,6 +5936,7 @@ msgstr "Dodatkowa treść"
 
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 #: components/BulkArchiveCards.tsx
 #: components/GroupedTable.tsx
 #: components/InviteMemberModal.tsx
@@ -8196,6 +8244,10 @@ msgstr "Zeszły rok"
 msgid "Layout, tabs and bundles"
 msgstr "Układ, karty i pakiety"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Lead"
+msgstr "Lider"
+
 #: app/(app)/[emailAccountId]/onboarding/page.tsx
 msgid "Learn how {BRAND_NAME} works and get set up."
 msgstr "Dowiedz się, jak działa {BRAND_NAME}, i skonfiguruj go."
@@ -8497,6 +8549,14 @@ msgstr "Nawigacja pocztą"
 #: hooks/useCommandPaletteCommands.ts
 msgid "Mail setup"
 msgstr "Konfiguracja poczty"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Make lead"
+msgstr "Ustaw jako lidera"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Make member"
+msgstr "Ustaw jako członka"
 
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Make sure your Drive connection contains PDF files or folders."
@@ -8800,6 +8860,7 @@ msgid "Meetings"
 msgstr "Spotkania"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/InviteMemberModal.tsx
 msgid "Member"
 msgstr "Członek"
@@ -8809,6 +8870,7 @@ msgid "Member removed successfully"
 msgstr "Członek został usunięty"
 
 #: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Members"
 msgstr "Członkowie"
 
@@ -9781,6 +9843,10 @@ msgstr "Jeszcze nieotwarte"
 msgid "Not recorded"
 msgstr "Nienagrane"
 
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Not set up"
+msgstr "Nie skonfigurowano"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "Jeszcze nieudostępnione"
@@ -10327,6 +10393,10 @@ msgstr "Uprawnienia"
 msgid "Permissions updated"
 msgstr "Uprawnienia zaktualizowane"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Person to add"
+msgstr "Osoba do dodania"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: components/SideNav.tsx
@@ -10704,6 +10774,10 @@ msgstr "Krótkie wprowadzenie"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "Szybko uporządkuj skrzynkę, archiwizując stare e-maile"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Raven Drive team space"
+msgstr "Przestrzeń zespołu Raven Drive"
+
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
 msgstr "Ponowne przetwarzanie już obsłużonych e-maili jest dostępne w planie Professional."
@@ -10803,6 +10877,10 @@ msgstr "Odczytywanie szczegółów wykonania reguł..."
 #: components/assistant-chat/message-part.tsx
 msgid "Reading rules and settings..."
 msgstr "Odczytywanie reguł i ustawień..."
+
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Ready"
+msgstr "Gotowe"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Ready to Clean Up"
@@ -11013,6 +11091,7 @@ msgstr "Przypomnienie, jeśli nie będzie odpowiedzi do {0}"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Remove"
 msgstr "Usuń"
 
@@ -11121,6 +11200,7 @@ msgstr "Usuwanie etykiet"
 msgid "Removing..."
 msgstr "Usuwanie..."
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
 msgid "Rename"
 msgstr "Zmień nazwę"
@@ -12243,6 +12323,10 @@ msgstr "Skonfiguruj reguły"
 msgid "Set up sender categories"
 msgstr "Skonfiguruj kategorie nadawców"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Set up team space"
+msgstr "Skonfiguruj przestrzeń zespołu"
+
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Set up your inbox"
 msgstr "Skonfiguruj swoją skrzynkę"
@@ -12266,6 +12350,10 @@ msgstr "Ustaw podpis e-mail, który będzie dodawany do przygotowanych wiadomoś
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Setting auto archive for {count, plural, one {# sender} other {# senders}}..."
 msgstr "Ustawianie automatycznej archiwizacji dla {count, plural, one {# nadawcy} few {# nadawców} many {# nadawców} other {# nadawcy}}..."
+
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Setting up"
+msgstr "Konfigurowanie"
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -12519,6 +12607,11 @@ msgstr "Wartość rozmiaru"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Size comparison"
 msgstr "Porównanie rozmiaru"
+
+#. placeholder {0}: formatGb(data.team.quotaBytes)
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Size limit: {0}"
+msgstr "Limit rozmiaru: {0}"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Size unit"
@@ -13020,11 +13113,17 @@ msgstr "Naucz mnie, jak mam obsługiwać twoje przychodzące e-maile"
 msgid "Team"
 msgstr "Zespół"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Team name"
+msgstr "Nazwa zespołu"
+
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
 msgstr "Członkowie zespołu mogą czytać tę rozmowę, także przyszłe odpowiedzi, i dodawać wewnętrzne komentarze. Nie mogą wysyłać e-maili z twojego konta."
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
 msgid "Teams"
 msgstr "Teams"
 
@@ -13238,6 +13337,10 @@ msgstr "Podsumowanie i transkrypcja zostaną trwale usunięte z Inbox Zero. E-ma
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
 msgstr "Podsumowanie wciąż powstaje."
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "The team is removed. Its Raven Drive space and files are kept."
+msgstr "Zespół zostanie usunięty. Jego przestrzeń Raven Drive i pliki zostaną zachowane."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The transcript is still available below."
@@ -15000,6 +15103,10 @@ msgstr "Wczoraj"
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
 msgstr "Masz już ten plan"
+
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "You are not on any team yet."
+msgstr "Nie należysz jeszcze do żadnego zespołu."
 
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "You can also chat with your assistant on Slack."
