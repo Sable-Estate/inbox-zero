@@ -1543,6 +1543,7 @@ msgstr "wszystkie"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailAccountTabs.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
@@ -1609,7 +1610,7 @@ msgstr "Wszyscy nadawcy"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "All sources"
-msgstr ""
+msgstr "Wszystkie źródła"
 
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
@@ -1621,7 +1622,7 @@ msgstr "Cały czas"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "All types"
-msgstr ""
+msgstr "Wszystkie typy"
 
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Allow Access"
@@ -3119,6 +3120,10 @@ msgstr "Czat o tym e-mailu"
 msgid "Chat app"
 msgstr "Aplikacja czatu"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Chat connection removed"
+msgstr "Usunięto połączenie czatu"
+
 #: components/assistant-chat/DeleteChatDialog.tsx
 msgid "Chat deleted."
 msgstr "Czat usunięty."
@@ -3150,6 +3155,11 @@ msgstr "Rozmawiaj ze swoją skrzynką, aby znajdować informacje i wykonywać ak
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT, Claude lub inne AI"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+msgid "Chats"
+msgstr "Czaty"
 
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
@@ -3557,6 +3567,10 @@ msgstr "Połącz {0}"
 msgid "Connect {displayName}"
 msgstr "Połącz {displayName}"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Connect {name}"
+msgstr "Połącz {name}"
+
 #: utils/messaging/platforms.ts
 msgid "Connect {providerList}"
 msgstr "Połącz {providerList}"
@@ -3593,6 +3607,10 @@ msgstr "Połącz Slack"
 #: components/messaging/DeliveryChannelsSetting.tsx
 msgid "Connect Slack in Settings"
 msgstr "Połącz Slack w ustawieniach"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
+msgstr "Połącz Slack lub Teams w Ustawieniach, aby zobaczyć tutaj swoje rozmowy. Są tylko do odczytu, a łączenie nigdy nie zmienia Twojego bota powiadomień."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3759,6 +3777,7 @@ msgid "Contracts go to Transactions by property address.\n"
 msgstr "Umowy trafiają do folderu Transakcje, według adresu nieruchomości.\n"
 "Paragony trafiają do folderu Paragony, według miesięcy."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
 msgstr "Rozmowa"
@@ -3998,7 +4017,7 @@ msgstr "Nie udało się zaktualizować dostarczania."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Could not update the storage list"
-msgstr ""
+msgstr "Nie udało się zaktualizować listy przechowywania"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not upload the attachment. Try again."
@@ -4827,7 +4846,7 @@ msgstr "Docs i OneDrive"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Document"
-msgstr ""
+msgstr "Dokument"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Document filing alerts"
@@ -5759,7 +5778,7 @@ msgstr "Na każdy e-mail wymagający odpowiedzi powstaje szkic napisany w twoim 
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Every file across Raven Drive, Google Drive and OneDrive. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr ""
+msgstr "Każdy plik z Raven Drive, Google Drive i OneDrive. Zapisywane są tylko szczegóły plików, nigdy treść. Google Drive połączony z ograniczonym dostępem pokazuje tylko pliki utworzone lub otwarte przez Elite."
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -5854,7 +5873,7 @@ msgstr "Eksportuj"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Export CSV"
-msgstr ""
+msgstr "Eksportuj CSV"
 
 #: lib/shortcuts/registry.ts
 msgid "Extend the selection down"
@@ -6161,6 +6180,10 @@ msgstr "Nie udało się pominąć tego kroku. Spróbuj ponownie."
 msgid "Failed to start"
 msgstr "Nie udało się uruchomić"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Failed to start the connection"
+msgstr "Nie udało się rozpocząć połączenia"
+
 #. placeholder {0}: item.name
 #. placeholder {1}: label.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
@@ -6314,7 +6337,7 @@ msgstr "Plik"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "File name"
-msgstr ""
+msgstr "Nazwa pliku"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
@@ -7314,7 +7337,7 @@ msgstr "Jeśli twoja organizacja ogranicza zgodę użytkowników, poproś admini
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Image"
-msgstr ""
+msgstr "Obraz"
 
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
@@ -8298,7 +8321,7 @@ msgstr "Lista"
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "List all files"
-msgstr ""
+msgstr "Wyświetl wszystkie pliki"
 
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "List and inspect automation rules for this inbox."
@@ -8899,15 +8922,15 @@ msgstr "Model"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Modified"
-msgstr ""
+msgstr "Zmodyfikowano"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Modified from"
-msgstr ""
+msgstr "Zmodyfikowano od"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Modified to"
-msgstr ""
+msgstr "Zmodyfikowano do"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Mon"
@@ -9223,7 +9246,7 @@ msgstr "Następne wiadomości"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Next page"
-msgstr ""
+msgstr "Następna strona"
 
 #: lib/shortcuts/registry.ts
 msgid "Next split"
@@ -9330,6 +9353,10 @@ msgstr "Brak połączonych miejsc docelowych"
 msgid "No content available."
 msgstr "Brak dostępnej treści."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "No conversations yet."
+msgstr "Brak rozmów."
+
 #: app/(app)/[emailAccountId]/stats/BarListCard.tsx
 msgid "No data available"
 msgstr "Brak danych"
@@ -9420,7 +9447,7 @@ msgstr "Bez wygaśnięcia"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "No files yet. Connect a drive, then choose Update list."
-msgstr ""
+msgstr "Brak plików. Połącz dysk, a potem wybierz Aktualizuj listę."
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -9510,6 +9537,10 @@ msgstr "Nie znaleziono członków w twojej organizacji."
 #: components/assistant-chat/tools.tsx
 msgid "No messages archived in \"{categoryName}\""
 msgstr "Brak zarchiwizowanych wiadomości w „{categoryName}”"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "No messages synced for this conversation yet."
+msgstr "Brak zsynchronizowanych wiadomości w tej rozmowie."
 
 #: components/ai-elements/conversation.tsx
 msgid "No messages yet"
@@ -10018,6 +10049,14 @@ msgstr "Otwórz u dostawcy poczty"
 msgid "Open in reader"
 msgstr "Otwórz w czytniku"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Open in Slack"
+msgstr "Otwórz w Slack"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Open in Teams"
+msgstr "Otwórz w Teams"
+
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
 msgstr "Otwórz Pocztę"
@@ -10468,7 +10507,7 @@ msgstr "Przygotowywanie przeniesienia e-maili do kosza..."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Presentation"
-msgstr ""
+msgstr "Prezentacja"
 
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 msgid "Preset"
@@ -10744,6 +10783,10 @@ msgstr "Czytaj swoją podzieloną skrzynkę"
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Read-only tools are enabled automatically. Other tools stay off until you turn them on."
 msgstr "Narzędzia tylko do odczytu są włączane automatycznie. Pozostałe narzędzia pozostają wyłączone, dopóki ich nie włączysz."
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Read-only. Nothing is sent, edited or deleted."
+msgstr "Tylko do odczytu. Nic nie jest wysyłane, edytowane ani usuwane."
 
 #: components/assistant-chat/message-part.tsx
 msgid "Reading email..."
@@ -11719,6 +11762,10 @@ msgstr "Wybierz {fromEmail}"
 msgid "Select {senderName}"
 msgstr "Wybierz {senderName}"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Select a conversation"
+msgstr "Wybierz rozmowę"
+
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Select a destination in <0>Channels</0> to enable app notifications."
 msgstr "Wybierz miejsce docelowe w <0>Kanałach</0>, aby włączyć powiadomienia w aplikacji."
@@ -12023,7 +12070,7 @@ msgstr "Kategoryzacja nadawców wymaga dostępu do AI"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Sender email"
-msgstr ""
+msgstr "E-mail nadawcy"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Sender kept"
@@ -12370,6 +12417,14 @@ msgstr "Pokaż dopasowane e-maile w podsumowaniu."
 msgid "Show more"
 msgstr "Pokaż więcej"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Show my Slack conversations in the inbox"
+msgstr "Pokaż moje rozmowy ze Slacka w skrzynce odbiorczej"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Show my Teams chats in the inbox"
+msgstr "Pokaż moje czaty z Teams w skrzynce odbiorczej"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Show original"
 msgstr "Pokaż oryginał"
@@ -12407,7 +12462,7 @@ msgstr "Wyświetlamy twoje najważniejsze: {0}. Wykryjemy kolejne w miarę korzy
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
-msgstr ""
+msgstr "Pokazuje każdy plik na stronie Przechowywanie. Odczytuje tylko szczegóły plików, nigdy treść."
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -12509,6 +12564,10 @@ msgstr "{skippedCount, plural, one {Pominięto # załącznik (niezgodny z twoimi
 msgid "Skipped: {0}"
 msgstr "Pominięto: {0}"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Slack"
+msgstr "Slack"
+
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Slack connected"
 msgstr "Slack połączony"
@@ -12608,7 +12667,7 @@ msgstr "Posortowane automatycznie"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Source"
-msgstr ""
+msgstr "Źródło"
 
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -12645,7 +12704,7 @@ msgstr "Karty, które utworzysz samodzielnie, pojawią się tutaj."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Spreadsheet"
-msgstr ""
+msgstr "Arkusz kalkulacyjny"
 
 #: app/(app)/premium/PremiumModal.tsx
 msgid "SSO, SCIM, on-premise deployment, and dedicated support for large teams."
@@ -12770,11 +12829,11 @@ msgstr "Przestano oznaczać {0} etykietą {1}"
 #: app/(app)/[emailAccountId]/storage/page.tsx
 #: components/SideNav.tsx
 msgid "Storage"
-msgstr ""
+msgstr "Przechowywanie"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Storage list updated"
-msgstr ""
+msgstr "Zaktualizowano listę przechowywania"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
@@ -12908,6 +12967,14 @@ msgstr "Synchronizuj"
 msgid "Sync {0, plural, one {# tab} other {# tabs}}"
 msgstr "Synchronizuj {0, plural, one {# kartę} few {# karty} many {# kart} other {# karty}}"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Sync failed"
+msgstr "Synchronizacja nie powiodła się"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Sync now"
+msgstr "Synchronizuj teraz"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync tabs to extension"
 msgstr "Synchronizuj karty z rozszerzeniem"
@@ -12920,6 +12987,11 @@ msgstr "Synchronizuj z rozszerzeniem przeglądarki"
 msgid "Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail."
 msgstr "Synchronizuj swoje reguły z rozszerzeniem przeglądarki Inbox Zero Tabs. Każda reguła etykiety staje się kartą w Gmailu."
 
+#. placeholder {0}: synced?.conversations ?? 0
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Synced {0} conversations"
+msgstr "Zsynchronizowano rozmów: {0}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Synced tabs to extension: {summary}"
 msgstr "Zsynchronizowano karty z rozszerzeniem: {summary}"
@@ -12931,6 +13003,10 @@ msgstr "Synchronizacja z rozszerzeniem wymaga przeglądarki opartej na Chromium"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Syncing your mail…"
 msgstr "Synchronizowanie poczty…"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Syncing..."
+msgstr "Synchronizowanie..."
 
 #: utils/mcp/tool-specs-messages.ts
 msgid "Task"
@@ -12947,6 +13023,10 @@ msgstr "Zespół"
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
 msgstr "Członkowie zespołu mogą czytać tę rozmowę, także przyszłe odpowiedzi, i dodawać wewnętrzne komentarze. Nie mogą wysyłać e-maili z twojego konta."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Teams"
+msgstr "Teams"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Tell guests what to expect."
@@ -13802,7 +13882,7 @@ msgstr "Dwa razy dziennie"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Type"
-msgstr ""
+msgstr "Typ"
 
 #: components/CommandK.tsx
 msgid "Type a command or search..."
@@ -13933,6 +14013,10 @@ msgstr "Nieznana data"
 msgid "Unknown error"
 msgstr "Nieznany błąd"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Unknown sender"
+msgstr "Nieznany nadawca"
+
 #: app/(app)/[emailAccountId]/usage/usage.tsx
 msgid "Unlimited"
 msgstr "Bez limitu"
@@ -13940,6 +14024,10 @@ msgstr "Bez limitu"
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Unmute"
 msgstr "Wyłącz wyciszenie"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Unnamed conversation"
+msgstr "Rozmowa bez nazwy"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/stats/EmailsToIncludeFilter.tsx
@@ -14048,7 +14136,7 @@ msgstr "Zmieniaj ustawienia tej skrzynki."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Update list"
-msgstr ""
+msgstr "Aktualizuj listę"
 
 #: components/PremiumCard.tsx
 msgid "Update payment to continue AI features"
@@ -14358,6 +14446,10 @@ msgstr "Zobacz więcej"
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "View options"
 msgstr "Zobacz opcje"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "View original"
+msgstr "Zobacz oryginał"
 
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"

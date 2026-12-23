@@ -1543,6 +1543,7 @@ msgstr "全部"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailAccountTabs.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
@@ -1609,7 +1610,7 @@ msgstr "所有发件人"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "All sources"
-msgstr ""
+msgstr "所有来源"
 
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
@@ -1621,7 +1622,7 @@ msgstr "全部时间"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "All types"
-msgstr ""
+msgstr "所有类型"
 
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Allow Access"
@@ -3119,6 +3120,10 @@ msgstr "就这封邮件聊聊"
 msgid "Chat app"
 msgstr "聊天应用"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Chat connection removed"
+msgstr "聊天连接已移除"
+
 #: components/assistant-chat/DeleteChatDialog.tsx
 msgid "Chat deleted."
 msgstr "聊天已删除。"
@@ -3150,6 +3155,11 @@ msgstr "与你的收件箱聊天，查找信息并执行操作"
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT、Claude 或其他 AI"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+msgid "Chats"
+msgstr "聊天"
 
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
@@ -3557,6 +3567,10 @@ msgstr "连接 {0}"
 msgid "Connect {displayName}"
 msgstr "连接 {displayName}"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Connect {name}"
+msgstr "连接 {name}"
+
 #: utils/messaging/platforms.ts
 msgid "Connect {providerList}"
 msgstr "连接 {providerList}"
@@ -3593,6 +3607,10 @@ msgstr "连接 Slack"
 #: components/messaging/DeliveryChannelsSetting.tsx
 msgid "Connect Slack in Settings"
 msgstr "在设置中连接 Slack"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
+msgstr "在设置中连接 Slack 或 Teams，即可在此查看你的对话。它们是只读的，连接不会改变你的通知机器人。"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3759,6 +3777,7 @@ msgid "Contracts go to Transactions by property address.\n"
 msgstr "合同按房产地址归入“Transactions”。\n"
 "收据按月份归入“Receipts”。"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
 msgstr "会话"
@@ -3998,7 +4017,7 @@ msgstr "无法更新送达设置。"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Could not update the storage list"
-msgstr ""
+msgstr "无法更新存储列表"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not upload the attachment. Try again."
@@ -4827,7 +4846,7 @@ msgstr "文档和 OneDrive"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Document"
-msgstr ""
+msgstr "文档"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Document filing alerts"
@@ -5759,7 +5778,7 @@ msgstr "每封需要回复的邮件都会生成一份草稿，用你的语气撰
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Every file across Raven Drive, Google Drive and OneDrive. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr ""
+msgstr "Raven Drive、Google Drive 和 OneDrive 中的所有文件。只保留文件详情，不保留内容。以有限权限连接的 Google Drive 只显示 Elite 创建或打开过的文件。"
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -5854,7 +5873,7 @@ msgstr "导出"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Export CSV"
-msgstr ""
+msgstr "导出 CSV"
 
 #: lib/shortcuts/registry.ts
 msgid "Extend the selection down"
@@ -6161,6 +6180,10 @@ msgstr "跳过此步骤失败。请重试。"
 msgid "Failed to start"
 msgstr "启动失败"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Failed to start the connection"
+msgstr "无法开始连接"
+
 #. placeholder {0}: item.name
 #. placeholder {1}: label.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
@@ -6314,7 +6337,7 @@ msgstr "归档文件"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "File name"
-msgstr ""
+msgstr "文件名"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
@@ -7314,7 +7337,7 @@ msgstr "如果你的组织限制了用户授权，请让你的 Microsoft 365 管
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Image"
-msgstr ""
+msgstr "图片"
 
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
@@ -8298,7 +8321,7 @@ msgstr "列表"
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "List all files"
-msgstr ""
+msgstr "列出所有文件"
 
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "List and inspect automation rules for this inbox."
@@ -8899,15 +8922,15 @@ msgstr "模型"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Modified"
-msgstr ""
+msgstr "修改时间"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Modified from"
-msgstr ""
+msgstr "修改自"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Modified to"
-msgstr ""
+msgstr "修改至"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Mon"
@@ -9223,7 +9246,7 @@ msgstr "后续消息"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Next page"
-msgstr ""
+msgstr "下一页"
 
 #: lib/shortcuts/registry.ts
 msgid "Next split"
@@ -9330,6 +9353,10 @@ msgstr "没有已连接的目的地"
 msgid "No content available."
 msgstr "没有可用内容。"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "No conversations yet."
+msgstr "还没有对话。"
+
 #: app/(app)/[emailAccountId]/stats/BarListCard.tsx
 msgid "No data available"
 msgstr "没有可用数据"
@@ -9420,7 +9447,7 @@ msgstr "永不过期"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "No files yet. Connect a drive, then choose Update list."
-msgstr ""
+msgstr "还没有文件。请先连接云盘，然后选择“更新列表”。"
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -9510,6 +9537,10 @@ msgstr "在你的组织中未找到成员。"
 #: components/assistant-chat/tools.tsx
 msgid "No messages archived in \"{categoryName}\""
 msgstr "“{categoryName}”中没有已归档的邮件"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "No messages synced for this conversation yet."
+msgstr "此对话还没有已同步的消息。"
 
 #: components/ai-elements/conversation.tsx
 msgid "No messages yet"
@@ -10018,6 +10049,14 @@ msgstr "在邮件服务商中打开"
 msgid "Open in reader"
 msgstr "在阅读器中打开"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Open in Slack"
+msgstr "在 Slack 中打开"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Open in Teams"
+msgstr "在 Teams 中打开"
+
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
 msgstr "打开邮件"
@@ -10468,7 +10507,7 @@ msgstr "正在准备将邮件移到废纸篓..."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Presentation"
-msgstr ""
+msgstr "演示文稿"
 
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 msgid "Preset"
@@ -10744,6 +10783,10 @@ msgstr "阅读你的拆分收件箱"
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Read-only tools are enabled automatically. Other tools stay off until you turn them on."
 msgstr "只读工具会自动启用。其他工具保持关闭，直到你手动开启。"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Read-only. Nothing is sent, edited or deleted."
+msgstr "只读。不会发送、编辑或删除任何内容。"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Reading email..."
@@ -11719,6 +11762,10 @@ msgstr "选择 {fromEmail}"
 msgid "Select {senderName}"
 msgstr "选择 {senderName}"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Select a conversation"
+msgstr "选择一个对话"
+
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Select a destination in <0>Channels</0> to enable app notifications."
 msgstr "在<0>频道</0>中选择一个目的地，以启用应用通知。"
@@ -12023,7 +12070,7 @@ msgstr "发件人分类需要 AI 访问权限"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Sender email"
-msgstr ""
+msgstr "发件人邮箱"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Sender kept"
@@ -12370,6 +12417,14 @@ msgstr "在摘要中显示匹配的邮件。"
 msgid "Show more"
 msgstr "显示更多"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Show my Slack conversations in the inbox"
+msgstr "在收件箱中显示我的 Slack 对话"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Show my Teams chats in the inbox"
+msgstr "在收件箱中显示我的 Teams 聊天"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Show original"
 msgstr "显示原文"
@@ -12407,7 +12462,7 @@ msgstr "显示你的前 {0} 位。随着你使用 Inbox Zero，我们会继续�
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
-msgstr ""
+msgstr "在存储页面显示所有文件。只读取文件详情，不读取内容。"
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -12509,6 +12564,10 @@ msgstr "已跳过 {skippedCount, plural, other {# 个附件}}（与你的归档�
 msgid "Skipped: {0}"
 msgstr "已跳过：{0}"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Slack"
+msgstr "Slack"
+
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Slack connected"
 msgstr "Slack 已连接"
@@ -12608,7 +12667,7 @@ msgstr "已自动分类"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Source"
-msgstr ""
+msgstr "来源"
 
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -12645,7 +12704,7 @@ msgstr "你自己创建的分栏会显示在这里。"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Spreadsheet"
-msgstr ""
+msgstr "电子表格"
 
 #: app/(app)/premium/PremiumModal.tsx
 msgid "SSO, SCIM, on-premise deployment, and dedicated support for large teams."
@@ -12770,11 +12829,11 @@ msgstr "已停止将 {0} 标记为 {1}"
 #: app/(app)/[emailAccountId]/storage/page.tsx
 #: components/SideNav.tsx
 msgid "Storage"
-msgstr ""
+msgstr "存储"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Storage list updated"
-msgstr ""
+msgstr "存储列表已更新"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
@@ -12908,6 +12967,14 @@ msgstr "同步"
 msgid "Sync {0, plural, one {# tab} other {# tabs}}"
 msgstr "同步 {0, plural, other {# 个标签页}}"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Sync failed"
+msgstr "同步失败"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Sync now"
+msgstr "立即同步"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync tabs to extension"
 msgstr "将标签页同步到扩展程序"
@@ -12920,6 +12987,11 @@ msgstr "同步到浏览器扩展程序"
 msgid "Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail."
 msgstr "将你的规则同步到 Inbox Zero Tabs 浏览器扩展程序。每条标签规则都会成为 Gmail 中的一个标签页。"
 
+#. placeholder {0}: synced?.conversations ?? 0
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Synced {0} conversations"
+msgstr "已同步 {0} 个对话"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Synced tabs to extension: {summary}"
 msgstr "已将标签页同步到扩展程序：{summary}"
@@ -12931,6 +13003,10 @@ msgstr "同步到扩展程序需要使用基于 Chromium 的浏览器"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Syncing your mail…"
 msgstr "正在同步你的邮件…"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Syncing..."
+msgstr "正在同步..."
 
 #: utils/mcp/tool-specs-messages.ts
 msgid "Task"
@@ -12947,6 +13023,10 @@ msgstr "团队"
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
 msgstr "队友可以阅读此会话（包括之后的回复）并留下内部评论，但不能通过你的账号发送邮件。"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Teams"
+msgstr "Teams"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Tell guests what to expect."
@@ -13802,7 +13882,7 @@ msgstr "每天两次"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Type"
-msgstr ""
+msgstr "类型"
 
 #: components/CommandK.tsx
 msgid "Type a command or search..."
@@ -13933,6 +14013,10 @@ msgstr "未知日期"
 msgid "Unknown error"
 msgstr "未知错误"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Unknown sender"
+msgstr "未知发件人"
+
 #: app/(app)/[emailAccountId]/usage/usage.tsx
 msgid "Unlimited"
 msgstr "无限制"
@@ -13940,6 +14024,10 @@ msgstr "无限制"
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Unmute"
 msgstr "取消静音"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Unnamed conversation"
+msgstr "未命名对话"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/stats/EmailsToIncludeFilter.tsx
@@ -14048,7 +14136,7 @@ msgstr "更新此收件箱的设置。"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Update list"
-msgstr ""
+msgstr "更新列表"
 
 #: components/PremiumCard.tsx
 msgid "Update payment to continue AI features"
@@ -14358,6 +14446,10 @@ msgstr "查看更多"
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "View options"
 msgstr "查看选项"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "View original"
+msgstr "查看原文"
 
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"
