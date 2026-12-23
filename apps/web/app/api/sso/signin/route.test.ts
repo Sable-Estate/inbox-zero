@@ -401,7 +401,7 @@ describe("SSO Signin Route", () => {
       vi.mocked(prisma.ssoProvider.findMany).mockResolvedValue([
         { providerId: "company-saml" },
       ] as never);
-      mockBetterAuthConfig.api.signInSSO.mockResolvedValue({
+      vi.mocked(mockBetterAuthConfig.api.signInSSO).mockResolvedValue({
         url: "https://idp.example/sso",
       } as never);
 
