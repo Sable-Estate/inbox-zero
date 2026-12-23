@@ -6,28 +6,30 @@ import { usePostHog } from "posthog-js/react";
 import { type SubmitHandler, useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/Button";
+import { Button as UIButton } from "@/components/ui/button";
 import { Input } from "@/components/Input";
 import { toastError, toastSuccess } from "@/components/Toast";
 import { useRouter, useSearchParams } from "next/navigation";
 import { normalizeInternalPath } from "@/utils/path";
-import type {
-  GetSsoSignInParams,
-  GetSsoSignInResponse,
-} from "@/app/api/sso/signin/route";
+import type { GetSsoSignInResponse } from "@/app/api/sso/signin/route";
 import {
   trackAuthFailure,
   trackAuthStarted,
 } from "@/utils/analytics/auth-funnel";
 
+const ORGANIZATION_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
 const ssoLoginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
   organizationSlug: z
     .string()
-    .regex(
-      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/,
+    .trim()
+    .max(63, "Organization slug must be 63 characters or fewer")
+    .refine(
+      (value) => !value || ORGANIZATION_SLUG_PATTERN.test(value),
       "Please enter a valid organization slug",
     )
-    .max(63, "Organization slug must be 63 characters or fewer"),
+    .optional(),
 });
 
 type SsoLoginBody = z.infer<typeof ssoLoginSchema>;
@@ -55,23 +57,22 @@ function SSOLoginForm() {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showOrganizationSlug, setShowOrganizationSlug] = useState(false);
 
   const onSubmit: SubmitHandler<SsoLoginBody> = useCallback(
     async (data) => {
       setIsSubmitting(true);
       trackAuthStarted(posthog, "sso");
       try {
-        const params: GetSsoSignInParams = {
-          email: data.email,
-          organizationSlug: data.organizationSlug,
-        };
-
         const paramsString = new URLSearchParams({
-          ...params,
+          email: data.email,
           next: nextPath,
-        }).toString();
+        });
+        if (data.organizationSlug)
+          paramsString.set("organizationSlug", data.organizationSlug);
+
         const url = new URL(
-          `/api/sso/signin?${paramsString}`,
+          `/api/sso/signin?${paramsString.toString()}`,
           window.location.origin,
         );
 
@@ -120,7 +121,7 @@ function SSOLoginForm() {
         <div className="flex flex-col text-center">
           <h1 className="font-title text-2xl text-foreground">SSO Sign In</h1>
           <p className="mt-4 text-muted-foreground">
-            Sign in to your organization account
+            Sign in with your company email address
           </p>
         </div>
 
@@ -135,18 +136,32 @@ function SSOLoginForm() {
                 error={errors.email}
               />
 
-              <Input
-                type="text"
-                name="organizationSlug"
-                label="Organization Slug"
-                placeholder="your-org-slug"
-                registerProps={register("organizationSlug")}
-                error={errors.organizationSlug}
-              />
+              {showOrganizationSlug && (
+                <Input
+                  type="text"
+                  name="organizationSlug"
+                  label="Organization Slug (optional)"
+                  placeholder="your-org-slug"
+                  registerProps={register("organizationSlug")}
+                  error={errors.organizationSlug}
+                />
+              )}
 
               <Button type="submit" size="lg" full loading={isSubmitting}>
                 Continue with SSO
               </Button>
+
+              <UIButton
+                type="button"
+                variant="link"
+                size="sm"
+                className="w-full"
+                onClick={() => setShowOrganizationSlug((show) => !show)}
+              >
+                {showOrganizationSlug
+                  ? "Hide the organization slug"
+                  : "Sign in with an organization slug"}
+              </UIButton>
             </form>
           </div>
         </div>
