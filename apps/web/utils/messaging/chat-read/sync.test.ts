@@ -474,7 +474,7 @@ describe("ingestLiveChatMessage", () => {
       },
     });
     const event = {
-      connectionId: connection.id,
+      connectionId: connection.id as string,
       providerConversationId: "C_ONE",
       message: {
         providerMessageId: "1700000000.000100",
