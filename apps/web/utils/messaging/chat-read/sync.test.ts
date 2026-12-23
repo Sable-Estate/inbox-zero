@@ -35,7 +35,10 @@ type RecordedCall = { url: string; method: string };
  * make one method return 429 or 500 a given number of times first.
  */
 function createSlackFetch(
-  routes: Record<string, (params: URLSearchParams, callIndex: number) => Response>,
+  routes: Record<
+    string,
+    (params: URLSearchParams, callIndex: number) => Response
+  >,
 ) {
   const calls: RecordedCall[] = [];
   const counts = new Map<string, number>();
@@ -86,7 +89,11 @@ describe("syncSlackChatRead", () => {
         isConnected: true,
       },
     });
-    return { id: connection.id, accessToken: "xoxp-fixture", workspaceId: "T_FIXTURE" };
+    return {
+      id: connection.id,
+      accessToken: "xoxp-fixture",
+      workspaceId: "T_FIXTURE",
+    };
   }
 
   it("reads the last 30 days of every conversation, paged", async () => {
@@ -112,22 +119,39 @@ describe("syncSlackChatRead", () => {
               text: "fixture reply root",
               reply_count: 1,
             },
-            { ts: `${nowSeconds - 60}.000100`, user: "U_OWNER", text: "fixture older" },
+            {
+              ts: `${nowSeconds - 60}.000100`,
+              user: "U_OWNER",
+              text: "fixture older",
+            },
           ],
           has_more: false,
         }),
       "conversations.replies": () =>
         slackJson({
           messages: [
-            { ts: `${nowSeconds}.000100`, user: "U_OTHER", text: "fixture reply root" },
-            { ts: `${nowSeconds + 1}.000100`, user: "U_OWNER", text: "fixture reply", thread_ts: `${nowSeconds}.000100` },
+            {
+              ts: `${nowSeconds}.000100`,
+              user: "U_OTHER",
+              text: "fixture reply root",
+            },
+            {
+              ts: `${nowSeconds + 1}.000100`,
+              user: "U_OWNER",
+              text: "fixture reply",
+              thread_ts: `${nowSeconds}.000100`,
+            },
           ],
           has_more: false,
         }),
     });
 
     const sleep = vi.fn(async () => {});
-    const result = await syncSlackChatRead(connection, { logger, fetchImpl, sleep });
+    const result = await syncSlackChatRead(connection, {
+      logger,
+      fetchImpl,
+      sleep,
+    });
 
     expect(result.conversations).toBe(2);
     expect(prisma.__store.chatReadConversation).toHaveLength(2);
@@ -175,7 +199,9 @@ describe("syncSlackChatRead", () => {
 
     expect(oldestSeen).toHaveLength(1);
     const thirtyDays = 30 * 24 * 60 * 60;
-    expect(Math.abs(nowSeconds - thirtyDays - oldestSeen[0])).toBeLessThanOrEqual(5);
+    expect(
+      Math.abs(nowSeconds - thirtyDays - oldestSeen[0]),
+    ).toBeLessThanOrEqual(5);
   });
 
   it("backs off for the provider's Retry-After and then succeeds", async () => {
@@ -191,18 +217,31 @@ describe("syncSlackChatRead", () => {
         callIndex === 1
           ? new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
               status: 429,
-              headers: { "Content-Type": "application/json", "Retry-After": "7" },
+              headers: {
+                "Content-Type": "application/json",
+                "Retry-After": "7",
+              },
             })
           : slackJson({
-              messages: [{ ts: `${nowSeconds}.000100`, user: "U_OTHER", text: "after backoff" }],
+              messages: [
+                {
+                  ts: `${nowSeconds}.000100`,
+                  user: "U_OTHER",
+                  text: "after backoff",
+                },
+              ],
               has_more: false,
             }),
     });
 
     const sleep = vi.fn(async () => {});
-    const result = await syncSlackChatRead(connection, { logger, fetchImpl, sleep });
+    const result = await syncSlackChatRead(connection, {
+      logger,
+      fetchImpl,
+      sleep,
+    });
 
-    expect(sleep).toHaveBeenCalledWith(7_000);
+    expect(sleep).toHaveBeenCalledWith(7000);
     expect(result.failedConversations).toEqual([]);
     expect(prisma.__store.chatReadMessage).toHaveLength(1);
   });
@@ -223,10 +262,19 @@ describe("syncSlackChatRead", () => {
         params.get("channel") === "C_HOT"
           ? new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
               status: 429,
-              headers: { "Content-Type": "application/json", "Retry-After": "1" },
+              headers: {
+                "Content-Type": "application/json",
+                "Retry-After": "1",
+              },
             })
           : slackJson({
-              messages: [{ ts: `${nowSeconds}.000200`, user: "U_OTHER", text: "fine message" }],
+              messages: [
+                {
+                  ts: `${nowSeconds}.000200`,
+                  user: "U_OTHER",
+                  text: "fine message",
+                },
+              ],
               has_more: false,
             }),
     });
@@ -266,7 +314,8 @@ describe("syncSlackChatRead", () => {
           channels: [{ id: "C_ONE", name: "one", is_channel: true }],
           response_metadata: { next_cursor: "" },
         }),
-      "conversations.history": () => slackJson({ messages: [], has_more: false }),
+      "conversations.history": () =>
+        slackJson({ messages: [], has_more: false }),
     });
 
     await syncSlackChatRead(connection, { logger, fetchImpl });
@@ -288,15 +337,15 @@ describe("syncTeamsChatRead", () => {
     prismaMock.current = prisma;
   });
 
-  function graphFetch(
-    routes: Record<string, (callIndex: number) => Response>,
-  ) {
+  function graphFetch(routes: Record<string, (callIndex: number) => Response>) {
     const calls: RecordedCall[] = [];
     const counts = new Map<string, number>();
     const fetchImpl = vi.fn(async (input: string, init?: RequestInit) => {
       const url = String(input);
       calls.push({ url, method: init?.method ?? "GET" });
-      const key = url.replace("https://graph.microsoft.com/v1.0", "").split("?")[0];
+      const key = url
+        .replace("https://graph.microsoft.com/v1.0", "")
+        .split("?")[0];
       const seen = (counts.get(key) ?? 0) + 1;
       counts.set(key, seen);
       const route = routes[key];
@@ -344,31 +393,35 @@ describe("syncTeamsChatRead", () => {
             },
           ],
         }),
-      "/me/chats/19:chat-one@thread.v2/messages": () =>
-        json({
-          value: [
-            {
-              id: "msg-recent",
-              createdDateTime: recent,
-              from: { user: { id: "user-a", displayName: "Fixture Person" } },
-              body: { content: "<p>hello <b>fixture</b></p>", contentType: "html" },
-              webUrl: "https://teams.microsoft.com/l/message/msg-recent",
-            },
-            {
-              id: "msg-ancient",
-              createdDateTime: ancient,
-              from: { user: { id: "user-a", displayName: "Fixture Person" } },
-              body: { content: "too old", contentType: "text" },
-            },
-            {
-              id: "msg-deleted",
-              createdDateTime: recent,
-              deletedDateTime: recent,
-              from: null,
-              body: { content: "gone", contentType: "text" },
-            },
-          ],
-        }),
+      [`/me/chats/${encodeURIComponent("19:chat-one@thread.v2")}/messages`]:
+        () =>
+          json({
+            value: [
+              {
+                id: "msg-recent",
+                createdDateTime: recent,
+                from: { user: { id: "user-a", displayName: "Fixture Person" } },
+                body: {
+                  content: "<p>hello <b>fixture</b></p>",
+                  contentType: "html",
+                },
+                webUrl: "https://teams.microsoft.com/l/message/msg-recent",
+              },
+              {
+                id: "msg-ancient",
+                createdDateTime: ancient,
+                from: { user: { id: "user-a", displayName: "Fixture Person" } },
+                body: { content: "too old", contentType: "text" },
+              },
+              {
+                id: "msg-deleted",
+                createdDateTime: recent,
+                deletedDateTime: recent,
+                from: null,
+                body: { content: "gone", contentType: "text" },
+              },
+            ],
+          }),
     });
 
     const client = createTeamsChatReadClient({
@@ -376,7 +429,9 @@ describe("syncTeamsChatRead", () => {
       fetchImpl,
     });
 
-    const result = await syncTeamsChatRead({ id: connection.id }, client, { logger });
+    const result = await syncTeamsChatRead({ id: connection.id }, client, {
+      logger,
+    });
 
     expect(result.conversations).toBe(1);
     expect(prisma.__store.chatReadConversation[0]).toMatchObject({

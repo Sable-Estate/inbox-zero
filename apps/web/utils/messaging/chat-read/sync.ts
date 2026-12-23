@@ -119,6 +119,9 @@ export async function syncSlackChatRead(
   result.conversations = ids.length;
 
   const oldest = historyWindowStart();
+  // Slack's `ts` is unique per channel, and a message is stored once per
+  // connection, so the same id seen in two conversations is one stored row.
+  const storedIds = new Set<string>();
 
   for (const [index, conversation] of conversations.entries()) {
     const conversationId = ids[index];
@@ -133,7 +136,7 @@ export async function syncSlackChatRead(
         backoff,
         result,
       });
-      result.messages += stored;
+      for (const providerMessageId of stored) storedIds.add(providerMessageId);
     } catch (error) {
       const reason =
         error instanceof ChatReadPageFailed
@@ -160,6 +163,8 @@ export async function syncSlackChatRead(
     }
   }
 
+  result.messages = storedIds.size;
+
   await prisma.chatReadConnection.update({
     where: { id: connection.id },
     data: { lastSyncedAt: new Date() },
@@ -177,7 +182,7 @@ async function syncOneSlackConversation(input: {
   nameById: Map<string, string>;
   backoff: BackoffOptions;
   result: ChatReadSyncResult;
-}): Promise<number> {
+}): Promise<string[]> {
   const { client, providerConversationId } = input;
 
   const history = await drainPages(
@@ -210,7 +215,7 @@ async function syncOneSlackConversation(input: {
   }
 
   const all = [...history, ...replies];
-  const written = await upsertChatMessages({
+  await upsertChatMessages({
     connectionId: input.connectionId,
     conversationId: input.conversationId,
     messages: all.map((message) =>
@@ -229,7 +234,7 @@ async function syncOneSlackConversation(input: {
     lastMessageAt: newest,
   });
 
-  return written.created + written.unchanged;
+  return all.map((message) => message.ts);
 }
 
 /**

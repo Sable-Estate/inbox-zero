@@ -22,6 +22,14 @@ const RELATION_TARGET: Record<string, keyof Store> = {
   conversation: "chatReadConversation",
 };
 
+/** Column defaults from the Prisma schema, so a created row reads like a real one. */
+const MODEL_DEFAULTS: Record<keyof Store, Row> = {
+  chatReadConnection: { isConnected: true },
+  chatReadConversation: { unreadCount: 0, isOpen: false },
+  chatReadMessage: { isRead: false },
+  messagingChannel: { isConnected: true },
+};
+
 let idCounter = 0;
 const nextId = () => `id_${++idCounter}`;
 
@@ -59,7 +67,9 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
       const related = relatedRow(row, key, store);
       const nested = (args.include as Row)[key];
       out[key] = related
-        ? typeof nested === "object" && nested !== null && !Array.isArray(nested)
+        ? typeof nested === "object" &&
+          nested !== null &&
+          !Array.isArray(nested)
           ? project(related, nested as { select?: Row; include?: Row })
           : related
         : null;
@@ -68,33 +78,31 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
   };
 
   const model = (name: keyof Store, uniqueKeys: string[][]) => ({
-    findMany: async (args: {
-      where?: Row;
-      orderBy?: Row | Row[];
-      take?: number;
-      select?: Row;
-      include?: Row;
-    } = {}) => {
+    findMany: async (
+      args: {
+        where?: Row;
+        orderBy?: Row | Row[];
+        take?: number;
+        select?: Row;
+        include?: Row;
+      } = {},
+    ) => {
       let rows = store[name].filter((row) => matches(row, args.where));
       if (args.orderBy) rows = sortRows(rows, args.orderBy);
       if (typeof args.take === "number") rows = rows.slice(0, args.take);
       return rows.map((row) => project(row, args));
     },
 
-    findFirst: async (args: {
-      where?: Row;
-      select?: Row;
-      include?: Row;
-    } = {}) => {
-      const row = store[name].find((candidate) => matches(candidate, args.where));
+    findFirst: async (
+      args: { where?: Row; select?: Row; include?: Row } = {},
+    ) => {
+      const row = store[name].find((candidate) =>
+        matches(candidate, args.where),
+      );
       return row ? project(row, args) : null;
     },
 
-    findUnique: async (args: {
-      where: Row;
-      select?: Row;
-      include?: Row;
-    }) => {
+    findUnique: async (args: { where: Row; select?: Row; include?: Row }) => {
       const row = store[name].find((candidate) =>
         uniqueKeys.some((keys) => matchesUnique(candidate, args.where, keys)),
       );
@@ -106,6 +114,7 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
         id: nextId(),
         createdAt: new Date(),
         updatedAt: new Date(),
+        ...MODEL_DEFAULTS[name],
         ...args.data,
       };
       store[name].push(row);
@@ -118,9 +127,11 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
       select?: Row;
       include?: Row;
     }) => {
-      const row = store[name].find((candidate) =>
-        uniqueKeys.some((keys) => matchesUnique(candidate, args.where, keys)) ||
-        matches(candidate, args.where),
+      const row = store[name].find(
+        (candidate) =>
+          uniqueKeys.some((keys) =>
+            matchesUnique(candidate, args.where, keys),
+          ) || matches(candidate, args.where),
       );
       if (!row) throw new Error(`${name}.update: row not found`);
       applyData(row, args.data);
@@ -151,6 +162,7 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
         id: nextId(),
         createdAt: new Date(),
         updatedAt: new Date(),
+        ...MODEL_DEFAULTS[name],
         ...args.create,
       };
       store[name].push(row);
@@ -159,7 +171,8 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
 
     delete: async (args: { where: Row }) => {
       const index = store[name].findIndex(
-        (candidate) => matchesUnique(candidate, args.where, ["id"]) ||
+        (candidate) =>
+          matchesUnique(candidate, args.where, ["id"]) ||
           matches(candidate, args.where),
       );
       if (index === -1) throw new Error(`${name}.delete: row not found`);
@@ -194,7 +207,9 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
   };
 }
 
-export type MemoryChatReadPrisma = ReturnType<typeof createMemoryChatReadPrisma>;
+export type MemoryChatReadPrisma = ReturnType<
+  typeof createMemoryChatReadPrisma
+>;
 
 /** Serializes every row so a test can compare a table byte-for-byte. */
 export function snapshotStore(store: Store, name: keyof Store): string {
@@ -209,7 +224,7 @@ export function snapshotStore(store: Store, name: keyof Store): string {
 
 function relatedRow(row: Row, key: string, store: Store): Row | undefined {
   const target = RELATION_TARGET[key];
-  if (!target) return undefined;
+  if (!target) return;
   const foreignKey = `${key}Id`;
   return store[target].find((candidate) => candidate.id === row[foreignKey]);
 }
@@ -232,6 +247,9 @@ function matchesField(value: unknown, condition: unknown): boolean {
   ) {
     return Object.entries(condition as Row).every(([operator, operand]) => {
       switch (operator) {
+        // `mode` modifies `contains`; the case below already reads it.
+        case "mode":
+          return true;
         case "in":
           return (operand as unknown[]).includes(value);
         case "notIn":
@@ -303,7 +321,8 @@ function sortRows(rows: Row[], orderBy: Row | Row[]): Row[] {
           normalize(left[key]),
           normalize(right[key]),
         );
-        if (comparison !== 0) return order === "desc" ? -comparison : comparison;
+        if (comparison !== 0)
+          return order === "desc" ? -comparison : comparison;
       }
     }
     return 0;
