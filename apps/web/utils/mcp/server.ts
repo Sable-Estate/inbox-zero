@@ -73,6 +73,10 @@ import {
   readAttachmentInputShape,
 } from "@/utils/mcp/read-attachment";
 import {
+  searchStorageFilesForMcp,
+  searchStorageFilesInputShape,
+} from "@/utils/mcp/storage-search";
+import {
   createDriveFolderForMcp,
   createDriveFolderInputShape,
   deleteDriveItemForMcp,
@@ -166,7 +170,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use list_email_accounts when targeting a specific inbox. Browse and search mail with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email send or schedule after explicit confirmation. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to the company drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in the drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item manage only the signed-in person's own drive space. send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use list_email_accounts when targeting a specific inbox. Browse and search mail with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email send or schedule after explicit confirmation. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item manage only the signed-in person's own Raven Drive space; search_storage_files searches the ledger of files across Raven Drive, Google Drive and OneDrive. send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -846,7 +850,7 @@ export async function handleMcpServerRequest(
       {
         title: "Save file to drive",
         description:
-          "Save one file (up to 100 MB) to the company drive and return an expiring share link. Source is an attachment on an email (fromMessageId + attachmentId from read_thread), a public https link, or base64 content with a filename. Use this for files over 18 MB, then put the link in the email body. The original file name is kept when the source is an email attachment or a link.",
+          "Save one file (up to 100 MB) to Raven Drive and return an expiring share link. Source is an attachment on an email (fromMessageId + attachmentId from read_thread), a public https link, or base64 content with a filename. Use this for files over 18 MB, then put the link in the email body. The original file name is kept when the source is an email attachment or a link.",
         inputSchema: saveToDriveInputShape,
         annotations: {
           ...mailboxWriteAnnotations,
@@ -918,6 +922,25 @@ export async function handleMcpServerRequest(
     );
   }
 
+  if (env.MCP_MAILBOX_TOOLS_ENABLED) {
+    server.registerTool(
+      "search_storage_files",
+      {
+        title: "Search storage files",
+        description:
+          "Search the ledger of every file across the signed-in person's linked drives (Raven Drive, Google Drive, OneDrive) by name, type, source, modified date range and the sender of the email the file was saved from. Returns name, source, folder, modified date, size, link and the source email subject. It lists file details only, never file contents, and only the person's own files. Files in Google Drive connected with limited access are only those Elite made or opened.",
+        inputSchema: searchStorageFilesInputShape,
+        annotations: {
+          ...mailboxReadAnnotations,
+          title: "Search storage files",
+        },
+      },
+      runTool("search_storage_files", "mcp:read", async (args) =>
+        searchStorageFilesForMcp({ ...args, userId, logger: toolLogger }),
+      ),
+    );
+  }
+
   if (isMcpSendAvailable()) {
     const str = (v: unknown) => (typeof v === "string" ? v : undefined);
     server.registerTool(
@@ -925,7 +948,7 @@ export async function handleMcpServerRequest(
       {
         title: "List drive files",
         description:
-          "List files and folders in the signed-in person's own drive space (never anyone else's, never team spaces). Defaults to the top folder; pass folderId to open a folder.",
+          "List files and folders in the signed-in person's own Raven Drive space (never anyone else's, never team spaces). Defaults to the top folder; pass folderId to open a folder.",
         inputSchema: listDriveFilesInputShape,
         annotations: { ...mailboxReadAnnotations, title: "List drive files" },
       },
@@ -945,7 +968,7 @@ export async function handleMcpServerRequest(
       {
         title: "Create drive folder",
         description:
-          "Create a folder in the signed-in person's own drive space.",
+          "Create a folder in the signed-in person's own Raven Drive space.",
         inputSchema: createDriveFolderInputShape,
         annotations: {
           ...mailboxWriteAnnotations,
@@ -967,7 +990,7 @@ export async function handleMcpServerRequest(
       {
         title: "Rename drive item",
         description:
-          "Rename a file or folder in the signed-in person's own drive space.",
+          "Rename a file or folder in the signed-in person's own Raven Drive space.",
         inputSchema: renameDriveItemInputShape,
         annotations: { ...mailboxWriteAnnotations, title: "Rename drive item" },
       },
@@ -986,7 +1009,7 @@ export async function handleMcpServerRequest(
       {
         title: "Move drive item",
         description:
-          "Move a file or folder to another folder inside the signed-in person's own drive space.",
+          "Move a file or folder to another folder inside the signed-in person's own Raven Drive space.",
         inputSchema: moveDriveItemInputShape,
         annotations: { ...mailboxWriteAnnotations, title: "Move drive item" },
       },
@@ -1005,7 +1028,7 @@ export async function handleMcpServerRequest(
       {
         title: "Delete drive item",
         description:
-          "Move a file or folder in the signed-in person's own drive space to the recycle bin. It stays there for up to 180 days and can be restored with restore_drive_item; it is not erased permanently. Confirm with the person before deleting.",
+          "Move a file or folder in the signed-in person's own Raven Drive space to the recycle bin. It stays there for up to 180 days and can be restored with restore_drive_item; it is not erased permanently. Confirm with the person before deleting.",
         inputSchema: deleteDriveItemInputShape,
         annotations: {
           readOnlyHint: false,
@@ -1028,7 +1051,7 @@ export async function handleMcpServerRequest(
       {
         title: "Read drive file",
         description:
-          "Open a file already saved in the signed-in person's own drive space and read it: PDF, Word, Excel, PowerPoint, CSV/text files, pictures (up to 4 MB) and zip/tar archives (pass entryPath to open one file inside). Get itemId from list_drive_files. Files over 100 MB cannot be opened.",
+          "Open a file already saved in the signed-in person's own Raven Drive space and read it: PDF, Word, Excel, PowerPoint, CSV/text files, pictures (up to 4 MB) and zip/tar archives (pass entryPath to open one file inside). Get itemId from list_drive_files. Files over 100 MB cannot be opened.",
         inputSchema: readDriveFileInputShape,
         annotations: { ...mailboxReadAnnotations, title: "Read drive file" },
       },
@@ -1049,7 +1072,7 @@ export async function handleMcpServerRequest(
       {
         title: "List recycle bin",
         description:
-          "List files and folders the signed-in person deleted from their own drive space and that are still in the recycle bin (kept up to 180 days).",
+          "List files and folders the signed-in person deleted from their own Raven Drive space and that are still in the recycle bin (kept up to 180 days).",
         inputSchema: listRecycleBinInputShape,
         annotations: { ...mailboxReadAnnotations, title: "List recycle bin" },
       },
@@ -1068,7 +1091,7 @@ export async function handleMcpServerRequest(
       {
         title: "Restore drive item",
         description:
-          "Restore a file or folder from the signed-in person's recycle bin back into their own drive space. Get itemId from list_recycle_bin.",
+          "Restore a file or folder from the signed-in person's Raven Drive recycle bin back into their own Raven Drive space. Get itemId from list_recycle_bin.",
         inputSchema: restoreDriveItemInputShape,
         annotations: {
           ...mailboxWriteAnnotations,

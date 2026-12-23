@@ -104,7 +104,7 @@ export async function ownDrive({
   const config = getPdsConfig();
   if (!config)
     throw new Error(
-      "The drive is not set up on this server (PDS_DOMAIN_ID plus PDS_API_KEY or the AccessKey settings are missing).",
+      "Raven Drive is not set up on this server (PDS_DOMAIN_ID plus PDS_API_KEY or the AccessKey settings are missing).",
     );
   const emailAccount = await resolveMcpEmailAccount({
     userId,
@@ -179,7 +179,8 @@ export async function createDriveFolderForMcp({
     },
     fetchFn,
   );
-  if (!created.file_id) throw new Error("The drive did not create the folder.");
+  if (!created.file_id)
+    throw new Error("Raven Drive did not create the folder.");
   logger.info("Created drive folder");
   return {
     emailAccount,

@@ -1607,6 +1607,10 @@ msgstr "All rules disabled"
 msgid "All senders"
 msgstr "All senders"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "All sources"
+msgstr "All sources"
+
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "All stale drafts were edited by you, so none were removed."
@@ -1614,6 +1618,10 @@ msgstr "All stale drafts were edited by you, so none were removed."
 #: components/DatePickerWithRange.tsx
 msgid "All time"
 msgstr "All time"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "All types"
+msgstr "All types"
 
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Allow Access"
@@ -3988,6 +3996,10 @@ msgstr "Could not unsubscribe from {0}"
 msgid "Could not update delivery."
 msgstr "Could not update delivery."
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Could not update the storage list"
+msgstr "Could not update the storage list"
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not upload the attachment. Try again."
 msgstr "Could not upload the attachment. Try again."
@@ -4812,6 +4824,10 @@ msgstr "Do nothing"
 #: app/(app)/accounts/page.tsx
 msgid "Docs and OneDrive"
 msgstr "Docs and OneDrive"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Document"
+msgstr "Document"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Document filing alerts"
@@ -5741,6 +5757,10 @@ msgstr "Every email gets a label like \"To Reply\", \"Newsletter\", or \"Cold Em
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "Every email needing a reply gets a draft, written in your tone."
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Every file across Raven Drive, Google Drive and OneDrive. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
+msgstr "Every file across Raven Drive, Google Drive and OneDrive. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
+
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "Everything here works without the mouse."
@@ -5831,6 +5851,10 @@ msgstr "Expiry"
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Export"
 msgstr "Export"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Export CSV"
+msgstr "Export CSV"
 
 #: lib/shortcuts/registry.ts
 msgid "Extend the selection down"
@@ -6288,6 +6312,10 @@ msgstr "Fetching emails..."
 msgid "File"
 msgstr "File"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "File name"
+msgstr "File name"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
@@ -6356,6 +6384,7 @@ msgstr "folder"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
+#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Folder"
 msgstr "Folder"
 
@@ -7282,6 +7311,10 @@ msgstr "If you're happy with the results, we'll continue to process the rest of 
 #: components/PermissionsConsent.tsx
 msgid "If your organization restricts user consent, ask your Microsoft 365 admin to approve {BRAND_NAME} and then reconnect your account."
 msgstr "If your organization restricts user consent, ask your Microsoft 365 admin to approve {BRAND_NAME} and then reconnect your account."
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Image"
+msgstr "Image"
 
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
@@ -8263,6 +8296,10 @@ msgstr "Linking..."
 msgid "List"
 msgstr "List"
 
+#: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
+msgid "List all files"
+msgstr "List all files"
+
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "List and inspect automation rules for this inbox."
 msgstr "List and inspect automation rules for this inbox."
@@ -8860,6 +8897,18 @@ msgstr "Missing rule update details"
 msgid "Model"
 msgstr "Model"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Modified"
+msgstr "Modified"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Modified from"
+msgstr "Modified from"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Modified to"
+msgstr "Modified to"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Mon"
 msgstr "Mon"
@@ -9029,6 +9078,7 @@ msgstr "My Organization"
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
+#: app/(app)/[emailAccountId]/storage/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
@@ -9170,6 +9220,10 @@ msgstr "Next message"
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 msgid "Next messages"
 msgstr "Next messages"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Next page"
+msgstr "Next page"
 
 #: lib/shortcuts/registry.ts
 msgid "Next split"
@@ -9363,6 +9417,10 @@ msgstr "No executed rules found for this period."
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "No expiry"
 msgstr "No expiry"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "No files yet. Connect a drive, then choose Update list."
+msgstr "No files yet. Connect a drive, then choose Update list."
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -9923,6 +9981,7 @@ msgid "Only the ones I turn on myself"
 msgstr "Only the ones I turn on myself"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/[emailAccountId]/storage/page.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Open"
 msgstr "Open"
@@ -10068,6 +10127,7 @@ msgstr "Original message"
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
+#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Other"
 msgstr "Other"
 
@@ -10405,6 +10465,10 @@ msgstr "Preparing to delete rule \"{ruleName}\"..."
 #: components/assistant-chat/message-part.tsx
 msgid "Preparing to move emails to trash..."
 msgstr "Preparing to move emails to trash..."
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Presentation"
+msgstr "Presentation"
 
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 msgid "Preset"
@@ -11957,6 +12021,10 @@ msgstr "Sender categorization already in progress"
 msgid "Sender categorization needs AI access"
 msgstr "Sender categorization needs AI access"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Sender email"
+msgstr "Sender email"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Sender kept"
 msgstr "Sender kept"
@@ -12337,6 +12405,10 @@ msgstr "Showing the split on screen"
 msgid "Showing your top {0}. We'll keep spotting more as you use Inbox Zero."
 msgstr "Showing your top {0}. We'll keep spotting more as you use Inbox Zero."
 
+#: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
+msgid "Shows every file in the Storage page. Reads file details only, never contents."
+msgstr "Shows every file in the Storage page. Reads file details only, never contents."
+
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Sign in with {0}."
@@ -12381,6 +12453,7 @@ msgid "Single tenant"
 msgstr "Single tenant"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
+#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Size"
 msgstr "Size"
 
@@ -12533,6 +12606,10 @@ msgstr "Something went wrong. Try again."
 msgid "Sorted automatically"
 msgstr "Sorted automatically"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Source"
+msgstr "Source"
+
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Spam"
@@ -12565,6 +12642,10 @@ msgstr "Split view"
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Splits you build yourself land here."
 msgstr "Splits you build yourself land here."
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Spreadsheet"
+msgstr "Spreadsheet"
 
 #: app/(app)/premium/PremiumModal.tsx
 msgid "SSO, SCIM, on-premise deployment, and dedicated support for large teams."
@@ -12685,6 +12766,15 @@ msgstr "Stop sharing"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Stopped labeling {0} as {1}"
 msgstr "Stopped labeling {0} as {1}"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+#: components/SideNav.tsx
+msgid "Storage"
+msgstr "Storage"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Storage list updated"
+msgstr "Storage list updated"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
@@ -13710,6 +13800,10 @@ msgstr "Turning this off stops the AI from intentionally choosing multiple custo
 msgid "Twice daily"
 msgstr "Twice daily"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Type"
+msgstr "Type"
+
 #: components/CommandK.tsx
 msgid "Type a command or search..."
 msgstr "Type a command or search..."
@@ -13951,6 +14045,10 @@ msgstr "Update"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Update inbox settings for this inbox."
 msgstr "Update inbox settings for this inbox."
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Update list"
+msgstr "Update list"
 
 #: components/PremiumCard.tsx
 msgid "Update payment to continue AI features"

@@ -76,7 +76,7 @@ export async function resolveUserDriveConfig({
     return { ...config, accessKeyId: undefined, accessKeySecret: undefined };
   if (!config.accessKeyId || !config.accessKeySecret)
     throw new Error(
-      "Your own drive space is not set up yet, so files cannot be saved to the drive for this mailbox.",
+      "Your own Raven Drive space is not set up yet, so files cannot be saved to Raven Drive for this mailbox.",
     );
   const space = await ensureUserSpace({ config, email, fetchFn });
   return {
@@ -163,7 +163,7 @@ export async function saveToDriveForMcp({
   const config = getPdsConfig();
   if (!config)
     throw new Error(
-      "The drive is not set up on this server (PDS_DOMAIN_ID plus PDS_API_KEY or the AccessKey settings are missing).",
+      "Raven Drive is not set up on this server (PDS_DOMAIN_ID plus PDS_API_KEY or the AccessKey settings are missing).",
     );
 
   if (

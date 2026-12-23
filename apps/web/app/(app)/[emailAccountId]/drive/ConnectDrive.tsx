@@ -24,10 +24,10 @@ export function ConnectDrive() {
   const [isConnectingMicrosoft, setIsConnectingMicrosoft] = useState(false);
   const [googleDialogOpen, setGoogleDialogOpen] = useState(false);
 
-  const handleConnectGoogle = async (access: "limited" | "full") => {
+  const handleConnectGoogle = async (access: "limited" | "full" | "metadata") => {
     setIsConnectingGoogle(true);
     try {
-      const accessParam = access === "full" ? "?access=full" : "";
+      const accessParam = access === "limited" ? "" : `?access=${access}`;
       const response = await fetchWithAccount({
         url: `/api/google/drive/auth-url${accessParam}`,
         emailAccountId,
@@ -180,6 +180,32 @@ export function ConnectDrive() {
                 onClick={() => {
                   setGoogleDialogOpen(false);
                   handleConnectGoogle("full");
+                }}
+                disabled={isConnectingGoogle}
+                loading={isConnectingGoogle}
+              >
+                <Trans>Connect</Trans>
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-md border p-3">
+              <div>
+                <p className="text-sm font-medium">
+                  <Trans>List all files</Trans>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  <Trans>
+                    Shows every file in the Storage page. Reads file details
+                    only, never contents.
+                  </Trans>
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setGoogleDialogOpen(false);
+                  handleConnectGoogle("metadata");
                 }}
                 disabled={isConnectingGoogle}
                 loading={isConnectingGoogle}

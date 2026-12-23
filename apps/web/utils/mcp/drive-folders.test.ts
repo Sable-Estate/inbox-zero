@@ -166,7 +166,7 @@ describe("own-space drive folders", () => {
       json({ items: [] }),
     ) as unknown as typeof fetch;
     await expect(listDriveFilesForMcp({ ...base, fetchFn })).rejects.toThrow(
-      "No drive account",
+      "No Raven Drive account",
     );
   });
 });

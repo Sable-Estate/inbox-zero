@@ -1,0 +1,38 @@
+export type StorageSourceName = "raven_drive" | "google" | "microsoft";
+
+export type LedgerEntry = {
+  checksum?: string;
+  createdAt?: Date;
+  fileId: string;
+  folderPath?: string;
+  mimeType?: string;
+  modifiedAt?: Date;
+  name: string;
+  ownerEmail?: string;
+  shared: boolean;
+  sizeBytes?: number;
+  webUrl?: string;
+};
+
+export type PassPage = { deletedIds: string[]; upserts: LedgerEntry[] };
+
+export type PassResult = {
+  /** Cursor to resume from next time; null when the source keeps none. */
+  cursor: string | null;
+  /** True when every live file was listed, so unseen rows can be marked deleted. */
+  full: boolean;
+};
+
+export type RunSource = (
+  cursor: string | null,
+  onPage: (page: PassPage) => Promise<void>,
+) => Promise<PassResult>;
+
+export class StorageSyncHttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
