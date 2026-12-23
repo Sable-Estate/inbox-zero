@@ -279,6 +279,8 @@ model EmailAccount {
   messagingChannels      MessagingChannel[]
   documentFilings        DocumentFiling[]
   filingFolders          FilingFolder[]
+  storageFiles           StorageFile[]
+  storageSyncStates      StorageSyncState[]
   apiKeys                ApiKey[]
   classificationFeedback ClassificationFeedback[]
   mailSplits             MailSplit[]
@@ -2035,8 +2037,68 @@ model DriveConnection {
   documentFilings   DocumentFiling[]
   filingFolders     FilingFolder[]
   attachmentSources AttachmentSource[]
+  storageFiles      StorageFile[]
+  storageSyncStates StorageSyncState[]
 
   @@unique([emailAccountId, provider])
+  @@index([emailAccountId])
+}
+
+// Metadata ledger of every file across the linked drives. No file contents.
+// connectionKey is the DriveConnection id, or "raven:<emailAccountId>" for Raven Drive.
+model StorageFile {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  source             String // "raven_drive" | "google" | "microsoft"
+  connectionKey      String
+  fileId             String
+  name               String
+  mimeType           String?
+  sizeBytes          BigInt?
+  folderPath         String?
+  providerCreatedAt  DateTime?
+  providerModifiedAt DateTime?
+  ownerEmail         String?
+  shared             Boolean   @default(false)
+  webUrl             String?
+  checksum           String?
+
+  sourceMessageId    String?
+  sourceAttachmentId String?
+
+  lastSeenAt DateTime  @default(now())
+  deletedAt  DateTime?
+
+  driveConnectionId String?
+  driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
+  emailAccountId    String
+  emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionKey, fileId])
+  @@index([emailAccountId, deletedAt, providerModifiedAt])
+  @@index([emailAccountId, name])
+  @@index([emailAccountId, sourceMessageId])
+}
+
+model StorageSyncState {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  source         String
+  connectionKey  String    @unique
+  cursor         String? // Graph deltaLink / Google pageToken
+  lastFullSyncAt DateTime?
+  lastSyncAt     DateTime?
+  lastError      String?
+
+  driveConnectionId String?
+  driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
+  emailAccountId    String
+  emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+
   @@index([emailAccountId])
 }
 
