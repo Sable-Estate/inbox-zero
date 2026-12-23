@@ -1,11 +1,7 @@
-import { ChatReadProvider } from "@/generated/prisma/enums";
 import type { ChatReadConversationKind } from "@/generated/prisma/enums";
 import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
-import {
-  CHAT_READ_HISTORY_DAYS,
-  TEAMS_PAGE_SIZE,
-} from "./constants";
+import { CHAT_READ_HISTORY_DAYS, TEAMS_PAGE_SIZE } from "./constants";
 import {
   callWithBackoff,
   ChatReadPageFailed,
@@ -17,11 +13,10 @@ import {
   type SlackConversation,
   type SlackMessage,
 } from "./slack-client";
-import {
-  createTeamsChatReadClient,
-  type GraphChat,
-  type GraphChatMessage,
-  type TeamsChatReadClient,
+import type {
+  GraphChat,
+  GraphChatMessage,
+  TeamsChatReadClient,
 } from "./teams-client";
 import {
   recordConversationSync,
@@ -33,7 +28,10 @@ export type ChatReadSyncResult = {
   conversations: number;
   messages: number;
   rateLimited: number;
-  failedConversations: Array<{ providerConversationId: string; reason: string }>;
+  failedConversations: Array<{
+    providerConversationId: string;
+    reason: string;
+  }>;
 };
 
 export type SyncDeps = {
@@ -50,7 +48,9 @@ const emptyResult = (): ChatReadSyncResult => ({
 });
 
 function historyWindowStart(now = Date.now()): number {
-  return Math.floor((now - CHAT_READ_HISTORY_DAYS * 24 * 60 * 60 * 1000) / 1000);
+  return Math.floor(
+    (now - CHAT_READ_HISTORY_DAYS * 24 * 60 * 60 * 1000) / 1000,
+  );
 }
 
 /**
@@ -86,10 +86,10 @@ export async function syncSlackChatRead(
     sleep: deps.sleep,
   };
 
-  const userNames = await drainPages(
-    (cursor) => client.listUsers(cursor),
-    { ...backoff, label: "slack-users.list" },
-  ).catch((error) => {
+  const userNames = await drainPages((cursor) => client.listUsers(cursor), {
+    ...backoff,
+    label: "slack-users.list",
+  }).catch((error) => {
     deps.logger.warn("Slack chat read user list failed", {
       error: error instanceof Error ? error.message : String(error),
     });
@@ -137,7 +137,9 @@ export async function syncSlackChatRead(
     } catch (error) {
       const reason =
         error instanceof ChatReadPageFailed
-          ? (error.cause instanceof Error ? error.cause.message : error.message)
+          ? error.cause instanceof Error
+            ? error.cause.message
+            : error.message
           : error instanceof Error
             ? error.message
             : "unknown";
@@ -180,13 +182,15 @@ async function syncOneSlackConversation(input: {
 
   const history = await drainPages(
     (cursor) =>
-      client.readHistory({ channel: providerConversationId, oldest: input.oldest, cursor }),
+      client.readHistory({
+        channel: providerConversationId,
+        oldest: input.oldest,
+        cursor,
+      }),
     { ...input.backoff, label: "slack-conversations.history" },
   );
 
-  const threaded = history.filter(
-    (message) => (message.reply_count ?? 0) > 0,
-  );
+  const threaded = history.filter((message) => (message.reply_count ?? 0) > 0);
   const replies: SlackMessage[] = [];
   for (const root of threaded) {
     const thread = await drainPages(
@@ -209,16 +213,15 @@ async function syncOneSlackConversation(input: {
   const written = await upsertChatMessages({
     connectionId: input.connectionId,
     conversationId: input.conversationId,
-    messages: all.map((message) => toSlackStoredMessage(message, providerConversationId, input.nameById)),
+    messages: all.map((message) =>
+      toSlackStoredMessage(message, input.nameById),
+    ),
   });
 
-  const newest = all.reduce<Date | null>(
-    (latest, message) => {
-      const sentAt = slackTimestamp(message.ts);
-      return sentAt && (!latest || sentAt > latest) ? sentAt : latest;
-    },
-    null,
-  );
+  const newest = all.reduce<Date | null>((latest, message) => {
+    const sentAt = slackTimestamp(message.ts);
+    return sentAt && (!latest || sentAt > latest) ? sentAt : latest;
+  }, null);
 
   await recordConversationSync({
     conversationId: input.conversationId,
@@ -245,7 +248,9 @@ export async function syncTeamsChatRead(
     logger: deps.logger,
     sleep: deps.sleep,
   };
-  const windowStart = new Date(Date.now() - CHAT_READ_HISTORY_DAYS * 86_400_000);
+  const windowStart = new Date(
+    Date.now() - CHAT_READ_HISTORY_DAYS * 86_400_000,
+  );
 
   const chats = await drainGraphPages(
     (nextLink) => client.listChats(nextLink),
@@ -286,13 +291,10 @@ export async function syncTeamsChatRead(
       });
       result.messages += written.created + written.unchanged;
 
-      const newest = inWindow.reduce<Date | null>(
-        (latest, message) => {
-          const sentAt = new Date(message.createdDateTime);
-          return !latest || sentAt > latest ? sentAt : latest;
-        },
-        null,
-      );
+      const newest = inWindow.reduce<Date | null>((latest, message) => {
+        const sentAt = new Date(message.createdDateTime);
+        return !latest || sentAt > latest ? sentAt : latest;
+      }, null);
 
       await recordConversationSync({
         conversationId,
@@ -300,8 +302,7 @@ export async function syncTeamsChatRead(
         lastMessageAt: newest,
       });
     } catch (error) {
-      const reason =
-        error instanceof Error ? error.message : "unknown";
+      const reason = error instanceof Error ? error.message : "unknown";
       if (error instanceof ChatReadPageFailed) result.rateLimited += 1;
       result.failedConversations.push({
         providerConversationId: chat.id,
@@ -477,9 +478,10 @@ function toSlackStoredMessage(
     // never downloaded; only their link would survive inside this text.
     text: message.text ?? "",
     permalink: null,
-    threadId: message.thread_ts && message.thread_ts !== message.ts
-      ? message.thread_ts
-      : null,
+    threadId:
+      message.thread_ts && message.thread_ts !== message.ts
+        ? message.thread_ts
+        : null,
   };
 }
 
