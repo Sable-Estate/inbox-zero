@@ -1,3 +1,4 @@
+import { resolveTeamSpaceConfig } from "@/utils/mcp/team-spaces";
 import { z } from "zod";
 import { createEmailProvider } from "@/utils/email/provider";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
@@ -95,6 +96,15 @@ export const saveToDriveInputShape = {
   contentBase64,
   filename,
   mimeType,
+  spaceId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      "Team space ID from list_drive_spaces. Leave out to save to your own drive space.",
+    ),
   folderId: z
     .string()
     .trim()
@@ -135,6 +145,7 @@ export async function saveToDriveForMcp({
   contentBase64,
   filename,
   mimeType,
+  spaceId,
   folderId,
   createLink = true,
   expiresInDays,
@@ -151,6 +162,7 @@ export async function saveToDriveForMcp({
   contentBase64?: string;
   filename?: string;
   mimeType?: string;
+  spaceId?: string;
   folderId?: string;
   createLink?: boolean;
   expiresInDays?: number;
@@ -179,11 +191,20 @@ export async function saveToDriveForMcp({
     emailAccountId,
     emailAddress,
   });
-  const driveConfig = await resolveUserDriveConfig({
-    config,
-    email: emailAccount.email,
-    fetchFn,
-  });
+  const teamConfig = spaceId
+    ? await resolveTeamSpaceConfig({ emailAccountId: emailAccount.id, spaceId })
+    : null;
+  if (spaceId && !teamConfig)
+    throw new Error(
+      "That space is not one of your team spaces. Use list_drive_spaces to see the spaces you can use.",
+    );
+  const driveConfig =
+    teamConfig ??
+    (await resolveUserDriveConfig({
+      config,
+      email: emailAccount.email,
+      fetchFn,
+    }));
   const provider = await createEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,

@@ -16,10 +16,8 @@ import { createHash, createHmac } from "node:crypto";
  *   PDS_PARENT_FILE_ID (optional folder id, default "root")
  *   PDS_ENDPOINT (optional, default https://<domain>.api.aliyunpds.com)
  *   PDS_SHARE_BASE_URL (optional, default https://drive.gfmwy.com/s/)
- *   PDS_TEAM_SPACE_EMAILS (optional, default empty = off: mailboxes, comma
- *     separated, that may also use the team spaces and enterprise space the
- *     drive lists for the PDS_API_KEY user; each must also be listed in
- *     PDS_API_KEY_OWNER_EMAILS)
+ *   PDS_TEAM_QUOTA_GB (optional, default 50: the size limit sent for every
+ *     new team space; PDS treats a missing limit as unlimited)
  */
 export type PdsConfig = {
   domainId: string;
@@ -292,6 +290,14 @@ export function getUserQuotaBytes(
 ) {
   const gb = Number.parseFloat(env.PDS_USER_QUOTA_GB ?? "");
   return Math.round((Number.isFinite(gb) && gb > 0 ? gb : 5) * GB);
+}
+
+/** Team spaces always get an explicit size: PDS treats a missing total_size as unlimited. */
+export function getTeamQuotaBytes(
+  env: Record<string, string | undefined> = process.env,
+) {
+  const gb = Number.parseFloat(env.PDS_TEAM_QUOTA_GB ?? "");
+  return Math.round((Number.isFinite(gb) && gb > 0 ? gb : 50) * GB);
 }
 
 /** The drive account email for a mailbox (aliases cover different domains). */

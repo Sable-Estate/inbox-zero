@@ -1,3 +1,7 @@
+import {
+  listMyTeamsForMcp,
+  listMyTeamsInputShape,
+} from "@/utils/mcp/team-spaces";
 import { assertCanUseDigestsIfNeeded } from "@/utils/premium/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -177,7 +181,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use list_email_accounts when targeting a specific inbox. Browse and search mail with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email send or schedule after explicit confirmation. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item manage only the signed-in person's own Raven Drive space; search_storage_files searches the ledger of files across Raven Drive, Google Drive and OneDrive. send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use list_email_accounts when targeting a specific inbox. Browse and search mail with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email send or schedule after explicit confirmation. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive and returns an expiring share link, which is how files over 18 MB are sent. When an email carries a file, by default also save the file with save_to_drive FIRST and put its share link in the email body (before create_draft), in addition to attaching it when it is under 18 MB, unless the user says not to; never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item work in the signed-in person's own Raven Drive space, or in a team space of theirs when given its spaceId from list_drive_spaces; search_storage_files searches the ledger of files across Raven Drive, Google Drive and OneDrive. send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -922,6 +926,7 @@ export async function handleMcpServerRequest(
             typeof args.filename === "string" ? args.filename : undefined,
           mimeType:
             typeof args.mimeType === "string" ? args.mimeType : undefined,
+          spaceId: typeof args.spaceId === "string" ? args.spaceId : undefined,
           folderId:
             typeof args.folderId === "string" ? args.folderId : undefined,
           createLink:
@@ -989,11 +994,28 @@ export async function handleMcpServerRequest(
   if (isMcpSendAvailable()) {
     const str = (v: unknown) => (typeof v === "string" ? v : undefined);
     server.registerTool(
+      "list_my_teams",
+      {
+        title: "List my teams",
+        description:
+          "List the teams the signed-in person is on in their organization, with their role in each team and the ID, name and size of each team's Raven Drive team space (spaceId for the drive tools). Read-only; teams are managed in the app, not here.",
+        inputSchema: listMyTeamsInputShape,
+        annotations: { ...mailboxReadAnnotations, title: "List my teams" },
+      },
+      runTool("list_my_teams", "mcp:read", async (args) =>
+        listMyTeamsForMcp({
+          userId,
+          ...accountSelector(args),
+          logger: toolLogger,
+        }),
+      ),
+    );
+    server.registerTool(
       "list_drive_spaces",
       {
         title: "List drive spaces",
         description:
-          "List the drive spaces the signed-in person can use: their own drive space and, only where team spaces are turned on for their mailbox, the team spaces and enterprise space the drive lists for them, with each space's ID, name and size. Pass a space ID as spaceId to the other drive tools. It never lists another person's own space.",
+          "List the drive spaces the signed-in person can use: their own Raven Drive space and the Raven Drive team spaces of the teams they are on, with each space's ID, name and size. Pass a space ID as spaceId to the other drive tools. It never lists another person's own space.",
         inputSchema: listDriveSpacesInputShape,
         annotations: { ...mailboxReadAnnotations, title: "List drive spaces" },
       },

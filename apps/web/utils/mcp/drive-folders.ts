@@ -7,21 +7,20 @@ import {
   resolvePdsDriveId,
   type PdsConfig,
 } from "@/utils/mcp/pds";
+import { resolveUserDriveConfig } from "@/utils/mcp/save-to-drive";
 import {
-  canUseSharedDriveKey,
-  resolveUserDriveConfig,
-} from "@/utils/mcp/save-to-drive";
+  listTeamSpaces,
+  resolveTeamSpaceConfig,
+} from "@/utils/mcp/team-spaces";
 import type { Logger } from "@/utils/logger";
 
 /**
- * Folder tools for a person's own drive space and, only where it is turned on,
- * the team spaces and enterprise space that same person belongs to.
+ * Folder tools for a person's own Raven Drive space and the team spaces of the
+ * teams they belong to.
  *
  * Without spaceId every call is pinned to the drive resolved from the caller's
- * mailbox. A spaceId is accepted only when the mailbox is listed in
- * PDS_TEAM_SPACE_EMAILS (default empty, so off) and may use the shared drive
- * key (PDS_API_KEY_OWNER_EMAILS), and only when the drive itself lists that
- * space for the key's user (list_my_group_drive). Another person's personal
+ * mailbox. A spaceId is accepted only when it is the space of a team the
+ * caller's organization member is on (OrgTeamMember). Another person's personal
  * space can never be reached. Delete only moves an item to the drive's recycle
  * bin (restorable); nothing is erased for good. No tool here shares a file or
  * changes who can open a space.
@@ -157,30 +156,13 @@ export type Base = {
   fetchFn?: typeof fetch;
 };
 
-type SpaceKind = "own" | "team" | "enterprise";
-
-type GroupDrive = {
-  drive_id?: string;
-  drive_name?: string;
-  total_size?: number;
-  used_size?: number;
-};
-
-export function canUseTeamSpaces(
-  email: string | undefined,
-  env: Record<string, string | undefined> = process.env,
-) {
-  if (!email || !canUseSharedDriveKey(email, env)) return false;
-  const allowed = (env.PDS_TEAM_SPACE_EMAILS ?? "")
-    .split(",")
-    .map((value) => value.trim().toLowerCase())
-    .filter(Boolean);
-  return allowed.includes(email.trim().toLowerCase());
-}
+type SpaceKind = "own" | "team";
 
 /**
- * The drive one call works on: the caller's own space, or a team or enterprise
- * space that the drive lists for the caller, never any other space.
+ * The drive one call works on: the caller's own space, or the Raven Drive team
+ * space of a team this mailbox's organization member belongs to. Team access
+ * comes from our own OrgTeamMember rows, never from the drive's own listing,
+ * and a team drive is always addressed by its explicit drive id.
  */
 export async function resolveDriveSpace({
   spaceId,
@@ -192,25 +174,34 @@ export async function resolveDriveSpace({
   fetchFn?: typeof fetch;
   spaceId?: string;
 }) {
-  const own = await ownDrive(rest);
-  if (!spaceId || spaceId === own.driveId)
+  if (!spaceId) {
+    const own = await ownDrive(rest);
     return { ...own, spaceKind: "own" as SpaceKind };
-  if (!canUseTeamSpaces(own.emailAccount.email) || !own.driveConfig.apiKey)
-    throw new Error(
-      "Team spaces are not turned on for this mailbox, so only your own drive space can be used.",
-    );
-  const spaces = await listGroupDrives(own.driveConfig, own.fetchFn);
-  const match = spaces.find((space) => space.id === spaceId);
-  if (!match)
-    throw new Error(
-      "That space is not one of your team spaces. Use list_drive_spaces to see the spaces you can use.",
-    );
-  return {
-    ...own,
-    driveId: match.id,
-    driveConfig: { ...own.driveConfig, driveId: match.id },
-    spaceKind: match.kind,
-  };
+  }
+
+  const emailAccount = await resolveMcpEmailAccount({
+    userId: rest.userId,
+    emailAccountId: rest.emailAccountId,
+    emailAddress: rest.emailAddress,
+  });
+  const driveConfig = await resolveTeamSpaceConfig({
+    emailAccountId: emailAccount.id,
+    spaceId,
+  });
+  if (driveConfig)
+    return {
+      emailAccount,
+      driveId: spaceId,
+      driveConfig,
+      fetchFn: rest.fetchFn ?? fetch,
+      spaceKind: "team" as SpaceKind,
+    };
+
+  const own = await ownDrive(rest);
+  if (spaceId === own.driveId) return { ...own, spaceKind: "own" as SpaceKind };
+  throw new Error(
+    "That space is not one of your team spaces. Use list_drive_spaces to see the spaces you can use.",
+  );
 }
 
 export async function listDriveSpacesForMcp({ logger, ...rest }: Base) {
@@ -218,22 +209,14 @@ export async function listDriveSpacesForMcp({ logger, ...rest }: Base) {
   const spaces: {
     id: string;
     name: string;
-    kind: SpaceKind;
-    usedBytes?: number;
+    kind: "own" | "team";
     totalBytes?: number;
-  }[] = [{ id: own.driveId, name: "Your own drive space", kind: "own" }];
-  const teamSpacesOn =
-    canUseTeamSpaces(own.emailAccount.email) && !!own.driveConfig.apiKey;
-  if (teamSpacesOn)
-    spaces.push(...(await listGroupDrives(own.driveConfig, own.fetchFn)));
+  }[] = [
+    { id: own.driveId, name: "Your own Raven Drive space", kind: "own" },
+    ...(await listTeamSpaces(own.emailAccount.id)),
+  ];
   logger.info("Listed drive spaces", { count: spaces.length });
-  return {
-    emailAccount: own.emailAccount,
-    spaces,
-    note: teamSpacesOn
-      ? undefined
-      : "Team spaces are not turned on for this mailbox, so only your own drive space is listed.",
-  };
+  return { emailAccount: own.emailAccount, spaces };
 }
 
 export async function listDriveFilesForMcp({
@@ -476,33 +459,4 @@ export async function restoreDriveItemForMcp({
     item: { id: itemId, status: "restored" },
     completed: !result.async_task_id,
   };
-}
-
-async function listGroupDrives(config: PdsConfig, fetchFn: typeof fetch) {
-  const result = await pdsCall<{
-    items?: GroupDrive[];
-    root_group_drive?: GroupDrive;
-  }>(config, "/v2/drive/list_my_group_drive", {}, fetchFn);
-  const spaces: {
-    id: string;
-    name: string;
-    kind: SpaceKind;
-    usedBytes?: number;
-    totalBytes?: number;
-  }[] = [];
-  const add = (drive: GroupDrive | undefined, kind: SpaceKind) => {
-    if (!drive?.drive_id) return;
-    spaces.push({
-      id: drive.drive_id,
-      name:
-        drive.drive_name ||
-        (kind === "enterprise" ? "Enterprise space" : "Team space"),
-      kind,
-      usedBytes: drive.used_size,
-      totalBytes: drive.total_size,
-    });
-  };
-  add(result.root_group_drive, "enterprise");
-  for (const drive of result.items ?? []) add(drive, "team");
-  return spaces;
 }
