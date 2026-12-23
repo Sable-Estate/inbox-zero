@@ -5,6 +5,7 @@ import { getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 import { ownDrive } from "@/utils/mcp/drive-folders";
 import { runBoxSource } from "@/utils/storage-ledger/box-source";
 import { runDropboxSource } from "@/utils/storage-ledger/dropbox-source";
+import { isStorageProviderEnabled } from "@/utils/storage/oauth";
 import { getStorageAccessToken } from "@/utils/storage/token";
 import { runGoogleSource } from "@/utils/storage-ledger/google-source";
 import { runMicrosoftSource } from "@/utils/storage-ledger/microsoft-source";
@@ -68,6 +69,7 @@ export async function syncStorageForEmailAccount({
     where: { emailAccountId, isConnected: true },
   });
   for (const connection of storageConnections) {
+    if (!isStorageProviderEnabled(connection.provider)) continue;
     const source = connection.provider;
     const target = {
       source,

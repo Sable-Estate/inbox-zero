@@ -64,7 +64,10 @@ export function ConnectStorage({ onChanged }: { onChanged: () => void }) {
     }
   };
 
-  const available = providers.filter((p) => data?.available[p]);
+  const available = providers.filter(
+    (p) =>
+      data?.available[p] || data?.connections.some((c) => c.provider === p),
+  );
   if (!available.length && !data?.connections.length) return null;
 
   return (
