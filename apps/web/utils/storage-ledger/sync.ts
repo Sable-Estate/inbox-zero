@@ -12,6 +12,8 @@ const UPSERT_BATCH = 50;
 export type StorageSyncTarget = {
   /** Null for Raven Drive, which has no DriveConnection row. */
   driveConnectionId: string | null;
+  /** Set for Dropbox and Box, which live in StorageConnection, not DriveConnection. */
+  storageConnectionId?: string | null;
   emailAccountId: string;
   source: StorageSourceName;
 };
@@ -22,6 +24,8 @@ export type StorageSyncOutcome =
   | { status: "error" };
 
 export function getConnectionKey(target: StorageSyncTarget) {
+  if (target.storageConnectionId)
+    return `storage:${target.storageConnectionId}`;
   return target.driveConnectionId ?? `raven:${target.emailAccountId}`;
 }
 
@@ -95,6 +99,14 @@ export async function syncStorageConnection({
 class ConnectionGoneError extends Error {}
 
 async function assertStillConnected(target: StorageSyncTarget) {
+  if (target.storageConnectionId) {
+    const storage = await prisma.storageConnection.findUnique({
+      where: { id: target.storageConnectionId },
+      select: { isConnected: true },
+    });
+    if (!storage?.isConnected) throw new ConnectionGoneError();
+    return;
+  }
   if (!target.driveConnectionId) return;
   const connection = await prisma.driveConnection.findUnique({
     where: { id: target.driveConnectionId },
@@ -132,6 +144,7 @@ async function writePage({
             connectionKey,
             source: target.source,
             driveConnectionId: target.driveConnectionId,
+            storageConnectionId: target.storageConnectionId ?? null,
             emailAccountId: target.emailAccountId,
           },
           update: { ...data, ...filing, deletedAt: null },
@@ -215,6 +228,7 @@ async function saveState({
       connectionKey,
       source: target.source,
       driveConnectionId: target.driveConnectionId,
+      storageConnectionId: target.storageConnectionId ?? null,
       emailAccountId: target.emailAccountId,
     },
     update: data,

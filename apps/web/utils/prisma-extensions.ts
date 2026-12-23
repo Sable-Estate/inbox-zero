@@ -20,6 +20,8 @@ const ENCRYPTED_FIELDS = {
   // The read-only chat connection's OAuth tokens. Lookups use
   // (emailAccountId, provider), never a token value.
   chatReadConnection: ["accessToken", "refreshToken"],
+  // Dropbox and Box storage-ledger connections. Lookups never use token values.
+  storageConnection: ["accessToken", "refreshToken"],
   mcpConnection: ["accessToken", "refreshToken", "apiKey"],
   mcpIntegration: ["oauthClientSecret"],
   // The raw join link carries the meeting password for Zoom and Teams. Dedup
@@ -57,6 +59,7 @@ function buildResult(spec: FieldSpec) {
 }
 
 export const __testing__ = {
+  ENCRYPTED_FIELDS,
   buildQuery,
   encryptCreateData,
   encryptUpdateData,

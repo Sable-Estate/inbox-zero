@@ -282,6 +282,7 @@ model EmailAccount {
   filingFolders          FilingFolder[]
   storageFiles           StorageFile[]
   storageSyncStates      StorageSyncState[]
+  storageConnections     StorageConnection[]
   apiKeys                ApiKey[]
   classificationFeedback ClassificationFeedback[]
   mailSplits             MailSplit[]
@@ -2197,13 +2198,13 @@ model DriveConnection {
 }
 
 // Metadata ledger of every file across the linked drives. No file contents.
-// connectionKey is the DriveConnection id, or "raven:<emailAccountId>" for Raven Drive.
+// connectionKey is the DriveConnection id, "storage:<StorageConnection id>" for Dropbox and Box, or "raven:<emailAccountId>" for Raven Drive.
 model StorageFile {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  source             String // "raven_drive" | "google" | "microsoft"
+  source             String // "raven_drive" | "google" | "microsoft" | "dropbox" | "box"
   connectionKey      String
   fileId             String
   name               String
@@ -2225,6 +2226,8 @@ model StorageFile {
 
   driveConnectionId String?
   driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
+  storageConnectionId String?
+  storageConnection   StorageConnection? @relation(fields: [storageConnectionId], references: [id], onDelete: Cascade)
   emailAccountId    String
   emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
 
@@ -2234,20 +2237,52 @@ model StorageFile {
   @@index([emailAccountId, sourceMessageId])
 }
 
+enum StorageProvider {
+  dropbox
+  box
+}
+
+// Dropbox and Box links, kept apart from DriveConnection because the attachment
+// filing engine takes every DriveConnection row and only knows Google and OneDrive.
+model StorageConnection {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  provider          StorageProvider
+  email             String
+  providerAccountId String?
+  accessToken       String?
+  refreshToken      String?
+  expiresAt         DateTime?
+  isConnected       Boolean   @default(true)
+
+  emailAccountId String
+  emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+
+  storageFiles      StorageFile[]
+  storageSyncStates StorageSyncState[]
+
+  @@unique([emailAccountId, provider])
+  @@index([emailAccountId])
+}
+
 model StorageSyncState {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  source         String
+  source         String // "raven_drive" | "google" | "microsoft" | "dropbox" | "box"
   connectionKey  String    @unique
-  cursor         String? // Graph deltaLink / Google pageToken
+  cursor         String? // Graph deltaLink / Google pageToken / Dropbox list_folder cursor / Box stream_position
   lastFullSyncAt DateTime?
   lastSyncAt     DateTime?
   lastError      String?
 
   driveConnectionId String?
   driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
+  storageConnectionId String?
+  storageConnection   StorageConnection? @relation(fields: [storageConnectionId], references: [id], onDelete: Cascade)
   emailAccountId    String
   emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
 

@@ -3569,7 +3569,9 @@ msgid "Connect"
 msgstr "接続"
 
 #. placeholder {0}: config.name
+#. placeholder {0}: names[provider]
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 msgid "Connect {0}"
 msgstr "{0} を接続"
 
@@ -3942,6 +3944,10 @@ msgstr "このルールを削除できませんでした。"
 msgid "Could not discard this draft."
 msgstr "この下書きを破棄できませんでした。"
 
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not disconnect"
+msgstr "接続を解除できませんでした"
+
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not find this draft in your mailbox to send its attachments. Reopen it and try again."
 msgstr "添付ファイルを送信するためのこの下書きがメールボックスに見つかりませんでした。開き直してもう一度お試しください。"
@@ -4011,6 +4017,10 @@ msgstr "この返信を予約送信できませんでした"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start a live conversation."
 msgstr "ライブ会話を開始できませんでした。"
+
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not start the connection"
+msgstr "接続を開始できませんでした"
 
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
@@ -4809,9 +4819,16 @@ msgstr "接続解除"
 msgid "Disconnect {0}"
 msgstr "{0} の接続を解除"
 
+#. placeholder {0}: names[provider]
+#. placeholder {1}: connection.email
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Disconnect {0} ({1})"
+msgstr "{0}（{1}）の接続を解除"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Disconnected"
 msgstr "接続解除済み"
@@ -5824,8 +5841,8 @@ msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "返信が必要なメールすべてに、あなたの口調で書かれた下書きが作成されます。"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive and OneDrive. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Raven Drive、Google Drive、OneDriveのすべてのファイル。保存するのはファイルの詳細のみで、内容は保存しません。限定アクセスで接続したGoogle Driveでは、Eliteが作成または開いたファイルのみ表示されます。"
+msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
+msgstr "Raven Drive、Google Drive、OneDrive、Dropbox、Box のすべてのファイル。保存されるのはファイルの詳細のみで、内容は保存されません。アクセスを制限して接続した Google Drive には、Elite が作成または開いたファイルのみが表示されます。"
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -10478,6 +10495,7 @@ msgstr "もう一度お試しください"
 
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/accounts/AddAccount.tsx
 #: components/PermissionsConsent.tsx
 msgid "Please try again or contact support"

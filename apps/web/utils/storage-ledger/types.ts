@@ -1,4 +1,9 @@
-export type StorageSourceName = "raven_drive" | "google" | "microsoft";
+export type StorageSourceName =
+  | "raven_drive"
+  | "google"
+  | "microsoft"
+  | "dropbox"
+  | "box";
 
 export type LedgerEntry = {
   checksum?: string;
@@ -30,9 +35,12 @@ export type RunSource = (
 
 export class StorageSyncHttpError extends Error {
   readonly status: number;
+  /** Start of the provider's error body; never shown to users or stored. */
+  readonly detail: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, detail = "") {
     super(message);
     this.status = status;
+    this.detail = detail;
   }
 }

@@ -3569,7 +3569,9 @@ msgid "Connect"
 msgstr "Conectar"
 
 #. placeholder {0}: config.name
+#. placeholder {0}: names[provider]
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 msgid "Connect {0}"
 msgstr "Conectar {0}"
 
@@ -3942,6 +3944,10 @@ msgstr "Não foi possível excluir esta regra."
 msgid "Could not discard this draft."
 msgstr "Não foi possível descartar este rascunho."
 
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not disconnect"
+msgstr "Não foi possível desconectar"
+
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not find this draft in your mailbox to send its attachments. Reopen it and try again."
 msgstr "Não foi possível encontrar este rascunho na sua caixa de correio para enviar os anexos. Abra-o novamente e tente de novo."
@@ -4011,6 +4017,10 @@ msgstr "Não foi possível agendar esta resposta"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start a live conversation."
 msgstr "Não foi possível iniciar uma conversa ao vivo."
+
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not start the connection"
+msgstr "Não foi possível iniciar a conexão"
 
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
@@ -4809,9 +4819,16 @@ msgstr "Desconectar"
 msgid "Disconnect {0}"
 msgstr "Desconectar {0}"
 
+#. placeholder {0}: names[provider]
+#. placeholder {1}: connection.email
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Disconnect {0} ({1})"
+msgstr "Desconectar {0} ({1})"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Disconnected"
 msgstr "Desconectado"
@@ -5824,8 +5841,8 @@ msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "Cada e-mail que precisa de resposta recebe um rascunho, escrito no seu tom."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive and OneDrive. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Todos os arquivos do Raven Drive, Google Drive e OneDrive. Apenas os detalhes dos arquivos são guardados, nunca o conteúdo. O Google Drive conectado com acesso limitado mostra só arquivos que o Elite criou ou abriu."
+msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
+msgstr "Todos os arquivos do Raven Drive, Google Drive, OneDrive, Dropbox e Box. Apenas os detalhes dos arquivos são guardados, nunca o conteúdo. O Google Drive conectado com acesso limitado mostra apenas arquivos que o Elite criou ou abriu."
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -10478,6 +10495,7 @@ msgstr "Tente novamente"
 
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/accounts/AddAccount.tsx
 #: components/PermissionsConsent.tsx
 msgid "Please try again or contact support"

@@ -3569,7 +3569,9 @@ msgid "Connect"
 msgstr "Connecter"
 
 #. placeholder {0}: config.name
+#. placeholder {0}: names[provider]
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 msgid "Connect {0}"
 msgstr "Connecter {0}"
 
@@ -3942,6 +3944,10 @@ msgstr "Impossible de supprimer cette règle."
 msgid "Could not discard this draft."
 msgstr "Impossible de supprimer ce brouillon."
 
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not disconnect"
+msgstr "Impossible de déconnecter"
+
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not find this draft in your mailbox to send its attachments. Reopen it and try again."
 msgstr "Impossible de trouver ce brouillon dans ta boîte mail pour envoyer ses pièces jointes. Rouvre-le et réessaie."
@@ -4011,6 +4017,10 @@ msgstr "Impossible de programmer cette réponse"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start a live conversation."
 msgstr "Impossible de démarrer une conversation en direct."
+
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not start the connection"
+msgstr "Impossible de démarrer la connexion"
 
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
@@ -4809,9 +4819,16 @@ msgstr "Déconnecter"
 msgid "Disconnect {0}"
 msgstr "Déconnecter {0}"
 
+#. placeholder {0}: names[provider]
+#. placeholder {1}: connection.email
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Disconnect {0} ({1})"
+msgstr "Déconnecter {0} ({1})"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Disconnected"
 msgstr "Déconnecté"
@@ -5824,8 +5841,8 @@ msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "Chaque e-mail nécessitant une réponse reçoit un brouillon, rédigé dans ton style."
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive and OneDrive. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Tous les fichiers de Raven Drive, Google Drive et OneDrive. Seuls les détails des fichiers sont conservés, jamais le contenu. Google Drive connecté avec un accès limité n’affiche que les fichiers créés ou ouverts par Elite."
+msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
+msgstr "Tous les fichiers de Raven Drive, Google Drive, OneDrive, Dropbox et Box. Seuls les détails des fichiers sont conservés, jamais leur contenu. Google Drive connecté avec un accès limité n'affiche que les fichiers créés ou ouverts par Elite."
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -10478,6 +10495,7 @@ msgstr "Réessaie"
 
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/accounts/AddAccount.tsx
 #: components/PermissionsConsent.tsx
 msgid "Please try again or contact support"

@@ -1,0 +1,61 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { syncStorageForEmailAccount } from "@/utils/storage-ledger/run";
+import { createScopedLogger } from "@/utils/logger";
+
+const mocks = vi.hoisted(() => ({
+  findStorage: vi.fn(),
+  enabled: vi.fn(),
+  getToken: vi.fn(),
+  syncConnection: vi.fn(),
+}));
+
+vi.mock("@/utils/prisma", () => ({
+  default: {
+    emailAccount: { findUnique: vi.fn(async () => ({ userId: "u1" })) },
+    driveConnection: { findMany: vi.fn(async () => []) },
+    storageConnection: { findMany: mocks.findStorage },
+  },
+}));
+vi.mock("@/utils/storage/oauth", () => ({
+  isStorageProviderEnabled: mocks.enabled,
+}));
+vi.mock("@/utils/storage/token", () => ({
+  getStorageAccessToken: mocks.getToken,
+}));
+vi.mock("@/utils/mcp/pds", () => ({
+  getPdsConfig: () => null,
+  pdsCall: vi.fn(),
+}));
+vi.mock("@/utils/mcp/drive-folders", () => ({ ownDrive: vi.fn() }));
+vi.mock("@/utils/drive/provider", () => ({
+  createDriveProviderWithRefresh: vi.fn(),
+}));
+vi.mock("@/utils/storage-ledger/sync", () => ({
+  getConnectionKey: vi.fn(),
+  syncStorageConnection: mocks.syncConnection,
+}));
+
+const logger = createScopedLogger("run-test");
+
+describe("syncStorageForEmailAccount", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.findStorage.mockResolvedValue([
+      { id: "s1", provider: "dropbox" },
+      { id: "s2", provider: "box" },
+    ]);
+    mocks.syncConnection.mockResolvedValue("ok");
+  });
+
+  it("skips connections whose provider switch is off", async () => {
+    mocks.enabled.mockImplementation((p: string) => p === "box");
+    const outcomes = await syncStorageForEmailAccount({
+      emailAccountId: "e1",
+      includeRaven: false,
+      logger,
+    });
+    expect(mocks.syncConnection).toHaveBeenCalledTimes(1);
+    expect(mocks.syncConnection.mock.calls[0][0].target.source).toBe("box");
+    expect(outcomes.map((o) => o.source)).toEqual(["box"]);
+  });
+});

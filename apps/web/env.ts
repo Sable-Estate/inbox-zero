@@ -88,6 +88,13 @@ const parsedEnv = createEnv({
     GOOGLE_BASE_URL: z.string().url().optional(),
     // Local Microsoft emulation only; used for both OAuth and Microsoft Graph APIs.
     MICROSOFT_BASE_URL: z.string().url().optional(),
+    DROPBOX_CLIENT_ID: z.string().optional(),
+    DROPBOX_CLIENT_SECRET: z.string().optional(),
+    BOX_CLIENT_ID: z.string().optional(),
+    BOX_CLIENT_SECRET: z.string().optional(),
+    STORAGE_DROPBOX_ENABLED: booleanString.optional().default(false),
+    STORAGE_BOX_ENABLED: booleanString.optional().default(false),
+    STORAGE_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(5).default(60),
     MICROSOFT_CLIENT_ID: z.string().optional(),
     MICROSOFT_CLIENT_SECRET: z.string().optional(),
     MICROSOFT_TENANT_ID: z.preprocess(

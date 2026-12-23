@@ -35,6 +35,11 @@ async function syncStaleAccounts(logger: Logger) {
     select: { emailAccountId: true },
     distinct: ["emailAccountId"],
   });
+  const storageConnections = await prisma.storageConnection.findMany({
+    where: { isConnected: true },
+    select: { emailAccountId: true },
+    distinct: ["emailAccountId"],
+  });
   const ravenStates = await prisma.storageSyncState.findMany({
     where: { source: "raven_drive" },
     select: { emailAccountId: true },
@@ -42,6 +47,7 @@ async function syncStaleAccounts(logger: Logger) {
   const accountIds = [
     ...new Set([
       ...connections.map((c) => c.emailAccountId),
+      ...storageConnections.map((c) => c.emailAccountId),
       ...ravenStates.map((s) => s.emailAccountId),
     ]),
   ];

@@ -16,7 +16,17 @@ vi.mock("@/generated/prisma/client", () => ({
 
 import { __testing__ } from "./prisma-extensions";
 
-const { buildQuery, encryptCreateData, encryptUpdateData } = __testing__;
+const { buildQuery, encryptCreateData, encryptUpdateData, ENCRYPTED_FIELDS } =
+  __testing__;
+
+describe("ENCRYPTED_FIELDS", () => {
+  it("encrypts Dropbox and Box storage connection tokens", () => {
+    expect(ENCRYPTED_FIELDS.storageConnection).toEqual([
+      "accessToken",
+      "refreshToken",
+    ]);
+  });
+});
 
 const FIELDS = ["webhookSecret"] as const;
 
