@@ -1,0 +1,81 @@
+import { z } from "zod";
+import type { Logger } from "@/utils/logger";
+import {
+  type SearchSourceKind,
+  searchEverything,
+} from "@/utils/search/search-everything";
+
+const SEARCH_EVERYTHING_MAX_LIMIT = 20;
+
+export const searchEverythingInputShape = {
+  text: z
+    .string()
+    .optional()
+    .describe(
+      'Words to find across mail, chats and files. Wrap the whole text in double quotes (e.g. "harbor lease") for an exact phrase; otherwise every word is searched literally in any order.',
+    ),
+  person: z
+    .string()
+    .optional()
+    .describe(
+      "Person to match (email address or name) across senders, recipients and chat participants.",
+    ),
+  from: z
+    .string()
+    .optional()
+    .describe("Only items on or after this ISO 8601 date."),
+  to: z
+    .string()
+    .optional()
+    .describe("Only items on or before this ISO 8601 date."),
+  sources: z
+    .array(z.enum(["mail", "chats", "files"]))
+    .optional()
+    .describe(
+      "Which sources to search. Defaults to all three: mail, chats and files.",
+    ),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(SEARCH_EVERYTHING_MAX_LIMIT)
+    .optional()
+    .describe("Maximum results per source (default 10, max 20)."),
+};
+
+export async function searchEverythingForMcp({
+  userId,
+  text,
+  person,
+  from,
+  to,
+  sources,
+  limit,
+  logger,
+}: {
+  userId: string;
+  text?: string;
+  person?: string;
+  from?: string;
+  to?: string;
+  sources?: SearchSourceKind[];
+  limit?: number;
+  logger: Logger;
+}) {
+  const result = await searchEverything({
+    userId,
+    text,
+    person,
+    from,
+    to,
+    sources,
+    limit,
+    logger,
+  });
+
+  return {
+    items: result.items,
+    sources: result.sources,
+    totals: result.totals,
+  };
+}

@@ -147,6 +147,17 @@ describe("mcp-server", () => {
       },
     });
     expect(
+      registerTool.mock.calls.find(
+        ([name]) => name === "search_everything",
+      )?.[1],
+    ).toMatchObject({
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: true,
+      },
+    });
+    expect(
       registerTool.mock.calls.find(([name]) => name === "create_draft")?.[1],
     ).toMatchObject({
       annotations: {
@@ -202,6 +213,26 @@ describe("mcp-server", () => {
     expect(description("create_draft")).toContain("without sending");
     expect(description("send_draft")).toContain("sendAt");
     expect(description("send_draft")).toContain("confirmationId");
+  });
+
+  it("notes in the old search tool descriptions that search_everything covers all accounts", async () => {
+    env.NEXT_PUBLIC_CHAT_READ_ENABLED = true;
+    try {
+      await handleMcpServerRequest(
+        new Request("http://localhost/mcp", { method: "POST" }),
+        { userId: "user_1", scopes: ["mcp:read"] } as never,
+      );
+      const description = (name: string) =>
+        registerTool.mock.calls.find(([n]) => n === name)?.[1].description;
+
+      expect(description("search_inbox")).toContain("search_everything");
+      expect(description("search_chats")).toContain("search_everything");
+      expect(description("search_storage_files")).toContain(
+        "search_everything",
+      );
+    } finally {
+      env.NEXT_PUBLIC_CHAT_READ_ENABLED = false;
+    }
   });
 
   describe("deployment flags", () => {
@@ -316,6 +347,7 @@ describe("MCP tool permissions and rule writes", () => {
 
   it.each([
     "list_email_accounts",
+    "search_everything",
     "search_inbox",
     "read_thread",
     "list_rules",
