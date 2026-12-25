@@ -7,13 +7,21 @@ import {
   resolvePdsDriveId,
   type PdsConfig,
 } from "@/utils/mcp/pds";
-import { resolveUserDriveConfig } from "@/utils/mcp/save-to-drive";
+import {
+  canUseSharedDriveKey,
+  resolveUserDriveConfig,
+} from "@/utils/mcp/save-to-drive";
+import {
+  assertRavenDriveEnabled,
+  DRIVE_OFF_MESSAGE,
+  DRIVE_SETUP_MESSAGE,
+  getRavenDriveStatus,
+} from "@/utils/mcp/drive-access";
 import {
   listTeamSpaces,
   resolveTeamSpaceConfig,
 } from "@/utils/mcp/team-spaces";
 import type { Logger } from "@/utils/logger";
-import prisma from "@/utils/prisma";
 
 /**
  * Folder tools for a person's own Raven Drive space and the team spaces of the
@@ -182,6 +190,7 @@ export async function resolveDriveSpace({
     return { ...own, spaceKind: "own" as SpaceKind };
   }
 
+  await assertRavenDriveEnabled(rest.userId);
   const emailAccount = await resolveMcpEmailAccount({
     userId: rest.userId,
     emailAccountId: rest.emailAccountId,
@@ -209,16 +218,28 @@ export async function resolveDriveSpace({
 }
 
 export async function listDriveSpacesForMcp({ logger, ...rest }: Base) {
-  const unavailable = await driveListUnavailable(rest);
-  if (unavailable) return unavailable;
+  const emailAccount = await resolveMcpEmailAccount(rest);
+  const status = await getRavenDriveStatus(rest.userId);
+  if (status === "off")
+    return { emailAccount, spaces: [], message: DRIVE_OFF_MESSAGE };
+  const shared =
+    !!getPdsConfig()?.apiKey && canUseSharedDriveKey(emailAccount.email);
+  if (status === "setting-up" && !shared) {
+    const spaces = await listTeamSpaces(emailAccount.id);
+    logger.info("Listed drive spaces", { count: spaces.length });
+    return {
+      emailAccount,
+      spaces,
+      ...(spaces.length === 0 ? { message: DRIVE_SETUP_MESSAGE } : {}),
+    };
+  }
   const own = await ownDrive(rest);
-  const spaces: {
-    id: string;
-    name: string;
-    kind: "own" | "team";
-    totalBytes?: number;
-  }[] = [
-    { id: own.driveId, name: "Your own Raven Drive space", kind: "own" },
+  const spaces = [
+    {
+      id: own.driveId,
+      name: "Your own Raven Drive space",
+      kind: "own" as const,
+    },
     ...(await listTeamSpaces(own.emailAccount.id)),
   ];
   logger.info("Listed drive spaces", { count: spaces.length });
@@ -238,7 +259,7 @@ export async function listDriveFilesForMcp({
   marker?: string;
   spaceId?: string;
 }) {
-  const unavailable = await driveListUnavailable(rest);
+  const unavailable = await driveListUnavailable(rest, spaceId);
   if (unavailable)
     return { ...unavailable, items: [], folderId: folderId || "root" };
   const { emailAccount, driveConfig, driveId, fetchFn } =
@@ -266,20 +287,23 @@ export async function listDriveFilesForMcp({
   };
 }
 
-async function driveListUnavailable(rest: Omit<Base, "logger">) {
-  const person = await prisma.user.findUnique({
-    where: { id: rest.userId },
-    select: { pdsUserId: true, ravenDriveEnabled: true },
-  });
-  if (person?.pdsUserId && person.ravenDriveEnabled) return null;
+async function driveListUnavailable(
+  rest: Omit<Base, "logger">,
+  spaceId?: string,
+) {
+  const status = await getRavenDriveStatus(rest.userId);
   const emailAccount = await resolveMcpEmailAccount(rest);
-  return {
+  const unavailable = (message: string) => ({
     emailAccount,
     spaces: [],
-    message: person?.ravenDriveEnabled
-      ? "Raven Drive is being set up."
-      : "Raven Drive can be added in settings.",
-  };
+    message,
+  });
+  if (status === "off") return unavailable(DRIVE_OFF_MESSAGE);
+  if (status === "ready") return null;
+  if (spaceId) return null;
+  if (getPdsConfig()?.apiKey && canUseSharedDriveKey(emailAccount.email))
+    return null;
+  return unavailable(DRIVE_SETUP_MESSAGE);
 }
 
 export async function createDriveFolderForMcp({
@@ -446,6 +470,8 @@ export async function listRecycleBinForMcp({
   logger,
   ...rest
 }: Base & { limit?: number; marker?: string; spaceId?: string }) {
+  const unavailable = await driveListUnavailable(rest, spaceId);
+  if (unavailable) return { ...unavailable, items: [] };
   const { emailAccount, driveConfig, driveId, fetchFn } =
     await resolveDriveSpace({ ...rest, spaceId });
   const result = await pdsCall<{ items?: DriveItem[]; next_marker?: string }>(

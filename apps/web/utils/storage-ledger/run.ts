@@ -3,6 +3,7 @@ import type { Logger } from "@/utils/logger";
 import { createDriveProviderWithRefresh } from "@/utils/drive/provider";
 import { getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 import { ownDrive } from "@/utils/mcp/drive-folders";
+import { getRavenDriveStatus } from "@/utils/mcp/drive-access";
 import { runBoxSource } from "@/utils/storage-ledger/box-source";
 import { runDropboxSource } from "@/utils/storage-ledger/dropbox-source";
 import { isStorageProviderEnabled } from "@/utils/storage/oauth";
@@ -96,6 +97,7 @@ export async function syncStorageForEmailAccount({
   } as const;
   if (
     getPdsConfig() &&
+    (await getRavenDriveStatus(emailAccount.userId)) === "ready" &&
     (includeRaven || (await hasSyncedBefore(getConnectionKey(ravenTarget))))
   ) {
     const run: RunSource = async (_cursor, onPage) => {
