@@ -58,7 +58,9 @@ export async function moveDraftToMailbox({
     content: Buffer;
   }[] = [];
 
-  const listed = await source.getDraftAttachments(draftId).catch(() => null);
+  // A listing that fails must fail the move: read as "no files", it would lose
+  // them when the first draft is deleted.
+  const listed = await source.getDraftAttachments(draftId);
   for (const attachment of listed?.attachments ?? []) {
     try {
       const { data } = await source.getAttachment(

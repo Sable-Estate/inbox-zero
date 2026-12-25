@@ -97,6 +97,21 @@ describe("moveDraftToMailbox", () => {
     expect(target.addDraftAttachment).not.toHaveBeenCalled();
   });
 
+  it("a file list that cannot be read fails the move and touches neither draft", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    source.getDraftAttachments.mockRejectedValueOnce(new Error("unavailable"));
+    await expect(
+      moveDraftToMailbox({
+        source: source as never,
+        target: target as never,
+        draftId: "d1",
+        content,
+      }),
+    ).rejects.toThrow("unavailable");
+    expect(target.createDraft).not.toHaveBeenCalled();
+    expect(source.deleteDraft).not.toHaveBeenCalled();
+  });
+
   it("a file that fails to arrive removes the new draft and leaves one draft", async () => {
     const { source, target, log } = setup({
       files: ["a.txt", "b.txt"],
