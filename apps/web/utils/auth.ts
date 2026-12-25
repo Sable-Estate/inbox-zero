@@ -1,7 +1,10 @@
 import { mcpOAuthPlugins } from "@/utils/mcp/oauth-provider";
 import { INITIAL_MAIL_SPLITS } from "@/utils/split-inbox/initial-splits";
 import { adminSso } from "@/utils/auth/sso";
-import { aiAppSignInPlugin } from "@/utils/auth/ai-app-sign-in";
+import {
+  aiAppSignInPlugin,
+  assertAccountNotCreatedByAiApp,
+} from "@/utils/auth/ai-app-sign-in";
 import { scim } from "@better-auth/scim";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import type { GenericOAuthConfig } from "better-auth/plugins/generic-oauth";
@@ -362,13 +365,14 @@ export const betterAuthConfig = betterAuth({
     },
     user: {
       create: {
-        before: async (user) => {
+        before: async (user, context) => {
           if (!isAllowedAuthSignupEmail(user.email)) {
             logger.warn("Blocked auth sign-up outside configured allowlist", {
               emailDomain: user.email.split("@")[1]?.toLowerCase(),
             });
             assertAllowedAuthSignupEmail(user.email);
           }
+          await assertAccountNotCreatedByAiApp(context);
 
           return dropInlineImage(user);
         },
