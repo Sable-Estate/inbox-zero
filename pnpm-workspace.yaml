@@ -55,6 +55,10 @@ overrides:
   # These parents pin vulnerable releases exactly; patched versions are
   # semver-compatible drop-ins.
   "glob@13.0.6": "13.0.7"
+  # minimatch 9 and 10 are pinned by @electron/universal, app-builder-lib, @oclif/core,
+  # @vercel/queue, braintrust and glob 13; they only use the named minimatch()
+  # export, which minimatch 11 keeps (Node 20 or newer).
+  "minimatch@<11": "11.0.8"
   # @azure/msal-node 3.x (via @microsoft/teams.apps) pins uuid ^8; it only calls
   # v4(), which is unchanged in uuid 11.
   "@azure/msal-node>uuid": "11.1.1"
