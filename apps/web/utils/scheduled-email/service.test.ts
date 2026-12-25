@@ -15,6 +15,7 @@ import {
   processDueScheduledEmails,
   releaseHeldEmail,
   holdEmailForUndo,
+  cancelHeldEmail,
 } from "./service";
 import { Prisma, type ScheduledEmail } from "@/generated/prisma/client";
 import type { ParsedMessage } from "@/utils/types";
@@ -158,35 +159,246 @@ describe("scheduled replies", () => {
       expect(prisma.scheduledEmail.create).not.toHaveBeenCalled();
     });
 
-    it("looks for answers in the mailbox that sent", async () => {
+    const sentFromOther = {
+      ...fromOther,
+      sentFrom: { emailAccountId: "other", threadId: "other-thread" },
+    };
+
+    function dueReminder(overrides: Partial<ScheduledEmail> = {}) {
       prisma.scheduledEmail.findMany.mockResolvedValue([
         row({
           status: "SENT",
           sentAt: new Date(now.getTime() - 60_000),
           remindAt: now,
           reminderStatus: "PENDING",
-          payload: fromOther,
-          threadId: "other-thread",
+          payload: sentFromOther,
+          threadId: "thread",
+          ...overrides,
         }),
       ]);
       prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });
-      prisma.emailAccount.findUniqueOrThrow.mockResolvedValue({
-        id: "other",
-        email: "other@example.com",
-        account: { provider: "microsoft" },
-      } as never);
+    }
+
+    function expectReminderFinished() {
+      expect(prisma.scheduledEmail.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ data: { reminderStatus: "COMPLETED" } }),
+      );
+    }
+
+    it("looks for answers in the mailbox that sent, in the thread it sent into", async () => {
+      mailboxes("user");
+      dueReminder();
       const provider = createMockEmailProvider({
         getThreadMessages: vi.fn().mockResolvedValue([]),
       });
       vi.mocked(createEmailProvider).mockResolvedValue(provider);
       await processDueScheduledEmails(logger, now);
-      expect(prisma.emailAccount.findUniqueOrThrow).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: "other" } }),
-      );
       expect(createEmailProvider).toHaveBeenCalledWith(
         expect.objectContaining({ emailAccountId: "other" }),
       );
       expect(provider.getThreadMessages).toHaveBeenCalledWith("other-thread");
+      expect(provider.unarchiveThread).toHaveBeenCalledWith("other-thread");
+      expectReminderFinished();
+    });
+
+    it("finishes a reminder without reading when the sending mailbox moved to another person", async () => {
+      mailboxes("someone-else");
+      dueReminder();
+      await processDueScheduledEmails(logger, now);
+      expect(createEmailProvider).not.toHaveBeenCalled();
+      expectReminderFinished();
+    });
+
+    it("finishes a reminder without reading when the sending mailbox is gone", async () => {
+      prisma.emailAccount.findUnique.mockImplementation((async ({
+        where,
+      }: {
+        where: { id: string };
+      }) => (where.id === "account" ? { userId: "user" } : null)) as never);
+      dueReminder();
+      await processDueScheduledEmails(logger, now);
+      expect(createEmailProvider).not.toHaveBeenCalled();
+      expectReminderFinished();
+    });
+
+    it.each([
+      ["a payload that is not an object", "garbled"],
+      ["a letter from another mailbox without the stored thread", fromOther],
+    ])("finishes the reminder with an error, never looking in the home mailbox, for %s", async (_, payload) => {
+      mailboxes("user");
+      dueReminder({ payload: payload as never });
+      await processDueScheduledEmails(logger, now);
+      expect(createEmailProvider).not.toHaveBeenCalled();
+      expectReminderFinished();
+    });
+
+    it("keeps the home conversation on the row and stores the sent thread beside it", async () => {
+      mailboxes("user");
+      prisma.scheduledEmail.findUnique.mockResolvedValue(
+        row({ payload: fromOther }),
+      );
+      prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });
+      prisma.emailSendOperation.findUniqueOrThrow.mockResolvedValue({
+        processingStartedAt: now,
+      } as never);
+      vi.mocked(executeDurableEmailSend).mockResolvedValue({
+        status: "applied",
+        result: { messageId: "m", threadId: "other-thread" },
+      });
+      prisma.emailAccount.findUniqueOrThrow.mockResolvedValue({
+        id: "account",
+        account: { provider: "google" },
+      } as never);
+
+      await processScheduledEmail("id", logger, now);
+
+      expect(prisma.scheduledEmail.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: "SENT",
+            threadId: "thread",
+            payload: expect.objectContaining({
+              sentFrom: { emailAccountId: "other", threadId: "other-thread" },
+            }),
+          }),
+        }),
+      );
+    });
+
+    it("keeps the sent thread of a held letter after its body is cleared", async () => {
+      mailboxes("user");
+      prisma.scheduledEmail.findUnique.mockResolvedValue(
+        row({ payload: fromOther, heldForUndo: true }),
+      );
+      prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });
+      prisma.emailSendOperation.findUniqueOrThrow.mockResolvedValue({
+        processingStartedAt: now,
+      } as never);
+      vi.mocked(executeDurableEmailSend).mockResolvedValue({
+        status: "applied",
+        result: { messageId: "m", threadId: "other-thread" },
+      });
+      prisma.emailAccount.findUniqueOrThrow.mockResolvedValue({
+        id: "account",
+        account: { provider: "google" },
+      } as never);
+
+      await processScheduledEmail("id", logger, now);
+
+      expect(prisma.scheduledEmail.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            payload: {
+              sentFrom: { emailAccountId: "other", threadId: "other-thread" },
+            },
+          }),
+        }),
+      );
+    });
+
+    it("names the mailbox in the line for a letter that may have been sent", async () => {
+      mailboxes("user");
+      prisma.scheduledEmail.findUnique.mockResolvedValue(
+        row({ payload: fromOther }),
+      );
+      prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });
+      vi.mocked(executeDurableEmailSend).mockResolvedValue({
+        status: "uncertain",
+      });
+      prisma.emailAccount.findUniqueOrThrow.mockResolvedValue({
+        id: "account",
+        account: { provider: "google" },
+      } as never);
+
+      await processScheduledEmail("id", logger, now);
+
+      expect(prisma.scheduledEmail.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: "UNCERTAIN",
+            error: expect.stringContaining("other@example.com"),
+          }),
+        }),
+      );
+    });
+
+    it("hold, then cancel, makes no provider call", async () => {
+      mailboxes("user");
+      prisma.scheduledEmail.findUnique.mockResolvedValue(null);
+      prisma.scheduledEmail.create.mockResolvedValue(
+        row({ payload: fromOther, heldForUndo: true }),
+      );
+      await holdEmailForUndo({
+        emailAccountId: "account",
+        input: fromOther,
+        sendAt: now,
+        logger,
+      });
+      prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });
+      prisma.scheduledEmail.findUnique.mockResolvedValue(
+        row({ payload: fromOther, heldForUndo: true }),
+      );
+      await cancelHeldEmail("account", input.clientMutationId);
+      expect(createEmailProvider).not.toHaveBeenCalled();
+      expect(executeDurableEmailSend).not.toHaveBeenCalled();
+    });
+
+    it("refuses another person's mailbox at hold", async () => {
+      mailboxes("someone-else");
+      prisma.scheduledEmail.findUnique.mockResolvedValue(null);
+      await expect(
+        holdEmailForUndo({
+          emailAccountId: "account",
+          input: fromOther,
+          sendAt: now,
+          logger,
+        }),
+      ).rejects.toThrow("your own mailboxes");
+      expect(prisma.scheduledEmail.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a forward from another mailbox", async () => {
+      mailboxes("user");
+      prisma.scheduledEmail.findUnique.mockResolvedValue(null);
+      await expect(
+        scheduleEmail(
+          "account",
+          {
+            ...fromOther,
+            email: {
+              ...fromOther.email,
+              replyToEmail: {
+                threadId: "thread",
+                messageId: "m",
+                forwardedMessageId: "m",
+              },
+            },
+          },
+          new Date("2026-09-05T10:00:00Z"),
+        ),
+      ).rejects.toThrow("forward");
+    });
+
+    it("lets a letter stopped before it sent be sent again", async () => {
+      prisma.scheduledEmail.findUnique.mockResolvedValue(
+        row({ status: "FAILED" }),
+      );
+      prisma.emailSendOperation.findUnique.mockResolvedValue({
+        id: "operation",
+        status: "PROCESSING",
+        processingStartedAt: new Date(now.getTime() - 3 * 60_000),
+        result: { stage: "copy" },
+      } as never);
+      prisma.emailSendOperation.deleteMany.mockResolvedValue({ count: 1 });
+      prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });
+
+      await retryScheduledEmail("account", "id", now);
+
+      expect(prisma.scheduledEmail.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: "PENDING" }),
+        }),
+      );
     });
   });
 
@@ -300,7 +512,9 @@ describe("scheduled replies", () => {
       ),
     );
     prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });
-    prisma.emailAccount.findUniqueOrThrow.mockResolvedValue({
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      id: "account",
+      userId: "user",
       email: "me@example.com",
       account: { provider: "google" },
     } as never);
@@ -339,7 +553,9 @@ describe("scheduled replies", () => {
         throw new Error("claim database unavailable");
       return { count: 1 };
     });
-    prisma.emailAccount.findUniqueOrThrow.mockResolvedValue({
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      id: "account",
+      userId: "user",
       email: "me@example.com",
       account: { provider: "google" },
     } as never);
@@ -647,8 +863,10 @@ describe("scheduled replies", () => {
         }),
       ]);
       prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });
-      prisma.emailAccount.findUniqueOrThrow.mockResolvedValue({
+      prisma.emailAccount.findUnique.mockResolvedValue({
+        id: "account",
         email: "me@example.com",
+        userId: "user",
         account: { provider: providerName },
       } as never);
     });
