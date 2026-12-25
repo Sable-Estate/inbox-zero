@@ -28,7 +28,7 @@ import { classifyEmailAccountProviderIssue } from "@/utils/email/provider-health
 import { isEmailProviderRateLimitError } from "@/utils/email/is-provider-rate-limit-error";
 import type { EmailProvider } from "@/utils/email/types";
 import { MAIL_MUTATION_RETRY_WINDOW_MS } from "@/utils/email/send-operation-policy";
-import { SafeError } from "@/utils/error";
+import { MicrosoftAuthExpiredError, SafeError } from "@/utils/error";
 import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
 import { isDuplicateError } from "@/utils/prisma-helpers";
@@ -294,8 +294,7 @@ export async function executeDurableEmailSend({
       classifyEmailAccountProviderIssue({
         error,
         provider: failedProvider as "google" | "microsoft",
-      }) ||
-      (chosenMailboxFailed && isMicrosoftSignInExpired(error));
+      }) || error instanceof MicrosoftAuthExpiredError;
     if (stage !== "persist_result" && signInIssue) {
       await removeCopy();
       await prisma.emailSendOperation.deleteMany({ where: ownRow() });
@@ -457,19 +456,6 @@ class TakenOverError extends Error {
   constructor() {
     super("Another attempt has taken over this send");
   }
-}
-
-function isMicrosoftSignInExpired(error: unknown) {
-  const messages = [
-    error instanceof Error ? error.message : undefined,
-    error instanceof SafeError ? error.safeMessage : undefined,
-    (error as { safeMessage?: unknown } | null)?.safeMessage,
-  ];
-  return messages.some(
-    (message) =>
-      typeof message === "string" &&
-      message.includes("Microsoft authorization has expired"),
-  );
 }
 
 // One attempt at a row is known by its processingStartedAt value. Every move
