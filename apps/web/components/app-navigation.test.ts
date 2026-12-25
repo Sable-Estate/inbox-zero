@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import {
+  getAppNavigation,
+  getMoreItems,
+  isAppNavigationActive,
+} from "./app-navigation";
+
+const flags = {
+  chatRead: true,
+  cleaner: true,
+  integrations: true,
+  meetingBriefs: true,
+  meetingRecorder: true,
+  smartFiling: true,
+  google: true,
+  premium: true,
+  feedback: true,
+  hasOrganization: true,
+};
+
+describe("shared app navigation", () => {
+  it("keeps the main order and hides every unbuilt destination", () => {
+    expect(
+      getAppNavigation("account-1", flags).map((item) => item.name),
+    ).toEqual(["Emails", "Messages", "Files", "More"]);
+    expect(
+      getAppNavigation("account-1", { ...flags, chatRead: false }).map(
+        (item) => item.name,
+      ),
+    ).toEqual(["Emails", "Files", "More"]);
+    const visibleNames = [
+      ...getAppNavigation("account-1", flags),
+      ...getMoreItems("account-1", flags),
+    ].map((item) => item.name);
+    expect(visibleNames).not.toEqual(
+      expect.arrayContaining([
+        "Today",
+        "Calendar",
+        "Projects",
+        "Contacts",
+        "Outputs",
+        "Workflows",
+        "Iris",
+        "Discussions",
+      ]),
+    );
+  });
+
+  it("moves existing destinations to More without losing feature conditions", () => {
+    const names = getMoreItems("account-1", flags).map((item) => item.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "Rules and assistant",
+        "Clean up",
+        "Email habits",
+        "Meetings",
+        "Meeting briefs",
+        "Calendar connections",
+        "Filing rules",
+        "Channels",
+        "Integrations",
+        "Settings",
+        "Get the app",
+        "Feedback",
+        "Cold Email Blocker",
+      ]),
+    );
+    expect(
+      getMoreItems("account-1", {
+        ...flags,
+        meetingRecorder: false,
+        meetingBriefs: false,
+        integrations: false,
+        cleaner: false,
+        google: false,
+        premium: false,
+        feedback: false,
+      }).map((item) => item.name),
+    ).not.toEqual(
+      expect.arrayContaining([
+        "Meetings",
+        "Meeting briefs",
+        "Integrations",
+        "Cold Email Blocker",
+        "Premium",
+        "Feedback",
+      ]),
+    );
+    expect(
+      getMoreItems("account-1", { ...flags, smartFiling: false }).map(
+        (item) => item.name,
+      ),
+    ).not.toContain("Filing rules");
+  });
+
+  it.each([
+    ["/account-1/mail", "Emails"],
+    ["/account-1/mail?type=label&labelId=x", "Emails"],
+    ["/account-1/mail/chats", "Messages"],
+    ["/account-1/storage", "Files"],
+    ["/account-1/drive", "More"],
+    ["/account-1/settings", "More"],
+  ])("marks %s as %s", (path, expected) => {
+    const items = getAppNavigation("account-1", flags);
+    expect(
+      items
+        .filter((item) => isAppNavigationActive(item, path))
+        .map((item) => item.name),
+    ).toEqual([expected]);
+  });
+});

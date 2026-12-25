@@ -39,9 +39,11 @@ type NavItem = {
 export function SideNavMenu({
   items,
   activeHref,
+  "aria-label": ariaLabel,
 }: {
   items: NavItem[];
   activeHref: string;
+  "aria-label"?: string;
 }) {
   const { i18n } = useLingui();
   const { closeMobileSidebar } = useSidebar();
@@ -50,7 +52,7 @@ export function SideNavMenu({
   const currentAppPage = getAppPageFromPathname(pathname);
 
   return (
-    <SidebarMenu>
+    <SidebarMenu aria-label={ariaLabel}>
       {items.map((item) => {
         const label = item.label ? i18n._(item.label) : item.name;
         return (
