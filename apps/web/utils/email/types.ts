@@ -496,6 +496,7 @@ export interface EmailProvider {
     mailboxSearch?: ProviderMailboxSearch;
     retryRateLimits?: boolean;
     signal?: AbortSignal;
+    onFolderError?: (folder: string, error: unknown) => void;
   }): Promise<{
     messages: ParsedMessage[];
     nextPageToken?: string;

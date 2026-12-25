@@ -5,7 +5,7 @@ import { createTestLogger } from "@/__tests__/helpers";
 import { GmailProvider } from "@/utils/email/google";
 import { OutlookProvider } from "@/utils/email/microsoft";
 import type { OutlookClient } from "@/utils/outlook/client";
-import { queryBatchMessages } from "@/utils/outlook/message";
+import { getFolderIds, queryBatchMessages } from "@/utils/outlook/message";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/email/provider", () => ({
@@ -419,7 +419,180 @@ describe("structured provider queries for searchEverything", () => {
       vi.useRealTimers();
     }
   });
+
+  it("marks an Outlook mailbox busy with no items when the junk folder lookup gets 429", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-03-15T10:00:00.000Z"));
+      const rateLimitError = Object.assign(new Error("TooManyRequests"), {
+        statusCode: 429,
+        code: "TooManyRequests",
+        headers: { "retry-after": "12" },
+      });
+      const messagesGet = vi.fn().mockResolvedValue({
+        value: [
+          {
+            id: "junk-1",
+            subject: "Harbor spam",
+            parentFolderId: "AAMkOpaqueFolder001",
+            receivedDateTime: "2026-03-15T09:00:00.000Z",
+          },
+        ],
+      });
+      const uncachedClient = createUncachedOutlookClient({
+        folderErrors: { junkemail: rateLimitError },
+        messagesGet,
+      });
+
+      vi.mocked(listMcpEmailAccounts).mockResolvedValue([outlookAccount]);
+      vi.mocked(resolveMcpEmailAccount).mockResolvedValue(outlookAccount);
+      vi.mocked(createEmailProvider).mockResolvedValue(
+        new OutlookProvider(uncachedClient, logger),
+      );
+
+      const result = await searchEverything({
+        userId: "user_1",
+        text: "harbor",
+        sources: ["mail"],
+        logger,
+      });
+
+      expect(result.items).toEqual([]);
+      expect(result.sources).toEqual([
+        expect.objectContaining({
+          id: "mail:acc_outlook",
+          state: "busy",
+          count: 0,
+          hasMore: false,
+          retryAfterSeconds: 12,
+          retryAt: "2026-03-15T10:00:12.000Z",
+        }),
+      ]);
+      expect(messagesGet).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("marks an Outlook mailbox as error with no items when deleted folder lookup fails with a non-429 error", async () => {
+    const folderError = Object.assign(new Error("Folder unavailable"), {
+      statusCode: 404,
+    });
+    const messagesGet = vi.fn().mockResolvedValue({
+      value: [
+        {
+          id: "trash-1",
+          subject: "Deleted harbor",
+          parentFolderId: "AAMkOpaqueFolder002",
+          receivedDateTime: "2026-03-15T09:00:00.000Z",
+        },
+      ],
+    });
+    const uncachedClient = createUncachedOutlookClient({
+      folderErrors: { deleteditems: folderError },
+      messagesGet,
+    });
+
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([outlookAccount]);
+    vi.mocked(resolveMcpEmailAccount).mockResolvedValue(outlookAccount);
+    vi.mocked(createEmailProvider).mockResolvedValue(
+      new OutlookProvider(uncachedClient, logger),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items).toEqual([]);
+    expect(result.sources).toEqual([
+      expect.objectContaining({
+        id: "mail:acc_outlook",
+        state: "error",
+        count: 0,
+        hasMore: false,
+      }),
+    ]);
+    expect(messagesGet).not.toHaveBeenCalled();
+  });
+
+  it("keeps getFolderIds result and non-search callers unchanged while notifying onFolderError", async () => {
+    const rateLimitError = Object.assign(new Error("TooManyRequests"), {
+      statusCode: 429,
+      code: "TooManyRequests",
+    });
+    const onFolderError = vi.fn();
+    const clientForDirect = createUncachedOutlookClient({
+      folderErrors: { junkemail: rateLimitError },
+    });
+
+    const folderIds = await getFolderIds(clientForDirect, logger, {
+      retryRateLimits: false,
+      onFolderError,
+    });
+
+    expect(folderIds.junkemail).toBeUndefined();
+    expect(folderIds.inbox).toBe("inbox-id");
+    expect(onFolderError).toHaveBeenCalledWith("junkemail", rateLimitError);
+
+    // Other callers that omit onFolderError keep the previous behaviour.
+    const clientForOtherCaller = createUncachedOutlookClient({
+      folderErrors: { junkemail: rateLimitError },
+      messagesGet: vi.fn().mockResolvedValue({
+        value: [{ id: "m1", subject: "Harbor", parentFolderId: "inbox-id" }],
+      }),
+    });
+    const otherResult = await queryBatchMessages(
+      clientForOtherCaller,
+      { searchQuery: "harbor", retryRateLimits: false },
+      logger,
+    );
+    expect(otherResult.messages.map((m) => m.id)).toEqual(["m1"]);
+  });
 });
+
+function createUncachedOutlookClient({
+  folderErrors = {},
+  messagesGet = vi.fn().mockResolvedValue({ value: [] }),
+}: {
+  folderErrors?: Record<string, Error>;
+  messagesGet?: ReturnType<typeof createMockGraphRequest>["get"];
+}): OutlookClient {
+  let folderCache: Record<string, string> | undefined;
+  const api = vi.fn((path: string) => {
+    const folderMatch = path.match(/^\/me\/mailFolders\/([^/]+)$/);
+    if (folderMatch) {
+      const folderName = folderMatch[1]!;
+      const req = {
+        select: vi.fn(),
+        options: vi.fn(),
+        get: vi.fn(async () => {
+          if (folderErrors[folderName]) throw folderErrors[folderName];
+          return { id: `${folderName}-id` };
+        }),
+      };
+      req.select.mockReturnValue(req);
+      req.options.mockReturnValue(req);
+      return req;
+    }
+    const req = createMockGraphRequest();
+    req.get = messagesGet;
+    return req;
+  });
+
+  return {
+    getClient: () => ({ api }),
+    getFolderIdCache: () => folderCache,
+    setFolderIdCache: (ids: Record<string, string>) => {
+      folderCache = ids;
+    },
+    getCategoryMapCache: () => new Map(),
+    setCategoryMapCache: vi.fn(),
+    getAccessToken: () => "test-token",
+  } as unknown as OutlookClient;
+}
 
 function createMockGraphRequest() {
   const request = {

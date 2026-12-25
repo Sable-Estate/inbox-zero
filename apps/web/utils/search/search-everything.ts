@@ -399,14 +399,27 @@ async function searchMailbox({
           logger,
         });
         signal.throwIfAborted();
+        const excludedFolderErrors: unknown[] = [];
         const searchResult = await emailProvider.searchMessages({
           query: "",
           mailboxSearch,
           maxResults: limit,
           retryRateLimits: false,
           signal,
+          onFolderError: (folder, error) => {
+            if (folder === "junkemail" || folder === "deleteditems") {
+              excludedFolderErrors.push(error);
+            }
+          },
         });
         signal.throwIfAborted();
+        if (excludedFolderErrors.length > 0) {
+          const rateLimitProvider = toRateLimitProvider(account.provider);
+          const rateLimitError = excludedFolderErrors.find((error) =>
+            isRateLimitError(error, rateLimitProvider),
+          );
+          throw rateLimitError ?? excludedFolderErrors[0];
+        }
 
         const visibleMessages = searchResult.messages.filter(
           (message) => !isExcludedMailMessage(message),

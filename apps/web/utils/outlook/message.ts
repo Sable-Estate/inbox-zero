@@ -20,7 +20,11 @@ import {
   encodeODataFilter,
   escapeODataString,
 } from "@/utils/outlook/odata-escape";
-import { withMicrosoftGraphRetry } from "@/utils/outlook/retry";
+import {
+  extractErrorInfo as extractOutlookErrorInfo,
+  isRetryableError as isOutlookRetryableError,
+  withMicrosoftGraphRetry,
+} from "@/utils/outlook/retry";
 import { isNotFoundError } from "@/utils/outlook/errors";
 import { formatEmailWithName } from "@/utils/email";
 import type { Logger } from "@/utils/logger";
@@ -65,6 +69,7 @@ export async function getFolderIds(
     includeDrafts?: boolean;
     signal?: AbortSignal;
     retryRateLimits?: boolean;
+    onFolderError?: (folder: string, error: unknown) => void;
   } = {},
 ) {
   options.signal?.throwIfAborted();
@@ -135,6 +140,7 @@ export async function getFolderIds(
         ).catch((error) => {
           options.signal?.throwIfAborted();
           logWellKnownFolderFetchError(logger, folderName, error);
+          options.onFolderError?.(folderName, error);
           return { id: null };
         });
 
@@ -596,6 +602,7 @@ export async function queryBatchMessages(
     mailboxSearch?: ProviderMailboxSearch;
     retryRateLimits?: boolean;
     signal?: AbortSignal;
+    onFolderError?: (folder: string, error: unknown) => void;
   },
   logger: Logger,
 ) {
@@ -622,16 +629,32 @@ export async function queryBatchMessages(
     signal: options.signal,
   };
 
+  const folderErrors = new Map<string, unknown>();
   const [folderIds, categoryMap] = await Promise.all([
     getFolderIds(client, logger, {
       includeDrafts:
         Boolean(options.includeDrafts) || folderId?.toLowerCase() === "drafts",
       signal: options.signal,
       retryRateLimits: options.retryRateLimits,
+      ...(options.onFolderError
+        ? {
+            onFolderError: (folder: string, error: unknown) => {
+              folderErrors.set(folder, error);
+              options.onFolderError?.(folder, error);
+            },
+          }
+        : {}),
     }),
     getCategoryMap(client, logger, options.signal, retryOptions),
   ]);
   options.signal?.throwIfAborted();
+  if (options.onFolderError) {
+    assertExcludedFoldersResolved(
+      folderIds,
+      folderErrors,
+      options.mailboxSearch?.excludedRoles,
+    );
+  }
   const parseMessages = (messages: Message[]) =>
     convertMessages(messages, folderIds, categoryMap, options.includeDrafts);
   // Messages carry the folder's opaque id, so a well-known name like "inbox" must be resolved before comparing.
@@ -1663,6 +1686,36 @@ async function getContinuationPage(
     url.searchParams.set("$skip", String(skip + top));
     return { value: messages, "@odata.nextLink": url.toString() };
   }
+}
+
+function assertExcludedFoldersResolved(
+  folderIds: Record<string, string>,
+  folderErrors: Map<string, unknown>,
+  excludedRoles?: ProviderMailboxSearch["excludedRoles"],
+) {
+  const requiredFolders: string[] = [];
+  if (excludedRoles?.includes("spam")) {
+    requiredFolders.push(WELL_KNOWN_FOLDERS.junkemail);
+  }
+  if (excludedRoles?.includes("trash")) {
+    requiredFolders.push(WELL_KNOWN_FOLDERS.deleteditems);
+  }
+  const missingFolders = requiredFolders.filter((folder) => !folderIds[folder]);
+  if (missingFolders.length === 0) return;
+
+  const missingErrors = missingFolders
+    .map((folder) => folderErrors.get(folder))
+    .filter((error) => error !== undefined);
+  const rateLimitError = missingErrors.find(
+    (error) =>
+      isOutlookThrottlingError(error) ||
+      isOutlookRetryableError(extractOutlookErrorInfo(error)).isRateLimit,
+  );
+  if (rateLimitError !== undefined) throw rateLimitError;
+  if (missingErrors.length > 0) throw missingErrors[0];
+  throw new Error(
+    `Could not resolve excluded Outlook folders: ${missingFolders.join(", ")}`,
+  );
 }
 
 function nextMessagePage(

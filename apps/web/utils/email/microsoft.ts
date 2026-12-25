@@ -1493,6 +1493,7 @@ export class OutlookProvider implements EmailProvider {
     folder?: "spam" | "trash";
     retryRateLimits?: boolean;
     signal?: AbortSignal;
+    onFolderError?: (folder: string, error: unknown) => void;
   }): Promise<{ messages: ParsedMessage[]; nextPageToken?: string }> {
     options.signal?.throwIfAborted();
     const categoryName = await resolveOutlookCategoryName({
@@ -1541,6 +1542,9 @@ export class OutlookProvider implements EmailProvider {
           options.mailboxSearch !== undefined || !!options.folderId,
         retryRateLimits: options.retryRateLimits,
         ...(options.signal ? { signal: options.signal } : {}),
+        ...(options.onFolderError
+          ? { onFolderError: options.onFolderError }
+          : {}),
       },
       this.logger,
     );
