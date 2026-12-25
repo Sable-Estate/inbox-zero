@@ -1,7 +1,17 @@
 import { mailHealthLogger } from "@/utils/email/mail-health";
 import { createHash } from "node:crypto";
 import { EmailSendOperationStatus } from "@/generated/prisma/enums";
-import { discardDraftReplacedBySend } from "@/utils/email/compose-draft";
+import {
+  assertConfirmedAttachments,
+  discardComposeDraft,
+  discardDraftReplacedBySend,
+} from "@/utils/email/compose-draft";
+import { copyDraftToMailbox, DraftCopyError } from "@/utils/email/move-draft";
+import {
+  createSendFromProvider,
+  getSendFromMailbox,
+  signInAgainMessage,
+} from "@/utils/email/send-from-mailbox";
 import { classifyEmailAccountProviderIssue } from "@/utils/email/provider-health";
 import { isEmailProviderRateLimitError } from "@/utils/email/is-provider-rate-limit-error";
 import type { EmailProvider } from "@/utils/email/types";
@@ -63,13 +73,12 @@ export async function executeDurableEmailSend({
   logger = logger.with({ mutationId: input.mutationId });
   if (existing.status === EmailSendOperationStatus.SENT) {
     // A repeated dispatch retries cleanup an earlier one could not finish.
-    if (input.email.replacesDraftOfSession)
-      await removeReplacedDraft({
-        emailAccountId,
-        sessionId: input.email.replacesDraftOfSession,
-        getEmailProvider,
-        logger,
-      });
+    await removeReplacedDrafts({
+      emailAccountId,
+      email: input.email,
+      getEmailProvider,
+      logger,
+    });
     return { status: "already_applied" as const, result: existing.result };
   }
   if (existing.status === EmailSendOperationStatus.UNCERTAIN) {
@@ -91,14 +100,69 @@ export async function executeDurableEmailSend({
       : { status: "retry" as const };
   }
 
-  let stage: "provider_setup" | "send" | "persist_result" = "provider_setup";
+  let stage: "provider_setup" | "copy" | "send" | "persist_result" =
+    "provider_setup";
+  // Which mailbox the letter leaves from, so errors are read for that one.
+  let senderProvider = provider;
+  let signInAddress: string | null = null;
+  let copy: { id: string; provider: EmailProvider } | null = null;
   try {
-    const emailProvider = await getEmailProvider();
+    const homeProvider = await getEmailProvider();
+    let emailProvider = homeProvider;
+    let email = input.email;
+    let sendThreadId: string | null = input.threadId;
+    let trackingAccountId = emailAccountId;
+    const sendFrom = input.email.sendFrom;
+    if (sendFrom) {
+      const mailbox = await getSendFromMailbox({
+        homeEmailAccountId: emailAccountId,
+        sendFromEmailAccountId: sendFrom.emailAccountId,
+      });
+      signInAddress = mailbox.address;
+      senderProvider = mailbox.provider;
+      trackingAccountId = mailbox.emailAccountId;
+      emailProvider = await createSendFromProvider({ mailbox, logger });
+      email = toSendFromLetter(input.email);
+      // The home thread and message ids mean nothing in the other mailbox.
+      sendThreadId = null;
+      if (input.email.providerDraftId) {
+        stage = "copy";
+        if (input.email.confirmedAttachments)
+          await assertConfirmedAttachments({
+            draftId: input.email.providerDraftId,
+            provider: homeProvider,
+            confirmed: input.email.confirmedAttachments,
+          }).catch((error) => {
+            throw new DraftCopyError("source", error);
+          });
+        const copyId = await copyDraftToMailbox({
+          source: homeProvider,
+          target: emailProvider,
+          draftId: input.email.providerDraftId,
+          content: {
+            to: input.email.to,
+            cc: input.email.cc,
+            bcc: input.email.bcc,
+            from: input.email.from,
+            subject: input.email.subject,
+            messageHtml: input.email.messageHtml,
+            replyHeaders: sendFrom.headerMessageId
+              ? {
+                  headerMessageId: sendFrom.headerMessageId,
+                  references: sendFrom.references,
+                }
+              : undefined,
+          },
+        });
+        copy = { id: copyId, provider: emailProvider };
+        email = { ...email, providerDraftId: copyId };
+      }
+    }
     stage = "send";
     const result = await sendHtmlEmailWithOpenTracking({
-      emailAccountId,
-      threadId: input.threadId,
-      email: input.email,
+      emailAccountId: trackingAccountId,
+      threadId: sendThreadId,
+      email,
       emailProvider,
       logger,
     });
@@ -107,20 +171,30 @@ export async function executeDurableEmailSend({
       where: { id: existing.id },
       data: { result, status: EmailSendOperationStatus.SENT },
     });
-    if (input.email.replacesDraftOfSession)
-      await removeReplacedDraft({
-        emailAccountId,
-        sessionId: input.email.replacesDraftOfSession,
-        getEmailProvider: async () => emailProvider,
-        logger,
-      });
+    await removeReplacedDrafts({
+      emailAccountId,
+      email: input.email,
+      getEmailProvider: async () => homeProvider,
+      logger,
+    });
     return { status: "applied" as const, result };
-  } catch (error) {
+  } catch (rawError) {
+    const copyFailure =
+      rawError instanceof DraftCopyError ? rawError : undefined;
+    const error = copyFailure?.cause ?? rawError;
     logger.error("Email send operation failed", { error, stage });
+    // A copy that was made but not sent is removed, so the next try starts clean.
+    const removeCopy = async () => {
+      if (copy) await copy.provider.deleteDraft(copy.id).catch(() => false);
+    };
+    const chosenMailboxFailed =
+      signInAddress !== null && copyFailure?.side !== "source";
+    const failedProvider = chosenMailboxFailed ? senderProvider : provider;
     if (
       stage !== "persist_result" &&
-      isEmailProviderRateLimitError({ error, provider })
+      isEmailProviderRateLimitError({ error, provider: failedProvider })
     ) {
+      await removeCopy();
       await prisma.emailSendOperation.deleteMany({
         where: { id: existing.id },
       });
@@ -130,13 +204,33 @@ export async function executeDurableEmailSend({
       stage !== "persist_result" &&
       classifyEmailAccountProviderIssue({
         error,
-        provider: provider as "google" | "microsoft",
+        provider: failedProvider as "google" | "microsoft",
       })
     ) {
+      await removeCopy();
       await prisma.emailSendOperation.deleteMany({
         where: { id: existing.id },
       });
+      // The chosen mailbox's sign-in must not block the home mailbox.
+      if (chosenMailboxFailed && signInAddress)
+        return {
+          status: "rejected" as const,
+          error: signInAgainMessage(signInAddress),
+        };
       return { status: "blocked_auth" as const };
+    }
+    if (stage === "copy") {
+      await removeCopy();
+      await prisma.emailSendOperation.deleteMany({
+        where: { id: existing.id },
+      });
+      return {
+        status: "rejected" as const,
+        error:
+          error instanceof SafeError
+            ? (error.safeMessage ?? error.message)
+            : "Could not prepare the letter in the other mailbox. Nothing was sent.",
+      };
     }
     // Providers throw SafeError for checks that run before anything is sent,
     // so the outcome is known and the operation can be retried later.
@@ -144,6 +238,7 @@ export async function executeDurableEmailSend({
       stage === "provider_setup" ||
       (stage === "send" && error instanceof SafeError)
     ) {
+      await removeCopy();
       await prisma.emailSendOperation.deleteMany({
         where: { id: existing.id },
       });
@@ -205,24 +300,48 @@ async function createEmailSendOperation({
   }
 }
 
-// The email is out; a leftover draft must not turn that into a failure.
-async function removeReplacedDraft({
+// The letter that goes to the other mailbox: no home ids, no home draft, and
+// only the headers its conversation is threaded on.
+function toSendFromLetter(email: DurableEmailSendBody["email"]) {
+  const { sendFrom, replyToEmail, ...letter } = email;
+  return {
+    ...letter,
+    providerDraftId: undefined,
+    confirmedAttachments: undefined,
+    replacesDraftOfSession: undefined,
+    replyToEmail: sendFrom?.headerMessageId
+      ? {
+          headerMessageId: sendFrom.headerMessageId,
+          references: sendFrom.references,
+        }
+      : undefined,
+  };
+}
+
+// The email is out; a leftover draft must not turn that into a failure. The
+// draft is always the home mailbox's, also when the letter left from another.
+async function removeReplacedDrafts({
   emailAccountId,
-  sessionId,
+  email,
   getEmailProvider,
   logger,
 }: {
   emailAccountId: string;
-  sessionId: string;
+  email: DurableEmailSendBody["email"];
   getEmailProvider: () => Promise<EmailProvider>;
   logger: Logger;
 }) {
   try {
-    await discardDraftReplacedBySend({
-      emailAccountId,
-      sessionId,
-      provider: await getEmailProvider(),
-    });
+    const provider = await getEmailProvider();
+    if (email.replacesDraftOfSession)
+      await discardDraftReplacedBySend({
+        emailAccountId,
+        sessionId: email.replacesDraftOfSession,
+        provider,
+      });
+    // A send through the draft consumes it; a copy-and-send does not.
+    if (email.sendFrom && email.providerDraftId)
+      await discardComposeDraft({ draftId: email.providerDraftId, provider });
   } catch (error) {
     logger.warn("Could not remove the draft a send replaced", { error });
   }

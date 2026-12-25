@@ -887,7 +887,12 @@ async function executeSend(
   return mapSendOutcome(
     operation.key.operationId,
     outcome,
-    await observeSentMessage(provider, accountId, sentMessageIdFrom(outcome)),
+    // A letter sent from another mailbox is in that mailbox, not this one.
+    await observeSentMessage(
+      provider,
+      accountId,
+      operation.intent.sendFrom ? null : sentMessageIdFrom(outcome),
+    ),
   );
 }
 
@@ -962,13 +967,20 @@ async function holdEngineSend(
   if (!input.success) {
     return { status: "rejected", code: "invalid", targets: [] };
   }
-  const row = await holdEmailForUndo({
-    emailAccountId: accountId,
-    input: input.data,
-    sendAt: new Date(intent.sendAtMs),
-    logger,
-  });
-  return { status: "held", row };
+  try {
+    const row = await holdEmailForUndo({
+      emailAccountId: accountId,
+      input: input.data,
+      sendAt: new Date(intent.sendAtMs),
+      logger,
+    });
+    return { status: "held", row };
+  } catch (error) {
+    // The other mailbox is not the person's, or needs signing in again.
+    if (error instanceof SafeError && intent.sendFrom)
+      return { status: "rejected", code: error.message, targets: [] };
+    throw error;
+  }
 }
 
 async function heldSendResult(
@@ -1041,7 +1053,9 @@ async function inspectSendOperation(
       ...(await observeSentMessage(
         provider,
         accountId,
-        sentMessageIdFromResult(found.result),
+        operation.intent.kind === "send" && operation.intent.sendFrom
+          ? null
+          : sentMessageIdFromResult(found.result),
       )),
       targets: [],
     };
@@ -1098,6 +1112,7 @@ function sendRequest(intent: SendIntent) {
       : [intent.frozenDraftId],
     email: {
       ...(intent.from ? { from: intent.from } : {}),
+      ...(intent.sendFrom ? { sendFrom: intent.sendFrom } : {}),
       to: intent.to.join(", "),
       cc: intent.cc.join(", ") || undefined,
       bcc: intent.bcc.join(", ") || undefined,

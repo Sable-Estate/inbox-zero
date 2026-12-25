@@ -6,6 +6,7 @@ import { env } from "@/env";
 import { toAbsoluteUrl } from "@/utils/branding";
 import { secureCompareBuffers } from "@/utils/crypto-compare";
 import { isDuplicateError } from "@/utils/prisma-helpers";
+import { SafeError } from "@/utils/error";
 import type { Logger } from "@/utils/logger";
 import type { EmailProvider } from "@/utils/email/types";
 import type { SendEmailBody } from "@/utils/types/mail";
@@ -161,6 +162,10 @@ export async function sendHtmlEmailWithOpenTracking({
   emailProvider: EmailProvider;
   logger: Logger;
 }) {
+  if (email.sendFrom)
+    throw new SafeError(
+      "Sending from another mailbox needs a durable send. Nothing was sent.",
+    );
   const prepared = await withSentMessageOpenTracking({
     emailAccountId,
     threadId: threadId ?? email.replyToEmail?.threadId,

@@ -10,6 +10,7 @@ import { SafeError } from "@/utils/error";
 import { scheduleEmailBody } from "@/utils/actions/scheduled-email.validation";
 import { executeDurableEmailSend } from "@/utils/email/durable-email-send";
 import { createEmailProvider } from "@/utils/email/provider";
+import { getSendFromMailbox } from "@/utils/email/send-from-mailbox";
 import type { EmailProvider } from "@/utils/email/types";
 import type { Logger } from "@/utils/logger";
 import { isSameEmailAddress } from "@/utils/email";
@@ -33,6 +34,7 @@ export async function scheduleEmail(
     assertReusableRequest(existing, payloadHash);
     return existing;
   }
+  await assertSendFromAllowed(emailAccountId, input.email);
   const sendAt = input.sendAt ? new Date(input.sendAt) : now;
   const remindAt = input.remindAt ? new Date(input.remindAt) : null;
   if (input.sendAt && sendAt <= now)
@@ -97,6 +99,7 @@ export async function holdEmailForUndo({
       assertReusableRequest(existing, hashPayload(input));
     return existing;
   }
+  await assertSendFromAllowed(emailAccountId, input.email);
   let row: ScheduledEmail;
   try {
     row = await prisma.scheduledEmail.create({
@@ -364,7 +367,10 @@ export async function processScheduledEmail(
           status: "SENT",
           sentAt: sentOperation.processingStartedAt,
           // The reminder needs the thread the send actually landed in.
-          threadId: row.threadId ?? getSentThreadId(outcome.result),
+          // A letter sent from another mailbox sits in a thread of that one.
+          threadId: input.email.sendFrom
+            ? getSentThreadId(outcome.result)
+            : (row.threadId ?? getSentThreadId(outcome.result)),
           error: null,
           // Nothing lists a sent undo hold, so its body and files can go.
           ...(row.heldForUndo ? { payload: {} } : {}),
@@ -474,12 +480,15 @@ async function processReminder(row: ScheduledEmail, logger: Logger, now: Date) {
       });
       return;
     }
+    // Answers arrive in the mailbox the letter left from.
+    const sendFromId = scheduleEmailBody.safeParse(row.payload).data?.email
+      .sendFrom?.emailAccountId;
     const account = await prisma.emailAccount.findUniqueOrThrow({
-      where: { id: row.emailAccountId },
+      where: { id: sendFromId ?? row.emailAccountId },
       include: { account: true },
     });
     const provider = await createEmailProvider({
-      emailAccountId: row.emailAccountId,
+      emailAccountId: account.id,
       provider: account.account.provider,
       logger,
     });
@@ -539,6 +548,17 @@ function getSentThreadId(result: unknown) {
     if (typeof threadId === "string" && threadId) return threadId;
   }
   return null;
+}
+
+async function assertSendFromAllowed(
+  emailAccountId: string,
+  email: z.infer<typeof scheduleEmailBody>["email"],
+) {
+  if (!email.sendFrom) return;
+  await getSendFromMailbox({
+    homeEmailAccountId: emailAccountId,
+    sendFromEmailAccountId: email.sendFrom.emailAccountId,
+  });
 }
 
 function hashPayload(input: z.infer<typeof scheduleEmailBody>) {

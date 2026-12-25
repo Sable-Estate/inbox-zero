@@ -139,18 +139,30 @@ export async function sendComposeDraft({
   email: SendEmailBody;
 }) {
   ensureEmailSendingEnabled();
-  if (email.confirmedAttachments) {
-    const current = draftAttachmentKeys(
-      (await provider.getDraftAttachments(draftId))?.attachments ?? [],
-    );
-    if (
-      current.join("\n") !==
-      [...new Set(email.confirmedAttachments)].sort().join("\n")
-    )
-      throw new SafeError(ATTACHMENTS_CHANGED_MESSAGE);
-  }
+  if (email.confirmedAttachments)
+    await assertConfirmedAttachments({
+      draftId,
+      provider,
+      confirmed: email.confirmedAttachments,
+    });
   await provider.updateDraft(draftId, composeDraftTextUpdate(email));
   return provider.sendDraft(draftId);
+}
+
+export async function assertConfirmedAttachments({
+  draftId,
+  provider,
+  confirmed,
+}: {
+  draftId: string;
+  provider: EmailProvider;
+  confirmed: string[];
+}) {
+  const current = draftAttachmentKeys(
+    (await provider.getDraftAttachments(draftId))?.attachments ?? [],
+  );
+  if (current.join("\n") !== [...new Set(confirmed)].sort().join("\n"))
+    throw new SafeError(ATTACHMENTS_CHANGED_MESSAGE);
 }
 
 export const ATTACHMENTS_CHANGED_MESSAGE =
