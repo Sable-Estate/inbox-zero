@@ -14,6 +14,7 @@ import type {
 } from "@/generated/prisma/client";
 import { DocumentFilingStatus } from "@/generated/prisma/enums";
 import { aiParseFilingReply } from "@/utils/ai/document-filing/parse-filing-reply";
+import { claimFilingReplyAnswer } from "@/utils/redis/message-processing";
 import { processFilingReply } from "./handle-filing-reply";
 
 vi.mock("@/utils/prisma");
@@ -22,6 +23,9 @@ vi.mock("@/utils/ai/document-filing/parse-filing-reply", () => ({
 }));
 vi.mock("@/utils/ai/content-sanitizer", () => ({
   emailToContentForAI: vi.fn().mockReturnValue("Update the second document"),
+}));
+vi.mock("@/utils/redis/message-processing", () => ({
+  claimFilingReplyAnswer: vi.fn(),
 }));
 vi.mock("@/utils/drive/provider", () => ({
   createDriveProviderWithRefresh: vi.fn(),
@@ -42,6 +46,7 @@ describe("processFilingReply", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.filingFolder.findMany.mockResolvedValue([]);
+    vi.mocked(claimFilingReplyAnswer).mockResolvedValue(true);
     vi.mocked(aiParseFilingReply).mockResolvedValue({
       actions: [],
       reply: "",
@@ -175,6 +180,22 @@ describe("processFilingReply", () => {
       "Done",
       expect.any(Object),
     );
+  });
+
+  it("does not answer the same reply a second time", async () => {
+    const filings = getFilingBatch();
+    prisma.documentFiling.findFirst.mockResolvedValue(filings[0]);
+    prisma.documentFiling.findMany.mockResolvedValue(filings);
+    vi.mocked(aiParseFilingReply).mockResolvedValue({
+      actions: [],
+      reply: "Done",
+    });
+    vi.mocked(claimFilingReplyAnswer).mockResolvedValue(false);
+    const params = getReplyParams();
+
+    await processFilingReply(params);
+
+    expect(params.emailProvider.replyToEmail).not.toHaveBeenCalled();
   });
 
   it("replaces confirmation when a requested move is incomplete", async () => {

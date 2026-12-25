@@ -93,6 +93,9 @@ model User {
   mcpServerEnabled     Boolean  @default(false)
   mcpTokenVersion      Int      @default(0)
   pdsUserId            String?  @unique // Raven Drive user id, stored when first confirmed
+  ravenDriveEnabled    Boolean  @default(true)
+  driveProvisioningAt           DateTime?
+  driveProvisioningAttemptedAt  DateTime?
   driveLinkEndedAt     DateTime? // set when the person leaves; cleared when they are added back
   emailOtpEnabled      Boolean  @default(false)
   emailOtpVersion      Int      @default(0)
@@ -288,6 +291,7 @@ model EmailAccount {
   apiKeys                ApiKey[]
   classificationFeedback ClassificationFeedback[]
   mailSplits             MailSplit[]
+  mailWork               MailWork[]
 
   @@index([userId])
   @@index([lastSummaryEmailAt])
@@ -2283,6 +2287,8 @@ model StorageSyncState {
   lastFullSyncAt DateTime?
   lastSyncAt     DateTime?
   lastError      String?
+  leaseToken     String?
+  leaseExpiresAt DateTime?
 
   driveConnectionId String?
   driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
@@ -3320,4 +3326,99 @@ model SharedPersonLink {
   linkedAt      DateTime @default(now())
   matchedBy     String
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Raven Elite's own identities in the engine link. Deliberately no relations:
+// these rows outlive the user, mailbox or link they describe until the engine
+// has confirmed the removal. A partial unique index allows one
+// active (retiredAt IS NULL) row per user, and per (source, sourceRowId).
+model EnginePerson {
+  id           String    @id // random engine person id
+  userId       String
+  orgId        String // member organization id, or "private-<random>" for a person alone
+  retiredAt    DateTime?
+  leaseUntil   DateTime?
+  nextHealthAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([userId], map: "EnginePerson_active_userId_key", where: raw("\"retiredAt\" IS NULL"))
+  @@index([userId])
+}
+
+model EngineConnection {
+  id             String    @id // random engine connection id
+  personId       String
+  source         String // engine source kind, e.g. "gmail"
+  sourceRowId    String // id of our own row (mailbox, drive link, ...)
+  accountHash    String // sha256 of the provider account id
+  epoch          String
+  signedOut      Boolean   @default(false)
+  retiredAt      DateTime?
+  leaseUntil     DateTime?
+  nextFullListAt DateTime
+  lastFullListAt DateTime?
+  // A daily list paused between runs: where to go on.
+  listId         String? // reconcile id
+  listPage       Int       @default(0)
+  listCursor     String? // the feed's own page marker
+  listReading    Boolean   @default(false) // the engine has the last page; the wanted items are being read
+  listStartedAt  DateTime?
+  listFailed     Int       @default(0) // lists that could not end
+  holdUntil      DateTime? // regular batches wait until then
+  createdAt      DateTime  @default(now())
+
+  listItems EngineListItem[]
+
+  @@unique([source, sourceRowId], map: "EngineConnection_active_source_row_key", where: raw("\"retiredAt\" IS NULL"))
+  @@index([personId])
+  @@index([source, sourceRowId])
+}
+
+// What the engine answered missing or stale in a full list, until it is queued.
+model EngineListItem {
+  connectionId String
+  listId       String
+  itemId       String
+  version      BigInt // the version it was listed with
+
+  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, listId, itemId])
+}
+
+model EngineOutbox {
+  seq          Int       @id @default(autoincrement())
+  personId     String
+  connectionId String? // null for a person removal
+  kind         String // "batch" | "remove_connection" | "remove_person"
+  body         Json? // {items}; deleted with the row once sent
+  batchId      String? // of the part that is sent next
+  partSize     Int? // set after a refusal: only the first items of the body are sent
+  tries        Int       @default(0)
+  nextTryAt    DateTime  @default(now())
+  parkedCode   String?
+  parkedItems  Json? // [item id, version] of a parked batch; its body is gone
+  createdAt    DateTime  @default(now())
+
+  @@index([connectionId, seq])
+  @@index([personId])
+}
+
+// New mail that still has to go through rules, filing and alerts. Holds ids
+// only, never a subject, an address or a text. The row goes once the message
+// is done; see utils/mail-work/.
+model MailWork {
+  emailAccountId String
+  emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  messageId      String // provider message id
+  threadId       String?
+  tries          Int          @default(0)
+  nextTryAt      DateTime
+  leaseUntil     DateTime? // a run holds the mailbox; set on all its open rows
+  givenUpAt      DateTime?
+  lastErrorName  String?
+  createdAt      DateTime     @default(now())
+
+  @@id([emailAccountId, messageId])
+  @@index([givenUpAt, nextTryAt])
 }

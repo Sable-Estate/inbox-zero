@@ -1821,7 +1821,7 @@ async function saveRuleWithConfirmation({
     // Saving a rule is not sending a mail, and it counts only while the rule
     // is still there.
     earlier: {
-      stands: async () => Boolean(await findSaved()),
+      standing: async () => ((await findSaved()) ? "saved" : null),
       says: (at) => ({
         alreadySavedAt: at,
         message: `This rule was already saved at ${at}. Tell the user, and save it again only if they ask for that.`,

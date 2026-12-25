@@ -251,13 +251,12 @@ describe("leaving an organization and drive access", () => {
     } as any);
   });
 
-  function asAdmin(membershipsLeft: number) {
+  function asAdmin() {
     prisma.member.findFirst.mockResolvedValueOnce({
       role: "owner",
       emailAccountId: "email-account-1",
       emailAccount: { user: { premium: null } },
     } as any);
-    prisma.member.count.mockResolvedValue(membershipsLeft);
   }
 
   function expectRevoked() {
@@ -273,8 +272,8 @@ describe("leaving an organization and drive access", () => {
       });
   }
 
-  it("removed from the last organisation: signs out, revokes grants and keys, and ends the drive", async () => {
-    asAdmin(0);
+  it("removed: signs out, revokes grants and keys, and writes the drive mark in the removal's own transaction", async () => {
+    asAdmin();
     const result = await removeMemberAction({ memberId: "member-2" });
 
     expect(result?.serverError).toBeUndefined();
@@ -282,25 +281,24 @@ describe("leaving an organization and drive access", () => {
       where: { id: "member-2" },
     });
     expectRevoked();
-    expect(prisma.member.count).toHaveBeenCalledWith({
-      where: { emailAccount: { userId: "person-2" } },
-    });
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "person-2" },
-      data: { driveLinkEndedAt: expect.any(Date) },
-    });
-  });
-
-  it("removed from one of two organisations: revokes the same rows but keeps the drive", async () => {
-    asAdmin(1);
-    const result = await removeMemberAction({ memberId: "member-2" });
-
-    expect(result?.serverError).toBeUndefined();
-    expectRevoked();
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "person-2" },
-      data: { driveLinkEndedAt: null },
-    });
+    // The action does not count memberships and write the mark itself any more:
+    // the removal goes first and the statement that reads the memberships
+    // follows it, in one transaction. What that statement writes under a real
+    // race is proved in __tests__/db/drive-link-membership-race.test.ts.
+    expect(prisma.member.count).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw.mock.calls[0]![1]).toBe("person-2");
+    expect(prisma.$executeRaw.mock.calls[0]![1]).toBe("person-2");
+    expect(transactionOperations(0)).toEqual([
+      prisma.member.delete.mock.results[0]!.value,
+      prisma.$queryRaw.mock.results[0]!.value,
+      prisma.$executeRaw.mock.results[0]!.value,
+      prisma.session.deleteMany.mock.results[0]!.value,
+      prisma.oauthConsent.deleteMany.mock.results[0]!.value,
+      prisma.oauthRefreshToken.deleteMany.mock.results[0]!.value,
+      prisma.oauthAccessToken.deleteMany.mock.results[0]!.value,
+      prisma.apiKey.deleteMany.mock.results[0]!.value,
+    ]);
   });
 
   it("invited again and accepting gives the drive back", async () => {
@@ -317,28 +315,31 @@ describe("leaving an organization and drive access", () => {
       id: "email-account-2",
     } as any);
     prisma.member.findUnique.mockResolvedValue(null);
-    prisma.member.count.mockResolvedValue(1);
 
     const result = await handleInvitationAction({ invitationId: "inv-1" });
 
     expect(result?.serverError).toBeUndefined();
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "user-1" },
-      data: { driveLinkEndedAt: null },
-    });
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    // The drive mark is written by the statement that saves the membership
+    // (proved in __tests__/db/organization-invitation.test.ts), so the action
+    // opens no second transaction for it.
+    expect(acceptOrganizationInvitation).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 });
 
 describe("two organisation changes at the same moment", () => {
-  // The drive mark is worked out from the saved memberships, so the fake applies
-  // each write when its transaction runs, not when the operation is built.
+  // Nothing counts memberships in an action any more: each change carries the
+  // statement that reads them, inside the transaction that saves it. What that
+  // statement writes when two changes really run at the same moment is proved
+  // against a database in __tests__/db/drive-link-membership-race.test.ts.
   let memberships: string[];
-  let driveLinkEndedAt: Date | null;
 
   beforeEach(() => {
     vi.clearAllMocks();
     memberships = ["member-2", "member-3"];
-    driveLinkEndedAt = null;
     prisma.conversation.findMany.mockResolvedValue([]);
     prisma.emailAccount.findUnique.mockResolvedValue({
       email: "b@example.com",
@@ -365,13 +366,6 @@ describe("two organisation changes at the same moment", () => {
         resolve({ id: args.where.id });
       },
     })) as never);
-    prisma.member.count.mockImplementation(
-      async () => memberships.length as never,
-    );
-    prisma.user.update.mockImplementation((async ({ data }: any) => {
-      if ("driveLinkEndedAt" in data) driveLinkEndedAt = data.driveLinkEndedAt;
-      return { id: "person-2" };
-    }) as never);
     prisma.$transaction.mockImplementation((async (operations: unknown[]) => {
       const results = [];
       for (const operation of operations) results.push(await operation);
@@ -379,7 +373,7 @@ describe("two organisation changes at the same moment", () => {
     }) as never);
   });
 
-  it("two removals at the same moment leave the drive closed", async () => {
+  it("two removals at the same moment each write the mark in the transaction that removes", async () => {
     const results = await Promise.all([
       removeMemberAction({ memberId: "member-2" }),
       removeMemberAction({ memberId: "member-3" }),
@@ -390,10 +384,29 @@ describe("two organisation changes at the same moment", () => {
       undefined,
     ]);
     expect(memberships).toEqual([]);
-    expect(driveLinkEndedAt).toBeInstanceOf(Date);
+    expect(prisma.member.count).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    const removed = prisma.member.delete.mock.results.map(
+      (result) => result.value,
+    );
+    const written = prisma.$executeRaw.mock.results.map(
+      (result) => result.value,
+    );
+    expect(written).toHaveLength(2);
+    for (const index of [0, 1]) {
+      const operations = transactionOperations(index);
+      const removeAt = operations.findIndex((operation) =>
+        removed.includes(operation),
+      );
+      const writeAt = operations.findIndex((operation) =>
+        written.includes(operation),
+      );
+      expect(removeAt).toBeGreaterThanOrEqual(0);
+      expect(writeAt).toBeGreaterThan(removeAt);
+    }
   });
 
-  it("a removal and a re-add at the same moment end with the drive open", async () => {
+  it("a removal and an accepted invitation at the same moment each write the mark with the membership change", async () => {
     memberships = ["member-2"];
     prisma.invitation.findUnique.mockResolvedValue({
       id: "inv-1",
@@ -422,7 +435,9 @@ describe("two organisation changes at the same moment", () => {
       undefined,
     ]);
     expect(memberships).toEqual(["member-9"]);
-    expect(driveLinkEndedAt).toBeNull();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -509,3 +524,9 @@ describe("transferOwnershipAction", () => {
     expect(prisma.member.update).not.toHaveBeenCalled();
   });
 });
+
+/** The operations of one transaction an action ran, in the order they run. */
+function transactionOperations(index: number) {
+  const calls = prisma.$transaction.mock.calls as unknown as [unknown[][]][];
+  return calls[index]![0];
+}

@@ -69,6 +69,93 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage ledger", () => {
       return { cursor: "C1", full: opts.full };
     };
 
+  it.each([
+    "replaced",
+    "expired",
+  ])("stores nothing when the lease is %s before a page write", async (leaseLoss) => {
+    const run: RunSource = async (_cursor, onPage) => {
+      const state = await prisma.storageSyncState.findUniqueOrThrow({
+        where: { connectionKey: `${userA}-conn` },
+      });
+      await prisma.storageSyncState.update({
+        where: { connectionKey: `${userA}-conn` },
+        data:
+          leaseLoss === "replaced"
+            ? { leaseToken: "replacement" }
+            : { leaseExpiresAt: new Date(Date.now() - 1000) },
+      });
+      expect(state.leaseToken).not.toBe("replacement");
+      await onPage({ upserts: [entry("lost")], deletedIds: [] });
+      return { cursor: "C", full: false };
+    };
+
+    const outcome = await syncStorageConnection({
+      target: target(userA),
+      run,
+      logger,
+    });
+
+    expect(outcome.status).toBe("skipped");
+    expect(await prisma.storageFile.count()).toBe(0);
+  });
+
+  it("makes a second claim wait for a running write", async () => {
+    await syncStorageConnection({
+      target: target(userA),
+      run: runWith([entry("shared")], { full: false }),
+      logger,
+    });
+    const fileLock = prisma.$transaction([
+      prisma.$executeRaw`
+        UPDATE "StorageFile" SET "name" = "name"
+        WHERE "connectionKey" = ${`${userA}-conn`} AND "fileId" = 'shared'
+      `,
+      prisma.$executeRaw`DO $$ BEGIN PERFORM pg_sleep(0.75); END $$`,
+    ]);
+    const first = syncStorageConnection({
+      target: target(userA),
+      run: runWith([entry("shared", { name: "first.pdf" })], { full: false }),
+      logger,
+    });
+    await expect
+      .poll(async () => {
+        const locks = await prisma.$queryRaw<{ count: number }[]>`
+          SELECT COUNT(*)::int AS count FROM pg_locks
+          WHERE relation = '"StorageSyncState"'::regclass
+            AND mode = 'RowExclusiveLock' AND granted
+        `;
+        return locks[0].count;
+      })
+      .toBeGreaterThan(0);
+    const state = await prisma.storageSyncState.findUniqueOrThrow({
+      where: { connectionKey: `${userA}-conn` },
+    });
+    let secondSettled = false;
+    const secondClaim = prisma.storageSyncState
+      .updateMany({
+        where: {
+          connectionKey: `${userA}-conn`,
+          leaseToken: state.leaseToken ?? undefined,
+        },
+        data: { leaseExpiresAt: new Date(Date.now() + 60_000) },
+      })
+      .then((result) => {
+        secondSettled = true;
+        return result;
+      });
+
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(secondSettled).toBe(false);
+    await fileLock;
+    await expect(first).resolves.toEqual({ status: "synced", files: 1 });
+    await expect(secondClaim).resolves.toEqual({ count: 1 });
+    expect(
+      await prisma.storageFile.findFirstOrThrow({
+        where: { connectionKey: `${userA}-conn`, fileId: "shared" },
+      }),
+    ).toMatchObject({ name: "first.pdf" });
+  });
+
   it("keeps one row per connection and file id and stores the cursor", async () => {
     await syncStorageConnection({
       target: target(userA),

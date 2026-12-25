@@ -160,6 +160,7 @@ import { getOutlookMailboxSyncPage } from "@/utils/outlook/mailbox-sync";
 import { requireSentMessageId } from "@/utils/email/sent-message-id";
 import { searchContacts } from "@/utils/outlook/contact";
 import { mapWithConcurrency } from "@/utils/async";
+import { redirectToEmailTestSink } from "@/utils/email/test-sink";
 
 const REPLY_SEARCH_MAX_PAGES = 3;
 
@@ -739,7 +740,7 @@ export class OutlookProvider implements EmailProvider {
     return sendDraft({ client: this.client, draftId, logger: this.logger });
   }
 
-  async createDraft(params: {
+  async createDraft(input: {
     to: string;
     cc?: string;
     bcc?: string;
@@ -749,6 +750,7 @@ export class OutlookProvider implements EmailProvider {
     forwardedMessageId?: string;
     quoteSource?: boolean;
   }): Promise<{ id: string }> {
+    const params = redirectToEmailTestSink(input);
     this.logger.info("Creating draft", {
       replyToMessageId: params.replyToMessageId,
       forwardedMessageId: params.forwardedMessageId,
@@ -827,7 +829,7 @@ export class OutlookProvider implements EmailProvider {
 
   async updateDraft(
     draftId: string,
-    params: {
+    input: {
       messageHtml?: string;
       subject?: string;
       to?: string;
@@ -835,6 +837,7 @@ export class OutlookProvider implements EmailProvider {
       bcc?: string;
     },
   ): Promise<void> {
+    const params = redirectToEmailTestSink(input);
     this.logger.info("Updating draft", { draftId });
 
     const draft = await this.getDraftReferenceForMessage(draftId);

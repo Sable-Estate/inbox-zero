@@ -14,10 +14,12 @@ vi.mock("@/utils/mcp/drive-link", () => ({
   checkDriveAccountMatch: vi.fn(async () => ({ ok: true })),
 }));
 
+import prisma from "@/utils/prisma";
 import {
   createDriveFolderForMcp,
   deleteDriveItemForMcp,
   listDriveFilesForMcp,
+  listDriveSpacesForMcp,
   listRecycleBinForMcp,
   moveDriveItemForMcp,
   renameDriveItemForMcp,
@@ -41,8 +43,11 @@ function drive() {
       return json({
         items: [{ user_id: "u9", email: "kristen@gashley.com" }],
       });
-    if (url.endsWith("/v2/drive/list"))
-      return json({ items: [{ drive_id: "mine" }] });
+    if (
+      url.endsWith("/v2/drive/list") ||
+      url.endsWith("/v2/drive/list_my_drives")
+    )
+      return json({ items: [{ drive_id: "mine", owner_type: "user" }] });
     if (url.endsWith("/v2/file/list"))
       return json({
         items: [
@@ -67,6 +72,10 @@ const base = { userId: "u", logger };
 
 describe("own-space drive folders", () => {
   beforeEach(() => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: "u9",
+      ravenDriveEnabled: true,
+    } as never);
     vi.stubEnv("PDS_DOMAIN_ID", "gfm");
     vi.stubEnv("PDS_ACCESS_KEY_ID", "kid");
     vi.stubEnv("PDS_ACCESS_KEY_SECRET", "secret");
@@ -166,12 +175,105 @@ describe("own-space drive folders", () => {
     ).rejects.toThrow("top of your drive");
   });
 
-  it("stops when the person has no drive account", async () => {
+  it("returns an empty setting-up list when the person has no drive account", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
     const fetchFn = vi.fn(async () =>
       json({ items: [] }),
     ) as unknown as typeof fetch;
-    await expect(listDriveFilesForMcp({ ...base, fetchFn })).rejects.toThrow(
-      "No Raven Drive account",
+    await expect(
+      listDriveFilesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({
+      items: [],
+      message: "Raven Drive is being set up. Try again in a minute.",
+    });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe("drive availability", () => {
+  beforeEach(() => {
+    vi.stubEnv("PDS_DOMAIN_ID", "gfm");
+    vi.stubEnv("PDS_ACCESS_KEY_ID", "kid");
+    vi.stubEnv("PDS_ACCESS_KEY_SECRET", "secret");
+    vi.stubEnv("PDS_API_KEY", "");
+    vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "kristen@gashley.com");
+  });
+
+  it("makes no drive calls for any entry when off", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: false,
+    } as never);
+    const { calls, fetchFn } = drive();
+    await expect(
+      listDriveFilesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({
+      items: [],
+      message: "Raven Drive can be added in settings.",
+    });
+    await expect(
+      listRecycleBinForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({
+      items: [],
+      message: "Raven Drive can be added in settings.",
+    });
+    await expect(
+      listDriveSpacesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({
+      spaces: [],
+      message: "Raven Drive can be added in settings.",
+    });
+    const mutations = [
+      createDriveFolderForMcp({ ...base, fetchFn, name: "New" }),
+      renameDriveItemForMcp({ ...base, fetchFn, itemId: "f1", newName: "New" }),
+      moveDriveItemForMcp({ ...base, fetchFn, itemId: "f1", toFolderId: "f2" }),
+      deleteDriveItemForMcp({ ...base, fetchFn, itemId: "f1" }),
+      restoreDriveItemForMcp({ ...base, fetchFn, itemId: "f1" }),
+    ];
+    for (const mutation of mutations)
+      await expect(mutation).rejects.toThrow(
+        "Raven Drive can be added in settings.",
+      );
+    expect(calls).toHaveLength(0);
+  });
+
+  it("lists and reads a team space while the personal space is setting up", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
+    vi.mocked(prisma.orgTeamMember.findMany).mockResolvedValue([
+      { team: { name: "Sales", pdsDriveId: "team1", quotaBytes: BigInt(100) } },
+    ] as never);
+    const { calls, fetchFn } = drive();
+    await expect(
+      listDriveSpacesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({
+      spaces: [{ id: "team1", kind: "team" }],
+    });
+    await listDriveFilesForMcp({ ...base, fetchFn, spaceId: "team1" });
+    expect(
+      calls.find((call) => call.url.endsWith("/v2/file/list"))?.body.drive_id,
+    ).toBe("team1");
+  });
+
+  it("uses the shared key with an empty personal account id", async () => {
+    vi.stubEnv("PDS_API_KEY", "shared");
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
+    vi.mocked(prisma.orgTeamMember.findMany).mockResolvedValue([]);
+    const { calls, fetchFn } = drive();
+    await listDriveSpacesForMcp({ ...base, fetchFn });
+    expect(calls.some((call) => call.url.endsWith("/v2/user/create"))).toBe(
+      false,
+    );
+    expect(calls.some((call) => call.url.endsWith("/v2/file/list"))).toBe(
+      false,
     );
   });
 });
