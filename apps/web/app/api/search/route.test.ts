@@ -266,6 +266,31 @@ describe("GET /api/search", () => {
     });
   });
 
+  it("asks every mailbox for metadata only on the person's own screen", async () => {
+    const workSearch = vi.fn().mockResolvedValue({ messages: [] });
+    const homeSearch = vi.fn().mockResolvedValue({ messages: [] });
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId }) =>
+        ({
+          searchMessages:
+            emailAccountId === workAccount.id ? workSearch : homeSearch,
+        }) as never,
+    );
+
+    const response = await GET(
+      new NextRequest("http://localhost/api/search?text=harbor&sources=mail"),
+      routeContext,
+    );
+    await readNdjson(response);
+
+    expect(workSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ format: "metadata" }),
+    );
+    expect(homeSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ format: "metadata" }),
+    );
+  });
+
   it("returns the exact same items as the search_everything MCP tool", async () => {
     const sharedWork = makeMessage({
       id: "work-copy",

@@ -612,6 +612,7 @@ async function searchMailbox({
           query: "",
           mailboxSearch,
           maxResults: limit,
+          format: "metadata",
           retryRateLimits: false,
           signal,
           onFolderError: (folder, error) => {

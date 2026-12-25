@@ -204,6 +204,7 @@ describe("searchEverything — mail, item shape, and deduplication", () => {
       expect.objectContaining({
         query: "",
         maxResults: 5,
+        format: "metadata",
         mailboxSearch: expect.objectContaining({
           mailbox: "all",
           text: {
@@ -220,6 +221,7 @@ describe("searchEverything — mail, item shape, and deduplication", () => {
       expect.objectContaining({
         query: "",
         maxResults: 5,
+        format: "metadata",
       }),
     );
 

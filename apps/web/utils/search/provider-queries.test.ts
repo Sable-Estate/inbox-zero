@@ -4,8 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestLogger } from "@/__tests__/helpers";
 import { GmailProvider } from "@/utils/email/google";
 import { OutlookProvider } from "@/utils/email/microsoft";
+import * as gmailMessageModule from "@/utils/gmail/message";
 import type { OutlookClient } from "@/utils/outlook/client";
-import { getFolderIds, queryBatchMessages } from "@/utils/outlook/message";
+import {
+  getFolderIds,
+  MESSAGE_LIST_SELECT_FIELDS,
+  queryBatchMessages,
+} from "@/utils/outlook/message";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/email/provider", () => ({
@@ -203,6 +208,86 @@ describe("structured provider queries for searchEverything", () => {
     expect(url.searchParams.get("$search")).toBe(
       JSON.stringify(expectedOutlookExpression),
     );
+  });
+
+  it("asks Gmail's batch and Graph for metadata only while keeping the list query", async () => {
+    gmailList.mockResolvedValue({
+      data: {
+        messages: [
+          { id: "m1", threadId: "t1" },
+          { id: "m2", threadId: "t2" },
+        ],
+      },
+    });
+    const gmailProvider = new GmailProvider(
+      {
+        users: { messages: { list: gmailList } },
+        context: {
+          _options: { auth: { credentials: { access_token: "access-token" } } },
+        },
+      } as unknown as gmail_v1.Gmail,
+      logger,
+      gmailAccount.id,
+    );
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId }) =>
+        emailAccountId === gmailAccount.id
+          ? gmailProvider
+          : new OutlookProvider(createMockOutlookClient(outlookApi), logger),
+    );
+    const parsed = (id: string, threadId: string) => ({
+      id,
+      threadId,
+      snippet: "Harbor lease",
+      historyId: "",
+      inline: [],
+      subject: "Harbor lease",
+      date: "2026-03-10T10:00:00.000Z",
+      internalDate: String(Date.parse("2026-03-10T10:00:00.000Z")),
+      labelIds: ["INBOX"],
+      headers: {
+        from: "Alice <alice@example.com>",
+        to: "work@gmail.example",
+        subject: "Harbor lease",
+        date: "2026-03-10T10:00:00.000Z",
+        "message-id": `<${id}@example.com>`,
+      },
+      textPlain: "",
+      textHtml: "",
+    });
+    const batch = vi
+      .spyOn(gmailMessageModule, "getMessagesBatch")
+      .mockResolvedValue([parsed("m1", "t1"), parsed("m2", "t2")] as never);
+
+    try {
+      const result = await searchEverything({
+        userId: "user_1",
+        text: "harbor lease",
+        sources: ["mail"],
+        logger,
+      });
+
+      expect(gmailList.mock.calls[0]?.[0]).toMatchObject({
+        userId: "me",
+        q: '"harbor" "lease" -in:drafts -in:spam -in:trash',
+      });
+      expect(batch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          messageIds: ["m1", "m2"],
+          format: "metadata",
+        }),
+      );
+      expect(outlookRequest.select).toHaveBeenCalledWith(
+        MESSAGE_LIST_SELECT_FIELDS,
+      );
+      expect(result.sources.map((source) => source.state)).toEqual([
+        "ok",
+        "ok",
+      ]);
+      expect(result.items).toHaveLength(2);
+    } finally {
+      batch.mockRestore();
+    }
   });
 
   it("keeps person as one literal in Gmail while preserving Outlook escaping", async () => {
