@@ -40,8 +40,8 @@ import prisma from "@/utils/prisma";
 import { searchStorageFiles } from "@/utils/storage-ledger/search";
 import type { ParsedMessage } from "@/utils/types";
 
-export const DEFAULT_SEARCH_LIMIT = 10;
-export const SOURCE_TIMEOUT_MS = 8000;
+const DEFAULT_SEARCH_LIMIT = 10;
+const SOURCE_TIMEOUT_MS = 8000;
 const DEFAULT_BUSY_RETRY_SECONDS = 30;
 const MAX_SNIPPET_LENGTH = 200;
 const ALL_SOURCES: readonly SearchSourceKind[] = ["mail", "chats", "files"];
@@ -690,9 +690,7 @@ async function searchFilesSource({
   );
 }
 
-export function buildTextPredicate(
-  rawText?: string,
-): ProviderMailboxSearch["text"] {
+function buildTextPredicate(rawText?: string): ProviderMailboxSearch["text"] {
   const trimmed = rawText?.trim() ?? "";
   if (!trimmed) return;
 
