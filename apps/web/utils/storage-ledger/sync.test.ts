@@ -190,6 +190,7 @@ describe("syncStorageConnection", () => {
       data: {
         leaseToken: expect.any(String),
         leaseExpiresAt: expect.any(Date),
+        lastAttemptAt: expect.any(Date),
       },
     });
   });
@@ -209,6 +210,7 @@ describe("syncStorageConnection", () => {
     expect(prisma.storageFile.updateMany).toHaveBeenCalledWith({
       where: {
         connectionKey: "raven:account-1",
+        spaceId: null,
         deletedAt: null,
         lastSeenAt: { lt: expect.any(Date) },
       },
