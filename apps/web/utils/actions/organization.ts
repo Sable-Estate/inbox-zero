@@ -31,6 +31,7 @@ import {
   endPersonAccess,
   syncDriveLinkToMemberships,
 } from "@/utils/mcp/drive-link";
+import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import { slugify } from "@/utils/string";
 import { posthogCaptureEvent } from "@/utils/posthog";
 import { createScopedLogger } from "@/utils/logger";
@@ -212,6 +213,12 @@ export const handleInvitationAction = actionClientUser
       emailAccountId,
       invitation,
     });
+    after(() =>
+      provisionDriveForUser({
+        userId,
+        logger: createScopedLogger("drive-provisioning"),
+      }).then(() => undefined),
+    );
     if (created) await syncNewMember(emailAccountId, invitation.organizationId);
 
     after(() =>
