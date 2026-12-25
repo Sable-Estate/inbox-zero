@@ -979,6 +979,7 @@ describe("runRules outbound guardrails", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           status: ExecutedRuleStatus.SKIPPED,
+          fromOrganizationRule: true,
           reason: expect.stringContaining("Team rules sort and draft"),
         }),
       }),

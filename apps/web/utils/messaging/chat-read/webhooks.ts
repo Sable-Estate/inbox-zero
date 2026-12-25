@@ -199,8 +199,18 @@ async function handleSlackMessageEvent(input: {
     if (typeof edited.text !== "string") {
       return { status: 200, body: { ok: true, updated: 0 } };
     }
+    const memberConnections = [];
+    for (const connection of input.connections) {
+      const membership = await slackMembership({
+        connection,
+        channel,
+        authorizedUserIds: input.authorizedUserIds,
+        slack: { fetchImpl: input.fetchImpl, logger },
+      });
+      if (membership === "member") memberConnections.push(connection);
+    }
     const updated = await updateHeldMessageText({
-      connections: input.connections,
+      connections: memberConnections,
       channel,
       providerMessageId: edited.ts,
       text: edited.text,

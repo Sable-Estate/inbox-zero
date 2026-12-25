@@ -283,7 +283,7 @@ describe("handleChatReadSlackEvent", () => {
   });
 
   it("reaches the members of a private channel only", async () => {
-    const [a, b, c] = [
+    const [a, b] = [
       await connectPerson(prisma, "UA"),
       await connectPerson(prisma, "UB"),
       await connectPerson(prisma, "UC"),
@@ -445,6 +445,61 @@ describe("handleChatReadSlackEvent", () => {
     expect(prisma.__store.chatReadConversation).toHaveLength(1);
   });
 
+  it("keeps the stored text when the person left before an edit", async () => {
+    const a = await connectPerson(prisma, "UA");
+    const conversationId = await storeConversation(prisma, a, "C1", ["UB"]);
+    await prisma.chatReadMessage.create({
+      data: {
+        connectionId: a,
+        conversationId,
+        providerMessageId: "5.5",
+        sentAt: new Date(),
+        text: "old",
+      },
+    });
+
+    const result = await handleChatReadSlackEvent(
+      slackRequest(
+        eventCallback({
+          type: "message",
+          subtype: "message_changed",
+          channel: "C1",
+          message: { ts: "5.5", text: "new" },
+        }),
+      ),
+    );
+
+    expect(result.body).toEqual({ ok: true, updated: 0 });
+    expect(prisma.__store.chatReadMessage[0].text).toBe("old");
+  });
+
+  it("keeps the stored text when edit membership is unknown", async () => {
+    const a = await connectPerson(prisma, "UA");
+    const conversationId = await storeConversation(prisma, a, "G1", ["UB"]);
+    await prisma.chatReadMessage.create({
+      data: {
+        connectionId: a,
+        conversationId,
+        providerMessageId: "5.5",
+        sentAt: new Date(),
+        text: "old",
+      },
+    });
+
+    await handleChatReadSlackEvent(
+      slackRequest(
+        eventCallback({
+          type: "message",
+          subtype: "message_changed",
+          channel: "G1",
+          message: { ts: "5.5", text: "new" },
+        }),
+      ),
+    );
+
+    expect(prisma.__store.chatReadMessage[0].text).toBe("old");
+  });
+
   it("keeps the stored text when an edit carries none", async () => {
     const a = await connectPerson(prisma, "UA");
     const conversationId = await storeConversation(prisma, a, "C1", ["UA"]);
@@ -538,6 +593,33 @@ describe("handleChatReadSlackEvent", () => {
       providerConversationId: "C_NEW",
       participantIds: ["UA"],
     });
+  });
+
+  it("removes a deleted message after the person leaves", async () => {
+    const a = await connectPerson(prisma, "UA");
+    const conversationId = await storeConversation(prisma, a, "C1", ["UB"]);
+    await prisma.chatReadMessage.create({
+      data: {
+        connectionId: a,
+        conversationId,
+        providerMessageId: "5.5",
+        sentAt: new Date(),
+        text: "old",
+      },
+    });
+
+    await handleChatReadSlackEvent(
+      slackRequest(
+        eventCallback({
+          type: "message",
+          subtype: "message_deleted",
+          channel: "C1",
+          deleted_ts: "5.5",
+        }),
+      ),
+    );
+
+    expect(prisma.__store.chatReadMessage).toEqual([]);
   });
 
   it("removes a deleted message and recounts unread", async () => {

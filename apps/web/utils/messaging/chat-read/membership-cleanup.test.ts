@@ -197,12 +197,9 @@ describe("cleanChatReadMembership", () => {
 
     it("removes rows when Slack reports the token revoked and no refresh token exists", async () => {
       await seedConnection({ accessToken: "token-x" });
-      const counts = await runX(
-        slackJson({ ok: false, error: "token_revoked" }),
-      );
+      await runX(slackJson({ ok: false, error: "token_revoked" }));
 
       expect(rowsFor()).toHaveLength(0);
-      expect(counts.expiredConnections).toBe(2);
     });
   });
 

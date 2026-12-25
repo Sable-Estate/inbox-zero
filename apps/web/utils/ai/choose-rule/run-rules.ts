@@ -443,6 +443,7 @@ async function executeMatchedRule(
           reason: reasonToUse,
           matchMetadata: serializeMatchReasons(matchReasons),
           rule: rule?.id ? { connect: { id: rule.id } } : undefined,
+          fromOrganizationRule: Boolean(rule?.organizationRuleId),
           emailAccount: { connect: { id: emailAccount.id } },
           createdAt: batchTimestamp,
         },
@@ -531,6 +532,7 @@ async function executeMatchedRule(
           reason,
           matchMetadata: serializeMatchReasons(matchReasons),
           rule: rule?.id ? { connect: { id: rule.id } } : undefined,
+          fromOrganizationRule: Boolean(rule?.organizationRuleId),
           emailAccount: { connect: { id: emailAccount.id } },
           createdAt: batchTimestamp, // Use batch timestamp for grouping
         },
