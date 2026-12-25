@@ -7,7 +7,7 @@ import {
   type SearchOpenTarget,
 } from "@/utils/search/search-open";
 
-type SourceForOpen = {
+export type SourceForOpen = {
   kind: "EMAIL" | "CHAT" | "FILE";
   emailAccountId: string | null;
   messageId: string | null;
