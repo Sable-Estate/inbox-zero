@@ -27,6 +27,7 @@ import {
   removeUserFromPremium,
 } from "@/utils/premium/seats";
 import { env } from "@/env";
+import { endPersonAccess, restorePersonAccess } from "@/utils/mcp/drive-link";
 import { slugify } from "@/utils/string";
 import { posthogCaptureEvent } from "@/utils/posthog";
 import { createScopedLogger } from "@/utils/logger";
@@ -208,6 +209,7 @@ export const handleInvitationAction = actionClientUser
       emailAccountId,
       invitation,
     });
+    await restorePersonAccess(userId);
     if (created) await syncNewMember(emailAccountId, invitation.organizationId);
 
     after(() =>
@@ -307,7 +309,13 @@ export const removeMemberAction = actionClientUser
       { id: memberId },
       logger,
     );
-    await prisma.member.delete({ where: { id: memberId } });
+    const removedEmailAccount = await getUserFromEmailAccount(
+      targetMember.emailAccountId,
+    );
+    const deleteMember = prisma.member.delete({ where: { id: memberId } });
+    if (removedEmailAccount?.user)
+      await endPersonAccess(removedEmailAccount.user.id, [deleteMember]);
+    else await deleteMember;
     await notifyConversations();
   });
 

@@ -52,21 +52,42 @@ it("does not link an existing user by email", async () => {
   expect(result).toEqual({ action: "create" });
   expect(prisma.scimIdentityLink.findUnique).not.toHaveBeenCalled();
 });
-it("disables future logins and revokes sessions when deprovisioned", async () => {
-  const database = { update: vi.fn(), deleteMany: vi.fn() };
+it("disables future logins and revokes access in one transaction when deprovisioned", async () => {
+  prisma.$transaction.mockResolvedValue([] as never);
   await getScimOptions().identity?.reconcileUser?.(
     { userId: "user", active: false, sources: [] },
-    { database: database as never },
+    {} as never,
   );
-  expect(database.update).toHaveBeenCalledWith({
-    model: "user",
-    where: [{ field: "id", value: "user" }],
-    update: { scimAccessDisabled: true },
+  expect(prisma.user.update).toHaveBeenCalledWith({
+    where: { id: "user" },
+    data: { scimAccessDisabled: true },
   });
-  expect(database.deleteMany).toHaveBeenCalledWith({
-    model: "session",
-    where: [{ field: "userId", value: "user" }],
+  for (const model of [
+    prisma.session,
+    prisma.oauthConsent,
+    prisma.oauthRefreshToken,
+    prisma.oauthAccessToken,
+    prisma.apiKey,
+  ])
+    expect(model.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "user" },
+    });
+  expect(prisma.user.update).toHaveBeenCalledWith({
+    where: { id: "user" },
+    data: { driveLinkEndedAt: expect.any(Date) },
   });
+  expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+});
+it("re-enabling clears the marks so the person can link again", async () => {
+  await getScimOptions().identity?.reconcileUser?.(
+    { userId: "user", active: true, sources: [] },
+    {} as never,
+  );
+  expect(prisma.user.update).toHaveBeenCalledWith({
+    where: { id: "user" },
+    data: { scimAccessDisabled: false, driveLinkEndedAt: null },
+  });
+  expect(prisma.$transaction).not.toHaveBeenCalled();
 });
 it("blocks new sessions for users disabled through SCIM", async () => {
   prisma.user.findUnique.mockResolvedValue({
