@@ -18,17 +18,17 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       await prisma.user.create({
         data: { id: userId, email: "drive-race@example.com" },
       });
-      const account = await prisma.account.create({
-        data: {
-          userId,
-          provider: "google",
-          providerAccountId: "drive-race-provider",
-        },
-      });
       for (const [index, emailAccountId] of [
         firstAccount,
         secondAccount,
-      ].entries())
+      ].entries()) {
+        const account = await prisma.account.create({
+          data: {
+            userId,
+            provider: "google",
+            providerAccountId: `drive-race-provider-${index}`,
+          },
+        });
         await prisma.emailAccount.create({
           data: {
             id: emailAccountId,
@@ -37,6 +37,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
             email: `drive-race-${index}@example.com`,
           },
         });
+      }
       for (const [index, organizationId] of [
         firstOrganization,
         secondOrganization,
