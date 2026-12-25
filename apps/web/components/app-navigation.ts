@@ -4,12 +4,8 @@ import {
   ArchiveIcon,
   BarChartBigIcon,
   CalendarIcon,
-  CircleHelpIcon,
-  CrownIcon,
   FileTextIcon,
   FolderIcon,
-  GiftIcon,
-  GlobeIcon,
   HardDriveIcon,
   InboxIcon,
   LightbulbIcon,
@@ -26,7 +22,6 @@ import {
   Users2Icon,
   ZapIcon,
 } from "lucide-react";
-import { EXTENSION_URL } from "@/utils/config";
 import { prefixPath } from "@/utils/path";
 
 export type NavigationFlags = {
@@ -37,7 +32,6 @@ export type NavigationFlags = {
   meetingRecorder: boolean;
   smartFiling: boolean;
   google: boolean;
-  premium: boolean;
   feedback: boolean;
   hasOrganization: boolean;
 };
@@ -51,7 +45,7 @@ export type AppNavigationItem = {
   built: boolean;
   condition?: boolean;
   count?: number;
-  action?: "settings" | "feedback" | "referrals";
+  action?: "settings" | "feedback";
   external?: boolean;
   showUnreadIndicator?: boolean;
 };
@@ -341,40 +335,6 @@ const MORE_ITEMS = [
     condition: false,
   }),
   moreItem({
-    name: "Premium",
-    label: msg`Premium`,
-    description: msg`Manage your plan`,
-    href: "/premium",
-    icon: CrownIcon,
-    condition: false,
-  }),
-  moreItem({
-    name: "Install extension",
-    label: msg`Install extension`,
-    description: msg`Use Raven Elite in your browser`,
-    href: EXTENSION_URL,
-    icon: GlobeIcon,
-    external: true,
-    condition: false,
-  }),
-  moreItem({
-    name: "Help Center",
-    label: msg`Help Center`,
-    description: msg`Read guides and answers`,
-    href: "https://docs.getinboxzero.com",
-    icon: CircleHelpIcon,
-    external: true,
-  }),
-  moreItem({
-    name: "Refer a Friend",
-    label: msg`Refer a Friend`,
-    description: msg`Share Raven Elite with someone`,
-    href: "/premium",
-    icon: GiftIcon,
-    action: "referrals",
-    condition: false,
-  }),
-  moreItem({
     name: "Bulk Archive",
     label: msg`Bulk Archive`,
     description: msg`Archive old email in bulk`,
@@ -398,10 +358,7 @@ export function withNavigationFlags(
     if (item.name === "Create organization") condition = !flags.hasOrganization;
     if (item.name === "Deep Clean") condition = flags.cleaner && flags.google;
     if (item.name === "Filing rules") condition = flags.smartFiling;
-    if (["Cold Email Blocker", "Install extension"].includes(item.name))
-      condition = flags.google;
-    if (["Premium", "Refer a Friend"].includes(item.name))
-      condition = flags.premium;
+    if (item.name === "Cold Email Blocker") condition = flags.google;
     if (item.name === "Feedback") condition = flags.feedback;
     return { ...item, condition };
   });

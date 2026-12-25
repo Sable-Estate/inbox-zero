@@ -157,7 +157,6 @@ export function useNavigationFlags(chatRead: boolean): NavigationFlags {
     meetingRecorder: Boolean(useMeetingRecorderEnabled()),
     smartFiling: env.NEXT_PUBLIC_SMART_FILING_ENABLED !== false,
     google: isGoogleProvider(provider),
-    premium: !env.NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS,
     feedback: true,
     hasOrganization: Boolean(useCurrentOrganization()),
   };

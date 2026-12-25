@@ -13,7 +13,6 @@ const flags = {
   meetingRecorder: true,
   smartFiling: true,
   google: true,
-  premium: true,
   feedback: true,
   hasOrganization: true,
 };
@@ -72,7 +71,6 @@ describe("shared app navigation", () => {
         integrations: false,
         cleaner: false,
         google: false,
-        premium: false,
         feedback: false,
       }).map((item) => item.name),
     ).not.toEqual(
@@ -90,6 +88,20 @@ describe("shared app navigation", () => {
         (item) => item.name,
       ),
     ).not.toContain("Filing rules");
+  });
+
+  it.each([
+    "Premium",
+    "Refer a Friend",
+    "Help Center",
+    "Install extension",
+  ])("does not offer %s in the main menu or More", (name) => {
+    expect(
+      getAppNavigation("account-1", flags).map((item) => item.name),
+    ).not.toContain(name);
+    expect(
+      getMoreItems("account-1", flags).map((item) => item.name),
+    ).not.toContain(name);
   });
 
   it("shows Discussions only for team members and carries its unread count", () => {

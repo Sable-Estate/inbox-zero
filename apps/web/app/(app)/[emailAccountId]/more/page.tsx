@@ -1,27 +1,23 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useSetAtom } from "jotai";
 import { useLingui } from "@lingui/react/macro";
 import { useAppNavigation } from "@/components/AppNavigation";
 import { PageHeader } from "@/components/PageHeader";
 import { PageWrapper } from "@/components/PageWrapper";
-import { Referrals } from "@/components/ReferralDialog";
 import {
   Card,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { feedbackDialogOpenAtom } from "@/store/command-palette";
 
 export default function MorePage() {
   const { t, i18n } = useLingui();
   const { moreItems } = useAppNavigation();
   const setFeedbackOpen = useSetAtom(feedbackDialogOpenAtom);
-  const [referralsOpen, setReferralsOpen] = useState(false);
 
   return (
     <PageWrapper className="pb-32">
@@ -56,7 +52,6 @@ export default function MorePage() {
                   className="block h-full w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => {
                     if (item.action === "feedback") setFeedbackOpen(true);
-                    if (item.action === "referrals") setReferralsOpen(true);
                   }}
                 >
                   {content}
@@ -75,11 +70,6 @@ export default function MorePage() {
           );
         })}
       </div>
-      <Dialog open={referralsOpen} onOpenChange={setReferralsOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
-          <Referrals source="account_menu" />
-        </DialogContent>
-      </Dialog>
     </PageWrapper>
   );
 }
