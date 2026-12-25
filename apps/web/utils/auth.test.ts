@@ -764,78 +764,175 @@ describe("autoJoinOrganization", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     env.AUTO_JOIN_ORGANIZATION_ENABLED = true;
+    prisma.$transaction
+      .mockResolvedValueOnce([{ id: "email_account_1" }, {}] as never)
+      .mockResolvedValueOnce([
+        { id: "member_1", createdAt: new Date() },
+      ] as never);
+    prisma.user.findUnique.mockResolvedValue({
+      email: "user@example.com",
+      name: "Test User",
+      image: null,
+    } as any);
+    prisma.member.upsert.mockResolvedValue({
+      id: "member_1",
+      createdAt: new Date(),
+    } as never);
   });
 
   afterEach(() => {
     env.AUTO_JOIN_ORGANIZATION_ENABLED = autoJoinSetting;
   });
 
-  it("removed, then joined automatically: the drive opens", async () => {
-    mockGoogleProfile();
-    prisma.emailAccount.findUnique.mockResolvedValue(null);
-    prisma.user.findUnique.mockResolvedValue({
-      email: "user@example.com",
-      name: "Test User",
-      image: null,
-    } as any);
-    prisma.$transaction.mockResolvedValueOnce([
-      { id: "email_account_1" },
-      { id: "account_1" },
+  it.each([
+    "one.example.com",
+    "two.example.com",
+  ])("joins a new mailbox to its own organization among two: %s", async (domain) => {
+    mockGoogleProfile(domain);
+    prisma.organization.findMany.mockResolvedValue([
+      organization("org_1", "one.example.com"),
+      organization("org_2", "two.example.com"),
     ] as never);
-    prisma.$transaction.mockResolvedValueOnce([
-      { id: "member_1", createdAt: new Date() },
-    ] as never);
-    prisma.organization.findMany.mockResolvedValue([{ id: "org_1" }] as never);
-    prisma.member.upsert.mockResolvedValue({
-      id: "member_1",
-      createdAt: new Date(),
-    } as never);
 
-    await handleLinkAccount(getGoogleAccount());
+    await handleLinkAccount(getGoogleAccount(domain));
 
     expect(prisma.member.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { emailAccountId: "email_account_1" },
         create: expect.objectContaining({
-          organizationId: "org_1",
-          role: "member",
+          organizationId: domain === "one.example.com" ? "org_1" : "org_2",
         }),
       }),
     );
-    // The automatic join no longer counts memberships and writes the mark
-    // itself: one statement that reads them runs in a transaction of its own.
     expect(prisma.member.count).not.toHaveBeenCalled();
     expect(prisma.user.update).not.toHaveBeenCalled();
-    expect(prisma.$transaction).toHaveBeenCalledWith([
-      prisma.member.upsert.mock.results[0]!.value,
-      prisma.$queryRaw.mock.results[0]!.value,
-      prisma.$executeRaw.mock.results[0]!.value,
-    ]);
-    expect(prisma.$queryRaw.mock.calls[0]![1]).toBe("user_1");
-    expect(prisma.$executeRaw.mock.calls[0]![1]).toBe("user_1");
+  });
+
+  it("joins through a managed owner mailbox when no SSO domain matches", async () => {
+    mockGoogleProfile();
+    prisma.organization.findMany.mockResolvedValue([
+      {
+        id: "org_1",
+        SsoProvider: null,
+        members: [
+          {
+            emailAccount: {
+              email: "owner@example.com",
+              account: {
+                provider: "google",
+                idToken: makeIdToken({ hd: "example.com" }),
+              },
+            },
+          },
+        ],
+      },
+    ] as never);
+
+    await handleLinkAccount(getGoogleAccount());
+
+    expect(prisma.member.upsert).toHaveBeenCalledOnce();
+  });
+
+  it("does not join gmail.com, including when an owner has a gmail.com mailbox", async () => {
+    mockGoogleProfile("gmail.com", false);
+    prisma.organization.findMany.mockResolvedValue([
+      organization("org_1", "gmail.com"),
+    ] as never);
+
+    await handleLinkAccount(getGoogleAccount("gmail.com", false));
+
+    expect(prisma.member.upsert).not.toHaveBeenCalled();
+  });
+
+  it("does not join a Google company address without hd", async () => {
+    mockGoogleProfile("example.com", false);
+    prisma.organization.findMany.mockResolvedValue([
+      organization("org_1", "example.com"),
+    ] as never);
+
+    await handleLinkAccount(getGoogleAccount("example.com", false));
+
+    expect(prisma.member.upsert).not.toHaveBeenCalled();
+  });
+
+  it("does not join a personal Microsoft account with a company address", async () => {
+    mockMicrosoftProfile();
+    prisma.organization.findMany.mockResolvedValue([
+      organization("org_1", "example.com"),
+    ] as never);
+
+    await handleLinkAccount(
+      getMicrosoftAccount(
+        makeIdToken({ tid: "9188040d-6c67-4c5b-b112-36a304b66dad" }),
+      ),
+    );
+
+    expect(prisma.member.upsert).not.toHaveBeenCalled();
+  });
+
+  it("does not join without the newly issued id_token", async () => {
+    mockGoogleProfile();
+    const account = getGoogleAccount();
+    account.idToken = null;
+
+    await handleLinkAccount(account);
+
+    expect(prisma.organization.findMany).not.toHaveBeenCalled();
+    expect(prisma.member.upsert).not.toHaveBeenCalled();
   });
 });
 
-function mockGoogleProfile() {
+function mockGoogleProfile(domain = "example.com", hostedDomain = true) {
   vi.mocked(fetchGoogleOpenIdProfile).mockResolvedValue({
-    email: "user@example.com",
+    email: `user@${domain}`,
     sub: "provider_account_1",
     name: "Test User",
     email_verified: true,
-    hd: "example.com",
+    ...(hostedDomain ? { hd: domain } : {}),
   });
 }
 
-function getGoogleAccount(): Account {
+function getGoogleAccount(
+  domain = "example.com",
+  hostedDomain = true,
+): Account {
   return {
     id: "account_1",
     accountId: "provider_account_1",
     userId: "user_1",
     providerId: "google",
     accessToken: "access_token",
+    idToken: makeIdToken(hostedDomain ? { hd: domain } : {}),
     createdAt: new Date("2026-01-01T00:00:00Z"),
     updatedAt: new Date("2026-01-01T00:00:00Z"),
   };
+}
+
+function getMicrosoftAccount(idToken: string): Account {
+  return {
+    ...getGoogleAccount(),
+    providerId: "microsoft",
+    idToken,
+  };
+}
+
+function mockMicrosoftProfile(domain = "example.com") {
+  vi.mocked(createOutlookClient).mockReturnValue({
+    getUserProfile: vi.fn().mockResolvedValue({
+      mail: `user@${domain}`,
+      displayName: "Test User",
+    }),
+    getUserPhoto: vi.fn().mockResolvedValue(null),
+  } as any);
+}
+
+function makeIdToken(claims: Record<string, unknown>) {
+  const encode = (value: object) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url");
+  return `${encode({ alg: "none" })}.${encode(claims)}.test-signature`;
+}
+
+function organization(id: string, domain: string) {
+  return { id, SsoProvider: { domain }, members: [] };
 }
 
 async function runScheduledAfterCallback() {
