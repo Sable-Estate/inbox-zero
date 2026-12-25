@@ -7,6 +7,7 @@ import { createSlackChatReadClient } from "./slack-client";
 export type MembershipCleanupCounts = {
   connections: number;
   expiredConnections: number;
+  skippedConnections: number;
   conversations: number;
   messages: number;
   lastConnectionId: string | null;
@@ -32,6 +33,7 @@ export async function cleanChatReadMembership(input: {
   const counts: MembershipCleanupCounts = {
     connections: 0,
     expiredConnections: 0,
+    skippedConnections: 0,
     conversations: 0,
     messages: 0,
     lastConnectionId: input.afterConnectionId ?? null,
@@ -39,7 +41,12 @@ export async function cleanChatReadMembership(input: {
 
   const allConnections = await prisma.chatReadConnection.findMany({
     where: { provider: ChatReadProvider.SLACK },
-    select: { id: true, accessToken: true, expiresAt: true },
+    select: {
+      id: true,
+      accessToken: true,
+      refreshToken: true,
+      expiresAt: true,
+    },
   });
   const afterId = input.afterConnectionId;
   const connections = allConnections
@@ -47,7 +54,14 @@ export async function cleanChatReadMembership(input: {
     .sort((left, right) => (left.id < right.id ? -1 : 1));
 
   for (const connection of connections) {
-    const memberOf = await listMemberConversationIds(connection, input);
+    const membership = await listMemberConversationIds(connection, input);
+    if (membership.status === "unknown") {
+      counts.skippedConnections += 1;
+      counts.lastConnectionId = connection.id;
+      continue;
+    }
+    const memberOf =
+      membership.status === "members" ? membership.conversationIds : null;
 
     const stored = await prisma.chatReadConversation.findMany({
       where: { connectionId: connection.id },
@@ -82,18 +96,39 @@ export async function cleanChatReadMembership(input: {
   return counts;
 }
 
-/** Null when the person's own token can no longer be used. */
+const SLACK_AUTH_ERRORS = [
+  "invalid_auth",
+  "token_revoked",
+  "token_expired",
+  "account_inactive",
+];
+
+/**
+ * "expired" only when the token is definitely unusable and cannot be
+ * refreshed; any other failure is "unknown" so nothing is deleted.
+ */
 async function listMemberConversationIds(
-  connection: { accessToken: string | null; expiresAt: Date | null },
+  connection: {
+    accessToken: string | null;
+    refreshToken: string | null;
+    expiresAt: Date | null;
+  },
   input: {
     logger: Logger;
     fetchImpl?: typeof fetch;
     sleep?: (ms: number) => Promise<void>;
   },
-): Promise<Set<string> | null> {
-  if (!connection.accessToken) return null;
+): Promise<
+  | { status: "members"; conversationIds: Set<string> }
+  | { status: "expired" }
+  | { status: "unknown" }
+> {
+  const canRefresh = Boolean(connection.refreshToken);
+  if (!connection.accessToken) {
+    return canRefresh ? { status: "unknown" } : { status: "expired" };
+  }
   if (connection.expiresAt && connection.expiresAt.getTime() < Date.now()) {
-    return null;
+    return canRefresh ? { status: "unknown" } : { status: "expired" };
   }
 
   const client = createSlackChatReadClient({
@@ -109,15 +144,20 @@ async function listMemberConversationIds(
         sleep: input.sleep,
       },
     );
-    return new Set(
-      conversations
-        .filter((conversation) => conversation.is_member !== false)
-        .map((conversation) => conversation.id),
-    );
+    return {
+      status: "members",
+      conversationIds: new Set(
+        conversations
+          .filter((conversation) => conversation.is_member !== false)
+          .map((conversation) => conversation.id),
+      ),
+    };
   } catch (error) {
-    input.logger.warn("Slack membership check failed, treating as expired", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
+    const message = error instanceof Error ? error.message : String(error);
+    input.logger.warn("Slack membership check failed", { error: message });
+    const authError = SLACK_AUTH_ERRORS.some((code) => message.includes(code));
+    return authError && !canRefresh
+      ? { status: "expired" }
+      : { status: "unknown" };
   }
 }
