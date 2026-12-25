@@ -1789,7 +1789,6 @@ msgstr "Ein unbekannter Fehler ist aufgetreten."
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
-#: components/SideNav.tsx
 msgid "Analytics"
 msgstr "Statistiken"
 
@@ -1869,10 +1868,6 @@ msgstr "Verbindungen per API-Token werden noch nicht unterstützt"
 #: app/(app)/config/page.tsx
 msgid "App Configuration"
 msgstr "App-Konfiguration"
-
-#: components/AppSidebarHeader.tsx
-msgid "App sections"
-msgstr "App-Bereiche"
 
 #: app/(app)/config/page.tsx
 msgid "Application"
@@ -1971,6 +1966,10 @@ msgstr "Aktuelle E-Mail archivieren"
 msgid "Archive existing emails"
 msgstr "Bestehende E-Mails archivieren"
 
+#: components/app-navigation.ts
+msgid "Archive old email in bulk"
+msgstr "Archive old email in bulk"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Archive on unsubscribe"
 msgstr "Beim Abmelden archivieren"
@@ -1990,7 +1989,7 @@ msgstr "Archiviere, lösche oder markiere E-Mails nach Kategorie gesammelt als g
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
@@ -1999,7 +1998,6 @@ msgstr "Archiviere, lösche oder markiere E-Mails nach Kategorie gesammelt als g
 #: components/assistant-chat/inline-email-card.tsx
 #: components/BulkArchiveCards.tsx
 #: components/GroupedTable.tsx
-#: components/SideNav.tsx
 msgid "Archived"
 msgstr "Archiviert"
 
@@ -2151,7 +2149,6 @@ msgstr "Bitte deinen Microsoft 365-Admin, {BRAND_NAME} für die unten aufgeführ
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: components/AppSidebarHeader.tsx
 #: lib/shortcuts/registry.ts
 msgid "Assistant"
 msgstr "Assistent"
@@ -2200,7 +2197,6 @@ msgstr "Anhangsvorschau"
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
-#: components/SideNav.tsx
 msgid "Attachments"
 msgstr "Anhänge"
 
@@ -2540,7 +2536,7 @@ msgstr "Wird erstellt…"
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchive.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Bulk Archive"
 msgstr "Massenarchivierung"
 
@@ -2569,13 +2565,16 @@ msgid "Bulk Process Emails"
 msgstr "E-Mails gesammelt verarbeiten"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: components/SideNav.tsx
 msgid "Bulk Unsubscribe"
 msgstr "Massenabmeldung"
 
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
 msgid "Bulk unsubscribe and archive"
 msgstr "Massenabmeldung und Archivierung"
+
+#: components/app-navigation.ts
+msgid "Bulk unsubscribe, bulk archive and deep clean"
+msgstr "Bulk unsubscribe, bulk archive and deep clean"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Bulk Unsubscriber"
@@ -2602,6 +2601,7 @@ msgid "Bypass Premium"
 msgstr "Premium umgehen"
 
 #: app/(app)/accounts/page.tsx
+#: components/app-navigation.ts
 msgid "Calendar"
 msgstr "Kalender"
 
@@ -2625,6 +2625,10 @@ msgstr "Kalender verbunden!"
 msgid "Calendar connection failed"
 msgstr "Kalenderverbindung fehlgeschlagen"
 
+#: components/app-navigation.ts
+msgid "Calendar connections"
+msgstr "Calendar connections"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnections.tsx
 msgid "Calendar consent not granted"
 msgstr "Kalenderzustimmung nicht erteilt"
@@ -2638,7 +2642,6 @@ msgid "Calendar options"
 msgstr "Kalenderoptionen"
 
 #: app/(app)/[emailAccountId]/calendars/page.tsx
-#: components/SideNav.tsx
 msgid "Calendars"
 msgstr "Kalender"
 
@@ -2735,7 +2738,6 @@ msgstr "Kategorien"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
-#: components/SideNav.tsx
 #: utils/terminology-messages.ts
 msgid "Categories"
 msgstr "Kategorien"
@@ -3173,12 +3175,11 @@ msgid "Change plan"
 msgstr "Tarif ändern"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Channels"
 msgstr "Kanäle"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: components/SideNav.tsx
 msgid "Chat"
 msgstr "Chat"
 
@@ -3227,7 +3228,6 @@ msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT, Claude oder eine andere KI"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Chats"
 msgstr "Chats"
 
@@ -3352,6 +3352,10 @@ msgstr "Auswählen, was „Alle“ anzeigt"
 msgid "Choose what happens when you click the action buttons on each category"
 msgstr "Wähle, was passiert, wenn du bei einer Kategorie auf die Aktionsbuttons klickst"
 
+#: components/app-navigation.ts
+msgid "Choose where attachments are filed"
+msgstr "Choose where attachments are filed"
+
 #: app/(app)/[emailAccountId]/briefs/DeliveryChannelsSetting.tsx
 msgid "Choose where to receive meeting briefings"
 msgstr "Wähle, wo du Meeting-Briefings erhalten möchtest"
@@ -3381,6 +3385,10 @@ msgstr "Aufräumverlauf"
 msgid "clean up"
 msgstr "aufräumen"
 
+#: components/app-navigation.ts
+msgid "Clean up"
+msgstr "Clean up"
+
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Clean up an entire category at once instead of one email at a time"
 msgstr "Räume eine ganze Kategorie auf einmal auf statt einzeln E-Mail für E-Mail"
@@ -3401,10 +3409,6 @@ msgstr "{0, plural, one {# Entwurf} other {# Entwürfe}} aufgeräumt."
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "Cleaned up with {BRAND_NAME}"
 msgstr "Aufgeräumt mit {BRAND_NAME}"
-
-#: components/SideNav.tsx
-msgid "Cleanup"
-msgstr "Aufräumen"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Clear"
@@ -3478,7 +3482,8 @@ msgstr "Kaltakquise-Blocker"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/page.tsx
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
+#: components/app-navigation.ts
 msgid "Cold Email Blocker"
 msgstr "Kaltakquise-Blocker"
 
@@ -3566,8 +3571,6 @@ msgstr "{toolLabel} abgeschlossen"
 msgid "Completed emails"
 msgstr "Erledigte E-Mails"
 
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
-#: components/SideNav.tsx
 #: lib/shortcuts/registry.ts
 msgid "Compose"
 msgstr "Verfassen"
@@ -3664,6 +3667,10 @@ msgstr "{providerName} verbinden"
 msgid "Connect again"
 msgstr "Erneut verbinden"
 
+#: components/app-navigation.ts
+msgid "Connect and manage calendars"
+msgstr "Connect and manage calendars"
+
 #: utils/messaging/platforms.ts
 msgid "Connect app"
 msgstr "App verbinden"
@@ -3753,6 +3760,10 @@ msgstr "Verbinde dein CRM und deine Tools, damit die KI bessere Antworten entwir
 msgid "Connect your drive to start organizing your documents."
 msgstr "Verbinde dein Laufwerk, um deine Dokumente zu organisieren."
 
+#: components/app-navigation.ts
+msgid "Connect your other tools"
+msgstr "Connect your other tools"
+
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Connect your own remote MCP server so drafts can read from it."
 msgstr "Verbinde deinen eigenen Remote-MCP-Server, damit Entwürfe daraus lesen können."
@@ -3822,6 +3833,7 @@ msgid "Consultant"
 msgstr "Berater"
 
 #: app/(app)/config/page.tsx
+#: components/app-navigation.ts
 msgid "Contacts"
 msgstr "Kontakte"
 
@@ -4344,7 +4356,8 @@ msgstr "Schlüssel erstellen"
 msgid "Create new secret key"
 msgstr "Neuen geheimen Schlüssel erstellen"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
+#: components/app-navigation.ts
 msgid "Create organization"
 msgstr "Organisation erstellen"
 
@@ -4504,9 +4517,13 @@ msgstr "Tage"
 msgid "Decisions"
 msgstr "Entscheidungen"
 
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Deep Clean"
 msgstr "Tiefenreinigung"
+
+#: components/app-navigation.ts
+msgid "Deep clean your inbox"
+msgstr "Deep clean your inbox"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 #: app/(app)/[emailAccountId]/settings/ModelSection.tsx
@@ -4958,10 +4975,9 @@ msgstr "Besprich eine E-Mail vertraulich, indem du ein Teammitglied in einem Kom
 msgid "Discussion options"
 msgstr "Diskussionsoptionen"
 
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 #: app/(app)/shared/SharedTabs.tsx
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Discussions"
 msgstr "Diskussionen"
 
@@ -5147,11 +5163,10 @@ msgid "Drafted replies"
 msgstr "Entworfene Antworten"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
-#: components/SideNav.tsx
 msgid "Drafts"
 msgstr "Entwürfe"
 
@@ -5435,6 +5450,10 @@ msgstr "E-Mail weitergeleitet."
 msgid "Email from chat"
 msgstr "E-Mail aus dem Chat"
 
+#: components/app-navigation.ts
+msgid "Email habits"
+msgstr "Email habits"
+
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "Email history"
 msgstr "E-Mail-Verlauf"
@@ -5533,6 +5552,7 @@ msgstr "Verteilung des E-Mail-Volumens"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
+#: components/app-navigation.ts
 msgid "Emails"
 msgstr "E-Mails"
 
@@ -6483,7 +6503,7 @@ msgstr "Schnellere Suche, Offline-Modus und eine neue Übersicht der Tastenkürz
 msgid "Feature"
 msgstr "Funktion"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Feature Requests"
 msgstr "Funktionswünsche"
 
@@ -6491,6 +6511,7 @@ msgstr "Funktionswünsche"
 msgid "Features"
 msgstr "Funktionen"
 
+#: components/app-navigation.ts
 #: components/FeedbackDialog.tsx
 msgid "Feedback"
 msgstr "Feedback"
@@ -6523,14 +6544,16 @@ msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "{filedCount, plural, one {# Anhang abgelegt} other {# Anhänge abgelegt}}:"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: components/app-navigation.ts
 msgid "Files"
-msgstr "Dateien"
+msgstr "Files"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing failed"
 msgstr "Ablage fehlgeschlagen"
 
 #: app/(app)/[emailAccountId]/drive/FilingRulesForm.tsx
+#: components/app-navigation.ts
 msgid "Filing rules"
 msgstr "Ablageregeln"
 
@@ -6580,7 +6603,7 @@ msgstr "Beheben"
 msgid "Flagged"
 msgstr "Markiert"
 
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Focused"
 msgstr "Relevant"
 
@@ -6646,8 +6669,7 @@ msgid "For example:"
 msgstr "Zum Beispiel:"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
-#: components/SideNav.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Forums"
 msgstr "Foren"
 
@@ -6909,7 +6931,7 @@ msgstr "Los geht’s"
 msgid "Get Started"
 msgstr "Los geht’s"
 
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Get the app"
 msgstr "App holen"
 
@@ -7101,10 +7123,6 @@ msgstr "has:file wird auf die angezeigten Ergebnisse angewendet."
 #: components/PermissionsConsent.tsx
 msgid "Having trouble? <0>Sign out</0> and sign back in again."
 msgstr "Probleme? <0>Melde dich ab</0> und wieder an."
-
-#: components/NavUser.tsx
-msgid "Help Center"
-msgstr "Hilfe-Center"
 
 #: components/assistant-chat/chat.tsx
 msgid "Help me handle my inbox today"
@@ -7627,7 +7645,6 @@ msgstr "Inaktiv"
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 #: app/(app)/[emailAccountId]/stats/MainStatChart.tsx
-#: components/SideNav.tsx
 msgid "Inbox"
 msgstr "Posteingang"
 
@@ -7726,10 +7743,6 @@ msgstr "Textbaustein einfügen"
 msgid "Install"
 msgstr "Installieren"
 
-#: components/NavUser.tsx
-msgid "Install extension"
-msgstr "Erweiterung installieren"
-
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Install manually"
 msgstr "Manuell installieren"
@@ -7749,7 +7762,7 @@ msgstr "Integration verbunden"
 #: app/(app)/[emailAccountId]/briefs/IntegrationsSetting.tsx
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 #: app/(app)/config/page.tsx
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Integrations"
 msgstr "Integrationen"
 
@@ -7848,6 +7861,10 @@ msgstr "Rechnungen"
 msgid "Invoices, receipts, and payments"
 msgstr "Rechnungen, Belege und Zahlungen"
 
+#: components/app-navigation.ts
+msgid "Iris"
+msgstr "Iris"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Is starred"
 msgstr "Ist markiert"
@@ -7901,6 +7918,10 @@ msgstr "Diese E-Mails weiter erhalten"
 #: components/EndTrialButton.tsx
 msgid "Keep my free trial"
 msgstr "Meine kostenlose Testphase behalten"
+
+#: components/app-navigation.ts
+msgid "Keep unwanted cold email out"
+msgstr "Keep unwanted cold email out"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Keeping {count, plural, one {# sender} other {# senders}}..."
@@ -8676,7 +8697,6 @@ msgid "Looks good, start auto-filing"
 msgstr "Sieht gut aus, automatische Ablage starten"
 
 #: app/(app)/early-access/page.tsx
-#: components/AppSidebarHeader.tsx
 msgid "Mail"
 msgstr "Mail"
 
@@ -8725,13 +8745,16 @@ msgstr "Stelle sicher, dass deine Drive-Verbindung PDF-Dateien oder Ordner enth�
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SnippetsSetting.tsx
 #: app/(app)/[emailAccountId]/briefs/IntegrationsSetting.tsx
-#: components/SideNav.tsx
 msgid "Manage"
 msgstr "Verwalten"
 
 #: hooks/useCommandPaletteCommands.ts
 msgid "Manage Accounts"
 msgstr "Konten verwalten"
+
+#: components/app-navigation.ts
+msgid "Manage delivery channels"
+msgstr "Manage delivery channels"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Manage in App Store"
@@ -8764,6 +8787,10 @@ msgstr "Abo verwalten"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Manage what gets delivered to your chat apps."
 msgstr "Lege fest, was an deine Chat-Apps gesendet wird."
+
+#: components/app-navigation.ts
+msgid "Manage your organization"
+msgstr "Manage your organization"
 
 #: app/(app)/[emailAccountId]/assistant/Rules.tsx
 msgid "Managed by Organization"
@@ -8976,12 +9003,12 @@ msgid "Meeting"
 msgstr "Meeting"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: components/app-navigation.ts
 msgid "Meeting briefs"
 msgstr "Meeting-Briefings"
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 #: app/(app)/[emailAccountId]/briefs/page.tsx
-#: components/SideNav.tsx
 msgid "Meeting Briefs"
 msgstr "Meeting-Briefings"
 
@@ -9018,7 +9045,7 @@ msgid "Meeting recording requires the Plus plan"
 msgstr "Meeting-Aufzeichnung erfordert den Plus-Tarif"
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Meetings"
 msgstr "Meetings"
 
@@ -9070,8 +9097,9 @@ msgid "Message copied to clipboard"
 msgstr "Nachricht in die Zwischenablage kopiert"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: components/app-navigation.ts
 msgid "Messages"
-msgstr "Nachrichten"
+msgstr "Messages"
 
 #: providers/ChatProvider.tsx
 msgid "Messages can be up to {maxLength} characters."
@@ -9187,8 +9215,9 @@ msgid "Monthly"
 msgstr "Monatlich"
 
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/more/page.tsx
+#: components/app-navigation.ts
 #: components/GroupedTable.tsx
-#: components/SideNav.tsx
 msgid "More"
 msgstr "Mehr"
 
@@ -9321,7 +9350,7 @@ msgstr "Ich heiße Alex Smith. Ich bin der Gründer von Acme.\n"
 "- Wenn ich in CC bin, ist es nicht To Reply\n"
 "- E-Mails von jane@accounting.com sind keine Notifications"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "My Organization"
 msgstr "Meine Organisation"
 
@@ -9406,9 +9435,11 @@ msgstr "Neue Bereinigung"
 msgid "New comment"
 msgstr "Neuer Kommentar"
 
+#: components/AppNavigation.tsx
+#: components/MobileAppNavigation.tsx
 #: hooks/useSearchBoxCommands.ts
 msgid "New email"
-msgstr "Neue E-Mail"
+msgstr "New email"
 
 #: lib/shortcuts/registry.ts
 msgid "New message"
@@ -9567,10 +9598,6 @@ msgstr "Es wurden noch keine Briefings gesendet"
 msgid "No calendars found. Your calendars will be synced automatically."
 msgstr "Keine Kalender gefunden. Deine Kalender werden automatisch synchronisiert."
 
-#: components/SideNav.tsx
-msgid "No categories"
-msgstr "Keine Kategorien"
-
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "No change"
 msgstr "Keine Änderung"
@@ -9726,10 +9753,6 @@ msgstr "Keine Einträge"
 #: app/(app)/[emailAccountId]/assistant/knowledge/KnowledgeBase.tsx
 msgid "No knowledge entries yet"
 msgstr "Noch keine Wissenseinträge"
-
-#: components/SideNav.tsx
-msgid "No labels"
-msgstr "Keine Labels"
 
 #: app/(app)/[emailAccountId]/assistant/settings/LearnedPatternsSetting.tsx
 msgid "No learned patterns found yet."
@@ -10430,8 +10453,8 @@ msgid "Original message"
 msgstr "Ursprüngliche Nachricht"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 #: app/(app)/[emailAccountId]/storage/page.tsx
@@ -10457,6 +10480,10 @@ msgstr "Unsere KI erkennt Kaltakquise von Absendern, mit denen du noch nie Konta
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "Our email app with the AI assistant built in."
 msgstr "Unsere E-Mail-App mit integriertem KI-Assistenten."
+
+#: components/app-navigation.ts
+msgid "Outputs"
+msgstr "Outputs"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 msgid "Outreach"
@@ -10600,8 +10627,7 @@ msgid "Person to add"
 msgstr "Hinzuzufügende Person"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
-#: components/SideNav.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Personal"
 msgstr "Persönlich"
 
@@ -10737,13 +10763,13 @@ msgstr "Für KI-Terminplanung und Meeting-Briefings."
 msgid "Preferences saved"
 msgstr "Einstellungen gespeichert"
 
-#: components/NavUser.tsx
-msgid "Premium"
-msgstr "Premium"
-
 #: components/PremiumAlert.tsx
 msgid "Premium Feature"
 msgstr "Premium-Funktion"
+
+#: components/app-navigation.ts
+msgid "Prepare for your next meeting"
+msgstr "Prepare for your next meeting"
 
 #: components/email-list/EmailContents.tsx
 msgid "Preparing email content preview"
@@ -10851,6 +10877,11 @@ msgstr "Preise"
 msgid "Primary"
 msgstr "Primär"
 
+#: components/AppNavigation.tsx
+#: components/MobileAppNavigation.tsx
+msgid "Primary navigation"
+msgstr "Primary navigation"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 msgid "Print"
@@ -10905,6 +10936,10 @@ msgstr "Projekt"
 msgid "Project update"
 msgstr "Projekt-Update"
 
+#: components/app-navigation.ts
+msgid "Projects"
+msgstr "Projects"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 msgid "Promo Alert"
 msgstr "Promo-Hinweis"
@@ -10914,8 +10949,7 @@ msgid "Promotional emails about sales and offers"
 msgstr "Werbe-E-Mails zu Rabatten und Angeboten"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
-#: components/SideNav.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Promotions"
 msgstr "Werbung"
 
@@ -11239,10 +11273,6 @@ msgstr "Schwärzen"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Redirecting to Slack authorization..."
 msgstr "Weiterleitung zur Slack-Autorisierung..."
-
-#: components/NavUser.tsx
-msgid "Refer a Friend"
-msgstr "Freunde einladen"
 
 #: components/ReferralDialog.tsx
 msgid "Refer friend"
@@ -11639,6 +11669,10 @@ msgstr "Vor dem Aktivieren prüfen"
 msgid "Review Recommended"
 msgstr "Prüfung empfohlen"
 
+#: components/app-navigation.ts
+msgid "Review recorded meetings"
+msgstr "Review recorded meetings"
+
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 msgid "Revoke"
 msgstr "Widerrufen"
@@ -11717,9 +11751,12 @@ msgstr "Regel aktualisiert"
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
 #: components/CommandK.tsx
-#: components/SideNav.tsx
 msgid "Rules"
 msgstr "Regeln"
+
+#: components/app-navigation.ts
+msgid "Rules and assistant"
+msgstr "Rules and assistant"
 
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Rules can write back, like adding a Todoist task."
@@ -11909,7 +11946,7 @@ msgid "Schedule"
 msgstr "Planen"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Scheduled"
 msgstr "Geplant"
@@ -12455,13 +12492,12 @@ msgid "Sensitive data protection"
 msgstr "Schutz sensibler Daten"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
 #: app/(app)/[emailAccountId]/stats/MainStatChart.tsx
 #: components/assistant-chat/tools.tsx
-#: components/SideNav.tsx
 msgid "Sent"
 msgstr "Gesendet"
 
@@ -12545,6 +12581,10 @@ msgstr "Uhrzeit festlegen"
 msgid "Set up"
 msgstr "Einrichten"
 
+#: components/app-navigation.ts
+msgid "Set up a team workspace"
+msgstr "Set up a team workspace"
+
 #: app/(app)/[emailAccountId]/assistant/Rules.tsx
 msgid "Set up default rules"
 msgstr "Standardregeln einrichten"
@@ -12564,6 +12604,10 @@ msgstr "Absenderkategorien einrichten"
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Set up team space"
 msgstr "Team-Bereich einrichten"
+
+#: components/app-navigation.ts
+msgid "Set up your account and preferences"
+msgstr "Set up your account and preferences"
 
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Set up your inbox"
@@ -12596,12 +12640,12 @@ msgstr "Wird eingerichtet"
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailContent.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 #: app/(app)/settings/page.tsx
 #: app/(app)/settings/SettingsDialog.tsx
+#: components/AccountMenuItems.tsx
+#: components/app-navigation.ts
 #: components/CommandK.tsx
-#: components/NavUser.tsx
 #: hooks/useCommandPaletteCommands.ts
 msgid "Settings"
 msgstr "Einstellungen"
@@ -12803,8 +12847,7 @@ msgstr "Erneut anmelden"
 msgid "Sign in with {0}."
 msgstr "Melde dich mit {0} an."
 
-#: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Sign out"
 msgstr "Abmelden"
 
@@ -12980,8 +13023,7 @@ msgid "so far"
 msgstr "bisher"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
-#: components/SideNav.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Social"
 msgstr "Soziales"
 
@@ -13005,6 +13047,10 @@ msgstr "Mir ist etwas dazwischengekommen. Würde dir Freitagvormittag passen?"
 msgid "Something went wrong. Try again."
 msgstr "Etwas ist schiefgelaufen. Versuche es erneut."
 
+#: components/app-navigation.ts
+msgid "Sort email in plain words"
+msgstr "Sort email in plain words"
+
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Sorted automatically"
 msgstr "Automatisch sortiert"
@@ -13014,8 +13060,8 @@ msgid "Source"
 msgstr "Quelle"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Spam"
 msgstr "Spam"
 
@@ -13074,8 +13120,8 @@ msgid "Star / unstar"
 msgstr "Markieren / Markierung entfernen"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Starred"
@@ -13173,7 +13219,6 @@ msgid "Stopped labeling {0} as {1}"
 msgstr "{0} wird nicht mehr als {1} gelabelt"
 
 #: app/(app)/[emailAccountId]/storage/page.tsx
-#: components/SideNav.tsx
 msgid "Storage"
 msgstr "Speicher"
 
@@ -13354,6 +13399,10 @@ msgstr "Deine E-Mails werden synchronisiert…"
 msgid "Syncing..."
 msgstr "Synchronisiere..."
 
+#: components/app-navigation.ts
+msgid "Talk with your team"
+msgstr "Sprich mit deinem Team"
+
 #: utils/mcp/tool-specs-messages.ts
 msgid "Task"
 msgstr "Aufgabe"
@@ -13363,6 +13412,7 @@ msgid "Teach me how to handle your incoming emails for you"
 msgstr "Bring mir bei, wie ich deine eingehenden E-Mails für dich bearbeiten soll"
 
 #: app/(app)/settings/SettingsContent.tsx
+#: components/app-navigation.ts
 msgid "Team"
 msgstr "Team"
 
@@ -13399,6 +13449,10 @@ msgstr "Erzähl uns, wie du dich organisierst"
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Tell us in plain English"
 msgstr "Beschreib es uns in eigenen Worten"
+
+#: components/app-navigation.ts
+msgid "Tell us what would help"
+msgstr "Tell us what would help"
 
 #: components/FeedbackDialog.tsx
 msgid "Tell us what you like, what is confusing, or what you want us to build next."
@@ -14022,6 +14076,7 @@ msgstr "An: {to}"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
+#: components/app-navigation.ts
 #: utils/date.ts
 #: utils/mcp/tool-specs-messages.ts
 msgid "Today"
@@ -14103,9 +14158,9 @@ msgstr "Zu spät zum Rückgängigmachen. Diese E-Mail wurde bereits gesendet."
 msgid "Tool updated"
 msgstr "Tool aktualisiert"
 
-#: components/SideNav.tsx
-msgid "Tools"
-msgstr "Tools"
+#: app/(app)/[emailAccountId]/more/page.tsx
+msgid "Tools and settings for your account"
+msgstr "Tools and settings for your account"
 
 #: components/ReferralDialog.tsx
 msgid "Total referrals"
@@ -14152,8 +14207,8 @@ msgstr "Übersetzen"
 msgid "Translate / show original"
 msgstr "Übersetzen / Original anzeigen"
 
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Trash"
 msgstr "Papierkorb"
 
@@ -14343,6 +14398,10 @@ msgstr "Ohne Kategorie"
 #: app/(app)/[emailAccountId]/stats/StatsOnboarding.tsx
 msgid "Understand what's filling up your inbox"
 msgstr "Verstehe, was deinen Posteingang füllt"
+
+#: components/app-navigation.ts
+msgid "Understand your email statistics"
+msgstr "Understand your email statistics"
 
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
@@ -14559,9 +14618,8 @@ msgstr "Tab „{name}“ aktualisiert"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SettingsTab.tsx
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
-#: components/SideNav.tsx
 msgid "Updates"
 msgstr "Updates"
 
@@ -14720,6 +14778,10 @@ msgstr "Prompt verwenden"
 #: components/SlackNotificationTargetSelect.tsx
 msgid "Use public channel"
 msgstr "Öffentlichen Kanal verwenden"
+
+#: components/app-navigation.ts
+msgid "Use Raven Elite on all your devices"
+msgstr "Use Raven Elite on all your devices"
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Use your existing folders"
@@ -15318,6 +15380,10 @@ msgstr "Warum hätte diese Regel angewendet werden sollen? (optional)"
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "Within 1 Hour"
 msgstr "Innerhalb 1 Stunde"
+
+#: components/app-navigation.ts
+msgid "Workflows"
+msgstr "Workflows"
 
 #: components/assistant-chat/activity-group.tsx
 msgid "Working..."
