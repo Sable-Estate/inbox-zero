@@ -374,6 +374,33 @@ describe("MCP tool permissions and rule writes", () => {
       expect(createRule).toHaveBeenCalledTimes(1);
     });
 
+    it("says an earlier rule was saved, and only while it exists", async () => {
+      vi.mocked(createRule).mockResolvedValue({ id: "rule_new" } as never);
+      prisma.rule.findUnique.mockResolvedValue({ id: "rule_new" } as never);
+      const tool = await getTool("create_rule", ["mcp:write", "mcp:send"]);
+      const rule = { ...forwardRuleBody, name: "Forward receipts" };
+
+      const first = JSON.stringify(await tool({ rule }));
+      expect(first).not.toContain("already saved");
+      const confirmationId = /"confirmationId":"([^"]+)"/.exec(first)?.[1];
+      await tool({ rule, confirmationId });
+      expect(createRule).toHaveBeenCalledTimes(1);
+
+      prisma.rule.findFirst.mockResolvedValueOnce({ id: "rule_new" } as never);
+      const again = JSON.stringify(await tool({ rule }));
+      expect(again).toContain("already saved");
+      expect(again).toContain("alreadySavedAt");
+      expect(again).not.toContain("already sent");
+      expect(createRule).toHaveBeenCalledTimes(1);
+
+      // The rule was deleted, so the same rule is offered as a new one.
+      prisma.rule.findFirst.mockResolvedValueOnce(null);
+      const afterDelete = JSON.stringify(await tool({ rule }));
+      expect(afterDelete).not.toContain("already saved");
+      expect(afterDelete).toContain("confirmationId");
+      expect(createRule).toHaveBeenCalledTimes(1);
+    });
+
     it("shows every recipient, the condition, subject and first lines of a rule", async () => {
       const tool = await getTool("create_rule", ["mcp:write", "mcp:send"]);
       const shown = JSON.stringify(

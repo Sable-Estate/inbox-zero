@@ -7,13 +7,13 @@ import {
   type ScheduledEmailStatus,
   SnoozedThreadStatus,
 } from "@/generated/prisma/enums";
-import { extractEmailAddress, splitRecipientList } from "@/utils/email";
 import { createEmailProvider } from "@/utils/email/provider";
 import { draftAttachmentKeys } from "@/utils/email/compose-draft";
 import type { Logger } from "@/utils/logger";
 import { ensureEmailSendingEnabled } from "@/utils/mail";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
+import { validateRecipients } from "@/utils/mcp/recipients";
 import prisma from "@/utils/prisma";
 import {
   confirmOrPreview,
@@ -761,7 +761,7 @@ export async function scheduleEmailForMcp({
             })
           ).getMessage(replyToMessageId)
         : null;
-      const row = await scheduleEmail(
+      await scheduleEmail(
         emailAccount.id,
         scheduleEmailBody.parse({
           clientMutationId: id,
@@ -786,12 +786,8 @@ export async function scheduleEmailForMcp({
           remindAt: remindAt ?? null,
         }),
       );
-      return {
-        id: row.id,
-        status: row.status,
-        sendAt: row.sendAt.toISOString(),
-        remindAt: row.remindAt?.toISOString() ?? null,
-      };
+      // The same shape a repeated call answers with.
+      return describeSend(emailAccount, id, logger);
     },
   });
   return flattenSendOutcome(emailAccount, outcome);
@@ -1071,19 +1067,6 @@ async function resolveTeamConversation({
     actor: { userId, memberId: member.id },
     resolvedConversationId: conversation.id,
   };
-}
-
-function validateRecipients(to: string, cc?: string, bcc?: string) {
-  for (const value of [to, cc, bcc].filter(Boolean)) {
-    const recipients = splitRecipientList(value!);
-    const addresses = recipients.map(extractEmailAddress);
-    if (
-      !addresses.length ||
-      addresses.some((address) => !z.email().safeParse(address).success)
-    ) {
-      throw new Error("Enter valid recipient email addresses.");
-    }
-  }
 }
 
 function bodyToHtml(body: string) {

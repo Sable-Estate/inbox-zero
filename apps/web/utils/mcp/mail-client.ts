@@ -12,7 +12,7 @@ import {
   holdAiSend,
 } from "@/utils/mcp/send-confirmation";
 import { parsedMessageMetadata } from "@/utils/mail-api/observations";
-import { extractEmailAddress, splitRecipientList } from "@/utils/email";
+import { validateRecipients } from "@/utils/mcp/recipients";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { textToHtmlParagraphs } from "@/utils/string";
 import { emailToContent, ensureEmailSendingEnabled } from "@/utils/mail";
@@ -339,18 +339,6 @@ function serializeMail(
     unread,
     draftId: null as string | null,
   };
-}
-
-function validateRecipients(to: string, cc?: string) {
-  for (const value of [to, cc].filter(Boolean)) {
-    const recipients = splitRecipientList(value!);
-    const addresses = recipients.map(extractEmailAddress);
-    if (
-      !addresses.length ||
-      addresses.some((address) => !z.email().safeParse(address).success)
-    )
-      throw new Error("Enter valid recipient email addresses.");
-  }
 }
 
 function getMailNavigation(

@@ -3,6 +3,7 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { draftAttachmentKeys } from "@/utils/email/compose-draft";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
+import { validateRecipients } from "@/utils/mcp/recipients";
 import {
   confirmOrPreview,
   firstLines,
@@ -79,6 +80,7 @@ export async function sendDraftForMcp({
   const draft = await provider.getDraft(draftId);
   if (!draft) throw new Error("Draft not found in the selected mailbox.");
   if (!draft.headers.to?.trim()) throw new Error("Draft has no recipient.");
+  validateRecipients(draft.headers.to, draft.headers.cc, draft.headers.bcc);
   const attachments =
     (await provider.getDraftAttachments(draftId))?.attachments ?? [];
   const messageHtml =
@@ -128,7 +130,7 @@ export async function sendDraftForMcp({
         confirmedAttachments: draftAttachmentKeys(attachments),
       };
       if (sendAtDate) {
-        const row = await scheduleEmail(emailAccount.id, {
+        await scheduleEmail(emailAccount.id, {
           clientMutationId: id,
           threadId: draft.threadId ?? null,
           messageIds: [],
@@ -136,11 +138,13 @@ export async function sendDraftForMcp({
           sendAt: sendAtDate.toISOString(),
           remindAt: null,
         });
-        return {
-          scheduled: true,
-          scheduledEmailId: row.id,
-          sendAt: row.sendAt.toISOString(),
-        };
+        // The same shape a repeated call answers with.
+        return describeHeldSend({
+          emailAccountId: emailAccount.id,
+          provider: emailAccount.provider,
+          mutationId: id,
+          logger,
+        });
       }
       // The draft itself goes out, so every attachment goes with it.
       return holdAiSend({

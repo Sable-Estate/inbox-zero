@@ -37,6 +37,9 @@ type StoredConfirmation = {
 };
 type UsedConfirmation = { mutationId: string; usedAt: number };
 
+/** The states of an earlier send that mean it went out or is still going out. */
+const EARLIER_SEND_STANDS = ["sent", "sending", "held", "scheduled"];
+
 /**
  * Two-call send. Without a confirmationId nothing is sent: the caller gets a
  * preview, an id and the server's send id. With the id, the send runs once, and
@@ -52,6 +55,7 @@ export async function confirmOrPreview<T extends object>({
   preview,
   send,
   describe,
+  earlier,
 }: {
   userId: string;
   binding: unknown;
@@ -59,7 +63,21 @@ export async function confirmOrPreview<T extends object>({
   mutationId?: string;
   preview: SendPreview;
   send: (mutationId: string) => Promise<T>;
-  describe: (mutationId: string) => Promise<object>;
+  describe: (mutationId: string) => Promise<{ status: string }>;
+  /**
+   * What an earlier confirmed call of the same content means for a new
+   * preview. The default reads that mail send's present state, so a send that
+   * failed, was refused or was cancelled leaves nothing to report. A caller
+   * whose action is not a mail send passes its own test and its own wording.
+   */
+  earlier?: {
+    stands: (mutationId: string) => Promise<boolean>;
+    says: (at: string) => {
+      message: string;
+      alreadySentAt?: string;
+      alreadySavedAt?: string;
+    };
+  };
 }): Promise<
   | {
       sent: false;
@@ -67,6 +85,7 @@ export async function confirmOrPreview<T extends object>({
       preview: SendPreview;
       message: string;
       alreadySentAt?: string;
+      alreadySavedAt?: string;
     }
   | { sent: true; confirmationId: string; repeat: boolean; result: T | object }
 > {
@@ -100,18 +119,20 @@ export async function confirmOrPreview<T extends object>({
             result: await send(used.mutationId),
           };
         } catch (error) {
+          // The send did not happen, so it must not be reported as earlier.
           await redis.del(usedKey(userId, confirmationId));
+          await redis.del(sentMarkerKey(userId, bindingHash));
           throw error;
         }
       }
-      const earlier = await redis.get<UsedConfirmation>(
+      const earlierSend = await redis.get<UsedConfirmation>(
         usedKey(userId, confirmationId),
       );
       return {
         sent: true,
         confirmationId,
         repeat: true,
-        result: await describe(earlier?.mutationId ?? used.mutationId),
+        result: await describe(earlierSend?.mutationId ?? used.mutationId),
       };
     }
   }
@@ -126,24 +147,33 @@ export async function confirmOrPreview<T extends object>({
     } satisfies StoredConfirmation,
     { ex: SEND_CONFIRMATION_TTL_SECONDS },
   );
-  const earlierSend = await redis.get<UsedConfirmation>(
+  // The marker only points at the earlier call: whether it still counts comes
+  // from what that call left behind, read now.
+  const { stands, says } = earlier ?? {
+    stands: async (sendId: string) =>
+      EARLIER_SEND_STANDS.includes((await describe(sendId)).status),
+    says: (at: string) => ({
+      alreadySentAt: at,
+      message: `This exact email was already sent at ${at}. Tell the user, and send it again only if they ask for that.`,
+    }),
+  };
+  const marker = await redis.get<UsedConfirmation>(
     sentMarkerKey(userId, bindingHash),
   );
-  const alreadySentAt = earlierSend
-    ? new Date(earlierSend.usedAt).toISOString()
-    : undefined;
+  const note =
+    marker && (await stands(marker.mutationId))
+      ? says(new Date(marker.usedAt).toISOString())
+      : undefined;
   return {
     sent: false,
     confirmationId: id,
     preview,
-    ...(alreadySentAt && { alreadySentAt }),
+    ...note,
     message: [
       confirmationId
         ? "Nothing was sent: the confirmation expired or the email changed."
         : "Nothing was sent.",
-      alreadySentAt
-        ? `This exact email was already sent at ${alreadySentAt}. Tell the user, and send it again only if they ask for that.`
-        : "",
+      note?.message ?? "",
       "Show this to the user and ask once. If they agree, call this tool again with the same content and this confirmationId.",
     ]
       .filter(Boolean)
@@ -224,6 +254,9 @@ export async function describeHeldSend({
     return {
       scheduledEmailId: null,
       sendsAt: null,
+      remindAt: null,
+      id: null,
+      sendAt: null,
       status: "sending" as const,
       message: "The send is being started now. Nothing is sent again.",
     };
@@ -250,7 +283,15 @@ async function describeRow({
   email: z.infer<typeof scheduleEmailBody>["email"] | null;
   logger: Logger;
 }) {
-  const base = { scheduledEmailId: row.id, sendsAt: row.sendAt.toISOString() };
+  // One shape for every send tool and every answer of it. `id` and `sendAt`
+  // are the names apps read before `scheduledEmailId` and `sendsAt` existed.
+  const base = {
+    scheduledEmailId: row.id,
+    sendsAt: row.sendAt.toISOString(),
+    remindAt: row.remindAt?.toISOString() ?? null,
+    id: row.id,
+    sendAt: row.sendAt.toISOString(),
+  };
   if (row.status === "SENT") return { ...base, status: "sent" as const };
   if (row.status === "CANCELLED")
     return { ...base, status: "cancelled" as const };

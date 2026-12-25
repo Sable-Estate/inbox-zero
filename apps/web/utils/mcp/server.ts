@@ -1364,6 +1364,11 @@ export async function handleMcpServerRequest(
         confirmationId: optionalString(args.confirmationId),
         bindingKey: ["create_rule"],
         rule: parsedRule,
+        findSaved: () =>
+          prisma.rule.findFirst({
+            where: { emailAccountId: emailAccount.id, name: ruleInput.name },
+            select: { id: true },
+          }),
         save: async () => {
           await assertCanUseDigestsIfNeeded(userId, ruleInput.actions);
 
@@ -1441,6 +1446,11 @@ export async function handleMcpServerRequest(
         confirmationId: optionalString(args.confirmationId),
         bindingKey: ["update_rule", String(args.id)],
         rule: parsedRule,
+        findSaved: () =>
+          prisma.rule.findFirst({
+            where: { id: String(args.id), emailAccountId: emailAccount.id },
+            select: { id: true },
+          }),
         save: async () => {
           await assertCanUseDigestsIfNeeded(
             userId,
@@ -1739,6 +1749,7 @@ async function saveRuleWithConfirmation({
   bindingKey,
   rule,
   save,
+  findSaved,
 }: {
   userId: string;
   scopes: string[];
@@ -1747,6 +1758,8 @@ async function saveRuleWithConfirmation({
   bindingKey: string[];
   rule: z.infer<typeof ruleRequestBodySchema>;
   save: () => Promise<ToolResultData>;
+  /** Looks the saved rule up again, so a later preview knows if it is still there. */
+  findSaved: () => Promise<unknown>;
 }): Promise<ToolResultData> {
   const sendingActions = rule.actions.filter((action) =>
     RULE_CONFIRMATION_ACTION_TYPES.includes(action.type),
@@ -1802,6 +1815,15 @@ async function saveRuleWithConfirmation({
       status: "saved" as const,
       message: "This rule was already saved. Nothing was saved again.",
     }),
+    // Saving a rule is not sending a mail, and it counts only while the rule
+    // is still there.
+    earlier: {
+      stands: async () => Boolean(await findSaved()),
+      says: (at) => ({
+        alreadySavedAt: at,
+        message: `This rule was already saved at ${at}. Tell the user, and save it again only if they ask for that.`,
+      }),
+    },
   });
   if (!outcome.sent) return { emailAccount, ...outcome };
   return outcome.result as ToolResultData;

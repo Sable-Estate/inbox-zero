@@ -324,6 +324,123 @@ describe.each([
   });
 });
 
+describe("what an earlier send leaves behind", () => {
+  const mutationId = "7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f63";
+
+  async function previewedAsNew(
+    tool: (typeof tools)[keyof typeof tools],
+    extra: Record<string, unknown> = {},
+  ) {
+    const again = (await tool.call(extra)) as {
+      sent: boolean;
+      confirmationId: string;
+      alreadySentAt?: string;
+      message: string;
+    };
+    expect(again.sent).toBe(false);
+    expect(again.alreadySentAt).toBeUndefined();
+    expect(again.message).not.toContain("already sent");
+    // The same mail is not stuck: it can be sent on the new confirmation.
+    const sent = (await tool.call({
+      ...extra,
+      confirmationId: again.confirmationId,
+    })) as { sent: boolean };
+    expect(sent.sent).not.toBe(false);
+    expect(sentCount()).toBe(2);
+  }
+
+  it("is nothing to report after the held send was cancelled", async () => {
+    const first = (await tools.send_email.call()) as { confirmationId: string };
+    await tools.send_email.call({ confirmationId: first.confirmationId });
+    expect(sentCount()).toBe(1);
+    [...heldRows.values()][0]!.status = "CANCELLED";
+    await previewedAsNew(tools.send_email);
+  });
+
+  it("is nothing to report after a mutationId was refused for other content", async () => {
+    const first = (await tools.send_email.call({ mutationId })) as {
+      confirmationId: string;
+    };
+    await tools.send_email.call({
+      mutationId,
+      confirmationId: first.confirmationId,
+    });
+    expect(sentCount()).toBe(1);
+
+    const changed = { body: "Different content" };
+    const preview = (await tools.send_email.call({
+      ...changed,
+      mutationId,
+    })) as { confirmationId: string };
+    vi.mocked(holdEmailForUndo).mockRejectedValueOnce(
+      new SafeError("This id was already used for a different email."),
+    );
+    await expect(
+      tools.send_email.call({
+        ...changed,
+        mutationId,
+        confirmationId: preview.confirmationId,
+      }),
+    ).rejects.toThrow("different email");
+    expect(sentCount()).toBe(1);
+    await previewedAsNew(tools.send_email, changed);
+  });
+
+  it("is nothing to report after a send failed on a changed attachment", async () => {
+    draftAttachments = [{ id: "a1", filename: "contract.pdf", size: 10 }];
+    const first = (await tools.send_draft.call({ mutationId })) as {
+      confirmationId: string;
+    };
+    await tools.send_draft.call({
+      mutationId,
+      confirmationId: first.confirmationId,
+    });
+    const row = heldRows.get(mutationId)!;
+    row.status = "FAILED";
+    row.error = "The attachments changed after the preview.";
+    await previewedAsNew(tools.send_draft);
+  });
+
+  it("still says when a mail that went out was sent", async () => {
+    const first = (await tools.send_email.call()) as { confirmationId: string };
+    await tools.send_email.call({ confirmationId: first.confirmationId });
+    [...heldRows.values()][0]!.status = "SENT";
+    const again = (await tools.send_email.call()) as {
+      alreadySentAt?: string;
+      message: string;
+    };
+    expect(again.alreadySentAt).toBeTruthy();
+    expect(again.message).toContain("already sent");
+  });
+});
+
+describe.each([
+  ["schedule_email", {}],
+  ["send_draft", { sendAt: "2030-02-01T10:00:00.000Z" }],
+] as const)("%s for later", (name, extra) => {
+  it("answers the first and the repeated call with the same fields", async () => {
+    const tool = tools[name];
+    const first = (await tool.call(extra)) as { confirmationId: string };
+    const sentOnce = (await tool.call({
+      ...extra,
+      confirmationId: first.confirmationId,
+    })) as Record<string, unknown>;
+    const repeat = (await tool.call({
+      ...extra,
+      confirmationId: first.confirmationId,
+    })) as Record<string, unknown>;
+    expect(Object.keys(sentOnce).sort()).toEqual(Object.keys(repeat).sort());
+    expect(sentCount()).toBe(1);
+    expect(sentOnce).toMatchObject({
+      scheduledEmailId: "sched1",
+      status: "scheduled",
+    });
+    // The names apps already read stay, beside the ones a repeat uses.
+    expect(sentOnce.id).toBe(sentOnce.scheduledEmailId);
+    expect(sentOnce.sendAt).toBe(sentOnce.sendsAt);
+  });
+});
+
 describe("send_email undo", () => {
   it("holds the email for the undo window and returns the row id", async () => {
     const id = pending((await tools.send_email.call()) as never);
@@ -522,6 +639,36 @@ describe("send guards", () => {
     await expect(
       tools[name].call({ to: "a@example.com", cc: "bad cc" }),
     ).rejects.toThrow("valid recipient");
+    expect(sentCount()).toBe(0);
+  });
+
+  it.each([
+    "to",
+    "cc",
+    "bcc",
+  ])("send_draft refuses a draft whose %s is not an address", async (header) => {
+    draft = {
+      ...draft,
+      headers: {
+        to: "bob@example.com",
+        cc: "",
+        bcc: "",
+        [header]: "not-an-address",
+      },
+    };
+    await expect(tools.send_draft.call()).rejects.toThrow("valid recipient");
+    expect(sentCount()).toBe(0);
+  });
+
+  it("send_draft accepts a name in front of an address and several recipients", async () => {
+    const to = "Ana <ana@example.com>, bo@example.com";
+    draft = { ...draft, headers: { to, cc: "", bcc: "" } };
+    const result = (await tools.send_draft.call()) as {
+      sent: boolean;
+      preview: { to: string };
+    };
+    expect(result.sent).toBe(false);
+    expect(result.preview.to).toBe(to);
     expect(sentCount()).toBe(0);
   });
 
