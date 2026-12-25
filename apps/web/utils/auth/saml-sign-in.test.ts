@@ -324,6 +324,12 @@ async function loadApp(origin: string) {
     },
   ];
 
+  prisma.ssoProvider.findUnique.mockImplementation(
+    (async ({ where }: { where: { providerId?: string } }) =>
+      providers.find((provider) => provider.providerId === where.providerId) ??
+      null) as never,
+  );
+
   const createBrowser = () => {
     const jar = new Map<string, Cookie>();
     const send = async (

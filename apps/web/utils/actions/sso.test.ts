@@ -64,6 +64,7 @@ describe("registerSSOProviderAction", () => {
       user: { id: "admin-user", email: "admin@example.com" },
     });
     prisma.ssoProvider.findUnique.mockResolvedValue(null);
+    prisma.ssoProvider.findFirst.mockResolvedValue(null);
     prisma.ssoProvider.create.mockImplementation(
       async ({ data }) =>
         ({
@@ -308,6 +309,47 @@ describe("registerSSOProviderAction", () => {
       expect.objectContaining({
         data: expect.objectContaining({ oidcConfig: null }),
       }),
+    );
+  });
+
+  it("rejects a second registration of a domain in other capitals", async () => {
+    prisma.ssoProvider.findFirst.mockResolvedValue({ id: "sso-1" } as never);
+
+    const result = await registerSSOProviderAction({
+      ...input,
+      domain: "  ACME.com ",
+    });
+
+    expect(result?.serverError).toBe(
+      "This web domain already has company sign-in.",
+    );
+    expect(prisma.ssoProvider.findFirst).toHaveBeenCalledWith({
+      where: { domain: { equals: "acme.com", mode: "insensitive" } },
+      select: { id: true },
+    });
+    expect(prisma.organization.create).not.toHaveBeenCalled();
+    expect(prisma.ssoProvider.create).not.toHaveBeenCalled();
+  });
+
+  it("reports a concurrent domain registration", async () => {
+    prisma.organization.findUnique.mockResolvedValue(null);
+    prisma.organization.create.mockResolvedValue({
+      id: "org-new",
+      name: "Acme Corp",
+      slug: "acme-corp",
+    } as never);
+    prisma.ssoProvider.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "test",
+        meta: { target: "ssoProvider_domain_lower_key" },
+      }),
+    );
+
+    const result = await registerSSOProviderAction(input);
+
+    expect(result?.serverError).toBe(
+      "This web domain already has company sign-in.",
     );
   });
 
