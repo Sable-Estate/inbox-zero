@@ -1,5 +1,6 @@
 import {
   detectInlineImageMimeType,
+  EMAIL_ATTACHMENT_LIMITS,
   type EmailAttachmentMetadata,
   validateEmailAttachmentMetadata,
 } from "@inboxzero/email-editor/core";
@@ -20,12 +21,14 @@ import { randomUuid } from "@/utils/uuid";
 import type { ReplyingToEmail } from "./ComposeEmailForm";
 import { getComposeErrorMessage } from "./compose-error-messages";
 import {
+  type AttachmentLimitIssue,
+  checkSingleAttachmentLimits,
   type ComposeAttachment,
   mergeDraftAttachments,
   toAttachmentMetadata,
 } from "./compose-attachments";
 import { enqueueDraftOperation } from "./draft-operation-queue";
-import { downloadRavenDriveFile } from "./raven-drive-picker";
+import { downloadRavenDriveFile, RavenDriveError } from "./raven-drive-picker";
 import {
   forgetAttachedFiles,
   removeDraftAttachment,
@@ -293,6 +296,40 @@ export function useComposeAttachments({
       }
     };
 
+  const formatAttachmentLimitError = (
+    filename: string,
+    reason: AttachmentLimitIssue,
+  ) => {
+    switch (reason) {
+      case "file_too_large":
+        return t`${filename} is larger than 18 MB and wasn't attached.`;
+      case "too_many_files":
+        return t`${filename} wasn't attached because you can attach at most ${EMAIL_ATTACHMENT_LIMITS.maxFiles} files.`;
+      case "total_too_large":
+        return t`${filename} wasn't attached because attachments must total 18 MB or less.`;
+      case "invalid":
+        return t`Could not attach ${filename}.`;
+    }
+  };
+
+  const formatDriveDownloadError = (filename: string, error: unknown) => {
+    if (error instanceof RavenDriveError) {
+      switch (error.code) {
+        case "too_large":
+          return error.status === 413
+            ? t`${filename} is too large and wasn't attached.`
+            : t`${filename} is larger than 18 MB and wasn't attached.`;
+        case "unavailable":
+          return t`${filename} wasn't attached because Raven Drive is not available.`;
+        case "not_found":
+          return t`${filename} wasn't attached because the file is no longer in Raven Drive.`;
+        case "failed":
+          return t`Could not attach ${filename}.`;
+      }
+    }
+    return t`Could not attach ${filename}.`;
+  };
+
   const attachRavenDriveFiles = async (items: RavenDriveFileItem[]) => {
     if (
       isSubmittingRef.current ||
@@ -318,7 +355,25 @@ export function useComposeAttachments({
 
     if (!uniqueItems.length) return;
 
-    const pending = uniqueItems.map((item) => {
+    const planned: Pick<EmailAttachmentMetadata, "size">[] =
+      attachmentsRef.current.filter((item) => item.status !== "failed");
+    const pending: {
+      item: RavenDriveFileItem;
+      attachment: ComposeAttachment;
+      controller: AbortController;
+    }[] = [];
+
+    for (const item of uniqueItems) {
+      const preCheck = checkSingleAttachmentLimits({
+        existing: planned,
+        candidate: { filename: item.name, size: item.size },
+      });
+      if (!preCheck.valid) {
+        toastError({
+          description: formatAttachmentLimitError(item.name, preCheck.reason),
+        });
+        continue;
+      }
       const attachment: ComposeAttachment = {
         id: randomUuid(),
         filename: item.name,
@@ -330,8 +385,11 @@ export function useComposeAttachments({
       };
       const controller = new AbortController();
       driveDownloadControllersRef.current.set(attachment.id, controller);
-      return { item, attachment, controller };
-    });
+      planned.push(attachment);
+      pending.push({ item, attachment, controller });
+    }
+
+    if (!pending.length) return;
 
     updateAttachments([
       ...attachmentsRef.current,
@@ -370,11 +428,13 @@ export function useComposeAttachments({
               );
             },
           });
-        } catch {
+        } catch (error) {
           driveDownloadControllersRef.current.delete(attachment.id);
           if (!isStillActive(attachment.id, controller.signal)) return;
           dropPlaceholder(attachment.id);
-          toastError({ description: t`Could not attach ${item.name}.` });
+          toastError({
+            description: formatDriveDownloadError(item.name, error),
+          });
           return;
         }
 
@@ -391,13 +451,18 @@ export function useComposeAttachments({
           (candidate) =>
             candidate.status !== "failed" && candidate.id !== attachment.id,
         );
-        const validation = validateEmailAttachmentMetadata([
-          ...otherActive,
-          updatedAttachment,
-        ]);
-        if (!validation.valid) {
+        const postCheck = checkSingleAttachmentLimits({
+          existing: otherActive,
+          candidate: { filename: updatedAttachment.filename, size: file.size },
+        });
+        if (!postCheck.valid) {
           dropPlaceholder(attachment.id);
-          toastError({ description: validation.error });
+          toastError({
+            description: formatAttachmentLimitError(
+              item.name,
+              postCheck.reason,
+            ),
+          });
           return;
         }
 

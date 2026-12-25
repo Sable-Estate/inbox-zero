@@ -40,8 +40,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function createDraftHarness() {
-  let attachments: ComposeAttachment[] = [];
+function createDraftHarness(initialUploaded: ComposeAttachment[] = []) {
+  let attachments: ComposeAttachment[] = [...initialUploaded];
   const attachmentsRef = { current: attachments };
   const uploadedByDraftId = new Map<
     string,
@@ -55,6 +55,18 @@ function createDraftHarness() {
       providerAttachmentId: string;
     }
   >();
+  for (const item of initialUploaded) {
+    const id = item.draftAttachmentId ?? item.id;
+    uploadedByDraftId.set(id, {
+      id,
+      filename: item.filename,
+      mimeType: item.mimeType,
+      size: item.size,
+      disposition: item.disposition,
+      messageId: "msg-1",
+      providerAttachmentId: id,
+    });
+  }
 
   let nextUploadSeq = 1;
   uploadDraftAttachmentMock.mockImplementation(
@@ -156,7 +168,8 @@ describe("useComposeAttachments Raven Drive integration", () => {
     });
 
     expect(toastErrorMock).toHaveBeenCalledWith({
-      description: "Could not attach Missing.pdf.",
+      description:
+        "Missing.pdf wasn't attached because the file is no longer in Raven Drive.",
     });
     expect(uploadDraftAttachmentMock).toHaveBeenCalledTimes(2);
     expect(
@@ -284,13 +297,69 @@ describe("useComposeAttachments Raven Drive integration", () => {
     expect(getAttachments()).toHaveLength(1);
   });
 
-  it("applies the same email size limit check as a device file when a Raven Drive file exceeds 18 MB", async () => {
+  it("names an oversized Raven Drive file before downloading while attaching the valid files in the batch", async () => {
     const { draft, getAttachments } = createDraftHarness();
-    const oversized = new Uint8Array(EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1);
-    fetchMock.mockResolvedValueOnce(
-      new Response(oversized, {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith("/f-small-1")) {
+        return new Response(new Uint8Array(2 * 1024 * 1024), {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        });
+      }
+      if (url.endsWith("/f-small-2")) {
+        return new Response(new Uint8Array(5 * 1024 * 1024), {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        });
+      }
+      throw new Error(`Unexpected download: ${url}`);
+    });
+
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.attachRavenDriveFiles([
+        driveItem("f-small-1", "Summary.pdf", 2 * 1024 * 1024),
+        driveItem("f-huge", "Plan.pdf", 20 * 1024 * 1024),
+        driveItem("f-small-2", "Notes.pdf", 5 * 1024 * 1024),
+      ]);
+    });
+
+    expect(toastErrorMock).toHaveBeenCalledWith({
+      description: "Plan.pdf is larger than 18 MB and wasn't attached.",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(
+      getAttachments().map((a) => ({ filename: a.filename, status: a.status })),
+    ).toEqual([
+      { filename: "Summary.pdf", status: "uploaded" },
+      { filename: "Notes.pdf", status: "uploaded" },
+    ]);
+  });
+
+  it("checks file count and total size per file before downloading, naming rejected ones and keeping the rest", async () => {
+    const existing = Array.from({ length: 9 }, (_, index) => ({
+      id: `existing-${index}`,
+      draftAttachmentId: `existing-${index}`,
+      filename: `Existing-${index}.txt`,
+      mimeType: "text/plain",
+      size: 100,
+      disposition: "attachment" as const,
+      status: "uploaded" as const,
+    }));
+    const { draft, getAttachments } = createDraftHarness(existing);
+
+    fetchMock.mockResolvedValue(
+      new Response("ok", {
         status: 200,
-        headers: { "Content-Type": "application/zip" },
+        headers: { "Content-Type": "text/plain" },
       }),
     );
 
@@ -305,14 +374,196 @@ describe("useComposeAttachments Raven Drive integration", () => {
 
     await act(async () => {
       await result.current.attachRavenDriveFiles([
-        driveItem("big-1", "Archive.zip", oversized.byteLength),
+        driveItem("f-10", "Tenth.txt", 100),
+        driveItem("f-11", "Eleventh.txt", 100),
       ]);
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(toastErrorMock).toHaveBeenCalledWith({
+      description:
+        "Eleventh.txt wasn't attached because you can attach at most 10 files.",
+    });
+    expect(getAttachments()).toHaveLength(10);
+    expect(getAttachments().some((a) => a.filename === "Tenth.txt")).toBe(true);
+    expect(getAttachments().some((a) => a.filename === "Eleventh.txt")).toBe(
+      false,
+    );
+  });
+
+  it("rejects only the file that pushes total attachments past 18 MB while attaching a smaller file in the same pick", async () => {
+    const { draft, getAttachments } = createDraftHarness([
+      {
+        id: "existing-1",
+        draftAttachmentId: "existing-1",
+        filename: "Deck.pdf",
+        mimeType: "application/pdf",
+        size: 12 * 1024 * 1024,
+        disposition: "attachment",
+        status: "uploaded",
+      },
+    ]);
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(new Uint8Array(3 * 1024 * 1024), {
+        status: 200,
+        headers: { "Content-Type": "application/pdf" },
+      }),
+    );
+
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.attachRavenDriveFiles([
+        driveItem("f-over-total", "Extra.pdf", 8 * 1024 * 1024),
+        driveItem("f-fits", "Fits.pdf", 3 * 1024 * 1024),
+      ]);
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(toastErrorMock).toHaveBeenCalledWith({
+      description:
+        "Extra.pdf wasn't attached because attachments must total 18 MB or less.",
+    });
+    expect(getAttachments().some((a) => a.filename === "Fits.pdf")).toBe(true);
+    expect(getAttachments().some((a) => a.filename === "Extra.pdf")).toBe(
+      false,
+    );
+  });
+
+  it("re-checks each file after download when listed size was missing or wrong, naming only the file that fails", async () => {
+    const { draft, getAttachments } = createDraftHarness();
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith("/f-big")) {
+        return new Response(
+          new Uint8Array(EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/zip" },
+          },
+        );
+      }
+      return new Response("good bytes", {
+        status: 200,
+        headers: { "Content-Type": "application/pdf" },
+      });
+    });
+
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.attachRavenDriveFiles([
+        { id: "f-big", name: "Archive.zip", kind: "file" },
+        { id: "f-good", name: "Good.pdf", kind: "file", size: 10 },
+      ]);
+    });
+
+    expect(toastErrorMock).toHaveBeenCalledWith({
+      description: "Archive.zip is larger than 18 MB and wasn't attached.",
+    });
+    expect(
+      getAttachments().map((a) => ({ filename: a.filename, status: a.status })),
+    ).toEqual([{ filename: "Good.pdf", status: "uploaded" }]);
+  });
+
+  it("keeps server reasons for 413, 403, 503, and 404 while attaching the other files", async () => {
+    const { draft, getAttachments } = createDraftHarness();
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith("/f-413")) {
+        return Response.json(
+          { error: "That file is over 100 MB and is too large to open here." },
+          { status: 413 },
+        );
+      }
+      if (url.endsWith("/f-403")) {
+        return Response.json(
+          { error: "Raven Drive can be added in settings." },
+          { status: 403 },
+        );
+      }
+      if (url.endsWith("/f-503")) {
+        return Response.json(
+          { error: "Raven Drive is being set up." },
+          { status: 503 },
+        );
+      }
+      return new Response("good", {
+        status: 200,
+        headers: { "Content-Type": "text/plain" },
+      });
+    });
+
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.attachRavenDriveFiles([
+        { id: "f-413", name: "Video.mov", kind: "file" },
+        { id: "f-403", name: "Off.pdf", kind: "file" },
+        { id: "f-503", name: "Setup.pdf", kind: "file" },
+        { id: "f-ok", name: "Ok.txt", kind: "file", size: 4 },
+      ]);
+    });
+
+    expect(toastErrorMock).toHaveBeenCalledWith({
+      description: "Video.mov is too large and wasn't attached.",
+    });
+    expect(toastErrorMock).toHaveBeenCalledWith({
+      description:
+        "Off.pdf wasn't attached because Raven Drive is not available.",
+    });
+    expect(toastErrorMock).toHaveBeenCalledWith({
+      description:
+        "Setup.pdf wasn't attached because Raven Drive is not available.",
+    });
+    expect(getAttachments().map((a) => a.filename)).toEqual(["Ok.txt"]);
+  });
+
+  it("keeps device file validation unchanged in addFiles", async () => {
+    const { draft, getAttachments } = createDraftHarness();
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    const smallFile = new File(["ok"], "Small.txt", { type: "text/plain" });
+    const hugeFile = new File(
+      [new Uint8Array(EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1)],
+      "Huge.bin",
+      { type: "application/octet-stream" },
+    );
+
+    await act(async () => {
+      await result.current.addFiles([smallFile, hugeFile], "attachment");
     });
 
     expect(toastErrorMock).toHaveBeenCalledWith({
       description: "Attachments must be 18 MB or smaller.",
     });
-    expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();
     expect(getAttachments()).toHaveLength(0);
   });
 

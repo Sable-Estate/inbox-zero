@@ -1,4 +1,7 @@
-import type { EmailAttachmentMetadata } from "@inboxzero/email-editor/core";
+import {
+  EMAIL_ATTACHMENT_LIMITS,
+  type EmailAttachmentMetadata,
+} from "@inboxzero/email-editor/core";
 import type { DraftAttachment } from "@/utils/email/types";
 import type { ComposeAttachmentReference } from "@/utils/mail-engine/reply-drafts";
 
@@ -105,4 +108,43 @@ export function getEditorInlineAttachments(attachments: ComposeAttachment[]) {
       attachment.disposition === "inline" &&
       attachment.status !== "failed",
   );
+}
+
+export type AttachmentLimitIssue =
+  | "file_too_large"
+  | "too_many_files"
+  | "total_too_large"
+  | "invalid";
+
+export function checkSingleAttachmentLimits({
+  existing,
+  candidate,
+}: {
+  existing: readonly Pick<EmailAttachmentMetadata, "size">[];
+  candidate: { filename: string; size?: number };
+}): { valid: true } | { valid: false; reason: AttachmentLimitIssue } {
+  if (!candidate.filename.trim()) {
+    return { valid: false, reason: "invalid" };
+  }
+  if (candidate.size !== undefined) {
+    if (!Number.isSafeInteger(candidate.size) || candidate.size < 0) {
+      return { valid: false, reason: "invalid" };
+    }
+    if (candidate.size > EMAIL_ATTACHMENT_LIMITS.maxFileBytes) {
+      return { valid: false, reason: "file_too_large" };
+    }
+  }
+  if (existing.length + 1 > EMAIL_ATTACHMENT_LIMITS.maxFiles) {
+    return { valid: false, reason: "too_many_files" };
+  }
+  if (candidate.size !== undefined) {
+    const existingBytes = existing.reduce((sum, item) => sum + item.size, 0);
+    if (
+      existingBytes + candidate.size >
+      EMAIL_ATTACHMENT_LIMITS.maxTotalBytes
+    ) {
+      return { valid: false, reason: "total_too_large" };
+    }
+  }
+  return { valid: true };
 }

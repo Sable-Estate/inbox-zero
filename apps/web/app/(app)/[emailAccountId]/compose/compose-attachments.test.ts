@@ -1,6 +1,8 @@
+import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { describe, expect, it } from "vitest";
 import type { DraftAttachment } from "@/utils/email/types";
 import {
+  checkSingleAttachmentLimits,
   type ComposeAttachment,
   mergeDraftAttachments,
   toAttachmentReference,
@@ -172,3 +174,50 @@ function listed(overrides: Partial<DraftAttachment>): DraftAttachment {
     ...overrides,
   };
 }
+
+describe("checkSingleAttachmentLimits", () => {
+  it("reports file_too_large, too_many_files, and total_too_large for one candidate at a time", () => {
+    expect(
+      checkSingleAttachmentLimits({
+        existing: [],
+        candidate: {
+          filename: "Plan.pdf",
+          size: EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1,
+        },
+      }),
+    ).toEqual({ valid: false, reason: "file_too_large" });
+
+    const tenFiles = Array.from(
+      { length: EMAIL_ATTACHMENT_LIMITS.maxFiles },
+      () => ({ size: 100 }),
+    );
+    expect(
+      checkSingleAttachmentLimits({
+        existing: tenFiles,
+        candidate: { filename: "Eleventh.pdf", size: 100 },
+      }),
+    ).toEqual({ valid: false, reason: "too_many_files" });
+
+    expect(
+      checkSingleAttachmentLimits({
+        existing: [{ size: 12 * 1024 * 1024 }],
+        candidate: { filename: "Big.pdf", size: 8 * 1024 * 1024 },
+      }),
+    ).toEqual({ valid: false, reason: "total_too_large" });
+
+    expect(
+      checkSingleAttachmentLimits({
+        existing: [{ size: 12 * 1024 * 1024 }],
+        candidate: { filename: "Small.pdf", size: 2 * 1024 * 1024 },
+      }),
+    ).toEqual({ valid: true });
+
+    // Missing size still passes pre-download check when count allows.
+    expect(
+      checkSingleAttachmentLimits({
+        existing: [{ size: 12 * 1024 * 1024 }],
+        candidate: { filename: "UnknownSize.pdf" },
+      }),
+    ).toEqual({ valid: true });
+  });
+});

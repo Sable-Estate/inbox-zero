@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
 import type { RavenDriveFileItem } from "@/app/api/user/raven-drive/files/route";
 import {
+  downloadRavenDriveFile,
   fetchRavenDriveFolderPage,
   filterAndOrderDriveItems,
   formatDriveFileSize,
   formatDriveUpdatedDate,
+  RavenDriveError,
   reduceRavenDriveFolderState,
   type RavenDriveFolderState,
 } from "./raven-drive-picker";
@@ -178,5 +180,70 @@ describe("fetchRavenDriveFolderPage", () => {
     });
 
     expect(fetchMock.mock.calls[0]![0]).toBe("/api/user/raven-drive/files");
+  });
+});
+
+describe("downloadRavenDriveFile", () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("preserves server status reasons for 413, 403, 503, and 404", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ error: "Over 100 MB." }, { status: 413 }),
+    );
+    await expect(
+      downloadRavenDriveFile({ emailAccountId: "acc-1", item: fileC }),
+    ).rejects.toMatchObject({
+      name: "RavenDriveError",
+      code: "too_large",
+      status: 413,
+      serverMessage: "Over 100 MB.",
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        { error: "Raven Drive can be added in settings." },
+        { status: 403 },
+      ),
+    );
+    await expect(
+      downloadRavenDriveFile({ emailAccountId: "acc-1", item: fileC }),
+    ).rejects.toMatchObject({
+      name: "RavenDriveError",
+      code: "unavailable",
+      status: 403,
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ error: "Setting up." }, { status: 503 }),
+    );
+    await expect(
+      downloadRavenDriveFile({ emailAccountId: "acc-1", item: fileC }),
+    ).rejects.toMatchObject({
+      name: "RavenDriveError",
+      code: "unavailable",
+      status: 503,
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ error: "Not found." }, { status: 404 }),
+    );
+    await expect(
+      downloadRavenDriveFile({ emailAccountId: "acc-1", item: fileC }),
+    ).rejects.toMatchObject({
+      name: "RavenDriveError",
+      code: "not_found",
+      status: 404,
+    });
+
+    expect(new RavenDriveError("failed", "err")).toBeInstanceOf(Error);
   });
 });

@@ -153,6 +153,30 @@ export async function fetchRavenDriveFolderPage({
   return response.json();
 }
 
+export type RavenDriveErrorCode =
+  | "too_large"
+  | "unavailable"
+  | "not_found"
+  | "failed";
+
+export class RavenDriveError extends Error {
+  code: RavenDriveErrorCode;
+  status?: number;
+  serverMessage?: string;
+
+  constructor(
+    code: RavenDriveErrorCode,
+    message: string,
+    options?: { status?: number; serverMessage?: string },
+  ) {
+    super(message);
+    this.name = "RavenDriveError";
+    this.code = code;
+    this.status = options?.status;
+    this.serverMessage = options?.serverMessage;
+  }
+}
+
 export async function downloadRavenDriveFile({
   emailAccountId,
   item,
@@ -170,7 +194,10 @@ export async function downloadRavenDriveFile({
     init: { cache: "no-store", signal },
   });
   if (!response.ok) {
-    throw new Error(`Could not attach ${item.name}.`);
+    throw await toRavenDriveResponseError(
+      response,
+      `Could not attach ${item.name}.`,
+    );
   }
   const headerContentType = response.headers
     .get("content-type")
@@ -243,4 +270,47 @@ function parseContentLength(header: string | null) {
 
 function createAbortError() {
   return new DOMException("The operation was aborted.", "AbortError");
+}
+
+async function toRavenDriveResponseError(
+  response: Response,
+  fallbackMessage: string,
+) {
+  const serverMessage = await readRavenDriveErrorMessage(response);
+  const { status } = response;
+  if (status === 413) {
+    return new RavenDriveError("too_large", serverMessage || fallbackMessage, {
+      status,
+      serverMessage,
+    });
+  }
+  if (status === 403 || status === 503) {
+    return new RavenDriveError(
+      "unavailable",
+      serverMessage || fallbackMessage,
+      { status, serverMessage },
+    );
+  }
+  if (status === 404) {
+    return new RavenDriveError("not_found", serverMessage || fallbackMessage, {
+      status,
+      serverMessage,
+    });
+  }
+  return new RavenDriveError("failed", serverMessage || fallbackMessage, {
+    status,
+    serverMessage,
+  });
+}
+
+async function readRavenDriveErrorMessage(response: Response) {
+  try {
+    const body = (await response.json()) as { error?: unknown };
+    if (typeof body?.error === "string" && body.error.trim()) {
+      return body.error.trim();
+    }
+  } catch {
+    // Non-JSON error bodies fall back to status-based messaging.
+  }
+  return;
 }
