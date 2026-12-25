@@ -53,6 +53,7 @@ import {
 import { internalDateToDate } from "@/utils/date";
 import { ConditionType } from "@/utils/config";
 import type { Logger } from "@/utils/logger";
+import { ORGANIZATION_RULE_BLOCKED_ACTION_TYPES } from "@/utils/organizations/rule-action-types";
 import {
   getBlockedLowTrustStaticFromActionTypes,
   LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE,
@@ -365,7 +366,7 @@ export function ensureConversationRuleForAiCalendarMatch<
 }
 
 async function executeMatchedRule(
-  rule: RuleWithActions,
+  matchedRule: RuleWithActions,
   message: ParsedMessage,
   emailAccount: EmailAccountForDrafting,
   client: EmailProvider,
@@ -378,6 +379,7 @@ async function executeMatchedRule(
   skipArchive?: boolean,
   skipDraftReplies?: boolean,
 ) {
+  const rule = withoutOrganizationBlockedActions(matchedRule);
   const blockedActionTypes = getBlockedLowTrustStaticFromActionTypes(
     rule.from,
     rule.actions.map((action) => action.type),
@@ -1033,6 +1035,18 @@ function collectMessagingChannelsFromOtherRules<
   }
 
   return actions;
+}
+
+// Copies of team rules sort and draft; a send, forward or web-address action
+// left on a copy is not run.
+function withoutOrganizationBlockedActions(rule: RuleWithActions) {
+  if (!rule.organizationRuleId) return rule;
+  return {
+    ...rule,
+    actions: rule.actions.filter(
+      (action) => !ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(action.type),
+    ),
+  };
 }
 
 function removeDraftReplyActionsFromMatches<

@@ -107,15 +107,30 @@ describe("syncSlackChatRead", () => {
       "conversations.list": () =>
         slackJson({
           channels: [
-            { id: "C_JOINED", name: "joined", is_channel: true, is_member: true },
-            { id: "C_NOT_JOINED", name: "other", is_channel: true, is_member: false },
+            {
+              id: "C_JOINED",
+              name: "joined",
+              is_channel: true,
+              is_member: true,
+            },
+            {
+              id: "C_NOT_JOINED",
+              name: "other",
+              is_channel: true,
+              is_member: false,
+            },
           ],
           response_metadata: { next_cursor: "" },
         }),
-      "conversations.history": () => slackJson({ messages: [], has_more: false }),
+      "conversations.history": () =>
+        slackJson({ messages: [], has_more: false }),
     });
 
-    await syncSlackChatRead(connection, { logger, fetchImpl, sleep: async () => {} });
+    await syncSlackChatRead(connection, {
+      logger,
+      fetchImpl,
+      sleep: async () => {},
+    });
 
     expect(
       prisma.__store.chatReadConversation.map((row) => [

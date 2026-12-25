@@ -232,8 +232,8 @@ async function handleSlackMessageEvent(input: {
       kind: slackEventKind(channel, event),
       participantIds: [
         ...new Set(
-          [senderId, connection.providerUserId].filter(
-            (id): id is string => Boolean(id),
+          [senderId, connection.providerUserId].filter((id): id is string =>
+            Boolean(id),
           ),
         ),
       ],
@@ -491,13 +491,17 @@ export async function handleTeamsChatNotification(input: {
   let stored = 0;
   for (const notification of notifications) {
     if (notification.clientState !== input.clientStateSecret) {
-      input.logger.warn("Teams chat notification refused: clientState mismatch");
+      input.logger.warn(
+        "Teams chat notification refused: clientState mismatch",
+      );
       continue;
     }
 
     const connection = await resolveTeamsConnection(notification);
     if (!connection) {
-      input.logger.warn("Teams chat notification refused: unknown subscription");
+      input.logger.warn(
+        "Teams chat notification refused: unknown subscription",
+      );
       continue;
     }
 
@@ -642,7 +646,12 @@ export async function findTeamsConnectionsNeedingPolling(input: {
       provider: ChatReadProvider.TEAMS,
       isConnected: true,
     },
-    select: { id: true, subscriptionId: true, subscriptionExpiresAt: true, lastSyncedAt: true },
+    select: {
+      id: true,
+      subscriptionId: true,
+      subscriptionExpiresAt: true,
+      lastSyncedAt: true,
+    },
   });
 
   return connections.filter((connection) => {

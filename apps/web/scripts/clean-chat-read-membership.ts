@@ -21,7 +21,9 @@ async function main() {
     afterConnectionId: afterIndex >= 0 ? (args[afterIndex + 1] ?? null) : null,
     logger: createScopedLogger("clean-chat-read-membership"),
   });
-  console.log(JSON.stringify({ dryRun: args.includes("--dry-run"), ...counts }));
+  console.log(
+    JSON.stringify({ dryRun: args.includes("--dry-run"), ...counts }),
+  );
 }
 
 main()

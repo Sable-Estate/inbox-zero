@@ -54,8 +54,7 @@ export async function cleanChatReadMembership(input: {
       select: { id: true, providerConversationId: true },
     });
     const doomed = stored.filter(
-      (conversation) =>
-        !memberOf || !memberOf.has(conversation.providerConversationId),
+      (conversation) => !memberOf?.has(conversation.providerConversationId),
     );
 
     if (!memberOf) counts.expiredConnections += 1;
@@ -104,7 +103,11 @@ async function listMemberConversationIds(
   try {
     const conversations = await drainPages(
       (cursor) => client.listConversations(cursor),
-      { label: "slack-membership-cleanup", logger: input.logger, sleep: input.sleep },
+      {
+        label: "slack-membership-cleanup",
+        logger: input.logger,
+        sleep: input.sleep,
+      },
     );
     return new Set(
       conversations

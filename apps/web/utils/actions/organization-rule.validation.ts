@@ -7,10 +7,15 @@ import {
   isOrganizationRuleActionTypeAvailable,
   ORGANIZATION_RULE_ACTION_DISABLED_MESSAGE,
   ORGANIZATION_RULE_ACTION_TYPES,
+  ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+  ORGANIZATION_RULE_BLOCKED_ACTION_TYPES,
 } from "@/utils/organizations/rule-action-types";
 import { addDisabledRuleActionIssue } from "@/utils/rule-action-feature-gates";
 
-const organizationRuleActionType = z.enum(ORGANIZATION_RULE_ACTION_TYPES);
+const organizationRuleActionType = z.enum([
+  ...ORGANIZATION_RULE_ACTION_TYPES,
+  ...(ORGANIZATION_RULE_BLOCKED_ACTION_TYPES as typeof ORGANIZATION_RULE_ACTION_TYPES),
+]);
 
 export const organizationRuleActionSchema = z
   .object({
@@ -28,6 +33,14 @@ export const organizationRuleActionSchema = z
     staticAttachments: z.array(attachmentSourceInputSchema).nullish(),
   })
   .superRefine((data, ctx) => {
+    if (ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(data.type)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+        path: ["type"],
+      });
+      return;
+    }
     if (data.type === ActionType.LABEL) {
       const label = data.label?.trim();
       if (!label) {

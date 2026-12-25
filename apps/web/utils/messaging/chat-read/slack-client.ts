@@ -82,7 +82,9 @@ export function createSlackChatReadClient({
     /** Identifies the workspace and the authorizing user. */
     authTest: () => call("auth.test", {}, authTestResponse),
 
-    listConversations: (cursor: string | null): Promise<ChatReadPage<SlackConversation>> =>
+    listConversations: (
+      cursor: string | null,
+    ): Promise<ChatReadPage<SlackConversation>> =>
       call(
         "conversations.list",
         {
@@ -157,7 +159,16 @@ export function createSlackChatReadClient({
       }
     },
 
-    listUsers: (cursor: string | null): Promise<ChatReadPage<{ id: string; real_name?: string; name?: string; profile?: { display_name?: string } }>> =>
+    listUsers: (
+      cursor: string | null,
+    ): Promise<
+      ChatReadPage<{
+        id: string;
+        real_name?: string;
+        name?: string;
+        profile?: { display_name?: string };
+      }>
+    > =>
       call(
         "users.list",
         { limit: SLACK_PAGE_SIZE, cursor: cursor ?? undefined },
@@ -186,10 +197,14 @@ export function createSlackChatReadClient({
 const messagesPageSchema = z.object({
   messages: z.array(messageSchema),
   has_more: z.boolean().optional(),
-  response_metadata: z.object({ next_cursor: z.string().optional() }).optional(),
+  response_metadata: z
+    .object({ next_cursor: z.string().optional() })
+    .optional(),
 });
 
-function toPage(page: z.infer<typeof messagesPageSchema>): ChatReadPage<SlackMessage> {
+function toPage(
+  page: z.infer<typeof messagesPageSchema>,
+): ChatReadPage<SlackMessage> {
   return {
     items: page.messages,
     nextCursor:
@@ -232,9 +247,12 @@ async function callSlack<S extends z.ZodTypeAny>(
     );
   }
   if (response.status >= 500) {
-    throw Object.assign(new Error(`Slack ${method} returned ${response.status}`), {
-      name: "ChatReadTransient",
-    });
+    throw Object.assign(
+      new Error(`Slack ${method} returned ${response.status}`),
+      {
+        name: "ChatReadTransient",
+      },
+    );
   }
 
   const raw = (await response.json()) as Record<string, unknown>;

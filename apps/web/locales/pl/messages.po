@@ -13135,6 +13135,10 @@ msgstr "Zespół"
 msgid "Team name"
 msgstr "Nazwa zespołu"
 
+#: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
+msgid "Team rules sort and draft. Reply, forward, send and web address actions on this rule no longer run."
+msgstr ""
+
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
 msgstr "Członkowie zespołu mogą czytać tę rozmowę, także przyszłe odpowiedzi, i dodawać wewnętrzne komentarze. Nie mogą wysyłać e-maili z twojego konta."
