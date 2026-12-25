@@ -85,8 +85,17 @@ import { captureException } from "@/utils/error";
 import { getHistory } from "@/utils/gmail/history";
 import { createScopedLogger } from "@/utils/logger";
 import { runMailWork } from "@/utils/mail-work/run";
-import { LOCK_HELD_WAIT_MS, saveMailWork } from "@/utils/mail-work/store";
+import {
+  requestMailCheck,
+  requestMailCheckAfterWatchEnded,
+} from "@/utils/mail-work/request";
+import {
+  LOCK_HELD_WAIT_MS,
+  MAIL_CHECK_ROW_ID,
+  saveMailWork,
+} from "@/utils/mail-work/store";
 import prisma from "@/utils/prisma";
+import { redis } from "@/utils/redis";
 import type { ParsedMessage } from "@/utils/types";
 import { processHistoryForUser } from "@/utils/webhook/google/process-history";
 
@@ -103,6 +112,10 @@ const SECRETS = [
 let messages: Record<string, Partial<ParsedMessage> | Error>;
 let failing: Map<string, Error>;
 let logged: string[];
+// What the inbox holds, newest first, and what a listing of it does.
+let inbox: { id: string; threadId?: string; receivedAt: Date }[];
+let listInbox: (page: number) => void;
+let pageSize: number;
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -114,6 +127,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mail work", () => {
     messages = {};
     failing = new Map();
     logged = [];
+    inbox = [];
+    listInbox = () => {};
+    pageSize = 500;
     for (const level of ["log", "error", "warn"] as const) {
       vi.spyOn(console, level).mockImplementation((...args) => {
         logged.push(args.join(" "));
@@ -126,6 +142,21 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mail work", () => {
       createMockEmailProvider({
         name: provider,
         isSentMessage: vi.fn(() => false),
+        getMessageIdsInFolder: vi.fn(
+          async ({ folder, after, pageToken = "0" }) => {
+            if (folder === "sent") return { messages: [] };
+            const page = Number(pageToken);
+            listInbox(page);
+            const found = inbox.filter((m) => m.receivedAt >= after);
+            const end = (page + 1) * pageSize;
+            return {
+              messages: found
+                .slice(page * pageSize, end)
+                .map(({ id, threadId = `thread-${id}` }) => ({ id, threadId })),
+              nextPageToken: end < found.length ? String(page + 1) : undefined,
+            };
+          },
+        ),
         getMessage: vi.fn(async (id: string) => {
           const message = messages[id];
           if (message instanceof Error) throw message;
@@ -453,6 +484,279 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mail work", () => {
     expect(runRules).not.toHaveBeenCalled();
   });
 
+  describe("a mail check", () => {
+    beforeEach(() => {
+      received("n1", 1);
+      received("n2", 2);
+      received("n3", 3);
+    });
+
+    it("runs the three mails that a position that is too old hides, once each", async () => {
+      await gmailWebhookWithoutHistory();
+      expect(await position()).toBe("2000");
+      expect(await request()).not.toBeNull();
+
+      await run();
+      await run();
+      expect(ranMessages().sort()).toEqual(["n1", "n2", "n3"]);
+      expect(await request()).toBeNull();
+      expect(await prisma.mailWork.count({ where: ours })).toBe(0);
+    });
+
+    it("runs mail behind a gap over the cap", async () => {
+      vi.mocked(getHistory).mockResolvedValue({ history: [] });
+      await gmailNotice(50_000);
+      expect(await position()).toBe("50000");
+      await run();
+      expect(ranMessages().sort()).toEqual(["n1", "n2", "n3"]);
+    });
+
+    it("keeps the position when the request can't be saved", async () => {
+      const save = vi
+        .spyOn(prisma, "$transaction")
+        .mockRejectedValue(new Error("Database unavailable"));
+      await gmailWebhookWithoutHistory();
+      vi.mocked(getHistory).mockResolvedValue({ history: [] });
+      await gmailNotice(50_000);
+      save.mockRestore();
+      expect(await position()).toBe("1000");
+      expect(await request()).toBeNull();
+    });
+
+    it("looks from the end of a lapsed watch, and not at all after a first link", async () => {
+      received("before", 6);
+      const endedAt = hoursAgo(5);
+      await requestMailCheckAfterWatchEnded({
+        emailAccountId: "mailwork-a",
+        endedAt,
+        hadWatch: true,
+      });
+      expect(await request()).toEqual(endedAt);
+      await run();
+      expect(ranMessages().sort()).toEqual(["n1", "n2", "n3"]);
+
+      await requestMailCheckAfterWatchEnded({
+        emailAccountId: "mailwork-b",
+        endedAt: null,
+        hadWatch: false,
+      });
+      expect(await request("mailwork-b")).toBeNull();
+      // Unwatching leaves no date, but a rule run proves an earlier watch.
+      await seedRuleRun("mailwork-b", "earlier", "APPLIED");
+      await requestMailCheckAfterWatchEnded({
+        emailAccountId: "mailwork-b",
+        endedAt: null,
+        hadWatch: false,
+      });
+      const from = Number(await request("mailwork-b"));
+      expect(Math.abs(from - Number(hoursAgo(24)))).toBeLessThan(MINUTE);
+    });
+
+    it("keeps the earlier of two dates, but none before the mailbox was added", async () => {
+      await ask(3);
+      const first = await request();
+      await ask(1);
+      expect(await request()).toEqual(first);
+
+      const createdAt = hoursAgo(2);
+      await prisma.emailAccount.update({
+        where: { id: "mailwork-b" },
+        data: { createdAt },
+      });
+      await requestMailCheck({
+        emailAccountId: "mailwork-b",
+        from: hoursAgo(24),
+      });
+      expect(await request("mailwork-b")).toEqual(createdAt);
+    });
+
+    it("runs a message that only the statistics know", async () => {
+      await prisma.emailMessage.create({
+        data: {
+          emailAccountId: "mailwork-a",
+          messageId: "n1",
+          threadId: "thread-n1",
+          date: new Date(),
+          from: "sender@example.invalid",
+          fromDomain: "example.invalid",
+          to: "user@example.invalid",
+          read: false,
+          sent: false,
+          draft: false,
+          inbox: true,
+        },
+      });
+      await ask(24);
+      await run();
+      expect(ranMessages()).toContain("n1");
+    });
+
+    it("leaves alone what is done, has a rule run or has a row", async () => {
+      state.redis.set("message-done:mailwork-a@example.invalid:n1", "1");
+      await seedRuleRun("mailwork-a", "n2", "APPLIED");
+      await prisma.mailWork.create({
+        data: {
+          ...row("n3"),
+          nextTryAt: new Date(Date.now() - DAY),
+          givenUpAt: new Date(),
+        },
+      });
+      await ask(24);
+      await run();
+      expect(runRules).not.toHaveBeenCalled();
+      expect(await openRows()).toEqual([]);
+      expect(await request()).toBeNull();
+    });
+
+    it("gives mail older than a day no row", async () => {
+      inbox = [];
+      received("old", 25);
+      await ask(72);
+      const statements = vi.spyOn(prisma.mailWork, "createMany");
+      await run();
+      expect(statements).not.toHaveBeenCalled();
+      statements.mockRestore();
+      expect(await request()).toBeNull();
+    });
+
+    it("doesn't lose a request that comes in while it runs", async () => {
+      await ask(24);
+      const from = await request();
+      let asked: Promise<unknown> | undefined;
+      listInbox = () => {
+        asked ??= ask(1);
+      };
+      const checking = run();
+      await vi.waitFor(() => expect(asked).toBeDefined());
+      await asked;
+      await checking;
+      expect(await request()).toEqual(from);
+
+      received("n4", 0);
+      await run(new Date(Date.now() + MINUTE));
+      expect(ranMessages().sort()).toEqual(["n1", "n2", "n3", "n4"]);
+      expect(await request()).toBeNull();
+    });
+
+    it("starts again after a stop on page 3 and doubles nothing", async () => {
+      pageSize = 1;
+      listInbox = (page) => {
+        if (page === 2) throw new Error("Server stopped");
+      };
+      await ask(24);
+      const now = new Date();
+      await run(now);
+      expect(ranMessages()).toEqual([]);
+      expect((await messageRows()).map((r) => r.messageId).sort()).toEqual([
+        "n1",
+        "n2",
+      ]);
+
+      listInbox = () => {};
+      await run(new Date(now.getTime() + 6 * MINUTE));
+      await run(new Date(now.getTime() + 7 * MINUTE));
+      expect(ranMessages().sort()).toEqual(["n1", "n2", "n3"]);
+      expect(await request()).toBeNull();
+    });
+
+    it("stops when its time is used and goes on after 5 minutes", async () => {
+      pageSize = 1;
+      let elapsed = 0;
+      listInbox = () => {
+        elapsed = 200_000;
+      };
+      await ask(24);
+      const start = new Date();
+      await runMailWork(createRunClock(start, () => elapsed, 200_000));
+      expect(runRules).not.toHaveBeenCalled();
+      expect(await waitOf(new Date(start.getTime() + elapsed))).toBe(5);
+    });
+
+    it("tries again after 5 minutes, then each hour, and warns once after a day", async () => {
+      listInbox = () => {
+        throw new Error("Provider unavailable");
+      };
+      await ask(24);
+      const start = new Date();
+      let now = start;
+      const waits: number[] = [];
+      while (await request()) {
+        await run(now);
+        if (!(await request())) break;
+        const wait = await waitOf(now);
+        waits.push(wait);
+        // The clock of the run moved a little too.
+        now = new Date(now.getTime() + wait * MINUTE + 1000);
+      }
+      expect(waits[0]).toBe(5);
+      expect(new Set(waits.slice(1))).toEqual(new Set([60]));
+      expect(now.getTime() - start.getTime()).toBeGreaterThanOrEqual(DAY);
+      expect(now.getTime() - start.getTime()).toBeLessThan(DAY + HOUR);
+      expect(
+        logged.filter((l) => l.includes("Mail check given up")),
+      ).toHaveLength(1);
+      expect(await openRows()).toEqual([]);
+    });
+
+    it("a listing that fails doesn't hold up the messages of the mailbox", async () => {
+      listInbox = () => {
+        throw new Error("Provider unavailable");
+      };
+      await saveMailWork([row("m1")], 0);
+      await ask(24);
+      await run();
+      expect(ranMessages()).toEqual(["m1"]);
+    });
+
+    it("a 429 waits as the provider says", async () => {
+      const retryAt = new Date(Date.now() + 20 * MINUTE);
+      listInbox = () => {
+        throw new ProviderRateLimitModeError({ provider: "google", retryAt });
+      };
+      await ask(24);
+      const now = new Date();
+      await run(now);
+      expect(await waitOf(now)).toBe(20);
+
+      listInbox = () => {};
+      await run(new Date(now.getTime() + 21 * MINUTE));
+      expect(ranMessages().sort()).toEqual(["n1", "n2", "n3"]);
+    });
+
+    it("is cleared for a mailbox without rules", async () => {
+      await prisma.rule.deleteMany({ where: { emailAccountId: "mailwork-a" } });
+      await ask(24);
+      await run();
+      expect(await request()).toBeNull();
+      expect(await prisma.mailWork.count({ where: ours })).toBe(0);
+      expect(createEmailProvider).not.toHaveBeenCalled();
+    });
+
+    it("without Redis, rules that ran don't run again", async () => {
+      await seedRuleRun("mailwork-a", "n1", "APPLIED");
+      vi.mocked(redis.get).mockRejectedValue(new Error("Redis unavailable"));
+      await ask(24);
+      await run();
+      vi.mocked(redis.get).mockImplementation(
+        async (key: string) => state.redis.get(key) ?? null,
+      );
+      await ask(24);
+      await run(new Date(Date.now() + HOUR));
+      expect(ranMessages().sort()).toEqual(["n2", "n3"]);
+    });
+
+    it("two runs at once look through a mailbox once", async () => {
+      await ask(24);
+      let listings = 0;
+      listInbox = () => {
+        listings++;
+      };
+      await Promise.all([run(), run()]);
+      expect(listings).toBe(1);
+      expect(ranMessages().sort()).toEqual(["n1", "n2", "n3"]);
+    });
+  });
+
   describe("Outlook", () => {
     beforeEach(async () => {
       await prisma.account.updateMany({
@@ -465,6 +769,28 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mail work", () => {
           data: { watchEmailsSubscriptionId: `sub-${id}` },
         });
       }
+    });
+
+    it.each([
+      "missed",
+      "subscriptionRemoved",
+    ])("after %s, handles two unseen mails of one thread", async (lifecycleEvent) => {
+      received("t1", 1, "one-thread");
+      received("t2", 2, "one-thread");
+      const response = await outlookNotices([
+        {
+          subscriptionId: "sub-mailwork-a",
+          clientState: "made-up-state",
+          lifecycleEvent,
+        },
+      ]);
+      expect(response.status).toBe(200);
+      // The request is saved before the answer.
+      state.afterTasks = [];
+
+      await run();
+      expect(ranMessages().sort()).toEqual(["t1", "t2"]);
+      expect(await request()).toBeNull();
     });
 
     it("the worker handles a message whose server stopped after the 200", async () => {
@@ -662,17 +988,21 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mail work", () => {
 });
 
 function outlookWebhook(notifications: [box: string, messageId: string][]) {
+  return outlookNotices(
+    notifications.map(([box, id]) => ({
+      subscriptionId: `sub-${box}`,
+      clientState: "made-up-state",
+      changeType: "created",
+      resourceData: { id },
+    })),
+  );
+}
+
+function outlookNotices(value: Record<string, unknown>[]) {
   return POST(
     new NextRequest("http://localhost/api/outlook/webhook", {
       method: "POST",
-      body: JSON.stringify({
-        value: notifications.map(([box, id]) => ({
-          subscriptionId: `sub-${box}`,
-          clientState: "made-up-state",
-          changeType: "created",
-          resourceData: { id },
-        })),
-      }),
+      body: JSON.stringify({ value }),
     }),
     { params: Promise.resolve({}) },
   );
@@ -691,14 +1021,66 @@ async function gmailWebhook(messageIds: string[], firstHistoryId = 1001) {
       ],
     })),
   });
+  await gmailNotice(firstHistoryId + messageIds.length - 1);
+}
+
+async function gmailWebhookWithoutHistory() {
+  vi.mocked(getHistory).mockRejectedValue(
+    Object.assign(new Error("Requested entity was not found."), {
+      status: 404,
+    }),
+  );
+  await gmailNotice(2000);
+}
+
+async function gmailNotice(historyId: number) {
   await processHistoryForUser(
-    {
-      emailAddress: "mailwork-a@example.invalid",
-      historyId: firstHistoryId + messageIds.length - 1,
-    },
+    { emailAddress: "mailwork-a@example.invalid", historyId },
     {},
     createScopedLogger("test"),
   );
+}
+
+function hoursAgo(hours: number) {
+  return new Date(Date.now() - hours * HOUR);
+}
+
+function received(id: string, hours: number, threadId?: string) {
+  const receivedAt = hoursAgo(hours);
+  inbox.push({ id, threadId, receivedAt });
+  messages[id] = {
+    internalDate: String(receivedAt.getTime()),
+    ...(threadId && { threadId }),
+  };
+}
+
+function ask(hours: number) {
+  return requestMailCheck({
+    emailAccountId: "mailwork-a",
+    from: hoursAgo(hours),
+  });
+}
+
+async function request(id = "mailwork-a") {
+  const account = await prisma.emailAccount.findUniqueOrThrow({
+    where: { id },
+  });
+  return account.mailCheckFrom;
+}
+
+/** Minutes until the check is due again. */
+async function waitOf(now: Date) {
+  const account = await prisma.emailAccount.findUniqueOrThrow({
+    where: { id: "mailwork-a" },
+  });
+  return Math.round(
+    (Number(account.mailCheckNextTryAt) - now.getTime()) / MINUTE,
+  );
+}
+
+async function messageRows() {
+  const rows = await openRows();
+  return rows.filter((r) => r.messageId !== MAIL_CHECK_ROW_ID);
 }
 
 async function position() {
@@ -775,6 +1157,7 @@ async function seedMailbox(id: string, provider = "google") {
       userId: id,
       accountId: account.id,
       lastSyncedHistoryId: "1000",
+      createdAt: new Date(Date.now() - 30 * DAY),
     },
   });
   await prisma.rule.create({

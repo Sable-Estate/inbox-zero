@@ -1,6 +1,6 @@
 import { z } from "zod";
 import prisma from "@/utils/prisma";
-import { createEmailProvider } from "@/utils/email/provider";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import type { Logger } from "@/utils/logger";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
@@ -108,7 +108,7 @@ async function findSourceSubjects(
         select: { account: { select: { provider: true } } },
       });
       if (!account) continue;
-      const provider = await createEmailProvider({
+      const provider = await createMcpEmailProvider({
         emailAccountId,
         provider: account.account.provider,
         logger,

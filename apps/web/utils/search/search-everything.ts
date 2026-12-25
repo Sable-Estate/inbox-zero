@@ -27,6 +27,7 @@ import {
   listMcpEmailAccounts,
   resolveMcpEmailAccount,
 } from "@/utils/mcp/account-selection";
+import { MailboxBusyError } from "@/utils/mcp/mailbox-budget";
 import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
 import {
   type ChatReadSearchHit,
@@ -170,6 +171,9 @@ export type SearchEverythingInput = {
   emailAccountIds?: string[];
   signal?: AbortSignal;
   logger: Logger;
+  // AI tools pass a budgeted factory; the person's own screen keeps the
+  // unbudgeted default.
+  createProvider?: typeof createEmailProvider;
   onSourceResult?: (event: SearchSourceEvent) => void;
 };
 
@@ -297,6 +301,7 @@ export async function searchEverything(
           deadlineAt,
           signal: searchAbort.signal,
           logger: input.logger,
+          createProvider: input.createProvider ?? createEmailProvider,
         });
         mailStatuses[index] = result.status;
         recordSourceResult(result);
@@ -574,6 +579,7 @@ async function searchMailbox({
   deadlineAt,
   signal: parentSignal,
   logger,
+  createProvider,
 }: {
   userId: string;
   account: LinkedAccount;
@@ -582,6 +588,7 @@ async function searchMailbox({
   deadlineAt: number;
   signal?: AbortSignal;
   logger: Logger;
+  createProvider: typeof createEmailProvider;
 }): Promise<SourceExecutionResult> {
   const baseStatus = {
     id: `mail:${account.id}`,
@@ -601,7 +608,7 @@ async function searchMailbox({
           emailAccountId: account.id,
         });
         signal.throwIfAborted();
-        const emailProvider = await createEmailProvider({
+        const emailProvider = await createProvider({
           emailAccountId: resolved.id,
           provider: resolved.provider,
           logger,
@@ -612,6 +619,7 @@ async function searchMailbox({
           query: "",
           mailboxSearch,
           maxResults: limit,
+          format: "metadata",
           retryRateLimits: false,
           signal,
           onFolderError: (folder, error) => {
@@ -1440,6 +1448,16 @@ function classifySourceError(
   retryAt?: string;
   retryAfterSeconds?: number;
 } {
+  if (error instanceof MailboxBusyError) {
+    return {
+      state: "busy",
+      retryAt: new Date(
+        Date.now() + error.retryAfterSeconds * 1000,
+      ).toISOString(),
+      retryAfterSeconds: error.retryAfterSeconds,
+    };
+  }
+
   const rateLimitProvider = toRateLimitProvider(provider);
 
   if (isRateLimitError(error, rateLimitProvider)) {

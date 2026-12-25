@@ -151,6 +151,16 @@ export function parseMessages(
   return messages;
 }
 
+// The headers a search result shows, plus Message-ID for cross-provider threading.
+export const MESSAGE_METADATA_HEADERS = [
+  "From",
+  "To",
+  "Cc",
+  "Subject",
+  "Date",
+  "Message-ID",
+];
+
 export async function getMessage(
   messageId: string,
   gmail: gmail_v1.Gmail,
@@ -164,6 +174,9 @@ export async function getMessage(
         userId: "me",
         id: messageId,
         format,
+        ...(format === "metadata"
+          ? { metadataHeaders: MESSAGE_METADATA_HEADERS }
+          : {}),
       };
       const message = options?.signal
         ? await gmail.users.messages.get(params, { signal: options.signal })
@@ -223,6 +236,7 @@ export async function getMessagesBatch({
   retryRateLimits,
   signal,
   logger,
+  format,
 }: {
   messageIds: string[];
   accessToken: string;
@@ -231,6 +245,7 @@ export async function getMessagesBatch({
   retryRateLimits?: boolean;
   signal?: AbortSignal;
   logger: Logger;
+  format?: "full" | "metadata";
 }): Promise<ParsedMessage[]> {
   signal?.throwIfAborted();
   if (messageIds.length > 100) throw new Error("Too many messages. Max 100");
@@ -245,7 +260,18 @@ export async function getMessagesBatch({
     retryRateLimits,
     signal,
     logger,
+    queryString: messageBatchQueryString(format),
   });
+}
+
+function messageBatchQueryString(format?: "full" | "metadata") {
+  if (format !== "metadata") return;
+  const searchParams = new URLSearchParams();
+  searchParams.set("format", "metadata");
+  for (const header of MESSAGE_METADATA_HEADERS) {
+    searchParams.append("metadataHeaders", header);
+  }
+  return searchParams.toString();
 }
 
 async function findPreviousEmailsWithSender(

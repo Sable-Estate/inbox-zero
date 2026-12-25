@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { redis } from "@/utils/redis";
 import { scheduleEmailBody } from "@/utils/actions/scheduled-email.validation";
-import { createEmailProvider } from "@/utils/email/provider";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import { extractEmailAddress } from "@/utils/email";
 import type { ScheduledEmail } from "@/generated/prisma/client";
 import {
@@ -441,7 +441,7 @@ async function foundInSent({
   logger: Logger;
 }) {
   try {
-    const emailProvider = await createEmailProvider({
+    const emailProvider = await createMcpEmailProvider({
       emailAccountId,
       provider,
       logger,

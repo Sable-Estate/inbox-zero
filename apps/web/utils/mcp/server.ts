@@ -17,7 +17,10 @@ import { apiRuleSelect, serializeRule } from "@/app/api/v1/rules/serializers";
 import { ruleRequestBodySchema } from "@/app/api/v1/rules/validation";
 import { env } from "@/env";
 import { BRAND_NAME } from "@/utils/branding";
-import { createEmailProvider } from "@/utils/email/provider";
+import {
+  createMcpEmailProvider,
+  getMailboxBusyRetryAfterSeconds,
+} from "@/utils/mcp/mailbox-budget";
 import { createScopedLogger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import { createRule, deleteRule, updateRule } from "@/utils/rule/rule";
@@ -212,6 +215,23 @@ export async function handleMcpServerRequest(
         });
         return createToolResult(data);
       } catch (error) {
+        const retryAfterSeconds = getMailboxBusyRetryAfterSeconds(error);
+        if (retryAfterSeconds !== undefined) {
+          toolLogger.warn("MCP tool paused while the mailbox is busy", {
+            tool: name,
+            retryAfterSeconds,
+          });
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text" as const,
+                text: `This mailbox is busy. Try again in ${retryAfterSeconds} seconds.`,
+              },
+            ],
+            structuredContent: { retryAfterSeconds },
+          };
+        }
         toolLogger.warn("MCP tool failed", {
           tool: name,
           error: error instanceof Error ? error.message : error,
@@ -1624,7 +1644,7 @@ export async function handleMcpServerRequest(
       const scopedLogger = toolLogger.with({
         emailAccountId: emailAccount.id,
       });
-      const emailProvider = await createEmailProvider({
+      const emailProvider = await createMcpEmailProvider({
         emailAccountId: emailAccount.id,
         provider: emailAccount.provider,
         logger: scopedLogger,
