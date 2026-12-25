@@ -11,6 +11,10 @@ export const HOUR_MS = 60 * MINUTE_MS;
 // still inside the list.
 export const BEFORE_MARGIN_MS = 30 * 24 * HOUR_MS;
 
+// After the 1st to 4th failed read of one message; the 5th gives up.
+export const RETRY_WAITS_MS = [2, 10, 30, 120].map((m) => m * MINUTE_MS);
+export const GIVE_UP_TRIES = RETRY_WAITS_MS.length + 1;
+
 export type Priority = "current" | "backfill";
 
 export type ReaderState = {
@@ -68,6 +72,8 @@ export type MailRead<M> =
 // message is read alone and what it means.
 export type MailAdapter<M> = {
   source: "gmail" | "microsoft_mail";
+  // No list is asked while 20 batches wait to be sent.
+  waitsForOutbox?: boolean;
   read(rows: EngineMailItem[], priority: Priority): Promise<MailRead<M>[]>;
   mark(message: M): string;
   sentAt(message: M): number;
@@ -88,8 +94,6 @@ export type PassTools = {
   commit(change: Commit): Promise<void>;
   keepLease(): Promise<void>;
   versionNow(): number;
-  // 20 batches or more wait to be sent.
-  outboxFull(): Promise<boolean>;
   // A page of whole messages: decided like rows read alone, saved with the cursor.
   applyMessages<M>(
     adapter: MailAdapter<M>,

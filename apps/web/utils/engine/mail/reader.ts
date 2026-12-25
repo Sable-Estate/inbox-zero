@@ -15,7 +15,9 @@ import {
   BEFORE_MARGIN_MS,
   DUE,
   HOUR_MS,
+  GIVE_UP_TRIES,
   MINUTE_MS,
+  RETRY_WAITS_MS,
   type Commit,
   type MailAdapter,
   type MailRead,
@@ -30,8 +32,6 @@ const logger = createScopedLogger("engine-mail");
 const QUIET_MS = 2 * MINUTE_MS;
 const LEASE_MS = 5 * MINUTE_MS;
 const WAITING_BATCHES_LIMIT = 20;
-// After the 1st to 4th failed read of one message; the 5th gives up.
-const RETRY_WAITS_MS = [2, 10, 30, 120].map((m) => m * MINUTE_MS);
 
 class LeaseLost extends Error {}
 
@@ -157,7 +157,8 @@ class Pass implements PassTools {
   async run(): Promise<Outcome> {
     const { clock } = this.c;
     const adapter = await openAdapter(this.c.source, this);
-    await adapter.changes();
+    const waits = () => adapter.waitsForOutbox && this.outboxFull();
+    if (!(await waits())) await adapter.changes();
     for (;;) {
       if (clock.expired()) return "more";
       await this.keepLease();
@@ -174,6 +175,7 @@ class Pass implements PassTools {
         continue;
       }
       if (!this.c.state.catchupDone) {
+        if (await waits()) return "waiting";
         await adapter.catchUpPage();
         continue;
       }
@@ -183,6 +185,7 @@ class Pass implements PassTools {
         await this.readRows(adapter, again, "backfill");
         continue;
       }
+      if (await waits()) return "waiting";
       if (await adapter.more?.()) continue;
       return "idle";
     }
@@ -230,7 +233,7 @@ class Pass implements PassTools {
       const row = byId.get(m.id);
       if (!row || row.tries === 0) return true;
       const changedSince =
-        row.tries > RETRY_WAITS_MS.length &&
+        row.tries >= GIVE_UP_TRIES &&
         row.due === DUE.none &&
         row.nextTryAt !== null &&
         m.modifiedAt !== undefined &&
@@ -337,7 +340,7 @@ class Pass implements PassTools {
   // minutes; after the fifth try it is left alone until it changes.
   private failure(row: Row) {
     const tries = row.tries + 1;
-    if (tries >= RETRY_WAITS_MS.length + 1) {
+    if (tries >= GIVE_UP_TRIES) {
       logger.error("Mail message could not be read; given up", {
         connectionId: this.c.connectionId,
         messageId: row.messageId,
@@ -458,7 +461,7 @@ class Pass implements PassTools {
             ...where,
             version: { not: null },
             due: DUE.none,
-            tries: { lt: RETRY_WAITS_MS.length + 1 },
+            tries: { lt: GIVE_UP_TRIES },
             OR: [
               { checkSeen: null },
               { checkSeen: { not: change.checkEnded } },
