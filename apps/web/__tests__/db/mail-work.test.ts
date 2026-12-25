@@ -771,6 +771,28 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mail work", () => {
       }
     });
 
+    it.each([
+      "missed",
+      "subscriptionRemoved",
+    ])("after %s, handles two unseen mails of one thread", async (lifecycleEvent) => {
+      received("t1", 1, "one-thread");
+      received("t2", 2, "one-thread");
+      const response = await outlookNotices([
+        {
+          subscriptionId: "sub-mailwork-a",
+          clientState: "made-up-state",
+          lifecycleEvent,
+        },
+      ]);
+      expect(response.status).toBe(200);
+      // The request is saved before the answer.
+      state.afterTasks = [];
+
+      await run();
+      expect(ranMessages().sort()).toEqual(["t1", "t2"]);
+      expect(await request()).toBeNull();
+    });
+
     it("the worker handles a message whose server stopped after the 200", async () => {
       expect((await outlookWebhook([["mailwork-a", "o1"]])).status).toBe(200);
       state.afterTasks = [];
