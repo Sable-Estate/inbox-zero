@@ -29,6 +29,7 @@ import {
 } from "@/__tests__/helpers/memory-chat-read-prisma";
 import { maintainTeamsChatRead } from "./connect";
 import { createTeamsClientForConnection } from "./teams-token";
+import { GraphRequestError } from "./teams-client";
 
 describe("maintainTeamsChatRead picking up a pendingFetch conversation", () => {
   let prisma: MemoryChatReadPrisma;
@@ -134,7 +135,7 @@ describe("maintainTeamsChatRead picking up a pendingFetch conversation", () => {
     });
     vi.mocked(createTeamsClientForConnection).mockResolvedValue({
       getChat: async () => {
-        throw new Error("Graph GET /me/chats/19%3Aleft returned 404");
+        throw new GraphRequestError("GET", "/me/chats/19%3Aleft", 403);
       },
     } as unknown as Awaited<ReturnType<typeof createTeamsClientForConnection>>);
 

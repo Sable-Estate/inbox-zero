@@ -231,7 +231,13 @@ describe("Teams reads only its window", () => {
   });
 
   describe("a marked chat that can no longer be read", () => {
-    async function seedMarkedChat(status: number) {
+    async function seedMarkedChat(
+      status: number | "network",
+      options: {
+        headers?: Record<string, string>;
+        deps?: Record<string, unknown>;
+      } = {},
+    ) {
       const connection = await connect();
       const row = await db.chatReadConversation.create({
         data: {
@@ -251,9 +257,10 @@ describe("Teams reads only its window", () => {
           text: "synthetic",
         },
       });
-      const fetchImpl = vi.fn(
-        async () => new Response("{}", { status }),
-      ) as unknown as typeof fetch;
+      const fetchImpl = vi.fn(async () => {
+        if (status === "network") throw new Error("fetch failed");
+        return new Response("{}", { status, headers: options.headers });
+      }) as unknown as typeof fetch;
       const client = createTeamsChatReadClient({
         getAccessToken: async () => "token",
         fetchImpl,
@@ -261,7 +268,12 @@ describe("Teams reads only its window", () => {
       const result = await syncTeamsChatRead(
         { id: connection.id, createdAt: connection.createdAt },
         client,
-        { logger, onlyProviderConversationIds: ["19:a@thread.v2"] },
+        {
+          logger,
+          sleep: async () => {},
+          onlyProviderConversationIds: ["19:a@thread.v2"],
+          ...options.deps,
+        },
       );
       return result;
     }
@@ -272,6 +284,49 @@ describe("Teams reads only its window", () => {
       expect(db.__store.chatReadConversation).toHaveLength(1);
       expect(db.__store.chatReadConversation[0].pendingFetch).toBe(false);
       expect(result.failedConversations).toHaveLength(1);
+    });
+
+    it.each([
+      ["503", 503],
+      ["a network error", "network"],
+      ["408", 408],
+    ] as const)("%s keeps the mark for the next run", async (_name, status) => {
+      const result = await seedMarkedChat(status);
+      expect(db.__store.chatReadConversation[0].pendingFetch).toBe(true);
+      expect(db.__store.chatReadMessage).toHaveLength(1);
+      expect(result.failedConversations).toHaveLength(1);
+    });
+
+    it("429 keeps the mark for the next run", async () => {
+      await seedMarkedChat(429, { headers: { "retry-after": "1" } });
+      expect(db.__store.chatReadConversation[0].pendingFetch).toBe(true);
+    });
+
+    it("a 429 with a wait of 120 seconds near the deadline ends the run in time and keeps the mark", async () => {
+      let now = Date.now();
+      const slept: number[] = [];
+      const result = await seedMarkedChat(429, {
+        headers: { "retry-after": "120" },
+        deps: {
+          now: () => now,
+          deadlineAt: now + 30_000,
+          sleep: async (ms: number) => {
+            slept.push(ms);
+            now += ms;
+          },
+        },
+      });
+      expect(result.stopped).toBe("deadline");
+      expect(slept.reduce((a, b) => a + b, 0)).toBeLessThan(30_000);
+      expect(db.__store.chatReadConversation[0].pendingFetch).toBe(true);
+    });
+
+    it("a lost lease keeps the mark and stops the run", async () => {
+      const result = await seedMarkedChat(503, {
+        deps: { keepLease: async () => false },
+      });
+      expect(result.stopped).toBe("lease_lost");
+      expect(db.__store.chatReadConversation[0].pendingFetch).toBe(true);
     });
 
     it("404 for one chat removes it with its messages", async () => {
