@@ -11,6 +11,7 @@ import type { SearchRequest, SearchResult } from "@/utils/engine/types";
 export async function searchEngine(
   userId: string,
   request: SearchRequest,
+  options?: { signal?: AbortSignal },
 ): Promise<SearchResult> {
   requireEngineConfig();
   const person = await prisma.enginePerson.findFirst({
@@ -22,6 +23,7 @@ export async function searchEngine(
   const response = await search(
     { personId: person.id, orgId: person.orgId },
     request,
+    { signal: options?.signal },
   ).catch((error) => {
     // Nothing was sent for this person yet, so the engine does not know them.
     if (error instanceof EngineHttpError && error.code === "person_forbidden") {
@@ -30,8 +32,10 @@ export async function searchEngine(
     throw error;
   });
   if (!response) return emptyResult();
-  const existing = await prisma.$queryRaw<{ id: string; source: string }[]>`
-    SELECT c.id, c.source FROM "EngineConnection" c
+  const existing = await prisma.$queryRaw<
+    { id: string; source: string; sourceRowId: string }[]
+  >`
+    SELECT c.id, c.source, c."sourceRowId" FROM "EngineConnection" c
     WHERE c."personId" = ${person.id} AND c."retiredAt" IS NULL
       AND EXISTS (
         SELECT 1 FROM (${LIVE_SOURCES_SQL}) l
@@ -53,6 +57,7 @@ export async function searchEngine(
     groups: countsRight
       ? response.groups.filter((g) => sources.has(g.source))
       : null,
+    connections: existing,
   };
 }
 
@@ -77,5 +82,6 @@ function emptyResult(): SearchResult {
     next_cursor: null,
     indexed_through: {},
     live_sources: [],
+    connections: [],
   };
 }

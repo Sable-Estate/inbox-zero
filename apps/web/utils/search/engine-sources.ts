@@ -1,0 +1,268 @@
+import type {
+  EngineItem,
+  EngineItemKind,
+  EngineSource,
+} from "@/utils/engine/types";
+import type {
+  SearchItem,
+  SearchItemWhy,
+} from "@/utils/search/search-everything";
+
+// One line per engine source that has a reader in this base. Only sources in
+// the table are asked for; everything else stays live. A new source needs only
+// its line here and its words on the screen.
+export type EngineSearchRow = EngineItem & {
+  connection_id: string;
+  source: EngineSource;
+  matched: string[];
+  // The mailbox row the connection opens in (EmailAccount id for mail).
+  source_row_id: string;
+};
+
+export type EngineRowContext = {
+  // Mailbox email address by EmailAccount id.
+  accounts: Map<string, string>;
+  person?: string;
+  queryWords: string[];
+  personWords: string[];
+};
+
+export type IndexEntry = {
+  dedupeKey: string;
+  item: SearchItem;
+  timestampMs: number;
+};
+
+export type EngineSourceLine = {
+  source: EngineSource;
+  kinds: EngineItemKind[];
+  group: "email" | "chat" | "file";
+  toEntries: (rows: EngineSearchRow[], ctx: EngineRowContext) => IndexEntry[];
+};
+
+// The same folding the engine uses: lowercase, NFD, drop combining accents,
+// map a few letters that NFD leaves alone, and share the Greek sigma form.
+export function searchFold(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ß/g, "ss")
+    .replace(/ø/g, "o")
+    .replace(/ł/g, "l")
+    .replace(/ς/g, "σ");
+}
+
+export function isFullAddress(value: string): boolean {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
+}
+
+export function personWordsOf(person?: string): string[] {
+  if (!person) return [];
+  return person.split(/\s+/).filter(Boolean).map(searchFold);
+}
+
+function timestampOf(row: EngineSearchRow): number {
+  const date =
+    row.dates?.sent_at ?? row.dates?.created_at ?? row.dates?.start_at;
+  const ms = date ? Date.parse(date) : Number.NaN;
+  return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
+}
+
+function dateOf(row: EngineSearchRow): string | null {
+  return (
+    row.dates?.sent_at ?? row.dates?.created_at ?? row.dates?.start_at ?? null
+  );
+}
+
+// The conversation key, exactly as written (it keeps its < >): the first
+// reference, else the message's own id, else the thread id.
+export function conversationKey(row: EngineSearchRow): string | undefined {
+  return (
+    row.links?.references?.[0] ??
+    row.links?.message_id ??
+    row.container?.thread ??
+    row.links?.provider_thread_id ??
+    undefined
+  );
+}
+
+function personName(row: EngineSearchRow, ctx: EngineRowContext): string {
+  const words = ctx.personWords.length ? ctx.personWords : ctx.queryWords;
+  for (const person of row.people ?? []) {
+    const fields = [person.name, person.address, person.handle].filter(
+      (value): value is string => Boolean(value),
+    );
+    if (
+      fields.some((field) => words.every((w) => searchFold(field).includes(w)))
+    ) {
+      return person.name || person.address || person.handle || ctx.person || "";
+    }
+  }
+  return ctx.person || "";
+}
+
+function labelName(row: EngineSearchRow, ctx: EngineRowContext): string {
+  for (const label of row.labels ?? []) {
+    if (ctx.queryWords.some((w) => searchFold(label).includes(w))) return label;
+  }
+  return row.labels?.[0] ?? "";
+}
+
+export function whyForIndexRow(
+  row: EngineSearchRow,
+  ctx: EngineRowContext,
+  kind: "email" | "file",
+): SearchItemWhy {
+  const matched = row.matched ?? [];
+  const has = (suffix: string) => matched.some((m) => m.endsWith(suffix));
+  if (kind === "file") {
+    return has(":title") ? { kind: "fileName" } : { kind: "inside" };
+  }
+  if (ctx.person) return { kind: "person", name: personName(row, ctx) };
+  if (has(":title")) return { kind: "title" };
+  if (has(":label")) return { kind: "label", name: labelName(row, ctx) };
+  if (has(":person")) return { kind: "person", name: personName(row, ctx) };
+  return { kind: "inside" };
+}
+
+// Live rows have no engine answer: compare title and people, folding case and
+// accents, so the line still says where the match was.
+export function whyForLiveRow(
+  item: SearchItem,
+  ctx: EngineRowContext,
+): SearchItemWhy {
+  const words = ctx.queryWords;
+  if (item.kind === "file") {
+    return words.some((w) => searchFold(item.title).includes(w))
+      ? { kind: "fileName" }
+      : { kind: "inside" };
+  }
+  if (ctx.person) {
+    const pw = ctx.personWords;
+    const hit = item.people.find((p) =>
+      pw.every((w) => searchFold(p).includes(w)),
+    );
+    if (hit) return { kind: "person", name: ctx.person };
+  }
+  if (words.some((w) => searchFold(item.title).includes(w))) {
+    return { kind: "title" };
+  }
+  const person = item.people.find((p) =>
+    words.some((w) => searchFold(p).includes(w)),
+  );
+  if (person) return { kind: "person", name: person };
+  return { kind: "inside" };
+}
+
+function gmailMailEntry(
+  row: EngineSearchRow,
+  email: string,
+  ctx: EngineRowContext,
+): IndexEntry {
+  const messageId = row.item_id;
+  const threadId = row.container?.thread ?? row.links?.provider_thread_id ?? "";
+  const rfc822 = row.links?.message_id?.trim().replace(/^<|>$/g, "").trim();
+  const dedupeKey = rfc822
+    ? `email-msgid:${rfc822.toLowerCase()}`
+    : `email:${row.source_row_id}:${messageId}`;
+  const people = (row.people ?? [])
+    .map((p) => p.name || p.address || p.handle)
+    .filter((value): value is string => Boolean(value));
+  const item: SearchItem = {
+    kind: "email",
+    id: messageId,
+    account: email,
+    accounts: [email],
+    title: row.title ?? "",
+    people,
+    date: dateOf(row),
+    snippet: "",
+    threadId: threadId || null,
+    open: {
+      kind: "email",
+      emailAccountId: row.source_row_id,
+      messageId,
+      threadId,
+      locations: [
+        {
+          emailAccountId: row.source_row_id,
+          account: email,
+          messageId,
+          threadId,
+        },
+      ],
+    },
+    why: whyForIndexRow(row, ctx, "email"),
+    conversation: conversationKey(row),
+  };
+  return { dedupeKey, item, timestampMs: timestampOf(row) };
+}
+
+// A gmail attachment is a file row that opens its parent mail in the mailbox.
+function gmailAttachmentEntry(
+  row: EngineSearchRow,
+  email: string,
+  ctx: EngineRowContext,
+): IndexEntry {
+  const parentMessageId = row.item_id.split("/file/")[0];
+  const threadId = row.container?.thread ?? "";
+  const item: SearchItem = {
+    kind: "file",
+    id: row.item_id,
+    account: email,
+    accounts: [email],
+    title: row.title ?? "",
+    people: [],
+    date: dateOf(row),
+    snippet: "",
+    threadId: null,
+    open: {
+      kind: "email",
+      emailAccountId: row.source_row_id,
+      messageId: parentMessageId,
+      threadId,
+      locations: [
+        {
+          emailAccountId: row.source_row_id,
+          account: email,
+          messageId: parentMessageId,
+          threadId,
+        },
+      ],
+    },
+    why: whyForIndexRow(row, ctx, "file"),
+  };
+  return {
+    dedupeKey: `file:${row.item_id}`,
+    item,
+    timestampMs: timestampOf(row),
+  };
+}
+
+export const ENGINE_SOURCE_LINES: EngineSourceLine[] = [
+  {
+    source: "gmail",
+    kinds: ["email", "file"],
+    group: "email",
+    toEntries: (rows, ctx) =>
+      rows.flatMap((row) => {
+        const email = ctx.accounts.get(row.source_row_id) ?? row.source_row_id;
+        if (row.kind === "email") return [gmailMailEntry(row, email, ctx)];
+        if (row.kind === "file") return [gmailAttachmentEntry(row, email, ctx)];
+        return [];
+      }),
+  },
+];
+
+export function sourcesForKind(kind: EngineItemKind): EngineSource[] {
+  return ENGINE_SOURCE_LINES.filter((line) => line.kinds.includes(kind)).map(
+    (line) => line.source,
+  );
+}
+
+export function lineForSource(
+  source: EngineSource,
+): EngineSourceLine | undefined {
+  return ENGINE_SOURCE_LINES.find((line) => line.source === source);
+}
