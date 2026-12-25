@@ -32,6 +32,7 @@ const conversationSchema = z.object({
   is_private: z.boolean().optional(),
   is_channel: z.boolean().optional(),
   is_group: z.boolean().optional(),
+  is_member: z.boolean().optional(),
   user: z.string().optional(),
   members: z.array(z.string()).optional(),
 });
