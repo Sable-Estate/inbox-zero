@@ -13266,6 +13266,10 @@ msgstr "La cuenta se eliminó. Cierra sesión para terminar de borrar su correo 
 msgid "The authentication request was invalid. Please try again."
 msgstr "La solicitud de autenticación no era válida. Inténtalo de nuevo."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "No se pudo mover el borrador a ese buzón. Se queda donde está."
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "No se pudo completar la acción de borrador de respuesta."
@@ -13476,6 +13480,11 @@ msgstr "Se produjo un error: {0}"
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
 msgstr "Hay un marcador sin completar: {0}"
+
+#. placeholder {0}: moved.data.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "These files could not be moved: {0}"
+msgstr "No se pudieron mover estos archivos: {0}"
 
 #: app/(app)/[emailAccountId]/assistant/rule/[ruleId]/page.tsx
 msgid "These rules were AI generated, feel free to adjust them to your needs."

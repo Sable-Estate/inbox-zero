@@ -13266,6 +13266,10 @@ msgstr "账号已删除。请退出登录，以完成从此设备上移除其邮
 msgid "The authentication request was invalid. Please try again."
 msgstr "身份验证请求无效。请重试。"
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "无法将草稿移动到该邮箱，它仍保留在原处。"
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "无法完成草稿回复操作。"
@@ -13476,6 +13480,11 @@ msgstr "出错了：{0}"
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
 msgstr "有未填写的占位符：{0}"
+
+#. placeholder {0}: moved.data.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "These files could not be moved: {0}"
+msgstr "无法移动这些文件：{0}"
 
 #: app/(app)/[emailAccountId]/assistant/rule/[ruleId]/page.tsx
 msgid "These rules were AI generated, feel free to adjust them to your needs."

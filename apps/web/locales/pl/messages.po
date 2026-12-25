@@ -13266,6 +13266,10 @@ msgstr "Konto zostało usunięte. Wyloguj się, aby dokończyć usuwanie jego po
 msgid "The authentication request was invalid. Please try again."
 msgstr "Żądanie uwierzytelnienia było nieprawidłowe. Spróbuj ponownie."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "Nie udało się przenieść szkicu do tej skrzynki. Pozostaje tam, gdzie jest."
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "Nie udało się wykonać akcji odpowiedzi w wersji roboczej."
@@ -13476,6 +13480,11 @@ msgstr "Wystąpił błąd: {0}"
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
 msgstr "Nieuzupełniony symbol zastępczy: {0}"
+
+#. placeholder {0}: moved.data.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "These files could not be moved: {0}"
+msgstr "Nie udało się przenieść tych plików: {0}"
 
 #: app/(app)/[emailAccountId]/assistant/rule/[ruleId]/page.tsx
 msgid "These rules were AI generated, feel free to adjust them to your needs."

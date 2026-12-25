@@ -13266,6 +13266,10 @@ msgstr "A conta foi excluída. Saia para concluir a remoção dos e-mails dela d
 msgid "The authentication request was invalid. Please try again."
 msgstr "A solicitação de autenticação era inválida. Tente novamente."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "Não foi possível mover o rascunho para essa caixa. Ele continua onde está."
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "Não foi possível concluir a ação de rascunho de resposta."
@@ -13476,6 +13480,11 @@ msgstr "Ocorreu um erro: {0}"
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
 msgstr "Há um campo variável não preenchido: {0}"
+
+#. placeholder {0}: moved.data.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "These files could not be moved: {0}"
+msgstr "Não foi possível mover estes arquivos: {0}"
 
 #: app/(app)/[emailAccountId]/assistant/rule/[ruleId]/page.tsx
 msgid "These rules were AI generated, feel free to adjust them to your needs."

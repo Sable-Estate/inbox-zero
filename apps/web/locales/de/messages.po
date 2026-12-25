@@ -13266,6 +13266,10 @@ msgstr "Das Konto wurde gelöscht. Melde dich ab, um seine E-Mails vollständig 
 msgid "The authentication request was invalid. Please try again."
 msgstr "Die Authentifizierungsanfrage war ungültig. Bitte versuche es erneut."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "Der Entwurf konnte nicht in dieses Postfach verschoben werden. Er bleibt, wo er ist."
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "Die Aktion „Antwortentwurf“ konnte nicht abgeschlossen werden."
@@ -13476,6 +13480,11 @@ msgstr "Es ist ein Fehler aufgetreten: {0}"
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
 msgstr "Es gibt einen nicht ausgefüllten Platzhalter: {0}"
+
+#. placeholder {0}: moved.data.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "These files could not be moved: {0}"
+msgstr "Diese Dateien konnten nicht verschoben werden: {0}"
 
 #: app/(app)/[emailAccountId]/assistant/rule/[ruleId]/page.tsx
 msgid "These rules were AI generated, feel free to adjust them to your needs."

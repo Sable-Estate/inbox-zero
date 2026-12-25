@@ -13266,6 +13266,10 @@ msgstr "Hesap silindi. E-postalarının bu cihazdan tamamen kaldırılması içi
 msgid "The authentication request was invalid. Please try again."
 msgstr "Kimlik doğrulama isteği geçersizdi. Lütfen tekrar deneyin."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "Taslak bu posta kutusuna taşınamadı. Olduğu yerde kalıyor."
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "Taslak yanıt eylemi tamamlanamadı."
@@ -13476,6 +13480,11 @@ msgstr "Bir hata oluştu: {0}"
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
 msgstr "Doldurulmamış bir yer tutucu var: {0}"
+
+#. placeholder {0}: moved.data.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "These files could not be moved: {0}"
+msgstr "Bu dosyalar taşınamadı: {0}"
 
 #: app/(app)/[emailAccountId]/assistant/rule/[ruleId]/page.tsx
 msgid "These rules were AI generated, feel free to adjust them to your needs."

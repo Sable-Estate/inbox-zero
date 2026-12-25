@@ -13266,6 +13266,10 @@ msgstr "계정이 삭제되었어요. 이 기기에서 해당 메일을 완전�
 msgid "The authentication request was invalid. Please try again."
 msgstr "인증 요청이 유효하지 않았어요. 다시 시도해 주세요."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "임시 보관함을 해당 메일함으로 옮기지 못했습니다. 원래 위치에 그대로 있습니다."
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "답장 초안 작업을 완료하지 못했어요."
@@ -13476,6 +13480,11 @@ msgstr "오류가 발생했어요: {0}"
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
 msgstr "채워지지 않은 자리표시자가 있어요: {0}"
+
+#. placeholder {0}: moved.data.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "These files could not be moved: {0}"
+msgstr "다음 파일을 옮기지 못했습니다: {0}"
 
 #: app/(app)/[emailAccountId]/assistant/rule/[ruleId]/page.tsx
 msgid "These rules were AI generated, feel free to adjust them to your needs."

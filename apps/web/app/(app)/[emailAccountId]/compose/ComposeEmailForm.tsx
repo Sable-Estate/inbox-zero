@@ -69,6 +69,8 @@ import {
   parseDeliveryTimes,
 } from "./delivery-times";
 import { getReplyToEmailPayload } from "./reply-to-email-payload";
+import { moveComposeDraftAction } from "@/utils/actions/move-compose-draft";
+import { buildComposeMessageHtml } from "./compose-message-html";
 import { getRecipientsAfterSenderChange } from "./reply-from-mailbox";
 import { SendWarningsDialog } from "./SendWarningsDialog";
 import { useComposeDraftAttachments } from "./useComposeDraftAttachments";
@@ -582,7 +584,7 @@ function ComposeEmailFormContent({
       setSignatureId(findSignatureId(signatures, nextSignature));
     }
   };
-  const changeMailbox = (nextAccountId: string) => {
+  const changeMailbox = async (nextAccountId: string) => {
     const content = draft.getDraftContent();
     const nextAddress = fromAccounts?.find(
       (account) => account.id === nextAccountId,
@@ -606,6 +608,37 @@ function ComposeEmailFormContent({
       ),
       sentWithFooterHtml,
     ).trim();
+    // The draft in the first mailbox goes only once the chosen mailbox holds
+    // one, so a failure here leaves what was written where it is.
+    let movedDraftId: string | undefined;
+    if (draft.providerDraftId.current) {
+      const moved = await moveComposeDraftAction(selectedEmailAccountId, {
+        draftId: draft.providerDraftId.current,
+        targetEmailAccountId: nextAccountId,
+        content: {
+          to: recipients.to ?? "",
+          cc: recipients.cc,
+          bcc: recipients.bcc,
+          subject: content.values.subject ?? "",
+          messageHtml: buildComposeMessageHtml({
+            draft: content.draft,
+            preservedBlockIds: content.preservedBlocks.map((block) => block.id),
+            attachments: draft.attachmentsRef.current,
+          }).messageHtml,
+        },
+      });
+      if (!moved?.data) {
+        toastError({
+          description: t`The draft could not be moved to that mailbox. It stays where it is.`,
+        });
+        return;
+      }
+      movedDraftId = moved.data.targetDraftId;
+      if (moved.data.failedAttachments.length)
+        toastError({
+          description: t`These files could not be moved: ${moved.data.failedAttachments.join(", ")}`,
+        });
+    }
     onSwitchReplyMailbox(nextAccountId, {
       swapSignature:
         !previousSignature ||
@@ -613,7 +646,7 @@ function ComposeEmailFormContent({
       content: {
         ...content,
         // The first mailbox's draft is not the new mailbox's.
-        providerDraftId: undefined,
+        providerDraftId: movedDraftId,
         values: {
           ...content.values,
           ...recipients,

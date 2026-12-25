@@ -13266,6 +13266,10 @@ msgstr "Le compte a été supprimé. Déconnecte-toi pour finir de supprimer ses
 msgid "The authentication request was invalid. Please try again."
 msgstr "La demande d'authentification n'était pas valide. Réessaie."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "Le brouillon n'a pas pu être déplacé vers cette boîte. Il reste où il est."
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "L'action de brouillon de réponse n'a pas pu être effectuée."
@@ -13476,6 +13480,11 @@ msgstr "Une erreur s'est produite : {0}"
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
 msgstr "Il reste un espace réservé non rempli : {0}"
+
+#. placeholder {0}: moved.data.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "These files could not be moved: {0}"
+msgstr "Ces fichiers n'ont pas pu être déplacés : {0}"
 
 #: app/(app)/[emailAccountId]/assistant/rule/[ruleId]/page.tsx
 msgid "These rules were AI generated, feel free to adjust them to your needs."
