@@ -39,16 +39,19 @@ import {
 import { randomUuid } from "@/utils/uuid";
 import { discardMailboxDraft } from "@/utils/mail-engine/discard-mailbox-draft";
 import type { ComposeFormValues } from "./ComposeEmailForm";
+import { useComposeActivity } from "./compose-activity";
+import {
+  disposeComposeAttachmentSession,
+  getSessionProviderDraftId,
+  mergeSessionAttachments,
+} from "./compose-attachment-session";
 import {
   type ComposeAttachment,
   toAttachmentReference,
 } from "./compose-attachments";
 import { buildComposeMessageHtml } from "./compose-message-html";
 import type { ComposeRecipientField } from "./compose-recipients";
-import {
-  enqueueDraftOperation,
-  waitForDraftOperations,
-} from "./draft-operation-queue";
+import { enqueueDraftOperation } from "./draft-operation-queue";
 import { followProviderDraftMessage } from "./follow-provider-draft-message";
 import type { createInitialComposeContent } from "./initial-compose-content";
 import { getReplyToEmailPayload } from "./reply-to-email-payload";
@@ -92,23 +95,26 @@ export function useComposeDraft({
   remindAt: string;
 }) {
   const { t, i18n } = useLingui();
+  const activity = useComposeActivity();
   const [requestId] = useState(
     () => storedDraft?.content?.requestId ?? randomUuid(),
   );
   const deliveryPath = useRef(storedDraft?.content?.deliveryPath);
+  const draftQueueKey = `${emailAccountId}:${requestId}`;
   const providerDraftId = useRef(
     initialDraftMissing
       ? undefined
-      : (storedDraft?.content?.providerDraftId ?? initialProviderDraftId),
+      : (storedDraft?.content?.providerDraftId ??
+          initialProviderDraftId ??
+          getSessionProviderDraftId(draftQueueKey)),
   );
-  const draftQueueKey = `${emailAccountId}:${requestId}`;
   const { draft: initialDraft, preservedBlocks } = initialComposer;
-  const [attachments, setAttachments] = useState<ComposeAttachment[]>(
-    initialComposer.attachments,
+  const [attachments, setAttachments] = useState<ComposeAttachment[]>(() =>
+    initialDraftMissing
+      ? initialComposer.attachments
+      : mergeSessionAttachments(initialComposer.attachments, draftQueueKey),
   );
-  const attachmentsRef = useRef<ComposeAttachment[]>(
-    initialComposer.attachments,
-  );
+  const attachmentsRef = useRef<ComposeAttachment[]>(attachments);
 
   const lastDraftContent = useRef<ReplyDraftContent | undefined>(undefined);
   const getDraftContent = (options?: {
@@ -345,32 +351,43 @@ export function useComposeDraft({
       setIsDiscarding(true);
       try {
         await stopProviderAutosave();
-        await waitForDraftOperations(draftQueueKey);
-        // A draft opened from the mailbox is discarded by its owner; any other
-        // compose discards the mailbox draft it saved.
-        if (!providerDraftMessageId) {
-          const local = localDraftIdentity
-            ? await getReplyDraft(localDraftIdentity)
-            : undefined;
-          providerDraftId.current =
-            local?.content?.providerDraftId ?? providerDraftId.current;
-          if (providerDraftId.current) {
-            await discardMailboxDraft({
-              client,
-              emailAccountId,
-              messageIds: local?.content?.providerDraftMessageIds ?? [],
-              draftId: providerDraftId.current,
-            });
-          }
-          if (
-            !providerDraftId.current &&
-            local?.content?.providerDraftCreationUnconfirmed
-          )
-            toastError({
-              description: t`The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook.`,
-            });
-        }
-        if ((await onDiscard(providerDraftId.current)) === false) {
+        const discarded = await enqueueDraftOperation(
+          draftQueueKey,
+          async () => {
+            // A draft opened from the mailbox is discarded by its owner; any
+            // other compose discards the mailbox draft it saved.
+            if (!providerDraftMessageId) {
+              const local = localDraftIdentity
+                ? await getReplyDraft(localDraftIdentity)
+                : undefined;
+              providerDraftId.current =
+                local?.content?.providerDraftId ?? providerDraftId.current;
+              if (providerDraftId.current) {
+                await discardMailboxDraft({
+                  client,
+                  emailAccountId,
+                  messageIds: local?.content?.providerDraftMessageIds ?? [],
+                  draftId: providerDraftId.current,
+                });
+              }
+              if (
+                !providerDraftId.current &&
+                local?.content?.providerDraftCreationUnconfirmed
+              )
+                toastError({
+                  description: t`The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook.`,
+                });
+            }
+            if ((await onDiscard(providerDraftId.current)) === false) {
+              return false;
+            }
+            // Cancel open downloads only after discard has worked, before
+            // releasing the queue so no finished download can upload after it.
+            disposeComposeAttachmentSession(draftQueueKey);
+            return true;
+          },
+        );
+        if (!discarded) {
           resumeProviderAutosave();
           return;
         }
@@ -404,6 +421,8 @@ export function useComposeDraft({
   );
 
   return {
+    activity,
+    initialDraftMissing,
     requestId,
     deliveryPath,
     providerDraftId,

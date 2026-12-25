@@ -7,7 +7,15 @@ import {
   messageKeySchema,
 } from "./identities";
 
+export const sendFromSchema = z.object({
+  emailAccountId: z.string().min(1).max(128),
+  headerMessageId: z.string().max(998).optional(),
+  references: z.string().max(10_000).optional(),
+});
+
 export const draftContentSchema = z.object({
+  /** Another mailbox of the same user the letter leaves from; absent for home. */
+  sendFrom: sendFromSchema.optional(),
   /** The send-as address, when it isn't the account's default. */
   from: z.string().max(4096).optional(),
   to: z.array(z.string().max(4096)).max(100),

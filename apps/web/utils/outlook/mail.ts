@@ -33,9 +33,9 @@ type GraphRecipient = {
 };
 type MailSendEmailBody = WithMailerAttachments<SendEmailBody>;
 
-const MAX_GRAPH_ATTACHMENT_SIZE_BYTES = 3 * 1024 * 1024;
+export const MAX_GRAPH_ATTACHMENT_SIZE_BYTES = 3 * 1024 * 1024;
 const MAX_GRAPH_UPLOAD_SESSION_SIZE_BYTES = 150 * 1024 * 1024;
-const GRAPH_UPLOAD_CHUNK_SIZE_BYTES = 320 * 1024;
+export const GRAPH_UPLOAD_CHUNK_SIZE_BYTES = 320 * 1024;
 type SentEmailResult = Pick<Message, "id" | "conversationId">;
 
 export async function sendEmailWithHtml(

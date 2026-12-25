@@ -32,6 +32,7 @@ import {
 } from "@/utils/scheduled-email/service";
 import type { ScheduledEmail, SnoozedThread } from "@/generated/prisma/client";
 import { createScopedLogger } from "@/utils/logger";
+import { releaseStaleCopyOperation } from "@/utils/email/send-operation-stage";
 import {
   activatePreparedSnoozedThread,
   cancelSnoozedThreadByClientMutationId,
@@ -887,7 +888,12 @@ async function executeSend(
   return mapSendOutcome(
     operation.key.operationId,
     outcome,
-    await observeSentMessage(provider, accountId, sentMessageIdFrom(outcome)),
+    // A letter sent from another mailbox is in that mailbox, not this one.
+    await observeSentMessage(
+      provider,
+      accountId,
+      operation.intent.sendFrom ? null : sentMessageIdFrom(outcome),
+    ),
   );
 }
 
@@ -962,13 +968,20 @@ async function holdEngineSend(
   if (!input.success) {
     return { status: "rejected", code: "invalid", targets: [] };
   }
-  const row = await holdEmailForUndo({
-    emailAccountId: accountId,
-    input: input.data,
-    sendAt: new Date(intent.sendAtMs),
-    logger,
-  });
-  return { status: "held", row };
+  try {
+    const row = await holdEmailForUndo({
+      emailAccountId: accountId,
+      input: input.data,
+      sendAt: new Date(intent.sendAtMs),
+      logger,
+    });
+    return { status: "held", row };
+  } catch (error) {
+    // The other mailbox is not the person's, or needs signing in again.
+    if (error instanceof SafeError && intent.sendFrom)
+      return { status: "rejected", code: error.message, targets: [] };
+    throw error;
+  }
 }
 
 async function heldSendResult(
@@ -1034,6 +1047,20 @@ async function inspectSendOperation(
   if (!found) {
     return { status: "uncertain" as const, receiptId: mutationId };
   }
+  // A send that stopped before it sent is released: nothing left, so the
+  // engine may send it again.
+  if (
+    await releaseStaleCopyOperation({
+      emailAccountId: accountId,
+      operation: found,
+      logger,
+    })
+  )
+    return {
+      status: "not_dispatched" as const,
+      reason: "unavailable" as const,
+      retryAfterMs: 1000,
+    };
   if (found.status === EmailSendOperationStatus.SENT) {
     return {
       status: "confirmed" as const,
@@ -1041,7 +1068,9 @@ async function inspectSendOperation(
       ...(await observeSentMessage(
         provider,
         accountId,
-        sentMessageIdFromResult(found.result),
+        operation.intent.kind === "send" && operation.intent.sendFrom
+          ? null
+          : sentMessageIdFromResult(found.result),
       )),
       targets: [],
     };
@@ -1098,6 +1127,7 @@ function sendRequest(intent: SendIntent) {
       : [intent.frozenDraftId],
     email: {
       ...(intent.from ? { from: intent.from } : {}),
+      ...(intent.sendFrom ? { sendFrom: intent.sendFrom } : {}),
       to: intent.to.join(", "),
       cc: intent.cc.join(", ") || undefined,
       bcc: intent.bcc.join(", ") || undefined,

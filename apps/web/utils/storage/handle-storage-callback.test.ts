@@ -82,10 +82,13 @@ describe("handleStorageCallback refusals", () => {
 });
 
 describe("handleStorageCallback success", () => {
-  it("stores the connection in StorageConnection, never DriveConnection", async () => {
+  beforeEach(() => {
     vi.mocked(auth).mockResolvedValue({ user: { id: "u1" } } as never);
     prisma.emailAccount.findFirst.mockResolvedValue({ id: "acc1" } as never);
     prisma.storageConnection.upsert.mockResolvedValue({ id: "sc1" } as never);
+  });
+
+  it("stores the connection in StorageConnection, never DriveConnection", async () => {
     const state = signed();
     const response = await handleStorageCallback(
       callback({ cookie: state, state }),
@@ -97,5 +100,38 @@ describe("handleStorageCallback success", () => {
     );
     expect(prisma.storageConnection.upsert).toHaveBeenCalledTimes(1);
     expect(prisma.driveConnection.upsert).not.toHaveBeenCalled();
+  });
+
+  it("deletes the old row when another provider account is linked", async () => {
+    prisma.storageConnection.findUnique.mockResolvedValue({
+      id: "old-link",
+      email: "old@example.invalid",
+      providerAccountId: "old-account",
+    } as never);
+    const state = signed();
+    await handleStorageCallback(
+      callback({ cookie: state, state }),
+      "dropbox",
+      logger,
+    );
+    expect(prisma.storageConnection.delete).toHaveBeenCalledWith({
+      where: { id: "old-link" },
+    });
+    expect(prisma.storageConnection.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps rows when the same account is linked again", async () => {
+    prisma.storageConnection.findUnique.mockResolvedValue({
+      id: "old-link",
+      email: "old@example.invalid",
+      providerAccountId: "acc",
+    } as never);
+    const state = signed();
+    await handleStorageCallback(
+      callback({ cookie: state, state }),
+      "dropbox",
+      logger,
+    );
+    expect(prisma.storageConnection.delete).not.toHaveBeenCalled();
   });
 });

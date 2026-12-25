@@ -1265,6 +1265,49 @@ describe("drafts, freeze, and uncertain settlement", () => {
     await store.close();
   });
 
+  it("keeps the chosen sending mailbox on the queued send", async () => {
+    const store = await createSqliteMailStore(createNodeSqliteDriver());
+    await store.ensureAccount({
+      accountId: "acc-1",
+      provider: "google",
+      generation: "g1",
+    });
+    const sendFrom = {
+      emailAccountId: "other",
+      headerMessageId: "<h@example.com>",
+      references: "<r@example.com>",
+    };
+    const saved = await store.saveDraft({
+      key: { accountId: "acc-1", draftId: "d-from" },
+      expectedRevision: null,
+      content: {
+        sendFrom,
+        to: ["ada@example.com"],
+        cc: [],
+        bcc: [],
+        subject: "Hi",
+        editableHtml: "<p>Hi</p>",
+        quotedHtml: "",
+      },
+    });
+    if (saved.status !== "saved") throw new Error("expected save");
+    const send = await store.admitSend({
+      commandId: "send-from",
+      draft: { accountId: "acc-1", draftId: "d-from" },
+      draftRevision: saved.draftRevision,
+      replyTo: null,
+    });
+    expect(send.status).toBe("queued");
+    const work = await store.claimWork({
+      ownerId: "owner",
+      nowMs: Date.now(),
+      leaseMs: 30_000,
+    });
+    if (work?.kind !== "command") throw new Error("expected command");
+    expect(work.operation.intent).toMatchObject({ kind: "send", sendFrom });
+    await store.close();
+  });
+
   it("unfreezes a draft when a queued send is cancelled", async () => {
     const store = await createSqliteMailStore(createNodeSqliteDriver());
     await store.ensureAccount({
@@ -3632,6 +3675,51 @@ describe("drafts, freeze, and uncertain settlement", () => {
     if (work?.kind !== "command") throw new Error("expected command");
     expect(work.operation.key.operationId).toBe("send-offline");
     expect(work.operation.intent).not.toHaveProperty("sendAtMs");
+    await store.close();
+  });
+
+  it("keeps an offline letter with a chosen mailbox unclaimable until it is released", async () => {
+    const store = await createSqliteMailStore(createNodeSqliteDriver());
+    await store.ensureAccount({
+      accountId: "acc-1",
+      provider: "google",
+      generation: "g1",
+    });
+    const sendFrom = { emailAccountId: "other" };
+    const saved = await store.saveDraft({
+      key: { accountId: "acc-1", draftId: "d-offline-from" },
+      expectedRevision: null,
+      content: {
+        sendFrom,
+        to: ["ada@example.com"],
+        cc: [],
+        bcc: [],
+        subject: "Offline",
+        editableHtml: "<p>Offline</p>",
+        quotedHtml: "",
+      },
+    });
+    if (saved.status !== "saved") throw new Error("expected save");
+    const nowMs = Date.now();
+    await store.admitSend({
+      commandId: "send-offline-from",
+      conversationId: "thread-offline",
+      draft: { accountId: "acc-1", draftId: "d-offline-from" },
+      draftRevision: saved.draftRevision,
+      notBeforeMs: nowMs + OFFLINE_DISPATCH_HOLD_MS,
+      replyTo: null,
+    });
+    expect(
+      await store.claimWork({ ownerId: "owner", nowMs, leaseMs: 30_000 }),
+    ).toBeNull();
+    await store.releaseDeferredOperations({ accountIds: ["acc-1"], nowMs });
+    const work = await store.claimWork({
+      ownerId: "owner",
+      nowMs,
+      leaseMs: 30_000,
+    });
+    if (work?.kind !== "command") throw new Error("expected command");
+    expect(work.operation.intent).toMatchObject({ kind: "send", sendFrom });
     await store.close();
   });
 

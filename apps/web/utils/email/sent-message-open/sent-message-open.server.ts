@@ -6,6 +6,7 @@ import { env } from "@/env";
 import { toAbsoluteUrl } from "@/utils/branding";
 import { secureCompareBuffers } from "@/utils/crypto-compare";
 import { isDuplicateError } from "@/utils/prisma-helpers";
+import { SafeError } from "@/utils/error";
 import type { Logger } from "@/utils/logger";
 import type { EmailProvider } from "@/utils/email/types";
 import type { SendEmailBody } from "@/utils/types/mail";
@@ -154,26 +155,38 @@ export async function sendHtmlEmailWithOpenTracking({
   email,
   emailProvider,
   logger,
+  beforeSend,
 }: {
   emailAccountId: string;
   threadId?: string | null;
   email: SendEmailBody;
   emailProvider: EmailProvider;
   logger: Logger;
+  /** Runs directly before the provider is asked to send. */
+  beforeSend?: () => Promise<void>;
 }) {
+  if (email.sendFrom)
+    throw new SafeError(
+      "Sending from another mailbox needs a durable send. Nothing was sent.",
+    );
   const prepared = await withSentMessageOpenTracking({
     emailAccountId,
     threadId: threadId ?? email.replyToEmail?.threadId,
     email,
     logger,
   });
-  const result = email.providerDraftId
-    ? await sendComposeDraft({
-        draftId: email.providerDraftId,
-        provider: emailProvider,
-        email: prepared.email,
-      })
-    : await emailProvider.sendEmailWithHtml(prepared.email);
+  let result: Awaited<ReturnType<EmailProvider["sendEmailWithHtml"]>>;
+  if (email.providerDraftId) {
+    result = await sendComposeDraft({
+      draftId: email.providerDraftId,
+      provider: emailProvider,
+      email: prepared.email,
+      beforeSend,
+    });
+  } else {
+    await beforeSend?.();
+    result = await emailProvider.sendEmailWithHtml(prepared.email);
+  }
   await associateSentMessageOpen({
     token: prepared.token,
     messageId: result.messageId,

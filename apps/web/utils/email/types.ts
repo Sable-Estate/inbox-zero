@@ -190,6 +190,7 @@ export interface EmailProvider {
   addDraftAttachment(
     draftId: string,
     attachment: DraftAttachmentMetadata & { content: Buffer },
+    options?: { onProgress?: () => Promise<void> },
   ): Promise<DraftAttachmentsResult & { attachmentId: string }>;
   archiveMessage(messageId: string): Promise<void>;
   archiveMessages(messageIds: string[], labelId?: string): Promise<void>;
