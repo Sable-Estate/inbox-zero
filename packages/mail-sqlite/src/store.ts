@@ -2705,15 +2705,7 @@ async function applyPageFacts(
         (await isMessageRecentlyOpened(tx, entry.body.key, openedCutoffMs));
       if (!keptByProtection) {
         if (deferredMetadataKeys.delete(keyId)) {
-          batchIndexEntries.push({
-            key: entry.body.key,
-            content: { html: null, text: null },
-            metadata: {
-              subject: confirmed.subject,
-              preview: confirmed.preview,
-              from: confirmed.from,
-            },
-          });
+          await indexMessageMetadata(tx, entry.body.key);
         }
         continue;
       }

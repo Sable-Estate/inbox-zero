@@ -836,6 +836,125 @@ describe("expired message content eviction", () => {
       await store.close();
     }
   });
+
+  it("still finds an old mail with a stored text by a word from its body after a header change", async () => {
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver);
+    try {
+      await seedMessages(store, "acc-1", [
+        {
+          id: "m-old-stored",
+          conversationId: "c-old-stored",
+          receivedAtMs: Date.UTC(2024, 5, 1),
+          subject: "Original archive subject",
+          body: "platypus stored paragraph",
+        },
+        {
+          id: "m-old-empty",
+          conversationId: "c-old-empty",
+          receivedAtMs: Date.UTC(2024, 5, 2),
+          subject: "Bare archive subject",
+          body: "evicted body word",
+        },
+      ]);
+      // Evict both bodies, then hydrate only m-old-stored so it keeps a stored text
+      // without being marked as recently opened.
+      expect(
+        (await store.evictExpiredContent({ nowMs: NOW })).evictedBodies,
+      ).toBe(2);
+      await store.applyHydration({
+        session: { accountId: "acc-1", generation: "g1" },
+        requestId: "keep-old-stored",
+        changes: [],
+        bodies: [
+          {
+            key: { accountId: "acc-1", messageId: "m-old-stored" },
+            version: "1",
+            html: "<p>platypus stored paragraph</p>",
+            text: "platypus stored paragraph",
+          },
+        ],
+      });
+      while ((await store.indexSearchBacklog()).remaining) {
+        // wait for index completion
+      }
+      expect(await searchIds(store, "platypus")).toEqual(["c-old-stored"]);
+
+      // A sync page brings a header change plus body for both old mails under contentRetention.
+      await store.applySyncPage({
+        ownerId: "owner",
+        contentRetention: { nowMs: NOW },
+        page: {
+          session: { accountId: "acc-1", generation: "g1" },
+          requestId: "header-update",
+          from: { streamId: "primary", generation: "g1", checkpoint: "1" },
+          to: { streamId: "primary", generation: "g1", checkpoint: "2" },
+          changes: [
+            {
+              kind: "message_patch",
+              key: { accountId: "acc-1", messageId: "m-old-stored" },
+              reference: {
+                provider: "google",
+                messageId: "m-old-stored",
+                conversationId: "c-old-stored",
+                version: "2",
+              },
+              fields: {
+                subject: "Renamed archive subject",
+                receivedAtMs: Date.UTC(2024, 5, 1),
+              },
+            },
+            {
+              kind: "message_patch",
+              key: { accountId: "acc-1", messageId: "m-old-empty" },
+              reference: {
+                provider: "google",
+                messageId: "m-old-empty",
+                conversationId: "c-old-empty",
+                version: "2",
+              },
+              fields: {
+                subject: "Updated bare subject",
+                receivedAtMs: Date.UTC(2024, 5, 2),
+              },
+            },
+          ],
+          requiredHydration: [],
+          roundComplete: true,
+        },
+        bodies: [
+          {
+            key: { accountId: "acc-1", messageId: "m-old-stored" },
+            version: "2",
+            html: "<p>skipped newer body</p>",
+            text: "skipped newer body",
+          },
+          {
+            key: { accountId: "acc-1", messageId: "m-old-empty" },
+            version: "2",
+            html: "<p>skipped empty body</p>",
+            text: "skipped empty body",
+          },
+        ],
+      });
+
+      // Immediately searchable by updated subject, and by stored body word once the backlog rebuilds.
+      expect(await searchIds(store, "Renamed")).toEqual(["c-old-stored"]);
+      expect(await searchIds(store, "Updated")).toEqual(["c-old-empty"]);
+
+      while ((await store.indexSearchBacklog()).remaining) {
+        // rebuild FTS row from stored text
+      }
+      expect(await searchIds(store, "platypus")).toEqual(["c-old-stored"]);
+      expect(await searchIds(store, "Renamed")).toEqual(["c-old-stored"]);
+      expect(await searchIds(store, "Original")).toEqual([]);
+      expect(await searchIds(store, "Updated")).toEqual(["c-old-empty"]);
+      expect(await searchIds(store, "skipped")).toEqual([]);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-old-stored"]);
+    } finally {
+      await store.close();
+    }
+  });
 });
 
 type SeedMessage = {
