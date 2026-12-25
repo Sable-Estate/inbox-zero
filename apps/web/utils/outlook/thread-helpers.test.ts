@@ -173,6 +173,52 @@ describe("runThreadMessageMutation", () => {
     expect(messageHandler).toHaveBeenCalledTimes(2);
   });
 
+  it("tolerates a partial non-404 failure unless throwOnPartialFailure is set", async () => {
+    const serverError = Object.assign(new Error("Internal server error"), {
+      statusCode: 500,
+    });
+    const messageHandler = vi.fn(async (messageId: string) => {
+      if (messageId === "msg1") throw serverError;
+    });
+
+    await expect(
+      runThreadMessageMutation({
+        messageIds: ["msg1", "msg2", "msg3"],
+        threadId: "conv1",
+        logger: createTestLogger(),
+        failureMessage: "Failed to mutate message",
+        continueOnError: true,
+        throwIfAllFail: true,
+        messageHandler,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(messageHandler).toHaveBeenCalledTimes(3);
+  });
+
+  it("throws on a partial non-404 failure when throwOnPartialFailure is set", async () => {
+    const serverError = Object.assign(new Error("Internal server error"), {
+      statusCode: 500,
+    });
+    const messageHandler = vi.fn(async (messageId: string) => {
+      if (messageId === "msg1") throw serverError;
+    });
+
+    await expect(
+      runThreadMessageMutation({
+        messageIds: ["msg1", "msg2"],
+        threadId: "conv1",
+        logger: createTestLogger(),
+        failureMessage: "Failed to mutate message",
+        continueOnError: true,
+        throwOnPartialFailure: true,
+        messageHandler,
+      }),
+    ).rejects.toBe(serverError);
+
+    expect(messageHandler).toHaveBeenCalledTimes(2);
+  });
+
   it("throws after processing all messages when a non-404 error occurs with continueOnError enabled", async () => {
     const serverError = Object.assign(new Error("Internal server error"), {
       statusCode: 500,
@@ -189,6 +235,7 @@ describe("runThreadMessageMutation", () => {
         failureMessage: "Failed to mutate message",
         continueOnError: true,
         throwIfAllFail: true,
+        throwOnPartialFailure: true,
         messageHandler,
       }),
     ).rejects.toBe(serverError);
@@ -296,6 +343,7 @@ describe("processThreadMessagesFallback", () => {
         logger: createTestLogger(),
         messageHandler: handler,
         noMessagesMessage: "No messages",
+        throwOnPartialFailure: true,
       }),
     ).rejects.toBe(error);
 

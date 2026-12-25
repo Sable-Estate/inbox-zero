@@ -106,6 +106,7 @@ export async function runThreadMessageMutation({
   failureMessage,
   continueOnError = false,
   throwIfAllFail = false,
+  throwOnPartialFailure = false,
 }: {
   messageIds: string[];
   threadId: string;
@@ -114,6 +115,7 @@ export async function runThreadMessageMutation({
   failureMessage: string;
   continueOnError?: boolean;
   throwIfAllFail?: boolean;
+  throwOnPartialFailure?: boolean;
 }) {
   if (messageIds.length === 0) return;
 
@@ -159,7 +161,7 @@ export async function runThreadMessageMutation({
       !isNotFoundError(failure.result.reason) &&
       !isOutlookItemNotFoundError(failure.result.reason),
   );
-  if (nonNotFoundFailure) {
+  if (throwOnPartialFailure && nonNotFoundFailure) {
     throw toError(nonNotFoundFailure.result.reason);
   }
 
@@ -179,6 +181,7 @@ export async function processThreadMessagesFallback({
   messageHandler,
   noMessagesMessage,
   throwIfAllFail = false,
+  throwOnPartialFailure = false,
   shouldProcessMessage,
 }: {
   client: OutlookClient;
@@ -187,6 +190,7 @@ export async function processThreadMessagesFallback({
   messageHandler: (messageId: string) => Promise<unknown>;
   noMessagesMessage: string;
   throwIfAllFail?: boolean;
+  throwOnPartialFailure?: boolean;
   shouldProcessMessage?: (message: {
     id: string;
     conversationId: string;
@@ -222,6 +226,7 @@ export async function processThreadMessagesFallback({
       failureMessage: "Failed to process message in thread fallback",
       continueOnError: true,
       throwIfAllFail,
+      throwOnPartialFailure,
     });
   } else {
     logger.warn(noMessagesMessage, { threadId });

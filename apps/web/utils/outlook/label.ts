@@ -468,6 +468,7 @@ export async function archiveThread({
     failureMessage: "Failed to move message to folder",
     continueOnError: true,
     throwIfAllFail: true,
+    throwOnPartialFailure: true,
   });
 
   const publishPromise = publishArchive({
@@ -828,6 +829,7 @@ async function archiveThreadWithFallback({
       noMessagesMessage:
         "No messages found for conversationId, skipping folder move",
       throwIfAllFail: true,
+      throwOnPartialFailure: true,
     });
 
     if (matchedCount === 0) {
