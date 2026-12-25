@@ -6809,7 +6809,7 @@ msgstr "de"
 msgid "From"
 msgstr "De"
 
-#. placeholder {0}: selectedSendAs.email
+#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "de {0}"
@@ -13543,6 +13543,10 @@ msgstr "A resposta foi interrompida."
 msgid "The authentication request was invalid. Please try again."
 msgstr "A solicitação de autenticação era inválida. Tente novamente."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "Não foi possível mover o rascunho para essa caixa. Ele continua onde está."
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "Não foi possível concluir a ação de rascunho de resposta."
@@ -13636,6 +13640,11 @@ msgstr "Não foi possível enviar a notificação ao remetente porque o e-mail d
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be sent."
 msgstr "Não foi possível enviar a notificação ao remetente."
+
+#. placeholder {0}: outcome.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The sender was not changed. This file could not be moved: {0}"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 msgid "The service returned an authorization error. Please try again."

@@ -19,9 +19,23 @@ export function getReplyToEmailPayload(
         | "forwardedMessageId"
       >
     | undefined,
+  options?: {
+    /**
+     * Sending from a mailbox other than the one that received the email: the
+     * thread id and message ids belong to the first mailbox, so only the
+     * headers that keep the conversation travel.
+     */
+    fromOtherMailbox?: boolean;
+  },
 ): SendEmailBody["replyToEmail"] | undefined {
   const threadId = replyingToEmail?.threadId?.trim();
-  if (!threadId) return;
+  // A payload already stripped for another mailbox has headers only.
+  if (options?.fromOtherMailbox || !threadId) {
+    const headerMessageId = replyingToEmail?.headerMessageId?.trim();
+    if (!headerMessageId) return;
+    const references = replyingToEmail?.references;
+    return { headerMessageId, ...(references ? { references } : {}) };
+  }
 
   const headerMessageId = replyingToEmail?.headerMessageId?.trim();
   const references = replyingToEmail?.references;
