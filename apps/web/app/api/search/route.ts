@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withAuth } from "@/utils/middleware";
+import { isFullSearchDate } from "@/utils/search/search-words";
 import {
   type SearchItem,
   type SearchSourceEvent,
@@ -21,13 +22,9 @@ export type SearchStreamLine =
 
 const searchSourceSchema = z.enum(["mail", "chats", "files"]);
 
-const isoDateStringSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .refine((value) => !Number.isNaN(new Date(value).getTime()), {
-    message: "Must be a valid ISO 8601 date",
-  });
+const isoDateStringSchema = z.string().trim().min(1).refine(isFullSearchDate, {
+  message: "Must be a full day or full time (ISO 8601)",
+});
 
 const searchQuerySchema = z.object({
   text: z.string().optional(),

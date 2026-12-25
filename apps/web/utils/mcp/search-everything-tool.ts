@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Logger } from "@/utils/logger";
 import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
+import { isFullSearchDate } from "@/utils/search/search-words";
 import {
   type SearchSourceKind,
   SearchValidationError,
@@ -24,12 +25,18 @@ export const searchEverythingInputShape = {
     ),
   from: z
     .string()
+    .refine(isFullSearchDate, {
+      message: "Must be a full day or full time (ISO 8601)",
+    })
     .optional()
     .describe(
       "Only items on or after this ISO 8601 date (date-only values start at 00:00 UTC).",
     ),
   to: z
     .string()
+    .refine(isFullSearchDate, {
+      message: "Must be a full day or full time (ISO 8601)",
+    })
     .optional()
     .describe(
       "Only items on or before this ISO 8601 date; a date without a time includes the whole UTC day, and a value with a time is used as given.",

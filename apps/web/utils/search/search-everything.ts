@@ -38,6 +38,7 @@ import {
   isRetryableError as isOutlookRetryableError,
 } from "@/utils/outlook/retry";
 import prisma from "@/utils/prisma";
+import { isFullSearchDate } from "@/utils/search/search-words";
 import { searchStorageFiles } from "@/utils/storage-ledger/search";
 import type { ParsedMessage } from "@/utils/types";
 
@@ -208,8 +209,10 @@ export async function searchEverything(
   const to = parseSearchDate(input.to, "to");
   const requestedSources = normalizeSources(input.sources);
 
+  // A person of only quotes or backslashes is no criterion at all.
+  const personGiven = Boolean(person?.replace(/["\\]/g, "").trim());
   if (
-    (!textPredicate && !person && !from && !to) ||
+    (!textPredicate && !personGiven && !from && !to) ||
     requestedSources.length === 0
   ) {
     return emptyResult();
@@ -332,7 +335,10 @@ export async function searchEverything(
       const outcome = await awaitWithBudget(
         prisma.chatReadConnection.findMany({
           where: accountIds
-            ? { emailAccountId: { in: accountIds } }
+            ? {
+                emailAccountId: { in: accountIds },
+                emailAccount: { userId: input.userId },
+              }
             : { emailAccount: { userId: input.userId } },
           select: {
             id: true,
@@ -425,19 +431,13 @@ export async function searchEverything(
     );
   };
 
-  const runFiles = async (accounts?: LinkedAccount[]) => {
-    const emailAccountId =
-      requestedAccountIds && accounts?.length === 1
-        ? accounts[0]?.id
-        : undefined;
-    const emailAccountIds =
-      requestedAccountIds && accounts && accounts.length > 1
-        ? accounts.map((account) => account.id)
-        : undefined;
+  const runFiles = async (
+    scope: { emailAccountId?: string; emailAccountIds?: string[] } = {},
+  ) => {
     const result = await searchFilesSource({
       userId: input.userId,
-      emailAccountId,
-      emailAccountIds,
+      emailAccountId: scope.emailAccountId,
+      emailAccountIds: scope.emailAccountIds,
       text: textPredicate?.value,
       person,
       from,
@@ -465,50 +465,55 @@ export async function searchEverything(
 
   try {
     if (requestedAccountIds) {
-      const accountsOutcome = await listAccountsWithBudget();
-      if (accountsOutcome.kind === "timeout") {
-        for (const kind of requestedSources) {
-          input.logger.warn("Search source timed out", {
-            sourceId: kind,
-            kind,
-          });
-          const result: SourceExecutionResult = {
-            status: {
-              id: kind,
-              kind,
-              label: sourceKindLabel(kind),
-              state: "slow",
-              count: 0,
-              hasMore: false,
-            },
-            entries: [],
-          };
-          if (kind === "mail") mailStatuses = [result.status];
-          else if (kind === "chats") chatStatuses = [result.status];
-          else fileStatuses = [result.status];
-          recordSourceResult(result);
-        }
-      } else {
-        const accounts = accountsOutcome.value.filter((account) =>
-          requestedAccountIds.has(account.id),
-        );
-        if (accounts.length === 0) {
-          return emptyResult();
-        }
-        resolvedAccounts = accounts;
-        const accountIds = accounts.map((account) => account.id);
-        const branches: Array<Promise<void>> = [];
-        if (requestedSources.includes("mail")) {
-          branches.push(runMailForAccounts(accounts));
-        }
-        if (requestedSources.includes("chats")) {
-          branches.push(runChats(accountIds));
-        }
-        if (requestedSources.includes("files")) {
-          branches.push(runFiles(accounts));
-        }
-        await Promise.all(branches);
+      // Chats and files start at once, scoped by userId, without waiting for
+      // the mailbox list; only mail needs the resolved accounts.
+      const ids = [...requestedAccountIds];
+      const branches: Array<Promise<void>> = [];
+      if (requestedSources.includes("chats")) {
+        branches.push(runChats(ids));
       }
+      if (requestedSources.includes("files")) {
+        branches.push(
+          runFiles(
+            ids.length === 1
+              ? { emailAccountId: ids[0] }
+              : { emailAccountIds: ids },
+          ),
+        );
+      }
+      if (requestedSources.includes("mail")) {
+        branches.push(
+          (async () => {
+            const accountsOutcome = await listAccountsWithBudget();
+            if (accountsOutcome.kind === "timeout") {
+              input.logger.warn("Search source timed out", {
+                sourceId: "mail",
+                kind: "mail",
+              });
+              const result: SourceExecutionResult = {
+                status: {
+                  id: "mail",
+                  kind: "mail",
+                  label: "Mail",
+                  state: "slow",
+                  count: 0,
+                  hasMore: false,
+                },
+                entries: [],
+              };
+              mailStatuses = [result.status];
+              recordSourceResult(result);
+              return;
+            }
+            const accounts = accountsOutcome.value.filter((account) =>
+              requestedAccountIds.has(account.id),
+            );
+            resolvedAccounts = accounts;
+            await runMailForAccounts(accounts);
+          })(),
+        );
+      }
+      await Promise.all(branches);
     } else {
       const branches: Array<Promise<void>> = [];
       if (requestedSources.includes("mail")) {
@@ -916,6 +921,11 @@ function parseSearchDate(
   }
   const trimmed = value.trim();
   if (!trimmed) return;
+  if (!isFullSearchDate(trimmed)) {
+    throw new SearchValidationError(
+      `"${value}" is not a full day or full time for ${field}.`,
+    );
+  }
   let normalized = trimmed;
   if (DATE_ONLY_ISO_PATTERN.test(trimmed)) {
     normalized =
@@ -1263,12 +1273,6 @@ type SourceBaseStatus = Omit<
 
 function remainingTimeoutMs(deadlineAt: number): number {
   return Math.max(0, deadlineAt - Date.now());
-}
-
-function sourceKindLabel(kind: SearchSourceKind): string {
-  if (kind === "mail") return "Mail";
-  if (kind === "chats") return "Chats";
-  return "Files";
 }
 
 function sortChatStatuses(

@@ -54,6 +54,17 @@ describe("parseSearchQuery", () => {
     });
   });
 
+  it("a bare year or year-month stays text, not a date word", () => {
+    expect(parseSearchQuery("before:2026 after:2026-03")).toEqual({
+      text: "before:2026 after:2026-03",
+      words: [],
+    });
+    expect(parseSearchQuery("after:2026-03-01T09:00")).toEqual({
+      text: "",
+      words: [{ key: "after", value: "2026-03-01T09:00" }],
+    });
+  });
+
   it("is case insensitive about the word names", () => {
     expect(parseSearchQuery("FROM:dana HAS:FILE")).toEqual({
       text: "",
