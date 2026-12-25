@@ -10,6 +10,8 @@ import {
   disconnectChatReadConnection,
   findChatReadConnection,
   markChatConversationRead,
+  markChatConversationUnread,
+  setChatConversationDone,
 } from "@/utils/messaging/chat-read/store";
 import { resubscribeTeamsChatRead } from "@/utils/messaging/chat-read/handle-callback";
 import { ChatReadProvider } from "@/generated/prisma/enums";
@@ -77,6 +79,26 @@ export const markChatReadAction = actionClient
       await markChatConversationRead({ emailAccountId, conversationId });
     },
   );
+
+export const markChatUnreadAction = actionClient
+  .metadata({ name: "markChatUnread" })
+  .inputSchema(z.object({ conversationId: z.string().min(1).max(64) }))
+  .action(
+    async ({ ctx: { emailAccountId }, parsedInput: { conversationId } }) => {
+      assertEnabled();
+      await markChatConversationUnread({ emailAccountId, conversationId });
+    },
+  );
+
+export const setChatDoneAction = actionClient
+  .metadata({ name: "setChatDone" })
+  .inputSchema(
+    z.object({ conversationId: z.string().min(1).max(64), done: z.boolean() }),
+  )
+  .action(async ({ ctx: { emailAccountId }, parsedInput }) => {
+    assertEnabled();
+    await setChatConversationDone({ emailAccountId, ...parsedInput });
+  });
 
 function assertEnabled(): void {
   if (!isChatReadEnabled()) {

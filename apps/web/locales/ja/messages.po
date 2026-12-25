@@ -2341,6 +2341,7 @@ msgstr "平均応答時間"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/SideNav.tsx
@@ -3227,10 +3228,6 @@ msgstr "受信トレイとチャットして、情報の検索や操作ができ
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT、Claude、その他の AI"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Chats"
-msgstr "チャット"
-
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
 msgstr "過去のメールに対してルールがどう動作するか確認します"
@@ -3700,8 +3697,8 @@ msgid "Connect Slack in Settings"
 msgstr "設定で Slack を接続"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
-msgstr "設定でSlackまたはTeamsを接続すると、ここに会話が表示されます。読み取り専用で、接続しても通知ボットは変更されません。"
+msgid "Connect Slack or Teams in Settings to see your conversations here."
+msgstr "設定で Slack または Teams を接続すると、ここに会話が表示されます。"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3878,6 +3875,14 @@ msgstr "契約書は物件住所別に「Transactions」へ振り分ける。\n"
 msgid "Conversation"
 msgstr "スレッド"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation done"
+msgstr "会話を完了しました"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation restored"
+msgstr "会話を復元しました"
+
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "Conversation shared"
 msgstr "スレッドを共有しました"
@@ -3898,6 +3903,7 @@ msgid "Conversation shared by you"
 msgstr "あなたが共有したスレッド"
 
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/shared/SharedTabs.tsx
 msgid "Conversations"
@@ -5045,6 +5051,7 @@ msgid "done"
 msgstr "完了"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Done"
 msgstr "完了"
@@ -7637,6 +7644,7 @@ msgstr "メッセージリスト内"
 msgid "Inactive"
 msgstr "無効"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
@@ -8597,6 +8605,7 @@ msgstr "古いアクティビティを読み込む"
 msgid "Load older comments"
 msgstr "古いコメントを読み込む"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Load older messages"
 msgstr "古いメッセージを読み込む"
@@ -8664,6 +8673,10 @@ msgstr "さらに読み込み中"
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Loading more..."
 msgstr "さらに読み込み中..."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Loading older messages…"
+msgstr "以前のメッセージを読み込み中…"
 
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 msgid "Loading recently organized emails"
@@ -8867,6 +8880,10 @@ msgstr "スパム"
 #: utils/action-display-messages.ts
 msgid "Mark Spam"
 msgstr "スパム"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Mark unread"
+msgstr "未読にする"
 
 #. placeholder {0}: remainingReadThreadIds.length
 #: components/assistant-chat/inline-email-card.tsx
@@ -9096,6 +9113,7 @@ msgstr "メッセージをコピーしました"
 msgid "Message copied to clipboard"
 msgstr "メッセージをクリップボードにコピーしました"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/app-navigation.ts
 msgid "Messages"
@@ -11606,6 +11624,10 @@ msgstr "アップデートを完了するにはアプリを再起動してくだ
 msgid "Restart to update"
 msgstr "再起動して更新"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Restore"
+msgstr "復元"
+
 #: providers/ComposeModalProvider.tsx
 msgid "Restore compose"
 msgstr "作成画面を復元"
@@ -13583,6 +13605,10 @@ msgstr "必須フィールドが空のため、連携アクションを実行で
 msgid "The integration isn't connected. Connect it on the Integrations page."
 msgstr "連携が接続されていません。連携ページで接続してください。"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "The latest read failed. Showing stored messages."
+msgstr "最新の読み取りに失敗しました。保存済みのメッセージを表示しています。"
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "ローカルの下書きは破棄されます。メールボックスの下書きが残っている場合があります。Gmail または Outlook の下書きを確認してください。"
@@ -13999,6 +14025,10 @@ msgstr "数秒間考えました"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Thread actions"
 msgstr "スレッドのアクション"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Thread reply"
+msgstr "スレッド返信"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -14900,10 +14930,6 @@ msgstr "もっと見る"
 msgid "View options"
 msgstr "表示オプション"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "View original"
-msgstr "元のメッセージを表示"
-
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"
 msgstr "ペイロード構造を表示"
@@ -15457,6 +15483,10 @@ msgstr "はい、お願いします"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "昨日"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "You"
+msgstr "あなた"
 
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
