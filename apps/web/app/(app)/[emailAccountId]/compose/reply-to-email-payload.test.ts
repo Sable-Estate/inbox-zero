@@ -37,3 +37,44 @@ describe("getReplyToEmailPayload", () => {
     expect(getReplyToEmailPayload(replyingToEmail)).toBeUndefined();
   });
 });
+
+describe("getReplyToEmailPayload from another mailbox", () => {
+  it("keeps the headers and drops every id of the first mailbox", () => {
+    expect(
+      getReplyToEmailPayload(
+        {
+          threadId: "thread-1",
+          headerMessageId: " <message-1@example.com> ",
+          references: "<root@example.com>",
+          messageId: "message-1",
+          forwardedMessageId: "message-2",
+        },
+        { fromOtherMailbox: true },
+      ),
+    ).toEqual({
+      headerMessageId: "<message-1@example.com>",
+      references: "<root@example.com>",
+    });
+  });
+
+  it("sends nothing for a forward, which has no headers to keep", () => {
+    expect(
+      getReplyToEmailPayload(
+        { threadId: "thread-1", forwardedMessageId: "m" },
+        { fromOtherMailbox: true },
+      ),
+    ).toBeUndefined();
+  });
+
+  it("is byte for byte the payload of today without a change", () => {
+    const input = {
+      threadId: "t",
+      headerMessageId: "<a@b>",
+      references: "<r@b>",
+      messageId: "m",
+    };
+    expect(getReplyToEmailPayload(input)).toEqual(
+      getReplyToEmailPayload(input, { fromOtherMailbox: false }),
+    );
+  });
+});

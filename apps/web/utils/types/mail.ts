@@ -39,7 +39,9 @@ export const sendEmailBody = z
     replacesDraftOfSession: z.string().min(1).max(128).optional(),
     replyToEmail: z
       .object({
-        threadId: z.string(),
+        // Absent when sending from a mailbox other than the one that holds the
+        // conversation: its thread id means nothing there.
+        threadId: z.string().optional(),
         // Absent on a forward, which threads on the thread id alone.
         headerMessageId: z.string().optional(),
         references: z.string().optional(),
