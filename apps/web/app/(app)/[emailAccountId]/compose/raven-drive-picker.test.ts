@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
+import type { RavenDriveFileItem } from "@/app/api/user/raven-drive/files/route";
+import {
+  fetchRavenDriveFolderPage,
+  filterAndOrderDriveItems,
+  formatDriveFileSize,
+  formatDriveUpdatedDate,
+  reduceRavenDriveFolderState,
+  type RavenDriveFolderState,
+} from "./raven-drive-picker";
+
+const folderA: RavenDriveFileItem = {
+  id: "folder-a",
+  name: "Invoices",
+  kind: "folder",
+  updatedAt: "2026-12-01T10:00:00Z",
+};
+const fileB: RavenDriveFileItem = {
+  id: "file-b",
+  name: "Budget.xlsx",
+  kind: "file",
+  size: 2048,
+  updatedAt: "2026-12-02T10:00:00Z",
+};
+const fileC: RavenDriveFileItem = {
+  id: "file-c",
+  name: "Contract.pdf",
+  kind: "file",
+  size: 3 * 1024 * 1024,
+  updatedAt: "2026-12-03T10:00:00Z",
+};
+
+describe("reduceRavenDriveFolderState", () => {
+  it("transitions through loading, ready, paging, and errors while ignoring stale folder responses", () => {
+    const loading: RavenDriveFolderState = {
+      status: "loading",
+      folderId: "root",
+    };
+    const stale = reduceRavenDriveFolderState(loading, {
+      type: "load-success",
+      folderId: "other-folder",
+      items: [fileB],
+      nextMarker: null,
+    });
+    expect(stale).toEqual(loading);
+
+    const ready = reduceRavenDriveFolderState(loading, {
+      type: "load-success",
+      folderId: "root",
+      items: [folderA, fileB],
+      nextMarker: "m2",
+    });
+    expect(ready).toEqual({
+      status: "ready",
+      folderId: "root",
+      items: [folderA, fileB],
+      nextMarker: "m2",
+      pageState: { status: "idle" },
+    });
+
+    const loadingMore = reduceRavenDriveFolderState(ready, {
+      type: "load-more-start",
+      folderId: "root",
+    });
+    expect(loadingMore.status === "ready" && loadingMore.pageState.status).toBe(
+      "loading-more",
+    );
+
+    // Appending page 2 deduplicates any overlapping item IDs.
+    const paged = reduceRavenDriveFolderState(loadingMore, {
+      type: "load-more-success",
+      folderId: "root",
+      items: [fileB, fileC],
+      nextMarker: null,
+    });
+    expect(paged).toEqual({
+      status: "ready",
+      folderId: "root",
+      items: [folderA, fileB, fileC],
+      nextMarker: null,
+      pageState: { status: "idle" },
+    });
+
+    const moreError = reduceRavenDriveFolderState(loadingMore, {
+      type: "load-more-error",
+      folderId: "root",
+    });
+    expect(moreError).toEqual({
+      status: "ready",
+      folderId: "root",
+      items: [folderA, fileB],
+      nextMarker: "m2",
+      pageState: { status: "more-error" },
+    });
+  });
+});
+
+describe("filterAndOrderDriveItems", () => {
+  it("places folders before files and filters case-insensitively on name", () => {
+    expect(filterAndOrderDriveItems([fileC, folderA, fileB], "")).toEqual([
+      folderA,
+      fileC,
+      fileB,
+    ]);
+    expect(filterAndOrderDriveItems([fileC, folderA, fileB], "  bud ")).toEqual(
+      [fileB],
+    );
+    expect(filterAndOrderDriveItems([fileC, folderA, fileB], "inv")).toEqual([
+      folderA,
+    ]);
+  });
+});
+
+describe("formatting", () => {
+  it("formats byte sizes and ISO dates cleanly", () => {
+    expect(formatDriveFileSize(undefined)).toBeNull();
+    expect(formatDriveFileSize(500)).toBe("500 B");
+    expect(formatDriveFileSize(2048)).toBe("2 KB");
+    expect(formatDriveFileSize(1.5 * 1024 * 1024)).toBe("1.5 MB");
+    expect(formatDriveUpdatedDate(undefined, "en")).toBeNull();
+    expect(formatDriveUpdatedDate("not-a-date", "en")).toBeNull();
+    expect(formatDriveUpdatedDate("2026-12-03T12:00:00Z", "en")).toContain(
+      "2026",
+    );
+  });
+});
+
+describe("fetchRavenDriveFolderPage", () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("requests the folder page with the email account header and query params", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({
+        folderId: "folder-a",
+        items: [fileB],
+        nextMarker: "next-1",
+      }),
+    );
+
+    const page = await fetchRavenDriveFolderPage({
+      emailAccountId: "account-1",
+      folderId: "folder-a",
+      marker: "cursor-1",
+    });
+
+    expect(page).toEqual({
+      folderId: "folder-a",
+      items: [fileB],
+      nextMarker: "next-1",
+    });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(
+      "/api/user/raven-drive/files?folderId=folder-a&marker=cursor-1",
+    );
+    expect(new Headers(init.headers).get(EMAIL_ACCOUNT_HEADER)).toBe(
+      "account-1",
+    );
+  });
+
+  it("omits folderId when listing root", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({ folderId: "root", items: [], nextMarker: null }),
+    );
+
+    await fetchRavenDriveFolderPage({
+      emailAccountId: "account-1",
+      folderId: "root",
+    });
+
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/user/raven-drive/files");
+  });
+});

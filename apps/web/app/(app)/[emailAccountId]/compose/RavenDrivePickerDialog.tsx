@@ -1,0 +1,535 @@
+"use client";
+
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  FileIcon,
+  FolderIcon,
+  Loader2Icon,
+  SearchIcon,
+} from "lucide-react";
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
+import type { RavenDriveFileItem } from "@/app/api/user/raven-drive/files/route";
+import { ButtonLoader } from "@/components/Loading";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/utils";
+import {
+  fetchRavenDriveFolderPage,
+  filterAndOrderDriveItems,
+  formatDriveFileSize,
+  formatDriveUpdatedDate,
+  type RavenDriveFolderCrumb,
+  reduceRavenDriveFolderState,
+} from "./raven-drive-picker";
+
+const ROOT_CRUMB: RavenDriveFolderCrumb = { id: "root", name: "Raven Drive" };
+
+export function RavenDrivePickerDialog({
+  open,
+  onOpenChange,
+  emailAccountId,
+  attachedDriveFileIds,
+  isAttaching = false,
+  onAttach,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  emailAccountId: string;
+  attachedDriveFileIds?: ReadonlySet<string>;
+  isAttaching?: boolean;
+  onAttach: (files: RavenDriveFileItem[]) => void | Promise<void>;
+}) {
+  const { t, i18n } = useLingui();
+  const [folderTrail, setFolderTrail] = useState<RavenDriveFolderCrumb[]>([
+    ROOT_CRUMB,
+  ]);
+  const [filterQuery, setFilterQuery] = useState("");
+  const [selected, setSelected] = useState<Map<string, RavenDriveFileItem>>(
+    () => new Map(),
+  );
+  const [folderState, dispatch] = useReducer(reduceRavenDriveFolderState, {
+    status: "loading",
+    folderId: "root",
+  });
+  const listRef = useRef<HTMLDivElement>(null);
+  const loadAbortRef = useRef<AbortController | null>(null);
+  const loadMoreAbortRef = useRef<AbortController | null>(null);
+
+  const currentFolder = folderTrail[folderTrail.length - 1] ?? ROOT_CRUMB;
+
+  const loadFolder = useCallback(
+    (folderId: string) => {
+      loadAbortRef.current?.abort();
+      loadMoreAbortRef.current?.abort();
+      loadMoreAbortRef.current = null;
+      const controller = new AbortController();
+      loadAbortRef.current = controller;
+      dispatch({ type: "load-start", folderId });
+
+      fetchRavenDriveFolderPage({
+        emailAccountId,
+        folderId,
+        signal: controller.signal,
+      })
+        .then((page) => {
+          if (controller.signal.aborted) return;
+          dispatch({
+            type: "load-success",
+            folderId,
+            items: page.items,
+            nextMarker: page.nextMarker,
+          });
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          dispatch({ type: "load-error", folderId });
+        });
+    },
+    [emailAccountId],
+  );
+
+  useEffect(() => {
+    if (!open) {
+      loadAbortRef.current?.abort();
+      loadAbortRef.current = null;
+      loadMoreAbortRef.current?.abort();
+      loadMoreAbortRef.current = null;
+      setFolderTrail([ROOT_CRUMB]);
+      setFilterQuery("");
+      setSelected(new Map());
+      return;
+    }
+
+    loadFolder(currentFolder.id);
+    return () => {
+      loadAbortRef.current?.abort();
+      loadMoreAbortRef.current?.abort();
+    };
+  }, [open, currentFolder.id, loadFolder]);
+
+  const visibleItems = useMemo(() => {
+    if (folderState.status !== "ready") return [];
+    return filterAndOrderDriveItems(folderState.items, filterQuery);
+  }, [folderState, filterQuery]);
+
+  const openFolder = (item: RavenDriveFileItem) => {
+    setFilterQuery("");
+    setFolderTrail((trail) => [...trail, { id: item.id, name: item.name }]);
+  };
+
+  const navigateToCrumb = (index: number) => {
+    setFilterQuery("");
+    setFolderTrail((trail) => trail.slice(0, index + 1));
+  };
+
+  const goBack = () => {
+    if (folderTrail.length <= 1) return;
+    setFilterQuery("");
+    setFolderTrail((trail) => trail.slice(0, -1));
+  };
+
+  const toggleFile = (item: RavenDriveFileItem) => {
+    if (attachedDriveFileIds?.has(item.id)) return;
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (next.has(item.id)) next.delete(item.id);
+      else next.set(item.id, item);
+      return next;
+    });
+  };
+
+  const loadMore = () => {
+    if (
+      folderState.status !== "ready" ||
+      !folderState.nextMarker ||
+      folderState.pageState.status === "loading-more"
+    ) {
+      return;
+    }
+    const folderId = folderState.folderId;
+    const marker = folderState.nextMarker;
+    loadMoreAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadMoreAbortRef.current = controller;
+    dispatch({ type: "load-more-start", folderId });
+
+    fetchRavenDriveFolderPage({
+      emailAccountId,
+      folderId,
+      marker,
+      signal: controller.signal,
+    })
+      .then((page) => {
+        if (controller.signal.aborted) return;
+        dispatch({
+          type: "load-more-success",
+          folderId,
+          items: page.items,
+          nextMarker: page.nextMarker,
+        });
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        dispatch({ type: "load-more-error", folderId });
+      });
+  };
+
+  const handleListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const container = listRef.current;
+    if (!container) return;
+    const controls = Array.from(
+      container.querySelectorAll<HTMLButtonElement>(
+        "[data-drive-item-control]:not(:disabled)",
+      ),
+    );
+    if (!controls.length) return;
+    const activeIndex = controls.indexOf(
+      document.activeElement as HTMLButtonElement,
+    );
+    if (activeIndex === -1) return;
+    event.preventDefault();
+    const nextIndex =
+      event.key === "ArrowDown"
+        ? Math.min(activeIndex + 1, controls.length - 1)
+        : Math.max(activeIndex - 1, 0);
+    controls[nextIndex]?.focus();
+  };
+
+  const handleConfirm = async () => {
+    if (selected.size === 0 || isAttaching) return;
+    await onAttach(Array.from(selected.values()));
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="flex max-h-[85dvh] w-[calc(100vw-1.5rem)] max-w-lg flex-col gap-3 overflow-hidden p-4 sm:p-6"
+        data-raven-drive-picker
+      >
+        <DialogHeader className="shrink-0 text-left">
+          <DialogTitle>
+            <Trans>Attach from Raven Drive</Trans>
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            <Trans>
+              Choose files from your Raven Drive to attach to this email.
+            </Trans>
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {folderTrail.length > 1 && (
+            <Button
+              className="-ml-2 h-8 shrink-0 gap-1 px-2"
+              onClick={goBack}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              <ChevronLeftIcon className="size-4" />
+              <Trans>Back</Trans>
+            </Button>
+          )}
+          <nav
+            aria-label={t`Folder path`}
+            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-sm"
+          >
+            {folderTrail.map((crumb, index) => {
+              const isLast = index === folderTrail.length - 1;
+              return (
+                <span
+                  className="flex min-w-0 shrink-0 items-center gap-1"
+                  key={`${crumb.id}-${index}`}
+                >
+                  {index > 0 && (
+                    <ChevronRightIcon
+                      aria-hidden
+                      className="size-3.5 shrink-0 text-muted-foreground"
+                    />
+                  )}
+                  {isLast ? (
+                    <span
+                      aria-current="location"
+                      className="max-w-44 truncate font-medium text-foreground"
+                    >
+                      {crumb.name}
+                    </span>
+                  ) : (
+                    <button
+                      className="max-w-36 truncate rounded px-1 py-0.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => navigateToCrumb(index)}
+                      type="button"
+                    >
+                      {crumb.name}
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="relative shrink-0">
+          <SearchIcon
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            aria-label={t`Filter this folder`}
+            className="h-9 pl-8 text-sm"
+            onChange={(event) => setFilterQuery(event.target.value)}
+            placeholder={t`Filter this folder…`}
+            type="search"
+            value={filterQuery}
+          />
+        </div>
+
+        <div
+          className="min-h-56 flex-1 overflow-y-auto rounded-md border"
+          onKeyDown={handleListKeyDown}
+          ref={listRef}
+        >
+          {folderState.status === "loading" && (
+            <div
+              className="flex h-56 flex-col items-center justify-center gap-2 p-4 text-sm text-muted-foreground"
+              role="status"
+            >
+              <Loader2Icon aria-hidden className="size-5 animate-spin" />
+              <span>
+                <Trans>Loading files…</Trans>
+              </span>
+            </div>
+          )}
+
+          {folderState.status === "error" && (
+            <div
+              className="flex h-56 flex-col items-center justify-center gap-3 p-4 text-center"
+              role="alert"
+            >
+              <p className="text-sm text-destructive">
+                <Trans>Could not load files from Raven Drive.</Trans>
+              </p>
+              <Button
+                onClick={() => loadFolder(currentFolder.id)}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                <Trans>Try again</Trans>
+              </Button>
+            </div>
+          )}
+
+          {folderState.status === "ready" && folderState.items.length === 0 && (
+            <div className="flex h-56 items-center justify-center p-4 text-sm text-muted-foreground">
+              <Trans>This folder is empty.</Trans>
+            </div>
+          )}
+
+          {folderState.status === "ready" && folderState.items.length > 0 && (
+            <>
+              {visibleItems.length === 0 ? (
+                <div className="flex h-40 items-center justify-center p-4 text-sm text-muted-foreground">
+                  <Trans>No matching files in this folder.</Trans>
+                </div>
+              ) : (
+                <ul className="divide-y">
+                  {visibleItems.map((item) => {
+                    if (item.kind === "folder") {
+                      return (
+                        <li key={item.id}>
+                          <button
+                            className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            data-drive-item-control
+                            onClick={() => openFolder(item)}
+                            type="button"
+                          >
+                            <FolderIcon
+                              aria-hidden
+                              className="size-4 shrink-0 text-muted-foreground"
+                            />
+                            <span
+                              className="min-w-0 flex-1 truncate font-medium"
+                              title={item.name}
+                            >
+                              {item.name}
+                            </span>
+                            <ChevronRightIcon
+                              aria-hidden
+                              className="size-4 shrink-0 text-muted-foreground"
+                            />
+                          </button>
+                        </li>
+                      );
+                    }
+
+                    const alreadyAttached = Boolean(
+                      attachedDriveFileIds?.has(item.id),
+                    );
+                    const isChecked = alreadyAttached || selected.has(item.id);
+                    const sizeText = formatDriveFileSize(item.size);
+                    const dateText = formatDriveUpdatedDate(
+                      item.updatedAt,
+                      i18n.locale,
+                    );
+                    const metaText = [sizeText, dateText]
+                      .filter(Boolean)
+                      .join(" · ");
+
+                    return (
+                      <li key={item.id}>
+                        <button
+                          aria-checked={isChecked}
+                          className={cn(
+                            "flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                            isChecked && !alreadyAttached && "bg-muted/40",
+                            alreadyAttached && "cursor-not-allowed opacity-60",
+                          )}
+                          data-drive-item-control
+                          disabled={alreadyAttached}
+                          onClick={() => toggleFile(item)}
+                          role="checkbox"
+                          type="button"
+                        >
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "flex size-4 shrink-0 items-center justify-center rounded-sm border",
+                              isChecked
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-input bg-background",
+                            )}
+                          >
+                            {isChecked && <CheckIcon className="size-3" />}
+                          </span>
+                          <FileIcon
+                            aria-hidden
+                            className="size-4 shrink-0 text-muted-foreground"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span
+                              className="block truncate font-medium"
+                              title={item.name}
+                            >
+                              {item.name}
+                            </span>
+                            {metaText && (
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {metaText}
+                              </span>
+                            )}
+                          </span>
+                          {alreadyAttached && (
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              <Trans>Attached</Trans>
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {folderState.nextMarker && (
+                <div className="flex flex-col items-center gap-2 border-t p-3">
+                  {folderState.pageState.status === "more-error" ? (
+                    <>
+                      <p className="text-xs text-destructive" role="alert">
+                        <Trans>Could not load more files.</Trans>
+                      </p>
+                      <Button
+                        onClick={loadMore}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        <Trans>Try again</Trans>
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      disabled={folderState.pageState.status === "loading-more"}
+                      onClick={loadMore}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      {folderState.pageState.status === "loading-more" && (
+                        <ButtonLoader />
+                      )}
+                      <Trans>Load more</Trans>
+                    </Button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <DialogFooter className="shrink-0 flex-row items-center justify-between gap-2 sm:justify-between">
+          {selected.size > 0 ? (
+            <Button
+              disabled={isAttaching}
+              onClick={() => setSelected(new Map())}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              <Trans>Clear</Trans>
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={() => onOpenChange(false)}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              <Trans>Cancel</Trans>
+            </Button>
+            <Button
+              disabled={selected.size === 0 || isAttaching}
+              onClick={handleConfirm}
+              size="sm"
+              type="button"
+            >
+              {isAttaching && <ButtonLoader />}
+              {selected.size === 0 ? (
+                <Trans>Attach</Trans>
+              ) : (
+                <Plural
+                  one="Attach # file"
+                  other="Attach # files"
+                  value={selected.size}
+                />
+              )}
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

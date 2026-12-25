@@ -71,6 +71,7 @@ import { useComposeSend } from "./useComposeSend";
 import type { ComposeAttachment } from "./compose-attachments";
 import { ComposeAttachButton } from "./ComposeAttachButton";
 import { ComposeAttachmentList } from "./ComposeAttachmentList";
+import { RavenDrivePickerDialog } from "./RavenDrivePickerDialog";
 import { ComposeHeaderFields } from "./ComposeHeaderFields";
 import { ComposeSignaturePicker } from "./ComposeSignaturePicker";
 import { findSignatureId, getDraftSignatureHtml } from "./find-signature-id";
@@ -347,7 +348,7 @@ function ComposeEmailFormContent({
   const editorInitialized = useRef(false);
   const [editorReady, setEditorReady] = useState(false);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
-  const [_drivePickerOpen, setDrivePickerOpen] = useState(false);
+  const [drivePickerOpen, setDrivePickerOpen] = useState(false);
 
   const [initialComposer] = useState(() =>
     createInitialComposeContent({
@@ -686,6 +687,14 @@ function ComposeEmailFormContent({
         onDismiss={dismissSendWarnings}
         onSendAnyway={sendDespiteWarnings}
       />
+      {ravenDriveReady && (
+        <RavenDrivePickerDialog
+          emailAccountId={selectedEmailAccountId}
+          onAttach={() => setDrivePickerOpen(false)}
+          onOpenChange={setDrivePickerOpen}
+          open={drivePickerOpen}
+        />
+      )}
       {submissionError && (
         <p
           role="alert"
