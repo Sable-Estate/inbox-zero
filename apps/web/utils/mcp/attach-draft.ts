@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
-import { createEmailProvider } from "@/utils/email/provider";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { resolveMimeType } from "@/utils/mcp/attachment-type";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
@@ -342,7 +342,7 @@ export async function attachToDraftForMcp({
     emailAccountId,
     emailAddress,
   });
-  const provider = await createEmailProvider({
+  const provider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,

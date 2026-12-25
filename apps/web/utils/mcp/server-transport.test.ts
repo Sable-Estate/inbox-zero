@@ -18,6 +18,12 @@ vi.mock("@/utils/rule/rule", () => ({
   deleteRule: vi.fn(),
 }));
 vi.mock("@/utils/email/provider", () => ({ createEmailProvider: vi.fn() }));
+vi.mock("@/utils/redis/email-provider-rate-limit", async (importActual) => ({
+  ...(await importActual<
+    typeof import("@/utils/redis/email-provider-rate-limit")
+  >()),
+  isEmailProviderRateLimitRedisConfigured: () => false,
+}));
 vi.mock("@/utils/mcp/mail-client-bundle", () => ({
   getMailClientResourceUri: () => "ui://mail/test.html",
   mailClientSupportsTwoCallSend: () => true,

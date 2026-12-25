@@ -3,7 +3,7 @@ import { mapWithConcurrency } from "@/utils/async";
 import { readStreamWithLimit } from "@/utils/attachments/read-stream";
 import { extractTextFromDocument } from "@/utils/drive/document-extraction";
 import { getMessageTimestamp } from "@/utils/email/message-timestamp";
-import { createEmailProvider } from "@/utils/email/provider";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import type { EmailProvider, EmailThread } from "@/utils/email/types";
 import { getEmailForLLM } from "@/utils/get-email-from-message";
 import { parsedMessageMetadata } from "@/utils/mail-api/observations";
@@ -276,7 +276,7 @@ export async function searchInboxForMcp({
     emailAccountId,
     emailAddress,
   });
-  const emailProvider = await createEmailProvider({
+  const emailProvider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
@@ -317,7 +317,7 @@ export async function readThreadForMcp({
     emailAccountId,
     emailAddress,
   });
-  const emailProvider = await createEmailProvider({
+  const emailProvider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
@@ -907,7 +907,7 @@ async function resolveMcpProvider({
     emailAccountId,
     emailAddress,
   });
-  const emailProvider = await createEmailProvider({
+  const emailProvider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
