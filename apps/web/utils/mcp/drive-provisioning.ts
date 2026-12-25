@@ -11,6 +11,7 @@ import {
   pdsCall,
 } from "@/utils/mcp/pds";
 import prisma from "@/utils/prisma";
+import { canUseSharedDriveKey } from "@/utils/mcp/save-to-drive";
 
 const localLocks = new Map<string, Promise<unknown>>();
 
@@ -36,22 +37,35 @@ export async function provisionDriveForUser({
 export async function provisionMissingDrives({
   fetchFn = fetch,
   logger,
+  deadline = Date.now() + 60_000,
 }: {
   fetchFn?: typeof fetch;
   logger: Logger;
+  deadline?: number;
 }) {
   const people = await prisma.user.findMany({
     where: {
       ravenDriveEnabled: true,
       pdsUserId: null,
       driveLinkEndedAt: null,
+      OR: [
+        { driveProvisioningAttemptedAt: null },
+        {
+          driveProvisioningAttemptedAt: {
+            lt: new Date(Date.now() - 86_400_000),
+          },
+        },
+      ],
       emailAccounts: { some: { members: { some: {} } } },
     },
     select: { id: true },
+    orderBy: { driveProvisioningAttemptedAt: "asc" },
     take: 50,
   });
-  const results = { attempted: people.length, ready: 0, failed: 0 };
+  const results = { attempted: 0, ready: 0, failed: 0 };
   for (const person of people) {
+    if (Date.now() >= deadline) break;
+    results.attempted += 1;
     const result = await provisionDriveForUser({
       userId: person.id,
       fetchFn,
@@ -91,6 +105,8 @@ async function provisionDrive({
     if (!person?.ravenDriveEnabled) return { status: "disabled" as const };
     if (person.driveLinkEndedAt || person.emailAccounts.length === 0)
       return { status: "no-organization" as const };
+    if (canUseSharedDriveKey(person.emailAccounts[0].email))
+      return { status: "shared-key" as const };
 
     const claim = await prisma.user.updateMany({
       where: {
@@ -100,7 +116,10 @@ async function provisionDrive({
           { driveProvisioningAt: { lt: new Date(Date.now() - 10 * 60_000) } },
         ],
       },
-      data: { driveProvisioningAt: new Date() },
+      data: {
+        driveProvisioningAt: new Date(),
+        driveProvisioningAttemptedAt: new Date(),
+      },
     });
     if (claim.count === 0) return { status: "already-provisioning" as const };
     claimed = true;
@@ -178,9 +197,16 @@ async function provisionDrive({
     return { status: "failed" as const };
   } finally {
     if (claimed)
-      await prisma.user.updateMany({
-        where: { id: userId },
-        data: { driveProvisioningAt: null },
-      });
+      await prisma.user
+        .updateMany({
+          where: { id: userId },
+          data: { driveProvisioningAt: null },
+        })
+        .catch((error) => {
+          logger.warn("Raven Drive provisioning claim cleanup failed", {
+            userId,
+            error,
+          });
+        });
   }
 }

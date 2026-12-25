@@ -215,3 +215,68 @@ describe("Raven Drive provisioning", () => {
     );
   });
 });
+
+describe("sweep scheduling and cleanup", () => {
+  beforeEach(() => {
+    vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "");
+    vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 1 });
+    vi.mocked(prisma.user.findUnique).mockImplementation(
+      async () => person() as never,
+    );
+    vi.mocked(prisma.user.update).mockResolvedValue(person() as never);
+    vi.mocked(checkDriveAccountMatch).mockResolvedValue({ ok: true });
+    vi.mocked(isDriveAddressVerified).mockResolvedValue(true);
+  });
+  it("makes no account for a shared-key first mailbox", async () => {
+    vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "person@example.invalid");
+    const drive = fakeDrive();
+    await expect(
+      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+    ).resolves.toEqual({ status: "shared-key" });
+    expect(drive.calls).toHaveLength(0);
+  });
+
+  it("does not throw when claim cleanup fails", async () => {
+    const drive = fakeDrive();
+    vi.mocked(prisma.user.updateMany)
+      .mockResolvedValueOnce({ count: 1 })
+      .mockRejectedValueOnce(new Error("cleanup failed"));
+    await expect(
+      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+    ).resolves.toMatchObject({ status: "ready" });
+  });
+
+  it("moves past fifty unmatched people on the next sweep", async () => {
+    const drive = fakeDrive();
+    let sweep = 0;
+    vi.mocked(prisma.user.findMany).mockImplementation(async () => {
+      const start = sweep++ * 50;
+      return Array.from({ length: sweep === 1 ? 50 : 10 }, (_, index) => ({
+        id: `u${start + index}`,
+      })) as never;
+    });
+    vi.mocked(prisma.user.findUnique).mockImplementation(
+      async ({ where }: never) => {
+        const id = Number((where as { id: string }).id.slice(1));
+        return person({
+          id: `u${id}`,
+          email: `person${id}@example.invalid`,
+          emailAccounts: [{ email: `person${id}@example.invalid` }],
+        }) as never;
+      },
+    );
+    vi.mocked(isDriveAddressVerified).mockImplementation(
+      async ({ email }: never) =>
+        Number((email as string).match(/\d+/)?.[0]) >= 50,
+    );
+    await provisionMissingDrives({ fetchFn: drive.fetchFn, logger });
+    expect(drive.drives).toHaveLength(0);
+    await provisionMissingDrives({ fetchFn: drive.fetchFn, logger });
+    expect(drive.drives).toHaveLength(10);
+    expect(prisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: { driveProvisioningAttemptedAt: "asc" },
+      }),
+    );
+  });
+});

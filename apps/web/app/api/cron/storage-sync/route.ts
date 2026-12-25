@@ -31,7 +31,7 @@ export const POST = withError("cron/storage-sync", async (request) => {
 
 // Oldest-synced mailboxes first, so repeated calls cover everyone.
 async function syncStaleAccounts(logger: Logger) {
-  const driveProvisioning = await provisionMissingDrives({ logger });
+  const startedAt = Date.now();
   const connections = await prisma.driveConnection.findMany({
     where: { isConnected: true },
     select: { emailAccountId: true },
@@ -82,5 +82,36 @@ async function syncStaleAccounts(logger: Logger) {
     if (outcomes) synced += 1;
     else failed += 1;
   }
+  const remaining = maxDuration * 1000 - (Date.now() - startedAt) - 30_000;
+  const driveProvisioning = await runDriveSweep(
+    logger,
+    Math.min(60_000, Math.max(0, remaining)),
+  );
   return { accounts: due.length, synced, failed, driveProvisioning };
+}
+
+async function runDriveSweep(logger: Logger, budgetMs: number) {
+  if (budgetMs <= 0) return { attempted: 0, ready: 0, failed: 0 };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      provisionMissingDrives({
+        logger,
+        deadline: Date.now() + budgetMs,
+      }),
+      new Promise<{ attempted: number; ready: number; failed: number }>(
+        (resolve) => {
+          timer = setTimeout(
+            () => resolve({ attempted: 0, ready: 0, failed: 0 }),
+            budgetMs,
+          );
+        },
+      ),
+    ]);
+  } catch (error) {
+    logger.error("Raven Drive provisioning sweep failed", { error });
+    return { attempted: 0, ready: 0, failed: 0 };
+  } finally {
+    clearTimeout(timer);
+  }
 }
