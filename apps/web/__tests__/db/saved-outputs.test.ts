@@ -1,0 +1,454 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import prisma from "@/utils/prisma";
+import { createScopedLogger } from "@/utils/logger";
+import {
+  deleteSavedOutput,
+  restoreSavedOutput,
+} from "@/utils/outputs/delete-output";
+import { getSavedOutput } from "@/utils/outputs/get-output";
+import { listSavedOutputs } from "@/utils/outputs/list-outputs";
+import { resolveOutputSources } from "@/utils/outputs/resolve-sources";
+import { enforceSavedOutputRetention } from "@/utils/outputs/retention";
+import { saveOutput } from "@/utils/outputs/save-output";
+import { saveOutputFromChatMessage } from "@/utils/outputs/save-output-from-chat";
+import { mergeAccount } from "@/utils/user/merge-account";
+
+const logger = createScopedLogger("test");
+
+const USER = "saved-outputs-test-user";
+const OTHER_USER = "saved-outputs-test-other-user";
+const TARGET_USER = "saved-outputs-test-target-user";
+
+describe.skipIf(!process.env.RUN_DB_TESTS)(
+  "saved outputs (real database)",
+  () => {
+    beforeEach(async () => {
+      await cleanup();
+      await prisma.user.create({
+        data: { id: USER, email: "saved-outputs-user@example.com" },
+      });
+      await prisma.user.create({
+        data: { id: OTHER_USER, email: "saved-outputs-other@example.com" },
+      });
+      await prisma.user.create({
+        data: { id: TARGET_USER, email: "saved-outputs-target@example.com" },
+      });
+    });
+
+    afterAll(cleanup);
+
+    it("another person cannot list, open, delete or restore an output", async () => {
+      const output = await saveOutput({
+        userId: USER,
+        requestKey: "req-1",
+        title: "My summary",
+        text: "Text",
+        appName: null,
+        madeAt: new Date(),
+        sources: [],
+      });
+
+      expect(await listSavedOutputs({ userId: OTHER_USER })).toEqual({
+        outputs: [],
+        nextCursor: null,
+      });
+      expect(
+        await getSavedOutput({ userId: OTHER_USER, outputId: output.id }),
+      ).toBeNull();
+      expect(
+        await deleteSavedOutput({ userId: OTHER_USER, outputId: output.id }),
+      ).toBe(false);
+      await deleteSavedOutput({ userId: USER, outputId: output.id });
+      expect(
+        await restoreSavedOutput({ userId: OTHER_USER, outputId: output.id }),
+      ).toBe(false);
+
+      const stillDeleted = await prisma.savedOutput.findUnique({
+        where: { id: output.id },
+        select: { deletedAt: true },
+      });
+      expect(stillDeleted?.deletedAt).not.toBeNull();
+    });
+
+    it("a chat message of another person or mailbox cannot be saved", async () => {
+      const ownEmailAccountId = await createEmailAccount(USER, "own");
+      const otherEmailAccountId = await createEmailAccount(OTHER_USER, "other");
+      const chat = await prisma.chat.create({
+        data: { emailAccountId: ownEmailAccountId },
+      });
+      const message = await prisma.chatMessage.create({
+        data: {
+          chatId: chat.id,
+          role: "assistant",
+          parts: [{ type: "text", text: "Here is the answer." }],
+        },
+      });
+
+      await expect(
+        saveOutputFromChatMessage({
+          userId: OTHER_USER,
+          emailAccountId: otherEmailAccountId,
+          messageId: message.id,
+        }),
+      ).rejects.toThrow();
+
+      expect(await prisma.savedOutput.count()).toBe(0);
+    });
+
+    it("a source of another person saves nothing", async () => {
+      const otherEmailAccountId = await createEmailAccount(OTHER_USER, "other");
+      const otherFile = await createStorageFile(
+        otherEmailAccountId,
+        "secret.pdf",
+      );
+
+      await expect(
+        resolveOutputSources({
+          userId: USER,
+          sources: [{ kind: "file", fileId: otherFile.id }],
+          logger,
+        }),
+      ).rejects.toThrow("source 1 (file)");
+
+      expect(await prisma.savedOutput.count()).toBe(0);
+    });
+
+    it("the same answer saved twice, also at the same moment, is one output", async () => {
+      const save = () =>
+        saveOutput({
+          userId: USER,
+          requestKey: "same-request",
+          title: "T",
+          text: "X",
+          appName: null,
+          madeAt: new Date("2026-01-01T00:00:00.000Z"),
+          sources: [],
+        });
+
+      await save();
+      await save();
+      expect(await prisma.savedOutput.count({ where: { userId: USER } })).toBe(
+        1,
+      );
+
+      await prisma.savedOutput.deleteMany({ where: { userId: USER } });
+      await Promise.all([save(), save()]);
+      expect(await prisma.savedOutput.count({ where: { userId: USER } })).toBe(
+        1,
+      );
+    });
+
+    it("saving one that was deleted brings it back", async () => {
+      const output = await saveOutput({
+        userId: USER,
+        requestKey: "req-restore",
+        title: "T",
+        text: "X",
+        appName: null,
+        madeAt: new Date(),
+        sources: [],
+      });
+      await deleteSavedOutput({ userId: USER, outputId: output.id });
+
+      await saveOutput({
+        userId: USER,
+        requestKey: "req-restore",
+        title: "T",
+        text: "X",
+        appName: null,
+        madeAt: new Date(),
+        sources: [],
+      });
+
+      const row = await prisma.savedOutput.findUnique({
+        where: { id: output.id },
+        select: { deletedAt: true },
+      });
+      expect(row?.deletedAt).toBeNull();
+    });
+
+    it("an unlinked mailbox, a gone conversation and a deleted file show No longer available and the output stays", async () => {
+      const emailAccountId = await createEmailAccount(USER, "mailbox");
+      const conversation = await createChatConversation(emailAccountId);
+      const file = await createStorageFile(emailAccountId, "contract.pdf");
+
+      const output = await saveOutput({
+        userId: USER,
+        requestKey: "req-availability",
+        title: "T",
+        text: "X",
+        appName: null,
+        madeAt: new Date(),
+        sources: [
+          {
+            kind: "EMAIL",
+            emailAccountId,
+            messageId: "m1",
+            threadId: "t1",
+            conversationId: null,
+            fileId: null,
+            title: "Invoice",
+            link: `/${emailAccountId}/mail?thread-id=t1`,
+          },
+          {
+            kind: "CHAT",
+            emailAccountId,
+            messageId: null,
+            threadId: null,
+            conversationId: conversation.id,
+            fileId: null,
+            title: "#general",
+            link: null,
+          },
+          {
+            kind: "FILE",
+            emailAccountId,
+            messageId: null,
+            threadId: null,
+            conversationId: null,
+            fileId: file.id,
+            title: "Contract.pdf",
+            link: null,
+          },
+        ],
+      });
+
+      // Conversation gone.
+      await prisma.chatReadConversation.delete({
+        where: { id: conversation.id },
+      });
+      // File deleted.
+      await prisma.storageFile.update({
+        where: { id: file.id },
+        data: { deletedAt: new Date() },
+      });
+      // Mailbox unlinked (cascades the now-already-removed chat connection).
+      await unlinkEmailAccount(emailAccountId);
+
+      const result = await getSavedOutput({
+        userId: USER,
+        outputId: output.id,
+      });
+      expect(result).not.toBeNull();
+      expect(
+        result?.sources.every((source) => source.available === false),
+      ).toBe(true);
+
+      const stillExists = await prisma.savedOutput.findUnique({
+        where: { id: output.id },
+      });
+      expect(stillExists).not.toBeNull();
+    });
+
+    it("delete, Undo, and gone for good after the daily run", async () => {
+      const output = await saveOutput({
+        userId: USER,
+        requestKey: "req-retention",
+        title: "T",
+        text: "X",
+        appName: null,
+        madeAt: new Date(),
+        sources: [],
+      });
+
+      await deleteSavedOutput({ userId: USER, outputId: output.id });
+      await restoreSavedOutput({ userId: USER, outputId: output.id });
+      expect(
+        (
+          await prisma.savedOutput.findUnique({
+            where: { id: output.id },
+            select: { deletedAt: true },
+          })
+        )?.deletedAt,
+      ).toBeNull();
+
+      await deleteSavedOutput({ userId: USER, outputId: output.id });
+      await prisma.savedOutput.update({
+        where: { id: output.id },
+        data: { deletedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) },
+      });
+
+      await enforceSavedOutputRetention({ logger });
+
+      expect(
+        await prisma.savedOutput.findUnique({ where: { id: output.id } }),
+      ).toBeNull();
+    });
+
+    it("clears a source's title and link once its mailbox is gone", async () => {
+      const emailAccountId = await createEmailAccount(USER, "clears");
+      const output = await saveOutput({
+        userId: USER,
+        requestKey: "req-clear",
+        title: "T",
+        text: "X",
+        appName: null,
+        madeAt: new Date(),
+        sources: [
+          {
+            kind: "EMAIL",
+            emailAccountId,
+            messageId: "m1",
+            threadId: "t1",
+            conversationId: null,
+            fileId: null,
+            title: "Invoice",
+            link: `/${emailAccountId}/mail?thread-id=t1`,
+          },
+        ],
+      });
+
+      await unlinkEmailAccount(emailAccountId);
+      await enforceSavedOutputRetention({ logger });
+
+      const source = await prisma.savedOutputSource.findFirst({
+        where: { savedOutputId: output.id },
+      });
+      expect(source?.title).toBeNull();
+      expect(source?.link).toBeNull();
+    });
+
+    it("merging two sign-ins keeps the outputs", async () => {
+      const accountId = await createAccount(USER);
+      await createEmailAccountForAccount(USER, accountId, "merge-source");
+
+      const output = await saveOutput({
+        userId: USER,
+        requestKey: "req-merge",
+        title: "Keep me",
+        text: "X",
+        appName: null,
+        madeAt: new Date(),
+        sources: [],
+      });
+
+      const result = await mergeAccount({
+        sourceAccountId: accountId,
+        sourceUserId: USER,
+        targetUserId: TARGET_USER,
+        email: "merge-source@example.com",
+        name: "Merged",
+        logger,
+      });
+
+      expect(result).toBe("full_merge");
+      const moved = await getSavedOutput({
+        userId: TARGET_USER,
+        outputId: output.id,
+      });
+      expect(moved?.title).toBe("Keep me");
+      expect(await prisma.user.findUnique({ where: { id: USER } })).toBeNull();
+    });
+  },
+);
+
+async function cleanup() {
+  await prisma.savedOutputSource.deleteMany({
+    where: { savedOutput: { userId: { in: [USER, OTHER_USER, TARGET_USER] } } },
+  });
+  await prisma.savedOutput.deleteMany({
+    where: { userId: { in: [USER, OTHER_USER, TARGET_USER] } },
+  });
+  await prisma.chatMessage.deleteMany({
+    where: { chat: { emailAccount: { userId: { in: [USER, OTHER_USER] } } } },
+  });
+  await prisma.chat.deleteMany({
+    where: { emailAccount: { userId: { in: [USER, OTHER_USER] } } },
+  });
+  await prisma.storageFile.deleteMany({
+    where: { emailAccount: { userId: { in: [USER, OTHER_USER] } } },
+  });
+  await prisma.chatReadConversation.deleteMany({
+    where: {
+      connection: { emailAccount: { userId: { in: [USER, OTHER_USER] } } },
+    },
+  });
+  await prisma.chatReadConnection.deleteMany({
+    where: { emailAccount: { userId: { in: [USER, OTHER_USER] } } },
+  });
+  await prisma.emailAccount.deleteMany({
+    where: { userId: { in: [USER, OTHER_USER, TARGET_USER] } },
+  });
+  await prisma.account.deleteMany({
+    where: { userId: { in: [USER, OTHER_USER, TARGET_USER] } },
+  });
+  await prisma.user.deleteMany({
+    where: { id: { in: [USER, OTHER_USER, TARGET_USER] } },
+  });
+}
+
+let accountCounter = 0;
+
+async function createAccount(userId: string) {
+  accountCounter += 1;
+  const account = await prisma.account.create({
+    data: {
+      userId,
+      provider: "google",
+      providerAccountId: `saved-outputs-account-${accountCounter}`,
+    },
+  });
+  return account.id;
+}
+
+async function createEmailAccountForAccount(
+  userId: string,
+  accountId: string,
+  key: string,
+) {
+  const emailAccount = await prisma.emailAccount.create({
+    data: {
+      email: `${key}@example.com`,
+      userId,
+      accountId,
+    },
+  });
+  return emailAccount.id;
+}
+
+async function createEmailAccount(userId: string, key: string) {
+  const accountId = await createAccount(userId);
+  return createEmailAccountForAccount(userId, accountId, key);
+}
+
+async function unlinkEmailAccount(emailAccountId: string) {
+  const emailAccount = await prisma.emailAccount.findUniqueOrThrow({
+    where: { id: emailAccountId },
+    select: { accountId: true },
+  });
+  await prisma.account.delete({ where: { id: emailAccount.accountId } });
+}
+
+async function createChatConversation(emailAccountId: string) {
+  const connection = await prisma.chatReadConnection.create({
+    data: {
+      emailAccountId,
+      provider: "TEAMS",
+      workspaceId: "workspace-1",
+      scopes: "chat.read",
+    },
+  });
+  return prisma.chatReadConversation.create({
+    data: {
+      connectionId: connection.id,
+      providerConversationId: "conv-1",
+      name: "#general",
+      kind: "CHANNEL",
+    },
+  });
+}
+
+let fileCounter = 0;
+
+async function createStorageFile(emailAccountId: string, name: string) {
+  fileCounter += 1;
+  return prisma.storageFile.create({
+    data: {
+      emailAccountId,
+      source: "raven_drive",
+      connectionKey: `conn-${fileCounter}`,
+      fileId: `file-${fileCounter}`,
+      name,
+    },
+  });
+}
