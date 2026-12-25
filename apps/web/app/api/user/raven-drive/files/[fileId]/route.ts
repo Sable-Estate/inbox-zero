@@ -39,6 +39,7 @@ export const GET = withEmailAccount(
         userId,
         emailAccountId,
         itemId: fileId,
+        excludeTrashed: true,
         signal: request.signal,
       });
 
@@ -76,6 +77,13 @@ export const GET = withEmailAccount(
         return NextResponse.json(
           { error: "Could not download the file from Raven Drive." },
           { status: 502, headers: NO_STORE_HEADERS },
+        );
+      }
+
+      if (isNotFoundStatus(error)) {
+        return NextResponse.json(
+          { error: "Not found." },
+          { status: 404, headers: NO_STORE_HEADERS },
         );
       }
 
@@ -145,4 +153,10 @@ function buildAttachmentContentDisposition(rawName: string) {
 function sanitizeMimeType(rawMimeType: string) {
   const essence = rawMimeType.split(";")[0]?.trim().toLowerCase() ?? "";
   return MIME_TYPE_RE.test(essence) ? essence : "application/octet-stream";
+}
+
+function isNotFoundStatus(error: unknown) {
+  return (
+    error instanceof Error && (error as { status?: number }).status === 404
+  );
 }

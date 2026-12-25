@@ -80,12 +80,14 @@ export async function openDriveFile({
   itemId,
   spaceId,
   maxBytes = MAX_READ_BYTES,
+  excludeTrashed = false,
   signal,
   ...rest
 }: Omit<Base, "logger"> & {
   itemId: string;
   spaceId?: string;
   maxBytes?: number;
+  excludeTrashed?: boolean;
   signal?: AbortSignal;
 }) {
   if (itemId === "root") {
@@ -97,22 +99,17 @@ export async function openDriveFile({
   const { emailAccount, driveConfig, driveId, fetchFn } =
     await resolveDriveSpace({ ...rest, spaceId });
 
-  let meta: FileMeta;
-  try {
-    meta = await pdsCall<FileMeta>(
-      driveConfig,
-      "/v2/file/get",
-      { drive_id: driveId, file_id: itemId },
-      fetchFn,
-    );
-  } catch (error) {
-    if (isNotFoundStatus(error)) {
-      throw new DriveFileError("not_found", "Not found.", 404);
-    }
-    throw error;
-  }
+  const meta = await pdsCall<FileMeta>(
+    driveConfig,
+    "/v2/file/get",
+    { drive_id: driveId, file_id: itemId },
+    fetchFn,
+  );
 
-  if (meta.trashed || meta.status === "trashed" || meta.status === "recycled") {
+  if (
+    excludeTrashed &&
+    (meta.trashed || meta.status === "trashed" || meta.status === "recycled")
+  ) {
     throw new DriveFileError("not_found", "Not found.", 404);
   }
   if (meta.type === "folder") {
@@ -125,20 +122,12 @@ export async function openDriveFile({
     throw new DriveFileError("too_large", TOO_LARGE_MESSAGE, 413);
   }
 
-  let download: { url?: string };
-  try {
-    download = await pdsCall<{ url?: string }>(
-      driveConfig,
-      "/v2/file/get_download_url",
-      { drive_id: driveId, file_id: itemId, expire_sec: 600 },
-      fetchFn,
-    );
-  } catch (error) {
-    if (isNotFoundStatus(error)) {
-      throw new DriveFileError("not_found", "Not found.", 404);
-    }
-    throw error;
-  }
+  const download = await pdsCall<{ url?: string }>(
+    driveConfig,
+    "/v2/file/get_download_url",
+    { drive_id: driveId, file_id: itemId, expire_sec: 600 },
+    fetchFn,
+  );
 
   if (!download.url) {
     throw new DriveFileError(
@@ -233,12 +222,6 @@ export async function readDriveFileForMcp({
     readable: result.readable,
   });
   return { emailAccount, file, ...result };
-}
-
-function isNotFoundStatus(error: unknown) {
-  return (
-    error instanceof Error && (error as { status?: number }).status === 404
-  );
 }
 
 function parseContentLength(header: string | null) {

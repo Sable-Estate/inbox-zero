@@ -268,6 +268,39 @@ describe("GET /api/user/raven-drive/files/[fileId]", () => {
     expect(JSON.stringify(otherDriveBody)).not.toContain("Payroll.xlsx");
   });
 
+  it("refuses files in the recycle bin with the same 404 Not found response and no name", async () => {
+    for (const meta of [
+      {
+        name: "Deleted Payroll.xlsx",
+        type: "file",
+        size: 11,
+        content_type: "application/pdf",
+        trashed: true,
+      },
+      {
+        name: "Deleted Payroll.xlsx",
+        type: "file",
+        size: 11,
+        content_type: "application/pdf",
+        status: "trashed",
+      },
+      {
+        name: "Deleted Payroll.xlsx",
+        type: "file",
+        size: 11,
+        content_type: "application/pdf",
+        status: "recycled",
+      },
+    ]) {
+      stubDriveDownload({ meta });
+      const response = await downloadRequest("trashed-1");
+      expect(response.status).toBe(404);
+      const body = await response.json();
+      expect(body).toEqual({ error: "Not found." });
+      expect(JSON.stringify(body)).not.toContain("Deleted Payroll.xlsx");
+    }
+  });
+
   it("ignores spaceId and userId in the query string", async () => {
     const { calls } = stubDriveDownload();
 

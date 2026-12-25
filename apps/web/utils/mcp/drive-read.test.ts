@@ -168,6 +168,53 @@ describe("read_drive_file", () => {
       readDriveFileForMcp({ ...base, fetchFn, itemId: "f1" }),
     ).rejects.toThrow("100 MB");
   });
+
+  it("reads a file in the recycle bin as before", async () => {
+    for (const meta of [
+      {
+        name: "old.txt",
+        type: "file",
+        size: 16,
+        content_type: "text/plain",
+        trashed: true,
+      },
+      {
+        name: "old.txt",
+        type: "file",
+        size: 16,
+        content_type: "text/plain",
+        status: "trashed",
+      },
+      {
+        name: "old.txt",
+        type: "file",
+        size: 16,
+        content_type: "text/plain",
+        status: "recycled",
+      },
+    ]) {
+      const { fetchFn } = drive(meta);
+      const result = await readDriveFileForMcp({
+        ...base,
+        fetchFn,
+        itemId: "f1",
+      });
+      expect(result.readable).toBe(true);
+      expect(result.text).toContain("hello from drive");
+    }
+  });
+
+  it("keeps the original PDS 404 error text for missing files", async () => {
+    const { fetchFn } = drive({
+      name: "private.pdf",
+      type: "file",
+      size: 16,
+    });
+
+    await expect(
+      readDriveFileForMcp({ ...base, userId: "user-b", fetchFn, itemId: "f1" }),
+    ).rejects.toThrow("Raven Drive refused the request (404 on /v2/file/get)");
+  });
 });
 
 describe("openDriveFile", () => {
@@ -319,12 +366,37 @@ describe("openDriveFile", () => {
 
     await expect(
       openDriveFile({ userId: "user-b", itemId: "f1", fetchFn }),
-    ).rejects.toMatchObject({ name: "DriveFileError", code: "not_found" });
+    ).rejects.toMatchObject({ status: 404 });
 
     const driveList = calls.find((c) => c.url.endsWith("/v2/drive/list"));
     const fileGet = calls.find((c) => c.url.endsWith("/v2/file/get"));
     expect(driveList?.body.owner).toBe("u-bob");
     expect(fileGet?.body.drive_id).toBe("drive-bob");
+  });
+
+  it("only refuses trashed files when excludeTrashed is enabled", async () => {
+    const meta = {
+      name: "binned.txt",
+      type: "file",
+      size: 16,
+      content_type: "text/plain",
+      trashed: true,
+    };
+    const allowed = await openDriveFile({
+      userId: "u",
+      itemId: "f1",
+      fetchFn: drive(meta).fetchFn,
+    });
+    expect(allowed.file.name).toBe("binned.txt");
+
+    await expect(
+      openDriveFile({
+        userId: "u",
+        itemId: "f1",
+        excludeTrashed: true,
+        fetchFn: drive(meta).fetchFn,
+      }),
+    ).rejects.toMatchObject({ name: "DriveFileError", code: "not_found" });
   });
 
   it("never includes the download URL in errors when upstream fetch rejects", async () => {
