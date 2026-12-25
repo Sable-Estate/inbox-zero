@@ -193,6 +193,22 @@ describe("saveToDriveForMcp links", () => {
     expect(result.linkError).toMatch(/call save_to_drive again/i);
   });
 
+  it("logs only the error's name and status for a failed share link, never its message (outcome 5)", async () => {
+    mockSource(10);
+    const err = Object.assign(new Error("secret bucket path /internal/x"), {
+      name: "PdsKnownRefusal",
+      status: 409,
+    });
+    vi.mocked(createPdsShareLink).mockRejectedValue(err);
+    await save({ createLink: true });
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Could not create a share link for a saved file",
+      { errorName: "PdsKnownRefusal", status: 409 },
+    );
+    const logged = JSON.stringify(vi.mocked(logger.warn).mock.calls);
+    expect(logged).not.toContain("secret bucket path");
+  });
+
   it("streams a link straight to the upload instead of buffering it first", async () => {
     const read = vi.fn().mockResolvedValue(null);
     vi.mocked(openUrlPartSource).mockResolvedValue({

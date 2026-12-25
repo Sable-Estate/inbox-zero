@@ -280,6 +280,10 @@ describe("drive availability", () => {
 
 describe("moving, trashing and restoring truthfully (outcome 4)", () => {
   beforeEach(() => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: "u9",
+      ravenDriveEnabled: true,
+    } as never);
     vi.stubEnv("PDS_DOMAIN_ID", "gfm");
     vi.stubEnv("PDS_ACCESS_KEY_ID", "kid");
     vi.stubEnv("PDS_ACCESS_KEY_SECRET", "secret");

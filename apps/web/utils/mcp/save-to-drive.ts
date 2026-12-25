@@ -301,7 +301,13 @@ export async function saveToDriveForMcp({
         fetchFn,
       });
     } catch (err) {
-      logger.warn("Could not create a share link for a saved file", { err });
+      logger.warn("Could not create a share link for a saved file", {
+        errorName: err instanceof Error ? err.name : typeof err,
+        status:
+          err instanceof Error
+            ? (err as { status?: number }).status
+            : undefined,
+      });
       linkError =
         "The file was saved, but the share link could not be created. Call save_to_drive again with the same details to create just the link.";
     }
