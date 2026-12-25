@@ -24,12 +24,21 @@ const RELATION_TARGET: Record<string, keyof Store> = {
 
 /** Column defaults from the Prisma schema, so a created row reads like a real one. */
 const MODEL_DEFAULTS: Record<keyof Store, Row> = {
-  chatReadConnection: { isConnected: true },
+  chatReadConnection: {
+    isConnected: true,
+    leaseOwner: null,
+    leaseUntil: null,
+    lastSlackRunAt: null,
+  },
   chatReadConversation: {
     unreadCount: 0,
     isOpen: false,
     webUrl: null,
     pendingFetch: false,
+    readFrom: null,
+    readUntil: null,
+    syncedAt: null,
+    lastMessageAt: null,
   },
   chatReadMessage: { isRead: false },
   messagingChannel: { isConnected: true },
@@ -50,6 +59,9 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
   const matches = (row: Row, where: Row | undefined): boolean => {
     if (!where) return true;
     return Object.entries(where).every(([key, condition]) => {
+      if (key === "AND") {
+        return (condition as Row[]).every((clause) => matches(row, clause));
+      }
       if (key === "OR") {
         return (condition as Row[]).some((clause) => matches(row, clause));
       }
@@ -299,7 +311,8 @@ function matchesUnique(row: Row, where: Row, keys: string[]): boolean {
 }
 
 function matchesField(value: unknown, condition: unknown): boolean {
-  if (condition === null || condition === undefined) return value === condition;
+  if (condition === null) return value === null || value === undefined;
+  if (condition === undefined) return value === undefined;
   if (
     typeof condition === "object" &&
     !(condition instanceof Date) &&

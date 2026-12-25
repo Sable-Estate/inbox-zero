@@ -102,3 +102,23 @@ export const TEAMS_SUBSCRIPTION_RENEWAL_WINDOW_MINUTES = 10;
 
 /** A lapsed subscription falls back to polling at this interval. */
 export const TEAMS_POLL_FALLBACK_MINUTES = 15;
+
+/** A run holds its connection's lease for this long and renews it before each conversation. */
+export const CHAT_READ_LEASE_MS = 5 * 60_000;
+export const CHAT_READ_LEASE_POLL_MS = 2000;
+export const CHAT_READ_LEASE_WAIT_MS = 5 * 60_000;
+
+/** One scheduled run starts no new conversation after this, and one connection starts at most once per interval. */
+export const CHAT_READ_RUN_MAX_MS = 200_000;
+export const CHAT_READ_CONNECTION_INTERVAL_MS = 15 * 60_000;
+
+/** Slack allows 50+ `conversations.history` calls a minute (Tier 3); we use 40 over a workspace. */
+export const SLACK_HISTORY_CALLS_PER_MINUTE = 40;
+/** Scheduled reads leave the rest for the Sync button and the first read after linking. */
+export const SLACK_HISTORY_BACKGROUND_CALLS_PER_MINUTE = 30;
+
+/** Conversations with a message this recent are read on every run; the others once a day. */
+export const CHAT_READ_ACTIVE_DAYS = 7;
+export const CHAT_READ_IDLE_REREAD_MS = 24 * 60 * 60_000;
+/** A read starts this far before the end of the last complete read. */
+export const CHAT_READ_OVERLAP_MS = 24 * 60 * 60_000;
