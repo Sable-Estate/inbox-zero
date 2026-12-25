@@ -412,6 +412,44 @@ describe("what an earlier send leaves behind", () => {
     expect(again.alreadySentAt).toBeTruthy();
     expect(again.message).toContain("already sent");
   });
+
+  it("says an earlier send is waiting to go out while the mailbox needs a sign-in", async () => {
+    const first = (await tools.send_email.call()) as { confirmationId: string };
+    await tools.send_email.call({ confirmationId: first.confirmationId });
+    [...heldRows.values()][0]!.status = "BLOCKED_AUTH";
+
+    const again = (await tools.send_email.call()) as {
+      sent: boolean;
+      alreadySentAt?: string;
+      message: string;
+    };
+    expect(again.sent).toBe(false);
+    expect(again.alreadySentAt).toBeUndefined();
+    expect(again.message).toContain("waiting to go out");
+    expect(again.message).not.toContain("already sent");
+  });
+
+  it.each([
+    ["SENT", true],
+    ["PROCESSING", true],
+    ["PENDING", true],
+    ["PENDING", false],
+  ] as const)("keeps today's note for an earlier send in state %s held %s", async (status, heldForUndo) => {
+    const first = (await tools.send_email.call()) as {
+      confirmationId: string;
+    };
+    await tools.send_email.call({ confirmationId: first.confirmationId });
+    const row = [...heldRows.values()][0]!;
+    row.status = status;
+    row.heldForUndo = heldForUndo;
+
+    const again = (await tools.send_email.call()) as {
+      alreadySentAt?: string;
+      message: string;
+    };
+    expect(again.alreadySentAt).toBeTruthy();
+    expect(again.message).toContain("already sent at");
+  });
 });
 
 describe.each([

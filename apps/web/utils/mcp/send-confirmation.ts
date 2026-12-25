@@ -40,6 +40,9 @@ type UsedConfirmation = { mutationId: string; usedAt: number };
 /** The states of an earlier send that mean it went out or is still going out. */
 const EARLIER_SEND_STANDS = ["sent", "sending", "held", "scheduled"];
 
+/** An earlier send that has not gone out and goes out on its own once the mailbox is signed in again. */
+const EARLIER_SEND_WAITS_FOR_SIGN_IN = "needs_sign_in";
+
 /**
  * Two-call send. Without a confirmationId nothing is sent: the caller gets a
  * preview, an id and the server's send id. With the id, the send runs once, and
@@ -67,12 +70,17 @@ export async function confirmOrPreview<T extends object>({
   /**
    * What an earlier confirmed call of the same content means for a new
    * preview. The default reads that mail send's present state, so a send that
-   * failed, was refused or was cancelled leaves nothing to report. A caller
-   * whose action is not a mail send passes its own test and its own wording.
+   * failed, was refused or was cancelled leaves nothing to report, and a send
+   * waiting for a sign-in reports that it is still to go out. A caller whose
+   * action is not a mail send passes its own test and its own wording.
    */
   earlier?: {
-    stands: (mutationId: string) => Promise<boolean>;
-    says: (at: string) => {
+    /** The state that call is still in, or null when nothing stands. */
+    standing: (mutationId: string) => Promise<string | null>;
+    says: (
+      at: string,
+      standing: string,
+    ) => {
       message: string;
       alreadySentAt?: string;
       alreadySavedAt?: string;
@@ -147,22 +155,33 @@ export async function confirmOrPreview<T extends object>({
     } satisfies StoredConfirmation,
     { ex: SEND_CONFIRMATION_TTL_SECONDS },
   );
-  // The marker only points at the earlier call: whether it still counts comes
-  // from what that call left behind, read now.
-  const { stands, says } = earlier ?? {
-    stands: async (sendId: string) =>
-      EARLIER_SEND_STANDS.includes((await describe(sendId)).status),
-    says: (at: string) => ({
-      alreadySentAt: at,
-      message: `This exact email was already sent at ${at}. Tell the user, and send it again only if they ask for that.`,
-    }),
+  // The marker only points at the earlier call: whether it still counts, and
+  // what it says, comes from what that call left behind, read now.
+  const { standing, says } = earlier ?? {
+    standing: async (sendId: string) => {
+      const { status } = await describe(sendId);
+      return EARLIER_SEND_STANDS.includes(status) ||
+        status === EARLIER_SEND_WAITS_FOR_SIGN_IN
+        ? status
+        : null;
+    },
+    says: (at: string, state: string) =>
+      state === EARLIER_SEND_WAITS_FOR_SIGN_IN
+        ? {
+            message: `An earlier send of this exact email is waiting to go out: the mailbox needs to be signed in again, and it was started at ${at}. Tell the user. It goes out on its own once they are signed in, so do not send it again.`,
+          }
+        : {
+            alreadySentAt: at,
+            message: `This exact email was already sent at ${at}. Tell the user, and send it again only if they ask for that.`,
+          },
   };
   const marker = await redis.get<UsedConfirmation>(
     sentMarkerKey(userId, bindingHash),
   );
+  const state = marker ? await standing(marker.mutationId) : null;
   const note =
-    marker && (await stands(marker.mutationId))
-      ? says(new Date(marker.usedAt).toISOString())
+    marker && state
+      ? says(new Date(marker.usedAt).toISOString(), state)
       : undefined;
   return {
     sent: false,
