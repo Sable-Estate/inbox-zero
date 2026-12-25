@@ -374,6 +374,45 @@ describe("MCP tool permissions and rule writes", () => {
       expect(createRule).toHaveBeenCalledTimes(1);
     });
 
+    it("shows every recipient, the condition, subject and first lines of a rule", async () => {
+      const tool = await getTool("create_rule", ["mcp:write", "mcp:send"]);
+      const shown = JSON.stringify(
+        await tool({
+          rule: {
+            name: "Forward invoices",
+            condition: { aiInstructions: "Invoices from suppliers" },
+            actions: [
+              {
+                type: "FORWARD",
+                fields: {
+                  to: "to@example.com",
+                  cc: "cc@example.com",
+                  bcc: "bcc@example.com",
+                  subject: "Fwd: invoice",
+                  content: "Please book this",
+                },
+              },
+              {
+                type: "CALL_WEBHOOK",
+                fields: { webhookUrl: "https://hooks.example.com/x" },
+              },
+            ],
+          },
+        }),
+      );
+      for (const text of [
+        "to@example.com",
+        "cc@example.com",
+        "bcc@example.com",
+        "https://hooks.example.com/x",
+        "Invoices from suppliers",
+        "Fwd: invoice",
+        "Please book this",
+      ])
+        expect(shown).toContain(text);
+      expect(createRule).not.toHaveBeenCalled();
+    });
+
     it("does not save a forwarding rule when another user replays the id", async () => {
       vi.mocked(createRule).mockResolvedValue({ id: "rule_new" } as never);
       const scopes = ["mcp:write", "mcp:send"];

@@ -148,10 +148,10 @@ beforeEach(() => {
     heldRows.set(input.clientMutationId, row);
     return row;
   }) as never);
-  vi.mocked(findScheduledEmail).mockImplementation((async (
-    _a: string,
-    mutationId: string,
-  ) => heldRows.get(mutationId) ?? null) as never);
+  vi.mocked(findScheduledEmail).mockImplementation(
+    (async (_a: string, mutationId: string) =>
+      heldRows.get(mutationId) ?? null) as never,
+  );
 });
 
 const tools = {
@@ -511,10 +511,14 @@ describe("send guards", () => {
     expect(sentCount()).toBe(0);
   });
 
-  it.each(["send_email", "schedule_email", "send_mail"] as const)("%s refuses a wrong recipient address", async (name) => {
-    await expect(
-      tools[name].call({ to: "not-an-address" }),
-    ).rejects.toThrow("valid recipient");
+  it.each([
+    "send_email",
+    "schedule_email",
+    "send_mail",
+  ] as const)("%s refuses a wrong recipient address", async (name) => {
+    await expect(tools[name].call({ to: "not-an-address" })).rejects.toThrow(
+      "valid recipient",
+    );
     await expect(
       tools[name].call({ to: "a@example.com", cc: "bad cc" }),
     ).rejects.toThrow("valid recipient");

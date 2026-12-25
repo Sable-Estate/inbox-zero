@@ -271,7 +271,12 @@ export async function sendMailForMcp(
   const outcome = await confirmOrPreview(request);
   navigationCache.delete(JSON.stringify([userId, emailAccount.id]));
   if (!outcome.sent) return { emailAccount, ...outcome };
-  return { emailAccount, repeat: outcome.repeat, ...outcome.result };
+  return {
+    emailAccount,
+    sent: true,
+    repeat: outcome.repeat,
+    ...outcome.result,
+  };
 }
 
 export async function changeMailForMcp(
