@@ -78,7 +78,7 @@ jobs:
         run: bash scripts/pnpm-install-without-desktop.sh --frozen-lockfile
       - name: Apply base migrations
         working-directory: migration-base/apps/web
-        run: pnpm exec prisma migrate deploy --config prisma.test-db.config.ts
+        run: pnpm exec prisma migrate deploy
       - name: Apply pull request migrations
         working-directory: apps/web
         run: pnpm exec prisma migrate deploy --config prisma.test-db.config.ts
