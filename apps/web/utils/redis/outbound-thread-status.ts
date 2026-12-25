@@ -52,7 +52,7 @@ export async function clearOutboundThreadStatusLock({
   });
 }
 
-function getOutboundThreadStatusKey({
+export function getOutboundThreadStatusKey({
   emailAccountId,
   threadId,
   messageId,

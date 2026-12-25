@@ -84,6 +84,14 @@ type Page<T> = {
   "@odata.deltaLink"?: string;
 };
 
+export function localMailFolderIdKey(emailAccountId: string, name: string) {
+  return `local-mail-folder-id:${emailAccountId}:${name}`;
+}
+
+export function localMailCategoriesKey(emailAccountId: string) {
+  return `local-mail-categories:${emailAccountId}`;
+}
+
 export async function resolveOutlookLocalMailFolderIds(
   input: Pick<BaseInput, "client" | "emailAccountId">,
 ) {
@@ -91,7 +99,7 @@ export async function resolveOutlookLocalMailFolderIds(
     throw new Error("Outlook local mail identity is required");
   const folderIds: Record<string, string> = {};
   for (const name of Object.keys(WELL_KNOWN_FOLDERS)) {
-    const key = `local-mail-folder-id:${input.emailAccountId}:${name}`;
+    const key = localMailFolderIdKey(input.emailAccountId, name);
     let cached: { id: string | null } | null;
     try {
       cached = await redis.get<{ id: string | null }>(key);
@@ -430,7 +438,7 @@ async function resolveLocalMailCategories(
     messages.flatMap((message) => message.categories ?? []),
   );
   if (!names.size) return new Map<string, string>();
-  const key = `local-mail-categories:${input.emailAccountId}`;
+  const key = localMailCategoriesKey(input.emailAccountId);
   let cached: z.infer<typeof categoryCacheSchema> | null;
   try {
     const value = await redis.get(key);

@@ -123,10 +123,10 @@ function isRedisConfigured() {
   return Boolean(env.REDIS_HTTP_URL && env.REDIS_HTTP_TOKEN);
 }
 
-function folderIdsKey(emailAccountId: string) {
+export function folderIdsKey(emailAccountId: string) {
   return `outlook:folder-ids:${emailAccountId}`;
 }
 
-function categoryMapKey(emailAccountId: string) {
+export function categoryMapKey(emailAccountId: string) {
   return `outlook:category-map:${emailAccountId}`;
 }
