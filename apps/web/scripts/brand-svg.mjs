@@ -20,7 +20,9 @@ export function parseSvg(source) {
   const root = /<svg\b([^>]*)>/.exec(source);
   if (!root) throw new Error("no <svg> root");
   const rootAttrs = parseAttributes(root[1]);
-  const viewBox = (rootAttrs.viewBox || `0 0 ${rootAttrs.width} ${rootAttrs.height}`)
+  const viewBox = (
+    rootAttrs.viewBox || `0 0 ${rootAttrs.width} ${rootAttrs.height}`
+  )
     .trim()
     .split(/[\s,]+/)
     .map(Number);
@@ -86,11 +88,16 @@ export function fillCanvas(canvas, colour) {
 /** Paints the whole drawing into rect, scaled to fit and centred. */
 export function drawSvg(canvas, svg, rect, ink) {
   const { viewBox } = svg;
-  const scale = Math.min(rect.width / viewBox.width, rect.height / viewBox.height);
+  const scale = Math.min(
+    rect.width / viewBox.width,
+    rect.height / viewBox.height,
+  );
   const place = {
     scale,
-    offsetX: rect.x + (rect.width - viewBox.width * scale) / 2 - viewBox.x * scale,
-    offsetY: rect.y + (rect.height - viewBox.height * scale) / 2 - viewBox.y * scale,
+    offsetX:
+      rect.x + (rect.width - viewBox.width * scale) / 2 - viewBox.x * scale,
+    offsetY:
+      rect.y + (rect.height - viewBox.height * scale) / 2 - viewBox.y * scale,
   };
   for (const shape of svg.shapes) {
     const colour = shape.colour === "currentColor" ? ink : shape.colour;
@@ -180,7 +187,11 @@ function toShape(name, attrs, matrix) {
   } else {
     for (const subpath of flattenPath(attrs.d || "")) {
       if (subpath.length < 2) continue;
-      painted.push(...(isStroked(attrs) ? strokePolygons(subpath.points, strokeWidth, subpath.closed) : [subpath.points]));
+      painted.push(
+        ...(isStroked(attrs)
+          ? strokePolygons(subpath.points, strokeWidth, subpath.closed)
+          : [subpath.points]),
+      );
     }
   }
   if (!painted.length) return null;
@@ -257,10 +268,14 @@ function flattenPath(d) {
 
   for (const match of d.matchAll(COMMANDS)) {
     const command = match[1];
-    const numbers = (match[2].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(Number);
+    const numbers = (match[2].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).map(
+      Number,
+    );
     const relative = command === command.toLowerCase();
     const at = (index) =>
-      relative ? [x + numbers[index], y + numbers[index + 1]] : [numbers[index], numbers[index + 1]];
+      relative
+        ? [x + numbers[index], y + numbers[index + 1]]
+        : [numbers[index], numbers[index + 1]];
 
     switch (command.toUpperCase()) {
       case "M": {
@@ -277,19 +292,20 @@ function flattenPath(d) {
         for (let i = 0; i + 1 < numbers.length; i += 2) lineTo(...at(i));
         break;
       case "H":
-        for (let i = 0; i < numbers.length; i++)
-          lineTo(relative ? x + numbers[i] : numbers[i], y);
+        for (const value of numbers) lineTo(relative ? x + value : value, y);
         break;
       case "V":
-        for (let i = 0; i < numbers.length; i++)
-          lineTo(x, relative ? y + numbers[i] : numbers[i]);
+        for (const value of numbers) lineTo(x, relative ? y + value : value);
         break;
       case "C":
         for (let i = 0; i + 5 < numbers.length; i += 6) {
           const [cx1, cy1] = at(i);
-          const [cx2, cy2] = relative ? [x + numbers[i + 2], y + numbers[i + 3]] : [numbers[i + 2], numbers[i + 3]];
+          const [cx2, cy2] = relative
+            ? [x + numbers[i + 2], y + numbers[i + 3]]
+            : [numbers[i + 2], numbers[i + 3]];
           const [ex, ey] = at(i + 4);
-          for (const point of cubic(x, y, cx1, cy1, cx2, cy2, ex, ey)) lineTo(...point);
+          for (const point of cubic(x, y, cx1, cy1, cx2, cy2, ex, ey))
+            lineTo(...point);
         }
         break;
       case "Q":
@@ -301,8 +317,20 @@ function flattenPath(d) {
         break;
       case "A":
         for (let i = 0; i + 6 < numbers.length; i += 7) {
-          const [ex, ey] = relative ? [x + numbers[i + 5], y + numbers[i + 6]] : [numbers[i + 5], numbers[i + 6]];
-          for (const point of arc(x, y, numbers[i], numbers[i + 1], numbers[i + 2], numbers[i + 3], numbers[i + 4], ex, ey))
+          const [ex, ey] = relative
+            ? [x + numbers[i + 5], y + numbers[i + 6]]
+            : [numbers[i + 5], numbers[i + 6]];
+          for (const point of arc(
+            x,
+            y,
+            numbers[i],
+            numbers[i + 1],
+            numbers[i + 2],
+            numbers[i + 3],
+            numbers[i + 4],
+            ex,
+            ey,
+          ))
             lineTo(...point);
         }
         break;
@@ -361,10 +389,12 @@ function arc(x1, y1, radiusX, radiusY, rotation, largeArc, sweep, x2, y2) {
     rx *= growth;
     ry *= growth;
   }
-  const numerator = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+  const numerator =
+    rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
   const denominator = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
   const factor =
-    (largeArc === sweep ? -1 : 1) * Math.sqrt(Math.max(0, numerator / denominator));
+    (largeArc === sweep ? -1 : 1) *
+    Math.sqrt(Math.max(0, numerator / denominator));
   const cxp = (factor * rx * y1p) / ry;
   const cyp = (-factor * ry * x1p) / rx;
   const cx = cos * cxp - sin * cyp + (x1 + x2) / 2;
@@ -393,7 +423,9 @@ function arc(x1, y1, radiusX, radiusY, rotation, largeArc, sweep, x2, y2) {
 function angleBetween(ux, uy, vx, vy) {
   const lengths = Math.hypot(ux, uy) * Math.hypot(vx, vy);
   const sign = ux * vy - uy * vx < 0 ? -1 : 1;
-  return sign * Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / lengths)));
+  return (
+    sign * Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / lengths)))
+  );
 }
 
 function parseColour(value, ink) {
@@ -457,7 +489,10 @@ function paintShape(canvas, polygons, place, colour) {
       crossings.length = 0;
       for (const edge of edges) {
         if (scanY >= edge.min && scanY < edge.max) {
-          crossings.push({ x: edge.x + (scanY - edge.y) * edge.slope, direction: edge.direction });
+          crossings.push({
+            x: edge.x + (scanY - edge.y) * edge.slope,
+            direction: edge.direction,
+          });
         }
       }
       crossings.sort((left, right) => left.x - right.x);
