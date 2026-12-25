@@ -6,6 +6,7 @@ import {
   getWebhookEmailAccount,
   validateWebhookAccount,
 } from "@/utils/webhook/validate-webhook-account";
+import { requestMailCheck } from "@/utils/mail-work/request";
 import prisma from "@/utils/prisma";
 import { getEmailProviderRateLimitState } from "@/utils/email/rate-limit";
 import { createTestLogger, getEmailAccount } from "@/__tests__/helpers";
@@ -26,6 +27,11 @@ const logger = createTestLogger();
 
 vi.mock("@/utils/gmail/client", () => ({
   getGmailClientWithRefresh: vi.fn().mockResolvedValue({}),
+}));
+
+vi.mock("@/utils/mail-work/request", async (importActual) => ({
+  ...(await importActual<typeof import("@/utils/mail-work/request")>()),
+  requestMailCheck: vi.fn(),
 }));
 
 vi.mock("@/utils/gmail/history", () => ({
@@ -901,3 +907,86 @@ describe("processHistoryForUser - authentication failures", () => {
 function gmailEvent(label: string) {
   return { message: { id: "m1", threadId: "t1", labelIds: [label] } };
 }
+
+describe("processHistoryForUser - mail that no history tells of", () => {
+  const notFound = Object.assign(new Error("Not found"), { status: 404 });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requestMailCheck).mockResolvedValue(undefined);
+    vi.mocked(getEmailProviderRateLimitState).mockResolvedValue(null);
+  });
+
+  it.each([
+    {
+      name: "a position that is too old",
+      history: () => Promise.reject(notFound),
+      historyId: 2000,
+    },
+    {
+      name: "a gap over the cap",
+      history: async () => ({ history: [] }),
+      historyId: 50_000,
+    },
+  ])("$name asks for the last day before the position moves", async ({
+    history,
+    historyId,
+  }) => {
+    vi.mocked(getHistory).mockImplementation(history as never);
+    await notice("1000", historyId);
+
+    const [[{ emailAccountId, from }]] = vi.mocked(requestMailCheck).mock.calls;
+    expect(emailAccountId).toBe("account-123");
+    expect(Date.now() - from.getTime()).toBeGreaterThanOrEqual(86_400_000);
+    expect(Date.now() - from.getTime()).toBeLessThan(86_460_000);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(
+      vi.mocked(requestMailCheck).mock.invocationCallOrder[0],
+    ).toBeLessThan(vi.mocked(prisma.$executeRaw).mock.invocationCallOrder[0]);
+
+    // Not saved: the position stays.
+    vi.mocked(prisma.$executeRaw).mockClear();
+    vi.mocked(requestMailCheck).mockRejectedValue(new Error("db down"));
+    await notice("1000", historyId);
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing for the first notice of a new mailbox", async () => {
+    vi.mocked(getHistory).mockResolvedValue({ history: [] });
+    await notice(null, 50_000);
+    expect(requestMailCheck).not.toHaveBeenCalled();
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing for a gap within the cap", async () => {
+    vi.mocked(getHistory).mockResolvedValue({ history: [] });
+    await notice("1000", 2000);
+    expect(requestMailCheck).not.toHaveBeenCalled();
+  });
+
+  async function notice(lastSyncedHistoryId: string | null, historyId: number) {
+    const emailAccount = {
+      id: "account-123",
+      email: "user@test.com",
+      lastSyncedHistoryId,
+    };
+    vi.mocked(getWebhookEmailAccount).mockResolvedValue(emailAccount as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: {
+          ...emailAccount,
+          account: { access_token: "token", refresh_token: "refresh" },
+          rules: [],
+        },
+        hasAutomationRules: false,
+        hasAiAccess: false,
+      },
+    } as any);
+    await processHistoryForUser(
+      { emailAddress: emailAccount.email, historyId },
+      {},
+      logger,
+    );
+  }
+});

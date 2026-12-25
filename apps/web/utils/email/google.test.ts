@@ -745,6 +745,43 @@ describe("GmailProvider.getSentMessageIds", () => {
   });
 });
 
+describe("GmailProvider.getMessageIdsInFolder", () => {
+  it.each([
+    ["inbox", GmailLabel.INBOX],
+    ["sent", GmailLabel.SENT],
+  ] as const)("lists the ids of the %s folder without reading messages", async (folder, label) => {
+    const list = vi.fn().mockResolvedValue({
+      data: {
+        messages: [{ id: "message-1", threadId: "thread-1" }],
+        nextPageToken: "page-2",
+      },
+    });
+    const provider = new GmailProvider({
+      users: { messages: { list } },
+    } as any);
+
+    const result = await provider.getMessageIdsInFolder({
+      folder,
+      after: new Date("2026-03-31T12:00:00.000Z"),
+      maxResults: 500,
+      pageToken: "page-1",
+    });
+
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledWith({
+      userId: "me",
+      maxResults: 500,
+      q: "after:1774958399 -label:DRAFT",
+      pageToken: "page-1",
+      labelIds: [label],
+    });
+    expect(result).toEqual({
+      messages: [{ id: "message-1", threadId: "thread-1" }],
+      nextPageToken: "page-2",
+    });
+  });
+});
+
 describe("GmailProvider.getThreadsWithQuery", () => {
   it("includes Bcc-only sent recipients only when requested", async () => {
     const list = vi

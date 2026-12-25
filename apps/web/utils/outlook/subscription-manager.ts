@@ -11,6 +11,7 @@ import {
 import type { EmailProvider } from "@/utils/email/types";
 import { createEmailProvider } from "@/utils/email/provider";
 import type { Logger } from "@/utils/logger";
+import { requestMailCheckAfterWatchEnded } from "@/utils/mail-work/request";
 import {
   parseSubscriptionHistory,
   cleanupOldHistoryEntries,
@@ -20,6 +21,8 @@ import {
 const OUTLOOK_SUBSCRIPTION_RENEWAL_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 const OUTLOOK_MAX_REUSE_AGE_MS = 24 * 60 * 60 * 1000;
 const OUTLOOK_SUBSCRIPTION_LIFETIME_MS = 3 * 24 * 60 * 60 * 1000;
+// Covers mail whose notice was still on its way when we cancelled.
+const CANCELLED_NOTICE_BUFFER_MS = 5 * 60 * 1000;
 
 /**
  * Manages Outlook subscriptions, ensuring only one active subscription per email account
@@ -29,6 +32,7 @@ export class OutlookSubscriptionManager {
   private readonly client: EmailProvider;
   private readonly emailAccountId: string;
   private readonly logger: Logger;
+  private cancelledAt: Date | null = null;
 
   constructor(client: EmailProvider, emailAccountId: string, logger: Logger) {
     this.client = client;
@@ -139,6 +143,7 @@ export class OutlookSubscriptionManager {
 
     if (result.changed) {
       try {
+        await this.requestCheckForMissedMail();
         await this.updateSubscriptionInDatabase({
           expirationDate: result.expirationDate,
           subscriptionId: result.subscriptionId,
@@ -180,6 +185,30 @@ export class OutlookSubscriptionManager {
     };
   }
 
+  // The stored subscription is still the old one here.
+  private async requestCheckForMissedMail() {
+    const old = await this.getExistingSubscription();
+    if (!old) return;
+
+    let endedAt = old.expirationDate;
+    if (endedAt && endedAt > new Date()) {
+      // Replaced before its end. If it couldn't be cancelled it may have been
+      // gone for a while, so the end is not known.
+      endedAt = this.cancelledAt
+        ? new Date(this.cancelledAt.getTime() - CANCELLED_NOTICE_BUFFER_MS)
+        : null;
+    }
+    await requestMailCheckAfterWatchEnded({
+      emailAccountId: this.emailAccountId,
+      endedAt,
+      hadWatch: Boolean(
+        old.expirationDate ||
+          old.subscriptionId ||
+          parseSubscriptionHistory(old.subscriptionHistory, this.logger).length,
+      ),
+    });
+  }
+
   /**
    * After the old subscription is cancelled but no replacement was saved, the
    * stored expiry still looks days away while nothing is delivering. Marking it
@@ -196,7 +225,7 @@ export class OutlookSubscriptionManager {
           id: this.emailAccountId,
           watchEmailsSubscriptionId: cancelledSubscriptionId,
         },
-        data: { watchEmailsExpirationDate: new Date() },
+        data: { watchEmailsExpirationDate: this.cancelledAt ?? new Date() },
       });
     } catch (error) {
       this.logger.error("Failed to mark subscription as lapsed", { error });
@@ -229,8 +258,10 @@ export class OutlookSubscriptionManager {
   ): Promise<boolean> {
     if (!subscriptionId) return false;
 
+    const startedAt = new Date();
     try {
       await this.client.unwatchEmails(subscriptionId);
+      this.cancelledAt = startedAt;
       this.logger.info("Canceled existing subscription", { subscriptionId });
       return true;
     } catch (error) {

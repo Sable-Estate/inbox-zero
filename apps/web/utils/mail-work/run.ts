@@ -1,4 +1,4 @@
-import { Prisma, type MailWork } from "@/generated/prisma/client";
+import type { MailWork } from "@/generated/prisma/client";
 import {
   ExecutedRuleStatus,
   ScheduledActionStatus,
@@ -20,10 +20,22 @@ import {
 import { toRateLimitProvider } from "@/utils/email/rate-limit-mode-error";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import {
+  clearMailCheck,
+  findDueMailCheck,
+  finishMailCheck,
+  isMailCheckPastGiveUp,
+  type MailCheck,
+  noteFailedMailCheck,
+  postponeMailCheck,
+  saveUnhandledMail,
+} from "@/utils/mail-work/check";
+import {
   getErrorName,
   getRateLimitRetryAt,
   LOCK_HELD_WAIT_MS,
+  MAIL_CHECK_ROW_ID,
   postponeMailbox,
+  timestamp,
 } from "@/utils/mail-work/store";
 import {
   isMessageDone,
@@ -67,8 +79,8 @@ type Lease = { emailAccountId: string; until: Date };
 type MessageOutcome = "done" | "lock-held" | "too-late";
 
 /**
- * One pass over the new mail that a webhook could not finish. A pass with
- * nothing to do makes one database query. No message is started once the time
+ * One pass over the new mail that a webhook could not finish, and over the
+ * mailboxes that asked to be looked through. A pass with nothing to do makes one database query. No message is started once the time
  * budget is used; the next run carries on.
  */
 export async function runMailWork(
@@ -124,17 +136,11 @@ async function workOnMailbox(
   summary.mailboxes++;
 
   let open: MailWork[] = [];
+  let check: MailCheck | null = null;
   let providerName: string | null | undefined;
   try {
-    open = await prisma.mailWork.findMany({
-      where: {
-        emailAccountId,
-        givenUpAt: null,
-        nextTryAt: { lte: clock.now() },
-      },
-      orderBy: { nextTryAt: "asc" },
-      take: MESSAGES_PER_MAILBOX,
-    });
+    open = await findOpenRows(emailAccountId, clock.now());
+    check = await findDueMailCheck(emailAccountId, clock.now());
 
     const emailAccount = await getWebhookEmailAccount(
       { id: emailAccountId },
@@ -149,25 +155,73 @@ async function workOnMailbox(
     });
     if (rateLimit && rateLimit.retryAt > clock.now()) {
       await postponeMailbox(emailAccountId, rateLimit.retryAt);
+      await postponeMailCheck(emailAccountId, rateLimit.retryAt);
       return;
     }
 
     const validation = await validateWebhookAccount(emailAccount, log);
     if (!validation.success) {
+      await clearMailCheck(emailAccountId);
       await prisma.mailWork.deleteMany({ where: { emailAccountId } });
       return;
+    }
+
+    if (check && isMailCheckPastGiveUp(check, clock.now())) {
+      await finishMailCheck(check, lease.until);
+      log.warn("Mail check given up after 24 hours", {
+        lastErrorName: check.lastErrorName,
+      });
+      check = null;
     }
 
     const tooLate = open.filter((row) => isPastGiveUp(row, clock.now()));
     open = open.filter((row) => !tooLate.includes(row));
     summary.givenUp += await giveUp(tooLate, clock.now(), log);
-    if (open.length === 0) return;
+    if (open.length === 0 && !check) return;
 
     const provider = await createEmailProvider({
       emailAccountId,
       provider: validation.data.emailAccount.account.provider,
       logger: log,
     });
+
+    if (check) {
+      const dueCheck = check;
+      try {
+        const outcome = await withRateLimitRecording(
+          {
+            emailAccountId,
+            provider: providerName,
+            logger: log,
+            source: "cron/mail-work",
+          },
+          () =>
+            saveUnhandledMail({
+              check: dueCheck,
+              userEmail: validation.data.emailAccount.email,
+              provider,
+              clock,
+              keepLease: () => renewLease(lease, clock.now()),
+              logger: log,
+            }),
+        );
+        switch (outcome) {
+          case "lease-lost":
+            return;
+          case "out-of-time":
+            await noteFailedMailCheck(check, "OutOfTime", clock.now(), log);
+            break;
+          case "done":
+            await finishMailCheck(check, lease.until);
+            open = await findOpenRows(emailAccountId, clock.now());
+            break;
+        }
+      } catch (error) {
+        if (isMailboxError(error, providerName)) throw error;
+        await noteFailedMailCheck(check, getErrorName(error), clock.now(), log);
+      }
+      check = null;
+    }
 
     while (open.length > 0 && !clock.expired()) {
       if (!(await renewLease(lease, clock.now()))) return;
@@ -226,12 +280,16 @@ async function workOnMailbox(
         now: clock.now(),
       });
       await postponeMailbox(emailAccountId, retryAt);
+      await postponeMailCheck(emailAccountId, retryAt);
       log.warn("Mail work waits for the rate limit of the provider", {
         retryAt: retryAt.toISOString(),
       });
       return;
     }
-    await noteFailedTry(open, error, clock.now(), log);
+    if (check) {
+      await noteFailedMailCheck(check, getErrorName(error), clock.now(), log);
+    }
+    if (open.length > 0) await noteFailedTry(open, error, clock.now(), log);
     summary.failed += open.length;
   } finally {
     await prisma.mailWork.updateMany({
@@ -239,6 +297,19 @@ async function workOnMailbox(
       data: { leaseUntil: null },
     });
   }
+}
+
+function findOpenRows(emailAccountId: string, now: Date) {
+  return prisma.mailWork.findMany({
+    where: {
+      emailAccountId,
+      messageId: { not: MAIL_CHECK_ROW_ID },
+      givenUpAt: null,
+      nextTryAt: { lte: now },
+    },
+    orderBy: { nextTryAt: "asc" },
+    take: MESSAGES_PER_MAILBOX,
+  });
 }
 
 async function workOnMessage({
@@ -402,17 +473,32 @@ async function giveUp(rows: MailWork[], now: Date, logger: Logger) {
 async function findWork(now: Date) {
   const at = timestamp(now);
   const rows = await prisma.$queryRaw<
-    { kind: "mailbox" | "given_up" | "expired"; id: string | null; n: number }[]
+    {
+      kind: "mailbox" | "check" | "given_up" | "expired";
+      id: string | null;
+      n: number;
+    }[]
   >`
     (SELECT 'mailbox' AS kind, w."emailAccountId" AS id, count(*)::int AS n
       FROM "MailWork" w
       WHERE w."givenUpAt" IS NULL AND w."nextTryAt" <= ${at}
+        AND w."messageId" <> ${MAIL_CHECK_ROW_ID}
         AND NOT EXISTS (
           SELECT 1 FROM "MailWork" leased
           WHERE leased."emailAccountId" = w."emailAccountId"
             AND leased."leaseUntil" > ${at})
       GROUP BY w."emailAccountId"
       ORDER BY min(w."nextTryAt")
+      LIMIT ${MAILBOXES_PER_RUN})
+    UNION ALL
+    (SELECT 'check', e.id, 1
+      FROM "EmailAccount" e
+      WHERE e."mailCheckNextTryAt" <= ${at} AND e."mailCheckFrom" IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM "MailWork" leased
+          WHERE leased."emailAccountId" = e.id
+            AND leased."leaseUntil" > ${at})
+      ORDER BY e."mailCheckNextTryAt"
       LIMIT ${MAILBOXES_PER_RUN})
     UNION ALL
     SELECT 'given_up', NULL, count(*)::int
@@ -422,24 +508,34 @@ async function findWork(now: Date) {
       FROM "MailWork" WHERE "givenUpAt" < ${timestamp(keptSince(now))}`;
 
   const count = (kind: string) => rows.find((r) => r.kind === kind)?.n ?? 0;
+  const mailboxes = rows.flatMap((r) => r.id ?? []);
   return {
-    mailboxes: rows.flatMap((r) => (r.kind === "mailbox" && r.id ? r.id : [])),
+    mailboxes: [...new Set(mailboxes)],
     givenUp: count("given_up"),
     expired: count("expired"),
   };
 }
 
-// Leases all open rows of the mailbox, if no run holds any of them. The second
-// statement starts after the advisory lock is granted, so it sees the lease of
+// Leases all open rows of the mailbox, if no run holds any of them. A due mail
+// check gets a row of its own first, so that it is leased in the same way and
+// a mailbox without other rows can be leased at all. The last statement starts after the advisory lock is granted, so it sees the lease of
 // a run that claimed the mailbox a moment earlier.
 async function claimMailbox(
   emailAccountId: string,
   now: Date,
 ): Promise<Lease | null> {
   const until = new Date(now.getTime() + LEASE_MS);
-  const [, claimed] = await prisma.$transaction([
+  const [, , claimed] = await prisma.$transaction([
     prisma.$executeRaw`
       SELECT pg_advisory_xact_lock(hashtextextended(${`mail-work:${emailAccountId}`}, 0))`,
+    prisma.$executeRaw`
+      INSERT INTO "MailWork"
+        ("emailAccountId", "messageId", "nextTryAt", "createdAt")
+      SELECT id, ${MAIL_CHECK_ROW_ID}, ${timestamp(now)}, ${timestamp(now)}
+      FROM "EmailAccount"
+      WHERE id = ${emailAccountId} AND "mailCheckFrom" IS NOT NULL
+        AND "mailCheckNextTryAt" <= ${timestamp(now)}
+      ON CONFLICT DO NOTHING`,
     prisma.$executeRaw`
       UPDATE "MailWork" SET "leaseUntil" = ${timestamp(until)}
       WHERE "emailAccountId" = ${emailAccountId} AND "givenUpAt" IS NULL
@@ -487,8 +583,4 @@ function rowKey({ emailAccountId, messageId }: MailWork) {
 
 function keptSince(now: Date) {
   return new Date(now.getTime() - GIVEN_UP_KEPT_MS);
-}
-
-function timestamp(date: Date) {
-  return Prisma.sql`${date.toISOString()}::timestamp`;
 }

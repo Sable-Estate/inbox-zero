@@ -136,8 +136,8 @@ describe("message-processing redis locks", () => {
   it("lets a filing reply be answered once", async () => {
     vi.mocked(redis.set).mockResolvedValueOnce("OK").mockResolvedValue(null);
     const key = { emailAccountId: "account-1", messageId: "message-1" };
-    expect(await claimFilingReplyAnswer(key)).toBe(true);
-    expect(await claimFilingReplyAnswer(key)).toBe(false);
+    expect(await claimFilingReplyAnswer(key)).toBe("lock-uuid");
+    expect(await claimFilingReplyAnswer(key)).toBeNull();
   });
 
   it("acquires an outbound message lock and returns its token", async () => {
