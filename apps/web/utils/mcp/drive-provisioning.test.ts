@@ -100,20 +100,21 @@ describe("Raven Drive provisioning", () => {
     vi.mocked(prisma.$queryRaw).mockResolvedValue([] as never);
     vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 1 });
     vi.mocked(prisma.user.findUnique).mockImplementation(
-      async () => person() as never,
+      (async () => person() as never) as never,
     );
     vi.mocked(prisma.user.findFirst).mockResolvedValue(null);
-    vi.mocked(prisma.user.update).mockImplementation(
-      async ({ data }: never) => {
-        const update = data as { pdsUserId?: string };
-        if (update.pdsUserId) {
-          vi.mocked(prisma.user.findUnique).mockImplementation(
-            async () => person({ pdsUserId: update.pdsUserId }) as never,
-          );
-        }
-        return person() as never;
-      },
-    );
+    vi.mocked(prisma.user.update).mockImplementation((async ({
+      data,
+    }: never) => {
+      const update = data as { pdsUserId?: string };
+      if (update.pdsUserId) {
+        vi.mocked(prisma.user.findUnique).mockImplementation(
+          (async () =>
+            person({ pdsUserId: update.pdsUserId }) as never) as never,
+        );
+      }
+      return person() as never;
+    }) as never);
   });
 
   it("makes one account and one standard-size space when two jobs run together", async () => {
@@ -221,7 +222,7 @@ describe("sweep scheduling and cleanup", () => {
     vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "");
     vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 1 });
     vi.mocked(prisma.user.findUnique).mockImplementation(
-      async () => person() as never,
+      (async () => person() as never) as never,
     );
     vi.mocked(prisma.user.update).mockResolvedValue(person() as never);
     vi.mocked(checkDriveAccountMatch).mockResolvedValue({ ok: true });
@@ -249,25 +250,25 @@ describe("sweep scheduling and cleanup", () => {
   it("moves past fifty unmatched people on the next sweep", async () => {
     const drive = fakeDrive();
     let sweep = 0;
-    vi.mocked(prisma.user.findMany).mockImplementation(async () => {
+    vi.mocked(prisma.user.findMany).mockImplementation((async () => {
       const start = sweep++ * 50;
       return Array.from({ length: sweep === 1 ? 50 : 10 }, (_, index) => ({
         id: `u${start + index}`,
       })) as never;
-    });
-    vi.mocked(prisma.user.findUnique).mockImplementation(
-      async ({ where }: never) => {
-        const id = Number((where as { id: string }).id.slice(1));
-        return person({
-          id: `u${id}`,
-          email: `person${id}@example.invalid`,
-          emailAccounts: [{ email: `person${id}@example.invalid` }],
-        }) as never;
-      },
-    );
+    }) as never);
+    vi.mocked(prisma.user.findUnique).mockImplementation((async ({
+      where,
+    }: never) => {
+      const id = Number((where as { id: string }).id.slice(1));
+      return person({
+        id: `u${id}`,
+        email: `person${id}@example.invalid`,
+        emailAccounts: [{ email: `person${id}@example.invalid` }],
+      }) as never;
+    }) as never);
     vi.mocked(isDriveAddressVerified).mockImplementation(
-      async ({ email }: never) =>
-        Number((email as string).match(/\d+/)?.[0]) >= 50,
+      (async ({ email }: never) =>
+        Number((email as string).match(/\d+/)?.[0]) >= 50) as never,
     );
     await provisionMissingDrives({ fetchFn: drive.fetchFn, logger });
     expect(drive.drives).toHaveLength(0);

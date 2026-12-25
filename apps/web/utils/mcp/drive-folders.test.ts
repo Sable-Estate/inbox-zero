@@ -246,7 +246,7 @@ describe("drive availability", () => {
       ravenDriveEnabled: true,
     } as never);
     vi.mocked(prisma.orgTeamMember.findMany).mockResolvedValue([
-      { team: { name: "Sales", pdsDriveId: "team1", quotaBytes: 100n } },
+      { team: { name: "Sales", pdsDriveId: "team1", quotaBytes: BigInt(100) } },
     ] as never);
     const { calls, fetchFn } = drive();
     await expect(

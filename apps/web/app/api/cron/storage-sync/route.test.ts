@@ -49,7 +49,7 @@ describe("storage sync drive sweep", () => {
   afterEach(() => vi.useRealTimers());
 
   it("refreshes storage before provisioning", async () => {
-    const response = await GET(request());
+    const response = await GET(request() as never, {} as never);
     expect(response.status).toBe(200);
     expect(syncStorageForEmailAccount).toHaveBeenCalledBefore(
       vi.mocked(provisionMissingDrives),
@@ -59,7 +59,7 @@ describe("storage sync drive sweep", () => {
   it("finishes when the drive service never answers", async () => {
     vi.useFakeTimers();
     vi.mocked(provisionMissingDrives).mockReturnValue(new Promise(() => {}));
-    const responsePromise = GET(request());
+    const responsePromise = GET(request() as never, {} as never);
     await vi.advanceTimersByTimeAsync(60_000);
     const response = await responsePromise;
     expect(response.status).toBe(200);
