@@ -20,6 +20,7 @@ import { isMcpSendAvailable } from "@/utils/mcp/config";
 import type { Logger } from "@/utils/logger";
 import {
   getMailClientResourceUri,
+  mailClientSupportsTwoCallSend,
   readMailClientHtml,
 } from "@/utils/mcp/mail-client-bundle";
 
@@ -137,7 +138,7 @@ export function registerMailClient(
     destructiveHint: false,
     resource: true,
   });
-  if (isMcpSendAvailable()) {
+  if (isMcpSendAvailable() && mailClientSupportsTwoCallSend()) {
     register({
       name: "send_mail",
       title: "Send mail",

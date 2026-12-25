@@ -143,7 +143,10 @@ export async function sendComposeDraft({
     const current = draftAttachmentKeys(
       (await provider.getDraftAttachments(draftId))?.attachments ?? [],
     );
-    if (current.join("\n") !== [...new Set(email.confirmedAttachments)].sort().join("\n"))
+    if (
+      current.join("\n") !==
+      [...new Set(email.confirmedAttachments)].sort().join("\n")
+    )
       throw new SafeError(ATTACHMENTS_CHANGED_MESSAGE);
   }
   await provider.updateDraft(draftId, composeDraftTextUpdate(email));

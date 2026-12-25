@@ -345,7 +345,6 @@ describe("MCP mail client tools", () => {
         {
           ...editor,
           mutationId: "12345678-1234-4234-8234-123456789012",
-          queuedAt: 123,
         },
         logger,
       ),

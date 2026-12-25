@@ -291,8 +291,7 @@ async function describeRow({
         : "It could not be decided whether this email was sent. Check Sent before sending again.",
     };
   }
-  if (!row.heldForUndo)
-    return { ...base, status: "scheduled" as const };
+  if (!row.heldForUndo) return { ...base, status: "scheduled" as const };
   return {
     ...base,
     status: "held" as const,
