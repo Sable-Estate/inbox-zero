@@ -9,9 +9,13 @@ import {
   CHAT_READ_OVERLAP_MS,
   TEAMS_PAGE_SIZE,
 } from "./constants";
-import { takeSlackHistoryCall } from "./slack-history-budget";
+import {
+  takeSlackHistoryCall,
+  takeSlackRepliesCall,
+} from "./slack-history-budget";
 import {
   callWithBackoff,
+  ChatReadLeaseLost,
   ChatReadDeadline,
   ChatReadPageFailed,
   drainPages,
@@ -173,23 +177,26 @@ export async function syncSlackChatRead(
   });
   const now = deps.now ?? Date.now;
   const wait = deps.sleep ?? ((ms: number) => sleep(ms));
+  const keepAlive = async () => {
+    if (deps.keepLease && !(await deps.keepLease())) {
+      throw new ChatReadLeaseLost();
+    }
+  };
   const backoff: BackoffOptions = {
     label: "slack-chat-read",
     logger: deps.logger,
-    sleep: async (ms) => {
-      if (deps.deadlineAt !== undefined && now() + ms > deps.deadlineAt) {
-        throw new ChatReadDeadline();
-      }
-      await wait(ms);
-    },
+    sleep: wait,
     now,
+    deadlineAt: deps.deadlineAt,
+    keepAlive,
   };
 
   try {
     await readSlackConversations();
   } catch (error) {
-    if (!(error instanceof ChatReadDeadline)) throw error;
-    result.stopped = "deadline";
+    if (error instanceof ChatReadLeaseLost) result.stopped = "lease_lost";
+    else if (error instanceof ChatReadDeadline) result.stopped = "deadline";
+    else throw error;
   }
   if (result.stopped === null) {
     await prisma.chatReadConnection.update({
@@ -204,7 +211,12 @@ export async function syncSlackChatRead(
       ...backoff,
       label: "slack-users.list",
     }).catch((error) => {
-      if (error instanceof ChatReadDeadline) throw error;
+      if (
+        error instanceof ChatReadDeadline ||
+        error instanceof ChatReadLeaseLost
+      ) {
+        throw error;
+      }
       deps.logger.warn("Slack chat read user list failed", {
         error: error instanceof Error ? error.message : String(error),
       });
@@ -239,6 +251,7 @@ export async function syncSlackChatRead(
       })),
     );
     result.conversations = ids.length;
+    await keepAlive();
     await removeUnlistedConversations({
       connectionId: connection.id,
       listedConversationIds: ids,
@@ -274,10 +287,7 @@ export async function syncSlackChatRead(
         result.stopped = "deadline";
         break;
       }
-      if (deps.keepLease && !(await deps.keepLease())) {
-        result.stopped = "lease_lost";
-        break;
-      }
+      await keepAlive();
       const readStartedAt = now();
       const since = readSince(state?.readUntil ?? null, readStartedAt);
       try {
@@ -299,7 +309,12 @@ export async function syncSlackChatRead(
         for (const providerMessageId of stored)
           storedIds.add(providerMessageId);
       } catch (error) {
-        if (error instanceof ChatReadDeadline) throw error;
+        if (
+          error instanceof ChatReadDeadline ||
+          error instanceof ChatReadLeaseLost
+        ) {
+          throw error;
+        }
         const reason =
           error instanceof ChatReadPageFailed
             ? error.cause instanceof Error
@@ -355,6 +370,7 @@ async function syncOneSlackConversation(input: {
         now: input.backoff.now ?? Date.now,
         sleep: deps.sleep ?? ((ms) => sleep(ms)),
         deadlineAt: deps.deadlineAt,
+        keepAlive: input.backoff.keepAlive,
       });
       return client.readHistory({
         channel: providerConversationId,
@@ -375,15 +391,24 @@ async function syncOneSlackConversation(input: {
   const replies: SlackMessage[] = [];
   for (const root of threaded) {
     const thread = await drainPages(
-      (cursor) =>
-        client.readReplies({
+      async (cursor) => {
+        await takeSlackRepliesCall({
+          workspaceId: input.workspaceId,
+          background: deps.priority !== true,
+          now: input.backoff.now ?? Date.now,
+          sleep: deps.sleep ?? ((ms) => sleep(ms)),
+          deadlineAt: deps.deadlineAt,
+          keepAlive: input.backoff.keepAlive,
+        });
+        return client.readReplies({
           channel: providerConversationId,
           ts: root.ts,
           cursor,
-        }),
+        });
+      },
       { ...input.backoff, label: "slack-conversations.replies" },
     ).catch((error) => {
-      input.result.rateLimited += 1;
+      if (error instanceof ChatReadPageFailed) input.result.rateLimited += 1;
       throw error;
     });
     // The first reply is the root itself.
@@ -394,12 +419,18 @@ async function syncOneSlackConversation(input: {
     () => client.getLastRead(providerConversationId),
     { ...input.backoff, label: "slack-conversations.info" },
   ).catch((error) => {
-    if (error instanceof ChatReadDeadline) throw error;
+    if (
+      error instanceof ChatReadDeadline ||
+      error instanceof ChatReadLeaseLost
+    ) {
+      throw error;
+    }
     return null;
   });
   const lastReadAt = lastReadTs ? slackTimestamp(lastReadTs) : null;
 
   const all = [...history, ...replies];
+  await input.backoff.keepAlive?.();
   await upsertChatMessages({
     connectionId: input.connectionId,
     conversationId: input.conversationId,
@@ -426,6 +457,7 @@ async function syncOneSlackConversation(input: {
   });
   const from = new Date(input.since);
   const until = new Date(input.readStartedAt);
+  await input.backoff.keepAlive?.();
   await removeUnreturnedMessages({
     conversationId: input.conversationId,
     from,
@@ -513,7 +545,12 @@ export async function syncTeamsChatRead(
     select: { id: true, readUntil: true },
   });
 
+  const clock = deps.now ?? Date.now;
   for (const [index, chat] of chats.entries()) {
+    if (deps.deadlineAt !== undefined && clock() >= deps.deadlineAt) {
+      result.stopped = "deadline";
+      break;
+    }
     const conversationId = ids[index];
     const lastReadAt = parseGraphLastRead(
       chat.viewpoint?.lastMessageReadDateTime,
@@ -594,7 +631,7 @@ export async function syncTeamsChatRead(
     }
   }
 
-  if (only) return result;
+  if (only || result.stopped) return result;
 
   await prisma.chatReadConnection.update({
     where: { id: connection.id },

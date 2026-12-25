@@ -136,6 +136,8 @@ export async function runChatReadFirstSync(input: {
 export async function maintainTeamsChatRead(input: {
   logger: Logger;
   now?: number;
+  /** The run's end: no connection or chat is read after it; the next run goes on. */
+  deadlineAt?: number;
 }): Promise<{ renewed: number; polled: number }> {
   const config = getTeamsChatReadConfig();
   if (!config) return { renewed: 0, polled: 0 };
@@ -193,6 +195,7 @@ export async function maintainTeamsChatRead(input: {
 
   let polled = 0;
   for (const connectionId of toPoll) {
+    if (input.deadlineAt !== undefined && Date.now() >= input.deadlineAt) break;
     const row = connections.find((candidate) => candidate.id === connectionId);
     if (!row) continue;
     const client = await createTeamsClientForConnection(row, input.logger);
@@ -215,7 +218,11 @@ export async function maintainTeamsChatRead(input: {
           createdAt: row.createdAt,
         },
         client,
-        { logger: input.logger, onlyProviderConversationIds: marked },
+        {
+          logger: input.logger,
+          onlyProviderConversationIds: marked,
+          deadlineAt: input.deadlineAt,
+        },
       );
       polled += 1;
     } catch (error) {

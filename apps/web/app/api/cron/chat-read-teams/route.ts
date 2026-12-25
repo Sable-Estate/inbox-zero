@@ -41,13 +41,26 @@ export const POST = withError("chat read", async (request) => {
 async function run(
   logger: Parameters<typeof maintainTeamsChatRead>[0]["logger"],
 ) {
-  if (!isChatReadEnabled()) {
-    return NextResponse.json({ skipped: "chat_read_disabled" });
-  }
   const deadlineAt = Date.now() + CHAT_READ_RUN_MAX_MS;
-  const purged = await purgeExpiredChatMessages({ now: Date.now() });
-  const teams = await maintainTeamsChatRead({ logger });
-  const slack = await maintainSlackChatRead({ logger, deadlineAt });
-  logger.info("Chat read finished", { teams, slack, purged });
-  return NextResponse.json({ ...teams, slack, purged });
+  let reads: Record<string, unknown> = { skipped: "chat_read_disabled" };
+  if (isChatReadEnabled()) {
+    const teams = await maintainTeamsChatRead({ logger, deadlineAt });
+    const slack = await maintainSlackChatRead({ logger, deadlineAt });
+    reads = { ...teams, slack };
+  }
+
+  // After the reads and inside what is left of the run, also with reading
+  // switched off: the 30 days apply to what is stored either way.
+  const purged = await purgeExpiredChatMessages({
+    now: Date.now(),
+    deadlineAt,
+  }).catch((error: unknown) => {
+    captureException(error);
+    logger.error("Chat read clean-up failed", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  });
+  logger.info("Chat read finished", { ...reads, purged });
+  return NextResponse.json({ ...reads, purged });
 }

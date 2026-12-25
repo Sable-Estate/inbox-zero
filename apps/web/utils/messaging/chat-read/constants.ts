@@ -108,6 +108,8 @@ export const TEAMS_POLL_FALLBACK_MINUTES = 15;
 
 /** A run holds its connection's lease for this long and renews it before each conversation. */
 export const CHAT_READ_LEASE_MS = 5 * 60_000;
+/** The longest a run goes without renewing its lease, even inside one wait. */
+export const CHAT_READ_LEASE_RENEW_MS = 60_000;
 export const CHAT_READ_LEASE_POLL_MS = 2000;
 export const CHAT_READ_LEASE_WAIT_MS = 5 * 60_000;
 

@@ -7,6 +7,7 @@ import { ChatReadDeadline } from "./paging";
 import {
   resetSlackHistoryBudgetMemory,
   takeSlackHistoryCall,
+  takeSlackRepliesCall,
 } from "./slack-history-budget";
 
 function clock() {
@@ -91,5 +92,50 @@ describe("takeSlackHistoryCall", () => {
     expect(script).toContain("ZCARD");
     expect(keys).toEqual(["chat-read-slack-history:T9"]);
     expect(args[0]).toBe("40");
+  });
+
+  it("replies have their own count: history calls do not use it up", async () => {
+    const c = clock();
+    const input = { workspaceId: "T1", background: false, ...c };
+    for (let i = 0; i < 40; i++) await takeSlackHistoryCall(input);
+    const before = c.now();
+    await takeSlackRepliesCall(input);
+    expect(c.now()).toBe(before);
+  });
+
+  it("a wait is slept in steps of a minute at most, renewing the lease before each", async () => {
+    const c = clock();
+    const steps: number[] = [];
+    const renewals: number[] = [];
+    const input = {
+      workspaceId: "T1",
+      background: false,
+      now: c.now,
+      sleep: async (ms: number) => {
+        steps.push(ms);
+        await c.sleep(ms);
+      },
+      keepAlive: async () => {
+        renewals.push(c.now());
+      },
+    };
+    for (let i = 0; i < 40; i++) await takeSlackRepliesCall(input);
+    await takeSlackRepliesCall(input);
+    expect(steps.every((ms) => ms <= 60_000)).toBe(true);
+    expect(renewals.length).toBe(steps.length);
+  });
+
+  it("a lost lease stops the wait before the next step", async () => {
+    const c = clock();
+    const input = { workspaceId: "T1", background: false, ...c };
+    for (let i = 0; i < 40; i++) await takeSlackRepliesCall(input);
+    await expect(
+      takeSlackRepliesCall({
+        ...input,
+        keepAlive: async () => {
+          throw new Error("lease lost");
+        },
+      }),
+    ).rejects.toThrow("lease lost");
   });
 });
