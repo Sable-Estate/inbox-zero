@@ -119,6 +119,31 @@ describe("mergeDraftAttachments", () => {
       }),
     ]);
   });
+
+  it("keeps ravenDriveFileId across draft merges without leaking it into stored references", () => {
+    const merged = mergeDraftAttachments(
+      [
+        attachment({
+          id: "local-drive-1",
+          draftAttachmentId: "graph-drive-1",
+          ravenDriveFileId: "drive-file-9",
+        }),
+      ],
+      [listed({ id: "graph-drive-1", filename: "deck.pdf" })],
+    );
+
+    expect(merged[0]?.ravenDriveFileId).toBe("drive-file-9");
+    expect(toAttachmentReference(merged[0]!)).toEqual([
+      {
+        id: "local-drive-1",
+        filename: "deck.pdf",
+        mimeType: "image/png",
+        size: 10,
+        disposition: "attachment",
+        draftAttachmentId: "graph-drive-1",
+      },
+    ]);
+  });
 });
 
 function attachment(overrides: Partial<ComposeAttachment>): ComposeAttachment {

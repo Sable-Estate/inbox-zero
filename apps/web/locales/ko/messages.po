@@ -184,6 +184,11 @@ msgstr "{0, plural, one {#개 보관 완료!} other {#개 보관 완료!}}"
 msgid "{0, plural, one {Archived #} other {Archived #}}"
 msgstr "{0, plural, one {#개 보관됨} other {#개 보관됨}}"
 
+#. placeholder {0}: selected.size
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "{0, plural, one {Attach # file} other {Attach # files}}"
+msgstr "{0, plural, one {파일 #개 첨부} other {파일 #개 첨부}}"
+
 #. placeholder {0}: result.data.totalUncategorizedSenders
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "{0, plural, one {Categorizing # sender... This may take a few minutes.} other {Categorizing # senders... This may take a few minutes.}}"
@@ -2129,14 +2134,26 @@ msgstr "에"
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
 msgstr "현재 속도라면 연간 이메일이 약 {yearlyEmails, plural, one {#개} other {#개}} 줄어들어요."
 
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attach"
+msgstr "첨부"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
 #: lib/shortcuts/registry.ts
 msgid "Attach files"
 msgstr "파일 첨부"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attach from Raven Drive"
+msgstr "Raven Drive에서 첨부"
+
 #: components/assistant-chat/chat.tsx
 msgid "Attach images"
 msgstr "이미지 첨부"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attached"
+msgstr "첨부됨"
 
 #: components/assistant-chat/message-part.tsx
 msgid "attachment"
@@ -2294,6 +2311,7 @@ msgstr "평균 응답"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/SideNav.tsx
@@ -2608,6 +2626,7 @@ msgstr "목요일 통화 일정을 옮길 수 있을까요?"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
 #: app/(app)/[emailAccountId]/mail/AllAccountsSelectionDialog.tsx
@@ -3250,6 +3269,10 @@ msgstr "날짜와 시간 선택"
 msgid "Choose examples"
 msgstr "예시 선택"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Choose files from your Raven Drive to attach to this email."
+msgstr "이 이메일에 첨부할 파일을 Raven Drive에서 선택하세요."
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Choose files or folders the AI can search after you save."
 msgstr "저장한 후 AI가 검색할 수 있는 파일이나 폴더를 선택하세요."
@@ -3339,6 +3362,7 @@ msgid "Cleanup"
 msgstr "정리"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Clear"
 msgstr "지우기"
 
@@ -3887,6 +3911,7 @@ msgid "Correct?"
 msgstr "맞나요?"
 
 #. placeholder {0}: attachment.filename
+#. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "Could not attach {0}."
 msgstr "{0}을(를) 첨부하지 못했어요."
@@ -3968,6 +3993,14 @@ msgstr "활동을 불러오지 못했어요."
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Could not load email content: {0}"
 msgstr "이메일 내용을 불러오지 못했어요: {0}"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Could not load files from Raven Drive."
+msgstr "Raven Drive에서 파일을 불러오지 못했습니다."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Could not load more files."
+msgstr "파일을 더 불러오지 못했습니다."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not load the draft's attachments."
@@ -6437,6 +6470,14 @@ msgstr "분류 업데이트는 연결된 이 앱의 다이렉트 메시지 대�
 msgid "Filing your {0, plural, one {# most recent attachment} other {# most recent attachments}}..."
 msgstr "최근 첨부 파일 {0, plural, other {#개}} 분류 중..."
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Filter this folder"
+msgstr "이 폴더 필터링"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Filter this folder…"
+msgstr "이 폴더 필터링…"
+
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
 msgstr "후속 조치 찾기"
@@ -6489,6 +6530,10 @@ msgstr "폴더를 만들었어요!"
 #: utils/action-item.ts
 msgid "Folder name"
 msgstr "폴더 이름"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Folder path"
+msgstr "폴더 경로"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -6676,6 +6721,14 @@ msgstr "채팅에서"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat · {0} of {1}"
 msgstr "채팅에서 · {1}개 중 {0}번째"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "Raven Drive에서"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "이 기기에서"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -8428,6 +8481,7 @@ msgstr "사용한 LLM 토큰"
 msgid "Load from {providerName}"
 msgstr "{providerName}에서 불러오기"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Load more"
@@ -8493,6 +8547,10 @@ msgstr "이메일을 불러오는 중..."
 #: app/(app)/[emailAccountId]/mail/BufferedThreadReader.tsx
 msgid "Loading email…"
 msgstr "이메일을 불러오는 중…"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Loading files…"
+msgstr "파일 불러오는 중…"
 
 #: components/FolderSelector.tsx
 msgid "Loading folders..."
@@ -9596,6 +9654,10 @@ msgstr "이 메시지와 일치하는 규칙이 없어요."
 #: components/email-list/CalendarInvitation.tsx
 msgid "No matching calendar event was verified. Your response will be emailed to the organizer."
 msgstr "일치하는 캘린더 일정이 확인되지 않았어요. 응답은 주최자에게 이메일로 전송돼요."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "No matching files in this folder."
+msgstr "이 폴더에 일치하는 파일이 없습니다."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "No matching folders."
@@ -13566,6 +13628,10 @@ msgstr "이 파일은 비어 있습니다."
 msgid "This file is too large to preview."
 msgstr "이 파일은 너무 커서 미리 볼 수 없어요."
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "This folder is empty."
+msgstr "이 폴더는 비어 있습니다."
+
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "This helps us set up your inbox the way you actually need it."
 msgstr "실제로 필요한 방식에 맞춰 받은편지함을 설정하는 데 도움이 돼요."
@@ -13959,6 +14025,7 @@ msgstr "“내일 오후 3시”처럼 날짜를 입력해 보세요."
 msgid "Try a different filter or date range."
 msgstr "다른 필터나 기간을 시도해 보세요."
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Try again"

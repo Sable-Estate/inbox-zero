@@ -152,3 +152,28 @@ export async function fetchRavenDriveFolderPage({
   }
   return response.json();
 }
+
+export async function downloadRavenDriveFile({
+  emailAccountId,
+  item,
+  signal,
+}: {
+  emailAccountId: string;
+  item: RavenDriveFileItem;
+  signal?: AbortSignal;
+}): Promise<File> {
+  const response = await fetchWithAccount({
+    url: `/api/user/raven-drive/files/${encodeURIComponent(item.id)}`,
+    emailAccountId,
+    init: { cache: "no-store", signal },
+  });
+  if (!response.ok) {
+    throw new Error(`Could not attach ${item.name}.`);
+  }
+  const blob = await response.blob();
+  const contentType =
+    response.headers.get("content-type")?.split(";")[0]?.trim() ||
+    blob.type ||
+    "application/octet-stream";
+  return new File([blob], item.name, { type: contentType });
+}

@@ -16,6 +16,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -444,6 +445,8 @@ function ComposeEmailFormContent({
   const {
     forwardedAttachments,
     addFiles,
+    attachRavenDriveFiles,
+    isAttachingFromDrive,
     removeAttachment,
     removeUnusedInlineAttachments,
     handleFileInput,
@@ -454,6 +457,19 @@ function ComposeEmailFormContent({
     isSubmitting,
     replyingToEmail,
   });
+
+  const attachedDriveFileIds = useMemo(
+    () =>
+      new Set(
+        attachments
+          .filter(
+            (attachment) =>
+              attachment.status !== "failed" && attachment.ravenDriveFileId,
+          )
+          .map((attachment) => attachment.ravenDriveFileId!),
+      ),
+    [attachments],
+  );
 
   const handleEditorStateChange = (state: EmailEditorState) => {
     removeUnusedInlineAttachments(state.inlineContentIds);
@@ -689,8 +705,14 @@ function ComposeEmailFormContent({
       />
       {ravenDriveReady && (
         <RavenDrivePickerDialog
+          attachedDriveFileIds={attachedDriveFileIds}
           emailAccountId={selectedEmailAccountId}
-          onAttach={() => setDrivePickerOpen(false)}
+          isAttaching={isAttachingFromDrive}
+          onAttach={(items) =>
+            attachRavenDriveFiles(items, {
+              onDownloadsComplete: () => setDrivePickerOpen(false),
+            })
+          }
           onOpenChange={setDrivePickerOpen}
           open={drivePickerOpen}
         />

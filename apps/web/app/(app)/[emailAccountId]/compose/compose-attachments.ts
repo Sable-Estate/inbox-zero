@@ -5,6 +5,8 @@ import type { ComposeAttachmentReference } from "@/utils/mail-engine/reply-draft
 export type ComposeAttachment = EmailAttachmentMetadata & {
   /** Set once the file is on the mailbox draft; it removes the file later. */
   draftAttachmentId?: string;
+  /** Set for files attached from Raven Drive so the same file is attached once. */
+  ravenDriveFileId?: string;
   status: "uploading" | "uploaded" | "failed";
   error?: string;
   preview?: { url: string; blob: Blob };
@@ -39,6 +41,9 @@ export function mergeDraftAttachments(
       disposition: item.disposition,
       ...(item.contentId ? { contentId: item.contentId } : {}),
       draftAttachmentId: item.id,
+      ...(known?.ravenDriveFileId
+        ? { ravenDriveFileId: known.ravenDriveFileId }
+        : {}),
       status: "uploaded",
       ...(known?.preview ? { preview: known.preview } : {}),
       ...(known?.managed ? { managed: true } : {}),
@@ -61,6 +66,7 @@ export function toAttachmentReference({
   status,
   error: _error,
   managed: _managed,
+  ravenDriveFileId: _ravenDriveFileId,
   draftAttachmentId,
   ...attachment
 }: ComposeAttachment): ComposeAttachmentReference[] {
