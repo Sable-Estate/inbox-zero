@@ -43,12 +43,17 @@ import {
   type TargetOutcome,
 } from "@inboxzero/mail-core/operations";
 import type {
+  ContentRetentionPolicy,
   MailStore,
   MailStoreInspectionInput,
   MailStoreInspection,
   SyncStreamPosition,
 } from "@inboxzero/mail-core/ports/mail-store";
-import { ONE_DAY_MS } from "@inboxzero/mail-core/retention";
+import {
+  ONE_DAY_MS,
+  messageContentRetentionCutoffMs,
+  recentlyOpenedRetentionCutoffMs,
+} from "@inboxzero/mail-core/retention";
 import type {
   BodyObservation,
   ProviderChange,
@@ -58,6 +63,7 @@ import type { SqlTransaction, SqliteDriver } from "./driver";
 import {
   evictExpiredMessageContent,
   evictReplaceableMessageContent,
+  loadProtectedReferences,
 } from "./maintenance";
 import {
   readMailboxCountsFromSql,
@@ -690,6 +696,7 @@ export async function createSqliteMailStore(
           requiredHydration: input.page.requiredHydration,
           bodies,
           encodedBodies,
+          contentRetention: input.contentRetention,
           digest,
           bodyCodec,
         });
@@ -1727,6 +1734,7 @@ export async function createSqliteMailStore(
           requiredHydration: input.requiredHydration,
           bodies,
           encodedBodies,
+          contentRetention: input.contentRetention,
           digest,
           bodyCodec,
         });
@@ -2536,6 +2544,7 @@ async function applyPageFacts(
     requiredHydration: MessageKey[];
     bodies: BodyObservation[];
     encodedBodies?: PreEncodedBody[];
+    contentRetention?: ContentRetentionPolicy;
     digest: (value: unknown) => Promise<string>;
     bodyCodec: MessageBodyCodec;
   },
@@ -2586,6 +2595,24 @@ async function applyPageFacts(
     }
   }
 
+  const receivedCutoffMs = input.contentRetention
+    ? messageContentRetentionCutoffMs(input.contentRetention.nowMs)
+    : null;
+  const openedCutoffMs = input.contentRetention
+    ? recentlyOpenedRetentionCutoffMs(input.contentRetention.nowMs)
+    : null;
+  let protectedRefsPromise:
+    | ReturnType<typeof loadProtectedReferences>
+    | undefined;
+  const getProtectedRefs = () => {
+    protectedRefsPromise ??= loadProtectedReferences(
+      tx,
+      input.accountId,
+      input.contentRetention?.openConversations,
+    );
+    return protectedRefsPromise;
+  };
+
   const batchIndexEntries: Array<{
     key: MessageKey;
     content: { html: string | null; text: string | null };
@@ -2595,18 +2622,50 @@ async function applyPageFacts(
   for (const entry of encodedBodies) {
     const keyId = messageKeyIdentity(entry.body.key);
     const knownConfirmed = upsertedByKey.get(keyId);
+    const confirmed =
+      knownConfirmed ??
+      (receivedCutoffMs !== null || entry.body.version !== null
+        ? await loadConfirmed(tx, entry.body.key)
+        : null);
     if (
       await isStaleMessageVersion(
         tx,
         entry.body.key,
         entry.body.version,
-        knownConfirmed,
+        confirmed ?? undefined,
       )
     ) {
       if (deferredMetadataKeys.delete(keyId)) {
         await indexMessageMetadata(tx, entry.body.key);
       }
       continue;
+    }
+    if (
+      receivedCutoffMs !== null &&
+      openedCutoffMs !== null &&
+      confirmed &&
+      confirmed.receivedAtMs < receivedCutoffMs &&
+      !confirmed.roles.includes("draft")
+    ) {
+      const protectedRefs = await getProtectedRefs();
+      const keptByProtection =
+        protectedRefs.messageIds.has(entry.body.key.messageId) ||
+        protectedRefs.conversationIds.has(confirmed.conversationId) ||
+        (await isMessageRecentlyOpened(tx, entry.body.key, openedCutoffMs));
+      if (!keptByProtection) {
+        if (deferredMetadataKeys.delete(keyId)) {
+          batchIndexEntries.push({
+            key: entry.body.key,
+            content: { html: null, text: null },
+            metadata: {
+              subject: confirmed.subject,
+              preview: confirmed.preview,
+              from: confirmed.from,
+            },
+          });
+        }
+        continue;
+      }
     }
     deferredMetadataKeys.delete(keyId);
     await insertMessageContentRow(tx, entry);
@@ -2629,6 +2688,8 @@ async function applyPageFacts(
     keys: input.requiredHydration,
     purpose: "body",
     skipFreshContent: true,
+    contentRetention: input.contentRetention,
+    getProtectedRefs,
     digest: input.digest,
   });
 }
@@ -2751,6 +2812,8 @@ async function enqueueHydrationJobs(
     purpose: "metadata" | "body";
     priority?: "interactive";
     skipFreshContent?: boolean;
+    contentRetention?: ContentRetentionPolicy;
+    getProtectedRefs?: () => ReturnType<typeof loadProtectedReferences>;
     digest: (value: unknown) => Promise<string>;
   },
 ) {
@@ -2773,6 +2836,8 @@ async function enqueueHydrationJobs(
         tx,
         accountId,
         sortedKeys,
+        input.contentRetention,
+        input.getProtectedRefs,
       );
     }
     for (const keys of chunkMessageKeys(sortedKeys, HYDRATION_JOB_KEY_LIMIT)) {
@@ -2794,11 +2859,34 @@ async function filterKeysNeedingBodyHydration(
   tx: SqlTransaction,
   accountId: string,
   keys: MessageKey[],
+  contentRetention?: ContentRetentionPolicy,
+  getProtectedRefs?: () => ReturnType<typeof loadProtectedReferences>,
 ) {
+  const receivedCutoffMs = contentRetention
+    ? messageContentRetentionCutoffMs(contentRetention.nowMs)
+    : null;
+  const openedCutoffMs = contentRetention
+    ? recentlyOpenedRetentionCutoffMs(contentRetention.nowMs)
+    : null;
+  let protectedRefsPromise:
+    | ReturnType<typeof loadProtectedReferences>
+    | undefined;
+  const loadProtected = () => {
+    if (getProtectedRefs) return getProtectedRefs();
+    protectedRefsPromise ??= loadProtectedReferences(
+      tx,
+      accountId,
+      contentRetention?.openConversations,
+    );
+    return protectedRefsPromise;
+  };
   const needed: MessageKey[] = [];
   for (const slice of chunkMessageKeys(keys, HYDRATION_JOB_KEY_LIMIT)) {
     const rows = await tx.query(
-      `SELECT m.message_id, m.version AS message_version, c.message_id AS content_message_id, c.version AS content_version
+      `SELECT m.message_id, m.version AS message_version,
+              m.received_at_ms, m.in_draft, m.conversation_id,
+              c.message_id AS content_message_id, c.version AS content_version,
+              c.last_opened_at_ms
        FROM messages m
        LEFT JOIN message_content c
          ON c.account_id = m.account_id AND c.message_id = m.message_id
@@ -2810,10 +2898,47 @@ async function filterKeysNeedingBodyHydration(
     );
     for (const key of slice) {
       const row = rowsByMessageId.get(key.messageId);
-      if (!row || !contentCoversMessageVersion(row)) needed.push(key);
+      if (!row) {
+        needed.push(key);
+        continue;
+      }
+      if (contentCoversMessageVersion(row)) continue;
+      if (
+        receivedCutoffMs !== null &&
+        openedCutoffMs !== null &&
+        Number(row.received_at_ms) < receivedCutoffMs &&
+        Number(row.in_draft) === 0
+      ) {
+        const recentlyOpened =
+          row.last_opened_at_ms != null &&
+          Number(row.last_opened_at_ms) >= openedCutoffMs;
+        if (!recentlyOpened) {
+          const protectedRefs = await loadProtected();
+          if (
+            !protectedRefs.messageIds.has(key.messageId) &&
+            !protectedRefs.conversationIds.has(String(row.conversation_id))
+          ) {
+            continue;
+          }
+        }
+      }
+      needed.push(key);
     }
   }
   return needed;
+}
+
+async function isMessageRecentlyOpened(
+  tx: SqlTransaction,
+  key: MessageKey,
+  openedCutoffMs: number,
+): Promise<boolean> {
+  const rows = await tx.query(
+    `SELECT 1 FROM message_content
+     WHERE account_id = ? AND message_id = ? AND last_opened_at_ms >= ?`,
+    [key.accountId, key.messageId, openedCutoffMs],
+  );
+  return rows.length > 0;
 }
 
 function contentCoversMessageVersion(

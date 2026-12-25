@@ -4,7 +4,10 @@ import {
   createMailEngine,
 } from "@inboxzero/mail-core/engine";
 import type { MailboxSource } from "@inboxzero/mail-core/ports/mailbox-source";
-import { ONE_DAY_MS } from "@inboxzero/mail-core/retention";
+import {
+  ONE_DAY_MS,
+  messageContentRetentionCutoffMs,
+} from "@inboxzero/mail-core/retention";
 import type { ProviderChange } from "@inboxzero/mail-core/sync";
 import type { SqliteDriver } from "./driver";
 import { createNodeSqliteDriver, nodeBodyCodec } from "./node-sqlite";
@@ -470,6 +473,423 @@ describe("engine expired content scheduling", () => {
       await engine.close();
     }
   });
+
+  it("stores 0 old texts and queues none during first load of 200 mails over 5 years, while still loading on open and search", async () => {
+    const nowMs = BASE_NOW;
+    const cutoffMs = messageContentRetentionCutoffMs(nowMs);
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver, {
+      bodyCodec: nodeBodyCodec,
+    });
+    await store.ensureAccount({
+      accountId: "acc-1",
+      provider: "google",
+      generation: "g1",
+    });
+
+    // 200 mails spread across 5 years (1825 days), alternating inline bodies
+    // and requiredHydration, plus 1 old draft.
+    const fiveYearsMs = 5 * 365 * ONE_DAY_MS;
+    const allMessages: Array<SeedMessage & { inlineBody: boolean }> =
+      Array.from({ length: 200 }, (_, index) => {
+        const receivedAtMs =
+          nowMs - Math.floor((index * fiveYearsMs) / 200) - ONE_DAY_MS;
+        return {
+          id: `boot-${String(index).padStart(3, "0")}`,
+          conversationId: `c-boot-${String(index).padStart(3, "0")}`,
+          receivedAtMs,
+          subject: `Archive report ${index}`,
+          from: `sender-${index}@example.com`,
+          body: `unique-body-token-${index}`,
+          inlineBody: index % 2 === 0,
+        };
+      });
+    const oldDraft: SeedMessage & { inlineBody: boolean } = {
+      id: "boot-old-draft",
+      conversationId: "c-boot-old-draft",
+      receivedAtMs: nowMs - 3 * 365 * ONE_DAY_MS,
+      subject: "Long standing draft",
+      from: "me@example.com",
+      body: "keep-draft-body",
+      inlineBody: true,
+      roles: ["draft"],
+    };
+    const pages: Array<Array<SeedMessage & { inlineBody: boolean }>> = [
+      allMessages.slice(0, 50),
+      allMessages.slice(50, 100),
+      allMessages.slice(100, 150),
+      [...allMessages.slice(150, 200), oldDraft],
+    ];
+
+    const oldIds = new Set(
+      allMessages
+        .filter((message) => message.receivedAtMs < cutoffMs)
+        .map((message) => message.id),
+    );
+    const recentIds = new Set(
+      allMessages
+        .filter((message) => message.receivedAtMs >= cutoffMs)
+        .map((message) => message.id),
+    );
+    expect(oldIds.size).toBeGreaterThan(100);
+    expect(recentIds.size).toBeGreaterThan(20);
+
+    const hydratedIds: string[] = [];
+    let evictedDuringBootstrap = 0;
+    const originalEvict = store.evictExpiredContent.bind(store);
+    const wrappedStore = {
+      ...store,
+      async evictExpiredContent(
+        input: Parameters<typeof store.evictExpiredContent>[0],
+      ) {
+        const result = await originalEvict(input);
+        evictedDuringBootstrap += result.evictedBodies;
+        return result;
+      },
+    };
+    const oldSearchTarget = allMessages.find(
+      (message) => message.receivedAtMs < cutoffMs && !message.inlineBody,
+    )!;
+    const oldOpenTarget = allMessages.find(
+      (message) => message.receivedAtMs < cutoffMs && message.inlineBody,
+    )!;
+
+    const engine = createMailEngine({
+      store: wrappedStore,
+      source: {
+        ...syncSource({
+          hydrate: async ({ keys }) => {
+            for (const key of keys) hydratedIds.push(key.messageId);
+            return {
+              status: "ok",
+              value: {
+                changes: [],
+                bodies: keys.map((key) => {
+                  const found = allMessages.find(
+                    (message) => message.id === key.messageId,
+                  );
+                  return {
+                    key,
+                    version: "1",
+                    html: `<p>${found?.body ?? "hydrated"}</p>`,
+                    text: found?.body ?? "hydrated",
+                  };
+                }),
+                unresolved: [],
+              },
+            };
+          },
+        }),
+        async enumerate({ page }) {
+          const pageIndex = Number(page);
+          const slice = pages[pageIndex] ?? [];
+          const nextPage =
+            pageIndex + 1 < pages.length ? String(pageIndex + 1) : null;
+          const base = {
+            bootstrapId: "boot",
+            scopeId: "primary",
+            changes: slice.map((message) => messagePatch("acc-1", message)),
+            bodies: slice
+              .filter((message) => message.inlineBody)
+              .map((message) => ({
+                key: { accountId: "acc-1", messageId: message.id },
+                version: "1",
+                html: `<p>${message.body}</p>`,
+                text: message.body,
+              })),
+            requiredHydration: slice
+              .filter((message) => !message.inlineBody)
+              .map((message) => ({
+                accountId: "acc-1",
+                messageId: message.id,
+              })),
+          };
+          return {
+            status: "ok" as const,
+            value: nextPage
+              ? { ...base, nextPage, catchUpFrom: null }
+              : {
+                  ...base,
+                  nextPage: null,
+                  catchUpFrom: {
+                    streamId: "primary",
+                    generation: "g1",
+                    checkpoint: "boot-complete",
+                  },
+                },
+          };
+        },
+        async beginBootstrap() {
+          return {
+            status: "ok",
+            value: {
+              bootstrapId: "boot",
+              enumerationToken: "0",
+              catchUpFrom: null,
+            },
+          };
+        },
+        async search() {
+          return {
+            status: "ok",
+            value: {
+              matches: [{ accountId: "acc-1", messageId: oldSearchTarget.id }],
+              nextPage: null,
+              semantics: "candidates_require_local_filter",
+            },
+          };
+        },
+      },
+      executor: idleExecutor(),
+      runtime: createHostRuntime({ nowMs: () => nowMs }),
+    });
+
+    try {
+      for (let run = 0; run < 10; run += 1) {
+        await engine.runUntil(nowMs + 2000);
+        const diagnostics = await engine.getDiagnostics("acc-1");
+        if (
+          diagnostics.coverage.some((item) => item.metadata === "complete") &&
+          diagnostics.pendingJobs === 0
+        ) {
+          break;
+        }
+      }
+
+      // All 200 inbox headers are stored and visible.
+      const inbox = await store.readMailboxView({
+        accountIds: ["acc-1"],
+        predicate: { kind: "role", role: "inbox" },
+        order: "newest_first",
+        pageSize: 250,
+        after: null,
+      });
+      expect(inbox.view.counts.matchingConversations).toBe(200);
+
+      // Zero old non-draft texts stored, evicted, or hydrated; every recent mail + old draft stored.
+      const stored = new Set(await storedBodyIds(driver, "acc-1"));
+      const storedOld = [...stored].filter((id) => oldIds.has(id));
+      const hydratedOld = hydratedIds.filter((id) => oldIds.has(id));
+      expect(evictedDuringBootstrap).toBe(0);
+      expect(storedOld).toEqual([]);
+      expect(hydratedOld).toEqual([]);
+      expect(stored.has("boot-old-draft")).toBe(true);
+      for (const id of recentIds) {
+        expect(stored.has(id), id).toBe(true);
+      }
+
+      // Old mail is still found locally by subject and sender.
+      const subjectMatch = await store.readMailboxView({
+        accountIds: ["acc-1"],
+        predicate: {
+          kind: "text",
+          field: "any",
+          value: oldOpenTarget.subject!,
+          match: "phrase",
+        },
+        order: "newest_first",
+        pageSize: 10,
+        after: null,
+      });
+      expect(
+        subjectMatch.view.conversations.map((c) => c.key.conversationId),
+      ).toContain(oldOpenTarget.conversationId);
+
+      // Opening an old mail loads its text on demand.
+      const opened = engine.observeConversation(
+        { accountId: "acc-1", conversationId: oldOpenTarget.conversationId! },
+        { after: null, pageSize: 10 },
+      );
+      await waitForReady(opened);
+      expect(opened.getSnapshot().data?.messages[0]?.content).toEqual({
+        status: "not_requested",
+      });
+      await engine.ensureMessageContent({
+        accountId: "acc-1",
+        messageId: oldOpenTarget.id,
+      });
+      await engine.runUntil(nowMs + 2000);
+      expect(opened.getSnapshot().data?.messages[0]?.content).toMatchObject({
+        status: "available",
+        html: `<p>${oldOpenTarget.body}</p>`,
+      });
+      opened.close();
+
+      // Searching for a word only in an old mail's body loads it on demand.
+      const searched = engine.observeMailbox({
+        accountIds: ["acc-1"],
+        predicate: {
+          kind: "text",
+          field: "body",
+          value: oldSearchTarget.body,
+          match: "phrase",
+        },
+        order: "newest_first",
+        pageSize: 10,
+        after: null,
+      });
+      await engine.runUntil(nowMs + 2000);
+      await waitForReady(searched);
+      expect(
+        searched
+          .getSnapshot()
+          .data?.conversations.map((c) => c.key.conversationId),
+      ).toEqual([oldSearchTarget.conversationId]);
+      searched.close();
+    } finally {
+      await engine.close();
+    }
+  });
+
+  it("does not re-store or re-queue an evicted old mail during catch-up sync (no loop)", async () => {
+    const nowMs = BASE_NOW;
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver, {
+      bodyCodec: nodeBodyCodec,
+    });
+    await seedSyncedMessages(store, "acc-1", [
+      {
+        id: "m-old-inline",
+        conversationId: "c-old-inline",
+        receivedAtMs: Date.UTC(2024, 0, 1),
+        body: "evicted inline body",
+      },
+      {
+        id: "m-old-hydrate",
+        conversationId: "c-old-hydrate",
+        receivedAtMs: Date.UTC(2024, 0, 2),
+        body: "evicted hydrate body",
+      },
+    ]);
+
+    const hydrate = vi.fn(async () => ({
+      status: "ok" as const,
+      value: { changes: [], bodies: [], unresolved: [] },
+    }));
+    let syncRound = 0;
+    const engine = createMailEngine({
+      store,
+      source: syncSource({
+        hydrate,
+        onReadChanges: async ({ position, requestId, session }) => {
+          syncRound += 1;
+          if (syncRound === 1) {
+            return {
+              status: "page",
+              page: {
+                session,
+                requestId,
+                from: position,
+                to: { ...position, checkpoint: "cp-1" },
+                changes: [],
+                requiredHydration: [],
+                roundComplete: true,
+              },
+            };
+          }
+          // Catch-up touches both already-evicted old mails (starred changed, new version)
+          // and supplies an inline body for one and requiredHydration for the other.
+          return {
+            status: "page",
+            page: {
+              session,
+              requestId,
+              from: position,
+              to: { ...position, checkpoint: `cp-${syncRound}` },
+              changes: [
+                {
+                  ...messagePatch("acc-1", {
+                    id: "m-old-inline",
+                    conversationId: "c-old-inline",
+                    receivedAtMs: Date.UTC(2024, 0, 1),
+                    body: "updated inline body",
+                  }),
+                  reference: {
+                    provider: "google",
+                    messageId: "m-old-inline",
+                    conversationId: "c-old-inline",
+                    version: "2",
+                  },
+                  fields: {
+                    ...messagePatch("acc-1", {
+                      id: "m-old-inline",
+                      conversationId: "c-old-inline",
+                      receivedAtMs: Date.UTC(2024, 0, 1),
+                      body: "updated inline body",
+                    }).fields,
+                    starred: true,
+                  },
+                },
+                {
+                  ...messagePatch("acc-1", {
+                    id: "m-old-hydrate",
+                    conversationId: "c-old-hydrate",
+                    receivedAtMs: Date.UTC(2024, 0, 2),
+                    body: "updated hydrate body",
+                  }),
+                  reference: {
+                    provider: "google",
+                    messageId: "m-old-hydrate",
+                    conversationId: "c-old-hydrate",
+                    version: "2",
+                  },
+                  fields: {
+                    ...messagePatch("acc-1", {
+                      id: "m-old-hydrate",
+                      conversationId: "c-old-hydrate",
+                      receivedAtMs: Date.UTC(2024, 0, 2),
+                      body: "updated hydrate body",
+                    }).fields,
+                    starred: true,
+                  },
+                },
+              ],
+              bodies: [
+                {
+                  key: { accountId: "acc-1", messageId: "m-old-inline" },
+                  version: "2",
+                  html: "<p>updated inline body</p>",
+                  text: "updated inline body",
+                },
+              ],
+              requiredHydration: [
+                { accountId: "acc-1", messageId: "m-old-hydrate" },
+              ],
+              roundComplete: true,
+            },
+          };
+        },
+      }),
+      executor: idleExecutor(),
+      runtime: createHostRuntime({ nowMs: () => nowMs }),
+    });
+
+    try {
+      // Round 1 syncs and evicts both old texts.
+      await engine.runUntil(nowMs + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual([]);
+
+      // Round 2 catch-up updates headers without re-storing or queueing bodies.
+      await engine.requestSync(["acc-1"]);
+      await engine.runUntil(nowMs + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual([]);
+      expect(hydrate).not.toHaveBeenCalled();
+      expect((await engine.getDiagnostics("acc-1")).pendingJobs).toBe(0);
+
+      const starred = await store.readMailboxView({
+        accountIds: ["acc-1"],
+        predicate: { kind: "starred", value: true },
+        order: "newest_first",
+        pageSize: 10,
+        after: null,
+      });
+      expect(
+        starred.view.conversations.map((c) => c.key.conversationId).sort(),
+      ).toEqual(["c-old-hydrate", "c-old-inline"]);
+    } finally {
+      await engine.close();
+    }
+  });
 });
 
 type SeedMessage = {
@@ -478,6 +898,7 @@ type SeedMessage = {
   receivedAtMs: number;
   subject?: string;
   from?: string;
+  roles?: Array<"inbox" | "sent" | "draft" | "trash" | "spam">;
   body: string;
 };
 
@@ -543,10 +964,10 @@ function messagePatch(
       receivedAtMs: message.receivedAtMs,
       read: false,
       starred: false,
-      folderId: "inbox",
-      labelIds: ["INBOX"],
+      folderId: message.roles?.includes("draft") ? "draft" : "inbox",
+      labelIds: message.roles?.includes("draft") ? [] : ["INBOX"],
       categoryIds: [],
-      roles: ["inbox"],
+      roles: message.roles ?? ["inbox"],
       hasAttachments: false,
     },
   };

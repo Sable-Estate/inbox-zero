@@ -205,6 +205,11 @@ export type MailStoreInspectionInput = {
   limit?: number;
 };
 
+export type ContentRetentionPolicy = {
+  nowMs: number;
+  openConversations?: readonly ConversationKey[];
+};
+
 export type EvictExpiredContentInput = {
   nowMs: number;
   batchSize?: number;
@@ -240,6 +245,7 @@ export interface MailStore {
     requiredHydration: MessageKey[];
     bodies: BodyObservation[];
     ownerId: string;
+    contentRetention?: ContentRetentionPolicy;
   }): Promise<
     { status: "committed"; revision: LocalRevision } | { status: "stale" }
   >;
@@ -264,6 +270,7 @@ export interface MailStore {
     page: SyncPage;
     ownerId: string;
     bodies?: BodyObservation[];
+    contentRetention?: ContentRetentionPolicy;
   }): Promise<
     { status: "committed"; revision: LocalRevision } | { status: "stale" }
   >;

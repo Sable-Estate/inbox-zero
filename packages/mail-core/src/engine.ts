@@ -889,6 +889,7 @@ export function createMailEngine(input: {
               page,
               ownerId,
               bodies: page.bodies,
+              contentRetention: currentContentRetention(),
             });
             if (applied.status === "committed") {
               if (page.roundComplete) {
@@ -1185,6 +1186,7 @@ export function createMailEngine(input: {
         requiredHydration: enumerated.value.requiredHydration,
         bodies: enumerated.value.bodies,
         ownerId,
+        contentRetention: currentContentRetention(),
       });
       if (applied.status === "stale") break;
       if (!enumerated.value.nextPage) {
@@ -1690,6 +1692,7 @@ export function createMailEngine(input: {
         page,
         ownerId,
         bodies: page.bodies,
+        contentRetention: currentContentRetention(),
       });
       if (applied.status === "committed") {
         let backlogPages = 0;
@@ -1862,6 +1865,7 @@ export function createMailEngine(input: {
         page,
         ownerId,
         bodies: page.bodies,
+        contentRetention: currentContentRetention(),
       });
       if (applied.status === "committed") {
         // A stopped lane may have been replaced, and its late result must not
@@ -2138,6 +2142,13 @@ export function createMailEngine(input: {
 
   function activeOpenConversations(): ConversationKey[] {
     return [...openConversations.values()].map((entry) => entry.key);
+  }
+
+  function currentContentRetention() {
+    return {
+      nowMs: runtime.nowMs(),
+      openConversations: activeOpenConversations(),
+    };
   }
 
   async function runExpiredContentBatch(): Promise<boolean> {
