@@ -1,4 +1,7 @@
 import type { EmailProvider } from "@/utils/email/types";
+import { createScopedLogger } from "@/utils/logger";
+
+const logger = createScopedLogger("move-draft");
 
 type MovedDraftContent = {
   to: string;
@@ -115,10 +118,21 @@ export async function moveDraftToMailbox({
     };
   }
 
-  await source.deleteDraft(draftId);
+  // The letter already stands complete in the new mailbox; a delete that
+  // throws here must not undo that or be reported as a failed move, or a
+  // retry would create a second copy. `deleteDraft`'s own boolean return
+  // says whether the first mailbox's draft actually went.
+  let sourceDraftDeleted = false;
+  try {
+    sourceDraftDeleted = await source.deleteDraft(draftId);
+  } catch (error) {
+    logger.warn("Could not delete the source draft after the move", {
+      error,
+    });
+  }
   return {
     targetDraftId: created.id,
     failedAttachments,
-    sourceDraftDeleted: true,
+    sourceDraftDeleted,
   };
 }

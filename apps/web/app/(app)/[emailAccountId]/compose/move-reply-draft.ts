@@ -19,6 +19,10 @@ type MoveOutcome<Content> =
  * first and the letter is read afterwards, so the move carries what was last
  * saved. Only when the new draft holds everything does the letter know the new
  * draft alone; its copy for the first mailbox is cleared then.
+ *
+ * Autosave is resumed on every path that stays: a stopAutosave or
+ * waitForSaves that throws, or no content to move, resumes it and reports
+ * `{ status: "stay", reason: "failed" }` instead of raising.
  */
 export async function moveReplyDraft<Content>({
   stopAutosave,
@@ -39,11 +43,19 @@ export async function moveReplyDraft<Content>({
   move: (args: { draftId: string; content: Content }) => Promise<MoveResult>;
   clearFirstMailboxCopy: () => Promise<unknown>;
 }): Promise<MoveOutcome<Content>> {
-  await stopAutosave();
-  await waitForSaves();
+  try {
+    await stopAutosave();
+    await waitForSaves();
+  } catch {
+    resumeAutosave();
+    return { status: "stay", reason: "failed" };
+  }
   const content = readContent();
   const draftId = readDraftId();
-  if (!content) return { status: "stay", reason: "failed" };
+  if (!content) {
+    resumeAutosave();
+    return { status: "stay", reason: "failed" };
+  }
   if (!draftId) return { status: "moved", hadFiles: false, content };
   const moved = await move({ draftId, content }).catch(() => undefined);
   if (!moved?.data) {

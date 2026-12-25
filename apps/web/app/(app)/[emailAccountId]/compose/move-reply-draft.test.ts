@@ -78,4 +78,31 @@ describe("moveReplyDraft", () => {
     expect(deps.move).not.toHaveBeenCalled();
     expect(result.status).toBe("moved");
   });
+
+  it("no content after the saves settle resumes autosave and stays", async () => {
+    const { deps } = setup();
+    deps.readContent.mockReturnValue(undefined as never);
+    const result = await moveReplyDraft(deps);
+    expect(result).toEqual({ status: "stay", reason: "failed" });
+    expect(deps.resumeAutosave).toHaveBeenCalled();
+    expect(deps.move).not.toHaveBeenCalled();
+  });
+
+  it("a stopAutosave that throws resumes autosave and stays, without raising", async () => {
+    const { deps } = setup();
+    deps.stopAutosave.mockRejectedValueOnce(new Error("stop failed"));
+    const result = await moveReplyDraft(deps);
+    expect(result).toEqual({ status: "stay", reason: "failed" });
+    expect(deps.resumeAutosave).toHaveBeenCalled();
+    expect(deps.move).not.toHaveBeenCalled();
+  });
+
+  it("a waitForSaves that throws resumes autosave and stays, without raising", async () => {
+    const { deps } = setup();
+    deps.waitForSaves.mockRejectedValueOnce(new Error("wait failed"));
+    const result = await moveReplyDraft(deps);
+    expect(result).toEqual({ status: "stay", reason: "failed" });
+    expect(deps.resumeAutosave).toHaveBeenCalled();
+    expect(deps.move).not.toHaveBeenCalled();
+  });
 });

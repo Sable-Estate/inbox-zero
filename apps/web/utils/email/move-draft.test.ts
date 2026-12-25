@@ -21,6 +21,8 @@ function setup({
   unreadable = [] as string[],
   createFails = false,
   addFails = [] as string[],
+  sourceDeleteFails = false,
+  sourceDeleteReturns = true,
 } = {}) {
   const log: string[] = [];
   const source = {
@@ -36,7 +38,8 @@ function setup({
     }),
     deleteDraft: vi.fn(async () => {
       log.push("delete source");
-      return true;
+      if (sourceDeleteFails) throw new Error("delete failed");
+      return sourceDeleteReturns;
     }),
   };
   const target = {
@@ -172,6 +175,43 @@ describe("moveDraftToMailbox", () => {
         replyHeaders: { headerMessageId: "<p@x>", references: "<a@x> <p@x>" },
       }),
     );
+  });
+
+  it("a source delete that throws still counts the move as done, with the new draft's id and sourceDraftDeleted false", async () => {
+    const { source, target, log } = setup({
+      files: ["a.txt"],
+      sourceDeleteFails: true,
+    });
+    const result = await moveDraftToMailbox({
+      source: source as never,
+      target: target as never,
+      draftId: "d1",
+      content,
+    });
+    expect(result).toEqual({
+      targetDraftId: "new-draft",
+      failedAttachments: [],
+      sourceDraftDeleted: false,
+    });
+    expect(log).toContain("delete source");
+  });
+
+  it("sourceDraftDeleted follows what the provider's deleteDraft returns", async () => {
+    const { source, target } = setup({
+      files: ["a.txt"],
+      sourceDeleteReturns: false,
+    });
+    const result = await moveDraftToMailbox({
+      source: source as never,
+      target: target as never,
+      draftId: "d1",
+      content,
+    });
+    expect(result).toEqual({
+      targetDraftId: "new-draft",
+      failedAttachments: [],
+      sourceDraftDeleted: false,
+    });
   });
 
   it("never sends: the providers offer no send here", async () => {
