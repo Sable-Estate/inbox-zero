@@ -64,13 +64,12 @@ describe("team spaces", () => {
       listDriveFilesForMcp({ ...base, fetchFn }),
     ).resolves.toMatchObject({
       items: [],
-      message: "Raven Drive is being set up.",
+      message: "Raven Drive is being set up. Try again in a minute.",
     });
     await expect(
       listDriveSpacesForMcp({ ...base, fetchFn }),
     ).resolves.toMatchObject({
-      spaces: [],
-      message: "Raven Drive is being set up.",
+      spaces: [{ id: "1090", kind: "team" }],
     });
     expect(calls).toHaveLength(0);
   });

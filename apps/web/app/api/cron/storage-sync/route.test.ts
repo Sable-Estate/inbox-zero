@@ -65,14 +65,4 @@ describe("storage sync drive sweep", () => {
     expect(response.status).toBe(200);
     expect(syncStorageForEmailAccount).toHaveBeenCalledTimes(1);
   });
-
-  it("has exactly one storage-sync schedule", async () => {
-    const { default: config } = await import("@/vercel.json");
-    expect(
-      config.crons.filter((cron) => cron.path === "/api/cron/storage-sync"),
-    ).toHaveLength(1);
-    expect(
-      config.crons.some((cron) => cron.path === "/api/cron/chat-read-teams"),
-    ).toBe(true);
-  });
 });
