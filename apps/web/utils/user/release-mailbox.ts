@@ -43,24 +43,8 @@ export async function releaseTeamsSubscription({
 }) {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    const connection = await prisma.chatReadConnection.findFirst({
-      where: { emailAccountId, provider: ChatReadProvider.TEAMS },
-      select: {
-        id: true,
-        accessToken: true,
-        refreshToken: true,
-        expiresAt: true,
-        workspaceId: true,
-        subscriptionId: true,
-      },
-    });
-    if (!connection?.subscriptionId) return;
-
-    const client = await createTeamsClientForConnection(connection, logger);
-    if (!client) return;
-
     await Promise.race([
-      client.deleteSubscription(connection.subscriptionId),
+      deleteTeamsSubscription({ emailAccountId, logger }),
       new Promise<never>((_, reject) => {
         timeout = setTimeout(
           () => reject(new Error("Teams subscription deletion timed out")),
@@ -77,6 +61,31 @@ export async function releaseTeamsSubscription({
   } finally {
     clearTimeout(timeout);
   }
+}
+
+async function deleteTeamsSubscription({
+  emailAccountId,
+  logger,
+}: {
+  emailAccountId: string;
+  logger: Logger;
+}) {
+  const connection = await prisma.chatReadConnection.findFirst({
+    where: { emailAccountId, provider: ChatReadProvider.TEAMS },
+    select: {
+      id: true,
+      accessToken: true,
+      refreshToken: true,
+      expiresAt: true,
+      workspaceId: true,
+      subscriptionId: true,
+    },
+  });
+  if (!connection?.subscriptionId) return;
+
+  const client = await createTeamsClientForConnection(connection, logger);
+  if (!client) return;
+  await client.deleteSubscription(connection.subscriptionId);
 }
 
 function isNotFoundError(error: unknown) {

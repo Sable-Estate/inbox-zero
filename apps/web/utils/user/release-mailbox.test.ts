@@ -80,6 +80,22 @@ describe("releaseTeamsSubscription", () => {
     vi.useRealTimers();
   });
 
+  it("bounds a hanging client creation to five seconds", async () => {
+    vi.useFakeTimers();
+    vi.mocked(createTeamsClientForConnection).mockReturnValue(
+      new Promise(() => {}),
+    );
+
+    const release = releaseTeamsSubscription({
+      emailAccountId: "account-1",
+      logger,
+    });
+    await vi.advanceTimersByTimeAsync(5000);
+
+    await expect(release).resolves.toBeUndefined();
+    vi.useRealTimers();
+  });
+
   it("logs and resolves when Graph fails", async () => {
     deleteSubscription.mockRejectedValue(new Error("fixture Graph failure"));
 
