@@ -34,9 +34,8 @@ export const LIVE_SOURCES_SQL = Prisma.raw(`
   WHERE cc."isConnected"
   UNION ALL
   SELECT 'calendar', cal.id, ea."userId",
-    ${hash(`'calendar:' || cal.provider || ':' || lower(cal.email)`)}, false
+    ${hash(`'calendar:' || cal.provider || ':' || lower(cal.email)`)}, NOT cal."isConnected"
   FROM "CalendarConnection" cal JOIN "EmailAccount" ea ON ea.id = cal."emailAccountId"
-  WHERE cal."isConnected"
   UNION ALL
   SELECT 'raven_drive', ea.id, ea."userId", ${hash(`'raven:' || ea.id`)}, false
   FROM "StorageSyncState" s JOIN "EmailAccount" ea ON ea.id = s."emailAccountId"

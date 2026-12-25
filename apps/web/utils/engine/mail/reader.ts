@@ -44,9 +44,9 @@ const BEFORE_MARGIN_MS = 30 * 24 * HOUR_MS;
 
 export const DUE = { none: 0, again: 1, catchup: 2, changed: 3 } as const;
 
-class LeaseLost extends Error {}
+export class LeaseLost extends Error {}
 
-type Lease = { connectionId: string; until: Date };
+export type Lease = { connectionId: string; until: Date };
 type Outcome = "idle" | "more" | "waiting";
 
 export function startingBounds(start: Date) {
@@ -476,7 +476,7 @@ class Pass {
   }
 }
 
-function nextVersion(row: EngineMailItem, readAt: number) {
+export function nextVersion(row: EngineMailItem, readAt: number) {
   return Math.max(readAt, Number(row.version ?? 0) + 1);
 }
 
@@ -488,7 +488,7 @@ function cursorRefused(error: unknown) {
   );
 }
 
-async function claimReader(connectionId: string, now: Date) {
+export async function claimReader(connectionId: string, now: Date) {
   const until = new Date(now.getTime() + LEASE_MS);
   const { count } = await prisma.engineMailReader.updateMany({
     where: {
@@ -502,7 +502,7 @@ async function claimReader(connectionId: string, now: Date) {
 
 // Fails (and so rolls back the whole transaction) unless this run still holds
 // the lease; the row stays locked until the transaction ends.
-function leaseGuard(lease: Lease) {
+export function leaseGuard(lease: Lease) {
   return prisma.$queryRaw`
     SELECT 1 / count(*)::int AS held FROM (
       SELECT 1 FROM "EngineMailReader"
@@ -511,6 +511,6 @@ function leaseGuard(lease: Lease) {
       FOR UPDATE) locked`;
 }
 
-function isLeaseGuardFailure(error: unknown) {
+export function isLeaseGuardFailure(error: unknown) {
   return error instanceof Error && /division by zero/i.test(error.message);
 }

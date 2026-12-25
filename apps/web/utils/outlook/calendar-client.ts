@@ -52,12 +52,14 @@ export const getCalendarClientWithRefresh = async ({
   refreshToken,
   expiresAt,
   emailAccountId,
+  connectionId,
   logger,
 }: {
   accessToken?: string | null;
   refreshToken: string | null;
   expiresAt: number | null;
   emailAccountId: string;
+  connectionId?: string | null;
   logger: Logger;
 }): Promise<Client> => {
   if (!refreshToken) throw new SafeError("No refresh token");
@@ -102,12 +104,13 @@ export const getCalendarClientWithRefresh = async ({
       throw new Error("Token response missing expires_in field");
     }
 
-    // Find the calendar connection to update
+    // Save to the row this client was opened for; with two Microsoft calendars
+    // on one mailbox, matching by mailbox and provider alone could offer the
+    // second one's new tokens to the first and lose them.
     const calendarConnection = await prisma.calendarConnection.findFirst({
-      where: {
-        emailAccountId,
-        provider: "microsoft",
-      },
+      where: connectionId
+        ? { id: connectionId }
+        : { emailAccountId, provider: "microsoft" },
       select: { id: true },
     });
 
