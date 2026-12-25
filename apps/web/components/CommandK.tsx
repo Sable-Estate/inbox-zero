@@ -6,14 +6,7 @@ import { useLingui } from "@lingui/react/macro";
 import { isThreadStarred } from "@/app/(app)/[emailAccountId]/mail/star-state";
 import * as React from "react";
 import dynamic from "next/dynamic";
-import {
-  Loader2Icon,
-  MessageSquarePlusIcon,
-  MonitorIcon,
-  MoonIcon,
-  SunIcon,
-  UsersIcon,
-} from "lucide-react";
+import { Loader2Icon, MessageSquarePlusIcon, UsersIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { buildMailCommandPalette } from "@/app/(app)/[emailAccountId]/mail/mail-command-palette";
@@ -46,6 +39,7 @@ import { useDisplayedEmail } from "@/hooks/useDisplayedEmail";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { useCommandPaletteCommands } from "@/hooks/useCommandPaletteCommands";
 import { fuzzySearch } from "@/lib/commands/fuzzy-search";
+import { buildThemeCommands } from "@/lib/commands/theme-commands";
 import type { Command, CommandSection } from "@/lib/commands/types";
 import { ShortcutsProvider } from "@/lib/shortcuts/ShortcutsProvider";
 import { useShortcuts } from "@/lib/shortcuts/useShortcuts";
@@ -330,18 +324,7 @@ function CommandPaletteContent({
         ),
       ]
     : shortcutCommands;
-  const themeCommands: Command[] = [
-    { theme: "dark", label: t`Set Theme: Dark`, icon: MoonIcon },
-    { theme: "light", label: t`Set Theme: Light`, icon: SunIcon },
-    { theme: "system", label: t`Set Theme: System`, icon: MonitorIcon },
-  ].map(({ theme, label, icon }) => ({
-    id: `theme-${theme}`,
-    label,
-    icon,
-    section: "settings",
-    keywords: ["theme", "appearance", "mode", theme],
-    action: () => setTheme(theme),
-  }));
+  const themeCommands = buildThemeCommands(setTheme, i18n);
   const allCommands: Command[] = [
     ...actionCommands,
     {
