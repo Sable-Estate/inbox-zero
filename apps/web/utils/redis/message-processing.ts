@@ -65,19 +65,22 @@ export async function isMessageDone(message: MessageKey): Promise<boolean> {
   }
 }
 
-/** True once for each message, so that a second try can't answer again. */
+/**
+ * The lock token once for each message, then null, so that a second try can't
+ * answer again. Free the claim only if it is certain that nothing was sent.
+ */
 export async function claimFilingReplyAnswer({
   emailAccountId,
   messageId,
 }: {
   emailAccountId: string;
   messageId: string;
-}): Promise<boolean> {
+}): Promise<string | null> {
   const token = await acquireOwnedLock({
     key: getFilingReplyAnswerKey({ emailAccountId, messageId }),
     processingTtlSeconds: DONE_TTL_SECONDS,
   });
-  return token !== null;
+  return token;
 }
 
 async function markMessageDone(message: MessageKey) {

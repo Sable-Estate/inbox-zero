@@ -4230,6 +4230,14 @@ msgstr "카테고리 만들기"
 msgid "Create Category"
 msgstr "카테고리 만들기"
 
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, organize mail and files, and manage rules"
+msgstr "초안 작성, 메일 및 파일 정리, 규칙 관리"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, organize mail, and manage rules"
+msgstr "초안 작성, 메일 정리, 규칙 관리"
+
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Create folder"
 msgstr "폴더 만들기"
@@ -5053,10 +5061,6 @@ msgstr "초안은 채팅으로도 전달돼요. 위의 작업에서 설정하세
 #: app/(app)/[emailAccountId]/onboarding/StepDraftReplies.tsx
 msgid "Drafts ready to send"
 msgstr "보낼 준비가 된 초안"
-
-#: app/(app)/[emailAccountId]/settings/McpSection.tsx
-msgid "Drafts, organization, and rules"
-msgstr "초안, 정리 및 규칙"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "drive"
@@ -8603,6 +8607,10 @@ msgstr "Lemon 구독 관리"
 msgid "Manage organization settings"
 msgstr "조직 설정 관리"
 
+#: utils/mcp/permission-label.ts
+msgid "Manage rules, including rules that act on your mail"
+msgstr "메일에 적용되는 규칙을 포함한 규칙 관리"
+
 #: app/(app)/[emailAccountId]/settings/WebhookSection.tsx
 msgid "Manage Secret"
 msgstr "시크릿 관리"
@@ -10824,9 +10832,17 @@ msgstr "읽음"
 msgid "Read aggregated inbox statistics for this inbox."
 msgstr "이 받은편지함의 집계된 받은편지함 통계를 읽어요."
 
-#: app/(app)/[emailAccountId]/settings/McpSection.tsx
-msgid "Read and search mail"
-msgstr "메일 읽기 및 검색"
+#: utils/mcp/permission-label.ts
+msgid "Read and search your mail and files (required)"
+msgstr "메일 및 파일 읽기 및 검색(필수)"
+
+#: utils/mcp/permission-label.ts
+msgid "Read and search your mail, messages and files (required)"
+msgstr "메일, 메시지 및 파일 읽기 및 검색(필수)"
+
+#: utils/mcp/permission-label.ts
+msgid "Read and search your messages, and view rules and statistics (required)"
+msgstr "메시지 읽기 및 검색, 규칙 및 통계 보기(필수)"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Read and send email from every account in one fast inbox"
@@ -14591,6 +14607,10 @@ msgstr "규칙 보기"
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 msgid "View rules"
 msgstr "규칙 보기"
+
+#: utils/mcp/permission-label.ts
+msgid "View rules and statistics (required)"
+msgstr "규칙 및 통계 보기(필수)"
 
 #: app/(app)/[emailAccountId]/briefs/UpcomingMeetings.tsx
 msgid "View send history →"

@@ -17,7 +17,7 @@ import type {
   MessageKey,
   OperationKey,
 } from "./identities";
-import type { OperationState } from "./operations";
+import type { OperationState, PreparedOperation } from "./operations";
 import {
   MAX_CHANGES_BATCH_READS,
   type MailboxSource,
@@ -25,6 +25,7 @@ import {
 } from "./ports/mailbox-source";
 import type {
   AccountSyncState,
+  ContentRetentionPolicy,
   MailStore,
   SyncStreamPosition,
 } from "./ports/mail-store";
@@ -37,6 +38,7 @@ import type { ScopeDescriptor } from "./ports/mailbox-source";
 import type { HostRuntime } from "./ports/runtime";
 import { webCryptoSha256 } from "./canonical";
 import { extractTextPredicates } from "./query-semantics";
+import { ONE_DAY_MS, effectiveContentRetentionNowMs } from "./retention";
 import type {
   ContactSuggestion,
   ContactSuggestionQuery,
@@ -79,6 +81,15 @@ const MAX_MAILBOX_WINDOW_PAGES = 40;
 // pages, such as one reopened after days away, takes the provider's newest
 // page first so new mail shows without waiting for the whole replay.
 const NEWEST_PAGE_AFTER_BACKLOG_PAGES = 2;
+const EXPIRED_CONTENT_INTERVAL_MS = ONE_DAY_MS;
+// Bound idle eviction per run slice so sync and reads stay responsive.
+const EXPIRED_CONTENT_BATCHES_PER_RUN = 5;
+
+export type MailMaintenanceError = {
+  task: "evict_expired_content";
+  name: string;
+  code?: string;
+};
 
 export type WorkAdmission =
   | { status: "scheduled" | "already_satisfied" }
@@ -189,6 +200,8 @@ export function createMailEngine(input: {
   syncLaneTimeoutMs?: number;
   /** Committed incremental changes only; bootstrap and backfill never emit. */
   onSyncPageCommitted?: (page: SyncPage) => void;
+  /** Sanitized maintenance failures (no mail data); defaults to console.warn. */
+  onMaintenanceError?: (info: MailMaintenanceError) => void;
 }): MailEngine {
   const { store, source, executor, runtime } = input;
   const idleCatchUpIntervalMs =
@@ -203,7 +216,14 @@ export function createMailEngine(input: {
   let wakeGeneration = 0;
   const assistant = input.assistant;
   const queries = createQueryRegistry();
+  const openConversations = new Map<
+    string,
+    { key: ConversationKey; count: number }
+  >();
   let evictedForCurrentPressure = false;
+  let expiredContentEviction: ExpiredContentEvictionState = {
+    status: "waiting_for_sync",
+  };
   const idleCatchUpGates = new Map<string, IdleCatchUpGate>();
   const syncLaneStates = new Map<string, SyncLaneState>();
   const accountPurgeEpochs = new Map<string, number>();
@@ -230,6 +250,7 @@ export function createMailEngine(input: {
   // command confirmed until the next catch-up. Each read remembers how many
   // commands had settled when it started and skips messages settled since.
   let settledCommandCount = 0;
+  let settlingCommand: Promise<void> = Promise.resolve();
   const messagesSettledAt = new Map<string, number>();
   const openChangeReads = new Map<number, number>();
   let closed = false;
@@ -287,16 +308,36 @@ export function createMailEngine(input: {
       };
     },
     observeConversation(key, page) {
-      return queries.observe(
+      const openKey = conversationKeyId(key);
+      const existingOpen = openConversations.get(openKey);
+      if (existingOpen) existingOpen.count += 1;
+      else openConversations.set(openKey, { key, count: 1 });
+      const handle = queries.observe(
         `conversation:${key.accountId}:${key.conversationId}:${page.after ?? ""}:${page.pageSize}`,
         () =>
-          store.readConversation(key, page).then((result) => ({
-            revision: result.revision,
-            data: result.view,
-          })),
+          store
+            .readConversation(key, page, { nowMs: runtime.nowMs() })
+            .then((result) => ({
+              revision: result.revision,
+              data: result.view,
+            })),
         [key.accountId],
         key.conversationId,
       );
+      let handleClosed = false;
+      return {
+        ...handle,
+        close() {
+          if (handleClosed) return;
+          handleClosed = true;
+          const entry = openConversations.get(openKey);
+          if (entry) {
+            entry.count -= 1;
+            if (entry.count <= 0) openConversations.delete(openKey);
+          }
+          handle.close();
+        },
+      };
     },
     observeOperation(key) {
       return queries.observe(`operation:${key.accountId}:${key.operationId}`, async () => {
@@ -514,6 +555,7 @@ export function createMailEngine(input: {
         readOnlyClaimsReleased = true;
       }
       let lanesStarted = false;
+      let expiredContentBatches = 0;
       while (runtime.nowMs() < deadlineMs) {
         await yieldToHost();
         if (signal?.aborted || runtime.nowMs() >= deadlineMs) return;
@@ -543,6 +585,18 @@ export function createMailEngine(input: {
           if (contacts.remaining || remaining) continue;
           if (await waitForSyncLanes(deadlineMs, signal, generationBeforeClaim))
             continue;
+          if (
+            !signal?.aborted &&
+            runtime.nowMs() < deadlineMs &&
+            !hasRunningSyncLanes() &&
+            expiredContentBatches < EXPIRED_CONTENT_BATCHES_PER_RUN &&
+            (await runExpiredContentBatch())
+          ) {
+            expiredContentBatches += 1;
+            if (expiredContentBatches < EXPIRED_CONTENT_BATCHES_PER_RUN) {
+              continue;
+            }
+          }
           return;
         }
         if (work.kind === "command") {
@@ -551,12 +605,7 @@ export function createMailEngine(input: {
             attemptId: work.attemptId,
             signal: signal ?? new AbortController().signal,
           });
-          const settled = await store.settleAttempt({
-            attemptId: work.attemptId,
-            operation: work.operation,
-            result,
-          });
-          if (settled.status === "committed") noteSettledMessages(result);
+          await settleAndNote(work, result);
           await queries.refreshAccount(work.operation.key.accountId);
           continue;
         }
@@ -566,12 +615,7 @@ export function createMailEngine(input: {
             receiptId: work.receiptId,
             signal: signal ?? new AbortController().signal,
           });
-          const settled = await store.settleAttempt({
-            attemptId: work.attemptId,
-            operation: work.operation,
-            result,
-          });
-          if (settled.status === "committed") noteSettledMessages(result);
+          await settleAndNote(work, result);
           await queries.refreshAccount(work.operation.key.accountId);
           continue;
         }
@@ -832,13 +876,21 @@ export function createMailEngine(input: {
             signal: signal ?? new AbortController().signal,
           });
           if (changes.status === "page") {
+            const contentRetention = await currentContentRetention(
+              changes.page.changes,
+            );
+            await afterSettling();
             const page = withoutMessagesSettledSince(changes.page, readFence);
             const applied = await store.applySyncPage({
               page,
               ownerId,
               bodies: page.bodies,
+              contentRetention,
             });
             if (applied.status === "committed") {
+              if (page.roundComplete) {
+                noteExpiredContentEvent({ type: "sync_completed" });
+              }
               await queries.refreshAccount(
                 work.session.accountId,
                 changedConversationScope(page.changes, page.bodies),
@@ -881,6 +933,7 @@ export function createMailEngine(input: {
         return done;
       });
       await Promise.allSettled(lanes);
+      openConversations.clear();
       queries.closeAll();
       await store.close();
     },
@@ -1129,8 +1182,14 @@ export function createMailEngine(input: {
         requiredHydration: enumerated.value.requiredHydration,
         bodies: enumerated.value.bodies,
         ownerId,
+        contentRetention: await currentContentRetention(
+          enumerated.value.changes,
+        ),
       });
       if (applied.status === "stale") break;
+      if (!enumerated.value.nextPage) {
+        noteExpiredContentEvent({ type: "sync_completed" });
+      }
       processedPages += 1;
       if (repeatedCursor) {
         await store.deferBootstrapScan({
@@ -1626,15 +1685,23 @@ export function createMailEngine(input: {
     // move the shared catch-up schedule.
     if (signal.aborted) return null;
     if (changes.status === "page") {
+      const contentRetention = await currentContentRetention(
+        changes.page.changes,
+      );
+      if (signal.aborted) return null;
+      await afterSettling();
+      if (signal.aborted) return null;
       const page = withoutMessagesSettledSince(changes.page, readFence);
       const applied = await store.applySyncPage({
         page,
         ownerId,
         bodies: page.bodies,
+        contentRetention,
       });
       if (applied.status === "committed") {
         let backlogPages = 0;
         if (page.roundComplete) {
+          noteExpiredContentEvent({ type: "sync_completed" });
           idleGate.streamCaughtUpAtMs.set(stream.streamId, runtime.nowMs());
           idleGate.nextStreamCatchUpAtMs.set(
             stream.streamId,
@@ -1785,6 +1852,10 @@ export function createMailEngine(input: {
         await noteConnection(session.accountId, newest.status);
         return;
       }
+      const contentRetention = await currentContentRetention(
+        newest.value.changes,
+      );
+      await afterSettling();
       const page = withoutMessagesSettledSince(
         {
           session,
@@ -1802,6 +1873,7 @@ export function createMailEngine(input: {
         page,
         ownerId,
         bodies: page.bodies,
+        contentRetention,
       });
       if (applied.status === "committed") {
         // A stopped lane may have been replaced, and its late result must not
@@ -1815,6 +1887,31 @@ export function createMailEngine(input: {
     } finally {
       closeChangeRead(readFence);
     }
+  }
+
+  async function settleAndNote(
+    work: { attemptId: string; operation: PreparedOperation },
+    result: ExecutionResult,
+  ) {
+    const settling = store
+      .settleAttempt({
+        attemptId: work.attemptId,
+        operation: work.operation,
+        result,
+      })
+      .then((settled) => {
+        if (settled.status === "committed") noteSettledMessages(result);
+      });
+    settlingCommand = settling.catch(() => {});
+    await settling;
+  }
+
+  async function afterSettling() {
+    let current: Promise<void>;
+    do {
+      current = settlingCommand;
+      await current;
+    } while (current !== settlingCommand);
   }
 
   function noteSettledMessages(result: ExecutionResult) {
@@ -2062,6 +2159,115 @@ export function createMailEngine(input: {
     }
   }
 
+  function noteExpiredContentEvent(event: ExpiredContentEvictionEvent) {
+    expiredContentEviction = transitionExpiredContentEviction(
+      expiredContentEviction,
+      event,
+    );
+  }
+
+  function hasRunningSyncLanes() {
+    for (const state of syncLaneStates.values()) {
+      if (state.status === "running") return true;
+    }
+    return false;
+  }
+
+  function activeOpenConversations(): ConversationKey[] {
+    return [...openConversations.values()].map((entry) => entry.key);
+  }
+
+  async function resolveContentRetentionNowMs(
+    incomingChanges?: readonly ProviderChange[],
+  ): Promise<number | null> {
+    const clockNowMs = runtime.nowMs();
+    let newestReceivedAtMs =
+      typeof store.readNewestMessageAtMs === "function"
+        ? await store.readNewestMessageAtMs({ notAfterMs: clockNowMs })
+        : null;
+    if (incomingChanges) {
+      for (const change of incomingChanges) {
+        if (
+          change.kind !== "message_patch" ||
+          typeof change.fields.receivedAtMs !== "number" ||
+          change.fields.receivedAtMs > clockNowMs
+        ) {
+          continue;
+        }
+        if (
+          newestReceivedAtMs === null ||
+          change.fields.receivedAtMs > newestReceivedAtMs
+        ) {
+          newestReceivedAtMs = change.fields.receivedAtMs;
+        }
+      }
+    }
+    return effectiveContentRetentionNowMs(clockNowMs, newestReceivedAtMs);
+  }
+
+  async function currentContentRetention(
+    incomingChanges?: readonly ProviderChange[],
+  ): Promise<ContentRetentionPolicy | undefined> {
+    const nowMs = await resolveContentRetentionNowMs(incomingChanges);
+    if (nowMs === null) return;
+    return {
+      nowMs,
+      openConversations: activeOpenConversations(),
+    };
+  }
+
+  async function runExpiredContentBatch(): Promise<boolean> {
+    if (typeof store.evictExpiredContent !== "function") return false;
+    noteExpiredContentEvent({ type: "due_check", nowMs: runtime.nowMs() });
+    if (expiredContentEviction.status !== "running") return false;
+    try {
+      const nowMs = await resolveContentRetentionNowMs();
+      if (nowMs === null) {
+        noteExpiredContentEvent({ type: "no_synced_mail" });
+        return false;
+      }
+      const result = await store.evictExpiredContent({
+        nowMs,
+        clockNowMs: runtime.nowMs(),
+        openConversations: activeOpenConversations(),
+      });
+      noteExpiredContentEvent({
+        type: "batch_finished",
+        remaining: result.remaining,
+        nowMs: runtime.nowMs(),
+      });
+      if (result.evictedBodies > 0 && result.accountIds.length > 0) {
+        await queries.refreshAccounts(result.accountIds, {
+          conversationIds: new Set(result.conversationIds),
+        });
+      }
+      return result.remaining;
+    } catch (error) {
+      noteExpiredContentEvent({
+        type: "batch_failed",
+        nowMs: runtime.nowMs(),
+      });
+      reportMaintenanceError("evict_expired_content", error);
+      return false;
+    }
+  }
+
+  function reportMaintenanceError(
+    task: MailMaintenanceError["task"],
+    error: unknown,
+  ) {
+    const info: MailMaintenanceError = {
+      task,
+      ...safeMaintenanceError(error),
+    };
+    try {
+      if (input.onMaintenanceError) input.onMaintenanceError(info);
+      else console.warn("Mail engine maintenance failed", info);
+    } catch {
+      // Maintenance logging must never interrupt sync.
+    }
+  }
+
   async function noteConnection(
     accountId: string,
     status: string,
@@ -2234,6 +2440,10 @@ function messageKeyId(key: MessageKey) {
   return `${key.accountId}\0${key.messageId}`;
 }
 
+function conversationKeyId(key: ConversationKey) {
+  return `${key.accountId}\0${key.conversationId}`;
+}
+
 /**
  * Lets queued host work run between store transactions. Synchronous SQLite
  * drivers otherwise keep every read (opening a conversation) waiting until a
@@ -2241,4 +2451,72 @@ function messageKeyId(key: MessageKey) {
  */
 function yieldToHost() {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+type ExpiredContentEvictionState =
+  | { status: "waiting_for_sync" }
+  | { status: "running" }
+  | { status: "scheduled"; nextAtMs: number };
+
+type ExpiredContentEvictionEvent =
+  | { type: "sync_completed" }
+  | { type: "due_check"; nowMs: number }
+  | { type: "no_synced_mail" }
+  | { type: "batch_finished"; remaining: boolean; nowMs: number }
+  | { type: "batch_failed"; nowMs: number };
+
+function transitionExpiredContentEviction(
+  state: ExpiredContentEvictionState,
+  event: ExpiredContentEvictionEvent,
+): ExpiredContentEvictionState {
+  switch (event.type) {
+    case "sync_completed":
+      return state.status === "waiting_for_sync"
+        ? { status: "running" }
+        : state;
+    case "due_check":
+      if (
+        state.status === "scheduled" &&
+        idleGateDue(state.nextAtMs, event.nowMs, EXPIRED_CONTENT_INTERVAL_MS)
+      ) {
+        return { status: "running" };
+      }
+      return state;
+    case "no_synced_mail":
+      return { status: "waiting_for_sync" };
+    case "batch_finished":
+      return event.remaining
+        ? { status: "running" }
+        : {
+            status: "scheduled",
+            nextAtMs: event.nowMs + EXPIRED_CONTENT_INTERVAL_MS,
+          };
+    case "batch_failed":
+      return {
+        status: "scheduled",
+        nextAtMs: event.nowMs + EXPIRED_CONTENT_INTERVAL_MS,
+      };
+  }
+}
+
+function safeMaintenanceError(error: unknown): {
+  name: string;
+  code?: string;
+} {
+  if (error && typeof error === "object") {
+    const name =
+      "name" in error && typeof error.name === "string" && error.name
+        ? error.name
+        : "Error";
+    const code =
+      "errcode" in error &&
+      (typeof error.errcode === "number" || typeof error.errcode === "string")
+        ? String(error.errcode)
+        : "code" in error &&
+            (typeof error.code === "number" || typeof error.code === "string")
+          ? String(error.code)
+          : undefined;
+    return code ? { name, code } : { name };
+  }
+  return { name: "Error" };
 }

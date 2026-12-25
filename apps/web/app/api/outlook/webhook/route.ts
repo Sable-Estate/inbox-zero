@@ -1,7 +1,10 @@
 import { after, NextResponse } from "next/server";
 import { withError } from "@/utils/middleware";
 import { processHistoryForUser } from "@/utils/webhook/outlook/process-history";
-import { processOutlookLifecycleNotification } from "@/app/api/outlook/webhook/process-lifecycle";
+import {
+  processOutlookLifecycleNotification,
+  tellsOfMissedMail,
+} from "@/app/api/outlook/webhook/process-lifecycle";
 import type { Logger } from "@/utils/logger";
 import { env } from "@/env";
 import {
@@ -21,6 +24,10 @@ import {
   noteMailWorkFailure,
   saveMailWork,
 } from "@/utils/mail-work/store";
+import {
+  getEarliestMailCheckDate,
+  requestMailCheck,
+} from "@/utils/mail-work/request";
 import { getEmailProviderRateLimitState } from "@/utils/email/rate-limit";
 import { isMicrosoftProvider } from "@/utils/email/provider-types";
 import { catchUpAfterOutlookRateLimit } from "@/utils/outlook/rate-limit-catch-up";
@@ -105,7 +112,7 @@ export const POST = withError("outlook/webhook", async (request) => {
   let accountsBySubscriptionId: AccountsBySubscriptionId;
   try {
     accountsBySubscriptionId = await withTimeout(
-      saveCreatedMessages(notifications),
+      saveNotifications(notifications),
       SAVE_TIMEOUT_MS,
     );
   } catch (error) {
@@ -137,7 +144,8 @@ export const POST = withError("outlook/webhook", async (request) => {
   return NextResponse.json({ ok: true });
 });
 
-async function saveCreatedMessages(
+// New messages get a row each; a notice about missed notices asks for a check.
+async function saveNotifications(
   notifications: OutlookWebhookNotification[],
 ): Promise<AccountsBySubscriptionId> {
   const changes = notifications.flatMap(
@@ -146,8 +154,9 @@ async function saveCreatedMessages(
         ? []
         : { subscriptionId, changeType, messageId: resourceData.id },
   );
+  const missed = notifications.filter(tellsOfMissedMail);
   const accountsBySubscriptionId = await findMailboxIdsBySubscriptionId(
-    changes.map(({ subscriptionId }) => subscriptionId),
+    [...changes, ...missed].map(({ subscriptionId }) => subscriptionId),
   );
 
   await saveMailWork(
@@ -159,6 +168,18 @@ async function saveCreatedMessages(
     }),
     LOCK_HELD_WAIT_MS,
   );
+  const mailboxesToCheck = new Set(
+    missed.map(({ subscriptionId }) =>
+      accountsBySubscriptionId.get(subscriptionId),
+    ),
+  );
+  for (const emailAccountId of mailboxesToCheck) {
+    if (!emailAccountId) continue;
+    await requestMailCheck({
+      emailAccountId,
+      from: getEarliestMailCheckDate(),
+    });
+  }
   return accountsBySubscriptionId;
 }
 
@@ -250,7 +271,7 @@ async function processNotificationsAsync(
             logger,
             task: () =>
               catchUpAfterOutlookRateLimit({
-                emailAccount: resolvedAccount,
+                emailAccountId: resolvedAccount.id,
                 logger,
               }),
             extra: { operation: "outlook-rate-limit-catch-up" },

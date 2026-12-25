@@ -3,7 +3,7 @@ import {
   editorSchema,
   mailFolderSchema,
 } from "@/utils/mcp/mail-client-contract";
-import { createEmailProvider } from "@/utils/email/provider";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import { draftAttachmentKeys } from "@/utils/email/compose-draft";
 import {
   confirmOrPreview,
@@ -305,7 +305,7 @@ export async function changeMailForMcp(
 
 async function mailbox(userId: string, emailAccountId: string, logger: Logger) {
   const emailAccount = await resolveMcpEmailAccount({ userId, emailAccountId });
-  const provider = await createEmailProvider({
+  const provider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
@@ -344,7 +344,7 @@ function serializeMail(
 function getMailNavigation(
   userId: string,
   emailAccountId: string,
-  provider: Awaited<ReturnType<typeof createEmailProvider>>,
+  provider: Awaited<ReturnType<typeof createMcpEmailProvider>>,
   logger: Logger,
 ) {
   const key = JSON.stringify([userId, emailAccountId]);
@@ -371,7 +371,7 @@ function getMailNavigation(
 }
 
 async function fetchMailNavigation(
-  provider: Awaited<ReturnType<typeof createEmailProvider>>,
+  provider: Awaited<ReturnType<typeof createMcpEmailProvider>>,
   logger: Logger,
 ) {
   const [labelsResult, countsResult] = await Promise.allSettled([

@@ -42,6 +42,10 @@ import {
   LOCK_HELD_WAIT_MS,
   saveMailWork,
 } from "@/utils/mail-work/store";
+import {
+  getEarliestMailCheckDate,
+  requestMailCheck,
+} from "@/utils/mail-work/request";
 import type { Logger } from "@/utils/logger";
 import type { gmail_v1 } from "@googleapis/gmail";
 
@@ -176,6 +180,21 @@ export async function processHistoryForUser(
           options,
           logger,
         });
+
+        // The mail in between is found by date instead. A position has no date,
+        // so all of the last day is looked through. Without a position this is
+        // the first notice of a new mailbox, and nothing was missed. If the
+        // request can't be saved, this throws and the position stays.
+        if (
+          validatedEmailAccount.lastSyncedHistoryId &&
+          (historyResult.status === "expired" ||
+            historyResult.skippedHistoryIds > 0)
+        ) {
+          await requestMailCheck({
+            emailAccountId: validatedEmailAccount.id,
+            from: getEarliestMailCheckDate(),
+          });
+        }
 
         if (historyResult.status === "expired") {
           const cursorAdvanced = await updateLastSyncedHistoryId({

@@ -70,25 +70,35 @@ describe("MCP consent page", () => {
   });
 
   it.each([
-    [true, true, true],
-    [true, false, false],
-    [false, true, false],
-  ])("passes on which tools are offered: mailbox %s, chats %s, drive changes %s", async (mailboxTools, chatTools, driveChangeTools) => {
-    env.MCP_MAILBOX_TOOLS_ENABLED = mailboxTools;
-    env.NEXT_PUBLIC_CHAT_READ_ENABLED = chatTools;
-    env.NEXT_PUBLIC_MAIL_APP_ENABLED = driveChangeTools;
+    [
+      true,
+      "Read and search your mail, messages and files (required)",
+      "Create drafts, organize mail and files, and manage rules",
+    ],
+    [
+      false,
+      "View rules and statistics (required)",
+      "Manage rules, including rules that act on your mail",
+    ],
+  ])("names what the deployment offers: every tool %s", async (offered, read, write) => {
+    env.MCP_MAILBOX_TOOLS_ENABLED = offered;
+    env.NEXT_PUBLIC_CHAT_READ_ENABLED = offered;
+    env.NEXT_PUBLIC_MAIL_APP_ENABLED = offered;
     auth.mockResolvedValue({
       user: { id: "user-1" },
       session: { emailOtp: false },
     });
     const element = await McpConsentPage({
-      searchParams: Promise.resolve(searchParams),
+      searchParams: Promise.resolve({
+        ...searchParams,
+        scope: "mcp:read mcp:write offline_access",
+      }),
     });
-    expect(element.props).toMatchObject({
-      mailboxTools,
-      chatTools,
-      driveChangeTools,
-    });
+    expect(element.props.permissions).toEqual([
+      { scope: "mcp:read", label: read },
+      { scope: "mcp:write", label: write },
+      { scope: "offline_access", label: "Stay connected when you are away" },
+    ]);
   });
 
   it("defaults all requested scopes to checked only for HTTPS OpenAI/ChatGPT redirect URIs", async () => {

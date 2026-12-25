@@ -99,16 +99,19 @@ describe("searchEverythingForMcp", () => {
       logger,
     });
 
-    expect(searchEverything).toHaveBeenCalledWith({
-      userId: "user_1",
-      text: "harbor lease",
-      person: "Alice",
-      from: "2026-03-01",
-      to: "2026-03-15",
-      sources: ["mail", "chats"],
-      limit: 5,
-      logger,
-    });
+    expect(searchEverything).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_1",
+        text: "harbor lease",
+        person: "Alice",
+        from: "2026-03-01",
+        to: "2026-03-15",
+        sources: ["mail", "chats"],
+        limit: 5,
+        logger,
+        createProvider: expect.any(Function),
+      }),
+    );
     expect(result).toEqual(searchResult);
   });
 

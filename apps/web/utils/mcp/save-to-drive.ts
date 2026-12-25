@@ -7,7 +7,7 @@ import {
 } from "@/utils/mcp/drive-access";
 import { z } from "zod";
 import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
-import { createEmailProvider } from "@/utils/email/provider";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import {
@@ -253,7 +253,7 @@ export async function saveToDriveForMcp({
     resolvedMimeType = sourceMimeType(streamed, mimeType);
     resolvedSize = streamed.size;
   } else {
-    const provider = await createEmailProvider({
+    const provider = await createMcpEmailProvider({
       emailAccountId: emailAccount.id,
       provider: emailAccount.provider,
       logger,

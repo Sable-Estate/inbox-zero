@@ -811,6 +811,138 @@ describe("engine plus sqlite archive slice", () => {
     await engine.close();
   });
 
+  it("keeps an in-flight provider change when a confirmed held-send settle is stale", async () => {
+    let nowMs = Date.now();
+    const sentPatch = messagePatch("m-sent", "c-sent", nowMs + 60_000, [
+      "sent",
+    ]);
+    const store = await createSqliteMailStore(createNodeSqliteDriver());
+    await store.ensureAccount({
+      accountId: "acc-1",
+      provider: "google",
+      generation: "g1",
+    });
+
+    let readCount = 0;
+    let inspectCount = 0;
+    let releaseRead = () => {};
+    const readHeld = new Promise<void>((resolve) => {
+      releaseRead = resolve;
+    });
+    const baseSource = fixtureSource(
+      new Map([["m1", messagePatch("m1", "c1", nowMs, ["inbox"])]]),
+    );
+    const source: MailboxSource = {
+      ...baseSource,
+      async readChanges(input) {
+        readCount += 1;
+        if (readCount === 1) {
+          return {
+            status: "page",
+            page: {
+              session: input.session,
+              requestId: input.requestId,
+              from: input.position,
+              to: input.position,
+              changes: [],
+              requiredHydration: [],
+              roundComplete: true,
+            },
+          };
+        }
+        await readHeld;
+        return {
+          status: "page",
+          page: {
+            session: input.session,
+            requestId: input.requestId,
+            from: input.position,
+            to: { ...input.position, checkpoint: `cp-${readCount}` },
+            changes: [sentPatch],
+            requiredHydration: [],
+            roundComplete: true,
+          },
+        };
+      },
+    };
+    const executor: OperationExecutor = {
+      async execute() {
+        return {
+          status: "accepted",
+          receiptId: "r-held",
+          retryAfterMs: 30_000,
+        };
+      },
+      async inspect({ operation }) {
+        inspectCount += 1;
+        for (let i = 0; i < 100 && readCount < 2; i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 1));
+        }
+        expect(readCount).toBe(2);
+        // Undo cancels the held send locally just as the server confirms delivery,
+        // making settleAttempt return stale while the change read is still in flight.
+        expect((await store.cancelHeldSend(operation.key)).status).toBe(
+          "cancelled",
+        );
+        setTimeout(releaseRead, 0);
+        return {
+          status: "confirmed",
+          receiptId: "r-held",
+          observations: [sentPatch],
+          targets: [],
+        };
+      },
+    };
+    const engine = createMailEngine({
+      store,
+      source,
+      executor,
+      runtime: createHostRuntime({ nowMs: () => nowMs }),
+    });
+    try {
+      await engine.runUntil(nowMs + 2000);
+      const saved = await engine.saveDraft({
+        key: { accountId: "acc-1", draftId: "d-held" },
+        expectedRevision: null,
+        content: {
+          to: ["ada@example.com"],
+          cc: [],
+          bcc: [],
+          subject: "Held",
+          editableHtml: "<p>Held</p>",
+          quotedHtml: "",
+        },
+      });
+      if (saved.status !== "saved") throw new Error("expected saved draft");
+      await engine.submitSend({
+        commandId: "send-held",
+        conversationId: "c-sent",
+        draft: { accountId: "acc-1", draftId: "d-held" },
+        draftRevision: saved.draftRevision,
+        notBeforeMs: nowMs + 30_000,
+        replyTo: null,
+      });
+      await engine.runUntil(nowMs + 2000);
+
+      // Advance past both the hold window and the idle catch-up interval so the
+      // change read runs alongside inspecting the held send.
+      nowMs += 60_000;
+      await engine.runUntil(nowMs + 2000);
+
+      expect(inspectCount).toBe(1);
+      expect(readCount).toBe(2);
+      const conversation = await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-sent" },
+        { after: null, pageSize: 10 },
+      );
+      expect(conversation.view.messages.map((m) => m.key.messageId)).toEqual([
+        "m-sent",
+      ]);
+    } finally {
+      await engine.close();
+    }
+  });
+
   it("rebuilds from bootstrap when catch-up reports an expired position", async () => {
     const messages = new Map([
       ["m1", messagePatch("m1", "c1", 1000, ["inbox"])],

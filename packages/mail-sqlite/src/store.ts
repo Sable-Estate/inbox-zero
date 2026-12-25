@@ -43,18 +43,28 @@ import {
   type TargetOutcome,
 } from "@inboxzero/mail-core/operations";
 import type {
+  ContentRetentionPolicy,
   MailStore,
   MailStoreInspectionInput,
   MailStoreInspection,
   SyncStreamPosition,
 } from "@inboxzero/mail-core/ports/mail-store";
+import {
+  ONE_DAY_MS,
+  messageContentRetentionCutoffMs,
+  recentlyOpenedRetentionCutoffMs,
+} from "@inboxzero/mail-core/retention";
 import type {
   BodyObservation,
   ProviderChange,
   SyncPage,
 } from "@inboxzero/mail-core/sync";
 import type { SqlTransaction, SqliteDriver } from "./driver";
-import { evictReplaceableMessageContent } from "./maintenance";
+import {
+  evictExpiredMessageContent,
+  evictReplaceableMessageContent,
+  loadProtectedReferences,
+} from "./maintenance";
 import {
   readMailboxCountsFromSql,
   readMailboxViewFromSql,
@@ -153,6 +163,10 @@ export async function createSqliteMailStore(
     complete: fts5 && (await readSearchIndexComplete(tx)),
   });
 
+  // Tracks recent background opening-date writes so concurrent or rapid reads
+  // before WAL visibility do not queue duplicate writes for the same day.
+  const openedStampAt = new Map<string, number>();
+
   const store: MailStore = {
     readContactSuggestions(query) {
       return driver.read((tx) => readContactSuggestions(tx, query));
@@ -182,7 +196,13 @@ export async function createSqliteMailStore(
         return bumpRevision(tx);
       });
     },
+    async evictExpiredContent(input) {
+      const result = await evictExpiredMessageContent(driver, input);
+      if (result.evictedBodies > 0) openedStampAt.clear();
+      return result;
+    },
     evictReplaceableContent() {
+      openedStampAt.clear();
       return evictReplaceableMessageContent(driver);
     },
     async indexSearchBacklog() {
@@ -226,6 +246,10 @@ export async function createSqliteMailStore(
       return { remaining: false };
     },
     async purgeAccount(accountId) {
+      const accountPrefix = `${accountId}\0`;
+      for (const id of openedStampAt.keys()) {
+        if (id.startsWith(accountPrefix)) openedStampAt.delete(id);
+      }
       return driver.write(async (tx) => {
         await deleteAccountSearchIndex(tx, accountId);
         await deleteAccountContactSuggestions(tx, accountId);
@@ -683,6 +707,7 @@ export async function createSqliteMailStore(
           requiredHydration: input.page.requiredHydration,
           bodies,
           encodedBodies,
+          contentRetention: input.contentRetention,
           digest,
           bodyCodec,
         });
@@ -1204,8 +1229,9 @@ export async function createSqliteMailStore(
         ),
       );
     },
-    async readConversation(key, page) {
-      return driver.read(async (tx) => {
+    async readConversation(key, page, options) {
+      const nowMs = options?.nowMs ?? runtime.nowMs();
+      const { result, openedMessageIds } = await driver.read(async (tx) => {
         const revision = await readRevision(tx);
         const sends = await readConversationSends(tx, key);
         const replacedDrafts = sends.flatMap((send) => send.draftMessageIds);
@@ -1246,64 +1272,119 @@ export async function createSqliteMailStore(
         );
         const slice = rows.slice(0, page.pageSize);
         const contents = await tx.query(
-          `SELECT message_id, html, text, attachments_json, is_meeting_invitation FROM message_content WHERE account_id = ? AND message_id IN (${slice.map(() => "?").join(",") || "NULL"})`,
+          `SELECT message_id, html, text, attachments_json, is_meeting_invitation, last_opened_at_ms FROM message_content WHERE account_id = ? AND message_id IN (${slice.map(() => "?").join(",") || "NULL"})`,
           [key.accountId, ...slice.map((row) => String(row.message_id))],
         );
+        const openedIds: string[] = [];
         const contentById = new Map(
           await Promise.all(
-            contents.map(
-              async (row) =>
-                [
-                  String(row.message_id),
-                  {
-                    status: "available" as const,
-                    html: await decodeMessageBody(bodyCodec, row.html),
-                    text: await decodeMessageBody(bodyCodec, row.text),
-                    attachments: parseStoredAttachments(row.attachments_json),
-                    isMeetingInvitation:
-                      Number(row.is_meeting_invitation) === 1,
-                  },
-                ] as const,
-            ),
+            contents.map(async (row) => {
+              const messageId = String(row.message_id);
+              const lastOpenedAtMs =
+                row.last_opened_at_ms == null
+                  ? null
+                  : Number(row.last_opened_at_ms);
+              if (
+                lastOpenedAtMs === null ||
+                nowMs - lastOpenedAtMs >= ONE_DAY_MS
+              ) {
+                openedIds.push(messageId);
+              }
+              return [
+                messageId,
+                {
+                  status: "available" as const,
+                  html: await decodeMessageBody(bodyCodec, row.html),
+                  text: await decodeMessageBody(bodyCodec, row.text),
+                  attachments: parseStoredAttachments(row.attachments_json),
+                  isMeetingInvitation: Number(row.is_meeting_invitation) === 1,
+                },
+              ] as const;
+            }),
           ),
         );
         return {
-          revision,
-          view: {
-            key,
-            messages: slice.map((row) => {
-              const content = contentById.get(String(row.message_id));
-              return {
-                key: {
-                  accountId: String(row.account_id),
-                  messageId: String(row.message_id),
-                },
-                metadata: metadataFromEffective(row),
-                content: content ?? { status: "not_requested" as const },
-                pendingOperationIds: JSON.parse(
-                  String(row.pending_operation_ids_json),
-                ) as string[],
-                sendOperationId: sends.find(
-                  (send) => send.sentMessageId === String(row.message_id),
-                )?.operationId,
-              };
-            }),
-            // Pending sends are newer than anything synced, so they close the
-            // conversation's last page.
-            outgoing:
-              rows.length > page.pageSize
-                ? []
-                : sends.flatMap((send) =>
-                    send.outgoing ? [send.outgoing] : [],
-                  ),
-            nextPage:
-              rows.length > page.pageSize
-                ? String(slice.at(-1)?.message_id ?? "")
-                : null,
-            coverage: await readCoverage(tx, [key.accountId]),
+          openedMessageIds: openedIds,
+          result: {
+            revision,
+            view: {
+              key,
+              messages: slice.map((row) => {
+                const content = contentById.get(String(row.message_id));
+                return {
+                  key: {
+                    accountId: String(row.account_id),
+                    messageId: String(row.message_id),
+                  },
+                  metadata: metadataFromEffective(row),
+                  content: content ?? { status: "not_requested" as const },
+                  pendingOperationIds: JSON.parse(
+                    String(row.pending_operation_ids_json),
+                  ) as string[],
+                  sendOperationId: sends.find(
+                    (send) => send.sentMessageId === String(row.message_id),
+                  )?.operationId,
+                };
+              }),
+              // Pending sends are newer than anything synced, so they close the
+              // conversation's last page.
+              outgoing:
+                rows.length > page.pageSize
+                  ? []
+                  : sends.flatMap((send) =>
+                      send.outgoing ? [send.outgoing] : [],
+                    ),
+              nextPage:
+                rows.length > page.pageSize
+                  ? String(slice.at(-1)?.message_id ?? "")
+                  : null,
+              coverage: await readCoverage(tx, [key.accountId]),
+            },
           },
         };
       });
+      const toRecord = openedMessageIds.filter((messageId) => {
+        const stampedAt = openedStampAt.get(
+          messageKeyIdentity({ accountId: key.accountId, messageId }),
+        );
+        return (
+          stampedAt === undefined ||
+          nowMs < stampedAt ||
+          nowMs - stampedAt >= ONE_DAY_MS
+        );
+      });
+      if (toRecord.length > 0) {
+        if (openedStampAt.size > 1024) {
+          for (const [id, stampedAt] of openedStampAt) {
+            if (nowMs < stampedAt || nowMs - stampedAt >= ONE_DAY_MS) {
+              openedStampAt.delete(id);
+            }
+          }
+          if (openedStampAt.size > 1024) openedStampAt.clear();
+        }
+        for (const messageId of toRecord) {
+          openedStampAt.set(
+            messageKeyIdentity({ accountId: key.accountId, messageId }),
+            nowMs,
+          );
+        }
+        recordMessageContentOpened(driver, {
+          accountId: key.accountId,
+          messageIds: toRecord,
+          nowMs,
+        }).catch(() => {
+          for (const messageId of toRecord) {
+            const id = messageKeyIdentity({
+              accountId: key.accountId,
+              messageId,
+            });
+            if (openedStampAt.get(id) === nowMs) {
+              openedStampAt.delete(id);
+            }
+          }
+        });
+      }
+      return result;
     },
     async readOperation(key) {
       return driver.read(async (tx) => {
@@ -1454,6 +1535,20 @@ export async function createSqliteMailStore(
             position.checkpoint,
           ],
         );
+      });
+    },
+    async readNewestMessageAtMs(options) {
+      return driver.read(async (tx) => {
+        const rows =
+          options?.notAfterMs === undefined
+            ? await tx.query(
+                "SELECT MAX(received_at_ms) AS newest FROM messages WHERE deleted = 0",
+              )
+            : await tx.query(
+                "SELECT MAX(received_at_ms) AS newest FROM messages WHERE deleted = 0 AND received_at_ms <= ?",
+                [options.notAfterMs],
+              );
+        return rows[0]?.newest == null ? null : Number(rows[0].newest);
       });
     },
     async readInboxFreshness() {
@@ -1698,6 +1793,7 @@ export async function createSqliteMailStore(
           requiredHydration: input.requiredHydration,
           bodies,
           encodedBodies,
+          contentRetention: input.contentRetention,
           digest,
           bodyCodec,
         });
@@ -2507,6 +2603,7 @@ async function applyPageFacts(
     requiredHydration: MessageKey[];
     bodies: BodyObservation[];
     encodedBodies?: PreEncodedBody[];
+    contentRetention?: ContentRetentionPolicy;
     digest: (value: unknown) => Promise<string>;
     bodyCodec: MessageBodyCodec;
   },
@@ -2557,6 +2654,24 @@ async function applyPageFacts(
     }
   }
 
+  const receivedCutoffMs = input.contentRetention
+    ? messageContentRetentionCutoffMs(input.contentRetention.nowMs)
+    : null;
+  const openedCutoffMs = input.contentRetention
+    ? recentlyOpenedRetentionCutoffMs(input.contentRetention.nowMs)
+    : null;
+  let protectedRefsPromise:
+    | ReturnType<typeof loadProtectedReferences>
+    | undefined;
+  const getProtectedRefs = () => {
+    protectedRefsPromise ??= loadProtectedReferences(
+      tx,
+      input.accountId,
+      input.contentRetention?.openConversations,
+    );
+    return protectedRefsPromise;
+  };
+
   const batchIndexEntries: Array<{
     key: MessageKey;
     content: { html: string | null; text: string | null };
@@ -2566,18 +2681,42 @@ async function applyPageFacts(
   for (const entry of encodedBodies) {
     const keyId = messageKeyIdentity(entry.body.key);
     const knownConfirmed = upsertedByKey.get(keyId);
+    const confirmed =
+      knownConfirmed ??
+      (receivedCutoffMs !== null || entry.body.version !== null
+        ? await loadConfirmed(tx, entry.body.key)
+        : null);
     if (
       await isStaleMessageVersion(
         tx,
         entry.body.key,
         entry.body.version,
-        knownConfirmed,
+        confirmed ?? undefined,
       )
     ) {
       if (deferredMetadataKeys.delete(keyId)) {
         await indexMessageMetadata(tx, entry.body.key);
       }
       continue;
+    }
+    if (
+      receivedCutoffMs !== null &&
+      openedCutoffMs !== null &&
+      confirmed &&
+      confirmed.receivedAtMs < receivedCutoffMs &&
+      !confirmed.roles.includes("draft")
+    ) {
+      const protectedRefs = await getProtectedRefs();
+      const keptByProtection =
+        protectedRefs.messageIds.has(entry.body.key.messageId) ||
+        protectedRefs.conversationIds.has(confirmed.conversationId) ||
+        (await isMessageRecentlyOpened(tx, entry.body.key, openedCutoffMs));
+      if (!keptByProtection) {
+        if (deferredMetadataKeys.delete(keyId)) {
+          await indexMessageMetadata(tx, entry.body.key);
+        }
+        continue;
+      }
     }
     deferredMetadataKeys.delete(keyId);
     await insertMessageContentRow(tx, entry);
@@ -2600,6 +2739,8 @@ async function applyPageFacts(
     keys: input.requiredHydration,
     purpose: "body",
     skipFreshContent: true,
+    contentRetention: input.contentRetention,
+    getProtectedRefs,
     digest: input.digest,
   });
 }
@@ -2722,6 +2863,8 @@ async function enqueueHydrationJobs(
     purpose: "metadata" | "body";
     priority?: "interactive";
     skipFreshContent?: boolean;
+    contentRetention?: ContentRetentionPolicy;
+    getProtectedRefs?: () => ReturnType<typeof loadProtectedReferences>;
     digest: (value: unknown) => Promise<string>;
   },
 ) {
@@ -2744,6 +2887,8 @@ async function enqueueHydrationJobs(
         tx,
         accountId,
         sortedKeys,
+        input.contentRetention,
+        input.getProtectedRefs,
       );
     }
     for (const keys of chunkMessageKeys(sortedKeys, HYDRATION_JOB_KEY_LIMIT)) {
@@ -2765,11 +2910,34 @@ async function filterKeysNeedingBodyHydration(
   tx: SqlTransaction,
   accountId: string,
   keys: MessageKey[],
+  contentRetention?: ContentRetentionPolicy,
+  getProtectedRefs?: () => ReturnType<typeof loadProtectedReferences>,
 ) {
+  const receivedCutoffMs = contentRetention
+    ? messageContentRetentionCutoffMs(contentRetention.nowMs)
+    : null;
+  const openedCutoffMs = contentRetention
+    ? recentlyOpenedRetentionCutoffMs(contentRetention.nowMs)
+    : null;
+  let protectedRefsPromise:
+    | ReturnType<typeof loadProtectedReferences>
+    | undefined;
+  const loadProtected = () => {
+    if (getProtectedRefs) return getProtectedRefs();
+    protectedRefsPromise ??= loadProtectedReferences(
+      tx,
+      accountId,
+      contentRetention?.openConversations,
+    );
+    return protectedRefsPromise;
+  };
   const needed: MessageKey[] = [];
   for (const slice of chunkMessageKeys(keys, HYDRATION_JOB_KEY_LIMIT)) {
     const rows = await tx.query(
-      `SELECT m.message_id, m.version AS message_version, c.message_id AS content_message_id, c.version AS content_version
+      `SELECT m.message_id, m.version AS message_version,
+              m.received_at_ms, m.in_draft, m.conversation_id,
+              c.message_id AS content_message_id, c.version AS content_version,
+              c.last_opened_at_ms
        FROM messages m
        LEFT JOIN message_content c
          ON c.account_id = m.account_id AND c.message_id = m.message_id
@@ -2781,10 +2949,47 @@ async function filterKeysNeedingBodyHydration(
     );
     for (const key of slice) {
       const row = rowsByMessageId.get(key.messageId);
-      if (!row || !contentCoversMessageVersion(row)) needed.push(key);
+      if (!row) {
+        needed.push(key);
+        continue;
+      }
+      if (contentCoversMessageVersion(row)) continue;
+      if (
+        receivedCutoffMs !== null &&
+        openedCutoffMs !== null &&
+        Number(row.received_at_ms) < receivedCutoffMs &&
+        Number(row.in_draft) === 0
+      ) {
+        const recentlyOpened =
+          row.last_opened_at_ms != null &&
+          Number(row.last_opened_at_ms) >= openedCutoffMs;
+        if (!recentlyOpened) {
+          const protectedRefs = await loadProtected();
+          if (
+            !protectedRefs.messageIds.has(key.messageId) &&
+            !protectedRefs.conversationIds.has(String(row.conversation_id))
+          ) {
+            continue;
+          }
+        }
+      }
+      needed.push(key);
     }
   }
   return needed;
+}
+
+async function isMessageRecentlyOpened(
+  tx: SqlTransaction,
+  key: MessageKey,
+  openedCutoffMs: number,
+): Promise<boolean> {
+  const rows = await tx.query(
+    `SELECT 1 FROM message_content
+     WHERE account_id = ? AND message_id = ? AND last_opened_at_ms >= ?`,
+    [key.accountId, key.messageId, openedCutoffMs],
+  );
+  return rows.length > 0;
 }
 
 function contentCoversMessageVersion(
@@ -3914,4 +4119,24 @@ function parseDraftContent(value: import("./driver").SqlValue) {
   } catch {
     return null;
   }
+}
+
+async function recordMessageContentOpened(
+  driver: SqliteDriver,
+  input: { accountId: string; messageIds: string[]; nowMs: number },
+) {
+  const cutoff = input.nowMs - ONE_DAY_MS;
+  await driver.write(async (tx) => {
+    for (let offset = 0; offset < input.messageIds.length; offset += 500) {
+      const chunk = input.messageIds.slice(offset, offset + 500);
+      await tx.execute(
+        `UPDATE message_content
+         SET last_opened_at_ms = ?
+         WHERE account_id = ?
+           AND message_id IN (${chunk.map(() => "?").join(", ")})
+           AND (last_opened_at_ms IS NULL OR last_opened_at_ms <= ?)`,
+        [input.nowMs, input.accountId, ...chunk, cutoff],
+      );
+    }
+  });
 }

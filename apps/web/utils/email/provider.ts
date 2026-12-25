@@ -10,7 +10,10 @@ import type { EmailProvider } from "@/utils/email/types";
 import {
   assertProviderNotRateLimited,
   type EmailProviderRateLimitState,
+  isProviderRateLimitErrorRecorded,
+  recordProviderRateLimitFromError,
 } from "@/utils/email/rate-limit";
+import { isEmailProviderRateLimitError } from "@/utils/email/is-provider-rate-limit-error";
 import { toRateLimitProvider } from "@/utils/email/rate-limit-mode-error";
 import { recordEmailAccountProviderIssue } from "@/utils/email/provider-health";
 import prisma from "@/utils/prisma";
@@ -126,21 +129,34 @@ function withProviderFailureLogging(
         } catch {
           // The operation may still refresh a missing cached access token.
         }
+        const recordingContext = {
+          emailAccountId,
+          provider,
+          logger,
+          operation: String(property),
+        };
         try {
           const result = value.apply(target, args);
           if (!isPromiseLike(result)) return result;
 
-          return result.catch(async (error: unknown) => {
-            await logProviderOperationFailureSafely({
-              error,
-              failedAccessToken,
-              emailAccountId,
-              provider,
-              logger,
-              operation: String(property),
-            });
-            throw error;
-          });
+          return result.then(
+            (resolved: unknown) =>
+              resolved instanceof ReadableStream
+                ? recordStreamRateLimits(
+                    resolved as ReadableStream<Uint8Array>,
+                    recordingContext,
+                  )
+                : resolved,
+            async (error: unknown) => {
+              await recordProviderRateLimitSafely(error, recordingContext);
+              await logProviderOperationFailureSafely({
+                error,
+                failedAccessToken,
+                ...recordingContext,
+              });
+              throw error;
+            },
+          );
         } catch (error) {
           logProviderOperationFailureSafely({
             error,
@@ -259,4 +275,69 @@ async function getAccountTimeZone(emailAccountId: string) {
     .findUnique({ where: { id: emailAccountId }, select: { timezone: true } })
     .catch(() => null);
   return account?.timezone ?? undefined;
+}
+
+type ProviderRateLimitRecordingContext = {
+  emailAccountId: string;
+  provider: "google" | "microsoft";
+  logger: Logger;
+  operation: string;
+};
+
+async function recordProviderRateLimitSafely(
+  error: unknown,
+  {
+    emailAccountId,
+    provider,
+    logger,
+    operation,
+  }: ProviderRateLimitRecordingContext,
+) {
+  if (!isEmailProviderRateLimitError({ error, provider })) return;
+  // withRateLimitTracking inside the provider may have recorded this already.
+  if (isProviderRateLimitErrorRecorded(error)) return;
+  try {
+    await recordProviderRateLimitFromError({
+      error,
+      emailAccountId,
+      provider,
+      logger,
+      source: `provider-proxy/${operation}`,
+    });
+  } catch (recordError) {
+    logger.warn("Failed to record provider rate-limit state", {
+      emailAccountId,
+      provider,
+      operation,
+      error: recordError instanceof Error ? recordError.message : recordError,
+    });
+  }
+}
+
+// A stream resolves before its bytes arrive, so a later read error never
+// reaches the promise catch above. Relay every chunk unchanged and record a
+// throttled read for the mailbox before passing the error to the consumer.
+function recordStreamRateLimits(
+  stream: ReadableStream<Uint8Array>,
+  context: ProviderRateLimitRecordingContext,
+): ReadableStream<Uint8Array> {
+  const reader = stream.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(value);
+      } catch (error) {
+        await recordProviderRateLimitSafely(error, context);
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
 }

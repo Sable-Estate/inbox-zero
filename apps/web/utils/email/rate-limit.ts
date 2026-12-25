@@ -30,6 +30,17 @@ const RETRY_AT_BUFFER_SECONDS = 5;
 // Gmail's per-user quotas reset per minute.
 const GMAIL_QUOTA_WINDOW_MS = 60_000;
 
+const recordedRateLimitErrors = new WeakSet<object>();
+
+/** Whether this exact error already wrote a rate-limit pause for its mailbox. */
+export function isProviderRateLimitErrorRecorded(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    recordedRateLimitErrors.has(error)
+  );
+}
+
 export type EmailProviderRateLimitState = {
   provider: EmailProviderRateLimitProvider;
   retryAt: Date;
@@ -241,13 +252,16 @@ export async function recordProviderRateLimitFromError({
   if (!delayMs) return null;
 
   const retryAt = new Date(Date.now() + delayMs);
-  return setEmailProviderRateLimitState({
+  const state = await setEmailProviderRateLimitState({
     emailAccountId,
     provider,
     retryAt,
     source,
     logger,
   });
+  if (state && typeof error === "object" && error !== null)
+    recordedRateLimitErrors.add(error);
+  return state;
 }
 
 export async function withRateLimitRecording<T>(

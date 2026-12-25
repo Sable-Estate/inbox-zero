@@ -25,6 +25,12 @@ vi.mock("@/utils/messaging/chat-read/store", () => ({
 vi.mock("@/utils/storage-ledger/search", () => ({
   searchStorageFiles: vi.fn(),
 }));
+vi.mock("@/utils/redis", () => ({ redis: { eval: vi.fn() } }));
+vi.mock("@/utils/redis/email-provider-rate-limit", () => ({
+  isEmailProviderRateLimitRedisConfigured: vi.fn(() => true),
+  getEmailProviderRateLimitStateFromRedis: vi.fn().mockResolvedValue(null),
+  setEmailProviderRateLimitStateInRedis: vi.fn(),
+}));
 
 import { auth } from "@/utils/auth";
 import { createEmailProvider } from "@/utils/email/provider";
@@ -35,6 +41,11 @@ import {
 import { searchEverythingForMcp } from "@/utils/mcp/search-everything-tool";
 import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
 import { searchChatMessages } from "@/utils/messaging/chat-read/store";
+import { redis } from "@/utils/redis";
+import {
+  getEmailProviderRateLimitStateFromRedis,
+  isEmailProviderRateLimitRedisConfigured,
+} from "@/utils/redis/email-provider-rate-limit";
 import { searchStorageFiles } from "@/utils/storage-ledger/search";
 import { GET, type SearchStreamLine } from "./route";
 
@@ -114,6 +125,9 @@ describe("GET /api/search", () => {
       files: [],
       nextCursor: undefined,
     });
+    vi.mocked(isEmailProviderRateLimitRedisConfigured).mockReturnValue(true);
+    vi.mocked(redis.eval).mockResolvedValue(0);
+    vi.mocked(getEmailProviderRateLimitStateFromRedis).mockResolvedValue(null);
   });
 
   it("answers 401 without a session and reads nothing", async () => {
@@ -264,6 +278,49 @@ describe("GET /api/search", () => {
         hasMore: false,
       },
     });
+  });
+
+  it("asks every mailbox for metadata only on the person's own screen", async () => {
+    const workSearch = vi.fn().mockResolvedValue({ messages: [] });
+    const homeSearch = vi.fn().mockResolvedValue({ messages: [] });
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId }) =>
+        ({
+          searchMessages:
+            emailAccountId === workAccount.id ? workSearch : homeSearch,
+        }) as never,
+    );
+
+    const response = await GET(
+      new NextRequest("http://localhost/api/search?text=harbor&sources=mail"),
+      routeContext,
+    );
+    await readNdjson(response);
+
+    expect(workSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ format: "metadata" }),
+    );
+    expect(homeSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ format: "metadata" }),
+    );
+  });
+
+  it("charges no AI budget for the person's own screen", async () => {
+    vi.mocked(createEmailProvider).mockImplementation(
+      async () =>
+        ({
+          searchMessages: vi.fn().mockResolvedValue({ messages: [] }),
+        }) as never,
+    );
+
+    const response = await GET(
+      new NextRequest("http://localhost/api/search?text=harbor&sources=mail"),
+      routeContext,
+    );
+    await readNdjson(response);
+
+    expect(createEmailProvider).toHaveBeenCalled();
+    expect(redis.eval).not.toHaveBeenCalled();
   });
 
   it("returns the exact same items as the search_everything MCP tool", async () => {

@@ -98,6 +98,7 @@ import type {
   EmailFilter,
   EmailSignature,
   EmailFolderCount,
+  MessageIdPage,
   SentMessagePage,
   BulkArchiveThread,
   BulkArchiveResult,
@@ -497,6 +498,42 @@ export class OutlookProvider implements EmailProvider {
           : [],
       ),
       nextPageToken: new GraphPagination(pageToken).next(
+        response["@odata.nextLink"],
+      ),
+    };
+  }
+
+  async getMessageIdsInFolder(options: {
+    folder: "inbox" | "sent";
+    after: Date;
+    maxResults: number;
+    pageToken?: string;
+  }): Promise<MessageIdPage> {
+    const { folder, after, maxResults, pageToken } = options;
+    const nextLink = resolveMicrosoftGraphNextLink(pageToken);
+
+    const response: {
+      value?: { id?: string; conversationId?: string }[];
+      "@odata.nextLink"?: string;
+    } = await withMicrosoftGraphRetry(() => {
+      const client = this.client.getClient();
+      if (nextLink) return client.api(nextLink).get();
+      return client
+        .api(
+          `/me/mailFolders/${folder === "inbox" ? "inbox" : "sentitems"}/messages`,
+        )
+        .select("id,conversationId")
+        .top(maxResults)
+        .orderby("receivedDateTime desc")
+        .filter(encodeODataFilter(`receivedDateTime ge ${after.toISOString()}`))
+        .get();
+    }, this.logger);
+
+    return {
+      messages: (response.value || []).flatMap(({ id, conversationId }) =>
+        id ? [{ id, threadId: conversationId }] : [],
+      ),
+      nextPageToken: new GraphPagination(pageToken).requireNext(
         response["@odata.nextLink"],
       ),
     };
@@ -1491,6 +1528,7 @@ export class OutlookProvider implements EmailProvider {
     labelIds?: string[];
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
+    format?: "full" | "metadata";
     retryRateLimits?: boolean;
     signal?: AbortSignal;
     onFolderError?: (folder: string, error: unknown) => void;
@@ -1537,6 +1575,7 @@ export class OutlookProvider implements EmailProvider {
         folderId: wellKnownFolder ?? folderId,
         categoryNames,
         mailboxSearch: options.mailboxSearch,
+        format: options.format,
         // An explicit folder scope returns what is in it, so the Drafts folder is searchable.
         includeDrafts:
           options.mailboxSearch !== undefined || !!options.folderId,

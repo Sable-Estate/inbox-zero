@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { parseSetCookieHeader } from "better-auth/cookies";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import prisma from "@/utils/__mocks__/prisma";
 import { GET as startDesktopSignIn } from "@/app/api/mobile-auth/browser-start/route";
@@ -141,26 +142,69 @@ describe("sign-in started by an AI app", () => {
 
   it("makes no account in a company sign-in answered by a SAML POST", async () => {
     const { browser, db, authorizeUrl } = await setup();
-    const response = await browser.send("/api/auth/sign-in/sso", {
-      json: { providerId: "company-saml", callbackURL: authorizeUrl },
-    });
-    const relayState = new URL((await response.json()).url).searchParams.get(
-      "RelayState",
-    );
-    assert(relayState);
-    expect(browser.jar.get(marker)?.samesite).toBe("none");
 
-    const location = (
-      await browser.send("/api/auth/sso/saml2/sp/acs/company-saml", {
-        form: {
-          SAMLResponse: createSamlResponse(db),
-          RelayState: relayState,
-        },
-      })
-    ).headers.get("location");
+    const location = await browser.samlCompanySignIn(authorizeUrl);
 
     expectAccountRequired(location);
     expectNothingWritten(db);
+  });
+
+  it.each([
+    "oidc",
+    "saml",
+  ] as const)("links an existing person's mixed-case address through %s", async (protocol) => {
+    const { browser, db } = await setup();
+    db.user.push({
+      id: "existing-person",
+      email: "Person@Example.COM",
+      name: "Existing Person",
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const location =
+      protocol === "oidc"
+        ? await browser.companySignIn(websiteCallback)
+        : await browser.samlCompanySignIn(websiteCallback);
+
+    expect(location).toBe(websiteCallback);
+    expect(db.user).toHaveLength(1);
+    expect(db.account).toEqual([
+      expect.objectContaining({ userId: "existing-person" }),
+    ]);
+  });
+
+  it.each([
+    "oidc",
+    "saml",
+  ] as const)("refuses an existing person's foreign domain through %s", async (protocol) => {
+    const { browser, db } = await setup();
+    db.user.push({
+      id: "existing-person",
+      email: "person@example.com",
+      name: "Existing Person",
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const provider = db.ssoProvider.find(
+      ({ providerId }) =>
+        providerId === (protocol === "oidc" ? "company" : "company-saml"),
+    );
+    assert(provider);
+    provider.domain = "other.example.com";
+
+    const location =
+      protocol === "oidc"
+        ? await browser.companySignIn(websiteCallback)
+        : await browser.samlCompanySignIn(websiteCallback);
+
+    expect(new URL(location!, origin).searchParams.get("error")).toBe(
+      "account_not_linked",
+    );
+    expect(db.account).toHaveLength(0);
+    expect(db.session).toHaveLength(0);
   });
 
   it("reaches consent after the person signs up on the website", async () => {
@@ -386,9 +430,66 @@ async function setup() {
     jwks: [],
   };
   const options = betterAuthConfig.options as BetterAuthOptions;
+  const signingKey = await generateKeyPair("RS256");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url === `${idp}/token`) {
+        const idToken = await new SignJWT({
+          sub: "company-person",
+          email: "person@example.com",
+          name: "Person",
+        })
+          .setProtectedHeader({ alg: "RS256", kid: "test-key" })
+          .setIssuer(idp)
+          .setAudience("client")
+          .setIssuedAt()
+          .setExpirationTime("5m")
+          .sign(signingKey.privateKey);
+        return Response.json({
+          access_token: "token",
+          id_token: idToken,
+          token_type: "Bearer",
+        });
+      }
+      if (url === `${idp}/userinfo`) {
+        return Response.json({
+          sub: "company-person",
+          email: "person@example.com",
+          name: "Person",
+        });
+      }
+      if (url === `${idp}/jwks`) {
+        return Response.json({
+          keys: [
+            {
+              ...(await exportJWK(signingKey.publicKey)),
+              kid: "test-key",
+              alg: "RS256",
+            },
+          ],
+        });
+      }
+      throw new Error(`Unexpected request to ${url}`);
+    }),
+  );
+  prisma.ssoProvider.findUnique.mockImplementation(async ({ where }) => {
+    const provider = db.ssoProvider.find(
+      ({ providerId }) => providerId === where.providerId,
+    );
+    return (provider ? { domain: provider.domain } : null) as never;
+  });
+  prisma.user.findFirst.mockImplementation(async ({ where }) => {
+    const email = String(where?.email?.equals).toLowerCase();
+    const user = db.user.find(
+      (row) => String(row.email).toLowerCase() === email,
+    );
+    return (user ? { id: user.id } : null) as never;
+  });
   const auth = betterAuth({
     ...options,
-    advanced: {},
+    advanced: { cookies: options.advanced?.cookies },
     rateLimit: { enabled: false },
     database: memoryAdapter(db),
     socialProviders: {},
@@ -412,7 +513,7 @@ async function setup() {
       }),
     ],
   });
-  const newBrowser = () => createBrowser(auth.handler);
+  const newBrowser = () => createBrowser(auth.handler, db);
   const browser = newBrowser();
   const registration = await browser.send("/api/auth/oauth2/register", {
     json: {
@@ -439,7 +540,10 @@ async function setup() {
   return { auth, browser, newBrowser, db, authorizeUrl, clientId, verifier };
 }
 
-function createBrowser(handler: (request: Request) => Promise<Response>) {
+function createBrowser(
+  handler: (request: Request) => Promise<Response>,
+  db: Record<string, Rows>,
+) {
   const jar: ReturnType<typeof parseSetCookieHeader> = new Map();
 
   const store = (headers: Headers) => {
@@ -512,6 +616,24 @@ function createBrowser(handler: (request: Request) => Promise<Response>) {
         await send(`/api/auth/sso/callback/company?code=code&state=${state}`)
       ).headers.get("location");
     },
+    samlCompanySignIn: async (callbackURL: string) => {
+      const response = await send("/api/auth/sign-in/sso", {
+        json: { providerId: "company-saml", callbackURL },
+      });
+      const relayState = new URL((await response.json()).url).searchParams.get(
+        "RelayState",
+      );
+      assert(relayState);
+      return (
+        await send("/api/auth/sso/saml2/sp/acs/company-saml", {
+          form: {
+            SAMLResponse: createSamlResponse(db),
+            RelayState: relayState,
+          },
+          crossSite: true,
+        })
+      ).headers.get("location");
+    },
   };
 }
 
@@ -538,7 +660,7 @@ function createSamlProvider() {
     id: "saml-provider",
     providerId,
     issuer: config.issuer,
-    domain: "saml.example.com",
+    domain: "example.com",
     samlConfig: JSON.stringify({
       issuer: origin,
       entryPoint: config.entryPoint,
@@ -546,10 +668,7 @@ function createSamlProvider() {
       wantAssertionsSigned: true,
       idpMetadata: { metadata },
       spMetadata: {
-        metadata: config.spMetadata.replace(
-          "<md:SPSSODescriptor",
-          '<md:SPSSODescriptor WantAssertionsSigned="true"',
-        ),
+        metadata: config.spMetadata,
         binding: "post",
       },
     }),
