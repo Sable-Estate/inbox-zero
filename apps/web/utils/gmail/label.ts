@@ -17,6 +17,7 @@ import {
 } from "@/utils/gmail/constants";
 import { createScopedLogger, type Logger } from "@/utils/logger";
 import { extractErrorInfo, withGmailRetry } from "@/utils/gmail/retry";
+import { isDefined } from "@/utils/types";
 
 const logger = createScopedLogger("gmail/label");
 
@@ -352,6 +353,28 @@ export async function getLabel(options: {
     getLabelName: (label) => label.name,
     normalize: normalizeLabelName,
   });
+}
+
+/**
+ * Every label matching one of `names`, read from a single list call. For labels
+ * a mailbox may already hold under an earlier product name.
+ */
+export async function getLabelsByNames(options: {
+  gmail: gmail_v1.Gmail;
+  names: string[];
+}) {
+  const { gmail, names } = options;
+  const labels = await getLabels(gmail);
+  return names
+    .map((name) =>
+      findLabelByName({
+        labels,
+        name,
+        getLabelName: (label) => label.name,
+        normalize: normalizeLabelName,
+      }),
+    )
+    .filter(isDefined);
 }
 
 export async function getLabelById(options: {

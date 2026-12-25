@@ -262,7 +262,7 @@ function selectModel(
       const openrouter = createOpenRouter({
         apiKey: resolveApiKey(aiApiKey, env.OPENROUTER_API_KEY),
         headers: {
-          BRAND_URL,
+          "HTTP-Referer": BRAND_URL,
           "X-Title": BRAND_NAME,
         },
       });
@@ -285,7 +285,7 @@ function selectModel(
       const gateway = createGateway({
         apiKey: aiGatewayApiKey,
         headers: {
-          BRAND_URL,
+          "http-referer": BRAND_URL,
           "x-title": BRAND_NAME,
         },
       });

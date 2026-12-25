@@ -9,9 +9,15 @@ import { buildDraftReplyBody } from "./reply-body";
 vi.mock("@/utils/prisma");
 vi.mock("@/env", () => ({
   env: {
-    NEXT_PUBLIC_BRAND_NAME: "Inbox Zero",
-    NEXT_PUBLIC_DISABLE_REFERRAL_SIGNATURE: true,
+    NEXT_PUBLIC_BRAND_NAME: "Raven Elite",
+    NEXT_PUBLIC_DISABLE_REFERRAL_SIGNATURE: false,
   },
+}));
+vi.mock("@/utils/referral/referral-code", () => ({
+  getOrCreateReferralCode: vi.fn(async () => ({ code: "ref-code" })),
+}));
+vi.mock("@/utils/referral/referral-link", () => ({
+  generateReferralLink: vi.fn(() => "https://example.com/?ref=ref-code"),
 }));
 
 describe("buildDraftReplyBody", () => {
@@ -42,5 +48,23 @@ describe("buildDraftReplyBody", () => {
     expect(
       combineEmailHtml(reopenedDraft).match(/Example Person/gu),
     ).toHaveLength(1);
+  });
+
+  it("appends the referral footer with the product name as text", async () => {
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      allowHiddenAiDraftLinks: false,
+      includeReferralSignature: true,
+      signature: null,
+    } as never);
+
+    const body = await buildDraftReplyBody({
+      text: "Thanks for the update.",
+      emailAccountId: "account",
+      userId: "user",
+    });
+
+    expect(body).toBe(
+      'Thanks for the update.\n\nDrafted by <a href="https://example.com/?ref=ref-code">Raven Elite</a>.',
+    );
   });
 });

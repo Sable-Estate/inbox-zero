@@ -12108,7 +12108,7 @@ msgstr "Zusammenfassungs-E-Mail senden"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Send this command in a direct message with the {BRAND_NAME} bot on {providerName}. The code is one-time use and expires in 10 minutes."
-msgstr "Sende diesen Befehl als Direktnachricht an den Inbox-Zero-Bot auf {providerName}. Der Code ist einmalig verwendbar und läuft nach 10 Minuten ab."
+msgstr "Sende diesen Befehl als Direktnachricht an den {BRAND_NAME}-Bot auf {providerName}. Der Code ist einmalig verwendbar und läuft nach 10 Minuten ab."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Send to"
@@ -13596,7 +13596,7 @@ msgstr "Dieses Mitglied hat Statistiken für Organisations-Admins nicht freigege
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "This permanently deletes your {BRAND_NAME} data and disconnects {connectedEmailList}. Your emails aren't affected."
-msgstr "Dadurch werden deine Inbox-Zero-Daten dauerhaft gelöscht und {connectedEmailList} getrennt. Deine E-Mails sind davon nicht betroffen."
+msgstr "Dadurch werden deine {BRAND_NAME}-Daten dauerhaft gelöscht und {connectedEmailList} getrennt. Deine E-Mails sind davon nicht betroffen."
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "This person has previously emailed you. This is not a cold email!"
