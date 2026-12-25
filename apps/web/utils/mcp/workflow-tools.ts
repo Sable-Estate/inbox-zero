@@ -1,5 +1,5 @@
 import { enrichSenderStats } from "@/utils/senders/enrich";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import {
@@ -8,13 +8,17 @@ import {
   SnoozedThreadStatus,
 } from "@/generated/prisma/enums";
 import { extractEmailAddress, splitRecipientList } from "@/utils/email";
-import { executeDurableEmailSend } from "@/utils/email/durable-email-send";
 import { createEmailProvider } from "@/utils/email/provider";
 import type { Logger } from "@/utils/logger";
 import { ensureEmailSendingEnabled } from "@/utils/mail";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import prisma from "@/utils/prisma";
+import {
+  confirmOrPreview,
+  firstLines,
+  holdAiSend,
+} from "@/utils/mcp/send-confirmation";
 import { scheduleEmailBody } from "@/utils/actions/scheduled-email.validation";
 import {
   cancelScheduledEmail,
@@ -160,6 +164,13 @@ export const sendEmailInputShape = {
     .describe(
       "Optional UUID identifying this send. Retrying with the same mutationId and content returns the earlier outcome instead of sending again; reusing it for different content is rejected.",
     ),
+  confirmationId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe(
+      "Leave empty on the first call: nothing is sent and you get a preview and a confirmationId. After the user agrees, call again with the same content and this id.",
+    ),
 };
 
 export const scheduleEmailInputShape = {
@@ -193,6 +204,13 @@ export const scheduleEmailInputShape = {
     .optional()
     .describe("Optional messageId from read_thread to send as a reply."),
   mutationId: z.string().uuid().optional(),
+  confirmationId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe(
+      "Leave empty on the first call: nothing is sent and you get a preview and a confirmationId. After the user agrees, call again with the same content and this id.",
+    ),
 };
 
 export const listScheduledEmailsInputShape = {
@@ -559,6 +577,7 @@ export async function sendEmailForMcp({
   replyToMessageId,
   draftId,
   mutationId,
+  confirmationId,
   emailAccountId,
   emailAddress,
   logger,
@@ -572,6 +591,7 @@ export async function sendEmailForMcp({
   replyToMessageId?: string;
   draftId?: string;
   mutationId?: string;
+  confirmationId?: string;
   emailAccountId?: string;
   emailAddress?: string;
   logger: Logger;
@@ -584,91 +604,66 @@ export async function sendEmailForMcp({
     emailAccountId,
     emailAddress,
   });
-  // The durable send hashes queuedAt, so it can't recognise a replay. Key the
-  // operation on the caller's ID plus a content fingerprint: an identical
-  // retry is answered from the stored outcome, and reusing the ID for
-  // different content is rejected like the other durable mail paths.
-  const operationId = mutationId
-    ? `${mutationId}:${createHash("sha256")
-        .update(
-          JSON.stringify([
-            to,
-            cc,
-            bcc,
-            subject,
-            body,
-            replyToMessageId,
-            draftId,
-          ]),
-        )
-        .digest("hex")}`
-    : randomUUID();
-  if (mutationId) {
-    const previous = await prisma.emailSendOperation.findFirst({
-      where: {
+  const outcome = await confirmOrPreview({
+    userId,
+    confirmationId,
+    binding: [
+      "send_email",
+      emailAccount.id,
+      to,
+      cc,
+      bcc,
+      subject,
+      body,
+      replyToMessageId,
+      draftId,
+    ],
+    preview: {
+      from: emailAccount.email,
+      to,
+      cc,
+      bcc,
+      subject,
+      firstLines: firstLines(body),
+      attachments: [],
+      sendTime: "now (after a 10 second undo window)",
+    },
+    send: async (id) => {
+      const provider = await createEmailProvider({
         emailAccountId: emailAccount.id,
-        clientMutationId: { startsWith: `${mutationId}:` },
-      },
-      select: { clientMutationId: true, status: true, result: true },
-    });
-    if (previous && previous.clientMutationId !== operationId) {
-      throw new Error(
-        "This mutationId was already used for a different email. Use a new mutationId for a new send.",
-      );
-    }
-    if (previous) {
-      return {
-        emailAccount,
-        mutationId,
-        status: previous.status === "SENT" ? "already_applied" : "uncertain",
-        result: previous.result,
-      };
-    }
-  }
-
-  const provider = await createEmailProvider({
-    emailAccountId: emailAccount.id,
-    provider: emailAccount.provider,
-    logger,
-  });
-  const reply = replyToMessageId
-    ? await provider.getMessage(replyToMessageId)
-    : null;
-
-  const outcome = await executeDurableEmailSend({
-    emailAccountId: emailAccount.id,
-    provider: emailAccount.provider,
-    logger,
-    getEmailProvider: async () => provider,
-    input: {
-      mutationId: operationId,
-      queuedAt: Date.now(),
-      threadId: reply?.threadId ?? null,
-      messageIds: reply ? [reply.id] : [],
-      email: {
-        to,
-        ...(cc && { cc }),
-        ...(bcc && { bcc }),
-        subject,
-        messageHtml: bodyToHtml(body),
-        ...(draftId && { providerDraftId: draftId }),
-        ...(reply && {
-          replyToEmail: {
-            threadId: reply.threadId,
-            messageId: reply.id,
-            headerMessageId: reply.headers["message-id"],
-            references: reply.headers.references,
-          },
-        }),
-      },
+        provider: emailAccount.provider,
+        logger,
+      });
+      const reply = replyToMessageId
+        ? await provider.getMessage(replyToMessageId)
+        : null;
+      return holdAiSend({
+        emailAccountId: emailAccount.id,
+        provider: emailAccount.provider,
+        mutationId: mutationId ?? id,
+        threadId: reply?.threadId ?? null,
+        messageIds: reply ? [reply.id] : [],
+        logger,
+        email: {
+          to,
+          ...(cc && { cc }),
+          ...(bcc && { bcc }),
+          subject,
+          messageHtml: bodyToHtml(body),
+          ...(draftId && { providerDraftId: draftId }),
+          ...(reply && {
+            replyToEmail: {
+              threadId: reply.threadId,
+              messageId: reply.id,
+              headerMessageId: reply.headers["message-id"],
+              references: reply.headers.references,
+            },
+          }),
+        },
+      });
     },
   });
-
-  return {
-    emailAccount,
-    mutationId: mutationId ?? operationId,
-    ...outcome,
-  };
+  return flattenSendOutcome(emailAccount, outcome);
 }
 
 export async function scheduleEmailForMcp({
@@ -682,6 +677,7 @@ export async function scheduleEmailForMcp({
   remindAt,
   replyToMessageId,
   mutationId,
+  confirmationId,
   emailAccountId,
   emailAddress,
   logger,
@@ -696,6 +692,7 @@ export async function scheduleEmailForMcp({
   remindAt?: string;
   replyToMessageId?: string;
   mutationId?: string;
+  confirmationId?: string;
   emailAccountId?: string;
   emailAddress?: string;
   logger: Logger;
@@ -708,49 +705,75 @@ export async function scheduleEmailForMcp({
     emailAccountId,
     emailAddress,
   });
-  const reply = replyToMessageId
-    ? await (
-        await createEmailProvider({
-          emailAccountId: emailAccount.id,
-          provider: emailAccount.provider,
-          logger,
-        })
-      ).getMessage(replyToMessageId)
-    : null;
-
-  const row = await scheduleEmail(
-    emailAccount.id,
-    scheduleEmailBody.parse({
-      clientMutationId: mutationId ?? randomUUID(),
-      threadId: reply?.threadId ?? null,
-      messageIds: reply ? [reply.id] : [],
-      email: {
-        to,
-        ...(cc && { cc }),
-        ...(bcc && { bcc }),
-        subject,
-        messageHtml: bodyToHtml(body),
-        ...(reply && {
-          replyToEmail: {
-            threadId: reply.threadId,
-            messageId: reply.id,
-            headerMessageId: reply.headers["message-id"],
-            references: reply.headers.references,
-          },
-        }),
-      },
+  const outcome = await confirmOrPreview({
+    userId,
+    confirmationId,
+    binding: [
+      "schedule_email",
+      emailAccount.id,
+      to,
+      cc,
+      bcc,
+      subject,
+      body,
+      replyToMessageId,
       sendAt,
-      remindAt: remindAt ?? null,
-    }),
-  );
-
-  return {
-    emailAccount,
-    id: row.id,
-    status: row.status,
-    sendAt: row.sendAt.toISOString(),
-    remindAt: row.remindAt?.toISOString() ?? null,
-  };
+      remindAt,
+    ],
+    preview: {
+      from: emailAccount.email,
+      to,
+      cc,
+      bcc,
+      subject,
+      firstLines: firstLines(body),
+      attachments: [],
+      sendTime: sendAt,
+    },
+    send: async (id) => {
+      const reply = replyToMessageId
+        ? await (
+            await createEmailProvider({
+              emailAccountId: emailAccount.id,
+              provider: emailAccount.provider,
+              logger,
+            })
+          ).getMessage(replyToMessageId)
+        : null;
+      const row = await scheduleEmail(
+        emailAccount.id,
+        scheduleEmailBody.parse({
+          clientMutationId: mutationId ?? id,
+          threadId: reply?.threadId ?? null,
+          messageIds: reply ? [reply.id] : [],
+          email: {
+            to,
+            ...(cc && { cc }),
+            ...(bcc && { bcc }),
+            subject,
+            messageHtml: bodyToHtml(body),
+            ...(reply && {
+              replyToEmail: {
+                threadId: reply.threadId,
+                messageId: reply.id,
+                headerMessageId: reply.headers["message-id"],
+                references: reply.headers.references,
+              },
+            }),
+          },
+          sendAt,
+          remindAt: remindAt ?? null,
+        }),
+      );
+      return {
+        id: row.id,
+        status: row.status,
+        sendAt: row.sendAt.toISOString(),
+        remindAt: row.remindAt?.toISOString() ?? null,
+      };
+    },
+  });
+  return flattenSendOutcome(emailAccount, outcome);
 }
 
 export async function listScheduledEmailsForMcp({
@@ -855,7 +878,21 @@ export async function cancelScheduledEmailForMcp({
     emailAccountId,
     emailAddress,
   });
-  await cancelScheduledEmail(emailAccount.id, id);
+  try {
+    await cancelScheduledEmail(emailAccount.id, id);
+  } catch (error) {
+    const row = await prisma.scheduledEmail.findFirst({
+      where: { id, emailAccountId: emailAccount.id },
+      select: { status: true },
+    });
+    if (row?.status !== "SENT") throw error;
+    return {
+      emailAccount,
+      id,
+      cancelled: false,
+      message: "It was already sent, so it could not be cancelled.",
+    };
+  }
   return {
     emailAccount,
     id,
@@ -1031,4 +1068,14 @@ function validateRecipients(to: string, cc?: string, bcc?: string) {
 function bodyToHtml(body: string) {
   if (/<[a-z][\s\S]*>/i.test(body)) return body;
   return textToHtmlParagraphs(body);
+}
+
+function flattenSendOutcome<T extends object>(
+  emailAccount: unknown,
+  outcome:
+    | { sent: false; confirmationId: string; preview: unknown; message: string }
+    | { sent: true; confirmationId: string; result: T },
+) {
+  if (!outcome.sent) return { emailAccount, ...outcome };
+  return { emailAccount, confirmationId: outcome.confirmationId, ...outcome.result };
 }
