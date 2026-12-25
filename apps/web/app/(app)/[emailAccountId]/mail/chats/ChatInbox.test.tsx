@@ -44,6 +44,14 @@ vi.mock("swr", () => ({
               workspaceName: "Example workspace",
               kind: "channel",
               unreadCount: 2,
+              lastMessageAt: "2026-12-25T09:30:00.000Z",
+              lastMessage: {
+                id: "message-1",
+                senderName: "Lee",
+                sentAt: "2026-12-25T09:30:00.000Z",
+                text: "Good. I will tell the landlord.",
+                isOwn: false,
+              },
             },
           ],
         },
@@ -85,7 +93,7 @@ describe("ChatInbox", () => {
   it("marks an opened chat read for the displayed mailbox", async () => {
     renderChatInbox();
 
-    fireEvent.click(screen.getByRole("button", { name: /Project room/ }));
+    fireEvent.click(screen.getByRole("option", { name: /Project room/ }));
 
     await waitFor(() => {
       expect(mocks.markChatReadAction).toHaveBeenCalledWith("mailbox-1", {
@@ -98,7 +106,7 @@ describe("ChatInbox", () => {
     mocks.markChatReadAction.mockRejectedValue(new Error("Action failed"));
     renderChatInbox();
 
-    fireEvent.click(screen.getByRole("button", { name: /Project room/ }));
+    fireEvent.click(screen.getByRole("option", { name: /Project room/ }));
 
     expect(screen.getByText("Conversation")).toBeTruthy();
     await waitFor(() => expect(mocks.mutate).toHaveBeenCalled());
@@ -115,7 +123,7 @@ describe("ChatInbox", () => {
   it("puts the chosen conversation in the address", async () => {
     renderChatInbox();
 
-    fireEvent.click(screen.getByRole("button", { name: /Project room/ }));
+    fireEvent.click(screen.getByRole("option", { name: /Project room/ }));
 
     await waitFor(() => {
       expect(mocks.onUrlUpdate).toHaveBeenCalled();

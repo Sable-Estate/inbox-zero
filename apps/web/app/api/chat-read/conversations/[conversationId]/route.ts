@@ -92,6 +92,7 @@ async function getChatReadConversation({
       name: conversation.name,
       kind: conversation.kind,
       lastMessageAt: conversation.lastMessageAt,
+      syncError: conversation.syncError,
       openUrl: openUrlFor(conversation),
     },
     messages: messages.map((message) => ({
@@ -103,6 +104,9 @@ async function getChatReadConversation({
       permalink: message.permalink,
       threadId: message.threadId,
       isRead: message.isRead,
+      isOwn:
+        conversation.providerUserId !== null &&
+        message.senderId === conversation.providerUserId,
     })),
     hasMore,
     position: nextBefore,

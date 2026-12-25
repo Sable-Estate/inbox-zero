@@ -50,6 +50,15 @@ async function getChatReadConversations({
       lastMessageAt: conversation.lastMessageAt,
       unreadCount: conversation.unreadCount,
       syncError: conversation.syncError,
+      lastMessage: conversation.lastMessage && {
+        id: conversation.lastMessage.id,
+        senderName: conversation.lastMessage.senderName,
+        sentAt: conversation.lastMessage.sentAt,
+        text: conversation.lastMessage.text,
+        isOwn:
+          conversation.providerUserId !== null &&
+          conversation.lastMessage.senderId === conversation.providerUserId,
+      },
     })),
   };
 }

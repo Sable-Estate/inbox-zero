@@ -29,6 +29,8 @@ export type StoredConversation = {
   unreadCount: number;
   syncError: string | null;
   webUrl: string | null;
+  providerUserId: string | null;
+  lastMessage: StoredMessage | null;
 };
 
 /** A message's position, for paging to the page before it. Ties on `sentAt` are broken by `id`, so equal timestamps never lose a message. */
@@ -566,7 +568,16 @@ export async function listChatConversations(input: {
     orderBy: { lastMessageAt: { sort: "desc", nulls: "last" } },
     include: {
       connection: {
-        select: { provider: true, workspaceId: true, workspaceName: true },
+        select: {
+          provider: true,
+          workspaceId: true,
+          workspaceName: true,
+          providerUserId: true,
+        },
+      },
+      messages: {
+        orderBy: [{ sentAt: "desc" }, { id: "desc" }],
+        take: 1,
       },
     },
   });
@@ -603,7 +614,12 @@ export async function listChatMessages(input: {
     },
     include: {
       connection: {
-        select: { provider: true, workspaceId: true, workspaceName: true },
+        select: {
+          provider: true,
+          workspaceId: true,
+          workspaceName: true,
+          providerUserId: true,
+        },
       },
     },
   });
@@ -850,7 +866,9 @@ function toStoredConversation(row: {
     provider: ChatReadProvider;
     workspaceId: string;
     workspaceName: string | null;
+    providerUserId: string | null;
   };
+  messages?: Parameters<typeof toStoredMessage>[0][];
 }): StoredConversation {
   return {
     id: row.id,
@@ -864,6 +882,8 @@ function toStoredConversation(row: {
     unreadCount: row.unreadCount,
     syncError: row.syncError,
     webUrl: row.webUrl,
+    providerUserId: row.connection.providerUserId,
+    lastMessage: row.messages?.[0] ? toStoredMessage(row.messages[0]) : null,
   };
 }
 

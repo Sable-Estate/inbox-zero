@@ -54,10 +54,9 @@ export function useAppNavigation() {
     chatRead ? "/api/chat-read/conversations?source=ALL" : null,
   );
   const team = useTeamNav();
-  const messages = data?.conversations.reduce(
-    (sum, conversation) => sum + conversation.unreadCount,
-    0,
-  );
+  const messages = data?.conversations.filter(
+    (conversation) => conversation.unreadCount > 0,
+  ).length;
   return {
     accountId,
     flags,
