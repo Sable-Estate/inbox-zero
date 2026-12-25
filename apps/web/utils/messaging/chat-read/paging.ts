@@ -22,14 +22,23 @@ export class ChatReadRateLimited extends Error {
  * conversation and moves on, so one hot channel cannot stall the whole pass.
  */
 export class ChatReadPageFailed extends Error {
-  constructor(
-    readonly label: string,
-    readonly attempts: number,
-    cause?: unknown,
-  ) {
+  readonly label: string;
+  readonly attempts: number;
+
+  constructor(label: string, attempts: number, cause?: unknown) {
     super(`${label} failed after ${attempts} attempts`);
+    this.label = label;
+    this.attempts = attempts;
     this.name = "ChatReadPageFailed";
     this.cause = cause;
+  }
+}
+
+/** The run's time is up: this wait would end after its deadline, so the read stops here. */
+export class ChatReadDeadline extends Error {
+  constructor() {
+    super("chat_read_deadline");
+    this.name = "ChatReadDeadline";
   }
 }
 

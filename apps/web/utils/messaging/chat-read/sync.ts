@@ -1,9 +1,11 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { ChatReadConversationKind } from "@/generated/prisma/enums";
 import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import { CHAT_READ_HISTORY_DAYS, TEAMS_PAGE_SIZE } from "./constants";
 import {
   callWithBackoff,
+  ChatReadDeadline,
   ChatReadPageFailed,
   drainPages,
   type BackoffOptions,
@@ -34,12 +36,19 @@ export type ChatReadSyncResult = {
     providerConversationId: string;
     reason: string;
   }>;
+  /** Why the pass ended before the last conversation; `null` when it did not. */
+  stopped: "deadline" | "lease_lost" | null;
 };
 
 export type SyncDeps = {
   logger: Logger;
   /** Injectable so tests never wait on a real backoff. */
   sleep?: BackoffOptions["sleep"];
+  now?: () => number;
+  /** A scheduled run's end: no conversation starts after it, and a wait that would pass it stops the connection. */
+  deadlineAt?: number;
+  /** Renews the connection's lease; `false` means another run took it, so this one stops. */
+  keepLease?: () => Promise<boolean>;
 };
 
 const emptyResult = (): ChatReadSyncResult => ({
@@ -47,6 +56,7 @@ const emptyResult = (): ChatReadSyncResult => ({
   messages: 0,
   rateLimited: 0,
   failedConversations: [],
+  stopped: null,
 });
 
 function historyWindowStart(now = Date.now()): number {
@@ -111,105 +121,132 @@ export async function syncSlackChatRead(
     userToken: connection.accessToken,
     fetchImpl: deps.fetchImpl,
   });
+  const now = deps.now ?? Date.now;
+  const wait = deps.sleep ?? ((ms: number) => sleep(ms));
   const backoff: BackoffOptions = {
     label: "slack-chat-read",
     logger: deps.logger,
-    sleep: deps.sleep,
+    sleep: async (ms) => {
+      if (deps.deadlineAt !== undefined && now() + ms > deps.deadlineAt) {
+        throw new ChatReadDeadline();
+      }
+      await wait(ms);
+    },
+    now,
   };
 
-  const userNames = await drainPages((cursor) => client.listUsers(cursor), {
-    ...backoff,
-    label: "slack-users.list",
-  }).catch((error) => {
-    deps.logger.warn("Slack chat read user list failed", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return [];
-  });
-  const nameById = new Map(
-    userNames.map((user) => [
-      user.id,
-      user.profile?.display_name || user.real_name || user.name || user.id,
-    ]),
-  );
-
-  // conversations.list also returns public channels the person has not joined.
-  const conversations = (
-    await drainPages((cursor) => client.listConversations(cursor), {
-      ...backoff,
-      label: "slack-conversations.list",
-    })
-  ).filter((conversation) => conversation.is_member !== false);
-
-  const ids = await upsertChatConversations(
-    connection.id,
-    conversations.map((conversation) => ({
-      providerConversationId: conversation.id,
-      name: slackConversationName(conversation, nameById),
-      kind: slackConversationKind(conversation),
-      participantIds: slackParticipantIds(
-        conversation,
-        connection.providerUserId,
-      ),
-    })),
-  );
-  result.conversations = ids.length;
-
-  const oldest = historyWindowStart();
-  // Slack's `ts` is unique per channel, and a message is stored once per
-  // connection, so the same id seen in two conversations is one stored row.
-  const storedIds = new Set<string>();
-
-  for (const [index, conversation] of conversations.entries()) {
-    const conversationId = ids[index];
-    try {
-      const stored = await syncOneSlackConversation({
-        client,
-        connectionId: connection.id,
-        conversationId,
-        providerConversationId: conversation.id,
-        oldest,
-        nameById,
-        ownerId: connection.providerUserId,
-        linkedAt: connection.createdAt,
-        backoff,
-        result,
-      });
-      for (const providerMessageId of stored) storedIds.add(providerMessageId);
-    } catch (error) {
-      const reason =
-        error instanceof ChatReadPageFailed
-          ? error.cause instanceof Error
-            ? error.cause.message
-            : error.message
-          : error instanceof Error
-            ? error.message
-            : "unknown";
-      if (error instanceof ChatReadPageFailed) result.rateLimited += 1;
-      result.failedConversations.push({
-        providerConversationId: conversation.id,
-        reason,
-      });
-      await recordConversationSync({
-        conversationId,
-        syncCursor: null,
-        lastMessageAt: null,
-        syncError: reason.slice(0, 200),
-      });
-      deps.logger.warn("Slack chat read conversation sync skipped", {
-        providerConversationId: conversation.id,
-      });
-    }
+  try {
+    await readSlackConversations();
+  } catch (error) {
+    if (!(error instanceof ChatReadDeadline)) throw error;
+    result.stopped = "deadline";
   }
-
-  result.messages = storedIds.size;
-
-  await prisma.chatReadConnection.update({
-    where: { id: connection.id },
-    data: { lastSyncedAt: new Date() },
-  });
-
+  if (result.stopped === null) {
+    await prisma.chatReadConnection.update({
+      where: { id: connection.id },
+      data: { lastSyncedAt: new Date(now()) },
+    });
+  }
   return result;
+
+  async function readSlackConversations() {
+    const userNames = await drainPages((cursor) => client.listUsers(cursor), {
+      ...backoff,
+      label: "slack-users.list",
+    }).catch((error) => {
+      deps.logger.warn("Slack chat read user list failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return [];
+    });
+    const nameById = new Map(
+      userNames.map((user) => [
+        user.id,
+        user.profile?.display_name || user.real_name || user.name || user.id,
+      ]),
+    );
+
+    // conversations.list also returns public channels the person has not joined.
+    const conversations = (
+      await drainPages((cursor) => client.listConversations(cursor), {
+        ...backoff,
+        label: "slack-conversations.list",
+      })
+    ).filter((conversation) => conversation.is_member !== false);
+
+    const ids = await upsertChatConversations(
+      connection.id,
+      conversations.map((conversation) => ({
+        providerConversationId: conversation.id,
+        name: slackConversationName(conversation, nameById),
+        kind: slackConversationKind(conversation),
+        participantIds: slackParticipantIds(
+          conversation,
+          connection.providerUserId,
+        ),
+      })),
+    );
+    result.conversations = ids.length;
+
+    const oldest = historyWindowStart(now());
+    // Slack's `ts` is unique per channel, and a message is stored once per
+    // connection, so the same id seen in two conversations is one stored row.
+    const storedIds = new Set<string>();
+
+    for (const [index, conversation] of conversations.entries()) {
+      const conversationId = ids[index];
+      if (deps.deadlineAt !== undefined && now() >= deps.deadlineAt) {
+        result.stopped = "deadline";
+        break;
+      }
+      if (deps.keepLease && !(await deps.keepLease())) {
+        result.stopped = "lease_lost";
+        break;
+      }
+      try {
+        const stored = await syncOneSlackConversation({
+          client,
+          connectionId: connection.id,
+          conversationId,
+          providerConversationId: conversation.id,
+          oldest,
+          nameById,
+          ownerId: connection.providerUserId,
+          linkedAt: connection.createdAt,
+          backoff,
+          result,
+        });
+        for (const providerMessageId of stored)
+          storedIds.add(providerMessageId);
+      } catch (error) {
+        if (error instanceof ChatReadDeadline) throw error;
+        const reason =
+          error instanceof ChatReadPageFailed
+            ? error.cause instanceof Error
+              ? error.cause.message
+              : error.message
+            : error instanceof Error
+              ? error.message
+              : "unknown";
+        if (error instanceof ChatReadPageFailed) result.rateLimited += 1;
+        result.failedConversations.push({
+          providerConversationId: conversation.id,
+          reason,
+        });
+        await recordConversationSync({
+          conversationId,
+          syncCursor: null,
+          lastMessageAt: null,
+          syncError: reason.slice(0, 200),
+        });
+        deps.logger.warn("Slack chat read conversation sync skipped", {
+          providerConversationId: conversation.id,
+        });
+      }
+    }
+
+    result.messages = storedIds.size;
+  }
 }
 
 async function syncOneSlackConversation(input: {
