@@ -914,10 +914,6 @@ msgstr "<0>createdAt</0> - ルールが実行された日時（ISO 8601）"
 msgid "<0>Email</0><1> — Draft appears in your inbox</1>"
 msgstr "<0>メール</0><1> — 下書きが受信トレイに表示されます</1>"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "<0>Esc</0> to close"
-msgstr "<0>Esc</0> で閉じる"
-
 #: components/WebhookDocumentation.tsx
 msgid "<0>from</0> - Sender's email address"
 msgstr "<0>from</0> - 送信者のメールアドレス"
@@ -11876,10 +11872,6 @@ msgstr "アカウントを検索..."
 msgid "Search again"
 msgstr "再検索"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "Search by sender, subject, or any words in the email"
-msgstr "送信者、件名、メール内の任意の語句で検索"
-
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/SearchEverythingBox.tsx
 msgid "Search everything"
@@ -11930,7 +11922,6 @@ msgstr "スニペットを検索"
 msgid "Search splits"
 msgstr "分割を検索"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
 #: components/SearchEverythingBox.tsx
 msgid "Search suggestions"
 msgstr "検索候補"

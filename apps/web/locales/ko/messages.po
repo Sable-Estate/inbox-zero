@@ -914,10 +914,6 @@ msgstr "<0>createdAt</0> - 규칙이 실행된 시간 (ISO 8601)"
 msgid "<0>Email</0><1> — Draft appears in your inbox</1>"
 msgstr "<0>이메일</0><1> — 초안이 받은편지함에 표시돼요</1>"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "<0>Esc</0> to close"
-msgstr "닫으려면 <0>Esc</0>"
-
 #: components/WebhookDocumentation.tsx
 msgid "<0>from</0> - Sender's email address"
 msgstr "<0>from</0> - 보낸 사람의 이메일 주소"
@@ -11876,10 +11872,6 @@ msgstr "계정 검색..."
 msgid "Search again"
 msgstr "다시 검색"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "Search by sender, subject, or any words in the email"
-msgstr "발신자, 제목 또는 이메일 속 단어로 검색"
-
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/SearchEverythingBox.tsx
 msgid "Search everything"
@@ -11930,7 +11922,6 @@ msgstr "스니펫 검색"
 msgid "Search splits"
 msgstr "분할 검색"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
 #: components/SearchEverythingBox.tsx
 msgid "Search suggestions"
 msgstr "검색 추천"

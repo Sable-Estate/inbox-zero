@@ -914,10 +914,6 @@ msgstr "<0>createdAt</0> - Kuralın çalıştırıldığı zaman (ISO 8601)"
 msgid "<0>Email</0><1> — Draft appears in your inbox</1>"
 msgstr "<0>E-posta</0><1> — Taslak gelen kutunuzda görünür</1>"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "<0>Esc</0> to close"
-msgstr "Kapatmak için <0>Esc</0>"
-
 #: components/WebhookDocumentation.tsx
 msgid "<0>from</0> - Sender's email address"
 msgstr "<0>from</0> - Göndericinin e-posta adresi"
@@ -11876,10 +11872,6 @@ msgstr "Hesap ara..."
 msgid "Search again"
 msgstr "Tekrar ara"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "Search by sender, subject, or any words in the email"
-msgstr "Gönderene, konuya veya e-postadaki herhangi bir kelimeye göre arayın"
-
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/SearchEverythingBox.tsx
 msgid "Search everything"
@@ -11930,7 +11922,6 @@ msgstr "Parça ara"
 msgid "Search splits"
 msgstr "Sekme ara"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
 #: components/SearchEverythingBox.tsx
 msgid "Search suggestions"
 msgstr "Arama önerileri"

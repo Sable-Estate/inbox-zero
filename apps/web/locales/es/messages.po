@@ -914,10 +914,6 @@ msgstr "<0>createdAt</0> - Cuándo se ejecutó la regla (ISO 8601)"
 msgid "<0>Email</0><1> — Draft appears in your inbox</1>"
 msgstr "<0>Correo</0><1> — El borrador aparece en tu bandeja de entrada</1>"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "<0>Esc</0> to close"
-msgstr "<0>Esc</0> para cerrar"
-
 #: components/WebhookDocumentation.tsx
 msgid "<0>from</0> - Sender's email address"
 msgstr "<0>from</0> - Dirección de correo del remitente"
@@ -11876,10 +11872,6 @@ msgstr "Buscar cuentas..."
 msgid "Search again"
 msgstr "Buscar de nuevo"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "Search by sender, subject, or any words in the email"
-msgstr "Busca por remitente, asunto o cualquier palabra del correo"
-
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/SearchEverythingBox.tsx
 msgid "Search everything"
@@ -11930,7 +11922,6 @@ msgstr "Buscar fragmentos"
 msgid "Search splits"
 msgstr "Buscar pestañas"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
 #: components/SearchEverythingBox.tsx
 msgid "Search suggestions"
 msgstr "Sugerencias de búsqueda"

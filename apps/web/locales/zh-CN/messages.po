@@ -914,10 +914,6 @@ msgstr "<0>createdAt</0> - 规则的执行时间（ISO 8601）"
 msgid "<0>Email</0><1> — Draft appears in your inbox</1>"
 msgstr "<0>邮件</0><1> — 草稿会出现在你的收件箱中</1>"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "<0>Esc</0> to close"
-msgstr "按 <0>Esc</0> 关闭"
-
 #: components/WebhookDocumentation.tsx
 msgid "<0>from</0> - Sender's email address"
 msgstr "<0>from</0> - 发件人的邮箱地址"
@@ -11876,10 +11872,6 @@ msgstr "搜索账号..."
 msgid "Search again"
 msgstr "重新搜索"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "Search by sender, subject, or any words in the email"
-msgstr "按发件人、主题或邮件中的任意字词搜索"
-
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/SearchEverythingBox.tsx
 msgid "Search everything"
@@ -11930,7 +11922,6 @@ msgstr "搜索片段"
 msgid "Search splits"
 msgstr "搜索分栏"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
 #: components/SearchEverythingBox.tsx
 msgid "Search suggestions"
 msgstr "搜索建议"
