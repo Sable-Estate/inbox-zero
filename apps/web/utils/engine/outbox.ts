@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import pick from "lodash/pick";
-import { Prisma, type EngineOutbox } from "@/generated/prisma/client";
+import type { Prisma, EngineOutbox } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
 import { getEngineConfig } from "@/utils/engine/config";
@@ -197,30 +197,7 @@ async function sendRow(row: EngineOutbox, now: Date) {
       });
       // Titles and addresses go at once; ids and versions stay so a later
       // list does not queue the same version again.
-      const parkedItems = part.map((i) => [i.item_id, i.version]);
-      if (rest.length === 0) {
-        await prisma.engineOutbox.updateMany({
-          where: sentRow,
-          data: {
-            parkedCode: answer.code,
-            body: Prisma.DbNull,
-            parkedItems,
-          },
-        });
-        return true;
-      }
-      await prisma.$executeRaw`
-        WITH others AS (
-          UPDATE "EngineOutbox"
-          SET body = ${JSON.stringify({ items: rest })}::jsonb,
-            "batchId" = ${randomUUID()}, tries = 0
-          WHERE seq = ${row.seq} AND "batchId" = ${row.batchId}
-          RETURNING "personId", "connectionId", kind)
-        INSERT INTO "EngineOutbox"
-          ("personId", "connectionId", kind, "batchId", "parkedCode", "parkedItems", "createdAt")
-        SELECT "personId", "connectionId", kind, ${row.batchId}, ${answer.code},
-          ${JSON.stringify(parkedItems)}::jsonb, ${now.toISOString()}::timestamp
-        FROM others`;
+      await parkItems({ row, sentRow, part, rest, code: answer.code, now });
       return true;
     }
     case "pause":
@@ -414,4 +391,76 @@ function chunk<T>(list: T[], size: number) {
   const out: T[][] = [];
   for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
   return out;
+}
+
+// One parked row per connection and item: a new refusal replaces the old row
+// and adds to its tries, which the daily list reads to wait longer each time.
+async function parkItems({
+  row,
+  sentRow,
+  part,
+  rest,
+  code,
+  now,
+}: {
+  row: EngineOutbox;
+  sentRow: { seq: number; batchId: string | null };
+  part: EngineItem[];
+  rest: EngineItem[];
+  code: string;
+  now: Date;
+}) {
+  const ids = new Set(part.map((i) => i.item_id));
+  const earlier = await prisma.engineOutbox.findMany({
+    where: { connectionId: row.connectionId, parkedCode: { not: null } },
+    select: { seq: true, parkedItems: true, tries: true, parkedCode: true },
+  });
+  const replaced: number[] = [];
+  const tries = new Map<string, number>();
+  const kept: Prisma.EngineOutboxCreateManyInput[] = [];
+  for (const old of earlier) {
+    const items = (old.parkedItems ?? []) as [string, number][];
+    if (!items.some(([id]) => ids.has(id))) continue;
+    replaced.push(old.seq);
+    for (const [id, version] of items) {
+      if (ids.has(id)) tries.set(id, Math.max(old.tries, tries.get(id) ?? 0));
+      else
+        kept.push({
+          personId: row.personId,
+          connectionId: row.connectionId,
+          kind: row.kind,
+          batchId: randomUUID(),
+          parkedCode: old.parkedCode,
+          parkedItems: [[id, version]],
+          tries: old.tries,
+          createdAt: now,
+        });
+    }
+  }
+  const parked = part.map(
+    (item): Prisma.EngineOutboxCreateManyInput => ({
+      personId: row.personId,
+      connectionId: row.connectionId,
+      kind: row.kind,
+      batchId: randomUUID(),
+      parkedCode: code,
+      parkedItems: [[item.item_id, item.version]],
+      tries: (tries.get(item.item_id) ?? 0) + 1,
+      createdAt: now,
+    }),
+  );
+  await prisma.$transaction([
+    prisma.engineOutbox.deleteMany({ where: { seq: { in: replaced } } }),
+    prisma.engineOutbox.createMany({ data: [...kept, ...parked] }),
+    rest.length === 0
+      ? prisma.engineOutbox.deleteMany({ where: sentRow })
+      : prisma.engineOutbox.updateMany({
+          where: sentRow,
+          data: {
+            body: { items: rest },
+            batchId: randomUUID(),
+            tries: 0,
+          },
+        }),
+  ]);
 }
