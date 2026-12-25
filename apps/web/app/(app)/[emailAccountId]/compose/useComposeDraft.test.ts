@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from "@testing-library/react";
+import type { EmailEditorHandle } from "@inboxzero/email-editor/web";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { useForm } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RavenDriveFileItem } from "@/app/api/user/raven-drive/files/route";
-import { clearLocalReplyDrafts } from "@/utils/mail-engine/reply-drafts";
+import {
+  clearLocalReplyDrafts,
+  getReplyDraft,
+  type ReplyDraftIdentity,
+  type StoredReplyDraft,
+} from "@/utils/mail-engine/reply-drafts";
 import type { ComposeFormValues } from "./ComposeEmailForm";
 import type { createInitialComposeContent } from "./initial-compose-content";
 import { useComposeAttachments } from "./useComposeAttachments";
@@ -101,9 +107,17 @@ function driveItem(id: string, name: string, size = 1024): RavenDriveFileItem {
 function renderComposeDraftAndAttachments({
   providerDraftId = "draft-1",
   providerDraftMessageId,
+  localDraftIdentity = {
+    emailAccountId: "account-1",
+    threadId: `thread-${Math.random()}`,
+    messageId: `msg-${Math.random()}:reply`,
+  },
+  storedDraft,
 }: {
   providerDraftId?: string;
   providerDraftMessageId?: string;
+  localDraftIdentity?: ReplyDraftIdentity;
+  storedDraft?: StoredReplyDraft;
 } = {}) {
   const initialComposer = {
     draft: {
@@ -116,13 +130,18 @@ function renderComposeDraftAndAttachments({
     attachments: [],
   } as unknown as ReturnType<typeof createInitialComposeContent>;
 
-  const localDraftIdentity = {
-    emailAccountId: "account-1",
-    threadId: `thread-${Math.random()}`,
-    messageId: `msg-${Math.random()}:reply`,
+  const editorRef: { current: EmailEditorHandle | null } = {
+    current: {
+      getValue: () => ({
+        editableHtml: "<p>Hello</p>",
+        mode: "edited",
+        inlineContentIds: [],
+        preservedBlockIds: [],
+      }),
+    } as unknown as EmailEditorHandle,
   };
 
-  return renderHook(() => {
+  const rendered = renderHook(() => {
     const { getValues, watch } = useForm<ComposeFormValues>({
       defaultValues: { to: "ada@example.com", subject: "Hello" },
     });
@@ -130,13 +149,14 @@ function renderComposeDraftAndAttachments({
       emailAccountId: "account-1",
       accountProvider: "google",
       client: null,
+      storedDraft,
       localDraftIdentity,
       providerDraftMessageId,
       initialProviderDraftId: providerDraftId,
       initialDraftMissing: false,
       draftMode: "reply",
       initialComposer,
-      editorRef: { current: null },
+      editorRef,
       getValues,
       watch,
       pendingRecipientsRef: { current: { to: "", cc: "", bcc: "" } },
@@ -146,11 +166,20 @@ function renderComposeDraftAndAttachments({
     const attachments = useComposeAttachments({
       draft,
       emailAccountId: "account-1",
-      editorRef: { current: null },
+      editorRef,
       isSubmitting: false,
     });
     return { draft, attachments };
   });
+
+  return {
+    ...rendered,
+    localDraftIdentity,
+    unmountComposer: () => {
+      rendered.unmount();
+      editorRef.current = null;
+    },
+  };
 }
 
 describe("useComposeDraft discard with Raven Drive downloads", () => {
@@ -371,6 +400,268 @@ describe("useComposeDraft discard with Raven Drive downloads", () => {
     await act(async () => {
       resolveDiscardMailbox();
       await Promise.all([discardPromise, attachPromise]);
+    });
+
+    expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();
+    expect(toastErrorMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("useComposeDraft pop out and closing window during Raven Drive downloads", () => {
+  it("keeps downloading across pop out, shows live files in the popped-out window, and lets the user cancel or finish them there", async () => {
+    const pending = new Map<
+      string,
+      { signal?: AbortSignal; resolve: (response: Response) => void }
+    >();
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      const id = url.split("/").pop()!;
+      return new Promise<Response>((resolve, reject) => {
+        pending.set(id, { signal: init?.signal ?? undefined, resolve });
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      });
+    });
+
+    const uploadedById = new Map<
+      string,
+      {
+        id: string;
+        filename: string;
+        mimeType: string;
+        size: number;
+        disposition: "attachment" | "inline";
+        messageId: string;
+        providerAttachmentId: string;
+      }
+    >();
+    let seq = 1;
+    uploadDraftAttachmentMock.mockImplementation(async ({ attachment }) => {
+      const id = `att-${seq++}`;
+      uploadedById.set(id, {
+        id,
+        filename: attachment.filename,
+        mimeType: attachment.mimeType,
+        size: attachment.size,
+        disposition: attachment.disposition,
+        messageId: "msg-1",
+        providerAttachmentId: id,
+      });
+      return {
+        attachmentId: id,
+        messageId: "msg-1",
+        attachments: Array.from(uploadedById.values()),
+      };
+    });
+
+    const inlineComposer = renderComposeDraftAndAttachments();
+    let attachPromise!: Promise<void>;
+    act(() => {
+      attachPromise =
+        inlineComposer.result.current.attachments.attachRavenDriveFiles([
+          driveItem("f-a", "Alpha.pdf", 1024),
+          driveItem("f-b", "Beta.pdf", 2048),
+        ]);
+    });
+
+    // Pop out: flush draft and unmount inline composer while both files download.
+    await act(async () => {
+      expect(await inlineComposer.result.current.draft.flushDraft()).toBe(true);
+    });
+    inlineComposer.unmountComposer();
+
+    // Neither download was aborted when popping out.
+    expect(pending.get("f-a")?.signal?.aborted).toBe(false);
+    expect(pending.get("f-b")?.signal?.aborted).toBe(false);
+
+    // Popped-out window mounts from the stored local draft with the same session.
+    const storedDraft = await getReplyDraft(inlineComposer.localDraftIdentity);
+    expect(storedDraft?.content?.requestId).toBeTruthy();
+
+    const poppedOut = renderComposeDraftAndAttachments({
+      localDraftIdentity: inlineComposer.localDraftIdentity,
+      storedDraft,
+    });
+
+    // Popped-out window immediately lists both downloading files.
+    expect(
+      poppedOut.result.current.draft.attachments.map((a) => ({
+        filename: a.filename,
+        status: a.status,
+        ravenDriveFileId: a.ravenDriveFileId,
+      })),
+    ).toEqual([
+      { filename: "Alpha.pdf", status: "uploading", ravenDriveFileId: "f-a" },
+      { filename: "Beta.pdf", status: "uploading", ravenDriveFileId: "f-b" },
+    ]);
+
+    // Cancelling Beta from the popped-out window aborts its download, while Alpha finishes.
+    const beta = poppedOut.result.current.draft.attachments.find(
+      (a) => a.filename === "Beta.pdf",
+    )!;
+    act(() => {
+      poppedOut.result.current.attachments.removeAttachment(beta);
+    });
+    expect(pending.get("f-b")?.signal?.aborted).toBe(true);
+    expect(pending.get("f-a")?.signal?.aborted).toBe(false);
+
+    await act(async () => {
+      pending.get("f-a")?.resolve(
+        new Response("alpha bytes", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+      await attachPromise;
+    });
+
+    expect(poppedOut.result.current.draft.attachments).toEqual([
+      expect.objectContaining({
+        filename: "Alpha.pdf",
+        status: "uploaded",
+        ravenDriveFileId: "f-a",
+      }),
+    ]);
+    expect(toastErrorMock).not.toHaveBeenCalled();
+  });
+
+  it("lists a file that failed during pop-out handoff as not attached in the popped-out window while keeping uploaded ones", async () => {
+    const pending = new Map<
+      string,
+      { resolve: (response: Response) => void }
+    >();
+    fetchMock.mockImplementation((url: string) => {
+      const id = url.split("/").pop()!;
+      return new Promise<Response>((resolve) => {
+        pending.set(id, { resolve });
+      });
+    });
+
+    const inlineComposer = renderComposeDraftAndAttachments();
+    let attachPromise!: Promise<void>;
+    act(() => {
+      attachPromise =
+        inlineComposer.result.current.attachments.attachRavenDriveFiles([
+          driveItem("f-good", "Good.pdf", 1024),
+          driveItem("f-bad", "Broken.pdf", 2048),
+        ]);
+    });
+
+    await act(async () => {
+      await inlineComposer.result.current.draft.flushDraft();
+    });
+    inlineComposer.unmountComposer();
+
+    // Both settle in the gap before the popped-out window finishes mounting.
+    await act(async () => {
+      pending.get("f-good")?.resolve(
+        new Response("good bytes", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+      pending
+        .get("f-bad")
+        ?.resolve(Response.json({ error: "Not found." }, { status: 404 }));
+      await attachPromise;
+    });
+
+    const storedDraft = await getReplyDraft(inlineComposer.localDraftIdentity);
+    const poppedOut = renderComposeDraftAndAttachments({
+      localDraftIdentity: inlineComposer.localDraftIdentity,
+      storedDraft,
+    });
+
+    expect(
+      poppedOut.result.current.draft.attachments.map((a) => ({
+        filename: a.filename,
+        status: a.status,
+        error: a.error,
+      })),
+    ).toEqual([
+      { filename: "Good.pdf", status: "uploaded", error: undefined },
+      {
+        filename: "Broken.pdf",
+        status: "failed",
+        error:
+          "Broken.pdf wasn't attached because the file is no longer in Raven Drive.",
+      },
+    ]);
+    expect(toastErrorMock).toHaveBeenCalledWith({
+      description:
+        "Broken.pdf wasn't attached because the file is no longer in Raven Drive.",
+    });
+  });
+
+  it("keeps uploading to the mailbox draft and local draft when the compose window closes without discarding", async () => {
+    let resolveFetch!: (response: Response) => void;
+    let capturedSignal: AbortSignal | undefined;
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      capturedSignal = init?.signal ?? undefined;
+      return new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      });
+    });
+
+    const composer = renderComposeDraftAndAttachments();
+    let attachPromise!: Promise<void>;
+    act(() => {
+      attachPromise = composer.result.current.attachments.attachRavenDriveFiles(
+        [driveItem("f-closed", "ClosedWindow.pdf", 512)],
+      );
+    });
+
+    composer.unmountComposer();
+    expect(capturedSignal?.aborted).toBe(false);
+
+    await act(async () => {
+      resolveFetch(
+        new Response("closed window bytes", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+      await attachPromise;
+    });
+
+    expect(uploadDraftAttachmentMock).toHaveBeenCalledTimes(1);
+    await waitFor(async () => {
+      const saved = await getReplyDraft(composer.localDraftIdentity);
+      expect(saved?.content?.attachments).toEqual([
+        expect.objectContaining({ filename: "ClosedWindow.pdf" }),
+      ]);
+    });
+  });
+
+  it("aborts open Raven Drive downloads when the browser window closes for good (pagehide)", async () => {
+    let capturedSignal: AbortSignal | undefined;
+    let resolveFetch!: (response: Response) => void;
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      capturedSignal = init?.signal ?? undefined;
+      return new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      });
+    });
+
+    const composer = renderComposeDraftAndAttachments();
+    let attachPromise!: Promise<void>;
+    act(() => {
+      attachPromise = composer.result.current.attachments.attachRavenDriveFiles(
+        [driveItem("f-pagehide", "TabClosed.pdf", 512)],
+      );
+    });
+
+    window.dispatchEvent(new Event("pagehide"));
+    expect(capturedSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      resolveFetch(
+        new Response("late bytes", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+      await attachPromise;
     });
 
     expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();

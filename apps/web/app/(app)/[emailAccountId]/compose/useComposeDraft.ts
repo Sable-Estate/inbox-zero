@@ -39,7 +39,11 @@ import {
 import { randomUuid } from "@/utils/uuid";
 import { discardMailboxDraft } from "@/utils/mail-engine/discard-mailbox-draft";
 import type { ComposeFormValues } from "./ComposeEmailForm";
-import { disposeComposeAttachmentSession } from "./compose-attachment-session";
+import {
+  disposeComposeAttachmentSession,
+  getSessionProviderDraftId,
+  mergeSessionAttachments,
+} from "./compose-attachment-session";
 import {
   type ComposeAttachment,
   toAttachmentReference,
@@ -94,19 +98,21 @@ export function useComposeDraft({
     () => storedDraft?.content?.requestId ?? randomUuid(),
   );
   const deliveryPath = useRef(storedDraft?.content?.deliveryPath);
+  const draftQueueKey = `${emailAccountId}:${requestId}`;
   const providerDraftId = useRef(
     initialDraftMissing
       ? undefined
-      : (storedDraft?.content?.providerDraftId ?? initialProviderDraftId),
+      : (storedDraft?.content?.providerDraftId ??
+          initialProviderDraftId ??
+          getSessionProviderDraftId(draftQueueKey)),
   );
-  const draftQueueKey = `${emailAccountId}:${requestId}`;
   const { draft: initialDraft, preservedBlocks } = initialComposer;
-  const [attachments, setAttachments] = useState<ComposeAttachment[]>(
-    initialComposer.attachments,
+  const [attachments, setAttachments] = useState<ComposeAttachment[]>(() =>
+    initialDraftMissing
+      ? initialComposer.attachments
+      : mergeSessionAttachments(initialComposer.attachments, draftQueueKey),
   );
-  const attachmentsRef = useRef<ComposeAttachment[]>(
-    initialComposer.attachments,
-  );
+  const attachmentsRef = useRef<ComposeAttachment[]>(attachments);
 
   const lastDraftContent = useRef<ReplyDraftContent | undefined>(undefined);
   const getDraftContent = (options?: {

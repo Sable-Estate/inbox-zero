@@ -11,6 +11,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -21,10 +22,19 @@ import { randomUuid } from "@/utils/uuid";
 import type { ReplyingToEmail } from "./ComposeEmailForm";
 import { getComposeErrorMessage } from "./compose-error-messages";
 import {
+  attachComposeAttachmentSessionBridge,
   type ComposeAttachmentSession,
+  type ComposeAttachmentSessionBridge,
   disposeComposeAttachmentSession,
-  getComposeAttachmentSession,
   getOrCreateComposeAttachmentSession,
+  getSessionProviderDraftId,
+  isSessionAttachmentPresent,
+  mergeSessionAttachments,
+  reconcileSessionAttachments,
+  registerSessionAttachments,
+  removeSessionAttachment,
+  restoreSessionAttachment,
+  updateSessionAttachment,
 } from "./compose-attachment-session";
 import {
   type AttachmentLimitIssue,
@@ -38,12 +48,7 @@ import {
   enqueueDraftOperation,
   trackDraftOperation,
 } from "./draft-operation-queue";
-import {
-  createConcurrencyLimiter,
-  downloadRavenDriveFile,
-  MAX_CONCURRENT_DRIVE_DOWNLOADS,
-  RavenDriveError,
-} from "./raven-drive-picker";
+import { downloadRavenDriveFile, RavenDriveError } from "./raven-drive-picker";
 import {
   forgetAttachedFiles,
   removeDraftAttachment,
@@ -71,6 +76,7 @@ export function useComposeAttachments({
     attachmentsRef,
     draftQueueKey,
     ensureProviderDraft,
+    flushDraft,
     followDraftMessage,
     providerDraftId,
     updateAttachments,
@@ -90,9 +96,64 @@ export function useComposeAttachments({
   isDiscardingRef.current = Boolean(draft.isDiscarding);
   const onDriveUnavailableRef = useRef(onDriveUnavailable);
   onDriveUnavailableRef.current = onDriveUnavailable;
-  const [scheduleDriveDownload] = useState(() =>
-    createConcurrencyLimiter(MAX_CONCURRENT_DRIVE_DOWNLOADS),
-  );
+
+  const latestRef = useRef({
+    attachmentsRef,
+    updateAttachments,
+    ensureProviderDraft,
+    followDraftMessage,
+    providerDraftId,
+    flushDraft,
+    onDriveUnavailable,
+  });
+  latestRef.current = {
+    attachmentsRef,
+    updateAttachments,
+    ensureProviderDraft,
+    followDraftMessage,
+    providerDraftId,
+    flushDraft,
+    onDriveUnavailable,
+  };
+
+  const [bridge] = useState<ComposeAttachmentSessionBridge>(() => ({
+    getAttachments: () => latestRef.current.attachmentsRef.current,
+    updateAttachments: (next) => latestRef.current.updateAttachments(next),
+    ensureProviderDraft: () => latestRef.current.ensureProviderDraft(),
+    followDraftMessage: (messageId) =>
+      latestRef.current.followDraftMessage(messageId),
+    setProviderDraftId: (draftId) => {
+      if (!latestRef.current.providerDraftId.current) {
+        latestRef.current.providerDraftId.current = draftId;
+      }
+    },
+    flushDraft: () => latestRef.current.flushDraft?.() ?? Promise.resolve(true),
+    setSavedToMailbox: () => setSavedToMailbox(true),
+    onDriveUnavailable: () => latestRef.current.onDriveUnavailable?.(),
+  }));
+
+  useLayoutEffect(() => {
+    const detach = attachComposeAttachmentSessionBridge(draftQueueKey, bridge);
+    const merged = mergeSessionAttachments(
+      attachmentsRef.current,
+      draftQueueKey,
+    );
+    if (merged !== attachmentsRef.current) {
+      updateAttachments(merged);
+    }
+    const sessionDraftId = getSessionProviderDraftId(draftQueueKey);
+    if (sessionDraftId && !providerDraftId.current) {
+      providerDraftId.current = sessionDraftId;
+      setSavedToMailbox(true);
+    }
+    return detach;
+  }, [
+    attachmentsRef,
+    bridge,
+    draftQueueKey,
+    providerDraftId,
+    updateAttachments,
+  ]);
 
   const cancelDriveDownloads = useCallback(() => {
     disposeComposeAttachmentSession(draftQueueKey);
@@ -109,22 +170,24 @@ export function useComposeAttachments({
   const uploadComposeAttachment = (
     file: File,
     attachment: ComposeAttachment,
-    session = getOrCreateComposeAttachmentSession(draftQueueKey),
+    session = getOrCreateComposeAttachmentSession(draftQueueKey, bridge),
   ) =>
     enqueueDraftOperation(draftQueueKey, async () => {
       const isAttached = () =>
-        !session.disposed &&
-        attachmentsRef.current.some((item) => item.id === attachment.id);
+        isSessionAttachmentPresent(session, attachment.id);
       if (!isAttached()) return;
+      const activeBridge = () => session.bridge ?? bridge;
       try {
-        const draftId = await ensureProviderDraft();
+        const draftId = await activeBridge().ensureProviderDraft();
+        session.providerDraftId = draftId;
+        activeBridge().setProviderDraftId(draftId);
         const result = await uploadDraftAttachment({
           emailAccountId,
           draftId,
           file,
           attachment: toAttachmentMetadata(attachment),
         });
-        await followDraftMessage(result.messageId);
+        await activeBridge().followDraftMessage(result.messageId);
         if (!isAttached()) {
           // Removed while uploading: take it back off the draft.
           const removed = await removeDraftAttachment({
@@ -132,22 +195,15 @@ export function useComposeAttachments({
             draftId,
             attachmentId: result.attachmentId,
           });
-          await followDraftMessage(removed.messageId);
+          await activeBridge().followDraftMessage(removed.messageId);
           return;
         }
-        setSavedToMailbox(true);
-        reconcileDraftAttachments(
-          result.attachments,
-          attachmentsRef.current.map((item) =>
-            item.id === attachment.id
-              ? {
-                  ...item,
-                  status: "uploaded",
-                  draftAttachmentId: result.attachmentId,
-                }
-              : item,
-          ),
-        );
+        reconcileSessionAttachments(session, result.attachments, {
+          ...attachment,
+          status: "uploaded",
+          draftAttachmentId: result.attachmentId,
+          progress: undefined,
+        });
       } catch (error: unknown) {
         if (!isAttached()) return;
         const description = getComposeErrorMessage(
@@ -156,28 +212,17 @@ export function useComposeAttachments({
           t`Could not attach ${attachment.filename}.`,
         );
         toastError({ description });
-        updateAttachments(
-          attachmentsRef.current.map((item) =>
-            item.id === attachment.id
-              ? {
-                  ...item,
-                  status: "failed",
-                  error: description,
-                  progress: undefined,
-                }
-              : item,
-          ),
-        );
+        updateSessionAttachment(session, attachment.id, (item) => ({
+          ...item,
+          status: "failed",
+          error: description,
+          progress: undefined,
+        }));
       }
     });
 
   const detachAttachment = (attachment: ComposeAttachment) => {
-    const session = getComposeAttachmentSession(draftQueueKey);
-    const controller = session?.controllers.get(attachment.id);
-    if (controller) {
-      session?.controllers.delete(attachment.id);
-      controller.abort();
-    }
+    removeSessionAttachment(draftQueueKey, attachment);
     revokePreview(attachment);
     updateAttachments(
       attachmentsRef.current.filter(
@@ -209,10 +254,9 @@ export function useComposeAttachments({
             t`Could not remove ${attachment.filename}.`,
           ),
         });
-        updateAttachments([
-          ...attachmentsRef.current,
-          { ...attachment, preview: undefined, managed: false },
-        ]);
+        const restored = { ...attachment, preview: undefined, managed: false };
+        restoreSessionAttachment(draftQueueKey, restored);
+        updateAttachments([...attachmentsRef.current, restored]);
       },
     );
   };
@@ -291,13 +335,13 @@ export function useComposeAttachments({
       });
     }
     if (!accepted.length) return;
-    updateAttachments([
-      ...attachmentsRef.current,
-      ...accepted.map(({ attachment }) => attachment),
-    ]);
+    const session = getOrCreateComposeAttachmentSession(draftQueueKey, bridge);
+    const acceptedAttachments = accepted.map(({ attachment }) => attachment);
+    registerSessionAttachments(session, acceptedAttachments);
+    updateAttachments([...attachmentsRef.current, ...acceptedAttachments]);
     await Promise.all(
       accepted.map(({ file, attachment }) =>
-        uploadComposeAttachment(file, attachment),
+        uploadComposeAttachment(file, attachment, session),
       ),
     );
   };
@@ -380,7 +424,7 @@ export function useComposeAttachments({
     if (!uniqueItems.length) return;
 
     const session: ComposeAttachmentSession =
-      getOrCreateComposeAttachmentSession(draftQueueKey);
+      getOrCreateComposeAttachmentSession(draftQueueKey, bridge);
     const planned: Pick<EmailAttachmentMetadata, "size">[] =
       attachmentsRef.current.filter((item) => item.status !== "failed");
     const pending: {
@@ -417,7 +461,9 @@ export function useComposeAttachments({
 
     if (!pending.length) return;
 
+    const pendingAttachments = pending.map(({ attachment }) => attachment);
     const pendingDriveIds = new Set(pending.map(({ item }) => item.id));
+    registerSessionAttachments(session, pendingAttachments);
     updateAttachments([
       ...attachmentsRef.current.filter(
         (item) =>
@@ -427,36 +473,25 @@ export function useComposeAttachments({
             pendingDriveIds.has(item.ravenDriveFileId)
           ),
       ),
-      ...pending.map(({ attachment }) => attachment),
+      ...pendingAttachments,
     ]);
 
-    const isGone = (signal: AbortSignal) =>
-      !isMountedRef.current || signal.aborted || session.disposed;
+    const isGone = (signal: AbortSignal) => signal.aborted || session.disposed;
 
     const isStillPresent = (attachmentId: string) =>
-      attachmentsRef.current.some((item) => item.id === attachmentId);
+      isSessionAttachmentPresent(session, attachmentId);
 
     const dropPlaceholder = (attachmentId: string) => {
-      if (!isStillPresent(attachmentId)) return;
-      updateAttachments(
-        attachmentsRef.current.filter((item) => item.id !== attachmentId),
-      );
+      updateSessionAttachment(session, attachmentId, () => null);
     };
 
     const markFailed = (attachmentId: string, description: string) => {
-      if (!isStillPresent(attachmentId)) return;
-      updateAttachments(
-        attachmentsRef.current.map((candidate) =>
-          candidate.id === attachmentId
-            ? {
-                ...candidate,
-                status: "failed",
-                error: description,
-                progress: undefined,
-              }
-            : candidate,
-        ),
-      );
+      updateSessionAttachment(session, attachmentId, (candidate) => ({
+        ...candidate,
+        status: "failed",
+        error: description,
+        progress: undefined,
+      }));
     };
 
     await Promise.allSettled(
@@ -464,7 +499,7 @@ export function useComposeAttachments({
         trackDraftOperation(draftQueueKey, async () => {
           let file: File;
           try {
-            file = await scheduleDriveDownload(
+            file = await session.scheduleDriveDownload(
               () =>
                 downloadRavenDriveFile({
                   emailAccountId,
@@ -478,12 +513,13 @@ export function useComposeAttachments({
                     ) {
                       return;
                     }
-                    updateAttachments(
-                      attachmentsRef.current.map((candidate) =>
-                        candidate.id === attachment.id
-                          ? { ...candidate, progress: percent }
-                          : candidate,
-                      ),
+                    updateSessionAttachment(
+                      session,
+                      attachment.id,
+                      (candidate) => ({
+                        ...candidate,
+                        progress: percent,
+                      }),
                     );
                   },
                 }),
@@ -499,7 +535,7 @@ export function useComposeAttachments({
               error instanceof RavenDriveError &&
               error.code === "unavailable"
             ) {
-              onDriveUnavailableRef.current?.();
+              (session.bridge ?? bridge).onDriveUnavailable?.();
             }
             const description = formatDriveDownloadError(item.name, error);
             markFailed(attachment.id, description);
@@ -519,7 +555,10 @@ export function useComposeAttachments({
             size: file.size,
             progress: undefined,
           };
-          const otherActive = attachmentsRef.current.filter(
+          const currentAttachments = (
+            session.bridge ?? bridge
+          ).getAttachments();
+          const otherActive = currentAttachments.filter(
             (candidate) =>
               candidate.status !== "failed" && candidate.id !== attachment.id,
           );
@@ -540,10 +579,10 @@ export function useComposeAttachments({
             return;
           }
 
-          updateAttachments(
-            attachmentsRef.current.map((candidate) =>
-              candidate.id === attachment.id ? updatedAttachment : candidate,
-            ),
+          updateSessionAttachment(
+            session,
+            attachment.id,
+            () => updatedAttachment,
           );
           await uploadComposeAttachment(file, updatedAttachment, session);
         }),
@@ -556,14 +595,13 @@ export function useComposeAttachments({
 
     return () => {
       isMountedRef.current = false;
-      cancelDriveDownloads();
       const previews = [...attachmentsRef.current];
       setTimeout(() => {
         if (!isMountedRef.current)
           for (const attachment of previews) revokePreview(attachment);
       }, 0);
     };
-  }, [attachmentsRef, cancelDriveDownloads]);
+  }, [attachmentsRef]);
 
   return {
     forwardedAttachments,

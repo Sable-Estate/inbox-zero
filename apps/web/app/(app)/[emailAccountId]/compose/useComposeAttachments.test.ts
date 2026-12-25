@@ -749,9 +749,8 @@ describe("useComposeAttachments Raven Drive integration", () => {
     ]);
   });
 
-  it("cancels open downloads on unmount and never uploads or creates a draft afterwards", async () => {
-    const { draft } = createDraftHarness();
-    draft.providerDraftId.current = undefined;
+  it("keeps downloads running across unmount so closed or popped-out drafts still get their files, and cancels on pagehide", async () => {
+    const { draft, getAttachments } = createDraftHarness();
     let capturedSignal: AbortSignal | undefined;
     let resolveFetch!: (response: Response) => void;
     fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
@@ -773,17 +772,16 @@ describe("useComposeAttachments Raven Drive integration", () => {
     let attachPromise!: Promise<void>;
     act(() => {
       attachPromise = result.current.attachRavenDriveFiles([
-        driveItem("f-unmount", "Late.pdf", 1024),
+        driveItem("f-unmount", "KeepAfterClose.pdf", 1024),
       ]);
     });
 
     unmount();
-    expect(capturedSignal?.aborted).toBe(true);
+    expect(capturedSignal?.aborted).toBe(false);
 
-    // Even if the fetch settles after unmount instead of rejecting, nothing uploads.
     await act(async () => {
       resolveFetch(
-        new Response("late bytes", {
+        new Response("downloaded bytes", {
           status: 200,
           headers: { "Content-Type": "application/pdf" },
         }),
@@ -791,8 +789,58 @@ describe("useComposeAttachments Raven Drive integration", () => {
       await attachPromise;
     });
 
-    expect(draft.ensureProviderDraft).not.toHaveBeenCalled();
-    expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();
+    expect(draft.ensureProviderDraft).toHaveBeenCalledTimes(1);
+    expect(uploadDraftAttachmentMock).toHaveBeenCalledTimes(1);
+    expect(getAttachments()).toEqual([
+      expect.objectContaining({
+        filename: "KeepAfterClose.pdf",
+        status: "uploaded",
+      }),
+    ]);
+
+    // Closing the browser window for good (pagehide) cancels open downloads.
+    const nextHarness = createDraftHarness();
+    nextHarness.draft.providerDraftId.current = undefined;
+    let pagehideSignal: AbortSignal | undefined;
+    let resolvePagehideFetch!: (response: Response) => void;
+    fetchMock.mockImplementationOnce((_url: string, init?: RequestInit) => {
+      pagehideSignal = init?.signal ?? undefined;
+      return new Promise<Response>((resolve) => {
+        resolvePagehideFetch = resolve;
+      });
+    });
+
+    const { result: nextResult } = renderHook(() =>
+      useComposeAttachments({
+        draft: nextHarness.draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    let pagehideAttach!: Promise<void>;
+    act(() => {
+      pagehideAttach = nextResult.current.attachRavenDriveFiles([
+        driveItem("f-gone", "Gone.pdf", 1024),
+      ]);
+    });
+
+    window.dispatchEvent(new Event("pagehide"));
+    expect(pagehideSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      resolvePagehideFetch(
+        new Response("late bytes", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+      await pagehideAttach;
+    });
+
+    expect(nextHarness.draft.ensureProviderDraft).not.toHaveBeenCalled();
+    expect(uploadDraftAttachmentMock).toHaveBeenCalledTimes(1);
     expect(toastErrorMock).not.toHaveBeenCalled();
   });
 
