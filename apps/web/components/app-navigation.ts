@@ -91,16 +91,21 @@ export function isAppNavigationActive(
   pathname: string,
 ) {
   const path = pathname.split("?")[0];
-  if (item.name === "Emails") return path.endsWith("/mail");
+  if (item.name === "Emails")
+    return (
+      isPathOrChild(path, item.href) && !path.startsWith(`${item.href}/chats`)
+    );
   if (item.name === "More") {
-    return !path.endsWith("/mail") &&
-      !path.endsWith("/mail/chats") &&
-      !path.endsWith("/storage") &&
-      path !== item.href
-      ? true
-      : path === item.href;
+    if (isPathOrChild(path, item.href)) return true;
+    const accountPath = item.href.slice(0, -"/more".length);
+    return MORE_ITEMS.some((moreItem) => {
+      const href = moreItem.path
+        ? `${accountPath}${moreItem.path}`
+        : moreItem.href;
+      return href?.startsWith("/") && isPathOrChild(path, href);
+    });
   }
-  return path === item.href || path.startsWith(`${item.href}/`);
+  return isPathOrChild(path, item.href);
 }
 
 const APP_NAVIGATION: Array<
@@ -379,4 +384,8 @@ export function withNavigationFlags(
     if (item.name === "Feedback") condition = flags.feedback;
     return { ...item, condition };
   });
+}
+
+function isPathOrChild(path: string, href: string) {
+  return path === href || path.startsWith(`${href}/`);
 }

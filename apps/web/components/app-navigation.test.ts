@@ -96,16 +96,21 @@ describe("shared app navigation", () => {
   it.each([
     ["/account-1/mail", "Emails"],
     ["/account-1/mail?type=label&labelId=x", "Emails"],
+    ["/account-1/mail/label", "Emails"],
     ["/account-1/mail/chats", "Messages"],
+    ["/account-1/mail/chats/conversation-1", "Messages"],
     ["/account-1/storage", "Files"],
+    ["/account-1/storage/folder-1", "Files"],
+    ["/account-1/more", "More"],
     ["/account-1/drive", "More"],
     ["/account-1/settings", "More"],
+    ["/account-1/search", null],
   ])("marks %s as %s", (path, expected) => {
     const items = getAppNavigation("account-1", flags);
     expect(
       items
         .filter((item) => isAppNavigationActive(item, path))
         .map((item) => item.name),
-    ).toEqual([expected]);
+    ).toEqual(expected ? [expected] : []);
   });
 });
