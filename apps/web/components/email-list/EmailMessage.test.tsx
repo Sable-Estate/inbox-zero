@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadMessage } from "@/components/email-list/types";
 import { EmailMessage } from "@/components/email-list/EmailMessage";
 import type { AssistantDraftStatus } from "@/hooks/useAssistantDraftStatus";
+import { rememberReplacedDraftMessage } from "@/utils/mail-engine/reply-drafts";
 
 const mocks = vi.hoisted(() => ({
   discardMailboxDraft: vi.fn(),
@@ -484,6 +485,158 @@ describe("EmailMessage pop out", () => {
         assistantDraftStatus={{ resolved: true, draftMessageId: "draft-1" }}
       />,
     );
+    expect(screen.getByTestId("composer")).toBeTruthy();
+  });
+
+  // Closing the typing gap: a draft that opened by itself (nothing decided
+  // yet) is still the person's draft the moment they do anything real in
+  // it, even with no button ever clicked.
+  it("keeps typing in a draft that opened by itself, even once a later answer names it as the assistant's", () => {
+    const props = {
+      assistantDraftStatus: {
+        resolved: true,
+        draftMessageId: null,
+      } as AssistantDraftStatus,
+      draftMessages: [createMessage("draft-1")],
+      expanded: true,
+      message: createMessage("message-1"),
+      onSendSuccess: vi.fn(),
+      refetch: vi.fn(),
+      showReplyButton: true,
+    };
+    const view = render(<EmailMessage {...props} />);
+    const editor = screen.getByRole("textbox", { name: "Email message" });
+    fireEvent.input(editor, { target: { value: "Thanks, got it" } });
+
+    view.rerender(
+      <EmailMessage
+        {...props}
+        assistantDraftStatus={{ resolved: true, draftMessageId: "draft-1" }}
+      />,
+    );
+
+    expect(screen.getByRole("textbox", { name: "Email message" })).toBe(editor);
+    expect((editor as HTMLTextAreaElement).value).toBe("Thanks, got it");
+  });
+
+  it("closes a draft that opened by itself if it was only focused, with no typing, paste, pointer or key interaction", () => {
+    const props = {
+      assistantDraftStatus: {
+        resolved: true,
+        draftMessageId: null,
+      } as AssistantDraftStatus,
+      draftMessages: [createMessage("draft-1")],
+      expanded: true,
+      message: createMessage("message-1"),
+      onSendSuccess: vi.fn(),
+      refetch: vi.fn(),
+      showReplyButton: true,
+    };
+    const view = render(<EmailMessage {...props} />);
+    const editor = screen.getByRole("textbox", { name: "Email message" });
+    act(() => {
+      editor.focus();
+    });
+    expect(document.activeElement).toBe(editor);
+
+    view.rerender(
+      <EmailMessage
+        {...props}
+        assistantDraftStatus={{ resolved: true, draftMessageId: "draft-1" }}
+      />,
+    );
+
+    expect(screen.queryByTestId("composer")).toBeNull();
+  });
+
+  // The coordinator's order-fault fixes: a draft's open/closed state is now
+  // worked out fresh on every render from the current answer and the
+  // person's own decisions, so it can't matter which of the answer and the
+  // draft itself showed up first.
+  it("stays behind Review draft reply when the assistant's draft only arrives on a later refetch, after the answer already named it", () => {
+    const props = {
+      assistantDraftStatus: {
+        resolved: true,
+        draftMessageId: "draft-1",
+      } as AssistantDraftStatus,
+      draftMessages: [] as ThreadMessage[],
+      expanded: true,
+      message: createMessage("message-1"),
+      onSendSuccess: vi.fn(),
+      refetch: vi.fn(),
+      showReplyButton: true,
+    };
+    const view = render(<EmailMessage {...props} />);
+    expect(screen.queryByTestId("composer")).toBeNull();
+
+    // The draft itself only shows up now, on a later refetch.
+    view.rerender(
+      <EmailMessage {...props} draftMessages={[createMessage("draft-1")]} />,
+    );
+
+    expect(screen.queryByTestId("composer")).toBeNull();
+  });
+
+  it("closes a draft that arrives while the answer is still pending, then opens it once the answer says it is not the assistant's", () => {
+    const props = {
+      assistantDraftStatus: { resolved: false } as AssistantDraftStatus,
+      draftMessages: [] as ThreadMessage[],
+      expanded: true,
+      message: createMessage("message-1"),
+      onSendSuccess: vi.fn(),
+      refetch: vi.fn(),
+      showReplyButton: true,
+    };
+    const view = render(<EmailMessage {...props} />);
+    expect(screen.queryByTestId("composer")).toBeNull();
+
+    // The draft itself arrives (a refetch) while the answer is still
+    // pending.
+    view.rerender(
+      <EmailMessage {...props} draftMessages={[createMessage("draft-1")]} />,
+    );
+    expect(screen.queryByTestId("composer")).toBeNull();
+
+    // The answer resolves: this is not the assistant's draft.
+    view.rerender(
+      <EmailMessage
+        {...props}
+        assistantDraftStatus={{ resolved: true, draftMessageId: null }}
+        draftMessages={[createMessage("draft-1")]}
+      />,
+    );
+    expect(screen.getByTestId("composer")).toBeTruthy();
+  });
+
+  it("keeps the person's decision when a draft's message id changes after an autosave, since its session id stays", () => {
+    const props = {
+      assistantDraftStatus: { resolved: false } as AssistantDraftStatus,
+      draftMessages: [createMessage("autosave-draft")],
+      expanded: true,
+      message: createMessage("message-1"),
+      onSendSuccess: vi.fn(),
+      refetch: vi.fn(),
+      showReplyButton: true,
+    };
+    const view = render(<EmailMessage {...props} />);
+    // Unknown yet: closed. The person opens it themselves.
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(screen.getByTestId("composer")).toBeTruthy();
+
+    // The open draft autosaves to a new provider message id; the session id
+    // it was opened under is remembered as the same one.
+    rememberReplacedDraftMessage(
+      "account-1",
+      "autosave-draft",
+      "autosave-draft-v2",
+    );
+    view.rerender(
+      <EmailMessage
+        {...props}
+        draftMessages={[createMessage("autosave-draft-v2")]}
+      />,
+    );
+
     expect(screen.getByTestId("composer")).toBeTruthy();
   });
 });

@@ -1842,6 +1842,48 @@ describe("EmailThread reply bar, assistant draft resolving late", () => {
       vi.useRealTimers();
     }
   });
+
+  // The realistic case behind the typing gap: the fallback opens the draft
+  // by itself because nothing is known yet, the person starts typing while
+  // that's still true, and only afterwards does the late answer name this
+  // very draft as the assistant's.
+  it("the person types into a draft that opened from the fallback, before a late answer names it the assistant's", () => {
+    vi.useFakeTimers();
+    try {
+      assistantDraftStore.pending("thread-1");
+      render(
+        <EmailThread
+          messages={[
+            createReaderMessage("parent", "1000"),
+            createReaderDraft("own-draft", "2000"),
+          ]}
+          refetch={vi.fn()}
+          renderReplyBar={renderReplyBar}
+          showReplyButton
+        />,
+      );
+      expect(
+        screen.queryByRole("textbox", { name: "Email message" }),
+      ).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      const editor = screen.getByRole("textbox", { name: "Email message" });
+      fireEvent.input(editor, { target: { value: "Thanks, got it" } });
+
+      act(() => {
+        assistantDraftStore.resolve("thread-1", "own-draft");
+      });
+
+      expect(screen.getByRole("textbox", { name: "Email message" })).toBe(
+        editor,
+      );
+      expect((editor as HTMLTextAreaElement).value).toBe("Thanks, got it");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 function renderReplyBar({

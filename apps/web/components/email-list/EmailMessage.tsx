@@ -194,81 +194,59 @@ export function EmailMessage({
     message: draft,
     sessionMessageId: getDraftSessionMessageId(emailAccountId, draft.id),
   }));
-  // An assistant-drafted reply starts dismissed, so it opens from "Review
-  // draft reply" instead of by itself; a draft the person began still opens
-  // as it always has. Until it's known which draft, if any, is the
-  // assistant's, every draft here starts dismissed instead of guessing.
-  const [dismissedDraftIds, setDismissedDraftIds] = useState(() => {
-    if (!assistantDraftStatus.resolved) {
-      return new Set(serverDrafts.map((draft) => draft.sessionMessageId));
-    }
-    const assistantDraft = serverDrafts.find(
-      (draft) => draft.message.id === assistantDraftStatus.draftMessageId,
-    );
-    return assistantDraft
-      ? new Set([assistantDraft.sessionMessageId])
-      : new Set<string>();
-  });
-  const setDraftDismissed = useCallback(
-    (sessionMessageId: string, dismissed: boolean) => {
-      setDismissedDraftIds((previous) => {
-        if (previous.has(sessionMessageId) === dismissed) return previous;
-        const next = new Set(previous);
-        if (dismissed) next.add(sessionMessageId);
-        else next.delete(sessionMessageId);
+  // Whether each mailbox draft on this message is open or closed, once the
+  // person has decided it themselves: Reply, Restore/Undo, closing it,
+  // popping it out, or their first real interaction with one that opened by
+  // itself (decideDraft is called from all of those below). A draft with no
+  // entry here is worked out fresh on every render instead: closed while it
+  // isn't yet known whether it's the assistant's, or while it is; open
+  // otherwise. Nothing here is ever "caught up" from a previous render, so
+  // it can't go stale regardless of whether the answer or the draft itself
+  // (for instance on a later refetch) showed up first.
+  const [decidedDraftIds, setDecidedDraftIds] = useState<
+    Map<string, "open" | "closed">
+  >(new Map());
+  const decideDraft = useCallback(
+    (sessionMessageId: string, decision: "open" | "closed") => {
+      setDecidedDraftIds((previous) => {
+        if (previous.get(sessionMessageId) === decision) return previous;
+        const next = new Map(previous);
+        next.set(sessionMessageId, decision);
         return next;
       });
     },
     [],
   );
-  // Drafts the person has opened, restored or closed themselves (see the
-  // calls to touchDraft below) are never touched again by the effect below,
-  // whatever answer about the assistant's draft arrives afterwards.
-  const touchedDraftIdsRef = useRef<Set<string>>(new Set());
-  const touchDraft = useCallback((sessionMessageId: string) => {
-    touchedDraftIdsRef.current.add(sessionMessageId);
-  }, []);
-  // The answer resolves (or later changes, for instance a new assistant
-  // draft arriving on the same open thread) which drafts were only held
-  // closed because it wasn't known yet. Those open, except the assistant's
-  // current draft (which stays behind "Review draft reply") and except any
-  // draft the person already touched (touchDraft above), which this never
-  // revisits either way.
-  const appliedAssistantDraftIdRef = useRef<string | null | undefined>(
-    undefined,
-  );
-  useEffect(() => {
-    if (!assistantDraftStatus.resolved) return;
-    const { draftMessageId } = assistantDraftStatus;
-    if (appliedAssistantDraftIdRef.current === draftMessageId) return;
-    appliedAssistantDraftIdRef.current = draftMessageId;
-    for (const draft of serverDrafts) {
-      if (touchedDraftIdsRef.current.has(draft.sessionMessageId)) continue;
-      setDraftDismissed(
-        draft.sessionMessageId,
-        draft.message.id === draftMessageId,
+  const isDraftOpen = useCallback(
+    (draft: { message: ThreadMessage; sessionMessageId: string }) => {
+      const decision = decidedDraftIds.get(draft.sessionMessageId);
+      if (decision) return decision === "open";
+      // Not decided by the person: open once it's known this isn't the
+      // assistant's draft, closed while that's still unknown or while it is.
+      return (
+        assistantDraftStatus.resolved &&
+        draft.message.id !== assistantDraftStatus.draftMessageId
       );
-    }
-  });
+    },
+    [decidedDraftIds, assistantDraftStatus],
+  );
   const visibleDrafts = serverDrafts.filter(
     (draft) =>
-      !dismissedDraftIds.has(draft.sessionMessageId) &&
+      isDraftOpen(draft) &&
       getReplyDraftSessionId(draft.sessionMessageId, "reply") !==
         poppedOutDraftSessionId,
   );
-  // A reply requested from outside (the persistent bar, its shortcut) must
-  // resume a dismissed mailbox draft rather than open beside it as a new one.
-  // Counted into the same render's isNewReply below, rather than left for a
-  // second render, so a restore can't latch newReplyOpen true in between.
-  const dismissedServerDraft = serverDrafts.find((draft) =>
-    dismissedDraftIds.has(draft.sessionMessageId),
-  );
-  if (composeMode === "reply" && dismissedServerDraft) {
-    touchDraft(dismissedServerDraft.sessionMessageId);
-    setDraftDismissed(dismissedServerDraft.sessionMessageId, false);
+  // A reply requested from outside (the persistent bar, its shortcut, or
+  // "Review draft reply") must resume a closed mailbox draft rather than
+  // open beside it as a new one. Counted into the same render's isNewReply
+  // below, rather than left for a second render, so a restore can't latch
+  // newReplyOpen true in between.
+  const closedServerDraft = serverDrafts.find((draft) => !isDraftOpen(draft));
+  if (composeMode === "reply" && closedServerDraft) {
+    decideDraft(closedServerDraft.sessionMessageId, "open");
   }
   const hasRestorableDraft =
-    visibleDrafts.length > 0 || Boolean(dismissedServerDraft);
+    visibleDrafts.length > 0 || Boolean(closedServerDraft);
   // A new reply's autosave can sync back as a mailbox draft before the thread
   // knows the open composer saved it. Once open, the new reply keeps the
   // editor instead of being swapped for that copy mid-sentence.
@@ -286,6 +264,36 @@ export function EmailMessage({
   const [showDetails, setShowDetails] = useState(false);
   const composeSessionRef = useRef(0);
   const messageRef = useRef<HTMLLIElement>(null);
+
+  // A draft that opened by itself (undecided, above) is still the person's
+  // the moment they do anything real in it -- typing, pasting, changing a
+  // recipient or the subject, attaching a file, or placing focus there
+  // themselves -- and that has to be recorded before a later answer tries
+  // to close it. There's no dirty/autosave callback from the composer to
+  // hook into, so this listens on the message row instead, in the capture
+  // phase, and only for events a person causes: a plain `focus` (including
+  // autofocus) never reaches it, and neither does anything the composer
+  // does on its own while first loading a saved draft's body, since this
+  // only attaches once this component's own render has committed, after
+  // any such initial, synchronous setup inside the composer.
+  useEffect(() => {
+    const node = messageRef.current;
+    if (!node) return;
+    const onPersonInteraction = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const wrapper = target.closest<HTMLElement>("[data-draft-wrapper-id]");
+      const sessionMessageId = wrapper?.dataset.draftWrapperId;
+      if (sessionMessageId) decideDraft(sessionMessageId, "open");
+    };
+    const eventTypes = ["input", "paste", "pointerdown", "keydown"] as const;
+    for (const type of eventTypes)
+      node.addEventListener(type, onPersonInteraction, true);
+    return () => {
+      for (const type of eventTypes)
+        node.removeEventListener(type, onPersonInteraction, true);
+    };
+  }, [decideDraft]);
 
   // The selection a reply should quote, and which composer quotes it: a saved
   // draft by its session, or the new reply when unset.
@@ -322,8 +330,7 @@ export function EmailMessage({
           : undefined,
       );
       if (savedDraft) {
-        touchDraft(savedDraft.sessionMessageId);
-        setDraftDismissed(savedDraft.sessionMessageId, false);
+        decideDraft(savedDraft.sessionMessageId, "open");
         setComposeOverride("closed");
         requestAnimationFrame(() => {
           messageRef.current
@@ -335,7 +342,7 @@ export function EmailMessage({
       }
       onExpand?.();
     },
-    [onExpand, onStartCompose, serverDrafts, setDraftDismissed, touchDraft],
+    [onExpand, onStartCompose, serverDrafts, decideDraft],
   );
   const onReplyAll = useCallback(() => {
     onReply();
@@ -355,8 +362,7 @@ export function EmailMessage({
   const closeMailboxDraft = (sessionMessageId: string) => {
     setPendingQuote(undefined);
     if (composeMode === "reply") onCloseCompose();
-    touchDraft(sessionMessageId);
-    setDraftDismissed(sessionMessageId, true);
+    decideDraft(sessionMessageId, "closed");
   };
   const [composerKey, setComposerKey] = useState(0);
   const undoSendSessionRef = useRef<ComposeSession | null>(null);
@@ -523,44 +529,46 @@ export function EmailMessage({
           {message.attachments && <EmailAttachments message={message} />}
 
           {shownDrafts.map(({ message: draft, sessionMessageId }, index) => (
-            <ReplyPanel
+            <div
+              data-draft-wrapper-id={sessionMessageId}
               key={sessionMessageId}
-              autoScroll={!composeMode && index === shownDrafts.length - 1}
-              draftBodyAvailable={!missingBodyIds?.has(draft.id)}
-              draftMessage={draft}
-              draftSessionMessageId={sessionMessageId}
-              message={message}
-              onCloseCompose={() => closeMailboxDraft(sessionMessageId)}
-              onRestoreCompose={() => {
-                touchDraft(sessionMessageId);
-                setDraftDismissed(sessionMessageId, false);
-              }}
-              onRestore={() => {
-                touchDraft(sessionMessageId);
-                setDraftDismissed(sessionMessageId, false);
-              }}
-              onSendSuccess={onSendSuccess}
-              onSent={onReplySent}
-              concealSentReply={concealSentReply}
-              awaitSentReply={awaitSentReply}
-              onMarkDone={onMarkDone}
-              onDraftDiscarded={onDraftDiscarded}
-              quote={
-                pendingQuote?.draftSessionMessageId === sessionMessageId
-                  ? pendingQuote.text
-                  : undefined
-              }
-              onQuoteInserted={clearPendingQuote}
-              onStartDiscard={() => {
-                closeMailboxDraft(sessionMessageId);
-                return {
-                  id: composeSessionRef.current,
-                  mode: "reply" as const,
-                };
-              }}
-              refetch={refetch}
-              composeMode="reply"
-            />
+            >
+              <ReplyPanel
+                autoScroll={!composeMode && index === shownDrafts.length - 1}
+                draftBodyAvailable={!missingBodyIds?.has(draft.id)}
+                draftMessage={draft}
+                draftSessionMessageId={sessionMessageId}
+                message={message}
+                onCloseCompose={() => closeMailboxDraft(sessionMessageId)}
+                onRestoreCompose={() => {
+                  decideDraft(sessionMessageId, "open");
+                }}
+                onRestore={() => {
+                  decideDraft(sessionMessageId, "open");
+                }}
+                onSendSuccess={onSendSuccess}
+                onSent={onReplySent}
+                concealSentReply={concealSentReply}
+                awaitSentReply={awaitSentReply}
+                onMarkDone={onMarkDone}
+                onDraftDiscarded={onDraftDiscarded}
+                quote={
+                  pendingQuote?.draftSessionMessageId === sessionMessageId
+                    ? pendingQuote.text
+                    : undefined
+                }
+                onQuoteInserted={clearPendingQuote}
+                onStartDiscard={() => {
+                  closeMailboxDraft(sessionMessageId);
+                  return {
+                    id: composeSessionRef.current,
+                    mode: "reply" as const,
+                  };
+                }}
+                refetch={refetch}
+                composeMode="reply"
+              />
+            </div>
           ))}
           {composeMode && !composingMailboxReply && (
             <ReplyPanel
