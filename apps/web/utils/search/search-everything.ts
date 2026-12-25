@@ -1040,6 +1040,17 @@ async function searchIndexSource({
   const indexGroups: NonNullable<SearchSourceStatus["indexGroups"]> = [];
   const entries: SourceExecutionResult["entries"] = [];
   let failed = false;
+  const logCode = (error: unknown) => {
+    if (parentSignal?.aborted) return;
+    const code =
+      error instanceof EngineHttpError
+        ? error.code
+        : error instanceof Error &&
+            (error.name === "TimeoutError" || error.name === "AbortError")
+          ? "timeout"
+          : "unreachable";
+    logger.warn("Search index failed", { code });
+  };
 
   try {
     const accountRows = await prisma.emailAccount.findMany({
@@ -1048,7 +1059,7 @@ async function searchIndexSource({
     });
     for (const row of accountRows) accounts.set(row.id, row.email);
 
-    const settled = await Promise.all(
+    await Promise.all(
       active.map(async ({ kind, group }) => {
         const request: SearchRequest = {
           ...(queryText ? { query: queryText } : {}),
@@ -1068,51 +1079,63 @@ async function searchIndexSource({
         let engineTotal: number | null = 0;
         let dropped = false;
         let hasNext = false;
-        do {
-          const result = await searchEngine(
-            userId,
-            { ...request, ...(cursor ? { cursor } : {}) },
-            { signal: controller.signal },
+        try {
+          do {
+            const result = await raceIndexDeadline(
+              searchEngine(
+                userId,
+                { ...request, ...(cursor ? { cursor } : {}) },
+                { signal: controller.signal },
+              ),
+              deadlineAt,
+              controller.signal,
+            );
+            const connMap = new Map(
+              result.connections.map((c) => [c.id, c.sourceRowId]),
+            );
+            if (result.groups === null) {
+              engineTotal = null;
+            } else if (engineTotal !== null) {
+              engineTotal = result.groups
+                .filter((g) => g.kind === kind)
+                .reduce((sum, g) => sum + g.count, 0);
+            }
+            hasNext = Boolean(result.next_cursor);
+            for (const item of result.items) {
+              const sourceRowId = connMap.get(item.connection_id);
+              if (!sourceRowId) {
+                dropped = true;
+                continue;
+              }
+              if (
+                requestedAccountIds &&
+                !requestedAccountIds.has(sourceRowId)
+              ) {
+                dropped = true;
+                continue;
+              }
+              if (
+                personWords.length > 0 &&
+                !personWords.every((w) =>
+                  item.matched.includes(`query:${w}:person`),
+                )
+              ) {
+                dropped = true;
+                continue;
+              }
+              kept.push({ ...item, source_row_id: sourceRowId });
+            }
+            cursor = result.next_cursor ?? undefined;
+          } while (
+            cursor &&
+            kept.length < INDEX_MAX_ROWS &&
+            Date.now() < deadlineAt &&
+            !controller.signal.aborted
           );
-          const connMap = new Map(
-            result.connections.map((c) => [c.id, c.sourceRowId]),
-          );
-          if (result.groups === null) {
-            engineTotal = null;
-          } else if (engineTotal !== null) {
-            engineTotal = result.groups
-              .filter((g) => g.kind === kind)
-              .reduce((sum, g) => sum + g.count, 0);
-          }
-          hasNext = Boolean(result.next_cursor);
-          for (const item of result.items) {
-            const sourceRowId = connMap.get(item.connection_id);
-            if (!sourceRowId) {
-              dropped = true;
-              continue;
-            }
-            if (requestedAccountIds && !requestedAccountIds.has(sourceRowId)) {
-              dropped = true;
-              continue;
-            }
-            if (
-              personWords.length > 0 &&
-              !personWords.every((w) =>
-                item.matched.includes(`query:${w}:person`),
-              )
-            ) {
-              dropped = true;
-              continue;
-            }
-            kept.push({ ...item, source_row_id: sourceRowId });
-          }
-          cursor = result.next_cursor ?? undefined;
-        } while (
-          cursor &&
-          kept.length < INDEX_MAX_ROWS &&
-          Date.now() < deadlineAt &&
-          !controller.signal.aborted
-        );
+        } catch (error) {
+          failed = true;
+          logCode(error);
+        }
 
         const page = kept.slice(0, cap);
         const ctx: EngineRowContext = {
@@ -1125,6 +1148,7 @@ async function searchIndexSource({
           const line = lineForSource(row.source);
           return line ? line.toEntries([row], ctx) : [];
         });
+        entries.push(...groupEntries);
         const more =
           (engineTotal !== null && engineTotal > page.length) ||
           hasNext ||
@@ -1135,23 +1159,11 @@ async function searchIndexSource({
           total: dropped || engineTotal === null ? null : engineTotal,
           more,
         });
-        return groupEntries;
       }),
     );
-    for (const groupEntries of settled) entries.push(...groupEntries);
   } catch (error) {
     failed = true;
-    if (!parentSignal?.aborted) {
-      const code =
-        error instanceof EngineHttpError
-          ? error.code
-          : error instanceof Error && error.name === "TimeoutError"
-            ? "timeout"
-            : error instanceof Error && error.name === "AbortError"
-              ? "timeout"
-              : "unreachable";
-      logger.warn("Search index failed", { code });
-    }
+    logCode(error);
   } finally {
     clearTimeout(timer);
     parentSignal?.removeEventListener("abort", onParentAbort);
@@ -1169,6 +1181,38 @@ async function searchIndexSource({
     },
     entries,
   };
+}
+
+// Bounds one engine call by the index deadline even if the call ignores the
+// signal, so a silent engine cannot hold the search past 3 seconds.
+function raceIndexDeadline<T>(
+  promise: Promise<T>,
+  deadlineAt: number,
+  signal: AbortSignal,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new DOMException("Index timed out", "TimeoutError")),
+      Math.max(0, deadlineAt - Date.now()),
+    );
+    const onAbort = () =>
+      reject(signal.reason ?? new DOMException("Index aborted", "AbortError"));
+    const settle = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        settle();
+        resolve(value);
+      },
+      (error) => {
+        settle();
+        reject(error);
+      },
+    );
+  });
 }
 
 function buildTextPredicate(rawText?: string): ProviderMailboxSearch["text"] {
