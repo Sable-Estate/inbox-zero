@@ -169,7 +169,7 @@ export async function sendEmailWithHtml(
 
       // Sending the existing draft consumes it. Under the test sink the
       // redirected content is stored first so drafts.send sends the stored
-      // draft (specs/compose-send.qnt SendDraft); otherwise edits ride along.
+      // draft (apps/web/specs/compose-send.qnt SendDraft); otherwise edits ride along.
       const sinkEnabled = Boolean(process.env.EMAIL_TEST_SINK?.trim());
       if (sinkEnabled) {
         await gmail.users.drafts.update({

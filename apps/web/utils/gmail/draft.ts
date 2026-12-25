@@ -150,7 +150,7 @@ export async function sendDraft(
       ),
     ).toString("base64url");
     // Store the redirected content first so drafts.send sends the stored draft
-    // rather than replacing it (specs/compose-send.qnt SendDraft).
+    // rather than replacing it (apps/web/specs/compose-send.qnt SendDraft).
     await gmail.users.drafts.update({
       userId: "me",
       id: draftId,
