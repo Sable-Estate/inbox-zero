@@ -23,8 +23,8 @@ vi.mock("@/utils/middleware", async () => {
 import { GET, POST } from "./route";
 
 const URL = "http://localhost:3000/api/cron/engine-sync";
-const get = (request: Request) => GET(request, {} as never);
-const post = (request: Request) => POST(request, {} as never);
+const get = (request: Request) => GET(request as never, {} as never);
+const post = (request: Request) => POST(request as never, {} as never);
 
 describe("engine sync cron route", () => {
   beforeEach(() => {
