@@ -1,6 +1,10 @@
 import type { DraftAttachment, EmailProvider } from "@/utils/email/types";
 import { createScopedLogger } from "@/utils/logger";
-import { SafeError } from "@/utils/error";
+import {
+  isInvalidGrantError,
+  MicrosoftAuthExpiredError,
+  SafeError,
+} from "@/utils/error";
 import { assertDraftAttachmentLimits } from "@/utils/email/draft-attachment-upload";
 
 const logger = createScopedLogger("move-draft");
@@ -71,7 +75,13 @@ async function readDraftFiles(
     try {
       files.push(await readDraftFile(source, attachment));
       await onProgress?.();
-    } catch {
+    } catch (error) {
+      // An expired sign-in is told as itself, not blamed on the file.
+      if (
+        error instanceof MicrosoftAuthExpiredError ||
+        isInvalidGrantError(error)
+      )
+        throw error;
       throw new SafeError(
         `Could not read ${attachment.filename}. Nothing was sent.`,
       );

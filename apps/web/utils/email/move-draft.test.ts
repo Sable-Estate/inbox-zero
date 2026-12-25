@@ -95,6 +95,18 @@ describe("copying a draft for a send from another mailbox", () => {
     expect(target.createDraft).not.toHaveBeenCalled();
   });
 
+  it("tells an expired sign-in as itself, not as an unreadable file", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    source.getAttachment.mockRejectedValue(new Error("invalid_grant"));
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toMatchObject({
+      side: "source",
+      cause: expect.objectContaining({ message: "invalid_grant" }),
+    });
+    expect(target.createDraft).not.toHaveBeenCalled();
+  });
+
   it("removes a partial copy when a file does not arrive", async () => {
     const { source, target } = setup({
       files: ["a.txt"],

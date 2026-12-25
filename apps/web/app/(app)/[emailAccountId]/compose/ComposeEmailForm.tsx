@@ -194,7 +194,6 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
   const fromAccounts = getReplyFromAccounts(
     props.replyingToEmail,
     props.fromAccounts ?? accountsData?.emailAccounts,
-    selectedEmailAccountId,
   );
   const fixSender = (accountId: string) => {
     setFixedEmailAccountId(accountId);

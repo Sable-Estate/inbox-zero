@@ -15,7 +15,6 @@ import {
   getReplyDraft,
 } from "@/utils/mail-engine/reply-drafts";
 import { ComposeEmailForm } from "./ComposeEmailForm";
-import { replyFromOtherMailbox } from "./reply-from-mailbox";
 
 const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
@@ -322,7 +321,6 @@ function Harness({
 beforeEach(() => {
   vi.clearAllMocks();
   clearLocalReplyDrafts();
-  replyFromOtherMailbox.enabled = true;
   editor.mounts = 0;
   Object.defineProperty(window.navigator, "onLine", {
     configurable: true,
@@ -336,7 +334,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  replyFromOtherMailbox.enabled = false;
   cleanup();
 });
 
@@ -537,6 +534,31 @@ describe("From is a choice in a reply", () => {
       expect(after?.requestId).not.toBe(before?.requestId);
       expect(after?.deliveryPath).toBeUndefined();
     });
+  });
+
+  it("never saves another mailbox's alias, or the choice, to the home draft", async () => {
+    mocks.saveComposeDraft.mockResolvedValue({
+      data: {
+        draftId: "home-draft-1",
+        messageId: "m-saved",
+        sessionSent: false,
+      },
+    });
+    await openForm();
+    await choose("alias:a-alias@example.test");
+    await choose("account:acc-2");
+    await act(async () => {
+      fireEvent.change(screen.getByTestId("compose-attachments-input"), {
+        target: {
+          files: [new File(["abc"], "a.txt", { type: "text/plain" })],
+        },
+      });
+    });
+    await waitFor(() => expect(mocks.saveComposeDraft).toHaveBeenCalled());
+    const [homeId, saved] = mocks.saveComposeDraft.mock.calls[0];
+    expect(homeId).toBe("acc-1");
+    expect(saved.content.from).toBeUndefined();
+    expect(saved.content).not.toHaveProperty("sendFrom");
   });
 
   it("offers no other mailbox for a forward or with one mailbox", async () => {
