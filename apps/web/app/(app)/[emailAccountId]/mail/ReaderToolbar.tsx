@@ -9,10 +9,15 @@ import {
   ArchiveRestoreIcon,
   ArrowLeftIcon,
   ChevronsDownUpIcon,
+  ClockIcon,
   ChevronsUpDownIcon,
   MessageCircleIcon,
   MailIcon,
   MailOpenIcon,
+  Trash2Icon,
+  FolderInputIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
 } from "lucide-react";
 import {
   MailReaderToolbar,
@@ -39,7 +44,18 @@ type ReaderToolbarProps = {
   onRemoveLabel?: (labelId: string) => void;
   onBackToInbox: () => void;
   onSnooze: () => void;
+  /** Set for an email in the Snoozed list: ends the snooze in place of Snooze. */
+  onEndSnooze?: () => void;
   onArchive: () => void;
+  onDelete?: () => void;
+  onMove?: () => void;
+  /** Where the open email sits in the list, with previous and next. */
+  position?: {
+    index: number;
+    total: number;
+    onPrevious?: () => void;
+    onNext?: () => void;
+  };
   /** Set when the thread is already archived; swaps out the Archive button. */
   onMoveToInbox?: () => void;
   onMarkRead: () => void;
@@ -67,7 +83,11 @@ export function ReaderToolbar({
   onRemoveLabel,
   onBackToInbox,
   onSnooze,
+  onEndSnooze,
   onArchive,
+  onDelete,
+  onMove,
+  position,
   onMoveToInbox,
   onMarkRead,
   onMarkUnread,
@@ -78,6 +98,8 @@ export function ReaderToolbar({
 }: ReaderToolbarProps) {
   const { t, i18n } = useLingui();
   const { toggleSidebar } = useSidebar();
+  const current = position ? position.index + 1 : 0;
+  const total = position?.total ?? 0;
   return (
     <MailReaderToolbar
       icons={{
@@ -102,7 +124,41 @@ export function ReaderToolbar({
       ))}
       menu={
         <>
-          <SnoozeButton onClick={onSnooze} />
+          {onEndSnooze ? (
+            <Button
+              className="gap-1.5"
+              onClick={onEndSnooze}
+              size="xs-2"
+              variant="ghost"
+            >
+              <ClockIcon aria-hidden className="size-3.5" />
+              {t`Back to inbox now`}
+            </Button>
+          ) : (
+            <SnoozeButton onClick={onSnooze} />
+          )}
+          {onDelete ? (
+            <Button
+              className="gap-1.5"
+              onClick={onDelete}
+              size="xs-2"
+              variant="ghost"
+            >
+              <Trash2Icon aria-hidden className="size-3.5" />
+              <span className="max-md:sr-only">{t`Delete`}</span>
+            </Button>
+          ) : null}
+          {onMove ? (
+            <Button
+              className="gap-1.5"
+              onClick={onMove}
+              size="xs-2"
+              variant="ghost"
+            >
+              <FolderInputIcon aria-hidden className="size-3.5" />
+              <span className="max-md:sr-only">{t`Move`}</span>
+            </Button>
+          ) : null}
           {showChat && (
             <Button
               aria-label={t`Chat about this email`}
@@ -115,6 +171,29 @@ export function ReaderToolbar({
             </Button>
           )}
           {menu}
+          {position ? (
+            <div className="ml-auto flex items-center gap-1 text-muted-foreground text-xs">
+              <span className="tabular-nums">{t`${current} of ${total}`}</span>
+              <Button
+                aria-label={t`Previous email`}
+                disabled={!position.onPrevious}
+                onClick={position.onPrevious}
+                size="iconXs"
+                variant="ghost"
+              >
+                <ChevronUpIcon className="size-3.5" />
+              </Button>
+              <Button
+                aria-label={t`Next email`}
+                disabled={!position.onNext}
+                onClick={position.onNext}
+                size="iconXs"
+                variant="ghost"
+              >
+                <ChevronDownIcon className="size-3.5" />
+              </Button>
+            </div>
+          ) : null}
         </>
       }
       messageExpansion={messageExpansion}
@@ -139,15 +218,19 @@ export function ReaderToolbar({
 function renderButton(button: MailReaderToolbarButton, i18n: I18n) {
   // The shared toolbar names its buttons in English.
   const label = i18n._(TOOLBAR_BUTTON_LABELS[button.action]);
+  const showsWord =
+    button.action === "archive" || button.action === "move_to_inbox";
   return (
     <Button
       aria-label={label}
+      className={showsWord ? "gap-1.5" : undefined}
       onClick={button.onClick}
-      size="iconXs"
+      size={showsWord ? "xs-2" : "iconXs"}
       title={button.title ? label : undefined}
       variant="ghost"
     >
       {button.icon}
+      {showsWord ? <span className="hidden md:inline">{label}</span> : null}
     </Button>
   );
 }
