@@ -82,7 +82,7 @@ describe("OAuth registration recovery", () => {
         prisma.mcpIntegration.upsert.mockImplementation(persistIntegration);
         throw new Error("Credential storage temporarily unavailable");
       }
-      return persistIntegration(args);
+      return persistIntegration(args) as never;
     }) as never);
 
     await expect(startOAuth()).rejects.toThrow(
