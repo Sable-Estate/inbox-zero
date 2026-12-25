@@ -55,3 +55,9 @@ export function getRecipientsAfterSenderChange({
 
   return { to, cc, bcc };
 }
+
+export function canReplyFromOtherMailbox(replyingToEmail: {
+  forwardedMessageId?: string;
+}) {
+  return !replyingToEmail.forwardedMessageId;
+}

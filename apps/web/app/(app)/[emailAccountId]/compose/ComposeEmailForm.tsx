@@ -71,7 +71,10 @@ import {
 import { getReplyToEmailPayload } from "./reply-to-email-payload";
 import { moveComposeDraftAction } from "@/utils/actions/move-compose-draft";
 import { buildComposeMessageHtml } from "./compose-message-html";
-import { getRecipientsAfterSenderChange } from "./reply-from-mailbox";
+import {
+  canReplyFromOtherMailbox,
+  getRecipientsAfterSenderChange,
+} from "./reply-from-mailbox";
 import { SendWarningsDialog } from "./SendWarningsDialog";
 import { useComposeDraftAttachments } from "./useComposeDraftAttachments";
 import { useComposeDraft } from "./useComposeDraft";
@@ -176,9 +179,14 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
   // A reply moved to another mailbox starts again from what was written.
   const [carried, setCarried] = useState<CarriedReply>();
   const { data: accountsData } = useAccounts(
-    Boolean(props.replyingToEmail) && !props.fromAccounts,
+    Boolean(props.replyingToEmail) &&
+      canReplyFromOtherMailbox(props.replyingToEmail ?? {}) &&
+      !props.fromAccounts,
   );
-  const fromAccounts = props.fromAccounts ?? accountsData?.emailAccounts;
+  const fromAccounts =
+    props.replyingToEmail && !canReplyFromOtherMailbox(props.replyingToEmail)
+      ? undefined
+      : (props.fromAccounts ?? accountsData?.emailAccounts);
   const selectedEmailAccountId =
     fixedEmailAccountId ?? props.defaultFromAccountId ?? emailAccountId;
   const fixSender = (accountId: string) => {
@@ -620,6 +628,12 @@ function ComposeEmailFormContent({
           cc: recipients.cc,
           bcc: recipients.bcc,
           subject: content.values.subject ?? "",
+          replyHeaders: replyingToEmail.headerMessageId
+            ? {
+                headerMessageId: replyingToEmail.headerMessageId,
+                references: replyingToEmail.references,
+              }
+            : undefined,
           messageHtml: buildComposeMessageHtml({
             draft: content.draft,
             preservedBlockIds: content.preservedBlocks.map((block) => block.id),

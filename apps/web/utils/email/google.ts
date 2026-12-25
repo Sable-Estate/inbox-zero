@@ -1088,6 +1088,7 @@ export class GmailProvider implements EmailProvider {
     subject: string;
     messageHtml: string;
     replyToMessageId?: string;
+    replyHeaders?: { headerMessageId: string; references?: string };
     forwardedMessageId?: string;
     quoteSource?: boolean;
   }): Promise<{ id: string }> {
@@ -1099,6 +1100,10 @@ export class GmailProvider implements EmailProvider {
     let threadId: string | undefined;
     let headerMessageId = "";
     let parentReferences: string | undefined;
+    if (params.replyHeaders && !params.replyToMessageId) {
+      headerMessageId = params.replyHeaders.headerMessageId;
+      parentReferences = params.replyHeaders.references;
+    }
     let messageHtml = params.messageHtml;
     let inlineAttachments: MailAttachment[] = [];
 

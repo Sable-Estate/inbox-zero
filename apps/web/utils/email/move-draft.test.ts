@@ -119,6 +119,24 @@ describe("moveDraftToMailbox", () => {
     expect(result.sourceDraftDeleted).toBe(false);
   });
 
+  it("keeps the conversation headers on the draft it creates", async () => {
+    const { source, target } = setup();
+    await moveDraftToMailbox({
+      source: source as never,
+      target: target as never,
+      draftId: "d1",
+      content: {
+        ...content,
+        replyHeaders: { headerMessageId: "<p@x>", references: "<a@x> <p@x>" },
+      },
+    });
+    expect(target.createDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        replyHeaders: { headerMessageId: "<p@x>", references: "<a@x> <p@x>" },
+      }),
+    );
+  });
+
   it("never sends: the providers offer no send here", async () => {
     const { source, target } = setup();
     await moveDraftToMailbox({

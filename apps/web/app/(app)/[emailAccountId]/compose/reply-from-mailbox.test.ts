@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { getRecipientsAfterSenderChange } from "./reply-from-mailbox";
+import {
+  canReplyFromOtherMailbox,
+  getRecipientsAfterSenderChange,
+} from "./reply-from-mailbox";
 
 const base = {
   recipients: { to: "ann@example.com", cc: "bob@example.com", bcc: "" },
@@ -69,5 +72,15 @@ describe("getRecipientsAfterSenderChange", () => {
       cc: "bob@example.com",
       bcc: "",
     });
+  });
+});
+
+describe("canReplyFromOtherMailbox", () => {
+  it("is false for a forward, whose files only the receiving mailbox can attach", () => {
+    expect(canReplyFromOtherMailbox({ forwardedMessageId: "m1" })).toBe(false);
+  });
+
+  it("is true for a reply", () => {
+    expect(canReplyFromOtherMailbox({ messageId: "m1" })).toBe(true);
   });
 });

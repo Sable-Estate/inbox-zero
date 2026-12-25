@@ -7,6 +7,7 @@ type MovedDraftContent = {
   from?: string;
   subject: string;
   messageHtml: string;
+  replyHeaders?: { headerMessageId: string; references?: string };
 };
 
 /**
@@ -80,6 +81,7 @@ export async function moveDraftToMailbox({
     from: content.from,
     subject: content.subject,
     messageHtml: content.messageHtml,
+    replyHeaders: content.replyHeaders,
   });
 
   for (const file of files) {

@@ -17,6 +17,12 @@ const moveComposeDraftBody = z.object({
     from: z.string().optional(),
     subject: z.string().max(10_000),
     messageHtml: z.string(),
+    replyHeaders: z
+      .object({
+        headerMessageId: z.string().min(1),
+        references: z.string().optional(),
+      })
+      .optional(),
   }),
 });
 

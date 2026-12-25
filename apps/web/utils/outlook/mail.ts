@@ -428,7 +428,7 @@ function convertTextToHtmlParagraphs(text?: string | null): string {
   return `<html><body>${textToHtmlParagraphs(text)}</body></html>`;
 }
 
-async function findMessageIdByInternetMessageId(
+export async function findMessageIdByInternetMessageId(
   client: OutlookClient,
   headerMessageId: string,
   logger: Logger,
