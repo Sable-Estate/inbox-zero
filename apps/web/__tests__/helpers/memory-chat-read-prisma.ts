@@ -25,7 +25,12 @@ const RELATION_TARGET: Record<string, keyof Store> = {
 /** Column defaults from the Prisma schema, so a created row reads like a real one. */
 const MODEL_DEFAULTS: Record<keyof Store, Row> = {
   chatReadConnection: { isConnected: true },
-  chatReadConversation: { unreadCount: 0, isOpen: false },
+  chatReadConversation: {
+    unreadCount: 0,
+    isOpen: false,
+    webUrl: null,
+    pendingFetch: false,
+  },
   chatReadMessage: { isRead: false },
   messagingChannel: { isConnected: true },
 };
@@ -290,7 +295,12 @@ function compareText(haystack: string, needle: string, insensitive: boolean) {
   return a.includes(b);
 }
 
+/** Despite the name, this compares whatever `sortRows` and the `gte`/`lte`/`gt`/`lt` operators are given: dates, numbers, or (for cursor tie-breaks on id) strings. */
 function compareDates(a: unknown, b: unknown): number {
+  if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime();
+  if (typeof a === "string" && typeof b === "string") {
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
   const left = a instanceof Date ? a.getTime() : Number(a);
   const right = b instanceof Date ? b.getTime() : Number(b);
   return left - right;

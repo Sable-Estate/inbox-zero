@@ -71,6 +71,10 @@ export const CHAT_READ_HISTORY_DAYS = 30;
 export const SLACK_PAGE_SIZE = 200;
 export const TEAMS_PAGE_SIZE = 50;
 
+/** `listChatMessages` paging: newest page first, capped well under the stored history. */
+export const CHAT_READ_MESSAGE_PAGE_DEFAULT = 50;
+export const CHAT_READ_MESSAGE_PAGE_MAX = 200;
+
 /** How many times one page may be retried before the conversation is skipped. */
 export const CHAT_READ_MAX_ATTEMPTS = 5;
 

@@ -341,3 +341,138 @@ describe("chat read store", () => {
     expect(hits.some((hit) => hit.id === "orphan")).toBe(false);
   });
 });
+
+describe("chat read store paging", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  /** 250 messages, 10ms apart, with two pairs of equal timestamps sprinkled in. */
+  async function seedManyMessages() {
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+
+    const { id: connectionId } = await upsertChatReadConnection({
+      emailAccountId: "account-1",
+      provider: ChatReadProvider.SLACK,
+      workspaceId: "T_FIXTURE",
+      workspaceName: "Fixture",
+      providerUserId: "U_OWNER",
+      accessToken: "xoxp-token",
+      refreshToken: null,
+      expiresAt: null,
+      scopes: "channels:history",
+    });
+    const [conversationId] = await upsertChatConversations(connectionId, [
+      {
+        providerConversationId: "C_MANY",
+        name: "many-messages",
+        kind: "CHANNEL",
+        participantIds: ["U_OWNER"],
+      },
+    ]);
+
+    const base = new Date("2026-12-01T00:00:00Z").getTime();
+    const messages = Array.from({ length: 250 }, (_, index) => {
+      // Messages 100 and 101 (and 150/151) share a timestamp, so a page
+      // boundary that lands there is still exercised by the id tie-break.
+      const tieGroup =
+        index === 100 || index === 101
+          ? 100
+          : index === 150 || index === 151
+            ? 150
+            : index;
+      return {
+        providerMessageId: `msg-${String(index).padStart(4, "0")}`,
+        senderId: "U_OWNER",
+        senderName: "Owner",
+        sentAt: new Date(base + tieGroup * 10),
+        text: `message ${index}`,
+        permalink: null,
+        threadId: null,
+      };
+    });
+    await upsertChatMessages({ connectionId, conversationId, messages });
+
+    return { prisma, connectionId, conversationId };
+  }
+
+  it("returns the newest 50 messages first, oldest of the page first", async () => {
+    const { conversationId } = await seedManyMessages();
+
+    const { messages, hasMore, nextBefore } = await listChatMessages({
+      emailAccountId: "account-1",
+      conversationId,
+    });
+
+    expect(messages).toHaveLength(50);
+    expect(hasMore).toBe(true);
+    expect(nextBefore).not.toBeNull();
+    // Reading order: oldest of the page first, newest message last.
+    expect(messages[0].providerMessageId).toBe("msg-0200");
+    expect(messages.at(-1)?.providerMessageId).toBe("msg-0249");
+  });
+
+  it("walks five pages that together cover every message exactly once, including the tied timestamps", async () => {
+    const { conversationId } = await seedManyMessages();
+
+    const seen: string[] = [];
+    let before: { sentAt: Date; id: string } | undefined;
+    for (let page = 0; page < 5; page++) {
+      const result = await listChatMessages({
+        emailAccountId: "account-1",
+        conversationId,
+        before,
+      });
+      seen.unshift(
+        ...result.messages.map((message) => message.providerMessageId),
+      );
+      if (page < 4) {
+        expect(result.hasMore).toBe(true);
+        expect(result.nextBefore).not.toBeNull();
+      } else {
+        expect(result.hasMore).toBe(false);
+        expect(result.nextBefore).toBeNull();
+      }
+      before = result.nextBefore ?? undefined;
+    }
+
+    expect(seen).toHaveLength(250);
+    expect(new Set(seen).size).toBe(250);
+    expect(seen).toEqual(
+      Array.from(
+        { length: 250 },
+        (_, index) => `msg-${String(index).padStart(4, "0")}`,
+      ),
+    );
+  });
+
+  it("gives another account's conversation id nothing", async () => {
+    const { conversationId } = await seedManyMessages();
+
+    const result = await listChatMessages({
+      emailAccountId: "account-2",
+      conversationId,
+    });
+
+    expect(result).toEqual({
+      conversation: null,
+      messages: [],
+      hasMore: false,
+      nextBefore: null,
+    });
+  });
+
+  it("clamps an oversized limit to the maximum page size", async () => {
+    const { conversationId } = await seedManyMessages();
+
+    const { messages, hasMore } = await listChatMessages({
+      emailAccountId: "account-1",
+      conversationId,
+      limit: 10_000,
+    });
+
+    expect(messages).toHaveLength(200);
+    expect(hasMore).toBe(true);
+  });
+});

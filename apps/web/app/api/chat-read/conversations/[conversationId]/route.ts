@@ -24,35 +24,50 @@ export const GET = withEmailAccount(
       );
     }
 
-    const limit = Number.parseInt(
-      request.nextUrl.searchParams.get("limit") ?? "",
-      10,
-    );
+    const searchParams = request.nextUrl.searchParams;
+    const limit = Number.parseInt(searchParams.get("limit") ?? "", 10);
+    const before = parseBeforeParam(searchParams);
 
     return NextResponse.json(
       await getChatReadConversation({
         emailAccountId,
         conversationId,
         ...(Number.isFinite(limit) && limit > 0 ? { limit } : {}),
+        ...(before ? { before } : {}),
       }),
     );
   },
 );
 
+function parseBeforeParam(
+  searchParams: URLSearchParams,
+): { sentAt: Date; id: string } | undefined {
+  const sentAt = searchParams.get("before");
+  const id = searchParams.get("beforeId");
+  if (!sentAt || !id) return;
+  const parsed = new Date(sentAt);
+  if (Number.isNaN(parsed.getTime())) return;
+  return { sentAt: parsed, id };
+}
+
 async function getChatReadConversation({
   emailAccountId,
   conversationId,
   limit,
+  before,
 }: {
   emailAccountId: string;
   conversationId: string;
   limit?: number;
+  before?: { sentAt: Date; id: string };
 }) {
-  const { conversation, messages } = await listChatMessages({
-    emailAccountId,
-    conversationId,
-    limit,
-  });
+  const { conversation, messages, hasMore, nextBefore } =
+    await listChatMessages({
+      emailAccountId,
+      conversationId,
+      limit,
+      before,
+    });
 
   return {
     conversation: conversation && {
@@ -63,6 +78,7 @@ async function getChatReadConversation({
       name: conversation.name,
       kind: conversation.kind,
       lastMessageAt: conversation.lastMessageAt,
+      openUrl: openUrlFor(conversation),
     },
     messages: messages.map((message) => ({
       id: message.id,
@@ -74,5 +90,18 @@ async function getChatReadConversation({
       threadId: message.threadId,
       isRead: message.isRead,
     })),
+    hasMore,
+    position: nextBefore,
   };
+}
+
+/** Slack has no stored deep link, so it is built from the workspace and channel ids. Teams stores Graph's own `webUrl`, when it gave one. */
+function openUrlFor(conversation: {
+  provider: "SLACK" | "TEAMS";
+  workspaceId: string;
+  providerConversationId: string;
+  webUrl: string | null;
+}): string | null {
+  if (conversation.provider === "TEAMS") return conversation.webUrl;
+  return `https://app.slack.com/client/${encodeURIComponent(conversation.workspaceId)}/${encodeURIComponent(conversation.providerConversationId)}`;
 }
