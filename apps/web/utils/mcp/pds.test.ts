@@ -722,6 +722,45 @@ describe("pdsCall retries", () => {
     expect(calls).toBe(2);
   });
 
+  it("understands Retry-After given as an HTTP date, not just seconds", async () => {
+    let calls = 0;
+    const retryAt = new Date(Date.now() + 5000);
+    const fetchFn = vi.fn(async () => {
+      calls++;
+      if (calls === 1)
+        return new Response("", {
+          status: 429,
+          headers: { "Retry-After": retryAt.toUTCString() },
+        });
+      return json({ ok: true });
+    }) as unknown as typeof fetch;
+    const result = await pdsCall(config, "/v2/file/list", {}, fetchFn, {
+      sleepFn,
+    });
+    expect(result).toEqual({ ok: true });
+    const waited = sleepFn.mock.calls[0][0] as number;
+    expect(waited).toBeGreaterThan(4000);
+    expect(waited).toBeLessThanOrEqual(5000);
+  });
+
+  it("caps a very long Retry-After at 30 seconds instead of stalling the request", async () => {
+    let calls = 0;
+    const fetchFn = vi.fn(async () => {
+      calls++;
+      if (calls === 1)
+        return new Response("", {
+          status: 429,
+          headers: { "Retry-After": "99999" },
+        });
+      return json({ ok: true });
+    }) as unknown as typeof fetch;
+    const result = await pdsCall(config, "/v2/file/list", {}, fetchFn, {
+      sleepFn,
+    });
+    expect(result).toEqual({ ok: true });
+    expect(sleepFn).toHaveBeenCalledWith(30_000);
+  });
+
   it("backs off 1s/2s/4s on repeated 5xx, then gives up after 3 retries", async () => {
     const fetchFn = vi.fn(
       async () => new Response("server error", { status: 503 }),
