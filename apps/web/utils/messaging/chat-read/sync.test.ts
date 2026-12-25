@@ -534,6 +534,91 @@ describe("syncSlackChatRead", () => {
     expect(prisma.__store.chatReadMessage[0].isRead).toBe(true);
     expect(prisma.__store.chatReadConversation[0].unreadCount).toBe(0);
   });
+
+  it("a busy Slack is not read as 'no marker': one 429 on conversations.info, then an answer, and the marker is used", async () => {
+    const connection = { ...(await connect()), providerUserId: "U_OWNER" };
+    const { fetchImpl } = createSlackFetch({
+      ...baseSlackRoutes,
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "C_ONE", name: "one", is_channel: true }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.history": () =>
+        slackJson({
+          messages: [
+            { ts: `${nowSeconds - 60}.000100`, user: "U_OTHER", text: "old" },
+            { ts: `${nowSeconds}.000100`, user: "U_OTHER", text: "new" },
+          ],
+          has_more: false,
+        }),
+      "conversations.info": (_params, callIndex) =>
+        callIndex === 1
+          ? new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
+              status: 429,
+              headers: {
+                "Content-Type": "application/json",
+                "Retry-After": "3",
+              },
+            })
+          : slackJson({ channel: { last_read: `${nowSeconds - 30}.000000` } }),
+    });
+
+    const sleep = vi.fn(async () => {});
+    await syncSlackChatRead(connection, { logger, fetchImpl, sleep });
+
+    expect(sleep).toHaveBeenCalledWith(3000);
+    const byText = Object.fromEntries(
+      prisma.__store.chatReadMessage.map((row) => [row.text, row.isRead]),
+    );
+    // The marker from the retried call (last_read = now - 30s) was used, not
+    // the "no marker" fallback that an un-retried 429 would have produced.
+    expect(byText.old).toBe(true);
+    expect(byText.new).toBe(false);
+  });
+
+  it("a Slack that is busy on every attempt backs off through retries before giving up, without failing the conversation", async () => {
+    const connection = { ...(await connect()), providerUserId: "U_OWNER" };
+    const readTs = `${nowSeconds - 60}.000100`;
+    const { fetchImpl, calls } = createSlackFetch({
+      ...baseSlackRoutes,
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "C_ONE", name: "one", is_channel: true }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.info": () =>
+        new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
+          status: 429,
+          headers: { "Content-Type": "application/json", "Retry-After": "1" },
+        }),
+      "conversations.history": () =>
+        slackJson({
+          messages: [{ ts: readTs, user: "U_OTHER", text: "msg" }],
+          has_more: false,
+        }),
+    });
+    const sleep = vi.fn(async () => {});
+
+    const result = await syncSlackChatRead(connection, {
+      logger,
+      fetchImpl,
+      sleep,
+    });
+
+    // Retried more than once before giving up on this call specifically — a
+    // plain try/catch around a single request, as before, would have given
+    // up after the very first 429 with no backoff at all.
+    const infoCalls = calls.filter((call) =>
+      call.url.endsWith("/conversations.info"),
+    );
+    expect(infoCalls.length).toBeGreaterThan(1);
+    expect(sleep).toHaveBeenCalledWith(1000);
+    // The backoff running out on this one call is not a sync failure: the
+    // message is still stored, just with no marker to judge it by.
+    expect(result.failedConversations).toEqual([]);
+    expect(prisma.__store.chatReadMessage).toHaveLength(1);
+  });
 });
 
 describe("syncTeamsChatRead", () => {

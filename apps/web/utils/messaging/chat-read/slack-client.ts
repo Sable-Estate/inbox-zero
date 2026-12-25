@@ -109,8 +109,11 @@ export function createSlackChatReadClient({
     /**
      * The person's own read marker for the conversation, `null` when Slack
      * does not report one (channels the docs don't show `last_read` on) or on
-     * any error — treated the same as "no information" by the sync, never as
-     * a reason to fail it.
+     * an error other than rate limiting — treated the same as "no
+     * information" by the sync, never as a reason to fail it. A 429 is
+     * rethrown so the caller's backoff can wait and retry rather than
+     * mistaking "Slack is busy right now" for "no marker", which would make
+     * already-read messages look unread.
      */
     getLastRead: (channelId: string): Promise<string | null> =>
       call(
@@ -119,7 +122,10 @@ export function createSlackChatReadClient({
         z.object({ channel: z.object({ last_read: z.string().optional() }) }),
       )
         .then((info) => info.channel.last_read ?? null)
-        .catch(() => null),
+        .catch((error) => {
+          if (error instanceof ChatReadRateLimited) throw error;
+          return null;
+        }),
 
     /** The display name for one sender id. `null` when Slack has none or on error. */
     getUserName: (userId: string): Promise<string | null> =>

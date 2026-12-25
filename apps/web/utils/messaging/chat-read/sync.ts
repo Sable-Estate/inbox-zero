@@ -256,10 +256,16 @@ async function syncOneSlackConversation(input: {
   }
 
   // One extra call beyond listing and history/replies: the person's own read
-  // marker for this conversation. A failure (or a conversation type the
-  // Slack docs don't show `last_read` on) resolves to `null`, which the
-  // "read before linking" fallback below handles.
-  const lastReadTs = await client.getLastRead(providerConversationId);
+  // marker for this conversation. A 429 is retried with the same backoff as
+  // every other Slack call here, so a busy Slack waits rather than being
+  // mistaken for "no marker" and making read messages look unread. Any other
+  // failure (or a conversation type the Slack docs don't show `last_read`
+  // on), including the backoff finally giving up, resolves to `null`, which
+  // the "read before linking" fallback below handles.
+  const lastReadTs = await callWithBackoff(
+    () => client.getLastRead(providerConversationId),
+    { ...input.backoff, label: "slack-conversations.info" },
+  ).catch(() => null);
   const lastReadAt = lastReadTs ? slackTimestamp(lastReadTs) : null;
 
   const all = [...history, ...replies];
