@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
 import type {
@@ -8,6 +10,7 @@ import type {
 } from "@/utils/storage-ledger/types";
 
 const UPSERT_BATCH = 50;
+const LEASE_DURATION_MS = 15 * 60 * 1000;
 
 export type StorageSyncTarget = {
   /** Null for Raven Drive, which has no DriveConnection row. */
@@ -20,6 +23,7 @@ export type StorageSyncTarget = {
 
 export type StorageSyncOutcome =
   | { files: number; status: "synced" }
+  | { status: "skipped" }
   | { status: "disconnected" }
   | { status: "error" };
 
@@ -41,7 +45,17 @@ export async function syncStorageConnection({
 }): Promise<StorageSyncOutcome> {
   const connectionKey = getConnectionKey(target);
   const startedAt = new Date();
+  const leaseToken = randomUUID();
   let files = 0;
+
+  if (!(await claimLease({ target, connectionKey, startedAt, leaseToken }))) {
+    return { status: "skipped" };
+  }
+
+  const heartbeat = setInterval(() => {
+    renewLease(connectionKey, leaseToken).catch(() => undefined);
+  }, LEASE_DURATION_MS / 3);
+  heartbeat.unref();
 
   try {
     const state = await prisma.storageSyncState.findUnique({
@@ -51,25 +65,36 @@ export async function syncStorageConnection({
 
     const result = await run(state?.cursor ?? null, async (page) => {
       await assertStillConnected(target);
+      await assertLease(connectionKey, leaseToken);
       files += page.upserts.length;
-      await writePage({ target, connectionKey, page, now: startedAt });
+      await writePage({
+        target,
+        connectionKey,
+        leaseToken,
+        page,
+        now: startedAt,
+      });
     });
 
     if (result.full) {
       await assertStillConnected(target);
-      await prisma.storageFile.updateMany({
-        where: {
-          connectionKey,
-          deletedAt: null,
-          lastSeenAt: { lt: startedAt },
-        },
-        data: { deletedAt: new Date() },
-      });
+      await assertLease(connectionKey, leaseToken);
+      await prisma.$transaction([
+        activeLeaseGuard(connectionKey, leaseToken),
+        prisma.storageFile.updateMany({
+          where: {
+            connectionKey,
+            deletedAt: null,
+            lastSeenAt: { lt: startedAt },
+          },
+          data: { deletedAt: new Date() },
+        }),
+      ]);
     }
 
     await saveState({
-      target,
       connectionKey,
+      leaseToken,
       data: {
         cursor: result.cursor,
         lastSyncAt: new Date(),
@@ -79,6 +104,16 @@ export async function syncStorageConnection({
     });
     return { status: "synced", files };
   } catch (error) {
+    if (error instanceof SyncLeaseLostError) return { status: "skipped" };
+    // The lease guard update raises P2025 when another scan took the lease
+    // between the check and the write; the transaction rolled back, so skip.
+    // A P2025 while we still hold the lease came from another statement.
+    if (
+      isRecordNotFoundError(error) &&
+      !(await hasLease(connectionKey, leaseToken))
+    ) {
+      return { status: "skipped" };
+    }
     if (error instanceof ConnectionGoneError || isForeignKeyError(error)) {
       logger.info("Drive connection went away during storage sync", {
         connectionKey,
@@ -88,15 +123,85 @@ export async function syncStorageConnection({
     logger.error("Storage sync failed", { connectionKey, error });
     // Keep the cursor so the next run resumes where this one stopped.
     await saveState({
-      target,
       connectionKey,
+      leaseToken,
       data: { lastError: describeError(error) },
     }).catch(() => undefined);
     return { status: "error" };
+  } finally {
+    clearInterval(heartbeat);
+    await prisma.storageSyncState.updateMany({
+      where: { connectionKey, leaseToken },
+      data: { leaseToken: null, leaseExpiresAt: null },
+    });
   }
 }
 
 class ConnectionGoneError extends Error {}
+class SyncLeaseLostError extends Error {}
+
+async function claimLease({
+  target,
+  connectionKey,
+  startedAt,
+  leaseToken,
+}: {
+  target: StorageSyncTarget;
+  connectionKey: string;
+  startedAt: Date;
+  leaseToken: string;
+}) {
+  await prisma.storageSyncState.upsert({
+    where: { connectionKey },
+    create: {
+      connectionKey,
+      source: target.source,
+      driveConnectionId: target.driveConnectionId,
+      storageConnectionId: target.storageConnectionId ?? null,
+      emailAccountId: target.emailAccountId,
+    },
+    update: {},
+  });
+  const claim = await prisma.storageSyncState.updateMany({
+    where: {
+      connectionKey,
+      OR: [
+        { leaseToken },
+        { leaseToken: null },
+        { leaseExpiresAt: { lte: startedAt } },
+      ],
+    },
+    data: {
+      leaseToken,
+      leaseExpiresAt: new Date(startedAt.getTime() + LEASE_DURATION_MS),
+    },
+  });
+  return claim.count === 1;
+}
+
+async function renewLease(connectionKey: string, leaseToken: string) {
+  await prisma.storageSyncState.updateMany({
+    where: { connectionKey, leaseToken },
+    data: { leaseExpiresAt: new Date(Date.now() + LEASE_DURATION_MS) },
+  });
+}
+
+async function assertLease(connectionKey: string, leaseToken: string) {
+  if (!(await hasLease(connectionKey, leaseToken)))
+    throw new SyncLeaseLostError();
+}
+
+async function hasLease(connectionKey: string, leaseToken: string) {
+  const lease = await prisma.storageSyncState.findFirst({
+    where: {
+      connectionKey,
+      leaseToken,
+      leaseExpiresAt: { gt: new Date() },
+    },
+    select: { id: true },
+  });
+  return Boolean(lease);
+}
 
 async function assertStillConnected(target: StorageSyncTarget) {
   if (target.storageConnectionId) {
@@ -118,19 +223,23 @@ async function assertStillConnected(target: StorageSyncTarget) {
 async function writePage({
   target,
   connectionKey,
+  leaseToken,
   page,
   now,
 }: {
   target: StorageSyncTarget;
   connectionKey: string;
+  leaseToken: string;
   page: PassPage;
   now: Date;
 }) {
+  const operations: Prisma.PrismaPromise<unknown>[] = [];
+
   for (let i = 0; i < page.upserts.length; i += UPSERT_BATCH) {
     const batch = page.upserts.slice(i, i + UPSERT_BATCH);
     const filings = await findFilings(target, batch);
-    await prisma.$transaction(
-      batch.map((entry) => {
+    operations.push(
+      ...batch.map((entry) => {
         const data = toRow(entry, now);
         const filing = filings.get(entry.fileId);
         return prisma.storageFile.upsert({
@@ -154,15 +263,36 @@ async function writePage({
   }
 
   if (page.deletedIds.length) {
-    await prisma.storageFile.updateMany({
-      where: {
-        connectionKey,
-        fileId: { in: page.deletedIds },
-        deletedAt: null,
-      },
-      data: { deletedAt: new Date() },
-    });
+    operations.push(
+      prisma.storageFile.updateMany({
+        where: {
+          connectionKey,
+          fileId: { in: page.deletedIds },
+          deletedAt: null,
+        },
+        data: { deletedAt: new Date() },
+      }),
+    );
   }
+
+  if (operations.length) {
+    await prisma.$transaction([
+      activeLeaseGuard(connectionKey, leaseToken),
+      ...operations,
+    ]);
+  }
+}
+
+function activeLeaseGuard(connectionKey: string, leaseToken: string) {
+  // Updating the row holds its lock and rolls back every write when it is absent.
+  return prisma.storageSyncState.update({
+    where: {
+      connectionKey,
+      leaseToken,
+      leaseExpiresAt: { gt: new Date() },
+    },
+    data: { leaseExpiresAt: new Date(Date.now() + LEASE_DURATION_MS) },
+  });
 }
 
 // A DocumentFiling row with the same connection and drive file id says which
@@ -208,12 +338,12 @@ function toRow(entry: LedgerEntry, now: Date) {
 }
 
 async function saveState({
-  target,
   connectionKey,
+  leaseToken,
   data,
 }: {
-  target: StorageSyncTarget;
   connectionKey: string;
+  leaseToken: string;
   data: {
     cursor?: string | null;
     lastError: string | null;
@@ -221,17 +351,9 @@ async function saveState({
     lastSyncAt?: Date;
   };
 }) {
-  await prisma.storageSyncState.upsert({
-    where: { connectionKey },
-    create: {
-      ...data,
-      connectionKey,
-      source: target.source,
-      driveConnectionId: target.driveConnectionId,
-      storageConnectionId: target.storageConnectionId ?? null,
-      emailAccountId: target.emailAccountId,
-    },
-    update: data,
+  await prisma.storageSyncState.updateMany({
+    where: { connectionKey, leaseToken },
+    data,
   });
 }
 
@@ -240,6 +362,14 @@ function isForeignKeyError(error: unknown) {
     typeof error === "object" &&
     error !== null &&
     (error as { code?: string }).code === "P2003"
+  );
+}
+
+function isRecordNotFoundError(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: string }).code === "P2025"
   );
 }
 

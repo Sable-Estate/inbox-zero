@@ -17,7 +17,6 @@ import {
 } from "@/utils/auth";
 import prisma from "@/utils/__mocks__/prisma";
 import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
-import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 
 const { mockAfter } = vi.hoisted(() => ({
   mockAfter: vi.fn(),
@@ -48,9 +47,6 @@ vi.mock("better-auth", () => {
   };
 });
 vi.mock("@/utils/prisma");
-vi.mock("@/utils/mcp/drive-provisioning", () => ({
-  provisionDriveForUser: vi.fn(),
-}));
 vi.mock("better-auth/cookies", async (importActual) => ({
   ...(await importActual<typeof import("better-auth/cookies")>()),
   setSessionCookie: vi.fn(),
@@ -696,16 +692,18 @@ describe("autoJoinOrganization", () => {
       name: "Test User",
       image: null,
     } as any);
-    prisma.$transaction.mockResolvedValue([
+    prisma.$transaction.mockResolvedValueOnce([
       { id: "email_account_1" },
       { id: "account_1" },
+    ] as never);
+    prisma.$transaction.mockResolvedValueOnce([
+      { id: "member_1", createdAt: new Date() },
     ] as never);
     prisma.organization.findMany.mockResolvedValue([{ id: "org_1" }] as never);
     prisma.member.upsert.mockResolvedValue({
       id: "member_1",
       createdAt: new Date(),
     } as never);
-    prisma.member.count.mockResolvedValue(1);
 
     await handleLinkAccount(getGoogleAccount());
 
@@ -718,18 +716,17 @@ describe("autoJoinOrganization", () => {
         }),
       }),
     );
-    expect(prisma.member.count).toHaveBeenCalledWith({
-      where: { emailAccount: { userId: "user_1" } },
-    });
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "user_1" },
-      data: { driveLinkEndedAt: null },
-    });
-    vi.mocked(provisionDriveForUser).mockResolvedValue({ status: "disabled" });
-    await Promise.all(mockAfter.mock.calls.map(([work]) => work()));
-    expect(provisionDriveForUser).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "user_1" }),
-    );
+    // The automatic join no longer counts memberships and writes the mark
+    // itself: one statement that reads them runs in a transaction of its own.
+    expect(prisma.member.count).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledWith([
+      prisma.member.upsert.mock.results[0]!.value,
+      prisma.$queryRaw.mock.results[0]!.value,
+      prisma.$executeRaw.mock.results[0]!.value,
+    ]);
+    expect(prisma.$queryRaw.mock.calls[0]![1]).toBe("user_1");
+    expect(prisma.$executeRaw.mock.calls[0]![1]).toBe("user_1");
   });
 });
 

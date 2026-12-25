@@ -1,16 +1,8 @@
 import { Worker } from "bullmq";
 import IORedis from "ioredis";
+import { getWorkerQueues } from "./queues.mjs";
 
 const INTERNAL_API_KEY_HEADER = "x-api-key";
-const DEFAULT_CONCURRENCY = 1;
-const DEFAULT_QUEUES = [
-  { name: "automation-jobs", concurrency: 3 },
-  { name: "digest-item-summarize", concurrency: 3 },
-  { name: "email-summary-all", concurrency: 3 },
-  { name: "email-digest-all", concurrency: 3 },
-  { name: "email-inbox-health-all", concurrency: 3 },
-  { name: "draft-cleanup", concurrency: 3 },
-];
 
 export async function startWorkerRuntime({
   env = process.env,
@@ -21,7 +13,7 @@ export async function startWorkerRuntime({
     maxRetriesPerRequest: null,
   });
 
-  const workers = parseWorkerQueues(config.workerQueues).map(
+  const workers = getWorkerQueues(config.workerQueues).map(
     ({ name, concurrency }) =>
       new Worker(
         name,
@@ -141,32 +133,6 @@ function getWorkerConfig(env) {
     redisUrl,
     workerQueues: env.WORKER_QUEUES,
   };
-}
-
-function parseWorkerQueues(value) {
-  if (!value) return DEFAULT_QUEUES;
-
-  return value
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-    .map((entry) => {
-      const [name, concurrencyValue] = entry
-        .split(":")
-        .map((part) => part.trim());
-      const concurrency = Number.parseInt(
-        concurrencyValue || String(DEFAULT_CONCURRENCY),
-        10,
-      );
-
-      return {
-        name,
-        concurrency:
-          Number.isFinite(concurrency) && concurrency > 0
-            ? concurrency
-            : DEFAULT_CONCURRENCY,
-      };
-    });
 }
 
 function normalizeBaseUrl(url) {

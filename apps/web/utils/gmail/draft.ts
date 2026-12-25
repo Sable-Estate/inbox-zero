@@ -4,6 +4,7 @@ import { parseMessage } from "@/utils/gmail/message";
 import { GmailLabel } from "@/utils/gmail/label";
 import type { MessageWithPayload } from "@/utils/types";
 import { isGmailError } from "@/utils/error";
+import { redirectRawMessageToEmailTestSink } from "@/utils/email/test-sink";
 import {
   withGmailRetry,
   withGmailNonIdempotentWriteRetry,
@@ -137,12 +138,30 @@ export async function sendDraft(
 ): Promise<{ messageId: string; threadId: string }> {
   logger.info("Sending draft", { draftId });
 
+  if (process.env.EMAIL_TEST_SINK?.trim()) {
+    const draft = await gmail.users.drafts.get({
+      userId: "me",
+      id: draftId,
+      format: "raw",
+    });
+    const raw = Buffer.from(
+      redirectRawMessageToEmailTestSink(
+        Buffer.from(draft.data.message?.raw || "", "base64url").toString(),
+      ),
+    ).toString("base64url");
+    // Store the redirected content first so drafts.send sends the stored draft
+    // rather than replacing it (apps/web/specs/compose-send.qnt SendDraft).
+    await gmail.users.drafts.update({
+      userId: "me",
+      id: draftId,
+      requestBody: { message: { raw } },
+    });
+  }
+
   const response = await withGmailNonIdempotentWriteRetry(() =>
     gmail.users.drafts.send({
       userId: "me",
-      requestBody: {
-        id: draftId,
-      },
+      requestBody: { id: draftId },
     }),
   );
 

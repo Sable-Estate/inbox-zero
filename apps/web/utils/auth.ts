@@ -56,7 +56,6 @@ import { reconcileMicrosoftAccountSubject } from "@/utils/auth/microsoft-account
 import { getScimOptions, assertScimUserActive } from "@/utils/auth/scim";
 import prisma from "@/utils/prisma";
 import { syncDriveLinkToMemberships } from "@/utils/mcp/drive-link";
-import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import {
   getAuthProviderFromContext,
   isNewUserAuthContext,
@@ -963,20 +962,20 @@ async function autoJoinOrganization(emailAccountId: string, userId: string) {
 
   const organizationId = orgs[0].id;
 
-  const member = await prisma.member.upsert({
-    where: { emailAccountId },
-    update: {},
-    create: {
-      organizationId,
-      emailAccountId,
-      role: "member",
-      allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
-    },
-    select: { id: true, createdAt: true },
-  });
-
-  await syncDriveLinkToMemberships(userId);
-  after(() => provisionDriveForUser({ userId, logger }).then(() => undefined));
+  const [member] = await prisma.$transaction([
+    prisma.member.upsert({
+      where: { emailAccountId },
+      update: {},
+      create: {
+        organizationId,
+        emailAccountId,
+        role: "member",
+        allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
+      },
+      select: { id: true, createdAt: true },
+    }),
+    ...syncDriveLinkToMemberships(userId),
+  ]);
 
   logger.info("[autoJoinOrganization] Auto-joined user to organization", {
     emailAccountId,

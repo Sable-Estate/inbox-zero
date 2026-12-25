@@ -23,19 +23,33 @@ export async function endPersonAccess(
 }
 
 /**
- * Works the Raven Drive mark out from the memberships as they are now saved:
- * `driveLinkEndedAt` is set when no organisation has the person and cleared
- * when one does. Call it once a membership change is saved, and nowhere else,
- * so that being disabled and re-enabled leaves the mark alone.
+ * The statements that write the Raven Drive mark from the memberships as they
+ * are saved: a lock on the person's row, then one update that reads the
+ * memberships itself, so `driveLinkEndedAt` is null when an organisation has
+ * the person and otherwise the date the mark already has or now. Put them in
+ * the transaction that saves the membership change, after it, so two changes at
+ * the same moment end with the mark that fits the memberships that are saved,
+ * and so being disabled and re-enabled leaves the mark alone.
  */
-export async function syncDriveLinkToMemberships(userId: string) {
-  const memberships = await prisma.member.count({
-    where: { emailAccount: { userId } },
-  });
-  await prisma.user.update({
-    where: { id: userId },
-    data: { driveLinkEndedAt: memberships === 0 ? new Date() : null },
-  });
+export function syncDriveLinkToMemberships(userId: string) {
+  return [
+    prisma.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`,
+    prisma.$executeRaw`
+      UPDATE "User"
+      SET "updatedAt" = NOW(),
+          "driveLinkEndedAt" = CASE
+            WHEN EXISTS (
+              SELECT 1
+              FROM "Member"
+              JOIN "EmailAccount" ON "EmailAccount".id = "Member"."emailAccountId"
+              WHERE "EmailAccount"."userId" = "User".id
+            )
+            THEN NULL
+            ELSE COALESCE("User"."driveLinkEndedAt", NOW())
+          END
+      WHERE id = ${userId}
+    `,
+  ] satisfies Prisma.PrismaPromise<unknown>[];
 }
 
 export async function assertDriveLinkActive(userId: string) {

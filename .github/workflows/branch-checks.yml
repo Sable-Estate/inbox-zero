@@ -1,0 +1,50 @@
+name: Branch checks
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches: [raven-elite-a, sandbox]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "**/*.mdx"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:15@sha256:868b5ee219026c0f34c99d696d4494ccb3705cf1a18bed1e0b9de64d9c011ccd
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: inboxzero_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d inboxzero_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+      - name: Install dependencies
+        run: bash scripts/pnpm-install-without-desktop.sh --frozen-lockfile
+      - name: Run branch checks
+        run: bash scripts/branch-checks.sh "${{ github.event.pull_request.base.sha }}"
+        env:
+          CHECK_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/inboxzero_test
+          RUN_AI_TESTS: false

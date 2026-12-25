@@ -39,28 +39,34 @@ describe("leaving", () => {
     expect(prisma.account.delete).not.toHaveBeenCalled();
   });
 
-  it("closes the drive when the saved memberships say no organisation has the person", async () => {
-    prisma.member.count.mockResolvedValue(0);
-    await syncDriveLinkToMemberships("user");
-    expect(prisma.member.count).toHaveBeenCalledWith({
-      where: { emailAccount: { userId: "user" } },
-    });
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "user" },
-      data: { driveLinkEndedAt: expect.any(Date) },
-    });
+  it("writes the mark in one statement that reads the memberships itself, behind a lock on the person's row", () => {
+    expect(syncDriveLinkToMemberships("user")).toHaveLength(2);
+
+    const lock = sqlOf(prisma.$queryRaw);
+    expect(lock.text).toContain('SELECT id FROM "User" WHERE id = $1');
+    expect(lock.text).toContain("FOR UPDATE");
+    expect(lock.values).toEqual(["user"]);
+
+    const write = sqlOf(prisma.$executeRaw);
+    expect(write.text).toContain('UPDATE "User"');
+    expect(write.text).toContain('"driveLinkEndedAt" = CASE');
+    expect(write.text).toContain('FROM "Member"');
+    expect(write.text).toContain('"EmailAccount"."userId" = "User".id');
+    expect(write.text).toContain("THEN NULL");
+    expect(write.text).toContain(
+      'ELSE COALESCE("User"."driveLinkEndedAt", NOW())',
+    );
+    expect(write.text).toContain("WHERE id = $1");
+    expect(write.values).toEqual(["user"]);
   });
 
-  it("opens the drive when the saved memberships say an organisation has the person", async () => {
-    prisma.member.count.mockResolvedValue(1);
-    await syncDriveLinkToMemberships("user");
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "user" },
-      data: { driveLinkEndedAt: null },
-    });
+  it("leaves the memberships to the statement: no count and no write of its own", () => {
+    syncDriveLinkToMemberships("user");
+    expect(prisma.member.count).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
-  it("refuses the drive tools after the link ended, and again once added back", async () => {
+  it("refuses the drive tools after the link ended, and again once the mark is cleared", async () => {
     prisma.user.findUnique.mockResolvedValue({
       driveLinkEndedAt: new Date(),
       scimAccessDisabled: false,
@@ -69,12 +75,6 @@ describe("leaving", () => {
       "Ask an admin to add them back",
     );
 
-    prisma.member.count.mockResolvedValue(1);
-    await syncDriveLinkToMemberships("user");
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "user" },
-      data: { driveLinkEndedAt: null },
-    });
     prisma.user.findUnique.mockResolvedValue({
       driveLinkEndedAt: null,
       scimAccessDisabled: false,
@@ -229,6 +229,21 @@ describe("checkDriveAccountMatch", () => {
 
 function verified() {
   return isDriveAddressVerified({ userId: "user", email: "ana@x.com" });
+}
+
+/** The SQL of a tagged-template raw call, with $n where its parameters go. */
+function sqlOf(raw: unknown) {
+  const [strings, ...values] = (
+    raw as { mock: { calls: [readonly string[], ...unknown[]][] } }
+  ).mock.calls.at(-1)!;
+  return {
+    text: strings.reduce(
+      (sql, part, index) =>
+        index < values.length ? `${sql}${part}$${index + 1}` : sql + part,
+      "",
+    ),
+    values,
+  };
 }
 
 function token(claims: Record<string, unknown>) {

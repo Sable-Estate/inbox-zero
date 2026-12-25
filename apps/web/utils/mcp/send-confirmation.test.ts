@@ -412,6 +412,107 @@ describe("what an earlier send leaves behind", () => {
     expect(again.alreadySentAt).toBeTruthy();
     expect(again.message).toContain("already sent");
   });
+
+  it("says an earlier send is waiting to go out while the mailbox needs a sign-in", async () => {
+    const first = (await tools.send_email.call()) as { confirmationId: string };
+    await tools.send_email.call({ confirmationId: first.confirmationId });
+    [...heldRows.values()][0]!.status = "BLOCKED_AUTH";
+
+    const again = (await tools.send_email.call()) as {
+      sent: boolean;
+      alreadySentAt?: string;
+      message: string;
+    };
+    expect(again.sent).toBe(false);
+    expect(again.alreadySentAt).toBeUndefined();
+    expect(again.message).toContain("waiting to go out");
+    expect(again.message).not.toContain("already sent");
+  });
+
+  it.each([
+    ["SENT", true],
+    ["PROCESSING", true],
+    ["PENDING", true],
+    ["PENDING", false],
+  ] as const)("keeps today's note for an earlier send in state %s held %s", async (status, heldForUndo) => {
+    const first = (await tools.send_email.call()) as {
+      confirmationId: string;
+    };
+    await tools.send_email.call({ confirmationId: first.confirmationId });
+    const row = [...heldRows.values()][0]!;
+    row.status = status;
+    row.heldForUndo = heldForUndo;
+
+    const again = (await tools.send_email.call()) as {
+      alreadySentAt?: string;
+      message: string;
+    };
+    expect(again.alreadySentAt).toBeTruthy();
+    expect(again.message).toContain("already sent at");
+  });
+});
+
+describe("the marker of an email's content", () => {
+  it("two previews of one email, the first confirmed and sent, the second confirmed and failing: a third preview still carries the note of the first", async () => {
+    const first = (await tools.send_email.call()) as { confirmationId: string };
+    await tools.send_email.call({ confirmationId: first.confirmationId });
+    const second = (await tools.send_email.call()) as {
+      confirmationId: string;
+      alreadySentAt?: string;
+    };
+    expect(second.alreadySentAt).toBeTruthy();
+
+    vi.mocked(holdEmailForUndo).mockRejectedValueOnce(
+      new Error("The mailbox did not answer"),
+    );
+    await expect(
+      tools.send_email.call({ confirmationId: second.confirmationId }),
+    ).rejects.toThrow("The mailbox did not answer");
+    expect(sentCount()).toBe(1);
+
+    const third = (await tools.send_email.call()) as {
+      sent: boolean;
+      alreadySentAt?: string;
+      message: string;
+    };
+    expect(third.sent).toBe(false);
+    expect(third.alreadySentAt).toBe(second.alreadySentAt);
+    expect(third.message).toContain("already sent");
+  });
+
+  it("a failing call leaves a newer marker of another call alone", async () => {
+    let failNow: (() => void) | undefined;
+    vi.mocked(holdEmailForUndo).mockImplementationOnce((async () => {
+      await new Promise<void>((resolve) => {
+        failNow = resolve;
+      });
+      throw new Error("The mailbox did not answer");
+    }) as never);
+
+    const older = (await tools.send_email.call()) as { confirmationId: string };
+    const newer = (await tools.send_email.call()) as { confirmationId: string };
+    const failing = tools.send_email.call({
+      confirmationId: older.confirmationId,
+    });
+    // The failing call holds its marker while the newer one writes its own.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await tools.send_email.call({ confirmationId: newer.confirmationId });
+    const between = (await tools.send_email.call()) as {
+      alreadySentAt?: string;
+    };
+    expect(between.alreadySentAt).toBeTruthy();
+
+    failNow!();
+    await expect(failing).rejects.toThrow("The mailbox did not answer");
+    expect(sentCount()).toBe(1);
+
+    const after = (await tools.send_email.call()) as {
+      alreadySentAt?: string;
+      message: string;
+    };
+    expect(after.alreadySentAt).toBe(between.alreadySentAt);
+    expect(after.message).toContain("already sent");
+  });
 });
 
 describe.each([

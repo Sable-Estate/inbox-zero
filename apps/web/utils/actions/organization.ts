@@ -31,6 +31,7 @@ import {
   endPersonAccess,
   syncDriveLinkToMemberships,
 } from "@/utils/mcp/drive-link";
+import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import { slugify } from "@/utils/string";
 import { posthogCaptureEvent } from "@/utils/posthog";
 import { createScopedLogger } from "@/utils/logger";
@@ -39,7 +40,6 @@ import {
   deleteMemberOrganizationRuleCopies,
   syncOrganizationRulesForNewMember,
 } from "@/utils/organizations/rules";
-import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 
 export const createOrganizationAction = actionClient
   .metadata({ name: "createOrganization" })
@@ -213,7 +213,6 @@ export const handleInvitationAction = actionClientUser
       emailAccountId,
       invitation,
     });
-    await syncDriveLinkToMemberships(userId);
     after(() =>
       provisionDriveForUser({
         userId,
@@ -324,10 +323,12 @@ export const removeMemberAction = actionClientUser
     );
     const deleteMember = prisma.member.delete({ where: { id: memberId } });
     if (removedEmailAccount?.user) {
-      await endPersonAccess(removedEmailAccount.user.id, [deleteMember]);
-      // Read the memberships once the removal is saved, so two removals at the
-      // same moment cannot each see the other's row.
-      await syncDriveLinkToMemberships(removedEmailAccount.user.id);
+      // The mark is written in the same transaction, once the removal is
+      // saved, so it fits the memberships that are left.
+      await endPersonAccess(removedEmailAccount.user.id, [
+        deleteMember,
+        ...syncDriveLinkToMemberships(removedEmailAccount.user.id),
+      ]);
     } else await deleteMember;
     await notifyConversations();
   });

@@ -62,6 +62,15 @@ const parsedEnv = createEnv({
 
     AUTH_SECRET: z.string().optional(),
     RAVEN_SSO_SECRET: z.string().min(32).optional(),
+    ENGINE_URL: z.preprocess(optionalEnvValue, z.string().url().optional()),
+    ENGINE_SERVICE_KEY: z.preprocess(
+      optionalEnvValue,
+      z.string().min(1).optional(),
+    ),
+    ENGINE_CLAIM_KEY: z.preprocess(
+      optionalEnvValue,
+      z.string().min(32).optional(),
+    ),
     SCIM_CREDENTIAL_HASH_SECRET: z.string().min(32).optional(),
     NEXTAUTH_SECRET: z.string().optional(),
     AUTH_ALLOWED_EMAILS: z
@@ -118,6 +127,7 @@ const parsedEnv = createEnv({
       ),
     EMAIL_ENCRYPT_SECRET: z.string(),
     EMAIL_ENCRYPT_SALT: z.string(),
+    EMAIL_TEST_SINK: z.string().email().optional(),
 
     DEFAULT_LLMS: defaultLlmsEnv, // Ordered provider:model chain; first valid entry is primary, later entries are fallbacks
     ECONOMY_LLMS: llmsEnv(legacyLlmsEnv.ECONOMY_LLMS), // Ordered provider:model chain for economy model plus fallbacks
@@ -232,6 +242,7 @@ const parsedEnv = createEnv({
       (value) => (value === "" ? undefined : value),
       z.enum(["bullmq", "internal", "qstash"]).optional(),
     ),
+    WORKER_QUEUES: z.string().optional(),
 
     GOOGLE_PUBSUB_TOPIC_NAME: z.string().min(1),
     GOOGLE_PUBSUB_VERIFICATION_TOKEN: z.string().optional(),
