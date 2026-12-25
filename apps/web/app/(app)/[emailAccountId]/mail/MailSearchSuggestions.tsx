@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { HistoryIcon } from "lucide-react";
-import { Trans, useLingui } from "@lingui/react/macro";
-import { Kbd } from "@/components/Kbd";
 import useSWR from "swr";
 import type { ContactsResponse } from "@/app/api/user/contacts/route";
 import { matchRecentSearches } from "@/store/mail-search-history";
@@ -93,94 +91,68 @@ export function useMailSearchSuggestions({
   return [...recent, ...contactSuggestions];
 }
 
-export function MailSearchSuggestionList({
-  activeIndex,
+export function MailSearchSuggestionOption({
+  active,
   id,
   onSelect,
-  suggestions,
+  suggestion,
 }: {
-  activeIndex: number;
+  active: boolean;
   id: string;
   onSelect: (suggestion: MailSearchSuggestion) => void;
-  suggestions: MailSearchSuggestion[];
+  suggestion: MailSearchSuggestion;
 }) {
-  const { t } = useLingui();
   return (
     <div
-      aria-label={t`Search suggestions`}
-      className="absolute top-full right-0 left-0 z-20 mt-1 overflow-hidden rounded-lg border border-border bg-popover py-1 text-popover-foreground text-sm shadow-md"
+      aria-selected={active}
+      className={cn(
+        "flex cursor-pointer items-center gap-3 px-3 py-1.5",
+        active && "bg-accent text-accent-foreground",
+      )}
       id={id}
-      role="listbox"
+      // Selecting on mousedown keeps the input focused, which is what
+      // holds the list open long enough for the click to land.
+      onMouseDown={(event) => {
+        event.preventDefault();
+        onSelect(suggestion);
+      }}
+      role="option"
+      // Focus stays on the input; aria-activedescendant conveys the
+      // highlighted option.
+      tabIndex={-1}
     >
-      {suggestions.map((suggestion, index) => (
-        <div
-          aria-selected={index === activeIndex}
-          className={cn(
-            "flex cursor-pointer items-center gap-3 px-3 py-1.5",
-            index === activeIndex && "bg-accent text-accent-foreground",
-          )}
-          id={suggestionOptionId(id, index)}
-          key={`${suggestion.kind}:${suggestion.query}`}
-          // Selecting on mousedown keeps the input focused, which is what
-          // holds the list open long enough for the click to land.
-          onMouseDown={(event) => {
-            event.preventDefault();
-            onSelect(suggestion);
-          }}
-          role="option"
-          // Focus stays on the input; aria-activedescendant conveys the
-          // highlighted option.
-          tabIndex={-1}
-        >
-          {suggestion.kind === "recent" ? (
-            <>
-              <HistoryIcon className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 truncate text-foreground">
-                {suggestion.query}
+      {suggestion.kind === "recent" ? (
+        <>
+          <HistoryIcon className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 truncate text-foreground">
+            {suggestion.query}
+          </span>
+        </>
+      ) : (
+        <>
+          <Avatar className="size-6">
+            <AvatarImage
+              alt=""
+              src={suggestion.profilePictureUrl ?? undefined}
+            />
+            <AvatarFallback className="text-xs">
+              {(suggestion.name || suggestion.emailAddress)
+                .at(0)
+                ?.toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <span className="flex min-w-0 flex-col">
+            {suggestion.name ? (
+              <span className="truncate font-medium text-foreground">
+                {suggestion.name}
               </span>
-            </>
-          ) : (
-            <>
-              <Avatar className="size-6">
-                <AvatarImage
-                  alt=""
-                  src={suggestion.profilePictureUrl ?? undefined}
-                />
-                <AvatarFallback className="text-xs">
-                  {(suggestion.name || suggestion.emailAddress)
-                    .at(0)
-                    ?.toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <span className="flex min-w-0 flex-col">
-                {suggestion.name ? (
-                  <span className="truncate font-medium text-foreground">
-                    {suggestion.name}
-                  </span>
-                ) : null}
-                <span className="truncate text-muted-foreground text-xs">
-                  {suggestion.emailAddress}
-                </span>
-              </span>
-            </>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function MailSearchHint() {
-  return (
-    <div className="absolute top-full right-0 left-0 z-20 mt-1 flex items-center justify-between gap-3 rounded-lg border border-border bg-popover px-3 py-2 text-muted-foreground text-sm shadow-md">
-      <span className="min-w-0 truncate">
-        <Trans>Search by sender, subject, or any words in the email</Trans>
-      </span>
-      <span className="flex shrink-0 items-center gap-1.5 text-xs">
-        <Trans>
-          <Kbd>Esc</Kbd> to close
-        </Trans>
-      </span>
+            ) : null}
+            <span className="truncate text-muted-foreground text-xs">
+              {suggestion.emailAddress}
+            </span>
+          </span>
+        </>
+      )}
     </div>
   );
 }

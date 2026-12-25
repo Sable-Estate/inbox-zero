@@ -3,6 +3,8 @@ import { mapWithConcurrency } from "@/utils/async";
 import type { z } from "zod";
 import type { ScheduledEmail } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
+import { Prisma } from "@/generated/prisma/client";
+import type { ScheduledEmailStatus } from "@/generated/prisma/enums";
 import { isDuplicateError } from "@/utils/prisma-helpers";
 import { SafeError } from "@/utils/error";
 import { scheduleEmailBody } from "@/utils/actions/scheduled-email.validation";
@@ -38,7 +40,7 @@ export async function scheduleEmail(
   if (remindAt && remindAt <= sendAt)
     throw new SafeError("The reminder must be after the send time.");
   if (
-    input.email.replyToEmail &&
+    input.email.replyToEmail?.threadId &&
     input.email.replyToEmail.threadId !== input.threadId
   )
     throw new SafeError("The reply belongs to a different conversation.");
@@ -315,6 +317,7 @@ export async function processScheduledEmail(
     },
   });
   if (!claim.count) return;
+  const reclaimedStaleLease = row.status === "PROCESSING";
   const claimedWhere = {
     id,
     status: "PROCESSING" as const,
@@ -327,6 +330,7 @@ export async function processScheduledEmail(
       include: { account: true },
     });
     const outcome = await executeDurableEmailSend({
+      heldForUndo: row.heldForUndo,
       logger,
       emailAccountId: row.emailAccountId,
       provider: account.account.provider,
@@ -367,6 +371,9 @@ export async function processScheduledEmail(
         },
       });
     } else if (outcome.status === "retry") {
+      // A displaced worker from a stale PROCESSING lease may still be in flight
+      // and send, so never revert a reclaimed lease back to cancellable PENDING.
+      if (reclaimedStaleLease) return;
       const operation = await prisma.emailSendOperation.findUnique({
         where: {
           emailAccountId_clientMutationId: {
@@ -387,21 +394,26 @@ export async function processScheduledEmail(
         },
       });
     } else {
+      // A displaced worker from a stale PROCESSING lease may still send, so
+      // never downgrade a reclaimed lease to cancellable/retryable states.
+      const nextStatus =
+        reclaimedStaleLease || outcome.status === "uncertain"
+          ? "UNCERTAIN"
+          : outcome.status === "blocked_auth"
+            ? "BLOCKED_AUTH"
+            : "FAILED";
       await prisma.scheduledEmail.updateMany({
         where: claimedWhere,
         data: {
-          status:
-            outcome.status === "blocked_auth"
-              ? "BLOCKED_AUTH"
-              : outcome.status === "uncertain"
-                ? "UNCERTAIN"
-                : "FAILED",
+          status: nextStatus,
           error:
-            outcome.status === "blocked_auth"
+            nextStatus === "BLOCKED_AUTH"
               ? "Reconnect your email account to send this reply."
-              : outcome.status === "uncertain"
+              : nextStatus === "UNCERTAIN"
                 ? "This email may have been sent. Check Sent before sending again."
-                : outcome.error,
+                : outcome.status === "rejected"
+                  ? outcome.error
+                  : "This email may have been sent. Check Sent before sending again.",
         },
       });
     }
@@ -545,4 +557,49 @@ function assertReusableRequest(
     throw new SafeError(
       "This scheduled reply was cancelled. Start a new reply to send this message.",
     );
+}
+
+const UPCOMING_STATUSES: ScheduledEmailStatus[] = [
+  "PENDING",
+  "PROCESSING",
+  "BLOCKED_AUTH",
+  "FAILED",
+  "UNCERTAIN",
+];
+
+type UpcomingScheduledEmail = {
+  id: string;
+  status: ScheduledEmailStatus;
+  sendAt: Date;
+  threadId: string | null;
+  error: string | null;
+  to: string | null;
+  subject: string | null;
+  draftMessageIds: string[];
+};
+
+/**
+ * Reads recipient and subject out of the payload JSON instead of selecting it:
+ * a scheduled send carries its body, and older ones their attachments, which
+ * run to megabytes.
+ */
+export async function listUpcomingScheduledEmails(emailAccountId: string) {
+  const scheduledEmails = await prisma.$queryRaw<UpcomingScheduledEmail[]>`
+    SELECT
+      "id",
+      "status",
+      "sendAt",
+      "threadId",
+      "error",
+      "payload" -> 'email' ->> 'to' AS "to",
+      "payload" -> 'email' ->> 'subject' AS "subject",
+      "draftMessageIds"
+    FROM "ScheduledEmail"
+    WHERE "emailAccountId" = ${emailAccountId}
+      AND (NOT "heldForUndo" OR "status"::text = 'FAILED')
+      AND "status"::text IN (${Prisma.join(UPCOMING_STATUSES)})
+    ORDER BY "sendAt" ASC
+    LIMIT 200
+  `;
+  return { scheduledEmails };
 }

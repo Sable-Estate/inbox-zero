@@ -52,23 +52,23 @@ describe("getAvailableOrganizationRuleActionTypes", () => {
     ).toContain(ActionType.DRAFT_EMAIL);
   });
 
-  it("excludes outbound actions when email sending is disabled", () => {
-    mockEnv.emailSendEnabled = false;
-
-    const actionTypes = getAvailableOrganizationRuleActionTypes();
-
-    expect(actionTypes).not.toContain(ActionType.REPLY);
-    expect(actionTypes).not.toContain(ActionType.FORWARD);
-    expect(actionTypes).not.toContain(ActionType.SEND_EMAIL);
+  it("never offers reply, forward, send or webhook actions, even for a persisted one", () => {
+    for (const type of [
+      ActionType.REPLY,
+      ActionType.FORWARD,
+      ActionType.SEND_EMAIL,
+      ActionType.CALL_WEBHOOK,
+    ]) {
+      expect(getAvailableOrganizationRuleActionTypes()).not.toContain(type);
+      expect(getAvailableOrganizationRuleActionTypes(type)).not.toContain(type);
+    }
   });
 
   it("excludes other deployment-disabled actions", () => {
-    mockEnv.webhookActionEnabled = false;
     mockEnv.deleteEmailActionEnabled = false;
 
-    const actionTypes = getAvailableOrganizationRuleActionTypes();
-
-    expect(actionTypes).not.toContain(ActionType.CALL_WEBHOOK);
-    expect(actionTypes).not.toContain(ActionType.DELETE);
+    expect(getAvailableOrganizationRuleActionTypes()).not.toContain(
+      ActionType.DELETE,
+    );
   });
 });

@@ -1,0 +1,293 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createTestLogger } from "@/__tests__/helpers";
+import { NewsletterStatus } from "@/generated/prisma/enums";
+import { createEmailProvider } from "@/utils/email/provider";
+import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
+import prisma from "@/utils/__mocks__/prisma";
+import { getSenderEmailStats } from "@/utils/sender-stats";
+import {
+  setSenderStatusWithAutoArchive,
+  unsubscribeSenderAndMark,
+} from "@/utils/senders/unsubscribe";
+import { snoozeThreads } from "@/utils/snooze/snooze";
+import { unsnoozeThreads } from "@/utils/snooze/unsnooze";
+import { getComments, postComment } from "@/utils/team-comments/comments";
+import {
+  commentOnThreadForMcp,
+  listSendersForMcp,
+  listSnoozedThreadsForMcp,
+  listThreadCommentsForMcp,
+  manageSenderForMcp,
+  snoozeThreadsForMcp,
+  unsnoozeThreadsForMcp,
+} from "./workflow-tools";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/utils/prisma");
+vi.mock("@/utils/email/provider");
+vi.mock("@/utils/redis/email-provider-rate-limit", async (importActual) => ({
+  ...(await importActual<
+    typeof import("@/utils/redis/email-provider-rate-limit")
+  >()),
+  isEmailProviderRateLimitRedisConfigured: () => false,
+  getEmailProviderRateLimitStateFromRedis: async () => null,
+}));
+vi.mock("@/utils/email/durable-email-send", () => ({
+  executeDurableEmailSend: vi.fn(),
+}));
+vi.mock("@/utils/mail", () => ({
+  ensureEmailSendingEnabled: vi.fn(),
+}));
+vi.mock("@/utils/mcp/account-selection", () => ({
+  resolveMcpEmailAccount: vi.fn(),
+}));
+vi.mock("@/utils/scheduled-email/service", () => ({
+  scheduleEmail: vi.fn(),
+  cancelScheduledEmail: vi.fn(),
+}));
+vi.mock("@/utils/sender-stats", async (importActual) => {
+  const actual = await importActual<typeof import("@/utils/sender-stats")>();
+  return {
+    ...actual,
+    getSenderEmailStats: vi.fn(),
+  };
+});
+vi.mock("@/utils/senders/unsubscribe", () => ({
+  setSenderStatusWithAutoArchive: vi.fn(),
+  unsubscribeSenderAndMark: vi.fn(),
+}));
+vi.mock("@/utils/snooze/snooze", () => ({
+  snoozeThreads: vi.fn(),
+}));
+vi.mock("@/utils/snooze/unsnooze", () => ({
+  unsnoozeThreads: vi.fn(),
+}));
+vi.mock("@/utils/team-comments/comments", () => ({
+  getComments: vi.fn(),
+  postComment: vi.fn(),
+}));
+
+const logger = createTestLogger();
+const emailAccount = {
+  id: "account_1",
+  email: "owner@example.com",
+  name: null,
+  provider: "google",
+};
+
+describe("MCP workflow tools", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(resolveMcpEmailAccount).mockResolvedValue(emailAccount);
+  });
+
+  it("snoozes, lists, and unsnoozes threads", async () => {
+    const provider = { name: "google" } as never;
+    vi.mocked(createEmailProvider).mockResolvedValue(provider);
+    vi.mocked(snoozeThreads).mockResolvedValue({
+      succeededThreadIds: ["thread_1"],
+      failedThreadIds: [],
+    });
+    vi.mocked(unsnoozeThreads).mockResolvedValue({
+      unsnoozedThreadIds: ["thread_1"],
+    });
+    prisma.snoozedThread.findMany.mockResolvedValue([
+      {
+        id: "snooze_1",
+        threadId: "thread_1",
+        scheduledFor: new Date("2030-01-01T09:00:00.000Z"),
+        status: "PENDING",
+      },
+    ] as never);
+
+    await expect(
+      snoozeThreadsForMcp({
+        userId: "user_1",
+        threadIds: ["thread_1"],
+        snoozedUntil: "2020-01-01T00:00:00.000Z",
+        logger,
+      }),
+    ).rejects.toThrow("future ISO-8601");
+
+    const snoozed = await snoozeThreadsForMcp({
+      userId: "user_1",
+      threadIds: ["thread_1"],
+      snoozedUntil: "2030-01-01T09:00:00.000Z",
+      logger,
+    });
+    expect(snoozed.succeededThreadIds).toEqual(["thread_1"]);
+    expect(snoozeThreads).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailAccountId: "account_1",
+        provider,
+        threadIds: ["thread_1"],
+        snoozedUntil: new Date("2030-01-01T09:00:00.000Z"),
+      }),
+    );
+
+    const listed = await listSnoozedThreadsForMcp({ userId: "user_1" });
+    expect(listed.threads[0]?.threadId).toBe("thread_1");
+
+    const unsnoozed = await unsnoozeThreadsForMcp({
+      userId: "user_1",
+      threadIds: ["thread_1"],
+      logger,
+    });
+    expect(unsnoozed.unsnoozedThreadIds).toEqual(["thread_1"]);
+  });
+
+  it("lists and manages senders", async () => {
+    const bulkArchiveSenderOrThrow = vi.fn().mockResolvedValue(14);
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      bulkArchiveSenderOrThrow,
+      name: "google",
+      getFiltersList: vi.fn().mockResolvedValue([
+        {
+          id: "archive",
+          criteria: { from: "News@example.com OR other@example.com" },
+          action: { removeLabelIds: ["INBOX"] },
+        },
+      ]),
+    } as never);
+    vi.mocked(getSenderEmailStats).mockResolvedValue({
+      senders: [
+        {
+          from: "News@Example.com",
+          fromName: "Daily News",
+          minFromName: "Daily News",
+          count: 42,
+          inboxEmails: 14,
+          readEmails: 3,
+          lastEmailAt: "2026-06-01T00:00:00.000Z",
+          unsubscribeLink: "https://example.com/unsub",
+        },
+      ],
+      nextCursor: null,
+    } as never);
+    prisma.newsletter.findMany.mockResolvedValue([
+      { email: "NEWS@example.com", status: NewsletterStatus.AUTO_ARCHIVED },
+    ] as never);
+    vi.mocked(unsubscribeSenderAndMark).mockResolvedValue({
+      success: true,
+    } as never);
+    vi.mocked(setSenderStatusWithAutoArchive).mockResolvedValue({
+      senderEmail: "news@example.com",
+      status: NewsletterStatus.AUTO_ARCHIVED,
+      autoArchived: true,
+    });
+
+    const listed = await listSendersForMcp({
+      userId: "user_1",
+      logger,
+    });
+    expect(listed.senders[0]).toMatchObject({
+      senderEmail: "news@example.com",
+      count: 42,
+      autoArchived: true,
+      status: NewsletterStatus.AUTO_ARCHIVED,
+      unsubscribeLink: "https://example.com/unsub",
+    });
+
+    await manageSenderForMcp({
+      userId: "user_1",
+      senderEmail: "news@example.com",
+      action: "unsubscribe",
+      unsubscribeLink: "https://example.com/unsub",
+      logger,
+    });
+    expect(unsubscribeSenderAndMark).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailAccountId: "account_1",
+        senderEmail: "news@example.com",
+      }),
+    );
+
+    await manageSenderForMcp({
+      userId: "user_1",
+      senderEmail: "news@example.com",
+      action: "auto_archive",
+      logger,
+    });
+    expect(setSenderStatusWithAutoArchive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: NewsletterStatus.AUTO_ARCHIVED,
+      }),
+    );
+
+    const archived = await manageSenderForMcp({
+      userId: "user_1",
+      senderEmail: "news@example.com",
+      action: "bulk_archive",
+      logger,
+    });
+    expect(archived).toMatchObject({ archivedCount: 14 });
+    expect(bulkArchiveSenderOrThrow).toHaveBeenCalledWith(
+      "news@example.com",
+      "owner@example.com",
+      "account_1",
+    );
+  });
+
+  it("bulk-archives only the single sender address, never raw search syntax", async () => {
+    const bulkArchiveSenderOrThrow = vi.fn().mockResolvedValue(1);
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      bulkArchiveSenderOrThrow,
+    } as never);
+
+    await manageSenderForMcp({
+      userId: "user_1",
+      senderEmail: "news@example.com OR from:boss@example.com",
+      action: "bulk_archive",
+      logger,
+    });
+    expect(bulkArchiveSenderOrThrow).toHaveBeenCalledWith(
+      "news@example.com",
+      "owner@example.com",
+      "account_1",
+    );
+
+    await expect(
+      manageSenderForMcp({
+        userId: "user_1",
+        senderEmail: "from:anyone",
+        action: "bulk_archive",
+        logger,
+      }),
+    ).rejects.toThrow("Invalid sender email address");
+    expect(bulkArchiveSenderOrThrow).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists and posts team comments by threadId", async () => {
+    prisma.member.findFirst.mockResolvedValue({
+      id: "member_1",
+      organizationId: "org_1",
+    } as never);
+    prisma.conversation.findFirst.mockResolvedValue({
+      id: "conv_1",
+    } as never);
+    vi.mocked(getComments).mockResolvedValue({
+      comments: [{ id: "comment_1", body: "Following up" }],
+      revision: 1,
+      nextCursor: null,
+    } as never);
+    vi.mocked(postComment).mockResolvedValue({
+      id: "comment_2",
+      body: "I'll take this one",
+    } as never);
+
+    const listed = await listThreadCommentsForMcp({
+      userId: "user_1",
+      threadId: "thread_1",
+    });
+    expect(listed.conversationId).toBe("conv_1");
+    expect(listed.comments).toHaveLength(1);
+
+    const posted = await commentOnThreadForMcp({
+      userId: "user_1",
+      threadId: "thread_1",
+      body: "I'll take this one",
+      logger,
+    });
+    expect(posted.comment).toMatchObject({ id: "comment_2" });
+  });
+});

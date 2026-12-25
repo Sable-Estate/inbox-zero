@@ -13,7 +13,10 @@ export async function getBatch(
   endpoint: string, // e.g. /gmail/v1/users/me/messages
   accessToken: string,
   queryString?: string,
+  batchUrl?: string,
+  signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted();
   if (!ids.length) return [];
   if (ids.length > BATCH_LIMIT) {
     throw new Error(
@@ -28,7 +31,7 @@ export async function getBatch(
   }
   batchRequestBody += "--batch_boundary--";
 
-  const res = await fetch(getGoogleGmailBatchUrl(), {
+  const res = await fetch(batchUrl || getGoogleGmailBatchUrl(), {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -37,8 +40,10 @@ export async function getBatch(
       "User-Agent": "Inbox-Zero (gzip)",
     },
     body: batchRequestBody,
+    ...(signal ? { signal } : {}),
   });
 
+  signal?.throwIfAborted();
   const textRes = await res.text();
 
   const batch = parseBatchResponse(textRes, res.headers.get("Content-Type"));

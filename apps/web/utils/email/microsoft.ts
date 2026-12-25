@@ -51,6 +51,7 @@ import {
   replyToEmail,
   sendEmailWithPlainText,
   sendEmailWithHtml,
+  findMessageIdByInternetMessageId,
 } from "@/utils/outlook/mail";
 import {
   archiveThread,
@@ -87,7 +88,10 @@ import {
   createAutoArchiveFilter,
 } from "@/utils/outlook/filter";
 import { queryMessagesWithFilters } from "@/utils/outlook/message";
-import { resolveMicrosoftGraphNextLink } from "@/utils/outlook/page-token";
+import {
+  GraphPagination,
+  resolveMicrosoftGraphNextLink,
+} from "@/utils/outlook/page-token";
 import type {
   EmailProvider,
   EmailThread,
@@ -95,6 +99,7 @@ import type {
   EmailFilter,
   EmailSignature,
   EmailFolderCount,
+  MessageIdPage,
   SentMessagePage,
   BulkArchiveThread,
   BulkArchiveResult,
@@ -157,6 +162,7 @@ import { getOutlookMailboxSyncPage } from "@/utils/outlook/mailbox-sync";
 import { requireSentMessageId } from "@/utils/email/sent-message-id";
 import { searchContacts } from "@/utils/outlook/contact";
 import { mapWithConcurrency } from "@/utils/async";
+import { redirectToEmailTestSink } from "@/utils/email/test-sink";
 
 const REPLY_SEARCH_MAX_PAGES = 3;
 
@@ -165,9 +171,11 @@ export class OutlookProvider implements EmailProvider {
   readonly localMailSyncStrategy = "folder-delta";
   private readonly client: OutlookClient;
   private readonly logger: Logger;
+  private readonly timeZone?: string;
 
-  constructor(client: OutlookClient, logger?: Logger) {
+  constructor(client: OutlookClient, logger?: Logger, timeZone?: string) {
     this.client = client;
+    this.timeZone = timeZone ?? undefined;
     this.logger = (logger || createScopedLogger("outlook-provider")).with({
       provider: "microsoft",
     });
@@ -321,7 +329,10 @@ export class OutlookProvider implements EmailProvider {
 
   async getMessage(
     messageId: string,
-    options?: { includeCalendarContent?: boolean },
+    options?: {
+      includeCalendarContent?: boolean;
+      format?: "full" | "metadata";
+    },
   ): Promise<ParsedMessage> {
     return getMessage(messageId, this.client, this.logger, options);
   }
@@ -368,6 +379,7 @@ export class OutlookProvider implements EmailProvider {
     maxResults?: number;
   }): Promise<ParsedMessage[]> {
     const allMessages: ParsedMessage[] = [];
+    const pagination = new GraphPagination();
     let pageToken: string | undefined;
     const pageSize = 20; // Outlook API limit
 
@@ -387,11 +399,12 @@ export class OutlookProvider implements EmailProvider {
       allMessages.push(...messages);
 
       // If we got fewer messages than requested, we've reached the end
-      if (messages.length < pageSize || !response.nextPageToken) {
+      if (messages.length < pageSize) {
         break;
       }
 
-      pageToken = response.nextPageToken;
+      pageToken = pagination.next(response.nextPageToken);
+      if (!pageToken) break;
     }
 
     return allMessages;
@@ -485,7 +498,45 @@ export class OutlookProvider implements EmailProvider {
           ? [{ id: m.id, threadId: m.conversationId }]
           : [],
       ),
-      nextPageToken: response["@odata.nextLink"],
+      nextPageToken: new GraphPagination(pageToken).next(
+        response["@odata.nextLink"],
+      ),
+    };
+  }
+
+  async getMessageIdsInFolder(options: {
+    folder: "inbox" | "sent";
+    after: Date;
+    maxResults: number;
+    pageToken?: string;
+  }): Promise<MessageIdPage> {
+    const { folder, after, maxResults, pageToken } = options;
+    const nextLink = resolveMicrosoftGraphNextLink(pageToken);
+
+    const response: {
+      value?: { id?: string; conversationId?: string }[];
+      "@odata.nextLink"?: string;
+    } = await withMicrosoftGraphRetry(() => {
+      const client = this.client.getClient();
+      if (nextLink) return client.api(nextLink).get();
+      return client
+        .api(
+          `/me/mailFolders/${folder === "inbox" ? "inbox" : "sentitems"}/messages`,
+        )
+        .select("id,conversationId")
+        .top(maxResults)
+        .orderby("receivedDateTime desc")
+        .filter(encodeODataFilter(`receivedDateTime ge ${after.toISOString()}`))
+        .get();
+    }, this.logger);
+
+    return {
+      messages: (response.value || []).flatMap(({ id, conversationId }) =>
+        id ? [{ id, threadId: conversationId }] : [],
+      ),
+      nextPageToken: new GraphPagination(pageToken).requireNext(
+        response["@odata.nextLink"],
+      ),
     };
   }
 
@@ -690,10 +741,7 @@ export class OutlookProvider implements EmailProvider {
     });
   }
 
-  async getDraft(
-    draftId: string,
-    options?: { includeAttachments?: boolean },
-  ): Promise<ParsedMessage | null> {
+  async getDraft(draftId: string, options?: { includeAttachments?: boolean }) {
     return getDraft({
       client: this.client,
       draftId,
@@ -730,15 +778,31 @@ export class OutlookProvider implements EmailProvider {
     return sendDraft({ client: this.client, draftId, logger: this.logger });
   }
 
-  async createDraft(params: {
+  async createDraft(input: {
     to: string;
     cc?: string;
     bcc?: string;
     subject: string;
     messageHtml: string;
     replyToMessageId?: string;
+    replyHeaders?: { headerMessageId: string; references?: string };
     forwardedMessageId?: string;
+    quoteSource?: boolean;
   }): Promise<{ id: string }> {
+    const redirected = redirectToEmailTestSink(input);
+    // A reply written in another mailbox: answer this mailbox's copy of the
+    // message when it has one, so the draft keeps the conversation.
+    const localMessageId =
+      redirected.replyHeaders && !redirected.replyToMessageId
+        ? await findMessageIdByInternetMessageId(
+            this.client,
+            redirected.replyHeaders.headerMessageId,
+            this.logger,
+          )
+        : undefined;
+    const params = localMessageId
+      ? { ...redirected, replyToMessageId: localMessageId }
+      : redirected;
     this.logger.info("Creating draft", {
       replyToMessageId: params.replyToMessageId,
       forwardedMessageId: params.forwardedMessageId,
@@ -770,6 +834,15 @@ export class OutlookProvider implements EmailProvider {
         this.logger,
       );
 
+      // Outlook's own quote (header block, original body, inline images
+      // already attached to the draft) goes below the new text.
+      const sourceHtml: string | undefined = params.quoteSource
+        ? draft.body?.content
+        : undefined;
+      const messageHtml = sourceHtml
+        ? `${params.messageHtml}<br>${sourceHtml}`
+        : params.messageHtml;
+
       // Update the draft with our content
       await withMicrosoftGraphWriteRetry(
         () =>
@@ -777,7 +850,7 @@ export class OutlookProvider implements EmailProvider {
             .getClient()
             .api(`/me/messages/${draft.id}`)
             .patch({
-              body: { contentType: "html", content: params.messageHtml },
+              body: { contentType: "html", content: messageHtml },
               subject: params.subject,
               ...recipients,
             }),
@@ -808,7 +881,7 @@ export class OutlookProvider implements EmailProvider {
 
   async updateDraft(
     draftId: string,
-    params: {
+    input: {
       messageHtml?: string;
       subject?: string;
       to?: string;
@@ -816,6 +889,7 @@ export class OutlookProvider implements EmailProvider {
       bcc?: string;
     },
   ): Promise<void> {
+    const params = redirectToEmailTestSink(input);
     this.logger.info("Updating draft", { draftId });
 
     const draft = await this.getDraftReferenceForMessage(draftId);
@@ -940,7 +1014,13 @@ export class OutlookProvider implements EmailProvider {
     if (executedRule) {
       // Run draft creation and previous draft deletion in parallel
       const [result] = await Promise.all([
-        draftEmail(this.client, email, args, userEmail, this.logger),
+        draftEmail(
+          this.client,
+          email,
+          { ...args, timeZone: this.timeZone },
+          userEmail,
+          this.logger,
+        ),
         handlePreviousDraftDeletion({
           client: this,
           executedRule,
@@ -956,7 +1036,7 @@ export class OutlookProvider implements EmailProvider {
       const result = await draftEmail(
         this.client,
         email,
-        args,
+        { ...args, timeZone: this.timeZone },
         userEmail,
         this.logger,
       );
@@ -984,7 +1064,7 @@ export class OutlookProvider implements EmailProvider {
       email,
       content,
       this.logger,
-      options,
+      { ...options, timeZone: this.timeZone },
     );
     return { messageId: requireSentMessageId(result.id) };
   }
@@ -1029,7 +1109,7 @@ export class OutlookProvider implements EmailProvider {
   ): Promise<{ messageId: string }> {
     const result = await forwardEmail(
       this.client,
-      { messageId: email.id, ...args },
+      { messageId: email.id, ...args, timeZone: this.timeZone },
       this.logger,
     );
     return { messageId: requireSentMessageId(result.id) };
@@ -1463,18 +1543,27 @@ export class OutlookProvider implements EmailProvider {
     labelIds?: string[];
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
+    format?: "full" | "metadata";
+    retryRateLimits?: boolean;
+    signal?: AbortSignal;
+    onFolderError?: (folder: string, error: unknown) => void;
   }): Promise<{ messages: ParsedMessage[]; nextPageToken?: string }> {
+    options.signal?.throwIfAborted();
     const categoryName = await resolveOutlookCategoryName({
       emailProvider: this,
       categoryName: options.labelName,
     });
+    options.signal?.throwIfAborted();
     const folderId =
       options.folderId ??
       (await outlookSpamTrashFolderId({
         client: this.client,
         logger: this.logger,
         folder: options.folder ?? spamTrashFolderFromLabels(options.labelIds),
+        signal: options.signal,
+        retryRateLimits: options.retryRateLimits,
       }));
+    options.signal?.throwIfAborted();
     const mailbox = options.mailboxSearch?.mailbox;
     const wellKnownFolder = mailbox
       ? {
@@ -1501,9 +1590,15 @@ export class OutlookProvider implements EmailProvider {
         folderId: wellKnownFolder ?? folderId,
         categoryNames,
         mailboxSearch: options.mailboxSearch,
+        format: options.format,
         // An explicit folder scope returns what is in it, so the Drafts folder is searchable.
         includeDrafts:
           options.mailboxSearch !== undefined || !!options.folderId,
+        retryRateLimits: options.retryRateLimits,
+        ...(options.signal ? { signal: options.signal } : {}),
+        ...(options.onFolderError
+          ? { onFolderError: options.onFolderError }
+          : {}),
       },
       this.logger,
     );
@@ -1883,6 +1978,7 @@ export class OutlookProvider implements EmailProvider {
       // search is fuzzy, so lookalike addresses can fill the first page.
       const participant = senderEmail.toLowerCase();
       let sent = false;
+      const pagination = new GraphPagination();
       let pageToken: string | undefined;
       for (let page = 0; page < REPLY_SEARCH_MAX_PAGES && !sent; page++) {
         const response = await queryBatchMessages(
@@ -1898,7 +1994,7 @@ export class OutlookProvider implements EmailProvider {
         sent =
           filterMessagesForParticipant(response.messages, participant).length >
           0;
-        pageToken = response.nextPageToken;
+        pageToken = pagination.next(response.nextPageToken);
         if (!pageToken) break;
       }
       this.logger.info("Checked for sent reply", { senderEmail, sent });
@@ -1925,6 +2021,7 @@ export class OutlookProvider implements EmailProvider {
       // queryBatchMessages returns at most 20 messages a page, so page until
       // the threshold is reached.
       let count = 0;
+      const pagination = new GraphPagination();
       let pageToken: string | undefined;
       do {
         const response = await queryBatchMessages(
@@ -1938,7 +2035,7 @@ export class OutlookProvider implements EmailProvider {
         );
         count += response.messages.length;
         pageToken = response.messages.length
-          ? response.nextPageToken
+          ? pagination.next(response.nextPageToken)
           : undefined;
       } while (pageToken && count < threshold);
       count = Math.min(count, threshold);
@@ -1999,6 +2096,9 @@ export class OutlookProvider implements EmailProvider {
     messageFormat?: "full" | "metadata";
     includeBccRecipients?: boolean;
     skipParticipantMessages?: boolean;
+    filterThreadsBeforeHydration?: (
+      candidates: Array<{ id: string; historyId?: string }>,
+    ) => Promise<Set<string>>;
   }): Promise<{
     threads: EmailThread[];
     nextPageToken?: string;
@@ -2146,11 +2246,15 @@ export class OutlookProvider implements EmailProvider {
 
       const filter = filters.length > 0 ? filters.join(" and ") : undefined;
 
+      const metadataSelectFields = options.includeBccRecipients
+        ? `${MESSAGE_LIST_SELECT_FIELDS},bccRecipients`
+        : MESSAGE_LIST_SELECT_FIELDS;
+
       let request = client
         .api(endpoint)
         .select(
           options.messageFormat === "metadata"
-            ? MESSAGE_LIST_SELECT_FIELDS
+            ? metadataSelectFields
             : MESSAGE_SELECT_FIELDS,
         )
         .top(maxResults);
@@ -2167,12 +2271,13 @@ export class OutlookProvider implements EmailProvider {
     };
 
     const localPageState = parseOutlookThreadPageToken(options.pageToken);
-    let nextPageTokenToFetch =
-      localPageState?.pageToken ?? (options.pageToken || undefined);
+    let nextPageTokenToFetch = localPageState
+      ? localPageState.pageToken
+      : options.pageToken || undefined;
+    const pagination = new GraphPagination(nextPageTokenToFetch);
     let nextPageToken: string | undefined;
     const collectedMessages: Message[] = [];
-    const fetchedPages: Array<{ pageToken?: string; nextPageToken?: string }> =
-      [];
+    const fetchedPages: Array<{ pageToken?: string }> = [];
     const threadFirstPageIndex = new Map<string, number>();
 
     do {
@@ -2210,7 +2315,6 @@ export class OutlookProvider implements EmailProvider {
       const currentPageIndex = fetchedPages.length;
       fetchedPages.push({
         pageToken: nextPageTokenToFetch,
-        nextPageToken: response["@odata.nextLink"],
       });
 
       for (const message of response.value) {
@@ -2223,7 +2327,7 @@ export class OutlookProvider implements EmailProvider {
       }
 
       collectedMessages.push(...response.value);
-      nextPageToken = response["@odata.nextLink"];
+      nextPageToken = pagination.next(response["@odata.nextLink"]);
 
       // Graph search caps results and cannot preserve OData filters. Scan
       // normal query pages instead, bounding sparse local scans per request.
@@ -2259,8 +2363,8 @@ export class OutlookProvider implements EmailProvider {
       logger: this.logger,
     });
 
-    if (localPageState?.skipThreadIds.length) {
-      const skippedThreadIds = new Set(localPageState.skipThreadIds);
+    const skippedThreadIds = new Set(localPageState?.skipThreadIds);
+    if (skippedThreadIds.size) {
       threads = threads.filter((thread) => {
         const firstPageIndex = threadFirstPageIndex.get(thread.id);
         return !(firstPageIndex === 0 && skippedThreadIds.has(thread.id));
@@ -2272,12 +2376,14 @@ export class OutlookProvider implements EmailProvider {
         threadFirstPageIndex.get(threads[maxResults]!.id) ??
         fetchedPages.length - 1;
       const resumePage = fetchedPages[resumePageIndex];
-      const skipThreadIds = threads
-        .slice(0, maxResults)
-        .filter(
-          (thread) => threadFirstPageIndex.get(thread.id) === resumePageIndex,
-        )
-        .map((thread) => thread.id);
+      // Preserve earlier results only while resuming the same Graph page.
+      if (resumePageIndex !== 0) skippedThreadIds.clear();
+      for (const thread of threads.slice(0, maxResults)) {
+        if (threadFirstPageIndex.get(thread.id) === resumePageIndex) {
+          skippedThreadIds.add(thread.id);
+        }
+      }
+      const skipThreadIds = [...skippedThreadIds];
 
       nextPageToken = skipThreadIds.length
         ? encodeOutlookThreadPageToken({
@@ -2361,6 +2467,7 @@ export class OutlookProvider implements EmailProvider {
     const needsLocalScopeFilter = requiredLabelIds.length > 0;
     const collectedMessages: Message[] = [];
     let nextPageTokenToFetch = options.pageToken;
+    const pagination = new GraphPagination(nextPageTokenToFetch);
     let nextPageToken: string | undefined;
 
     do {
@@ -2377,7 +2484,7 @@ export class OutlookProvider implements EmailProvider {
             });
 
       collectedMessages.push(...response.value);
-      nextPageToken = response["@odata.nextLink"];
+      nextPageToken = pagination.next(response["@odata.nextLink"]);
 
       if (!needsLocalScopeFilter || !nextPageToken) break;
 
@@ -3457,12 +3564,19 @@ async function outlookSpamTrashFolderId({
   client,
   logger,
   folder,
+  signal,
+  retryRateLimits,
 }: {
   client: OutlookClient;
   logger: Logger;
   folder?: "spam" | "trash";
+  signal?: AbortSignal;
+  retryRateLimits?: boolean;
 }) {
   if (!folder) return;
-  const folderIds = await getFolderIds(client, logger);
+  const folderIds =
+    signal || retryRateLimits !== undefined
+      ? await getFolderIds(client, logger, { signal, retryRateLimits })
+      : await getFolderIds(client, logger);
   return folder === "spam" ? folderIds.junkemail : folderIds.deleteditems;
 }

@@ -499,6 +499,79 @@ describe("executor", () => {
       expect(result.success).toBe(true);
       expect(prisma.executedRule.update).not.toHaveBeenCalled();
     });
+    describe.each([
+      ActionType.REPLY,
+      ActionType.FORWARD,
+      ActionType.SEND_EMAIL,
+      ActionType.CALL_WEBHOOK,
+    ])("delayed %s", (actionType) => {
+      const delayedAction = { ...mockScheduledAction, actionType };
+
+      it("is cancelled and not run when its team rule was deleted", async () => {
+        mockExecutedRuleFindWithOrigin(true);
+        mockScheduledActionUpdate(ScheduledActionStatus.CANCELLED);
+        mockCompletionCounts({ pendingActions: 0, failedActions: 0 });
+        prisma.executedAction.count.mockResolvedValue(0);
+        mockExecutedRuleUpdate(ExecutedRuleStatus.SKIPPED);
+
+        const result = await executeScheduledAction(
+          delayedAction,
+          await getMockEmailProvider(),
+          logger,
+        );
+
+        expect(result).toEqual({ success: true, cancelled: true });
+        expect(runActionFunction).not.toHaveBeenCalled();
+        expect(prisma.executedAction.create).not.toHaveBeenCalled();
+        expect(prisma.scheduledAction.update).toHaveBeenCalledWith({
+          where: { id: "scheduled-action-123" },
+          data: { status: ScheduledActionStatus.CANCELLED },
+        });
+        expectExecutedRuleStatus(
+          ExecutedRuleStatus.SKIPPED,
+          "Team rules sort and draft. They can't reply, forward, send or call a web address.",
+        );
+      });
+
+      it("still runs after its personal rule was deleted", async () => {
+        mockExecutedRuleFindWithOrigin(false);
+        mockScheduledActionUpdate(ScheduledActionStatus.COMPLETED);
+        mockExecutedActionCreate({ type: actionType });
+        mockCompletionCounts({ pendingActions: 0, failedActions: 0 });
+        mockExecutedRuleUpdate(ExecutedRuleStatus.APPLIED);
+
+        const result = await executeScheduledAction(
+          delayedAction,
+          await getMockEmailProvider(),
+          logger,
+        );
+
+        expect(result.success).toBe(true);
+        expect(runActionFunction).toHaveBeenCalledTimes(1);
+      });
+
+      it("is skipped when an old row has no rule and no recorded origin", async () => {
+        mockExecutedRuleFindWithOrigin(null);
+        mockScheduledActionUpdate(ScheduledActionStatus.CANCELLED);
+        mockCompletionCounts({ pendingActions: 0, failedActions: 0 });
+        prisma.executedAction.count.mockResolvedValue(0);
+        mockExecutedRuleUpdate(ExecutedRuleStatus.SKIPPED);
+
+        const result = await executeScheduledAction(
+          delayedAction,
+          await getMockEmailProvider(),
+          logger,
+        );
+
+        expect(result).toEqual({ success: true, cancelled: true });
+        expect(runActionFunction).not.toHaveBeenCalled();
+        expect(prisma.executedAction.create).not.toHaveBeenCalled();
+        expectExecutedRuleStatus(
+          ExecutedRuleStatus.SKIPPED,
+          "Delayed action skipped because its rule origin is unknown",
+        );
+      });
+    });
   });
 });
 
@@ -629,4 +702,14 @@ function expectExecutedRuleStatus(status: ExecutedRuleStatus, reason?: string) {
     where: { id: "rule-123" },
     data: reason ? { status, reason } : { status },
   });
+}
+
+function mockExecutedRuleFindWithOrigin(fromOrganizationRule: boolean | null) {
+  prisma.executedRule.findUnique.mockResolvedValue({
+    id: "rule-123",
+    messageId: "msg-123",
+    emailAccountId: "account-123",
+    status: ExecutedRuleStatus.APPLYING,
+    fromOrganizationRule,
+  } as any);
 }

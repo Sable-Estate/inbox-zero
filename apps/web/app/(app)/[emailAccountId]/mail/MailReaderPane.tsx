@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentProps, memo, useCallback } from "react";
+import { type ComponentProps, memo, useCallback, useState } from "react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { BufferedThreadReader } from "@/app/(app)/[emailAccountId]/mail/BufferedThreadReader";
 import { MailPanelErrorBoundary } from "@/app/(app)/[emailAccountId]/mail/MailPanelErrorBoundary";
@@ -47,6 +47,7 @@ export const MailReaderPane = memo(function MailReaderPane({
   onCopy,
   isMenuOpen,
   onMenuOpenChange,
+  onForward,
   ...readerProps
 }: Omit<ThreadReaderProps, "onBackToInbox" | "menu" | "renderMessageMenu"> & {
   /** Undefined while the account owning the open thread is still loading. */
@@ -75,20 +76,32 @@ export const MailReaderPane = memo(function MailReaderPane({
   onMenuOpenChange: (open: boolean) => void;
 }) {
   const { t } = useLingui();
-  const { data: planData } = useThreadPlans({
-    threadId: planSelection?.threadId,
-    emailAccountId: planSelection?.emailAccountId,
+  const planKey = planSelection
+    ? `${planSelection.emailAccountId}:${planSelection.threadId}`
+    : null;
+  const [requestedPlanKey, setRequestedPlanKey] = useState<string | null>(null);
+  const shouldFetchPlans = Boolean(planKey && requestedPlanKey === planKey);
+  const { data: planData, isLoading: isLoadingPlans } = useThreadPlans({
+    threadId: shouldFetchPlans ? planSelection?.threadId : undefined,
+    emailAccountId: shouldFetchPlans
+      ? planSelection?.emailAccountId
+      : undefined,
   });
   const plans = planData?.plans ?? NO_PLANS;
+  const requestPlans = useCallback(() => {
+    if (planKey) setRequestedPlanKey(planKey);
+  }, [planKey]);
   const renderMessageMenu = useCallback(
     (message: ThreadMessage) => (
       <MessageActionsMenu
         message={message}
         plans={plans}
+        isLoadingPlans={shouldFetchPlans && isLoadingPlans}
+        onOpenMenu={requestPlans}
         showFixWithChat={showFixWithChat}
       />
     ),
-    [plans, showFixWithChat],
+    [plans, shouldFetchPlans, isLoadingPlans, requestPlans, showFixWithChat],
   );
 
   if (readerKey && !readerEmailAccount) {
@@ -119,11 +132,15 @@ export const MailReaderPane = memo(function MailReaderPane({
         >
           <ThreadReader
             {...readerProps}
+            onForward={onForward}
+            onDelete={onDelete}
+            onMove={onMove}
             showChat={showFixWithChat}
             onBackToInbox={onClose}
             renderMessageMenu={renderMessageMenu}
             menu={
               <ThreadActionsMenu
+                showActionShortcuts={readerProps.showActionShortcuts}
                 message={lastMessage}
                 receivedMessage={lastReceivedMessage}
                 isStarred={isStarred}
@@ -136,6 +153,7 @@ export const MailReaderPane = memo(function MailReaderPane({
                 onComment={onComment}
                 onPrint={onPrint}
                 onCopy={onCopy}
+                onForward={onForward}
                 open={isMenuOpen}
                 onOpenChange={onMenuOpenChange}
               />

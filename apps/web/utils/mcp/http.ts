@@ -36,7 +36,10 @@ export async function handleMcpPostRequest(request: Request, logger?: Logger) {
 
   const authorization = request.headers.get("authorization");
   const token = authorization?.match(/^Bearer (\S+)$/i)?.[1];
-  if (!token) return unauthorized();
+  if (!token) {
+    logger?.info("MCP request without bearer token");
+    return unauthorized();
+  }
 
   let principal: Awaited<ReturnType<typeof verifyMcpToken>>;
   try {
@@ -45,12 +48,25 @@ export async function handleMcpPostRequest(request: Request, logger?: Logger) {
       await betterAuthConfig.api.getJwks(),
     );
   } catch (error) {
-    if (error instanceof errors.JOSEError) return unauthorized();
+    if (error instanceof errors.JOSEError) {
+      logger?.warn("MCP token rejected", { reason: error.code });
+      return unauthorized();
+    }
     throw error;
   }
-  if (!principal) return unauthorized();
+  if (!principal) {
+    logger?.warn("MCP token has no active consent grant");
+    return unauthorized();
+  }
 
   const response = await handleMcpServerRequest(request, principal);
+  if (response.status >= 400) {
+    logger?.warn("MCP request failed", {
+      status: response.status,
+      protocolVersion: request.headers.get("mcp-protocol-version"),
+      body: await response.clone().text(),
+    });
+  }
   return withCors(response);
 }
 

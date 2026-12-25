@@ -5,9 +5,9 @@ import { isSafeContentId, isRemoteImageSource } from "./email-profile";
 export const EMAIL_ATTACHMENT_LIMITS = {
   maxFiles: 10,
   maxInlineFiles: 5,
-  maxFileBytes: 10 * 1024 * 1024,
+  maxFileBytes: 18 * 1024 * 1024,
   maxInlineBytes: 3 * 1024 * 1024,
-  maxTotalBytes: 15 * 1024 * 1024,
+  maxTotalBytes: 18 * 1024 * 1024,
 } as const;
 
 export const EMAIL_INLINE_IMAGE_MIME_TYPES = [
@@ -270,7 +270,7 @@ export function validateEmailAttachmentMetadata(
     if (attachment.size > EMAIL_ATTACHMENT_LIMITS.maxFileBytes) {
       return {
         valid: false,
-        error: "Attachments must be 10 MB or smaller.",
+        error: "Attachments must be 18 MB or smaller.",
       };
     }
     totalBytes += attachment.size;
@@ -306,7 +306,7 @@ export function validateEmailAttachmentMetadata(
   if (totalBytes > EMAIL_ATTACHMENT_LIMITS.maxTotalBytes) {
     return {
       valid: false,
-      error: "Attachments must total 15 MB or less.",
+      error: "Attachments must total 18 MB or less.",
     };
   }
 
@@ -542,7 +542,7 @@ function stripTrailingBlankHtml(html: string) {
 
 function isBlankNode(node: ChildNode): boolean {
   if (node.nodeName === "#text")
-    return !(node as TextNode).value.replace(/\u00a0/gu, " ").trim();
+    return !(node as TextNode).value.replace(/ /gu, " ").trim();
   if (!isElement(node) || VISIBLE_EMPTY_TAGS.has(node.tagName)) return false;
   return node.childNodes.every(isBlankNode);
 }

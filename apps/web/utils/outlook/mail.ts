@@ -19,9 +19,14 @@ import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 import { formatRecipientsList } from "@/utils/outlook/message";
 import { isOutlookItemNotFoundError, SafeError } from "@/utils/error";
 import { ensureEmailSendingEnabled } from "@/utils/mail";
+import {
+  encodeODataFilter,
+  escapeODataString,
+} from "@/utils/outlook/odata-escape";
 import { uploadResumableChunks } from "@/utils/outlook/upload-session";
 import type { Logger } from "@/utils/logger";
 import type { SendEmailOptions } from "@/utils/email/types";
+import { redirectToEmailTestSink } from "@/utils/email/test-sink";
 
 type GraphRecipient = {
   emailAddress: { address: string; name?: string };
@@ -40,27 +45,60 @@ export async function sendEmailWithHtml(
   options?: SendEmailOptions,
 ): Promise<SentEmailResult> {
   ensureEmailSendingEnabled();
+  const redirectedBody = redirectToEmailTestSink(body);
 
-  const toRecipients = buildGraphRecipients(body.to);
+  const toRecipients = buildGraphRecipients(redirectedBody.to);
   if (!toRecipients?.length)
     throw new SafeError("Recipient address is required");
 
   // For replies with a message ID, use createReply for proper threading
   // Microsoft Graph's sendMail doesn't support In-Reply-To/References headers
-  if (body.replyToEmail?.messageId) {
-    return sendReplyUsingCreateReply(client, body, logger, options);
+  if (redirectedBody.replyToEmail?.messageId) {
+    return sendReplyUsingCreateReply(client, redirectedBody, logger, options);
   }
 
-  if (body.replyToEmail?.forwardedMessageId) {
+  // A reply from another mailbox carries no message id of its own: Outlook
+  // answers by the id of a message in the sending mailbox, so find it by its
+  // internet message id. When it is not there, a new message goes out
+  // instead; the recipients see an answer either way.
+  const headerMessageId = redirectedBody.replyToEmail?.headerMessageId?.trim();
+  if (headerMessageId && !redirectedBody.replyToEmail?.forwardedMessageId) {
+    const foundMessageId = await findMessageIdByInternetMessageId(
+      client,
+      headerMessageId,
+      logger,
+    );
+    if (foundMessageId) {
+      try {
+        return await sendReplyUsingCreateReply(
+          client,
+          {
+            ...redirectedBody,
+            replyToEmail: {
+              ...redirectedBody.replyToEmail,
+              messageId: foundMessageId,
+            },
+          },
+          logger,
+          options,
+        );
+      } catch (error) {
+        if (!isOutlookItemNotFoundError(error)) throw error;
+        logger.warn("Reply source disappeared; sending a new message");
+      }
+    }
+  }
+
+  if (redirectedBody.replyToEmail?.forwardedMessageId) {
     return sendForwardUsingCreateForward(
       client,
-      body,
-      body.replyToEmail.forwardedMessageId,
+      redirectedBody,
+      redirectedBody.replyToEmail.forwardedMessageId,
       logger,
     );
   }
 
-  return sendNewDraft(client, body, logger);
+  return sendNewDraft(client, redirectedBody, logger);
 }
 
 export async function sendEmailWithPlainText(
@@ -83,6 +121,7 @@ export async function replyToEmail(
     cc?: string;
     bcc?: string;
     attachments?: Attachment[];
+    timeZone?: string;
   },
 ) {
   ensureEmailSendingEnabled();
@@ -90,6 +129,7 @@ export async function replyToEmail(
   const { html } = createOutlookReplyContent({
     textContent: reply,
     message,
+    timeZone: options?.timeZone,
   });
 
   // Use createReply to create a properly threaded draft
@@ -105,8 +145,16 @@ export async function replyToEmail(
     options?.from,
     replyDraft.from?.emailAddress?.address,
   );
-  const ccRecipients = buildGraphRecipients(options?.cc);
-  const bccRecipients = buildGraphRecipients(options?.bcc);
+  const sinkEnabled = Boolean(process.env.EMAIL_TEST_SINK?.trim());
+  const redirected = redirectToEmailTestSink({
+    to: message.headers.from,
+    cc: options?.cc,
+    bcc: options?.bcc,
+    subject: message.headers.subject,
+  });
+  const toRecipients = buildGraphRecipients(redirected.to);
+  const ccRecipients = buildGraphRecipients(redirected.cc);
+  const bccRecipients = buildGraphRecipients(redirected.bcc);
   const replyToRecipients = buildGraphRecipients(options?.replyTo);
 
   // Update the draft with our content
@@ -120,6 +168,8 @@ export async function replyToEmail(
             contentType: "html",
             content: html,
           },
+          ...(sinkEnabled && { subject: redirected.subject }),
+          ...(sinkEnabled && toRecipients ? { toRecipients } : {}),
           ...(fromField ? { from: fromField } : {}),
           ...(ccRecipients ? { ccRecipients } : {}),
           ...(bccRecipients ? { bccRecipients } : {}),
@@ -158,6 +208,7 @@ export async function forwardEmail(
     bcc?: string;
     content?: string;
     from?: string;
+    timeZone?: string;
   },
   logger: Logger,
 ) {
@@ -165,10 +216,11 @@ export async function forwardEmail(
 
   if (!options.to.trim()) throw new Error("Recipient address is required");
 
-  const toRecipients = buildGraphRecipients(options.to);
+  const redirected = redirectToEmailTestSink(options);
+  const toRecipients = buildGraphRecipients(redirected.to);
   if (!toRecipients?.length) throw new Error("Recipient address is required");
-  const ccRecipients = buildGraphRecipients(options.cc);
-  const bccRecipients = buildGraphRecipients(options.bcc);
+  const ccRecipients = buildGraphRecipients(redirected.cc);
+  const bccRecipients = buildGraphRecipients(redirected.bcc);
 
   // Get the original message
   const originalMessage: Message = await withMicrosoftGraphRetry(
@@ -221,12 +273,16 @@ export async function forwardEmail(
           ...(ccRecipients ? { ccRecipients } : {}),
           ...(bccRecipients ? { bccRecipients } : {}),
           ...(fromField ? { from: fromField } : {}),
-          subject: forwardEmailSubject(message.headers.subject),
+          subject: redirectToEmailTestSink({
+            ...options,
+            subject: forwardEmailSubject(message.headers.subject),
+          }).subject,
           body: {
             contentType: "html",
             content: forwardEmailHtml({
               content: options.content ?? "",
               message,
+              timeZone: options.timeZone,
             }),
           },
         }),
@@ -255,6 +311,7 @@ export async function draftEmail(
     cc?: string;
     bcc?: string;
     attachments?: Attachment[];
+    timeZone?: string;
   },
   userEmails: string | string[],
   logger: Logger,
@@ -262,6 +319,7 @@ export async function draftEmail(
   const { html } = createOutlookReplyContent({
     textContent: args.content,
     message: originalEmail,
+    timeZone: args.timeZone,
   });
 
   const recipients = buildReplyAllRecipients(
@@ -280,45 +338,8 @@ export async function draftEmail(
     throw new SafeError("Draft recipient address is invalid");
   }
 
-  const fallbackToRecipient = {
-    emailAddress: {
-      address: extractEmailAddress(recipients.to),
-      name: extractNameFromEmail(recipients.to),
-    },
-  };
-
-  // Reply-To wins over From, as in buildReplyAllRecipients, and may list
-  // several addresses. Without one, the raw From recipient is used so its
-  // display name is kept as Outlook has it.
-  const replyToRecipients = originalEmail.headers["reply-to"]
-    ? buildGraphRecipients(recipients.to)
-    : undefined;
-  const rawFromRecipient = originalEmail.headers["reply-to"]
-    ? undefined
-    : originalEmail.rawRecipients?.from;
-
-  const toRecipients = overrideToRecipients ??
-    replyToRecipients ?? [rawFromRecipient ?? fallbackToRecipient];
-
-  // Build CC list from reply-all and args
   const ccAddresses = mergeAndDedupeRecipients(recipients.cc, args.cc);
-
-  // Convert CC addresses to Outlook format
-  const ccRecipients = ccAddresses.map((addr) => ({
-    emailAddress: {
-      address: extractEmailAddress(addr),
-      name: extractNameFromEmail(addr),
-    },
-  }));
-
-  // Handle BCC if provided
   const bccAddresses = mergeAndDedupeRecipients([], args.bcc);
-  const bccRecipients = bccAddresses.map((addr) => ({
-    emailAddress: {
-      address: extractEmailAddress(addr),
-      name: extractNameFromEmail(addr),
-    },
-  }));
 
   // Get the original message's isRead status before creating the draft
   // Microsoft Graph's createReplyAll automatically marks the original as read
@@ -353,17 +374,23 @@ export async function draftEmail(
     updateRequest.header("If-Match", etag);
   }
 
+  const redirected = redirectToEmailTestSink({
+    to: recipients.to,
+    cc: ccAddresses.join(", "),
+    bcc: bccAddresses.join(", "),
+    subject: args.subject || originalEmail.headers.subject,
+  });
   const updatedDraft: Message = await withMicrosoftGraphWriteRetry(
     () =>
       updateRequest.patch({
-        subject: args.subject || originalEmail.headers.subject,
+        subject: redirected.subject,
         body: {
           contentType: "html",
           content: html,
         },
-        toRecipients,
-        ccRecipients,
-        bccRecipients,
+        toRecipients: buildGraphRecipients(redirected.to),
+        ccRecipients: buildGraphRecipients(redirected.cc) ?? [],
+        bccRecipients: buildGraphRecipients(redirected.bcc) ?? [],
       }),
     logger,
   );
@@ -399,6 +426,35 @@ function convertTextToHtmlParagraphs(text?: string | null): string {
   if (!text) return "";
 
   return `<html><body>${textToHtmlParagraphs(text)}</body></html>`;
+}
+
+export async function findMessageIdByInternetMessageId(
+  client: OutlookClient,
+  headerMessageId: string,
+  logger: Logger,
+): Promise<string | undefined> {
+  const withBrackets = `<${headerMessageId.replace(/^<|>$/g, "")}>`;
+  try {
+    const response = await withMicrosoftGraphRetry(
+      () =>
+        client
+          .getClient()
+          .api("/me/messages")
+          .filter(
+            encodeODataFilter(
+              `internetMessageId eq '${escapeODataString(withBrackets)}'`,
+            ),
+          )
+          .select("id")
+          .top(1)
+          .get(),
+      logger,
+    );
+    return response?.value?.[0]?.id || undefined;
+  } catch (error) {
+    if (isOutlookItemNotFoundError(error)) return;
+    throw error;
+  }
 }
 
 async function sendReplyUsingCreateReply(

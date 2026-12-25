@@ -46,6 +46,7 @@ msgid "(disabled)"
 msgstr "（已停用）"
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 #: components/assistant-chat/chat.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -123,10 +124,20 @@ msgstr "{0, plural, other {# 位嘉宾}}"
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, other {# 行}}"
 
+#. placeholder {0}: pickerIds.length
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0, plural, one {# mailbox} other {# mailboxes}}"
+msgstr "{0, plural, one {# 个邮箱} other {# 个邮箱}}"
+
 #. placeholder {0}: stats.done
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "{0, plural, one {# marked read.} other {# marked read.}}"
 msgstr "{0, plural, other {已标为已读 #。}}"
+
+#. placeholder {0}: team.memberCount
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "{0, plural, one {# member} other {# members}}"
+msgstr "{0, plural, other {#名成员}}"
 
 #. placeholder {0}: selectedRuleIds.size
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
@@ -274,6 +285,11 @@ msgstr "{0, plural, =1 {已稍后提醒，至 {snoozedUntilLabel}} other {已将
 msgid "{0, plural, one {Transfer # rule} other {Transfer # rules}}"
 msgstr "{0, plural, other {转移 # 条规则}}"
 
+#. placeholder {0}: notice.retryAfterSeconds
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0, plural, one {Try again in # second} other {Try again in # seconds}}"
+msgstr "{0, plural, one {# 秒后重试} other {# 秒后重试}}"
+
 #. placeholder {0}: suggestions.length
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
 msgid "{0, plural, one {We found # sender you rarely read} other {We found # senders you rarely read}}"
@@ -298,6 +314,16 @@ msgstr "{0} 已断开连接"
 #: app/(app)/organization/[organizationId]/stats/OrgStats.tsx
 msgid "{0} emails"
 msgstr "{0} 封邮件"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} had an error."
+msgstr "{0} 出错。"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} is busy."
+msgstr "{0} 正忙。"
 
 #. placeholder {0}: failedAttachment.filename
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
@@ -324,6 +350,16 @@ msgstr "{0} 已恢复"
 #: app/(app)/organization/[organizationId]/stats/OrgStats.tsx
 msgid "{0} rules"
 msgstr "{0} 条规则"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} was too slow."
+msgstr "{0} 太慢。"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0}: sign-in expired."
+msgstr "{0}：登录已过期。"
 
 #. placeholder {0}: data.completed
 #. placeholder {1}: data.total
@@ -439,6 +475,10 @@ msgstr "此视图中有 {countLabel}"
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{created, plural, one {# created} other {# created}}"
 msgstr "{created, plural, other {已创建 #}}"
+
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+msgid "{current} of {total}"
+msgstr ""
 
 #: utils/date.ts
 msgid "{day} at {time}"
@@ -611,8 +651,11 @@ msgstr "{messageCount, plural, other {已处理 # 条消息}}"
 msgid "{name} (custom)"
 msgstr "{name}（自定义）"
 
-#: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
-#: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
+#: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+msgid "{name} couldn't be loaded"
+msgstr ""
+
+#: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
 msgstr "{option} 分钟"
 
@@ -818,6 +861,10 @@ msgstr "{unhandledCount, plural, other {你的收件箱中有 # 封未读邮件�
 msgid "{userEmail} connected"
 msgstr "{userEmail} 已连接"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# 条结果} other {# 条结果}}"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
 msgstr "{yearlyEmails, plural, other {每年少收到的邮件}}"
@@ -876,10 +923,6 @@ msgstr "<0>createdAt</0> - 规则的执行时间（ISO 8601）"
 msgid "<0>Email</0><1> — Draft appears in your inbox</1>"
 msgstr "<0>邮件</0><1> — 草稿会出现在你的收件箱中</1>"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "<0>Esc</0> to close"
-msgstr "按 <0>Esc</0> 关闭"
-
 #: components/WebhookDocumentation.tsx
 msgid "<0>from</0> - Sender's email address"
 msgstr "<0>from</0> - 发件人的邮箱地址"
@@ -932,8 +975,7 @@ msgstr "✨ 使用{OPEN_VARIABLE}变量{CLOSE_VARIABLE}实现个性化内容"
 msgid "❌ None"
 msgstr "❌ 无"
 
-#: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
+#: app/(app)/[emailAccountId]/mail/search-date-options.ts
 msgid "1 day"
 msgstr "1 天"
 
@@ -941,18 +983,15 @@ msgstr "1 天"
 msgid "1 minute"
 msgstr "1 分钟"
 
-#: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
+#: app/(app)/[emailAccountId]/mail/search-date-options.ts
 msgid "1 month"
 msgstr "1 个月"
 
-#: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
+#: app/(app)/[emailAccountId]/mail/search-date-options.ts
 msgid "1 week"
 msgstr "1 周"
 
-#: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
+#: app/(app)/[emailAccountId]/mail/search-date-options.ts
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "1 year"
 msgstr "1 年"
@@ -994,8 +1033,7 @@ msgstr "11-100 人"
 msgid "12 emails archived"
 msgstr "已归档 12 封邮件"
 
-#: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
-#: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
+#: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "15 min intro"
 msgstr "15 分钟介绍"
 
@@ -1003,8 +1041,7 @@ msgstr "15 分钟介绍"
 msgid "2 minutes"
 msgstr "2 分钟"
 
-#: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
+#: app/(app)/[emailAccountId]/mail/search-date-options.ts
 msgid "2 months"
 msgstr "2 个月"
 
@@ -1012,8 +1049,7 @@ msgstr "2 个月"
 msgid "2 months free!"
 msgstr "免费 2 个月！"
 
-#: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
+#: app/(app)/[emailAccountId]/mail/search-date-options.ts
 msgid "2 weeks"
 msgstr "2 周"
 
@@ -1025,9 +1061,8 @@ msgstr "2-10 人"
 msgid "2. Describe how you organize"
 msgstr "2. 描述你的整理方式"
 
-#: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
-#: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
+#: app/(app)/[emailAccountId]/mail/search-date-options.ts
 msgid "3 days"
 msgstr "3 天"
 
@@ -1051,8 +1086,7 @@ msgstr "4-24 小时"
 msgid "5 minutes"
 msgstr "5 分钟"
 
-#: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
+#: app/(app)/[emailAccountId]/mail/search-date-options.ts
 msgid "6 months"
 msgstr "6 个月"
 
@@ -1222,6 +1256,7 @@ msgstr "动态已隐藏"
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/sidebar-cards/useSignatureSidebarCard.tsx
 #: components/snippets/SnippetsManager.tsx
 msgid "Add"
@@ -1250,6 +1285,10 @@ msgstr "为你的收件箱添加一个筛选标签页。"
 #: components/snippets/SnippetsManager.tsx
 msgid "Add a reusable snippet."
 msgstr "添加可重复使用的片段。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Add a word to search for."
+msgstr "添加要搜索的词。"
 
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Add Account"
@@ -1288,8 +1327,7 @@ msgstr "添加自定义服务器"
 msgid "Add delay"
 msgstr "添加延迟"
 
-#: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
-#: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
+#: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Add events to"
 msgstr "将事件添加到"
 
@@ -1554,9 +1592,11 @@ msgstr "全部"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailAccountTabs.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/DatePickerWithRange.tsx
 msgid "All"
 msgstr "全部"
@@ -1598,6 +1638,11 @@ msgstr "所有收件箱"
 msgid "All Mail"
 msgstr "所有邮件"
 
+#: app/(app)/[emailAccountId]/mail/MailboxPicker.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "All mailboxes"
+msgstr "所有邮箱"
+
 #: components/assistant-chat/inline-email-card.tsx
 msgid "All marked read"
 msgstr "已全部标为已读"
@@ -1618,6 +1663,10 @@ msgstr "所有规则已停用"
 msgid "All senders"
 msgstr "所有发件人"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "All sources"
+msgstr "所有来源"
+
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "所有过期草稿都被你编辑过，因此没有删除任何草稿。"
@@ -1625,6 +1674,10 @@ msgstr "所有过期草稿都被你编辑过，因此没有删除任何草稿。
 #: components/DatePickerWithRange.tsx
 msgid "All time"
 msgstr "全部时间"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "All types"
+msgstr "所有类型"
 
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Allow Access"
@@ -1716,6 +1769,7 @@ msgid "An error occurred while saving your settings"
 msgstr "保存设置时出错"
 
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
+#: app/(app)/[emailAccountId]/calendars/CalendarConnections.tsx
 #: app/(app)/accounts/page.tsx
 msgid "An error occurred. Please try again."
 msgstr "出错了，请重试。"
@@ -1735,7 +1789,6 @@ msgstr "发生未知错误。"
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
-#: components/SideNav.tsx
 msgid "Analytics"
 msgstr "分析"
 
@@ -1816,10 +1869,6 @@ msgstr "暂不支持 API 令牌连接"
 msgid "App Configuration"
 msgstr "应用配置"
 
-#: components/AppSidebarHeader.tsx
-msgid "App sections"
-msgstr "应用栏目"
-
 #: app/(app)/config/page.tsx
 msgid "Application"
 msgstr "应用"
@@ -1870,9 +1919,11 @@ msgstr "批准"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/clean/ActionSelectionStep.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -1915,6 +1966,10 @@ msgstr "归档当前邮件"
 msgid "Archive existing emails"
 msgstr "归档现有邮件"
 
+#: components/app-navigation.ts
+msgid "Archive old email in bulk"
+msgstr "Archive old email in bulk"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Archive on unsubscribe"
 msgstr "取消订阅时归档"
@@ -1934,7 +1989,7 @@ msgstr "按分类批量归档、删除邮件或标为已读，快速清理你的
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
@@ -1943,7 +1998,6 @@ msgstr "按分类批量归档、删除邮件或标为已读，快速清理你的
 #: components/assistant-chat/inline-email-card.tsx
 #: components/BulkArchiveCards.tsx
 #: components/GroupedTable.tsx
-#: components/SideNav.tsx
 msgid "Archived"
 msgstr "已归档"
 
@@ -2095,7 +2149,6 @@ msgstr "请让你的 Microsoft 365 管理员批准 {BRAND_NAME} 获取下列 Mic
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: components/AppSidebarHeader.tsx
 #: lib/shortcuts/registry.ts
 msgid "Assistant"
 msgstr "助手"
@@ -2144,7 +2197,6 @@ msgstr "附件预览"
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
-#: components/SideNav.tsx
 msgid "Attachments"
 msgstr "附件"
 
@@ -2289,11 +2341,16 @@ msgstr "平均响应时间"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/SideNav.tsx
 msgid "Back"
 msgstr "返回"
+
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Back in your inbox"
+msgstr ""
 
 #: components/AccountCommandList.tsx
 msgid "Back to commands"
@@ -2302,6 +2359,11 @@ msgstr "返回命令列表"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Back to inbox"
 msgstr "返回收件箱"
+
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
+msgid "Back to inbox now"
+msgstr ""
 
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
@@ -2376,6 +2438,10 @@ msgstr "账单"
 #: app/(app)/premium/Pricing.tsx
 msgid "Billing access restricted"
 msgstr "账单访问受限"
+
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+msgid "Bin"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
@@ -2471,7 +2537,7 @@ msgstr "构建中…"
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchive.tsx
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Bulk Archive"
 msgstr "批量归档"
 
@@ -2500,13 +2566,16 @@ msgid "Bulk Process Emails"
 msgstr "批量处理邮件"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: components/SideNav.tsx
 msgid "Bulk Unsubscribe"
 msgstr "批量退订"
 
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
 msgid "Bulk unsubscribe and archive"
 msgstr "批量退订并归档"
+
+#: components/app-navigation.ts
+msgid "Bulk unsubscribe, bulk archive and deep clean"
+msgstr "Bulk unsubscribe, bulk archive and deep clean"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Bulk Unsubscriber"
@@ -2533,6 +2602,7 @@ msgid "Bypass Premium"
 msgstr "跳过 Premium"
 
 #: app/(app)/accounts/page.tsx
+#: components/app-navigation.ts
 msgid "Calendar"
 msgstr "日历"
 
@@ -2556,6 +2626,10 @@ msgstr "日历已连接！"
 msgid "Calendar connection failed"
 msgstr "日历连接失败"
 
+#: components/app-navigation.ts
+msgid "Calendar connections"
+msgstr "Calendar connections"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnections.tsx
 msgid "Calendar consent not granted"
 msgstr "未授予日历权限"
@@ -2569,7 +2643,6 @@ msgid "Calendar options"
 msgstr "日历选项"
 
 #: app/(app)/[emailAccountId]/calendars/page.tsx
-#: components/SideNav.tsx
 msgid "Calendars"
 msgstr "日历"
 
@@ -2663,10 +2736,9 @@ msgstr "取消它被预订加入的每一场通话。"
 msgid "categories"
 msgstr "个分类"
 
+#: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
-#: components/SideNav.tsx
 #: utils/terminology-messages.ts
 msgid "Categories"
 msgstr "分类"
@@ -3104,12 +3176,11 @@ msgid "Change plan"
 msgstr "更改套餐"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Channels"
 msgstr "频道"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: components/SideNav.tsx
 msgid "Chat"
 msgstr "聊天"
 
@@ -3120,6 +3191,10 @@ msgstr "就这封邮件聊聊"
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Chat app"
 msgstr "聊天应用"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Chat connection removed"
+msgstr "聊天连接已移除"
 
 #: components/assistant-chat/DeleteChatDialog.tsx
 msgid "Chat deleted."
@@ -3198,6 +3273,10 @@ msgstr "请从“更多选项”中选择送达位置。"
 msgid "Choose a destination"
 msgstr "选择目标位置"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Choose a person"
+msgstr "选择人员"
+
 #: app/(app)/[emailAccountId]/assistant/PersonaDialog.tsx
 msgid "Choose a persona"
 msgstr "选择角色"
@@ -3249,6 +3328,10 @@ msgstr "从示例中选择"
 msgid "Choose how filing updates should reach you"
 msgstr "选择归档更新通知你的方式"
 
+#: app/(app)/[emailAccountId]/mail/MailboxPicker.tsx
+msgid "Choose mailboxes"
+msgstr ""
+
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Choose persona"
 msgstr "选择角色"
@@ -3266,6 +3349,10 @@ msgstr "选择“全部”中显示的内容"
 msgid "Choose what happens when you click the action buttons on each category"
 msgstr "选择点击每个分类上的操作按钮时执行什么"
 
+#: components/app-navigation.ts
+msgid "Choose where attachments are filed"
+msgstr "Choose where attachments are filed"
+
 #: app/(app)/[emailAccountId]/briefs/DeliveryChannelsSetting.tsx
 msgid "Choose where to receive meeting briefings"
 msgstr "选择在哪里接收会议简报"
@@ -3282,6 +3369,10 @@ msgstr "选择此发件人所属的分类"
 msgid "Choose which rules send notifications and where they go."
 msgstr "选择哪些规则发送通知，以及发送到哪里。"
 
+#: app/(app)/premium/Pricing.tsx
+msgid "Choose your plan"
+msgstr "选择你的套餐"
+
 #: app/(app)/[emailAccountId]/clean/history/page.tsx
 msgid "Clean History"
 msgstr "清理历史"
@@ -3290,6 +3381,10 @@ msgstr "清理历史"
 #: app/(app)/[emailAccountId]/clean/IntroStep.tsx
 msgid "clean up"
 msgstr "清理"
+
+#: components/app-navigation.ts
+msgid "Clean up"
+msgstr "Clean up"
 
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Clean up an entire category at once instead of one email at a time"
@@ -3312,10 +3407,6 @@ msgstr "已清理 {0, plural, other {# 份草稿}}。"
 msgid "Cleaned up with {BRAND_NAME}"
 msgstr "由 {BRAND_NAME} 清理"
 
-#: components/SideNav.tsx
-msgid "Cleanup"
-msgstr "清理"
-
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Clear"
 msgstr "清除"
@@ -3324,7 +3415,7 @@ msgstr "清除"
 msgid "Clear folder selection"
 msgstr "清除文件夹选择"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Clear search"
 msgstr "清除搜索"
 
@@ -3388,7 +3479,8 @@ msgstr "冷邮件拦截器"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/page.tsx
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
+#: components/app-navigation.ts
 msgid "Cold Email Blocker"
 msgstr "冷邮件拦截器"
 
@@ -3476,8 +3568,6 @@ msgstr "已完成{toolLabel}"
 msgid "Completed emails"
 msgstr "已完成的邮件"
 
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
-#: components/SideNav.tsx
 #: lib/shortcuts/registry.ts
 msgid "Compose"
 msgstr "写邮件"
@@ -3547,13 +3637,19 @@ msgid "Connect"
 msgstr "连接"
 
 #. placeholder {0}: config.name
+#. placeholder {0}: names[provider]
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 msgid "Connect {0}"
 msgstr "连接 {0}"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect {displayName}"
 msgstr "连接 {displayName}"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Connect {name}"
+msgstr "连接 {name}"
 
 #: utils/messaging/platforms.ts
 msgid "Connect {providerList}"
@@ -3563,6 +3659,14 @@ msgstr "连接 {providerList}"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Connect {providerName}"
 msgstr "连接 {providerName}"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Connect again"
+msgstr "重新连接"
+
+#: components/app-navigation.ts
+msgid "Connect and manage calendars"
+msgstr "Connect and manage calendars"
 
 #: utils/messaging/platforms.ts
 msgid "Connect app"
@@ -3591,6 +3695,10 @@ msgstr "连接 Slack"
 #: components/messaging/DeliveryChannelsSetting.tsx
 msgid "Connect Slack in Settings"
 msgstr "在设置中连接 Slack"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Connect Slack or Teams in Settings to see your conversations here."
+msgstr "在设置中连接 Slack 或 Teams，即可在这里查看对话。"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3648,6 +3756,10 @@ msgstr "连接你的 CRM 和工具，帮助 AI 起草更好的回复，生成更
 #: app/(app)/[emailAccountId]/drive/DriveConnections.tsx
 msgid "Connect your drive to start organizing your documents."
 msgstr "连接你的云盘，开始整理文档。"
+
+#: components/app-navigation.ts
+msgid "Connect your other tools"
+msgstr "Connect your other tools"
 
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "Connect your own remote MCP server so drafts can read from it."
@@ -3718,6 +3830,7 @@ msgid "Consultant"
 msgstr "顾问"
 
 #: app/(app)/config/page.tsx
+#: components/app-navigation.ts
 msgid "Contacts"
 msgstr "联系人"
 
@@ -3751,15 +3864,28 @@ msgstr "内容：{content}"
 msgid "Continue"
 msgstr "继续"
 
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Continue draft"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Contracts go to Transactions by property address.\n"
 "Receipts go to Receipts by month."
 msgstr "合同按房产地址归入“Transactions”。\n"
 "收据按月份归入“Receipts”。"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
 msgstr "会话"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation done"
+msgstr "对话已完成"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation restored"
+msgstr "对话已恢复"
 
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "Conversation shared"
@@ -3781,6 +3907,7 @@ msgid "Conversation shared by you"
 msgstr "你分享了会话"
 
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/shared/SharedTabs.tsx
 msgid "Conversations"
@@ -3911,6 +4038,10 @@ msgstr "无法删除此规则。"
 msgid "Could not discard this draft."
 msgstr "无法放弃此草稿。"
 
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not disconnect"
+msgstr "无法断开连接"
+
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Could not find this draft in your mailbox to send its attachments. Reopen it and try again."
 msgstr "在你的邮箱中找不到此草稿，无法发送其附件。请重新打开后再试。"
@@ -3981,6 +4112,14 @@ msgstr "无法定时发送此回复"
 msgid "Could not start a live conversation."
 msgstr "无法开始实时对话。"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Could not start reconnecting"
+msgstr "无法开始重新连接"
+
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Could not start the connection"
+msgstr "无法开始连接"
+
 #: components/voice/VoiceInput.tsx
 msgid "Could not start the microphone."
 msgstr "无法启动麦克风。"
@@ -3993,6 +4132,10 @@ msgstr "无法取消订阅 {0}"
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Could not update delivery."
 msgstr "无法更新送达设置。"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Could not update the storage list"
+msgstr "无法更新存储列表"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not upload the attachment. Try again."
@@ -4033,6 +4176,11 @@ msgstr "无法完全还原 {0, plural, other {# 个仅部分更改的对话}}。
 msgid "Couldn't load public context"
 msgstr "无法加载公开背景信息"
 
+#. placeholder {0}: failedNames.join(", ")
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
+msgid "Couldn't load scheduled emails of: {0}"
+msgstr ""
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "无法加载此附件。"
@@ -4044,6 +4192,10 @@ msgstr "无法加载此邮箱。"
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Couldn't move conversations. Please try again."
 msgstr "无法移动对话。请重试。"
+
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Couldn't move it back to the inbox"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
@@ -4090,6 +4242,11 @@ msgstr "无法将移至收件箱加入队列"
 msgid "Couldn't reach the server to undo. Try again."
 msgstr "无法连接服务器以撤销。请重试。"
 
+#. placeholder {0}: failedNames.join(", ")
+#: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
+msgid "Couldn't read the snooze times of: {0}"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
 msgstr "无法刷新搜索结果。显示的是之前已加载的邮件。"
@@ -4111,6 +4268,10 @@ msgstr "无法恢复"
 #: app/(app)/[emailAccountId]/mail/MailSplitTabs.tsx
 msgid "Couldn't save that"
 msgstr "无法保存"
+
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Couldn't snooze it again"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -4185,6 +4346,14 @@ msgstr "创建分类"
 msgid "Create Category"
 msgstr "创建分类"
 
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, organize mail and files, and manage rules"
+msgstr "创建草稿、整理邮件和文件以及管理规则"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, organize mail, and manage rules"
+msgstr "创建草稿、整理邮件以及管理规则"
+
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Create folder"
 msgstr "创建文件夹"
@@ -4197,7 +4366,8 @@ msgstr "创建密钥"
 msgid "Create new secret key"
 msgstr "创建新的密钥"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
+#: components/app-navigation.ts
 msgid "Create organization"
 msgstr "创建组织"
 
@@ -4220,6 +4390,10 @@ msgstr "为发件人创建规则"
 #: app/(app)/[emailAccountId]/assistant/RulesPromptNew.tsx
 msgid "Create rules"
 msgstr "创建规则"
+
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Create team"
+msgstr "创建团队"
 
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "Create your first rule"
@@ -4318,7 +4492,6 @@ msgstr "深色模式"
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailRejected.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Date"
 msgstr "日期"
@@ -4328,7 +4501,6 @@ msgid "Date added"
 msgstr "添加日期"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 msgid "Date range"
 msgstr "日期范围"
 
@@ -4355,10 +4527,15 @@ msgstr "天"
 msgid "Decisions"
 msgstr "决策"
 
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Deep Clean"
 msgstr "深度清理"
 
+#: components/app-navigation.ts
+msgid "Deep clean your inbox"
+msgstr "Deep clean your inbox"
+
+#: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 #: app/(app)/[emailAccountId]/settings/ModelSection.tsx
 msgid "Default"
 msgstr "默认"
@@ -4393,7 +4570,9 @@ msgstr "定义"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/accounts/page.tsx
@@ -4514,9 +4693,17 @@ msgstr "删除片段"
 msgid "Delete split"
 msgstr "删除拆分"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Delete team"
+msgstr "删除团队"
+
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 msgid "Delete this booking link permanently? This cannot be undone."
 msgstr "永久删除此预约链接？此操作无法撤销。"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Delete this team?"
+msgstr "删除此团队？"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "Delete your Inbox Zero account?"
@@ -4634,8 +4821,7 @@ msgstr "描述应归入此拆分的内容…"
 msgid "Description"
 msgstr "描述"
 
-#: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
-#: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
+#: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Description (optional)"
 msgstr "描述（可选）"
 
@@ -4726,6 +4912,7 @@ msgstr "停用所有规则？"
 msgid "Disable auto archive"
 msgstr "关闭自动归档"
 
+#: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 #: app/(app)/config/page.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Disabled"
@@ -4763,9 +4950,16 @@ msgstr "断开连接"
 msgid "Disconnect {0}"
 msgstr "断开 {0} 的连接"
 
+#. placeholder {0}: names[provider]
+#. placeholder {1}: connection.email
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
+msgid "Disconnect {0} ({1})"
+msgstr "断开 {0}（{1}）"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/drive/DriveConnectionCard.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Disconnected"
 msgstr "已断开连接"
@@ -4791,10 +4985,9 @@ msgstr "在评论中 @提及 团队成员，即可私下讨论一封邮件。"
 msgid "Discussion options"
 msgstr "讨论选项"
 
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 #: app/(app)/shared/SharedTabs.tsx
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Discussions"
 msgstr "讨论"
 
@@ -4816,9 +5009,17 @@ msgstr "忽略失败的回复"
 msgid "Do nothing"
 msgstr "不执行任何操作"
 
+#: components/SearchEverythingBox.tsx
+msgid "Do something"
+msgstr "执行操作"
+
 #: app/(app)/accounts/page.tsx
 msgid "Docs and OneDrive"
 msgstr "文档和 OneDrive"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Document"
+msgstr "文档"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Document filing alerts"
@@ -4829,7 +5030,6 @@ msgid "Documentation sites"
 msgstr "文档网站"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 msgid "Doesn't have"
 msgstr "不包含"
 
@@ -4855,6 +5055,7 @@ msgid "done"
 msgstr "完成"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Done"
 msgstr "完成"
@@ -4972,11 +5173,11 @@ msgstr "将草稿发送到聊天频道"
 msgid "Drafted replies"
 msgstr "已起草的回复"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
-#: components/SideNav.tsx
 msgid "Drafts"
 msgstr "草稿"
 
@@ -4987,10 +5188,6 @@ msgstr "草稿也会发送到聊天，请在上方的操作中配置。"
 #: app/(app)/[emailAccountId]/onboarding/StepDraftReplies.tsx
 msgid "Drafts ready to send"
 msgstr "可发送的草稿"
-
-#: app/(app)/[emailAccountId]/settings/McpSection.tsx
-msgid "Drafts, organization, and rules"
-msgstr "草稿、整理和规则"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "drive"
@@ -5004,8 +5201,7 @@ msgstr "截止日期"
 msgid "Duplicate"
 msgstr "复制"
 
-#: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
-#: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
+#: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Duration"
 msgstr "时长"
 
@@ -5265,6 +5461,10 @@ msgstr "邮件已转发。"
 msgid "Email from chat"
 msgstr "来自聊天的邮件"
 
+#: components/app-navigation.ts
+msgid "Email habits"
+msgstr "Email habits"
+
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "Email history"
 msgstr "邮件历史"
@@ -5361,7 +5561,9 @@ msgstr "邮件量分布"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSkeleton.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
+#: components/app-navigation.ts
 msgid "Emails"
 msgstr "邮件"
 
@@ -5438,6 +5640,10 @@ msgstr "周末"
 msgid "End your free trial and pay now?"
 msgstr "结束免费试用并立即付款？"
 
+#: components/SearchEverythingBox.tsx
+msgid "Enter"
+msgstr "回车"
+
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Enter a valid recipient email address."
 msgstr "请输入有效的收件人邮箱地址。"
@@ -5478,6 +5684,10 @@ msgstr "激活许可证时出错！"
 msgid "Error adding folder"
 msgstr "添加文件夹时出错"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error adding member"
+msgstr "添加成员时出错"
+
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Error cancelling invitation"
 msgstr "取消邀请时出错"
@@ -5485,6 +5695,10 @@ msgstr "取消邀请时出错"
 #: app/(app)/[emailAccountId]/smart-categories/CategorizeWithAiButton.tsx
 msgid "Error categorizing senders: {message}"
 msgstr "为发件人分类时出错：{message}"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error changing role"
+msgstr "更改角色时出错"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "Error checking whether it's a cold email."
@@ -5527,6 +5741,10 @@ msgstr "创建组织时出错"
 msgid "Error creating snippet"
 msgstr "创建片段时出错"
 
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Error creating team"
+msgstr "创建团队时出错"
+
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "Error deleting account: {message}"
 msgstr "删除账号时出错：{message}"
@@ -5551,6 +5769,10 @@ msgstr "删除签名时出错"
 #: components/snippets/SnippetsManager.tsx
 msgid "Error deleting snippet"
 msgstr "删除片段时出错"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error deleting team"
+msgstr "删除团队时出错"
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Error disconnecting"
@@ -5638,8 +5860,13 @@ msgid "Error removing folder"
 msgstr "移除文件夹时出错"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Error removing member"
 msgstr "移除成员时出错"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error renaming team"
+msgstr "重命名团队时出错"
 
 #: app/(app)/[emailAccountId]/settings/ResetAnalyticsSection.tsx
 msgid "Error resetting analytics: {message}"
@@ -5669,6 +5896,10 @@ msgstr "搜索已发送邮件时出错"
 #: components/InviteMemberModal.tsx
 msgid "Error sending invitations"
 msgstr "发送邀请时出错"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Error setting up the team space"
+msgstr "设置团队空间时出错"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Error starting auto-filing"
@@ -5749,6 +5980,10 @@ msgstr "每封邮件都会获得一个标签，例如“To Reply”“Newsletter
 #: app/(app)/[emailAccountId]/onboarding/StepDraftReplies.tsx
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "每封需要回复的邮件都会生成一份草稿，用你的语气撰写。"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
+msgstr "Raven Drive、Google Drive、OneDrive、Dropbox 和 Box 中的所有文件。仅保存文件详情，从不保存内容。以受限权限连接的 Google Drive 仅显示 Elite 创建或打开的文件。"
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -5841,6 +6076,10 @@ msgstr "有效期"
 msgid "Export"
 msgstr "导出"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Export CSV"
+msgstr "导出 CSV"
+
 #: lib/shortcuts/registry.ts
 msgid "Extend the selection down"
 msgstr "向下扩展选择"
@@ -5855,6 +6094,7 @@ msgstr "额外内容"
 
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 #: components/BulkArchiveCards.tsx
 #: components/GroupedTable.tsx
 #: components/InviteMemberModal.tsx
@@ -5976,6 +6216,7 @@ msgstr "停用规则失败。"
 msgid "Failed to discard draft"
 msgstr "舍弃草稿失败"
 
+#: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 #: app/(app)/[emailAccountId]/settings/McpSection.tsx
@@ -6145,6 +6386,10 @@ msgstr "跳过此步骤失败。请重试。"
 msgid "Failed to start"
 msgstr "启动失败"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Failed to start the connection"
+msgstr "无法开始连接"
+
 #. placeholder {0}: item.name
 #. placeholder {1}: label.name
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
@@ -6269,7 +6514,7 @@ msgstr "更快的搜索、离线模式和全新的键盘快捷键表"
 msgid "Feature"
 msgstr "功能"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Feature Requests"
 msgstr "功能请求"
 
@@ -6277,6 +6522,7 @@ msgstr "功能请求"
 msgid "Features"
 msgstr "功能"
 
+#: components/app-navigation.ts
 #: components/FeedbackDialog.tsx
 msgid "Feedback"
 msgstr "反馈"
@@ -6296,6 +6542,10 @@ msgstr "正在获取邮件..."
 msgid "File"
 msgstr "归档文件"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "File name"
+msgstr "文件名"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "已归档 {filedCount, plural, other {# 个附件}}，{skippedCount, plural, other {跳过 #}}："
@@ -6304,11 +6554,17 @@ msgstr "已归档 {filedCount, plural, other {# 个附件}}，{skippedCount, plu
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "已归档 {filedCount, plural, other {# 个附件}}："
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: components/app-navigation.ts
+msgid "Files"
+msgstr "Files"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing failed"
 msgstr "归档失败"
 
 #: app/(app)/[emailAccountId]/drive/FilingRulesForm.tsx
+#: components/app-navigation.ts
 msgid "Filing rules"
 msgstr "归档规则"
 
@@ -6325,6 +6581,10 @@ msgstr "归档更新将使用此已连接应用的私信目的地。"
 msgid "Filing your {0, plural, one {# most recent attachment} other {# most recent attachments}}..."
 msgstr "正在归档你最近的 {0, plural, other {# 个附件}}..."
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+msgid "Filter"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
 msgstr "查找需跟进的邮件"
@@ -6336,6 +6596,18 @@ msgstr "在已发送邮件中查找"
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Finding recent attachments..."
 msgstr "正在查找最近的附件..."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "请完成或删除密送中的地址。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "请完成或删除抄送中的地址。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "请完成或删除收件人中的地址。"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
@@ -6354,7 +6626,7 @@ msgstr "修复此问题"
 msgid "Flagged"
 msgstr "已标记"
 
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Focused"
 msgstr "重点"
 
@@ -6364,6 +6636,7 @@ msgstr "文件夹"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
+#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Folder"
 msgstr "文件夹"
 
@@ -6377,8 +6650,14 @@ msgstr "文件夹已创建！"
 msgid "Folder name"
 msgstr "文件夹名称"
 
+#. placeholder {0}: target.folder
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Folder: {0}"
+msgstr "文件夹：{0}"
+
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 msgid "Folders"
 msgstr "文件夹"
 
@@ -6399,6 +6678,11 @@ msgstr "已为你起草跟进邮件"
 msgid "Follow-up reminders"
 msgstr "跟进提醒"
 
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "关于“{0}”"
+
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "面向开发者：通过将邮件数据发送到自定义 URL 来触发外部集成"
@@ -6408,13 +6692,14 @@ msgid "For example:"
 msgstr "例如："
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
-#: components/SideNav.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Forums"
 msgstr "论坛"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
@@ -6544,13 +6829,12 @@ msgstr "来自"
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 #: components/assistant-chat/tools.tsx
 #: components/email-list/EmailDetails.tsx
 msgid "From"
 msgstr "发件人"
 
-#. placeholder {0}: selectedSendAs.email
+#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "来自 {0}"
@@ -6672,7 +6956,7 @@ msgstr "开始使用"
 msgid "Get Started"
 msgstr "开始使用"
 
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Get the app"
 msgstr "获取应用"
 
@@ -6813,7 +7097,6 @@ msgid "Great to meet you! Happy to share the brand guidelines"
 msgstr "很高兴认识你！很乐意分享品牌规范"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 msgid "greater than"
 msgstr "大于"
 
@@ -6846,7 +7129,6 @@ msgid "Group emails together and receive them as a daily summary"
 msgstr "将邮件归为一组，并以每日摘要的形式接收"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Has attachment"
 msgstr "有附件"
@@ -6859,13 +7141,13 @@ msgstr "有标签"
 msgid "Has the words"
 msgstr "包含以下词语"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "has:file is applied to the results shown."
+msgstr "has:file 应用于显示的结果。"
+
 #: components/PermissionsConsent.tsx
 msgid "Having trouble? <0>Sign out</0> and sign back in again."
 msgstr "遇到问题？<0>退出登录</0>后重新登录。"
-
-#: components/NavUser.tsx
-msgid "Help Center"
-msgstr "帮助中心"
 
 #: components/assistant-chat/chat.tsx
 msgid "Help me handle my inbox today"
@@ -7294,6 +7576,10 @@ msgstr "如果你对结果满意，我们将继续处理收件箱中的其余邮
 msgid "If your organization restricts user consent, ask your Microsoft 365 admin to approve {BRAND_NAME} and then reconnect your account."
 msgstr "如果你的组织限制了用户授权，请让你的 Microsoft 365 管理员批准 {BRAND_NAME}，然后重新连接你的账号。"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Image"
+msgstr "图片"
+
 #: app/(app)/[emailAccountId]/assistant/settings/RuleImportExportSetting.tsx
 msgid "Import"
 msgstr "导入"
@@ -7346,10 +7632,12 @@ msgstr "优化规则"
 msgid "In {typeName} list"
 msgstr "在{typeName}列表中"
 
+#: app/(app)/[emailAccountId]/compose/delivery-times.ts
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "In 1 hour"
 msgstr "1 小时后"
 
+#: app/(app)/[emailAccountId]/compose/delivery-times.ts
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "In 3 hours"
 msgstr "3 小时后"
@@ -7374,6 +7662,8 @@ msgstr "在邮件列表中"
 msgid "Inactive"
 msgstr "未启用"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -7381,7 +7671,6 @@ msgstr "未启用"
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 #: app/(app)/[emailAccountId]/stats/MainStatChart.tsx
-#: components/SideNav.tsx
 msgid "Inbox"
 msgstr "收件箱"
 
@@ -7411,8 +7700,8 @@ msgid "Inbox Zero works in Gmail or Outlook, so you don't need to switch. If you
 msgstr "Inbox Zero 可在 Gmail 或 Outlook 中使用，所以你无需切换。如果你愿意，也可以在网页、桌面端、iPhone 和 Android 上使用我们的邮件应用。"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
-msgid "Inbox: {label}"
-msgstr "收件箱：{label}"
+msgid "Inbox:"
+msgstr ""
 
 #: components/assistant-chat/tools.tsx
 msgid "Include"
@@ -7480,10 +7769,6 @@ msgstr "插入片段"
 msgid "Install"
 msgstr "安装"
 
-#: components/NavUser.tsx
-msgid "Install extension"
-msgstr "安装扩展程序"
-
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Install manually"
 msgstr "手动安装"
@@ -7503,7 +7788,7 @@ msgstr "集成已连接"
 #: app/(app)/[emailAccountId]/briefs/IntegrationsSetting.tsx
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 #: app/(app)/config/page.tsx
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Integrations"
 msgstr "集成"
 
@@ -7602,6 +7887,10 @@ msgstr "发票"
 msgid "Invoices, receipts, and payments"
 msgstr "发票、收据和付款"
 
+#: components/app-navigation.ts
+msgid "Iris"
+msgstr "Iris"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Is starred"
 msgstr "已加星标"
@@ -7656,6 +7945,10 @@ msgstr "继续接收这些邮件"
 msgid "Keep my free trial"
 msgstr "保留我的免费试用"
 
+#: components/app-navigation.ts
+msgid "Keep unwanted cold email out"
+msgstr "Keep unwanted cold email out"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Keeping {count, plural, one {# sender} other {# senders}}..."
 msgstr "正在保留 {count, plural, other {# 个发件人}}..."
@@ -7679,7 +7972,7 @@ msgstr "键盘快捷键"
 msgid "Keys created here are limited to the current inbox account."
 msgstr "在此创建的密钥仅限于当前收件箱账号。"
 
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
+#: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Keywords"
 msgstr "关键词"
 
@@ -8149,6 +8442,10 @@ msgstr "去年"
 msgid "Layout, tabs and bundles"
 msgstr "布局、标签页和合集"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Lead"
+msgstr "负责人"
+
 #: app/(app)/[emailAccountId]/onboarding/page.tsx
 msgid "Learn how {BRAND_NAME} works and get set up."
 msgstr "了解 {BRAND_NAME} 的工作方式并完成设置。"
@@ -8212,7 +8509,6 @@ msgid "Lemon invoices"
 msgstr "Lemon 发票"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 msgid "less than"
 msgstr "小于"
 
@@ -8257,8 +8553,7 @@ msgstr "链接已复制到剪贴板！"
 msgid "Link to {0}"
 msgstr "链接到 {0}"
 
-#: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
-#: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
+#: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Link URL"
 msgstr "链接 URL"
 
@@ -8273,6 +8568,10 @@ msgstr "正在关联..."
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "List"
 msgstr "列表"
+
+#: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
+msgid "List all files"
+msgstr "列出所有文件"
 
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "List and inspect automation rules for this inbox."
@@ -8324,6 +8623,7 @@ msgstr "加载更早的活动"
 msgid "Load older comments"
 msgstr "加载更早的评论"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Load older messages"
 msgstr "加载更早的消息"
@@ -8392,6 +8692,10 @@ msgstr "正在加载更多"
 msgid "Loading more..."
 msgstr "正在加载更多..."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Loading older messages…"
+msgstr "正在加载较早的消息…"
+
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 msgid "Loading recently organized emails"
 msgstr "正在加载最近整理的邮件"
@@ -8407,6 +8711,7 @@ msgid "Loading..."
 msgstr "加载中..."
 
 #: app/(app)/[emailAccountId]/mail/MailReaderPane.tsx
+#: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Loading…"
 msgstr "加载中…"
 
@@ -8423,7 +8728,6 @@ msgid "Looks good, start auto-filing"
 msgstr "看起来不错，开始自动归档"
 
 #: app/(app)/early-access/page.tsx
-#: components/AppSidebarHeader.tsx
 msgid "Mail"
 msgstr "邮件"
 
@@ -8448,6 +8752,22 @@ msgstr "邮件导航"
 msgid "Mail setup"
 msgstr "邮件设置"
 
+#: app/(app)/settings/MailboxAppearanceSetting.tsx
+msgid "Mailbox name"
+msgstr ""
+
+#: app/(app)/settings/MailboxAppearanceSetting.tsx
+msgid "Mailbox saved"
+msgstr ""
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Make lead"
+msgstr "设为负责人"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Make member"
+msgstr "设为成员"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Make sure your Drive connection contains PDF files or folders."
 msgstr "请确保你的 Drive 连接中包含 PDF 文件或文件夹。"
@@ -8456,13 +8776,16 @@ msgstr "请确保你的 Drive 连接中包含 PDF 文件或文件夹。"
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SnippetsSetting.tsx
 #: app/(app)/[emailAccountId]/briefs/IntegrationsSetting.tsx
-#: components/SideNav.tsx
 msgid "Manage"
 msgstr "管理"
 
 #: hooks/useCommandPaletteCommands.ts
 msgid "Manage Accounts"
 msgstr "管理账号"
+
+#: components/app-navigation.ts
+msgid "Manage delivery channels"
+msgstr "Manage delivery channels"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Manage in App Store"
@@ -8475,6 +8798,10 @@ msgstr "管理 Lemon 订阅"
 #: hooks/useCommandPaletteCommands.ts
 msgid "Manage organization settings"
 msgstr "管理组织设置"
+
+#: utils/mcp/permission-label.ts
+msgid "Manage rules, including rules that act on your mail"
+msgstr "管理规则，包括对你的邮件执行操作的规则"
 
 #: app/(app)/[emailAccountId]/settings/WebhookSection.tsx
 msgid "Manage Secret"
@@ -8491,6 +8818,10 @@ msgstr "管理订阅"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Manage what gets delivered to your chat apps."
 msgstr "管理发送到你的聊天应用的内容。"
+
+#: components/app-navigation.ts
+msgid "Manage your organization"
+msgstr "Manage your organization"
 
 #: app/(app)/[emailAccountId]/assistant/Rules.tsx
 msgid "Managed by Organization"
@@ -8567,6 +8898,10 @@ msgstr "标记垃圾邮件"
 #: utils/action-display-messages.ts
 msgid "Mark Spam"
 msgstr "标记垃圾邮件"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Mark unread"
+msgstr "标为未读"
 
 #. placeholder {0}: remainingReadThreadIds.length
 #: components/assistant-chat/inline-email-card.tsx
@@ -8703,12 +9038,12 @@ msgid "Meeting"
 msgstr "会议"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
+#: components/app-navigation.ts
 msgid "Meeting briefs"
 msgstr "会议简报"
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 #: app/(app)/[emailAccountId]/briefs/page.tsx
-#: components/SideNav.tsx
 msgid "Meeting Briefs"
 msgstr "会议简报"
 
@@ -8745,11 +9080,12 @@ msgid "Meeting recording requires the Plus plan"
 msgstr "会议录制需要 Plus 套餐"
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
-#: components/SideNav.tsx
+#: components/app-navigation.ts
 msgid "Meetings"
 msgstr "会议"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/InviteMemberModal.tsx
 msgid "Member"
 msgstr "成员"
@@ -8759,6 +9095,7 @@ msgid "Member removed successfully"
 msgstr "成员移除成功"
 
 #: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Members"
 msgstr "成员"
 
@@ -8793,6 +9130,12 @@ msgstr "消息已复制"
 #: app/(app)/[emailAccountId]/integrations/RequestAccessDialog.tsx
 msgid "Message copied to clipboard"
 msgstr "消息已复制到剪贴板"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: components/app-navigation.ts
+msgid "Messages"
+msgstr "Messages"
 
 #: providers/ChatProvider.tsx
 msgid "Messages can be up to {maxLength} characters."
@@ -8870,6 +9213,18 @@ msgstr "缺少规则更新详情"
 msgid "Model"
 msgstr "模型"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Modified"
+msgstr "修改时间"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Modified from"
+msgstr "修改自"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Modified to"
+msgstr "修改至"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Mon"
 msgstr "周一"
@@ -8878,6 +9233,10 @@ msgstr "周一"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Monday"
 msgstr "星期一"
+
+#: app/(app)/[emailAccountId]/compose/delivery-times.ts
+msgid "Monday morning"
+msgstr "周一上午"
 
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 msgid "Month"
@@ -8892,8 +9251,9 @@ msgid "Monthly"
 msgstr "按月"
 
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/more/page.tsx
+#: components/app-navigation.ts
 #: components/GroupedTable.tsx
-#: components/SideNav.tsx
 msgid "More"
 msgstr "更多"
 
@@ -8929,6 +9289,7 @@ msgid "Morning"
 msgstr "早晨"
 
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: lib/shortcuts/registry.ts
 msgid "Move"
@@ -9025,7 +9386,7 @@ msgstr "我叫 Alex Smith，是 Acme 的创始人。\n"
 "- 如果我只是被抄送，则不属于 To Reply\n"
 "- 来自 jane@accounting.com 的邮件不属于 Notifications"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "My Organization"
 msgstr "我的组织"
 
@@ -9035,6 +9396,7 @@ msgstr "我的组织"
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
+#: app/(app)/[emailAccountId]/storage/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
@@ -9044,6 +9406,10 @@ msgstr "名称"
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 msgid "Name (optional)"
 msgstr "名称（可选）"
+
+#: app/(app)/settings/MailboxAppearanceSetting.tsx
+msgid "Name and colour in lists"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Name the signature and set its content."
@@ -9105,6 +9471,12 @@ msgstr "新建清理"
 msgid "New comment"
 msgstr "新评论"
 
+#: components/AppNavigation.tsx
+#: components/MobileAppNavigation.tsx
+#: hooks/useSearchBoxCommands.ts
+msgid "New email"
+msgstr "New email"
+
 #: lib/shortcuts/registry.ts
 msgid "New message"
 msgstr "新邮件"
@@ -9138,6 +9510,10 @@ msgstr "新建拆分收件箱"
 msgid "New!"
 msgstr "新！"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Newest first"
+msgstr "最新优先"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 msgid "Newsletter"
 msgstr "Newsletter"
@@ -9161,6 +9537,10 @@ msgstr "下一步"
 msgid "Next delivery around {0}."
 msgstr "下次投递约在 {0}。"
 
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+msgid "Next email"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Next email from chat"
 msgstr "聊天中的下一封邮件"
@@ -9176,6 +9556,10 @@ msgstr "下一条消息"
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 msgid "Next messages"
 msgstr "后续消息"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Next page"
+msgstr "下一页"
 
 #: lib/shortcuts/registry.ts
 msgid "Next split"
@@ -9250,10 +9634,6 @@ msgstr "尚未发送任何简报"
 msgid "No calendars found. Your calendars will be synced automatically."
 msgstr "未找到日历。你的日历将自动同步。"
 
-#: components/SideNav.tsx
-msgid "No categories"
-msgstr "无类别"
-
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "No change"
 msgstr "无变化"
@@ -9281,6 +9661,10 @@ msgstr "没有已连接的目的地"
 #: components/assistant-chat/inline-email-card.tsx
 msgid "No content available."
 msgstr "没有可用内容。"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "No conversations yet."
+msgstr "还没有对话。"
 
 #: app/(app)/[emailAccountId]/stats/BarListCard.tsx
 msgid "No data available"
@@ -9370,6 +9754,10 @@ msgstr "此时段内未找到已执行的规则。"
 msgid "No expiry"
 msgstr "永不过期"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "No files yet. Connect a drive, then choose Update list."
+msgstr "还没有文件。请先连接云盘，然后选择“更新列表”。"
+
 #: components/FolderSelector.tsx
 msgid "No folder found."
 msgstr "未找到文件夹。"
@@ -9402,10 +9790,6 @@ msgstr "没有项目"
 msgid "No knowledge entries yet"
 msgstr "暂无知识条目"
 
-#: components/SideNav.tsx
-msgid "No labels"
-msgstr "无标签"
-
 #: app/(app)/[emailAccountId]/assistant/settings/LearnedPatternsSetting.tsx
 msgid "No learned patterns found yet."
 msgstr "尚未找到已学习的模式。"
@@ -9413,6 +9797,10 @@ msgstr "尚未找到已学习的模式。"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 msgid "No learned patterns yet"
 msgstr "暂无已学习的模式"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No mailbox matches “{value}”."
+msgstr "没有匹配“{value}”的邮箱。"
 
 #: app/(app)/[emailAccountId]/assistant/BulkProcessActivityLog.tsx
 #: app/(app)/[emailAccountId]/assistant/RulesSelect.tsx
@@ -9458,6 +9846,10 @@ msgstr "在你的组织中未找到成员。"
 #: components/assistant-chat/tools.tsx
 msgid "No messages archived in \"{categoryName}\""
 msgstr "“{categoryName}”中没有已归档的邮件"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "No messages synced for this conversation yet."
+msgstr "此对话还没有已同步的消息。"
 
 #: components/ai-elements/conversation.tsx
 msgid "No messages yet"
@@ -9517,12 +9909,18 @@ msgid "No recently filed documents."
 msgstr "最近没有已归档的文档。"
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "No recipient"
 msgstr "无收件人"
 
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "No response time data available for this period."
 msgstr "此时段内没有可用的响应时间数据。"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No results for “{0}”."
+msgstr "没有“{0}”的结果。"
 
 #: components/CommandK.tsx
 msgid "No results found."
@@ -9626,6 +10024,10 @@ msgstr "暂无标签页"
 msgid "No timezone found."
 msgstr "未找到时区。"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No title"
+msgstr "无标题"
+
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
 msgid "No unprocessed emails found in your inbox in the selected date range."
 msgstr "在所选日期范围内，你的收件箱中没有未处理的邮件。"
@@ -9698,6 +10100,10 @@ msgstr "尚未打开"
 msgid "Not recorded"
 msgstr "未录制"
 
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Not set up"
+msgstr "未设置"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "尚未分享"
@@ -9729,6 +10135,10 @@ msgstr "这里还没有内容——这些拆分需要此账号没有的标签。
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "没有需要审阅的内容了"
+
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
+msgid "Nothing scheduled."
+msgstr ""
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
 msgid "Nothing scheduled. Emails you send later show up here until they're on their way."
@@ -9929,6 +10339,7 @@ msgid "Only the ones I turn on myself"
 msgstr "仅限我自己开启的"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/[emailAccountId]/storage/page.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Open"
 msgstr "打开"
@@ -9964,6 +10375,14 @@ msgstr "在邮件服务商中打开"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "在阅读器中打开"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Open in Slack"
+msgstr "在 Slack 中打开"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Open in Teams"
+msgstr "在 Teams 中打开"
 
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
@@ -10070,10 +10489,11 @@ msgid "Original message"
 msgstr "原始邮件"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
+#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Other"
 msgstr "其他"
 
@@ -10096,6 +10516,10 @@ msgstr "我们的 AI 会识别来自你从未联系过的发件人的陌生推�
 #: app/(app)/[emailAccountId]/onboarding/StepIntent.tsx
 msgid "Our email app with the AI assistant built in."
 msgstr "内置 AI 助手的邮件应用。"
+
+#: components/app-navigation.ts
+msgid "Outputs"
+msgstr "Outputs"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
 msgid "Outreach"
@@ -10234,9 +10658,12 @@ msgstr "权限"
 msgid "Permissions updated"
 msgstr "权限已更新"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Person to add"
+msgstr "要添加的人员"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
-#: components/SideNav.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Personal"
 msgstr "个人"
 
@@ -10315,6 +10742,7 @@ msgstr "请重试"
 
 #: app/(app)/[emailAccountId]/calendars/ConnectCalendar.tsx
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
+#: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 #: app/(app)/accounts/AddAccount.tsx
 #: components/PermissionsConsent.tsx
 msgid "Please try again or contact support"
@@ -10371,13 +10799,13 @@ msgstr "为 AI 日程安排和会议简报提供支持。"
 msgid "Preferences saved"
 msgstr "偏好设置已保存"
 
-#: components/NavUser.tsx
-msgid "Premium"
-msgstr "Premium"
-
 #: components/PremiumAlert.tsx
 msgid "Premium Feature"
 msgstr "高级功能"
+
+#: components/app-navigation.ts
+msgid "Prepare for your next meeting"
+msgstr "Prepare for your next meeting"
 
 #: components/email-list/EmailContents.tsx
 msgid "Preparing email content preview"
@@ -10412,6 +10840,10 @@ msgstr "正在准备删除规则“{ruleName}”..."
 msgid "Preparing to move emails to trash..."
 msgstr "正在准备将邮件移到废纸篓..."
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Presentation"
+msgstr "演示文稿"
+
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 msgid "Preset"
 msgstr "预设"
@@ -10445,6 +10877,10 @@ msgstr "预览运行"
 msgid "Preview with my recent emails"
 msgstr "用我最近的邮件预览"
 
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+msgid "Previous email"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Previous email from chat"
 msgstr "聊天中的上一封邮件"
@@ -10476,6 +10912,11 @@ msgstr "定价"
 #: app/(app)/[emailAccountId]/calendars/CalendarList.tsx
 msgid "Primary"
 msgstr "主要"
+
+#: components/AppNavigation.tsx
+#: components/MobileAppNavigation.tsx
+msgid "Primary navigation"
+msgstr "Primary navigation"
 
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
@@ -10531,6 +10972,10 @@ msgstr "项目"
 msgid "Project update"
 msgstr "项目更新"
 
+#: components/app-navigation.ts
+msgid "Projects"
+msgstr "Projects"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 msgid "Promo Alert"
 msgstr "促销提醒"
@@ -10540,8 +10985,7 @@ msgid "Promotional emails about sales and offers"
 msgstr "关于促销和优惠的推广邮件"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
-#: components/SideNav.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Promotions"
 msgstr "促销"
 
@@ -10607,6 +11051,10 @@ msgstr "简短介绍"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "归档旧邮件，快速清理你的收件箱"
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Raven Drive team space"
+msgstr "Raven Drive 团队空间"
+
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
 msgstr "重新处理你已经处理过的邮件，需要 Professional 套餐。"
@@ -10635,9 +11083,17 @@ msgstr "读取"
 msgid "Read aggregated inbox statistics for this inbox."
 msgstr "读取此收件箱的汇总统计数据。"
 
-#: app/(app)/[emailAccountId]/settings/McpSection.tsx
-msgid "Read and search mail"
-msgstr "读取和搜索邮件"
+#: utils/mcp/permission-label.ts
+msgid "Read and search your mail and files (required)"
+msgstr "读取和搜索你的邮件和文件（必需）"
+
+#: utils/mcp/permission-label.ts
+msgid "Read and search your mail, messages and files (required)"
+msgstr "读取和搜索你的邮件、消息和文件（必需）"
+
+#: utils/mcp/permission-label.ts
+msgid "Read and search your messages, and view rules and statistics (required)"
+msgstr "读取和搜索你的消息，并查看规则和统计信息（必需）"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Read and send email from every account in one fast inbox"
@@ -10687,6 +11143,10 @@ msgstr "阅读你的拆分收件箱"
 msgid "Read-only tools are enabled automatically. Other tools stay off until you turn them on."
 msgstr "只读工具会自动启用。其他工具保持关闭，直到你手动开启。"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Read-only. Nothing is sent, edited or deleted."
+msgstr "只读。不会发送、编辑或删除任何内容。"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Reading email..."
 msgstr "正在读取邮件..."
@@ -10702,6 +11162,10 @@ msgstr "正在读取规则执行详情..."
 #: components/assistant-chat/message-part.tsx
 msgid "Reading rules and settings..."
 msgstr "正在读取规则和设置..."
+
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Ready"
+msgstr "就绪"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Ready to Clean Up"
@@ -10757,7 +11221,7 @@ msgstr "通过 {0} 接收通知。"
 msgid "Receive your scheduled digest in chat."
 msgstr "在聊天中接收你的定时摘要。"
 
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
+#: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
 #: app/(app)/[emailAccountId]/stats/MainStatChart.tsx
 msgid "Received"
@@ -10846,10 +11310,6 @@ msgstr "隐去"
 msgid "Redirecting to Slack authorization..."
 msgstr "正在跳转到 Slack 授权页面..."
 
-#: components/NavUser.tsx
-msgid "Refer a Friend"
-msgstr "推荐朋友"
-
 #: components/ReferralDialog.tsx
 msgid "Refer friend"
 msgstr "推荐朋友"
@@ -10912,6 +11372,7 @@ msgstr "如果在 {0} 前无回复则提醒"
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Remove"
 msgstr "移除"
 
@@ -10920,6 +11381,7 @@ msgstr "移除"
 #. placeholder {0}: participant.name
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Remove {0}"
 msgstr "移除 {0}"
@@ -11020,6 +11482,7 @@ msgstr "正在移除标签"
 msgid "Removing..."
 msgstr "正在移除..."
 
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
 msgid "Rename"
 msgstr "重命名"
@@ -11040,6 +11503,7 @@ msgstr "已回复 {recipient}"
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "回复时即可了解发件人的套餐、工单和历史记录。"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: providers/ComposeModalProvider.tsx
@@ -11048,6 +11512,7 @@ msgstr "回复时即可了解发件人的套餐、工单和历史记录。"
 msgid "Reply"
 msgstr "回复"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "全部回复"
@@ -11179,6 +11644,10 @@ msgstr "重新启动应用以完成更新。"
 msgid "Restart to update"
 msgstr "重启以更新"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Restore"
+msgstr "恢复"
+
 #: providers/ComposeModalProvider.tsx
 msgid "Restore compose"
 msgstr "恢复撰写内容"
@@ -11238,9 +11707,17 @@ msgstr "查看来自 questions@pr.com 的所有邮件，看看是否有与财务
 msgid "Review before enabling"
 msgstr "启用前请先检查"
 
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Review draft reply"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Review Recommended"
 msgstr "建议检查"
+
+#: components/app-navigation.ts
+msgid "Review recorded meetings"
+msgstr "Review recorded meetings"
 
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 msgid "Revoke"
@@ -11320,9 +11797,12 @@ msgstr "规则已更新"
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
 #: components/CommandK.tsx
-#: components/SideNav.tsx
 msgid "Rules"
 msgstr "规则"
+
+#: components/app-navigation.ts
+msgid "Rules and assistant"
+msgstr "Rules and assistant"
 
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Rules can write back, like adding a Todoist task."
@@ -11412,6 +11892,7 @@ msgstr "星期六"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 #: app/(app)/[emailAccountId]/settings/ModelSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
 #: components/BulkArchiveCards.tsx
 msgid "Save"
@@ -11510,7 +11991,8 @@ msgstr "正在扫描你的邮件..."
 msgid "Schedule"
 msgstr "定时"
 
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Scheduled"
 msgstr "已定时"
@@ -11528,6 +12010,7 @@ msgid "Scheduled check-ins updated"
 msgstr "定时跟进已更新"
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Scheduled emails"
 msgstr "定时邮件"
 
@@ -11544,7 +12027,6 @@ msgid "Scheduling for {sendAt}…"
 msgstr "正在设为 {sendAt} 发送…"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: lib/shortcuts/registry.ts
 msgid "Search"
@@ -11554,9 +12036,14 @@ msgstr "搜索"
 msgid "Search accounts..."
 msgstr "搜索账号..."
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "Search by sender, subject, or any words in the email"
-msgstr "按发件人、主题或邮件中的任意字词搜索"
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Search again"
+msgstr "重新搜索"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: components/SearchEverythingBox.tsx
+msgid "Search everything"
+msgstr "搜索全部"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Search folders"
@@ -11565,6 +12052,11 @@ msgstr "搜索文件夹"
 #: components/FolderSelector.tsx
 msgid "Search folders..."
 msgstr "搜索文件夹..."
+
+#. placeholder {0}: draft.trim()
+#: components/SearchEverythingBox.tsx
+msgid "Search for “{0}”"
+msgstr "搜索“{0}”"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search Inbox"
@@ -11578,12 +12070,11 @@ msgstr "搜索收件箱 ×{outputCount}"
 msgid "Search labels"
 msgstr "搜索标签"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
-msgid "Search mail"
-msgstr "搜索邮件"
+#: components/SearchEverythingBox.tsx
+msgid "Search only in Emails"
+msgstr "仅在邮件中搜索"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 msgid "Search options"
 msgstr "搜索选项"
 
@@ -11599,9 +12090,13 @@ msgstr "搜索片段"
 msgid "Search splits"
 msgstr "搜索分栏"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Search suggestions"
 msgstr "搜索建议"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Search your mail, messages and files. Try words like from:dana, in:work or has:file."
+msgstr "搜索你的邮件、消息和文件。试试 from:dana、in:work 或 has:file 这样的词。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
 msgid "Search..."
@@ -11622,6 +12117,10 @@ msgstr "正在搜索邮件…"
 #: components/assistant-chat/message-part.tsx
 msgid "Searching memories..."
 msgstr "正在搜索记忆..."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Searching…"
+msgstr "搜索中…"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "See examples"
@@ -11662,6 +12161,10 @@ msgstr "选择 {fromEmail}"
 #: components/BulkArchiveCards.tsx
 msgid "Select {senderName}"
 msgstr "选择 {senderName}"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Select a conversation"
+msgstr "选择一个对话"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Select a destination in <0>Channels</0> to enable app notifications."
@@ -11965,6 +12468,10 @@ msgstr "发件人分类已在进行中"
 msgid "Sender categorization needs AI access"
 msgstr "发件人分类需要 AI 访问权限"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Sender email"
+msgstr "发件人邮箱"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/hooks.ts
 msgid "Sender kept"
 msgstr "已保留发件人"
@@ -12030,13 +12537,13 @@ msgstr "助手完成后发送"
 msgid "Sensitive data protection"
 msgstr "敏感数据保护"
 
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
 #: app/(app)/[emailAccountId]/stats/MainStatChart.tsx
 #: components/assistant-chat/tools.tsx
-#: components/SideNav.tsx
 msgid "Sent"
 msgstr "已发送"
 
@@ -12100,15 +12607,15 @@ msgstr "设置开始日期"
 msgid "Set the hours your assistant can suggest when scheduling meetings over email."
 msgstr "设置你的助手通过邮件安排会议时可建议的时间段。"
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: Dark"
 msgstr "设置主题：深色"
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: Light"
 msgstr "设置主题：浅色"
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: System"
 msgstr "设置主题：跟随系统"
 
@@ -12119,6 +12626,10 @@ msgstr "设置时间"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Set up"
 msgstr "设置"
+
+#: components/app-navigation.ts
+msgid "Set up a team workspace"
+msgstr "Set up a team workspace"
 
 #: app/(app)/[emailAccountId]/assistant/Rules.tsx
 msgid "Set up default rules"
@@ -12135,6 +12646,14 @@ msgstr "设置规则"
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 msgid "Set up sender categories"
 msgstr "设置发件人类别"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Set up team space"
+msgstr "设置团队空间"
+
+#: components/app-navigation.ts
+msgid "Set up your account and preferences"
+msgstr "Set up your account and preferences"
 
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Set up your inbox"
@@ -12160,15 +12679,19 @@ msgstr "设置邮件签名，将包含在起草的邮件中。"
 msgid "Setting auto archive for {count, plural, one {# sender} other {# senders}}..."
 msgstr "正在为 {count, plural, other {# 位发件人}}设置自动归档..."
 
+#: app/(app)/organization/[organizationId]/teams/teamSpace.ts
+msgid "Setting up"
+msgstr "设置中"
+
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailContent.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 #: app/(app)/settings/page.tsx
 #: app/(app)/settings/SettingsDialog.tsx
+#: components/AccountMenuItems.tsx
+#: components/app-navigation.ts
 #: components/CommandK.tsx
-#: components/NavUser.tsx
 #: hooks/useCommandPaletteCommands.ts
 msgid "Settings"
 msgstr "设置"
@@ -12310,6 +12833,14 @@ msgstr "在摘要中显示匹配的邮件。"
 msgid "Show more"
 msgstr "显示更多"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Show my Slack conversations in the inbox"
+msgstr "在收件箱中显示我的 Slack 对话"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Show my Teams chats in the inbox"
+msgstr "在收件箱中显示我的 Teams 聊天"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Show original"
 msgstr "显示原文"
@@ -12318,7 +12849,7 @@ msgstr "显示原文"
 msgid "Show quoted content"
 msgstr "显示引用内容"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Show search options"
 msgstr "显示搜索选项"
 
@@ -12345,13 +12876,24 @@ msgstr "正在屏幕上显示该分栏"
 msgid "Showing your top {0}. We'll keep spotting more as you use Inbox Zero."
 msgstr "显示你的前 {0} 位。随着你使用 Inbox Zero，我们会继续发现更多。"
 
+#: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
+msgid "Shows every file in the Storage page. Reads file details only, never contents."
+msgstr "在存储页面显示所有文件。只读取文件详情，不读取内容。"
+
+#: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
+msgid "Shows what was snoozed here, with the time it comes back."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Sign in again"
+msgstr "重新登录"
+
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Sign in with {0}."
 msgstr "使用 {0} 登录。"
 
-#: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Sign out"
 msgstr "退出登录"
 
@@ -12389,22 +12931,24 @@ msgid "Single tenant"
 msgstr "单租户"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
+#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Size"
 msgstr "大小"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 msgid "Size amount"
 msgstr "大小数值"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 msgid "Size comparison"
 msgstr "大小比较"
 
+#. placeholder {0}: formatGb(data.team.quotaBytes)
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "Size limit: {0}"
+msgstr "大小限制：{0}"
+
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 msgid "Size unit"
 msgstr "大小单位"
 
@@ -12447,6 +12991,10 @@ msgstr "已跳过 {skippedCount, plural, other {# 个附件}}（与你的归档�
 #: app/(app)/[emailAccountId]/assistant/ThreadSkipHint.tsx
 msgid "Skipped: {0}"
 msgstr "已跳过：{0}"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Slack"
+msgstr "Slack"
 
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Slack connected"
@@ -12497,11 +13045,13 @@ msgstr "片段已更新"
 msgid "Snippets"
 msgstr "片段"
 
+#: app/(app)/[emailAccountId]/mail/SnoozeButton.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: lib/shortcuts/registry.ts
 msgid "Snooze"
 msgstr "稍后提醒"
 
-#: components/CommandK.tsx
+#: components/SnoozeCommandList.tsx
 msgid "Snooze until"
 msgstr "稍后提醒时间"
 
@@ -12510,19 +13060,22 @@ msgstr "稍后提醒时间"
 msgid "Snooze until {0}"
 msgstr "稍后提醒：{0}"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+msgid "Snoozed"
+msgstr ""
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "so far"
+msgstr "目前"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
-#: components/SideNav.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Social"
 msgstr "社交"
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Software Engineer"
 msgstr "软件工程师"
-
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
-msgid "Some inboxes couldn't be loaded. Try again shortly or check their connections."
-msgstr "部分收件箱无法加载。请稍后重试，或检查它们的连接。"
 
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
@@ -12540,12 +13093,21 @@ msgstr "我这边临时有事。改到周五上午可以吗？"
 msgid "Something went wrong. Try again."
 msgstr "出了点问题。请重试。"
 
+#: components/app-navigation.ts
+msgid "Sort email in plain words"
+msgstr "Sort email in plain words"
+
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Sorted automatically"
 msgstr "已自动分类"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Source"
+msgstr "来源"
+
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Spam"
 msgstr "垃圾邮件"
 
@@ -12577,6 +13139,10 @@ msgstr "分栏视图"
 msgid "Splits you build yourself land here."
 msgstr "你自己创建的分栏会显示在这里。"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Spreadsheet"
+msgstr "电子表格"
+
 #: app/(app)/premium/PremiumModal.tsx
 msgid "SSO, SCIM, on-premise deployment, and dedicated support for large teams."
 msgstr "SSO、SCIM、本地部署，以及面向大型团队的专属支持。"
@@ -12599,8 +13165,9 @@ msgstr "加星标"
 msgid "Star / unstar"
 msgstr "加星标 / 取消星标"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Starred"
@@ -12697,6 +13264,14 @@ msgstr "停止分享"
 msgid "Stopped labeling {0} as {1}"
 msgstr "已停止将 {0} 标记为 {1}"
 
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Storage"
+msgstr "存储"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Storage list updated"
+msgstr "存储列表已更新"
+
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
 msgstr "Stripe 发票"
@@ -12714,7 +13289,6 @@ msgstr "主题"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: components/assistant-chat/tools.tsx
 #: utils/action-item.ts
@@ -12738,6 +13312,10 @@ msgstr "主题：{subject}"
 #: components/FeedbackDialog.tsx
 msgid "Submit"
 msgstr "提交"
+
+#: app/(app)/premium/Pricing.tsx
+msgid "Subscribe"
+msgstr "订阅"
 
 #: components/PremiumCard.tsx
 msgid "Subscription Cancelled"
@@ -12826,6 +13404,14 @@ msgstr "同步"
 msgid "Sync {0, plural, one {# tab} other {# tabs}}"
 msgstr "同步 {0, plural, other {# 个标签页}}"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Sync failed"
+msgstr "同步失败"
+
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Sync now"
+msgstr "立即同步"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync tabs to extension"
 msgstr "将标签页同步到扩展程序"
@@ -12837,6 +13423,11 @@ msgstr "同步到浏览器扩展程序"
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail."
 msgstr "将你的规则同步到 Inbox Zero Tabs 浏览器扩展程序。每条标签规则都会成为 Gmail 中的一个标签页。"
+
+#. placeholder {0}: synced?.conversations ?? 0
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Synced {0} conversations"
+msgstr "已同步 {0} 个对话"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Synced tabs to extension: {summary}"
@@ -12850,6 +13441,14 @@ msgstr "同步到扩展程序需要使用基于 Chromium 的浏览器"
 msgid "Syncing your mail…"
 msgstr "正在同步你的邮件…"
 
+#: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
+msgid "Syncing..."
+msgstr "正在同步..."
+
+#: components/app-navigation.ts
+msgid "Talk with your team"
+msgstr "与团队交流"
+
 #: utils/mcp/tool-specs-messages.ts
 msgid "Task"
 msgstr "任务"
@@ -12859,15 +13458,29 @@ msgid "Teach me how to handle your incoming emails for you"
 msgstr "教我如何替你处理收到的邮件"
 
 #: app/(app)/settings/SettingsContent.tsx
+#: components/app-navigation.ts
 msgid "Team"
 msgstr "团队"
+
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Team name"
+msgstr "团队名称"
+
+#: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
+msgid "Team rules sort and draft. Reply, forward, send and web address actions on this rule no longer run."
+msgstr "团队规则只负责分类和起草。此规则中的回复、转发、发送和调用网址操作不再运行。"
 
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
 msgstr "队友可以阅读此会话（包括之后的回复）并留下内部评论，但不能通过你的账号发送邮件。"
 
-#: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
-#: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "Teams"
+msgstr "Teams"
+
+#: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Tell guests what to expect."
 msgstr "告诉参会者会议会有哪些安排。"
 
@@ -12882,6 +13495,10 @@ msgstr "告诉我们你是如何整理的"
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Tell us in plain English"
 msgstr "用大白话告诉我们"
+
+#: components/app-navigation.ts
+msgid "Tell us what would help"
+msgstr "Tell us what would help"
 
 #: components/FeedbackDialog.tsx
 msgid "Tell us what you like, what is confusing, or what you want us to build next."
@@ -12964,9 +13581,17 @@ msgstr "这样你就不会再收到 {emailCount, plural, other {# 封邮件}}了
 msgid "The account was deleted. Sign out to finish removing its mail from this device."
 msgstr "账号已删除。请退出登录，以完成从此设备上移除其邮件。"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "The answer broke off."
+msgstr "回答中断。"
+
 #: app/(app)/accounts/page.tsx
 msgid "The authentication request was invalid. Please try again."
 msgstr "身份验证请求无效。请重试。"
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "无法将草稿移动到该邮箱，它仍保留在原处。"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
@@ -13003,6 +13628,10 @@ msgstr "由于必填字段为空，集成操作无法运行。"
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The integration isn't connected. Connect it on the Integrations page."
 msgstr "该集成尚未连接。请在集成页面进行连接。"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "The latest read failed. Showing stored messages."
+msgstr "最新读取失败。正在显示已保存的消息。"
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
@@ -13062,6 +13691,11 @@ msgstr "由于找不到发件人邮箱，无法发送发件人通知。"
 msgid "The sender notification could not be sent."
 msgstr "无法发送发件人通知。"
 
+#. placeholder {0}: outcome.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The sender was not changed. This file could not be moved: {0}"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 msgid "The service returned an authorization error. Please try again."
 msgstr "服务返回了授权错误。请重试。"
@@ -13077,6 +13711,10 @@ msgstr "摘要和文字记录将从 Inbox Zero 中永久删除。已发送的回
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
 msgstr "摘要仍在撰写中。"
+
+#: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
+msgid "The team is removed. Its Raven Drive space and files are kept."
+msgstr "团队将被移除，其 Raven Drive 空间和文件会保留。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The transcript is still available below."
@@ -13239,6 +13877,10 @@ msgstr "此草稿尚未准备好保存。"
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "此草稿已在别处被发送、删除或修改，因此在此处所做的编辑不会再保存到你的邮箱。"
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "这封邮件没有主题。"
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
@@ -13412,6 +14054,10 @@ msgstr "思考了几秒钟"
 msgid "Thread actions"
 msgstr "会话操作"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Thread reply"
+msgstr "话题回复"
+
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Thursday"
@@ -13439,7 +14085,6 @@ msgstr "标题"
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/mail/OutlookSearchFilters.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: components/assistant-chat/tools.tsx
 #: components/email-list/EmailDetails.tsx
@@ -13498,6 +14143,7 @@ msgstr "收件人：{to}"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
+#: components/app-navigation.ts
 #: utils/date.ts
 #: utils/mcp/tool-specs-messages.ts
 msgid "Today"
@@ -13562,6 +14208,11 @@ msgstr "令牌"
 msgid "Tomorrow"
 msgstr "明天"
 
+#: app/(app)/[emailAccountId]/compose/delivery-times.ts
+msgid "Tomorrow afternoon"
+msgstr "明天下午"
+
+#: app/(app)/[emailAccountId]/compose/delivery-times.ts
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
 msgid "Tomorrow morning"
 msgstr "明天上午"
@@ -13574,9 +14225,9 @@ msgstr "已来不及撤销。这封邮件已发送。"
 msgid "Tool updated"
 msgstr "工具已更新"
 
-#: components/SideNav.tsx
-msgid "Tools"
-msgstr "工具"
+#: app/(app)/[emailAccountId]/more/page.tsx
+msgid "Tools and settings for your account"
+msgstr "Tools and settings for your account"
 
 #: components/ReferralDialog.tsx
 msgid "Total referrals"
@@ -13623,8 +14274,8 @@ msgstr "翻译"
 msgid "Translate / show original"
 msgstr "翻译 / 显示原文"
 
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Trash"
 msgstr "废纸篓"
 
@@ -13645,7 +14296,7 @@ msgstr "分流"
 msgid "Trials can process up to {0} past emails at a time."
 msgstr "试用期内一次最多可处理 {0} 封过往邮件。"
 
-#: components/CommandK.tsx
+#: components/SnoozeCommandList.tsx
 msgid "Try a date like tomorrow at 3pm."
 msgstr "试试像“明天下午 3 点”这样的日期。"
 
@@ -13653,14 +14304,27 @@ msgstr "试试像“明天下午 3 点”这样的日期。"
 msgid "Try a different filter or date range."
 msgstr "试试其他筛选条件或日期范围。"
 
+#: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Try again"
 msgstr "重试"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try again soon"
+msgstr "稍后重试"
+
 #: app/(app)/[emailAccountId]/mail/MailPanelErrorBoundary.tsx
 msgid "Try again, or select another folder or conversation. If the problem continues, contact support with the reference below."
 msgstr "请重试，或选择其他文件夹或会话。如果问题仍然存在，请联系支持团队并提供下方的参考信息。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try another mailbox, or remove the in: word."
+msgstr "试试其他邮箱，或移除 in: 词。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try fewer words, a name, or another mailbox."
+msgstr "试试更少的词、一个名字或其他邮箱。"
 
 #: app/(app)/premium/Pricing.tsx
 msgid "Try for free, affordable paid plans"
@@ -13714,6 +14378,10 @@ msgstr "关闭后，AI 将不再有意为一封邮件选择多条自定义规则
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
 msgstr "每天两次"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Type"
+msgstr "类型"
 
 #: components/CommandK.tsx
 msgid "Type a command or search..."
@@ -13798,8 +14466,13 @@ msgstr "未分类"
 msgid "Understand what's filling up your inbox"
 msgstr "了解是什么塞满了你的收件箱"
 
+#: components/app-navigation.ts
+msgid "Understand your email statistics"
+msgstr "Understand your email statistics"
+
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Undo"
 msgstr "撤销"
 
@@ -13844,6 +14517,10 @@ msgstr "未知日期"
 msgid "Unknown error"
 msgstr "未知错误"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Unknown sender"
+msgstr "未知发件人"
+
 #: app/(app)/[emailAccountId]/usage/usage.tsx
 msgid "Unlimited"
 msgstr "无限制"
@@ -13851,6 +14528,10 @@ msgstr "无限制"
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Unmute"
 msgstr "取消静音"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Unnamed conversation"
+msgstr "未命名对话"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/stats/EmailsToIncludeFilter.tsx
@@ -13939,6 +14620,10 @@ msgstr "正在退订 {senderName}"
 msgid "Unsubscribing senders"
 msgstr "正在退订发件人"
 
+#: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
+msgid "Until {snoozedUntilLabel}"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/meetings/UpcomingMeetingsToggleList.tsx
 msgid "Up next"
 msgstr "接下来"
@@ -13956,6 +14641,10 @@ msgstr "更新"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Update inbox settings for this inbox."
 msgstr "更新此收件箱的设置。"
+
+#: app/(app)/[emailAccountId]/storage/page.tsx
+msgid "Update list"
+msgstr "更新列表"
 
 #: components/PremiumCard.tsx
 msgid "Update payment to continue AI features"
@@ -13996,9 +14685,8 @@ msgstr "分栏“{name}”已更新"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SettingsTab.tsx
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
-#: components/SideNav.tsx
 msgid "Updates"
 msgstr "更新"
 
@@ -14158,6 +14846,10 @@ msgstr "使用提示词"
 msgid "Use public channel"
 msgstr "使用公开频道"
 
+#: components/app-navigation.ts
+msgid "Use Raven Elite on all your devices"
+msgstr "Use Raven Elite on all your devices"
+
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Use your existing folders"
 msgstr "使用你现有的文件夹"
@@ -14281,6 +14973,10 @@ msgstr "查看规则"
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 msgid "View rules"
 msgstr "查看规则"
+
+#: utils/mcp/permission-label.ts
+msgid "View rules and statistics (required)"
+msgstr "查看规则和统计信息（必需）"
 
 #: app/(app)/[emailAccountId]/briefs/UpcomingMeetings.tsx
 msgid "View send history →"
@@ -14606,8 +15302,7 @@ msgstr "欢迎使用发件人类别"
 msgid "What do you do?"
 msgstr "你从事什么工作？"
 
-#: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
-#: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
+#: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "What guests see"
 msgstr "嘉宾看到的内容"
 
@@ -14749,6 +15444,10 @@ msgstr "为什么应该应用这条规则？（可选）"
 msgid "Within 1 Hour"
 msgstr "1 小时内"
 
+#: components/app-navigation.ts
+msgid "Workflows"
+msgstr "Workflows"
+
 #: components/assistant-chat/activity-group.tsx
 msgid "Working..."
 msgstr "处理中..."
@@ -14813,9 +15512,17 @@ msgstr "好的，请"
 msgid "Yesterday"
 msgstr "昨天"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "You"
+msgstr "你"
+
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
 msgstr "你已在使用此套餐"
+
+#: app/(app)/organization/[organizationId]/teams/Teams.tsx
+msgid "You are not on any team yet."
+msgstr "你还没有加入任何团队。"
 
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "You can also chat with your assistant on Slack."
@@ -14824,6 +15531,10 @@ msgstr "你也可以在 Slack 上与助手聊天。"
 #: app/(app)/early-access/EarlyAccessFeatures.tsx
 msgid "You can enable and disable early access features here."
 msgstr "你可以在这里启用或停用抢先体验功能。"
+
+#: components/InviteMemberModal.tsx
+msgid "You can invite up to {MAX_BULK_INVITES} people at a time"
+msgstr "每次最多可邀请 {MAX_BULK_INVITES} 人"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "You can manage your subscription by clicking \"Manage Subscription\" above or going to the <0>premium page</0> and clicking \"Manage subscription\"."
@@ -15069,6 +15780,10 @@ msgstr "你的回复"
 #: components/email-list/CalendarInvitation.tsx
 msgid "Your response will update your calendar and notify the organizer."
 msgstr "你的回复将更新你的日历并通知组织者。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Your sign-in expired."
+msgstr "你的登录已过期。"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Your signature preview will appear here..."

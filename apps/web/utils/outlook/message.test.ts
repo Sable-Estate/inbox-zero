@@ -8,6 +8,7 @@ import {
   convertMessage,
   getFolderIds,
   getMessage,
+  getMessages,
   queryBatchMessages,
   queryMessagesWithAttachments,
   queryMessagesWithFilters,
@@ -43,6 +44,36 @@ it("retries the Archive folder lookup when the initial folder map is incomplete"
   expect((await getFolderIds(client, logger)).archive).toBe("archive-folder");
   expect((await getFolderIds(client, logger)).archive).toBe("archive-folder");
   expect(getArchive).toHaveBeenCalledTimes(2);
+});
+
+it.each(
+  [
+    queryBatchMessages,
+    queryMessagesWithFilters,
+    queryMessagesWithAttachments,
+    getMessages,
+  ].map((query) => ({ name: query.name, query })),
+)("preserves messages and returns only advancing cursors in $name", async ({
+  query,
+}) => {
+  const pageToken = "https://graph.microsoft.com/v1.0/me/messages?$skip=40";
+  for (const skip of [20, 40, 60]) {
+    const next = `/v1.0/me/messages?%24skip=${skip}`;
+    const request = createMockMessagesRequest();
+    request.get.mockResolvedValue({
+      value: [{ id: "m1", conversationId: "t1" }],
+      "@odata.nextLink": next,
+    });
+    const api = vi.fn().mockReturnValue(request);
+    const result = await query(
+      createCachedOutlookClient(api),
+      { pageToken },
+      createTestLogger(),
+    );
+    expect(api).toHaveBeenCalledWith(pageToken);
+    expect(result.messages.map((m) => m.id)).toEqual(["m1"]);
+    expect(result.nextPageToken).toBe(skip > 40 ? next : undefined);
+  }
 });
 
 describe("convertMessage", () => {
@@ -116,7 +147,8 @@ describe("convertMessage", () => {
         },
       ],
     });
-    expect(result.inline[0].headers["content-id"]).toBe("");
+    expect(result.inline).toEqual([]);
+    expect(result.attachments?.[0]?.headers["content-id"]).toBe("");
   });
   it.each([
     [
@@ -254,6 +286,96 @@ describe("convertMessage", () => {
         }),
       }),
     ]);
+  });
+
+  it("keeps inline-disposition PDFs in attachments even when Graph marks them inline", () => {
+    const message: Message = {
+      id: "msg-pdf",
+      conversationId: "thread-456",
+      hasAttachments: false,
+      body: { contentType: "html", content: "<p>See attached</p>" },
+      attachments: [
+        {
+          id: "inline-pdf",
+          name: "statement.pdf",
+          contentType: "application/pdf",
+          contentId: "pdf-cid",
+          size: 4096,
+          isInline: true,
+        },
+      ],
+    };
+
+    const result = convertMessage(message, {});
+
+    expect(result.attachments).toEqual([
+      expect.objectContaining({
+        attachmentId: "inline-pdf",
+        filename: "statement.pdf",
+        mimeType: "application/pdf",
+        headers: expect.objectContaining({
+          "content-disposition": "inline",
+        }),
+      }),
+    ]);
+    expect(result.inline).toEqual([]);
+    expect(result.hasAttachment).toBe(true);
+  });
+
+  it("keeps unreferenced inline images in attachments when HTML does not reference their cid", () => {
+    const message: Message = {
+      id: "msg-img",
+      conversationId: "thread-456",
+      body: { contentType: "html", content: "<p>Plain body</p>" },
+      attachments: [
+        {
+          id: "unreferenced-img",
+          name: "photo.png",
+          contentType: "image/png",
+          contentId: "unused-cid",
+          size: 2048,
+          isInline: true,
+        },
+      ],
+    };
+
+    const result = convertMessage(message, {});
+
+    expect(result.attachments).toEqual([
+      expect.objectContaining({
+        attachmentId: "unreferenced-img",
+        filename: "photo.png",
+      }),
+    ]);
+    expect(result.inline).toEqual([]);
+  });
+
+  it("keeps inline images in attachments when the HTML body is empty", () => {
+    const message: Message = {
+      id: "msg-empty-html",
+      conversationId: "thread-456",
+      body: { contentType: "html", content: "" },
+      attachments: [
+        {
+          id: "empty-body-img",
+          name: "photo.png",
+          contentType: "image/png",
+          contentId: "unused-cid",
+          size: 2048,
+          isInline: true,
+        },
+      ],
+    };
+
+    const result = convertMessage(message, {});
+
+    expect(result.attachments).toEqual([
+      expect.objectContaining({
+        attachmentId: "empty-body-img",
+        filename: "photo.png",
+      }),
+    ]);
+    expect(result.inline).toEqual([]);
   });
 
   describe("category ID mapping", () => {
@@ -705,6 +827,24 @@ describe("queryBatchMessages", () => {
     );
   });
 
+  it.each([
+    "/v1.0/me/messages?$skip=0",
+    "https://graph.microsoft.com/v1.0/me/messages?$top=20&$orderby=receivedDateTime%20DESC",
+  ])("keeps the first page without replaying %s", async (nextLink) => {
+    const request = createMockMessagesRequest();
+    request.get.mockResolvedValue({
+      value: [{ id: "m1", conversationId: "t1" }],
+      "@odata.nextLink": nextLink,
+    });
+    const result = await queryBatchMessages(
+      createCachedOutlookClient(vi.fn().mockReturnValue(request)),
+      {},
+      createTestLogger(),
+    );
+    expect(result.messages.map((m) => m.id)).toEqual(["m1"]);
+    expect(result.nextPageToken).toBeUndefined();
+  });
+
   it("stops paging when Graph returns a next link that does not advance", async () => {
     const pageUrl =
       "https://graph.microsoft.com/v1.0/me/mailFolders('archive')/messages?%24top=20&%24skip=200";
@@ -789,6 +929,7 @@ describe("queryBatchMessages", () => {
 
   it.each([
     ["search pages", "$search=%22report%22&$top=20&$skip=40"],
+    ["unsafe offsets", "$top=20&$skip=9007199254740992"],
     ["oversized pages", "$top=1000&$skip=40"],
     ["skiptoken pages", "$skiptoken=abc&$top=20&$skip=40"],
   ])("does not read %s one message at a time", async (_name, query) => {
@@ -796,7 +937,11 @@ describe("queryBatchMessages", () => {
       statusCode: 404,
       code: "ErrorItemNotFound",
     });
-    const api = vi.fn(() => ({ get: () => Promise.reject(notFound) }));
+    const get = vi
+      .fn()
+      .mockRejectedValueOnce(notFound)
+      .mockRejectedValue(new Error("Unexpected fallback"));
+    const api = vi.fn(() => ({ get }));
 
     await expect(
       queryBatchMessages(

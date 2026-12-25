@@ -17,12 +17,21 @@ const ENCRYPTED_FIELDS = {
   calendarConnection: ["accessToken", "refreshToken"],
   driveConnection: ["accessToken", "refreshToken"],
   messagingChannel: ["accessToken", "refreshToken"],
+  // The read-only chat connection's OAuth tokens. Lookups use
+  // (emailAccountId, provider), never a token value.
+  chatReadConnection: ["accessToken", "refreshToken"],
+  // Dropbox and Box storage-ledger connections. Lookups never use token values.
+  storageConnection: ["accessToken", "refreshToken"],
   mcpConnection: ["accessToken", "refreshToken", "apiKey"],
   mcpIntegration: ["oauthClientSecret"],
   // The raw join link carries the meeting password for Zoom and Teams. Dedup
   // queries use normalizedMeetingUrl and activeKey, never this field, so
   // encrypting it does not break any lookup.
   meetingRecording: ["meetingUrl"],
+  // Holds the OIDC client secret. Providers are looked up by providerId,
+  // domain or organization slug, never by this field, and better-auth's SSO
+  // plugin reads and writes them through this same extended client.
+  ssoProvider: ["oidcConfig"],
   user: ["aiApiKey", "webhookSecret"],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -54,6 +63,7 @@ function buildResult(spec: FieldSpec) {
 }
 
 export const __testing__ = {
+  ENCRYPTED_FIELDS,
   buildQuery,
   encryptCreateData,
   encryptUpdateData,

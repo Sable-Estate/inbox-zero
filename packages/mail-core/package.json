@@ -25,6 +25,7 @@
     "./operations": "./src/operations.ts",
     "./effective-state": "./src/effective-state.ts",
     "./otp": "./src/otp.ts",
+    "./retention": "./src/retention.ts",
     "./sync": "./src/sync.ts",
     "./engine": "./src/engine.ts",
     "./optimistic-client": "./src/optimistic-client.ts",
@@ -52,7 +53,7 @@
     "check-imports": "node scripts/check-imports.mjs"
   },
   "dependencies": {
-    "zod": "4.2.1"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "typescript": "6.0.3",

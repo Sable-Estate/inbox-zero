@@ -37,6 +37,7 @@ import { VoiceInput } from "@/components/voice/VoiceInput";
 import { toastError } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
 import { getAccountScopedKey } from "@/utils/swr";
+import { useAccounts } from "@/hooks/useAccounts";
 import { useEmailAccountFull } from "@/hooks/useEmailAccountFull";
 import { useLocalReplyDraft } from "@/hooks/useLocalReplyDraft";
 import {
@@ -68,6 +69,15 @@ import {
   parseDeliveryTimes,
 } from "./delivery-times";
 import { getReplyToEmailPayload } from "./reply-to-email-payload";
+import { moveReplyDraft } from "./move-reply-draft";
+import { waitForDraftOperations } from "./draft-operation-queue";
+import { moveComposeDraftAction } from "@/utils/actions/move-compose-draft";
+import { buildComposeMessageHtml } from "./compose-message-html";
+import {
+  canReplyFromOtherMailbox,
+  getReplyFromAccounts,
+  getRecipientsAfterSenderChange,
+} from "./reply-from-mailbox";
 import { SendWarningsDialog } from "./SendWarningsDialog";
 import { useComposeDraftAttachments } from "./useComposeDraftAttachments";
 import { useComposeDraft } from "./useComposeDraft";
@@ -108,6 +118,8 @@ export type ReplyingToEmail = {
    * send-as addresses is used, so mail sent to an alias is answered from it.
    */
   fromHint?: string;
+  /** The reply was started as Reply all. */
+  replyAll?: boolean;
   cc?: string;
   bcc?: string;
   draftHtml?: string;
@@ -118,6 +130,10 @@ export type ReplyingToEmail = {
 
 type ComposeEmailFormProps = {
   fromAccounts?: GetEmailAccountsResponse["emailAccounts"];
+  /** One of `fromAccounts` to write from until the user picks a sender. */
+  defaultFromAccountId?: string;
+  /** Given the sender once the user picks one or starts writing. */
+  onSenderFixed?: (emailAccountId: string) => void;
   layout?: "default" | "window";
   providerDraftMessageId?: string;
   draftKeyMessageId?: string;
@@ -130,12 +146,19 @@ type ComposeEmailFormProps = {
   /** Given the send's operation id just before it is queued to the outbox. */
   onSubmitting?: (operationId: string) => () => void;
   onClose?: (queuedOperationId?: string) => void;
-  onRestore?: () => void;
+  /** Given the account the restored message was written from. */
+  onRestore?: (emailAccountId: string) => void;
   onDiscard?: (draftId?: string) => boolean | Promise<boolean>;
   onPopOut?: () => void;
   /** Text to quote into the body; cleared through `onQuoteInserted`. */
   quote?: string;
   onQuoteInserted?: () => void;
+};
+
+type CarriedReply = {
+  content: NonNullable<StoredReplyDraft["content"]>;
+  swapSignature: boolean;
+  hasFiles: boolean;
 };
 
 export type ComposeFormValues = Omit<
@@ -154,8 +177,26 @@ export function ComposeEmailForm(props: ComposeEmailFormProps) {
 
 function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
   const { emailAccountId, provider, userEmail } = useAccount();
-  const [selectedEmailAccountId, setSelectedEmailAccountId] =
-    useState(emailAccountId);
+  // The default can arrive after the form opens, so it applies until the
+  // user picks a sender or starts writing, which keeps what they wrote.
+  const [fixedEmailAccountId, setFixedEmailAccountId] = useState<string>();
+  // A reply moved to another mailbox starts again from what was written.
+  const [carried, setCarried] = useState<CarriedReply>();
+  const { data: accountsData } = useAccounts(
+    Boolean(props.replyingToEmail) &&
+      canReplyFromOtherMailbox(props.replyingToEmail ?? {}) &&
+      !props.fromAccounts,
+  );
+  const fromAccounts = getReplyFromAccounts(
+    props.replyingToEmail,
+    props.fromAccounts ?? accountsData?.emailAccounts,
+  );
+  const selectedEmailAccountId =
+    fixedEmailAccountId ?? props.defaultFromAccountId ?? emailAccountId;
+  const fixSender = (accountId: string) => {
+    setFixedEmailAccountId(accountId);
+    props.onSenderFixed?.(accountId);
+  };
   const selectedAccountOverride =
     selectedEmailAccountId === emailAccountId
       ? undefined
@@ -193,6 +234,11 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
     { keepPreviousData: false },
   );
 
+  const switchReplyMailbox = (accountId: string, next: CarriedReply) => {
+    setCarried(next);
+    fixSender(accountId);
+  };
+
   const localDraftIdentity = props.draftSessionId
     ? {
         emailAccountId: selectedEmailAccountId,
@@ -215,15 +261,26 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
     props.draftMode,
   );
   const composeSessionKey = `${selectedEmailAccountId}:${props.replyingToEmail?.threadId ?? ""}:${props.draftSessionId ?? ""}`;
+  const carriedDraft: StoredReplyDraft | undefined = carried && {
+    emailAccountId: selectedEmailAccountId,
+    threadId: localDraftIdentity?.threadId ?? "",
+    messageId: localDraftIdentity?.messageId ?? "",
+    revision: 0,
+    content: carried.content,
+    updatedAt: 0,
+  };
   const draftAttachments = useComposeDraftAttachments({
     emailAccountId: selectedEmailAccountId,
     sessionKey: composeSessionKey,
-    storedDraft: localDraft.draft,
-    loadMailboxDraft: Boolean(
-      props.providerDraftMessageId &&
-        props.replyingToEmail?.draftHasAttachments,
-    ),
-    providerDraftMessageId: props.providerDraftMessageId,
+    storedDraft: carriedDraft ?? localDraft.draft,
+    loadMailboxDraft:
+      Boolean(carried?.hasFiles) ||
+      Boolean(
+        !carried &&
+          props.providerDraftMessageId &&
+          props.replyingToEmail?.draftHasAttachments,
+      ),
+    providerDraftMessageId: carried ? undefined : props.providerDraftMessageId,
     enabled: !localDraft.isLoading,
   });
   return (
@@ -241,8 +298,15 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
         <ShortcutsProvider scopes={MAIL_SHORTCUT_SCOPES}>
           <ComposeEmailFormContent
             {...props}
+            fromAccounts={fromAccounts}
+            originAccountId={emailAccountId}
+            onSwitchReplyMailbox={switchReplyMailbox}
+            swapSignature={carried?.swapSignature}
             localDraftIdentity={localDraftIdentity}
-            storedDraft={localDraft.draft}
+            providerDraftMessageId={
+              carried ? undefined : props.providerDraftMessageId
+            }
+            storedDraft={carriedDraft ?? localDraft.draft}
             initialAttachments={draftAttachments.attachments}
             initialProviderDraftId={draftAttachments.draftId}
             initialDraftMissing={draftAttachments.draftMissing}
@@ -254,7 +318,10 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
             sentWithFooterHtml={composeSignature?.footerHtml ?? ""}
             signatures={composeSignature?.signatures ?? []}
             key={composeSessionKey}
-            onSelectEmailAccount={setSelectedEmailAccountId}
+            onSelectEmailAccount={fixSender}
+            onWrite={() => {
+              if (!fixedEmailAccountId) fixSender(selectedEmailAccountId);
+            }}
             selectedEmailAccountId={selectedEmailAccountId}
           />
         </ShortcutsProvider>
@@ -280,6 +347,7 @@ function ComposeEmailFormContent({
   signatures,
   selectedEmailAccountId,
   onSelectEmailAccount,
+  onWrite,
   refetch,
   onSuccess,
   onMarkDone,
@@ -294,7 +362,13 @@ function ComposeEmailFormContent({
   initialAttachments,
   initialProviderDraftId,
   initialDraftMissing,
+  originAccountId,
+  onSwitchReplyMailbox,
+  swapSignature,
 }: ComposeEmailFormProps & {
+  originAccountId: string;
+  onSwitchReplyMailbox: (accountId: string, carried: CarriedReply) => void;
+  swapSignature?: boolean;
   localDraftIdentity?: ReplyDraftIdentity;
   storedDraft?: StoredReplyDraft;
   initialAttachments: ComposeAttachment[];
@@ -309,6 +383,7 @@ function ComposeEmailFormContent({
   signatures: GetSignatureResponse["signatures"];
   selectedEmailAccountId: string;
   onSelectEmailAccount: (emailAccountId: string) => void;
+  onWrite: () => void;
 }) {
   const { t, i18n } = useLingui();
   const isComposeWindow = layout === "window";
@@ -351,6 +426,9 @@ function ComposeEmailFormContent({
     cc: "",
     bcc: "",
   });
+  const focusIncompleteRecipientFieldRef = useRef<
+    (field: ComposeRecipientField) => void
+  >(() => {});
   // Forwards start without a recipient, so focus To. Replies already have one.
   const focusRecipientField = draftMode === "forward" || !replyingToEmail;
   const isMountedRef = useRef(true);
@@ -365,7 +443,7 @@ function ComposeEmailFormContent({
     register,
     getValues,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
     watch,
     setValue,
   } = useForm<ComposeFormValues>({
@@ -377,7 +455,9 @@ function ComposeEmailFormContent({
           from: storedDraft.content.values.from ?? initialFrom,
         }
       : {
-          replyToEmail: getReplyToEmailPayload(replyingToEmail),
+          replyToEmail: getReplyToEmailPayload(replyingToEmail, {
+            fromOtherMailbox: selectedEmailAccountId !== originAccountId,
+          }),
           subject: replyingToEmail?.subject,
           from: initialFrom,
           to: replyingToEmail?.to,
@@ -471,6 +551,7 @@ function ComposeEmailFormContent({
       formRef,
       sendAndMarkDoneButtonRef,
       pendingRecipientsRef,
+      focusIncompleteRecipientFieldRef,
       forwardedAttachmentCount: forwardedAttachments.length,
       sendAt,
       remindAt,
@@ -522,6 +603,117 @@ function ComposeEmailFormContent({
       setSignatureId(findSignatureId(signatures, nextSignature));
     }
   };
+  const changeMailbox = async (nextAccountId: string) => {
+    const nextAddress = fromAccounts?.find(
+      (account) => account.id === nextAccountId,
+    )?.email;
+    if (!draft.getDraftContent() || !replyingToEmail || !nextAddress) {
+      onSelectEmailAccount(nextAccountId);
+      return;
+    }
+    const buildRecipients = (values: ComposeFormValues) =>
+      getRecipientsAfterSenderChange({
+        recipients: values,
+        previousSender: sendingAddress,
+        newSender: nextAddress,
+        originalRecipients: replyingToEmail.fromHint,
+        replyAll: Boolean(replyingToEmail.replyAll),
+      });
+    const previousSignature = withSentWithFooter(
+      getSendAsSignatureHtml(
+        selectedSendAs,
+        sendAsAddresses,
+        accountSignatureHtml,
+      ),
+      sentWithFooterHtml,
+    ).trim();
+    // The draft in the first mailbox goes only once the chosen mailbox holds
+    // one with every file, so a failure here leaves what was written as it is.
+    const outcome = await moveReplyDraft({
+      stopAutosave: draft.stopProviderAutosave,
+      waitForSaves: () => waitForDraftOperations(draft.draftQueueKey),
+      resumeAutosave: draft.resumeProviderAutosave,
+      readDraftId: () => draft.providerDraftId.current,
+      readContent: () => draft.getDraftContent(),
+      hasFiles: () => draft.attachmentsRef.current.length > 0,
+      move: async ({ draftId, content }) => {
+        const recipients = buildRecipients(content.values);
+        return moveComposeDraftAction(selectedEmailAccountId, {
+          draftId,
+          targetEmailAccountId: nextAccountId,
+          content: {
+            to: recipients.to ?? "",
+            cc: recipients.cc,
+            bcc: recipients.bcc,
+            subject: content.values.subject ?? "",
+            replyHeaders: replyingToEmail.headerMessageId
+              ? {
+                  headerMessageId: replyingToEmail.headerMessageId,
+                  references: replyingToEmail.references,
+                }
+              : undefined,
+            messageHtml: buildComposeMessageHtml({
+              draft: content.draft,
+              preservedBlockIds: content.preservedBlocks.map(
+                (block) => block.id,
+              ),
+              attachments: draft.attachmentsRef.current,
+            }).messageHtml,
+          },
+        });
+      },
+      clearFirstMailboxCopy: draft.clearLocalDraft,
+    });
+    if (outcome.status === "stay") {
+      toastError({
+        description:
+          outcome.reason === "files"
+            ? t`The sender was not changed. This file could not be moved: ${outcome.failedAttachments.join(", ")}`
+            : t`The draft could not be moved to that mailbox. It stays where it is.`,
+      });
+      return;
+    }
+    const { content } = outcome;
+    const recipients = buildRecipients(content.values);
+    onSwitchReplyMailbox(nextAccountId, {
+      swapSignature:
+        !previousSignature ||
+        content.draft.editableHtml.includes(previousSignature),
+      hasFiles: outcome.hadFiles,
+      content: {
+        ...content,
+        // The first mailbox's draft is not the new mailbox's; the files are
+        // listed again from the new draft once the form opens.
+        providerDraftId: outcome.targetDraftId,
+        providerDraftMessageIds: undefined,
+        attachments: [],
+        values: {
+          ...content.values,
+          ...recipients,
+          // Another mailbox's alias is not offered here.
+          from: undefined,
+          replyToEmail: getReplyToEmailPayload(replyingToEmail, {
+            fromOtherMailbox: nextAccountId !== originAccountId,
+          }),
+        },
+      },
+    });
+  };
+  // The new mailbox's signature replaces the old one unless it was edited.
+  useEffect(() => {
+    if (!swapSignature || !editorReady) return;
+    const signature = getSendAsSignatureHtml(
+      selectedSendAs,
+      sendAsAddresses,
+      accountSignatureHtml,
+    );
+    editorRef.current?.replaceSignature(
+      withSentWithFooter(signature, sentWithFooterHtml),
+    );
+    setSignatureId(findSignatureId(signatures, signature));
+    // Once, when the moved reply's editor is ready.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  }, [swapSignature, editorReady]);
   const handleSendAtChange = (value: string) => {
     const nextRemindAt = getReminderAfterSendTimeChange(value, remindAt);
     setSubmissionError("");
@@ -604,6 +796,7 @@ function ComposeEmailFormContent({
             } as CSSProperties)
           : undefined
       }
+      onInput={onWrite}
       onSubmit={handleSubmit(onSubmit)}
       className={cn(
         isComposeWindow
@@ -623,7 +816,8 @@ function ComposeEmailFormContent({
         fromAccounts={fromAccounts}
         accountProvider={accountProvider}
         selectedEmailAccountId={selectedEmailAccountId}
-        onSelectEmailAccount={onSelectEmailAccount}
+        onSelectEmailAccount={changeMailbox}
+        senderIsOtherMailbox={selectedEmailAccountId !== originAccountId}
         sendingAddress={sendingAddress}
         sendAsAddresses={sendAsAddresses}
         selectedSendAs={selectedSendAs}
@@ -632,12 +826,12 @@ function ComposeEmailFormContent({
         recipients={{ to: watch("to"), cc: watch("cc"), bcc: watch("bcc") }}
         onRecipientsChange={(field, recipients) => setValue(field, recipients)}
         pendingRecipientsRef={pendingRecipientsRef}
+        focusIncompleteRecipientFieldRef={focusIncompleteRecipientFieldRef}
         onPendingRecipientChange={updatePendingRecipient}
         focusRecipientField={focusRecipientField}
-        // Inline replies hide the subject, so a required one would block send
-        // with no visible error when the thread or draft has none.
-        subjectRegisterProps={register("subject", { required: !isInlineReply })}
-        subjectError={errors.subject}
+        // No subject is a dismissible send warning (see send-warnings.ts),
+        // not a blocking field error.
+        subjectRegisterProps={register("subject")}
         popOutButton={popOutButton}
       />
 

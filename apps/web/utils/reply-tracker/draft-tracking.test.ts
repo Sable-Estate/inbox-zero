@@ -4,7 +4,11 @@ import prisma from "@/utils/__mocks__/prisma";
 import { createTestLogger } from "@/__tests__/helpers";
 import { ActionType, DraftEmailStatus } from "@/generated/prisma/enums";
 import { Prisma } from "@/generated/prisma/client";
-import { cleanupThreadAIDrafts, trackSentDraftStatus } from "./draft-tracking";
+import {
+  cleanupThreadAIDrafts,
+  getAssistantDraftMessageId,
+  trackSentDraftStatus,
+} from "./draft-tracking";
 
 const similarityMocks = vi.hoisted(() => ({
   calculateSimilarity: vi.fn(),
@@ -842,6 +846,67 @@ describe("cleanupThreadAIDrafts", () => {
 
     expect(provider.deleteDraft).not.toHaveBeenCalled();
     expect(prisma.executedAction.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("getAssistantDraftMessageId", () => {
+  beforeEach(() => {
+    vi.mocked(prisma.executedAction.findFirst).mockReset();
+  });
+
+  it("returns null when the person's own draft has no matching ExecutedAction row", async () => {
+    vi.mocked(prisma.executedAction.findFirst).mockResolvedValue(null);
+    const provider = { getDraft: vi.fn() };
+
+    const result = await getAssistantDraftMessageId({
+      emailAccountId: "account-1",
+      threadId: "thread-1",
+      provider: provider as any,
+    });
+
+    expect(result).toBeNull();
+    expect(provider.getDraft).not.toHaveBeenCalled();
+  });
+
+  it("resolves the assistant draft's current message id", async () => {
+    vi.mocked(prisma.executedAction.findFirst).mockResolvedValue({
+      draftId: "r-123",
+    } as any);
+    const provider = {
+      getDraft: vi.fn().mockResolvedValue({ id: "message-99" }),
+    };
+
+    const result = await getAssistantDraftMessageId({
+      emailAccountId: "account-1",
+      threadId: "thread-1",
+      provider: provider as any,
+    });
+
+    expect(provider.getDraft).toHaveBeenCalledWith("r-123");
+    expect(result).toBe("message-99");
+    expect(prisma.executedAction.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          executedRule: { emailAccountId: "account-1", threadId: "thread-1" },
+          type: ActionType.DRAFT_EMAIL,
+        }),
+      }),
+    );
+  });
+
+  it("returns null when the assistant's draft no longer exists on the mailbox", async () => {
+    vi.mocked(prisma.executedAction.findFirst).mockResolvedValue({
+      draftId: "r-123",
+    } as any);
+    const provider = { getDraft: vi.fn().mockResolvedValue(null) };
+
+    const result = await getAssistantDraftMessageId({
+      emailAccountId: "account-1",
+      threadId: "thread-1",
+      provider: provider as any,
+    });
+
+    expect(result).toBeNull();
   });
 });
 

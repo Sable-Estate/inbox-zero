@@ -3,10 +3,16 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { env } from "@/env";
 import { auth, betterAuthConfig } from "@/utils/auth";
 import { getMcpServerAccess } from "@/utils/mcp/access";
-import { getMcpScopes, isMcpServerAvailable } from "@/utils/mcp/config";
+import {
+  getMcpScopes,
+  getMcpToolSwitches,
+  isMcpServerAvailable,
+} from "@/utils/mcp/config";
+import { getMcpPermissionLabel } from "@/utils/mcp/permission-label";
+import { DEFAULT_LOCALE } from "@/utils/i18n/locales";
+import { getMessages, initLandingLingui } from "@/utils/i18n/server";
 import { buildLoginRedirectUrl, buildRedirectUrl } from "@/utils/redirect";
 import { McpConsent } from "@/app/(landing)/mcp/consent/McpConsent";
 
@@ -65,9 +71,49 @@ export default async function McpConsentPage({
   return (
     <McpConsent
       clientName={client.client_name || "MCP application"}
-      scopes={scopes}
+      permissions={scopes.map((scope) => ({
+        scope,
+        label: getPermissionText(scope),
+      }))}
       enabled={access.enabled}
-      mailboxTools={env.MCP_MAILBOX_TOOLS_ENABLED}
+      defaultSelectAllScopes={isOpenAiOAuthRedirectUri(params.redirect_uri)}
     />
   );
+}
+
+function getPermissionText(scope: string) {
+  switch (scope) {
+    case "mcp:read":
+    case "mcp:write": {
+      // This page is in English only, unlike the settings that share the text.
+      const i18n = initLandingLingui(
+        DEFAULT_LOCALE,
+        getMessages(DEFAULT_LOCALE),
+      );
+      return i18n._(getMcpPermissionLabel(scope, getMcpToolSwitches()));
+    }
+    case "mcp:send":
+      return "Send email";
+    case "offline_access":
+      return "Stay connected when you are away";
+    default:
+      return scope;
+  }
+}
+
+function isOpenAiOAuthRedirectUri(redirectUri: unknown): boolean {
+  if (typeof redirectUri !== "string") return false;
+  try {
+    const url = new URL(redirectUri);
+    if (url.protocol !== "https:") return false;
+    const host = url.hostname.toLowerCase();
+    return (
+      host === "chatgpt.com" ||
+      host.endsWith(".chatgpt.com") ||
+      host === "openai.com" ||
+      host.endsWith(".openai.com")
+    );
+  } catch {
+    return false;
+  }
 }

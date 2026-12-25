@@ -1,4 +1,5 @@
 import { createScopedLogger } from "@/utils/logger";
+import { redis } from "@/utils/redis";
 import {
   acquireOwnedLock,
   clearOwnedLock,
@@ -8,22 +9,32 @@ import {
 const OUTBOUND_PROCESSING_TTL_SECONDS = 60 * 30;
 const OUTBOUND_PROCESSED_TTL_SECONDS = 60 * 60 * 24 * 30;
 const OUTBOUND_PROCESSED_STATUS = "processed";
+// Longer than a message can stay in the mail work list.
+const DONE_TTL_SECONDS = 60 * 60 * 25;
 
+type MessageKey = { userEmail: string; messageId: string };
+
+/**
+ * `alreadyDone` tells a message that was finished from one whose lock is only
+ * held: by a run that is still busy, or by a server that stopped.
+ */
 export async function withMessageProcessingLock(
-  { userEmail, messageId }: { userEmail: string; messageId: string },
+  { userEmail, messageId }: MessageKey,
   fn: () => Promise<unknown>,
-): Promise<{ skipped: boolean }> {
-  const key = `processing-message:${userEmail}:${messageId}`;
+): Promise<{ skipped: boolean; alreadyDone?: true }> {
+  const key = getProcessingMessageKey({ userEmail, messageId });
   const lockToken = await acquireOwnedLock({
     key,
     processingTtlSeconds: 60 * 5,
   });
-  if (!lockToken) return { skipped: true };
+  if (!lockToken) {
+    return (await isMessageDone({ userEmail, messageId }))
+      ? { skipped: true, alreadyDone: true }
+      : { skipped: true };
+  }
 
   try {
     await fn();
-    // Keep the lock until its TTL expires to dedupe successful processing.
-    return { skipped: false };
   } catch (error) {
     try {
       await clearOwnedLock({ key, lockToken });
@@ -35,6 +46,67 @@ export async function withMessageProcessingLock(
     }
     throw error;
   }
+
+  // Keep the lock until its TTL expires to dedupe successful processing.
+  await markMessageDone({ userEmail, messageId });
+  return { skipped: false };
+}
+
+/** False when Redis can't tell; the lock and the rule check still guard. */
+export async function isMessageDone(message: MessageKey): Promise<boolean> {
+  try {
+    return (await redis.get(getMessageDoneKey(message))) != null;
+  } catch (error) {
+    createScopedLogger("message-processing").warn(
+      "Failed to read whether a message is done",
+      { error },
+    );
+    return false;
+  }
+}
+
+/**
+ * The lock token once for each message, then null, so that a second try can't
+ * answer again. Free the claim only if it is certain that nothing was sent.
+ */
+export async function claimFilingReplyAnswer({
+  emailAccountId,
+  messageId,
+}: {
+  emailAccountId: string;
+  messageId: string;
+}): Promise<string | null> {
+  const token = await acquireOwnedLock({
+    key: getFilingReplyAnswerKey({ emailAccountId, messageId }),
+    processingTtlSeconds: DONE_TTL_SECONDS,
+  });
+  return token;
+}
+
+async function markMessageDone(message: MessageKey) {
+  try {
+    await redis.set(getMessageDoneKey(message), "1", { ex: DONE_TTL_SECONDS });
+  } catch (error) {
+    createScopedLogger("message-processing").warn(
+      "Failed to mark a message as done",
+      { error },
+    );
+  }
+}
+
+export function getMessageDoneKey({ userEmail, messageId }: MessageKey) {
+  return `message-done:${userEmail}:${messageId}`;
+}
+
+export function getProcessingMessageKey({ userEmail, messageId }: MessageKey) {
+  return `processing-message:${userEmail}:${messageId}`;
+}
+
+export function getFilingReplyAnswerKey({
+  emailAccountId,
+  messageId,
+}: OutboundMessageKey) {
+  return `filing-reply-answer:${emailAccountId}:${messageId}`;
 }
 
 type OutboundMessageKey = {
@@ -77,7 +149,7 @@ export async function clearOutboundMessageLock({
   });
 }
 
-function getOutboundMessageKey({
+export function getOutboundMessageKey({
   emailAccountId,
   messageId,
 }: OutboundMessageKey) {

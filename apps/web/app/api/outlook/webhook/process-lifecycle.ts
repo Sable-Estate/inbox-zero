@@ -1,13 +1,17 @@
 import { createManagedOutlookSubscription } from "@/utils/outlook/subscription-manager";
-import { backfillRecentOutlookMessages } from "@/utils/outlook/backfill-recent-messages";
 import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import { getWebhookEmailAccount } from "@/utils/webhook/validate-webhook-account";
 import type { OutlookWebhookNotification } from "@/utils/webhook/outlook/types";
 
-const OUTLOOK_LIFECYCLE_RECONCILE_FALLBACK_MS = 3 * 24 * 60 * 60 * 1000;
-const OUTLOOK_LIFECYCLE_RECONCILE_BUFFER_MS = 60 * 60 * 1000;
-const OUTLOOK_LIFECYCLE_RECONCILE_MAX_MESSAGES = 100;
+/** Events that tell of notices we didn't get. The webhook asks for a check before it answers. */
+export function tellsOfMissedMail({
+  lifecycleEvent,
+}: OutlookWebhookNotification) {
+  return (
+    lifecycleEvent === "missed" || lifecycleEvent === "subscriptionRemoved"
+  );
+}
 
 export async function processOutlookLifecycleNotification({
   notification,
@@ -44,32 +48,25 @@ export async function processOutlookLifecycleNotification({
   switch (notification.lifecycleEvent) {
     case "missed": {
       log.warn("Received Outlook lifecycle missed notification");
-      await backfillRecentOutlookMessages({
-        emailAccountId: emailAccount.id,
-        emailAddress: emailAccount.email,
-        subscriptionId:
-          emailAccount.watchEmailsSubscriptionId || notification.subscriptionId,
-        after: await getLifecycleReconcileStartDate(emailAccount.id),
-        maxMessages: OUTLOOK_LIFECYCLE_RECONCILE_MAX_MESSAGES,
-        logger: log,
-      });
       return;
     }
 
     case "subscriptionRemoved": {
       log.warn("Received Outlook lifecycle subscription removed notification");
-      const refreshed = await createManagedOutlookSubscription({
+      // If no new one can be created, the renewal has to see that this one has
+      // ended, although its stored end is days away.
+      await prisma.emailAccount.updateMany({
+        where: {
+          id: emailAccount.id,
+          watchEmailsSubscriptionId: notification.subscriptionId,
+          watchEmailsExpirationDate: { gt: new Date() },
+        },
+        data: { watchEmailsExpirationDate: new Date() },
+      });
+      await createManagedOutlookSubscription({
         emailAccountId: emailAccount.id,
         logger: log,
         forceRefresh: true,
-      });
-      await backfillRecentOutlookMessages({
-        emailAccountId: emailAccount.id,
-        emailAddress: emailAccount.email,
-        subscriptionId: refreshed?.subscriptionId,
-        after: await getLifecycleReconcileStartDate(emailAccount.id),
-        maxMessages: OUTLOOK_LIFECYCLE_RECONCILE_MAX_MESSAGES,
-        logger: log,
       });
       return;
     }
@@ -89,24 +86,4 @@ export async function processOutlookLifecycleNotification({
     default:
       log.warn("Unhandled Outlook lifecycle event");
   }
-}
-
-async function getLifecycleReconcileStartDate(emailAccountId: string) {
-  const latestMessage = await prisma.emailMessage.findFirst({
-    where: { emailAccountId },
-    orderBy: { date: "desc" },
-    select: { date: true },
-  });
-
-  const fallbackStart = new Date(
-    Date.now() - OUTLOOK_LIFECYCLE_RECONCILE_FALLBACK_MS,
-  );
-  if (!latestMessage?.date) return fallbackStart;
-
-  return new Date(
-    Math.max(
-      latestMessage.date.getTime() - OUTLOOK_LIFECYCLE_RECONCILE_BUFFER_MS,
-      fallbackStart.getTime(),
-    ),
-  );
 }

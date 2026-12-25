@@ -56,11 +56,9 @@ import {
   getSendWarnings,
   type SendWarning,
 } from "./send-warnings";
-import {
-  beginUndoSend,
-  finishUndoSendToast,
-  UNDO_SEND_DELAY_MS,
-} from "./undo-send";
+import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
+import { getReaderRowIds, getScheduledMessageIds } from "./reader-row-ids";
+import { beginUndoSend, finishUndoSendToast } from "./undo-send";
 import type { useComposeDraft } from "./useComposeDraft";
 
 export function useComposeSend({
@@ -72,6 +70,7 @@ export function useComposeSend({
   formRef,
   sendAndMarkDoneButtonRef,
   pendingRecipientsRef,
+  focusIncompleteRecipientFieldRef,
   forwardedAttachmentCount,
   sendAt,
   remindAt,
@@ -97,6 +96,9 @@ export function useComposeSend({
   formRef: RefObject<HTMLFormElement | null>;
   sendAndMarkDoneButtonRef: RefObject<HTMLButtonElement | null>;
   pendingRecipientsRef: RefObject<Record<ComposeRecipientField, string>>;
+  focusIncompleteRecipientFieldRef: RefObject<
+    (field: ComposeRecipientField) => void
+  >;
   forwardedAttachmentCount: number;
   sendAt: string;
   remindAt: string;
@@ -113,7 +115,7 @@ export function useComposeSend({
   onSubmitting?: (operationId: string) => () => void;
   /** Given the send's operation id when the email was queued to the outbox. */
   onClose?: (queuedOperationId?: string) => void;
-  onRestore?: () => void;
+  onRestore?: (emailAccountId: string) => void;
 }) {
   const { t, i18n } = useLingui();
   const { emailAccountId } = useAccount();
@@ -134,6 +136,7 @@ export function useComposeSend({
   } = draft;
   const { draft: initialDraft, preservedBlocks } = initialComposer;
   const isNewCompose = !replyingToEmail && !providerDraftMessageId;
+  const fromOtherMailbox = selectedEmailAccountId !== emailAccountId;
   const [sendWarnings, setSendWarnings] = useState<SendWarning[]>([]);
   const skipSendWarningsRef = useRef(false);
   const warnedSubmitterRef = useRef<HTMLElement | null>(null);
@@ -163,6 +166,21 @@ export function useComposeSend({
         },
         pendingRecipients: pendingRecipientsRef.current,
       });
+      if (recipients.incompleteField === "to") {
+        toastError({ description: t`Finish or remove the address in To.` });
+        focusIncompleteRecipientFieldRef.current?.("to");
+        return;
+      }
+      if (recipients.incompleteField === "cc") {
+        toastError({ description: t`Finish or remove the address in Cc.` });
+        focusIncompleteRecipientFieldRef.current?.("cc");
+        return;
+      }
+      if (recipients.incompleteField === "bcc") {
+        toastError({ description: t`Finish or remove the address in Bcc.` });
+        focusIncompleteRecipientFieldRef.current?.("bcc");
+        return;
+      }
       if (!recipients.to) {
         toastError({ description: t`Enter a valid recipient email address.` });
         return;
@@ -221,6 +239,7 @@ export function useComposeSend({
           text: getEditableText(editableHtml),
           hasAttachments:
             attachmentsRef.current.length > 0 || forwardedAttachmentCount > 0,
+          subject: enrichedData.subject,
         });
         if (warnings.length) {
           warnedSubmitterRef.current = submitter ?? null;
@@ -256,7 +275,10 @@ export function useComposeSend({
         (isInlineReply
           ? deliveryPath.current !== "outbox"
           : canScheduleDelivery);
-      const scheduledThreadId = replyingToEmail?.threadId ?? null;
+      // The thread belongs to the mailbox that received the email.
+      const scheduledThreadId = enrichedData.replyToEmail?.threadId
+        ? (replyingToEmail?.threadId ?? null)
+        : null;
       let withdrawSchedule = () => {};
       let sessionDraftIds: string[] = [];
       if (schedulesAtOnce) {
@@ -298,7 +320,7 @@ export function useComposeSend({
         setSubmissionError(description);
         if (!schedulesAtOnce) return;
         toastError({ description });
-        onRestore?.();
+        onRestore?.(selectedEmailAccountId);
       };
       if (!replacesSavingDraft) await draftSaveSettled;
       let deliveryAccepted = false;
@@ -361,7 +383,10 @@ export function useComposeSend({
           const result = await scheduleEmailAction(selectedEmailAccountId, {
             clientMutationId: requestId,
             threadId: scheduledThreadId,
-            messageIds: draftKeyMessageId ? [draftKeyMessageId] : [],
+            messageIds: getScheduledMessageIds({
+              fromOtherMailbox,
+              draftKeyMessageId,
+            }),
             email: enrichedData,
             draftMessageIds: draftMessageIds.slice(-50),
             sendAt: deliveryTimes.sendAt,
@@ -404,14 +429,18 @@ export function useComposeSend({
           refetch?.();
           return;
         }
-        const readerThreadId =
-          replyingToEmail?.threadId?.trim() ||
-          localDraftIdentity?.threadId ||
-          requestId;
-        const readerMessageId =
-          (isInlineReply ? draftKeyMessageId : replyingToEmail?.messageId) ??
-          localDraftIdentity?.messageId ??
-          requestId;
+        const { threadId: readerThreadId, messageIds: readerMessageIds } =
+          getReaderRowIds({
+            fromOtherMailbox,
+            isInlineReply,
+            isNewCompose,
+            replyThreadId: replyingToEmail?.threadId,
+            replyMessageId: replyingToEmail?.messageId,
+            draftKeyMessageId,
+            localThreadId: localDraftIdentity?.threadId,
+            localMessageId: localDraftIdentity?.messageId,
+            requestId,
+          });
         if (!client) {
           setSubmissionError(
             t`Mail is still starting. Try sending again in a moment.`,
@@ -438,7 +467,7 @@ export function useComposeSend({
             mutationId: requestId,
             emailAccountId: selectedEmailAccountId,
             holdForUndo: online,
-            messageIds: isNewCompose ? [] : [readerMessageId],
+            messageIds: readerMessageIds,
             providerDraftMessageIds: draftMessageIds,
             attachments: attachments.flatMap(toAttachmentReference),
             online,
@@ -473,7 +502,7 @@ export function useComposeSend({
                   })
                   .catch(() => {});
               }
-              if (replyingToEmail?.threadId?.trim()) {
+              if (replyingToEmail?.threadId?.trim() && !fromOtherMailbox) {
                 mutate([
                   "thread-deliveries",
                   selectedEmailAccountId,
@@ -515,7 +544,7 @@ export function useComposeSend({
             operationId: outcome.mutationId,
             emailAccountId: selectedEmailAccountId,
             holdUntil: outcome.holdUntil,
-            restoreComposer: () => onRestore?.(),
+            restoreComposer: () => onRestore?.(selectedEmailAccountId),
           });
           waitForReaderEmailSettlement({
             client,
@@ -634,6 +663,7 @@ export function useComposeSend({
       initialDraft,
       isInlineReply,
       isNewCompose,
+      fromOtherMailbox,
       localDraftIdentity,
       sendAt,
       remindAt,
@@ -660,6 +690,7 @@ export function useComposeSend({
       selectedEmailAccountId,
       editorRef,
       pendingRecipientsRef,
+      focusIncompleteRecipientFieldRef,
       sendAndMarkDoneButtonRef,
       setSubmissionError,
       t,
