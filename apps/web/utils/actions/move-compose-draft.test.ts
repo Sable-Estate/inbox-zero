@@ -1,14 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
-const { findFirst, moveDraft } = vi.hoisted(() => ({
+const { findFirst, copyDraft, createProvider } = vi.hoisted(() => ({
   findFirst: vi.fn(),
-  moveDraft: vi.fn(),
+  copyDraft: vi.fn(),
+  createProvider: vi.fn(),
 }));
 vi.mock("@/utils/prisma", () => ({
   default: { emailAccount: { findFirst } },
 }));
-vi.mock("@/utils/email/move-draft", () => ({ moveDraftToMailbox: moveDraft }));
-vi.mock("@/utils/email/provider", () => ({ createEmailProvider: vi.fn() }));
+vi.mock("@/utils/email/move-draft", () => ({ copyDraftToMailbox: copyDraft }));
+vi.mock("@/utils/email/provider", () => ({
+  createEmailProvider: createProvider,
+}));
 vi.mock("@/utils/actions/safe-action", () => {
   const chain: Record<string, unknown> = {};
   chain.metadata = () => chain;
@@ -45,6 +48,63 @@ describe("moveComposeDraftAction", () => {
         where: { id: "someone-elses", account: { userId: "u1" } },
       }),
     );
-    expect(moveDraft).not.toHaveBeenCalled();
+    expect(copyDraft).not.toHaveBeenCalled();
+  });
+
+  it("copies the draft, then deletes the first mailbox's draft", async () => {
+    findFirst.mockResolvedValue({ account: { provider: "microsoft" } });
+    const deleteDraft = vi.fn().mockResolvedValue(true);
+    createProvider.mockImplementation(async ({ emailAccountId }) =>
+      emailAccountId === "a" ? { deleteDraft } : {},
+    );
+    copyDraft.mockResolvedValue("copy-1");
+    const run = moveComposeDraftAction as unknown as (
+      args: unknown,
+    ) => Promise<unknown>;
+    const result = await run({
+      ctx: {
+        emailAccountId: "a",
+        provider: "google",
+        userId: "u1",
+        logger: {},
+      },
+      parsedInput: {
+        draftId: "d",
+        targetEmailAccountId: "b",
+        content: { to: "x@example.com", subject: "s", messageHtml: "" },
+      },
+    });
+    expect(result).toEqual({
+      targetDraftId: "copy-1",
+      failedAttachments: [],
+      sourceDraftDeleted: true,
+    });
+    expect(deleteDraft).toHaveBeenCalledWith("d");
+  });
+
+  it("keeps the first draft when the copy fails", async () => {
+    findFirst.mockResolvedValue({ account: { provider: "microsoft" } });
+    const deleteDraft = vi.fn();
+    createProvider.mockResolvedValue({ deleteDraft });
+    copyDraft.mockRejectedValue(new Error("boom"));
+    const run = moveComposeDraftAction as unknown as (
+      args: unknown,
+    ) => Promise<unknown>;
+    await expect(
+      run({
+        ctx: {
+          emailAccountId: "a",
+          provider: "google",
+          userId: "u1",
+          logger: {},
+        },
+        parsedInput: {
+          draftId: "d",
+          targetEmailAccountId: "b",
+          content: { to: "x@example.com", subject: "s", messageHtml: "" },
+        },
+      }),
+    ).rejects.toThrow("boom");
+    expect(deleteDraft).not.toHaveBeenCalled();
   });
 });

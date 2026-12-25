@@ -4,7 +4,7 @@ import { z } from "zod";
 import { actionClient } from "@/utils/actions/safe-action";
 import { SafeError } from "@/utils/error";
 import { createEmailProvider } from "@/utils/email/provider";
-import { moveDraftToMailbox } from "@/utils/email/move-draft";
+import { copyDraftToMailbox } from "@/utils/email/move-draft";
 import prisma from "@/utils/prisma";
 
 const moveComposeDraftBody = z.object({
@@ -53,11 +53,16 @@ export const moveComposeDraftAction = actionClient
           logger,
         }),
       ]);
-      return moveDraftToMailbox({
+      const targetDraftId = await copyDraftToMailbox({
         source,
         target: destination,
         draftId,
         content,
       });
+      // The copy already stands complete; a failed delete must not undo it.
+      const sourceDraftDeleted = await source
+        .deleteDraft(draftId)
+        .catch(() => false);
+      return { targetDraftId, failedAttachments: [], sourceDraftDeleted };
     },
   );
