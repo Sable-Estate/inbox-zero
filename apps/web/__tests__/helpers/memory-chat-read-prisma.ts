@@ -24,12 +24,21 @@ const RELATION_TARGET: Record<string, keyof Store> = {
 
 /** Column defaults from the Prisma schema, so a created row reads like a real one. */
 const MODEL_DEFAULTS: Record<keyof Store, Row> = {
-  chatReadConnection: { isConnected: true },
+  chatReadConnection: {
+    isConnected: true,
+    leaseOwner: null,
+    leaseUntil: null,
+    lastSlackRunAt: null,
+  },
   chatReadConversation: {
     unreadCount: 0,
     isOpen: false,
     webUrl: null,
     pendingFetch: false,
+    readFrom: null,
+    readUntil: null,
+    syncedAt: null,
+    lastMessageAt: null,
   },
   chatReadMessage: { isRead: false },
   messagingChannel: { isConnected: true },
@@ -50,8 +59,17 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
   const matches = (row: Row, where: Row | undefined): boolean => {
     if (!where) return true;
     return Object.entries(where).every(([key, condition]) => {
+      if (key === "AND") {
+        return (condition as Row[]).every((clause) => matches(row, clause));
+      }
       if (key === "OR") {
         return (condition as Row[]).some((clause) => matches(row, clause));
+      }
+      if (key.includes("_") && isPlainObject(condition)) {
+        // A compound unique key such as connectionId_providerMessageId.
+        return Object.entries(condition).every(
+          ([field, value]) => row[field] === value,
+        );
       }
       if (key in RELATION_TARGET) {
         const related = relatedRow(row, key, store);
@@ -201,6 +219,27 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
       return store[name].splice(index, 1)[0];
     },
 
+    groupBy: async (args: { by: string[]; where?: Row }) => {
+      const groups = new Map<string, Row[]>();
+      for (const row of store[name].filter((r) => matches(r, args.where))) {
+        const key = JSON.stringify(args.by.map((field) => row[field]));
+        groups.set(key, [...(groups.get(key) ?? []), row]);
+      }
+      return [...groups.values()].map((rows) => ({
+        ...Object.fromEntries(args.by.map((field) => [field, rows[0][field]])),
+        _count: { _all: rows.length },
+        _max: {
+          sentAt: rows.reduce<Date | null>(
+            (latest, row) =>
+              !latest || (row.sentAt as Date) > latest
+                ? (row.sentAt as Date)
+                : latest,
+            null,
+          ),
+        },
+      }));
+    },
+
     deleteMany: async (args: { where?: Row } = {}) => {
       const before = store[name].length;
       store[name] = store[name].filter((row) => !matches(row, args.where));
@@ -299,7 +338,8 @@ function matchesUnique(row: Row, where: Row, keys: string[]): boolean {
 }
 
 function matchesField(value: unknown, condition: unknown): boolean {
-  if (condition === null || condition === undefined) return value === condition;
+  if (condition === null) return value === null || value === undefined;
+  if (condition === undefined) return value === undefined;
   if (
     typeof condition === "object" &&
     !(condition instanceof Date) &&
@@ -312,6 +352,10 @@ function matchesField(value: unknown, condition: unknown): boolean {
           return true;
         case "in":
           return (operand as unknown[]).includes(value);
+        case "not":
+          return operand === null
+            ? value !== null && value !== undefined
+            : value !== operand;
         case "notIn":
           return !(operand as unknown[]).includes(value);
         case "contains":
@@ -397,4 +441,13 @@ function sortRows(rows: Row[], orderBy: Row | Row[]): Row[] {
 function normalize(value: unknown): unknown {
   if (value === null || value === undefined) return 0;
   return value;
+}
+
+function isPlainObject(value: unknown): value is Row {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !(value instanceof Date) &&
+    !Array.isArray(value)
+  );
 }
