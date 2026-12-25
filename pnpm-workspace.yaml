@@ -55,6 +55,9 @@ overrides:
   # These parents pin vulnerable releases exactly; patched versions are
   # semver-compatible drop-ins.
   "glob@13.0.6": "13.0.7"
+  # @azure/msal-node 3.x (via @microsoft/teams.apps) pins uuid ^8; it only calls
+  # v4(), which is unchanged in uuid 11.
+  "@azure/msal-node>uuid": "11.1.1"
   # @react-email/preview-server (latest 5.2.10) pins esbuild 0.27.3 exactly; the
   # 0.28 line is the first release that clears the esbuild advisory.
   "@react-email/preview-server>esbuild": "0.28.2"
