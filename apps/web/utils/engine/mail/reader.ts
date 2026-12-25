@@ -504,10 +504,11 @@ async function claimReader(connectionId: string, now: Date) {
 // the lease; the row stays locked until the transaction ends.
 function leaseGuard(lease: Lease) {
   return prisma.$queryRaw`
-    SELECT CASE WHEN EXISTS (
+    SELECT 1 / count(*)::int AS held FROM (
       SELECT 1 FROM "EngineMailReader"
-      WHERE "connectionId" = ${lease.connectionId} AND "leaseUntil" = ${lease.until}
-      FOR UPDATE) THEN 1 ELSE 1 / 0 END`;
+      WHERE "connectionId" = ${lease.connectionId}
+        AND "leaseUntil" = ${lease.until.toISOString()}::timestamp
+      FOR UPDATE) locked`;
 }
 
 function isLeaseGuardFailure(error: unknown) {
