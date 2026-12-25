@@ -93,6 +93,8 @@ model User {
   mcpServerEnabled     Boolean  @default(false)
   mcpTokenVersion      Int      @default(0)
   pdsUserId            String?  @unique // Raven Drive user id, stored when first confirmed
+  ravenDriveEnabled    Boolean  @default(true)
+  driveProvisioningAt  DateTime?
   driveLinkEndedAt     DateTime? // set when the person leaves; cleared when they are added back
   emailOtpEnabled      Boolean  @default(false)
   emailOtpVersion      Int      @default(0)

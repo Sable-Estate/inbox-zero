@@ -13,6 +13,7 @@ import {
   resolveTeamSpaceConfig,
 } from "@/utils/mcp/team-spaces";
 import type { Logger } from "@/utils/logger";
+import prisma from "@/utils/prisma";
 
 /**
  * Folder tools for a person's own Raven Drive space and the team spaces of the
@@ -144,6 +145,7 @@ export async function ownDrive({
     userId,
     email: emailAccount.email,
     fetchFn,
+    createSpace: false,
   });
   const driveId = await resolvePdsDriveId(driveConfig, fetchFn);
   return { emailAccount, driveConfig, driveId, fetchFn: fetchFn ?? fetch };
@@ -207,6 +209,8 @@ export async function resolveDriveSpace({
 }
 
 export async function listDriveSpacesForMcp({ logger, ...rest }: Base) {
+  const unavailable = await driveListUnavailable(rest);
+  if (unavailable) return unavailable;
   const own = await ownDrive(rest);
   const spaces: {
     id: string;
@@ -234,6 +238,9 @@ export async function listDriveFilesForMcp({
   marker?: string;
   spaceId?: string;
 }) {
+  const unavailable = await driveListUnavailable(rest);
+  if (unavailable)
+    return { ...unavailable, items: [], folderId: folderId || "root" };
   const { emailAccount, driveConfig, driveId, fetchFn } =
     await resolveDriveSpace({ ...rest, spaceId });
   const result = await pdsCall<{ items?: DriveItem[]; next_marker?: string }>(
@@ -256,6 +263,22 @@ export async function listDriveFilesForMcp({
     folderId: folderId || "root",
     items: (result.items ?? []).map(present),
     nextMarker: result.next_marker || undefined,
+  };
+}
+
+async function driveListUnavailable(rest: Omit<Base, "logger">) {
+  const person = await prisma.user.findUnique({
+    where: { id: rest.userId },
+    select: { pdsUserId: true, ravenDriveEnabled: true },
+  });
+  if (person?.pdsUserId && person.ravenDriveEnabled) return null;
+  const emailAccount = await resolveMcpEmailAccount(rest);
+  return {
+    emailAccount,
+    spaces: [],
+    message: person?.ravenDriveEnabled
+      ? "Raven Drive is being set up."
+      : "Raven Drive can be added in settings.",
   };
 }
 

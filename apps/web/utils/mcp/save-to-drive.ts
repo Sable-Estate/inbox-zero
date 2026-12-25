@@ -16,6 +16,7 @@ import {
   createPdsShareLink,
   ensureUserSpace,
   getPdsConfig,
+  pdsCall,
   uploadToPds,
   type PdsConfig,
 } from "@/utils/mcp/pds";
@@ -75,11 +76,13 @@ export async function resolveUserDriveConfig({
   userId,
   email,
   fetchFn,
+  createSpace = true,
 }: {
   config: PdsConfig;
   userId: string;
   email: string;
   fetchFn?: typeof fetch;
+  createSpace?: boolean;
 }): Promise<PdsConfig> {
   await assertDriveLinkActive(userId);
   if (config.apiKey && canUseSharedDriveKey(email))
@@ -92,6 +95,24 @@ export async function resolveUserDriveConfig({
     where: { id: userId },
     select: { pdsUserId: true },
   });
+  if (!createSpace) {
+    if (person && !person.pdsUserId)
+      throw new Error("Raven Drive is being set up.");
+    const drives = await pdsCall<{ items?: { drive_id: string }[] }>(
+      config,
+      "/v2/drive/list",
+      { owner: person?.pdsUserId, owner_type: "user", limit: 10 },
+      fetchFn ?? fetch,
+    );
+    const driveId = drives.items?.[0]?.drive_id;
+    if (!driveId) throw new Error("Raven Drive is being set up.");
+    return {
+      ...config,
+      apiKey: undefined,
+      driveId,
+      userId: person?.pdsUserId ?? undefined,
+    };
+  }
   const space = await ensureUserSpace({
     config,
     email,

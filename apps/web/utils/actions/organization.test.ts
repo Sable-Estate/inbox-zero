@@ -8,8 +8,13 @@ import {
   updateMemberRoleAction,
 } from "@/utils/actions/organization";
 import { acceptOrganizationInvitation } from "@/utils/organizations/accept-invitation";
+import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
+import { after } from "next/server";
 
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/mcp/drive-provisioning", () => ({
+  provisionDriveForUser: vi.fn(),
+}));
 vi.mock("@/utils/team-comments/events", () => ({
   publishConversationChange: vi.fn(),
 }));
@@ -423,6 +428,11 @@ describe("two organisation changes at the same moment", () => {
     ]);
     expect(memberships).toEqual(["member-9"]);
     expect(driveLinkEndedAt).toBeNull();
+    vi.mocked(provisionDriveForUser).mockResolvedValue({ status: "disabled" });
+    await Promise.all(vi.mocked(after).mock.calls.map(([work]) => work()));
+    expect(provisionDriveForUser).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1" }),
+    );
   });
 });
 

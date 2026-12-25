@@ -17,6 +17,7 @@ import {
 } from "@/utils/auth";
 import prisma from "@/utils/__mocks__/prisma";
 import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
+import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 
 const { mockAfter } = vi.hoisted(() => ({
   mockAfter: vi.fn(),
@@ -47,6 +48,9 @@ vi.mock("better-auth", () => {
   };
 });
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/mcp/drive-provisioning", () => ({
+  provisionDriveForUser: vi.fn(),
+}));
 vi.mock("better-auth/cookies", async (importActual) => ({
   ...(await importActual<typeof import("better-auth/cookies")>()),
   setSessionCookie: vi.fn(),
@@ -721,6 +725,11 @@ describe("autoJoinOrganization", () => {
       where: { id: "user_1" },
       data: { driveLinkEndedAt: null },
     });
+    vi.mocked(provisionDriveForUser).mockResolvedValue({ status: "disabled" });
+    await Promise.all(mockAfter.mock.calls.map(([work]) => work()));
+    expect(provisionDriveForUser).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user_1" }),
+    );
   });
 });
 

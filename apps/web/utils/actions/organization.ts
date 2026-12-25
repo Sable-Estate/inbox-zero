@@ -39,6 +39,7 @@ import {
   deleteMemberOrganizationRuleCopies,
   syncOrganizationRulesForNewMember,
 } from "@/utils/organizations/rules";
+import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 
 export const createOrganizationAction = actionClient
   .metadata({ name: "createOrganization" })
@@ -213,6 +214,12 @@ export const handleInvitationAction = actionClientUser
       invitation,
     });
     await syncDriveLinkToMemberships(userId);
+    after(() =>
+      provisionDriveForUser({
+        userId,
+        logger: createScopedLogger("drive-provisioning"),
+      }).then(() => undefined),
+    );
     if (created) await syncNewMember(emailAccountId, invitation.organizationId);
 
     after(() =>

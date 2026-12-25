@@ -56,6 +56,7 @@ import { reconcileMicrosoftAccountSubject } from "@/utils/auth/microsoft-account
 import { getScimOptions, assertScimUserActive } from "@/utils/auth/scim";
 import prisma from "@/utils/prisma";
 import { syncDriveLinkToMemberships } from "@/utils/mcp/drive-link";
+import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import {
   getAuthProviderFromContext,
   isNewUserAuthContext,
@@ -975,6 +976,7 @@ async function autoJoinOrganization(emailAccountId: string, userId: string) {
   });
 
   await syncDriveLinkToMemberships(userId);
+  after(() => provisionDriveForUser({ userId, logger }).then(() => undefined));
 
   logger.info("[autoJoinOrganization] Auto-joined user to organization", {
     emailAccountId,

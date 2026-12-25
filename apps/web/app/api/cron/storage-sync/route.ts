@@ -5,6 +5,7 @@ import { captureException } from "@/utils/error";
 import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
 import { syncStorageForEmailAccount } from "@/utils/storage-ledger/run";
+import { provisionMissingDrives } from "@/utils/mcp/drive-provisioning";
 
 export const maxDuration = 300;
 
@@ -30,6 +31,7 @@ export const POST = withError("cron/storage-sync", async (request) => {
 
 // Oldest-synced mailboxes first, so repeated calls cover everyone.
 async function syncStaleAccounts(logger: Logger) {
+  const driveProvisioning = await provisionMissingDrives({ logger });
   const connections = await prisma.driveConnection.findMany({
     where: { isConnected: true },
     select: { emailAccountId: true },
@@ -80,5 +82,5 @@ async function syncStaleAccounts(logger: Logger) {
     if (outcomes) synced += 1;
     else failed += 1;
   }
-  return { accounts: due.length, synced, failed };
+  return { accounts: due.length, synced, failed, driveProvisioning };
 }

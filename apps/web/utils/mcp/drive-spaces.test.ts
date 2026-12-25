@@ -45,9 +45,66 @@ describe("team spaces", () => {
     vi.stubEnv("PDS_ACCESS_KEY_ID", "id");
     vi.stubEnv("PDS_ACCESS_KEY_SECRET", "secret");
     vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "");
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: "pu1",
+      ravenDriveEnabled: true,
+    } as never);
     vi.mocked(prisma.orgTeamMember.findMany).mockResolvedValue([
       teamRow,
     ] as never);
+  });
+
+  it("lists nothing and makes no create calls before a drive is provisioned", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
+    const { calls, fetchFn } = drive();
+    await expect(
+      listDriveFilesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({
+      items: [],
+      message: "Raven Drive is being set up.",
+    });
+    await expect(
+      listDriveSpacesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({
+      spaces: [],
+      message: "Raven Drive is being set up.",
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("an opted-out person gets empty lists and can opt in later", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: false,
+    } as never);
+    const { calls, fetchFn } = drive();
+    await expect(
+      listDriveFilesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({
+      items: [],
+      message: "Raven Drive can be added in settings.",
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("turning Raven Drive off hides an existing space and deletes nothing", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: "pu1",
+      ravenDriveEnabled: false,
+    } as never);
+    const { calls, fetchFn } = drive();
+    await expect(
+      listDriveSpacesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({ spaces: [] });
+    expect(
+      calls.some(
+        (call) => call.url.includes("delete") || call.url.includes("trash"),
+      ),
+    ).toBe(false);
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
   it("refuses every drive tool once the person's drive link has ended", async () => {
