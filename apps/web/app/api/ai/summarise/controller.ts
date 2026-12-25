@@ -41,6 +41,8 @@ export async function summarise({
     usageLabel: "Summarise",
     sensitiveDataPolicy: userAi.sensitiveDataPolicy,
     onEnd: async (result) => {
+      if (result.finishReason !== "stop") return;
+
       await saveSummary({
         emailAccountId: userAi.id,
         text,

@@ -24,12 +24,13 @@ export async function getSummary({
     );
     return typeof cached === "string" && cached.trim() ? cached : null;
   } catch (error) {
+    const errorName = getErrorName(error);
     if (logger) {
-      logger.warn("Failed to read cached summary", { error });
+      logger.warn("Failed to read cached summary", { errorName });
     } else {
       defaultLogger.warn("Failed to read cached summary", {
         emailAccountId,
-        error,
+        errorName,
       });
     }
     return null;
@@ -54,12 +55,13 @@ export async function saveSummary({
       ex: SUMMARY_TTL_SECONDS,
     });
   } catch (error) {
+    const errorName = getErrorName(error);
     if (logger) {
-      logger.warn("Failed to save cached summary", { error });
+      logger.warn("Failed to save cached summary", { errorName });
     } else {
       defaultLogger.warn("Failed to save cached summary", {
         emailAccountId,
-        error,
+        errorName,
       });
     }
   }
@@ -74,4 +76,8 @@ function getSummaryKey({
 }) {
   const hash = createHash("sha256").update(text).digest("hex");
   return `${SUMMARY_KEY_PREFIX}:${emailAccountId}:${hash}`;
+}
+
+function getErrorName(error: unknown) {
+  return error instanceof Error && error.name ? error.name : "unknown";
 }

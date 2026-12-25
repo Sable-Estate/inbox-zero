@@ -120,10 +120,16 @@ describe("summary cache", () => {
     expect(store.size).toBe(0);
   });
 
-  it("returns null and logs without email text when Redis read fails", async () => {
+  it("returns null and logs only the failure and error name when Redis read fails", async () => {
     const emailText = "Private contract terms for Acme Corp";
+    const expectedHash = createHash("sha256").update(emailText).digest("hex");
+    const expectedKey = `summary:acct-1:${expectedHash}`;
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    mockRedisGet.mockRejectedValueOnce(new Error("redis read timeout"));
+    mockRedisGet.mockRejectedValueOnce(
+      createUpstashError(
+        `ERR auth failed, command was: ${JSON.stringify(["get", expectedKey])}`,
+      ),
+    );
 
     const result = await getSummary({
       emailAccountId: "acct-1",
@@ -133,28 +139,75 @@ describe("summary cache", () => {
     expect(result).toBeNull();
     expect(warnSpy).toHaveBeenCalledTimes(1);
     const logged = warnSpy.mock.calls.flat().join(" ");
-    expect(logged).toContain("redis read timeout");
+    expect(logged).toContain("Failed to read cached summary");
+    expect(logged).toContain("UpstashError");
+    expect(logged).not.toContain("ERR auth failed");
+    expect(logged).not.toContain("command was:");
+    expect(logged).not.toContain(expectedKey);
+    expect(logged).not.toContain(expectedHash);
     expect(logged).not.toContain(emailText);
     expect(logged).not.toContain("Acme Corp");
   });
 
-  it("does not throw and logs without email text when Redis save fails", async () => {
+  it("does not throw and logs only the failure and error name when Redis save fails", async () => {
     const emailText = "Private contract terms for Acme Corp";
+    const summaryText = "Confidential Q4 contract renewal terms";
+    const expectedHash = createHash("sha256").update(emailText).digest("hex");
+    const expectedKey = `summary:acct-1:${expectedHash}`;
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    mockRedisSet.mockRejectedValueOnce(new Error("redis write timeout"));
+    mockRedisSet.mockRejectedValueOnce(
+      createUpstashError(
+        `ERR used memory > maxmemory, command was: ${JSON.stringify(["set", expectedKey, summaryText, "ex", NINETY_DAYS_SECONDS])}`,
+      ),
+    );
 
     await expect(
       saveSummary({
         emailAccountId: "acct-1",
         text: emailText,
-        summary: "Contract terms summary",
+        summary: summaryText,
       }),
     ).resolves.toBeUndefined();
 
     expect(warnSpy).toHaveBeenCalledTimes(1);
     const logged = warnSpy.mock.calls.flat().join(" ");
-    expect(logged).toContain("redis write timeout");
+    expect(logged).toContain("Failed to save cached summary");
+    expect(logged).toContain("UpstashError");
+    expect(logged).not.toContain("used memory");
+    expect(logged).not.toContain("maxmemory");
+    expect(logged).not.toContain("command was:");
+    expect(logged).not.toContain(expectedKey);
+    expect(logged).not.toContain(expectedHash);
     expect(logged).not.toContain(emailText);
     expect(logged).not.toContain("Acme Corp");
+    expect(logged).not.toContain(summaryText);
+    expect(logged).not.toContain("Confidential Q4");
+  });
+
+  it("logs unknown error name without leaking raw value on non-Error rejection", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockRedisSet.mockRejectedValueOnce(
+      'ERR failed, command was: ["set","summary:acct-1:hash","Secret summary"]',
+    );
+
+    await saveSummary({
+      emailAccountId: "acct-1",
+      text: "Private email body",
+      summary: "Secret summary",
+    });
+
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    const logged = warnSpy.mock.calls.flat().join(" ");
+    expect(logged).toContain("Failed to save cached summary");
+    expect(logged).toContain("unknown");
+    expect(logged).not.toContain("ERR failed");
+    expect(logged).not.toContain("command was:");
+    expect(logged).not.toContain("Secret summary");
   });
 });
+
+function createUpstashError(message: string) {
+  const error = new Error(message);
+  error.name = "UpstashError";
+  return error;
+}

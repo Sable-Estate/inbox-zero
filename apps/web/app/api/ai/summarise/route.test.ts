@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createScopedLogger } from "@/utils/logger";
 import type { EmailAccountWithAI } from "@/utils/llms/types";
+import type { RequestWithEmailAccount } from "@/utils/middleware";
 import { POST } from "./route";
 
 const NINETY_DAYS_SECONDS = 60 * 60 * 24 * 90;
@@ -70,10 +72,8 @@ vi.mock("@/utils/middleware", () => ({
   withEmailAccount: (
     scopeOrHandler:
       | string
-      | ((request: NextRequest & Record<string, unknown>) => Promise<Response>),
-    maybeHandler?: (
-      request: NextRequest & Record<string, unknown>,
-    ) => Promise<Response>,
+      | ((request: RequestWithEmailAccount) => Promise<Response>),
+    maybeHandler?: (request: RequestWithEmailAccount) => Promise<Response>,
   ) => {
     const handler =
       typeof scopeOrHandler === "function" ? scopeOrHandler : maybeHandler!;
@@ -162,10 +162,16 @@ describe("POST /api/ai/summarise", () => {
     expect(mockChatCompletionStream).toHaveBeenCalledTimes(2);
   });
 
-  it("still returns the summary and logs without email text when Redis read fails", async () => {
+  it("still returns the summary and logs only the failure and error name when Redis read fails", async () => {
     const emailText = "Sensitive payroll breakdown for Q3";
+    const expectedHash = createHash("sha256").update(emailText).digest("hex");
+    const expectedKey = `summary:acct-1:${expectedHash}`;
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    mockRedisGet.mockRejectedValueOnce(new Error("redis read failed"));
+    mockRedisGet.mockRejectedValueOnce(
+      createUpstashError(
+        `ERR auth failed, command was: ${JSON.stringify(["get", expectedKey])}`,
+      ),
+    );
 
     const response = await postSummary({ textPlain: emailText });
 
@@ -174,25 +180,89 @@ describe("POST /api/ai/summarise", () => {
     expect(mockChatCompletionStream).toHaveBeenCalledTimes(1);
     expect(warnSpy).toHaveBeenCalledTimes(1);
     const logged = warnSpy.mock.calls.flat().join(" ");
-    expect(logged).toContain("redis read failed");
+    expect(logged).toContain("Failed to read cached summary");
+    expect(logged).toContain("UpstashError");
+    expect(logged).not.toContain("ERR auth failed");
+    expect(logged).not.toContain("command was:");
+    expect(logged).not.toContain(expectedKey);
+    expect(logged).not.toContain(expectedHash);
     expect(logged).not.toContain(emailText);
     expect(logged).not.toContain("Sensitive payroll");
+    expect(logged).not.toContain("Short summary of email");
   });
 
-  it("still returns the summary and logs without email text when Redis save fails", async () => {
+  it("still returns the summary and logs only the failure and error name when Redis save fails", async () => {
     const emailText = "Sensitive payroll breakdown for Q3";
+    const summaryText = "Confidential Q3 payroll breakdown summary";
+    const expectedHash = createHash("sha256").update(emailText).digest("hex");
+    const expectedKey = `summary:acct-1:${expectedHash}`;
+    mockAiSummary(summaryText);
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    mockRedisSet.mockRejectedValueOnce(new Error("redis save failed"));
+    mockRedisSet.mockRejectedValueOnce(
+      createUpstashError(
+        `ERR used memory > maxmemory, command was: ${JSON.stringify(["set", expectedKey, summaryText, "ex", NINETY_DAYS_SECONDS])}`,
+      ),
+    );
 
     const response = await postSummary({ textPlain: emailText });
 
     expect(response.status).toBe(200);
-    expect(await response.text()).toBe("Short summary of email");
+    expect(await response.text()).toBe(summaryText);
     expect(warnSpy).toHaveBeenCalledTimes(1);
     const logged = warnSpy.mock.calls.flat().join(" ");
-    expect(logged).toContain("redis save failed");
+    expect(logged).toContain("Failed to save cached summary");
+    expect(logged).toContain("UpstashError");
+    expect(logged).not.toContain("used memory");
+    expect(logged).not.toContain("maxmemory");
+    expect(logged).not.toContain("command was:");
+    expect(logged).not.toContain(expectedKey);
+    expect(logged).not.toContain(expectedHash);
     expect(logged).not.toContain(emailText);
     expect(logged).not.toContain("Sensitive payroll");
+    expect(logged).not.toContain(summaryText);
+    expect(logged).not.toContain("Confidential Q3");
+  });
+
+  it.each([
+    "length",
+    "content-filter",
+  ] as const)("does not cache a summary when finishReason is %s, while still returning what the model wrote", async (finishReason) => {
+    const emailText = `Quarterly update that ended with ${finishReason}`;
+    const partialSummary = `Partial summary (${finishReason})`;
+    mockAiSummary(partialSummary, finishReason);
+
+    const response = await postSummary({ textPlain: emailText });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(partialSummary);
+    expect(mockRedisSet).not.toHaveBeenCalled();
+    expect(store.size).toBe(0);
+
+    mockAiSummary("Complete summary", "stop");
+    const retryResponse = await postSummary({ textPlain: emailText });
+    expect(retryResponse.status).toBe(200);
+    expect(await retryResponse.text()).toBe("Complete summary");
+    expect(mockChatCompletionStream).toHaveBeenCalledTimes(2);
+    expect(mockRedisSet).toHaveBeenCalledTimes(1);
+  });
+
+  it("caches a summary only when finishReason is stop", async () => {
+    const emailText = "Confirmed itinerary for Friday flight";
+    mockAiSummary("Friday flight itinerary confirmed", "stop");
+
+    const firstResponse = await postSummary({ textPlain: emailText });
+    expect(firstResponse.status).toBe(200);
+    expect(await firstResponse.text()).toBe(
+      "Friday flight itinerary confirmed",
+    );
+    expect(mockRedisSet).toHaveBeenCalledTimes(1);
+
+    const secondResponse = await postSummary({ textPlain: emailText });
+    expect(secondResponse.status).toBe(200);
+    expect(await secondResponse.text()).toBe(
+      "Friday flight itinerary confirmed",
+    );
+    expect(mockChatCompletionStream).toHaveBeenCalledTimes(1);
   });
 
   it("does not save empty or whitespace-only summary text from the AI", async () => {
@@ -279,17 +349,31 @@ function createEmailAccount(
   };
 }
 
-function mockAiSummary(summaryText: string) {
+function mockAiSummary(
+  summaryText: string,
+  finishReason:
+    | "stop"
+    | "length"
+    | "content-filter"
+    | "error"
+    | "other" = "stop",
+) {
   mockChatCompletionStream.mockImplementation(
     async ({
       onEnd,
     }: {
-      onEnd?: (result: { text: string }) => Promise<void>;
+      onEnd?: (result: { text: string; finishReason: string }) => Promise<void>;
     }) => {
-      await onEnd?.({ text: summaryText });
+      await onEnd?.({ text: summaryText, finishReason });
       return {
         toTextStreamResponse: () => new Response(summaryText),
       };
     },
   );
+}
+
+function createUpstashError(message: string) {
+  const error = new Error(message);
+  error.name = "UpstashError";
+  return error;
 }
