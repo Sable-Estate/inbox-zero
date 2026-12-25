@@ -491,6 +491,38 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mail work", () => {
       received("n3", 3);
     });
 
+    it("runs the three mails that a position that is too old hides, once each", async () => {
+      await gmailWebhookWithoutHistory();
+      expect(await position()).toBe("2000");
+      expect(await request()).not.toBeNull();
+
+      await run();
+      await run();
+      expect(ranMessages().sort()).toEqual(["n1", "n2", "n3"]);
+      expect(await request()).toBeNull();
+      expect(await prisma.mailWork.count({ where: ours })).toBe(0);
+    });
+
+    it("runs mail behind a gap over the cap", async () => {
+      vi.mocked(getHistory).mockResolvedValue({ history: [] });
+      await gmailNotice(50_000);
+      expect(await position()).toBe("50000");
+      await run();
+      expect(ranMessages().sort()).toEqual(["n1", "n2", "n3"]);
+    });
+
+    it("keeps the position when the request can't be saved", async () => {
+      const save = vi
+        .spyOn(prisma, "$transaction")
+        .mockRejectedValue(new Error("Database unavailable"));
+      await gmailWebhookWithoutHistory();
+      vi.mocked(getHistory).mockResolvedValue({ history: [] });
+      await gmailNotice(50_000);
+      save.mockRestore();
+      expect(await position()).toBe("1000");
+      expect(await request()).toBeNull();
+    });
+
     it("looks from the end of a lapsed watch, and not at all after a first link", async () => {
       received("before", 6);
       const endedAt = hoursAgo(5);
