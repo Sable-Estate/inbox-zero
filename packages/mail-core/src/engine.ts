@@ -37,6 +37,7 @@ import type { ScopeDescriptor } from "./ports/mailbox-source";
 import type { HostRuntime } from "./ports/runtime";
 import { webCryptoSha256 } from "./canonical";
 import { extractTextPredicates } from "./query-semantics";
+import { ONE_DAY_MS } from "./retention";
 import type {
   ContactSuggestion,
   ContactSuggestionQuery,
@@ -79,6 +80,15 @@ const MAX_MAILBOX_WINDOW_PAGES = 40;
 // pages, such as one reopened after days away, takes the provider's newest
 // page first so new mail shows without waiting for the whole replay.
 const NEWEST_PAGE_AFTER_BACKLOG_PAGES = 2;
+const EXPIRED_CONTENT_INTERVAL_MS = ONE_DAY_MS;
+// Bound idle eviction per run slice so sync and reads stay responsive.
+const EXPIRED_CONTENT_BATCHES_PER_RUN = 5;
+
+export type MailMaintenanceError = {
+  task: "evict_expired_content";
+  name: string;
+  code?: string;
+};
 
 export type WorkAdmission =
   | { status: "scheduled" | "already_satisfied" }
@@ -189,6 +199,8 @@ export function createMailEngine(input: {
   syncLaneTimeoutMs?: number;
   /** Committed incremental changes only; bootstrap and backfill never emit. */
   onSyncPageCommitted?: (page: SyncPage) => void;
+  /** Sanitized maintenance failures (no mail data); defaults to console.warn. */
+  onMaintenanceError?: (info: MailMaintenanceError) => void;
 }): MailEngine {
   const { store, source, executor, runtime } = input;
   const idleCatchUpIntervalMs =
@@ -208,6 +220,9 @@ export function createMailEngine(input: {
     { key: ConversationKey; count: number }
   >();
   let evictedForCurrentPressure = false;
+  let expiredContentEviction: ExpiredContentEvictionState = {
+    status: "waiting_for_sync",
+  };
   const idleCatchUpGates = new Map<string, IdleCatchUpGate>();
   const syncLaneStates = new Map<string, SyncLaneState>();
   const accountPurgeEpochs = new Map<string, number>();
@@ -538,6 +553,7 @@ export function createMailEngine(input: {
         readOnlyClaimsReleased = true;
       }
       let lanesStarted = false;
+      let expiredContentBatches = 0;
       while (runtime.nowMs() < deadlineMs) {
         await yieldToHost();
         if (signal?.aborted || runtime.nowMs() >= deadlineMs) return;
@@ -567,6 +583,18 @@ export function createMailEngine(input: {
           if (contacts.remaining || remaining) continue;
           if (await waitForSyncLanes(deadlineMs, signal, generationBeforeClaim))
             continue;
+          if (
+            !signal?.aborted &&
+            runtime.nowMs() < deadlineMs &&
+            !hasRunningSyncLanes() &&
+            expiredContentBatches < EXPIRED_CONTENT_BATCHES_PER_RUN &&
+            (await runExpiredContentBatch())
+          ) {
+            expiredContentBatches += 1;
+            if (expiredContentBatches < EXPIRED_CONTENT_BATCHES_PER_RUN) {
+              continue;
+            }
+          }
           return;
         }
         if (work.kind === "command") {
@@ -863,6 +891,9 @@ export function createMailEngine(input: {
               bodies: page.bodies,
             });
             if (applied.status === "committed") {
+              if (page.roundComplete) {
+                noteExpiredContentEvent({ type: "sync_completed" });
+              }
               await queries.refreshAccount(
                 work.session.accountId,
                 changedConversationScope(page.changes, page.bodies),
@@ -1156,6 +1187,9 @@ export function createMailEngine(input: {
         ownerId,
       });
       if (applied.status === "stale") break;
+      if (!enumerated.value.nextPage) {
+        noteExpiredContentEvent({ type: "sync_completed" });
+      }
       processedPages += 1;
       if (repeatedCursor) {
         await store.deferBootstrapScan({
@@ -1660,6 +1694,7 @@ export function createMailEngine(input: {
       if (applied.status === "committed") {
         let backlogPages = 0;
         if (page.roundComplete) {
+          noteExpiredContentEvent({ type: "sync_completed" });
           idleGate.streamCaughtUpAtMs.set(stream.streamId, runtime.nowMs());
           idleGate.nextStreamCatchUpAtMs.set(
             stream.streamId,
@@ -2087,6 +2122,71 @@ export function createMailEngine(input: {
     }
   }
 
+  function noteExpiredContentEvent(event: ExpiredContentEvictionEvent) {
+    expiredContentEviction = transitionExpiredContentEviction(
+      expiredContentEviction,
+      event,
+    );
+  }
+
+  function hasRunningSyncLanes() {
+    for (const state of syncLaneStates.values()) {
+      if (state.status === "running") return true;
+    }
+    return false;
+  }
+
+  function activeOpenConversations(): ConversationKey[] {
+    return [...openConversations.values()].map((entry) => entry.key);
+  }
+
+  async function runExpiredContentBatch(): Promise<boolean> {
+    if (typeof store.evictExpiredContent !== "function") return false;
+    const nowMs = runtime.nowMs();
+    noteExpiredContentEvent({ type: "due_check", nowMs });
+    if (expiredContentEviction.status !== "running") return false;
+    try {
+      const result = await store.evictExpiredContent({
+        nowMs,
+        openConversations: activeOpenConversations(),
+      });
+      noteExpiredContentEvent({
+        type: "batch_finished",
+        remaining: result.remaining,
+        nowMs: runtime.nowMs(),
+      });
+      if (result.evictedBodies > 0 && result.accountIds.length > 0) {
+        await queries.refreshAccounts(result.accountIds, {
+          conversationIds: new Set(result.conversationIds),
+        });
+      }
+      return result.remaining;
+    } catch (error) {
+      noteExpiredContentEvent({
+        type: "batch_failed",
+        nowMs: runtime.nowMs(),
+      });
+      reportMaintenanceError("evict_expired_content", error);
+      return false;
+    }
+  }
+
+  function reportMaintenanceError(
+    task: MailMaintenanceError["task"],
+    error: unknown,
+  ) {
+    const info: MailMaintenanceError = {
+      task,
+      ...safeMaintenanceError(error),
+    };
+    try {
+      if (input.onMaintenanceError) input.onMaintenanceError(info);
+      else console.warn("Mail engine maintenance failed", info);
+    } catch {
+      // Maintenance logging must never interrupt sync.
+    }
+  }
+
   async function noteConnection(
     accountId: string,
     status: string,
@@ -2270,4 +2370,69 @@ function conversationKeyId(key: ConversationKey) {
  */
 function yieldToHost() {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+type ExpiredContentEvictionState =
+  | { status: "waiting_for_sync" }
+  | { status: "running" }
+  | { status: "scheduled"; nextAtMs: number };
+
+type ExpiredContentEvictionEvent =
+  | { type: "sync_completed" }
+  | { type: "due_check"; nowMs: number }
+  | { type: "batch_finished"; remaining: boolean; nowMs: number }
+  | { type: "batch_failed"; nowMs: number };
+
+function transitionExpiredContentEviction(
+  state: ExpiredContentEvictionState,
+  event: ExpiredContentEvictionEvent,
+): ExpiredContentEvictionState {
+  switch (event.type) {
+    case "sync_completed":
+      return state.status === "waiting_for_sync"
+        ? { status: "running" }
+        : state;
+    case "due_check":
+      if (
+        state.status === "scheduled" &&
+        idleGateDue(state.nextAtMs, event.nowMs, EXPIRED_CONTENT_INTERVAL_MS)
+      ) {
+        return { status: "running" };
+      }
+      return state;
+    case "batch_finished":
+      return event.remaining
+        ? { status: "running" }
+        : {
+            status: "scheduled",
+            nextAtMs: event.nowMs + EXPIRED_CONTENT_INTERVAL_MS,
+          };
+    case "batch_failed":
+      return {
+        status: "scheduled",
+        nextAtMs: event.nowMs + EXPIRED_CONTENT_INTERVAL_MS,
+      };
+  }
+}
+
+function safeMaintenanceError(error: unknown): {
+  name: string;
+  code?: string;
+} {
+  if (error && typeof error === "object") {
+    const name =
+      "name" in error && typeof error.name === "string" && error.name
+        ? error.name
+        : "Error";
+    const code =
+      "errcode" in error &&
+      (typeof error.errcode === "number" || typeof error.errcode === "string")
+        ? String(error.errcode)
+        : "code" in error &&
+            (typeof error.code === "number" || typeof error.code === "string")
+          ? String(error.code)
+          : undefined;
+    return code ? { name, code } : { name };
+  }
+  return { name: "Error" };
 }

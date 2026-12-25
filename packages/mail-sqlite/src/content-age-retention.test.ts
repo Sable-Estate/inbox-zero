@@ -46,7 +46,7 @@ describe("expired message content eviction", () => {
       ]);
 
       const result = await store.evictExpiredContent({ nowMs });
-      expect(result).toEqual({
+      expect(result).toMatchObject({
         evictedBodies: 1,
         remaining: false,
         accountIds: ["acc-1"],
@@ -70,7 +70,7 @@ describe("expired message content eviction", () => {
     await seedMessages(store, "acc-1", messages);
 
     const first = await store.evictExpiredContent({ nowMs: NOW });
-    expect(first).toEqual({
+    expect(first).toMatchObject({
       evictedBodies: 100,
       remaining: true,
       accountIds: ["acc-1"],
@@ -81,14 +81,14 @@ describe("expired message content eviction", () => {
     expect(await storedBodyIds(driver, "acc-1")).toContain("m-100");
 
     const second = await store.evictExpiredContent({ nowMs: NOW });
-    expect(second).toEqual({
+    expect(second).toMatchObject({
       evictedBodies: 100,
       remaining: true,
       accountIds: ["acc-1"],
     });
 
     const third = await store.evictExpiredContent({ nowMs: NOW });
-    expect(third).toEqual({
+    expect(third).toMatchObject({
       evictedBodies: 50,
       remaining: false,
       accountIds: ["acc-1"],
@@ -101,6 +101,7 @@ describe("expired message content eviction", () => {
       evictedBodies: 0,
       remaining: false,
       accountIds: [],
+      conversationIds: [],
     });
     expect((await store.inspect()).revision).toEqual(beforeNoop.revision);
     await store.close();
@@ -196,7 +197,7 @@ describe("expired message content eviction", () => {
     );
 
     const result = await store.evictExpiredContent({ nowMs: NOW });
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       evictedBodies: 1,
       remaining: false,
       accountIds: ["acc-old"],
@@ -244,6 +245,7 @@ describe("expired message content eviction", () => {
       evictedBodies: 0,
       remaining: false,
       accountIds: [],
+      conversationIds: [],
     });
     expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-mid"]);
     await store.close();
@@ -327,7 +329,7 @@ describe("expired message content eviction", () => {
       nowMs: NOW,
       openConversations: [{ accountId: "acc-1", conversationId: "c-open" }],
     });
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       evictedBodies: 1,
       remaining: false,
       accountIds: ["acc-1"],

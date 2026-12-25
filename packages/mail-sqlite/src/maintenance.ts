@@ -121,7 +121,7 @@ export async function evictExpiredMessageContent(
     }
 
     const candidates = await tx.query(
-      `SELECT c.account_id, c.message_id, m.subject, m.preview, m.from_address
+      `SELECT c.account_id, c.message_id, m.conversation_id, m.subject, m.preview, m.from_address
        FROM message_content c
        JOIN messages m
          ON m.account_id = c.account_id AND m.message_id = c.message_id
@@ -132,11 +132,19 @@ export async function evictExpiredMessageContent(
     );
     const batch = candidates.slice(0, batchSize);
     if (batch.length === 0) {
-      return { evictedBodies: 0, remaining: false, accountIds: [] };
+      return {
+        evictedBodies: 0,
+        remaining: false,
+        accountIds: [],
+        conversationIds: [],
+      };
     }
     const remaining = candidates.length > batchSize;
     const byAccount = groupByAccount(batch);
     const accountIds = [...byAccount.keys()];
+    const conversationIds = [
+      ...new Set(batch.map((row) => String(row.conversation_id))),
+    ];
 
     for (const [accountId, rows] of byAccount) {
       const placeholders = rows.map(() => "?").join(", ");
@@ -170,7 +178,12 @@ export async function evictExpiredMessageContent(
     await tx.execute(
       "UPDATE profile_state SET sequence = sequence + 1 WHERE id = 1",
     );
-    return { evictedBodies: batch.length, remaining, accountIds };
+    return {
+      evictedBodies: batch.length,
+      remaining,
+      accountIds,
+      conversationIds,
+    };
   });
 }
 

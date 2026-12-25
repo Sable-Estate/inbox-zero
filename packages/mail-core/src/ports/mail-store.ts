@@ -215,6 +215,7 @@ export type EvictExpiredContentResult = {
   evictedBodies: number;
   remaining: boolean;
   accountIds: string[];
+  conversationIds: string[];
 };
 
 export interface MailStore {
