@@ -117,7 +117,7 @@ export const GET = withError("google/linking/callback", async (request) => {
     });
 
     const providerAccountId = payload.sub;
-    const providerEmail = payload.email;
+    const providerEmail = payload.email?.trim().toLowerCase();
 
     if (!providerAccountId || !providerEmail) {
       throw new SafeError(

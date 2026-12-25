@@ -57,8 +57,8 @@ export async function handleAccountLinking({
   }
 
   if (!existingAccountId || !hasEmailAccount) {
-    const existingEmailAccount = await prisma.emailAccount.findUnique({
-      where: { email: providerEmail.trim().toLowerCase() },
+    const existingEmailAccount = await prisma.emailAccount.findFirst({
+      where: { email: { equals: providerEmail.trim(), mode: "insensitive" } },
       select: {
         accountId: true,
         userId: true,

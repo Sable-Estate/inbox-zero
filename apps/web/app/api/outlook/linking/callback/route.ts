@@ -186,7 +186,7 @@ export const GET = withError("outlook/linking/callback", async (request) => {
     try {
       const result = await fetchMicrosoftUserProfile(tokens.access_token);
       profile = result.profile;
-      providerEmail = result.email;
+      providerEmail = result.email.trim().toLowerCase();
 
       const { oid } = decodeMicrosoftIdTokenClaims(tokens.id_token);
       if (!oid) {

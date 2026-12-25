@@ -43,7 +43,35 @@ describe("handleAccountLinking", () => {
       logger,
     );
     expect(result).toEqual({ type: "continue_create" });
-    expect(prisma.emailAccount.findUnique).not.toHaveBeenCalled();
+    expect(prisma.emailAccount.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("treats Ana@x.com and ana@x.com as the same mailbox", async () => {
+    prisma.emailAccount.findFirst.mockResolvedValue({
+      accountId: "account-1",
+      userId: "target-user-id",
+      account: { provider: "google" },
+    } as any);
+
+    const result = await handleAccountLinking({
+      existingAccountId: null,
+      hasEmailAccount: false,
+      existingUserId: null,
+      targetUserId: "target-user-id",
+      provider: "google",
+      providerEmail: "Ana@x.com",
+      logger,
+    });
+
+    expect(prisma.emailAccount.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { email: { equals: "Ana@x.com", mode: "insensitive" } },
+      }),
+    );
+    expect(result).toEqual({
+      type: "update_existing_account",
+      existingAccountId: "account-1",
+    });
   });
 
   it("should return continue_create when no existing account", async () => {
@@ -173,7 +201,7 @@ describe("handleAccountLinking", () => {
         "http://localhost:3000/logout",
       );
     }
-    expect(prisma.emailAccount.findUnique).not.toHaveBeenCalled();
+    expect(prisma.emailAccount.findFirst).not.toHaveBeenCalled();
   });
 });
 
@@ -188,7 +216,7 @@ function mockExistingEmailAccount({
   provider?: "google" | "microsoft";
   userId?: string;
 } = {}) {
-  prisma.emailAccount.findUnique.mockResolvedValue({
+  prisma.emailAccount.findFirst.mockResolvedValue({
     ...getMockEmailAccountSelect({
       accountId,
       email,
