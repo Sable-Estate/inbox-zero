@@ -6,6 +6,8 @@ import { MAX_READ_BYTES, readContent } from "@/utils/mcp/read-attachment";
 
 const DEFAULT_CHARS = 20_000;
 const MAX_CHARS = 50_000;
+const TOO_LARGE_MESSAGE =
+  "That file is over 100 MB and is too large to open here.";
 
 export const readDriveFileInputShape = {
   ...mcpAccountSelectorShape,
@@ -47,7 +49,144 @@ type FileMeta = {
   type?: string;
   size?: number;
   content_type?: string;
+  trashed?: boolean;
+  status?: string;
 };
+
+export type DriveFileErrorCode =
+  | "root"
+  | "folder"
+  | "not_found"
+  | "too_large"
+  | "upstream";
+
+export class DriveFileError extends Error {
+  code: DriveFileErrorCode;
+  status?: number;
+
+  constructor(code: DriveFileErrorCode, message: string, status?: number) {
+    super(message);
+    this.name = "DriveFileError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+/**
+ * Resolves a drive file's metadata and opens a bounded download stream without
+ * exposing the underlying storage download address to callers or error paths.
+ */
+export async function openDriveFile({
+  itemId,
+  spaceId,
+  maxBytes = MAX_READ_BYTES,
+  signal,
+  ...rest
+}: Omit<Base, "logger"> & {
+  itemId: string;
+  spaceId?: string;
+  maxBytes?: number;
+  signal?: AbortSignal;
+}) {
+  if (itemId === "root") {
+    throw new DriveFileError(
+      "root",
+      "Pick a file; use list_drive_files to see what is in a folder.",
+    );
+  }
+  const { emailAccount, driveConfig, driveId, fetchFn } =
+    await resolveDriveSpace({ ...rest, spaceId });
+
+  let meta: FileMeta;
+  try {
+    meta = await pdsCall<FileMeta>(
+      driveConfig,
+      "/v2/file/get",
+      { drive_id: driveId, file_id: itemId },
+      fetchFn,
+    );
+  } catch (error) {
+    if (isNotFoundStatus(error)) {
+      throw new DriveFileError("not_found", "Not found.", 404);
+    }
+    throw error;
+  }
+
+  if (meta.trashed || meta.status === "trashed" || meta.status === "recycled") {
+    throw new DriveFileError("not_found", "Not found.", 404);
+  }
+  if (meta.type === "folder") {
+    throw new DriveFileError(
+      "folder",
+      "That is a folder. Use list_drive_files with its ID to see what is inside.",
+    );
+  }
+  if (typeof meta.size === "number" && meta.size > maxBytes) {
+    throw new DriveFileError("too_large", TOO_LARGE_MESSAGE, 413);
+  }
+
+  let download: { url?: string };
+  try {
+    download = await pdsCall<{ url?: string }>(
+      driveConfig,
+      "/v2/file/get_download_url",
+      { drive_id: driveId, file_id: itemId, expire_sec: 600 },
+      fetchFn,
+    );
+  } catch (error) {
+    if (isNotFoundStatus(error)) {
+      throw new DriveFileError("not_found", "Not found.", 404);
+    }
+    throw error;
+  }
+
+  if (!download.url) {
+    throw new DriveFileError(
+      "upstream",
+      "Raven Drive did not return the file.",
+    );
+  }
+
+  let response: Response;
+  try {
+    response = signal
+      ? await fetchFn(download.url, { signal })
+      : await fetchFn(download.url);
+  } catch {
+    throw new DriveFileError(
+      "upstream",
+      "Raven Drive could not send the file.",
+    );
+  }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new DriveFileError(
+      "upstream",
+      `Raven Drive could not send the file (${response.status}).`,
+      response.status,
+    );
+  }
+
+  const contentLength = parseContentLength(
+    response.headers.get("content-length"),
+  );
+  if (contentLength !== null && contentLength > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new DriveFileError("too_large", TOO_LARGE_MESSAGE, 413);
+  }
+
+  const stream = await createBoundedStream(response, maxBytes);
+  return {
+    emailAccount,
+    file: {
+      id: itemId,
+      name: meta.name ?? "file",
+      mimeType: meta.content_type || "application/octet-stream",
+      size: typeof meta.size === "number" ? meta.size : undefined,
+    },
+    stream,
+  };
+}
 
 /** Opens a file in the caller's own drive space, or a team space they may use, and reads it. */
 export async function readDriveFileForMcp({
@@ -63,45 +202,21 @@ export async function readDriveFileForMcp({
   maxChars?: number;
   spaceId?: string;
 }) {
-  if (itemId === "root")
-    throw new Error(
-      "Pick a file; use list_drive_files to see what is in a folder.",
-    );
-  const { emailAccount, driveConfig, driveId, fetchFn } =
-    await resolveDriveSpace({ ...rest, spaceId });
-  const meta = await pdsCall<FileMeta>(
-    driveConfig,
-    "/v2/file/get",
-    { drive_id: driveId, file_id: itemId },
-    fetchFn,
-  );
-  if (meta.type === "folder")
-    throw new Error(
-      "That is a folder. Use list_drive_files with its ID to see what is inside.",
-    );
-  if ((meta.size ?? 0) > MAX_READ_BYTES)
-    throw new Error("That file is over 100 MB and is too large to open here.");
-
-  const download = await pdsCall<{ url?: string }>(
-    driveConfig,
-    "/v2/file/get_download_url",
-    { drive_id: driveId, file_id: itemId, expire_sec: 600 },
-    fetchFn,
-  );
-  if (!download.url) throw new Error("Raven Drive did not return the file.");
-  const response = await fetchFn(download.url);
-  if (!response.ok)
-    throw new Error(
-      `Raven Drive could not send the file (${response.status}).`,
-    );
-  const content = Buffer.from(await response.arrayBuffer());
-  if (content.length > MAX_READ_BYTES)
-    throw new Error("That file is over 100 MB and is too large to open here.");
-
+  const {
+    emailAccount,
+    file: opened,
+    stream,
+  } = await openDriveFile({
+    ...rest,
+    itemId,
+    spaceId,
+    maxBytes: MAX_READ_BYTES,
+  });
+  const content = await readStreamToBuffer(stream, MAX_READ_BYTES);
   const file = {
-    id: itemId,
-    name: meta.name ?? "file",
-    mimeType: meta.content_type ?? "application/octet-stream",
+    id: opened.id,
+    name: opened.name,
+    mimeType: opened.mimeType,
     size: content.length,
   };
   const result = await readContent({
@@ -118,4 +233,126 @@ export async function readDriveFileForMcp({
     readable: result.readable,
   });
   return { emailAccount, file, ...result };
+}
+
+function isNotFoundStatus(error: unknown) {
+  return (
+    error instanceof Error && (error as { status?: number }).status === 404
+  );
+}
+
+function parseContentLength(header: string | null) {
+  if (!header) return null;
+  const trimmed = header.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+async function createBoundedStream(
+  response: Response,
+  maxBytes: number,
+): Promise<ReadableStream<Uint8Array>> {
+  if (!response.body) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > maxBytes) {
+      throw new DriveFileError("too_large", TOO_LARGE_MESSAGE, 413);
+    }
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        if (bytes.byteLength > 0) controller.enqueue(bytes);
+        controller.close();
+      },
+    });
+  }
+
+  const reader = response.body.getReader();
+  let first: ReadableStreamReadResult<Uint8Array>;
+  try {
+    first = await reader.read();
+  } catch {
+    await reader.cancel().catch(() => undefined);
+    throw new DriveFileError(
+      "upstream",
+      "Raven Drive could not send the file.",
+    );
+  }
+
+  if (first.done) {
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.close();
+      },
+    });
+  }
+
+  let totalBytes = first.value.byteLength;
+  if (totalBytes > maxBytes) {
+    await reader.cancel().catch(() => undefined);
+    throw new DriveFileError("too_large", TOO_LARGE_MESSAGE, 413);
+  }
+
+  let firstSent = false;
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (!firstSent) {
+        firstSent = true;
+        controller.enqueue(first.value);
+        return;
+      }
+      let next: ReadableStreamReadResult<Uint8Array>;
+      try {
+        next = await reader.read();
+      } catch {
+        await reader.cancel().catch(() => undefined);
+        controller.error(
+          new DriveFileError(
+            "upstream",
+            "Raven Drive could not send the file.",
+          ),
+        );
+        return;
+      }
+      if (next.done) {
+        controller.close();
+        return;
+      }
+      totalBytes += next.value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        controller.error(
+          new DriveFileError("too_large", TOO_LARGE_MESSAGE, 413),
+        );
+        return;
+      }
+      controller.enqueue(next.value);
+    },
+    async cancel(reason) {
+      await reader.cancel(reason).catch(() => undefined);
+    },
+  });
+}
+
+async function readStreamToBuffer(
+  stream: ReadableStream<Uint8Array>,
+  maxBytes: number,
+) {
+  const reader = stream.getReader();
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new DriveFileError("too_large", TOO_LARGE_MESSAGE, 413);
+      }
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks, totalBytes);
+  } finally {
+    reader.releaseLock();
+  }
 }
