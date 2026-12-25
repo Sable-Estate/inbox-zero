@@ -17,7 +17,9 @@ import { handleLabelRemovedEvent } from "@/utils/webhook/google/process-label-re
 const logger = createTestLogger();
 
 vi.mock("@/utils/prisma");
-vi.mock("@/utils/redis", () => ({ redis: { set: vi.fn(), eval: vi.fn() } }));
+vi.mock("@/utils/redis", () => ({
+  redis: { set: vi.fn(), get: vi.fn(), eval: vi.fn() },
+}));
 
 vi.mock("@/utils/gmail/thread", () => ({
   getThreadMessages: vi.fn().mockImplementation(async (_gmail, threadId) => [
@@ -201,15 +203,24 @@ describe("processHistoryItem", () => {
     expect(getMessage).toHaveBeenCalledTimes(2);
   });
 
-  it("should skip if message is already being processed", async () => {
+  it.each([
+    { done: null, outcome: "lock-held" },
+    { done: "1", outcome: "handled" },
+  ])("skips a message another run has, and tells $outcome", async ({
+    done,
+    outcome,
+  }) => {
     vi.mocked(redis.set).mockResolvedValueOnce(null);
+    vi.mocked(redis.get).mockResolvedValueOnce(done);
 
     const options = {
       ...defaultOptions,
       emailAccount: getDefaultEmailAccount(),
     };
 
-    await processHistoryItem(createHistoryItem(), options, logger);
+    expect(await processHistoryItem(createHistoryItem(), options, logger)).toBe(
+      outcome,
+    );
   });
 
   it("handles outbound message-added events", async () => {
