@@ -124,6 +124,11 @@ msgstr "{0, plural, other {# 位嘉宾}}"
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, other {# 行}}"
 
+#. placeholder {0}: pickerIds.length
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0, plural, one {# mailbox} other {# mailboxes}}"
+msgstr "{0, plural, one {# 个邮箱} other {# 个邮箱}}"
+
 #. placeholder {0}: stats.done
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "{0, plural, one {# marked read.} other {# marked read.}}"
@@ -280,6 +285,11 @@ msgstr "{0, plural, =1 {已稍后提醒，至 {snoozedUntilLabel}} other {已将
 msgid "{0, plural, one {Transfer # rule} other {Transfer # rules}}"
 msgstr "{0, plural, other {转移 # 条规则}}"
 
+#. placeholder {0}: notice.retryAfterSeconds
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0, plural, one {Try again in # second} other {Try again in # seconds}}"
+msgstr "{0, plural, one {# 秒后重试} other {# 秒后重试}}"
+
 #. placeholder {0}: suggestions.length
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
 msgid "{0, plural, one {We found # sender you rarely read} other {We found # senders you rarely read}}"
@@ -304,6 +314,16 @@ msgstr "{0} 已断开连接"
 #: app/(app)/organization/[organizationId]/stats/OrgStats.tsx
 msgid "{0} emails"
 msgstr "{0} 封邮件"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} had an error."
+msgstr "{0} 出错。"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} is busy."
+msgstr "{0} 正忙。"
 
 #. placeholder {0}: failedAttachment.filename
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
@@ -330,6 +350,16 @@ msgstr "{0} 已恢复"
 #: app/(app)/organization/[organizationId]/stats/OrgStats.tsx
 msgid "{0} rules"
 msgstr "{0} 条规则"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} was too slow."
+msgstr "{0} 太慢。"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0}: sign-in expired."
+msgstr "{0}：登录已过期。"
 
 #. placeholder {0}: data.completed
 #. placeholder {1}: data.total
@@ -831,6 +861,10 @@ msgstr "{unhandledCount, plural, other {你的收件箱中有 # 封未读邮件�
 msgid "{userEmail} connected"
 msgstr "{userEmail} 已连接"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# 条结果} other {# 条结果}}"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
 msgstr "{yearlyEmails, plural, other {每年少收到的邮件}}"
@@ -888,10 +922,6 @@ msgstr "<0>createdAt</0> - 规则的执行时间（ISO 8601）"
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "<0>Email</0><1> — Draft appears in your inbox</1>"
 msgstr "<0>邮件</0><1> — 草稿会出现在你的收件箱中</1>"
-
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "<0>Esc</0> to close"
-msgstr "按 <0>Esc</0> 关闭"
 
 #: components/WebhookDocumentation.tsx
 msgid "<0>from</0> - Sender's email address"
@@ -1256,6 +1286,10 @@ msgstr "为你的收件箱添加一个筛选标签页。"
 msgid "Add a reusable snippet."
 msgstr "添加可重复使用的片段。"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Add a word to search for."
+msgstr "添加要搜索的词。"
+
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Add Account"
 msgstr "添加账号"
@@ -1562,6 +1596,7 @@ msgstr "全部"
 #: app/(app)/[emailAccountId]/mail/MailAccountTabs.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/DatePickerWithRange.tsx
 msgid "All"
 msgstr "全部"
@@ -1604,8 +1639,9 @@ msgid "All Mail"
 msgstr "所有邮件"
 
 #: app/(app)/[emailAccountId]/mail/MailboxPicker.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "All mailboxes"
-msgstr ""
+msgstr "所有邮箱"
 
 #: components/assistant-chat/inline-email-card.tsx
 msgid "All marked read"
@@ -3378,7 +3414,7 @@ msgstr "清除"
 msgid "Clear folder selection"
 msgstr "清除文件夹选择"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Clear search"
 msgstr "清除搜索"
 
@@ -3623,6 +3659,10 @@ msgstr "连接 {providerList}"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Connect {providerName}"
 msgstr "连接 {providerName}"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Connect again"
+msgstr "重新连接"
 
 #: utils/messaging/platforms.ts
 msgid "Connect app"
@@ -4049,6 +4089,10 @@ msgstr "无法定时发送此回复"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start a live conversation."
 msgstr "无法开始实时对话。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Could not start reconnecting"
+msgstr "无法开始重新连接"
 
 #: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 msgid "Could not start the connection"
@@ -4939,6 +4983,10 @@ msgstr "忽略失败的回复"
 msgid "Do nothing"
 msgstr "不执行任何操作"
 
+#: components/SearchEverythingBox.tsx
+msgid "Do something"
+msgstr "执行操作"
+
 #: app/(app)/accounts/page.tsx
 msgid "Docs and OneDrive"
 msgstr "文档和 OneDrive"
@@ -5483,6 +5531,7 @@ msgstr "邮件量分布"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSkeleton.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "Emails"
 msgstr "邮件"
@@ -5559,6 +5608,10 @@ msgstr "周末"
 #: components/EndTrialButton.tsx
 msgid "End your free trial and pay now?"
 msgstr "结束免费试用并立即付款？"
+
+#: components/SearchEverythingBox.tsx
+msgid "Enter"
+msgstr "回车"
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Enter a valid recipient email address."
@@ -6469,6 +6522,10 @@ msgstr "已归档 {filedCount, plural, other {# 个附件}}，{skippedCount, plu
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "已归档 {filedCount, plural, other {# 个附件}}："
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Files"
+msgstr "文件"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing failed"
 msgstr "归档失败"
@@ -6547,6 +6604,11 @@ msgstr "文件夹已创建！"
 msgid "Folder name"
 msgstr "文件夹名称"
 
+#. placeholder {0}: target.folder
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Folder: {0}"
+msgstr "文件夹：{0}"
+
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -6569,6 +6631,11 @@ msgstr "已为你起草跟进邮件"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Follow-up reminders"
 msgstr "跟进提醒"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "关于“{0}”"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
@@ -7026,6 +7093,10 @@ msgstr "有标签"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Has the words"
 msgstr "包含以下词语"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "has:file is applied to the results shown."
+msgstr "has:file 应用于显示的结果。"
 
 #: components/PermissionsConsent.tsx
 msgid "Having trouble? <0>Sign out</0> and sign back in again."
@@ -8998,6 +9069,10 @@ msgstr "消息已复制"
 msgid "Message copied to clipboard"
 msgstr "消息已复制到剪贴板"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Messages"
+msgstr "消息"
+
 #: providers/ChatProvider.tsx
 msgid "Messages can be up to {maxLength} characters."
 msgstr "消息最多可包含 {maxLength} 个字符。"
@@ -9331,6 +9406,10 @@ msgstr "新建清理"
 msgid "New comment"
 msgstr "新评论"
 
+#: hooks/useSearchBoxCommands.ts
+msgid "New email"
+msgstr "新邮件"
+
 #: lib/shortcuts/registry.ts
 msgid "New message"
 msgstr "新邮件"
@@ -9363,6 +9442,10 @@ msgstr "新建拆分收件箱"
 #: components/SideNavMenu.tsx
 msgid "New!"
 msgstr "新！"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Newest first"
+msgstr "最新优先"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 msgid "Newsletter"
@@ -9656,6 +9739,10 @@ msgstr "尚未找到已学习的模式。"
 msgid "No learned patterns yet"
 msgstr "暂无已学习的模式"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No mailbox matches “{value}”."
+msgstr "没有匹配“{value}”的邮箱。"
+
 #: app/(app)/[emailAccountId]/assistant/BulkProcessActivityLog.tsx
 #: app/(app)/[emailAccountId]/assistant/RulesSelect.tsx
 msgid "No match"
@@ -9771,6 +9858,11 @@ msgstr "无收件人"
 msgid "No response time data available for this period."
 msgstr "此时段内没有可用的响应时间数据。"
 
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No results for “{0}”."
+msgstr "没有“{0}”的结果。"
+
 #: components/CommandK.tsx
 msgid "No results found."
 msgstr "未找到结果。"
@@ -9872,6 +9964,10 @@ msgstr "暂无标签页"
 #: app/(app)/[emailAccountId]/calendars/CalendarSettings.tsx
 msgid "No timezone found."
 msgstr "未找到时区。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No title"
+msgstr "无标题"
 
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
 msgid "No unprocessed emails found in your inbox in the selected date range."
@@ -11219,6 +11315,7 @@ msgstr "移除"
 #. placeholder {0}: participant.name
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Remove {0}"
 msgstr "移除 {0}"
@@ -11856,9 +11953,14 @@ msgstr "搜索"
 msgid "Search accounts..."
 msgstr "搜索账号..."
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "Search by sender, subject, or any words in the email"
-msgstr "按发件人、主题或邮件中的任意字词搜索"
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Search again"
+msgstr "重新搜索"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: components/SearchEverythingBox.tsx
+msgid "Search everything"
+msgstr "搜索全部"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Search folders"
@@ -11867,6 +11969,11 @@ msgstr "搜索文件夹"
 #: components/FolderSelector.tsx
 msgid "Search folders..."
 msgstr "搜索文件夹..."
+
+#. placeholder {0}: draft.trim()
+#: components/SearchEverythingBox.tsx
+msgid "Search for “{0}”"
+msgstr "搜索“{0}”"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search Inbox"
@@ -11880,9 +11987,9 @@ msgstr "搜索收件箱 ×{outputCount}"
 msgid "Search labels"
 msgstr "搜索标签"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
-msgid "Search mail"
-msgstr "搜索邮件"
+#: components/SearchEverythingBox.tsx
+msgid "Search only in Emails"
+msgstr "仅在邮件中搜索"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Search options"
@@ -11900,9 +12007,13 @@ msgstr "搜索片段"
 msgid "Search splits"
 msgstr "搜索分栏"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Search suggestions"
 msgstr "搜索建议"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Search your mail, messages and files. Try words like from:dana, in:work or has:file."
+msgstr "搜索你的邮件、消息和文件。试试 from:dana、in:work 或 has:file 这样的词。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
 msgid "Search..."
@@ -11923,6 +12034,10 @@ msgstr "正在搜索邮件…"
 #: components/assistant-chat/message-part.tsx
 msgid "Searching memories..."
 msgstr "正在搜索记忆..."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Searching…"
+msgstr "搜索中…"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "See examples"
@@ -12410,15 +12525,15 @@ msgstr "设置开始日期"
 msgid "Set the hours your assistant can suggest when scheduling meetings over email."
 msgstr "设置你的助手通过邮件安排会议时可建议的时间段。"
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: Dark"
 msgstr "设置主题：深色"
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: Light"
 msgstr "设置主题：浅色"
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: System"
 msgstr "设置主题：跟随系统"
 
@@ -12644,7 +12759,7 @@ msgstr "显示原文"
 msgid "Show quoted content"
 msgstr "显示引用内容"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Show search options"
 msgstr "显示搜索选项"
 
@@ -12678,6 +12793,10 @@ msgstr "在存储页面显示所有文件。只读取文件详情，不读取内
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Shows what was snoozed here, with the time it comes back."
 msgstr ""
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Sign in again"
+msgstr "重新登录"
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -12855,6 +12974,10 @@ msgstr "稍后提醒：{0}"
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Snoozed"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "so far"
+msgstr "目前"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -13357,6 +13480,10 @@ msgstr "这样你就不会再收到 {emailCount, plural, other {# 封邮件}}了
 #: app/(app)/accounts/page.tsx
 msgid "The account was deleted. Sign out to finish removing its mail from this device."
 msgstr "账号已删除。请退出登录，以完成从此设备上移除其邮件。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "The answer broke off."
+msgstr "回答中断。"
 
 #: app/(app)/accounts/page.tsx
 msgid "The authentication request was invalid. Please try again."
@@ -14061,9 +14188,21 @@ msgstr "试试其他筛选条件或日期范围。"
 msgid "Try again"
 msgstr "重试"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try again soon"
+msgstr "稍后重试"
+
 #: app/(app)/[emailAccountId]/mail/MailPanelErrorBoundary.tsx
 msgid "Try again, or select another folder or conversation. If the problem continues, contact support with the reference below."
 msgstr "请重试，或选择其他文件夹或会话。如果问题仍然存在，请联系支持团队并提供下方的参考信息。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try another mailbox, or remove the in: word."
+msgstr "试试其他邮箱，或移除 in: 词。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try fewer words, a name, or another mailbox."
+msgstr "试试更少的词、一个名字或其他邮箱。"
 
 #: app/(app)/premium/Pricing.tsx
 msgid "Try for free, affordable paid plans"
@@ -15508,6 +15647,10 @@ msgstr "你的回复"
 #: components/email-list/CalendarInvitation.tsx
 msgid "Your response will update your calendar and notify the organizer."
 msgstr "你的回复将更新你的日历并通知组织者。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Your sign-in expired."
+msgstr "你的登录已过期。"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Your signature preview will appear here..."
