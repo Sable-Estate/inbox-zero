@@ -28,7 +28,6 @@ import {
   PersonStandingIcon,
   RatioIcon,
   SendIcon,
-  SmartphoneIcon,
   SparklesIcon,
   Users2Icon,
   ZapIcon,
@@ -242,15 +241,8 @@ export const useNavigation = () => {
   };
 };
 
-const getTheAppLinks: NavItem[] = [
-  {
-    name: "Get the app",
-    label: msg`Get the app`,
-    icon: SmartphoneIcon,
-    href: "/download",
-    target: "_blank",
-  },
-];
+// The download page is hidden, so the menu offers no app links.
+const getTheAppLinks: NavItem[] = [];
 
 const topMailLinks: NavItem[] = [
   {

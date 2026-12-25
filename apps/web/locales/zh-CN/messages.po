@@ -3538,8 +3538,8 @@ msgstr "配置送达方式"
 
 #. placeholder {0}: getMessagingProviderName(channel.provider)
 #: app/(app)/[emailAccountId]/assistant/settings/ProactiveUpdatesSetting.tsx
-msgid "Configure when Inbox Zero sends scheduled summaries to {0}."
-msgstr "配置 Inbox Zero 向 {0} 发送定时摘要的时间。"
+msgid "Configure when {BRAND_NAME} sends scheduled summaries to {0}."
+msgstr "配置 {BRAND_NAME} 向 {0} 发送定时摘要的时间。"
 
 #: app/(app)/[emailAccountId]/assistant/settings/DigestSetting.tsx
 msgid "Configure when your digest emails are sent and which rules are included."
@@ -4575,8 +4575,8 @@ msgid "Delete this team?"
 msgstr "删除此团队？"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "Delete your Inbox Zero account?"
-msgstr "删除你的 Inbox Zero 账号？"
+msgid "Delete your {BRAND_NAME} account?"
+msgstr "删除你的 {BRAND_NAME} 账号？"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
@@ -4944,8 +4944,8 @@ msgstr "下载邮件"
 
 #. placeholder {0}: status.version
 #: app/(app)/DesktopUpdateToast.tsx
-msgid "Downloading Inbox Zero {0}"
-msgstr "正在下载 Inbox Zero {0}"
+msgid "Downloading {BRAND_NAME} {0}"
+msgstr "正在下载 {BRAND_NAME} {0}"
 
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
@@ -7057,8 +7057,8 @@ msgid "hours"
 msgstr "小时"
 
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
-msgid "How did you hear about Inbox Zero?"
-msgstr "你是如何得知 Inbox Zero 的？"
+msgid "How did you hear about {BRAND_NAME}?"
+msgstr "你是如何得知 {BRAND_NAME} 的？"
 
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "How do you want to read email?"
@@ -7097,12 +7097,12 @@ msgid "Hundreds more apps"
 msgstr "还有数百个应用"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
-msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with Inbox Zero — that's ~{yearly} fewer emails a year. {link}"
-msgstr "我刚用 Inbox Zero 退订了 {senderCount, plural, other {# 个邮件列表}}，一年能少收约 {yearly} 封邮件。{link}"
+msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with {BRAND_NAME} — that's ~{yearly} fewer emails a year. {link}"
+msgstr "我刚用 {BRAND_NAME} 退订了 {senderCount, plural, other {# 个邮件列表}}，一年能少收约 {yearly} 封邮件。{link}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
-msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with Inbox Zero. {link}"
-msgstr "我刚用 Inbox Zero 退订了 {senderCount, plural, other {# 个邮件列表}}。{link}"
+msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with {BRAND_NAME}. {link}"
+msgstr "我刚用 {BRAND_NAME} 退订了 {senderCount, plural, other {# 个邮件列表}}。{link}"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "I put together a first pass at the roadmap and would love your eyes on it"
@@ -7499,28 +7499,28 @@ msgstr "收件箱"
 
 #. placeholder {0}: status.version
 #: app/(app)/DesktopUpdateToast.tsx
-msgid "Inbox Zero {0} is ready"
-msgstr "Inbox Zero {0} 已就绪"
+msgid "{BRAND_NAME} {0} is ready"
+msgstr "{BRAND_NAME} {0} 已就绪"
 
 #: app/(app)/ProviderRateLimitBanner.tsx
-msgid "Inbox Zero actions are temporarily paused until around <0>{retryAtLabel}</0>. This limit is enforced by {providerLabel}, and other apps connected to this mailbox can contribute to the same shared limit."
-msgstr "Inbox Zero 的操作已暂时暂停，预计到 <0>{retryAtLabel}</0> 左右恢复。此限制由 {providerLabel} 施加，连接到此邮箱的其他应用也会占用同一个共享额度。"
+msgid "{BRAND_NAME} actions are temporarily paused until around <0>{retryAtLabel}</0>. This limit is enforced by {providerLabel}, and other apps connected to this mailbox can contribute to the same shared limit."
+msgstr "{BRAND_NAME} 的操作已暂时暂停，预计到 <0>{retryAtLabel}</0> 左右恢复。此限制由 {providerLabel} 施加，连接到此邮箱的其他应用也会占用同一个共享额度。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
-msgid "Inbox Zero joins your calls, takes the notes, and drafts the follow-up email."
-msgstr "Inbox Zero 加入你的通话、记录笔记，并起草跟进邮件。"
+msgid "{BRAND_NAME} joins your calls, takes the notes, and drafts the follow-up email."
+msgstr "{BRAND_NAME} 加入你的通话、记录笔记，并起草跟进邮件。"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
-msgid "Inbox Zero Tabs extension not found. Install it first."
-msgstr "未找到 Inbox Zero Tabs 扩展程序。请先安装。"
+msgid "{BRAND_NAME} Tabs extension not found. Install it first."
+msgstr "未找到 {BRAND_NAME} Tabs 扩展程序。请先安装。"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
-msgid "Inbox Zero where you work."
-msgstr "Inbox Zero，随你工作的地方。"
+msgid "{BRAND_NAME} where you work."
+msgstr "{BRAND_NAME}，随你工作的地方。"
 
 #: app/(app)/[emailAccountId]/onboarding/StepMailApp.tsx
-msgid "Inbox Zero works in Gmail or Outlook, so you don't need to switch. If you want, use our email app on web, desktop, iPhone, and Android."
-msgstr "Inbox Zero 可在 Gmail 或 Outlook 中使用，所以你无需切换。如果你愿意，也可以在网页、桌面端、iPhone 和 Android 上使用我们的邮件应用。"
+msgid "{BRAND_NAME} works in Gmail or Outlook, so you don't need to switch. If you want, use our email app on web, desktop, iPhone, and Android."
+msgstr "{BRAND_NAME} 可在 Gmail 或 Outlook 中使用，所以你无需切换。如果你愿意，也可以在网页、桌面端、iPhone 和 Android 上使用我们的邮件应用。"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Inbox: {label}"
@@ -7735,8 +7735,8 @@ msgid "Join Early Access"
 msgstr "加入抢先体验"
 
 #: components/ReferralDialog.tsx
-msgid "Join Inbox Zero with my referral link"
-msgstr "通过我的推荐链接加入 Inbox Zero"
+msgid "Join {BRAND_NAME} with my referral link"
+msgstr "通过我的推荐链接加入 {BRAND_NAME}"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Joined at: {joinedAt}"
@@ -10187,8 +10187,8 @@ msgid "Open this conversation from <0>Discussions</0>."
 msgstr "从<0>讨论</0>中打开此对话。"
 
 #: app/(app)/early-access/page.tsx
-msgid "Open your inbox in the Inbox Zero mail client."
-msgstr "在 Inbox Zero 邮件客户端中打开你的收件箱。"
+msgid "Open your inbox in the {BRAND_NAME} mail client."
+msgstr "在 {BRAND_NAME} 邮件客户端中打开你的收件箱。"
 
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Opened {firstOpened}"
@@ -11207,8 +11207,8 @@ msgid "Removes this tab. Your mail isn't changed."
 msgstr "移除此标签页。你的邮件不会有任何变化。"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "Removes your Inbox Zero data. Your emails aren't affected."
-msgstr "移除你的 Inbox Zero 数据。你的邮件不受影响。"
+msgid "Removes your {BRAND_NAME} data. Your emails aren't affected."
+msgstr "移除你的 {BRAND_NAME} 数据。你的邮件不受影响。"
 
 #: components/assistant-chat/tools.tsx
 msgid "Removing labels"
@@ -11383,8 +11383,8 @@ msgid "Restore compose"
 msgstr "恢复撰写内容"
 
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
-msgid "Restore the default colors for Inbox Zero labels like To Reply and Newsletter"
-msgstr "恢复 Inbox Zero 标签（如 To Reply 和 Newsletter）的默认颜色"
+msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
+msgstr "恢复 {BRAND_NAME} 标签（如 To Reply 和 Newsletter）的默认颜色"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -12107,8 +12107,8 @@ msgstr "发送摘要邮件"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
-msgid "Send this command in a direct message with the Inbox Zero bot on {providerName}. The code is one-time use and expires in 10 minutes."
-msgstr "在 {providerName} 上，通过私信向 Inbox Zero 机器人发送此命令。该验证码仅可使用一次，10 分钟后过期。"
+msgid "Send this command in a direct message with the {BRAND_NAME} bot on {providerName}. The code is one-time use and expires in 10 minutes."
+msgstr "在 {providerName} 上，通过私信向 {BRAND_NAME} 机器人发送此命令。该验证码仅可使用一次，10 分钟后过期。"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Send to"
@@ -12428,8 +12428,8 @@ msgid "Share conversation"
 msgstr "分享会话"
 
 #: components/ReferralDialog.tsx
-msgid "Share Inbox Zero with friends and get a free month for each friend who completes their trial"
-msgstr "与朋友分享 Inbox Zero，每有一位朋友完成试用，你就能获得一个月免费使用"
+msgid "Share {BRAND_NAME} with friends and get a free month for each friend who completes their trial"
+msgstr "与朋友分享 {BRAND_NAME}，每有一位朋友完成试用，你就能获得一个月免费使用"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Share on LinkedIn"
@@ -12563,8 +12563,8 @@ msgstr "正在屏幕上显示该分栏"
 
 #. placeholder {0}: previewSenders.length
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
-msgid "Showing your top {0}. We'll keep spotting more as you use Inbox Zero."
-msgstr "显示你的前 {0} 位。随着你使用 Inbox Zero，我们会继续发现更多。"
+msgid "Showing your top {0}. We'll keep spotting more as you use {BRAND_NAME}."
+msgstr "显示你的前 {0} 位。随着你使用 {BRAND_NAME}，我们会继续发现更多。"
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
@@ -13095,8 +13095,8 @@ msgid "Sync to browser extension"
 msgstr "同步到浏览器扩展程序"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
-msgid "Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail."
-msgstr "将你的规则同步到 Inbox Zero Tabs 浏览器扩展程序。每条标签规则都会成为 Gmail 中的一个标签页。"
+msgid "Sync your rules to the {BRAND_NAME} Tabs browser extension. Each label rule becomes a tab in Gmail."
+msgstr "将你的规则同步到 {BRAND_NAME} Tabs 浏览器扩展程序。每条标签规则都会成为 Gmail 中的一个标签页。"
 
 #. placeholder {0}: synced?.conversations ?? 0
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -13349,8 +13349,8 @@ msgid "The split has been deleted."
 msgstr "分栏已删除。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
-msgid "The summary and transcript will be permanently deleted from Inbox Zero. Recap emails already sent and follow-up drafts in your mailbox will remain."
-msgstr "摘要和文字记录将从 Inbox Zero 中永久删除。已发送的回顾邮件和你邮箱中的跟进草稿将予以保留。"
+msgid "The summary and transcript will be permanently deleted from {BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
+msgstr "摘要和文字记录将从 {BRAND_NAME} 中永久删除。已发送的回顾邮件和你邮箱中的跟进草稿将予以保留。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
@@ -13595,8 +13595,8 @@ msgid "This member has not allowed org admin analytics."
 msgstr "该成员未允许组织管理员查看其分析数据。"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "This permanently deletes your Inbox Zero data and disconnects {connectedEmailList}. Your emails aren't affected."
-msgstr "这将永久删除你的 Inbox Zero 数据，并断开 {connectedEmailList}。你的邮件不受影响。"
+msgid "This permanently deletes your {BRAND_NAME} data and disconnects {connectedEmailList}. Your emails aren't affected."
+msgstr "这将永久删除你的 {BRAND_NAME} 数据，并断开 {connectedEmailList}。你的邮件不受影响。"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "This person has previously emailed you. This is not a cold email!"
@@ -13994,8 +13994,8 @@ msgid "Turn on the {0} split"
 msgstr "开启 {0} 分栏"
 
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
-msgid "Turning this off stops the AI from intentionally choosing multiple custom rules for one email. Inbox Zero can still apply more than one rule in a few special cases."
-msgstr "关闭后，AI 将不再有意为一封邮件选择多条自定义规则。在少数特殊情况下，Inbox Zero 仍可能应用多条规则。"
+msgid "Turning this off stops the AI from intentionally choosing multiple custom rules for one email. {BRAND_NAME} can still apply more than one rule in a few special cases."
+msgstr "关闭后，AI 将不再有意为一封邮件选择多条自定义规则。在少数特殊情况下，{BRAND_NAME} 仍可能应用多条规则。"
 
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
@@ -14449,8 +14449,8 @@ msgid "Use label"
 msgstr "使用标签"
 
 #: components/ReferralDialog.tsx
-msgid "Use my referral link to get started with Inbox Zero!"
-msgstr "使用我的推荐链接，开始使用 Inbox Zero！"
+msgid "Use my referral link to get started with {BRAND_NAME}!"
+msgstr "使用我的推荐链接，开始使用 {BRAND_NAME}！"
 
 #: app/(app)/[emailAccountId]/assistant/RuleStep.tsx
 msgid "Use prompt"
@@ -14482,8 +14482,8 @@ msgid "Used to draft replies in your voice."
 msgstr "用于以你的口吻起草回复。"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
-msgid "Using Inbox Zero booking link"
-msgstr "正在使用 Inbox Zero 预约链接"
+msgid "Using {BRAND_NAME} booking link"
+msgstr "正在使用 {BRAND_NAME} 预约链接"
 
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Usually sent within 5 minutes."
@@ -14793,8 +14793,8 @@ msgid "We'll file attachments from your emails into your {driveName}.<0/>Just te
 msgstr "我们会将你邮件中的附件归档到你的 {driveName}。<0/>只需告诉我们归档到哪里、怎么归档。"
 
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
-msgid "We'll keep spotting more as you use Inbox Zero."
-msgstr "随着你使用 Inbox Zero，我们会继续发现更多。"
+msgid "We'll keep spotting more as you use {BRAND_NAME}."
+msgstr "随着你使用 {BRAND_NAME}，我们会继续发现更多。"
 
 #: components/InviteMemberModal.tsx
 msgid "We'll send each teammate an email with a link to join your organization. The link expires in two weeks."
@@ -15163,8 +15163,8 @@ msgid "You cancelled the authorization. Connect again whenever you're ready."
 msgstr "你已取消授权。准备好后可随时重新连接。"
 
 #: components/EndTrialButton.tsx
-msgid "You do not need to do this to keep using Inbox Zero. Your trial already includes every paid feature and runs free until {trialEndDate}, when the same charge happens automatically."
-msgstr "你无需这样做也能继续使用 Inbox Zero。你的试用已包含所有付费功能，并免费运行至 {trialEndDate}，届时将自动扣除同样的费用。"
+msgid "You do not need to do this to keep using {BRAND_NAME}. Your trial already includes every paid feature and runs free until {trialEndDate}, when the same charge happens automatically."
+msgstr "你无需这样做也能继续使用 {BRAND_NAME}。你的试用已包含所有付费功能，并免费运行至 {trialEndDate}，届时将自动扣除同样的费用。"
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "You don't have any AI rules set up. The test won't match anything. Please create AI rules first."

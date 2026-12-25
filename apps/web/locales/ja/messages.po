@@ -3538,8 +3538,8 @@ msgstr "配信を設定"
 
 #. placeholder {0}: getMessagingProviderName(channel.provider)
 #: app/(app)/[emailAccountId]/assistant/settings/ProactiveUpdatesSetting.tsx
-msgid "Configure when Inbox Zero sends scheduled summaries to {0}."
-msgstr "Inbox Zero が {0} に定期サマリーを送信するタイミングを設定します。"
+msgid "Configure when {BRAND_NAME} sends scheduled summaries to {0}."
+msgstr "{BRAND_NAME} が {0} に定期サマリーを送信するタイミングを設定します。"
 
 #: app/(app)/[emailAccountId]/assistant/settings/DigestSetting.tsx
 msgid "Configure when your digest emails are sent and which rules are included."
@@ -4575,8 +4575,8 @@ msgid "Delete this team?"
 msgstr "このチームを削除しますか？"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "Delete your Inbox Zero account?"
-msgstr "Inbox Zero アカウントを削除しますか？"
+msgid "Delete your {BRAND_NAME} account?"
+msgstr "{BRAND_NAME} アカウントを削除しますか？"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
@@ -4944,8 +4944,8 @@ msgstr "メッセージをダウンロード"
 
 #. placeholder {0}: status.version
 #: app/(app)/DesktopUpdateToast.tsx
-msgid "Downloading Inbox Zero {0}"
-msgstr "Inbox Zero {0} をダウンロード中"
+msgid "Downloading {BRAND_NAME} {0}"
+msgstr "{BRAND_NAME} {0} をダウンロード中"
 
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
@@ -7057,8 +7057,8 @@ msgid "hours"
 msgstr "時間"
 
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
-msgid "How did you hear about Inbox Zero?"
-msgstr "Inbox Zeroをどこで知りましたか?"
+msgid "How did you hear about {BRAND_NAME}?"
+msgstr "{BRAND_NAME}をどこで知りましたか?"
 
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "How do you want to read email?"
@@ -7097,12 +7097,12 @@ msgid "Hundreds more apps"
 msgstr "さらに数百のアプリ"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
-msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with Inbox Zero — that's ~{yearly} fewer emails a year. {link}"
-msgstr "Inbox Zeroで{senderCount, plural, other {# 件のメーリングリスト}}の配信を停止しました。年間約{yearly}通のメールが減ります。{link}"
+msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with {BRAND_NAME} — that's ~{yearly} fewer emails a year. {link}"
+msgstr "{BRAND_NAME}で{senderCount, plural, other {# 件のメーリングリスト}}の配信を停止しました。年間約{yearly}通のメールが減ります。{link}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
-msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with Inbox Zero. {link}"
-msgstr "Inbox Zeroで{senderCount, plural, other {# 件のメーリングリスト}}の配信を停止しました。{link}"
+msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with {BRAND_NAME}. {link}"
+msgstr "{BRAND_NAME}で{senderCount, plural, other {# 件のメーリングリスト}}の配信を停止しました。{link}"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "I put together a first pass at the roadmap and would love your eyes on it"
@@ -7499,28 +7499,28 @@ msgstr "受信トレイ"
 
 #. placeholder {0}: status.version
 #: app/(app)/DesktopUpdateToast.tsx
-msgid "Inbox Zero {0} is ready"
-msgstr "Inbox Zero {0} の準備ができました"
+msgid "{BRAND_NAME} {0} is ready"
+msgstr "{BRAND_NAME} {0} の準備ができました"
 
 #: app/(app)/ProviderRateLimitBanner.tsx
-msgid "Inbox Zero actions are temporarily paused until around <0>{retryAtLabel}</0>. This limit is enforced by {providerLabel}, and other apps connected to this mailbox can contribute to the same shared limit."
-msgstr "Inbox Zeroの操作は、<0>{retryAtLabel}</0>頃まで一時的に停止されています。この制限は{providerLabel}によって適用されており、このメールボックスに接続されている他のアプリも同じ共有制限の対象になります。"
+msgid "{BRAND_NAME} actions are temporarily paused until around <0>{retryAtLabel}</0>. This limit is enforced by {providerLabel}, and other apps connected to this mailbox can contribute to the same shared limit."
+msgstr "{BRAND_NAME}の操作は、<0>{retryAtLabel}</0>頃まで一時的に停止されています。この制限は{providerLabel}によって適用されており、このメールボックスに接続されている他のアプリも同じ共有制限の対象になります。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
-msgid "Inbox Zero joins your calls, takes the notes, and drafts the follow-up email."
-msgstr "Inbox Zeroが通話に参加してメモを取り、フォローアップメールを下書きします。"
+msgid "{BRAND_NAME} joins your calls, takes the notes, and drafts the follow-up email."
+msgstr "{BRAND_NAME}が通話に参加してメモを取り、フォローアップメールを下書きします。"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
-msgid "Inbox Zero Tabs extension not found. Install it first."
-msgstr "Inbox Zero Tabs拡張機能が見つかりません。先にインストールしてください。"
+msgid "{BRAND_NAME} Tabs extension not found. Install it first."
+msgstr "{BRAND_NAME} Tabs拡張機能が見つかりません。先にインストールしてください。"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
-msgid "Inbox Zero where you work."
-msgstr "あなたの仕事場にInbox Zeroを。"
+msgid "{BRAND_NAME} where you work."
+msgstr "あなたの仕事場に{BRAND_NAME}を。"
 
 #: app/(app)/[emailAccountId]/onboarding/StepMailApp.tsx
-msgid "Inbox Zero works in Gmail or Outlook, so you don't need to switch. If you want, use our email app on web, desktop, iPhone, and Android."
-msgstr "Inbox Zero は Gmail や Outlook で動作するので、乗り換える必要はありません。必要なら、ウェブ、デスクトップ、iPhone、Android で私たちのメールアプリを使えます。"
+msgid "{BRAND_NAME} works in Gmail or Outlook, so you don't need to switch. If you want, use our email app on web, desktop, iPhone, and Android."
+msgstr "{BRAND_NAME} は Gmail や Outlook で動作するので、乗り換える必要はありません。必要なら、ウェブ、デスクトップ、iPhone、Android で私たちのメールアプリを使えます。"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Inbox: {label}"
@@ -7735,8 +7735,8 @@ msgid "Join Early Access"
 msgstr "早期アクセスに参加"
 
 #: components/ReferralDialog.tsx
-msgid "Join Inbox Zero with my referral link"
-msgstr "私の紹介リンクからInbox Zeroに参加しよう"
+msgid "Join {BRAND_NAME} with my referral link"
+msgstr "私の紹介リンクから{BRAND_NAME}に参加しよう"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Joined at: {joinedAt}"
@@ -10187,8 +10187,8 @@ msgid "Open this conversation from <0>Discussions</0>."
 msgstr "この会話は<0>ディスカッション</0>から開いてください。"
 
 #: app/(app)/early-access/page.tsx
-msgid "Open your inbox in the Inbox Zero mail client."
-msgstr "Inbox Zeroのメールクライアントで受信トレイを開きます。"
+msgid "Open your inbox in the {BRAND_NAME} mail client."
+msgstr "{BRAND_NAME}のメールクライアントで受信トレイを開きます。"
 
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Opened {firstOpened}"
@@ -11207,8 +11207,8 @@ msgid "Removes this tab. Your mail isn't changed."
 msgstr "このタブを削除します。メールは変更されません。"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "Removes your Inbox Zero data. Your emails aren't affected."
-msgstr "Inbox Zero のデータを削除します。メールには影響しません。"
+msgid "Removes your {BRAND_NAME} data. Your emails aren't affected."
+msgstr "{BRAND_NAME} のデータを削除します。メールには影響しません。"
 
 #: components/assistant-chat/tools.tsx
 msgid "Removing labels"
@@ -11383,8 +11383,8 @@ msgid "Restore compose"
 msgstr "作成画面を復元"
 
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
-msgid "Restore the default colors for Inbox Zero labels like To Reply and Newsletter"
-msgstr "To Reply や Newsletter など、Inbox Zero ラベルの色を初期設定に戻します"
+msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
+msgstr "To Reply や Newsletter など、{BRAND_NAME} ラベルの色を初期設定に戻します"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -12107,8 +12107,8 @@ msgstr "ダイジェストメールを送信"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
-msgid "Send this command in a direct message with the Inbox Zero bot on {providerName}. The code is one-time use and expires in 10 minutes."
-msgstr "{providerName} の Inbox Zero ボットへのダイレクトメッセージで、このコマンドを送信してください。コードは 1 回限り有効で、10 分後に期限切れになります。"
+msgid "Send this command in a direct message with the {BRAND_NAME} bot on {providerName}. The code is one-time use and expires in 10 minutes."
+msgstr "{providerName} の {BRAND_NAME} ボットへのダイレクトメッセージで、このコマンドを送信してください。コードは 1 回限り有効で、10 分後に期限切れになります。"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Send to"
@@ -12428,8 +12428,8 @@ msgid "Share conversation"
 msgstr "会話を共有"
 
 #: components/ReferralDialog.tsx
-msgid "Share Inbox Zero with friends and get a free month for each friend who completes their trial"
-msgstr "友だちに Inbox Zero をシェアして、トライアルを完了した友だち 1 人につき 1 か月無料を獲得"
+msgid "Share {BRAND_NAME} with friends and get a free month for each friend who completes their trial"
+msgstr "友だちに {BRAND_NAME} をシェアして、トライアルを完了した友だち 1 人につき 1 か月無料を獲得"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Share on LinkedIn"
@@ -12563,8 +12563,8 @@ msgstr "画面上で分割を表示中"
 
 #. placeholder {0}: previewSenders.length
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
-msgid "Showing your top {0}. We'll keep spotting more as you use Inbox Zero."
-msgstr "上位 {0} 件を表示しています。Inbox Zero を使うほど、さらに見つけていきます。"
+msgid "Showing your top {0}. We'll keep spotting more as you use {BRAND_NAME}."
+msgstr "上位 {0} 件を表示しています。{BRAND_NAME} を使うほど、さらに見つけていきます。"
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
@@ -13095,8 +13095,8 @@ msgid "Sync to browser extension"
 msgstr "ブラウザ拡張機能に同期"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
-msgid "Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail."
-msgstr "ルールを Inbox Zero Tabs ブラウザ拡張機能に同期します。各ラベルルールが Gmail のタブになります。"
+msgid "Sync your rules to the {BRAND_NAME} Tabs browser extension. Each label rule becomes a tab in Gmail."
+msgstr "ルールを {BRAND_NAME} Tabs ブラウザ拡張機能に同期します。各ラベルルールが Gmail のタブになります。"
 
 #. placeholder {0}: synced?.conversations ?? 0
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -13349,8 +13349,8 @@ msgid "The split has been deleted."
 msgstr "分割を削除しました。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
-msgid "The summary and transcript will be permanently deleted from Inbox Zero. Recap emails already sent and follow-up drafts in your mailbox will remain."
-msgstr "要約と文字起こしは Inbox Zero から完全に削除されます。すでに送信済みの要約メールと、メールボックス内のフォローアップ下書きは残ります。"
+msgid "The summary and transcript will be permanently deleted from {BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
+msgstr "要約と文字起こしは {BRAND_NAME} から完全に削除されます。すでに送信済みの要約メールと、メールボックス内のフォローアップ下書きは残ります。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
@@ -13595,8 +13595,8 @@ msgid "This member has not allowed org admin analytics."
 msgstr "このメンバーは組織管理者による分析を許可していません。"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "This permanently deletes your Inbox Zero data and disconnects {connectedEmailList}. Your emails aren't affected."
-msgstr "Inbox Zero のデータを完全に削除し、{connectedEmailList} との接続を解除します。メールには影響しません。"
+msgid "This permanently deletes your {BRAND_NAME} data and disconnects {connectedEmailList}. Your emails aren't affected."
+msgstr "{BRAND_NAME} のデータを完全に削除し、{connectedEmailList} との接続を解除します。メールには影響しません。"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "This person has previously emailed you. This is not a cold email!"
@@ -13994,8 +13994,8 @@ msgid "Turn on the {0} split"
 msgstr "{0} の分割をオンにする"
 
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
-msgid "Turning this off stops the AI from intentionally choosing multiple custom rules for one email. Inbox Zero can still apply more than one rule in a few special cases."
-msgstr "これをオフにすると、AI が 1 通のメールに対して複数のカスタムルールを意図的に選ぶことがなくなります。ただし、一部の特殊なケースでは Inbox Zero が複数のルールを適用することがあります。"
+msgid "Turning this off stops the AI from intentionally choosing multiple custom rules for one email. {BRAND_NAME} can still apply more than one rule in a few special cases."
+msgstr "これをオフにすると、AI が 1 通のメールに対して複数のカスタムルールを意図的に選ぶことがなくなります。ただし、一部の特殊なケースでは {BRAND_NAME} が複数のルールを適用することがあります。"
 
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
@@ -14449,8 +14449,8 @@ msgid "Use label"
 msgstr "ラベルを使用"
 
 #: components/ReferralDialog.tsx
-msgid "Use my referral link to get started with Inbox Zero!"
-msgstr "私の紹介リンクから Inbox Zero を始めましょう!"
+msgid "Use my referral link to get started with {BRAND_NAME}!"
+msgstr "私の紹介リンクから {BRAND_NAME} を始めましょう!"
 
 #: app/(app)/[emailAccountId]/assistant/RuleStep.tsx
 msgid "Use prompt"
@@ -14482,8 +14482,8 @@ msgid "Used to draft replies in your voice."
 msgstr "あなたの文体で返信の下書きを作成するために使用されます。"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
-msgid "Using Inbox Zero booking link"
-msgstr "Inbox Zero の予約リンクを使用中"
+msgid "Using {BRAND_NAME} booking link"
+msgstr "{BRAND_NAME} の予約リンクを使用中"
 
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Usually sent within 5 minutes."
@@ -14793,8 +14793,8 @@ msgid "We'll file attachments from your emails into your {driveName}.<0/>Just te
 msgstr "メールの添付ファイルを {driveName} に自動で整理します。<0/>場所と方法を教えてください。"
 
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
-msgid "We'll keep spotting more as you use Inbox Zero."
-msgstr "Inbox Zero を使うほど、さらに見つけていきます。"
+msgid "We'll keep spotting more as you use {BRAND_NAME}."
+msgstr "{BRAND_NAME} を使うほど、さらに見つけていきます。"
 
 #: components/InviteMemberModal.tsx
 msgid "We'll send each teammate an email with a link to join your organization. The link expires in two weeks."
@@ -15163,8 +15163,8 @@ msgid "You cancelled the authorization. Connect again whenever you're ready."
 msgstr "認可をキャンセルしました。準備ができたら、いつでも再接続できます。"
 
 #: components/EndTrialButton.tsx
-msgid "You do not need to do this to keep using Inbox Zero. Your trial already includes every paid feature and runs free until {trialEndDate}, when the same charge happens automatically."
-msgstr "Inbox Zero を使い続けるために、この操作は必要ありません。トライアルにはすべての有料機能が含まれており、{trialEndDate} まで無料です。その日に同じ請求が自動的に行われます。"
+msgid "You do not need to do this to keep using {BRAND_NAME}. Your trial already includes every paid feature and runs free until {trialEndDate}, when the same charge happens automatically."
+msgstr "{BRAND_NAME} を使い続けるために、この操作は必要ありません。トライアルにはすべての有料機能が含まれており、{trialEndDate} まで無料です。その日に同じ請求が自動的に行われます。"
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "You don't have any AI rules set up. The test won't match anything. Please create AI rules first."

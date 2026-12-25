@@ -20,7 +20,7 @@ import {
   CookieConsentBanner,
   WithCookieConsent,
 } from "@/components/CookieConsent";
-import { BRAND_NAME } from "@/utils/branding";
+import { BRAND_NAME, SOURCE_REPOSITORY_URL } from "@/utils/branding";
 import { isIndexingAllowed } from "@/utils/indexing";
 import { isMcpServerAvailable } from "@/utils/mcp/config";
 import { LANDING_LOCALE_HEADER } from "@/utils/i18n/landing";
@@ -112,11 +112,7 @@ export default async function RootLayout({
           href="/llms.txt"
           title={`${BRAND_NAME} agent resources`}
         />
-        <link
-          rel="help"
-          href="https://docs.getinboxzero.com/essentials/getting-started"
-          title="Getting started"
-        />
+        <link rel="help" href="/support" title="Getting started" />
         {env.NEXT_PUBLIC_EXTERNAL_API_ENABLED && (
           <link
             rel="service-desc"
@@ -128,7 +124,7 @@ export default async function RootLayout({
         {isMcpServerAvailable() && (
           <link
             rel="service-doc"
-            href="https://docs.getinboxzero.com/essentials/mcp"
+            href={SOURCE_REPOSITORY_URL}
             title="Connect to the mailbox MCP server"
           />
         )}

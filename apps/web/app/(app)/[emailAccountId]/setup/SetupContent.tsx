@@ -29,7 +29,7 @@ import { prefixPath } from "@/utils/path";
 import { useSetupProgress } from "@/hooks/useSetupProgress";
 import { FeatureIcon } from "@/components/FeatureIcon";
 import { LoadingContent } from "@/components/LoadingContent";
-import { EXTENSION_URL } from "@/utils/config";
+import { EXTENSION_URL, HAS_EXTENSION } from "@/utils/config";
 import { env } from "@/env";
 import { isGoogleProvider } from "@/utils/email/provider-types";
 import { useAccount } from "@/providers/EmailAccountProvider";
@@ -440,7 +440,7 @@ function Checklist({
         />
       )}
 
-      {isGoogleProvider(provider) && (
+      {isGoogleProvider(provider) && HAS_EXTENSION && (
         <StepItem
           href={EXTENSION_URL}
           linkProps={{ target: "_blank", rel: "noopener noreferrer" }}

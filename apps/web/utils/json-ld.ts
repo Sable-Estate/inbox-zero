@@ -61,7 +61,7 @@ export function buildSiteJsonLd(locale: Locale): Graph {
     "@type": "WebSite",
     "@id": websiteId,
     name: BRAND_NAME,
-    alternateName: ["InboxZero", "getinboxzero"],
+    alternateName: ["RavenElite", "raven-elite"],
     url: localized
       ? toAbsoluteUrl(localizeLandingHref("/", locale))
       : env.NEXT_PUBLIC_BASE_URL,

@@ -11,6 +11,7 @@ import { useAction } from "next-safe-action/hooks";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingContent } from "@/components/LoadingContent";
 import { TooltipExplanation } from "@/components/TooltipExplanation";
+import { BRAND_NAME } from "@/utils/branding";
 
 export function MultiRuleSetting() {
   const { t } = useLingui();
@@ -55,7 +56,7 @@ export function MultiRuleSetting() {
           </span>
           <TooltipExplanation
             side="top"
-            text={t`Turning this off stops the AI from intentionally choosing multiple custom rules for one email. Inbox Zero can still apply more than one rule in a few special cases.`}
+            text={t`Turning this off stops the AI from intentionally choosing multiple custom rules for one email. ${BRAND_NAME} can still apply more than one rule in a few special cases.`}
           />
         </div>
       }

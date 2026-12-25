@@ -9,7 +9,8 @@ import {
   Tailwind,
   Text,
 } from "@react-email/components";
-import { InboxZeroFooter } from "./components/inbox-zero-footer";
+import { BrandFooter } from "./components/brand-footer";
+import { BRAND_NAME, BRAND_URL } from "../src/brand";
 
 export type InvoiceEmailProps = {
   baseUrl: string;
@@ -28,7 +29,7 @@ export default function InvoiceEmail({
           <Container className="mx-auto w-full max-w-[600px] p-0">
             <Section className="px-8 py-10">
               <Text className="m-0 text-2xl font-semibold text-gray-900">
-                Your Inbox Zero invoice is ready
+                Your {BRAND_NAME} invoice is ready
               </Text>
               <Text className="mb-6 mt-4 text-[15px] leading-6 text-gray-600">
                 Your Stripe payment was successful. You can download the paid
@@ -48,7 +49,7 @@ export default function InvoiceEmail({
                 .
               </Text>
             </Section>
-            <InboxZeroFooter />
+            <BrandFooter />
           </Container>
         </Body>
       </Tailwind>
@@ -57,6 +58,6 @@ export default function InvoiceEmail({
 }
 
 InvoiceEmail.PreviewProps = {
-  baseUrl: "https://www.getinboxzero.com",
+  baseUrl: `${BRAND_URL}`,
   invoiceUrl: "https://example.com/invoice.pdf",
 } satisfies InvoiceEmailProps;

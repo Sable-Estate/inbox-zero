@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@/utils/branding";
 import prisma from "@/utils/prisma";
 import type { ParsedMessage } from "@/utils/types";
 import type { EmailProvider } from "@/utils/email/types";
@@ -182,7 +183,9 @@ async function handleApprove(filingId: string): Promise<void> {
   });
 }
 
-const TO_DELETE_FOLDER = "Inbox Zero - To Delete";
+const TO_DELETE_FOLDER = `${BRAND_NAME} - To Delete`;
+/** Folder name drives got before the product was renamed. */
+const LEGACY_TO_DELETE_FOLDER = "Inbox Zero - To Delete";
 
 async function handleUndo({
   filingId,
@@ -207,7 +210,9 @@ async function handleUndo({
 
       // Get or create the "To Delete" folder at root
       const folders = await driveProvider.listFolders();
-      let toDeleteFolder = folders.find((f) => f.name === TO_DELETE_FOLDER);
+      let toDeleteFolder =
+        folders.find((f) => f.name === TO_DELETE_FOLDER) ??
+        folders.find((f) => f.name === LEGACY_TO_DELETE_FOLDER);
 
       if (!toDeleteFolder) {
         toDeleteFolder = await driveProvider.createFolder(TO_DELETE_FOLDER);

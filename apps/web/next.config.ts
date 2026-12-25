@@ -6,6 +6,7 @@ import path from "node:path";
 import { env } from "./env";
 import { isIndexingAllowed } from "./utils/indexing";
 import { LANDING_LOCALES } from "./utils/i18n/landing";
+import { SOURCE_REPOSITORY_URL } from "./utils/source-repository";
 import type { NextConfig } from "next";
 
 const withMDX = nextMdx({
@@ -231,10 +232,6 @@ const nextConfig: NextConfig = {
         protocol: "https",
       },
       {
-        hostname: "images.getinboxzero.com",
-        protocol: "https",
-      },
-      {
         hostname: "t1.gstatic.com",
         protocol: "https",
       },
@@ -284,60 +281,58 @@ const nextConfig: NextConfig = {
         source: "/",
       },
       {
-        destination: "https://go.getinboxzero.com/feature-requests",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/feature-requests",
       },
       {
-        destination: "https://go.getinboxzero.com/feature-requests",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/roadmap",
       },
       {
-        destination: "https://go.getinboxzero.com/feedback",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/feedback",
       },
       {
-        destination: "https://go.getinboxzero.com/changelog",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/changelog",
       },
       {
-        destination: "https://go.getinboxzero.com/x",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/twitter",
       },
       {
-        destination: "https://go.getinboxzero.com/github",
-        permanent: true,
+        destination: SOURCE_REPOSITORY_URL,
+        permanent: false,
         source: "/github",
       },
       {
-        destination:
-          "https://apps.apple.com/app/inbox-zero-ai-email/id6759736561",
+        destination: "/automation",
         permanent: false,
         source: "/ios",
       },
       {
-        destination: "/download",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/desktop",
       },
       {
-        destination:
-          "https://play.google.com/store/apps/details?id=com.getinboxzero.app",
+        destination: "/automation",
         permanent: false,
         source: "/android",
       },
       {
-        destination: "https://go.getinboxzero.com/discord",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/discord",
       },
       {
-        destination: "https://go.getinboxzero.com/linkedin",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/linkedin",
       },
       {
@@ -346,18 +341,18 @@ const nextConfig: NextConfig = {
         source: "/contact",
       },
       {
-        destination: "https://go.getinboxzero.com/waitlist",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/waitlist",
       },
       {
-        destination: "https://go.getinboxzero.com/waitlist-other",
+        destination: "/automation",
         permanent: false,
         source: "/waitlist-other",
       },
       {
-        destination: "https://go.getinboxzero.com/affiliate",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/affiliates",
       },
       {
@@ -366,23 +361,23 @@ const nextConfig: NextConfig = {
         source: "/newsletters",
       },
       {
-        destination: "https://docs.getinboxzero.com",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/docs",
       },
       {
-        destination: "https://docs.getinboxzero.com/:path*",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/docs/:path*",
       },
       {
-        destination: "https://docs.getinboxzero.com",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/api-reference/cli",
       },
       {
-        destination: "/early-access",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/request-access",
       },
       {
@@ -406,14 +401,64 @@ const nextConfig: NextConfig = {
         source: "/new-senders",
       },
       {
-        destination: "https://go.getinboxzero.com/game",
+        destination: "/automation",
         permanent: false,
         source: "/game",
       },
       {
-        destination: "https://go.getinboxzero.com/soc2",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/soc2",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/download",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/early-access",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/referral",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/brand",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/pricing",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/app-review",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/oss-friends",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/thank-you",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/checkout-complete",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/components",
       },
       // The internal route tree for translated landing pages is never the
       // public URL.

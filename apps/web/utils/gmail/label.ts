@@ -4,6 +4,8 @@ import {
   getLabelColor,
   inboxZeroLabels,
   PARENT_LABEL,
+  PARENT_LABEL_NAMES,
+  systemLabelName,
   type InboxZeroLabel,
 } from "@/utils/label";
 import { findLabelByName } from "@/utils/label/find-label-by-name";
@@ -384,18 +386,24 @@ export async function getOrCreateInboxZeroLabel({
   gmail: gmail_v1.Gmail;
   key: InboxZeroLabel;
 }) {
-  const { name, messageListVisibility } = inboxZeroLabels[key];
+  const { messageListVisibility } = inboxZeroLabels[key];
   const labels = await getLabels(gmail);
+  const existingNames = (labels ?? []).map((label) => label.name ?? "");
 
-  // Create parent label if it doesn't exist
-  const parentLabel = labels?.find((label) => PARENT_LABEL === label.name);
-  if (!parentLabel) {
+  // A mailbox labelled before the rename keeps the parent it already has; only
+  // a mailbox without one gets a label created, and nothing is renamed.
+  const parentName =
+    existingNames.find((existing) => PARENT_LABEL_NAMES.includes(existing)) ??
+    PARENT_LABEL;
+  if (!existingNames.includes(parentName)) {
     try {
-      await createLabel({ gmail, name: PARENT_LABEL });
+      await createLabel({ gmail, name: parentName });
     } catch {
-      logger.warn("Parent label already exists", { name: PARENT_LABEL });
+      logger.warn("Parent label already exists", { name: parentName });
     }
   }
+
+  const name = systemLabelName(key, parentName);
 
   // Return child label if it exists
   const label = labels?.find((label) => label.name === name);

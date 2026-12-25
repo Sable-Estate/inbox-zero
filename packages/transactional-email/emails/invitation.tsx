@@ -12,6 +12,7 @@ import {
   Text,
 } from "@react-email/components";
 import type { FC } from "react";
+import { BRAND_ICON_URL, BRAND_NAME, BRAND_URL } from "../src/brand";
 
 export type InvitationEmailProps = {
   baseUrl: string;
@@ -26,7 +27,7 @@ type InvitationEmailComponent = FC<InvitationEmailProps> & {
 };
 
 const InvitationEmail: InvitationEmailComponent = ({
-  baseUrl = "https://www.getinboxzero.com",
+  baseUrl = `${BRAND_URL}`,
   organizationName,
   inviterName,
   invitationId,
@@ -44,17 +45,17 @@ const InvitationEmail: InvitationEmailComponent = ({
             <Section className="p-4 text-center">
               <Link href={baseUrl} className="text-[15px]">
                 <Img
-                  src={"https://www.getinboxzero.com/icon.png"}
+                  src={BRAND_ICON_URL}
                   width="40"
                   height="40"
-                  alt="Inbox Zero"
+                  alt={BRAND_NAME}
                   className="mx-auto my-0"
                 />
               </Link>
 
               <Text className="mx-0 mb-8 mt-4 p-0 text-center text-2xl font-normal">
                 <span className="font-semibold tracking-tighter">
-                  Inbox Zero
+                  {BRAND_NAME}
                 </span>
               </Text>
 
@@ -107,7 +108,7 @@ function Footer({
     <Section className="mt-8 text-center text-sm text-gray-500">
       <Text className="m-0">
         You're receiving this email because you were invited to join an
-        organization on Inbox Zero.
+        organization on {BRAND_NAME}.
       </Text>
       <div className="mt-2">
         <Link
@@ -131,7 +132,7 @@ function Footer({
 }
 
 InvitationEmail.PreviewProps = {
-  baseUrl: "https://www.getinboxzero.com",
+  baseUrl: `${BRAND_URL}`,
   organizationName: "Apple Inc.",
   inviterName: "Eduardo Lelis",
   invitationId: "cmf5pzul7000lf1zrlatybrr7",

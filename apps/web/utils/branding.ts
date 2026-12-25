@@ -1,4 +1,5 @@
 import { env } from "@/env";
+import { SOURCE_REPOSITORY_URL } from "@/utils/source-repository";
 
 export const BRAND_NAME = env.NEXT_PUBLIC_BRAND_NAME;
 export const BRAND_LOGO_URL = env.NEXT_PUBLIC_BRAND_LOGO_URL?.trim();
@@ -9,10 +10,6 @@ export const SUPPORT_EMAIL = env.NEXT_PUBLIC_SUPPORT_EMAIL;
 
 /** The name this product shipped under; existing labels and folders keep it. */
 export const LEGACY_BRAND_NAME = "Inbox Zero";
-
-/** Our own public source repository, named by the open source notices. */
-export const SOURCE_REPOSITORY_URL =
-  "https://github.com/Sable-Estate/inbox-zero";
 
 export const OPEN_SOURCE_NOTICES_URL = `${SOURCE_REPOSITORY_URL}/blob/raven-elite-a/LICENSE`;
 

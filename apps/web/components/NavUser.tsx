@@ -30,7 +30,7 @@ import { logOut } from "@/utils/user";
 import { isGoogleProvider } from "@/utils/email/provider-types";
 import { SidebarMenuButton, useSidebar } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { EXTENSION_URL } from "@/utils/config";
+import { EXTENSION_URL, HAS_EXTENSION } from "@/utils/config";
 import { useCurrentOrganization } from "@/hooks/useCurrentOrganization";
 import { env } from "@/env";
 import { Referrals } from "@/components/ReferralDialog";
@@ -123,7 +123,7 @@ export function NavUser() {
                 </Link>
               </DropdownMenuItem>
             )}
-            {isGoogleProvider(provider) && (
+            {isGoogleProvider(provider) && HAS_EXTENSION && (
               <DropdownMenuItem asChild>
                 <Link
                   href={EXTENSION_URL}
@@ -173,7 +173,7 @@ export function NavUser() {
             )}
             <DropdownMenuItem asChild>
               <Link
-                href="https://docs.getinboxzero.com"
+                href="/support"
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => closeMobileSidebar("left-sidebar")}
