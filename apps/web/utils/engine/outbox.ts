@@ -64,6 +64,7 @@ export function batchRows(link: EngineLink, items: EngineItem[], now: Date) {
     body: { items: batch },
     batchId: randomUUID(),
     nextTryAt: now,
+    createdAt: now,
   }));
 }
 
