@@ -35,6 +35,8 @@ const smallFile = {
 describe("Outlook draft attachments", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    request.get.mockReset();
+    request.post.mockReset();
     api.mockReturnValue(request);
     request.select.mockReturnValue(request);
   });
@@ -143,6 +145,52 @@ describe("Outlook draft attachments", () => {
       "https://outlook.office.com/upload/session-1",
     );
     expect(upload.content === content).toBe(true);
+  });
+
+  it("an uploaded file is not reported as failed because the listing after it failed", async () => {
+    const content = Buffer.alloc(10 * 1024 * 1024);
+    request.get
+      .mockResolvedValueOnce({ value: [] })
+      .mockRejectedValueOnce(new Error("listing failed"));
+    request.post.mockResolvedValue({
+      uploadUrl: "https://outlook.office.com/upload/session-1",
+    });
+    vi.mocked(uploadResumableChunks).mockResolvedValue({
+      kind: "complete",
+      response: Response.json({ id: "graph-att-big" }),
+    });
+
+    await expect(
+      addOutlookDraftAttachment({
+        client,
+        draftId: "draft-1",
+        attachment: { ...smallFile, size: content.length, content },
+        logger,
+      }),
+    ).resolves.toBe("graph-att-big");
+  });
+
+  it("reports each uploaded part to the caller", async () => {
+    const content = Buffer.alloc(10 * 1024 * 1024);
+    request.get.mockResolvedValue({ value: [] });
+    request.post.mockResolvedValue({
+      uploadUrl: "https://outlook.office.com/upload/session-1",
+    });
+    vi.mocked(uploadResumableChunks).mockResolvedValue({
+      kind: "complete",
+      response: Response.json({ id: "graph-att-big" }),
+    });
+    const onProgress = vi.fn();
+    await addOutlookDraftAttachment({
+      client,
+      draftId: "draft-1",
+      attachment: { ...smallFile, size: content.length, content },
+      logger,
+      onProgress,
+    });
+    expect(vi.mocked(uploadResumableChunks).mock.calls[0][0].onProgress).toBe(
+      onProgress,
+    );
   });
 
   it("treats removing an attachment that is already gone as done", async () => {

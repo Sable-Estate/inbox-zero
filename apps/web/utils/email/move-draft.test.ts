@@ -288,6 +288,68 @@ describe("copying a draft for a send from another mailbox", () => {
   });
 });
 
+describe("what a copy counts and checks", () => {
+  it("refuses a file that reads as empty although the draft says it has a size", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    source.getAttachment.mockResolvedValue({ data: "", size: 3 });
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toThrow("a.txt");
+    expect(target.createDraft).not.toHaveBeenCalled();
+  });
+
+  it("puts the file's real size on the copy, not the size the provider reported", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    source.getDraftAttachments.mockResolvedValue({
+      messageId: "m1",
+      attachments: [{ ...file("a.txt"), size: 4000 }],
+    });
+    await copyDraftToMailbox({ source, target, draftId: "d1", content });
+    expect(target.addDraftAttachment.mock.calls[0][1]).toMatchObject({
+      size: 3,
+    });
+  });
+
+  it("limits the total by the bytes read, so overhead in a reported size cannot refuse it", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    source.getDraftAttachments.mockResolvedValue({
+      messageId: "m1",
+      attachments: [{ ...file("a.txt"), size: 18 * 1024 * 1024 + 500 }],
+    });
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).resolves.toBe("new-draft");
+  });
+
+  it("refuses files that really total more than 18 MB, before creating anything", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    source.getAttachment.mockResolvedValue({
+      data: Buffer.alloc(19 * 1024 * 1024).toString("base64"),
+      size: 1,
+    });
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toThrow("18 MB");
+    expect(target.createDraft).not.toHaveBeenCalled();
+  });
+
+  it("reports the copy's id and each file to the caller", async () => {
+    const { source, target } = setup({ files: ["a.txt", "b.txt"] });
+    const onCreated = vi.fn(async () => undefined);
+    const onProgress = vi.fn(async () => undefined);
+    await copyDraftToMailbox({
+      source,
+      target,
+      draftId: "d1",
+      content,
+      onCreated,
+      onProgress,
+    });
+    expect(onCreated).toHaveBeenCalledWith("new-draft");
+    expect(onProgress).toHaveBeenCalledTimes(2);
+  });
+});
+
 it("a move refuses a draft that is gone", async () => {
   const { source, target } = setup();
   source.getDraftAttachments.mockResolvedValue(null as never);
