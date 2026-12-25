@@ -274,6 +274,7 @@ describe("mailbox busy waits and answers", () => {
         .mockResolvedValueOnce({
           provider: "google",
           retryAt: new Date(Date.now() + 3000),
+          source: "test",
         })
         .mockResolvedValue(null);
 
@@ -292,6 +293,7 @@ describe("mailbox busy waits and answers", () => {
     vi.mocked(getEmailProviderRateLimitStateFromRedis).mockResolvedValue({
       provider: "google",
       retryAt: new Date(Date.now() + 30_000),
+      source: "test",
     });
 
     const error = await budgeted
@@ -307,6 +309,7 @@ describe("mailbox busy waits and answers", () => {
     vi.mocked(getEmailProviderRateLimitStateFromRedis).mockResolvedValue({
       provider: "google",
       retryAt: new Date(Date.now() + 30_000),
+      source: "test",
     });
 
     const error = await createMcpEmailProvider({

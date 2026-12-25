@@ -1657,7 +1657,7 @@ describe("GmailProvider.searchMessages format", () => {
     const list = vi.fn().mockResolvedValue({
       data: { messages: [{ id: "m1", threadId: "t1" }] },
     });
-    return new GmailProvider(createGmailClient({ list, get }));
+    return new GmailProvider(createGmailClient({ list, get: get as never }));
   }
 
   it("asks Gmail for metadata with the shown headers and Message-ID", async () => {
