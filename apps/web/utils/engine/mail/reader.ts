@@ -358,7 +358,8 @@ class Pass implements PassTools {
       nextTryAt: new Date(
         this.c.clock.now().getTime() + (RETRY_WAITS_MS[tries - 1] as number),
       ),
-      due: null,
+      // Read in a list, it has no due yet: the retry reads it alone.
+      due: row.due === DUE.none ? DUE.again : null,
     };
   }
 

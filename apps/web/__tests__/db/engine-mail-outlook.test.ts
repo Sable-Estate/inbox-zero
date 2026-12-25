@@ -94,6 +94,7 @@ import { FakeOutlook } from "@/__tests__/helpers/outlook-fake";
 import { unregisterEngineFeed } from "@/utils/engine/feed";
 import { mailFeed } from "@/utils/engine/mail/mail-feed";
 import { runEngineMail } from "@/utils/engine/mail/run";
+import { runMailReader } from "@/utils/engine/mail/reader";
 import "@/utils/engine/mail/register";
 import { registerEngineFeed } from "@/utils/engine/feed";
 import { createRunClock } from "@/utils/engine/run-clock";
@@ -319,6 +320,214 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       const calls = a.calls.length;
       expect(await runEngineMail(clock)).toEqual({ engine: "off" });
       expect(a.calls.length).toBe(calls);
+    });
+
+    it("120 messages changed in one second all arrive; a refused link goes on from the time", async () => {
+      for (const mode of ["good", "other-host", "server-400"] as const) {
+        await cleanup();
+        for (const id of users) await seedUser(id);
+        a = new FakeOutlook();
+        a.linkMode = mode;
+        world.boxes.set("engine-a", a);
+        a.now = clock.getTime();
+        const second = Date.parse("2026-12-20T10:00:00Z");
+        for (let i = 0; i < 120; i++)
+          a.add({
+            id: `s${String(i).padStart(3, "0")}`,
+            received: second,
+            modified: second,
+          });
+        await step();
+        await step();
+        expect((await engineIds()).length).toBe(120);
+        // The same second again, as changes.
+        a.now = clock.getTime() + MINUTE;
+        for (let i = 0; i < 120; i++)
+          a.change(`s${String(i).padStart(3, "0")}`, { subject: `again ${i}` });
+        await step();
+        await step();
+        const titles = engine
+          .visibleItems((await link()).id)
+          .filter((i) => i.title?.startsWith("again"));
+        expect(titles).toHaveLength(120);
+      }
+    });
+
+    it("a message the check did not name but that exists stays; a check stopped halfway deletes nothing", async () => {
+      fill(a, 20);
+      await step();
+      await step();
+      expect(await engineIds()).toEqual(expectedIds(a));
+      // Left out of every list, still there: the check reads it alone and keeps it.
+      a.hidden.add("m003");
+      // Gone for good, but the check stops before it could say so.
+      a.remove("m004");
+      const sentBefore = await outboxItemsSent();
+      a.beforeCall = ({ url }) => {
+        if (url === "/me/messages") throw new Crash();
+      };
+      for (let i = 0; i < 4; i++) await step(2 * HOUR());
+      expect(await outboxItemsSent()).toBe(sentBefore);
+      expect(await engineIds()).toContain("m004");
+      a.beforeCall = null;
+      for (let i = 0; i < 6; i++) await step(2 * HOUR());
+      expect(await engineIds()).toContain("m003");
+      expect(await engineIds()).not.toContain("m004");
+    });
+
+    it("a folder moved into Deleted Items takes its mail out; mail below Junk Email never goes in", async () => {
+      a.addFolder("F-work", "work", "F-root");
+      a.addFolder("F-junk-sub", "sub", "F-junkemail");
+      a.addFolder("F-junk-sub2", "deeper", "F-junk-sub");
+      a.add({ id: "w1", parentFolderId: "F-work" });
+      a.add({ id: "w2", parentFolderId: "F-work" });
+      a.add({ id: "j1", parentFolderId: "F-junk-sub2" });
+      a.add({ id: "d1", isDraft: true, parentFolderId: a.folderId("drafts") });
+      a.add({ id: "i1" });
+      await step();
+      await step();
+      expect(await engineIds()).toEqual(["i1", "w1", "w2"]);
+      a.moveFolder("F-work", a.folderId("deleteditems"));
+      for (let i = 0; i < 5; i++) await step(2 * HOUR());
+      expect(await engineIds()).toEqual(["i1"]);
+    });
+
+    it("20 waiting batches: no list is asked; a pause is not a failure; two runs at once; the daily list makes no request", async () => {
+      a.add({ id: "w1" });
+      await step();
+      await step();
+      const connection = await link();
+      await prisma.engineOutbox.createMany({
+        data: Array.from({ length: 20 }, () => ({
+          personId: connection.personId,
+          connectionId: connection.id,
+          kind: "batch",
+          body: { items: [] },
+          batchId: crypto.randomUUID(),
+          nextTryAt: new Date(clock.getTime() + 10 * 24 * HOUR()),
+        })),
+      });
+      const asked = a.calls.length;
+      await step();
+      expect(a.calls.length).toBe(asked);
+
+      await prisma.engineOutbox.deleteMany();
+      world.pauseMs = 90_000;
+      await step();
+      const reader = await readerOf("engine-a");
+      expect(reader.tries).toBe(0);
+      expect(reader.nextReadAt.getTime()).toBe(clock.getTime() + 90_000);
+      expect(logged.join("\n")).not.toContain("Mail reader failed");
+      world.pauseMs = 0;
+
+      clock = new Date(clock.getTime() + 10 * MINUTE);
+      const results = await Promise.all([
+        runMailReader(
+          connection.id,
+          createRunClock(clock, () => 0, 200_000),
+        ),
+        runMailReader(
+          connection.id,
+          createRunClock(clock, () => 0, 200_000),
+        ),
+      ]);
+      expect(results.filter((r) => r.ran)).toHaveLength(1);
+
+      const before = a.calls.length;
+      const feed = await mailFeed.listItems(
+        {
+          connectionId: connection.id,
+          personId: connection.personId,
+          userId: "engine-a",
+          source: "microsoft_mail",
+          sourceRowId: "engine-a",
+        },
+        null,
+      );
+      expect(feed.items.map((i) => i.itemId)).toContain("w1");
+      expect(a.calls.length).toBe(before);
+    });
+
+    it("one message unreadable among ten: the nine are saved; retried after 2, 10, 30, 120 minutes, then given up with one log line; a change starts it afresh", async () => {
+      for (let i = 1; i <= 9; i++) a.add({ id: `u${i}` });
+      a.add({ id: "bad", parentFolderId: "F-unknown" });
+      await step();
+      await step();
+      expect(await engineIds()).toHaveLength(9);
+      const row = () =>
+        prisma.engineMailItem.findFirstOrThrow({ where: { messageId: "bad" } });
+      expect((await row()).tries).toBeGreaterThan(0);
+      const waits: number[] = [];
+      let last = (await row()).tries;
+      for (let i = 0; i < 45; i++) {
+        await step(5 * MINUTE);
+        const now = (await row()).tries;
+        if (now !== last) waits.push(i);
+        last = now;
+      }
+      // The 3rd and 4th retries wait 30 and 120 minutes, in steps of 5.
+      expect(waits).toHaveLength(3);
+      expect(
+        (waits[1] as number) - (waits[0] as number),
+      ).toBeGreaterThanOrEqual(6);
+      expect(
+        (waits[2] as number) - (waits[1] as number),
+      ).toBeGreaterThanOrEqual(24);
+      const given = await row();
+      expect(given.tries).toBeGreaterThanOrEqual(5);
+      expect(given.due).toBe(0);
+      const lines = logged.filter((l) => l.includes("given up"));
+      expect(lines.length).toBeGreaterThanOrEqual(1);
+      for (const line of lines) expect(line).not.toContain("example.invalid");
+      // A later change, with the folder now known, starts it afresh.
+      a.addFolder("F-unknown", "late", "F-root");
+      a.now = clock.getTime();
+      a.change("bad", { subject: "fixed" });
+      await step();
+      await step();
+      expect(await engineIds()).toContain("bad");
+      expect((await row()).tries).toBe(0);
+    });
+
+    it("a long 5xx outage gives up on no message; a 429 is thrown inside the budget; a page failing three times is asked with ids only", async () => {
+      fill(a, 30);
+      a.failures.push({
+        match: (url, params) =>
+          url === "/me/messages" && String(params.$select).includes("subject"),
+        status: 500,
+        times: 3,
+      });
+      await step();
+      await step();
+      for (let i = 0; i < 6; i++) await step(11 * MINUTE);
+      expect(await engineIds()).toEqual(expectedIds(a));
+
+      a.hidden.add("m001");
+      a.now = clock.getTime();
+      a.change("m001", { subject: "outage" });
+      a.failures.push({
+        match: (url) => url.startsWith("/me/messages/"),
+        status: 500,
+        times: 1000,
+      });
+      // The change of one message is listed, then its reads all fail.
+      await prisma.engineMailItem.updateMany({
+        where: { messageId: "m001" },
+        data: { due: 1 },
+      });
+      for (let i = 0; i < 12; i++) await step(2 * HOUR());
+      const failing = await prisma.engineMailItem.count({
+        where: { tries: { gt: 0 } },
+      });
+      expect(failing).toBe(0);
+      expect((await readerOf("engine-a")).tries).toBeGreaterThan(0);
+
+      a.failures = [
+        { match: (url) => url === "/me/messages", status: 429, times: 5 },
+      ];
+      world.thrownInside = [];
+      await step(HOUR());
+      expect(world.thrownInside).toContain(429);
     });
   },
 );

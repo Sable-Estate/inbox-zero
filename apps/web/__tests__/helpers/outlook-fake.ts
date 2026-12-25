@@ -63,6 +63,8 @@ export class FakeOutlook {
   now = Date.parse("2026-12-01T00:00:00Z");
   // "good" follows; "other-host" gives a link the reader must refuse;
   // "server-400" gives a link Graph itself then refuses.
+  // Missing from every list but still there when asked for alone.
+  hidden = new Set<string>();
   linkMode: "good" | "other-host" | "server-400" = "good";
   // Called before every request; may throw to stop the run there.
   beforeCall: ((call: { url: string; count: number }) => void) | null = null;
@@ -267,6 +269,7 @@ export class FakeOutlook {
       1000;
     const sign = orderby[2] === "asc" ? 1 : -1;
     const found = [...this.mails.values()]
+      .filter((m) => !this.hidden.has(m.id))
       .filter((m) =>
         conditions.every((c) =>
           c.op === "ge" ? time(m, c.prop) >= c.at : time(m, c.prop) < c.at,
