@@ -155,6 +155,7 @@ export function parseMessages(
 export const MESSAGE_METADATA_HEADERS = [
   "From",
   "To",
+  "Cc",
   "Subject",
   "Date",
   "Message-ID",

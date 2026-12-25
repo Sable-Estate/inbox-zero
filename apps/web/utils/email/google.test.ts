@@ -1711,7 +1711,7 @@ describe("GmailProvider.searchMessages format", () => {
       userId: "me",
       id: "m1",
       format: "metadata",
-      metadataHeaders: ["From", "To", "Subject", "Date", "Message-ID"],
+      metadataHeaders: ["From", "To", "Cc", "Subject", "Date", "Message-ID"],
     });
     expect(result.messages[0]).toMatchObject({
       id: "m1",

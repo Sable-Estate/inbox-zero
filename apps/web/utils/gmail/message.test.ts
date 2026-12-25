@@ -571,7 +571,7 @@ describe("getMessagesBatch", () => {
       ["id1"],
       "/gmail/v1/users/me/messages",
       "token",
-      "format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=Message-ID",
+      "format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=Message-ID",
     );
     const params = new URLSearchParams(vi.mocked(getBatch).mock.calls[0]?.[3]);
     expect(params.get("format")).toBe("metadata");
