@@ -165,3 +165,11 @@ export function isItemNotFound(error: unknown) {
     info.status === 404 && !MAILBOX_NOT_READABLE.has(String(info.code ?? ""))
   );
 }
+
+const CHECK_START_MARGIN_MS = 60 * 60 * 1000;
+
+// Each permanent-deletion check starts at the present, not at the bound fixed
+// when the mailbox was connected, so mail received since is named too.
+export function checkStartTime(now: Date) {
+  return now.getTime() + CHECK_START_MARGIN_MS;
+}

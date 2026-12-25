@@ -3,6 +3,7 @@ import type { OutlookClient } from "@/utils/outlook/client-types";
 import {
   CHECK_PAGE,
   CHECK_SELECT,
+  checkStartTime,
   graphGet,
   graphStatus,
   isAllowedMessagesLink,
@@ -243,7 +244,7 @@ export function outlookAdapter(
       const number = running ? state.checkNumber : state.checkNumber + 1;
       const position = state.checkCursor
         ? (JSON.parse(state.checkCursor) as Position)
-        : { t: state.before.getTime() - 1000, skip: 0 };
+        : { t: checkStartTime(now), skip: 0 };
       await pass.keepLease();
       const page = await listPage(graph("backfill"), walks.check, position, {
         prop: "receivedDateTime",
