@@ -881,7 +881,7 @@ describe("handleTeamsChatNotification", () => {
       },
     });
     const createClient = vi.fn(async () =>
-      fakeClient(async (chatId, messageId) => ({
+      fakeClient(async (_chatId, messageId) => ({
         id: messageId,
         createdDateTime: "2026-12-20T09:00:00.000Z",
         from: { user: { id: "sender-id", displayName: "Fixture Person" } },
@@ -1076,6 +1076,387 @@ describe("handleTeamsChatNotification", () => {
   it("rejects a malformed notification body", async () => {
     const result = await notify({ nonsense: true, value: "not-an-array" });
     expect(result.status).toBe(400);
+  });
+
+  it("makes no second fetch for a created notification of a message this connection already holds", async () => {
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-1",
+        scopes: "Chat.Read",
+        accessToken: "token",
+        subscriptionId: "sub-1",
+        isConnected: true,
+      },
+    });
+    const conversation = await prisma.chatReadConversation.create({
+      data: {
+        connectionId: connection.id,
+        providerConversationId: "19:thread@thread.v2",
+        kind: "DM",
+        participantIds: [],
+      },
+    });
+    await prisma.chatReadMessage.create({
+      data: {
+        connectionId: connection.id,
+        conversationId: conversation.id,
+        providerMessageId: "message-1",
+        sentAt: new Date(),
+        text: "already stored",
+      },
+    });
+    const getChatMessage = vi.fn();
+    const createClient = vi.fn(async () => fakeClient(getChatMessage));
+
+    const result = await notify(
+      {
+        value: [
+          {
+            subscriptionId: "sub-1",
+            clientState: CLIENT_STATE_SECRET,
+            changeType: "created",
+            resource: "/me/chats('19%3Athread%40thread.v2')/messages",
+            resourceData: { id: "message-1" },
+          },
+        ],
+      },
+      { createClient },
+    );
+
+    expect(result.status).toBe(202);
+    expect(createClient).not.toHaveBeenCalled();
+    expect(getChatMessage).not.toHaveBeenCalled();
+    expect(ingestLiveChatMessage).not.toHaveBeenCalled();
+  });
+
+  it("an updated notification always re-fetches, even for a message this connection already holds", async () => {
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-1",
+        scopes: "Chat.Read",
+        accessToken: "token",
+        subscriptionId: "sub-1",
+        isConnected: true,
+      },
+    });
+    const conversation = await prisma.chatReadConversation.create({
+      data: {
+        connectionId: connection.id,
+        providerConversationId: "19:thread@thread.v2",
+        kind: "DM",
+        participantIds: [],
+      },
+    });
+    await prisma.chatReadMessage.create({
+      data: {
+        connectionId: connection.id,
+        conversationId: conversation.id,
+        providerMessageId: "message-1",
+        sentAt: new Date(),
+        text: "stale text",
+      },
+    });
+    const getChatMessage = vi.fn(
+      async (_chatId: string, messageId: string) => ({
+        id: messageId,
+        createdDateTime: "2026-12-20T09:00:00.000Z",
+        from: { user: { id: "sender-id", displayName: "Fixture Person" } },
+        body: { content: "edited text", contentType: "text" },
+      }),
+    );
+    const createClient = vi.fn(async () => fakeClient(getChatMessage));
+
+    const result = await notify(
+      {
+        value: [
+          {
+            subscriptionId: "sub-1",
+            clientState: CLIENT_STATE_SECRET,
+            changeType: "updated",
+            resource: "/me/chats('19%3Athread%40thread.v2')/messages",
+            resourceData: { id: "message-1" },
+          },
+        ],
+      },
+      { createClient },
+    );
+
+    expect(result.status).toBe(202);
+    expect(getChatMessage).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(ingestLiveChatMessage).mock.calls[0][0]).toMatchObject({
+      message: { providerMessageId: "message-1", text: "edited text" },
+    });
+  });
+
+  it("delivers to every connected colleague sharing a chat; one sign-in failing leaves the other whole", async () => {
+    const good = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-good",
+        scopes: "Chat.Read",
+        accessToken: "token",
+        subscriptionId: "sub-good",
+        isConnected: true,
+      },
+    });
+    const broken = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-broken",
+        scopes: "Chat.Read",
+        accessToken: "token",
+        subscriptionId: "sub-broken",
+        isConnected: true,
+      },
+    });
+    await prisma.chatReadConversation.create({
+      data: {
+        connectionId: good.id,
+        providerConversationId: "19:shared@thread.v2",
+        kind: "GROUP_DM",
+        participantIds: [],
+      },
+    });
+    await prisma.chatReadConversation.create({
+      data: {
+        connectionId: broken.id,
+        providerConversationId: "19:shared@thread.v2",
+        kind: "GROUP_DM",
+        participantIds: [],
+      },
+    });
+    const createClient = vi.fn(async (connection: { id: string }) =>
+      connection.id === broken.id
+        ? null
+        : fakeClient(async (_chatId, messageId) => ({
+            id: messageId,
+            createdDateTime: "2026-12-20T09:00:00.000Z",
+            from: { user: { id: "sender-id", displayName: "Fixture Person" } },
+            body: { content: "hello everyone", contentType: "text" },
+          })),
+    );
+
+    const result = await notify(
+      {
+        value: [
+          {
+            subscriptionId: "sub-good",
+            clientState: CLIENT_STATE_SECRET,
+            changeType: "created",
+            resource: "/me/chats('19%3Ashared%40thread.v2')/messages",
+            resourceData: { id: "message-shared" },
+          },
+        ],
+      },
+      { createClient },
+    );
+
+    expect(result.status).toBe(202);
+    expect(storedTo().sort()).toEqual([good.id].sort());
+    expect(
+      prisma.__store.chatReadConversation.find(
+        (row) =>
+          row.connectionId === broken.id &&
+          row.providerConversationId === "19:shared@thread.v2",
+      )?.pendingFetch,
+    ).toBe(true);
+  });
+
+  it("the same message through two subscriptions is one fetch for each person, counted once", async () => {
+    const alice = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-alice",
+        scopes: "Chat.Read",
+        // The connection's own stored subscription id is whichever chat it
+        // subscribed to last — not necessarily this chat's.
+        subscriptionId: "sub-alice-some-other-chat",
+        accessToken: "token",
+        isConnected: true,
+      },
+    });
+    const bob = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-bob",
+        scopes: "Chat.Read",
+        subscriptionId: "sub-bob-some-other-chat",
+        accessToken: "token",
+        isConnected: true,
+      },
+    });
+    await prisma.chatReadConversation.create({
+      data: {
+        connectionId: alice.id,
+        providerConversationId: "19:shared@thread.v2",
+        kind: "GROUP_DM",
+        participantIds: [],
+      },
+    });
+    await prisma.chatReadConversation.create({
+      data: {
+        connectionId: bob.id,
+        providerConversationId: "19:shared@thread.v2",
+        kind: "GROUP_DM",
+        participantIds: [],
+      },
+    });
+    const getChatMessage = vi.fn(
+      async (_chatId: string, messageId: string) => ({
+        id: messageId,
+        createdDateTime: "2026-12-20T09:00:00.000Z",
+        from: { user: { id: "sender-id", displayName: "Fixture Person" } },
+        body: { content: "hello everyone", contentType: "text" },
+      }),
+    );
+    const createClient = vi.fn(async () => fakeClient(getChatMessage));
+
+    // Graph sends one notification per subscription: Alice's subscription
+    // fires first, then Bob's — both naming the same chat and message, and
+    // neither naming a subscription id either connection currently has
+    // stored, so each is only found through the chat id.
+    await notify(
+      {
+        value: [
+          {
+            subscriptionId: "sub-alice-this-chat",
+            clientState: CLIENT_STATE_SECRET,
+            changeType: "created",
+            resource: "/me/chats('19%3Ashared%40thread.v2')/messages",
+            resourceData: { id: "message-shared" },
+          },
+        ],
+      },
+      { createClient },
+    );
+    // `ingestLiveChatMessage` is mocked in this file, so stand in for what it
+    // would have written: both Alice and Bob now hold the message.
+    for (const connection of [alice, bob]) {
+      await prisma.chatReadMessage.create({
+        data: {
+          connectionId: connection.id,
+          conversationId: prisma.__store.chatReadConversation.find(
+            (row) => row.connectionId === connection.id,
+          )?.id,
+          providerMessageId: "message-shared",
+          sentAt: new Date(),
+          text: "hello everyone",
+        },
+      });
+    }
+    await notify(
+      {
+        value: [
+          {
+            subscriptionId: "sub-bob-this-chat",
+            clientState: CLIENT_STATE_SECRET,
+            changeType: "created",
+            resource: "/me/chats('19%3Ashared%40thread.v2')/messages",
+            resourceData: { id: "message-shared" },
+          },
+        ],
+      },
+      { createClient },
+    );
+
+    // One fetch per person, not two: by the time Bob's notification arrives,
+    // Alice's chat id lookup already found her connection too, but she
+    // already held the message so hers was skipped.
+    expect(getChatMessage).toHaveBeenCalledTimes(2);
+    expect(storedTo().sort()).toEqual([alice.id, bob.id].sort());
+    expect(storedTo()).toHaveLength(2);
+  });
+
+  it("a notification whose subscription id is stored reaches that connection even for a chat it has no row for yet", async () => {
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-1",
+        scopes: "Chat.Read",
+        accessToken: "token",
+        subscriptionId: "sub-1",
+        isConnected: true,
+      },
+    });
+    const createClient = vi.fn(async () =>
+      fakeClient(async (_chatId, messageId) => ({
+        id: messageId,
+        createdDateTime: "2026-12-20T09:00:00.000Z",
+        from: { user: { id: "sender-id", displayName: "Fixture Person" } },
+        body: { content: "first ever message", contentType: "text" },
+      })),
+    );
+
+    const result = await notify(
+      {
+        value: [
+          {
+            subscriptionId: "sub-1",
+            clientState: CLIENT_STATE_SECRET,
+            changeType: "created",
+            resource: "/me/chats('19%3Abrand-new%40thread.v2')/messages",
+            resourceData: { id: "message-1" },
+          },
+        ],
+      },
+      { createClient },
+    );
+
+    expect(result.status).toBe(202);
+    expect(storedTo()).toEqual([connection.id]);
+  });
+
+  it("a fetch that fails for a chat with no stored row yet still creates one, flagged pendingFetch, so the message is not lost", async () => {
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-1",
+        scopes: "Chat.Read",
+        accessToken: "token",
+        subscriptionId: "sub-1",
+        isConnected: true,
+      },
+    });
+    const createClient = vi.fn(async () =>
+      fakeClient(async () => {
+        throw new Error("graph_unavailable");
+      }),
+    );
+
+    const result = await notify(
+      {
+        value: [
+          {
+            subscriptionId: "sub-1",
+            clientState: CLIENT_STATE_SECRET,
+            changeType: "created",
+            resource: "/me/chats('19%3Abrand-new%40thread.v2')/messages",
+            resourceData: { id: "message-1" },
+          },
+        ],
+      },
+      { createClient },
+    );
+
+    expect(result.status).toBe(202);
+    expect(ingestLiveChatMessage).not.toHaveBeenCalled();
+    expect(prisma.__store.chatReadMessage).toHaveLength(0);
+    const row = prisma.__store.chatReadConversation.find(
+      (candidate) =>
+        candidate.connectionId === connection.id &&
+        candidate.providerConversationId === "19:brand-new@thread.v2",
+    );
+    expect(row).toMatchObject({ pendingFetch: true, kind: "DM" });
   });
 });
 

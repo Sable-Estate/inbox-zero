@@ -568,11 +568,20 @@ export type TeamsNotificationClientFactory = (
  * `subscriptionId` or `resource` resolves to a live connection, so a replayed or
  * foreign notification can never write into somebody's inbox.
  *
+ * A chat can belong to several connected people, each with their own
+ * subscription, so one notification is handled for every connection that has
+ * this chat — not just the one whose subscription id happens to be the
+ * connection's most recently stored one. Each connection's own sign-in and
+ * fetch runs independently: one failing never stops the others.
+ *
  * `created`/`updated` fetch the message at once (Graph's notification carries
- * only the id) and store its real text, sender and time. When that fetch
+ * only the id) and store its real text, sender and time. A `created` for a
+ * message a connection already holds makes no second call — but `updated`
+ * always re-fetches, since the edited text is the point of it. When the fetch
  * fails, nothing empty is stored: the conversation is flagged `pendingFetch`
- * instead, and `maintainTeamsChatRead`'s next run re-syncs it. `deleted` needs
- * no fetch — the stored row is simply removed.
+ * instead (created fresh when this chat has no row yet for this connection),
+ * and `maintainTeamsChatRead`'s next run re-syncs it. `deleted` needs no
+ * fetch — the stored row is simply removed.
  */
 export async function handleTeamsChatNotification(input: {
   json: unknown;
@@ -617,14 +626,6 @@ export async function handleTeamsChatNotification(input: {
       continue;
     }
 
-    const connection = await resolveTeamsConnection(notification);
-    if (!connection) {
-      input.logger.warn(
-        "Teams chat notification refused: unknown subscription",
-      );
-      continue;
-    }
-
     const chatId = chatIdFromResource(notification.resource);
     const messageId =
       typeof notification.resourceData?.id === "string"
@@ -632,51 +633,98 @@ export async function handleTeamsChatNotification(input: {
         : null;
     if (!chatId || !messageId) continue;
 
-    if (notification.changeType === "deleted") {
-      if (
-        await removeHeldTeamsMessage({
+    const connections = await resolveTeamsConnections(notification, chatId);
+    if (connections.length === 0) {
+      input.logger.warn(
+        "Teams chat notification refused: unknown subscription",
+      );
+      continue;
+    }
+
+    for (const connection of connections) {
+      try {
+        stored += await handleTeamsChatNotificationForConnection({
+          connection,
+          chatId,
+          messageId,
+          changeType: notification.changeType,
+          createClient,
+          logger: input.logger,
+        });
+      } catch (error) {
+        input.logger.warn("Teams chat notification failed for one sign-in", {
           connectionId: connection.id,
-          providerMessageId: messageId,
-        })
-      ) {
-        stored += 1;
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
-      continue;
     }
-
-    const client = await createClient(connection, input.logger);
-    const message = client
-      ? await fetchTeamsMessageSafely(client, chatId, messageId, input.logger)
-      : null;
-
-    if (!message) {
-      await markTeamsConversationPendingFetch({
-        connectionId: connection.id,
-        providerConversationId: chatId,
-      });
-      continue;
-    }
-
-    const senderId = message.from?.user?.id ?? null;
-    const result = await ingestLiveChatMessage({
-      connectionId: connection.id,
-      providerConversationId: chatId,
-      message: {
-        providerMessageId: message.id,
-        senderId,
-        senderName: message.from?.user?.displayName ?? null,
-        sentAt: new Date(message.createdDateTime),
-        text: stripTeamsHtml(message.body?.content ?? ""),
-        permalink: message.webUrl ?? null,
-        threadId: message.replyToId ?? null,
-        isRead: Boolean(senderId) && senderId === connection.providerUserId,
-      },
-      logger: input.logger,
-    });
-    if (result.stored) stored += 1;
   }
 
   return { status: 202, body: { ok: true, stored } };
+}
+
+/** One connection's share of one notification. Returns 1 when a message was newly stored or removed, else 0. */
+async function handleTeamsChatNotificationForConnection(input: {
+  connection: TeamsConnection;
+  chatId: string;
+  messageId: string;
+  changeType: string | undefined;
+  createClient: TeamsNotificationClientFactory;
+  logger: Logger;
+}): Promise<number> {
+  const { connection, chatId, messageId } = input;
+
+  if (input.changeType === "deleted") {
+    const removed = await removeHeldTeamsMessage({
+      connectionId: connection.id,
+      providerMessageId: messageId,
+    });
+    return removed ? 1 : 0;
+  }
+
+  if (input.changeType !== "updated") {
+    const existing = await prisma.chatReadMessage.findUnique({
+      where: {
+        connectionId_providerMessageId: {
+          connectionId: connection.id,
+          providerMessageId: messageId,
+        },
+      },
+      select: { id: true },
+    });
+    if (existing) return 0;
+  }
+
+  const client = await input.createClient(connection, input.logger);
+  const message = client
+    ? await fetchTeamsMessageSafely(client, chatId, messageId, input.logger)
+    : null;
+
+  if (!message) {
+    await markTeamsConversationPendingFetch({
+      connectionId: connection.id,
+      providerConversationId: chatId,
+    });
+    return 0;
+  }
+
+  const senderId = message.from?.user?.id ?? null;
+  const result = await ingestLiveChatMessage({
+    connectionId: connection.id,
+    providerConversationId: chatId,
+    message: {
+      providerMessageId: message.id,
+      senderId,
+      senderName: message.from?.user?.displayName ?? null,
+      sentAt: new Date(message.createdDateTime),
+      text: stripTeamsHtml(message.body?.content ?? ""),
+      permalink: message.webUrl ?? null,
+      threadId: message.replyToId ?? null,
+      isRead: Boolean(senderId) && senderId === connection.providerUserId,
+    },
+    logger: input.logger,
+  });
+  return result.stored ? 1 : 0;
 }
 
 async function fetchTeamsMessageSafely(
@@ -695,16 +743,33 @@ async function fetchTeamsMessageSafely(
   }
 }
 
+/**
+ * Flags the conversation for `maintainTeamsChatRead` to re-sync. A chat this
+ * connection has never stored a row for yet (seen for the first time through
+ * a notification) gets a minimal row instead of being silently skipped, so
+ * the failed fetch is still remembered rather than losing the message until
+ * an unrelated sync happens to cover this chat. The sync fills in the row's
+ * real kind, members, name and webUrl once it runs.
+ */
 async function markTeamsConversationPendingFetch(input: {
   connectionId: string;
   providerConversationId: string;
 }): Promise<void> {
-  await prisma.chatReadConversation.updateMany({
+  await prisma.chatReadConversation.upsert({
     where: {
+      connectionId_providerConversationId: {
+        connectionId: input.connectionId,
+        providerConversationId: input.providerConversationId,
+      },
+    },
+    update: { pendingFetch: true },
+    create: {
       connectionId: input.connectionId,
       providerConversationId: input.providerConversationId,
+      kind: "DM",
+      participantIds: [],
+      pendingFetch: true,
     },
-    data: { pendingFetch: true },
   });
 }
 
@@ -740,11 +805,21 @@ const TEAMS_CONNECTION_SELECT = {
   workspaceId: true,
 } as const;
 
-async function resolveTeamsConnection(notification: {
-  subscriptionId: string;
-  resource: string;
-}): Promise<TeamsConnection | null> {
-  const bySubscription = await prisma.chatReadConnection.findFirst({
+/**
+ * Every connected Teams connection this notification belongs to. A
+ * connection stores only its most recently created subscription id
+ * (`createTeamsChatSubscriptions` makes one subscription per chat), so most
+ * notifications name a subscription id that is nobody's *current* stored
+ * one; the chat id in the resource is what actually finds every colleague
+ * who has this chat. The subscription id is still checked directly too, so a
+ * connection whose own subscription id happens to match gets found even for
+ * a chat it has no stored row for yet.
+ */
+async function resolveTeamsConnections(
+  notification: { subscriptionId: string; resource: string },
+  chatId: string | null,
+): Promise<TeamsConnection[]> {
+  const bySubscription = await prisma.chatReadConnection.findMany({
     where: {
       provider: ChatReadProvider.TEAMS,
       subscriptionId: notification.subscriptionId,
@@ -752,19 +827,24 @@ async function resolveTeamsConnection(notification: {
     },
     select: TEAMS_CONNECTION_SELECT,
   });
-  if (bySubscription) return bySubscription;
 
-  const chatId = chatIdFromResource(notification.resource);
-  if (!chatId) return null;
+  const byChat = chatId
+    ? (
+        await prisma.chatReadConversation.findMany({
+          where: {
+            providerConversationId: chatId,
+            connection: { provider: ChatReadProvider.TEAMS, isConnected: true },
+          },
+          select: { connection: { select: TEAMS_CONNECTION_SELECT } },
+        })
+      ).map((row) => row.connection)
+    : [];
 
-  const conversation = await prisma.chatReadConversation.findFirst({
-    where: {
-      providerConversationId: chatId,
-      connection: { provider: ChatReadProvider.TEAMS, isConnected: true },
-    },
-    select: { connection: { select: TEAMS_CONNECTION_SELECT } },
-  });
-  return conversation?.connection ?? null;
+  const byId = new Map<string, TeamsConnection>();
+  for (const connection of [...bySubscription, ...byChat]) {
+    byId.set(connection.id, connection);
+  }
+  return [...byId.values()];
 }
 
 /** Graph resources look like `/me/chats('19:abc@thread.v2')/messages`. */
