@@ -50,8 +50,11 @@ add_worktree() {
 }
 
 run_tsc() {
-  local directory=$1 output=$2
-  (cd "$directory" && NODE_OPTIONS=--max-old-space-size=16384 "$ROOT/apps/web/node_modules/.bin/tsc" --noEmit --pretty false) >"$output" 2>&1
+  local directory=$1 output=$2 status
+  (cd "$directory" && NODE_OPTIONS=--max-old-space-size=16384 "$ROOT/apps/web/node_modules/.bin/tsc" --noEmit --pretty false) >"$output.raw" 2>&1
+  status=$?
+  grep -E 'error TS[0-9]+:' "$output.raw" | sed "s|$directory|.|g" >"$output"
+  return "$status"
 }
 
 has_typescript_errors() {
@@ -59,8 +62,8 @@ has_typescript_errors() {
 }
 
 if selected lint; then
-  "${PNPM[@]}" turbo run lint typecheck --filter="...[$BASE_SHA]"
-  report "affected package lint and type checks" $?
+  "${PNPM[@]}" turbo run lint --filter="...[$BASE_SHA]"
+  report "affected package lint" $?
 fi
 
 if selected typecheck; then
