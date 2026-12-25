@@ -95,6 +95,7 @@ export type MailSidebarProps = {
   /** Shared conversations from teammates. Omitted for users outside an organization. */
   team?: { href: string; unreadCount: number | null };
   footer?: ReactNode;
+  account?: ReactNode;
   unified?: boolean;
   className?: string;
 };
@@ -243,6 +244,7 @@ export function MailSidebar({
   collapsibleCategories = false,
   collapsed = false,
   footer,
+  account,
   unified = false,
   className,
 }: MailSidebarProps) {
@@ -323,6 +325,7 @@ export function MailSidebar({
       )}
     >
       <AppSidebarHeader collapsed={collapsed} hideToggle={hideToggle} />
+      {account}
       <AppNavigation collapsed={collapsed} onCompose={onCompose} />
 
       {/* The negative margin lets the scrollbar sit in the sidebar's own

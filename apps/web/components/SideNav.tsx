@@ -8,7 +8,6 @@ import { AccountSwitcher } from "@/components/AccountSwitcher";
 import { AppSidebarHeader } from "@/components/AppSidebarHeader";
 import { DesktopUpdateMenuItem } from "@/components/DesktopUpdateMenuItem";
 import { FeedbackSidebarButton } from "@/components/FeedbackDialog";
-import { NavUser } from "@/components/NavUser";
 import { SetupProgressCard } from "@/components/SetupProgressCard";
 import { SideNavMenu } from "@/components/SideNavMenu";
 import { SidebarCards } from "@/components/sidebar-cards/SidebarCards";
@@ -68,7 +67,6 @@ export function SideNav({
             </SidebarMenuItem>
           </SidebarMenu>
         )}
-        <NavUser />
       </SidebarFooter>
     </Sidebar>
   );

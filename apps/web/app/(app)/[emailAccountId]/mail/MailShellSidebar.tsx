@@ -365,6 +365,17 @@ export const MailShellSidebar = memo(function MailShellSidebar({
         isOutlook ? OUTLOOK_LABEL_COLOR_OPTIONS : GMAIL_LABEL_COLORS
       }
       unified={isAllAccounts}
+      account={
+        <MailAccountSwitcher
+          isDesktopApp={isDesktopApp}
+          isAllAccounts={isAllAccounts}
+          onSelectAccount={inSheet ? selectAccountFromSheet : onSelectAccount}
+          onSelectAll={
+            inSheet ? selectAllAccountsFromSheet : onSelectAllAccounts
+          }
+          collapsed={collapsed}
+        />
+      }
       team={
         hasTeam ? { href: TEAM_HREF, unreadCount: teamUnreadCount } : undefined
       }
@@ -378,15 +389,6 @@ export const MailShellSidebar = memo(function MailShellSidebar({
             />
           )}
           <DesktopUpdateMenuItem />
-          <MailAccountSwitcher
-            isDesktopApp={isDesktopApp}
-            isAllAccounts={isAllAccounts}
-            onSelectAccount={inSheet ? selectAccountFromSheet : onSelectAccount}
-            onSelectAll={
-              inSheet ? selectAllAccountsFromSheet : onSelectAllAccounts
-            }
-            collapsed={collapsed}
-          />
         </>
       }
     />
