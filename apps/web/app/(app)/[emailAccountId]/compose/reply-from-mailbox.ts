@@ -61,3 +61,16 @@ export function canReplyFromOtherMailbox(replyingToEmail: {
 }) {
   return !replyingToEmail.forwardedMessageId;
 }
+
+/**
+ * The mailboxes a reply can be sent from. A person with one mailbox is not
+ * shown a picker; a forward keeps none.
+ */
+export function getReplyFromAccounts<Account>(
+  replyingToEmail: { forwardedMessageId?: string } | undefined,
+  accounts: Account[] | undefined,
+) {
+  if (!replyingToEmail) return accounts;
+  if (!canReplyFromOtherMailbox(replyingToEmail)) return;
+  return accounts && accounts.length > 1 ? accounts : undefined;
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canReplyFromOtherMailbox,
+  getReplyFromAccounts,
   getRecipientsAfterSenderChange,
 } from "./reply-from-mailbox";
 
@@ -82,5 +83,23 @@ describe("canReplyFromOtherMailbox", () => {
 
   it("is true for a reply", () => {
     expect(canReplyFromOtherMailbox({ messageId: "m1" })).toBe(true);
+  });
+});
+
+describe("getReplyFromAccounts", () => {
+  it("shows no picker to a person with one mailbox", () => {
+    expect(getReplyFromAccounts({ messageId: "m1" } as never, ["a"])).toBe(
+      undefined,
+    );
+  });
+
+  it("offers every mailbox for a reply when there are several", () => {
+    expect(getReplyFromAccounts({}, ["a", "b"])).toEqual(["a", "b"]);
+  });
+
+  it("offers none for a forward", () => {
+    expect(getReplyFromAccounts({ forwardedMessageId: "m" }, ["a", "b"])).toBe(
+      undefined,
+    );
   });
 });

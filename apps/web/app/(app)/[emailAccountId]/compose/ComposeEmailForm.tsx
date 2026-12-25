@@ -69,10 +69,13 @@ import {
   parseDeliveryTimes,
 } from "./delivery-times";
 import { getReplyToEmailPayload } from "./reply-to-email-payload";
+import { moveReplyDraft } from "./move-reply-draft";
+import { waitForDraftOperations } from "./draft-operation-queue";
 import { moveComposeDraftAction } from "@/utils/actions/move-compose-draft";
 import { buildComposeMessageHtml } from "./compose-message-html";
 import {
   canReplyFromOtherMailbox,
+  getReplyFromAccounts,
   getRecipientsAfterSenderChange,
 } from "./reply-from-mailbox";
 import { SendWarningsDialog } from "./SendWarningsDialog";
@@ -155,6 +158,7 @@ type ComposeEmailFormProps = {
 type CarriedReply = {
   content: NonNullable<StoredReplyDraft["content"]>;
   swapSignature: boolean;
+  hasFiles: boolean;
 };
 
 export type ComposeFormValues = Omit<
@@ -183,10 +187,10 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
       canReplyFromOtherMailbox(props.replyingToEmail ?? {}) &&
       !props.fromAccounts,
   );
-  const fromAccounts =
-    props.replyingToEmail && !canReplyFromOtherMailbox(props.replyingToEmail)
-      ? undefined
-      : (props.fromAccounts ?? accountsData?.emailAccounts);
+  const fromAccounts = getReplyFromAccounts(
+    props.replyingToEmail,
+    props.fromAccounts ?? accountsData?.emailAccounts,
+  );
   const selectedEmailAccountId =
     fixedEmailAccountId ?? props.defaultFromAccountId ?? emailAccountId;
   const fixSender = (accountId: string) => {
@@ -257,15 +261,26 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
     props.draftMode,
   );
   const composeSessionKey = `${selectedEmailAccountId}:${props.replyingToEmail?.threadId ?? ""}:${props.draftSessionId ?? ""}`;
+  const carriedDraft: StoredReplyDraft | undefined = carried && {
+    emailAccountId: selectedEmailAccountId,
+    threadId: localDraftIdentity?.threadId ?? "",
+    messageId: localDraftIdentity?.messageId ?? "",
+    revision: 0,
+    content: carried.content,
+    updatedAt: 0,
+  };
   const draftAttachments = useComposeDraftAttachments({
     emailAccountId: selectedEmailAccountId,
     sessionKey: composeSessionKey,
-    storedDraft: carried ? undefined : localDraft.draft,
-    loadMailboxDraft: Boolean(
-      props.providerDraftMessageId &&
-        props.replyingToEmail?.draftHasAttachments,
-    ),
-    providerDraftMessageId: props.providerDraftMessageId,
+    storedDraft: carriedDraft ?? localDraft.draft,
+    loadMailboxDraft:
+      Boolean(carried?.hasFiles) ||
+      Boolean(
+        !carried &&
+          props.providerDraftMessageId &&
+          props.replyingToEmail?.draftHasAttachments,
+      ),
+    providerDraftMessageId: carried ? undefined : props.providerDraftMessageId,
     enabled: !localDraft.isLoading,
   });
   return (
@@ -288,18 +303,10 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
             onSwitchReplyMailbox={switchReplyMailbox}
             swapSignature={carried?.swapSignature}
             localDraftIdentity={localDraftIdentity}
-            storedDraft={
-              carried
-                ? {
-                    emailAccountId: selectedEmailAccountId,
-                    threadId: localDraftIdentity?.threadId ?? "",
-                    messageId: localDraftIdentity?.messageId ?? "",
-                    revision: 0,
-                    content: carried.content,
-                    updatedAt: Date.now(),
-                  }
-                : localDraft.draft
+            providerDraftMessageId={
+              carried ? undefined : props.providerDraftMessageId
             }
+            storedDraft={carriedDraft ?? localDraft.draft}
             initialAttachments={draftAttachments.attachments}
             initialProviderDraftId={draftAttachments.draftId}
             initialDraftMissing={draftAttachments.draftMissing}
@@ -593,21 +600,21 @@ function ComposeEmailFormContent({
     }
   };
   const changeMailbox = async (nextAccountId: string) => {
-    const content = draft.getDraftContent();
     const nextAddress = fromAccounts?.find(
       (account) => account.id === nextAccountId,
     )?.email;
-    if (!content || !replyingToEmail || !nextAddress) {
+    if (!draft.getDraftContent() || !replyingToEmail || !nextAddress) {
       onSelectEmailAccount(nextAccountId);
       return;
     }
-    const recipients = getRecipientsAfterSenderChange({
-      recipients: content.values,
-      previousSender: sendingAddress,
-      newSender: nextAddress,
-      originalRecipients: replyingToEmail.fromHint,
-      replyAll: Boolean(replyingToEmail.replyAll),
-    });
+    const buildRecipients = (values: ComposeFormValues) =>
+      getRecipientsAfterSenderChange({
+        recipients: values,
+        previousSender: sendingAddress,
+        newSender: nextAddress,
+        originalRecipients: replyingToEmail.fromHint,
+        replyAll: Boolean(replyingToEmail.replyAll),
+      });
     const previousSignature = withSentWithFooter(
       getSendAsSignatureHtml(
         selectedSendAs,
@@ -617,50 +624,65 @@ function ComposeEmailFormContent({
       sentWithFooterHtml,
     ).trim();
     // The draft in the first mailbox goes only once the chosen mailbox holds
-    // one, so a failure here leaves what was written where it is.
-    let movedDraftId: string | undefined;
-    if (draft.providerDraftId.current) {
-      const moved = await moveComposeDraftAction(selectedEmailAccountId, {
-        draftId: draft.providerDraftId.current,
-        targetEmailAccountId: nextAccountId,
-        content: {
-          to: recipients.to ?? "",
-          cc: recipients.cc,
-          bcc: recipients.bcc,
-          subject: content.values.subject ?? "",
-          replyHeaders: replyingToEmail.headerMessageId
-            ? {
-                headerMessageId: replyingToEmail.headerMessageId,
-                references: replyingToEmail.references,
-              }
-            : undefined,
-          messageHtml: buildComposeMessageHtml({
-            draft: content.draft,
-            preservedBlockIds: content.preservedBlocks.map((block) => block.id),
-            attachments: draft.attachmentsRef.current,
-          }).messageHtml,
-        },
+    // one with every file, so a failure here leaves what was written as it is.
+    const outcome = await moveReplyDraft({
+      stopAutosave: draft.stopProviderAutosave,
+      waitForSaves: () => waitForDraftOperations(draft.draftQueueKey),
+      resumeAutosave: draft.resumeProviderAutosave,
+      readDraftId: () => draft.providerDraftId.current,
+      readContent: () => draft.getDraftContent(),
+      hasFiles: () => draft.attachmentsRef.current.length > 0,
+      move: async ({ draftId, content }) => {
+        const recipients = buildRecipients(content.values);
+        return moveComposeDraftAction(selectedEmailAccountId, {
+          draftId,
+          targetEmailAccountId: nextAccountId,
+          content: {
+            to: recipients.to ?? "",
+            cc: recipients.cc,
+            bcc: recipients.bcc,
+            subject: content.values.subject ?? "",
+            replyHeaders: replyingToEmail.headerMessageId
+              ? {
+                  headerMessageId: replyingToEmail.headerMessageId,
+                  references: replyingToEmail.references,
+                }
+              : undefined,
+            messageHtml: buildComposeMessageHtml({
+              draft: content.draft,
+              preservedBlockIds: content.preservedBlocks.map(
+                (block) => block.id,
+              ),
+              attachments: draft.attachmentsRef.current,
+            }).messageHtml,
+          },
+        });
+      },
+      clearFirstMailboxCopy: draft.clearLocalDraft,
+    });
+    if (outcome.status === "stay") {
+      toastError({
+        description:
+          outcome.reason === "files"
+            ? t`The sender was not changed. This file could not be moved: ${outcome.failedAttachments.join(", ")}`
+            : t`The draft could not be moved to that mailbox. It stays where it is.`,
       });
-      if (!moved?.data) {
-        toastError({
-          description: t`The draft could not be moved to that mailbox. It stays where it is.`,
-        });
-        return;
-      }
-      movedDraftId = moved.data.targetDraftId;
-      if (moved.data.failedAttachments.length)
-        toastError({
-          description: t`These files could not be moved: ${moved.data.failedAttachments.join(", ")}`,
-        });
+      return;
     }
+    const { content } = outcome;
+    const recipients = buildRecipients(content.values);
     onSwitchReplyMailbox(nextAccountId, {
       swapSignature:
         !previousSignature ||
         content.draft.editableHtml.includes(previousSignature),
+      hasFiles: outcome.hadFiles,
       content: {
         ...content,
-        // The first mailbox's draft is not the new mailbox's.
-        providerDraftId: movedDraftId,
+        // The first mailbox's draft is not the new mailbox's; the files are
+        // listed again from the new draft once the form opens.
+        providerDraftId: outcome.targetDraftId,
+        providerDraftMessageIds: undefined,
+        attachments: [],
         values: {
           ...content.values,
           ...recipients,
