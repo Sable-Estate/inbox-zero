@@ -832,6 +832,48 @@ describe("autoJoinOrganization", () => {
     expect(prisma.member.upsert).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    { managed: ["org_3"], joined: "org_3" },
+    { managed: ["org_1", "org_3"], joined: null },
+  ])("looks at every organization with an owner on the domain: $managed", async ({
+    managed,
+    joined,
+  }) => {
+    mockGoogleProfile();
+    const found = ["org_1", "org_2", "org_3"].map((id) => ({
+      id,
+      SsoProvider: null,
+      members: [
+        {
+          emailAccount: {
+            email: `${id}@example.com`,
+            account: {
+              provider: "google",
+              idToken: makeIdToken(
+                managed.includes(id) ? { hd: "example.com" } : {},
+              ),
+            },
+          },
+        },
+      ],
+    }));
+    prisma.organization.findMany.mockImplementation(((args?: {
+      take?: number;
+    }) => Promise.resolve(found.slice(0, args?.take))) as never);
+
+    await handleLinkAccount(getGoogleAccount());
+
+    if (joined) {
+      expect(prisma.member.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({ organizationId: joined }),
+        }),
+      );
+    } else {
+      expect(prisma.member.upsert).not.toHaveBeenCalled();
+    }
+  });
+
   it("does not join gmail.com, including when an owner has a gmail.com mailbox", async () => {
     mockGoogleProfile("gmail.com", false);
     prisma.organization.findMany.mockResolvedValue([

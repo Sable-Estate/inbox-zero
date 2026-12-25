@@ -1047,7 +1047,6 @@ async function autoJoinOrganization(
         },
       },
     },
-    take: 2,
   });
 
   const matches = organizations.filter(
