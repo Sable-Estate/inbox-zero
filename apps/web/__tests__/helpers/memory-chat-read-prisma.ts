@@ -25,7 +25,12 @@ const RELATION_TARGET: Record<string, keyof Store> = {
 /** Column defaults from the Prisma schema, so a created row reads like a real one. */
 const MODEL_DEFAULTS: Record<keyof Store, Row> = {
   chatReadConnection: { isConnected: true },
-  chatReadConversation: { unreadCount: 0, isOpen: false },
+  chatReadConversation: {
+    unreadCount: 0,
+    isOpen: false,
+    webUrl: null,
+    pendingFetch: false,
+  },
   chatReadMessage: { isRead: false },
   messagingChannel: { isConnected: true },
 };
@@ -59,7 +64,21 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
   const project = (row: Row, args: { select?: Row; include?: Row }) => {
     if (args.select) {
       const out: Row = {};
-      for (const key of Object.keys(args.select)) out[key] = row[key];
+      for (const key of Object.keys(args.select)) {
+        const nested = (args.select as Row)[key];
+        if (
+          key in RELATION_TARGET &&
+          typeof nested === "object" &&
+          nested !== null
+        ) {
+          const related = relatedRow(row, key, store);
+          out[key] = related
+            ? project(related, nested as { select?: Row; include?: Row })
+            : null;
+        } else {
+          out[key] = row[key];
+        }
+      }
       return out;
     }
     const out = { ...row };
@@ -191,6 +210,44 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
 
   return {
     __store: store,
+    /**
+     * Stands in for `recomputeUnreadCount`'s raw `UPDATE ... SET x = (SELECT
+     * COUNT...)` — the only raw query this module issues. The in-memory
+     * store has no SQL to parse, so this recognises that one shape by its
+     * text and recomputes the count directly instead.
+     */
+    /** Only the row lock of `recomputeUnreadCount`; one process needs none. */
+    $queryRaw: async (strings: TemplateStringsArray) => {
+      if (!strings.join("?").includes("FOR NO KEY UPDATE")) {
+        throw new Error("memory prisma: unsupported raw query");
+      }
+      return [];
+    },
+    $transaction: (steps: Promise<unknown>[]) => Promise.all(steps),
+    $executeRaw: async (
+      strings: TemplateStringsArray,
+      ...values: unknown[]
+    ) => {
+      const sql = strings.join("?");
+      if (
+        !(sql.includes('"ChatReadConversation"') && sql.includes("unreadCount"))
+      ) {
+        throw new Error(
+          "memory prisma: unsupported raw query (extend the double rather than guessing)",
+        );
+      }
+      const conversationId = values[0] as string;
+      const row = store.chatReadConversation.find(
+        (candidate) => candidate.id === conversationId,
+      );
+      if (!row) return 0;
+      row.unreadCount = store.chatReadMessage.filter(
+        (message) =>
+          message.conversationId === conversationId && message.isRead === false,
+      ).length;
+      row.updatedAt = new Date();
+      return 1;
+    },
     chatReadConnection: model("chatReadConnection", [
       ["id"],
       ["emailAccountId", "provider"],
@@ -290,7 +347,12 @@ function compareText(haystack: string, needle: string, insensitive: boolean) {
   return a.includes(b);
 }
 
+/** Despite the name, this compares whatever `sortRows` and the `gte`/`lte`/`gt`/`lt` operators are given: dates, numbers, or (for cursor tie-breaks on id) strings. */
 function compareDates(a: unknown, b: unknown): number {
+  if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime();
+  if (typeof a === "string" && typeof b === "string") {
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
   const left = a instanceof Date ? a.getTime() : Number(a);
   const right = b instanceof Date ? b.getTime() : Number(b);
   return left - right;

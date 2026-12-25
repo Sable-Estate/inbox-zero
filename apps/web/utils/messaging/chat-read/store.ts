@@ -3,6 +3,10 @@ import type { ChatReadConversationKind } from "@/generated/prisma/enums";
 import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import { releaseTeamsSubscription } from "@/utils/user/release-mailbox";
+import {
+  CHAT_READ_MESSAGE_PAGE_DEFAULT,
+  CHAT_READ_MESSAGE_PAGE_MAX,
+} from "./constants";
 
 /**
  * Every read in this module is scoped by `emailAccountId` and resolves the
@@ -14,6 +18,7 @@ import { releaseTeamsSubscription } from "@/utils/user/release-mailbox";
 export type StoredConversation = {
   id: string;
   provider: ChatReadProvider;
+  workspaceId: string;
   workspaceName: string | null;
   providerConversationId: string;
   name: string | null;
@@ -21,7 +26,11 @@ export type StoredConversation = {
   lastMessageAt: Date | null;
   unreadCount: number;
   syncError: string | null;
+  webUrl: string | null;
 };
+
+/** A message's position, for paging to the page before it. Ties on `sentAt` are broken by `id`, so equal timestamps never lose a message. */
+export type MessageCursor = { sentAt: Date; id: string };
 
 export type StoredMessage = {
   id: string;
@@ -92,6 +101,7 @@ export async function upsertChatConversations(
     kind: ChatReadConversationKind;
     participantIds: string[];
     isOpen?: boolean;
+    webUrl?: string | null;
   }>,
 ): Promise<string[]> {
   const ids: string[] = [];
@@ -110,6 +120,9 @@ export async function upsertChatConversations(
         ...(conversation.isOpen === undefined
           ? {}
           : { isOpen: conversation.isOpen }),
+        ...(conversation.webUrl === undefined
+          ? {}
+          : { webUrl: conversation.webUrl }),
       },
       create: {
         connectionId,
@@ -118,6 +131,7 @@ export async function upsertChatConversations(
         kind: conversation.kind,
         participantIds: conversation.participantIds,
         isOpen: conversation.isOpen ?? false,
+        webUrl: conversation.webUrl ?? null,
       },
       select: { id: true },
     });
@@ -126,18 +140,27 @@ export async function upsertChatConversations(
   return ids;
 }
 
+export type UpsertableChatMessage = {
+  providerMessageId: string;
+  senderId: string | null;
+  senderName: string | null;
+  sentAt: Date;
+  text: string;
+  permalink: string | null;
+  threadId: string | null;
+  /**
+   * Omitted when the caller has not computed a read state (existing callers).
+   * On create this is the row's starting value; on update it is applied only
+   * when `true`, so a resync or a redelivery can upgrade a message to read but
+   * can never undo a local "mark as read" with an older provider timestamp.
+   */
+  isRead?: boolean;
+};
+
 export async function upsertChatMessages(input: {
   connectionId: string;
   conversationId: string;
-  messages: Array<{
-    providerMessageId: string;
-    senderId: string | null;
-    senderName: string | null;
-    sentAt: Date;
-    text: string;
-    permalink: string | null;
-    threadId: string | null;
-  }>;
+  messages: UpsertableChatMessage[];
 }): Promise<{ created: number; unchanged: number }> {
   let created = 0;
   let unchanged = 0;
@@ -149,8 +172,12 @@ export async function upsertChatMessages(input: {
         providerMessageId: message.providerMessageId,
       },
     };
-    const { providerMessageId: _id, ...fields } = message;
-    const update = { conversationId: input.conversationId, ...fields };
+    const { providerMessageId: _id, isRead, ...fields } = message;
+    const update = {
+      conversationId: input.conversationId,
+      ...fields,
+      ...(isRead ? { isRead: true } : {}),
+    };
 
     // (connectionId, providerMessageId) is unique, so a re-sync or a duplicate
     // webhook lands as an update of the same row rather than a second copy.
@@ -184,21 +211,94 @@ export async function upsertChatMessages(input: {
   return { created, unchanged };
 }
 
+/**
+ * Sets the conversation's count to the unread messages stored for it. The row
+ * lock is a statement of its own, so the count that follows sees every message
+ * committed by whoever held the lock before; a single UPDATE would keep the
+ * view it had when it started waiting.
+ */
+export async function recomputeUnreadCount(
+  conversationId: string,
+): Promise<void> {
+  await prisma.$transaction([
+    prisma.$queryRaw`
+      SELECT "id" FROM "ChatReadConversation"
+      WHERE "id" = ${conversationId} FOR NO KEY UPDATE
+    `,
+    prisma.$executeRaw`
+      UPDATE "ChatReadConversation"
+      SET "unreadCount" = (
+        SELECT COUNT(*)::int FROM "ChatReadMessage"
+        WHERE "conversationId" = ${conversationId} AND "isRead" = false
+      )
+      WHERE "id" = ${conversationId}
+    `,
+  ]);
+}
+
+/**
+ * The name this connection has already stored for `senderId`, if any — used
+ * so a live message only ever needs one `users.info` call per sender per
+ * connection: the name it fetches becomes a stored message, which this finds
+ * next time.
+ */
+export async function findRememberedSenderName(input: {
+  connectionId: string;
+  senderId: string;
+}): Promise<string | null> {
+  const rows = await prisma.chatReadMessage.findMany({
+    where: { connectionId: input.connectionId, senderId: input.senderId },
+    orderBy: { sentAt: "desc" },
+    take: 20,
+    select: { senderName: true },
+  });
+  const found = rows.find(
+    (row: { senderName: string | null }) => row.senderName,
+  );
+  return found?.senderName ?? null;
+}
+
+/**
+ * Records a sync attempt. `lastMessageAt`/`syncCursor` only ever move
+ * forward, by one UPDATE whose WHERE clause carries the "is this actually
+ * newer" check: two of these racing for the same conversation each evaluate
+ * that condition against the row as it stands when they get the lock, not
+ * against a value read earlier, so neither can overwrite the other's more
+ * recent position with its own older one. `syncedAt`/`syncError`/
+ * `pendingFetch` always move, in a separate statement, since nothing about
+ * them needs to be forward-only.
+ */
 export async function recordConversationSync(input: {
   conversationId: string;
   syncCursor: string | null;
   lastMessageAt: Date | null;
   syncError?: string | null;
+  pendingFetch?: boolean;
 }): Promise<void> {
-  await prisma.chatReadConversation.update({
+  await prisma.chatReadConversation.updateMany({
     where: { id: input.conversationId },
     data: {
-      ...(input.syncCursor === null ? {} : { syncCursor: input.syncCursor }),
-      ...(input.lastMessageAt === null
-        ? {}
-        : { lastMessageAt: input.lastMessageAt }),
       syncedAt: new Date(),
       syncError: input.syncError ?? null,
+      ...(input.pendingFetch === undefined
+        ? {}
+        : { pendingFetch: input.pendingFetch }),
+    },
+  });
+
+  if (input.lastMessageAt === null) return;
+
+  await prisma.chatReadConversation.updateMany({
+    where: {
+      id: input.conversationId,
+      OR: [
+        { lastMessageAt: null },
+        { lastMessageAt: { lt: input.lastMessageAt } },
+      ],
+    },
+    data: {
+      syncCursor: input.syncCursor,
+      lastMessageAt: input.lastMessageAt,
     },
   });
 }
@@ -217,35 +317,36 @@ export async function listChatConversations(input: {
     where: { connectionId: { in: connections.map((c) => c.id) } },
     orderBy: { lastMessageAt: { sort: "desc", nulls: "last" } },
     include: {
-      connection: { select: { provider: true, workspaceName: true } },
+      connection: {
+        select: { provider: true, workspaceId: true, workspaceName: true },
+      },
     },
   });
 
-  return rows.map((row) => ({
-    id: row.id,
-    provider: row.connection.provider,
-    workspaceName: row.connection.workspaceName,
-    providerConversationId: row.providerConversationId,
-    name: row.name,
-    kind: row.kind,
-    lastMessageAt: row.lastMessageAt,
-    unreadCount: row.unreadCount,
-    syncError: row.syncError,
-  }));
+  return rows.map((row) => toStoredConversation(row));
 }
 
 /**
  * Messages for one conversation, resolved through the caller's account. A
- * conversation belonging to another account matches nothing, so the caller gets
- * an empty list rather than somebody else's text.
+ * conversation belonging to another account matches nothing, so the caller
+ * gets an empty list rather than somebody else's text.
+ *
+ * Returns the newest page in reading order (oldest-of-the-page first), plus
+ * `hasMore` and the `nextBefore` cursor for the page before this one. `before`
+ * pages strictly earlier than that position: ties on `sentAt` are broken by
+ * `id`, so a page boundary that lands on several messages with the same
+ * timestamp never skips or repeats one.
  */
 export async function listChatMessages(input: {
   emailAccountId: string;
   conversationId: string;
   limit?: number;
+  before?: MessageCursor;
 }): Promise<{
   conversation: StoredConversation | null;
   messages: StoredMessage[];
+  hasMore: boolean;
+  nextBefore: MessageCursor | null;
 }> {
   const conversation = await prisma.chatReadConversation.findFirst({
     where: {
@@ -253,30 +354,55 @@ export async function listChatMessages(input: {
       connection: { emailAccountId: input.emailAccountId, isConnected: true },
     },
     include: {
-      connection: { select: { provider: true, workspaceName: true } },
+      connection: {
+        select: { provider: true, workspaceId: true, workspaceName: true },
+      },
     },
   });
-  if (!conversation) return { conversation: null, messages: [] };
+  if (!conversation) {
+    return {
+      conversation: null,
+      messages: [],
+      hasMore: false,
+      nextBefore: null,
+    };
+  }
+
+  const limit = Math.min(
+    Math.max(input.limit ?? CHAT_READ_MESSAGE_PAGE_DEFAULT, 1),
+    CHAT_READ_MESSAGE_PAGE_MAX,
+  );
+  const before = input.before;
 
   const rows = await prisma.chatReadMessage.findMany({
-    where: { conversationId: conversation.id },
-    orderBy: { sentAt: "asc" },
-    take: input.limit ?? 200,
+    where: {
+      conversationId: conversation.id,
+      ...(before
+        ? {
+            OR: [
+              { sentAt: { lt: before.sentAt } },
+              { sentAt: before.sentAt, id: { lt: before.id } },
+            ],
+          }
+        : {}),
+    },
+    orderBy: [{ sentAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
   });
 
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const oldestOfPage = page.at(-1);
+
   return {
-    conversation: {
-      id: conversation.id,
-      provider: conversation.connection.provider,
-      workspaceName: conversation.connection.workspaceName,
-      providerConversationId: conversation.providerConversationId,
-      name: conversation.name,
-      kind: conversation.kind,
-      lastMessageAt: conversation.lastMessageAt,
-      unreadCount: conversation.unreadCount,
-      syncError: conversation.syncError,
-    },
-    messages: rows.map(toStoredMessage),
+    conversation: toStoredConversation(conversation),
+    // Newest-first for paging, reversed to reading order (oldest first) for display.
+    messages: page.map(toStoredMessage).reverse(),
+    hasMore,
+    nextBefore:
+      hasMore && oldestOfPage
+        ? { sentAt: oldestOfPage.sentAt, id: oldestOfPage.id }
+        : null,
   };
 }
 
@@ -461,6 +587,36 @@ async function connectionsForAccount(
     },
     select: { id: true, provider: true },
   });
+}
+
+function toStoredConversation(row: {
+  id: string;
+  providerConversationId: string;
+  name: string | null;
+  kind: ChatReadConversationKind;
+  lastMessageAt: Date | null;
+  unreadCount: number;
+  syncError: string | null;
+  webUrl: string | null;
+  connection: {
+    provider: ChatReadProvider;
+    workspaceId: string;
+    workspaceName: string | null;
+  };
+}): StoredConversation {
+  return {
+    id: row.id,
+    provider: row.connection.provider,
+    workspaceId: row.connection.workspaceId,
+    workspaceName: row.connection.workspaceName,
+    providerConversationId: row.providerConversationId,
+    name: row.name,
+    kind: row.kind,
+    lastMessageAt: row.lastMessageAt,
+    unreadCount: row.unreadCount,
+    syncError: row.syncError,
+    webUrl: row.webUrl,
+  };
 }
 
 function toStoredMessage(row: {

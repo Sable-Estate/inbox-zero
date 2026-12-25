@@ -2096,6 +2096,12 @@ model ChatReadConversation {
   syncedAt               DateTime?
   /// Set when a sync attempt hit a provider limit; the cursor stays behind it.
   syncError              String?
+  /// Teams chat deep link from `/me/chats`; the "Open in Teams" link.
+  webUrl                 String?
+  /// Set when a Teams notification's immediate message fetch failed, so the
+  /// next `maintainTeamsChatRead` run re-syncs this conversation instead of
+  /// leaving an empty row. Cleared once that sync succeeds.
+  pendingFetch           Boolean                  @default(false)
 
   connectionId String
   connection   ChatReadConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)

@@ -19,9 +19,11 @@ import type {
   TeamsChatReadClient,
 } from "./teams-client";
 import {
+  recomputeUnreadCount,
   recordConversationSync,
   upsertChatConversations,
   upsertChatMessages,
+  type UpsertableChatMessage,
 } from "./store";
 
 export type ChatReadSyncResult = {
@@ -54,6 +56,33 @@ function historyWindowStart(now = Date.now()): number {
 }
 
 /**
+ * The person's own message is always read; otherwise read iff it is no newer
+ * than the provider's own last-read marker. When the provider gives no
+ * marker at all, history from before the connection was linked counts as
+ * read, so a message that arrives after linking with no marker is unread.
+ */
+function computeMessageIsRead(input: {
+  senderId: string | null;
+  ownerId: string | null | undefined;
+  sentAt: Date;
+  lastReadAt: Date | null;
+  linkedAt: Date;
+}): boolean {
+  if (input.ownerId && input.senderId === input.ownerId) return true;
+  if (input.lastReadAt) return input.sentAt <= input.lastReadAt;
+  return input.sentAt < input.linkedAt;
+}
+
+/** Graph's "never read" sentinel for `viewpoint.lastMessageReadDateTime`. */
+const GRAPH_EPOCH = "0001-01-01T00:00:00Z";
+
+function parseGraphLastRead(value: string | null | undefined): Date | null {
+  if (!value || value === GRAPH_EPOCH) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/**
  * First pass for one Slack connection: the last 30 days of every conversation
  * the user's token can list, paged and rate-limited. Threads with replies are
  * walked too, so a reply is never missing from a stored root message.
@@ -64,6 +93,7 @@ export async function syncSlackChatRead(
     accessToken: string | null;
     workspaceId: string;
     providerUserId?: string | null;
+    createdAt: Date;
   },
   deps: SyncDeps & { fetchImpl?: typeof fetch },
 ): Promise<ChatReadSyncResult> {
@@ -140,6 +170,8 @@ export async function syncSlackChatRead(
         providerConversationId: conversation.id,
         oldest,
         nameById,
+        ownerId: connection.providerUserId,
+        linkedAt: connection.createdAt,
         backoff,
         result,
       });
@@ -187,6 +219,8 @@ async function syncOneSlackConversation(input: {
   providerConversationId: string;
   oldest: number;
   nameById: Map<string, string>;
+  ownerId: string | null | undefined;
+  linkedAt: Date;
   backoff: BackoffOptions;
   result: ChatReadSyncResult;
 }): Promise<string[]> {
@@ -221,14 +255,33 @@ async function syncOneSlackConversation(input: {
     replies.push(...thread.filter((message) => message.ts !== root.ts));
   }
 
+  // One extra call beyond listing and history/replies: the person's own read
+  // marker for this conversation. A 429 is retried with the same backoff as
+  // every other Slack call here, so a busy Slack waits rather than being
+  // mistaken for "no marker" and making read messages look unread. Any other
+  // failure (or a conversation type the Slack docs don't show `last_read`
+  // on), including the backoff finally giving up, resolves to `null`, which
+  // the "read before linking" fallback below handles.
+  const lastReadTs = await callWithBackoff(
+    () => client.getLastRead(providerConversationId),
+    { ...input.backoff, label: "slack-conversations.info" },
+  ).catch(() => null);
+  const lastReadAt = lastReadTs ? slackTimestamp(lastReadTs) : null;
+
   const all = [...history, ...replies];
   await upsertChatMessages({
     connectionId: input.connectionId,
     conversationId: input.conversationId,
     messages: all.map((message) =>
-      toSlackStoredMessage(message, input.nameById),
+      toSlackStoredMessage(message, {
+        nameById: input.nameById,
+        ownerId: input.ownerId,
+        lastReadAt,
+        linkedAt: input.linkedAt,
+      }),
     ),
   });
+  await recomputeUnreadCount(input.conversationId);
 
   const newest = all.reduce<Date | null>((latest, message) => {
     const sentAt = slackTimestamp(message.ts);
@@ -250,7 +303,11 @@ async function syncOneSlackConversation(input: {
  * because `ChannelMessage.Read.All` needs admin consent.
  */
 export async function syncTeamsChatRead(
-  connection: { id: string },
+  connection: {
+    id: string;
+    providerUserId?: string | null;
+    createdAt: Date;
+  },
   client: TeamsChatReadClient,
   deps: SyncDeps,
 ): Promise<ChatReadSyncResult> {
@@ -278,12 +335,16 @@ export async function syncTeamsChatRead(
       participantIds: (chat.members ?? [])
         .map((member) => member["teams:userId"] ?? member.userId)
         .filter((id): id is string => Boolean(id)),
+      webUrl: chat.webUrl ?? null,
     })),
   );
   result.conversations = ids.length;
 
   for (const [index, chat] of chats.entries()) {
     const conversationId = ids[index];
+    const lastReadAt = parseGraphLastRead(
+      chat.viewpoint?.lastMessageReadDateTime,
+    );
     try {
       const messages = await drainGraphPages(
         (nextLink) => client.listChatMessages(chat.id, nextLink),
@@ -299,9 +360,16 @@ export async function syncTeamsChatRead(
       const written = await upsertChatMessages({
         connectionId: connection.id,
         conversationId,
-        messages: inWindow.map(toTeamsStoredMessage),
+        messages: inWindow.map((message) =>
+          toTeamsStoredMessage(message, {
+            ownerId: connection.providerUserId,
+            lastReadAt,
+            linkedAt: connection.createdAt,
+          }),
+        ),
       });
       result.messages += written.created + written.unchanged;
+      await recomputeUnreadCount(conversationId);
 
       const newest = inWindow.reduce<Date | null>((latest, message) => {
         const sentAt = new Date(message.createdDateTime);
@@ -312,6 +380,7 @@ export async function syncTeamsChatRead(
         conversationId,
         syncCursor: newest ? newest.toISOString() : null,
         lastMessageAt: newest,
+        pendingFetch: false,
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : "unknown";
@@ -332,6 +401,16 @@ export async function syncTeamsChatRead(
     }
   }
 
+  // A chat the person has left is not listed, so no sync can clear its mark.
+  await prisma.chatReadConversation.updateMany({
+    where: {
+      connectionId: connection.id,
+      pendingFetch: true,
+      id: { notIn: ids },
+    },
+    data: { pendingFetch: false },
+  });
+
   await prisma.chatReadConnection.update({
     where: { id: connection.id },
     data: { lastSyncedAt: new Date() },
@@ -348,15 +427,7 @@ export async function syncTeamsChatRead(
 export async function ingestLiveChatMessage(input: {
   connectionId: string;
   providerConversationId: string;
-  message: {
-    providerMessageId: string;
-    senderId: string | null;
-    senderName: string | null;
-    sentAt: Date;
-    text: string;
-    permalink: string | null;
-    threadId: string | null;
-  };
+  message: UpsertableChatMessage;
   conversationName?: string | null;
   kind?: ChatReadConversationKind;
   participantIds?: string[];
@@ -398,30 +469,23 @@ export async function ingestLiveChatMessage(input: {
 async function ingestIntoConversation(input: {
   connectionId: string;
   conversationId: string;
-  message: {
-    providerMessageId: string;
-    senderId: string | null;
-    senderName: string | null;
-    sentAt: Date;
-    text: string;
-    permalink: string | null;
-    threadId: string | null;
-  };
+  message: UpsertableChatMessage;
 }): Promise<{ stored: boolean }> {
-  const written = await upsertChatMessages({
+  await upsertChatMessages({
     connectionId: input.connectionId,
     conversationId: input.conversationId,
     messages: [input.message],
   });
-  await prisma.chatReadConversation.update({
-    where: { id: input.conversationId },
-    data: {
-      lastMessageAt: input.message.sentAt,
-      // Providers deliver at least once; a redelivery must not count again.
-      ...(written.created > 0 ? { unreadCount: { increment: 1 } } : {}),
-      syncCursor: input.message.sentAt.toISOString(),
-    },
+  // `recordConversationSync` only moves lastMessageAt/syncCursor forward, so
+  // a late delivery of an old message can never pull the conversation's
+  // position backward; `recomputeUnreadCount` counts what is actually
+  // unread, so a redelivery is never counted twice.
+  await recordConversationSync({
+    conversationId: input.conversationId,
+    syncCursor: input.message.sentAt.toISOString(),
+    lastMessageAt: input.message.sentAt,
   });
+  await recomputeUnreadCount(input.conversationId);
   return { stored: true };
 }
 
@@ -495,14 +559,20 @@ function slackTimestamp(ts: string): Date | null {
 
 function toSlackStoredMessage(
   message: SlackMessage,
-  nameById: Map<string, string>,
-) {
+  input: {
+    nameById: Map<string, string>;
+    ownerId: string | null | undefined;
+    lastReadAt: Date | null;
+    linkedAt: Date;
+  },
+): UpsertableChatMessage {
   const senderId = message.user ?? null;
+  const sentAt = slackTimestamp(message.ts) ?? new Date(0);
   return {
     providerMessageId: message.ts,
     senderId,
-    senderName: senderId ? (nameById.get(senderId) ?? senderId) : null,
-    sentAt: slackTimestamp(message.ts) ?? new Date(0),
+    senderName: senderId ? (input.nameById.get(senderId) ?? senderId) : null,
+    sentAt,
     // Stored exactly as Slack returned it, mrkdwn and all. Attachments are
     // never downloaded; only their link would survive inside this text.
     text: message.text ?? "",
@@ -511,6 +581,13 @@ function toSlackStoredMessage(
       message.thread_ts && message.thread_ts !== message.ts
         ? message.thread_ts
         : null,
+    isRead: computeMessageIsRead({
+      senderId,
+      ownerId: input.ownerId,
+      sentAt,
+      lastReadAt: input.lastReadAt,
+      linkedAt: input.linkedAt,
+    }),
   };
 }
 
@@ -519,20 +596,36 @@ function teamsChatKind(chat: GraphChat): ChatReadConversationKind {
   return "GROUP_DM";
 }
 
-function toTeamsStoredMessage(message: GraphChatMessage) {
+function toTeamsStoredMessage(
+  message: GraphChatMessage,
+  input: {
+    ownerId: string | null | undefined;
+    lastReadAt: Date | null;
+    linkedAt: Date;
+  },
+): UpsertableChatMessage {
+  const senderId = message.from?.user?.id ?? null;
+  const sentAt = new Date(message.createdDateTime);
   return {
     providerMessageId: message.id,
-    senderId: message.from?.user?.id ?? null,
+    senderId,
     senderName: message.from?.user?.displayName ?? null,
-    sentAt: new Date(message.createdDateTime),
+    sentAt,
     text: stripTeamsHtml(message.body?.content ?? ""),
     permalink: message.webUrl ?? null,
     threadId: message.replyToId ?? null,
+    isRead: computeMessageIsRead({
+      senderId,
+      ownerId: input.ownerId,
+      sentAt,
+      lastReadAt: input.lastReadAt,
+      linkedAt: input.linkedAt,
+    }),
   };
 }
 
 /** Graph returns HTML for chat bodies; the inbox stores and shows plain text. */
-function stripTeamsHtml(html: string): string {
+export function stripTeamsHtml(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li)>/gi, "\n")

@@ -71,6 +71,10 @@ export const CHAT_READ_HISTORY_DAYS = 30;
 export const SLACK_PAGE_SIZE = 200;
 export const TEAMS_PAGE_SIZE = 50;
 
+/** `listChatMessages` paging: newest page first, capped well under the stored history. */
+export const CHAT_READ_MESSAGE_PAGE_DEFAULT = 50;
+export const CHAT_READ_MESSAGE_PAGE_MAX = 200;
+
 /** How many times one page may be retried before the conversation is skipped. */
 export const CHAT_READ_MAX_ATTEMPTS = 5;
 
@@ -81,6 +85,16 @@ export const CHAT_READ_MAX_ATTEMPTS = 5;
  * budget starts optimistic and backs off from whatever the API actually says.
  */
 export const SLACK_RATE_LIMIT_FALLBACK_SECONDS = 60;
+
+/**
+ * Graph's chat-message change notifications cover all three edits
+ * (learn.microsoft.com/en-us/graph/teams-changenotifications-chatmessage:
+ * "subscribe to changes (create, update, and delete) to messages in a
+ * channel or chat"), so one subscription per chat catches edits and
+ * deletions too. The same event delivered through two people's separate
+ * subscriptions on the same chat is still one Graph change, not three.
+ */
+export const TEAMS_SUBSCRIPTION_CHANGE_TYPES = "created,updated,deleted";
 
 /** Graph chat-message subscriptions live about an hour; renew well before. */
 export const TEAMS_SUBSCRIPTION_TTL_MINUTES = 55;

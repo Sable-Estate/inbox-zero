@@ -2,7 +2,7 @@ import { ChatReadProvider } from "@/generated/prisma/enums";
 import { stopWatchingEmailAccount } from "@/utils/email/watch-manager";
 import type { Logger } from "@/utils/logger";
 import { releaseAccountRecordings } from "@/utils/meeting-recorder/delete-media";
-import { createTeamsClientForConnection } from "@/utils/messaging/chat-read/connect";
+import { createTeamsClientForConnection } from "@/utils/messaging/chat-read/teams-token";
 import prisma from "@/utils/prisma";
 
 export async function releaseMailbox({
