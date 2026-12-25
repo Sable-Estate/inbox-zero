@@ -7,7 +7,10 @@ export const CHAT_SOURCES = [
   "teams",
 ] as const satisfies readonly EngineSource[];
 
-export function chatDifferencesQuery(connectionId: string) {
+export function chatDifferencesQuery(
+  connectionId: string,
+  chatConnectionId: string,
+) {
   return differencesQuery(
     connectionId,
     Prisma.sql`
@@ -48,7 +51,7 @@ export function chatDifferencesQuery(connectionId: string) {
           ) senders
         ) fallback ON c.name IS NULL
       ) conversation_name
-      WHERE m."connectionId" = ${connectionId}
+      WHERE m."connectionId" = ${chatConnectionId}
 
       UNION ALL
 
@@ -60,7 +63,7 @@ export function chatDifferencesQuery(connectionId: string) {
           'container', jsonb_build_object('channel', c."providerConversationId")
         )) AS payload,
         (coalesce(c.name, fallback.names) IS NOT NULL
-          OR s."messageId" IS NULL OR s.mark IS NULL) AS keep
+          OR s."messageId" IS NULL OR s.due > 0) AS keep
       FROM "ChatReadConversation" c
       LEFT JOIN LATERAL (
         SELECT string_agg(name, ' · ' ORDER BY sender_id, name) AS names
@@ -77,9 +80,9 @@ export function chatDifferencesQuery(connectionId: string) {
         ) senders
       ) fallback ON c.name IS NULL
       LEFT JOIN "EngineMailItem" s
-        ON s."connectionId" = c."connectionId"
+        ON s."connectionId" = ${connectionId}
         AND s."messageId" = 'conversation/' || c."providerConversationId"
-      WHERE c."connectionId" = ${connectionId}
+      WHERE c."connectionId" = ${chatConnectionId}
     `,
   );
 }

@@ -67,7 +67,7 @@ async function compareStep(
     const isChat = link.source === "slack" || link.source === "teams";
     const differences = await tx.$queryRaw<Difference[]>(
       isChat
-        ? chatDifferencesQuery(link.connectionId)
+        ? chatDifferencesQuery(link.connectionId, sourceRowId)
         : fileDifferencesQuery(
             link.connectionId,
             fileConnectionKey(link.source, sourceRowId),
