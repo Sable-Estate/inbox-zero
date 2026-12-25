@@ -24,6 +24,7 @@ export const GRAPH_CHAT_READ_REQUESTS: ReadonlyArray<{
 }> = [
   { method: "GET", path: /^\/me$/ },
   { method: "GET", path: /^\/me\/chats(\?.*)?$/ },
+  { method: "GET", path: /^\/me\/chats\/[^/]+(\?.*)?$/ },
   { method: "GET", path: /^\/me\/chats\/[^/]+\/messages(\?.*)?$/ },
   { method: "GET", path: /^\/me\/chats\/[^/]+\/messages\/[^/]+(\?.*)?$/ },
   { method: "POST", path: /^\/subscriptions$/ },
@@ -130,13 +131,31 @@ export function createTeamsChatReadClient({
       };
     },
 
+    /** One chat, for reading a single marked conversation without listing all of them. */
+    getChat: (chatId: string): Promise<GraphChat> =>
+      request(
+        "GET",
+        `/me/chats/${encodeURIComponent(chatId)}?$expand=members`,
+        graphChatSchema,
+      ),
+
+    /**
+     * Graph lists chat messages newest change first
+     * (`lastModifiedDateTime desc`), and a `$filter` on that property only
+     * works together with the same `$orderby`. With `changedSince` the server
+     * leaves out everything changed earlier, so paging ends at the window.
+     */
     listChatMessages: async (
       chatId: string,
       nextLink: string | null,
+      changedSince?: Date,
     ): Promise<{ items: GraphChatMessage[]; nextLink: string | null }> => {
+      const window = changedSince
+        ? `&$orderby=lastModifiedDateTime%20desc&$filter=lastModifiedDateTime%20gt%20${changedSince.toISOString()}`
+        : "";
       const path =
         nextLink ??
-        `/me/chats/${encodeURIComponent(chatId)}/messages?$top=${TEAMS_PAGE_SIZE}`;
+        `/me/chats/${encodeURIComponent(chatId)}/messages?$top=${TEAMS_PAGE_SIZE}${window}`;
       const page = await request(
         "GET",
         path,
@@ -220,7 +239,8 @@ function relativize(nextLink: string | undefined): string | null {
   if (!nextLink) return null;
   try {
     const url = new URL(nextLink);
-    return `${url.pathname}${url.search}`;
+    // Graph's next links carry the API version, which GRAPH_BASE already has.
+    return `${url.pathname.replace(/^\/v1\.0/, "")}${url.search}`;
   } catch {
     return nextLink;
   }

@@ -431,7 +431,10 @@ export async function syncTeamsChatRead(
     createdAt: Date;
   },
   client: TeamsChatReadClient,
-  deps: SyncDeps,
+  deps: SyncDeps & {
+    /** Read only these chats (a marked conversation), without listing the others. */
+    onlyProviderConversationIds?: string[];
+  },
 ): Promise<ChatReadSyncResult> {
   const result = emptyResult();
   const backoff: BackoffOptions = {
@@ -439,14 +442,21 @@ export async function syncTeamsChatRead(
     logger: deps.logger,
     sleep: deps.sleep,
   };
+  const readStartedAt = Date.now();
   const windowStart = new Date(
-    Date.now() - CHAT_READ_HISTORY_DAYS * 86_400_000,
+    readStartedAt - CHAT_READ_HISTORY_DAYS * 86_400_000,
   );
+  const only = deps.onlyProviderConversationIds;
 
-  const chats = await drainGraphPages(
-    (nextLink) => client.listChats(nextLink),
-    backoff,
-  );
+  const chats = only
+    ? await getMarkedChats({
+        connectionId: connection.id,
+        client,
+        ids: only,
+        backoff,
+        result,
+      })
+    : await drainGraphPages((nextLink) => client.listChats(nextLink), backoff);
 
   const ids = await upsertChatConversations(
     connection.id,
@@ -461,16 +471,26 @@ export async function syncTeamsChatRead(
     })),
   );
   result.conversations = ids.length;
+  const states = await prisma.chatReadConversation.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, readUntil: true },
+  });
 
   for (const [index, chat] of chats.entries()) {
     const conversationId = ids[index];
     const lastReadAt = parseGraphLastRead(
       chat.viewpoint?.lastMessageReadDateTime,
     );
+    const since = readSince(
+      states.find((state) => state.id === conversationId)?.readUntil ?? null,
+      readStartedAt,
+    );
     try {
-      const messages = await drainGraphPages(
-        (nextLink) => client.listChatMessages(chat.id, nextLink),
+      const { items: messages, complete } = await drainGraphMessages(
+        (nextLink) =>
+          client.listChatMessages(chat.id, nextLink, new Date(since)),
         { ...backoff, label: "teams-chat-messages" },
+        since,
       );
 
       const inWindow = messages.filter(
@@ -504,6 +524,13 @@ export async function syncTeamsChatRead(
         lastMessageAt: newest,
         pendingFetch: false,
       });
+      if (complete) {
+        await recordCompleteRead({
+          conversationId,
+          from: new Date(since),
+          until: new Date(readStartedAt),
+        });
+      }
     } catch (error) {
       const reason = error instanceof Error ? error.message : "unknown";
       if (error instanceof ChatReadPageFailed) result.rateLimited += 1;
@@ -522,6 +549,8 @@ export async function syncTeamsChatRead(
       });
     }
   }
+
+  if (only) return result;
 
   // A chat the person has left is not listed, so no sync can clear its mark.
   await prisma.chatReadConversation.updateMany({
@@ -635,6 +664,75 @@ async function drainGraphPages<T>(
     if (items.length > TEAMS_PAGE_SIZE * 200) return items;
     nextLink = page.nextLink;
   }
+}
+
+/**
+ * Reads one chat's messages newest change first and stops at the window: a
+ * page proves the window is complete when it has no next page or its last
+ * (oldest-changed) message changed before `sinceMs`. Hitting the page cap
+ * first means the window is not proven, so the read is not recorded complete.
+ */
+async function drainGraphMessages(
+  fetchPage: (nextLink: string | null) => Promise<{
+    items: GraphChatMessage[];
+    nextLink: string | null;
+  }>,
+  backoff: BackoffOptions,
+  sinceMs: number,
+): Promise<{ items: GraphChatMessage[]; complete: boolean }> {
+  const items: GraphChatMessage[] = [];
+  let nextLink: string | null = null;
+  for (;;) {
+    const page = await callWithBackoff(() => fetchPage(nextLink), backoff);
+    items.push(...page.items);
+    const last = page.items.at(-1);
+    const lastChangedAt = last
+      ? new Date(last.lastModifiedDateTime ?? last.createdDateTime).getTime()
+      : null;
+    if (lastChangedAt !== null && lastChangedAt < sinceMs) {
+      return { items, complete: true };
+    }
+    if (!page.nextLink || page.nextLink === nextLink) {
+      return { items, complete: true };
+    }
+    if (items.length > TEAMS_PAGE_SIZE * 200) return { items, complete: false };
+    nextLink = page.nextLink;
+  }
+}
+
+async function getMarkedChats(input: {
+  connectionId: string;
+  client: TeamsChatReadClient;
+  ids: string[];
+  backoff: BackoffOptions;
+  result: ChatReadSyncResult;
+}): Promise<GraphChat[]> {
+  const chats: GraphChat[] = [];
+  for (const id of input.ids) {
+    try {
+      chats.push(
+        await callWithBackoff(() => input.client.getChat(id), input.backoff),
+      );
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "unknown";
+      // A chat the person has left is gone for them, so its mark would stay for ever.
+      if (/returned (403|404)\b/.test(reason)) {
+        await prisma.chatReadConversation.updateMany({
+          where: {
+            connectionId: input.connectionId,
+            providerConversationId: id,
+          },
+          data: { pendingFetch: false },
+        });
+        continue;
+      }
+      input.result.failedConversations.push({
+        providerConversationId: id,
+        reason,
+      });
+    }
+  }
+  return chats;
 }
 
 function slackConversationKind(

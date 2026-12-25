@@ -66,18 +66,12 @@ describe("maintainTeamsChatRead picking up a pendingFetch conversation", () => {
     });
 
     const fakeClient = {
-      listChats: async () => ({
-        items: [
-          {
-            id: "19:thread@thread.v2",
-            chatType: "oneOnOne",
-            topic: "Fixture chat",
-            members: [{ "teams:userId": "sender-id" }],
-            webUrl:
-              "https://teams.microsoft.com/l/chat/19%3Athread%40thread.v2/0",
-          },
-        ],
-        nextLink: null,
+      getChat: async () => ({
+        id: "19:thread@thread.v2",
+        chatType: "oneOnOne",
+        topic: "Fixture chat",
+        members: [{ "teams:userId": "sender-id" }],
+        webUrl: "https://teams.microsoft.com/l/chat/19%3Athread%40thread.v2/0",
       }),
       listChatMessages: async () => ({
         items: [
@@ -139,7 +133,9 @@ describe("maintainTeamsChatRead picking up a pendingFetch conversation", () => {
       },
     });
     vi.mocked(createTeamsClientForConnection).mockResolvedValue({
-      listChats: async () => ({ items: [], nextLink: null }),
+      getChat: async () => {
+        throw new Error("Graph GET /me/chats/19%3Aleft returned 404");
+      },
     } as unknown as Awaited<ReturnType<typeof createTeamsClientForConnection>>);
 
     const run = () =>

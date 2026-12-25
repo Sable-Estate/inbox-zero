@@ -188,10 +188,8 @@ export async function maintainTeamsChatRead(input: {
   // fetch left out is never stuck waiting on an unrelated renewal window.
   const pendingFetchConnectionIds =
     await findTeamsConnectionsNeedingPendingFetch();
-  const toPoll = new Set([
-    ...stale.map((connection) => connection.id),
-    ...pendingFetchConnectionIds,
-  ]);
+  const staleIds = new Set(stale.map((connection) => connection.id));
+  const toPoll = new Set([...staleIds, ...pendingFetchConnectionIds]);
 
   let polled = 0;
   for (const connectionId of toPoll) {
@@ -200,6 +198,16 @@ export async function maintainTeamsChatRead(input: {
     const client = await createTeamsClientForConnection(row, input.logger);
     if (!client) continue;
     try {
+      // A lapsed subscription needs the whole list; a failed fetch of one
+      // message only needs that conversation read again.
+      const marked = staleIds.has(connectionId)
+        ? undefined
+        : (
+            await prisma.chatReadConversation.findMany({
+              where: { connectionId, pendingFetch: true },
+              select: { providerConversationId: true },
+            })
+          ).map((conversation) => conversation.providerConversationId);
       await syncTeamsChatRead(
         {
           id: row.id,
@@ -207,7 +215,7 @@ export async function maintainTeamsChatRead(input: {
           createdAt: row.createdAt,
         },
         client,
-        { logger: input.logger },
+        { logger: input.logger, onlyProviderConversationIds: marked },
       );
       polled += 1;
     } catch (error) {

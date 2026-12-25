@@ -1,0 +1,174 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const prismaMock = vi.hoisted(() => ({ current: null as unknown }));
+
+vi.mock("@/utils/prisma", () => ({
+  get default() {
+    return prismaMock.current;
+  },
+}));
+
+import { createTestLogger } from "@/__tests__/helpers";
+import {
+  createMemoryChatReadPrisma,
+  type MemoryChatReadPrisma,
+} from "@/__tests__/helpers/memory-chat-read-prisma";
+import { syncTeamsChatRead } from "./sync";
+import { createTeamsChatReadClient } from "./teams-client";
+
+const logger = createTestLogger();
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+describe("Teams reads only its window", () => {
+  let db: MemoryChatReadPrisma;
+
+  beforeEach(() => {
+    db = createMemoryChatReadPrisma();
+    prismaMock.current = db;
+  });
+
+  const chat = (id: string) => ({
+    id,
+    chatType: "oneOnOne",
+    topic: null,
+    members: [{ "teams:userId": "user-a" }],
+  });
+
+  const message = (id: string, at: number) => ({
+    id,
+    createdDateTime: new Date(at).toISOString(),
+    lastModifiedDateTime: new Date(at).toISOString(),
+    from: { user: { id: "user-a", displayName: "Fixture Person" } },
+    body: { content: `text ${id}`, contentType: "text" },
+  });
+
+  /** Serves chats and, per chat, pages of messages newest-changed first; records every URL. */
+  function graph(pages: Record<string, ReturnType<typeof message>[][]>) {
+    const urls: string[] = [];
+    const fetchImpl = vi.fn(async (input: string) => {
+      const url = String(input);
+      urls.push(url.replace("https://graph.microsoft.com/v1.0", ""));
+      const json = (body: unknown) => Response.json(body);
+      const messagesMatch = url.match(/\/me\/chats\/([^/?]+)\/messages/);
+      if (messagesMatch) {
+        const chatId = decodeURIComponent(messagesMatch[1]);
+        const page = Number(new URL(url).searchParams.get("page") ?? 0);
+        const list = pages[chatId]?.[page] ?? [];
+        const hasNext = page + 1 < (pages[chatId]?.length ?? 0);
+        return json({
+          value: list,
+          ...(hasNext
+            ? {
+                "@odata.nextLink": `${url.split("&page=")[0]}&page=${page + 1}`,
+              }
+            : {}),
+        });
+      }
+      const chatMatch = url.match(/\/me\/chats\/([^/?]+)\?/);
+      if (chatMatch) return json(chat(decodeURIComponent(chatMatch[1])));
+      return json({ value: Object.keys(pages).map(chat) });
+    }) as unknown as typeof fetch;
+    const client = createTeamsChatReadClient({
+      getAccessToken: async () => "token",
+      fetchImpl,
+    });
+    return { client, urls };
+  }
+
+  async function connect() {
+    return db.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-1",
+        scopes: "Chat.Read",
+        accessToken: "token",
+        isConnected: true,
+        createdAt: new Date("2020-01-01T00:00:00Z"),
+      },
+    });
+  }
+
+  const messageCalls = (urls: string[]) =>
+    urls.filter((url) => url.includes("/messages"));
+
+  it("asks Graph for changes inside the window, newest change first, and stops paging at its start", async () => {
+    const connection = await connect();
+    const now = Date.now();
+    const { client, urls } = graph({
+      "19:a@thread.v2": [
+        [message("m1", now - HOUR), message("m2", now - 2 * HOUR)],
+        // This page ends before the 30-day window: no further page is asked for.
+        [message("m3", now - 29 * DAY), message("m4", now - 40 * DAY)],
+        [message("m5", now - 50 * DAY)],
+      ],
+    });
+
+    const result = await syncTeamsChatRead(
+      { id: connection.id, createdAt: connection.createdAt },
+      client,
+      { logger },
+    );
+
+    const calls = messageCalls(urls);
+    expect(calls).toHaveLength(2);
+    expect(decodeURIComponent(calls[0])).toContain(
+      "$orderby=lastModifiedDateTime desc&$filter=lastModifiedDateTime gt ",
+    );
+    expect(result.messages).toBe(3);
+    expect(
+      db.__store.chatReadMessage.map((m) => m.providerMessageId).sort(),
+    ).toEqual(["m1", "m2", "m3"]);
+    const row = db.__store.chatReadConversation[0];
+    expect(row.readUntil).toBeInstanceOf(Date);
+    expect(row.readFrom).toBeInstanceOf(Date);
+  });
+
+  it("the next read goes from the last complete read minus 24 hours", async () => {
+    const connection = await connect();
+    const now = Date.now();
+    const first = graph({ "19:a@thread.v2": [[message("m1", now - HOUR)]] });
+    await syncTeamsChatRead(
+      { id: connection.id, createdAt: connection.createdAt },
+      first.client,
+      { logger },
+    );
+    const readUntil = (
+      db.__store.chatReadConversation[0].readUntil as Date
+    ).getTime();
+
+    const second = graph({ "19:a@thread.v2": [[message("m1", now - HOUR)]] });
+    await syncTeamsChatRead(
+      { id: connection.id, createdAt: connection.createdAt },
+      second.client,
+      { logger },
+    );
+    const url = decodeURIComponent(messageCalls(second.urls)[0]);
+    const since = new Date(url.split("gt ")[1]).getTime();
+    expect(since).toBe(readUntil - DAY);
+  });
+
+  it("one marked conversation costs one conversation's calls", async () => {
+    const connection = await connect();
+    const now = Date.now();
+    const { client, urls } = graph({
+      "19:marked@thread.v2": [[message("m1", now - HOUR)]],
+      "19:other-1@thread.v2": [[message("o1", now - HOUR)]],
+      "19:other-2@thread.v2": [[message("o2", now - HOUR)]],
+    });
+
+    await syncTeamsChatRead(
+      { id: connection.id, createdAt: connection.createdAt },
+      client,
+      { logger, onlyProviderConversationIds: ["19:marked@thread.v2"] },
+    );
+
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain("/me/chats/19%3Amarked%40thread.v2?");
+    expect(messageCalls(urls)).toHaveLength(1);
+    expect(db.__store.chatReadMessage.map((m) => m.providerMessageId)).toEqual([
+      "m1",
+    ]);
+  });
+});
