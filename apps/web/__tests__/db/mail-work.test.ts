@@ -80,10 +80,13 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { ProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { captureException } from "@/utils/error";
+import { getHistory } from "@/utils/gmail/history";
+import { createScopedLogger } from "@/utils/logger";
 import { runMailWork } from "@/utils/mail-work/run";
 import { LOCK_HELD_WAIT_MS, saveMailWork } from "@/utils/mail-work/store";
 import prisma from "@/utils/prisma";
 import type { ParsedMessage } from "@/utils/types";
+import { processHistoryForUser } from "@/utils/webhook/google/process-history";
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -447,7 +450,98 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mail work", () => {
     expect(await openRows()).toEqual([]);
     expect(runRules).not.toHaveBeenCalled();
   });
+
+  describe("Gmail", () => {
+    it("moves on past the one of three messages that fails, and the worker finishes it", async () => {
+      failing.set("g2", new Error("AI unavailable"));
+      await gmailWebhook(["g1", "g2", "g3"]);
+      expect(await position()).toBe("1003");
+      const [saved, ...others] = await openRows();
+      expect(others).toEqual([]);
+      expect(saved).toMatchObject({ ...row("g2"), lastErrorName: "Error" });
+      expect(Number(saved.nextTryAt) - Number(saved.createdAt)).toBe(MINUTE);
+
+      failing.clear();
+      vi.mocked(runRules).mockClear();
+      await run(new Date(Date.now() + 2 * MINUTE));
+      expect(ranMessages()).toEqual(["g2"]);
+      expect(await openRows()).toEqual([]);
+    });
+
+    it("keeps the position when the row can't be written", async () => {
+      failing.set("g2", new Error("AI unavailable"));
+      const save = vi
+        .spyOn(prisma.mailWork, "createMany")
+        .mockRejectedValue(new Error("Database unavailable"));
+      await gmailWebhook(["g1", "g2", "g3"]);
+      save.mockRestore();
+      expect(await position()).toBe("1001");
+      expect(ranMessages()).toEqual(["g1", "g2"]);
+
+      failing.clear();
+      await gmailWebhook(["g2", "g3"], 1002);
+      expect(await position()).toBe("1003");
+      expect(ranMessages()).toEqual(["g1", "g2", "g2", "g3"]);
+    });
+
+    it("saves a message whose lock is held by a stopped server; it runs once", async () => {
+      state.redis.set(
+        "processing-message:mailwork-a@example.invalid:g1",
+        "held",
+      );
+      await gmailWebhook(["g1"]);
+      expect(await position()).toBe("1001");
+      const [saved] = await openRows();
+      expect(Number(saved.nextTryAt) - Number(saved.createdAt)).toBe(
+        LOCK_HELD_WAIT_MS,
+      );
+
+      state.redis.clear();
+      const later = new Date(Date.now() + 7 * MINUTE);
+      await run(later);
+      await run(later);
+      expect(ranMessages()).toEqual(["g1"]);
+      expect(await openRows()).toEqual([]);
+    });
+
+    it("saves nothing for a message that was finished a moment ago", async () => {
+      await gmailWebhook(["g1"]);
+      await prisma.emailAccount.update({
+        where: { id: "mailwork-a" },
+        data: { lastSyncedHistoryId: "1000" },
+      });
+      await gmailWebhook(["g1"]);
+      expect(ranMessages()).toEqual(["g1"]);
+      expect(await openRows()).toEqual([]);
+    });
+  });
 });
+
+async function gmailWebhook(messageIds: string[], firstHistoryId = 1001) {
+  vi.mocked(getHistory).mockResolvedValue({
+    history: messageIds.map((id, i) => ({
+      id: String(firstHistoryId + i),
+      messagesAdded: [
+        { message: { id, threadId: `thread-${id}`, labelIds: ["INBOX"] } },
+      ],
+    })),
+  });
+  await processHistoryForUser(
+    {
+      emailAddress: "mailwork-a@example.invalid",
+      historyId: firstHistoryId + messageIds.length - 1,
+    },
+    {},
+    createScopedLogger("test"),
+  );
+}
+
+async function position() {
+  const account = await prisma.emailAccount.findUniqueOrThrow({
+    where: { id: "mailwork-a" },
+  });
+  return account.lastSyncedHistoryId;
+}
 
 const ours = { emailAccountId: { in: boxes } };
 
@@ -510,7 +604,13 @@ async function seedMailbox(id: string, provider = "google") {
     },
   });
   await prisma.emailAccount.create({
-    data: { id, email, userId: id, accountId: account.id },
+    data: {
+      id,
+      email,
+      userId: id,
+      accountId: account.id,
+      lastSyncedHistoryId: "1000",
+    },
   });
   await prisma.rule.create({
     data: { name: "Made up", instructions: "Made up", emailAccountId: id },

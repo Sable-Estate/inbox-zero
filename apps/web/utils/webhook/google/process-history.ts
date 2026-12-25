@@ -36,6 +36,12 @@ import {
   getGmailHistoryCatchUp,
   markGmailHistoryCatchUp,
 } from "@/utils/redis/gmail-history-catch-up";
+import {
+  FAILURE_WAIT_MS,
+  getErrorName,
+  LOCK_HELD_WAIT_MS,
+  saveMailWork,
+} from "@/utils/mail-work/store";
 import type { Logger } from "@/utils/logger";
 import type { gmail_v1 } from "@googleapis/gmail";
 
@@ -351,8 +357,10 @@ async function processHistory(
         threadId: event.item.message?.threadId,
       });
 
+      let unfinished: { waitMs: number; lastErrorName?: string } | null = null;
       try {
-        await processHistoryItem(event, options, log);
+        const outcome = await processHistoryItem(event, options, log);
+        if (outcome === "lock-held") unfinished = { waitMs: LOCK_HELD_WAIT_MS };
       } catch (error) {
         // Stop before the cursor passes mail Gmail refused to serve, so the
         // catch-up after the rate limit picks it up again.
@@ -380,6 +388,36 @@ async function processHistory(
         } else {
           logger.error("Error processing history item", { error });
         }
+        // A failure to learn from a label change is not mail left to process.
+        if (isNewMailEvent(event)) {
+          unfinished = {
+            waitMs: FAILURE_WAIT_MS,
+            lastErrorName: getErrorName(error),
+          };
+        }
+      }
+
+      const messageId = event.item.message?.id;
+      if (!unfinished || !messageId) continue;
+      const { waitMs, lastErrorName } = unfinished;
+      try {
+        await saveMailWork(
+          [
+            {
+              emailAccountId,
+              messageId,
+              threadId: event.item.message?.threadId,
+              lastErrorName,
+            },
+          ],
+          waitMs,
+        );
+      } catch (error) {
+        // Stop before the cursor passes it, so the next webhook finds it again.
+        log.error("Stopping history processing: message could not be saved", {
+          errorName: getErrorName(error),
+        });
+        return false;
       }
     }
 
@@ -401,6 +439,20 @@ async function processHistory(
   }
 
   return true;
+}
+
+function isNewMailEvent({
+  type,
+  item,
+}: {
+  type: HistoryEventType;
+  item: { labelIds?: string[] | null };
+}) {
+  return (
+    type === HistoryEventType.MESSAGE_ADDED ||
+    (type === HistoryEventType.LABEL_ADDED &&
+      !!item.labelIds?.includes(GmailLabel.SENT))
+  );
 }
 
 /**

@@ -46,6 +46,7 @@ vi.mock("@/utils/prisma", () => ({
     $executeRaw: vi.fn().mockResolvedValue(1),
     classificationFeedback: { count: vi.fn().mockResolvedValue(0) },
     executedRule: { findMany: vi.fn().mockResolvedValue([]) },
+    mailWork: { createMany: vi.fn() },
   },
 }));
 
@@ -78,7 +79,7 @@ vi.mock("@/utils/redis/gmail-history-catch-up", () => ({
 }));
 
 vi.mock("@/utils/webhook/google/process-history-item", () => ({
-  processHistoryItem: vi.fn().mockResolvedValue(undefined),
+  processHistoryItem: vi.fn().mockResolvedValue("handled"),
 }));
 
 vi.mock("@/utils/rule/learned-patterns", () => ({
@@ -96,7 +97,7 @@ vi.mock("@/utils/webhook/google/fetch-sender-from-message", () => ({
 describe("processHistoryForUser - 404 Handling", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(processHistoryItem).mockResolvedValue(undefined);
+    vi.mocked(processHistoryItem).mockResolvedValue("handled");
     vi.mocked(prisma.classificationFeedback.count).mockResolvedValue(0);
     vi.mocked(getEmailProviderRateLimitState).mockResolvedValue(null);
   });
@@ -574,7 +575,7 @@ describe("processHistoryForUser - 404 Handling", () => {
       ],
     } as any);
     vi.mocked(processHistoryItem)
-      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce("handled")
       .mockRejectedValueOnce(
         new Error(
           "User-rate limit exceeded.  Retry after 2026-01-01T00:00:00Z",
@@ -808,7 +809,7 @@ describe("processHistoryForUser - authentication failures", () => {
   });
 
   it("reuses one provider across history items and avoids trailing cursor rewrite", async () => {
-    vi.mocked(processHistoryItem).mockResolvedValue(undefined);
+    vi.mocked(processHistoryItem).mockResolvedValue("handled");
     vi.mocked(getHistory).mockResolvedValueOnce({
       history: [
         {
@@ -842,4 +843,60 @@ describe("processHistoryForUser - authentication failures", () => {
     expect(secondProvider).toBe(firstProvider);
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    {
+      name: "new mail",
+      history: { messagesAdded: [gmailEvent("INBOX")] },
+      error: new Error("AI unavailable"),
+      rows: 1,
+      cursorWrites: 1,
+    },
+    {
+      name: "sent mail",
+      history: { labelsAdded: [{ ...gmailEvent("SENT"), labelIds: ["SENT"] }] },
+      error: new Error("AI unavailable"),
+      rows: 1,
+      cursorWrites: 1,
+    },
+    {
+      name: "a label change to learn from",
+      history: {
+        labelsRemoved: [{ ...gmailEvent("INBOX"), labelIds: ["Label_1"] }],
+      },
+      error: new Error("AI unavailable"),
+      rows: 0,
+      cursorWrites: 1,
+    },
+    {
+      name: "an account problem",
+      history: { messagesAdded: [gmailEvent("INBOX")] },
+      error: new Error("invalid_grant"),
+      rows: 0,
+      cursorWrites: 0,
+    },
+  ])("after a failure with $name saves $rows and moves the cursor $cursorWrites times", async ({
+    history,
+    error,
+    rows,
+    cursorWrites,
+  }) => {
+    vi.mocked(processHistoryItem).mockRejectedValueOnce(error);
+    vi.mocked(getHistory).mockResolvedValueOnce({
+      history: [{ id: "1100", ...history }],
+    });
+
+    await processHistoryForUser(
+      { emailAddress: "user@example.com", historyId: 1100 },
+      {},
+      logger,
+    );
+
+    expect(prisma.mailWork.createMany).toHaveBeenCalledTimes(rows);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(cursorWrites);
+  });
 });
+
+function gmailEvent(label: string) {
+  return { message: { id: "m1", threadId: "t1", labelIds: [label] } };
+}
