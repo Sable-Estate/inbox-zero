@@ -63,7 +63,7 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-1">
+    <div className="flex min-h-0 flex-1">
       <div className="flex w-full max-w-sm min-w-0 flex-col border-r">
         <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
           <span className="text-sm font-medium">

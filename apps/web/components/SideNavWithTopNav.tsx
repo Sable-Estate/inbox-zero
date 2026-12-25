@@ -58,7 +58,9 @@ function ContentWrapper({ children }: { children: React.ReactNode }) {
           isMailRoute && "h-svh pt-[var(--mail-account-tabs-height,0px)]",
         )}
       >
-        {!isMailRoute && <SearchEverythingBox mode="page" />}
+        {(!isMailRoute || pathname?.includes("/mail/chats")) && (
+          <SearchEverythingBox mode="page" />
+        )}
         {children}
       </SidebarInset>
       {shouldLoadCrisp ? (
