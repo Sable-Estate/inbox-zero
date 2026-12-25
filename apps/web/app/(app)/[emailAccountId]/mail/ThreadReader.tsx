@@ -75,6 +75,10 @@ export type ThreadReaderProps = {
   onRemoveLabel?: (labelId: string) => void;
   onBackToInbox: () => void;
   onSnooze: () => void;
+  onEndSnooze?: () => void;
+  onDelete?: ComponentProps<typeof ReaderToolbar>["onDelete"];
+  onMove?: ComponentProps<typeof ReaderToolbar>["onMove"];
+  position?: ComponentProps<typeof ReaderToolbar>["position"];
   onArchive: () => void;
   onMoveToInbox?: () => void;
   isUnread: boolean;
@@ -121,6 +125,10 @@ export function ThreadReader({
   onRemoveLabel,
   onBackToInbox,
   onSnooze,
+  onEndSnooze,
+  onDelete,
+  onMove,
+  position,
   onArchive,
   onMoveToInbox,
   isUnread,
@@ -217,7 +225,11 @@ export function ThreadReader({
       showActionShortcuts={showActionShortcuts}
       showChat={showChat}
       onSnooze={onSnooze}
+      onEndSnooze={onEndSnooze}
       onArchive={onArchive}
+      onDelete={onDelete}
+      onMove={onMove}
+      position={position}
       onMoveToInbox={onMoveToInbox}
       onMarkRead={onMarkRead}
       onMarkUnread={onMarkUnread}

@@ -133,6 +133,8 @@ export const MailReaderPane = memo(function MailReaderPane({
           <ThreadReader
             {...readerProps}
             onForward={onForward}
+            onDelete={onDelete}
+            onMove={onMove}
             showChat={showFixWithChat}
             onBackToInbox={onClose}
             renderMessageMenu={renderMessageMenu}
