@@ -194,6 +194,20 @@ services:
             sleep 604800
           done
         ) &
+        (
+          while true; do
+            echo \"[cron] Syncing storage ledgers...\"
+            curl -fsS -X GET 'http://web:3000/api/cron/storage-sync' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: storage-sync request failed\"
+            sleep 900
+          done
+        ) &
+        (
+          while true; do
+            echo \"[cron] Reading Teams conversations...\"
+            curl -fsS -X GET 'http://web:3000/api/cron/chat-read-teams' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: chat-read-teams request failed\"
+            sleep 300
+          done
+        ) &
         wait
         }
       "
