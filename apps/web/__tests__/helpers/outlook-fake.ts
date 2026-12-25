@@ -65,6 +65,10 @@ export class FakeOutlook {
   // "server-400" gives a link Graph itself then refuses.
   // Missing from every list but still there when asked for alone.
   hidden = new Set<string>();
+  // Pages shorter than $top, still with a link, as Graph may give.
+  pageLimit: number | null = null;
+  // The 404 of a mailbox that cannot be read, not of a missing message.
+  mailboxGone = false;
   linkMode: "good" | "other-host" | "server-400" = "good";
   // Called before every request; may throw to stop the run there.
   beforeCall: ((call: { url: string; count: number }) => void) | null = null;
@@ -195,8 +199,16 @@ export class FakeOutlook {
     const one = /^\/me\/messages\/([^/]+)$/.exec(path);
     if (one) {
       const mail = this.mails.get(decodeURIComponent(one[1]!));
+      if (this.mailboxGone)
+        throw Object.assign(new Error("mailbox"), {
+          statusCode: 404,
+          code: "MailboxNotEnabledForRESTAPI",
+        });
       if (!mail)
-        throw Object.assign(new Error("not found"), { statusCode: 404 });
+        throw Object.assign(new Error("not found"), {
+          statusCode: 404,
+          code: "ErrorItemNotFound",
+        });
       return this.render(mail, params);
     }
     if (path === "/me/messages")
@@ -279,8 +291,9 @@ export class FakeOutlook {
         (a, b) =>
           sign * (time(a, prop) - time(b, prop)) || (a.id < b.id ? -1 : 1),
       );
-    const top = Number(params.$top);
-    if (!(top > 0)) throw new Error("FakeOutlook: $top is missing");
+    const asked = Number(params.$top);
+    if (!(asked > 0)) throw new Error("FakeOutlook: $top is missing");
+    const top = this.pageLimit ? Math.min(asked, this.pageLimit) : asked;
     const slice = found.slice(skip, skip + top);
     const result: Record<string, unknown> = {
       value: slice.map((m) => this.render(m, params)),

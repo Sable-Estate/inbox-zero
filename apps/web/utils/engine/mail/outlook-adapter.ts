@@ -6,6 +6,7 @@ import {
   graphGet,
   graphStatus,
   isAllowedMessagesLink,
+  isItemNotFound,
   isOwnFault,
   LIST_EXPAND,
   LIST_SELECT,
@@ -28,6 +29,7 @@ import {
   DUE,
   GIVE_UP_TRIES,
   HOUR_MS,
+  MessageError,
   MINUTE_MS,
   type MailAdapter,
   type MailRead,
@@ -110,7 +112,7 @@ export function outlookAdapter(
           else reads.push({ id, gone: false, message });
         } catch (error) {
           const status = graphStatus(error);
-          if (status === 404) reads.push({ id, gone: true });
+          if (isItemNotFound(error)) reads.push({ id, gone: true });
           // Only this message is at fault; the others are still read.
           else if (isOwnFault(error))
             reads.push({ id, gone: false, failed: { status, error } });
@@ -153,7 +155,7 @@ export function outlookAdapter(
         });
         const newest = Math.max(
           cursor.newest,
-          ...page.items.map((m) => timeOf(m, "lastModifiedDateTime")),
+          ...page.items.map((m) => validTime(m, "lastModifiedDateTime") ?? 0),
         );
         const next: ChangeCursor = page.end
           ? { t: newest, skip: 0, newest, done: true }
@@ -176,7 +178,7 @@ export function outlookAdapter(
             page.items.map((m) => ({
               id: m.id as string,
               message: m,
-              modifiedAt: timeOf(m, "lastModifiedDateTime"),
+              modifiedAt: validTime(m, "lastModifiedDateTime") ?? undefined,
             })),
             save,
           );
@@ -311,7 +313,7 @@ export function outlookAdapter(
     try {
       return (await tree.classify(folderId, "backfill")).keptOut;
     } catch (error) {
-      if (graphStatus(error) !== undefined) throw error;
+      if (!(error instanceof MessageError)) throw error;
       return null;
     }
   }
@@ -383,12 +385,25 @@ async function listPage(
     }
   }
   const items = page.value.filter((m) => typeof m.id === "string");
-  const first = items[0];
-  const last = items.at(-1);
-  const end = items.length < order.size || !first || !last;
+  // An item without a valid time still goes on (its own row fails); only the
+  // ones with a time can move the cursor.
+  const timed = items.filter((m) => validTime(m, order.prop) !== null);
+  const first = timed[0];
+  const last = timed.at(-1);
+  const link = page["@odata.nextLink"];
+  const end = items.length === 0 || (!link && items.length < order.size);
   if (end) {
     walk.link = undefined;
     return { items, idsOnly, end: true, next: position };
+  }
+  if (!first || !last) {
+    walk.link = undefined;
+    return {
+      items,
+      idsOnly,
+      end: false,
+      next: { t: position.t, skip: position.skip + items.length },
+    };
   }
   const firstSecond = secondOf(timeOf(first, order.prop));
   const lastSecond = secondOf(timeOf(last, order.prop));
@@ -401,8 +416,8 @@ async function listPage(
       next: { t: lastSecond, skip: 0 },
     };
   }
-  const link = page["@odata.nextLink"];
-  walk.link = isAllowedMessagesLink(link) ? link : undefined;
+  // A link of an ids-only page would hand back thin messages.
+  walk.link = !idsOnly && isAllowedMessagesLink(link) ? link : undefined;
   const skipped = secondOf(position.t) === firstSecond ? position.skip : 0;
   return {
     items,
@@ -410,6 +425,14 @@ async function listPage(
     end: false,
     next: { t: firstSecond, skip: skipped + items.length },
   };
+}
+
+function validTime(
+  message: GraphMessage,
+  prop: "receivedDateTime" | "lastModifiedDateTime",
+) {
+  const ms = Date.parse(message[prop] ?? "");
+  return Number.isFinite(ms) ? ms : null;
 }
 
 function timeOf(

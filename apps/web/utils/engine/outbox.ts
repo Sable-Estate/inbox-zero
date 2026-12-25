@@ -413,7 +413,13 @@ async function parkItems({
   const ids = new Set(part.map((i) => i.item_id));
   const earlier = await prisma.engineOutbox.findMany({
     where: { connectionId: row.connectionId, parkedCode: { not: null } },
-    select: { seq: true, parkedItems: true, tries: true, parkedCode: true },
+    select: {
+      seq: true,
+      parkedItems: true,
+      tries: true,
+      parkedCode: true,
+      createdAt: true,
+    },
   });
   const replaced: number[] = [];
   const tries = new Map<string, number>();
@@ -425,6 +431,7 @@ async function parkItems({
     parkedCode: string | null;
     parkedItems: [string, number][];
     tries: number;
+    createdAt: string;
   }[] = [];
   for (const old of earlier) {
     const items = (old.parkedItems ?? []) as [string, number][];
@@ -441,6 +448,7 @@ async function parkItems({
           parkedCode: old.parkedCode,
           parkedItems: [[id, version]],
           tries: old.tries,
+          createdAt: old.createdAt.toISOString(),
         });
     }
   }
@@ -477,8 +485,8 @@ function insertParked(rows: string, at: string) {
   return Prisma.sql`
     INSERT INTO "EngineOutbox"
       ("personId", "connectionId", kind, "batchId", "parkedCode", "parkedItems", tries, "createdAt")
-    SELECT x."personId", x."connectionId", x.kind, x."batchId", x."parkedCode", x."parkedItems", x.tries, ${at}::timestamp
+    SELECT x."personId", x."connectionId", x.kind, x."batchId", x."parkedCode", x."parkedItems", x.tries, coalesce(x."createdAt", ${at}::timestamp)
     FROM jsonb_to_recordset(${rows}::jsonb) AS x(
       "personId" text, "connectionId" text, kind text, "batchId" text,
-      "parkedCode" text, "parkedItems" jsonb, tries int)`;
+      "parkedCode" text, "parkedItems" jsonb, tries int, "createdAt" timestamp)`;
 }

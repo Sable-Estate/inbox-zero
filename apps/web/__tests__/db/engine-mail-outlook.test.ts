@@ -529,6 +529,40 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       await step(HOUR());
       expect(world.thrownInside).toContain(429);
     });
+
+    it("an error of the mailbox is not an error of a message: the folder list failing gives up on no message; a short page with a link is not the end; a 404 of the mailbox deletes nothing", async () => {
+      fill(a, 12);
+      a.failures.push({
+        match: (url) => url === "/me/mailFolders",
+        status: 503,
+        times: 1000,
+      });
+      for (let i = 0; i < 8; i++) await step(3 * HOUR());
+      expect(
+        await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
+      ).toBe(0);
+      expect(await engineIds()).toEqual([]);
+      expect((await readerOf("engine-a")).tries).toBeGreaterThan(0);
+      a.failures = [];
+      for (let i = 0; i < 4; i++) await step(3 * HOUR());
+      expect(await engineIds()).toEqual(expectedIds(a));
+
+      // Pages shorter than asked for, with a link: the list goes on.
+      await cleanup();
+      for (const id of users) await seedUser(id);
+      a = new FakeOutlook();
+      a.pageLimit = 30;
+      world.boxes.set("engine-a", a);
+      fill(a, 80);
+      for (let i = 0; i < 6; i++) await step(11 * MINUTE);
+      expect(await engineIds()).toEqual(expectedIds(a));
+
+      // A 404 that says the mailbox cannot be read.
+      a.mailboxGone = true;
+      await prisma.engineMailItem.updateMany({ data: { due: 1 } });
+      for (let i = 0; i < 3; i++) await step(11 * MINUTE);
+      expect(await engineIds()).toEqual(expectedIds(a));
+    });
   },
 );
 

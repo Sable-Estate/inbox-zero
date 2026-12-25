@@ -15,6 +15,9 @@ export const BEFORE_MARGIN_MS = 30 * 24 * HOUR_MS;
 export const RETRY_WAITS_MS = [2, 10, 30, 120].map((m) => m * MINUTE_MS);
 export const GIVE_UP_TRIES = RETRY_WAITS_MS.length + 1;
 
+// Only this message is at fault (not its mailbox, the budget or the network).
+export class MessageError extends Error {}
+
 export type Priority = "current" | "backfill";
 
 export type ReaderState = {

@@ -6,7 +6,7 @@ import {
 } from "@/utils/outlook/local-mail-sync";
 import type { OutlookClient } from "@/utils/outlook/client-types";
 import type { RunClock } from "@/utils/engine/run-clock";
-import type { Priority } from "@/utils/engine/mail/pass-types";
+import { MessageError, type Priority } from "@/utils/engine/mail/pass-types";
 
 const logger = createScopedLogger("engine-mail");
 
@@ -93,15 +93,15 @@ export function folderTree({
       folderId: string | null | undefined,
       priority: Priority,
     ): Promise<FolderInfo> {
-      if (!folderId) throw new Error("Message without a folder");
+      if (!folderId) throw new MessageError("Message without a folder");
       await load(priority, false);
       if (!loaded?.byId.has(folderId)) {
         if (unknownAfterReread.has(folderId))
-          throw new Error("Unknown mail folder");
+          throw new MessageError("Unknown mail folder");
         await load(priority, true);
         if (!loaded?.byId.has(folderId)) {
           unknownAfterReread.add(folderId);
-          throw new Error("Unknown mail folder");
+          throw new MessageError("Unknown mail folder");
         }
       }
       return describe(folderId);
@@ -120,12 +120,22 @@ export function folderTree({
     ) {
       if (out.includes(id)) keptOut = true;
     }
-    const folder =
-      folderId === sys.inbox
-        ? "inbox"
-        : folderId === sys.sentitems
-          ? "sent"
-          : "archive";
+    // Mail in a folder below Inbox or Sent Items is still of that side.
+    let folder: FolderInfo["folder"] = "archive";
+    for (
+      let id: string | undefined = folderId, depth = 0;
+      id && depth < MAX_DEPTH;
+      id = byId.get(id)?.parentId, depth++
+    ) {
+      if (id === sys.inbox) {
+        folder = "inbox";
+        break;
+      }
+      if (id === sys.sentitems) {
+        folder = "sent";
+        break;
+      }
+    }
     const systemIds = Object.values(sys);
     const name = byId.get(folderId)?.name;
     return {

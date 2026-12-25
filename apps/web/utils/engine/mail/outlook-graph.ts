@@ -149,3 +149,9 @@ export function isOwnFault(error: unknown) {
 export function graphStatus(error: unknown) {
   return extractErrorInfo(error).status;
 }
+
+// A 404 that says the message is gone, not one of the mailbox.
+export function isItemNotFound(error: unknown) {
+  const info = extractErrorInfo(error);
+  return info.status === 404 && info.code === "ErrorItemNotFound";
+}

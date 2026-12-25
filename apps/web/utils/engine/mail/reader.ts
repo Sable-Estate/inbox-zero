@@ -16,6 +16,7 @@ import {
   DUE,
   HOUR_MS,
   GIVE_UP_TRIES,
+  MessageError,
   MINUTE_MS,
   RETRY_WAITS_MS,
   type Commit,
@@ -289,34 +290,48 @@ class Pass implements PassTools {
     for (const read of reads) {
       const row = rowOf(read.id);
       const version = Math.max(readAt, Number(row.version ?? 0) + 1);
+      if (read.failed) {
+        out.failed.push(this.failure(row));
+        continue;
+      }
+      if (read.gone) {
+        this.remove(out, row, version);
+        continue;
+      }
+      let keptOut: boolean;
       try {
-        if (read.failed) {
-          out.failed.push(this.failure(row));
-        } else if (read.gone) {
+        keptOut = await adapter.keptOut(read.message);
+      } catch (error) {
+        // The budget, the network and the mailbox stop the pass; only the
+        // message's own faults mark its row.
+        if (!(error instanceof MessageError)) throw error;
+        out.failed.push(this.failure(row));
+        continue;
+      }
+      try {
+        if (keptOut) {
           this.remove(out, row, version);
-        } else if (await adapter.keptOut(read.message)) {
-          this.remove(out, row, version);
+          continue;
+        }
+        const mark = adapter.mark(read.message);
+        const sentAt = adapter.sentAt(read.message);
+        if (row.version !== null && row.mark === mark) {
+          if (row.due !== DUE.none)
+            out.unchanged.push({ id: read.id, mark, due: row.due });
+        } else if (
+          row.version === null &&
+          sentAt < this.c.state.after.getTime()
+        ) {
+          out.removed.push(read.id);
         } else {
-          const mark = adapter.mark(read.message);
-          const sentAt = adapter.sentAt(read.message);
-          if (row.version !== null && row.mark === mark) {
-            if (row.due !== DUE.none)
-              out.unchanged.push({ id: read.id, mark, due: row.due });
-          } else if (
-            row.version === null &&
-            sentAt < this.c.state.after.getTime()
-          ) {
-            out.removed.push(read.id);
-          } else {
-            const mapped = adapter.map(read.message, version);
-            out.items.push(...mapped.items);
-            out.sent.push({
-              id: read.id,
-              version,
-              mark: mapped.mark,
-              files: mapped.files,
-            });
-          }
+          const mapped = adapter.map(read.message, version);
+          out.items.push(...mapped.items);
+          out.sent.push({
+            id: read.id,
+            version,
+            mark: mapped.mark,
+            files: mapped.files,
+          });
         }
       } catch {
         out.failed.push(this.failure(row));
