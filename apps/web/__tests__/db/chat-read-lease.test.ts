@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import prisma from "@/utils/prisma";
+import { sleepInSteps } from "@/utils/messaging/chat-read/paging";
 import {
   releaseChatReadLease,
   takeChatReadLease,
@@ -103,6 +104,41 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           now: now + 5 * MINUTE + 2,
         }),
       ).toBe(true);
+    });
+
+    it("a wait of 300 seconds keeps the lease, and a second run does not start", async () => {
+      let clock = Date.now();
+      expect(
+        await takeChatReadLease({ connectionId, owner: "a", now: clock }),
+      ).toBe(true);
+      const secondRuns: boolean[] = [];
+
+      await sleepInSteps(
+        300_000,
+        async (ms) => {
+          clock += ms;
+          secondRuns.push(
+            await takeChatReadLease({ connectionId, owner: "b", now: clock }),
+            await takeChatReadLease({
+              connectionId,
+              owner: "c",
+              now: clock,
+              minIntervalMs: 15 * MINUTE,
+            }),
+          );
+        },
+        async () => {
+          const kept = await takeChatReadLease({
+            connectionId,
+            owner: "a",
+            now: clock,
+          });
+          expect(kept).toBe(true);
+        },
+      );
+
+      expect(secondRuns.length).toBe(10);
+      expect(secondRuns.every((started) => !started)).toBe(true);
     });
   },
 );

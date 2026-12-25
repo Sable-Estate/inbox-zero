@@ -351,4 +351,56 @@ describe("Teams reads only its window", () => {
       ).toEqual(["19:a@thread.v2", "19:live@thread.v2"]);
     });
   });
+
+  it("reads no chat after the run's deadline and records no complete pass", async () => {
+    const connection = await connect();
+    const now = Date.now();
+    const served = graph({
+      "19:a@thread.v2": [[message("m1", now - HOUR)]],
+      "19:b@thread.v2": [[message("m2", now - HOUR)]],
+    });
+    const result = await syncTeamsChatRead(
+      { id: connection.id, createdAt: connection.createdAt },
+      served.client,
+      { logger, deadlineAt: now - 1 },
+    );
+    expect(result.stopped).toBe("deadline");
+    expect(messageCalls(served.urls)).toHaveLength(0);
+    expect(db.__store.chatReadConnection[0].lastSyncedAt ?? null).toBeNull();
+  });
+
+  it("no log line carries a message text or a conversation name", async () => {
+    const connection = await connect();
+    const lines: unknown[][] = [];
+    const record = (...args: unknown[]) => {
+      lines.push(args);
+    };
+    const recording = {
+      info: record,
+      warn: record,
+      error: record,
+      trace: record,
+      debug: record,
+      with: () => recording,
+    } as unknown as Parameters<typeof syncTeamsChatRead>[2]["logger"];
+    const fetchImpl = vi.fn(async (input: string) => {
+      const url = String(input);
+      if (url.includes("/messages")) return new Response("{}", { status: 403 });
+      return Response.json({
+        value: [{ ...chat("19:a@thread.v2"), topic: "SECRET-TOPIC-NAME" }],
+      });
+    }) as unknown as typeof fetch;
+    const client = createTeamsChatReadClient({
+      getAccessToken: async () => "token",
+      fetchImpl,
+    });
+    const result = await syncTeamsChatRead(
+      { id: connection.id, createdAt: connection.createdAt },
+      client,
+      { logger: recording },
+    );
+    expect(result.failedConversations).toHaveLength(1);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(JSON.stringify(lines)).not.toContain("SECRET-TOPIC-NAME");
+  });
 });
