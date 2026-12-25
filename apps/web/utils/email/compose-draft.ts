@@ -133,10 +133,13 @@ export async function sendComposeDraft({
   draftId,
   provider,
   email,
+  beforeSend,
 }: {
   draftId: string;
   provider: EmailProvider;
   email: SendEmailBody;
+  /** Runs after the draft is up to date, directly before it is sent. */
+  beforeSend?: () => Promise<void>;
 }) {
   ensureEmailSendingEnabled();
   if (email.confirmedAttachments)
@@ -146,6 +149,7 @@ export async function sendComposeDraft({
       confirmed: email.confirmedAttachments,
     });
   await provider.updateDraft(draftId, composeDraftTextUpdate(email));
+  await beforeSend?.();
   return provider.sendDraft(draftId);
 }
 
@@ -229,7 +233,7 @@ async function recordSessionDraft(
 }
 
 // Provider calls fail now and then; a replaced draft is worth a few tries.
-async function discardWithRetry({
+export async function discardWithRetry({
   draftId,
   provider,
 }: {

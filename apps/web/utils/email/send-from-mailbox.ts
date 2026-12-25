@@ -3,6 +3,17 @@ import { SafeError } from "@/utils/error";
 import { createEmailProvider } from "@/utils/email/provider";
 import type { Logger } from "@/utils/logger";
 
+export const FORWARD_FROM_OTHER_MESSAGE =
+  "A forward can't be sent from another mailbox yet. Nothing was sent.";
+
+export function assertSendFromLetter(email: {
+  sendFrom?: unknown;
+  replyToEmail?: { forwardedMessageId?: string } | null;
+}) {
+  if (email.sendFrom && email.replyToEmail?.forwardedMessageId)
+    throw new SafeError(FORWARD_FROM_OTHER_MESSAGE);
+}
+
 export function signInAgainMessage(address: string) {
   return `Sign in to ${address} again to send from it.`;
 }

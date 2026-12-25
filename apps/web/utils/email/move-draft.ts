@@ -1,6 +1,7 @@
 import type { DraftAttachment, EmailProvider } from "@/utils/email/types";
 import { createScopedLogger } from "@/utils/logger";
 import { SafeError } from "@/utils/error";
+import { assertDraftAttachmentLimits } from "@/utils/email/draft-attachment-upload";
 
 const logger = createScopedLogger("move-draft");
 
@@ -91,7 +92,10 @@ export async function moveDraftToMailbox({
   }
 
   if (failedAttachments.length) {
-    await target.deleteDraft(created.id).catch(() => false);
+    if (!(await target.deleteDraft(created.id).catch(() => false)))
+      logger.warn("Could not delete the new draft after a failed move", {
+        draftId: created.id,
+      });
     return {
       targetDraftId: null,
       failedAttachments,
@@ -138,16 +142,22 @@ async function readDraftFile(
     attachment.messageId,
     attachment.providerAttachmentId,
   );
+  const content = Buffer.from(data, "base64");
+  // A file that reads as empty although the draft says it has a size was not
+  // really read; sending it would put an empty file on the letter.
+  if (!content.length && attachment.size > 0)
+    throw new Error("The attachment read as empty");
   return {
     meta: {
       id: attachment.id,
       filename: attachment.filename,
       mimeType: attachment.mimeType,
-      size: attachment.size,
+      // The provider's reported size can include overhead; limits use the bytes.
+      size: content.length,
       disposition: attachment.disposition,
       ...(attachment.contentId ? { contentId: attachment.contentId } : {}),
     },
-    content: Buffer.from(data, "base64"),
+    content,
   };
 }
 
@@ -168,6 +178,11 @@ async function readDraftFiles(
         `Could not read ${attachment.filename}. Nothing was sent.`,
       );
     }
+  if (files.length)
+    assertDraftAttachmentLimits(
+      files.slice(1).map((file) => ({ size: file.meta.size })),
+      files[0].meta.size,
+    );
   return files;
 }
 
@@ -185,6 +200,8 @@ export async function copyDraftToMailbox({
   target,
   draftId,
   content,
+  onCreated,
+  onProgress,
 }: {
   source: Pick<EmailProvider, "getDraftAttachments" | "getAttachment">;
   target: Pick<
@@ -193,6 +210,10 @@ export async function copyDraftToMailbox({
   >;
   draftId: string;
   content: MovedDraftContent;
+  /** Called with the copy's id as soon as it exists. */
+  onCreated?: (copyId: string) => Promise<void>;
+  /** Called after each file and each uploaded part. */
+  onProgress?: () => Promise<void>;
 }): Promise<string> {
   const files = await readDraftFiles(source, draftId).catch((error) => {
     throw new DraftCopyError("source", error);
@@ -209,14 +230,27 @@ export async function copyDraftToMailbox({
       replyHeaders: content.replyHeaders,
     });
     copyId = created.id;
-    for (const file of files)
-      await target.addDraftAttachment(copyId, {
-        ...file.meta,
-        content: file.content,
-      });
+    await onCreated?.(copyId);
+    for (const file of files) {
+      await target.addDraftAttachment(
+        copyId,
+        { ...file.meta, content: file.content },
+        { onProgress },
+      );
+      await onProgress?.();
+    }
     return copyId;
   } catch (error) {
-    if (copyId) await target.deleteDraft(copyId).catch(() => false);
+    if (copyId) {
+      const id = copyId;
+      await target
+        .deleteDraft(id)
+        .catch(() => false)
+        .then((deleted) => {
+          if (!deleted)
+            logger.warn("Could not delete a partial copy", { copyId: id });
+        });
+    }
     throw new DraftCopyError("target", error);
   }
 }

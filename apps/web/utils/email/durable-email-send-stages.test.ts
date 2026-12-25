@@ -4,6 +4,7 @@ import { createMockEmailProvider } from "@/utils/__mocks__/email-provider";
 import { Prisma } from "@/generated/prisma/client";
 import { EmailSendOperationStatus } from "@/generated/prisma/enums";
 import { createScopedLogger } from "@/utils/logger";
+import { SafeError } from "@/utils/error";
 import { createEmailProvider } from "@/utils/email/provider";
 import { markComposeSessionSent } from "@/utils/redis/compose-session-draft";
 import { executeDurableEmailSend } from "./durable-email-send";
@@ -18,6 +19,8 @@ vi.mock("@/utils/redis/compose-session-draft", () => ({
 }));
 
 const LEASE_MS = 2 * 60 * 1000;
+const EXPIRED_SIGN_IN =
+  "Your Microsoft authorization has expired. Please sign out and log in again to reconnect your account.";
 const hangForever = () => new Promise<never>(() => {});
 
 const letter = {
@@ -134,15 +137,22 @@ function installAccounts(disconnected = false) {
   }) =>
     where.id === "home"
       ? { userId: "user" }
-      : {
-          id: "other",
-          email: "other@example.com",
-          userId: "user",
-          account: {
-            provider: "microsoft",
-            disconnectedAt: disconnected ? new Date() : null,
-          },
-        }) as never);
+      : where.id === "stranger"
+        ? {
+            id: "stranger",
+            email: "x@example.com",
+            userId: "someone-else",
+            account: { provider: "google", disconnectedAt: null },
+          }
+        : {
+            id: "other",
+            email: "other@example.com",
+            userId: "user",
+            account: {
+              provider: "microsoft",
+              disconnectedAt: disconnected ? new Date() : null,
+            },
+          }) as never);
 }
 
 let copies = 0;
@@ -414,13 +424,9 @@ describe("a letter sent from another mailbox, stop by stop", () => {
     const { home } = makeProviders({
       files: [],
       other: {
-        sendEmailWithHtml: vi.fn().mockRejectedValue(
-          Object.assign(new Error("expired"), {
-            name: "SafeError",
-            safeMessage:
-              "Your Microsoft authorization has expired. Please sign out and log in again to reconnect your account.",
-          }),
-        ),
+        sendEmailWithHtml: vi
+          .fn()
+          .mockRejectedValue(new SafeError(EXPIRED_SIGN_IN)),
       },
     });
     expect(await run(home)).toEqual({
@@ -432,12 +438,9 @@ describe("a letter sent from another mailbox, stop by stop", () => {
   it("an expired Microsoft sign-in of home keeps today's answer", async () => {
     const { home } = makeProviders({
       home: {
-        getDraftAttachments: vi.fn().mockRejectedValue(
-          Object.assign(new Error("expired"), {
-            safeMessage:
-              "Your Microsoft authorization has expired. Please sign out and log in again to reconnect your account.",
-          }),
-        ),
+        getDraftAttachments: vi
+          .fn()
+          .mockRejectedValue(new SafeError(EXPIRED_SIGN_IN)),
       },
     });
     const outcome = await run(home);
@@ -489,5 +492,133 @@ describe("a letter sent from another mailbox, stop by stop", () => {
     expect((await run(home, same as never)).status).toBe("applied");
     expect(home.sendEmailWithHtml).toHaveBeenCalledTimes(1);
     expect(other.sendEmailWithHtml).not.toHaveBeenCalled();
+  });
+
+  it("carries the alias, the conversation headers and the files to the chosen mailbox", async () => {
+    const { home, other } = makeProviders();
+
+    expect((await run(home)).status).toBe("applied");
+    expect(createEmailProvider).toHaveBeenCalledWith(
+      expect.objectContaining({ emailAccountId: "other" }),
+    );
+    expect(other.createDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: "alias@example.com",
+        replyHeaders: { headerMessageId: "<h@example.com>" },
+      }),
+    );
+    expect(other.addDraftAttachment).toHaveBeenCalledTimes(1);
+    expect(other.sendDraft).toHaveBeenCalledWith("copy1");
+    expect(home.sendDraft).not.toHaveBeenCalled();
+    expect(home.deleteDraft).toHaveBeenCalledWith("home-draft", "1");
+  });
+
+  it("sendFrom is part of the intent hash", async () => {
+    const { home } = makeProviders({ files: [] });
+    await run(home);
+    const first = row?.payloadHash;
+    installStore();
+    await run(home, {
+      ...letter,
+      email: { ...letter.email, sendFrom: undefined },
+    } as never);
+    expect(row?.payloadHash).not.toBe(first);
+  });
+
+  it("refuses another user's mailbox and sends nothing", async () => {
+    const { home, other } = makeProviders();
+    const outcome = await run(home, {
+      ...letter,
+      email: { ...letter.email, sendFrom: { emailAccountId: "stranger" } },
+    });
+    expect(outcome.status).toBe("rejected");
+    expect(other.sendEmailWithHtml).not.toHaveBeenCalled();
+    expect(other.createDraft).not.toHaveBeenCalled();
+    expect(row).toBeNull();
+  });
+
+  it("a letter without files is sent as a new message with the headers only", async () => {
+    const { home, other } = makeProviders({ files: [] });
+    await run(home);
+    const sent = vi.mocked(other.sendEmailWithHtml).mock.calls[0][0];
+    expect(sent.replyToEmail).toEqual({ headerMessageId: "<h@example.com>" });
+    expect(sent.sendFrom).toBeUndefined();
+    expect(sent.providerDraftId).toBeUndefined();
+  });
+
+  it("a missing home draft is refused, nothing is copied or sent", async () => {
+    const { home, other } = makeProviders({
+      home: { getDraftAttachments: vi.fn(async () => null) },
+    });
+    expect((await run(home)).status).toBe("rejected");
+    expect(other.createDraft).not.toHaveBeenCalled();
+    expect(other.sendEmailWithHtml).not.toHaveBeenCalled();
+  });
+
+  it("a rate limit deletes the copy and the row, then the retry sends", async () => {
+    const { home, other } = makeProviders({
+      other: {
+        sendDraft: vi
+          .fn()
+          .mockRejectedValueOnce(
+            Object.assign(new Error("Too Many Requests"), { statusCode: 429 }),
+          )
+          .mockResolvedValue({ messageId: "sent", threadId: "t2" }),
+      },
+    });
+    expect((await run(home)).status).toBe("retry");
+    expect(other.deleteDraft).toHaveBeenCalledWith("copy1");
+    expect(row).toBeNull();
+  });
+
+  it("a mailbox known to be signed out is rejected with the sign-in line", async () => {
+    installAccounts(true);
+    const { home, other } = makeProviders();
+    expect(await run(home)).toEqual({
+      status: "rejected",
+      error: "Sign in to other@example.com again to send from it.",
+    });
+    expect(other.createDraft).not.toHaveBeenCalled();
+  });
+
+  it("an invalid grant at send is rejected for the chosen mailbox, not blocked_auth", async () => {
+    const { home } = makeProviders({
+      files: [],
+      other: {
+        sendEmailWithHtml: vi
+          .fn()
+          .mockRejectedValue(new Error("invalid_grant")),
+      },
+    });
+    expect(await run(home)).toEqual({
+      status: "rejected",
+      error: "Sign in to other@example.com again to send from it.",
+    });
+  });
+
+  it("a mailbox error from the copy keeps its message", async () => {
+    const { home } = makeProviders({
+      other: {
+        createDraft: vi.fn().mockRejectedValue(new SafeError("Mailbox full")),
+      },
+    });
+    expect(await run(home)).toEqual({
+      status: "rejected",
+      error: "Mailbox full",
+    });
+  });
+
+  it("a forward with sendFrom is refused before anything happens", async () => {
+    const { home, other } = makeProviders();
+    const outcome = await run(home, {
+      ...letter,
+      email: {
+        ...letter.email,
+        replyToEmail: { ...letter.email.replyToEmail, forwardedMessageId: "m" },
+      },
+    } as never);
+    expect(outcome.status).toBe("rejected");
+    expect(other.createDraft).not.toHaveBeenCalled();
+    expect(row).toBeNull();
   });
 });
