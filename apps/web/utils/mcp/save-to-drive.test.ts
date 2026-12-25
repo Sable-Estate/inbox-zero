@@ -190,6 +190,18 @@ describe("saveToDriveForMcp links", () => {
     expect(createPdsShareLink).toHaveBeenCalledTimes(1);
   });
 
+  it("a failed share link still reports the file as saved, with a note (outcome 3)", async () => {
+    mockSource(10);
+    vi.mocked(createPdsShareLink).mockRejectedValue(
+      new Error("link service down"),
+    );
+    const result = await save({ createLink: true });
+    expect(result.file.fileId).toBe("f1");
+    expect(result.link).toBeUndefined();
+    expect(result.linkError).toMatch(/file was saved/i);
+    expect(result.linkError).toMatch(/call save_to_drive again/i);
+  });
+
   it("streams a link straight to the upload instead of buffering it first", async () => {
     const read = vi.fn().mockResolvedValue(null);
     vi.mocked(openUrlPartSource).mockResolvedValue({

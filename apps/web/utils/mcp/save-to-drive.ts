@@ -293,18 +293,29 @@ export async function saveToDriveForMcp({
 
   const needsLink =
     !!createLink || resolvedSize > EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
-  const link = needsLink
-    ? await createPdsShareLink({
+  // outcome 3: a link failure must not fail the save — the file is already
+  // there. A repeat call only reattempts the link, since outcome 2's dedup
+  // returns the same file instead of uploading it again.
+  let link: Awaited<ReturnType<typeof createPdsShareLink>> | undefined;
+  let linkError: string | undefined;
+  if (needsLink) {
+    try {
+      link = await createPdsShareLink({
         config: driveConfig,
         fileId: file.fileId,
         driveId: file.driveId,
         expiresInDays: getShareExpiry(expiresInDays),
         password: linkPassword,
         fetchFn,
-      })
-    : undefined;
+      });
+    } catch (err) {
+      logger.warn("Could not create a share link for a saved file", { err });
+      linkError =
+        "The file was saved, but the share link could not be created. Call save_to_drive again with the same details to create just the link.";
+    }
+  }
 
   logger.info("Saved file to drive", { size: file.size, linked: !!link });
 
-  return { emailAccount, file, link };
+  return { emailAccount, file, link, linkError };
 }
