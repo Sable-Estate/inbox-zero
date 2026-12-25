@@ -53,7 +53,10 @@ import {
 import { internalDateToDate } from "@/utils/date";
 import { ConditionType } from "@/utils/config";
 import type { Logger } from "@/utils/logger";
-import { ORGANIZATION_RULE_BLOCKED_ACTION_TYPES } from "@/utils/organizations/rule-action-types";
+import {
+  ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+  ORGANIZATION_RULE_BLOCKED_ACTION_TYPES,
+} from "@/utils/organizations/rule-action-types";
 import {
   getBlockedLowTrustStaticFromActionTypes,
   LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE,
@@ -416,13 +419,17 @@ async function executeMatchedRule(
   });
 
   const skippedDraftOnlyRule = skipDraftReplies && rule.actions.length === 0;
+  const skippedTeamActions =
+    matchedRule.actions.length > 0 && rule.actions.length === 0;
   if (
     actionItems.length === 0 &&
-    (blockedActionTypes.length || skippedDraftOnlyRule)
+    (blockedActionTypes.length || skippedDraftOnlyRule || skippedTeamActions)
   ) {
-    const skipReason = skippedDraftOnlyRule
-      ? "Draft replies were disabled for this bulk run"
-      : LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE;
+    const skipReason = skippedTeamActions
+      ? ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE
+      : skippedDraftOnlyRule
+        ? "Draft replies were disabled for this bulk run"
+        : LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE;
     const reasonToUse = reason ? `${reason}. ${skipReason}` : skipReason;
     let executedRule = null;
 

@@ -22,6 +22,10 @@ import {
   persistExecutedActionOutcome,
 } from "@/utils/ai/executed-action-outcome";
 import { isSendingActionType } from "@/utils/ai/sending-action";
+import {
+  ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+  ORGANIZATION_RULE_BLOCKED_ACTION_TYPES,
+} from "@/utils/organizations/rule-action-types";
 
 const MODULE = "scheduled-actions-executor";
 
@@ -48,6 +52,22 @@ export async function executeScheduledAction(
     });
     if (!emailAccount) {
       throw new Error("Email account not found");
+    }
+
+    if (await isBlockedTeamRuleAction(scheduledAction)) {
+      await prisma.scheduledAction.update({
+        where: { id: scheduledAction.id },
+        data: { status: ScheduledActionStatus.CANCELLED },
+      });
+      await checkAndCompleteExecutedRule(
+        scheduledAction.executedRuleId,
+        log,
+        true,
+      );
+      log.info("Cancelled delayed action from a team rule", {
+        reason: ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+      });
+      return { success: true, cancelled: true as const };
     }
 
     const emailMessage = await validateEmailState(client, scheduledAction, log);
@@ -111,6 +131,16 @@ export async function executeScheduledAction(
     await checkAndCompleteExecutedRule(scheduledAction.executedRuleId, log);
     return { success: false, error };
   }
+}
+
+async function isBlockedTeamRuleAction(scheduledAction: ScheduledAction) {
+  if (!ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(scheduledAction.actionType))
+    return false;
+  const executedRule = await prisma.executedRule.findUnique({
+    where: { id: scheduledAction.executedRuleId },
+    select: { rule: { select: { organizationRuleId: true } } },
+  });
+  return Boolean(executedRule?.rule?.organizationRuleId);
 }
 
 /**
@@ -350,6 +380,7 @@ async function markActionFailed(
 export async function checkAndCompleteExecutedRule(
   executedRuleId: string,
   log: Logger,
+  teamActionCancelled = false,
 ) {
   const pendingActions = await prisma.scheduledAction.count({
     where: {
@@ -382,9 +413,18 @@ export async function checkAndCompleteExecutedRule(
         failedActions,
       });
     } else {
+      const onlyTeamActionsCancelled =
+        teamActionCancelled &&
+        (await prisma.executedAction.count({ where: { executedRuleId } })) ===
+          0;
       await prisma.executedRule.update({
         where: { id: executedRuleId },
-        data: { status: ExecutedRuleStatus.APPLIED },
+        data: onlyTeamActionsCancelled
+          ? {
+              status: ExecutedRuleStatus.SKIPPED,
+              reason: ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+            }
+          : { status: ExecutedRuleStatus.APPLIED },
       });
 
       log.info("Completed ExecutedRule - all scheduled actions finished", {
