@@ -40,7 +40,9 @@ export const SavedOutputText = memo(({ text }: { text: string }) => (
       },
       img: ({ alt }) => <span className="text-muted-foreground">{alt}</span>,
     }}
-  />
+  >
+    {text}
+  </Streamdown>
 ));
 
 SavedOutputText.displayName = "SavedOutputText";

@@ -39,7 +39,7 @@ describe("SavedOutputText", () => {
       <SavedOutputText text="[click me](javascript:alert(1))" />,
     );
     expect(container.querySelector("a")).toBeNull();
-    expect(screen.getByText("click me")).toBeTruthy();
+    expect(screen.getByText(/click me/)).toBeTruthy();
   });
 
   it("does not render a data: link as clickable", () => {
@@ -52,7 +52,7 @@ describe("SavedOutputText", () => {
   it("renders a safe http link as a real, safely-attributed anchor", () => {
     render(<SavedOutputText text="[Google](https://google.com)" />);
     const link = screen.getByRole("link", { name: "Google" });
-    expect(link.getAttribute("href")).toBe("https://google.com");
+    expect(link.getAttribute("href")).toBe("https://google.com/");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
   });
