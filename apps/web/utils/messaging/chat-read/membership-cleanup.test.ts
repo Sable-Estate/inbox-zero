@@ -13,7 +13,10 @@ import {
   createMemoryChatReadPrisma,
   type MemoryChatReadPrisma,
 } from "@/__tests__/helpers/memory-chat-read-prisma";
-import { cleanChatReadMembership } from "./membership-cleanup";
+import {
+  cleanChatReadMembership,
+  parseMembershipCleanupArgs,
+} from "./membership-cleanup";
 
 const logger = createTestLogger();
 
@@ -160,7 +163,7 @@ describe("cleanChatReadMembership", () => {
       );
 
       expect(rowsFor()).toHaveLength(1);
-      expect(counts.skippedConnections).toBe(1);
+      expect(counts.skippedConnectionIds).toEqual(["conn-x"]);
     });
 
     it("keeps rows on a Slack server error", async () => {
@@ -179,7 +182,7 @@ describe("cleanChatReadMembership", () => {
       const counts = await runX(slackJson({ ok: true, channels: [] }));
 
       expect(rowsFor()).toHaveLength(1);
-      expect(counts.skippedConnections).toBe(1);
+      expect(counts.skippedConnectionIds).toEqual(["conn-x"]);
     });
 
     it("keeps rows when Slack rejects the token but a refresh token exists", async () => {
@@ -212,5 +215,119 @@ describe("cleanChatReadMembership", () => {
         (row) => row.providerConversationId,
       ),
     ).toEqual(["C_MEMBER", "C_NOT_MEMBER"]);
+  });
+});
+
+describe("cleanChatReadMembership resume and owner ids", () => {
+  let prisma: MemoryChatReadPrisma;
+
+  beforeEach(() => {
+    prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+  });
+
+  async function seed(id: string, token: string, participantIds: string[]) {
+    await prisma.chatReadConnection.create({
+      data: {
+        id,
+        provider: "SLACK",
+        workspaceId: "T1",
+        emailAccountId: `acct-${id}`,
+        providerUserId: `U_${id}`,
+        scopes: "x",
+        accessToken: token,
+      },
+    });
+    await prisma.chatReadConversation.create({
+      data: {
+        connectionId: id,
+        providerConversationId: "C1",
+        kind: "CHANNEL",
+        participantIds,
+      },
+    });
+  }
+
+  const fetchByToken = (failing: string) =>
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const auth = new Headers(init?.headers).get("Authorization");
+      if (auth === `Bearer ${failing}`) {
+        return new Response("{}", { status: 500 });
+      }
+      return new Response(
+        JSON.stringify({ ok: true, channels: [{ id: "C1", is_member: true }] }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+
+  it("A, B fails, C: reports B and a resumed run retries B", async () => {
+    await seed("conn-a", "token-a", []);
+    await seed("conn-b", "token-b", []);
+    await seed("conn-c", "token-c", []);
+    const run = (afterConnectionId: string | null, failing: string) =>
+      cleanChatReadMembership({
+        dryRun: false,
+        afterConnectionId,
+        logger,
+        fetchImpl: fetchByToken(failing),
+        sleep: async () => {},
+      });
+
+    const first = await run(null, "token-b");
+    expect(first.skippedConnectionIds).toEqual(["conn-b"]);
+    expect(first.connections).toBe(2);
+    expect(first.lastConnectionId).toBe("conn-a");
+
+    const second = await run(first.lastConnectionId, "none");
+    expect(second.skippedConnectionIds).toEqual([]);
+    expect(second.connections).toBe(2);
+    expect(
+      prisma.__store.chatReadConversation.find(
+        (row) => row.connectionId === "conn-b",
+      )?.participantIds,
+    ).toEqual(["U_conn-b"]);
+  });
+
+  it("adds the owner's id only where Slack confirms membership, and not on a dry run", async () => {
+    await seed("conn-a", "token-a", ["U_other"]);
+    const options = {
+      logger,
+      fetchImpl: fetchByToken("none"),
+      sleep: async () => {},
+    };
+
+    const dry = await cleanChatReadMembership({ dryRun: true, ...options });
+    expect(dry.ownerIdsAdded).toBe(1);
+    expect(prisma.__store.chatReadConversation[0].participantIds).toEqual([
+      "U_other",
+    ]);
+
+    await cleanChatReadMembership({ dryRun: false, ...options });
+    expect(prisma.__store.chatReadConversation[0].participantIds).toEqual([
+      "U_other",
+      "U_conn-a",
+    ]);
+  });
+});
+
+describe("parseMembershipCleanupArgs", () => {
+  it("refuses --after without a value with a usage line", () => {
+    expect(parseMembershipCleanupArgs(["--after"])).toEqual({
+      usage: expect.stringContaining("Usage:"),
+    });
+    expect(parseMembershipCleanupArgs(["--after", "--dry-run"])).toHaveProperty(
+      "usage",
+    );
+  });
+
+  it("reads --after and --dry-run", () => {
+    expect(parseMembershipCleanupArgs(["--dry-run", "--after", "c1"])).toEqual({
+      dryRun: true,
+      afterConnectionId: "c1",
+    });
+    expect(parseMembershipCleanupArgs([])).toEqual({
+      dryRun: false,
+      afterConnectionId: null,
+    });
   });
 });

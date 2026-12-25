@@ -140,6 +140,33 @@ describe("syncSlackChatRead", () => {
     ).toEqual([["C_JOINED", ["U_OWNER"]]]);
   });
 
+  it("keeps direct messages, which Slack lists without is_member", async () => {
+    const connection = { ...(await connect()), providerUserId: "U_OWNER" };
+    const { fetchImpl } = createSlackFetch({
+      ...baseSlackRoutes,
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "D_DM", is_im: true, user: "U_OTHER" }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.history": () =>
+        slackJson({ messages: [], has_more: false }),
+    });
+
+    await syncSlackChatRead(connection, {
+      logger,
+      fetchImpl,
+      sleep: async () => {},
+    });
+
+    expect(
+      prisma.__store.chatReadConversation.map((row) => [
+        row.providerConversationId,
+        row.kind,
+      ]),
+    ).toEqual([["D_DM", "DM"]]);
+  });
+
   it("reads the last 30 days of every conversation, paged", async () => {
     const connection = await connect();
     const { fetchImpl, calls } = createSlackFetch({

@@ -37,9 +37,19 @@ function sign(body: string, timestamp: string, secret = SIGNING_SECRET) {
   return `v0=${crypto.createHmac("sha256", secret).update(`v0:${timestamp}:${body}`).digest("hex")}`;
 }
 
+function slackAnswer(body: Record<string, unknown>, status = 200) {
+  return vi.fn(
+    async () => new Response(JSON.stringify(body), { status }),
+  ) as unknown as typeof fetch;
+}
+
 function slackRequest(
   body: string,
-  overrides: { timestamp?: string; signature?: string } = {},
+  overrides: {
+    timestamp?: string;
+    signature?: string;
+    fetchImpl?: typeof fetch;
+  } = {},
 ) {
   const timestamp =
     overrides.timestamp ?? String(Math.floor(Date.now() / 1000));
@@ -49,6 +59,9 @@ function slackRequest(
     signature: overrides.signature ?? sign(body, timestamp),
     signingSecret: SIGNING_SECRET,
     logger: createTestLogger(),
+    fetchImpl:
+      overrides.fetchImpl ??
+      slackAnswer({ ok: false, error: "channel_not_found" }),
   };
 }
 
@@ -396,7 +409,132 @@ describe("handleChatReadSlackEvent", () => {
     expect(prisma.__store.chatReadMessage).toHaveLength(1);
     expect(prisma.__store.chatReadMessage[0].text).toBe("new");
     expect(prisma.__store.chatReadMessage[0].connectionId).toBe(a);
-    expect(c).toBeDefined();
+  });
+
+  it("after an edit C has no row", async () => {
+    const a = await connectPerson(prisma, "UA");
+    const c = await connectPerson(prisma, "UC");
+    const conversationId = await storeConversation(prisma, a, "C1", ["UA"]);
+    await prisma.chatReadMessage.create({
+      data: {
+        connectionId: a,
+        conversationId,
+        providerMessageId: "5.5",
+        sentAt: new Date(),
+        text: "old",
+      },
+    });
+
+    await handleChatReadSlackEvent(
+      slackRequest(
+        eventCallback({
+          type: "message",
+          subtype: "message_changed",
+          channel: "C1",
+          message: { ts: "5.5", text: "new" },
+        }),
+      ),
+    );
+
+    expect(
+      prisma.__store.chatReadMessage.filter((row) => row.connectionId === c),
+    ).toEqual([]);
+    expect(prisma.__store.chatReadConversation).toHaveLength(1);
+  });
+
+  it("keeps the stored text when an edit carries none", async () => {
+    const a = await connectPerson(prisma, "UA");
+    const conversationId = await storeConversation(prisma, a, "C1", ["UA"]);
+    await prisma.chatReadMessage.create({
+      data: {
+        connectionId: a,
+        conversationId,
+        providerMessageId: "5.5",
+        sentAt: new Date(),
+        text: "kept",
+      },
+    });
+
+    await handleChatReadSlackEvent(
+      slackRequest(
+        eventCallback({
+          type: "message",
+          subtype: "message_changed",
+          channel: "C1",
+          message: { ts: "5.5" },
+        }),
+      ),
+    );
+
+    expect(prisma.__store.chatReadMessage[0].text).toBe("kept");
+  });
+
+  it("gives an older row without the owner's id the next live message", async () => {
+    const a = await connectPerson(prisma, "UA");
+    await storeConversation(prisma, a, "G1", ["UB"]);
+
+    await handleChatReadSlackEvent(
+      slackRequest(
+        eventCallback({
+          type: "message",
+          channel: "G1",
+          ts: "3.3",
+          user: "UB",
+          text: "hi",
+        }),
+        { fetchImpl: slackAnswer({ ok: true, channel: { is_member: true } }) },
+      ),
+    );
+
+    expect(storedTo()).toEqual([a]);
+    expect(prisma.__store.chatReadConversation[0].participantIds).toContain(
+      "UA",
+    );
+  });
+
+  it("stores nothing and keeps nothing when Slack does not answer", async () => {
+    const a = await connectPerson(prisma, "UA");
+    await storeConversation(prisma, a, "G1", ["UB"]);
+
+    await handleChatReadSlackEvent(
+      slackRequest(
+        eventCallback({
+          type: "message",
+          channel: "G1",
+          ts: "3.3",
+          user: "UB",
+          text: "hi",
+        }),
+        { fetchImpl: slackAnswer({}, 500) },
+      ),
+    );
+
+    expect(ingestLiveChatMessage).not.toHaveBeenCalled();
+    expect(prisma.__store.chatReadConversation[0].participantIds).toEqual([
+      "UB",
+    ]);
+  });
+
+  it("member_joined_channel with no stored conversation adds the person's own row only", async () => {
+    const a = await connectPerson(prisma, "UA");
+    await connectPerson(prisma, "UB");
+
+    await handleChatReadSlackEvent(
+      slackRequest(
+        eventCallback({
+          type: "member_joined_channel",
+          channel: "C_NEW",
+          user: "UA",
+        }),
+      ),
+    );
+
+    expect(prisma.__store.chatReadConversation).toHaveLength(1);
+    expect(prisma.__store.chatReadConversation[0]).toMatchObject({
+      connectionId: a,
+      providerConversationId: "C_NEW",
+      participantIds: ["UA"],
+    });
   });
 
   it("removes a deleted message and recounts unread", async () => {

@@ -945,6 +945,45 @@ describe("runRules outbound guardrails", () => {
       ActionType.LABEL,
     ]);
   });
+
+  it("records a team copy whose actions are all refused as skipped, with the reason", async () => {
+    const teamRule = {
+      ...createRule("team-rule", null, [
+        getAction({
+          id: "forward-action-1",
+          type: ActionType.FORWARD,
+          to: "forward@example.com",
+        }),
+      ]),
+      organizationRuleId: "org-rule-1",
+    };
+    vi.mocked(findMatchingRules).mockResolvedValue({
+      matches: [
+        { rule: teamRule, matchReasons: [{ type: ConditionType.STATIC }] },
+      ],
+      reasoning: "Matched team rule",
+    } as any);
+    mockExecutedRuleCreate({
+      id: "exec-team-2",
+      status: ExecutedRuleStatus.SKIPPED,
+      rule: teamRule,
+    });
+
+    await runRulesWithDefaults({
+      message: getRunRulesMessage(),
+      rules: [teamRule],
+    });
+
+    expect(getActionItemsWithAiArgs).not.toHaveBeenCalled();
+    expect(prisma.executedRule.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: ExecutedRuleStatus.SKIPPED,
+          reason: expect.stringContaining("Team rules sort and draft"),
+        }),
+      }),
+    );
+  });
 });
 
 describe("runRules selection metadata", () => {

@@ -7,9 +7,10 @@ import { createSlackChatReadClient } from "./slack-client";
 export type MembershipCleanupCounts = {
   connections: number;
   expiredConnections: number;
-  skippedConnections: number;
+  skippedConnectionIds: string[];
   conversations: number;
   messages: number;
+  ownerIdsAdded: number;
   lastConnectionId: string | null;
 };
 
@@ -19,9 +20,13 @@ export type MembershipCleanupCounts = {
  * whose token has expired has all its Slack rows removed; the next sync brings
  * back what the person can see.
  *
+ * Conversations Slack confirms the owner is in also get the owner's own id in
+ * their member list, so live messages keep arriving for them.
+ *
  * Resumable: connections are handled in id order, and `afterConnectionId` picks
- * up after the last one a previous run finished. With `dryRun` nothing is
- * changed and only counts are returned.
+ * up after the last connection before any that was skipped, so a resumed run
+ * tries the skipped ones again. With `dryRun` nothing is changed and only
+ * counts are returned.
  */
 export async function cleanChatReadMembership(input: {
   dryRun: boolean;
@@ -33,9 +38,10 @@ export async function cleanChatReadMembership(input: {
   const counts: MembershipCleanupCounts = {
     connections: 0,
     expiredConnections: 0,
-    skippedConnections: 0,
+    skippedConnectionIds: [],
     conversations: 0,
     messages: 0,
+    ownerIdsAdded: 0,
     lastConnectionId: input.afterConnectionId ?? null,
   };
 
@@ -46,6 +52,7 @@ export async function cleanChatReadMembership(input: {
       accessToken: true,
       refreshToken: true,
       expiresAt: true,
+      providerUserId: true,
     },
   });
   const afterId = input.afterConnectionId;
@@ -56,8 +63,7 @@ export async function cleanChatReadMembership(input: {
   for (const connection of connections) {
     const membership = await listMemberConversationIds(connection, input);
     if (membership.status === "unknown") {
-      counts.skippedConnections += 1;
-      counts.lastConnectionId = connection.id;
+      counts.skippedConnectionIds.push(connection.id);
       continue;
     }
     const memberOf =
@@ -65,7 +71,7 @@ export async function cleanChatReadMembership(input: {
 
     const stored = await prisma.chatReadConversation.findMany({
       where: { connectionId: connection.id },
-      select: { id: true, providerConversationId: true },
+      select: { id: true, providerConversationId: true, participantIds: true },
     });
     const doomed = stored.filter(
       (conversation) => !memberOf?.has(conversation.providerConversationId),
@@ -90,10 +96,47 @@ export async function cleanChatReadMembership(input: {
       });
     }
 
-    counts.lastConnectionId = connection.id;
+    const ownerId = connection.providerUserId;
+    if (memberOf && ownerId) {
+      const missingOwner = stored.filter(
+        (conversation) =>
+          memberOf.has(conversation.providerConversationId) &&
+          !conversation.participantIds.includes(ownerId),
+      );
+      counts.ownerIdsAdded += missingOwner.length;
+      if (!input.dryRun) {
+        for (const conversation of missingOwner) {
+          await prisma.chatReadConversation.update({
+            where: { id: conversation.id },
+            data: { participantIds: [...conversation.participantIds, ownerId] },
+          });
+        }
+      }
+    }
+
+    if (counts.skippedConnectionIds.length === 0) {
+      counts.lastConnectionId = connection.id;
+    }
   }
 
   return counts;
+}
+
+const USAGE =
+  "Usage: clean-chat-read-membership.ts [--dry-run] [--after <connectionId>]";
+
+export function parseMembershipCleanupArgs(
+  args: string[],
+): { dryRun: boolean; afterConnectionId: string | null } | { usage: string } {
+  const afterIndex = args.indexOf("--after");
+  const afterValue = afterIndex >= 0 ? args[afterIndex + 1] : null;
+  if (afterIndex >= 0 && (!afterValue || afterValue.startsWith("--"))) {
+    return { usage: USAGE };
+  }
+  return {
+    dryRun: args.includes("--dry-run"),
+    afterConnectionId: afterValue ?? null,
+  };
 }
 
 const SLACK_AUTH_ERRORS = [

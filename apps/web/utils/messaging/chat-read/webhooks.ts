@@ -4,6 +4,7 @@ import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import { validateSlackWebhookRequest } from "@/utils/messaging/providers/slack/verify-signature";
 import { TEAMS_SUBSCRIPTION_TTL_MINUTES } from "./constants";
+import { createSlackChatReadClient } from "./slack-client";
 import { upsertChatConversations } from "./store";
 import { ingestLiveChatMessage } from "./sync";
 import type { TeamsChatReadClient } from "./teams-client";
@@ -32,7 +33,11 @@ const SLACK_CONVERSATION_META_EVENTS = new Set([
   "mpim_joined",
 ]);
 
-type SlackConnection = { id: string; providerUserId: string | null };
+type SlackConnection = {
+  id: string;
+  providerUserId: string | null;
+  accessToken: string | null;
+};
 
 const slackEventEnvelopeSchema = z.union([
   z.object({
@@ -62,9 +67,9 @@ const slackEventEnvelopeSchema = z.union([
  * signature is a 401 with no work done.
  *
  * An event is stored only for connected people who are in that conversation:
- * the person the event's `authorizations` names, or a person whose stored
- * member list for the conversation includes them. Unknown membership stores
- * nothing; the regular sync with that person's own token brings it later.
+ * the person the event's `authorizations` names, a person whose stored member
+ * list includes them, or a person Slack confirms with their own link. If Slack
+ * does not answer, nothing is stored; the regular sync brings it later.
  */
 export async function handleChatReadSlackEvent(input: {
   rawBody: string;
@@ -72,6 +77,7 @@ export async function handleChatReadSlackEvent(input: {
   signature: string;
   signingSecret: string;
   logger: Logger;
+  fetchImpl?: typeof fetch;
 }): Promise<WebhookResponse> {
   const validation = validateSlackWebhookRequest({
     signingSecret: input.signingSecret,
@@ -112,7 +118,7 @@ export async function handleChatReadSlackEvent(input: {
       workspaceId: teamId,
       isConnected: true,
     },
-    select: { id: true, providerUserId: true },
+    select: { id: true, providerUserId: true, accessToken: true },
   });
 
   // A workspace with no read connection is the bot's business, not ours.
@@ -134,6 +140,7 @@ export async function handleChatReadSlackEvent(input: {
       authorizedUserIds,
       event,
       logger: input.logger,
+      fetchImpl: input.fetchImpl,
     });
   }
 
@@ -162,6 +169,7 @@ async function handleSlackMessageEvent(input: {
   authorizedUserIds: Set<string>;
   event: Record<string, unknown>;
   logger: Logger;
+  fetchImpl?: typeof fetch;
 }): Promise<WebhookResponse> {
   const { event, logger } = input;
   const subtype = typeof event.subtype === "string" ? event.subtype : undefined;
@@ -188,11 +196,14 @@ async function handleSlackMessageEvent(input: {
     if (!channel || typeof edited?.ts !== "string") {
       return { status: 200, body: { ok: true }, ignored: "incomplete_event" };
     }
+    if (typeof edited.text !== "string") {
+      return { status: 200, body: { ok: true, updated: 0 } };
+    }
     const updated = await updateHeldMessageText({
       connections: input.connections,
       channel,
       providerMessageId: edited.ts,
-      text: typeof edited.text === "string" ? edited.text : "",
+      text: edited.text,
     });
     return { status: 200, body: { ok: true, updated } };
   }
@@ -211,8 +222,9 @@ async function handleSlackMessageEvent(input: {
       connection,
       channel,
       authorizedUserIds: input.authorizedUserIds,
+      slack: { fetchImpl: input.fetchImpl, logger },
     });
-    if (membership === "unknown") continue;
+    if (membership !== "member") continue;
 
     const result = await ingestLiveChatMessage({
       connectionId: connection.id,
@@ -263,7 +275,7 @@ async function handleSlackConversationMetaEvent(input: {
       channel,
       authorizedUserIds: input.authorizedUserIds,
     });
-    if (membership === "unknown") continue;
+    if (membership !== "member") continue;
 
     await prisma.chatReadConversation.updateMany({
       where: { connectionId: connection.id, providerConversationId: channel },
@@ -315,22 +327,51 @@ async function handleSlackMembershipEvent(input: {
   }
 }
 
+/**
+ * Without `slack`, only the event's own authorizations and the stored member
+ * list are used. With it, a person not named there is asked about once with
+ * their own Slack link, and a "member" answer is kept on the stored
+ * conversation. If Slack does not answer, nothing is stored and the next sync
+ * fills it in.
+ */
 async function slackMembership(input: {
   connection: SlackConnection;
   channel: string;
   authorizedUserIds: Set<string>;
-}): Promise<"member" | "unknown"> {
-  const { connection } = input;
-  if (!connection.providerUserId) return "unknown";
-  if (input.authorizedUserIds.has(connection.providerUserId)) return "member";
+  slack?: { fetchImpl?: typeof fetch; logger: Logger };
+}): Promise<"member" | "not_member"> {
+  const { connection, slack } = input;
+  const ownerId = connection.providerUserId;
+  if (!ownerId) return "not_member";
+  if (input.authorizedUserIds.has(ownerId)) return "member";
 
   const conversation = await findStoredConversation(
     connection.id,
     input.channel,
   );
-  return conversation?.participantIds.includes(connection.providerUserId)
-    ? "member"
-    : "unknown";
+  if (conversation?.participantIds.includes(ownerId)) return "member";
+  if (!slack || !connection.accessToken) return "not_member";
+
+  try {
+    const answer = await createSlackChatReadClient({
+      userToken: connection.accessToken,
+      fetchImpl: slack.fetchImpl,
+    }).isMemberOf(input.channel);
+    if (answer === "not_member") return "not_member";
+  } catch (error) {
+    slack.logger.warn("Slack membership check failed", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return "not_member";
+  }
+
+  if (conversation) {
+    await prisma.chatReadConversation.update({
+      where: { id: conversation.id },
+      data: { participantIds: [...conversation.participantIds, ownerId] },
+    });
+  }
+  return "member";
 }
 
 async function findStoredConversation(

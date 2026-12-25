@@ -16,6 +16,7 @@ const SLACK_API_BASE = "https://slack.com/api";
 export const SLACK_CHAT_READ_METHODS = [
   "auth.test",
   "conversations.list",
+  "conversations.info",
   "conversations.history",
   "conversations.replies",
   "chat.getPermalink",
@@ -81,6 +82,28 @@ export function createSlackChatReadClient({
   return {
     /** Identifies the workspace and the authorizing user. */
     authTest: () => call("auth.test", {}, authTestResponse),
+
+    /** Whether the token's owner is in the conversation. */
+    isMemberOf: async (channelId: string): Promise<"member" | "not_member"> => {
+      try {
+        const info = await call(
+          "conversations.info",
+          { channel: channelId },
+          z.object({
+            channel: z.object({ is_member: z.boolean().optional() }),
+          }),
+        );
+        return info.channel.is_member === false ? "not_member" : "member";
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message.endsWith("error: channel_not_found")
+        ) {
+          return "not_member";
+        }
+        throw error;
+      }
+    },
 
     listConversations: (
       cursor: string | null,

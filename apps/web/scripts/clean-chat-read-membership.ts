@@ -7,23 +7,28 @@
  *   pnpm --filter inbox-zero-ai exec tsx scripts/clean-chat-read-membership.ts --after <connectionId>
  *
  * The dry run prints counts only. A run that stops early prints the last
- * connection it finished; pass it to --after to continue.
+ * connection before any it skipped, and lists the skipped connection ids; pass
+ * it to --after to continue, which tries the skipped ones again.
  */
 import "dotenv/config";
-import { cleanChatReadMembership } from "@/utils/messaging/chat-read/membership-cleanup";
+import {
+  cleanChatReadMembership,
+  parseMembershipCleanupArgs,
+} from "@/utils/messaging/chat-read/membership-cleanup";
 import { createScopedLogger } from "@/utils/logger";
 
 async function main() {
-  const args = process.argv.slice(2);
-  const afterIndex = args.indexOf("--after");
+  const parsed = parseMembershipCleanupArgs(process.argv.slice(2));
+  if ("usage" in parsed) {
+    console.error(parsed.usage);
+    process.exitCode = 1;
+    return;
+  }
   const counts = await cleanChatReadMembership({
-    dryRun: args.includes("--dry-run"),
-    afterConnectionId: afterIndex >= 0 ? (args[afterIndex + 1] ?? null) : null,
+    ...parsed,
     logger: createScopedLogger("clean-chat-read-membership"),
   });
-  console.log(
-    JSON.stringify({ dryRun: args.includes("--dry-run"), ...counts }),
-  );
+  console.log(JSON.stringify({ dryRun: parsed.dryRun, ...counts }));
 }
 
 main()
