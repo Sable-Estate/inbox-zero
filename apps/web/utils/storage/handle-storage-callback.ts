@@ -86,6 +86,17 @@ export async function handleStorageCallback(
       expiresAt: tokens.expiresAt,
       isConnected: true,
     };
+    const existing = await prisma.storageConnection.findUnique({
+      where: { emailAccountId_provider: { emailAccountId, provider } },
+      select: { id: true, email: true, providerAccountId: true },
+    });
+    if (
+      existing &&
+      (existing.providerAccountId || existing.email.toLowerCase()) !==
+        (account.accountId || account.email.toLowerCase())
+    ) {
+      await prisma.storageConnection.delete({ where: { id: existing.id } });
+    }
     const connection = await prisma.storageConnection.upsert({
       where: { emailAccountId_provider: { emailAccountId, provider } },
       update: data,
