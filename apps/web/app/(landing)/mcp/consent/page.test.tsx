@@ -1,12 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import McpConsentPage from "@/app/(landing)/mcp/consent/page";
 
-const { auth, getOAuthClientPublic } = vi.hoisted(() => ({
+const { env, auth, getOAuthClientPublic } = vi.hoisted(() => ({
+  env: {
+    NEXT_PUBLIC_BASE_URL: "http://localhost:3000",
+    MCP_MAILBOX_TOOLS_ENABLED: false,
+    NEXT_PUBLIC_CHAT_READ_ENABLED: false,
+    NEXT_PUBLIC_EMAIL_SEND_ENABLED: true,
+    NEXT_PUBLIC_MAIL_APP_ENABLED: false,
+  },
   auth: vi.fn(),
   getOAuthClientPublic: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/env", () => ({ env }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/utils/auth", () => ({
@@ -59,6 +67,28 @@ describe("MCP consent page", () => {
       expect.objectContaining({ query: { client_id: "client-1" } }),
     );
     expect(element.props.defaultSelectAllScopes).toBe(false);
+  });
+
+  it.each([
+    [true, true, true],
+    [true, false, false],
+    [false, true, false],
+  ])("passes on which tools are offered: mailbox %s, chats %s, drive changes %s", async (mailboxTools, chatTools, driveChangeTools) => {
+    env.MCP_MAILBOX_TOOLS_ENABLED = mailboxTools;
+    env.NEXT_PUBLIC_CHAT_READ_ENABLED = chatTools;
+    env.NEXT_PUBLIC_MAIL_APP_ENABLED = driveChangeTools;
+    auth.mockResolvedValue({
+      user: { id: "user-1" },
+      session: { emailOtp: false },
+    });
+    const element = await McpConsentPage({
+      searchParams: Promise.resolve(searchParams),
+    });
+    expect(element.props).toMatchObject({
+      mailboxTools,
+      chatTools,
+      driveChangeTools,
+    });
   });
 
   it("defaults all requested scopes to checked only for HTTPS OpenAI/ChatGPT redirect URIs", async () => {

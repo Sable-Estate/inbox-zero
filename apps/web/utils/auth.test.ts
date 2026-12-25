@@ -17,6 +17,7 @@ import {
 } from "@/utils/auth";
 import prisma from "@/utils/__mocks__/prisma";
 import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
+import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 
 const { mockAfter } = vi.hoisted(() => ({
   mockAfter: vi.fn(),
@@ -47,6 +48,7 @@ vi.mock("better-auth", () => {
   };
 });
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/redis/mailbox-keys", () => ({ clearMailboxCache: vi.fn() }));
 vi.mock("better-auth/cookies", async (importActual) => ({
   ...(await importActual<typeof import("better-auth/cookies")>()),
   setSessionCookie: vi.fn(),
@@ -639,6 +641,90 @@ describe("handleLinkAccount", () => {
       userIds: ["user_1"],
       logger: expect.anything(),
     });
+  });
+
+  it("resets sync when the same address is backed by another provider account", async () => {
+    mockGoogleProfile();
+    prisma.emailAccount.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: "email_account_1",
+        userId: "user_1",
+        accountId: "old_local_account",
+        account: { provider: "google", providerAccountId: "old_provider_id" },
+      } as any);
+    prisma.user.findUnique.mockResolvedValue({
+      email: "user@example.com",
+    } as any);
+    prisma.$transaction.mockResolvedValue([
+      { id: "email_account_1" },
+      {},
+    ] as never);
+
+    await handleLinkAccount(getGoogleAccount());
+
+    const update = prisma.emailAccount.upsert.mock.calls[0]?.[0].update;
+    expect(update).toMatchObject({
+      lastSyncedHistoryId: null,
+      watchEmailsExpirationDate: null,
+      watchEmailsSubscriptionId: null,
+    });
+    expect(update).not.toHaveProperty("rules");
+    await mockAfter.mock.calls[0][0]();
+    expect(clearMailboxCache).toHaveBeenCalledWith({
+      userId: "user_1",
+      emailAccountId: "email_account_1",
+      email: "user@example.com",
+    });
+  });
+
+  it("does not reset when only our Account row id changes", async () => {
+    mockGoogleProfile();
+    prisma.emailAccount.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: "email_account_1",
+        userId: "user_1",
+        accountId: "old_local_account",
+        account: {
+          provider: "google",
+          providerAccountId: "provider_account_1",
+        },
+      } as any);
+    prisma.user.findUnique.mockResolvedValue({
+      email: "user@example.com",
+    } as any);
+    prisma.$transaction.mockResolvedValue([
+      { id: "email_account_1" },
+      {},
+    ] as never);
+
+    await handleLinkAccount(getGoogleAccount());
+
+    const update = prisma.emailAccount.upsert.mock.calls[0]?.[0].update;
+    expect(update).not.toHaveProperty("lastSyncedHistoryId");
+    expect(update).not.toHaveProperty("watchEmailsExpirationDate");
+    expect(update).not.toHaveProperty("watchEmailsSubscriptionId");
+    expect(clearMailboxCache).not.toHaveBeenCalled();
+  });
+
+  it("does not reset on a first sign-in", async () => {
+    mockGoogleProfile();
+    prisma.emailAccount.findUnique.mockResolvedValue(null);
+    prisma.user.findUnique.mockResolvedValue({
+      email: "user@example.com",
+    } as any);
+    prisma.$transaction.mockResolvedValue([
+      { id: "email_account_1" },
+      {},
+    ] as never);
+
+    await handleLinkAccount(getGoogleAccount());
+
+    expect(
+      prisma.emailAccount.upsert.mock.calls[0]?.[0].update,
+    ).not.toHaveProperty("lastSyncedHistoryId");
+    expect(clearMailboxCache).not.toHaveBeenCalled();
   });
 
   it("re-registers email watches after a cross-provider account link", async () => {

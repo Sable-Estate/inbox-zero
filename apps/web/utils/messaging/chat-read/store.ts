@@ -1,6 +1,8 @@
 import type { ChatReadProvider } from "@/generated/prisma/enums";
 import type { ChatReadConversationKind } from "@/generated/prisma/enums";
+import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
+import { releaseTeamsSubscription } from "@/utils/user/release-mailbox";
 import {
   CHAT_READ_MESSAGE_PAGE_DEFAULT,
   CHAT_READ_MESSAGE_PAGE_MAX,
@@ -501,7 +503,16 @@ export async function searchChatMessages(
 export async function disconnectChatReadConnection(input: {
   emailAccountId: string;
   provider: ChatReadProvider;
+  logger: Logger;
 }): Promise<{ removedMessages: number; removedConversations: number }> {
+  if (input.provider === "TEAMS") {
+    await releaseTeamsSubscription(input).catch((error) => {
+      input.logger.error("Failed to release Teams subscription on disconnect", {
+        error,
+      });
+    });
+  }
+
   const connection = await prisma.chatReadConnection.findFirst({
     where: { emailAccountId: input.emailAccountId, provider: input.provider },
     select: { id: true },

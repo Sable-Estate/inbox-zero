@@ -33,6 +33,7 @@ import {
 import { isDuplicateError } from "@/utils/prisma-helpers";
 import { SafeError } from "@/utils/error";
 import { ensureEmailAccountsWatched } from "@/utils/email/watch-manager";
+import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 
 export const GET = withError("google/linking/callback", async (request) => {
   const actorUserId = (await auth(request.headers))?.user.id ?? null;
@@ -185,6 +186,7 @@ export const GET = withError("google/linking/callback", async (request) => {
         accountId: linkingResult.existingAccountId,
         providerAccountId,
         tokens,
+        resetSync: { userId: targetUserId, email: providerEmail },
       });
 
       logger.info("OAuth linking callback completed", {
@@ -487,12 +489,14 @@ async function updateGoogleAccount({
   accountId,
   providerAccountId,
   tokens,
+  resetSync,
 }: {
   accountId: string;
   providerAccountId?: string;
   tokens: GoogleTokens;
+  resetSync?: { userId: string; email: string };
 }) {
-  await prisma.account.update({
+  const accountUpdate = prisma.account.update({
     where: { id: accountId },
     data: {
       ...(providerAccountId && {
@@ -509,6 +513,31 @@ async function updateGoogleAccount({
       id_token: tokens.id_token,
     },
   });
+
+  if (!resetSync) {
+    await accountUpdate;
+    return;
+  }
+
+  const [, mailbox] = await prisma.$transaction([
+    accountUpdate,
+    prisma.emailAccount.update({
+      where: { accountId },
+      data: {
+        lastSyncedHistoryId: null,
+        watchEmailsExpirationDate: null,
+        watchEmailsSubscriptionId: null,
+      },
+      select: { id: true },
+    }),
+  ]);
+  after(() =>
+    clearMailboxCache({
+      userId: resetSync.userId,
+      emailAccountId: mailbox.id,
+      email: resetSync.email,
+    }),
+  );
 }
 
 function assertVerifiedGoogleEmail(payload: { email_verified?: boolean }) {

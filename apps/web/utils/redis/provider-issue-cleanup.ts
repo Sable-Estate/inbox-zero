@@ -45,7 +45,7 @@ function isProviderIssueCleanupRedisConfigured() {
   );
 }
 
-function getProviderIssueCleanupKey({
+export function getProviderIssueCleanupKey({
   emailAccountId,
   reason,
 }: {

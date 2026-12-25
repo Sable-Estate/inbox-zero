@@ -7,8 +7,13 @@ vi.mock("@/utils/prisma", () => ({
     return prismaMock.current;
   },
 }));
+vi.mock("@/utils/user/release-mailbox", () => ({
+  releaseTeamsSubscription: vi.fn(),
+}));
 
 import { ChatReadProvider } from "@/generated/prisma/enums";
+import { createScopedLogger } from "@/utils/logger";
+import { releaseTeamsSubscription } from "@/utils/user/release-mailbox";
 import {
   createMemoryChatReadPrisma,
   snapshotStore,
@@ -23,6 +28,8 @@ import {
   upsertChatMessages,
   upsertChatReadConnection,
 } from "./store";
+
+const logger = createScopedLogger("chat-read-store-test");
 
 const BOT_ROW = {
   id: "bot-channel-1",
@@ -245,6 +252,7 @@ describe("chat read store", () => {
     const removed = await disconnectChatReadConnection({
       emailAccountId: "account-1",
       provider: ChatReadProvider.SLACK,
+      logger,
     });
 
     expect(removed).toEqual({ removedMessages: 2, removedConversations: 1 });
@@ -262,10 +270,39 @@ describe("chat read store", () => {
     const removed = await disconnectChatReadConnection({
       emailAccountId: "account-2",
       provider: ChatReadProvider.SLACK,
+      logger,
     });
 
     expect(removed).toEqual({ removedMessages: 0, removedConversations: 0 });
     expect(prisma.__store.chatReadMessage).toHaveLength(2);
+  });
+
+  it("still disconnects Teams when ending its subscription fails", async () => {
+    const { prisma } = await seedConnectedAccount();
+    await upsertChatReadConnection({
+      emailAccountId: "account-1",
+      provider: ChatReadProvider.TEAMS,
+      workspaceId: "fixture-tenant",
+      workspaceName: null,
+      providerUserId: null,
+      accessToken: "fixture-access-token",
+      refreshToken: null,
+      expiresAt: null,
+      scopes: "fixture-scope",
+    });
+    vi.mocked(releaseTeamsSubscription).mockRejectedValue(
+      new Error("fixture subscription failure"),
+    );
+
+    await disconnectChatReadConnection({
+      emailAccountId: "account-1",
+      provider: ChatReadProvider.TEAMS,
+      logger,
+    });
+
+    expect(releaseTeamsSubscription).toHaveBeenCalledTimes(1);
+    expect(prisma.__store.chatReadConnection).toHaveLength(1);
+    expect(prisma.__store.chatReadConnection[0].provider).toBe("SLACK");
   });
 
   it("counts a message as created only when its row did not exist, however recent the row is", async () => {
