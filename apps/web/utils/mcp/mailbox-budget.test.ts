@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmailProvider } from "@/utils/email/provider";
 import { redis } from "@/utils/redis";
-import { isEmailProviderRateLimitRedisConfigured } from "@/utils/redis/email-provider-rate-limit";
+import {
+  getEmailProviderRateLimitStateFromRedis,
+  isEmailProviderRateLimitRedisConfigured,
+} from "@/utils/redis/email-provider-rate-limit";
 import { createTestLogger } from "@/__tests__/helpers";
 import { createMcpEmailProvider, MailboxBusyError } from "./mailbox-budget";
 
@@ -74,8 +77,10 @@ function mockBucketEval() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(createEmailProvider).mockReset();
   vi.mocked(isEmailProviderRateLimitRedisConfigured).mockReturnValue(true);
   vi.mocked(redis.eval).mockResolvedValue(0);
+  vi.mocked(getEmailProviderRateLimitStateFromRedis).mockResolvedValue(null);
 });
 
 describe("mailbox budget charges", () => {
@@ -202,11 +207,7 @@ describe("mailbox budget sharing and failure", () => {
       first.budgeted.searchMessages({ query: "q", maxResults: 20 }),
     ).rejects.toBeInstanceOf(MailboxBusyError);
     await expect(
-      second.budgeted.searchMessages({
-        query: "q",
-        maxResults: 20,
-        format: "metadata",
-      }),
+      second.budgeted.searchMessages({ query: "q", maxResults: 20 }),
     ).rejects.toBeInstanceOf(MailboxBusyError);
 
     expect(redis.eval).toHaveBeenCalledWith(
@@ -261,6 +262,115 @@ describe("mailbox budget sharing and failure", () => {
 
     expect(budgeted.getAccessToken()).toBe("access-token");
     expect(redis.eval).not.toHaveBeenCalled();
+  });
+});
+
+describe("mailbox busy waits and answers", () => {
+  it("waits out 3 seconds left in a provider pause and works", async () => {
+    vi.useFakeTimers();
+    try {
+      const { budgeted, stub } = await createProvider();
+      vi.mocked(getEmailProviderRateLimitStateFromRedis)
+        .mockResolvedValueOnce({
+          provider: "google",
+          retryAt: new Date(Date.now() + 3000),
+        })
+        .mockResolvedValue(null);
+
+      const call = budgeted.searchMessages({ query: "q", maxResults: 20 });
+      await vi.advanceTimersByTimeAsync(3000);
+
+      await expect(call).resolves.toEqual({ messages: [] });
+      expect(stub.searchMessages).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("answers with 30 when 30 seconds are left in a provider pause", async () => {
+    const { budgeted, stub } = await createProvider();
+    vi.mocked(getEmailProviderRateLimitStateFromRedis).mockResolvedValue({
+      provider: "google",
+      retryAt: new Date(Date.now() + 30_000),
+    });
+
+    const error = await budgeted
+      .searchMessages({ query: "q", maxResults: 20 })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(MailboxBusyError);
+    expect((error as MailboxBusyError).retryAfterSeconds).toBe(30);
+    expect(stub.searchMessages).not.toHaveBeenCalled();
+  });
+
+  it("answers a long pause before creating the provider", async () => {
+    vi.mocked(getEmailProviderRateLimitStateFromRedis).mockResolvedValue({
+      provider: "google",
+      retryAt: new Date(Date.now() + 30_000),
+    });
+
+    const error = await createMcpEmailProvider({
+      emailAccountId: "account-1",
+      provider: "google",
+      logger,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(MailboxBusyError);
+    expect((error as MailboxBusyError).retryAfterSeconds).toBe(30);
+    expect(createEmailProvider).not.toHaveBeenCalled();
+  });
+
+  it("waits out a short budget wait and works", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(redis.eval).mockResolvedValueOnce(3000).mockResolvedValue(0);
+      const { budgeted, stub } = await createProvider();
+
+      const call = budgeted.searchMessages({ query: "q", maxResults: 20 });
+      await vi.advanceTimersByTimeAsync(3000);
+
+      await expect(call).resolves.toEqual({ messages: [] });
+      expect(stub.searchMessages).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drains and refills the bucket for one mailbox, not the next", async () => {
+    vi.useFakeTimers();
+    try {
+      mockBucketEval();
+      const drained = await createProvider("google", "account-1");
+      const other = await createProvider("google", "account-2");
+      const search = {
+        query: "q",
+        maxResults: 20,
+        format: "metadata",
+      } as const;
+
+      for (let i = 0; i < 9; i++) {
+        await drained.budgeted.searchMessages(search);
+      }
+      // 355 tokens left: the 405-unit search waits 750 ms, then goes through.
+      const tenth = drained.budgeted.searchMessages(search);
+      await vi.advanceTimersByTimeAsync(750);
+      await expect(tenth).resolves.toEqual({ messages: [] });
+
+      // Empty bucket: the next search would wait over 5 s, so it answers.
+      await expect(
+        drained.budgeted.searchMessages(search),
+      ).rejects.toBeInstanceOf(MailboxBusyError);
+      await expect(other.budgeted.searchMessages(search)).resolves.toEqual({
+        messages: [],
+      });
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      await expect(drained.budgeted.searchMessages(search)).resolves.toEqual({
+        messages: [],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

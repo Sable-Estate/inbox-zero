@@ -1,11 +1,18 @@
 import { isEmailProviderRateLimitError } from "@/utils/email/is-provider-rate-limit-error";
 import { createEmailProvider } from "@/utils/email/provider";
-import { getProviderRateLimitDelayMs } from "@/utils/email/rate-limit";
-import { isProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
+import {
+  getEmailProviderRateLimitState,
+  getProviderRateLimitDelayMs,
+} from "@/utils/email/rate-limit";
+import {
+  isProviderRateLimitModeError,
+  toRateLimitProvider,
+} from "@/utils/email/rate-limit-mode-error";
 import type { EmailProvider } from "@/utils/email/types";
 import type { Logger } from "@/utils/logger";
 import { redis } from "@/utils/redis";
 import { isEmailProviderRateLimitRedisConfigured } from "@/utils/redis/email-provider-rate-limit";
+import { sleep } from "@/utils/sleep";
 
 // Gmail allows one person 6,000 units a minute; AI tools take 4,000 so the
 // person's own mail screen always has room.
@@ -22,6 +29,8 @@ const BUDGETS = {
 const DEFAULT_BUSY_RETRY_SECONDS = 30;
 const BUDGET_KEY_PREFIX = "mcp-mailbox-budget";
 const BUDGET_TTL_MS = 120_000;
+// A short wait is invisible to the AI app; a longer one becomes a retry answer.
+const MAX_BUSY_WAIT_MS = 5000;
 
 export class MailboxBusyError extends Error {
   readonly retryAfterSeconds: number;
@@ -38,12 +47,31 @@ export class MailboxBusyError extends Error {
 export async function createMcpEmailProvider(
   input: Parameters<typeof createEmailProvider>[0],
 ): Promise<EmailProvider> {
+  const providerName = toRateLimitProvider(input.provider);
+  if (providerName)
+    await waitOutMailboxPause({
+      emailAccountId: input.emailAccountId,
+      provider: providerName,
+      logger: input.logger,
+    });
   const provider = await createEmailProvider(input);
   return withMailboxBudget(provider, {
     emailAccountId: input.emailAccountId,
     provider: provider.name,
     logger: input.logger,
   });
+}
+
+/** Seconds a tool should wait before retrying, when the mailbox is busy. */
+export function getMailboxBusyRetryAfterSeconds(
+  error: unknown,
+): number | undefined {
+  if (error instanceof MailboxBusyError) return error.retryAfterSeconds;
+  if (isProviderRateLimitModeError(error) && error.retryAt) {
+    const remainingMs = new Date(error.retryAt).getTime() - Date.now();
+    if (remainingMs > 0) return Math.max(1, Math.ceil(remainingMs / 1000));
+  }
+  return;
 }
 
 // One bucket per mailbox, shared by every AI app of that person. Redis time
@@ -192,13 +220,20 @@ function withMailboxBudget(
         return (...args: unknown[]) => value.apply(target, args);
 
       return async (...args: unknown[]) => {
-        const waitMs = await admitMailboxBudget({
+        const admission = {
           emailAccountId,
           provider: providerName,
           cost: methodCost(providerName, method, args),
           logger,
-        });
-        if (waitMs > 0) throw new MailboxBusyError(waitMs / 1000);
+        };
+        let waitMs = await mailboxWaitMs(admission);
+        if (waitMs > MAX_BUSY_WAIT_MS)
+          throw new MailboxBusyError(waitMs / 1000);
+        if (waitMs > 0) {
+          await sleep(waitMs);
+          waitMs = await mailboxWaitMs(admission);
+          if (waitMs > 0) throw new MailboxBusyError(waitMs / 1000);
+        }
         try {
           return await value.apply(target, args);
         } catch (error) {
@@ -209,6 +244,60 @@ function withMailboxBudget(
       };
     },
   }) as EmailProvider;
+}
+
+async function mailboxWaitMs({
+  emailAccountId,
+  provider,
+  cost,
+  logger,
+}: {
+  emailAccountId: string;
+  provider: "google" | "microsoft";
+  cost: number;
+  logger: Logger;
+}): Promise<number> {
+  const [budgetWaitMs, pauseMs] = await Promise.all([
+    admitMailboxBudget({ emailAccountId, provider, cost, logger }),
+    pauseRemainingMs({ emailAccountId, provider, logger }),
+  ]);
+  return Math.max(budgetWaitMs, pauseMs);
+}
+
+async function waitOutMailboxPause({
+  emailAccountId,
+  provider,
+  logger,
+}: {
+  emailAccountId: string;
+  provider: "google" | "microsoft";
+  logger: Logger;
+}) {
+  const remainingMs = await pauseRemainingMs({
+    emailAccountId,
+    provider,
+    logger,
+  });
+  if (remainingMs > MAX_BUSY_WAIT_MS)
+    throw new MailboxBusyError(remainingMs / 1000);
+  if (remainingMs > 0) await sleep(remainingMs);
+}
+
+async function pauseRemainingMs({
+  emailAccountId,
+  provider,
+  logger,
+}: {
+  emailAccountId: string;
+  provider: "google" | "microsoft";
+  logger: Logger;
+}): Promise<number> {
+  const state = await getEmailProviderRateLimitState({
+    emailAccountId,
+    logger,
+  });
+  if (!state || state.provider !== provider) return 0;
+  return Math.max(0, state.retryAt.getTime() - Date.now());
 }
 
 function busyErrorFromProvider(

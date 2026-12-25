@@ -96,6 +96,9 @@ vi.mock("@/utils/rule/rule", () => ({
 import { assertCanUseDigestsIfNeeded } from "@/utils/premium/server";
 import { toRuleWriteInput } from "@/app/api/v1/rules/request";
 import { createRule, updateRule, deleteRule } from "@/utils/rule/rule";
+import { createEmailProvider } from "@/utils/email/provider";
+import { ProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
+import { MailboxBusyError } from "@/utils/mcp/mailbox-budget";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import prisma from "@/utils/__mocks__/prisma";
 import { handleMcpServerRequest } from "@/utils/mcp/server";
@@ -586,6 +589,53 @@ const digestRuleBody = {
   condition: { aiInstructions: "Match digest emails" },
   actions: [{ type: "DIGEST" }],
 };
+
+describe("mailbox busy answers", () => {
+  beforeEach(() => {
+    vi.mocked(isMcpServerEnabledForUser).mockResolvedValue(true);
+    vi.mocked(resolveMcpEmailAccount).mockResolvedValue({
+      id: "account-1",
+      email: "owner@example.com",
+      provider: "google",
+    } as never);
+  });
+
+  it("answers a busy mailbox with a retry time, not a stack", async () => {
+    vi.mocked(createEmailProvider).mockRejectedValueOnce(
+      new MailboxBusyError(30),
+    );
+    const tool = await getTool("search_inbox", ["mcp:read"]);
+
+    await expect(tool({ query: "question" })).resolves.toEqual({
+      isError: true,
+      content: [
+        {
+          type: "text",
+          text: "This mailbox is busy. Try again in 30 seconds.",
+        },
+      ],
+      structuredContent: { retryAfterSeconds: 30 },
+    });
+  });
+
+  it("answers a recorded provider pause with the seconds left", async () => {
+    vi.mocked(createEmailProvider).mockRejectedValueOnce(
+      new ProviderRateLimitModeError({
+        provider: "google",
+        retryAt: new Date(Date.now() + 30_000),
+      }),
+    );
+    const tool = await getTool("search_inbox", ["mcp:read"]);
+
+    const result = (await tool({ query: "question" })) as {
+      isError: boolean;
+      structuredContent: { retryAfterSeconds: number };
+    };
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.retryAfterSeconds).toBe(30);
+  });
+});
 
 async function getTool(name: string, scopes: string[], userId = "user_1") {
   registerTool.mockClear();
