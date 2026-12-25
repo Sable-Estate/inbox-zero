@@ -123,29 +123,32 @@ describe("mergeDraftAttachments", () => {
     ]);
   });
 
-  it("keeps ravenDriveFileId across draft merges without leaking it or progress into stored references", () => {
+  it("keeps ravenDriveFileId across draft merges and stored references without leaking progress", () => {
     const merged = mergeDraftAttachments(
       [
         attachment({
           id: "local-drive-1",
           draftAttachmentId: "graph-drive-1",
           ravenDriveFileId: "drive-file-9",
+          size: 4096,
           progress: 50,
         }),
       ],
-      [listed({ id: "graph-drive-1", filename: "deck.pdf" })],
+      [listed({ id: "graph-drive-1", filename: "deck.pdf", size: 5461 })],
     );
 
     expect(merged[0]?.ravenDriveFileId).toBe("drive-file-9");
+    expect(merged[0]?.size).toBe(5461);
     expect(merged[0]?.progress).toBeUndefined();
     expect(toAttachmentReference({ ...merged[0]!, progress: 50 })).toEqual([
       {
         id: "local-drive-1",
         filename: "deck.pdf",
         mimeType: "image/png",
-        size: 10,
+        size: 5461,
         disposition: "attachment",
         draftAttachmentId: "graph-drive-1",
+        ravenDriveFileId: "drive-file-9",
       },
     ]);
   });
@@ -274,6 +277,49 @@ describe("isDriveFileAttached", () => {
         size: 100,
       }),
     ).toBe(true);
+
+    // Reopened Outlook draft with stored ravenDriveFileId matches even when
+    // Outlook reports a different byte size or Drive omits the item's size.
+    const storedRef = toAttachmentReference(
+      attachment({
+        id: "local-outlook-1",
+        draftAttachmentId: "outlook-att-1",
+        filename: "Contract.pdf",
+        size: 4096,
+        ravenDriveFileId: "drive-outlook-1",
+        status: "uploaded",
+      }),
+    );
+    const reopenedOutlook = mergeDraftAttachments(
+      storedRef.map((ref) => ({ ...ref, status: "uploaded" as const })),
+      [
+        listed({
+          id: "outlook-att-1",
+          filename: "Contract.pdf",
+          size: 5461,
+        }),
+      ],
+    );
+    expect(
+      isDriveFileAttached(reopenedOutlook, {
+        id: "drive-outlook-1",
+        name: "Contract.pdf",
+        size: 4096,
+      }),
+    ).toBe(true);
+    expect(
+      isDriveFileAttached(reopenedOutlook, {
+        id: "drive-outlook-1",
+        name: "Contract.pdf",
+      }),
+    ).toBe(true);
+    expect(
+      isDriveFileAttached(reopenedOutlook, {
+        id: "drive-other-id",
+        name: "Contract.pdf",
+        size: 5461,
+      }),
+    ).toBe(false);
 
     // Failed or inline attachments do not block attaching
     expect(

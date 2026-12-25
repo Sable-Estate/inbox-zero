@@ -3,7 +3,11 @@ import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RavenDriveFileItem } from "@/app/api/user/raven-drive/files/route";
-import type { ComposeAttachment } from "./compose-attachments";
+import {
+  type ComposeAttachment,
+  mergeDraftAttachments,
+  toAttachmentReference,
+} from "./compose-attachments";
 import { useComposeAttachments } from "./useComposeAttachments";
 import type { useComposeDraft } from "./useComposeDraft";
 
@@ -1274,5 +1278,72 @@ describe("useComposeAttachments Raven Drive integration", () => {
       { name: "Proposal.pdf", size: 4096 },
       { name: "Proposal.pdf", size: 8192 },
     ]);
+  });
+
+  it("does not attach the same Raven Drive file twice after reopening an Outlook draft with a different reported size", async () => {
+    const first = createDraftHarness();
+    fetchMock.mockResolvedValueOnce(
+      new Response(new Uint8Array(4096), {
+        status: 200,
+        headers: { "Content-Type": "application/pdf" },
+      }),
+    );
+
+    const { result: firstComposer } = renderHook(() =>
+      useComposeAttachments({
+        draft: first.draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    await act(async () => {
+      await firstComposer.current.attachRavenDriveFiles([
+        driveItem("drive-outlook-1", "Proposal.pdf", 4096),
+      ]);
+    });
+
+    // Save stored attachment references as the local draft does, then reopen
+    // against Outlook reporting an encoded/different byte size (5461 vs 4096).
+    const storedRefs = first.getAttachments().flatMap(toAttachmentReference);
+    const reopenedAttachments = mergeDraftAttachments(
+      storedRefs.map((ref) => ({ ...ref, status: "uploaded" as const })),
+      [
+        {
+          id: storedRefs[0]!.draftAttachmentId,
+          filename: "Proposal.pdf",
+          mimeType: "application/pdf",
+          size: 5461,
+          disposition: "attachment",
+          messageId: "outlook-msg-1",
+          providerAttachmentId: storedRefs[0]!.draftAttachmentId,
+        },
+      ],
+    );
+
+    const reopened = createDraftHarness(reopenedAttachments);
+    const { result: reopenedComposer } = renderHook(() =>
+      useComposeAttachments({
+        draft: reopened.draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    await act(async () => {
+      await reopenedComposer.current.attachRavenDriveFiles([
+        driveItem("drive-outlook-1", "Proposal.pdf", 4096),
+      ]);
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(reopened.getAttachments()).toHaveLength(1);
+    expect(reopened.getAttachments()[0]).toMatchObject({
+      filename: "Proposal.pdf",
+      size: 5461,
+      ravenDriveFileId: "drive-outlook-1",
+    });
   });
 });

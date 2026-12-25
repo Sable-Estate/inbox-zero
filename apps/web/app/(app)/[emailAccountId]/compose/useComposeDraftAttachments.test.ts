@@ -110,6 +110,58 @@ it("stays ready when a later save of the open draft has files", () => {
   expect(fetchDraftAttachments).not.toHaveBeenCalled();
 });
 
+it("keeps ravenDriveFileId when reopening an Outlook draft whose reported attachment size differs", async () => {
+  vi.mocked(fetchDraftAttachments).mockResolvedValue({
+    messageId: "outlook-draft-1",
+    attachments: [
+      {
+        id: "outlook-att-1",
+        filename: "Proposal.pdf",
+        mimeType: "application/pdf",
+        size: 5461,
+        disposition: "attachment",
+        messageId: "outlook-draft-1",
+        providerAttachmentId: "outlook-att-1",
+      },
+    ],
+  });
+
+  const { result } = renderHook(() =>
+    useComposeDraftAttachments({
+      emailAccountId: "account-1",
+      sessionKey: "account-1:thread-outlook:message-1:reply",
+      storedDraft: storedDraft({
+        providerDraftId: "outlook-draft-1",
+        attachments: [
+          {
+            id: "local-1",
+            filename: "Proposal.pdf",
+            mimeType: "application/pdf",
+            size: 4096,
+            disposition: "attachment",
+            draftAttachmentId: "outlook-att-1",
+            ravenDriveFileId: "drive-file-outlook-1",
+          },
+        ],
+      }),
+      loadMailboxDraft: false,
+      enabled: true,
+    }),
+  );
+
+  await waitFor(() => expect(result.current.isLoading).toBe(false));
+  expect(result.current.attachments).toEqual([
+    expect.objectContaining({
+      id: "local-1",
+      filename: "Proposal.pdf",
+      size: 5461,
+      draftAttachmentId: "outlook-att-1",
+      ravenDriveFileId: "drive-file-outlook-1",
+      status: "uploaded",
+    }),
+  ]);
+});
+
 function storedDraft(
   content: Partial<NonNullable<StoredReplyDraft["content"]>>,
 ): StoredReplyDraft {

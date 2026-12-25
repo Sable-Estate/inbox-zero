@@ -71,13 +71,19 @@ export function toAttachmentReference({
   status,
   error: _error,
   managed: _managed,
-  ravenDriveFileId: _ravenDriveFileId,
   progress: _progress,
   draftAttachmentId,
+  ravenDriveFileId,
   ...attachment
 }: ComposeAttachment): ComposeAttachmentReference[] {
   return status === "uploaded" && draftAttachmentId
-    ? [{ ...attachment, draftAttachmentId }]
+    ? [
+        {
+          ...attachment,
+          draftAttachmentId,
+          ...(ravenDriveFileId ? { ravenDriveFileId } : {}),
+        },
+      ]
     : [];
 }
 
@@ -155,9 +161,10 @@ export function isDriveFileAttached(
 ): boolean {
   return attachments.some((attachment) => {
     if (attachment.status === "failed") return false;
-    if (attachment.ravenDriveFileId === item.id) return true;
+    if (attachment.ravenDriveFileId) {
+      return attachment.ravenDriveFileId === item.id;
+    }
     return (
-      !attachment.ravenDriveFileId &&
       attachment.disposition === "attachment" &&
       typeof item.size === "number" &&
       attachment.filename === item.name &&
