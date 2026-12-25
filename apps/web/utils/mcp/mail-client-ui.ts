@@ -142,7 +142,7 @@ export function registerMailClient(
       name: "send_mail",
       title: "Send mail",
       description:
-        "Send email using the connected application’s mcp:send capability. The mail client UI asks the user to confirm recipients and content before invoking this tool; callers must obtain that confirmation. Body is plain text. Reuse mutationId, queuedAt, and the exact payload on retries to avoid duplicate sends. An uncertain result must be reconciled in Sent before another send. Requires mcp:send permission.",
+        "Send email using the connected application’s mcp:send capability. Two calls: the first sends nothing and returns a preview and a confirmationId; show the preview to the user, and only after they agree call again with the same content and that confirmationId. Body is plain text. Reuse mutationId and the exact payload on retries to avoid duplicate sends. An uncertain result must be reconciled in Sent before another send. Requires mcp:send permission.",
       schema: sendMailSchema,
       scope: "mcp:send",
       handler: sendMailForMcp,

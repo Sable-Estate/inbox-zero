@@ -385,6 +385,23 @@ describe("MCP tool permissions and rule writes", () => {
       expect(createRule).toHaveBeenCalledTimes(1);
     });
 
+    it("does not save a forwarding rule when another user replays the id", async () => {
+      vi.mocked(createRule).mockResolvedValue({ id: "rule_new" } as never);
+      const scopes = ["mcp:write", "mcp:send"];
+      const first = JSON.stringify(
+        await (await getTool("create_rule", scopes))({ rule: forwardRuleBody }),
+      );
+      const confirmationId = /"confirmationId":"([^"]+)"/.exec(first)?.[1];
+      const result = JSON.stringify(
+        await (await getTool("create_rule", scopes, "user_2"))({
+          rule: forwardRuleBody,
+          confirmationId,
+        }),
+      );
+      expect(createRule).not.toHaveBeenCalled();
+      expect(result).not.toContain(confirmationId);
+    });
+
     it.each([
       "update_rule",
       "delete_rule",
@@ -515,10 +532,11 @@ const digestRuleBody = {
   actions: [{ type: "DIGEST" }],
 };
 
-async function getTool(name: string, scopes: string[]) {
+async function getTool(name: string, scopes: string[], userId = "user_1") {
+  registerTool.mockClear();
   await handleMcpServerRequest(
     new Request("http://localhost/mcp", { method: "POST" }),
-    { userId: "user_1", scopes },
+    { userId, scopes },
   );
   const registration = registerTool.mock.calls.find(
     ([toolName]) => toolName === name,

@@ -34,7 +34,7 @@ export const changeMailSchema = readMailSchema.extend({
 });
 export const sendMailSchema = editorSchema.extend({
   mutationId: z.string().uuid(),
-  queuedAt: z.number().int().nonnegative().optional(),
+  confirmationId: z.string().optional(),
 });
 const navigationCache = new Map<
   string,
@@ -204,8 +204,12 @@ export async function sendMailForMcp(
   const reply = args.replyToMessageId
     ? await provider.getMessage(args.replyToMessageId)
     : null;
+  const draftAttachments = args.draftId
+    ? ((await provider.getDraftAttachments(args.draftId))?.attachments ?? [])
+    : [];
   const request = {
     userId,
+    confirmationId: args.confirmationId,
     binding: [
       "send_mail",
       emailAccount.id,
@@ -215,6 +219,7 @@ export async function sendMailForMcp(
       args.body,
       args.replyToMessageId,
       args.draftId,
+      draftAttachments.map((a) => [a.id, a.filename, a.size]),
     ],
     preview: {
       from: emailAccount.email,
@@ -222,7 +227,7 @@ export async function sendMailForMcp(
       cc: args.cc,
       subject: args.subject,
       firstLines: firstLines(args.body),
-      attachments: [],
+      attachments: draftAttachments.map((a) => a.filename),
       sendTime: "now (after a 10 second undo window)",
     },
     send: (confirmationId: string) =>
@@ -250,13 +255,7 @@ export async function sendMailForMcp(
         },
       }),
   };
-  // The screen's Send button is the user's confirmation, so the screen makes
-  // both calls itself: the preview, then the send with its id.
-  const preview = await confirmOrPreview(request);
-  const outcome = await confirmOrPreview({
-    ...request,
-    confirmationId: preview.confirmationId,
-  });
+  const outcome = await confirmOrPreview(request);
   navigationCache.delete(JSON.stringify([userId, emailAccount.id]));
   if (!outcome.sent) return { emailAccount, ...outcome };
   return { emailAccount, ...outcome.result };

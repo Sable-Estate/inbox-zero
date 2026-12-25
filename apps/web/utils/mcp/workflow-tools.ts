@@ -604,6 +604,17 @@ export async function sendEmailForMcp({
     emailAccountId,
     emailAddress,
   });
+  const draftAttachments = draftId
+    ? ((
+        await (
+          await createEmailProvider({
+            emailAccountId: emailAccount.id,
+            provider: emailAccount.provider,
+            logger,
+          })
+        ).getDraftAttachments(draftId)
+      )?.attachments ?? [])
+    : [];
   const outcome = await confirmOrPreview({
     userId,
     confirmationId,
@@ -617,6 +628,7 @@ export async function sendEmailForMcp({
       body,
       replyToMessageId,
       draftId,
+      draftAttachments.map((a) => [a.id, a.filename, a.size]),
     ],
     preview: {
       from: emailAccount.email,
@@ -625,7 +637,7 @@ export async function sendEmailForMcp({
       bcc,
       subject,
       firstLines: firstLines(body),
-      attachments: [],
+      attachments: draftAttachments.map((a) => a.filename),
       sendTime: "now (after a 10 second undo window)",
     },
     send: async (id) => {

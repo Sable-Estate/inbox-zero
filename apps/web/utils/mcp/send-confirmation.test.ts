@@ -145,8 +145,6 @@ beforeEach(() => {
   })) as never);
 });
 
-const future = () => new Date(Date.now() + 3_600_000).toISOString();
-
 const tools = {
   send_email: {
     call: (extra: Record<string, unknown> = {}) =>
@@ -177,9 +175,9 @@ const tools = {
     change: [{ emailAccountId: "acc2" }],
   },
   send_mail: {
-    call: (extra: Record<string, unknown> = {}) =>
+    call: ({ userId = "u1", ...extra }: Record<string, unknown> = {}) =>
       sendMailForMcp(
-        "u1",
+        userId as string,
         {
           emailAccountId: "acc1",
           to: email.to,
@@ -189,7 +187,7 @@ const tools = {
         } as never,
         logger,
       ),
-    change: [],
+    change: [{ body: "Changed" }, { to: "mallory@example.com" }],
   },
 };
 
@@ -200,6 +198,7 @@ describe.each([
   "send_email",
   "schedule_email",
   "send_draft",
+  "send_mail",
 ] as const)("%s", (name) => {
   const tool = tools[name];
 
@@ -364,13 +363,58 @@ describe("send_draft with an attachment", () => {
   });
 });
 
-describe("send_mail (embedded screen)", () => {
-  it("sends with one press: both calls are made by the screen, no second question", async () => {
-    const result = (await tools.send_mail.call({
-      mutationId: "7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f61",
-    })) as { status: string; sent?: boolean };
-    expect(result.status).toBe("held");
-    expect(result.sent).toBeUndefined();
-    expect(heldRows.size).toBe(1);
+describe("send_mail", () => {
+  const mutationId = "7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f61";
+
+  it("sends nothing when called directly without a confirmation id", async () => {
+    const result = (await tools.send_mail.call({ mutationId })) as {
+      sent: boolean;
+    };
+    expect(result.sent).toBe(false);
+    expect(heldRows.size).toBe(0);
+  });
+});
+
+describe.each([
+  "send_email",
+  "send_mail",
+] as const)("%s with a draft that has attachments", (name) => {
+  const tool = tools[name];
+
+  it("shows the draft's attachments in the preview", async () => {
+    draftAttachments = [{ id: "a1", filename: "contract.pdf", size: 10 }];
+    const result = (await tool.call({ draftId })) as {
+      preview: { attachments: string[] };
+    };
+    expect(result.preview.attachments).toEqual(["contract.pdf"]);
+  });
+
+  it("sends nothing when an attachment was added after the preview", async () => {
+    const id = pending((await tool.call({ draftId })) as never);
+    draftAttachments = [{ id: "a1", filename: "contract.pdf", size: 10 }];
+    const result = (await tool.call({ draftId, confirmationId: id })) as {
+      sent: boolean;
+    };
+    expect(result.sent).toBe(false);
+    expect(heldRows.size).toBe(0);
+  });
+});
+
+describe("another user replaying a confirmation id", () => {
+  it.each([
+    "send_email",
+    "schedule_email",
+    "send_draft",
+    "send_mail",
+  ] as const)("%s sends nothing and returns a new preview", async (name) => {
+    const tool = tools[name];
+    const id = pending((await tool.call()) as never);
+    const result = (await tool.call({
+      userId: "u2",
+      confirmationId: id,
+    })) as { sent: boolean; confirmationId: string };
+    expect(result.sent).toBe(false);
+    expect(result.confirmationId).not.toBe(id);
+    expect(sentCount()).toBe(0);
   });
 });
