@@ -264,7 +264,7 @@ export async function upsertDriveConnection(params: {
     select: { id: true, email: true },
   });
   if (existing && existing.email.toLowerCase() !== params.email.toLowerCase()) {
-    const [connection] = await prisma.$transaction([
+    const [, , connection] = await prisma.$transaction([
       prisma.storageFile.deleteMany({
         where: { driveConnectionId: existing.id },
       }),
