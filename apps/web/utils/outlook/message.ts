@@ -61,7 +61,11 @@ const MESSAGE_EXPAND_LINKED_EVENT =
 export async function getFolderIds(
   client: OutlookClient,
   logger: Logger,
-  options: { includeDrafts?: boolean; signal?: AbortSignal } = {},
+  options: {
+    includeDrafts?: boolean;
+    signal?: AbortSignal;
+    retryRateLimits?: boolean;
+  } = {},
 ) {
   options.signal?.throwIfAborted();
   const includeDrafts = options.includeDrafts ?? true;
@@ -123,6 +127,9 @@ export async function getFolderIds(
             ).get();
           },
           logger,
+          undefined,
+          undefined,
+          { retryRateLimits: options.retryRateLimits },
         ).catch((error) => {
           options.signal?.throwIfAborted();
           logWellKnownFolderFetchError(logger, folderName, error);
@@ -156,6 +163,7 @@ export async function getCategoryMap(
   client: OutlookClient,
   logger: Logger,
   signal?: AbortSignal,
+  options?: { retryRateLimits?: boolean },
 ): Promise<Map<string, string>> {
   signal?.throwIfAborted();
   const cachedMap = client.getCategoryMapCache();
@@ -175,11 +183,19 @@ export async function getCategoryMap(
 
   try {
     const response: { value: Array<{ id?: string; displayName?: string }> } =
-      await withMicrosoftGraphRetry(() => {
-        signal?.throwIfAborted();
-        const request = client.getClient().api("/me/outlook/masterCategories");
-        return (signal ? request.options({ signal }) : request).get();
-      }, logger);
+      await withMicrosoftGraphRetry(
+        () => {
+          signal?.throwIfAborted();
+          const request = client
+            .getClient()
+            .api("/me/outlook/masterCategories");
+          return (signal ? request.options({ signal }) : request).get();
+        },
+        logger,
+        undefined,
+        undefined,
+        { retryRateLimits: options?.retryRateLimits },
+      );
 
     const categoryMap = new Map<string, string>();
     for (const category of response.value) {
@@ -575,6 +591,7 @@ export async function queryBatchMessages(
     categoryNames?: string[];
     includeDrafts?: boolean;
     mailboxSearch?: ProviderMailboxSearch;
+    retryRateLimits?: boolean;
   },
   logger: Logger,
 ) {
@@ -595,12 +612,15 @@ export async function queryBatchMessages(
     );
   }
 
+  const retryOptions = { retryRateLimits: options.retryRateLimits };
+
   const [folderIds, categoryMap] = await Promise.all([
     getFolderIds(client, logger, {
       includeDrafts:
         Boolean(options.includeDrafts) || folderId?.toLowerCase() === "drafts",
+      retryRateLimits: options.retryRateLimits,
     }),
-    getCategoryMap(client, logger),
+    getCategoryMap(client, logger, undefined, retryOptions),
   ]);
   const parseMessages = (messages: Message[]) =>
     convertMessages(messages, folderIds, categoryMap, options.includeDrafts);
@@ -623,7 +643,12 @@ export async function queryBatchMessages(
 
   const nextLink = resolveMicrosoftGraphNextLink(pageToken);
   if (nextLink) {
-    const response = await getContinuationPage(client, nextLink, logger);
+    const response = await getContinuationPage(
+      client,
+      nextLink,
+      logger,
+      retryOptions,
+    );
 
     const filteredMessages = response.value.filter((message) => {
       if (
@@ -654,7 +679,12 @@ export async function queryBatchMessages(
     ).searchParams.has("$search");
     const messages = await parseMessages(
       isSearchPage
-        ? await normalizeOutlookSearchIds(client, filteredMessages, logger)
+        ? await normalizeOutlookSearchIds(
+            client,
+            filteredMessages,
+            logger,
+            retryOptions,
+          )
         : filteredMessages,
     );
 
@@ -711,7 +741,13 @@ export async function queryBatchMessages(
     request = request.search(encodeURIComponent(effectiveSearchQuery!));
 
     const response: { value: Message[]; "@odata.nextLink"?: string } =
-      await withMicrosoftGraphRetry(() => request.get(), logger);
+      await withMicrosoftGraphRetry(
+        () => request.get(),
+        logger,
+        undefined,
+        undefined,
+        retryOptions,
+      );
 
     const filteredMessages = response.value.filter((message) => {
       if (
@@ -737,7 +773,12 @@ export async function queryBatchMessages(
       return matchesOutlookMetadataFilters(message, metadataSearch.filters);
     });
     const messages = await parseMessages(
-      await normalizeOutlookSearchIds(client, filteredMessages, logger),
+      await normalizeOutlookSearchIds(
+        client,
+        filteredMessages,
+        logger,
+        retryOptions,
+      ),
     );
 
     nextPageToken = nextMessagePage(nextLink, response, logger);
@@ -791,7 +832,13 @@ export async function queryBatchMessages(
     }
 
     const response: { value: Message[]; "@odata.nextLink"?: string } =
-      await withMicrosoftGraphRetry(() => request.get(), logger);
+      await withMicrosoftGraphRetry(
+        () => request.get(),
+        logger,
+        undefined,
+        undefined,
+        retryOptions,
+      );
     const messages = await parseMessages(response.value);
 
     nextPageToken = nextMessagePage(nextLink, response, logger);
@@ -1456,6 +1503,7 @@ async function normalizeOutlookSearchIds(
   client: OutlookClient,
   messages: Message[],
   logger: Logger,
+  retryOptions?: { retryRateLimits?: boolean },
 ): Promise<Message[]> {
   const inputIds = [
     ...new Set(messages.flatMap((message) => (message.id ? [message.id] : []))),
@@ -1475,6 +1523,9 @@ async function normalizeOutlookSearchIds(
           targetIdType: "restImmutableEntryId",
         }),
       logger,
+      undefined,
+      undefined,
+      retryOptions,
     );
   const ids = new Map(
     response.value.map((item) => [item.sourceId, item.targetId]),
@@ -1513,9 +1564,16 @@ async function getContinuationPage(
   client: OutlookClient,
   nextLink: string,
   logger: Logger,
+  retryOptions?: { retryRateLimits?: boolean },
 ): Promise<MessagesPage> {
   const getPage = (url: string): Promise<MessagesPage> =>
-    withMicrosoftGraphRetry(() => client.getClient().api(url).get(), logger);
+    withMicrosoftGraphRetry(
+      () => client.getClient().api(url).get(),
+      logger,
+      undefined,
+      undefined,
+      retryOptions,
+    );
 
   try {
     return await getPage(nextLink);

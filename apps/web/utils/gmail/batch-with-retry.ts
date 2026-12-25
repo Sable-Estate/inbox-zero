@@ -21,6 +21,7 @@ export async function getBatchWithRetry<TRaw, TParsed>({
   queryString,
   batchUrl,
   retryCount = 0,
+  retryRateLimits = true,
   retryError,
 }: {
   ids: string[];
@@ -31,6 +32,7 @@ export async function getBatchWithRetry<TRaw, TParsed>({
   queryString?: string;
   batchUrl?: string;
   retryCount?: number;
+  retryRateLimits?: boolean;
   retryError?: BatchError["error"];
 }): Promise<TParsed[]> {
   if (!accessToken) throw new Error("No access token");
@@ -46,6 +48,7 @@ export async function getBatchWithRetry<TRaw, TParsed>({
       queryString,
       batchUrl,
       retryCount,
+      retryRateLimits,
       retryError,
     });
     results.push(...chunkResults);
@@ -63,6 +66,7 @@ async function getBatchChunkWithRetry<TRaw, TParsed>({
   queryString,
   batchUrl,
   retryCount,
+  retryRateLimits,
   retryError,
 }: {
   ids: string[];
@@ -73,6 +77,7 @@ async function getBatchChunkWithRetry<TRaw, TParsed>({
   queryString?: string;
   batchUrl?: string;
   retryCount: number;
+  retryRateLimits: boolean;
   retryError?: BatchError["error"];
 }): Promise<TParsed[]> {
   if (retryCount > MAX_BATCH_RETRIES)
@@ -136,6 +141,12 @@ async function getBatchChunkWithRetry<TRaw, TParsed>({
     .filter(isDefined);
 
   if (missingIds.size > 0) {
+    if (!retryRateLimits && rateLimitedIds.size > 0 && lastRetryableError) {
+      throw new Error(lastRetryableError.message, {
+        cause: lastRetryableError,
+      });
+    }
+
     const remainingIds = Array.from(missingIds);
     const nextRetryCount = retryCount + 1;
 
@@ -174,6 +185,7 @@ async function getBatchChunkWithRetry<TRaw, TParsed>({
         accessToken,
         parse,
         retryCount: nextRetryCount,
+        retryRateLimits,
         retryError: lastRetryableError,
         logger,
         queryString,

@@ -329,6 +329,55 @@ describe("structured provider queries for searchEverything", () => {
       encodeURIComponent(JSON.stringify('"harbor"')),
     );
   });
+
+  it("does not retry Gmail or Outlook 429 responses within searchEverything and reports busy with a retry time", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-03-15T10:00:00.000Z"));
+      gmailList.mockRejectedValue(
+        Object.assign(new Error("User-rate limit exceeded"), {
+          code: 429,
+          response: {
+            status: 429,
+            headers: { "retry-after": "2" },
+          },
+        }),
+      );
+      outlookRequest.get.mockRejectedValue(
+        Object.assign(new Error("TooManyRequests"), {
+          statusCode: 429,
+          code: "TooManyRequests",
+          headers: { "retry-after": "3" },
+        }),
+      );
+
+      const result = await searchEverything({
+        userId: "user_1",
+        text: "harbor",
+        sources: ["mail"],
+        logger,
+      });
+
+      expect(gmailList).toHaveBeenCalledTimes(1);
+      expect(outlookRequest.get).toHaveBeenCalledTimes(1);
+      expect(result.sources).toEqual([
+        expect.objectContaining({
+          id: "mail:acc_gmail",
+          state: "busy",
+          retryAfterSeconds: 2,
+          retryAt: "2026-03-15T10:00:02.000Z",
+        }),
+        expect.objectContaining({
+          id: "mail:acc_outlook",
+          state: "busy",
+          retryAfterSeconds: 3,
+          retryAt: "2026-03-15T10:00:03.000Z",
+        }),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 function createMockGraphRequest() {

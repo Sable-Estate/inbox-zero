@@ -2,7 +2,25 @@ import type { ChatReadProvider } from "@/generated/prisma/enums";
 import { splitRecipientList } from "@/utils/email";
 import { getMessageTimestamp } from "@/utils/email/message-timestamp";
 import { createEmailProvider } from "@/utils/email/provider";
+import { classifyEmailAccountProviderIssue } from "@/utils/email/provider-health";
+import { getProviderRateLimitRetryAfterSeconds } from "@/utils/email/rate-limit";
+import {
+  isProviderRateLimitModeError,
+  toRateLimitProvider,
+} from "@/utils/email/rate-limit-mode-error";
 import type { ProviderMailboxSearch } from "@/utils/email/types";
+import {
+  getErrorMessage,
+  isGmailQuotaExceededError,
+  isGmailRateLimitExceededError,
+  isInvalidGrantError,
+  isOutlookAccessDeniedError,
+  isOutlookThrottlingError,
+} from "@/utils/error";
+import {
+  extractErrorInfo as extractGmailErrorInfo,
+  isRetryableError as isGmailRetryableError,
+} from "@/utils/gmail/retry";
 import type { Logger } from "@/utils/logger";
 import { parsedMessageMetadata } from "@/utils/mail-api/observations";
 import {
@@ -14,11 +32,17 @@ import {
   type ChatReadSearchHit,
   searchChatMessages,
 } from "@/utils/messaging/chat-read/store";
+import {
+  extractErrorInfo as extractOutlookErrorInfo,
+  isRetryableError as isOutlookRetryableError,
+} from "@/utils/outlook/retry";
 import prisma from "@/utils/prisma";
 import { searchStorageFiles } from "@/utils/storage-ledger/search";
 import type { ParsedMessage } from "@/utils/types";
 
 export const DEFAULT_SEARCH_LIMIT = 10;
+export const SOURCE_TIMEOUT_MS = 8000;
+const DEFAULT_BUSY_RETRY_SECONDS = 30;
 const MAX_SNIPPET_LENGTH = 200;
 const ALL_SOURCES: readonly SearchSourceKind[] = ["mail", "chats", "files"];
 const EXCLUDED_MAIL_ROLES = new Set(["draft", "spam", "trash"]);
@@ -343,54 +367,63 @@ async function searchMailbox({
     provider: account.provider,
   };
 
-  try {
-    const resolved = await resolveMcpEmailAccount({
-      userId,
-      emailAccountId: account.id,
-    });
-    const emailProvider = await createEmailProvider({
-      emailAccountId: resolved.id,
-      provider: resolved.provider,
-      logger,
-    });
-    const searchResult = await emailProvider.searchMessages({
-      query: "",
-      mailboxSearch,
-      maxResults: limit,
-    });
+  return withSourceTimeout(
+    baseStatus,
+    async () => {
+      try {
+        const resolved = await resolveMcpEmailAccount({
+          userId,
+          emailAccountId: account.id,
+        });
+        const emailProvider = await createEmailProvider({
+          emailAccountId: resolved.id,
+          provider: resolved.provider,
+          logger,
+        });
+        const searchResult = await emailProvider.searchMessages({
+          query: "",
+          mailboxSearch,
+          maxResults: limit,
+          retryRateLimits: false,
+        });
 
-    const visibleMessages = searchResult.messages.filter(
-      (message) => !isExcludedMailMessage(message),
-    );
-    const entries = sortEntriesNewestFirst(
-      visibleMessages.map((message) => toEmailEntry(resolved, message)),
-    );
+        const visibleMessages = searchResult.messages.filter(
+          (message) => !isExcludedMailMessage(message),
+        );
+        const entries = sortEntriesNewestFirst(
+          visibleMessages.map((message) => toEmailEntry(resolved, message)),
+        );
 
-    return {
-      status: {
-        ...baseStatus,
-        state: "ok",
-        count: entries.length,
-        hasMore: Boolean(searchResult.nextPageToken),
-      },
-      entries,
-    };
-  } catch (error) {
-    logger.warn("Search mailbox failed", {
-      emailAccountId: account.id,
-      provider: account.provider,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-    return {
-      status: {
-        ...baseStatus,
-        state: "error",
-        count: 0,
-        hasMore: false,
-      },
-      entries: [],
-    };
-  }
+        return {
+          status: {
+            ...baseStatus,
+            state: "ok",
+            count: entries.length,
+            hasMore: Boolean(searchResult.nextPageToken),
+          },
+          entries,
+        };
+      } catch (error) {
+        const failure = classifySourceError(error, account.provider);
+        logger.warn("Search mailbox failed", {
+          emailAccountId: account.id,
+          provider: account.provider,
+          state: failure.state,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+        return {
+          status: {
+            ...baseStatus,
+            ...failure,
+            count: 0,
+            hasMore: false,
+          },
+          entries: [],
+        };
+      }
+    },
+    logger,
+  );
 }
 
 type ChatConnectionRow = {
@@ -519,55 +552,62 @@ async function buildChatTasks({
       });
     }
 
-    return async () => {
-      try {
-        const hits = await searchChatMessages({
-          emailAccountId: connection.emailAccountId,
-          source: connection.provider,
-          person,
-          text,
-          from,
-          to,
-          limit: limit + 1,
-        });
-        const hasMore = hits.length > limit;
-        const page = hasMore ? hits.slice(0, limit) : hits;
-        const entries = sortEntriesNewestFirst(
-          page.map((hit) =>
-            toChatEntry({
+    return () =>
+      withSourceTimeout(
+        baseStatus,
+        async () => {
+          try {
+            const hits = await searchChatMessages({
               emailAccountId: connection.emailAccountId,
-              label,
-              hit,
-            }),
-          ),
-        );
+              source: connection.provider,
+              person,
+              text,
+              from,
+              to,
+              limit: limit + 1,
+            });
+            const hasMore = hits.length > limit;
+            const page = hasMore ? hits.slice(0, limit) : hits;
+            const entries = sortEntriesNewestFirst(
+              page.map((hit) =>
+                toChatEntry({
+                  emailAccountId: connection.emailAccountId,
+                  label,
+                  hit,
+                }),
+              ),
+            );
 
-        return {
-          status: {
-            ...baseStatus,
-            state: "ok",
-            count: entries.length,
-            hasMore,
-          },
-          entries,
-        };
-      } catch (error) {
-        logger.warn("Search chats failed", {
-          emailAccountId: connection.emailAccountId,
-          provider: connection.provider,
-          errorName: error instanceof Error ? error.name : "UnknownError",
-        });
-        return {
-          status: {
-            ...baseStatus,
-            state: "error",
-            count: 0,
-            hasMore: false,
-          },
-          entries: [],
-        };
-      }
-    };
+            return {
+              status: {
+                ...baseStatus,
+                state: "ok",
+                count: entries.length,
+                hasMore,
+              },
+              entries,
+            };
+          } catch (error) {
+            const failure = classifySourceError(error);
+            logger.warn("Search chats failed", {
+              emailAccountId: connection.emailAccountId,
+              provider: connection.provider,
+              state: failure.state,
+              errorName: error instanceof Error ? error.name : "UnknownError",
+            });
+            return {
+              status: {
+                ...baseStatus,
+                ...failure,
+                count: 0,
+                hasMore: false,
+              },
+              entries: [],
+            };
+          }
+        },
+        logger,
+      );
   });
 }
 
@@ -598,48 +638,56 @@ async function searchFilesSource({
     label: "Files",
   };
 
-  try {
-    const result = await searchStorageFiles({
-      userId,
-      emailAccountId,
-      filters: {
-        query: text,
-        modifiedFrom: from,
-        modifiedTo: to,
-        senderEmail: person,
-        limit,
-      },
-    });
-    const visibleFiles = allowedAccountIds
-      ? result.files.filter((file) =>
-          allowedAccountIds.has(file.emailAccountId),
-        )
-      : result.files;
-    const entries = sortEntriesNewestFirst(visibleFiles.map(toFileEntry));
+  return withSourceTimeout(
+    baseStatus,
+    async () => {
+      try {
+        const result = await searchStorageFiles({
+          userId,
+          emailAccountId,
+          filters: {
+            query: text,
+            modifiedFrom: from,
+            modifiedTo: to,
+            senderEmail: person,
+            limit,
+          },
+        });
+        const visibleFiles = allowedAccountIds
+          ? result.files.filter((file) =>
+              allowedAccountIds.has(file.emailAccountId),
+            )
+          : result.files;
+        const entries = sortEntriesNewestFirst(visibleFiles.map(toFileEntry));
 
-    return {
-      status: {
-        ...baseStatus,
-        state: "ok",
-        count: entries.length,
-        hasMore: Boolean(result.nextCursor),
-      },
-      entries,
-    };
-  } catch (error) {
-    logger.warn("Search files failed", {
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-    return {
-      status: {
-        ...baseStatus,
-        state: "error",
-        count: 0,
-        hasMore: false,
-      },
-      entries: [],
-    };
-  }
+        return {
+          status: {
+            ...baseStatus,
+            state: "ok",
+            count: entries.length,
+            hasMore: Boolean(result.nextCursor),
+          },
+          entries,
+        };
+      } catch (error) {
+        const failure = classifySourceError(error);
+        logger.warn("Search files failed", {
+          state: failure.state,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+        return {
+          status: {
+            ...baseStatus,
+            ...failure,
+            count: 0,
+            hasMore: false,
+          },
+          entries: [],
+        };
+      }
+    },
+    logger,
+  );
 }
 
 export function buildTextPredicate(
@@ -996,4 +1044,153 @@ function mergeCompletedEntries(results: SourceExecutionResult[]): SearchItem[] {
       return a.itemOrder - b.itemOrder;
     })
     .map((entry) => entry.item);
+}
+
+type SourceBaseStatus = Omit<
+  SearchSourceStatus,
+  "state" | "count" | "hasMore" | "retryAt" | "retryAfterSeconds"
+>;
+
+function withSourceTimeout(
+  baseStatus: SourceBaseStatus,
+  operation: () => Promise<SourceExecutionResult>,
+  logger: Logger,
+): Promise<SourceExecutionResult> {
+  return new Promise<SourceExecutionResult>((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      logger.warn("Search source timed out", {
+        sourceId: baseStatus.id,
+        kind: baseStatus.kind,
+      });
+      resolve({
+        status: {
+          ...baseStatus,
+          state: "slow",
+          count: 0,
+          hasMore: false,
+        },
+        entries: [],
+      });
+    }, SOURCE_TIMEOUT_MS);
+
+    operation()
+      .then((result) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(result);
+      })
+      .catch((error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        const failure = classifySourceError(error, baseStatus.provider);
+        logger.warn("Search source failed", {
+          sourceId: baseStatus.id,
+          kind: baseStatus.kind,
+          state: failure.state,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+        resolve({
+          status: {
+            ...baseStatus,
+            ...failure,
+            count: 0,
+            hasMore: false,
+          },
+          entries: [],
+        });
+      });
+  });
+}
+
+function classifySourceError(
+  error: unknown,
+  provider?: string,
+): {
+  state: "busy" | "link_expired" | "error";
+  retryAt?: string;
+  retryAfterSeconds?: number;
+} {
+  const rateLimitProvider = toRateLimitProvider(provider);
+
+  if (isRateLimitError(error, rateLimitProvider)) {
+    const retryAfterSeconds =
+      getProviderRateLimitRetryAfterSeconds({
+        error,
+        provider: isProviderRateLimitModeError(error)
+          ? error.provider
+          : rateLimitProvider,
+      }) ?? DEFAULT_BUSY_RETRY_SECONDS;
+    const retryAt =
+      isProviderRateLimitModeError(error) && error.retryAt
+        ? error.retryAt
+        : new Date(Date.now() + retryAfterSeconds * 1000).toISOString();
+    return {
+      state: "busy",
+      retryAt,
+      retryAfterSeconds,
+    };
+  }
+
+  if (isExpiredLinkError(error, rateLimitProvider)) {
+    return { state: "link_expired" };
+  }
+
+  return { state: "error" };
+}
+
+function isRateLimitError(
+  error: unknown,
+  provider: "google" | "microsoft" | null,
+): boolean {
+  if (isProviderRateLimitModeError(error)) return true;
+  if (
+    isGmailRateLimitExceededError(error) ||
+    isGmailQuotaExceededError(error) ||
+    isOutlookThrottlingError(error)
+  ) {
+    return true;
+  }
+  if (provider === "google") {
+    return isGmailRetryableError(extractGmailErrorInfo(error)).isRateLimit;
+  }
+  if (provider === "microsoft") {
+    return isOutlookRetryableError(extractOutlookErrorInfo(error)).isRateLimit;
+  }
+  return (
+    extractGmailErrorInfo(error).status === 429 ||
+    extractOutlookErrorInfo(error).status === 429
+  );
+}
+
+function isExpiredLinkError(
+  error: unknown,
+  provider: "google" | "microsoft" | null,
+): boolean {
+  if (
+    provider &&
+    classifyEmailAccountProviderIssue({ error, provider }) !== null
+  ) {
+    return true;
+  }
+  if (isInvalidGrantError(error) || isOutlookAccessDeniedError(error)) {
+    return true;
+  }
+  const message = getErrorMessage(error) ?? "";
+  if (
+    message === "No refresh token" ||
+    message.includes("Microsoft authorization has expired") ||
+    message.includes("Invalid access token") ||
+    message.includes("No access token")
+  ) {
+    return true;
+  }
+  return (
+    extractGmailErrorInfo(error).status === 401 ||
+    extractOutlookErrorInfo(error).status === 401
+  );
 }

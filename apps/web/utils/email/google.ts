@@ -372,12 +372,14 @@ export class GmailProvider implements EmailProvider {
     options?: {
       includeCalendarContent?: boolean;
       format?: "full" | "metadata";
+      retryRateLimits?: boolean;
     },
   ): Promise<ParsedMessage> {
     const message = await getMessage(
       messageId,
       this.client,
       options?.format ?? "full",
+      { retryRateLimits: options?.retryRateLimits },
     );
     return parseMessage(message, options);
   }
@@ -1592,6 +1594,7 @@ export class GmailProvider implements EmailProvider {
     labelIds?: string[];
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
+    retryRateLimits?: boolean;
   }): Promise<{ messages: ParsedMessage[]; nextPageToken?: string }> {
     const query = options.mailboxSearch
       ? gmailMailboxQuery(options.mailboxSearch)
@@ -1620,12 +1623,15 @@ export class GmailProvider implements EmailProvider {
           (labelId) =>
             labelId === GmailLabel.SPAM || labelId === GmailLabel.TRASH,
         ),
+      retryRateLimits: options.retryRateLimits,
     });
 
     const messageIds = (response.messages || [])
       .map((message) => message.id)
       .filter((id): id is string => Boolean(id));
-    const parsedMessages = await this.fetchParsedMessages(messageIds);
+    const parsedMessages = await this.fetchParsedMessages(messageIds, {
+      retryRateLimits: options.retryRateLimits,
+    });
 
     return {
       messages: parsedMessages,
@@ -1754,7 +1760,10 @@ export class GmailProvider implements EmailProvider {
     return Promise.all(messagePromises);
   }
 
-  async getMessagesBatch(messageIds: string[]): Promise<ParsedMessage[]> {
+  async getMessagesBatch(
+    messageIds: string[],
+    options?: { retryRateLimits?: boolean },
+  ): Promise<ParsedMessage[]> {
     const rootUrl = this.client.context._options.rootUrl;
     const batchUrl = rootUrl
       ? `${rootUrl.replace(/\/$/, "")}/batch/gmail/v1`
@@ -1763,23 +1772,29 @@ export class GmailProvider implements EmailProvider {
       messageIds,
       accessToken: getAccessTokenFromClient(this.client),
       batchUrl,
+      retryRateLimits: options?.retryRateLimits,
       logger: this.logger,
     });
   }
 
   private async fetchParsedMessages(
     messageIds: string[],
+    options?: { retryRateLimits?: boolean },
   ): Promise<ParsedMessage[]> {
     if (messageIds.length === 0) return [];
     if (messageIds.length === 1) {
-      return [await this.getMessage(messageIds[0])];
+      return [
+        await this.getMessage(messageIds[0], {
+          retryRateLimits: options?.retryRateLimits,
+        }),
+      ];
     }
 
     const GMAIL_BATCH_LIMIT = 100;
     const byId = new Map<string, ParsedMessage>();
     for (let i = 0; i < messageIds.length; i += GMAIL_BATCH_LIMIT) {
       const chunk = messageIds.slice(i, i + GMAIL_BATCH_LIMIT);
-      const batch = await this.getMessagesBatch(chunk);
+      const batch = await this.getMessagesBatch(chunk, options);
       for (const message of batch) {
         byId.set(message.id, message);
       }
@@ -1794,7 +1809,11 @@ export class GmailProvider implements EmailProvider {
       if (message) {
         ordered.push(message);
       } else {
-        ordered.push(await this.getMessage(id));
+        ordered.push(
+          await this.getMessage(id, {
+            retryRateLimits: options?.retryRateLimits,
+          }),
+        );
       }
     }
     return ordered;

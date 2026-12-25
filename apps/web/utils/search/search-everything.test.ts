@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestLogger } from "@/__tests__/helpers";
 import prisma from "@/utils/__mocks__/prisma";
+import { ProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
+import { SafeError } from "@/utils/error";
 import type { ParsedMessage } from "@/utils/types";
 
 vi.mock("server-only", () => ({}));
@@ -940,5 +942,262 @@ describe("searchEverything — chats and files", () => {
     expect(searchChatMessages).not.toHaveBeenCalled();
     expect(searchStorageFiles).not.toHaveBeenCalled();
     expect(createEmailProvider).not.toHaveBeenCalled();
+  });
+});
+
+describe("searchEverything — timeouts and source states", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(isChatReadEnabled).mockReturnValue(true);
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      workAccount,
+      homeAccount,
+    ]);
+    vi.mocked(resolveMcpEmailAccount).mockImplementation(
+      async ({ emailAccountId }) =>
+        emailAccountId === workAccount.id ? workAccount : homeAccount,
+    );
+    prisma.chatReadConnection.findMany.mockResolvedValue([]);
+    vi.mocked(searchChatMessages).mockResolvedValue([]);
+    vi.mocked(searchStorageFiles).mockResolvedValue({
+      files: [],
+      nextCursor: undefined,
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("answers after 8 seconds with the other sources when one source never answers", async () => {
+    vi.useFakeTimers();
+
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId }) => {
+        if (emailAccountId === workAccount.id) {
+          return {
+            searchMessages: vi.fn().mockResolvedValue({
+              messages: [
+                makeMessage({
+                  id: "fast-mail",
+                  headers: {
+                    from: "alice@example.com",
+                    to: "work@acme.example",
+                    subject: "Fast reply",
+                    date: "2026-03-10T10:00:00.000Z",
+                    "message-id": "<fast-mail@example.com>",
+                  },
+                }),
+              ],
+            }),
+          } as never;
+        }
+        return {
+          searchMessages: vi
+            .fn()
+            .mockImplementation(() => new Promise(() => {})),
+        } as never;
+      },
+    );
+
+    vi.mocked(searchStorageFiles).mockResolvedValue({
+      files: [
+        {
+          id: "fast-file",
+          emailAccountId: workAccount.id,
+          name: "Lease.pdf",
+          source: "raven_drive",
+          sourceLabel: "Raven Drive",
+          mimeType: "application/pdf",
+          folder: "/",
+          sizeBytes: 1200,
+          modifiedAt: new Date("2026-03-11T10:00:00.000Z"),
+          link: "https://example.com/file/fast-file",
+          sourceMessageId: null,
+        },
+      ],
+      nextCursor: undefined,
+    });
+
+    const settled: string[] = [];
+    const searchPromise = searchEverything({
+      userId: "user_1",
+      text: "lease",
+      sources: ["mail", "files"],
+      logger,
+      onSourceResult: (event) => {
+        settled.push(`${event.source.id}:${event.source.state}`);
+      },
+    });
+
+    await vi.advanceTimersByTimeAsync(7999);
+    expect(settled).toContain("mail:acc_work:ok");
+    expect(settled).toContain("files:ok");
+    expect(settled).not.toContain("mail:acc_home:slow");
+
+    await vi.advanceTimersByTimeAsync(1);
+    const result = await searchPromise;
+
+    expect(result.items.map((item) => item.id)).toEqual([
+      "fast-file",
+      "fast-mail",
+    ]);
+    expect(result.sources).toEqual([
+      expect.objectContaining({
+        id: "mail:acc_work",
+        label: "work@acme.example",
+        state: "ok",
+        count: 1,
+        hasMore: false,
+      }),
+      expect.objectContaining({
+        id: "mail:acc_home",
+        label: "home@outlook.example",
+        state: "slow",
+        count: 0,
+        hasMore: false,
+      }),
+      expect.objectContaining({
+        id: "files",
+        label: "Files",
+        state: "ok",
+        count: 1,
+        hasMore: false,
+      }),
+    ]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("names an expired mailbox link and a switched-off chat while returning working sources", async () => {
+    vi.mocked(isChatReadEnabled).mockReturnValue(false);
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId }) => {
+        if (emailAccountId === workAccount.id) {
+          throw new SafeError("No refresh token");
+        }
+        return {
+          searchMessages: vi.fn().mockResolvedValue({
+            messages: [
+              makeMessage({
+                id: "home-ok",
+                headers: {
+                  from: "bob@example.com",
+                  to: "home@outlook.example",
+                  subject: "Still works",
+                  date: "2026-03-12T10:00:00.000Z",
+                  "message-id": "<home-ok@example.com>",
+                },
+              }),
+            ],
+          }),
+        } as never;
+      },
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "lease",
+      logger,
+    });
+
+    expect(result.items.map((item) => item.id)).toEqual(["home-ok"]);
+    expect(result.sources).toEqual([
+      expect.objectContaining({
+        id: "mail:acc_work",
+        label: "work@acme.example",
+        state: "link_expired",
+        count: 0,
+        hasMore: false,
+      }),
+      expect.objectContaining({
+        id: "mail:acc_home",
+        label: "home@outlook.example",
+        state: "ok",
+        count: 1,
+        hasMore: false,
+      }),
+      expect.objectContaining({
+        id: "chats",
+        label: "Chats",
+        state: "switched_off",
+        count: 0,
+        hasMore: false,
+      }),
+      expect.objectContaining({
+        id: "files",
+        label: "Files",
+        state: "ok",
+        count: 0,
+        hasMore: false,
+      }),
+    ]);
+  });
+
+  it("classifies expired Microsoft authorization and invalid_grant as link_expired", async () => {
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId }) => {
+        if (emailAccountId === workAccount.id) {
+          throw new Error("invalid_grant: Token has been expired or revoked.");
+        }
+        throw new SafeError(
+          "Your Microsoft authorization has expired. Please sign out and log in again to reconnect your account.",
+        );
+      },
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "lease",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(
+      result.sources.map((source) => [source.label, source.state]),
+    ).toEqual([
+      ["work@acme.example", "link_expired"],
+      ["home@outlook.example", "link_expired"],
+    ]);
+  });
+
+  it("classifies provider rate-limit mode as busy with a retry time", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-15T10:00:00.000Z"));
+    const retryAt = new Date("2026-03-15T10:00:45.000Z");
+
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId }) => {
+        if (emailAccountId === workAccount.id) {
+          throw new ProviderRateLimitModeError({
+            provider: "google",
+            retryAt,
+          });
+        }
+        return {
+          searchMessages: vi.fn().mockResolvedValue({ messages: [] }),
+        } as never;
+      },
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "lease",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.sources[0]).toEqual({
+      id: "mail:acc_work",
+      kind: "mail",
+      label: "work@acme.example",
+      emailAccountId: "acc_work",
+      provider: "google",
+      state: "busy",
+      count: 0,
+      hasMore: false,
+      retryAt: "2026-03-15T10:00:45.000Z",
+      retryAfterSeconds: 45,
+    });
+    expect(result.sources[1]?.state).toBe("ok");
   });
 });

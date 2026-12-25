@@ -29,6 +29,7 @@ export async function withMicrosoftGraphRetry<T>(
   logger: Logger,
   maxRetries = 5,
   maxBlockingDelayMs = MAX_MICROSOFT_GRAPH_BLOCKING_RETRY_DELAY_MS,
+  options?: { retryRateLimits?: boolean },
 ): Promise<T> {
   return withMicrosoftGraphRetryPolicy(
     operation,
@@ -36,6 +37,7 @@ export async function withMicrosoftGraphRetry<T>(
     maxRetries,
     maxBlockingDelayMs,
     "all",
+    options?.retryRateLimits,
   );
 }
 
@@ -184,6 +186,7 @@ async function withMicrosoftGraphRetryPolicy<T>(
   maxRetries: number,
   maxBlockingDelayMs: number,
   retryPolicy: ProviderRetryPolicy,
+  retryRateLimits?: boolean,
 ): Promise<T> {
   return withProviderRetry(operation, {
     providerName: "Microsoft Graph",
@@ -191,6 +194,7 @@ async function withMicrosoftGraphRetryPolicy<T>(
     maxRetries,
     maxBlockingDelayMs,
     retryPolicy,
+    retryRateLimits,
     classify: (attempt) => {
       const errorInfo = extractErrorInfo(attempt);
       const { retryable, isRateLimit, isServerError, isConflictError } =

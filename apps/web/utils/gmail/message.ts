@@ -155,16 +155,21 @@ export async function getMessage(
   messageId: string,
   gmail: gmail_v1.Gmail,
   format?: "full" | "metadata",
+  options?: { retryRateLimits?: boolean },
 ): Promise<MessageWithPayload> {
-  return withGmailRetry(async () => {
-    const message = await gmail.users.messages.get({
-      userId: "me",
-      id: messageId,
-      format,
-    });
+  return withGmailRetry(
+    async () => {
+      const message = await gmail.users.messages.get({
+        userId: "me",
+        id: messageId,
+        format,
+      });
 
-    return message.data as MessageWithPayload;
-  });
+      return message.data as MessageWithPayload;
+    },
+    undefined,
+    { retryRateLimits: options?.retryRateLimits },
+  );
 }
 
 /** The message exactly as the server stores it, headers and MIME parts included. */
@@ -211,12 +216,14 @@ export async function getMessagesBatch({
   accessToken,
   batchUrl,
   retryCount = 0,
+  retryRateLimits,
   logger,
 }: {
   messageIds: string[];
   accessToken: string;
   batchUrl?: string;
   retryCount?: number;
+  retryRateLimits?: boolean;
   logger: Logger;
 }): Promise<ParsedMessage[]> {
   if (messageIds.length > 100) throw new Error("Too many messages. Max 100");
@@ -228,6 +235,7 @@ export async function getMessagesBatch({
     batchUrl,
     parse: (message) => parseMessage(message),
     retryCount,
+    retryRateLimits,
     logger,
   });
 }
@@ -290,6 +298,7 @@ export async function getMessages(
     pageToken?: string;
     labelIds?: string[];
     includeSpamTrash?: boolean;
+    retryRateLimits?: boolean;
   },
 ): Promise<{
   messages: {
@@ -298,15 +307,18 @@ export async function getMessages(
   }[];
   nextPageToken?: string;
 }> {
-  const messages = await withGmailRetry(() =>
-    gmail.users.messages.list({
-      userId: "me",
-      maxResults: options.maxResults,
-      q: options.query,
-      pageToken: options.pageToken,
-      labelIds: options.labelIds,
-      includeSpamTrash: options.includeSpamTrash,
-    }),
+  const messages = await withGmailRetry(
+    () =>
+      gmail.users.messages.list({
+        userId: "me",
+        maxResults: options.maxResults,
+        q: options.query,
+        pageToken: options.pageToken,
+        labelIds: options.labelIds,
+        includeSpamTrash: options.includeSpamTrash,
+      }),
+    undefined,
+    { retryRateLimits: options.retryRateLimits },
   );
 
   return {

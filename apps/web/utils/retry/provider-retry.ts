@@ -22,6 +22,7 @@ export async function withProviderRetry<T>(
     maxRetries,
     providerName,
     retryPolicy,
+    retryRateLimits = true,
   }: {
     classify: (attempt: RetryContext) => ProviderRetryDecision;
     logger: Logger;
@@ -29,6 +30,7 @@ export async function withProviderRetry<T>(
     maxRetries: number;
     providerName: string;
     retryPolicy: ProviderRetryPolicy;
+    retryRateLimits?: boolean;
   },
 ): Promise<T> {
   return pRetry(operation, {
@@ -36,7 +38,11 @@ export async function withProviderRetry<T>(
     onFailedAttempt: async (attempt) => {
       const { retryable, isRateLimit, delayMs, logFields } = classify(attempt);
 
-      if (!retryable || (retryPolicy === "rate-limit-only" && !isRateLimit)) {
+      if (
+        !retryable ||
+        (retryPolicy === "rate-limit-only" && !isRateLimit) ||
+        (!retryRateLimits && isRateLimit)
+      ) {
         logger.warn("Non-retryable error encountered", {
           error: attempt.error,
           ...logFields,
