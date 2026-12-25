@@ -788,7 +788,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
     expect(errors[0]).toContain(connectionId);
   });
 
-  it("the same bad item over three daily lists gives one parked row, and a newer version is tried once", async () => {
+  it("a parked item is tried again by each daily list, not twice in a day; a newer version is tried at once", async () => {
     await queue("engine-a", makeItems(4));
     await run();
     const { connectionId } = await link("engine-a");
@@ -813,13 +813,13 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
         .filter((i) => i.item_id === "bad-0")
         .map((i) => i.version);
     for (let day = 0; day < 3; day++) await run(1000 + day * 25 * HOUR);
-    expect(await parkedRows()).toBe(1);
-    expect(badSent()).toEqual([1]);
+    expect(await parkedRows()).toBe(3);
+    expect(badSent()).toEqual([1, 1, 1]);
 
     feed.items = [...makeItems(4), ...makeItems(1, "bad", 2)];
     for (let day = 3; day < 6; day++) await run(1000 + day * 25 * HOUR);
-    expect(badSent()).toEqual([1, 2]);
-    expect(await parkedRows()).toBe(2);
+    expect(badSent()).toEqual([1, 1, 1, 2, 2, 2]);
+    expect(await parkedRows()).toBe(6);
   });
 
   it("a list paused for 11 minutes with a due batch sends the batch first, and ends complete with new mail in every run", async () => {

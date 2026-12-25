@@ -219,7 +219,7 @@ export async function runFullList(
 
   // true: everything wanted is queued.
   async function queueWantedItems() {
-    const parked = await parkedVersions(connectionId);
+    const parked = await parkedVersions(connectionId, clock.now());
     for (;;) {
       const rows = await prisma.engineListItem.findMany({
         where: { connectionId, listId: state.id },
@@ -329,9 +329,13 @@ function loadList(connection: EngineConnection): ListState | null {
   };
 }
 
-async function parkedVersions(connectionId: string) {
+async function parkedVersions(connectionId: string, now: Date) {
   const rows = await prisma.engineOutbox.findMany({
-    where: { connectionId, parkedCode: { not: null } },
+    where: {
+      connectionId,
+      parkedCode: { not: null },
+      createdAt: { gt: new Date(now.getTime() - DAY_MS) },
+    },
     select: { parkedItems: true },
   });
   const versions = new Map<string, number>();
@@ -343,7 +347,7 @@ async function parkedVersions(connectionId: string) {
   return versions;
 }
 
-// A parked version is not queued again; a newer one is tried once.
+// A parked version is not queued again for a day; a newer one is tried once.
 function alreadyParked(parked: number | undefined, listed: bigint) {
   return parked !== undefined && parked >= listed;
 }
