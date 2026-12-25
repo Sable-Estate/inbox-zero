@@ -221,25 +221,34 @@ export function EmailMessage({
     },
     [],
   );
-  // The answer arriving resolves which drafts were only held closed because
-  // it wasn't known yet. Those open now, except the assistant's own (which
-  // stays behind "Review draft reply") and except any the person already
-  // reopened or started typing in meanwhile, which setDraftDismissed(false)
-  // already took out of dismissedDraftIds -- this never dismisses anything,
-  // so it can't put them back.
-  const assistantDraftWasPendingRef = useRef(!assistantDraftStatus.resolved);
+  // Drafts the person has opened, restored or closed themselves (see the
+  // calls to touchDraft below) are never touched again by the effect below,
+  // whatever answer about the assistant's draft arrives afterwards.
+  const touchedDraftIdsRef = useRef<Set<string>>(new Set());
+  const touchDraft = useCallback((sessionMessageId: string) => {
+    touchedDraftIdsRef.current.add(sessionMessageId);
+  }, []);
+  // The answer resolves (or later changes, for instance a new assistant
+  // draft arriving on the same open thread) which drafts were only held
+  // closed because it wasn't known yet. Those open, except the assistant's
+  // current draft (which stays behind "Review draft reply") and except any
+  // draft the person already touched (touchDraft above), which this never
+  // revisits either way.
+  const appliedAssistantDraftIdRef = useRef<string | null | undefined>(
+    undefined,
+  );
   useEffect(() => {
-    if (!assistantDraftStatus.resolved) {
-      assistantDraftWasPendingRef.current = true;
-      return;
+    if (!assistantDraftStatus.resolved) return;
+    const { draftMessageId } = assistantDraftStatus;
+    if (appliedAssistantDraftIdRef.current === draftMessageId) return;
+    appliedAssistantDraftIdRef.current = draftMessageId;
+    for (const draft of serverDrafts) {
+      if (touchedDraftIdsRef.current.has(draft.sessionMessageId)) continue;
+      setDraftDismissed(
+        draft.sessionMessageId,
+        draft.message.id === draftMessageId,
+      );
     }
-    if (assistantDraftWasPendingRef.current) {
-      for (const draft of serverDrafts) {
-        if (draft.message.id === assistantDraftStatus.draftMessageId) continue;
-        setDraftDismissed(draft.sessionMessageId, false);
-      }
-    }
-    assistantDraftWasPendingRef.current = false;
   });
   const visibleDrafts = serverDrafts.filter(
     (draft) =>
@@ -255,6 +264,7 @@ export function EmailMessage({
     dismissedDraftIds.has(draft.sessionMessageId),
   );
   if (composeMode === "reply" && dismissedServerDraft) {
+    touchDraft(dismissedServerDraft.sessionMessageId);
     setDraftDismissed(dismissedServerDraft.sessionMessageId, false);
   }
   const hasRestorableDraft =
@@ -312,6 +322,7 @@ export function EmailMessage({
           : undefined,
       );
       if (savedDraft) {
+        touchDraft(savedDraft.sessionMessageId);
         setDraftDismissed(savedDraft.sessionMessageId, false);
         setComposeOverride("closed");
         requestAnimationFrame(() => {
@@ -324,7 +335,7 @@ export function EmailMessage({
       }
       onExpand?.();
     },
-    [onExpand, onStartCompose, serverDrafts, setDraftDismissed],
+    [onExpand, onStartCompose, serverDrafts, setDraftDismissed, touchDraft],
   );
   const onReplyAll = useCallback(() => {
     onReply();
@@ -344,6 +355,7 @@ export function EmailMessage({
   const closeMailboxDraft = (sessionMessageId: string) => {
     setPendingQuote(undefined);
     if (composeMode === "reply") onCloseCompose();
+    touchDraft(sessionMessageId);
     setDraftDismissed(sessionMessageId, true);
   };
   const [composerKey, setComposerKey] = useState(0);
@@ -519,10 +531,14 @@ export function EmailMessage({
               draftSessionMessageId={sessionMessageId}
               message={message}
               onCloseCompose={() => closeMailboxDraft(sessionMessageId)}
-              onRestoreCompose={() =>
-                setDraftDismissed(sessionMessageId, false)
-              }
-              onRestore={() => setDraftDismissed(sessionMessageId, false)}
+              onRestoreCompose={() => {
+                touchDraft(sessionMessageId);
+                setDraftDismissed(sessionMessageId, false);
+              }}
+              onRestore={() => {
+                touchDraft(sessionMessageId);
+                setDraftDismissed(sessionMessageId, false);
+              }}
               onSendSuccess={onSendSuccess}
               onSent={onReplySent}
               concealSentReply={concealSentReply}

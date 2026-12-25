@@ -419,6 +419,73 @@ describe("EmailMessage pop out", () => {
     // own window.
     expect(screen.queryByTestId("composer")).toBeNull();
   });
+
+  // Round 4: a later, different answer for the same thread must be followed
+  // (the hook no longer locks in its first answer for good), but never for
+  // a draft the person has already acted on.
+  it("follows a later, different answer when the draft is untouched", () => {
+    const props = {
+      assistantDraftStatus: {
+        resolved: true,
+        draftMessageId: null,
+      } as AssistantDraftStatus,
+      draftMessages: [createMessage("draft-1")],
+      expanded: true,
+      message: createMessage("message-1"),
+      onSendSuccess: vi.fn(),
+      refetch: vi.fn(),
+      showReplyButton: true,
+    };
+    const view = render(<EmailMessage {...props} />);
+    // Not the assistant's: opens by itself, same as today.
+    expect(screen.getByTestId("composer")).toBeTruthy();
+
+    // A later answer for the same thread now names this very draft as the
+    // assistant's.
+    view.rerender(
+      <EmailMessage
+        {...props}
+        assistantDraftStatus={{ resolved: true, draftMessageId: "draft-1" }}
+      />,
+    );
+
+    expect(screen.queryByTestId("composer")).toBeNull();
+  });
+
+  it("never closes a draft the person already opened, even once a second, later answer names it as the assistant's", () => {
+    const props = {
+      assistantDraftStatus: { resolved: false } as AssistantDraftStatus,
+      draftMessages: [createMessage("draft-1")],
+      expanded: true,
+      message: createMessage("message-1"),
+      onSendSuccess: vi.fn(),
+      refetch: vi.fn(),
+      showReplyButton: true,
+    };
+    const view = render(<EmailMessage {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(screen.getByTestId("composer")).toBeTruthy();
+
+    // First answer: not the assistant's. Must stay open (already true from
+    // round 3).
+    view.rerender(
+      <EmailMessage
+        {...props}
+        assistantDraftStatus={{ resolved: true, draftMessageId: null }}
+      />,
+    );
+    expect(screen.getByTestId("composer")).toBeTruthy();
+
+    // Second, later answer: now claims this draft is the assistant's. Still
+    // must not close it -- the person already opened it.
+    view.rerender(
+      <EmailMessage
+        {...props}
+        assistantDraftStatus={{ resolved: true, draftMessageId: "draft-1" }}
+      />,
+    );
+    expect(screen.getByTestId("composer")).toBeTruthy();
+  });
 });
 
 describe("EmailMessage reply all", () => {

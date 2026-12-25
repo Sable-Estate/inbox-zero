@@ -1677,6 +1677,171 @@ describe("EmailThread reply bar, assistant draft resolving late", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
   });
+
+  // Round 4: the hook answer is no longer locked in for good the first time
+  // it resolves -- a later, different answer for the same open thread (a
+  // new assistant draft, or a correction) has to be followed too, as long
+  // as the person hasn't touched the draft it is about.
+  it("a later, different answer for the same thread is followed when the draft is untouched", async () => {
+    assistantDraftStore.resolve("thread-1", null);
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("own-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    // Not the assistant's (yet): opens by itself, same as today.
+    expect(screen.getByRole("textbox", { name: "Email message" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Review draft reply" }),
+    ).toBeNull();
+
+    // The assistant drafts a reply on the same open thread, and the answer
+    // for this thread now names this very draft.
+    await act(async () => {
+      assistantDraftStore.resolve("thread-1", "own-draft");
+    });
+
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Review draft reply" }),
+    ).toBeTruthy();
+  });
+
+  it("a later assistant-draft answer never closes a draft the person already opened", async () => {
+    assistantDraftStore.pending("thread-1");
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("own-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    const editor = screen.getByRole("textbox", { name: "Email message" });
+    expect(editor.dataset.draftSessionId).toBe("own-draft:reply");
+
+    await act(async () => {
+      assistantDraftStore.resolve("thread-1", "own-draft");
+    });
+    expect(screen.getByRole("textbox", { name: "Email message" })).toBe(editor);
+
+    // A second, later answer for the same thread must not touch it either:
+    // once opened by the person, no later answer closes it again.
+    await act(async () => {
+      assistantDraftStore.resolve("thread-1", null);
+    });
+    expect(screen.getByRole("textbox", { name: "Email message" })).toBe(editor);
+  });
+
+  it("a refetch error after a good answer keeps the last good answer (no flicker)", async () => {
+    assistantDraftStore.resolve("thread-1", "assistant-draft");
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("assistant-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Review draft reply" }),
+    ).toBeTruthy();
+
+    await act(async () => {
+      assistantDraftStore.fail("thread-1", new Error("network error"));
+    });
+
+    // A transient refetch failure must not flicker the already-known-good
+    // answer back open.
+    expect(
+      screen.getByRole("button", { name: "Review draft reply" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+  });
+
+  it("thread changed after the first thread timed out: the new thread times out on its own clock", () => {
+    vi.useFakeTimers();
+    try {
+      assistantDraftStore.pending("thread-1");
+      const view = render(
+        <EmailThread
+          messages={[
+            createReaderMessage("parent", "1000"),
+            createReaderDraft("own-draft", "2000"),
+          ]}
+          refetch={vi.fn()}
+          renderReplyBar={renderReplyBar}
+          showReplyButton
+        />,
+      );
+      expect(
+        screen.queryByRole("textbox", { name: "Email message" }),
+      ).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(
+        screen.getByRole("textbox", { name: "Email message" }),
+      ).toBeTruthy();
+
+      assistantDraftStore.pending("thread-2");
+      act(() => {
+        view.rerender(
+          <EmailThread
+            messages={[
+              {
+                ...createReaderMessage("other-parent", "1000"),
+                threadId: "thread-2",
+              },
+              {
+                ...createReaderDraft("other-draft", "2000"),
+                threadId: "thread-2",
+              },
+            ]}
+            refetch={vi.fn()}
+            renderReplyBar={renderReplyBar}
+            showReplyButton
+          />,
+        );
+      });
+      // thread-2 must not inherit thread-1's already-elapsed timer: its own
+      // draft stays unknown (hidden) right after the switch.
+      expect(
+        screen.queryByRole("textbox", { name: "Email message" }),
+      ).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(2999);
+      });
+      expect(
+        screen.queryByRole("textbox", { name: "Email message" }),
+      ).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(
+        screen.getByRole("textbox", { name: "Email message" }),
+      ).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 function renderReplyBar({

@@ -21,47 +21,53 @@ export const NO_ASSISTANT_DRAFT: AssistantDraftStatus = {
  * request errors or takes longer than three seconds to answer, counted from
  * when the thread starts asking rather than from any later render.
  *
- * Once resolved for a given thread, the answer is kept even if the
- * underlying request's data later changes (for example a slow answer still
- * arriving after the three-second fallback already applied), so a caller
- * that already acted on the fallback never has to react to it twice.
+ * A real answer from the request is always followed as it changes -- a
+ * later, different draft id (the assistant drafting a new reply while the
+ * thread stays open) included, and one that arrives after the fallback
+ * already showed something else included too. Once a real answer has been
+ * seen for this thread, a later failure or a refetch that hasn't produced
+ * new data yet never erases it, so a caller never flickers back to "no
+ * draft" over a transient refetch problem. Switching threads resets the
+ * timer and the last known answer synchronously (during render, not in an
+ * effect), so not even one render for the new thread can show a value
+ * computed from the previous one.
  */
 export function useAssistantDraftStatus(
   threadId: string | null,
 ): AssistantDraftStatus {
   const { data, error } = useAssistantDraftMessageId(threadId);
+  const [prevThreadId, setPrevThreadId] = useState(threadId);
   const [timedOut, setTimedOut] = useState(false);
-  const [resolution, setResolution] = useState<{
-    threadId: string | null;
-    draftMessageId: string | null;
-  }>();
+  const [lastGoodDraftMessageId, setLastGoodDraftMessageId] = useState<
+    string | null | undefined
+  >(undefined);
+
+  if (threadId !== prevThreadId) {
+    setPrevThreadId(threadId);
+    setTimedOut(false);
+    setLastGoodDraftMessageId(undefined);
+  }
 
   useEffect(() => {
-    setTimedOut(false);
     if (!threadId) return;
     const timeout = setTimeout(() => setTimedOut(true), PENDING_TIMEOUT_MS);
     return () => clearTimeout(timeout);
   }, [threadId]);
 
-  const resolutionForThisThread =
-    resolution?.threadId === threadId ? resolution : undefined;
-  if (resolutionForThisThread) {
-    return {
-      resolved: true,
-      draftMessageId: resolutionForThisThread.draftMessageId,
-    };
+  // A real, successful answer always wins and replaces any earlier one,
+  // including a fallback that already applied and including an earlier
+  // real answer for the same thread (a later assistant draft).
+  if (data && data.draftMessageId !== lastGoodDraftMessageId) {
+    setLastGoodDraftMessageId(data.draftMessageId);
+    return { resolved: true, draftMessageId: data.draftMessageId };
   }
-
-  const draftMessageId = data
-    ? data.draftMessageId
-    : !threadId || error || timedOut
-      ? null
-      : undefined;
-  if (draftMessageId === undefined) return { resolved: false };
-
-  // Lock in this thread's first answer during render, the same way other
-  // derived state here is adjusted in response to a prop change: the retry
-  // below sees `resolutionForThisThread` set and renders the locked value.
-  setResolution({ threadId, draftMessageId });
-  return { resolved: true, draftMessageId };
+  // A real answer already seen for this thread is never erased by a later
+  // failure or a refetch that hasn't produced new data yet.
+  if (lastGoodDraftMessageId !== undefined) {
+    return { resolved: true, draftMessageId: lastGoodDraftMessageId };
+  }
+  if (!threadId || error || timedOut) {
+    return { resolved: true, draftMessageId: null };
+  }
+  return { resolved: false };
 }
