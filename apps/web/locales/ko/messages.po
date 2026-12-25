@@ -6449,6 +6449,18 @@ msgstr "보낸 메일에서 찾기"
 msgid "Finding recent attachments..."
 msgstr "최근 첨부 파일을 찾는 중..."
 
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "숨은참조의 주소를 완성하거나 삭제하세요."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "참조의 주소를 완성하거나 삭제하세요."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "받는사람의 주소를 완성하거나 삭제하세요."
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
 msgstr "이번 주에 참고할 만한 아이디어 5가지"
@@ -13541,6 +13553,10 @@ msgstr "이 초안은 아직 저장할 준비가 되지 않았어요."
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "이 초안은 다른 곳에서 전송, 삭제 또는 변경되어 여기서 수정한 내용이 더 이상 메일함에 저장되지 않아요."
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "이 이메일에는 제목이 없습니다."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."

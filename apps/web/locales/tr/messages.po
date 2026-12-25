@@ -6449,6 +6449,18 @@ msgstr "Gönderilen postalarda bul"
 msgid "Finding recent attachments..."
 msgstr "Son ekler aranıyor..."
 
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "Bcc alanındaki adresi tamamlayın veya kaldırın."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "Cc alanındaki adresi tamamlayın veya kaldırın."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "Kime alanındaki adresi tamamlayın veya kaldırın."
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
 msgstr "Bu hafta çalmaya değer beş fikir"
@@ -13541,6 +13553,10 @@ msgstr "Bu taslak henüz kaydedilmeye hazır değil."
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "Bu taslak başka bir yerde gönderildi, silindi veya değiştirildi; bu nedenle buradaki düzenlemeler artık posta kutunuza kaydedilmiyor."
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "Bu e-postanın konusu yok."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."

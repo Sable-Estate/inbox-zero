@@ -6449,6 +6449,18 @@ msgstr "In gesendeten E-Mails suchen"
 msgid "Finding recent attachments..."
 msgstr "Aktuelle Anhänge werden gesucht..."
 
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "Vervollständigen oder entfernen Sie die Adresse in Bcc."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "Vervollständigen oder entfernen Sie die Adresse in Cc."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "Vervollständigen oder entfernen Sie die Adresse in An."
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
 msgstr "Fünf Ideen, die du diese Woche klauen solltest"
@@ -13541,6 +13553,10 @@ msgstr "Dieser Entwurf kann noch nicht gespeichert werden."
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "Dieser Entwurf wurde an anderer Stelle gesendet, gelöscht oder geändert, daher werden Änderungen hier nicht mehr in deinem Postfach gespeichert."
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "Diese E-Mail hat keinen Betreff."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."

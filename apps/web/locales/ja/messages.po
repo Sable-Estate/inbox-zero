@@ -6449,6 +6449,18 @@ msgstr "送信済みメールから探す"
 msgid "Finding recent attachments..."
 msgstr "最近の添付ファイルを探しています..."
 
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "Bccのアドレスを完成させるか削除してください。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "Ccのアドレスを完成させるか削除してください。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "宛先のアドレスを完成させるか削除してください。"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
 msgstr "今週、真似したい5つのアイデア"
@@ -13541,6 +13553,10 @@ msgstr "この下書きはまだ保存できる状態ではありません。"
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "この下書きは別の場所で送信、削除、または変更されたため、ここでの編集はメールボックスに保存されなくなりました。"
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "このメールには件名がありません。"
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."

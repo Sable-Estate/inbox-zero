@@ -6449,6 +6449,18 @@ msgstr "在已发送邮件中查找"
 msgid "Finding recent attachments..."
 msgstr "正在查找最近的附件..."
 
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "请完成或删除密送中的地址。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "请完成或删除抄送中的地址。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "请完成或删除收件人中的地址。"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
 msgstr "本周值得借鉴的五个点子"
@@ -13541,6 +13553,10 @@ msgstr "此草稿尚未准备好保存。"
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "此草稿已在别处被发送、删除或修改，因此在此处所做的编辑不会再保存到你的邮箱。"
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "这封邮件没有主题。"
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
