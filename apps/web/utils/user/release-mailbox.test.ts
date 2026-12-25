@@ -4,11 +4,11 @@ import { createScopedLogger } from "@/utils/logger";
 import { releaseTeamsSubscription } from "./release-mailbox";
 
 vi.mock("@/utils/prisma");
-vi.mock("@/utils/messaging/chat-read/connect", () => ({
+vi.mock("@/utils/messaging/chat-read/teams-token", () => ({
   createTeamsClientForConnection: vi.fn(),
 }));
 
-import { createTeamsClientForConnection } from "@/utils/messaging/chat-read/connect";
+import { createTeamsClientForConnection } from "@/utils/messaging/chat-read/teams-token";
 
 const logger = createScopedLogger("release-mailbox-test");
 const deleteSubscription = vi.fn();
