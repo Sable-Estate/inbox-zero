@@ -190,10 +190,15 @@ overrides:
   undici@>=6.0.0 <7.0.0: 6.29.1
   undici@>=7.0.0 <8.0.0: 7.30.2
   vite: 7.3.8
-  glob@13.0.6: 14.0.6
-  glob@13.0.7: 14.0.6
-  tar@<8: 8.1.9
-  minimatch@>=9.0.0 <11.0.0: 11.0.8
+  '@sentry/bundler-plugins>glob': 14.0.6
+  '@serwist/build>glob': 14.0.6
+  '@serwist/cli>glob': 14.0.6
+  '@serwist/next>glob': 14.0.6
+  ultracite>glob: 14.0.6
+  '@informalsystems/quint>tar': 8.1.9
+  app-builder-lib>tar: 8.1.9
+  node-gyp>tar: 8.1.9
+  minimatch@>=9.0.0 <11.0.0: 11.0.13
   '@azure/msal-node>uuid': 11.1.1
   '@react-email/preview-server>esbuild': 0.28.2
   '@tailwindcss/typography>postcss-selector-parser': 6.1.6
@@ -11586,6 +11591,10 @@ packages:
     resolution: {integrity: sha512-pYZ2n85+FYUb7s0oIVcQxO63/+wgaknm+A/kQjctJqshvHPJs3UtnzaIZ7xrrHMOk8atD7yAfauf6G9VAv7Upg==}
     engines: {node: '>=22.0.0'}
 
+  minimatch@11.0.13:
+    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
+    engines: {node: 20 || >=22}
+
   minimatch@11.0.8:
     resolution: {integrity: sha512-nFQuYSTVrGvysVBps5Ih+0BdnYFN/Cj3C816r6+p7yK+FHrVLGE4O4N9AFwykrlNlvM2HYt+Rad1Uiro6h88Ig==}
     engines: {node: 20 || >=22}
@@ -16348,7 +16357,7 @@ snapshots:
       debug: 4.4.3(supports-color@10.2.2)
       dir-compare: 4.2.0
       fs-extra: 11.4.0
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       plist: 3.1.0
     transitivePeerDependencies:
       - supports-color
@@ -18178,7 +18187,7 @@ snapshots:
       get-package-type: 0.1.0
       indent-string: 4.0.0
       lilconfig: 3.1.3
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       semver: 7.8.6
       string-width: 4.2.3
       supports-color: 8.1.1
@@ -22090,7 +22099,7 @@ snapshots:
   '@vercel/queue@0.11.0(@opentelemetry/api@1.9.1)':
     dependencies:
       '@vercel/oidc': 3.4.0
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       mixpart: 0.0.6
       picocolors: 1.1.1
     optionalDependencies:
@@ -22528,7 +22537,7 @@ snapshots:
       js-yaml: 3.15.2
       json5: 2.2.3
       lazy-val: 1.0.5
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       pkijs: 3.4.0
       plist: 3.1.0
       proper-lockfile: 4.1.2
@@ -22828,7 +22837,7 @@ snapshots:
       express: 5.2.1(supports-color@8.1.1)
       http-errors: 2.0.1
       meriyah: 6.1.4
-      minimatch: 11.0.8
+      minimatch: 11.0.13
       module-details-from-path: 1.0.4
       mustache: 4.2.0
       pluralize: 8.0.0
@@ -26151,6 +26160,11 @@ snapshots:
       - '@types/node'
       - bufferutil
       - utf-8-validate
+
+  minimatch@11.0.13:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.10
+      brace-expansion: 5.0.12
 
   minimatch@11.0.8:
     dependencies:

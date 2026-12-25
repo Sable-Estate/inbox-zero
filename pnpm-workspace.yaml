@@ -57,18 +57,22 @@ overrides:
   vite: "7.3.8"
   # These parents pin vulnerable releases exactly; patched versions are
   # semver-compatible drop-ins.
-  # glob 13 is pinned exactly by @sentry/bundler-plugins, @serwist/build, @serwist/cli
-  # and ultracite; they use the named glob()/globSync() exports that glob 14 keeps.
-  "glob@13.0.6": "14.0.6"
-  "glob@13.0.7": "14.0.6"
-  # tar 7 is pinned by @informalsystems/quint, app-builder-lib (electron-builder) and
-  # node-gyp 12; they call the extract/x and create/c functions, which tar 8 keeps
-  # (Node 20 or newer).
-  "tar@<8": "8.1.9"
+  # glob 13 is pinned exactly by these parents; they use the named glob()/globSync()
+  # exports that glob 14 keeps.
+  "@sentry/bundler-plugins>glob": "14.0.6"
+  "@serwist/build>glob": "14.0.6"
+  "@serwist/cli>glob": "14.0.6"
+  "@serwist/next>glob": "14.0.6"
+  ultracite>glob: "14.0.6"
+  # tar 7 is pinned by these parents; they call the extract/x and create/c functions,
+  # which tar 8 keeps (Node 20 or newer).
+  "@informalsystems/quint>tar": "8.1.9"
+  app-builder-lib>tar: "8.1.9"
+  node-gyp>tar: "8.1.9"
   # minimatch 9 and 10 are pinned by @electron/universal, app-builder-lib, @oclif/core,
   # @vercel/queue, braintrust and glob 13; they only use the named minimatch()
   # export, which minimatch 11 keeps (Node 20 or newer).
-  "minimatch@>=9.0.0 <11.0.0": "11.0.8"
+  "minimatch@>=9.0.0 <11.0.0": "11.0.13"
   # @azure/msal-node 3.x (via @microsoft/teams.apps) pins uuid ^8; it only calls
   # v4(), which is unchanged in uuid 11.
   "@azure/msal-node>uuid": "11.1.1"
