@@ -33,6 +33,7 @@ import type {
   TeamsChatReadClient,
 } from "./teams-client";
 import {
+  getStoredThreadStats,
   recomputeUnreadCount,
   recordCompleteRead,
   clearPendingFetch,
@@ -349,7 +350,7 @@ async function syncOneSlackConversation(input: {
   connectionId: string;
   conversationId: string;
   providerConversationId: string;
-  /** Start of this read, in ms: the last complete read minus 24 hours, or 30 days back. */
+  /** The last complete read minus 24 hours, or 30 days back: a thread with a newer reply is read again. */
   since: number;
   readStartedAt: number;
   workspaceId: string;
@@ -361,6 +362,10 @@ async function syncOneSlackConversation(input: {
   result: ChatReadSyncResult;
 }): Promise<string[]> {
   const { client, providerConversationId, deps } = input;
+  // Slack lists only the first message of a thread, so every read asks for the
+  // whole 30 days; a thread that began before them is not seen at all.
+  const historyStart =
+    input.readStartedAt - CHAT_READ_HISTORY_DAYS * 86_400_000;
 
   const history = await drainPages(
     async (cursor) => {
@@ -374,19 +379,16 @@ async function syncOneSlackConversation(input: {
       });
       return client.readHistory({
         channel: providerConversationId,
-        oldest: Math.floor(input.since / 1000),
+        oldest: Math.floor(historyStart / 1000),
         cursor,
       });
     },
     { ...input.backoff, label: "slack-conversations.history" },
   );
 
-  // A thread is read again only when it has a reply newer than this read's start.
-  const threaded = history.filter(
-    (message) =>
-      (message.reply_count ?? 0) > 0 &&
-      (!message.latest_reply ||
-        Number.parseFloat(message.latest_reply) * 1000 > input.since),
+  const storedThreads = await getStoredThreadStats(input.conversationId);
+  const threaded = history.filter((message) =>
+    threadNeedsReread(message, storedThreads.get(message.ts), input.since),
   );
   const replies: SlackMessage[] = [];
   for (const root of threaded) {
@@ -455,7 +457,7 @@ async function syncOneSlackConversation(input: {
     syncCursor: all.length > 0 ? all[0].ts : null,
     lastMessageAt: newest,
   });
-  const from = new Date(input.since);
+  const from = new Date(historyStart);
   const until = new Date(input.readStartedAt);
   await input.backoff.keepAlive?.();
   await removeUnreturnedMessages({
@@ -846,6 +848,28 @@ function slackConversationName(
       .join(", ");
   }
   return null;
+}
+
+/**
+ * A thread is read again when its latest reply is newer than `since`, or when
+ * what is stored differs from what Slack says: more stored replies than
+ * `reply_count` (a reply was removed, also the only one), or a newest stored
+ * reply that is not `latest_reply`. Fewer stored replies with the newest one
+ * matching is left alone, so a reply that is never stored does not make the
+ * thread be read in every run.
+ */
+function threadNeedsReread(
+  root: SlackMessage,
+  stored: { replies: number; newestSentAt: Date | null } | undefined,
+  since: number,
+): boolean {
+  const replyCount = root.reply_count ?? 0;
+  const latest = root.latest_reply ? slackTimestamp(root.latest_reply) : null;
+  if (latest && latest.getTime() > since) return true;
+  if ((stored?.replies ?? 0) > replyCount) return true;
+  if (replyCount === 0) return false;
+  if (!latest) return true;
+  return stored?.newestSentAt?.getTime() !== latest.getTime();
 }
 
 function slackTimestamp(ts: string): Date | null {

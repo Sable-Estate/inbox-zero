@@ -126,7 +126,7 @@ describe("Slack read order and windows", () => {
     ]);
   });
 
-  it("starts each read 24 hours before the last complete read, or 30 days back", async () => {
+  it("starts every read 30 days back", async () => {
     const connection = await connect("tok");
     const startedAt = clock.now();
     const world: SlackWorld = {
@@ -153,10 +153,11 @@ describe("Slack read order and windows", () => {
     expect(row.readFrom).toEqual(new Date(startedAt - 30 * DAY));
 
     clock.advance(2 * 60 * MINUTE);
+    const secondAt = clock.now();
     const second = createSlackWorldFetch({ tok: world }, clock);
     await sync(connection, second);
     expect(Number(second.historyCalls()[0].oldest)).toBe(
-      Math.floor((startedAt - DAY) / 1000),
+      Math.floor((secondAt - 30 * DAY) / 1000),
     );
     expect(db.__store.chatReadConversation[0].readFrom).toEqual(
       new Date(startedAt - 30 * DAY),
@@ -206,23 +207,20 @@ describe("Slack read order and windows", () => {
       quiet.calls.filter((c) => c.method === "conversations.replies"),
     ).toHaveLength(0);
 
-    // A new reply arrives in the old thread, inside the 30 days, but the read
-    // only asks for what is newer than its start, so the root must be inside
-    // that range to be seen. A root from 10 hours ago is.
-    const fresh = slackTs(clock.now() - 10 * 60 * MINUTE);
-    world.conversations[0].messages.push({
-      ts: fresh,
-      thread_ts: fresh,
-      user: "U_D1",
-      text: "fresh root",
-      reply_count: 1,
-      latest_reply: slackTs(clock.now() - 5 * 60 * MINUTE),
-    });
+    // A new reply arrives in the old thread; its root is older than the last
+    // read, and the thread is still read again.
+    const fresh = root;
+    const replyAt = clock.now() - 5 * MINUTE;
+    world.conversations[0].messages[0] = {
+      ...world.conversations[0].messages[0],
+      reply_count: 2,
+      latest_reply: slackTs(replyAt),
+    };
     world.conversations[0].replies = {
-      ...world.conversations[0].replies,
       [fresh]: [
+        ...(world.conversations[0].replies?.[fresh] ?? []),
         {
-          ts: slackTs(clock.now() - 5 * 60 * MINUTE),
+          ts: slackTs(replyAt),
           thread_ts: fresh,
           user: "U_D1",
           text: "reply two",
@@ -293,9 +291,15 @@ describe("Slack read order and windows", () => {
     expect(db.__store.chatReadConversation[0].readUntil).toEqual(readUntil);
 
     clock.advance(20 * MINUTE);
+    const retryAt = clock.now();
     const retry = createSlackWorldFetch({ tok: world }, clock);
     await sync(connection, retry);
-    expect(Number(retry.historyCalls()[0].oldest)).toBe(Number(calls[0]));
+    expect(Number(calls[0])).toBeLessThan(
+      Number(retry.historyCalls()[0].oldest),
+    );
+    expect(Number(retry.historyCalls()[0].oldest)).toBe(
+      Math.floor((retryAt - 30 * DAY) / 1000),
+    );
   });
 
   it("10 people with 100 conversations each: 40 calls a minute at most, 200 seconds at most, all read within 55 minutes", async () => {

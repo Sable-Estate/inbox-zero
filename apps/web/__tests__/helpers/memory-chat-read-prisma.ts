@@ -219,6 +219,27 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
       return store[name].splice(index, 1)[0];
     },
 
+    groupBy: async (args: { by: string[]; where?: Row }) => {
+      const groups = new Map<string, Row[]>();
+      for (const row of store[name].filter((r) => matches(r, args.where))) {
+        const key = JSON.stringify(args.by.map((field) => row[field]));
+        groups.set(key, [...(groups.get(key) ?? []), row]);
+      }
+      return [...groups.values()].map((rows) => ({
+        ...Object.fromEntries(args.by.map((field) => [field, rows[0][field]])),
+        _count: { _all: rows.length },
+        _max: {
+          sentAt: rows.reduce<Date | null>(
+            (latest, row) =>
+              !latest || (row.sentAt as Date) > latest
+                ? (row.sentAt as Date)
+                : latest,
+            null,
+          ),
+        },
+      }));
+    },
+
     deleteMany: async (args: { where?: Row } = {}) => {
       const before = store[name].length;
       store[name] = store[name].filter((row) => !matches(row, args.where));
@@ -331,6 +352,10 @@ function matchesField(value: unknown, condition: unknown): boolean {
           return true;
         case "in":
           return (operand as unknown[]).includes(value);
+        case "not":
+          return operand === null
+            ? value !== null && value !== undefined
+            : value !== operand;
         case "notIn":
           return !(operand as unknown[]).includes(value);
         case "contains":

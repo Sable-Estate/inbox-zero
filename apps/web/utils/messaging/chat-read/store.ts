@@ -386,6 +386,35 @@ export async function removeUnreturnedMessages(input: {
   return removed;
 }
 
+/**
+ * What is stored for each thread of a conversation: the number of replies (the
+ * first message is not one) and the time of the newest. One grouped query,
+ * compared with Slack's `reply_count` and `latest_reply` to find threads whose
+ * stored replies differ from Slack's.
+ */
+export async function getStoredThreadStats(
+  conversationId: string,
+): Promise<Map<string, { replies: number; newestSentAt: Date | null }>> {
+  const groups = await prisma.chatReadMessage.groupBy({
+    by: ["threadId"],
+    where: { conversationId, threadId: { not: null } },
+    _count: { _all: true },
+    _max: { sentAt: true },
+  });
+  const stats = new Map<
+    string,
+    { replies: number; newestSentAt: Date | null }
+  >();
+  for (const group of groups) {
+    if (group.threadId === null) continue;
+    stats.set(group.threadId, {
+      replies: group._count._all,
+      newestSentAt: group._max.sentAt,
+    });
+  }
+  return stats;
+}
+
 /** Removes messages the provider reported deleted. */
 export async function removeMessagesByProviderId(input: {
   conversationId: string;
