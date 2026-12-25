@@ -7,7 +7,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadMessage } from "@/components/email-list/types";
 import {
@@ -108,13 +108,64 @@ vi.mock("@/hooks/useReplyDrafts", () => ({
 vi.mock("@/hooks/useSentMessageOpens", () => ({
   useSentMessageOpens: () => ({ data: undefined }),
 }));
-const { assistantDraftMessageId } = vi.hoisted(() => ({
-  assistantDraftMessageId: { current: null as string | null },
-}));
+// Defaults every thread to an immediate "no assistant draft" answer, so
+// tests that don't care about it see today's behaviour unchanged. A test
+// that does care calls `pending` first, then `resolve`/`fail` later (inside
+// `act`) to simulate the answer arriving after the message has drawn.
+const { assistantDraftStore } = vi.hoisted(() => {
+  const states = new Map<
+    string,
+    { data?: { draftMessageId: string | null }; error?: Error }
+  >();
+  const listeners = new Map<string, Set<() => void>>();
+  const notify = (threadId: string) => {
+    for (const listener of listeners.get(threadId) ?? []) listener();
+  };
+  return {
+    assistantDraftStore: {
+      reset() {
+        states.clear();
+        listeners.clear();
+      },
+      pending(threadId: string) {
+        states.set(threadId, {});
+      },
+      resolve(threadId: string, draftMessageId: string | null) {
+        states.set(threadId, { data: { draftMessageId } });
+        notify(threadId);
+      },
+      fail(threadId: string, error: Error) {
+        states.set(threadId, { error });
+        notify(threadId);
+      },
+      get(threadId: string | null) {
+        if (!threadId) return {};
+        return states.get(threadId) ?? { data: { draftMessageId: null } };
+      },
+      subscribe(threadId: string, listener: () => void) {
+        let threadListeners = listeners.get(threadId);
+        if (!threadListeners) {
+          threadListeners = new Set();
+          listeners.set(threadId, threadListeners);
+        }
+        threadListeners.add(listener);
+        return () => threadListeners?.delete(listener);
+      },
+    },
+  };
+});
+afterEach(() => assistantDraftStore.reset());
 vi.mock("@/hooks/useAssistantDraftMessageId", () => ({
-  useAssistantDraftMessageId: () => ({
-    data: { draftMessageId: assistantDraftMessageId.current },
-  }),
+  useAssistantDraftMessageId: (threadId: string | null) => {
+    const [, forceRerender] = useState(0);
+    useEffect(() => {
+      if (!threadId) return;
+      return assistantDraftStore.subscribe(threadId, () =>
+        forceRerender((n) => n + 1),
+      );
+    }, [threadId]);
+    return assistantDraftStore.get(threadId);
+  },
 }));
 vi.mock("@/components/Toast", () => ({ toastError: vi.fn() }));
 vi.mock("@/app/(app)/[emailAccountId]/compose/ComposeEmailFormLazy", () => ({
@@ -1194,31 +1245,6 @@ describe("organizeThreadMessages", () => {
 
 describe("EmailThread reply bar", () => {
   afterEach(cleanup);
-  beforeEach(() => {
-    assistantDraftMessageId.current = null;
-  });
-
-  function renderReplyBar({
-    canReplyAll,
-    assistantDraft,
-  }: {
-    canReplyAll: boolean;
-    assistantDraft?: {
-      reviewed: boolean;
-      onReview: () => void;
-    };
-  }) {
-    return (
-      <div data-testid="reply-bar">
-        <span data-testid="reply-bar-can-reply-all">{String(canReplyAll)}</span>
-        {assistantDraft ? (
-          <button onClick={assistantDraft.onReview} type="button">
-            {assistantDraft.reviewed ? "Continue draft" : "Review draft reply"}
-          </button>
-        ) : null}
-      </div>
-    );
-  }
 
   // Reply-all only matters once someone besides the sender and the user is on
   // the thread; CC recipients already behave like this via canReplyAllTo.
@@ -1366,7 +1392,7 @@ describe("EmailThread reply bar", () => {
   });
 
   it("offers Review draft reply for an assistant-prepared draft instead of opening it by itself", () => {
-    assistantDraftMessageId.current = "assistant-draft";
+    assistantDraftStore.resolve("thread-1", "assistant-draft");
     render(
       <EmailThread
         messages={[
@@ -1397,6 +1423,283 @@ describe("EmailThread reply bar", () => {
     expect(screen.getByRole("button", { name: "Continue draft" })).toBeTruthy();
   });
 });
+
+// The root cause the first two rounds of this fix missed: a mailbox draft
+// must stay closed until it's known whether it's the assistant's, because
+// the answer about it is a request that can resolve after the message
+// first draws -- the tests before this point only exercised a mock that
+// always answered immediately.
+describe("EmailThread reply bar, assistant draft resolving late", () => {
+  afterEach(cleanup);
+
+  it("late answer, assistant's draft", async () => {
+    assistantDraftStore.pending("thread-1");
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("assistant-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Review draft reply" }),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Reply" })).toBeTruthy();
+
+    await act(async () => {
+      assistantDraftStore.resolve("thread-1", "assistant-draft");
+    });
+
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Review draft reply" }),
+    ).toBeTruthy();
+  });
+
+  it("late answer, own draft", async () => {
+    assistantDraftStore.pending("thread-1");
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("own-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+
+    await act(async () => {
+      assistantDraftStore.resolve("thread-1", null);
+    });
+
+    expect(screen.getByRole("textbox", { name: "Email message" })).toBeTruthy();
+    expect(screen.queryByTestId("reply-bar")).toBeNull();
+  });
+
+  it("failed", async () => {
+    assistantDraftStore.pending("thread-1");
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("own-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+
+    await act(async () => {
+      assistantDraftStore.fail("thread-1", new Error("network error"));
+    });
+
+    expect(screen.getByRole("textbox", { name: "Email message" })).toBeTruthy();
+  });
+
+  it("slower than 3 seconds", () => {
+    vi.useFakeTimers();
+    try {
+      assistantDraftStore.pending("thread-1");
+      render(
+        <EmailThread
+          messages={[
+            createReaderMessage("parent", "1000"),
+            createReaderDraft("own-draft", "2000"),
+          ]}
+          refetch={vi.fn()}
+          renderReplyBar={renderReplyBar}
+          showReplyButton
+        />,
+      );
+      expect(
+        screen.queryByRole("textbox", { name: "Email message" }),
+      ).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+
+      expect(
+        screen.getByRole("textbox", { name: "Email message" }),
+      ).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the person opened Reply before the answer", async () => {
+    assistantDraftStore.pending("thread-1");
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("own-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    const editor = screen.getByRole("textbox", { name: "Email message" });
+    expect(editor.dataset.draftSessionId).toBe("own-draft:reply");
+
+    await act(async () => {
+      assistantDraftStore.resolve("thread-1", "own-draft");
+    });
+
+    // Already opened by the person: a late answer never closes it again,
+    // even though it turns out to be the assistant's draft.
+    expect(screen.getByRole("textbox", { name: "Email message" })).toBe(editor);
+  });
+
+  it("the person typed in the draft before the answer", async () => {
+    assistantDraftStore.pending("thread-1");
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("own-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    const editor = screen.getByRole("textbox", {
+      name: "Email message",
+    }) as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "Thanks, got it" } });
+
+    await act(async () => {
+      assistantDraftStore.resolve("thread-1", "own-draft");
+    });
+
+    expect(screen.getByRole("textbox", { name: "Email message" })).toBe(editor);
+    expect(editor.value).toBe("Thanks, got it");
+  });
+
+  it("thread changed before the answer", async () => {
+    assistantDraftStore.pending("thread-1");
+    const view = render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("own-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+
+    assistantDraftStore.pending("thread-2");
+    view.rerender(
+      <EmailThread
+        messages={[
+          {
+            ...createReaderMessage("other-parent", "1000"),
+            threadId: "thread-2",
+          },
+          {
+            ...createReaderDraft("other-draft", "2000"),
+            threadId: "thread-2",
+          },
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+
+    // The old thread's late answer must not affect the thread now showing.
+    await act(async () => {
+      assistantDraftStore.resolve("thread-1", "own-draft");
+    });
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+
+    await act(async () => {
+      assistantDraftStore.resolve("thread-2", null);
+    });
+    expect(screen.getByRole("textbox", { name: "Email message" })).toBeTruthy();
+  });
+
+  it("second opening with the answer in the cache", () => {
+    assistantDraftStore.resolve("thread-1", "assistant-draft");
+    const view = render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("assistant-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Review draft reply" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+
+    view.unmount();
+
+    // Reopening the same thread: the cached answer applies immediately,
+    // with no pending window to flash a draft open first.
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("assistant-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Review draft reply" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+  });
+});
+
+function renderReplyBar({
+  canReplyAll,
+  assistantDraft,
+}: {
+  canReplyAll: boolean;
+  assistantDraft?: {
+    reviewed: boolean;
+    onReview: () => void;
+  };
+}) {
+  return (
+    <div data-testid="reply-bar">
+      <span data-testid="reply-bar-can-reply-all">{String(canReplyAll)}</span>
+      {assistantDraft ? (
+        <button onClick={assistantDraft.onReview} type="button">
+          {assistantDraft.reviewed ? "Continue draft" : "Review draft reply"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 function createMessage({
   id,

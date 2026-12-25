@@ -34,7 +34,7 @@ import { internalDateToDate } from "@/utils/date";
 import { GmailLabel } from "@/utils/gmail/label";
 import { canReplyAllTo } from "@/utils/email/reply-all";
 import { useSentMessageOpens } from "@/hooks/useSentMessageOpens";
-import { useAssistantDraftMessageId } from "@/hooks/useAssistantDraftMessageId";
+import { useAssistantDraftStatus } from "@/hooks/useAssistantDraftStatus";
 import type { AssistantDraftReview } from "@/components/email-list/ThreadReplyBar";
 import type { OutgoingThreadMessage } from "@/utils/mail-engine/conversation-thread";
 
@@ -206,10 +206,10 @@ export function EmailThread({
   const canReplyAllForBar = replyAnchor
     ? canReplyAllTo(replyAnchor, userEmail)
     : false;
-  const { data: assistantDraftData } = useAssistantDraftMessageId(
-    threadId || null,
-  );
-  const assistantDraftMessageId = assistantDraftData?.draftMessageId ?? null;
+  const assistantDraftStatus = useAssistantDraftStatus(threadId || null);
+  const assistantDraftMessageId = assistantDraftStatus.resolved
+    ? assistantDraftStatus.draftMessageId
+    : null;
   const assistantDraftOwner = assistantDraftMessageId
     ? organizedMessages.find((organized) =>
         organized.draftMessages.some(
@@ -542,7 +542,7 @@ export function EmailThread({
               recoveredMode ?? autoOpenMode ?? localDraftModeFor(message);
             return (
               <EmailMessage
-                assistantDraftMessageId={assistantDraftMessageId ?? undefined}
+                assistantDraftStatus={assistantDraftStatus}
                 bodyAvailable={!missingBodyIds?.has(message.id)}
                 missingBodyIds={missingBodyIds}
                 onNavigateMessage={

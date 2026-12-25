@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadMessage } from "@/components/email-list/types";
 import { EmailMessage } from "@/components/email-list/EmailMessage";
+import type { AssistantDraftStatus } from "@/hooks/useAssistantDraftStatus";
 
 const mocks = vi.hoisted(() => ({
   discardMailboxDraft: vi.fn(),
@@ -384,6 +385,38 @@ describe("EmailMessage pop out", () => {
       />,
     );
 
+    expect(screen.queryByTestId("composer")).toBeNull();
+  });
+
+  it("the person popped the draft out before the answer", () => {
+    const props = {
+      assistantDraftStatus: { resolved: false } as AssistantDraftStatus,
+      draftMessages: [createMessage("draft-1")],
+      expanded: true,
+      message: createMessage("message-1"),
+      onSendSuccess: vi.fn(),
+      refetch: vi.fn(),
+      showReplyButton: true,
+    };
+    const view = render(<EmailMessage {...props} />);
+    // Unknown yet, so the draft must be opened first before it can be
+    // popped out at all.
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pop out draft" }));
+    expect(mocks.popOutReply).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId("composer")).toBeNull();
+
+    mocks.poppedOutDraftSessionId = "draft-1:reply";
+    view.rerender(
+      <EmailMessage
+        {...props}
+        assistantDraftStatus={{ resolved: true, draftMessageId: "draft-1" }}
+      />,
+    );
+
+    // The late answer resolving to the assistant's draft must not reopen it
+    // inline, nor hide it behind a review button: it is already out, in its
+    // own window.
     expect(screen.queryByTestId("composer")).toBeNull();
   });
 });

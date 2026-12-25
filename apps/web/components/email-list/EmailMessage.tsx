@@ -64,6 +64,10 @@ import {
   useThreadTranslation,
   useTranslateThread,
 } from "@/app/(app)/[emailAccountId]/mail/use-thread-translation";
+import {
+  NO_ASSISTANT_DRAFT,
+  type AssistantDraftStatus,
+} from "@/hooks/useAssistantDraftStatus";
 
 type ComposeSession = { id: number; mode: ReplyDraftMode };
 
@@ -99,7 +103,7 @@ export function EmailMessage({
   awaitSentReply,
   sendOperationId,
   concealed,
-  assistantDraftMessageId,
+  assistantDraftStatus = NO_ASSISTANT_DRAFT,
 }: {
   message: ThreadMessage;
   bodyAvailable?: boolean;
@@ -153,8 +157,14 @@ export function EmailMessage({
   sendOperationId?: string;
   /** Laid out but invisible, so its body loads before it replaces the composer that sent it. */
   concealed?: boolean;
-  /** An assistant-drafted mailbox reply here starts hidden behind "Review draft reply" instead of opening by itself. */
-  assistantDraftMessageId?: string;
+  /**
+   * Whether the thread's assistant-drafted reply, if any, is known yet.
+   * While unresolved, every mailbox draft on this message stays hidden
+   * instead of guessing which one it is; once resolved, the assistant's
+   * draft (if it is on this message) starts hidden behind "Review draft
+   * reply" instead of opening by itself, same as a draft is never known.
+   */
+  assistantDraftStatus?: AssistantDraftStatus;
 }) {
   const { emailAccountId } = useAccount();
   const { poppedOutDraftSessionId } = useComposeModal();
@@ -186,13 +196,17 @@ export function EmailMessage({
   }));
   // An assistant-drafted reply starts dismissed, so it opens from "Review
   // draft reply" instead of by itself; a draft the person began still opens
-  // as it always has.
+  // as it always has. Until it's known which draft, if any, is the
+  // assistant's, every draft here starts dismissed instead of guessing.
   const [dismissedDraftIds, setDismissedDraftIds] = useState(() => {
-    const assistantDraft = (draftMessages ?? []).find(
-      (draft) => draft.id === assistantDraftMessageId,
+    if (!assistantDraftStatus.resolved) {
+      return new Set(serverDrafts.map((draft) => draft.sessionMessageId));
+    }
+    const assistantDraft = serverDrafts.find(
+      (draft) => draft.message.id === assistantDraftStatus.draftMessageId,
     );
     return assistantDraft
-      ? new Set([getDraftSessionMessageId(emailAccountId, assistantDraft.id)])
+      ? new Set([assistantDraft.sessionMessageId])
       : new Set<string>();
   });
   const setDraftDismissed = useCallback(
@@ -207,6 +221,26 @@ export function EmailMessage({
     },
     [],
   );
+  // The answer arriving resolves which drafts were only held closed because
+  // it wasn't known yet. Those open now, except the assistant's own (which
+  // stays behind "Review draft reply") and except any the person already
+  // reopened or started typing in meanwhile, which setDraftDismissed(false)
+  // already took out of dismissedDraftIds -- this never dismisses anything,
+  // so it can't put them back.
+  const assistantDraftWasPendingRef = useRef(!assistantDraftStatus.resolved);
+  useEffect(() => {
+    if (!assistantDraftStatus.resolved) {
+      assistantDraftWasPendingRef.current = true;
+      return;
+    }
+    if (assistantDraftWasPendingRef.current) {
+      for (const draft of serverDrafts) {
+        if (draft.message.id === assistantDraftStatus.draftMessageId) continue;
+        setDraftDismissed(draft.sessionMessageId, false);
+      }
+    }
+    assistantDraftWasPendingRef.current = false;
+  });
   const visibleDrafts = serverDrafts.filter(
     (draft) =>
       !dismissedDraftIds.has(draft.sessionMessageId) &&
