@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestLogger } from "@/__tests__/helpers";
+import prisma from "@/utils/__mocks__/prisma";
 import type { ParsedMessage } from "@/utils/types";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/utils/prisma");
 vi.mock("@/utils/email/provider", () => ({
   createEmailProvider: vi.fn(),
 }));
@@ -10,12 +12,24 @@ vi.mock("@/utils/mcp/account-selection", () => ({
   listMcpEmailAccounts: vi.fn(),
   resolveMcpEmailAccount: vi.fn(),
 }));
+vi.mock("@/utils/messaging/chat-read/config", () => ({
+  isChatReadEnabled: vi.fn(() => true),
+}));
+vi.mock("@/utils/messaging/chat-read/store", () => ({
+  searchChatMessages: vi.fn(),
+}));
+vi.mock("@/utils/storage-ledger/search", () => ({
+  searchStorageFiles: vi.fn(),
+}));
 
 import { createEmailProvider } from "@/utils/email/provider";
 import {
   listMcpEmailAccounts,
   resolveMcpEmailAccount,
 } from "@/utils/mcp/account-selection";
+import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
+import { searchChatMessages } from "@/utils/messaging/chat-read/store";
+import { searchStorageFiles } from "@/utils/storage-ledger/search";
 import { searchEverything } from "./search-everything";
 
 const logger = createTestLogger();
@@ -583,5 +597,348 @@ describe("searchEverything — mail, item shape, and deduplication", () => {
         }),
       }),
     );
+  });
+});
+
+describe("searchEverything — chats and files", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(isChatReadEnabled).mockReturnValue(true);
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      workAccount,
+      homeAccount,
+    ]);
+    vi.mocked(resolveMcpEmailAccount).mockImplementation(
+      async ({ emailAccountId }) =>
+        emailAccountId === workAccount.id ? workAccount : homeAccount,
+    );
+    prisma.chatReadConnection.findMany.mockResolvedValue([]);
+    vi.mocked(searchChatMessages).mockResolvedValue([]);
+    vi.mocked(searchStorageFiles).mockResolvedValue({
+      files: [],
+      nextCursor: undefined,
+    });
+  });
+
+  it("asks two mailboxes, one chat link, and files at the same time and merges them newest first", async () => {
+    const workSearch = vi.fn().mockResolvedValue({
+      messages: [
+        makeMessage({
+          id: "mail-1",
+          threadId: "thread-mail-1",
+          subject: "Harbor lease email",
+          date: "2026-03-10T10:00:00.000Z",
+          internalDate: String(Date.parse("2026-03-10T10:00:00.000Z")),
+          headers: {
+            from: "Alice <alice@example.com>",
+            to: "work@acme.example",
+            subject: "Harbor lease email",
+            date: "2026-03-10T10:00:00.000Z",
+            "message-id": "<mail-1@example.com>",
+          },
+        }),
+      ],
+    });
+    const homeSearch = vi.fn().mockResolvedValue({ messages: [] });
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId }) =>
+        ({
+          searchMessages:
+            emailAccountId === workAccount.id ? workSearch : homeSearch,
+        }) as never,
+    );
+
+    prisma.chatReadConnection.findMany.mockResolvedValue([
+      {
+        id: "conn_slack_1",
+        emailAccountId: workAccount.id,
+        provider: "SLACK",
+        isConnected: true,
+        workspaceName: "Acme",
+      },
+    ] as never);
+    vi.mocked(searchChatMessages).mockResolvedValue([
+      {
+        id: "chat-1",
+        providerMessageId: "1773300000.000100",
+        senderId: "U1",
+        senderName: "Alice",
+        sentAt: new Date("2026-03-12T08:00:00.000Z"),
+        text: "Uploaded the signed harbor lease PDF",
+        permalink: "https://acme.slack.com/archives/C1/p1773300000000100",
+        threadId: null,
+        isRead: true,
+        conversationId: "conv-1",
+        conversationName: "#leases",
+        provider: "SLACK",
+      },
+    ]);
+    vi.mocked(searchStorageFiles).mockResolvedValue({
+      files: [
+        {
+          id: "file-1",
+          emailAccountId: workAccount.id,
+          name: "Harbor-Lease-2026.pdf",
+          source: "google",
+          sourceLabel: "Google Drive",
+          mimeType: "application/pdf",
+          folder: "/Contracts/2026",
+          sizeBytes: 42_000,
+          modifiedAt: new Date("2026-03-11T14:00:00.000Z"),
+          link: "https://drive.google.com/file/d/file-1/view",
+          sourceMessageId: "mail-1",
+        },
+      ],
+      nextCursor: "cursor-next",
+    });
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: '"harbor lease"',
+      person: "Alice",
+      from: "2026-03-01T00:00:00.000Z",
+      to: "2026-03-15T00:00:00.000Z",
+      limit: 5,
+      logger,
+    });
+
+    expect(workSearch).toHaveBeenCalledTimes(1);
+    expect(homeSearch).toHaveBeenCalledTimes(1);
+    expect(searchChatMessages).toHaveBeenCalledWith({
+      emailAccountId: workAccount.id,
+      source: "SLACK",
+      person: "Alice",
+      text: "harbor lease",
+      from: new Date("2026-03-01T00:00:00.000Z"),
+      to: new Date("2026-03-15T00:00:00.000Z"),
+      limit: 6,
+    });
+    expect(searchStorageFiles).toHaveBeenCalledWith({
+      userId: "user_1",
+      emailAccountId: undefined,
+      filters: {
+        query: "harbor lease",
+        modifiedFrom: new Date("2026-03-01T00:00:00.000Z"),
+        modifiedTo: new Date("2026-03-15T00:00:00.000Z"),
+        senderEmail: "Alice",
+        limit: 5,
+      },
+    });
+
+    expect(result.items.map((item) => [item.kind, item.id])).toEqual([
+      ["chat", "chat-1"],
+      ["file", "file-1"],
+      ["email", "mail-1"],
+    ]);
+    expect(result.items[0]).toEqual({
+      kind: "chat",
+      id: "chat-1",
+      account: "Slack (Acme)",
+      accounts: ["Slack (Acme)"],
+      title: "#leases",
+      people: ["Alice"],
+      date: "2026-03-12T08:00:00.000Z",
+      snippet: "Uploaded the signed harbor lease PDF",
+      threadId: "conv-1",
+      open: {
+        kind: "chat",
+        emailAccountId: workAccount.id,
+        provider: "SLACK",
+        conversationId: "conv-1",
+        messageId: "chat-1",
+        threadId: null,
+        permalink: "https://acme.slack.com/archives/C1/p1773300000000100",
+      },
+    });
+    expect(result.items[1]).toEqual({
+      kind: "file",
+      id: "file-1",
+      account: "Google Drive",
+      accounts: ["Google Drive"],
+      title: "Harbor-Lease-2026.pdf",
+      people: [],
+      date: "2026-03-11T14:00:00.000Z",
+      snippet: "/Contracts/2026",
+      threadId: null,
+      open: {
+        kind: "file",
+        emailAccountId: workAccount.id,
+        fileId: "file-1",
+        source: "google",
+        url: "https://drive.google.com/file/d/file-1/view",
+        folder: "/Contracts/2026",
+        sourceMessageId: "mail-1",
+      },
+    });
+    expect(result.sources).toEqual([
+      {
+        id: "mail:acc_work",
+        kind: "mail",
+        label: "work@acme.example",
+        emailAccountId: "acc_work",
+        provider: "google",
+        state: "ok",
+        count: 1,
+        hasMore: false,
+      },
+      {
+        id: "mail:acc_home",
+        kind: "mail",
+        label: "home@outlook.example",
+        emailAccountId: "acc_home",
+        provider: "microsoft",
+        state: "ok",
+        count: 0,
+        hasMore: false,
+      },
+      {
+        id: "chats:acc_work:SLACK",
+        kind: "chats",
+        label: "Slack (Acme)",
+        emailAccountId: "acc_work",
+        provider: "SLACK",
+        state: "ok",
+        count: 1,
+        hasMore: false,
+      },
+      {
+        id: "files",
+        kind: "files",
+        label: "Files",
+        state: "ok",
+        count: 1,
+        hasMore: true,
+      },
+    ]);
+  });
+
+  it("sets hasMore on chats when searchChatMessages returns more than limit rows", async () => {
+    prisma.chatReadConnection.findMany.mockResolvedValue([
+      {
+        id: "conn_teams_1",
+        emailAccountId: homeAccount.id,
+        provider: "TEAMS",
+        isConnected: true,
+        workspaceName: null,
+      },
+    ] as never);
+    vi.mocked(searchChatMessages).mockResolvedValue([
+      {
+        id: "chat-1",
+        providerMessageId: "m1",
+        senderId: "u1",
+        senderName: "Alice",
+        sentAt: new Date("2026-03-12T08:00:00.000Z"),
+        text: "First",
+        permalink: null,
+        threadId: null,
+        isRead: true,
+        conversationId: "conv-1",
+        conversationName: "Lease chat",
+        provider: "TEAMS",
+      },
+      {
+        id: "chat-2",
+        providerMessageId: "m2",
+        senderId: "u1",
+        senderName: "Alice",
+        sentAt: new Date("2026-03-11T08:00:00.000Z"),
+        text: "Second",
+        permalink: null,
+        threadId: null,
+        isRead: true,
+        conversationId: "conv-1",
+        conversationName: "Lease chat",
+        provider: "TEAMS",
+      },
+    ]);
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "lease",
+      sources: ["chats"],
+      limit: 1,
+      logger,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.sources[0]).toMatchObject({
+      id: "chats:acc_home:TEAMS",
+      label: "Teams",
+      state: "ok",
+      count: 1,
+      hasMore: true,
+    });
+  });
+
+  it("reports switched-off chats without error when chat-read is disabled or disconnected", async () => {
+    vi.mocked(isChatReadEnabled).mockReturnValue(false);
+    const disabled = await searchEverything({
+      userId: "user_1",
+      text: "lease",
+      sources: ["chats"],
+      logger,
+    });
+    expect(disabled.items).toEqual([]);
+    expect(disabled.sources).toEqual([
+      {
+        id: "chats",
+        kind: "chats",
+        label: "Chats",
+        state: "switched_off",
+        count: 0,
+        hasMore: false,
+      },
+    ]);
+    expect(prisma.chatReadConnection.findMany).not.toHaveBeenCalled();
+    expect(searchChatMessages).not.toHaveBeenCalled();
+
+    vi.mocked(isChatReadEnabled).mockReturnValue(true);
+    prisma.chatReadConnection.findMany.mockResolvedValue([
+      {
+        id: "conn_slack_off",
+        emailAccountId: workAccount.id,
+        provider: "SLACK",
+        isConnected: false,
+        workspaceName: "Acme",
+      },
+    ] as never);
+
+    const disconnected = await searchEverything({
+      userId: "user_1",
+      text: "lease",
+      sources: ["chats"],
+      logger,
+    });
+    expect(disconnected.items).toEqual([]);
+    expect(disconnected.sources).toEqual([
+      {
+        id: "chats:acc_work:SLACK",
+        kind: "chats",
+        label: "Slack (Acme)",
+        emailAccountId: "acc_work",
+        provider: "SLACK",
+        state: "switched_off",
+        count: 0,
+        hasMore: false,
+      },
+    ]);
+    expect(searchChatMessages).not.toHaveBeenCalled();
+  });
+
+  it("never reads chats or files for another user's account id", async () => {
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "lease",
+      emailAccountIds: ["acc_other_user"],
+      sources: ["mail", "chats", "files"],
+      logger,
+    });
+
+    expect(result.items).toEqual([]);
+    expect(prisma.chatReadConnection.findMany).not.toHaveBeenCalled();
+    expect(searchChatMessages).not.toHaveBeenCalled();
+    expect(searchStorageFiles).not.toHaveBeenCalled();
+    expect(createEmailProvider).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,13 @@ import {
   listMcpEmailAccounts,
   resolveMcpEmailAccount,
 } from "@/utils/mcp/account-selection";
+import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
+import {
+  type ChatReadSearchHit,
+  searchChatMessages,
+} from "@/utils/messaging/chat-read/store";
+import prisma from "@/utils/prisma";
+import { searchStorageFiles } from "@/utils/storage-ledger/search";
 import type { ParsedMessage } from "@/utils/types";
 
 export const DEFAULT_SEARCH_LIMIT = 10;
@@ -229,6 +236,45 @@ export async function searchEverything(
     }
   }
 
+  if (requestedSources.includes("chats")) {
+    const chatTasks = await buildChatTasks({
+      accounts,
+      text: textPredicate?.value,
+      person,
+      from,
+      to,
+      limit,
+      logger: input.logger,
+    });
+    for (const run of chatTasks) {
+      tasks.push({ order: nextOrder++, run });
+    }
+  }
+
+  if (requestedSources.includes("files")) {
+    const allowedAccountIds = requestedAccountIds
+      ? new Set(accounts.map((account) => account.id))
+      : undefined;
+    tasks.push({
+      order: nextOrder++,
+      run: () =>
+        searchFilesSource({
+          userId: input.userId,
+          emailAccountId:
+            requestedAccountIds && accounts.length === 1
+              ? accounts[0]?.id
+              : undefined,
+          allowedAccountIds,
+          text: textPredicate?.value,
+          person,
+          from,
+          to,
+          limit,
+          logger: input.logger,
+        }),
+    });
+  }
+
   const sourcesTotal = tasks.length;
   const completedResults = new Array<SourceExecutionResult>(sourcesTotal);
   const streamedByKey = new Map<string, SearchItem>();
@@ -333,6 +379,255 @@ async function searchMailbox({
     logger.warn("Search mailbox failed", {
       emailAccountId: account.id,
       provider: account.provider,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return {
+      status: {
+        ...baseStatus,
+        state: "error",
+        count: 0,
+        hasMore: false,
+      },
+      entries: [],
+    };
+  }
+}
+
+type ChatConnectionRow = {
+  id: string;
+  emailAccountId: string;
+  provider: ChatReadProvider;
+  isConnected: boolean;
+  workspaceName: string | null;
+};
+
+async function buildChatTasks({
+  accounts,
+  text,
+  person,
+  from,
+  to,
+  limit,
+  logger,
+}: {
+  accounts: LinkedAccount[];
+  text?: string;
+  person?: string;
+  from?: Date;
+  to?: Date;
+  limit: number;
+  logger: Logger;
+}): Promise<Array<() => Promise<SourceExecutionResult>>> {
+  if (!isChatReadEnabled() || accounts.length === 0) {
+    return [
+      async () => ({
+        status: {
+          id: "chats",
+          kind: "chats",
+          label: "Chats",
+          state: "switched_off",
+          count: 0,
+          hasMore: false,
+        },
+        entries: [],
+      }),
+    ];
+  }
+
+  let connections: ChatConnectionRow[];
+  try {
+    const accountOrder = new Map(
+      accounts.map((account, index) => [account.id, index]),
+    );
+    const rows =
+      (await prisma.chatReadConnection.findMany({
+        where: {
+          emailAccountId: { in: accounts.map((account) => account.id) },
+        },
+        select: {
+          id: true,
+          emailAccountId: true,
+          provider: true,
+          isConnected: true,
+          workspaceName: true,
+        },
+      })) ?? [];
+    connections = [...rows].sort((a, b) => {
+      const orderDiff =
+        (accountOrder.get(a.emailAccountId) ?? 0) -
+        (accountOrder.get(b.emailAccountId) ?? 0);
+      if (orderDiff !== 0) return orderDiff;
+      return a.provider.localeCompare(b.provider);
+    });
+  } catch (error) {
+    logger.warn("Failed to list chat connections for search", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return [
+      async () => ({
+        status: {
+          id: "chats",
+          kind: "chats",
+          label: "Chats",
+          state: "error",
+          count: 0,
+          hasMore: false,
+        },
+        entries: [],
+      }),
+    ];
+  }
+
+  if (connections.length === 0) {
+    return [
+      async () => ({
+        status: {
+          id: "chats",
+          kind: "chats",
+          label: "Chats",
+          state: "switched_off",
+          count: 0,
+          hasMore: false,
+        },
+        entries: [],
+      }),
+    ];
+  }
+
+  return connections.map((connection) => {
+    const label = formatChatSourceLabel(
+      connection.provider,
+      connection.workspaceName,
+    );
+    const baseStatus = {
+      id: `chats:${connection.emailAccountId}:${connection.provider}`,
+      kind: "chats" as const,
+      label,
+      emailAccountId: connection.emailAccountId,
+      provider: connection.provider,
+    };
+
+    if (!connection.isConnected) {
+      return async () => ({
+        status: {
+          ...baseStatus,
+          state: "switched_off",
+          count: 0,
+          hasMore: false,
+        },
+        entries: [],
+      });
+    }
+
+    return async () => {
+      try {
+        const hits = await searchChatMessages({
+          emailAccountId: connection.emailAccountId,
+          source: connection.provider,
+          person,
+          text,
+          from,
+          to,
+          limit: limit + 1,
+        });
+        const hasMore = hits.length > limit;
+        const page = hasMore ? hits.slice(0, limit) : hits;
+        const entries = sortEntriesNewestFirst(
+          page.map((hit) =>
+            toChatEntry({
+              emailAccountId: connection.emailAccountId,
+              label,
+              hit,
+            }),
+          ),
+        );
+
+        return {
+          status: {
+            ...baseStatus,
+            state: "ok",
+            count: entries.length,
+            hasMore,
+          },
+          entries,
+        };
+      } catch (error) {
+        logger.warn("Search chats failed", {
+          emailAccountId: connection.emailAccountId,
+          provider: connection.provider,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+        return {
+          status: {
+            ...baseStatus,
+            state: "error",
+            count: 0,
+            hasMore: false,
+          },
+          entries: [],
+        };
+      }
+    };
+  });
+}
+
+async function searchFilesSource({
+  userId,
+  emailAccountId,
+  allowedAccountIds,
+  text,
+  person,
+  from,
+  to,
+  limit,
+  logger,
+}: {
+  userId: string;
+  emailAccountId?: string;
+  allowedAccountIds?: Set<string>;
+  text?: string;
+  person?: string;
+  from?: Date;
+  to?: Date;
+  limit: number;
+  logger: Logger;
+}): Promise<SourceExecutionResult> {
+  const baseStatus = {
+    id: "files",
+    kind: "files" as const,
+    label: "Files",
+  };
+
+  try {
+    const result = await searchStorageFiles({
+      userId,
+      emailAccountId,
+      filters: {
+        query: text,
+        modifiedFrom: from,
+        modifiedTo: to,
+        senderEmail: person,
+        limit,
+      },
+    });
+    const visibleFiles = allowedAccountIds
+      ? result.files.filter((file) =>
+          allowedAccountIds.has(file.emailAccountId),
+        )
+      : result.files;
+    const entries = sortEntriesNewestFirst(visibleFiles.map(toFileEntry));
+
+    return {
+      status: {
+        ...baseStatus,
+        state: "ok",
+        count: entries.length,
+        hasMore: Boolean(result.nextCursor),
+      },
+      entries,
+    };
+  } catch (error) {
+    logger.warn("Search files failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
     return {
@@ -483,6 +778,98 @@ function emailDedupeKey(
     .trim();
   if (rfc822Id) return `email-msgid:${rfc822Id.toLowerCase()}`;
   return `email:${emailAccountId}:${message.id}`;
+}
+
+function formatChatSourceLabel(
+  provider: ChatReadProvider,
+  workspaceName: string | null,
+): string {
+  const providerLabel = provider === "SLACK" ? "Slack" : "Teams";
+  const trimmedWorkspace = workspaceName?.trim();
+  return trimmedWorkspace
+    ? `${providerLabel} (${trimmedWorkspace})`
+    : providerLabel;
+}
+
+function toChatEntry({
+  emailAccountId,
+  label,
+  hit,
+}: {
+  emailAccountId: string;
+  label: string;
+  hit: ChatReadSearchHit;
+}) {
+  const providerLabel = hit.provider === "SLACK" ? "Slack" : "Teams";
+  const sender = hit.senderName?.trim() || hit.senderId?.trim() || null;
+  const timestampMs = hit.sentAt.getTime();
+  const item: SearchItem = {
+    kind: "chat",
+    id: hit.id,
+    account: label,
+    accounts: [label],
+    title: hit.conversationName?.trim() || sender || providerLabel,
+    people: sender ? [sender] : [],
+    date: Number.isNaN(timestampMs) ? null : hit.sentAt.toISOString(),
+    snippet: truncateSnippet(hit.text),
+    threadId: hit.conversationId,
+    open: {
+      kind: "chat",
+      emailAccountId,
+      provider: hit.provider,
+      conversationId: hit.conversationId,
+      messageId: hit.id,
+      threadId: hit.threadId,
+      permalink: hit.permalink,
+    },
+  };
+
+  return {
+    dedupeKey: hit.providerMessageId
+      ? `chat:${hit.provider}:${hit.providerMessageId}`
+      : `chat:${hit.id}`,
+    item,
+    timestampMs: Number.isNaN(timestampMs)
+      ? Number.NEGATIVE_INFINITY
+      : timestampMs,
+  };
+}
+
+function toFileEntry(
+  file: Awaited<ReturnType<typeof searchStorageFiles>>["files"][number],
+) {
+  const timestampMs = file.modifiedAt?.getTime() ?? Number.NaN;
+  const item: SearchItem = {
+    kind: "file",
+    id: file.id,
+    account: file.sourceLabel,
+    accounts: [file.sourceLabel],
+    title: file.name,
+    people: [],
+    date:
+      file.modifiedAt && !Number.isNaN(timestampMs)
+        ? file.modifiedAt.toISOString()
+        : null,
+    snippet: truncateSnippet(file.folder ?? ""),
+    threadId: null,
+    open: {
+      kind: "file",
+      emailAccountId: file.emailAccountId,
+      fileId: file.id,
+      source: file.source,
+      url: file.link,
+      folder: file.folder,
+      sourceMessageId: file.sourceMessageId,
+    },
+  };
+
+  return {
+    dedupeKey: `file:${file.id}`,
+    item,
+    timestampMs: Number.isNaN(timestampMs)
+      ? Number.NEGATIVE_INFINITY
+      : timestampMs,
+  };
 }
 
 function collectEmailPeople(message: ParsedMessage): string[] {
