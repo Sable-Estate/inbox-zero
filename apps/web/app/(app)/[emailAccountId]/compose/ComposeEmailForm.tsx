@@ -9,12 +9,7 @@ import {
   type EmailEditorHandle,
   type EmailEditorState,
 } from "@inboxzero/email-editor/web";
-import {
-  ImageIcon,
-  PaperclipIcon,
-  PictureInPicture2Icon,
-  TrashIcon,
-} from "lucide-react";
+import { ImageIcon, PictureInPicture2Icon, TrashIcon } from "lucide-react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   type CSSProperties,
@@ -74,6 +69,7 @@ import { useComposeDraft } from "./useComposeDraft";
 import { useComposeAttachments } from "./useComposeAttachments";
 import { useComposeSend } from "./useComposeSend";
 import type { ComposeAttachment } from "./compose-attachments";
+import { ComposeAttachButton } from "./ComposeAttachButton";
 import { ComposeAttachmentList } from "./ComposeAttachmentList";
 import { ComposeHeaderFields } from "./ComposeHeaderFields";
 import { ComposeSignaturePicker } from "./ComposeSignaturePicker";
@@ -265,6 +261,7 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
             sendAsAddresses={sendAs?.addresses ?? []}
             sentWithFooterHtml={composeSignature?.footerHtml ?? ""}
             signatures={composeSignature?.signatures ?? []}
+            ravenDriveReady={Boolean(composeSignature?.ravenDriveReady)}
             key={composeSessionKey}
             onSelectEmailAccount={fixSender}
             onWrite={() => {
@@ -293,6 +290,7 @@ function ComposeEmailFormContent({
   sendAsAddresses,
   sentWithFooterHtml,
   signatures,
+  ravenDriveReady,
   selectedEmailAccountId,
   onSelectEmailAccount,
   onWrite,
@@ -323,6 +321,7 @@ function ComposeEmailFormContent({
   sendAsAddresses: SendAsAddress[];
   sentWithFooterHtml: string;
   signatures: GetSignatureResponse["signatures"];
+  ravenDriveReady: boolean;
   selectedEmailAccountId: string;
   onSelectEmailAccount: (emailAccountId: string) => void;
   onWrite: () => void;
@@ -347,6 +346,8 @@ function ComposeEmailFormContent({
   });
   const editorInitialized = useRef(false);
   const [editorReady, setEditorReady] = useState(false);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [_drivePickerOpen, setDrivePickerOpen] = useState(false);
 
   const [initialComposer] = useState(() =>
     createInitialComposeContent({
@@ -603,7 +604,9 @@ function ComposeEmailFormContent({
         ? forThisForm(() => deliveryOptionsRef.current?.open("remindMe"))
         : undefined,
     attachFiles: forThisForm(() => {
-      if (!isSubmitting) attachmentInputRef.current?.click();
+      if (isSubmitting) return;
+      if (ravenDriveReady) setAttachMenuOpen(true);
+      else attachmentInputRef.current?.click();
     }),
     popOutDraft: onPopOut ? forThisForm(handlePopOut) : undefined,
     discardDraft: onDiscard ? forThisForm(handleDiscard) : undefined,
@@ -775,19 +778,15 @@ function ComposeEmailFormContent({
             ref={attachmentInputRef}
             type="file"
           />
-          <Tooltip shortcuts={["attachFiles"]}>
-            <Button
-              aria-label={t`Attach files`}
-              className="hover:bg-transparent"
-              disabled={isSubmitting}
-              onClick={() => attachmentInputRef.current?.click()}
-              size="icon"
-              type="button"
-              variant="ghostMuted"
-            >
-              <PaperclipIcon className="size-4" />
-            </Button>
-          </Tooltip>
+          <ComposeAttachButton
+            disabled={isSubmitting}
+            menuOpen={attachMenuOpen}
+            onAttachFromDevice={() => attachmentInputRef.current?.click()}
+            onAttachFromRavenDrive={() => setDrivePickerOpen(true)}
+            onMenuOpenChange={setAttachMenuOpen}
+            ravenDriveReady={ravenDriveReady}
+            shortcutOwnerId={shortcutOwnerId}
+          />
           <input
             accept={EMAIL_INLINE_IMAGE_MIME_TYPES.join(",")}
             className="hidden"
