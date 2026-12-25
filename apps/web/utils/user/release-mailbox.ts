@@ -1,7 +1,38 @@
 import { ChatReadProvider } from "@/generated/prisma/enums";
+import { stopWatchingEmailAccount } from "@/utils/email/watch-manager";
 import type { Logger } from "@/utils/logger";
+import { releaseAccountRecordings } from "@/utils/meeting-recorder/delete-media";
 import { createTeamsClientForConnection } from "@/utils/messaging/chat-read/connect";
 import prisma from "@/utils/prisma";
+
+export async function releaseMailbox({
+  emailAccountId,
+  provider,
+  subscriptionId,
+  logger,
+}: {
+  emailAccountId: string;
+  provider: string;
+  subscriptionId: string | null;
+  logger: Logger;
+}) {
+  try {
+    await stopWatchingEmailAccount({
+      emailAccountId,
+      provider,
+      subscriptionId,
+      logger,
+    });
+  } catch (error) {
+    logger.error("Failed to stop watching mailbox during removal", {
+      error,
+      emailAccountId,
+    });
+  }
+  await releaseTeamsSubscription({ emailAccountId, logger });
+
+  await releaseAccountRecordings({ emailAccountId, logger });
+}
 
 export async function releaseTeamsSubscription({
   emailAccountId,
