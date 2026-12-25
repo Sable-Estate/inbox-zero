@@ -123,6 +123,11 @@ msgstr "{0, plural, one {# konuk} other {# konuk}}"
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# satır} other {# satır}}"
 
+#. placeholder {0}: pickerIds.length
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0, plural, one {# mailbox} other {# mailboxes}}"
+msgstr "{0, plural, one {# posta kutusu} other {# posta kutusu}}"
+
 #. placeholder {0}: stats.done
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "{0, plural, one {# marked read.} other {# marked read.}}"
@@ -279,6 +284,11 @@ msgstr "{0, plural, one {Şu zamana kadar ertelendi: {snoozedUntilLabel}} other 
 msgid "{0, plural, one {Transfer # rule} other {Transfer # rules}}"
 msgstr "{0, plural, one {# kuralı aktar} other {# kuralı aktar}}"
 
+#. placeholder {0}: notice.retryAfterSeconds
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0, plural, one {Try again in # second} other {Try again in # seconds}}"
+msgstr "{0, plural, one {# saniye sonra tekrar dene} other {# saniye sonra tekrar dene}}"
+
 #. placeholder {0}: suggestions.length
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
 msgid "{0, plural, one {We found # sender you rarely read} other {We found # senders you rarely read}}"
@@ -303,6 +313,16 @@ msgstr "{0} bağlantısı kesildi"
 #: app/(app)/organization/[organizationId]/stats/OrgStats.tsx
 msgid "{0} emails"
 msgstr "{0} e-posta"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} had an error."
+msgstr "{0} hata verdi."
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} is busy."
+msgstr "{0} meşgul."
 
 #. placeholder {0}: failedAttachment.filename
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
@@ -329,6 +349,16 @@ msgstr "{0} devam ettirildi"
 #: app/(app)/organization/[organizationId]/stats/OrgStats.tsx
 msgid "{0} rules"
 msgstr "{0} kural"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} was too slow."
+msgstr "{0} çok yavaştı."
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0}: sign-in expired."
+msgstr "{0}: oturum süresi doldu."
 
 #. placeholder {0}: data.completed
 #. placeholder {1}: data.total
@@ -822,6 +852,10 @@ msgstr "{unhandledCount, plural, one {Gelen kutunuzda # okunmamış e-posta var.
 msgid "{userEmail} connected"
 msgstr "{userEmail} bağlandı"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# sonuç} other {# sonuç}}"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
 msgstr "{yearlyEmails, plural, one {yılda daha az e-posta} other {yılda daha az e-posta}}"
@@ -1247,6 +1281,10 @@ msgstr "Gelen kutunuza filtrelenmiş bir sekme ekleyin."
 msgid "Add a reusable snippet."
 msgstr "Yeniden kullanılabilir bir parça ekleyin."
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Add a word to search for."
+msgstr "Aranacak bir kelime ekle."
+
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Add Account"
 msgstr "Hesap ekle"
@@ -1553,6 +1591,7 @@ msgstr "tümü"
 #: app/(app)/[emailAccountId]/mail/MailAccountTabs.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/DatePickerWithRange.tsx
 msgid "All"
 msgstr "Tümü"
@@ -1593,6 +1632,10 @@ msgstr "Tüm gelen kutuları"
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 msgid "All Mail"
 msgstr "Tüm posta"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "All mailboxes"
+msgstr "Tüm posta kutuları"
 
 #: components/assistant-chat/inline-email-card.tsx
 msgid "All marked read"
@@ -3346,7 +3389,7 @@ msgstr "Temizle"
 msgid "Clear folder selection"
 msgstr "Klasör seçimini temizle"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Clear search"
 msgstr "Aramayı temizle"
 
@@ -3591,6 +3634,10 @@ msgstr "{providerList} bağla"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Connect {providerName}"
 msgstr "{providerName} bağla"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Connect again"
+msgstr "Yeniden bağlan"
 
 #: utils/messaging/platforms.ts
 msgid "Connect app"
@@ -4017,6 +4064,10 @@ msgstr "Bu yanıt zamanlanamadı"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start a live conversation."
 msgstr "Canlı konuşma başlatılamadı."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Could not start reconnecting"
+msgstr "Yeniden bağlanma başlatılamadı"
 
 #: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 msgid "Could not start the connection"
@@ -4887,6 +4938,10 @@ msgstr "Başarısız yanıtı kapat"
 msgid "Do nothing"
 msgstr "Hiçbir şey yapma"
 
+#: components/SearchEverythingBox.tsx
+msgid "Do something"
+msgstr "Bir şey yap"
+
 #: app/(app)/accounts/page.tsx
 msgid "Docs and OneDrive"
 msgstr "Docs ve OneDrive"
@@ -5430,6 +5485,7 @@ msgstr "E-posta hacmi dağılımı"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSkeleton.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "Emails"
 msgstr "E-postalar"
@@ -5506,6 +5562,10 @@ msgstr "Hafta sonu"
 #: components/EndTrialButton.tsx
 msgid "End your free trial and pay now?"
 msgstr "Ücretsiz denemeniz sona erip şimdi ödeme yapılsın mı?"
+
+#: components/SearchEverythingBox.tsx
+msgid "Enter"
+msgstr "Enter"
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Enter a valid recipient email address."
@@ -6416,6 +6476,10 @@ msgstr "{filedCount, plural, one {# ek dosyalandı} other {# ek dosyalandı}}, {
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "{filedCount, plural, one {# ek dosyalandı} other {# ek dosyalandı}}:"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Files"
+msgstr "Dosyalar"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing failed"
 msgstr "Dosyalama başarısız oldu"
@@ -6490,6 +6554,11 @@ msgstr "Klasör oluşturuldu!"
 msgid "Folder name"
 msgstr "Klasör adı"
 
+#. placeholder {0}: target.folder
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Folder: {0}"
+msgstr "Klasör: {0}"
+
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Folders"
@@ -6511,6 +6580,11 @@ msgstr "Sizin için bir takip taslağı hazırlandı"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Follow-up reminders"
 msgstr "Takip hatırlatmaları"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "“{0}” için"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
@@ -6968,6 +7042,10 @@ msgstr "Etiketi var"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Has the words"
 msgstr "Şu sözcükleri içerir"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "has:file is applied to the results shown."
+msgstr "has:file gösterilen sonuçlara uygulanır."
 
 #: components/PermissionsConsent.tsx
 msgid "Having trouble? <0>Sign out</0> and sign back in again."
@@ -8931,6 +9009,10 @@ msgstr "Mesaj kopyalandı"
 msgid "Message copied to clipboard"
 msgstr "Mesaj panoya kopyalandı"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Messages"
+msgstr "Mesajlar"
+
 #: providers/ChatProvider.tsx
 msgid "Messages can be up to {maxLength} characters."
 msgstr "Mesajlar en fazla {maxLength} karakter olabilir."
@@ -9259,6 +9341,10 @@ msgstr "Yeni temizlik"
 msgid "New comment"
 msgstr "Yeni yorum"
 
+#: hooks/useSearchBoxCommands.ts
+msgid "New email"
+msgstr "Yeni e-posta"
+
 #: lib/shortcuts/registry.ts
 msgid "New message"
 msgstr "Yeni mesaj"
@@ -9291,6 +9377,10 @@ msgstr "Yeni bölünmüş gelen kutusu"
 #: components/SideNavMenu.tsx
 msgid "New!"
 msgstr "Yeni!"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Newest first"
+msgstr "En yeni önce"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 msgid "Newsletter"
@@ -9580,6 +9670,10 @@ msgstr "Henüz öğrenilen desen bulunamadı."
 msgid "No learned patterns yet"
 msgstr "Henüz öğrenilen desen yok"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No mailbox matches “{value}”."
+msgstr "“{value}” ile eşleşen posta kutusu yok."
+
 #: app/(app)/[emailAccountId]/assistant/BulkProcessActivityLog.tsx
 #: app/(app)/[emailAccountId]/assistant/RulesSelect.tsx
 msgid "No match"
@@ -9694,6 +9788,11 @@ msgstr "Alıcı yok"
 msgid "No response time data available for this period."
 msgstr "Bu dönem için yanıt süresi verisi yok."
 
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No results for “{0}”."
+msgstr "“{0}” için sonuç yok."
+
 #: components/CommandK.tsx
 msgid "No results found."
 msgstr "Sonuç bulunamadı."
@@ -9795,6 +9894,10 @@ msgstr "Henüz sekme yok"
 #: app/(app)/[emailAccountId]/calendars/CalendarSettings.tsx
 msgid "No timezone found."
 msgstr "Saat dilimi bulunamadı."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No title"
+msgstr "Başlıksız"
 
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
 msgid "No unprocessed emails found in your inbox in the selected date range."
@@ -11134,6 +11237,7 @@ msgstr "Kaldır"
 #. placeholder {0}: participant.name
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Remove {0}"
 msgstr "Kaldır: {0}"
@@ -11768,9 +11872,18 @@ msgstr "Arama"
 msgid "Search accounts..."
 msgstr "Hesap ara..."
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Search again"
+msgstr "Tekrar ara"
+
 #: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
 msgid "Search by sender, subject, or any words in the email"
 msgstr "Gönderene, konuya veya e-postadaki herhangi bir kelimeye göre arayın"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: components/SearchEverythingBox.tsx
+msgid "Search everything"
+msgstr "Her şeyde ara"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Search folders"
@@ -11779,6 +11892,11 @@ msgstr "Klasör ara"
 #: components/FolderSelector.tsx
 msgid "Search folders..."
 msgstr "Klasör ara..."
+
+#. placeholder {0}: draft.trim()
+#: components/SearchEverythingBox.tsx
+msgid "Search for “{0}”"
+msgstr "“{0}” ara"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search Inbox"
@@ -11792,9 +11910,9 @@ msgstr "Gelen kutusunda ara ×{outputCount}"
 msgid "Search labels"
 msgstr "Etiket ara"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
-msgid "Search mail"
-msgstr "E-posta ara"
+#: components/SearchEverythingBox.tsx
+msgid "Search only in Emails"
+msgstr "Yalnızca e-postalarda ara"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Search options"
@@ -11813,8 +11931,13 @@ msgid "Search splits"
 msgstr "Sekme ara"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Search suggestions"
 msgstr "Arama önerileri"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Search your mail, messages and files. Try words like from:dana, in:work or has:file."
+msgstr "Postanı, mesajlarını ve dosyalarını ara. from:dana, in:work veya has:file gibi kelimeler dene."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
 msgid "Search..."
@@ -11835,6 +11958,10 @@ msgstr "E-postalar aranıyor…"
 #: components/assistant-chat/message-part.tsx
 msgid "Searching memories..."
 msgstr "Hafıza aranıyor..."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Searching…"
+msgstr "Aranıyor…"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "See examples"
@@ -12321,15 +12448,15 @@ msgstr "Başlangıç tarihi seçin"
 msgid "Set the hours your assistant can suggest when scheduling meetings over email."
 msgstr "Asistanınızın e-postayla toplantı planlarken önerebileceği saatleri belirleyin."
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: Dark"
 msgstr "Tema: Koyu"
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: Light"
 msgstr "Tema: Açık"
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: System"
 msgstr "Tema: Sistem"
 
@@ -12555,7 +12682,7 @@ msgstr "Orijinali göster"
 msgid "Show quoted content"
 msgstr "Alıntılanan içeriği göster"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Show search options"
 msgstr "Arama seçeneklerini göster"
 
@@ -12585,6 +12712,10 @@ msgstr "İlk {0} gösteriliyor. Inbox Zero'yu kullandıkça daha fazlasını bul
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
 msgstr "Depolama sayfasındaki tüm dosyaları gösterir. Yalnızca dosya ayrıntılarını okur, içeriği asla."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Sign in again"
+msgstr "Tekrar oturum aç"
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -12757,6 +12888,10 @@ msgstr "Şu zamana kadar ertele"
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "Snooze until {0}"
 msgstr "Ertele: {0}"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "so far"
+msgstr "şu ana kadar"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -13261,6 +13396,10 @@ msgstr "Bir daha almayacağınız {emailCount, plural, one {# e-posta} other {# 
 #: app/(app)/accounts/page.tsx
 msgid "The account was deleted. Sign out to finish removing its mail from this device."
 msgstr "Hesap silindi. E-postalarının bu cihazdan tamamen kaldırılması için oturumu kapatın."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "The answer broke off."
+msgstr "Yanıt yarıda kesildi."
 
 #: app/(app)/accounts/page.tsx
 msgid "The authentication request was invalid. Please try again."
@@ -13964,9 +14103,21 @@ msgstr "Farklı bir filtre veya tarih aralığı deneyin."
 msgid "Try again"
 msgstr "Tekrar dene"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try again soon"
+msgstr "Yakında tekrar dene"
+
 #: app/(app)/[emailAccountId]/mail/MailPanelErrorBoundary.tsx
 msgid "Try again, or select another folder or conversation. If the problem continues, contact support with the reference below."
 msgstr "Tekrar deneyin veya başka bir klasör ya da konuşma seçin. Sorun devam ederse aşağıdaki referansla destekle iletişime geçin."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try another mailbox, or remove the in: word."
+msgstr "Başka bir posta kutusu dene veya in: kelimesini kaldır."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try fewer words, a name, or another mailbox."
+msgstr "Daha az kelime, bir ad veya başka bir posta kutusu dene."
 
 #: app/(app)/premium/Pricing.tsx
 msgid "Try for free, affordable paid plans"
@@ -15406,6 +15557,10 @@ msgstr "Yanıtınız"
 #: components/email-list/CalendarInvitation.tsx
 msgid "Your response will update your calendar and notify the organizer."
 msgstr "Yanıtınız takviminizi güncelleyecek ve organizatörü bilgilendirecek."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Your sign-in expired."
+msgstr "Oturumunun süresi doldu."
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Your signature preview will appear here..."
