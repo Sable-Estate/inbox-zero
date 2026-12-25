@@ -1,16 +1,9 @@
 import { Worker } from "bullmq";
 import IORedis from "ioredis";
+import { DEFAULT_QUEUES } from "./queues.mjs";
 
 const INTERNAL_API_KEY_HEADER = "x-api-key";
 const DEFAULT_CONCURRENCY = 1;
-const DEFAULT_QUEUES = [
-  { name: "automation-jobs", concurrency: 3 },
-  { name: "digest-item-summarize", concurrency: 3 },
-  { name: "email-summary-all", concurrency: 3 },
-  { name: "email-digest-all", concurrency: 3 },
-  { name: "email-inbox-health-all", concurrency: 3 },
-  { name: "draft-cleanup", concurrency: 3 },
-];
 
 export async function startWorkerRuntime({
   env = process.env,

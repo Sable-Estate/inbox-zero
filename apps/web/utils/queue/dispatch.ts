@@ -8,6 +8,7 @@ import {
 import { isVercelQueueDispatchEnabled } from "@/utils/queue/vercel";
 import { enqueueBullmqHttpJob } from "@/utils/queue/bullmq";
 import { getQueueBackend } from "@/utils/queue/backend";
+import { DEFAULT_QUEUES } from "../../../worker/src/queues.mjs";
 
 export async function enqueueBackgroundJob<T>({
   topic,
@@ -47,6 +48,11 @@ export async function enqueueBackgroundJob<T>({
 
   if (backend === "bullmq") {
     if (env.REDIS_URL) {
+      if (!DEFAULT_QUEUES.some(({ name }) => name === qstash.queueName)) {
+        throw new Error(
+          `No worker is configured for queue ${qstash.queueName}`,
+        );
+      }
       await enqueueBullmqHttpJob({
         queueName: qstash.queueName,
         path: qstash.path,
