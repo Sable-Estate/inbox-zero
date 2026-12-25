@@ -47,6 +47,12 @@ export async function evictExpiredMessageContent(
   const receivedCutoffMs = messageContentRetentionCutoffMs(input.nowMs);
   const openedCutoffMs = recentlyOpenedRetentionCutoffMs(input.nowMs);
   return driver.write(async (tx) => {
+    await tx.execute(
+      `UPDATE message_content
+       SET last_opened_at_ms = ?
+       WHERE last_opened_at_ms > ?`,
+      [input.nowMs, input.nowMs],
+    );
     const protection = await loadEvictionProtection(
       tx,
       input.openConversations,

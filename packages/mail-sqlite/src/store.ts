@@ -1535,6 +1535,14 @@ export async function createSqliteMailStore(
         );
       });
     },
+    async readNewestMessageAtMs() {
+      return driver.read(async (tx) => {
+        const rows = await tx.query(
+          "SELECT MAX(received_at_ms) AS newest FROM messages WHERE deleted = 0",
+        );
+        return rows[0]?.newest == null ? null : Number(rows[0].newest);
+      });
+    },
     async readInboxFreshness() {
       return driver.read(async (tx) => {
         const accounts = await tx.query(

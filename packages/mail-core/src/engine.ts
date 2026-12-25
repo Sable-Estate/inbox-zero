@@ -25,6 +25,7 @@ import {
 } from "./ports/mailbox-source";
 import type {
   AccountSyncState,
+  ContentRetentionPolicy,
   MailStore,
   SyncStreamPosition,
 } from "./ports/mail-store";
@@ -37,7 +38,7 @@ import type { ScopeDescriptor } from "./ports/mailbox-source";
 import type { HostRuntime } from "./ports/runtime";
 import { webCryptoSha256 } from "./canonical";
 import { extractTextPredicates } from "./query-semantics";
-import { ONE_DAY_MS } from "./retention";
+import { ONE_DAY_MS, effectiveContentRetentionNowMs } from "./retention";
 import type {
   ContactSuggestion,
   ContactSuggestionQuery,
@@ -603,12 +604,14 @@ export function createMailEngine(input: {
             attemptId: work.attemptId,
             signal: signal ?? new AbortController().signal,
           });
-          const settled = await store.settleAttempt({
+          // Mark confirmed targets before awaiting settleAttempt so a sync page
+          // queued behind this write cannot overwrite the confirmed state.
+          noteSettledMessages(result);
+          await store.settleAttempt({
             attemptId: work.attemptId,
             operation: work.operation,
             result,
           });
-          if (settled.status === "committed") noteSettledMessages(result);
           await queries.refreshAccount(work.operation.key.accountId);
           continue;
         }
@@ -618,12 +621,12 @@ export function createMailEngine(input: {
             receiptId: work.receiptId,
             signal: signal ?? new AbortController().signal,
           });
-          const settled = await store.settleAttempt({
+          noteSettledMessages(result);
+          await store.settleAttempt({
             attemptId: work.attemptId,
             operation: work.operation,
             result,
           });
-          if (settled.status === "committed") noteSettledMessages(result);
           await queries.refreshAccount(work.operation.key.accountId);
           continue;
         }
@@ -884,12 +887,15 @@ export function createMailEngine(input: {
             signal: signal ?? new AbortController().signal,
           });
           if (changes.status === "page") {
+            const contentRetention = await currentContentRetention(
+              changes.page.changes,
+            );
             const page = withoutMessagesSettledSince(changes.page, readFence);
             const applied = await store.applySyncPage({
               page,
               ownerId,
               bodies: page.bodies,
-              contentRetention: currentContentRetention(),
+              contentRetention,
             });
             if (applied.status === "committed") {
               if (page.roundComplete) {
@@ -1186,7 +1192,9 @@ export function createMailEngine(input: {
         requiredHydration: enumerated.value.requiredHydration,
         bodies: enumerated.value.bodies,
         ownerId,
-        contentRetention: currentContentRetention(),
+        contentRetention: await currentContentRetention(
+          enumerated.value.changes,
+        ),
       });
       if (applied.status === "stale") break;
       if (!enumerated.value.nextPage) {
@@ -1687,12 +1695,16 @@ export function createMailEngine(input: {
     // move the shared catch-up schedule.
     if (signal.aborted) return null;
     if (changes.status === "page") {
+      const contentRetention = await currentContentRetention(
+        changes.page.changes,
+      );
+      if (signal.aborted) return null;
       const page = withoutMessagesSettledSince(changes.page, readFence);
       const applied = await store.applySyncPage({
         page,
         ownerId,
         bodies: page.bodies,
-        contentRetention: currentContentRetention(),
+        contentRetention,
       });
       if (applied.status === "committed") {
         let backlogPages = 0;
@@ -1848,6 +1860,9 @@ export function createMailEngine(input: {
         await noteConnection(session.accountId, newest.status);
         return;
       }
+      const contentRetention = await currentContentRetention(
+        newest.value.changes,
+      );
       const page = withoutMessagesSettledSince(
         {
           session,
@@ -1865,7 +1880,7 @@ export function createMailEngine(input: {
         page,
         ownerId,
         bodies: page.bodies,
-        contentRetention: currentContentRetention(),
+        contentRetention,
       });
       if (applied.status === "committed") {
         // A stopped lane may have been replaced, and its late result must not
@@ -2144,19 +2159,53 @@ export function createMailEngine(input: {
     return [...openConversations.values()].map((entry) => entry.key);
   }
 
-  function currentContentRetention() {
+  async function resolveContentRetentionNowMs(
+    incomingChanges?: readonly ProviderChange[],
+  ): Promise<number | null> {
+    let newestReceivedAtMs =
+      typeof store.readNewestMessageAtMs === "function"
+        ? await store.readNewestMessageAtMs()
+        : null;
+    if (incomingChanges) {
+      for (const change of incomingChanges) {
+        if (
+          change.kind !== "message_patch" ||
+          typeof change.fields.receivedAtMs !== "number"
+        ) {
+          continue;
+        }
+        if (
+          newestReceivedAtMs === null ||
+          change.fields.receivedAtMs > newestReceivedAtMs
+        ) {
+          newestReceivedAtMs = change.fields.receivedAtMs;
+        }
+      }
+    }
+    return effectiveContentRetentionNowMs(runtime.nowMs(), newestReceivedAtMs);
+  }
+
+  async function currentContentRetention(
+    incomingChanges?: readonly ProviderChange[],
+  ): Promise<ContentRetentionPolicy | undefined> {
+    const nowMs = await resolveContentRetentionNowMs(incomingChanges);
+    if (nowMs === null) return;
     return {
-      nowMs: runtime.nowMs(),
+      nowMs,
       openConversations: activeOpenConversations(),
     };
   }
 
   async function runExpiredContentBatch(): Promise<boolean> {
     if (typeof store.evictExpiredContent !== "function") return false;
-    const nowMs = runtime.nowMs();
-    noteExpiredContentEvent({ type: "due_check", nowMs });
+    noteExpiredContentEvent({ type: "due_check", nowMs: runtime.nowMs() });
     if (expiredContentEviction.status !== "running") return false;
     try {
+      const nowMs = await resolveContentRetentionNowMs();
+      if (nowMs === null) {
+        noteExpiredContentEvent({ type: "no_synced_mail" });
+        return false;
+      }
       const result = await store.evictExpiredContent({
         nowMs,
         openConversations: activeOpenConversations(),
@@ -2391,6 +2440,7 @@ type ExpiredContentEvictionState =
 type ExpiredContentEvictionEvent =
   | { type: "sync_completed" }
   | { type: "due_check"; nowMs: number }
+  | { type: "no_synced_mail" }
   | { type: "batch_finished"; remaining: boolean; nowMs: number }
   | { type: "batch_failed"; nowMs: number };
 
@@ -2411,6 +2461,8 @@ function transitionExpiredContentEviction(
         return { status: "running" };
       }
       return state;
+    case "no_synced_mail":
+      return { status: "waiting_for_sync" };
     case "batch_finished":
       return event.remaining
         ? { status: "running" }

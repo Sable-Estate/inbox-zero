@@ -428,6 +428,11 @@ export async function migrateMailbox(
   await migrateSyncStreamRetryDeadline(tx);
   await migrateGuardedIndexTriggers(tx);
   await migrateMessageContentLastOpened(tx);
+  await tx.exec(`
+    CREATE INDEX IF NOT EXISTS message_content_last_opened
+      ON message_content(last_opened_at_ms)
+      WHERE last_opened_at_ms IS NOT NULL;
+  `);
 }
 
 async function migrateMessageContentLastOpened(tx: SqlTransaction) {

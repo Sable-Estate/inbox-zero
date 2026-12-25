@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  CONTENT_RETENTION_CLOCK_MARGIN_MS,
   ONE_DAY_MS,
+  effectiveContentRetentionNowMs,
   messageContentRetentionCutoffMs,
   subtractUtcMonths,
 } from "./retention";
@@ -45,5 +47,17 @@ describe("message content retention dates", () => {
     expect(messageContentRetentionCutoffMs(earlier)).toBeLessThan(
       messageContentRetentionCutoffMs(later),
     );
+  });
+
+  it("caps retention time to newest synced mail plus 7 days and returns null with no synced mail", () => {
+    const today = Date.UTC(2026, 11, 25, 12, 0, 0);
+    expect(effectiveContentRetentionNowMs(today, null)).toBeNull();
+    expect(effectiveContentRetentionNowMs(today, today)).toBe(today);
+    expect(effectiveContentRetentionNowMs(today, today - 3 * ONE_DAY_MS)).toBe(
+      today,
+    );
+    expect(
+      effectiveContentRetentionNowMs(Date.UTC(2027, 11, 25, 12, 0, 0), today),
+    ).toBe(today + CONTENT_RETENTION_CLOCK_MARGIN_MS);
   });
 });

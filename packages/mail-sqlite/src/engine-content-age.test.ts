@@ -29,6 +29,7 @@ describe("engine expired content scheduling", () => {
         receivedAtMs: Date.UTC(2025, 11, 25, 18, 0, 0),
         body: "almost old",
       },
+      { id: "m-fresh", receivedAtMs: BASE_NOW, body: "fresh" },
     ]);
     let syncReady = false;
     const evictSpy = vi.spyOn(store, "evictExpiredContent");
@@ -63,6 +64,7 @@ describe("engine expired content scheduling", () => {
       expect(evictSpy).not.toHaveBeenCalled();
       expect(await storedBodyIds(driver, "acc-1")).toEqual([
         "m-almost-old",
+        "m-fresh",
         "m-old",
       ]);
 
@@ -71,7 +73,10 @@ describe("engine expired content scheduling", () => {
       await engine.requestSync(["acc-1"]);
       await engine.runUntil(nowMs + 2000);
       expect(evictSpy).toHaveBeenCalledTimes(1);
-      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-almost-old"]);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual([
+        "m-almost-old",
+        "m-fresh",
+      ]);
 
       // A second run right after does nothing.
       nowMs += 60_000;
@@ -82,7 +87,7 @@ describe("engine expired content scheduling", () => {
       nowMs += ONE_DAY_MS;
       await engine.runUntil(nowMs + 2000);
       expect(evictSpy).toHaveBeenCalledTimes(2);
-      expect(await storedBodyIds(driver, "acc-1")).toEqual([]);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-fresh"]);
     } finally {
       await engine.close();
     }
@@ -206,7 +211,10 @@ describe("engine expired content scheduling", () => {
       receivedAtMs: Date.UTC(2024, 0, 1) + index * 1000,
       body: `body ${index}`,
     }));
-    await seedSyncedMessages(store, "acc-1", messages);
+    await seedSyncedMessages(store, "acc-1", [
+      ...messages,
+      { id: "m-fresh", receivedAtMs: nowMs, body: "fresh" },
+    ]);
 
     const abort = new AbortController();
     let batchesBeforeStop = 0;
@@ -231,7 +239,7 @@ describe("engine expired content scheduling", () => {
     await first.close();
 
     expect(batchesBeforeStop).toBe(3);
-    expect(await storedBodyCount(driver, "acc-1")).toBe(300);
+    expect(await storedBodyCount(driver, "acc-1")).toBe(301);
     expect(await storedBodyIds(driver, "acc-1")).not.toContain("m-299");
     expect(await storedBodyIds(driver, "acc-1")).toContain("m-300");
 
@@ -243,7 +251,7 @@ describe("engine expired content scheduling", () => {
     });
     try {
       await second.runUntil(nowMs + 10_000);
-      expect(await storedBodyCount(driver, "acc-1")).toBe(0);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-fresh"]);
     } finally {
       await second.close();
     }
@@ -268,6 +276,12 @@ describe("engine expired content scheduling", () => {
         receivedAtMs: Date.UTC(2024, 0, 2),
         body: "kept open on screen",
       },
+      {
+        id: "m-fresh",
+        conversationId: "c-fresh",
+        receivedAtMs: BASE_NOW,
+        body: "current mail",
+      },
     ]);
 
     const hydrate = vi.fn(async ({ keys }) => ({
@@ -284,9 +298,55 @@ describe("engine expired content scheduling", () => {
       },
     }));
 
+    let latestFreshAt = BASE_NOW;
     const engine = createMailEngine({
       store,
-      source: syncSource({ hydrate }),
+      source: syncSource({
+        hydrate,
+        onReadChanges: async ({ position, requestId, session }) => {
+          if (nowMs <= latestFreshAt) {
+            return {
+              status: "page",
+              page: {
+                session,
+                requestId,
+                from: position,
+                to: position,
+                changes: [],
+                requiredHydration: [],
+                roundComplete: true,
+              },
+            };
+          }
+          latestFreshAt = nowMs;
+          const fresh = {
+            ...messagePatch("acc-1", {
+              id: "m-fresh",
+              conversationId: "c-fresh",
+              receivedAtMs: nowMs,
+              body: "current mail",
+            }),
+            reference: {
+              provider: "google" as const,
+              messageId: "m-fresh",
+              conversationId: "c-fresh",
+              version: String(nowMs),
+            },
+          };
+          return {
+            status: "page",
+            page: {
+              session,
+              requestId,
+              from: position,
+              to: { ...position, checkpoint: `cp-${nowMs}` },
+              changes: [fresh],
+              requiredHydration: [],
+              roundComplete: true,
+            },
+          };
+        },
+      }),
       executor: idleExecutor(),
       runtime: createHostRuntime({ nowMs: () => nowMs }),
     });
@@ -300,7 +360,10 @@ describe("engine expired content scheduling", () => {
 
       // Initial eviction removes m-reopen, keeps m-open.
       await engine.runUntil(nowMs + 2000);
-      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-open"]);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual([
+        "m-fresh",
+        "m-open",
+      ]);
 
       // Opening m-reopen loads its text again and stamps last_opened_at_ms.
       const reopenHandle = engine.observeConversation(
@@ -331,6 +394,7 @@ describe("engine expired content scheduling", () => {
         nowMs = BASE_NOW + day * ONE_DAY_MS;
         await engine.runUntil(nowMs + 2000);
         expect(await storedBodyIds(driver, "acc-1")).toEqual([
+          "m-fresh",
           "m-open",
           "m-reopen",
         ]);
@@ -339,13 +403,16 @@ describe("engine expired content scheduling", () => {
       // Day 8: m-reopen is evicted, while m-open is STILL open on screen so it stays.
       nowMs = BASE_NOW + 8 * ONE_DAY_MS;
       await engine.runUntil(nowMs + 2000);
-      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-open"]);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual([
+        "m-fresh",
+        "m-open",
+      ]);
 
       // Closing m-open lets the next daily run evict it.
       openHandle.close();
       nowMs = BASE_NOW + 9 * ONE_DAY_MS;
       await engine.runUntil(nowMs + 2000);
-      expect(await storedBodyIds(driver, "acc-1")).toEqual([]);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-fresh"]);
     } finally {
       await engine.close();
     }
@@ -365,6 +432,12 @@ describe("engine expired content scheduling", () => {
         subject: "Secret merger",
         from: "ceo@secret.example",
         body: "confidential-body-string",
+      },
+      {
+        id: "m-fresh",
+        conversationId: "c-fresh",
+        receivedAtMs: BASE_NOW,
+        body: "fresh",
       },
     ]);
 
@@ -432,13 +505,16 @@ describe("engine expired content scheduling", () => {
       await engine.runUntil(nowMs + 2000);
       expect(syncReads).toBe(2);
       expect(evictSpy).toHaveBeenCalledTimes(1);
-      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-secret"]);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual([
+        "m-fresh",
+        "m-secret",
+      ]);
 
       // Retries the next day and succeeds.
       nowMs = BASE_NOW + ONE_DAY_MS;
       await engine.runUntil(nowMs + 2000);
       expect(evictSpy).toHaveBeenCalledTimes(2);
-      expect(await storedBodyIds(driver, "acc-1")).toEqual([]);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-fresh"]);
     } finally {
       await engine.close();
     }
@@ -760,6 +836,12 @@ describe("engine expired content scheduling", () => {
         receivedAtMs: Date.UTC(2024, 0, 2),
         body: "evicted hydrate body",
       },
+      {
+        id: "m-fresh",
+        conversationId: "c-fresh",
+        receivedAtMs: BASE_NOW,
+        body: "fresh",
+      },
     ]);
 
     const hydrate = vi.fn(async () => ({
@@ -867,12 +949,12 @@ describe("engine expired content scheduling", () => {
     try {
       // Round 1 syncs and evicts both old texts.
       await engine.runUntil(nowMs + 2000);
-      expect(await storedBodyIds(driver, "acc-1")).toEqual([]);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-fresh"]);
 
       // Round 2 catch-up updates headers without re-storing or queueing bodies.
       await engine.requestSync(["acc-1"]);
       await engine.runUntil(nowMs + 2000);
-      expect(await storedBodyIds(driver, "acc-1")).toEqual([]);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-fresh"]);
       expect(hydrate).not.toHaveBeenCalled();
       expect((await engine.getDiagnostics("acc-1")).pendingJobs).toBe(0);
 
@@ -886,6 +968,295 @@ describe("engine expired content scheduling", () => {
       expect(
         starred.view.conversations.map((c) => c.key.conversationId).sort(),
       ).toEqual(["c-old-hydrate", "c-old-inline"]);
+    } finally {
+      await engine.close();
+    }
+  });
+
+  it("with clock one year ahead and mails up to today, keeps all texts of the last 12 months and stores a new mail's text", async () => {
+    const today = BASE_NOW;
+    const wrongClockNow = Date.UTC(2027, 11, 25, 12, 0, 0);
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver, {
+      bodyCodec: nodeBodyCodec,
+    });
+    await seedSyncedMessages(store, "acc-1", [
+      { id: "m-ancient", receivedAtMs: Date.UTC(2024, 0, 1), body: "ancient" },
+      {
+        id: "m-eleven-months",
+        receivedAtMs: Date.UTC(2026, 0, 15, 12, 0, 0),
+        body: "eleven months old",
+      },
+      {
+        id: "m-six-months",
+        receivedAtMs: Date.UTC(2026, 5, 25, 12, 0, 0),
+        body: "six months old",
+      },
+      { id: "m-today", receivedAtMs: today, body: "today" },
+    ]);
+
+    const hydrate = vi.fn(async ({ keys }) => ({
+      status: "ok" as const,
+      value: {
+        changes: [],
+        bodies: keys.map((key: { accountId: string; messageId: string }) => ({
+          key,
+          version: "1",
+          html: `<p>hydrated ${key.messageId}</p>`,
+          text: `hydrated ${key.messageId}`,
+        })),
+        unresolved: [],
+      },
+    }));
+
+    let syncCalls = 0;
+    const engine = createMailEngine({
+      store,
+      source: syncSource({
+        hydrate,
+        onReadChanges: async ({ position, requestId, session }) => {
+          syncCalls += 1;
+          if (syncCalls > 1) {
+            return {
+              status: "page",
+              page: {
+                session,
+                requestId,
+                from: position,
+                to: position,
+                changes: [],
+                requiredHydration: [],
+                roundComplete: true,
+              },
+            };
+          }
+          const newInline = messagePatch("acc-1", {
+            id: "m-new-inline",
+            receivedAtMs: today - 60 * 60 * 1000,
+            body: "arrived an hour ago",
+          });
+          const newHydrate = messagePatch("acc-1", {
+            id: "m-new-hydrate",
+            receivedAtMs: today - 30 * 60 * 1000,
+            body: "arrived half an hour ago",
+          });
+          return {
+            status: "page",
+            page: {
+              session,
+              requestId,
+              from: position,
+              to: { ...position, checkpoint: "cp-new" },
+              changes: [newInline, newHydrate],
+              bodies: [
+                {
+                  key: newInline.key,
+                  version: "1",
+                  html: "<p>arrived an hour ago</p>",
+                  text: "arrived an hour ago",
+                },
+              ],
+              requiredHydration: [newHydrate.key],
+              roundComplete: true,
+            },
+          };
+        },
+      }),
+      executor: idleExecutor(),
+      runtime: createHostRuntime({ nowMs: () => wrongClockNow }),
+    });
+
+    try {
+      await engine.runUntil(wrongClockNow + 2000);
+      await engine.runUntil(wrongClockNow + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual([
+        "m-eleven-months",
+        "m-new-hydrate",
+        "m-new-inline",
+        "m-six-months",
+        "m-today",
+      ]);
+      expect(hydrate).toHaveBeenCalledOnce();
+    } finally {
+      await engine.close();
+    }
+  });
+
+  it("with the clock right, removes texts older than 12 months as before", async () => {
+    const nowMs = BASE_NOW;
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver, {
+      bodyCodec: nodeBodyCodec,
+    });
+    await seedSyncedMessages(store, "acc-1", [
+      {
+        id: "m-older",
+        receivedAtMs: Date.UTC(2025, 11, 24, 12, 0, 0),
+        body: "older than 12 months",
+      },
+      {
+        id: "m-boundary",
+        receivedAtMs: Date.UTC(2025, 11, 25, 12, 0, 0),
+        body: "exact 12 month boundary",
+      },
+      {
+        id: "m-today",
+        receivedAtMs: nowMs,
+        body: "today",
+      },
+    ]);
+
+    const engine = createMailEngine({
+      store,
+      source: syncSource(),
+      executor: idleExecutor(),
+      runtime: createHostRuntime({ nowMs: () => nowMs }),
+    });
+    try {
+      await engine.runUntil(nowMs + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual([
+        "m-boundary",
+        "m-today",
+      ]);
+    } finally {
+      await engine.close();
+    }
+  });
+
+  it("does not run the age rule when there is no synced mail", async () => {
+    let nowMs = BASE_NOW;
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver, {
+      bodyCodec: nodeBodyCodec,
+    });
+    await store.ensureAccount({
+      accountId: "acc-1",
+      provider: "google",
+      generation: "g1",
+    });
+    const evictSpy = vi.spyOn(store, "evictExpiredContent");
+    const syncPageSpy = vi.spyOn(store, "applySyncPage");
+
+    const engine = createMailEngine({
+      store,
+      source: syncSource(),
+      executor: idleExecutor(),
+      runtime: createHostRuntime({ nowMs: () => nowMs }),
+    });
+    try {
+      await engine.runUntil(nowMs + 2000);
+      expect(evictSpy).not.toHaveBeenCalled();
+      for (const call of syncPageSpy.mock.calls) {
+        expect(call[0].contentRetention).toBeUndefined();
+      }
+
+      nowMs += ONE_DAY_MS;
+      await engine.runUntil(nowMs + 2000);
+      expect(evictSpy).not.toHaveBeenCalled();
+    } finally {
+      await engine.close();
+    }
+  });
+
+  it("evicts an old mail after 7 days once a wrong clock is fixed even if its opening date was in the future", async () => {
+    const today = BASE_NOW;
+    let nowMs = Date.UTC(2027, 11, 25, 12, 0, 0);
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver, {
+      bodyCodec: nodeBodyCodec,
+    });
+    await seedSyncedMessages(store, "acc-1", [
+      {
+        id: "m-old-opened",
+        conversationId: "c-old-opened",
+        receivedAtMs: Date.UTC(2024, 0, 1),
+        body: "opened with wrong clock",
+      },
+      {
+        id: "m-today",
+        conversationId: "c-today",
+        receivedAtMs: today,
+        body: "today",
+      },
+    ]);
+
+    let latestSyncedAt = today;
+    const engine = createMailEngine({
+      store,
+      source: syncSource({
+        onReadChanges: async ({ position, requestId, session }) => {
+          if (nowMs <= latestSyncedAt || nowMs > today + 30 * ONE_DAY_MS) {
+            return {
+              status: "page",
+              page: {
+                session,
+                requestId,
+                from: position,
+                to: position,
+                changes: [],
+                requiredHydration: [],
+                roundComplete: true,
+              },
+            };
+          }
+          latestSyncedAt = nowMs;
+          const fresh = messagePatch("acc-1", {
+            id: `m-fresh-${nowMs}`,
+            receivedAtMs: nowMs,
+            body: "fresh mail",
+          });
+          return {
+            status: "page",
+            page: {
+              session,
+              requestId,
+              from: position,
+              to: { ...position, checkpoint: `cp-${nowMs}` },
+              changes: [fresh],
+              bodies: [
+                {
+                  key: fresh.key,
+                  version: "1",
+                  html: "<p>fresh mail</p>",
+                  text: "fresh mail",
+                },
+              ],
+              requiredHydration: [],
+              roundComplete: true,
+            },
+          };
+        },
+      }),
+      executor: idleExecutor(),
+      runtime: createHostRuntime({ nowMs: () => nowMs }),
+    });
+
+    try {
+      // Open the old mail while the device clock is 1 year ahead.
+      const handle = engine.observeConversation(
+        { accountId: "acc-1", conversationId: "c-old-opened" },
+        { after: null, pageSize: 10 },
+      );
+      await waitForReady(handle);
+      handle.close();
+      await driver.write(async () => {});
+
+      // Correct the clock back to today. First cleanup clamps the future opening date to today.
+      nowMs = today;
+      await engine.runUntil(nowMs + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).toContain("m-old-opened");
+
+      // Kept through day 7.
+      nowMs = today + 7 * ONE_DAY_MS;
+      await engine.runUntil(nowMs + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).toContain("m-old-opened");
+
+      // Evicted on day 8.
+      nowMs = today + 8 * ONE_DAY_MS;
+      await engine.runUntil(nowMs + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).not.toContain(
+        "m-old-opened",
+      );
     } finally {
       await engine.close();
     }

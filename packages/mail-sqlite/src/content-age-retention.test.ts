@@ -737,6 +737,105 @@ describe("expired message content eviction", () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  it("rewrites an opening date in the future to the present so it no longer protects a text after 7 days", async () => {
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver);
+    try {
+      await seedMessages(store, "acc-1", [
+        {
+          id: "m-future-stamp",
+          conversationId: "c-future-stamp",
+          receivedAtMs: Date.UTC(2024, 0, 1),
+          body: "opened while clock was ahead",
+        },
+      ]);
+
+      // User opens the mail while the device clock is one year ahead.
+      const futureNow = Date.UTC(2027, 11, 25, 12, 0, 0);
+      await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-future-stamp" },
+        { after: null, pageSize: 10 },
+        { nowMs: futureNow },
+      );
+      await driver.write(async () => {});
+      expect(await readLastOpenedAt(driver, "acc-1", "m-future-stamp")).toBe(
+        futureNow,
+      );
+
+      // Clock is corrected to NOW: cleanup rewrites the future stamp to NOW and keeps it for 7 days.
+      const day0 = await store.evictExpiredContent({ nowMs: NOW });
+      expect(day0.evictedBodies).toBe(0);
+      expect(await readLastOpenedAt(driver, "acc-1", "m-future-stamp")).toBe(
+        NOW,
+      );
+      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-future-stamp"]);
+
+      // Still kept at exactly 7 days.
+      const day7 = await store.evictExpiredContent({
+        nowMs: NOW + 7 * ONE_DAY_MS,
+      });
+      expect(day7.evictedBodies).toBe(0);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-future-stamp"]);
+
+      // After 7 days, the rewritten stamp no longer protects the text.
+      const after7 = await store.evictExpiredContent({
+        nowMs: NOW + 7 * ONE_DAY_MS + 1,
+      });
+      expect(after7.evictedBodies).toBe(1);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual([]);
+    } finally {
+      await store.close();
+    }
+  });
+
+  it("reads the newest synced message timestamp using the received_at index", async () => {
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver);
+    try {
+      expect(await store.readNewestMessageAtMs()).toBeNull();
+
+      const plan = await driver.read((tx) =>
+        tx.query(
+          "EXPLAIN QUERY PLAN SELECT MAX(received_at_ms) AS newest FROM messages WHERE deleted = 0",
+        ),
+      );
+      expect(plan.map((row) => String(row.detail)).join(" ")).toContain(
+        "messages_received_at",
+      );
+
+      await seedMessages(store, "acc-1", [
+        { id: "m-1", receivedAtMs: Date.UTC(2025, 0, 1), body: "one" },
+      ]);
+      await seedMessages(store, "acc-2", [
+        { id: "m-2", receivedAtMs: Date.UTC(2026, 6, 1), body: "two" },
+      ]);
+      expect(await store.readNewestMessageAtMs()).toBe(Date.UTC(2026, 6, 1));
+
+      // Deleted messages are ignored.
+      await store.applySyncPage({
+        ownerId: "owner",
+        page: {
+          session: { accountId: "acc-2", generation: "g1" },
+          requestId: "del-m2",
+          from: { streamId: "primary", generation: "g1", checkpoint: "1" },
+          to: { streamId: "primary", generation: "g1", checkpoint: "2" },
+          changes: [
+            {
+              kind: "message_deleted",
+              key: { accountId: "acc-2", messageId: "m-2" },
+              evidence: "deleted",
+            },
+          ],
+          requiredHydration: [],
+          roundComplete: true,
+        },
+      });
+      expect(await store.readNewestMessageAtMs()).toBe(Date.UTC(2025, 0, 1));
+    } finally {
+      await store.close();
+    }
+  });
 });
 
 type SeedMessage = {

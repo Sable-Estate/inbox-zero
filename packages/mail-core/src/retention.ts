@@ -1,8 +1,11 @@
 export const MESSAGE_CONTENT_RETENTION_MONTHS = 12;
 export const RECENTLY_OPENED_RETENTION_DAYS = 7;
+export const CONTENT_RETENTION_CLOCK_MARGIN_DAYS = 7;
 export const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 export const RECENTLY_OPENED_RETENTION_MS =
   RECENTLY_OPENED_RETENTION_DAYS * ONE_DAY_MS;
+export const CONTENT_RETENTION_CLOCK_MARGIN_MS =
+  CONTENT_RETENTION_CLOCK_MARGIN_DAYS * ONE_DAY_MS;
 export const EXPIRED_CONTENT_BATCH_SIZE = 100;
 
 export function subtractUtcMonths(nowMs: number, months: number): number {
@@ -31,6 +34,17 @@ export function messageContentRetentionCutoffMs(nowMs: number): number {
 
 export function recentlyOpenedRetentionCutoffMs(nowMs: number): number {
   return nowMs - RECENTLY_OPENED_RETENTION_MS;
+}
+
+export function effectiveContentRetentionNowMs(
+  clockNowMs: number,
+  newestReceivedAtMs: number | null,
+): number | null {
+  if (newestReceivedAtMs === null) return null;
+  return Math.min(
+    clockNowMs,
+    newestReceivedAtMs + CONTENT_RETENTION_CLOCK_MARGIN_MS,
+  );
 }
 
 function lastDayOfUtcMonth(year: number, month: number): number {
