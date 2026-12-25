@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Logger } from "@/utils/logger";
 import {
   type SearchSourceKind,
+  SearchValidationError,
   searchEverything,
 } from "@/utils/search/search-everything";
 
@@ -66,20 +67,30 @@ export async function searchEverythingForMcp({
   limit?: number;
   logger: Logger;
 }) {
-  const result = await searchEverything({
-    userId,
-    text,
-    person,
-    from,
-    to,
-    sources,
-    limit,
-    logger,
-  });
+  try {
+    const result = await searchEverything({
+      userId,
+      text,
+      person,
+      from,
+      to,
+      sources,
+      limit,
+      logger,
+    });
 
-  return {
-    items: result.items,
-    sources: result.sources,
-    totals: result.totals,
-  };
+    return {
+      items: result.items,
+      sources: result.sources,
+      totals: result.totals,
+    };
+  } catch (error) {
+    if (error instanceof SearchValidationError) {
+      throw error;
+    }
+    logger.warn("Search everything tool failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    throw new Error("Search isn't available right now.");
+  }
 }

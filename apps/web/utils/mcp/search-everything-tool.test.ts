@@ -118,4 +118,18 @@ describe("searchEverythingForMcp", () => {
     expect(toDescription).toMatch(/whole|entire|full/i);
     expect(toDescription).toMatch(/time/i);
   });
+
+  it("reports that search is not available right now when searchEverything fails", async () => {
+    vi.mocked(searchEverything).mockRejectedValue(
+      new Error("Database offline"),
+    );
+
+    await expect(
+      searchEverythingForMcp({
+        userId: "user_1",
+        text: "harbor",
+        logger,
+      }),
+    ).rejects.toThrow("Search isn't available right now.");
+  });
 });

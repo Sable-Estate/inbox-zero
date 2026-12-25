@@ -13,6 +13,7 @@ export type SearchStreamLine =
   | SearchSourceEvent
   | {
       type: "done";
+      error?: true;
       items: SearchItem[];
       sources: SearchSourceStatus[];
       totals: SearchTotals;
@@ -112,6 +113,19 @@ export const GET = withAuth("search", async (request) => {
           if (abortController.signal.aborted) return;
           logger.warn("Search stream failed", {
             errorName: error instanceof Error ? error.name : "UnknownError",
+          });
+          sendLine({
+            type: "done",
+            error: true,
+            items: [],
+            sources: [],
+            totals: {
+              totalItems: 0,
+              sourcesTotal: 0,
+              sourcesDone: 0,
+              sourcesOk: 0,
+              hasMore: false,
+            },
           });
         })
         .finally(close);

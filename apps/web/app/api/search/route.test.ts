@@ -568,6 +568,85 @@ describe("GET /api/search", () => {
     const next = await reader.read();
     expect(next.done).toBe(true);
   });
+
+  it("ends the stream after 8 seconds with a done line when the list of mailboxes never comes", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(listMcpEmailAccounts).mockImplementation(
+        () => new Promise(() => {}),
+      );
+
+      const response = await GET(
+        new NextRequest(
+          "http://localhost/api/search?text=harbor&sources=mail,files",
+        ),
+        routeContext,
+      );
+      const readPromise = readNdjson(response);
+
+      await vi.advanceTimersByTimeAsync(8000);
+      const lines = await readPromise;
+
+      const done = lines.at(-1);
+      expect(done).toEqual({
+        type: "done",
+        items: [],
+        sources: [
+          expect.objectContaining({
+            id: "mail",
+            kind: "mail",
+            state: "slow",
+            count: 0,
+            hasMore: false,
+          }),
+          expect.objectContaining({
+            id: "files",
+            kind: "files",
+            state: "ok",
+            count: 0,
+            hasMore: false,
+          }),
+        ],
+        totals: {
+          totalItems: 0,
+          sourcesTotal: 2,
+          sourcesDone: 2,
+          sourcesOk: 1,
+          hasMore: false,
+        },
+      });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ends the stream with a done error line when the search itself fails", async () => {
+    vi.mocked(listMcpEmailAccounts).mockRejectedValue(
+      new Error("Database offline"),
+    );
+
+    const response = await GET(
+      new NextRequest("http://localhost/api/search?text=harbor&sources=mail"),
+      routeContext,
+    );
+
+    expect(response.status).toBe(200);
+    const lines = await readNdjson(response);
+    expect(lines.at(-1)).toEqual({
+      type: "done",
+      error: true,
+      items: [],
+      sources: [],
+      totals: {
+        totalItems: 0,
+        sourcesTotal: 0,
+        sourcesDone: 0,
+        sourcesOk: 0,
+        hasMore: false,
+      },
+    });
+  });
 });
 
 async function readNdjson(response: Response): Promise<SearchStreamLine[]> {

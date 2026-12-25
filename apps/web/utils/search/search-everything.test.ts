@@ -1512,4 +1512,155 @@ describe("searchEverything — timeouts and source states", () => {
     });
     expect(result.sources[1]?.state).toBe("ok");
   });
+
+  it("starts files and chat links at the same time as mailboxes and ends after 8 seconds when the list of mailboxes never comes", async () => {
+    vi.useFakeTimers();
+
+    vi.mocked(listMcpEmailAccounts).mockImplementation(
+      () => new Promise(() => {}),
+    );
+    prisma.chatReadConnection.findMany.mockResolvedValue([
+      {
+        id: "conn_slack_1",
+        emailAccountId: workAccount.id,
+        provider: "SLACK",
+        isConnected: true,
+        workspaceName: "Acme",
+      },
+    ] as never);
+    vi.mocked(searchChatMessages).mockResolvedValue([
+      {
+        id: "chat-early",
+        connectionId: "conn_slack_1",
+        providerMessageId: "ts-early",
+        senderId: "U1",
+        senderName: "Alice",
+        sentAt: new Date("2026-03-12T08:00:00.000Z"),
+        text: "Early chat hit",
+        permalink: null,
+        threadId: null,
+        isRead: true,
+        conversationId: "conv-1",
+        conversationName: "#leases",
+        provider: "SLACK",
+      },
+    ]);
+    vi.mocked(searchStorageFiles).mockResolvedValue({
+      files: [
+        {
+          id: "file-early",
+          emailAccountId: workAccount.id,
+          name: "Lease.pdf",
+          source: "google",
+          sourceLabel: "Google Drive",
+          mimeType: "application/pdf",
+          folder: "/",
+          sizeBytes: 100,
+          modifiedAt: new Date("2026-03-11T08:00:00.000Z"),
+          link: "https://drive.google.com/file/d/file-early/view",
+          sourceMessageId: null,
+        },
+      ],
+      nextCursor: undefined,
+    });
+
+    const arrivedSources: string[] = [];
+    const searchPromise = searchEverything({
+      userId: "user_1",
+      text: "lease",
+      logger,
+      onSourceResult: (event) => {
+        arrivedSources.push(`${event.source.id}:${event.source.state}`);
+      },
+    });
+
+    // Chats and files run concurrently with listMcpEmailAccounts and settle well before 8s.
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(arrivedSources).toContain("chats:acc_work:SLACK:ok");
+    expect(arrivedSources).toContain("files:ok");
+    expect(arrivedSources).not.toContain("mail:slow");
+
+    await vi.advanceTimersByTimeAsync(7000);
+    const result = await searchPromise;
+
+    expect(result.items.map((item) => item.id)).toEqual([
+      "chat-early",
+      "file-early",
+    ]);
+    expect(result.sources).toEqual([
+      expect.objectContaining({
+        id: "mail",
+        kind: "mail",
+        state: "slow",
+        count: 0,
+        hasMore: false,
+      }),
+      expect.objectContaining({
+        id: "chats:acc_work:SLACK",
+        state: "ok",
+        count: 1,
+      }),
+      expect.objectContaining({
+        id: "files",
+        state: "ok",
+        count: 1,
+      }),
+    ]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("starts mailboxes without waiting for a slow chat links lookup and ends chats after 8 seconds", async () => {
+    vi.useFakeTimers();
+
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([workAccount]);
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      searchMessages: vi.fn().mockResolvedValue({
+        messages: [
+          makeMessage({
+            id: "fast-mail",
+            headers: {
+              from: "alice@example.com",
+              to: "work@acme.example",
+              subject: "Fast mail",
+              date: "2026-03-10T10:00:00.000Z",
+              "message-id": "<fast-mail@example.com>",
+            },
+          }),
+        ],
+      }),
+    } as never);
+    prisma.chatReadConnection.findMany.mockImplementation(
+      () => new Promise(() => {}) as never,
+    );
+
+    const arrivedSources: string[] = [];
+    const searchPromise = searchEverything({
+      userId: "user_1",
+      text: "lease",
+      sources: ["mail", "chats"],
+      logger,
+      onSourceResult: (event) => {
+        arrivedSources.push(`${event.source.id}:${event.source.state}`);
+      },
+    });
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(arrivedSources).toEqual(["mail:acc_work:ok"]);
+
+    await vi.advanceTimersByTimeAsync(7000);
+    const result = await searchPromise;
+
+    expect(result.items.map((item) => item.id)).toEqual(["fast-mail"]);
+    expect(result.sources).toEqual([
+      expect.objectContaining({ id: "mail:acc_work", state: "ok", count: 1 }),
+      expect.objectContaining({
+        id: "chats",
+        kind: "chats",
+        state: "slow",
+        count: 0,
+        hasMore: false,
+      }),
+    ]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

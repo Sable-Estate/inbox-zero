@@ -129,6 +129,28 @@ describe("searchEverything date bounds across mail, chats, and files", () => {
 
     prismaMock.current = {
       ...chatPrisma,
+      chatReadConnection: {
+        ...chatPrisma.chatReadConnection,
+        findMany: async (args?: {
+          where?: Record<string, unknown>;
+          select?: Record<string, unknown>;
+        }) => {
+          const emailAccount = args?.where?.emailAccount as
+            | { userId?: string }
+            | undefined;
+          if (emailAccount?.userId) {
+            const userAccountIds =
+              emailAccount.userId === "user_1"
+                ? [gmailAccount.id, outlookAccount.id]
+                : [];
+            return chatPrisma.chatReadConnection.findMany({
+              ...args,
+              where: { emailAccountId: { in: userAccountIds } },
+            });
+          }
+          return chatPrisma.chatReadConnection.findMany(args);
+        },
+      },
       storageFile: {
         findMany: vi.fn(
           async ({

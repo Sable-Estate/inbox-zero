@@ -152,6 +152,13 @@ export type SearchEverythingResult = {
   totals: SearchTotals;
 };
 
+export class SearchValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SearchValidationError";
+  }
+}
+
 export type SearchEverythingInput = {
   userId: string;
   text?: string;
@@ -185,10 +192,7 @@ type SourceExecutionResult = {
   }>;
 };
 
-type SourceTask = {
-  order: number;
-  run: () => Promise<SourceExecutionResult>;
-};
+type TimedOutcome<T> = { kind: "ok"; value: T } | { kind: "timeout" };
 
 export async function searchEverything(
   input: SearchEverythingInput,
@@ -208,144 +212,345 @@ export async function searchEverything(
   }
 
   const limit = Math.max(1, Math.trunc(input.limit ?? DEFAULT_SEARCH_LIMIT));
-  const userAccounts = await listMcpEmailAccounts(input.userId);
-  input.signal?.throwIfAborted();
   const requestedAccountIds = normalizeAccountIds(input.emailAccountIds);
-  const accounts = requestedAccountIds
-    ? userAccounts.filter((account) => requestedAccountIds.has(account.id))
-    : userAccounts;
+  const deadlineAt = Date.now() + SOURCE_TIMEOUT_MS;
 
-  if (requestedAccountIds && accounts.length === 0) {
-    return emptyResult();
-  }
+  const searchAbort = new AbortController();
+  const onParentAbort = () => {
+    searchAbort.abort(input.signal?.reason);
+  };
+  input.signal?.addEventListener("abort", onParentAbort, { once: true });
 
-  const tasks: SourceTask[] = [];
-  let nextOrder = 0;
+  const mailboxSearch: ProviderMailboxSearch = {
+    mailbox: "all",
+    ...(textPredicate ? { text: textPredicate } : {}),
+    ...(person ? { person } : {}),
+    ...(from ? { after: from } : {}),
+    ...(to ? { before: to } : {}),
+    excludedRoles: ["draft", "spam", "trash"],
+  };
 
-  if (requestedSources.includes("mail")) {
+  const mergedByKey = new Map<string, IndexedSearchEntry[]>();
+  let itemsSoFar = 0;
+  let sourcesDone = 0;
+  let sourcesTotal = requestedSources.length;
+
+  let mailStatuses: SearchSourceStatus[] = [];
+  let chatStatuses: SearchSourceStatus[] = [];
+  let fileStatuses: SearchSourceStatus[] = [];
+  let resolvedAccounts: LinkedAccount[] | undefined;
+
+  const recordSourceResult = (result: SourceExecutionResult) => {
+    if (searchAbort.signal.aborted) return;
+    const arrivalOrder = sourcesDone;
+    sourcesDone += 1;
+
+    const { added, merged } = recordArrivedEntries(
+      mergedByKey,
+      result.entries,
+      arrivalOrder,
+    );
+    itemsSoFar += added.length;
+
+    if (input.onSourceResult) {
+      input.onSourceResult({
+        type: "source",
+        source: result.status,
+        items: added,
+        merged,
+        totals: {
+          itemsSoFar,
+          sourcesDone,
+          sourcesTotal,
+        },
+      });
+    }
+  };
+
+  const runMailForAccounts = async (accounts: LinkedAccount[]) => {
     if (accounts.length === 0) {
-      tasks.push({
-        order: nextOrder++,
-        run: async () => ({
+      const result: SourceExecutionResult = {
+        status: {
+          id: "mail",
+          kind: "mail",
+          label: "Mail",
+          state: "switched_off",
+          count: 0,
+          hasMore: false,
+        },
+        entries: [],
+      };
+      mailStatuses = [result.status];
+      recordSourceResult(result);
+      return;
+    }
+
+    sourcesTotal += accounts.length - 1;
+    mailStatuses = new Array<SearchSourceStatus>(accounts.length);
+    await Promise.all(
+      accounts.map(async (account, index) => {
+        const result = await searchMailbox({
+          userId: input.userId,
+          account,
+          mailboxSearch,
+          limit,
+          deadlineAt,
+          signal: searchAbort.signal,
+          logger: input.logger,
+        });
+        mailStatuses[index] = result.status;
+        recordSourceResult(result);
+      }),
+    );
+  };
+
+  const runChats = async (accountIds?: string[]) => {
+    if (!isChatReadEnabled() || (accountIds && accountIds.length === 0)) {
+      const result: SourceExecutionResult = {
+        status: {
+          id: "chats",
+          kind: "chats",
+          label: "Chats",
+          state: "switched_off",
+          count: 0,
+          hasMore: false,
+        },
+        entries: [],
+      };
+      chatStatuses = [result.status];
+      recordSourceResult(result);
+      return;
+    }
+
+    let connections: ChatConnectionRow[];
+    try {
+      const outcome = await awaitWithBudget(
+        prisma.chatReadConnection.findMany({
+          where: accountIds
+            ? { emailAccountId: { in: accountIds } }
+            : { emailAccount: { userId: input.userId } },
+          select: {
+            id: true,
+            emailAccountId: true,
+            provider: true,
+            isConnected: true,
+            workspaceName: true,
+          },
+        }),
+        deadlineAt,
+        searchAbort.signal,
+      );
+      if (outcome.kind === "timeout") {
+        input.logger.warn("Search source timed out", {
+          sourceId: "chats",
+          kind: "chats",
+        });
+        const result: SourceExecutionResult = {
           status: {
-            id: "mail",
-            kind: "mail",
-            label: "Mail",
-            state: "switched_off",
+            id: "chats",
+            kind: "chats",
+            label: "Chats",
+            state: "slow",
             count: 0,
             hasMore: false,
           },
           entries: [],
-        }),
-      });
-    } else {
-      const mailboxSearch: ProviderMailboxSearch = {
-        mailbox: "all",
-        ...(textPredicate ? { text: textPredicate } : {}),
-        ...(person ? { person } : {}),
-        ...(from ? { after: from } : {}),
-        ...(to ? { before: to } : {}),
-        excludedRoles: ["draft", "spam", "trash"],
-      };
-      for (const account of accounts) {
-        tasks.push({
-          order: nextOrder++,
-          run: () =>
-            searchMailbox({
-              userId: input.userId,
-              account,
-              mailboxSearch,
-              limit,
-              signal: input.signal,
-              logger: input.logger,
-            }),
-        });
+        };
+        chatStatuses = [result.status];
+        recordSourceResult(result);
+        return;
       }
+      connections = [...(outcome.value ?? [])];
+    } catch (error) {
+      if (searchAbort.signal.aborted) throw error;
+      input.logger.warn("Failed to list chat connections for search", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+      const result: SourceExecutionResult = {
+        status: {
+          id: "chats",
+          kind: "chats",
+          label: "Chats",
+          state: "error",
+          count: 0,
+          hasMore: false,
+        },
+        entries: [],
+      };
+      chatStatuses = [result.status];
+      recordSourceResult(result);
+      return;
     }
-  }
 
-  if (requestedSources.includes("chats")) {
-    const chatTasks = await buildChatTasks({
-      accounts,
-      text: textPredicate?.value,
-      person,
-      from,
-      to,
-      limit,
-      signal: input.signal,
-      logger: input.logger,
-    });
-    input.signal?.throwIfAborted();
-    for (const run of chatTasks) {
-      tasks.push({ order: nextOrder++, run });
+    if (connections.length === 0) {
+      const result: SourceExecutionResult = {
+        status: {
+          id: "chats",
+          kind: "chats",
+          label: "Chats",
+          state: "switched_off",
+          count: 0,
+          hasMore: false,
+        },
+        entries: [],
+      };
+      chatStatuses = [result.status];
+      recordSourceResult(result);
+      return;
     }
-  }
 
-  if (requestedSources.includes("files")) {
-    const allowedAccountIds = requestedAccountIds
-      ? new Set(accounts.map((account) => account.id))
-      : undefined;
-    tasks.push({
-      order: nextOrder++,
-      run: () =>
-        searchFilesSource({
-          userId: input.userId,
-          emailAccountId:
-            requestedAccountIds && accounts.length === 1
-              ? accounts[0]?.id
-              : undefined,
-          allowedAccountIds,
+    sourcesTotal += connections.length - 1;
+    chatStatuses = new Array<SearchSourceStatus>(connections.length);
+    await Promise.all(
+      connections.map(async (connection, index) => {
+        const result = await searchChatConnection({
+          connection,
           text: textPredicate?.value,
           person,
           from,
           to,
           limit,
-          signal: input.signal,
+          deadlineAt,
+          signal: searchAbort.signal,
           logger: input.logger,
-        }),
+        });
+        chatStatuses[index] = result.status;
+        recordSourceResult(result);
+      }),
+    );
+  };
+
+  const runFiles = async (accounts?: LinkedAccount[]) => {
+    const allowedAccountIds =
+      requestedAccountIds && accounts
+        ? new Set(accounts.map((account) => account.id))
+        : undefined;
+    const result = await searchFilesSource({
+      userId: input.userId,
+      emailAccountId:
+        requestedAccountIds && accounts?.length === 1
+          ? accounts[0]?.id
+          : undefined,
+      allowedAccountIds,
+      text: textPredicate?.value,
+      person,
+      from,
+      to,
+      limit,
+      deadlineAt,
+      signal: searchAbort.signal,
+      logger: input.logger,
     });
+    fileStatuses = [result.status];
+    recordSourceResult(result);
+  };
+
+  const listAccountsWithBudget = () =>
+    awaitWithBudget(
+      listMcpEmailAccounts(input.userId),
+      deadlineAt,
+      searchAbort.signal,
+    ).catch((error) => {
+      if (!searchAbort.signal.aborted) {
+        searchAbort.abort(error);
+      }
+      throw error;
+    });
+
+  try {
+    if (requestedAccountIds) {
+      const accountsOutcome = await listAccountsWithBudget();
+      if (accountsOutcome.kind === "timeout") {
+        for (const kind of requestedSources) {
+          input.logger.warn("Search source timed out", {
+            sourceId: kind,
+            kind,
+          });
+          const result: SourceExecutionResult = {
+            status: {
+              id: kind,
+              kind,
+              label: sourceKindLabel(kind),
+              state: "slow",
+              count: 0,
+              hasMore: false,
+            },
+            entries: [],
+          };
+          if (kind === "mail") mailStatuses = [result.status];
+          else if (kind === "chats") chatStatuses = [result.status];
+          else fileStatuses = [result.status];
+          recordSourceResult(result);
+        }
+      } else {
+        const accounts = accountsOutcome.value.filter((account) =>
+          requestedAccountIds.has(account.id),
+        );
+        if (accounts.length === 0) {
+          return emptyResult();
+        }
+        resolvedAccounts = accounts;
+        const accountIds = accounts.map((account) => account.id);
+        const branches: Array<Promise<void>> = [];
+        if (requestedSources.includes("mail")) {
+          branches.push(runMailForAccounts(accounts));
+        }
+        if (requestedSources.includes("chats")) {
+          branches.push(runChats(accountIds));
+        }
+        if (requestedSources.includes("files")) {
+          branches.push(runFiles(accounts));
+        }
+        await Promise.all(branches);
+      }
+    } else {
+      const branches: Array<Promise<void>> = [];
+      if (requestedSources.includes("mail")) {
+        branches.push(
+          (async () => {
+            const accountsOutcome = await listAccountsWithBudget();
+            if (accountsOutcome.kind === "timeout") {
+              input.logger.warn("Search source timed out", {
+                sourceId: "mail",
+                kind: "mail",
+              });
+              const result: SourceExecutionResult = {
+                status: {
+                  id: "mail",
+                  kind: "mail",
+                  label: "Mail",
+                  state: "slow",
+                  count: 0,
+                  hasMore: false,
+                },
+                entries: [],
+              };
+              mailStatuses = [result.status];
+              recordSourceResult(result);
+              return;
+            }
+            resolvedAccounts = accountsOutcome.value;
+            await runMailForAccounts(accountsOutcome.value);
+          })(),
+        );
+      }
+      if (requestedSources.includes("chats")) {
+        branches.push(runChats());
+      }
+      if (requestedSources.includes("files")) {
+        branches.push(runFiles());
+      }
+      await Promise.all(branches);
+    }
+
+    input.signal?.throwIfAborted();
+  } finally {
+    input.signal?.removeEventListener("abort", onParentAbort);
   }
 
-  const sourcesTotal = tasks.length;
-  const completedResults = new Array<SourceExecutionResult>(sourcesTotal);
-  const mergedByKey = new Map<string, IndexedSearchEntry[]>();
-  let itemsSoFar = 0;
-  let sourcesDone = 0;
-
-  await Promise.all(
-    tasks.map(async (task) => {
-      const result = await task.run();
-      input.signal?.throwIfAborted();
-      completedResults[task.order] = result;
-      const arrivalOrder = sourcesDone;
-      sourcesDone += 1;
-
-      const { added, merged } = recordArrivedEntries(
-        mergedByKey,
-        result.entries,
-        arrivalOrder,
-      );
-      itemsSoFar += added.length;
-
-      if (input.onSourceResult) {
-        input.onSourceResult({
-          type: "source",
-          source: result.status,
-          items: added,
-          merged,
-          totals: {
-            itemsSoFar,
-            sourcesDone,
-            sourcesTotal,
-          },
-        });
-      }
-    }),
-  );
-
-  input.signal?.throwIfAborted();
+  const orderedChatStatuses = sortChatStatuses(chatStatuses, resolvedAccounts);
   const items = finalizeMergedEntries(mergedByKey);
-  const sources = completedResults.map((result) => result.status);
+  const sources = [...mailStatuses, ...orderedChatStatuses, ...fileStatuses];
 
   return {
     items,
@@ -365,6 +570,7 @@ async function searchMailbox({
   account,
   mailboxSearch,
   limit,
+  deadlineAt,
   signal: parentSignal,
   logger,
 }: {
@@ -372,6 +578,7 @@ async function searchMailbox({
   account: LinkedAccount;
   mailboxSearch: ProviderMailboxSearch;
   limit: number;
+  deadlineAt: number;
   signal?: AbortSignal;
   logger: Logger;
 }): Promise<SourceExecutionResult> {
@@ -458,6 +665,7 @@ async function searchMailbox({
       }
     },
     logger,
+    remainingTimeoutMs(deadlineAt),
     parentSignal,
   );
 }
@@ -470,192 +678,113 @@ type ChatConnectionRow = {
   workspaceName: string | null;
 };
 
-async function buildChatTasks({
-  accounts,
+async function searchChatConnection({
+  connection,
   text,
   person,
   from,
   to,
   limit,
+  deadlineAt,
   signal: parentSignal,
   logger,
 }: {
-  accounts: LinkedAccount[];
+  connection: ChatConnectionRow;
   text?: string;
   person?: string;
   from?: Date;
   to?: Date;
   limit: number;
+  deadlineAt: number;
   signal?: AbortSignal;
   logger: Logger;
-}): Promise<Array<() => Promise<SourceExecutionResult>>> {
-  parentSignal?.throwIfAborted();
-  if (!isChatReadEnabled() || accounts.length === 0) {
-    return [
-      async () => ({
-        status: {
-          id: "chats",
-          kind: "chats",
-          label: "Chats",
-          state: "switched_off",
-          count: 0,
-          hasMore: false,
-        },
-        entries: [],
-      }),
-    ];
-  }
+}): Promise<SourceExecutionResult> {
+  const label = formatChatSourceLabel(
+    connection.provider,
+    connection.workspaceName,
+  );
+  const baseStatus = {
+    id: `chats:${connection.emailAccountId}:${connection.provider}`,
+    kind: "chats" as const,
+    label,
+    emailAccountId: connection.emailAccountId,
+    provider: connection.provider,
+  };
 
-  let connections: ChatConnectionRow[];
-  try {
-    const accountOrder = new Map(
-      accounts.map((account, index) => [account.id, index]),
-    );
-    const rows =
-      (await prisma.chatReadConnection.findMany({
-        where: {
-          emailAccountId: { in: accounts.map((account) => account.id) },
-        },
-        select: {
-          id: true,
-          emailAccountId: true,
-          provider: true,
-          isConnected: true,
-          workspaceName: true,
-        },
-      })) ?? [];
-    parentSignal?.throwIfAborted();
-    connections = [...rows].sort((a, b) => {
-      const orderDiff =
-        (accountOrder.get(a.emailAccountId) ?? 0) -
-        (accountOrder.get(b.emailAccountId) ?? 0);
-      if (orderDiff !== 0) return orderDiff;
-      return a.provider.localeCompare(b.provider);
-    });
-  } catch (error) {
-    if (parentSignal?.aborted) throw error;
-    logger.warn("Failed to list chat connections for search", {
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-    return [
-      async () => ({
-        status: {
-          id: "chats",
-          kind: "chats",
-          label: "Chats",
-          state: "error",
-          count: 0,
-          hasMore: false,
-        },
-        entries: [],
-      }),
-    ];
-  }
-
-  if (connections.length === 0) {
-    return [
-      async () => ({
-        status: {
-          id: "chats",
-          kind: "chats",
-          label: "Chats",
-          state: "switched_off",
-          count: 0,
-          hasMore: false,
-        },
-        entries: [],
-      }),
-    ];
-  }
-
-  return connections.map((connection) => {
-    const label = formatChatSourceLabel(
-      connection.provider,
-      connection.workspaceName,
-    );
-    const baseStatus = {
-      id: `chats:${connection.emailAccountId}:${connection.provider}`,
-      kind: "chats" as const,
-      label,
-      emailAccountId: connection.emailAccountId,
-      provider: connection.provider,
+  if (!connection.isConnected) {
+    return {
+      status: {
+        ...baseStatus,
+        state: "switched_off",
+        count: 0,
+        hasMore: false,
+      },
+      entries: [],
     };
+  }
 
-    if (!connection.isConnected) {
-      return async () => ({
-        status: {
-          ...baseStatus,
-          state: "switched_off",
-          count: 0,
-          hasMore: false,
-        },
-        entries: [],
-      });
-    }
-
-    return () =>
-      withSourceTimeout(
-        baseStatus,
-        async (signal) => {
-          try {
-            signal.throwIfAborted();
-            const hits = await searchChatMessages({
+  return withSourceTimeout(
+    baseStatus,
+    async (signal) => {
+      try {
+        signal.throwIfAborted();
+        const hits = await searchChatMessages({
+          emailAccountId: connection.emailAccountId,
+          source: connection.provider,
+          person,
+          text,
+          from,
+          to,
+          limit: limit + 1,
+          signal,
+        });
+        signal.throwIfAborted();
+        const hasMore = hits.length > limit;
+        const page = hasMore ? hits.slice(0, limit) : hits;
+        const entries = sortEntriesNewestFirst(
+          page.map((hit) =>
+            toChatEntry({
+              connectionId: connection.id,
               emailAccountId: connection.emailAccountId,
-              source: connection.provider,
-              person,
-              text,
-              from,
-              to,
-              limit: limit + 1,
-              signal,
-            });
-            signal.throwIfAborted();
-            const hasMore = hits.length > limit;
-            const page = hasMore ? hits.slice(0, limit) : hits;
-            const entries = sortEntriesNewestFirst(
-              page.map((hit) =>
-                toChatEntry({
-                  connectionId: connection.id,
-                  emailAccountId: connection.emailAccountId,
-                  label,
-                  hit,
-                }),
-              ),
-            );
+              label,
+              hit,
+            }),
+          ),
+        );
 
-            return {
-              status: {
-                ...baseStatus,
-                state: "ok",
-                count: entries.length,
-                hasMore,
-              },
-              entries,
-            };
-          } catch (error) {
-            if (signal.aborted) throw error;
-            const failure = classifySourceError(error);
-            logger.warn("Search chats failed", {
-              emailAccountId: connection.emailAccountId,
-              provider: connection.provider,
-              state: failure.state,
-              errorName: error instanceof Error ? error.name : "UnknownError",
-            });
-            return {
-              status: {
-                ...baseStatus,
-                ...failure,
-                count: 0,
-                hasMore: false,
-              },
-              entries: [],
-            };
-          }
-        },
-        logger,
-        parentSignal,
-      );
-  });
+        return {
+          status: {
+            ...baseStatus,
+            state: "ok",
+            count: entries.length,
+            hasMore,
+          },
+          entries,
+        };
+      } catch (error) {
+        if (signal.aborted) throw error;
+        const failure = classifySourceError(error);
+        logger.warn("Search chats failed", {
+          emailAccountId: connection.emailAccountId,
+          provider: connection.provider,
+          state: failure.state,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+        return {
+          status: {
+            ...baseStatus,
+            ...failure,
+            count: 0,
+            hasMore: false,
+          },
+          entries: [],
+        };
+      }
+    },
+    logger,
+    remainingTimeoutMs(deadlineAt),
+    parentSignal,
+  );
 }
 
 async function searchFilesSource({
@@ -667,6 +796,7 @@ async function searchFilesSource({
   from,
   to,
   limit,
+  deadlineAt,
   signal: parentSignal,
   logger,
 }: {
@@ -678,6 +808,7 @@ async function searchFilesSource({
   from?: Date;
   to?: Date;
   limit: number;
+  deadlineAt: number;
   signal?: AbortSignal;
   logger: Logger;
 }): Promise<SourceExecutionResult> {
@@ -740,6 +871,7 @@ async function searchFilesSource({
       }
     },
     logger,
+    remainingTimeoutMs(deadlineAt),
     parentSignal,
   );
 }
@@ -773,7 +905,7 @@ function parseSearchDate(
   if (value === undefined) return;
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) {
-      throw new Error(`Invalid date for ${field}.`);
+      throw new SearchValidationError(`Invalid date for ${field}.`);
     }
     return value;
   }
@@ -786,7 +918,9 @@ function parseSearchDate(
   }
   const parsed = new Date(normalized);
   if (Number.isNaN(parsed.getTime())) {
-    throw new Error(`"${value}" is not a valid ISO 8601 date for ${field}.`);
+    throw new SearchValidationError(
+      `"${value}" is not a valid ISO 8601 date for ${field}.`,
+    );
   }
   return parsed;
 }
@@ -1122,10 +1256,93 @@ type SourceBaseStatus = Omit<
   "state" | "count" | "hasMore" | "retryAt" | "retryAfterSeconds"
 >;
 
+function remainingTimeoutMs(deadlineAt: number): number {
+  return Math.max(0, deadlineAt - Date.now());
+}
+
+function sourceKindLabel(kind: SearchSourceKind): string {
+  if (kind === "mail") return "Mail";
+  if (kind === "chats") return "Chats";
+  return "Files";
+}
+
+function sortChatStatuses(
+  statuses: SearchSourceStatus[],
+  accounts?: LinkedAccount[],
+): SearchSourceStatus[] {
+  if (statuses.length <= 1) return statuses;
+  const accountOrder = accounts
+    ? new Map(accounts.map((account, index) => [account.id, index]))
+    : undefined;
+  return [...statuses].sort((a, b) => {
+    if (accountOrder) {
+      const aIndex = a.emailAccountId
+        ? (accountOrder.get(a.emailAccountId) ?? Number.MAX_SAFE_INTEGER)
+        : Number.MAX_SAFE_INTEGER;
+      const bIndex = b.emailAccountId
+        ? (accountOrder.get(b.emailAccountId) ?? Number.MAX_SAFE_INTEGER)
+        : Number.MAX_SAFE_INTEGER;
+      if (aIndex !== bIndex) return aIndex - bIndex;
+    }
+    return (a.provider ?? "").localeCompare(b.provider ?? "");
+  });
+}
+
+function awaitWithBudget<T>(
+  promise: Promise<T>,
+  deadlineAt: number,
+  signal?: AbortSignal,
+): Promise<TimedOutcome<T>> {
+  if (signal?.aborted) {
+    return Promise.reject(signal.reason);
+  }
+
+  return new Promise<TimedOutcome<T>>((resolve, reject) => {
+    let settled = false;
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(signal?.reason);
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve({ kind: "timeout" });
+    }, remainingTimeoutMs(deadlineAt));
+
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve({ kind: "ok", value });
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(error);
+      },
+    );
+  });
+}
+
 function withSourceTimeout(
   baseStatus: SourceBaseStatus,
   operation: (signal: AbortSignal) => Promise<SourceExecutionResult>,
   logger: Logger,
+  timeoutMs: number,
   parentSignal?: AbortSignal,
 ): Promise<SourceExecutionResult> {
   if (parentSignal?.aborted) {
@@ -1167,7 +1384,7 @@ function withSourceTimeout(
         },
         entries: [],
       });
-    }, SOURCE_TIMEOUT_MS);
+    }, timeoutMs);
 
     parentSignal?.addEventListener("abort", onParentAbort, { once: true });
 
