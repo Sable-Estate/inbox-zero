@@ -6809,7 +6809,7 @@ msgstr "van"
 msgid "From"
 msgstr "Van"
 
-#. placeholder {0}: selectedSendAs.email
+#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "van {0}"
@@ -13543,6 +13543,10 @@ msgstr "Het antwoord is afgebroken."
 msgid "The authentication request was invalid. Please try again."
 msgstr "Het authenticatieverzoek was ongeldig. Probeer het opnieuw."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "Het concept kon niet naar die mailbox worden verplaatst. Het blijft waar het is."
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "De actie voor conceptantwoord kon niet worden voltooid."
@@ -13636,6 +13640,11 @@ msgstr "De melding aan de afzender kon niet worden verzonden omdat het e-mailadr
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be sent."
 msgstr "De melding aan de afzender kon niet worden verzonden."
+
+#. placeholder {0}: outcome.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The sender was not changed. This file could not be moved: {0}"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 msgid "The service returned an authorization error. Please try again."
