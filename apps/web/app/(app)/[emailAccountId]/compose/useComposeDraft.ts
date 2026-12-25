@@ -96,11 +96,23 @@ export function useComposeDraft({
 }) {
   const { t, i18n } = useLingui();
   const activity = useComposeActivity();
-  const [requestId] = useState(
+  const [firstRequestId] = useState(
     () => storedDraft?.content?.requestId ?? randomUuid(),
   );
+  const [requestId, setRequestId] = useState(firstRequestId);
+  const requestIdRef = useRef(requestId);
   const deliveryPath = useRef(storedDraft?.content?.deliveryPath);
-  const draftQueueKey = `${emailAccountId}:${requestId}`;
+  // Files and saves queue under the first id, which a retry keeps.
+  const draftQueueKey = `${emailAccountId}:${firstRequestId}`;
+  // A send that failed is remembered by its request id, so the next Send of
+  // the same letter needs a fresh one and a fresh delivery path.
+  const renewRequest = useCallback(() => {
+    const next = randomUuid();
+    requestIdRef.current = next;
+    deliveryPath.current = undefined;
+    setRequestId(next);
+    return next;
+  }, []);
   const providerDraftId = useRef(
     initialDraftMissing
       ? undefined
@@ -139,7 +151,7 @@ export function useComposeDraft({
     const content: ReplyDraftContent = {
       providerDraftId: providerDraftId.current,
       composeMode: draftMode,
-      requestId,
+      requestId: requestIdRef.current,
       deliveryPath: deliveryPath.current,
       values,
       draft: {
@@ -425,6 +437,7 @@ export function useComposeDraft({
     activity,
     initialDraftMissing,
     requestId,
+    renewRequest,
     deliveryPath,
     providerDraftId,
     draftQueueKey,

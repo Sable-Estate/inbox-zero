@@ -22,10 +22,12 @@ import { scheduleEmailAction } from "@/utils/actions/scheduled-email";
 import { publishOutgoingInlineImages } from "@/utils/email/outgoing-inline-images";
 import { getActionErrorMessage } from "@/utils/error";
 import {
+  createReplyDraftWriter,
   getDraftSessionMessageIds,
   getReplyDraft,
   type ReplyDraftIdentity,
 } from "@/utils/mail-engine/reply-drafts";
+import type { GetEmailAccountsResponse } from "@/app/api/user/email-accounts/route";
 import {
   type SendEmailBody,
   validateSendEmailPayloadSize,
@@ -57,7 +59,7 @@ import {
   type SendWarning,
 } from "./send-warnings";
 import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
-import { getReaderRowIds, getScheduledMessageIds } from "./reader-row-ids";
+import { getReaderRowIds } from "./reader-row-ids";
 import { beginUndoSend, finishUndoSendToast } from "./undo-send";
 import type { useComposeDraft } from "./useComposeDraft";
 
@@ -65,6 +67,7 @@ export function useComposeSend({
   draft,
   initialComposer,
   emailAccountId: selectedEmailAccountId,
+  fromAccounts,
   client,
   editorRef,
   formRef,
@@ -92,7 +95,10 @@ export function useComposeSend({
 }: {
   draft: ReturnType<typeof useComposeDraft>;
   initialComposer: ReturnType<typeof createInitialComposeContent>;
+  /** The mailbox that holds the letter. */
   emailAccountId: string;
+  /** The mailboxes a reply may be sent from. */
+  fromAccounts?: GetEmailAccountsResponse["emailAccounts"];
   client: MailClient | null;
   editorRef: RefObject<EmailEditorHandle | null>;
   formRef: RefObject<HTMLFormElement | null>;
@@ -129,6 +135,7 @@ export function useComposeSend({
   const { mutate } = useSWRConfig();
   const {
     requestId,
+    renewRequest,
     deliveryPath,
     providerDraftId,
     draftQueueKey,
@@ -142,7 +149,6 @@ export function useComposeSend({
   } = draft;
   const { draft: initialDraft, preservedBlocks } = initialComposer;
   const isNewCompose = !replyingToEmail && !providerDraftMessageId;
-  const fromOtherMailbox = selectedEmailAccountId !== emailAccountId;
   const [sendWarnings, setSendWarnings] = useState<SendWarning[]>([]);
   const runningSubmit = useRef<Promise<void>>(undefined);
   const skipSendWarningsRef = useRef(false);
@@ -200,6 +206,26 @@ export function useComposeSend({
         });
         return;
       }
+
+      const sendFromAccount = data.sendFrom
+        ? fromAccounts?.find(
+            (account) => account.id === data.sendFrom?.emailAccountId,
+          )
+        : undefined;
+      if (data.sendFrom && !sendFromAccount) {
+        toastError({
+          description: t`The mailbox you chose to send from is no longer linked. Choose another From.`,
+        });
+        return;
+      }
+      if (sendFromAccount?.account.disconnectedAt) {
+        const address = sendFromAccount.email;
+        toastError({
+          description: t`Sign in to ${address} again to send from it.`,
+        });
+        return;
+      }
+      const sentFromAddress = sendFromAccount?.email;
 
       // Files go to the mailbox draft as they are attached, so a send waits
       // for them and never carries their bytes itself.
@@ -399,10 +425,7 @@ export function useComposeSend({
           const result = await scheduleEmailAction(selectedEmailAccountId, {
             clientMutationId: requestId,
             threadId: scheduledThreadId,
-            messageIds: getScheduledMessageIds({
-              fromOtherMailbox,
-              draftKeyMessageId,
-            }),
+            messageIds: draftKeyMessageId ? [draftKeyMessageId] : [],
             email: enrichedData,
             draftMessageIds: draftMessageIds.slice(-50),
             sendAt: deliveryTimes.sendAt,
@@ -447,7 +470,6 @@ export function useComposeSend({
         }
         const { threadId: readerThreadId, messageIds: readerMessageIds } =
           getReaderRowIds({
-            fromOtherMailbox,
             isInlineReply,
             isNewCompose,
             replyThreadId: replyingToEmail?.threadId,
@@ -518,7 +540,7 @@ export function useComposeSend({
                   })
                   .catch(() => {});
               }
-              if (replyingToEmail?.threadId?.trim() && !fromOtherMailbox) {
+              if (replyingToEmail?.threadId?.trim()) {
                 mutate([
                   "thread-deliveries",
                   selectedEmailAccountId,
@@ -541,7 +563,31 @@ export function useComposeSend({
           toastError({ description });
           return;
         }
-        const discardLocalDraft = async () => {
+        // A failed letter that was to leave from another mailbox stays here
+        // with its text, files and From, and is sent again as a new request.
+        const keepForRetry = async () => {
+          const next = renewRequest();
+          if (!localDraftIdentity) return;
+          try {
+            const saved = await getReplyDraft(localDraftIdentity);
+            if (!saved?.content) return;
+            await createReplyDraftWriter(
+              localDraftIdentity,
+              saved.revision,
+            ).save({
+              ...saved.content,
+              requestId: next,
+              deliveryPath: undefined,
+            });
+          } catch {
+            toastError({
+              description: t`Reply could not be kept on this device. Copy your text before closing it.`,
+            });
+          }
+        };
+        const discardLocalDraft = async (status?: string) => {
+          if (status === "failed" && enrichedData.sendFrom)
+            return keepForRetry();
           forgetAttachedComposeFiles();
           try {
             await clearLocalDraft();
@@ -561,6 +607,7 @@ export function useComposeSend({
             emailAccountId: selectedEmailAccountId,
             holdUntil: outcome.holdUntil,
             restoreComposer: () => onRestore?.(selectedEmailAccountId),
+            sentFrom: sentFromAddress,
           });
           waitForReaderEmailSettlement({
             client,
@@ -576,10 +623,10 @@ export function useComposeSend({
                 settled.status === "sent"
                   ? {
                       sent: true,
-                      onView: getViewSentEmail(
-                        settled.messageId,
-                        settled.threadId,
-                      ),
+                      onView: sentFromAddress
+                        ? null
+                        : getViewSentEmail(settled.messageId, settled.threadId),
+                      sentFrom: sentFromAddress,
                     }
                   : { sent: false },
                 i18n,
@@ -587,7 +634,7 @@ export function useComposeSend({
               if (settled.status === "cancelled" || settled.status === "failed")
                 showDraftAgain();
               if (settled.status === "cancelled") return;
-              await discardLocalDraft();
+              await discardLocalDraft(settled.status);
               if (settled.status === "sent") {
                 if (markDoneAfterSend) onMarkDone?.();
                 onSuccess?.(settled.messageId, settled.threadId);
@@ -614,9 +661,11 @@ export function useComposeSend({
         }
         if (outcome.status === "failed" || outcome.status === "cancelled")
           showDraftAgain();
-        await discardLocalDraft();
+        await discardLocalDraft(outcome.status);
         if (outcome.status === "sent") {
-          if (!isInlineReply) {
+          if (sentFromAddress) {
+            toastSuccess({ description: t`Sent from ${sentFromAddress}` });
+          } else if (!isInlineReply) {
             const viewSentEmail = getViewSentEmail(
               outcome.messageId,
               outcome.threadId,
@@ -681,7 +730,7 @@ export function useComposeSend({
       initialDraft,
       isInlineReply,
       isNewCompose,
-      fromOtherMailbox,
+      fromAccounts,
       localDraftIdentity,
       sendAt,
       remindAt,
@@ -693,6 +742,7 @@ export function useComposeSend({
       client,
       flushDraft,
       forgetAttachedComposeFiles,
+      renewRequest,
       forwardedAttachmentCount,
       filesUnavailable,
       getViewSentEmail,

@@ -39,8 +39,10 @@ export function ComposeHeaderFields({
   fromAccounts,
   accountProvider,
   selectedEmailAccountId,
+  senderAccountId,
   onSelectEmailAccount,
   sendingAddress,
+  senderAddress,
   senderIsOtherMailbox,
   sendAsAddresses,
   selectedSendAs,
@@ -60,9 +62,13 @@ export function ComposeHeaderFields({
   replyingToEmail?: { to: string; cc?: string };
   fromAccounts?: GetEmailAccountsResponse["emailAccounts"];
   accountProvider: string;
+  /** The mailbox that holds the letter: contacts and files stay with it. */
   selectedEmailAccountId: string;
+  /** The mailbox the letter is sent from. */
+  senderAccountId: string;
   onSelectEmailAccount: (emailAccountId: string) => void;
   sendingAddress: string;
+  senderAddress: string;
   senderIsOtherMailbox: boolean;
   sendAsAddresses: SendAsAddress[];
   selectedSendAs?: SendAsAddress;
@@ -123,7 +129,7 @@ export function ComposeHeaderFields({
 
   const recipientFieldProps = {
     emailAccountId: selectedEmailAccountId,
-    ownAddresses: [sendingAddress],
+    ownAddresses: [sendingAddress, senderAddress].filter(Boolean),
     isReconnectingContacts,
     onActivate: setActiveRecipientField,
     onReconnectContacts: reconnectContacts,
@@ -207,7 +213,7 @@ export function ComposeHeaderFields({
             value={
               selectedSendAs
                 ? `alias:${selectedSendAs.email}`
-                : `account:${selectedEmailAccountId}`
+                : `account:${senderAccountId}`
             }
             onValueChange={(value) => {
               const [kind, id] = splitFromOption(value);
@@ -224,7 +230,7 @@ export function ComposeHeaderFields({
             </SelectTrigger>
             <SelectContent>
               {fromAccounts?.flatMap((account) =>
-                account.id === selectedEmailAccountId && selectedSendAs
+                account.id === senderAccountId && selectedSendAs
                   ? sendAsAddresses.map((address) => (
                       <SelectItem
                         key={address.email}
@@ -265,7 +271,7 @@ export function ComposeHeaderFields({
             {((selectedSendAs && !selectedSendAs.isDefault) ||
               senderIsOtherMailbox) && (
               <span className="min-w-0 truncate font-normal text-muted-foreground">
-                <Trans>from {selectedSendAs?.email ?? sendingAddress}</Trans>
+                <Trans>from {selectedSendAs?.email ?? senderAddress}</Trans>
               </span>
             )}
             <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" />
