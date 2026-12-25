@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { createEmailProvider } from "@/utils/email/provider";
+import { draftAttachmentKeys } from "@/utils/email/compose-draft";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import {
   confirmOrPreview,
   firstLines,
+  describeHeldSend,
   holdAiSend,
 } from "@/utils/mcp/send-confirmation";
 import { scheduleEmail } from "@/utils/scheduled-email/service";
@@ -94,9 +96,17 @@ export async function sendDraftForMcp({
       draft.headers.bcc,
       draft.subject,
       messageHtml,
-      attachments.map((a) => [a.id, a.filename, a.size]),
+      draftAttachmentKeys(attachments),
       sendAt,
     ],
+    mutationId,
+    describe: (id) =>
+      describeHeldSend({
+        emailAccountId: emailAccount.id,
+        provider: emailAccount.provider,
+        mutationId: id,
+        logger,
+      }),
     preview: {
       from: emailAccount.email,
       to: draft.headers.to,
@@ -115,10 +125,11 @@ export async function sendDraftForMcp({
         subject: draft.subject,
         messageHtml,
         providerDraftId: draftId,
+        confirmedAttachments: draftAttachmentKeys(attachments),
       };
       if (sendAtDate) {
         const row = await scheduleEmail(emailAccount.id, {
-          clientMutationId: mutationId ?? id,
+          clientMutationId: id,
           threadId: draft.threadId ?? null,
           messageIds: [],
           email,
@@ -135,7 +146,7 @@ export async function sendDraftForMcp({
       return holdAiSend({
         emailAccountId: emailAccount.id,
         provider: emailAccount.provider,
-        mutationId: mutationId ?? id,
+        mutationId: id,
         threadId: draft.threadId ?? null,
         messageIds: [],
         email,

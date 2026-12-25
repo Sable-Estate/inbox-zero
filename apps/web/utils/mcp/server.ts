@@ -66,6 +66,7 @@ import { isMcpSendAvailable } from "@/utils/mcp/config";
 import {
   NO_SEND_PERMISSION_MESSAGE,
   confirmOrPreview,
+  firstLines,
 } from "@/utils/mcp/send-confirmation";
 import { sendDraftForMcp, sendDraftInputShape } from "@/utils/mcp/send-draft";
 import {
@@ -1713,7 +1714,7 @@ const confirmationIdShape = z
     "Only for rules that send. Leave empty on the first call; after the user agrees, call again with the same rule and this id.",
   );
 
-const SENDING_ACTION_TYPES: string[] = [
+const RULE_CONFIRMATION_ACTION_TYPES: string[] = [
   "REPLY",
   "FORWARD",
   "SEND_EMAIL",
@@ -1748,17 +1749,40 @@ async function saveRuleWithConfirmation({
   save: () => Promise<ToolResultData>;
 }): Promise<ToolResultData> {
   const sendingActions = rule.actions.filter((action) =>
-    SENDING_ACTION_TYPES.includes(action.type),
+    RULE_CONFIRMATION_ACTION_TYPES.includes(action.type),
   );
   if (!sendingActions.length) return save();
   if (!scopes.includes("mcp:send")) throw new Error(NO_SEND_PERMISSION_MESSAGE);
 
-  const targets = sendingActions.map(
-    (action) =>
-      action.fields?.to ||
-      action.fields?.webhookUrl ||
-      "the sender of each matching email",
-  );
+  const targets = sendingActions.flatMap((action) => {
+    const recipients = [
+      action.fields?.to,
+      action.fields?.cc,
+      action.fields?.bcc,
+      action.fields?.webhookUrl,
+    ].filter(Boolean);
+    return recipients.length
+      ? recipients
+      : ["the sender of each matching email"];
+  });
+  const ruleLines = [
+    ...[
+      rule.condition.aiInstructions,
+      rule.condition.static?.from && `From: ${rule.condition.static.from}`,
+      rule.condition.static?.to && `To: ${rule.condition.static.to}`,
+      rule.condition.static?.subject &&
+        `Subject: ${rule.condition.static.subject}`,
+    ]
+      .filter(Boolean)
+      .map((condition) => `When: ${condition}`),
+    ...sendingActions.map((action) =>
+      [action.type, action.fields?.subject, action.fields?.content]
+        .filter(Boolean)
+        .join(": "),
+    ),
+  ]
+    .filter(Boolean)
+    .join("\n");
   const outcome = await confirmOrPreview({
     userId,
     confirmationId,
@@ -1767,11 +1791,17 @@ async function saveRuleWithConfirmation({
       from: emailAccount.email,
       to: [...new Set(targets)].join(", "),
       subject: rule.name,
-      firstLines: sendingActions.map((action) => action.type).join(", "),
+      firstLines: firstLines(ruleLines),
       attachments: [],
       sendTime: "whenever a matching email arrives, without asking again",
     },
     send: save,
+    describe: async () => ({
+      scheduledEmailId: null,
+      sendsAt: null,
+      status: "saved" as const,
+      message: "This rule was already saved. Nothing was saved again.",
+    }),
   });
   if (!outcome.sent) return { emailAccount, ...outcome };
   return outcome.result;

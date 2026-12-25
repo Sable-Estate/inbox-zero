@@ -4,8 +4,10 @@ import {
   mailFolderSchema,
 } from "@/utils/mcp/mail-client-contract";
 import { createEmailProvider } from "@/utils/email/provider";
+import { draftAttachmentKeys } from "@/utils/email/compose-draft";
 import {
   confirmOrPreview,
+  describeHeldSend,
   firstLines,
   holdAiSend,
 } from "@/utils/mcp/send-confirmation";
@@ -219,8 +221,16 @@ export async function sendMailForMcp(
       args.body,
       args.replyToMessageId,
       args.draftId,
-      draftAttachments.map((a) => [a.id, a.filename, a.size]),
+      draftAttachmentKeys(draftAttachments),
     ],
+    mutationId: args.mutationId,
+    describe: (id: string) =>
+      describeHeldSend({
+        emailAccountId: emailAccount.id,
+        provider: emailAccount.provider,
+        mutationId: id,
+        logger,
+      }),
     preview: {
       from: emailAccount.email,
       to: args.to,
@@ -230,11 +240,11 @@ export async function sendMailForMcp(
       attachments: draftAttachments.map((a) => a.filename),
       sendTime: "now (after a 10 second undo window)",
     },
-    send: (confirmationId: string) =>
+    send: (mutationId: string) =>
       holdAiSend({
         emailAccountId: emailAccount.id,
         provider: emailAccount.provider,
-        mutationId: args.mutationId ?? confirmationId,
+        mutationId,
         threadId: reply?.threadId ?? null,
         messageIds: reply ? [reply.id] : [],
         logger,
@@ -243,7 +253,10 @@ export async function sendMailForMcp(
           cc: args.cc,
           subject: args.subject,
           messageHtml: textToHtmlParagraphs(args.body),
-          ...(args.draftId && { providerDraftId: args.draftId }),
+          ...(args.draftId && {
+            providerDraftId: args.draftId,
+            confirmedAttachments: draftAttachmentKeys(draftAttachments),
+          }),
           ...(reply && {
             replyToEmail: {
               threadId: reply.threadId,

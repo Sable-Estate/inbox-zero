@@ -4,7 +4,11 @@ import { redis } from "@/utils/redis";
 import { scheduleEmailBody } from "@/utils/actions/scheduled-email.validation";
 import { createEmailProvider } from "@/utils/email/provider";
 import { extractEmailAddress } from "@/utils/email";
-import { holdEmailForUndo } from "@/utils/scheduled-email/service";
+import type { ScheduledEmail } from "@/generated/prisma/client";
+import {
+  findScheduledEmail,
+  holdEmailForUndo,
+} from "@/utils/scheduled-email/service";
 import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
 import type { Logger } from "@/utils/logger";
 
@@ -26,70 +30,124 @@ export type SendPreview = {
   sendTime: string;
 };
 
-type StoredConfirmation = { userId: string; bindingHash: string };
+type StoredConfirmation = {
+  bindingHash: string;
+  sendId: string;
+  createdAt: number;
+};
+type UsedConfirmation = { mutationId: string; usedAt: number };
 
 /**
  * Two-call send. Without a confirmationId nothing is sent: the caller gets a
- * preview and a one-time id. With the id, the send runs only if what is being
- * sent is exactly what the preview showed; otherwise a fresh preview comes
- * back and nothing is sent.
+ * preview, an id and the server's send id. With the id, the send runs once, and
+ * only if what is being sent is exactly what the preview showed. The used id
+ * is kept until it expires, so a repeat gets the send's present state and
+ * starts nothing.
  */
-export async function confirmOrPreview<T>({
+export async function confirmOrPreview<T extends object>({
   userId,
   binding,
   confirmationId,
+  mutationId,
   preview,
   send,
+  describe,
 }: {
   userId: string;
   binding: unknown;
   confirmationId?: string;
+  mutationId?: string;
   preview: SendPreview;
-  send: (confirmationId: string) => Promise<T>;
+  send: (mutationId: string) => Promise<T>;
+  describe: (mutationId: string) => Promise<object>;
 }): Promise<
   | {
       sent: false;
       confirmationId: string;
       preview: SendPreview;
       message: string;
+      alreadySentAt?: string;
     }
-  | { sent: true; confirmationId: string; result: T }
+  | { sent: true; confirmationId: string; repeat: boolean; result: T | object }
 > {
   const bindingHash = createHash("sha256")
     .update(JSON.stringify(binding))
     .digest("hex");
 
   if (confirmationId) {
-    // GETDEL is atomic: of two parallel calls with the same id only one gets it.
-    const stored = await redis.getdel<StoredConfirmation>(
-      confirmationKey(confirmationId),
+    const stored = await redis.get<StoredConfirmation>(
+      confirmationKey(userId, confirmationId),
     );
-    if (
-      stored &&
-      stored.userId === userId &&
-      stored.bindingHash === bindingHash
-    ) {
+    if (stored && stored.bindingHash === bindingHash) {
+      const used: UsedConfirmation = {
+        mutationId: mutationId ?? stored.sendId,
+        usedAt: Date.now(),
+      };
+      // SET NX is atomic: of two parallel calls with the same id only one starts the send.
+      const claimed = await redis.set(usedKey(userId, confirmationId), used, {
+        nx: true,
+        ex: SEND_CONFIRMATION_TTL_SECONDS,
+      });
+      if (claimed) {
+        await redis.set(sentMarkerKey(userId, bindingHash), used, {
+          ex: SEND_CONFIRMATION_TTL_SECONDS,
+        });
+        try {
+          return {
+            sent: true,
+            confirmationId,
+            repeat: false,
+            result: await send(used.mutationId),
+          };
+        } catch (error) {
+          await redis.del(usedKey(userId, confirmationId));
+          throw error;
+        }
+      }
+      const earlier = await redis.get<UsedConfirmation>(
+        usedKey(userId, confirmationId),
+      );
       return {
         sent: true,
         confirmationId,
-        result: await send(confirmationId),
+        repeat: true,
+        result: await describe(earlier?.mutationId ?? used.mutationId),
       };
     }
   }
 
   const id = randomUUID();
   await redis.set(
-    confirmationKey(id),
-    { userId, bindingHash } satisfies StoredConfirmation,
+    confirmationKey(userId, id),
+    {
+      bindingHash,
+      sendId: randomUUID(),
+      createdAt: Date.now(),
+    } satisfies StoredConfirmation,
     { ex: SEND_CONFIRMATION_TTL_SECONDS },
   );
+  const earlierSend = await redis.get<UsedConfirmation>(
+    sentMarkerKey(userId, bindingHash),
+  );
+  const alreadySentAt = earlierSend
+    ? new Date(earlierSend.usedAt).toISOString()
+    : undefined;
   return {
     sent: false,
     confirmationId: id,
     preview,
-    message: confirmationId
-      ? "Nothing was sent: the confirmation was used, expired or the email changed. Show this new preview to the user and ask once."
-      : "Nothing was sent. Show this to the user and ask once. If they agree, call this tool again with the same content and this confirmationId.",
+    ...(alreadySentAt && { alreadySentAt }),
+    message: [
+      confirmationId
+        ? "Nothing was sent: the confirmation expired or the email changed."
+        : "Nothing was sent.",
+      alreadySentAt
+        ? `This exact email was already sent at ${alreadySentAt}. Tell the user, and send it again only if they ask for that.`
+        : "",
+      "Show this to the user and ask once. If they agree, call this tool again with the same content and this confirmationId.",
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 }
 
@@ -97,8 +155,16 @@ export function firstLines(text: string) {
   return text.split("\n").slice(0, PREVIEW_BODY_LINES).join("\n").slice(0, 500);
 }
 
-function confirmationKey(id: string) {
-  return `mcp-send-confirmation:${id}`;
+function confirmationKey(userId: string, id: string) {
+  return `mcp-send-confirmation:${userId}:${id}`;
+}
+
+function usedKey(userId: string, id: string) {
+  return `mcp-send-used:${userId}:${id}`;
+}
+
+function sentMarkerKey(userId: string, bindingHash: string) {
+  return `mcp-send-marker:${userId}:${bindingHash}`;
 }
 
 /**
@@ -137,6 +203,53 @@ export async function holdAiSend({
     sendAt: new Date(Date.now() + UNDO_SEND_DELAY_MS),
     logger,
   });
+  return describeRow({ row, emailAccountId, provider, email, logger });
+}
+
+/** The present state of an earlier send, looked up by its send id. Starts nothing. */
+export async function describeHeldSend({
+  emailAccountId,
+  provider,
+  mutationId,
+  logger,
+}: {
+  emailAccountId: string;
+  provider: string;
+  mutationId: string;
+  logger: Logger;
+}) {
+  const row = await findScheduledEmail(emailAccountId, mutationId);
+  // The first call claimed the id but has not stored the send yet.
+  if (!row)
+    return {
+      scheduledEmailId: null,
+      sendsAt: null,
+      status: "sending" as const,
+      message: "The send is being started now. Nothing is sent again.",
+    };
+  const parsed = scheduleEmailBody.safeParse(row.payload);
+  return describeRow({
+    row,
+    emailAccountId,
+    provider,
+    email: parsed.success ? parsed.data.email : null,
+    logger,
+  });
+}
+
+async function describeRow({
+  row,
+  emailAccountId,
+  provider,
+  email,
+  logger,
+}: {
+  row: ScheduledEmail;
+  emailAccountId: string;
+  provider: string;
+  email: z.infer<typeof scheduleEmailBody>["email"] | null;
+  logger: Logger;
+}) {
   const base = { scheduledEmailId: row.id, sendsAt: row.sendAt.toISOString() };
   if (row.status === "SENT") return { ...base, status: "sent" as const };
   if (row.status === "CANCELLED")
@@ -147,14 +260,29 @@ export async function holdAiSend({
       status: "failed" as const,
       message: row.error ?? "The email was not sent.",
     };
+  if (row.status === "PROCESSING")
+    return {
+      ...base,
+      status: "sending" as const,
+      message: "The email is being sent now and can no longer be cancelled.",
+    };
+  if (row.status === "BLOCKED_AUTH")
+    return {
+      ...base,
+      status: "needs_sign_in" as const,
+      message:
+        "The mailbox needs to be signed in again. Nothing is sent until then.",
+    };
   if (row.status === "UNCERTAIN") {
-    const found = await foundInSent({
-      emailAccountId,
-      provider,
-      email,
-      since: row.createdAt,
-      logger,
-    });
+    const found = email
+      ? await foundInSent({
+          emailAccountId,
+          provider,
+          email,
+          since: row.createdAt,
+          logger,
+        })
+      : false;
     return {
       ...base,
       status: found ? ("sent" as const) : ("uncertain" as const),
@@ -163,6 +291,8 @@ export async function holdAiSend({
         : "It could not be decided whether this email was sent. Check Sent before sending again.",
     };
   }
+  if (!row.heldForUndo)
+    return { ...base, status: "scheduled" as const };
   return {
     ...base,
     status: "held" as const,

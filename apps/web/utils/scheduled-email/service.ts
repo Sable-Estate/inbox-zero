@@ -596,7 +596,7 @@ export async function listUpcomingScheduledEmails(emailAccountId: string) {
       "draftMessageIds"
     FROM "ScheduledEmail"
     WHERE "emailAccountId" = ${emailAccountId}
-      AND NOT "heldForUndo"
+      AND (NOT "heldForUndo" OR "status"::text = 'FAILED')
       AND "status"::text IN (${Prisma.join(UPCOMING_STATUSES)})
     ORDER BY "sendAt" ASC
     LIMIT 200

@@ -9,6 +9,7 @@ import {
 } from "@/generated/prisma/enums";
 import { extractEmailAddress, splitRecipientList } from "@/utils/email";
 import { createEmailProvider } from "@/utils/email/provider";
+import { draftAttachmentKeys } from "@/utils/email/compose-draft";
 import type { Logger } from "@/utils/logger";
 import { ensureEmailSendingEnabled } from "@/utils/mail";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
@@ -17,6 +18,7 @@ import prisma from "@/utils/prisma";
 import {
   confirmOrPreview,
   firstLines,
+  describeHeldSend,
   holdAiSend,
 } from "@/utils/mcp/send-confirmation";
 import { scheduleEmailBody } from "@/utils/actions/scheduled-email.validation";
@@ -628,8 +630,10 @@ export async function sendEmailForMcp({
       body,
       replyToMessageId,
       draftId,
-      draftAttachments.map((a) => [a.id, a.filename, a.size]),
+      draftAttachmentKeys(draftAttachments),
     ],
+    mutationId,
+    describe: (id) => describeSend(emailAccount, id, logger),
     preview: {
       from: emailAccount.email,
       to,
@@ -652,7 +656,7 @@ export async function sendEmailForMcp({
       return holdAiSend({
         emailAccountId: emailAccount.id,
         provider: emailAccount.provider,
-        mutationId: mutationId ?? id,
+        mutationId: id,
         threadId: reply?.threadId ?? null,
         messageIds: reply ? [reply.id] : [],
         logger,
@@ -662,7 +666,10 @@ export async function sendEmailForMcp({
           ...(bcc && { bcc }),
           subject,
           messageHtml: bodyToHtml(body),
-          ...(draftId && { providerDraftId: draftId }),
+          ...(draftId && {
+            providerDraftId: draftId,
+            confirmedAttachments: draftAttachmentKeys(draftAttachments),
+          }),
           ...(reply && {
             replyToEmail: {
               threadId: reply.threadId,
@@ -732,6 +739,8 @@ export async function scheduleEmailForMcp({
       sendAt,
       remindAt,
     ],
+    mutationId,
+    describe: (id) => describeSend(emailAccount, id, logger),
     preview: {
       from: emailAccount.email,
       to,
@@ -755,7 +764,7 @@ export async function scheduleEmailForMcp({
       const row = await scheduleEmail(
         emailAccount.id,
         scheduleEmailBody.parse({
-          clientMutationId: mutationId ?? id,
+          clientMutationId: id,
           threadId: reply?.threadId ?? null,
           messageIds: reply ? [reply.id] : [],
           email: {
@@ -1080,6 +1089,19 @@ function validateRecipients(to: string, cc?: string, bcc?: string) {
 function bodyToHtml(body: string) {
   if (/<[a-z][\s\S]*>/i.test(body)) return body;
   return textToHtmlParagraphs(body);
+}
+
+function describeSend(
+  emailAccount: { id: string; provider: string },
+  mutationId: string,
+  logger: Logger,
+) {
+  return describeHeldSend({
+    emailAccountId: emailAccount.id,
+    provider: emailAccount.provider,
+    mutationId,
+    logger,
+  });
 }
 
 function flattenSendOutcome<T extends object>(
