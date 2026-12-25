@@ -60,11 +60,13 @@ vi.mock("@/app/(app)/[emailAccountId]/compose/ComposeEmailFormLazy", () => ({
   ComposeEmailFormLazy: ({
     onDiscard,
     onPopOut,
+    onSuccess,
     replyingToEmail,
     quote,
   }: {
     onDiscard: () => void;
     onPopOut?: () => void;
+    onSuccess?: (messageId: string, threadId: string) => void;
     quote?: string;
     replyingToEmail?: {
       to?: string;
@@ -92,6 +94,12 @@ vi.mock("@/app/(app)/[emailAccountId]/compose/ComposeEmailFormLazy", () => ({
         Discard draft
       </button>
       <button aria-label="Pop out draft" onClick={onPopOut} type="button" />
+      <button
+        onClick={() => onSuccess?.("sent-1", replyingToEmail?.threadId ?? "")}
+        type="button"
+      >
+        Send
+      </button>
     </div>
   ),
 }));
@@ -191,11 +199,11 @@ describe("EmailMessage draft recovery", () => {
 
     expect(
       screen.getAllByTestId("composer").map((composer) => composer.textContent),
-    ).toEqual(["replyDiscard draft", "forwardDiscard draft"]);
+    ).toEqual(["replyDiscard draftSend", "forwardDiscard draftSend"]);
     fireEvent.click(screen.getByRole("button", { name: "Reply" }));
     expect(
       screen.getAllByTestId("composer").map((composer) => composer.textContent),
-    ).toEqual(["replyDiscard draft"]);
+    ).toEqual(["replyDiscard draftSend"]);
     expect(mocks.toastError).toHaveBeenCalledWith({
       description: "Request failed",
     });
@@ -638,6 +646,113 @@ describe("EmailMessage pop out", () => {
     );
 
     expect(screen.getByTestId("composer")).toBeTruthy();
+  });
+
+  // Round 4 "what the tests miss" audit: Send/Discard/Pop-out on a draft that
+  // opened by itself each decide it explicitly (decideDraft is called from
+  // their own handlers), so they do not depend on the interaction listener's
+  // timing at all. This locks that in for Send, which no earlier test covered.
+  it("sending a draft that opened by itself decides it closed for good, even if a later answer names it the assistant's", () => {
+    const props = {
+      assistantDraftStatus: {
+        resolved: true,
+        draftMessageId: null,
+      } as AssistantDraftStatus,
+      draftMessages: [createMessage("draft-1")],
+      expanded: true,
+      message: createMessage("message-1"),
+      onSendSuccess: vi.fn(),
+      refetch: vi.fn(),
+      showReplyButton: true,
+    };
+    const view = render(<EmailMessage {...props} />);
+    expect(screen.getByTestId("composer")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(screen.queryByTestId("composer")).toBeNull();
+
+    // A later answer naming this very draft as the assistant's must not
+    // bring its composer back behind "Review draft reply".
+    view.rerender(
+      <EmailMessage
+        {...props}
+        assistantDraftStatus={{ resolved: true, draftMessageId: "draft-1" }}
+      />,
+    );
+    expect(screen.queryByTestId("composer")).toBeNull();
+  });
+
+  // A pointer press is how a touch device records the same interaction a
+  // mouse click does (pointerdown is part of the unified Pointer Events
+  // spec), so a draft opened on a phone keeps the same "the person touched
+  // it" guarantee as desktop.
+  it("a pointer press alone (no typing) keeps a draft that opened by itself open, the same on a touch device as a mouse", () => {
+    const props = {
+      assistantDraftStatus: {
+        resolved: true,
+        draftMessageId: null,
+      } as AssistantDraftStatus,
+      draftMessages: [createMessage("draft-1")],
+      expanded: true,
+      message: createMessage("message-1"),
+      onSendSuccess: vi.fn(),
+      refetch: vi.fn(),
+      showReplyButton: true,
+    };
+    const view = render(<EmailMessage {...props} />);
+    const editor = screen.getByRole("textbox", { name: "Email message" });
+    fireEvent.pointerDown(editor);
+
+    view.rerender(
+      <EmailMessage
+        {...props}
+        assistantDraftStatus={{ resolved: true, draftMessageId: "draft-1" }}
+      />,
+    );
+
+    expect(screen.getByTestId("composer")).toBe(
+      screen.queryByTestId("composer"),
+    );
+    expect(screen.getByTestId("composer")).toBeTruthy();
+  });
+
+  // Round 4 "what the tests miss" audit: the interaction listener is one
+  // native DOM listener shared across every draft on the message, delegated
+  // per-draft via each draft's own `[data-draft-wrapper-id]` wrapper. Typing
+  // in one draft must not also mark its sibling draft as touched.
+  it("two drafts on one message: typing in one does not mark the other as decided", () => {
+    const props = {
+      assistantDraftStatus: {
+        resolved: true,
+        draftMessageId: null,
+      } as AssistantDraftStatus,
+      draftMessages: [createMessage("draft-1"), createMessage("draft-2")],
+      expanded: true,
+      message: createMessage("message-1"),
+      onSendSuccess: vi.fn(),
+      refetch: vi.fn(),
+      showReplyButton: true,
+    };
+    const view = render(<EmailMessage {...props} />);
+    const editors = screen.getAllByRole("textbox", { name: "Email message" });
+    expect(editors).toHaveLength(2);
+    fireEvent.input(editors[0], { target: { value: "Thanks, got it" } });
+
+    // A later answer names draft-2 as the assistant's: draft-1 (typed into)
+    // must stay open regardless, and draft-2 (never touched) must still
+    // close behind "Review draft reply" since the answer now names it.
+    view.rerender(
+      <EmailMessage
+        {...props}
+        assistantDraftStatus={{ resolved: true, draftMessageId: "draft-2" }}
+      />,
+    );
+
+    const remainingEditors = screen.getAllByRole("textbox", {
+      name: "Email message",
+    });
+    expect(remainingEditors).toHaveLength(1);
+    expect(remainingEditors[0]).toBe(editors[0]);
   });
 });
 
