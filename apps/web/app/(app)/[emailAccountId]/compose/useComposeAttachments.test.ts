@@ -175,22 +175,29 @@ describe("useComposeAttachments Raven Drive integration", () => {
     expect(
       getAttachments().map((item) => ({
         filename: item.filename,
-        mimeType: item.mimeType,
         status: item.status,
+        error: item.error,
         ravenDriveFileId: item.ravenDriveFileId,
       })),
     ).toEqual([
       {
         filename: "Contract.pdf",
-        mimeType: "application/pdf",
         status: "uploaded",
+        error: undefined,
         ravenDriveFileId: "file-a1",
       },
       {
         filename: "Receipt.png",
-        mimeType: "image/png",
         status: "uploaded",
+        error: undefined,
         ravenDriveFileId: "file-b1",
+      },
+      {
+        filename: "Missing.pdf",
+        status: "failed",
+        error:
+          "Missing.pdf wasn't attached because the file is no longer in Raven Drive.",
+        ravenDriveFileId: "file-bad",
       },
     ]);
   });
@@ -476,8 +483,19 @@ describe("useComposeAttachments Raven Drive integration", () => {
       description: "Archive.zip is larger than 18 MB and wasn't attached.",
     });
     expect(
-      getAttachments().map((a) => ({ filename: a.filename, status: a.status })),
-    ).toEqual([{ filename: "Good.pdf", status: "uploaded" }]);
+      getAttachments().map((a) => ({
+        filename: a.filename,
+        status: a.status,
+        error: a.error,
+      })),
+    ).toEqual([
+      { filename: "Good.pdf", status: "uploaded", error: undefined },
+      {
+        filename: "Archive.zip",
+        status: "failed",
+        error: "Archive.zip is larger than 18 MB and wasn't attached.",
+      },
+    ]);
   });
 
   it("keeps server reasons for 413, 403, 503, and 404 while attaching the other files", async () => {
@@ -536,7 +554,31 @@ describe("useComposeAttachments Raven Drive integration", () => {
       description:
         "Setup.pdf wasn't attached because Raven Drive is not available.",
     });
-    expect(getAttachments().map((a) => a.filename)).toEqual(["Ok.txt"]);
+    expect(
+      getAttachments().map((a) => ({
+        filename: a.filename,
+        status: a.status,
+        error: a.error,
+      })),
+    ).toEqual([
+      { filename: "Ok.txt", status: "uploaded", error: undefined },
+      {
+        filename: "Video.mov",
+        status: "failed",
+        error: "Video.mov is too large and wasn't attached.",
+      },
+      {
+        filename: "Off.pdf",
+        status: "failed",
+        error: "Off.pdf wasn't attached because Raven Drive is not available.",
+      },
+      {
+        filename: "Setup.pdf",
+        status: "failed",
+        error:
+          "Setup.pdf wasn't attached because Raven Drive is not available.",
+      },
+    ]);
   });
 
   it("keeps device file validation unchanged in addFiles", async () => {
@@ -754,8 +796,8 @@ describe("useComposeAttachments Raven Drive integration", () => {
     expect(toastErrorMock).not.toHaveBeenCalled();
   });
 
-  it("reads isSubmitting from a ref after download and never uploads or creates a draft when sending", async () => {
-    const { draft } = createDraftHarness();
+  it("keeps uploading a Raven Drive file that finishes downloading while Send is waiting (isSubmitting is true)", async () => {
+    const { draft, getAttachments } = createDraftHarness();
     draft.providerDraftId.current = undefined;
     let resolveFetch!: (response: Response) => void;
     fetchMock.mockImplementation(
@@ -779,7 +821,7 @@ describe("useComposeAttachments Raven Drive integration", () => {
     let attachPromise!: Promise<void>;
     act(() => {
       attachPromise = result.current.attachRavenDriveFiles([
-        driveItem("f-send", "AfterSend.pdf", 1024),
+        driveItem("f-send", "WhileSending.pdf", 1024),
       ]);
     });
 
@@ -787,7 +829,7 @@ describe("useComposeAttachments Raven Drive integration", () => {
 
     await act(async () => {
       resolveFetch(
-        new Response("late bytes", {
+        new Response("downloaded bytes", {
           status: 200,
           headers: { "Content-Type": "application/pdf" },
         }),
@@ -795,8 +837,67 @@ describe("useComposeAttachments Raven Drive integration", () => {
       await attachPromise;
     });
 
-    expect(draft.ensureProviderDraft).not.toHaveBeenCalled();
-    expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();
+    expect(draft.ensureProviderDraft).toHaveBeenCalledTimes(1);
+    expect(uploadDraftAttachmentMock).toHaveBeenCalledTimes(1);
+    expect(getAttachments()).toEqual([
+      expect.objectContaining({
+        filename: "WhileSending.pdf",
+        status: "uploaded",
+        ravenDriveFileId: "f-send",
+      }),
+    ]);
+  });
+
+  it("lets a failed Raven Drive file be picked again and replaces the failed entry", async () => {
+    const { draft, getAttachments } = createDraftHarness();
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({ error: "Temporary failure" }, { status: 500 }),
+      )
+      .mockResolvedValueOnce(
+        new Response("recovered bytes", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.attachRavenDriveFiles([
+        driveItem("f-retry", "Retry.pdf", 1024),
+      ]);
+    });
+
+    expect(getAttachments()).toEqual([
+      expect.objectContaining({
+        filename: "Retry.pdf",
+        status: "failed",
+        error: "Could not attach Retry.pdf.",
+        ravenDriveFileId: "f-retry",
+      }),
+    ]);
+
+    await act(async () => {
+      await result.current.attachRavenDriveFiles([
+        driveItem("f-retry", "Retry.pdf", 1024),
+      ]);
+    });
+
+    expect(getAttachments()).toEqual([
+      expect.objectContaining({
+        filename: "Retry.pdf",
+        status: "uploaded",
+        ravenDriveFileId: "f-retry",
+      }),
+    ]);
   });
 
   it("cancels open downloads when the draft is discarded or delivery starts and uploads nothing afterwards", async () => {
@@ -1026,7 +1127,20 @@ describe("useComposeAttachments Raven Drive integration", () => {
     expect(toastErrorMock).toHaveBeenCalledWith({
       description: "Lying.bin is larger than 18 MB and wasn't attached.",
     });
-    expect(getAttachments().map((a) => a.filename)).toEqual(["Small.txt"]);
+    expect(
+      getAttachments().map((a) => ({
+        filename: a.filename,
+        status: a.status,
+        error: a.error,
+      })),
+    ).toEqual([
+      { filename: "Small.txt", status: "uploaded", error: undefined },
+      {
+        filename: "Lying.bin",
+        status: "failed",
+        error: "Lying.bin is larger than 18 MB and wasn't attached.",
+      },
+    ]);
   });
 
   it("notifies onDriveUnavailable when a download returns 403 or 503", async () => {

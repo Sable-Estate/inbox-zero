@@ -28,7 +28,10 @@ import {
   mergeDraftAttachments,
   toAttachmentMetadata,
 } from "./compose-attachments";
-import { enqueueDraftOperation } from "./draft-operation-queue";
+import {
+  enqueueDraftOperation,
+  trackDraftOperation,
+} from "./draft-operation-queue";
 import {
   createConcurrencyLimiter,
   downloadRavenDriveFile,
@@ -109,25 +112,25 @@ export function useComposeAttachments({
       const isAttached = () =>
         attachmentsRef.current.some((item) => item.id === attachment.id);
       if (!isAttached()) return;
-      const draftId = await ensureProviderDraft();
-      const result = await uploadDraftAttachment({
-        emailAccountId,
-        draftId,
-        file,
-        attachment: toAttachmentMetadata(attachment),
-      });
-      await followDraftMessage(result.messageId);
-      if (isAttached()) return result;
-      // Removed while uploading: take it back off the draft.
-      const removed = await removeDraftAttachment({
-        emailAccountId,
-        draftId,
-        attachmentId: result.attachmentId,
-      });
-      await followDraftMessage(removed.messageId);
-    }).then(
-      (result) => {
-        if (!result) return;
+      try {
+        const draftId = await ensureProviderDraft();
+        const result = await uploadDraftAttachment({
+          emailAccountId,
+          draftId,
+          file,
+          attachment: toAttachmentMetadata(attachment),
+        });
+        await followDraftMessage(result.messageId);
+        if (!isAttached()) {
+          // Removed while uploading: take it back off the draft.
+          const removed = await removeDraftAttachment({
+            emailAccountId,
+            draftId,
+            attachmentId: result.attachmentId,
+          });
+          await followDraftMessage(removed.messageId);
+          return;
+        }
         setSavedToMailbox(true);
         reconcileDraftAttachments(
           result.attachments,
@@ -141,8 +144,8 @@ export function useComposeAttachments({
               : item,
           ),
         );
-      },
-      (error: unknown) => {
+      } catch (error: unknown) {
+        if (!isAttached()) return;
         const description = getComposeErrorMessage(
           error,
           i18n,
@@ -152,12 +155,17 @@ export function useComposeAttachments({
         updateAttachments(
           attachmentsRef.current.map((item) =>
             item.id === attachment.id
-              ? { ...item, status: "failed", error: description }
+              ? {
+                  ...item,
+                  status: "failed",
+                  error: description,
+                  progress: undefined,
+                }
               : item,
           ),
         );
-      },
-    );
+      }
+    });
 
   const detachAttachment = (attachment: ComposeAttachment) => {
     const controller = driveDownloadControllersRef.current.get(attachment.id);
@@ -402,99 +410,137 @@ export function useComposeAttachments({
 
     if (!pending.length) return;
 
+    const pendingDriveIds = new Set(pending.map(({ item }) => item.id));
     updateAttachments([
-      ...attachmentsRef.current,
+      ...attachmentsRef.current.filter(
+        (item) =>
+          !(
+            item.status === "failed" &&
+            item.ravenDriveFileId &&
+            pendingDriveIds.has(item.ravenDriveFileId)
+          ),
+      ),
       ...pending.map(({ attachment }) => attachment),
     ]);
 
-    const isStillActive = (attachmentId: string, signal: AbortSignal) =>
-      isMountedRef.current &&
-      !signal.aborted &&
-      !isSubmittingRef.current &&
-      !isDiscardingRef.current &&
+    const isGone = (signal: AbortSignal) =>
+      !isMountedRef.current || signal.aborted || isDiscardingRef.current;
+
+    const isStillPresent = (attachmentId: string) =>
       attachmentsRef.current.some((item) => item.id === attachmentId);
 
     const dropPlaceholder = (attachmentId: string) => {
+      if (!isStillPresent(attachmentId)) return;
       updateAttachments(
         attachmentsRef.current.filter((item) => item.id !== attachmentId),
       );
     };
 
+    const markFailed = (attachmentId: string, description: string) => {
+      if (!isStillPresent(attachmentId)) return;
+      updateAttachments(
+        attachmentsRef.current.map((candidate) =>
+          candidate.id === attachmentId
+            ? {
+                ...candidate,
+                status: "failed",
+                error: description,
+                progress: undefined,
+              }
+            : candidate,
+        ),
+      );
+    };
+
     await Promise.allSettled(
-      pending.map(async ({ item, attachment, controller }) => {
-        let file: File;
-        try {
-          file = await scheduleDriveDownload(
-            () =>
-              downloadRavenDriveFile({
-                emailAccountId,
-                item,
-                signal: controller.signal,
-                maxBytes: EMAIL_ATTACHMENT_LIMITS.maxFileBytes,
-                onProgress: (percent) => {
-                  if (!isStillActive(attachment.id, controller.signal)) return;
-                  updateAttachments(
-                    attachmentsRef.current.map((candidate) =>
-                      candidate.id === attachment.id
-                        ? { ...candidate, progress: percent }
-                        : candidate,
-                    ),
-                  );
-                },
-              }),
-            controller.signal,
-          );
-        } catch (error) {
-          driveDownloadControllersRef.current.delete(attachment.id);
-          if (!isStillActive(attachment.id, controller.signal)) return;
-          dropPlaceholder(attachment.id);
-          if (
-            error instanceof RavenDriveError &&
-            error.code === "unavailable"
-          ) {
-            onDriveUnavailableRef.current?.();
+      pending.map(({ item, attachment, controller }) =>
+        trackDraftOperation(draftQueueKey, async () => {
+          let file: File;
+          try {
+            file = await scheduleDriveDownload(
+              () =>
+                downloadRavenDriveFile({
+                  emailAccountId,
+                  item,
+                  signal: controller.signal,
+                  maxBytes: EMAIL_ATTACHMENT_LIMITS.maxFileBytes,
+                  onProgress: (percent) => {
+                    if (
+                      isGone(controller.signal) ||
+                      !isStillPresent(attachment.id)
+                    ) {
+                      return;
+                    }
+                    updateAttachments(
+                      attachmentsRef.current.map((candidate) =>
+                        candidate.id === attachment.id
+                          ? { ...candidate, progress: percent }
+                          : candidate,
+                      ),
+                    );
+                  },
+                }),
+              controller.signal,
+            );
+          } catch (error) {
+            driveDownloadControllersRef.current.delete(attachment.id);
+            if (isGone(controller.signal) || !isStillPresent(attachment.id)) {
+              dropPlaceholder(attachment.id);
+              return;
+            }
+            if (
+              error instanceof RavenDriveError &&
+              error.code === "unavailable"
+            ) {
+              onDriveUnavailableRef.current?.();
+            }
+            const description = formatDriveDownloadError(item.name, error);
+            markFailed(attachment.id, description);
+            toastError({ description });
+            return;
           }
-          toastError({
-            description: formatDriveDownloadError(item.name, error),
+
+          driveDownloadControllersRef.current.delete(attachment.id);
+          if (isGone(controller.signal) || !isStillPresent(attachment.id)) {
+            dropPlaceholder(attachment.id);
+            return;
+          }
+
+          const updatedAttachment: ComposeAttachment = {
+            ...attachment,
+            mimeType: file.type || "application/octet-stream",
+            size: file.size,
+            progress: undefined,
+          };
+          const otherActive = attachmentsRef.current.filter(
+            (candidate) =>
+              candidate.status !== "failed" && candidate.id !== attachment.id,
+          );
+          const postCheck = checkSingleAttachmentLimits({
+            existing: otherActive,
+            candidate: {
+              filename: updatedAttachment.filename,
+              size: file.size,
+            },
           });
-          return;
-        }
-
-        driveDownloadControllersRef.current.delete(attachment.id);
-        if (!isStillActive(attachment.id, controller.signal)) return;
-
-        const updatedAttachment: ComposeAttachment = {
-          ...attachment,
-          mimeType: file.type || "application/octet-stream",
-          size: file.size,
-          progress: undefined,
-        };
-        const otherActive = attachmentsRef.current.filter(
-          (candidate) =>
-            candidate.status !== "failed" && candidate.id !== attachment.id,
-        );
-        const postCheck = checkSingleAttachmentLimits({
-          existing: otherActive,
-          candidate: { filename: updatedAttachment.filename, size: file.size },
-        });
-        if (!postCheck.valid) {
-          dropPlaceholder(attachment.id);
-          toastError({
-            description: formatAttachmentLimitError(
+          if (!postCheck.valid) {
+            const description = formatAttachmentLimitError(
               item.name,
               postCheck.reason,
-            ),
-          });
-          return;
-        }
+            );
+            markFailed(attachment.id, description);
+            toastError({ description });
+            return;
+          }
 
-        updateAttachments(
-          attachmentsRef.current.map((candidate) =>
-            candidate.id === attachment.id ? updatedAttachment : candidate,
-          ),
-        );
-        await uploadComposeAttachment(file, updatedAttachment);
-      }),
+          updateAttachments(
+            attachmentsRef.current.map((candidate) =>
+              candidate.id === attachment.id ? updatedAttachment : candidate,
+            ),
+          );
+          await uploadComposeAttachment(file, updatedAttachment);
+        }),
+      ),
     );
   };
 

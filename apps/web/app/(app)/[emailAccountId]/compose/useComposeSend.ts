@@ -135,6 +135,7 @@ export function useComposeSend({
   const { draft: initialDraft, preservedBlocks } = initialComposer;
   const isNewCompose = !replyingToEmail && !providerDraftMessageId;
   const [sendWarnings, setSendWarnings] = useState<SendWarning[]>([]);
+  const submittingRef = useRef(false);
   const skipSendWarningsRef = useRef(false);
   const warnedSubmitterRef = useRef<HTMLElement | null>(null);
 
@@ -150,480 +151,495 @@ export function useComposeSend({
 
   const onSubmit: SubmitHandler<ComposeFormValues> = useCallback(
     async (data, event) => {
-      const submitter = (event?.nativeEvent as SubmitEvent | undefined)
-        ?.submitter;
-      const markDoneAfterSend = submitter === sendAndMarkDoneButtonRef.current;
-      const skipSendWarnings = skipSendWarningsRef.current;
-      skipSendWarningsRef.current = false;
-      const recipients = resolveComposeRecipientFields({
-        selectedRecipients: {
-          to: data.to,
-          cc: data.cc,
-          bcc: data.bcc,
-        },
-        pendingRecipients: pendingRecipientsRef.current,
-      });
-      if (!recipients.to) {
-        toastError({ description: t`Enter a valid recipient email address.` });
-        return;
-      }
-
-      // Files go to the mailbox draft as they are attached, so a send waits
-      // for them and never carries their bytes itself.
-      if (attachmentsRef.current.length)
-        await waitForDraftOperations(draftQueueKey);
-      const failedAttachment = attachmentsRef.current.find(
-        (attachment) => attachment.status !== "uploaded",
-      );
-      if (failedAttachment) {
-        toastError({
-          description: t`${failedAttachment.filename} isn't attached. Remove it or attach it again before sending.`,
-        });
-        return;
-      }
-
-      const editorValue = editorRef.current?.getValue() ?? {
-        editableHtml: initialDraft.editableHtml,
-        inlineContentIds: [],
-        mode: initialDraft.mode,
-        preservedBlockIds: preservedBlocks.map((block) => block.id),
-      };
-      const { editableHtml, messageHtml } = buildComposeMessageHtml({
-        draft: {
-          ...initialDraft,
-          editableHtml: editorValue.editableHtml,
-          mode: editorValue.mode,
-        },
-        preservedBlockIds: editorValue.preservedBlockIds,
-        attachments: attachmentsRef.current,
-      });
-      const enrichedData: SendEmailBody = {
-        ...data,
-        subject: data.subject ?? "",
-        ...recipients,
-        replyToEmail: getReplyToEmailPayload(data.replyToEmail),
-        messageHtml,
-      };
-      const payloadValidation = validateSendEmailPayloadSize(enrichedData);
-      if (!payloadValidation.valid) {
-        toastError({ description: payloadValidation.error });
-        return;
-      }
-
-      const deliveryTimes = parseDeliveryTimes(sendAt, remindAt);
-      if (!deliveryTimes.valid) {
-        setSubmissionError(i18n._(deliveryTimes.error));
-        return;
-      }
-
-      if (!skipSendWarnings) {
-        const warnings = getSendWarnings({
-          text: getEditableText(editableHtml),
-          hasAttachments:
-            attachmentsRef.current.length > 0 || forwardedAttachmentCount > 0,
-        });
-        if (warnings.length) {
-          warnedSubmitterRef.current = submitter ?? null;
-          setSendWarnings(warnings);
-          return;
-        }
-      }
-      setSubmissionError("");
-      // Read once: whether to wait for the draft and whether to hold for undo
-      // must agree.
-      const online = navigator.onLine;
-      // A draft save already on its way to the mailbox would hold Send for a
-      // round trip. Instead the send carries its own content, and once it is
-      // delivered the server removes the session's draft, even one that save
-      // creates afterwards. Sending through the draft would let the late save
-      // overwrite the final text (specs/compose-send.qnt).
-      const replacesSavingDraft =
-        hasPendingDraftOperations(draftQueueKey) &&
-        attachmentsRef.current.length === 0 &&
-        !providerDraftMessageId &&
-        Boolean(localDraftIdentity) &&
-        online &&
-        !sendAt &&
-        !remindAt &&
-        deliveryPath.current !== "scheduled";
-      onDeliveryStart?.();
-      const draftSaveSettled = stopProviderAutosave().then(() =>
-        waitForDraftOperations(draftQueueKey),
-      );
-      // Scheduling is confirmed by the server, so the composer closes and the
-      // thread shows it being scheduled at once; a refusal reopens it.
-      const schedulesAtOnce =
-        Boolean(deliveryTimes.sendAt) &&
-        (isInlineReply
-          ? deliveryPath.current !== "outbox"
-          : canScheduleDelivery);
-      const scheduledThreadId = replyingToEmail?.threadId ?? null;
-      let withdrawSchedule = () => {};
-      let sessionDraftIds: string[] = [];
-      if (schedulesAtOnce) {
-        // The reply's mailbox draft would otherwise show in the thread until
-        // the server confirms; the ids are read from this device.
-        sessionDraftIds = providerDraftMessageId
-          ? getDraftSessionMessageIds(
-              selectedEmailAccountId,
-              providerDraftMessageId,
-            )
-          : localDraftIdentity
-            ? ((await getReplyDraft(localDraftIdentity))?.content
-                ?.providerDraftMessageIds ?? [])
-            : [];
-        const showSessionDrafts = hideSendingDraftMessages(
-          selectedEmailAccountId,
-          sessionDraftIds,
-        );
-        const withdrawRow = showScheduledEmail(
-          mutate,
-          selectedEmailAccountId,
-          scheduledThreadId,
-          {
-            id: `${UNCONFIRMED_SCHEDULED_EMAIL_PREFIX}${requestId}`,
-            sendAt: deliveryTimes.sendAt,
-            remindAt: deliveryTimes.remindAt,
-          },
-        );
-        withdrawSchedule = () => {
-          withdrawRow();
-          showSessionDrafts();
-        };
-        if (!scheduledThreadId)
-          toastSuccess({ description: t`Email scheduled.` });
-        onClose?.();
-      }
-      const failSchedule = (description: string) => {
-        withdrawSchedule();
-        setSubmissionError(description);
-        if (!schedulesAtOnce) return;
-        toastError({ description });
-        onRestore?.(selectedEmailAccountId);
-      };
-      if (!replacesSavingDraft) await draftSaveSettled;
-      let deliveryAccepted = false;
+      if (submittingRef.current) return;
+      submittingRef.current = true;
       try {
-        // Autosave can replace a draft's message ID; its provider draft ID survives.
-        if (replacesSavingDraft)
-          enrichedData.replacesDraftOfSession = requestId;
-        else {
-          const resolved = await resolveSendDraftId(
-            providerDraftId.current,
-            localDraftIdentity,
-          );
-          enrichedData.providerDraftId = resolved.draftId;
-          if (resolved.replacesUnconfirmedDraft)
-            enrichedData.replacesDraftOfSession = requestId;
-        }
-        // The mailbox draft is what carries the files to the recipient.
-        if (attachmentsRef.current.length && !enrichedData.providerDraftId) {
-          const description = t`Could not find this draft in your mailbox to send its attachments. Reopen it and try again.`;
-          if (schedulesAtOnce) failSchedule(description);
-          else toastError({ description });
+        const submitter = (event?.nativeEvent as SubmitEvent | undefined)
+          ?.submitter;
+        const markDoneAfterSend =
+          submitter === sendAndMarkDoneButtonRef.current;
+        const skipSendWarnings = skipSendWarningsRef.current;
+        skipSendWarningsRef.current = false;
+        const recipients = resolveComposeRecipientFields({
+          selectedRecipients: {
+            to: data.to,
+            cc: data.cc,
+            bcc: data.bcc,
+          },
+          pendingRecipients: pendingRecipientsRef.current,
+        });
+        if (!recipients.to) {
+          toastError({
+            description: t`Enter a valid recipient email address.`,
+          });
           return;
         }
-        if (isInlineReply) {
-          if (deliveryPath.current === "outbox" && (sendAt || remindAt)) {
-            setSubmissionError(
-              t`This reply was already submitted to the outbox. Check its delivery status before scheduling a new reply.`,
-            );
-            return;
-          }
-          deliveryPath.current ??= sendAt || remindAt ? "scheduled" : "outbox";
-        }
-        captureDraft();
-        await flushDraft();
-        const draftMessageIds = providerDraftMessageId
-          ? getDraftSessionMessageIds(
-              selectedEmailAccountId,
-              providerDraftMessageId,
-            )
-          : localDraftIdentity
-            ? ((await getReplyDraft(localDraftIdentity))?.content
-                ?.providerDraftMessageIds ?? [])
-            : [];
-        const isScheduled = isInlineReply
-          ? deliveryPath.current === "scheduled"
-          : canScheduleDelivery && Boolean(sendAt || remindAt);
-        if (schedulesAtOnce) {
-          // A save that finished meanwhile may have added a draft message.
-          const showLaterDrafts = hideSendingDraftMessages(
-            selectedEmailAccountId,
-            draftMessageIds.filter((id) => !sessionDraftIds.includes(id)),
-          );
-          const withdrawEarlier = withdrawSchedule;
-          withdrawSchedule = () => {
-            withdrawEarlier();
-            showLaterDrafts();
-          };
-        }
-        if (isScheduled) {
-          const result = await scheduleEmailAction(selectedEmailAccountId, {
-            clientMutationId: requestId,
-            threadId: scheduledThreadId,
-            messageIds: draftKeyMessageId ? [draftKeyMessageId] : [],
-            email: enrichedData,
-            draftMessageIds: draftMessageIds.slice(-50),
-            sendAt: deliveryTimes.sendAt,
-            remindAt: deliveryTimes.remindAt,
+
+        // Files go to the mailbox draft as they are attached, so a send waits
+        // for them and never carries their bytes itself.
+        if (attachmentsRef.current.length)
+          await waitForDraftOperations(draftQueueKey);
+        const failedAttachment = attachmentsRef.current.find(
+          (attachment) => attachment.status !== "uploaded",
+        );
+        if (failedAttachment) {
+          toastError({
+            description: t`${failedAttachment.filename} isn't attached. Remove it or attach it again before sending.`,
           });
-          if (!result?.data) {
-            failSchedule(
-              getActionErrorMessage(result ?? {}, {
-                prefix: scheduledThreadId
-                  ? t`Could not schedule this reply`
-                  : t`Could not schedule this email`,
-              }),
-            );
+          return;
+        }
+
+        const editorValue = editorRef.current?.getValue() ?? {
+          editableHtml: initialDraft.editableHtml,
+          inlineContentIds: [],
+          mode: initialDraft.mode,
+          preservedBlockIds: preservedBlocks.map((block) => block.id),
+        };
+        const { editableHtml, messageHtml } = buildComposeMessageHtml({
+          draft: {
+            ...initialDraft,
+            editableHtml: editorValue.editableHtml,
+            mode: editorValue.mode,
+          },
+          preservedBlockIds: editorValue.preservedBlockIds,
+          attachments: attachmentsRef.current,
+        });
+        const enrichedData: SendEmailBody = {
+          ...data,
+          subject: data.subject ?? "",
+          ...recipients,
+          replyToEmail: getReplyToEmailPayload(data.replyToEmail),
+          messageHtml,
+        };
+        const payloadValidation = validateSendEmailPayloadSize(enrichedData);
+        if (!payloadValidation.valid) {
+          toastError({ description: payloadValidation.error });
+          return;
+        }
+
+        const deliveryTimes = parseDeliveryTimes(sendAt, remindAt);
+        if (!deliveryTimes.valid) {
+          setSubmissionError(i18n._(deliveryTimes.error));
+          return;
+        }
+
+        if (!skipSendWarnings) {
+          const warnings = getSendWarnings({
+            text: getEditableText(editableHtml),
+            hasAttachments:
+              attachmentsRef.current.length > 0 || forwardedAttachmentCount > 0,
+          });
+          if (warnings.length) {
+            warnedSubmitterRef.current = submitter ?? null;
+            setSendWarnings(warnings);
             return;
           }
-          deliveryAccepted = true;
-          forgetAttachedComposeFiles();
-          try {
-            await clearLocalDraft();
-          } catch {
-            toastError({
-              description: t`Reply scheduled, but its local draft copy could not be cleared.`,
-            });
-          }
-          if (markDoneAfterSend) onMarkDone?.();
-          // The Scheduled view stops polling once nothing is pending, so it
-          // needs the new send pushed to it rather than waiting for a refresh.
-          // The email is already scheduled by now, so a refresh that fails must
-          // not reach the catch below and report the send itself as failed.
-          await refreshScheduledEmails(
+        }
+        setSubmissionError("");
+        // Read once: whether to wait for the draft and whether to hold for undo
+        // must agree.
+        const online = navigator.onLine;
+        // A draft save already on its way to the mailbox would hold Send for a
+        // round trip. Instead the send carries its own content, and once it is
+        // delivered the server removes the session's draft, even one that save
+        // creates afterwards. Sending through the draft would let the late save
+        // overwrite the final text (specs/compose-send.qnt).
+        const replacesSavingDraft =
+          hasPendingDraftOperations(draftQueueKey) &&
+          attachmentsRef.current.length === 0 &&
+          !providerDraftMessageId &&
+          Boolean(localDraftIdentity) &&
+          online &&
+          !sendAt &&
+          !remindAt &&
+          deliveryPath.current !== "scheduled";
+        onDeliveryStart?.();
+        const draftSaveSettled = stopProviderAutosave().then(() =>
+          waitForDraftOperations(draftQueueKey),
+        );
+        // Scheduling is confirmed by the server, so the composer closes and the
+        // thread shows it being scheduled at once; a refusal reopens it.
+        const schedulesAtOnce =
+          Boolean(deliveryTimes.sendAt) &&
+          (isInlineReply
+            ? deliveryPath.current !== "outbox"
+            : canScheduleDelivery);
+        const scheduledThreadId = replyingToEmail?.threadId ?? null;
+        let withdrawSchedule = () => {};
+        let sessionDraftIds: string[] = [];
+        if (schedulesAtOnce) {
+          // The reply's mailbox draft would otherwise show in the thread until
+          // the server confirms; the ids are read from this device.
+          sessionDraftIds = providerDraftMessageId
+            ? getDraftSessionMessageIds(
+                selectedEmailAccountId,
+                providerDraftMessageId,
+              )
+            : localDraftIdentity
+              ? ((await getReplyDraft(localDraftIdentity))?.content
+                  ?.providerDraftMessageIds ?? [])
+              : [];
+          const showSessionDrafts = hideSendingDraftMessages(
+            selectedEmailAccountId,
+            sessionDraftIds,
+          );
+          const withdrawRow = showScheduledEmail(
             mutate,
             selectedEmailAccountId,
             scheduledThreadId,
+            {
+              id: `${UNCONFIRMED_SCHEDULED_EMAIL_PREFIX}${requestId}`,
+              sendAt: deliveryTimes.sendAt,
+              remindAt: deliveryTimes.remindAt,
+            },
           );
-          if (!schedulesAtOnce) {
-            if (!scheduledThreadId)
-              toastSuccess({ description: t`Email scheduled.` });
-            onClose?.();
-          }
-          refetch?.();
-          return;
+          withdrawSchedule = () => {
+            withdrawRow();
+            showSessionDrafts();
+          };
+          if (!scheduledThreadId)
+            toastSuccess({ description: t`Email scheduled.` });
+          onClose?.();
         }
-        const readerThreadId =
-          replyingToEmail?.threadId?.trim() ||
-          localDraftIdentity?.threadId ||
-          requestId;
-        const readerMessageId =
-          (isInlineReply ? draftKeyMessageId : replyingToEmail?.messageId) ??
-          localDraftIdentity?.messageId ??
-          requestId;
-        if (!client) {
-          setSubmissionError(
-            t`Mail is still starting. Try sending again in a moment.`,
-          );
-          toastError({
-            description: t`Mail is still starting. Try sending again in a moment.`,
-          });
-          return;
-        }
-        let outcome: Awaited<ReturnType<typeof queueReaderEmail>>;
-        let showSentDrafts = () => {};
-        let showSavedDraft = () => {};
-        let draftShownAgain = false;
-        const showDraftAgain = () => {
-          draftShownAgain = true;
-          showSentDrafts();
-          showSavedDraft();
+        const failSchedule = (description: string) => {
+          withdrawSchedule();
+          setSubmissionError(description);
+          if (!schedulesAtOnce) return;
+          toastError({ description });
+          onRestore?.(selectedEmailAccountId);
         };
+        if (!replacesSavingDraft) await draftSaveSettled;
+        let deliveryAccepted = false;
         try {
-          const attachments = attachmentsRef.current;
-          outcome = await queueReaderEmail({
-            client,
-            email: enrichedData,
-            mutationId: requestId,
-            emailAccountId: selectedEmailAccountId,
-            holdForUndo: online,
-            messageIds: isNewCompose ? [] : [readerMessageId],
-            providerDraftMessageIds: draftMessageIds,
-            attachments: attachments.flatMap(toAttachmentReference),
-            online,
-            threadId: readerThreadId,
-            onSubmitting: (operationId) => {
-              publishOutgoingInlineImages(
-                selectedEmailAccountId,
-                operationId,
-                attachments,
+          // Autosave can replace a draft's message ID; its provider draft ID survives.
+          if (replacesSavingDraft)
+            enrichedData.replacesDraftOfSession = requestId;
+          else {
+            const resolved = await resolveSendDraftId(
+              providerDraftId.current,
+              localDraftIdentity,
+            );
+            enrichedData.providerDraftId = resolved.draftId;
+            if (resolved.replacesUnconfirmedDraft)
+              enrichedData.replacesDraftOfSession = requestId;
+          }
+          // The mailbox draft is what carries the files to the recipient.
+          if (attachmentsRef.current.length && !enrichedData.providerDraftId) {
+            const description = t`Could not find this draft in your mailbox to send its attachments. Reopen it and try again.`;
+            if (schedulesAtOnce) failSchedule(description);
+            else toastError({ description });
+            return;
+          }
+          if (isInlineReply) {
+            if (deliveryPath.current === "outbox" && (sendAt || remindAt)) {
+              setSubmissionError(
+                t`This reply was already submitted to the outbox. Check its delivery status before scheduling a new reply.`,
               );
-              return onSubmitting?.(operationId) ?? (() => {});
-            },
-            onQueued: async (operationId) => {
-              deliveryAccepted = true;
-              showSentDrafts = hideSendingDraftMessages(
+              return;
+            }
+            deliveryPath.current ??=
+              sendAt || remindAt ? "scheduled" : "outbox";
+          }
+          captureDraft();
+          await flushDraft();
+          const draftMessageIds = providerDraftMessageId
+            ? getDraftSessionMessageIds(
                 selectedEmailAccountId,
-                draftMessageIds,
+                providerDraftMessageId,
+              )
+            : localDraftIdentity
+              ? ((await getReplyDraft(localDraftIdentity))?.content
+                  ?.providerDraftMessageIds ?? [])
+              : [];
+          const isScheduled = isInlineReply
+            ? deliveryPath.current === "scheduled"
+            : canScheduleDelivery && Boolean(sendAt || remindAt);
+          if (schedulesAtOnce) {
+            // A save that finished meanwhile may have added a draft message.
+            const showLaterDrafts = hideSendingDraftMessages(
+              selectedEmailAccountId,
+              draftMessageIds.filter((id) => !sessionDraftIds.includes(id)),
+            );
+            const withdrawEarlier = withdrawSchedule;
+            withdrawSchedule = () => {
+              withdrawEarlier();
+              showLaterDrafts();
+            };
+          }
+          if (isScheduled) {
+            const result = await scheduleEmailAction(selectedEmailAccountId, {
+              clientMutationId: requestId,
+              threadId: scheduledThreadId,
+              messageIds: draftKeyMessageId ? [draftKeyMessageId] : [],
+              email: enrichedData,
+              draftMessageIds: draftMessageIds.slice(-50),
+              sendAt: deliveryTimes.sendAt,
+              remindAt: deliveryTimes.remindAt,
+            });
+            if (!result?.data) {
+              failSchedule(
+                getActionErrorMessage(result ?? {}, {
+                  prefix: scheduledThreadId
+                    ? t`Could not schedule this reply`
+                    : t`Could not schedule this email`,
+                }),
               );
-              if (replacesSavingDraft && localDraftIdentity) {
-                // The save may give the draft a message the send has not seen.
-                draftSaveSettled
-                  .then(() => getReplyDraft(localDraftIdentity))
-                  .then((saved) => {
-                    // An undo before the save landed already handed it back.
-                    if (draftShownAgain) return;
-                    showSavedDraft = hideSendingDraftMessages(
-                      selectedEmailAccountId,
-                      (saved?.content?.providerDraftMessageIds ?? []).filter(
-                        (id) => !draftMessageIds.includes(id),
-                      ),
-                    );
-                  })
-                  .catch(() => {});
-              }
-              if (replyingToEmail?.threadId?.trim()) {
-                mutate([
-                  "thread-deliveries",
+              return;
+            }
+            deliveryAccepted = true;
+            forgetAttachedComposeFiles();
+            try {
+              await clearLocalDraft();
+            } catch {
+              toastError({
+                description: t`Reply scheduled, but its local draft copy could not be cleared.`,
+              });
+            }
+            if (markDoneAfterSend) onMarkDone?.();
+            // The Scheduled view stops polling once nothing is pending, so it
+            // needs the new send pushed to it rather than waiting for a refresh.
+            // The email is already scheduled by now, so a refresh that fails must
+            // not reach the catch below and report the send itself as failed.
+            await refreshScheduledEmails(
+              mutate,
+              selectedEmailAccountId,
+              scheduledThreadId,
+            );
+            if (!schedulesAtOnce) {
+              if (!scheduledThreadId)
+                toastSuccess({ description: t`Email scheduled.` });
+              onClose?.();
+            }
+            refetch?.();
+            return;
+          }
+          const readerThreadId =
+            replyingToEmail?.threadId?.trim() ||
+            localDraftIdentity?.threadId ||
+            requestId;
+          const readerMessageId =
+            (isInlineReply ? draftKeyMessageId : replyingToEmail?.messageId) ??
+            localDraftIdentity?.messageId ??
+            requestId;
+          if (!client) {
+            setSubmissionError(
+              t`Mail is still starting. Try sending again in a moment.`,
+            );
+            toastError({
+              description: t`Mail is still starting. Try sending again in a moment.`,
+            });
+            return;
+          }
+          let outcome: Awaited<ReturnType<typeof queueReaderEmail>>;
+          let showSentDrafts = () => {};
+          let showSavedDraft = () => {};
+          let draftShownAgain = false;
+          const showDraftAgain = () => {
+            draftShownAgain = true;
+            showSentDrafts();
+            showSavedDraft();
+          };
+          try {
+            const attachments = attachmentsRef.current;
+            outcome = await queueReaderEmail({
+              client,
+              email: enrichedData,
+              mutationId: requestId,
+              emailAccountId: selectedEmailAccountId,
+              holdForUndo: online,
+              messageIds: isNewCompose ? [] : [readerMessageId],
+              providerDraftMessageIds: draftMessageIds,
+              attachments: attachments.flatMap(toAttachmentReference),
+              online,
+              threadId: readerThreadId,
+              onSubmitting: (operationId) => {
+                publishOutgoingInlineImages(
                   selectedEmailAccountId,
-                  readerThreadId,
-                ]).catch(() => {});
-              }
-              onClose?.(operationId);
-            },
-          });
+                  operationId,
+                  attachments,
+                );
+                return onSubmitting?.(operationId) ?? (() => {});
+              },
+              onQueued: async (operationId) => {
+                deliveryAccepted = true;
+                showSentDrafts = hideSendingDraftMessages(
+                  selectedEmailAccountId,
+                  draftMessageIds,
+                );
+                if (replacesSavingDraft && localDraftIdentity) {
+                  // The save may give the draft a message the send has not seen.
+                  draftSaveSettled
+                    .then(() => getReplyDraft(localDraftIdentity))
+                    .then((saved) => {
+                      // An undo before the save landed already handed it back.
+                      if (draftShownAgain) return;
+                      showSavedDraft = hideSendingDraftMessages(
+                        selectedEmailAccountId,
+                        (saved?.content?.providerDraftMessageIds ?? []).filter(
+                          (id) => !draftMessageIds.includes(id),
+                        ),
+                      );
+                    })
+                    .catch(() => {});
+                }
+                if (replyingToEmail?.threadId?.trim()) {
+                  mutate([
+                    "thread-deliveries",
+                    selectedEmailAccountId,
+                    readerThreadId,
+                  ]).catch(() => {});
+                }
+                onClose?.(operationId);
+              },
+            });
+          } catch (error) {
+            // biome-ignore lint/suspicious/noConsole: send failures stay visible in the browser console
+            console.error(error);
+            const description = getComposeErrorMessage(
+              error,
+              i18n,
+              t`Could not confirm this reply was queued. Check the thread delivery status before retrying.`,
+            );
+            showDraftAgain();
+            setSubmissionError(description);
+            toastError({ description });
+            return;
+          }
+          const discardLocalDraft = async () => {
+            forgetAttachedComposeFiles();
+            try {
+              await clearLocalDraft();
+            } catch {
+              toastError({
+                description: isInlineReply
+                  ? t`Reply queued, but its local draft copy could not be cleared.`
+                  : t`Email queued, but its local draft copy could not be cleared.`,
+              });
+            }
+          };
+          if (outcome.status === "held") {
+            beginUndoSend({
+              i18n,
+              client,
+              operationId: outcome.mutationId,
+              emailAccountId: selectedEmailAccountId,
+              holdUntil: outcome.holdUntil,
+              restoreComposer: () => onRestore?.(selectedEmailAccountId),
+            });
+            waitForReaderEmailSettlement({
+              client,
+              accountId: selectedEmailAccountId,
+              mutationId: outcome.mutationId,
+              settlementTimeoutMs:
+                UNDO_SEND_DELAY_MS + READER_EMAIL_SETTLEMENT_TIMEOUT_MS,
+              threadId: outcome.threadId,
+            })
+              .then(async (settled) => {
+                finishUndoSendToast(
+                  outcome.mutationId,
+                  settled.status === "sent"
+                    ? {
+                        sent: true,
+                        onView: getViewSentEmail(
+                          settled.messageId,
+                          settled.threadId,
+                        ),
+                      }
+                    : { sent: false },
+                  i18n,
+                );
+                if (
+                  settled.status === "cancelled" ||
+                  settled.status === "failed"
+                )
+                  showDraftAgain();
+                if (settled.status === "cancelled") return;
+                await discardLocalDraft();
+                if (settled.status === "sent") {
+                  if (markDoneAfterSend) onMarkDone?.();
+                  onSuccess?.(settled.messageId, settled.threadId);
+                  refetch?.();
+                  return;
+                }
+                if (settled.status === "failed" && settled.ownsNotification) {
+                  toastError({
+                    description: getComposeErrorMessage(settled.error, i18n),
+                  });
+                } else if (
+                  settled.status === "uncertain" &&
+                  settled.ownsNotification
+                ) {
+                  toastError({
+                    description: t`This reply may have been sent. Check Sent before retrying.`,
+                  });
+                }
+              })
+              .catch(() =>
+                finishUndoSendToast(outcome.mutationId, { sent: false }, i18n),
+              );
+            return;
+          }
+          if (outcome.status === "failed" || outcome.status === "cancelled")
+            showDraftAgain();
+          await discardLocalDraft();
+          if (outcome.status === "sent") {
+            if (!isInlineReply) {
+              const viewSentEmail = getViewSentEmail(
+                outcome.messageId,
+                outcome.threadId,
+              );
+              toastSuccess({
+                description: t`Email sent!`,
+                action: viewSentEmail
+                  ? { label: t`View`, onClick: viewSentEmail }
+                  : undefined,
+              });
+            }
+            if (markDoneAfterSend) onMarkDone?.();
+            onSuccess?.(outcome.messageId, outcome.threadId);
+            refetch?.();
+          } else if (outcome.status === "queued") {
+            if (!isInlineReply)
+              toastSuccess({
+                description: i18n._(getQueuedEmailDescription(outcome.reason)),
+              });
+            if (markDoneAfterSend) onMarkDone?.();
+            onClose?.();
+          } else if (outcome.status === "uncertain") {
+            if (outcome.ownsNotification) {
+              toastError({
+                description: t`This reply may have been sent. Check Sent before retrying.`,
+              });
+            }
+            onClose?.();
+          } else if (outcome.status === "failed" && outcome.ownsNotification) {
+            toastError({
+              description: getComposeErrorMessage(outcome.error, i18n),
+            });
+          }
         } catch (error) {
           // biome-ignore lint/suspicious/noConsole: send failures stay visible in the browser console
           console.error(error);
-          const description = getComposeErrorMessage(
-            error,
-            i18n,
-            t`Could not confirm this reply was queued. Check the thread delivery status before retrying.`,
+          if (schedulesAtOnce) {
+            failSchedule(
+              t`Could not schedule this email. Check the thread status before trying again.`,
+            );
+            return;
+          }
+          setSubmissionError(
+            t`Could not confirm delivery. Check the thread status before trying again.`,
           );
-          showDraftAgain();
-          setSubmissionError(description);
-          toastError({ description });
-          return;
-        }
-        const discardLocalDraft = async () => {
-          forgetAttachedComposeFiles();
-          try {
-            await clearLocalDraft();
-          } catch {
-            toastError({
-              description: isInlineReply
-                ? t`Reply queued, but its local draft copy could not be cleared.`
-                : t`Email queued, but its local draft copy could not be cleared.`,
-            });
-          }
-        };
-        if (outcome.status === "held") {
-          beginUndoSend({
-            i18n,
-            client,
-            operationId: outcome.mutationId,
-            emailAccountId: selectedEmailAccountId,
-            holdUntil: outcome.holdUntil,
-            restoreComposer: () => onRestore?.(selectedEmailAccountId),
-          });
-          waitForReaderEmailSettlement({
-            client,
-            accountId: selectedEmailAccountId,
-            mutationId: outcome.mutationId,
-            settlementTimeoutMs:
-              UNDO_SEND_DELAY_MS + READER_EMAIL_SETTLEMENT_TIMEOUT_MS,
-            threadId: outcome.threadId,
-          })
-            .then(async (settled) => {
-              finishUndoSendToast(
-                outcome.mutationId,
-                settled.status === "sent"
-                  ? {
-                      sent: true,
-                      onView: getViewSentEmail(
-                        settled.messageId,
-                        settled.threadId,
-                      ),
-                    }
-                  : { sent: false },
-                i18n,
-              );
-              if (settled.status === "cancelled" || settled.status === "failed")
-                showDraftAgain();
-              if (settled.status === "cancelled") return;
-              await discardLocalDraft();
-              if (settled.status === "sent") {
-                if (markDoneAfterSend) onMarkDone?.();
-                onSuccess?.(settled.messageId, settled.threadId);
-                refetch?.();
-                return;
-              }
-              if (settled.status === "failed" && settled.ownsNotification) {
-                toastError({
-                  description: getComposeErrorMessage(settled.error, i18n),
-                });
-              } else if (
-                settled.status === "uncertain" &&
-                settled.ownsNotification
-              ) {
-                toastError({
-                  description: t`This reply may have been sent. Check Sent before retrying.`,
-                });
-              }
-            })
-            .catch(() =>
-              finishUndoSendToast(outcome.mutationId, { sent: false }, i18n),
-            );
-          return;
-        }
-        if (outcome.status === "failed" || outcome.status === "cancelled")
-          showDraftAgain();
-        await discardLocalDraft();
-        if (outcome.status === "sent") {
-          if (!isInlineReply) {
-            const viewSentEmail = getViewSentEmail(
-              outcome.messageId,
-              outcome.threadId,
-            );
-            toastSuccess({
-              description: t`Email sent!`,
-              action: viewSentEmail
-                ? { label: t`View`, onClick: viewSentEmail }
-                : undefined,
-            });
-          }
-          if (markDoneAfterSend) onMarkDone?.();
-          onSuccess?.(outcome.messageId, outcome.threadId);
-          refetch?.();
-        } else if (outcome.status === "queued") {
-          if (!isInlineReply)
-            toastSuccess({
-              description: i18n._(getQueuedEmailDescription(outcome.reason)),
-            });
-          if (markDoneAfterSend) onMarkDone?.();
-          onClose?.();
-        } else if (outcome.status === "uncertain") {
-          if (outcome.ownsNotification) {
-            toastError({
-              description: t`This reply may have been sent. Check Sent before retrying.`,
-            });
-          }
-          onClose?.();
-        } else if (outcome.status === "failed" && outcome.ownsNotification) {
           toastError({
-            description: getComposeErrorMessage(outcome.error, i18n),
+            description: t`There was an error sending the email :(`,
           });
+        } finally {
+          if (!deliveryAccepted) resumeProviderAutosave();
         }
-      } catch (error) {
-        // biome-ignore lint/suspicious/noConsole: send failures stay visible in the browser console
-        console.error(error);
-        if (schedulesAtOnce) {
-          failSchedule(
-            t`Could not schedule this email. Check the thread status before trying again.`,
-          );
-          return;
-        }
-        setSubmissionError(
-          t`Could not confirm delivery. Check the thread status before trying again.`,
-        );
-        toastError({ description: t`There was an error sending the email :(` });
-      } finally {
-        if (!deliveryAccepted) resumeProviderAutosave();
-      }
 
-      refetch?.();
+        refetch?.();
+      } finally {
+        submittingRef.current = false;
+      }
     },
     [
       attachmentsRef,
