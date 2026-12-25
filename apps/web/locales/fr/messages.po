@@ -46,6 +46,7 @@ msgid "(disabled)"
 msgstr "(désactivé)"
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 #: components/assistant-chat/chat.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -444,6 +445,10 @@ msgstr "{countLabel} dans cette vue"
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{created, plural, one {# created} other {# created}}"
 msgstr "{created, plural, one {# créé} other {# créés}}"
+
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+msgid "{current} of {total}"
+msgstr ""
 
 #: utils/date.ts
 msgid "{day} at {time}"
@@ -4096,6 +4101,11 @@ msgstr "{0, plural, one {Impossible d’annuler complètement # conversation qui
 msgid "Couldn't load public context"
 msgstr "Impossible de charger le contexte public"
 
+#. placeholder {0}: failedNames.join(", ")
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
+msgid "Couldn't load scheduled emails of: {0}"
+msgstr ""
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "Impossible de charger cette pièce jointe."
@@ -4476,6 +4486,7 @@ msgstr "Définition"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
@@ -9121,6 +9132,7 @@ msgid "Morning"
 msgstr "Matin"
 
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: lib/shortcuts/registry.ts
 msgid "Move"
@@ -9357,6 +9369,10 @@ msgstr "Suivant"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Next delivery around {0}."
 msgstr "Prochain envoi vers {0}."
+
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+msgid "Next email"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Next email from chat"
@@ -9730,6 +9746,7 @@ msgid "No recently filed documents."
 msgstr "Aucun document classé récemment."
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "No recipient"
 msgstr "Aucun destinataire"
 
@@ -9946,6 +9963,10 @@ msgstr "Rien ici pour l'instant : ces onglets ont besoin de libellés que ce com
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "Plus rien à examiner"
+
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
+msgid "Nothing scheduled."
+msgstr ""
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
 msgid "Nothing scheduled. Emails you send later show up here until they're on their way."
@@ -10680,6 +10701,10 @@ msgstr "Exécution d'essai"
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Preview with my recent emails"
 msgstr "Aperçu avec mes e-mails récents"
+
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+msgid "Previous email"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Previous email from chat"
@@ -11788,6 +11813,7 @@ msgid "Scheduled check-ins updated"
 msgstr "Points programmés mis à jour"
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Scheduled emails"
 msgstr "E-mails programmés"
 

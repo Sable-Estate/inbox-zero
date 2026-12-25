@@ -38,6 +38,7 @@ import { SelectAllCheckbox } from "@/app/(app)/[emailAccountId]/mail/SelectAllCh
 import { MailListPanel } from "@/app/(app)/[emailAccountId]/mail/MailListPanel";
 import { MailReaderPane } from "@/app/(app)/[emailAccountId]/mail/MailReaderPane";
 import { MailPreviewOverlay } from "@/app/(app)/[emailAccountId]/mail/MailPreviewOverlay";
+import { ScheduledMailboxesList } from "@/app/(app)/[emailAccountId]/mail/ScheduledMailboxesList";
 import { ScheduledEmailList } from "@/app/(app)/[emailAccountId]/mail/ScheduledEmailList";
 import type { MailboxItem } from "@/app/(app)/[emailAccountId]/mail/MailboxItemContextMenu";
 import { ListSenderCommands } from "@/app/(app)/[emailAccountId]/mail/ListSenderCommands";
@@ -418,6 +419,8 @@ export function MailShell() {
   const searchQuery = searchValue.trim() || null;
   // Scheduled sends live in our own database, so this view has no thread
   // list to fetch.
+  const isScheduledAll =
+    isAllAccounts && !searchQuery && scopeType === MAIL_SCHEDULED_TYPE;
   const isScheduledView =
     !isAllAccounts && !searchQuery && scopeType === MAIL_SCHEDULED_TYPE;
   const [settledSearch, setSettledSearch] = useState(searchQuery);
@@ -555,7 +558,7 @@ export function MailShell() {
   const combinedThreadState = useCombinedMailThreads({
     accounts: combinedAccounts,
     emailAccountId,
-    enabled: isAllAccounts && searchSettled,
+    enabled: isAllAccounts && searchSettled && !isScheduledAll,
     folder: scopeLabelId || scopeFolderId ? null : scopeType,
     isUnread:
       !searchQuery &&
@@ -2596,7 +2599,11 @@ export function MailShell() {
                   ])}
                   title={t`Unable to show your mail list`}
                 >
-                  {isScheduledView ? (
+                  {isScheduledAll ? (
+                    <ScheduledMailboxesList
+                      accountIds={combinedAccounts.map((a) => a.id)}
+                    />
+                  ) : isScheduledView ? (
                     <ScheduledEmailList />
                   ) : (
                     <>
