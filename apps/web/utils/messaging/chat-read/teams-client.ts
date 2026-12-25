@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TEAMS_PAGE_SIZE } from "./constants";
+import { TEAMS_PAGE_SIZE, TEAMS_SUBSCRIPTION_CHANGE_TYPES } from "./constants";
 import { ChatReadRateLimited } from "./paging";
 
 const GRAPH_BASE = "https://graph.microsoft.com/v1.0";
@@ -176,7 +176,7 @@ export function createTeamsChatReadClient({
       expirationDateTime: string;
     }) =>
       request("POST", "/subscriptions", graphSubscriptionSchema, {
-        changeType: "created",
+        changeType: TEAMS_SUBSCRIPTION_CHANGE_TYPES,
         notificationUrl,
         resource: `/me/chats/${encodeURIComponent(chatId)}/messages`,
         expirationDateTime,

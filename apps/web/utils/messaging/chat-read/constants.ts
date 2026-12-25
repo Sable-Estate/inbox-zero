@@ -86,6 +86,16 @@ export const CHAT_READ_MAX_ATTEMPTS = 5;
  */
 export const SLACK_RATE_LIMIT_FALLBACK_SECONDS = 60;
 
+/**
+ * Graph's chat-message change notifications cover all three edits
+ * (learn.microsoft.com/en-us/graph/teams-changenotifications-chatmessage:
+ * "subscribe to changes (create, update, and delete) to messages in a
+ * channel or chat"), so one subscription per chat catches edits and
+ * deletions too. The same event delivered through two people's separate
+ * subscriptions on the same chat is still one Graph change, not three.
+ */
+export const TEAMS_SUBSCRIPTION_CHANGE_TYPES = "created,updated,deleted";
+
 /** Graph chat-message subscriptions live about an hour; renew well before. */
 export const TEAMS_SUBSCRIPTION_TTL_MINUTES = 55;
 export const TEAMS_SUBSCRIPTION_RENEWAL_WINDOW_MINUTES = 10;
