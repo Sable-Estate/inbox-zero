@@ -58,6 +58,10 @@ overrides:
   # and ultracite; they use the named glob()/globSync() exports that glob 14 keeps.
   "glob@13.0.6": "14.0.6"
   "glob@13.0.7": "14.0.6"
+  # tar 7 is pinned by @informalsystems/quint, app-builder-lib (electron-builder) and
+  # node-gyp 12; they call the extract/x and create/c functions, which tar 8 keeps
+  # (Node 20 or newer).
+  "tar@<8": "8.1.9"
   # minimatch 9 and 10 are pinned by @electron/universal, app-builder-lib, @oclif/core,
   # @vercel/queue, braintrust and glob 13; they only use the named minimatch()
   # export, which minimatch 11 keeps (Node 20 or newer).
