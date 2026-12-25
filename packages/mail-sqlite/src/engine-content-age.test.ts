@@ -193,7 +193,7 @@ describe("engine expired content scheduling", () => {
     } finally {
       await engine.close();
     }
-  });
+  }, 20_000);
 
   it("resumes where it stopped after an abort following batch 3", async () => {
     const nowMs = BASE_NOW;

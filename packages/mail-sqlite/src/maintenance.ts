@@ -126,7 +126,7 @@ export async function evictExpiredMessageContent(
        JOIN messages m
          ON m.account_id = c.account_id AND m.message_id = c.message_id
        WHERE ${whereClauses.join(" AND ")}
-       ORDER BY m.received_at_ms ASC, c.account_id ASC, c.message_id ASC
+       ORDER BY m.received_at_ms ASC, m.account_id ASC, m.message_id ASC
        LIMIT ?`,
       [...bindings, batchSize + 1],
     );
