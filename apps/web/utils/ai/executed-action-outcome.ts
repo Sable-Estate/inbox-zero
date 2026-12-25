@@ -20,8 +20,6 @@ const ACTION_RESULT_FAILURE_TYPES = new Set<ActionType>([
   ActionType.NOTIFY_MESSAGING_CHANNEL,
   ActionType.NOTIFY_SENDER,
   ActionType.INTEGRATION,
-  ActionType.MOVE_FOLDER,
-  ActionType.LABEL,
 ]);
 
 export async function persistExecutedActionOutcome({
@@ -174,7 +172,5 @@ function getUnknownActionFailureCode(actionType: ActionType) {
   if (actionType === ActionType.NOTIFY_SENDER) return "UNKNOWN_NOTIFY_FAILURE";
   if (actionType === ActionType.INTEGRATION)
     return "UNKNOWN_INTEGRATION_FAILURE";
-  if (actionType === ActionType.MOVE_FOLDER) return "UNKNOWN_MOVE_FAILURE";
-  if (actionType === ActionType.LABEL) return "UNKNOWN_LABEL_FAILURE";
   return "UNKNOWN_MESSAGING_FAILURE";
 }

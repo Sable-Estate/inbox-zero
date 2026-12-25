@@ -1,8 +1,6 @@
 import type { OutlookClient } from "@/utils/outlook/client";
 import type { Logger } from "@/utils/logger";
 import { runWithBoundedConcurrency } from "@/utils/async";
-import { isOutlookItemNotFoundError } from "@/utils/error";
-import { isNotFoundError } from "@/utils/outlook/errors";
 import {
   encodeODataFilter,
   escapeODataString,
@@ -106,7 +104,6 @@ export async function runThreadMessageMutation({
   failureMessage,
   continueOnError = false,
   throwIfAllFail = false,
-  throwOnPartialFailure = false,
 }: {
   messageIds: string[];
   threadId: string;
@@ -115,7 +112,6 @@ export async function runThreadMessageMutation({
   failureMessage: string;
   continueOnError?: boolean;
   throwIfAllFail?: boolean;
-  throwOnPartialFailure?: boolean;
 }) {
   if (messageIds.length === 0) return;
 
@@ -144,29 +140,14 @@ export async function runThreadMessageMutation({
 
   const firstFailure = failures[0];
   if (!firstFailure) return;
-  const toError = (reason: unknown) => {
-    if (reason instanceof Error) return reason;
-    if (reason && typeof reason === "object") {
-      return Object.assign(new Error(String(reason)), reason);
-    }
-    return new Error(String(reason));
-  };
+  const reason = firstFailure.result.reason;
+  const error = reason instanceof Error ? reason : new Error(String(reason));
 
   if (!continueOnError) {
-    throw toError(firstFailure.result.reason);
+    throw error;
   }
-
-  const nonNotFoundFailure = failures.find(
-    (failure) =>
-      !isNotFoundError(failure.result.reason) &&
-      !isOutlookItemNotFoundError(failure.result.reason),
-  );
-  if (throwOnPartialFailure && nonNotFoundFailure) {
-    throw toError(nonNotFoundFailure.result.reason);
-  }
-
   if (throwIfAllFail && failures.length === messageIds.length) {
-    throw toError(firstFailure.result.reason);
+    throw error;
   }
 }
 
@@ -181,8 +162,6 @@ export async function processThreadMessagesFallback({
   messageHandler,
   noMessagesMessage,
   throwIfAllFail = false,
-  throwOnPartialFailure = false,
-  shouldProcessMessage,
 }: {
   client: OutlookClient;
   threadId: string;
@@ -190,49 +169,31 @@ export async function processThreadMessagesFallback({
   messageHandler: (messageId: string) => Promise<unknown>;
   noMessagesMessage: string;
   throwIfAllFail?: boolean;
-  throwOnPartialFailure?: boolean;
-  shouldProcessMessage?: (message: {
-    id: string;
-    conversationId: string;
-    parentFolderId?: string;
-  }) => boolean;
 }) {
   const messages = await client
     .getClient()
     .api("/me/messages")
-    .select("id,conversationId,parentFolderId")
-    .top(THREAD_MESSAGE_PAGE_SIZE)
+    .select("id,conversationId")
     .get();
 
   const threadMessages = messages.value.filter(
-    (message: {
-      id: string;
-      conversationId: string;
-      parentFolderId?: string;
-    }) => message.conversationId === threadId,
+    (message: { conversationId: string }) =>
+      message.conversationId === threadId,
   );
 
   if (threadMessages.length > 0) {
-    const messagesToProcess = shouldProcessMessage
-      ? threadMessages.filter(shouldProcessMessage)
-      : threadMessages;
     await runThreadMessageMutation({
-      messageIds: messagesToProcess.map(
-        (message: { id: string }) => message.id,
-      ),
+      messageIds: threadMessages.map((message: { id: string }) => message.id),
       threadId,
       logger,
       messageHandler,
       failureMessage: "Failed to process message in thread fallback",
       continueOnError: true,
       throwIfAllFail,
-      throwOnPartialFailure,
     });
   } else {
     logger.warn(noMessagesMessage, { threadId });
   }
-
-  return threadMessages.length;
 }
 
 async function getNextThreadMessagePage<TPage>({
