@@ -1,7 +1,7 @@
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
 import { getEngineConfig } from "@/utils/engine/config";
-import { LIVE_SOURCES_SQL } from "@/utils/engine/identity";
+import { liveSourcesSql } from "@/utils/engine/identity";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import { runStoreFeed } from "@/utils/engine/store-feeds/compare";
 import { FILE_SOURCES } from "@/utils/engine/store-feeds/files";
@@ -20,7 +20,7 @@ export async function runStoreFeeds(
   const connections = await prisma.$queryRaw<
     { source: EngineSource; row_id: string }[]
   >`
-    SELECT source, row_id FROM (${LIVE_SOURCES_SQL}) live
+    SELECT source, row_id FROM (${liveSourcesSql()}) live
     WHERE source = ANY(${FILE_SOURCES}::text[])
     ORDER BY random()
     LIMIT ${FIND_LIMIT}`;
