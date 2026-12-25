@@ -30,9 +30,11 @@ export function getScimOptions(): Parameters<typeof scim>[0] {
       },
       async reconcileUser({ userId, active }) {
         if (active) {
+          // Being disabled and being removed by an organisation are separate
+          // facts: re-enabling clears the first and leaves the second alone.
           await prisma.user.update({
             where: { id: userId },
-            data: { scimAccessDisabled: false, driveLinkEndedAt: null },
+            data: { scimAccessDisabled: false },
           });
           return;
         }

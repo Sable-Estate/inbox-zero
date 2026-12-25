@@ -6,7 +6,7 @@ import {
   checkDriveAccountMatch,
   endPersonAccess,
   isDriveAddressVerified,
-  restorePersonAccess,
+  syncDriveLinkToMemberships,
 } from "@/utils/mcp/drive-link";
 
 vi.mock("@/utils/prisma");
@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 
 describe("leaving", () => {
-  it("revokes sessions, grants, tokens and keys and ends the drive link in one transaction", async () => {
+  it("revokes sessions, grants, tokens and keys in one transaction, leaving the drive mark alone", async () => {
     await endPersonAccess("user");
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     for (const model of [
@@ -34,12 +34,30 @@ describe("leaving", () => {
       expect(model.deleteMany).toHaveBeenCalledWith({
         where: { userId: "user" },
       });
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.emailAccount.delete).not.toHaveBeenCalled();
+    expect(prisma.account.delete).not.toHaveBeenCalled();
+  });
+
+  it("closes the drive when the saved memberships say no organisation has the person", async () => {
+    prisma.member.count.mockResolvedValue(0);
+    await syncDriveLinkToMemberships("user");
+    expect(prisma.member.count).toHaveBeenCalledWith({
+      where: { emailAccount: { userId: "user" } },
+    });
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: "user" },
       data: { driveLinkEndedAt: expect.any(Date) },
     });
-    expect(prisma.emailAccount.delete).not.toHaveBeenCalled();
-    expect(prisma.account.delete).not.toHaveBeenCalled();
+  });
+
+  it("opens the drive when the saved memberships say an organisation has the person", async () => {
+    prisma.member.count.mockResolvedValue(1);
+    await syncDriveLinkToMemberships("user");
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: "user" },
+      data: { driveLinkEndedAt: null },
+    });
   });
 
   it("refuses the drive tools after the link ended, and again once added back", async () => {
@@ -51,7 +69,8 @@ describe("leaving", () => {
       "Ask an admin to add them back",
     );
 
-    await restorePersonAccess("user");
+    prisma.member.count.mockResolvedValue(1);
+    await syncDriveLinkToMemberships("user");
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: "user" },
       data: { driveLinkEndedAt: null },
@@ -155,6 +174,28 @@ describe("checkDriveAccountMatch", () => {
     expect(await check()).toEqual({ ok: true });
   });
 
+  it("a mailbox stored as Ana@contoso.com is verified and gets its drive", async () => {
+    env.MICROSOFT_TENANT_ID = "tenant-1";
+    const linked = {
+      provider: "microsoft",
+      id_token: await token({ tid: "tenant-1" }),
+    };
+    // A mailbox table that answers the lookup the way the database would.
+    prisma.account.findMany.mockImplementation((async (args: MailboxQuery) =>
+      matchesAddress("Ana@contoso.com", args?.where?.emailAccount?.email)
+        ? [linked]
+        : []) as never);
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.user.findFirst.mockResolvedValue(null);
+    expect(
+      await checkDriveAccountMatch({
+        userId: "user",
+        email: "ana@contoso.com",
+        pdsUserId: "pds-1",
+      }),
+    ).toEqual({ ok: true });
+  });
+
   it("refuses an address that is not verified, without looking further", async () => {
     prisma.user.findUnique.mockResolvedValue(null);
     expect(await check()).toEqual({
@@ -194,4 +235,19 @@ function token(claims: Record<string, unknown>) {
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
     .sign(new TextEncoder().encode("test-secret-test-secret-test-secret"));
+}
+
+type MailboxQuery = {
+  where?: { emailAccount?: { email?: string | MailboxCondition } };
+};
+
+type MailboxCondition = { equals?: string; mode?: string };
+
+function matchesAddress(stored: string, condition: unknown) {
+  if (typeof condition === "string") return stored === condition;
+  const { equals, mode } = (condition ?? {}) as MailboxCondition;
+  if (typeof equals !== "string") return false;
+  return mode === "insensitive"
+    ? stored.toLowerCase() === equals.toLowerCase()
+    : stored === equals;
 }

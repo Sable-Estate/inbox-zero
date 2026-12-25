@@ -5,13 +5,12 @@ import prisma from "@/utils/prisma";
 
 /**
  * Ends everything a person holds outside the app (sessions, connector grants
- * and tokens, API keys) in one transaction, and marks their Raven Drive link as
- * ended unless `endDriveLink` is false. Their mailbox links and account stay.
+ * and tokens, API keys) in one transaction. Their mailbox links, account and
+ * Raven Drive mark stay as they are.
  */
 export async function endPersonAccess(
   userId: string,
   extra: Prisma.PrismaPromise<unknown>[] = [],
-  { endDriveLink = true }: { endDriveLink?: boolean } = {},
 ) {
   await prisma.$transaction([
     ...extra,
@@ -20,21 +19,22 @@ export async function endPersonAccess(
     prisma.oauthRefreshToken.deleteMany({ where: { userId } }),
     prisma.oauthAccessToken.deleteMany({ where: { userId } }),
     prisma.apiKey.deleteMany({ where: { userId } }),
-    ...(endDriveLink
-      ? [
-          prisma.user.update({
-            where: { id: userId },
-            data: { driveLinkEndedAt: new Date() },
-          }),
-        ]
-      : []),
   ]);
 }
 
-export async function restorePersonAccess(userId: string) {
+/**
+ * Works the Raven Drive mark out from the memberships as they are now saved:
+ * `driveLinkEndedAt` is set when no organisation has the person and cleared
+ * when one does. Call it once a membership change is saved, and nowhere else,
+ * so that being disabled and re-enabled leaves the mark alone.
+ */
+export async function syncDriveLinkToMemberships(userId: string) {
+  const memberships = await prisma.member.count({
+    where: { emailAccount: { userId } },
+  });
   await prisma.user.update({
     where: { id: userId },
-    data: { driveLinkEndedAt: null },
+    data: { driveLinkEndedAt: memberships === 0 ? new Date() : null },
   });
 }
 
@@ -109,7 +109,12 @@ export async function isDriveAddressVerified({
   email: string;
 }) {
   const accounts = await prisma.account.findMany({
-    where: { userId, emailAccount: { email: email.trim().toLowerCase() } },
+    where: {
+      userId,
+      emailAccount: {
+        email: { equals: email.trim().toLowerCase(), mode: "insensitive" },
+      },
+    },
     select: { provider: true, id_token: true },
   });
   for (const account of accounts) {
