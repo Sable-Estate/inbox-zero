@@ -562,6 +562,17 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       await prisma.engineMailItem.updateMany({ data: { due: 1 } });
       for (let i = 0; i < 3; i++) await step(11 * MINUTE);
       expect(await engineIds()).toEqual(expectedIds(a));
+      // A message that is gone, whatever code Graph gives for it.
+      a.mailboxGone = false;
+      a.notFoundCode = "ResourceNotFound";
+      a.remove("m001");
+      await prisma.engineMailItem.updateMany({
+        where: { messageId: "m001" },
+        data: { due: 1 },
+      });
+      for (let i = 0; i < 3; i++) await step(11 * MINUTE);
+      expect(await engineIds()).toEqual(expectedIds(a));
+      expect(await engineIds()).not.toContain("m001");
     });
   },
 );

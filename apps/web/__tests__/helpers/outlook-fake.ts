@@ -69,6 +69,7 @@ export class FakeOutlook {
   pageLimit: number | null = null;
   // The 404 of a mailbox that cannot be read, not of a missing message.
   mailboxGone = false;
+  notFoundCode = "ErrorItemNotFound";
   linkMode: "good" | "other-host" | "server-400" = "good";
   // Called before every request; may throw to stop the run there.
   beforeCall: ((call: { url: string; count: number }) => void) | null = null;
@@ -207,7 +208,7 @@ export class FakeOutlook {
       if (!mail)
         throw Object.assign(new Error("not found"), {
           statusCode: 404,
-          code: "ErrorItemNotFound",
+          code: this.notFoundCode,
         });
       return this.render(mail, params);
     }

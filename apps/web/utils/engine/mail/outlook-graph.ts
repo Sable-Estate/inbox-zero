@@ -150,8 +150,18 @@ export function graphStatus(error: unknown) {
   return extractErrorInfo(error).status;
 }
 
-// A 404 that says the message is gone, not one of the mailbox.
+const MAILBOX_NOT_READABLE = new Set([
+  "MailboxNotEnabledForRESTAPI",
+  "MailboxNotFound",
+  "ErrorNonExistentMailbox",
+  "ErrorInvalidUser",
+  "ErrorAccessDenied",
+]);
+
+// A 404 for the message; one that names the mailbox or the user is not.
 export function isItemNotFound(error: unknown) {
   const info = extractErrorInfo(error);
-  return info.status === 404 && info.code === "ErrorItemNotFound";
+  return (
+    info.status === 404 && !MAILBOX_NOT_READABLE.has(String(info.code ?? ""))
+  );
 }
