@@ -34,7 +34,7 @@ import { isGoogleProvider } from "@/utils/email/provider-types";
 import {
   getMailNavPath,
   MAILBOX_ITEMS,
-} from "@/app/(app)/[emailAccountId]/mail/MailSidebar";
+} from "@/app/(app)/[emailAccountId]/mail/mail-nav";
 
 export function useCommandPaletteCommands({
   enabled = true,

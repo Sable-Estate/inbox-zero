@@ -16,7 +16,9 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { SearchEverythingBox } from "@/components/SearchEverythingBox";
 import { SideNav } from "@/components/SideNav";
+import { MobileAppNavigation } from "@/components/MobileAppNavigation";
 import { SidebarRight } from "@/components/SidebarRight";
 import { chatSidebarWidthCss } from "@/components/chat-sidebar-width";
 import { cn } from "@/utils";
@@ -50,13 +52,16 @@ function ContentWrapper({ children }: { children: React.ReactNode }) {
         className={cn(
           // clip, not hidden: hidden makes this a scroll container, which
           // stops sticky descendants from sticking to the page scroll
-          "overflow-clip bg-background max-w-full",
+          "overflow-clip bg-background max-w-full max-[820px]:pb-24",
           hasMobileHeader && "pt-9",
           // The mail page fills the viewport and scrolls its thread list
           // internally, so layout banners shrink it instead of overflowing
           isMailRoute && "h-svh pt-[var(--mail-account-tabs-height,0px)]",
         )}
       >
+        {(!isMailRoute || pathname?.includes("/mail/chats")) && (
+          <SearchEverythingBox mode="page" />
+        )}
         {children}
       </SidebarInset>
       {shouldLoadCrisp ? (
@@ -94,8 +99,7 @@ export function SideNavWithTopNav({
   if (!pathname) return null;
 
   const isAssistantRoute = pathname.includes("/assistant");
-  // The mail screen ships its own sidebar, so this one would be a second copy.
-  const isMailRoute = pathname.includes("/mail");
+  const hasOwnMailSidebar = pathname.endsWith("/mail");
 
   // Ugly code. May change the onboarding path later so we don't need to do this.
   // Only return children for the onboarding or onboarding-brief pages: /[emailAccountId]/onboarding or /[emailAccountId]/onboarding-brief
@@ -112,20 +116,21 @@ export function SideNavWithTopNav({
       style={
         {
           "--chat-sidebar-width": chatSidebarWidthCss(chatSidebarWidth),
+          "--sidebar-width": "220px",
         } as CSSProperties
       }
       defaultOpen={defaultOpen ? ["left-sidebar"] : []}
       sidebarNames={["left-sidebar", "chat-sidebar"]}
       keyboardShortcutName="left-sidebar"
     >
-      {/* Mail supplies its own sidebar and trigger for this shared state, so
-          the global navigation and its mobile header would be duplicates. */}
-      {!isMailRoute && (
+      {/* The mail screen owns mailbox rows; shared navigation stays global. */}
+      {!hasOwnMailSidebar && (
         <>
           <MobileHeader />
           <SideNav name="left-sidebar" feedbackEnabled={feedbackEnabled} />
         </>
       )}
+      <MobileAppNavigation />
       <ContentWrapper>{children}</ContentWrapper>
       {!isAssistantRoute ? (
         <SidebarRight name="chat-sidebar" onResize={setChatSidebarWidth} />

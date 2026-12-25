@@ -22,6 +22,7 @@ const { envMock, outlookMailMock, getFolderIdsMock } = vi.hoisted(() => ({
     replyToEmail: vi.fn(),
     sendEmailWithPlainText: vi.fn(),
     sendEmailWithHtml: vi.fn(),
+    findMessageIdByInternetMessageId: vi.fn(),
   },
   getFolderIdsMock: vi.fn().mockResolvedValue({
     inbox: "inbox-folder-id",
@@ -2686,6 +2687,28 @@ function createMessage(input: {
 }
 
 describe("OutlookProvider.createDraft", () => {
+  it("replies to the matching message of this mailbox when given headers", async () => {
+    outlookMailMock.findMessageIdByInternetMessageId.mockResolvedValue(
+      "local-1",
+    );
+    const post = vi.fn().mockResolvedValue({ id: "draft-1", body: {} });
+    const patch = vi.fn().mockResolvedValue({});
+    const api = vi.fn(() => ({ post, patch }));
+    const provider = new OutlookProvider(
+      { getClient: () => ({ api }) } as never,
+      createTestLogger(),
+    );
+
+    await provider.createDraft({
+      to: "alice@example.com",
+      subject: "Re: Notes",
+      messageHtml: "<p>Thanks</p>",
+      replyHeaders: { headerMessageId: "<parent@example.com>" },
+    });
+
+    expect(api).toHaveBeenCalledWith("/me/messages/local-1/createReply");
+  });
+
   it("addresses every recipient in a comma-separated list", async () => {
     const post = vi.fn().mockResolvedValue({ id: "draft-1" });
     const provider = new OutlookProvider(

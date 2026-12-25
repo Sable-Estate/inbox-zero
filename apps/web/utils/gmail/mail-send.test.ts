@@ -377,3 +377,27 @@ function createGmail() {
     drafts,
   };
 }
+
+describe("sending a Gmail reply from another mailbox", () => {
+  it("sends the threading headers and no thread id or message id of the first mailbox", async () => {
+    const { gmail, messages } = createGmail();
+    messages.send.mockResolvedValue({ data: { id: "sent", threadId: "t2" } });
+
+    await sendEmailWithHtml(gmail, {
+      to: "recipient@example.com",
+      subject: "Re: Question",
+      messageHtml: "<p>Reply</p>",
+      replyToEmail: {
+        headerMessageId: "<orig@example.com>",
+        references: "<root@example.com>",
+      },
+    });
+
+    expect(messages.get).not.toHaveBeenCalled();
+    const request = messages.send.mock.calls.at(-1)?.[0].requestBody;
+    expect(request.threadId).toBeUndefined();
+    const mime = Buffer.from(request.raw, "base64url").toString();
+    expect(mime).toMatch(/^In-Reply-To: <orig@example.com>/im);
+    expect(mime).toMatch(/^References: .*<orig@example.com>/im);
+  });
+});
