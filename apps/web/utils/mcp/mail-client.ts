@@ -4,7 +4,11 @@ import {
   mailFolderSchema,
 } from "@/utils/mcp/mail-client-contract";
 import { createEmailProvider } from "@/utils/email/provider";
-import { executeDurableEmailSend } from "@/utils/email/durable-email-send";
+import {
+  confirmOrPreview,
+  firstLines,
+  holdAiSend,
+} from "@/utils/mcp/send-confirmation";
 import { parsedMessageMetadata } from "@/utils/mail-api/observations";
 import { extractEmailAddress, splitRecipientList } from "@/utils/email";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
@@ -30,7 +34,7 @@ export const changeMailSchema = readMailSchema.extend({
 });
 export const sendMailSchema = editorSchema.extend({
   mutationId: z.string().uuid(),
-  queuedAt: z.number().int().nonnegative(),
+  queuedAt: z.number().int().nonnegative().optional(),
 });
 const navigationCache = new Map<
   string,
@@ -200,35 +204,62 @@ export async function sendMailForMcp(
   const reply = args.replyToMessageId
     ? await provider.getMessage(args.replyToMessageId)
     : null;
-  const outcome = await executeDurableEmailSend({
-    emailAccountId: emailAccount.id,
-    provider: emailAccount.provider,
-    logger,
-    getEmailProvider: async () => provider,
-    input: {
-      mutationId: args.mutationId,
-      queuedAt: args.queuedAt,
-      threadId: reply?.threadId ?? null,
-      messageIds: reply ? [reply.id] : [],
-      email: {
-        to: args.to,
-        cc: args.cc,
-        subject: args.subject,
-        messageHtml: textToHtmlParagraphs(args.body),
-        ...(args.draftId && { providerDraftId: args.draftId }),
-        ...(reply && {
-          replyToEmail: {
-            threadId: reply.threadId,
-            messageId: reply.id,
-            headerMessageId: reply.headers["message-id"],
-            references: reply.headers.references,
-          },
-        }),
-      },
+  const request = {
+    userId,
+    binding: [
+      "send_mail",
+      emailAccount.id,
+      args.to,
+      args.cc,
+      args.subject,
+      args.body,
+      args.replyToMessageId,
+      args.draftId,
+    ],
+    preview: {
+      from: emailAccount.email,
+      to: args.to,
+      cc: args.cc,
+      subject: args.subject,
+      firstLines: firstLines(args.body),
+      attachments: [],
+      sendTime: "now (after a 10 second undo window)",
     },
+    send: (confirmationId: string) =>
+      holdAiSend({
+        emailAccountId: emailAccount.id,
+        provider: emailAccount.provider,
+        mutationId: args.mutationId ?? confirmationId,
+        threadId: reply?.threadId ?? null,
+        messageIds: reply ? [reply.id] : [],
+        logger,
+        email: {
+          to: args.to,
+          cc: args.cc,
+          subject: args.subject,
+          messageHtml: textToHtmlParagraphs(args.body),
+          ...(args.draftId && { providerDraftId: args.draftId }),
+          ...(reply && {
+            replyToEmail: {
+              threadId: reply.threadId,
+              messageId: reply.id,
+              headerMessageId: reply.headers["message-id"],
+              references: reply.headers.references,
+            },
+          }),
+        },
+      }),
+  };
+  // The screen's Send button is the user's confirmation, so the screen makes
+  // both calls itself: the preview, then the send with its id.
+  const preview = await confirmOrPreview(request);
+  const outcome = await confirmOrPreview({
+    ...request,
+    confirmationId: preview.confirmationId,
   });
   navigationCache.delete(JSON.stringify([userId, emailAccount.id]));
-  return { emailAccount, ...outcome };
+  if (!outcome.sent) return { emailAccount, ...outcome };
+  return { emailAccount, ...outcome.result };
 }
 
 export async function changeMailForMcp(
