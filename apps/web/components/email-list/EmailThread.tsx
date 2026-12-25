@@ -1,5 +1,6 @@
 import { OpenedConversationAttachments } from "./OpenedConversationAttachments";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -31,6 +32,7 @@ import {
 } from "@/utils/mail-engine/reply-drafts";
 import { internalDateToDate } from "@/utils/date";
 import { GmailLabel } from "@/utils/gmail/label";
+import { canReplyAllTo } from "@/utils/email/reply-all";
 import { useSentMessageOpens } from "@/hooks/useSentMessageOpens";
 import type { OutgoingThreadMessage } from "@/utils/mail-engine/conversation-thread";
 
@@ -47,6 +49,7 @@ export function EmailThread({
   refetch,
   showReplyButton,
   autoOpenReplyForMessageId,
+  autoOpenReplyAllForMessageId,
   autoOpenForwardForMessageId,
   topRightComponent,
   onSendSuccess,
@@ -55,6 +58,7 @@ export function EmailThread({
   onThreadDiscarded,
   withHeader,
   renderToolbar,
+  renderReplyBar,
   renderMessageMenu,
   enableMessageNavigation = false,
 }: {
@@ -67,6 +71,7 @@ export function EmailThread({
   refetch: () => void;
   showReplyButton: boolean;
   autoOpenReplyForMessageId?: string;
+  autoOpenReplyAllForMessageId?: string;
   autoOpenForwardForMessageId?: string;
   topRightComponent?: React.ReactNode;
   onSendSuccess?: (
@@ -86,6 +91,8 @@ export function EmailThread({
     canExpand: boolean;
     onToggleAll: () => void;
   }) => ReactNode;
+  /** The persistent Reply/Reply all/Forward bar, hidden while a composer is open. */
+  renderReplyBar?: (controls: { canReplyAll: boolean }) => ReactNode;
 }) {
   const { emailAccountId, userEmail } = useAccount();
   const threadId = messages[0]?.threadId ?? "";
@@ -191,6 +198,9 @@ export function EmailThread({
     ({ message, outgoing }) =>
       !outgoing && !message.labelIds?.includes(GmailLabel.DRAFT),
   )?.message;
+  const canReplyAllForBar = replyAnchor
+    ? canReplyAllTo(replyAnchor, userEmail)
+    : false;
 
   const [expansionOverrides, setExpansionOverrides] = useState<
     Map<string, boolean>
@@ -212,20 +222,54 @@ export function EmailThread({
     activeCompose?.threadId === threadId
       ? getComposerMessageId(activeCompose.messageId, sendOperationIds)
       : undefined;
+  // The persistent reply bar hides itself while any message's composer is
+  // open, so it never competes with one already on screen.
+  const [openComposerMessageIds, setOpenComposerMessageIds] = useState<
+    Set<string>
+  >(() => new Set());
+  // Cached per message id so each EmailMessage gets a stable callback: a new
+  // function identity every render would retrigger its open-state effect in
+  // a loop.
+  const composerOpenHandlers = useRef(
+    new Map<string, (open: boolean) => void>(),
+  );
+  const onComposerOpenChangeFor = useCallback((messageId: string) => {
+    const cached = composerOpenHandlers.current.get(messageId);
+    if (cached) return cached;
+    const handler = (open: boolean) => {
+      setOpenComposerMessageIds((previous) => {
+        if (previous.has(messageId) === open) return previous;
+        const next = new Set(previous);
+        if (open) next.add(messageId);
+        else next.delete(messageId);
+        return next;
+      });
+    };
+    composerOpenHandlers.current.set(messageId, handler);
+    return handler;
+  }, []);
   const [recoveredReply, setRecoveredReply] = useState<{
     messageId: string;
     mode: ReplyDraftMode;
     version: number;
   }>();
   useEffect(() => {
-    const messageId = autoOpenForwardForMessageId ?? autoOpenReplyForMessageId;
+    const messageId =
+      autoOpenForwardForMessageId ??
+      autoOpenReplyForMessageId ??
+      autoOpenReplyAllForMessageId;
     if (messageId) {
       setActiveCompose({ threadId, messageId });
       setExpansionOverrides((previous) =>
         new Map(previous).set(messageId, true),
       );
     }
-  }, [autoOpenForwardForMessageId, autoOpenReplyForMessageId, threadId]);
+  }, [
+    autoOpenForwardForMessageId,
+    autoOpenReplyForMessageId,
+    autoOpenReplyAllForMessageId,
+    threadId,
+  ]);
   const expanded = (id: string, hasDraft: boolean) =>
     expansionOverrides.get(id) ?? (id === lastMessageId || hasDraft);
   // A sent reply keeps its local draft until delivery so undo can restore it,
@@ -259,6 +303,7 @@ export function EmailThread({
     expanded(
       message.id,
       autoOpenReplyForMessageId === message.id ||
+        autoOpenReplyAllForMessageId === message.id ||
         autoOpenForwardForMessageId === message.id ||
         recoveredReply?.messageId === message.id ||
         draftMessages.length > 0 ||
@@ -453,7 +498,10 @@ export function EmailThread({
             let autoOpenMode: ReplyDraftMode | undefined;
             if (autoOpenForwardForMessageId === message.id)
               autoOpenMode = "forward";
-            else if (autoOpenReplyForMessageId === message.id)
+            else if (
+              autoOpenReplyForMessageId === message.id ||
+              autoOpenReplyAllForMessageId === message.id
+            )
               autoOpenMode = "reply";
             const recoveredMode =
               recoveredReply?.messageId === message.id
@@ -490,6 +538,8 @@ export function EmailThread({
                   setActiveCompose({ threadId, messageId: message.id })
                 }
                 defaultComposeMode={defaultComposeMode}
+                autoReplyAll={autoOpenReplyAllForMessageId === message.id}
+                onComposerOpenChange={onComposerOpenChangeFor(message.id)}
                 draftMessages={draftMessages}
                 expanded={expanded(
                   message.id,
@@ -581,6 +631,10 @@ export function EmailThread({
             }}
           />
         )}
+        {showReplyButton &&
+          replyAnchor &&
+          openComposerMessageIds.size === 0 &&
+          renderReplyBar?.({ canReplyAll: canReplyAllForBar })}
       </div>
     </OpenedConversationAttachments>
   );

@@ -38,7 +38,11 @@ import { EmailAttachments } from "@/components/email-list/EmailAttachments";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { useComposeModal } from "@/providers/ComposeModalProvider";
 import { formatReplySubject } from "@/utils/email/subject";
-import { buildReplyAllRecipients, formatCcList } from "@/utils/email/reply-all";
+import {
+  buildReplyAllRecipients,
+  canReplyAllTo,
+  formatCcList,
+} from "@/utils/email/reply-all";
 import { isTypingTarget } from "@/lib/shortcuts/registry";
 import { useContactPhoto } from "@/hooks/useContactPhoto";
 import { toastError } from "@/components/Toast";
@@ -71,6 +75,8 @@ export function EmailMessage({
   refetch,
   showReplyButton,
   defaultComposeMode,
+  autoReplyAll = false,
+  onComposerOpenChange,
   hideComposer,
   onStartCompose,
   draftMessages,
@@ -102,6 +108,10 @@ export function EmailMessage({
   refetch: () => void;
   showReplyButton: boolean;
   defaultComposeMode?: ReplyDraftMode;
+  /** Opens the default reply as a reply-all, for the persistent reply bar. */
+  autoReplyAll?: boolean;
+  /** Whether this message currently has an open composer or visible draft. */
+  onComposerOpenChange?: (open: boolean) => void;
   hideComposer?: boolean;
   onStartCompose?: () => void;
   expanded: boolean;
@@ -218,6 +228,20 @@ export function EmailMessage({
   }>();
   const clearPendingQuote = useCallback(() => setPendingQuote(undefined), []);
   const [replyAll, setReplyAll] = useState(false);
+  // The persistent reply bar's "Reply all" opens this message's default
+  // reply, same as the bar's plain Reply, then marks it reply-all too.
+  useEffect(() => {
+    if (autoReplyAll && composeOverride === null && composeMode === "reply") {
+      setReplyAll(true);
+    }
+  }, [autoReplyAll, composeOverride, composeMode]);
+  useEffect(() => {
+    onComposerOpenChange?.(hasOpenComposer);
+    // Unmounting (e.g. the message scrolls out of a virtualized list) must
+    // report closed too, or the bar would stay hidden for a message that is
+    // no longer there to show a composer at all.
+    return () => onComposerOpenChange?.(false);
+  }, [hasOpenComposer, onComposerOpenChange]);
 
   const onReply = useCallback(
     (quote?: string) => {
@@ -561,15 +585,7 @@ function MessageHeader({
     !isSent &&
     Boolean(senderEmail) &&
     !isSameEmailAddress(senderEmail, userEmail);
-  // A reply already keeps the CC list, so reply all only adds the other To
-  // recipients. Replies to the user's own mail already go to everyone.
-  const canReplyAll =
-    !isSent &&
-    splitRecipientList(message.headers.to ?? "").some(
-      (recipient) =>
-        !isSameEmailAddress(recipient, userEmail) &&
-        !isSameEmailAddress(recipient, message.headers.from),
-    );
+  const canReplyAll = canReplyAllTo(message, userEmail);
 
   // Collapsing is the thread's call, so a row is only interactive once it has
   // been handed a toggle.

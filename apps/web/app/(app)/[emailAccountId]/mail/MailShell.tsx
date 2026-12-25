@@ -243,9 +243,15 @@ export function MailShell() {
     SenderThread[] | null
   >(null);
   const [replyToMessageId, setReplyToMessageId] = useState<string>();
+  const [replyAllToMessageId, setReplyAllToMessageId] = useState<string>();
   const [forwardToMessageId, setForwardToMessageId] = useState<string>();
+  const clearComposeTargets = useCallback(() => {
+    setReplyToMessageId(undefined);
+    setReplyAllToMessageId(undefined);
+    setForwardToMessageId(undefined);
+  }, []);
   const pendingComposeRequest = useRef<{
-    mode: "reply" | "forward";
+    mode: "reply" | "replyAll" | "forward";
     threadKey: string;
   } | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -972,8 +978,7 @@ export function MailShell() {
           : selection.threadId,
       );
       if (wasOpen || layout === "split" || openThreadId) {
-        setReplyToMessageId(undefined);
-        setForwardToMessageId(undefined);
+        clearComposeTargets();
         setOpenThread(selection);
       }
     },
@@ -1013,7 +1018,7 @@ export function MailShell() {
     const messageId = composeTargetMessageId;
     if (messageId) {
       pendingComposeRequest.current = null;
-      setForwardToMessageId(undefined);
+      clearComposeTargets();
       setReplyToMessageId(messageId);
       return;
     }
@@ -1024,13 +1029,30 @@ export function MailShell() {
         threadKey: openReaderThreadKey,
       };
     }
-  }, [composeTargetMessageId, openReaderThreadKey]);
+  }, [clearComposeTargets, composeTargetMessageId, openReaderThreadKey]);
+
+  const requestReaderReplyAll = useCallback(() => {
+    const messageId = composeTargetMessageId;
+    if (messageId) {
+      pendingComposeRequest.current = null;
+      clearComposeTargets();
+      setReplyAllToMessageId(messageId);
+      return;
+    }
+
+    if (openReaderThreadKey) {
+      pendingComposeRequest.current = {
+        mode: "replyAll",
+        threadKey: openReaderThreadKey,
+      };
+    }
+  }, [clearComposeTargets, composeTargetMessageId, openReaderThreadKey]);
 
   const requestReaderForward = useCallback(() => {
     const messageId = composeTargetMessageId;
     if (messageId) {
       pendingComposeRequest.current = null;
-      setReplyToMessageId(undefined);
+      clearComposeTargets();
       setForwardToMessageId(messageId);
       return;
     }
@@ -1041,7 +1063,7 @@ export function MailShell() {
         threadKey: openReaderThreadKey,
       };
     }
-  }, [composeTargetMessageId, openReaderThreadKey]);
+  }, [clearComposeTargets, composeTargetMessageId, openReaderThreadKey]);
 
   useEffect(() => {
     const pendingRequest = pendingComposeRequest.current;
@@ -1055,14 +1077,17 @@ export function MailShell() {
     if (!readerSelectionSettled || !messageId) return;
 
     pendingComposeRequest.current = null;
-    if (pendingRequest.mode === "reply") {
-      setForwardToMessageId(undefined);
-      setReplyToMessageId(messageId);
-    } else {
-      setReplyToMessageId(undefined);
-      setForwardToMessageId(messageId);
-    }
-  }, [composeTargetMessageId, openReaderThreadKey, readerSelectionSettled]);
+    clearComposeTargets();
+    if (pendingRequest.mode === "reply") setReplyToMessageId(messageId);
+    else if (pendingRequest.mode === "replyAll")
+      setReplyAllToMessageId(messageId);
+    else setForwardToMessageId(messageId);
+  }, [
+    clearComposeTargets,
+    composeTargetMessageId,
+    openReaderThreadKey,
+    readerSelectionSettled,
+  ]);
 
   // Let the fetched snapshot decide the initial read state. Once marking has
   // been attempted, the optimistically patched row is the copy that stays in
@@ -1197,8 +1222,7 @@ export function MailShell() {
       return;
     }
     setFocusedIndex(index);
-    setReplyToMessageId(undefined);
-    setForwardToMessageId(undefined);
+    clearComposeTargets();
     selection.clear();
     setOpenThread(getListThreadSelection(thread, emailAccountId));
   });
@@ -1230,8 +1254,7 @@ export function MailShell() {
       // there the cursor still signals intent, so warm the row for Enter.
       const nextThread = threads[next];
       if ((layout === "split" || openThreadId) && nextThread) {
-        setReplyToMessageId(undefined);
-        setForwardToMessageId(undefined);
+        clearComposeTargets();
         // A bundle row is not one email, so the reader shows nothing for it.
         const isBundleRow =
           rowBundles?.get(getListThreadKey(nextThread))?.kind === "collapsed";
@@ -1246,6 +1269,7 @@ export function MailShell() {
       rowBundles,
       clampIndex,
       clampedIndex,
+      clearComposeTargets,
       threads,
       layout,
       openThreadId,
@@ -1487,8 +1511,7 @@ export function MailShell() {
       threadKey: targetThreadKey,
     };
     if (targetIndex >= 0) setFocusedIndex(targetIndex);
-    setReplyToMessageId(undefined);
-    setForwardToMessageId(undefined);
+    clearComposeTargets();
     setOpenThread(singleActionTarget.selection);
   });
   const pickerAccount =
@@ -1854,11 +1877,18 @@ export function MailShell() {
       markUnread: markUnreadTargets,
       delete: trashTargets,
       reply: () => {
-        setForwardToMessageId(undefined);
+        clearComposeTargets();
         if (!openThreadId && focusedThread) {
           setOpenThread(getListThreadSelection(focusedThread, emailAccountId));
         }
         setReplyToMessageId(composeTargetMessageId);
+      },
+      replyAll: () => {
+        clearComposeTargets();
+        if (!openThreadId && focusedThread) {
+          setOpenThread(getListThreadSelection(focusedThread, emailAccountId));
+        }
+        setReplyAllToMessageId(composeTargetMessageId);
       },
       forward: singleActionTarget ? requestForwardTarget : undefined,
       moreActions: openThreadId
@@ -2007,7 +2037,7 @@ export function MailShell() {
         sentThreadId === openThreadSelection.threadId
       )
         return;
-      setReplyToMessageId(undefined);
+      clearComposeTargets();
       setOpenThread(
         {
           emailAccountId: openThreadSelection.emailAccountId,
@@ -2672,7 +2702,11 @@ export function MailShell() {
                 refetch={refetchReader}
                 onSendSuccess={onSendSuccess}
                 autoOpenReplyForMessageId={replyToMessageId}
+                autoOpenReplyAllForMessageId={replyAllToMessageId}
                 autoOpenForwardForMessageId={forwardToMessageId}
+                onReply={requestReaderReply}
+                onReplyAll={requestReaderReplyAll}
+                onForward={requestReaderForward}
               />
             </div>
           ) : null}
