@@ -174,7 +174,9 @@ describe("getCalendarClientWithRefresh", () => {
   });
 
   it("two Microsoft calendars on one mailbox keep their own tokens", async () => {
-    prisma.calendarConnection.findFirst.mockResolvedValue({ id: "conn-2" });
+    prisma.calendarConnection.findFirst.mockResolvedValue(
+      calendarConnection({ id: "conn-2" }),
+    );
     vi.mocked(requestMicrosoftToken).mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -212,7 +214,9 @@ describe("getCalendarClientWithRefresh", () => {
   });
 
   it("without a connection id it falls back to mailbox and provider", async () => {
-    prisma.calendarConnection.findFirst.mockResolvedValue({ id: "conn-1" });
+    prisma.calendarConnection.findFirst.mockResolvedValue(
+      calendarConnection({ id: "conn-1" }),
+    );
     vi.mocked(requestMicrosoftToken).mockResolvedValue(
       new Response(
         JSON.stringify({
