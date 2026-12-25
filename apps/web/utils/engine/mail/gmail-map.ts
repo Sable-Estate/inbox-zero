@@ -141,7 +141,10 @@ function realAttachments(root: gmail_v1.Schema$MessagePart | undefined) {
   return found;
 }
 
+// Only a picture shown inside the text is left out; a PDF is a file even
+// with a Content-ID or an inline disposition.
 function isInline(part: gmail_v1.Schema$MessagePart) {
+  if (!part.mimeType?.toLowerCase().startsWith("image/")) return false;
   const header = (name: string) =>
     part.headers
       ?.find((h) => h.name?.toLowerCase() === name)

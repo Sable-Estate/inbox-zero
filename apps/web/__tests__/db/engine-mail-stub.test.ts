@@ -74,7 +74,7 @@ import prisma from "@/utils/prisma";
 import { FakeMailbox } from "@/__tests__/helpers/gmail-fake";
 import { registerEngineFeed, unregisterEngineFeed } from "@/utils/engine/feed";
 import { ensureEngineConnection } from "@/utils/engine/identity";
-import { gmailMailFeed } from "@/utils/engine/mail/mail-feed";
+import { mailFeed } from "@/utils/engine/mail/mail-feed";
 import { runEngineMail } from "@/utils/engine/mail/run";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { runEngineSync } from "@/utils/engine/run";
@@ -94,7 +94,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.ENGINE_STUB_URL)(
     const box = new FakeMailbox();
     beforeEach(() => {
       world.boxes = new Map([[user, box]]);
-      registerEngineFeed("gmail", gmailMailFeed);
+      registerEngineFeed("gmail", mailFeed);
     });
     afterEach(() => unregisterEngineFeed("gmail"));
     afterAll(async () => {

@@ -78,7 +78,7 @@ import {
   retireConnection,
 } from "@/utils/engine/identity";
 import { unregisterEngineFeed } from "@/utils/engine/feed";
-import { gmailMailFeed } from "@/utils/engine/mail/mail-feed";
+import { mailFeed } from "@/utils/engine/mail/mail-feed";
 import { runEngineMail } from "@/utils/engine/mail/run";
 import { runMailReader } from "@/utils/engine/mail/reader";
 import "@/utils/engine/mail/register";
@@ -122,7 +122,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
       });
     }
     clock = new Date("2026-12-25T10:00:00Z");
-    registerEngineFeed("gmail", gmailMailFeed);
+    registerEngineFeed("gmail", mailFeed);
     a = new FakeMailbox();
     b = new FakeMailbox();
     world.boxes = new Map([
@@ -367,10 +367,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     });
     engine.connections.get(connection.id)!.items.delete("m005");
     const calls = a.calls.length;
-    const page = await gmailMailFeed.listItems(
-      feedConnection(connection),
-      null,
-    );
+    const page = await mailFeed.listItems(feedConnection(connection), null);
     expect(page.items.map((i) => i.itemId)).toContain("m005");
     expect(a.calls.length).toBe(calls);
     await step(DAY + MINUTE); // the daily list finds it missing
