@@ -310,6 +310,11 @@ msgstr "{0} (wyłączona)"
 msgid "{0} (Primary)"
 msgstr "{0} (główny)"
 
+#. placeholder {0}: failedSources .map((source) => STORAGE_SOURCE_LABELS[source] ?? source) .join(", ")
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "{0} couldn't be updated."
+msgstr "Nie udało się zaktualizować {0}."
+
 #. placeholder {0}: config.name
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "{0} disconnected"
@@ -1659,6 +1664,10 @@ msgstr "Wszystkie e-maile"
 msgid "All emails removed from category"
 msgstr "Usunięto wszystkie e-maile z kategorii"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "All files"
+msgstr "Wszystkie pliki"
+
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "All inboxes"
 msgstr "Wszystkie skrzynki odbiorcze"
@@ -1693,10 +1702,6 @@ msgstr "Wszystkie reguły wyłączone"
 msgid "All senders"
 msgstr "Wszyscy nadawcy"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "All sources"
-msgstr "Wszystkie źródła"
-
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "Wszystkie nieaktualne wersje robocze były przez ciebie edytowane, więc żadna nie została usunięta."
@@ -1705,7 +1710,7 @@ msgstr "Wszystkie nieaktualne wersje robocze były przez ciebie edytowane, więc
 msgid "All time"
 msgstr "Cały czas"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "All types"
 msgstr "Wszystkie typy"
 
@@ -2387,6 +2392,7 @@ msgstr "Średnia odpowiedź"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/SideNav.tsx
 msgid "Back"
 msgstr "Wstecz"
@@ -2705,6 +2711,10 @@ msgstr "Wywołaj webhook"
 #: app/(app)/[emailAccountId]/usage/usage.tsx
 msgid "calls"
 msgstr "rozmowy"
+
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Came with"
+msgstr "Przyszedł z"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Can we move Thursday's call?"
@@ -3460,6 +3470,10 @@ msgstr "Uporządkowano z pomocą {BRAND_NAME}"
 msgid "Clear"
 msgstr "Wyczyść"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear folder filter"
+msgstr "Wyczyść filtr folderu"
+
 #: components/FolderSelector.tsx
 msgid "Clear folder selection"
 msgstr "Wyczyść wybór folderów"
@@ -3716,6 +3730,10 @@ msgstr "Połącz ponownie"
 #: components/app-navigation.ts
 msgid "Connect and manage calendars"
 msgstr "Connect and manage calendars"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Connect another drive"
+msgstr "Połącz kolejny dysk"
 
 #: utils/messaging/platforms.ts
 msgid "Connect app"
@@ -3989,6 +4007,7 @@ msgid "Copy email with details"
 msgstr "Kopiuj e-mail ze szczegółami"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Copy link"
 msgstr "Kopiuj link"
 
@@ -4121,6 +4140,10 @@ msgstr "Nie udało się wczytać więcej plików."
 msgid "Could not load the draft's attachments."
 msgstr "Nie udało się wczytać załączników wersji roboczej."
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Could not look for new files"
+msgstr "Nie udało się wyszukać nowych plików"
+
 #: components/assistant-chat/tools.tsx
 msgid "Could not move these emails to trash."
 msgstr "Nie udało się przenieść tych e-maili do kosza."
@@ -4186,10 +4209,6 @@ msgstr "Nie udało się zrezygnować z subskrypcji {0}"
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Could not update delivery."
 msgstr "Nie udało się zaktualizować dostarczania."
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Could not update the storage list"
-msgstr "Nie udało się zaktualizować listy przechowywania"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not upload the attachment. Try again."
@@ -5071,7 +5090,7 @@ msgstr "Zrób coś"
 msgid "Docs and OneDrive"
 msgstr "Docs i OneDrive"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Document"
 msgstr "Dokument"
 
@@ -6035,10 +6054,6 @@ msgstr "Każdy e-mail dostaje etykietę, np. „To Reply”, „Newsletter” lu
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "Na każdy e-mail wymagający odpowiedzi powstaje szkic napisany w twoim stylu."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Wszystkie pliki z Raven Drive, Google Drive, OneDrive, Dropbox i Box. Zapisywane są tylko szczegóły plików, nigdy zawartość. Google Drive połączony z ograniczonym dostępem pokazuje tylko pliki utworzone lub otwarte przez Elite."
-
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "Wszystko tutaj działa bez myszy."
@@ -6130,7 +6145,7 @@ msgstr "Wygaśnięcie"
 msgid "Export"
 msgstr "Eksportuj"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Export CSV"
 msgstr "Eksportuj CSV"
 
@@ -6596,10 +6611,6 @@ msgstr "Pobieranie e-maili..."
 msgid "File"
 msgstr "Plik"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "File name"
-msgstr "Nazwa pliku"
-
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "Zarchiwizowano {filedCount, plural, one {# załącznik} few {# załączniki} many {# załączników} other {# załącznika}}, {skippedCount, plural, one {pominięto #} few {pominięto #} many {pominięto #} other {pominięto #}}:"
@@ -6609,9 +6620,14 @@ msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "Zarchiwizowano {filedCount, plural, one {# załącznik} few {# załączniki} many {# załączników} other {# załącznika}}:"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: components/app-navigation.ts
 msgid "Files"
 msgstr "Files"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Files updated"
+msgstr "Pliki zaktualizowane"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing failed"
@@ -6646,6 +6662,10 @@ msgstr "Filtruj ten folder"
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Filter this folder…"
 msgstr "Filtruj ten folder…"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Find a file"
+msgstr "Znajdź plik"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
@@ -6686,7 +6706,6 @@ msgstr "folder"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Folder"
 msgstr "Folder"
 
@@ -6708,6 +6727,10 @@ msgstr "Ścieżka folderu"
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Folder: {0}"
 msgstr "Folder: {0}"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Folder: {folder}"
+msgstr "Folder: {folder}"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
@@ -6891,6 +6914,11 @@ msgstr "Od"
 msgid "from {0}"
 msgstr "od {0}"
 
+#. placeholder {0}: file.sourceSenderName
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From {0}"
+msgstr "Od {0}"
+
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat"
 msgstr "Z czatu"
@@ -6908,6 +6936,14 @@ msgstr "Z Raven Drive"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
 msgid "From this device"
 msgstr "Z tego urządzenia"
+
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From email"
+msgstr "Z e-maila"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "From sender"
+msgstr "Od nadawcy"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -7636,7 +7672,7 @@ msgstr "Jeśli wyniki ci odpowiadają, przetworzymy resztę twojej skrzynki odbi
 msgid "If your organization restricts user consent, ask your Microsoft 365 admin to approve {BRAND_NAME} and then reconnect your account."
 msgstr "Jeśli twoja organizacja ogranicza zgodę użytkowników, poproś administratora Microsoft 365 o zatwierdzenie {BRAND_NAME}, a następnie połącz konto ponownie."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Image"
 msgstr "Obraz"
 
@@ -8604,6 +8640,10 @@ msgstr "Licencja aktywowana!"
 msgid "License Key"
 msgstr "Klucz licencyjny"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Link copied"
+msgstr "Link skopiowany"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "Link skopiowany do schowka!"
@@ -8636,6 +8676,10 @@ msgstr "Wyświetl wszystkie pliki"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "List and inspect automation rules for this inbox."
 msgstr "Wyświetlaj i przeglądaj reguły automatyzacji dla tej skrzynki."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "List options"
+msgstr "Opcje listy"
 
 #: lib/shortcuts/registry.ts
 msgid "List view / split view"
@@ -8783,6 +8827,10 @@ msgstr "Ładowanie…"
 #: app/(app)/accounts/page.tsx
 msgid "Local mailbox still on this device"
 msgstr "Lokalna skrzynka nadal na tym urządzeniu"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Look for new files"
+msgstr "Szukaj nowych plików"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Look for the \"{FOLLOW_UP_LABEL}\" category in Outlook."
@@ -9278,15 +9326,11 @@ msgstr "Brak szczegółów aktualizacji reguły"
 msgid "Model"
 msgstr "Model"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Modified"
-msgstr "Zmodyfikowano"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified from"
 msgstr "Zmodyfikowano od"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified to"
 msgstr "Zmodyfikowano do"
 
@@ -9324,6 +9368,7 @@ msgstr "Więcej"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: lib/shortcuts/registry.ts
 msgid "More actions"
@@ -9461,7 +9506,6 @@ msgstr "Moja organizacja"
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
@@ -9621,10 +9665,6 @@ msgstr "Następna wiadomość"
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 msgid "Next messages"
 msgstr "Następne wiadomości"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Next page"
-msgstr "Następna strona"
 
 #: lib/shortcuts/registry.ts
 msgid "Next split"
@@ -9819,9 +9859,13 @@ msgstr "Nie znaleziono wykonanych reguł dla tego okresu."
 msgid "No expiry"
 msgstr "Bez wygaśnięcia"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "No files yet. Connect a drive, then choose Update list."
-msgstr "Brak plików. Połącz dysk, a potem wybierz Aktualizuj listę."
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files match."
+msgstr "Brak pasujących plików."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files yet. Connect a drive, then look for new files."
+msgstr "Nie ma jeszcze plików. Połącz dysk, a potem poszukaj nowych plików."
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -10412,7 +10456,7 @@ msgid "Only the ones I turn on myself"
 msgstr "Tylko te, które sam włączę"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Open"
 msgstr "Otwórz"
@@ -10566,7 +10610,7 @@ msgstr "Oryginalna wiadomość"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Other"
 msgstr "Inne"
 
@@ -10673,6 +10717,10 @@ msgstr "Potwierdzenia płatności"
 #: components/PremiumCard.tsx
 msgid "Payment Required"
 msgstr "Wymagana płatność"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "PDF"
+msgstr "PDF"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
@@ -10913,7 +10961,7 @@ msgstr "Przygotowywanie do usunięcia reguły „{ruleName}”..."
 msgid "Preparing to move emails to trash..."
 msgstr "Przygotowywanie przeniesienia e-maili do kosza..."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Presentation"
 msgstr "Prezentacja"
 
@@ -12261,6 +12309,10 @@ msgstr "Wybierz miejsce docelowe w <0>Kanałach</0>, aby włączyć powiadomieni
 msgid "Select a different time period to view statistics"
 msgstr "Wybierz inny okres, aby zobaczyć statystyki"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Select a file to open it"
+msgstr "Wybierz plik, aby go otworzyć"
+
 #: components/FolderSelector.tsx
 msgid "Select a folder..."
 msgstr "Wybierz folder..."
@@ -12555,7 +12607,7 @@ msgstr "Kategoryzacja nadawców już trwa"
 msgid "Sender categorization needs AI access"
 msgstr "Kategoryzacja nadawców wymaga dostępu do AI"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Sender email"
 msgstr "E-mail nadawcy"
 
@@ -12940,6 +12992,10 @@ msgstr "Pokaż cytowaną treść"
 msgid "Show search options"
 msgstr "Pokaż opcje wyszukiwania"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Show the folder's files"
+msgstr "Pokaż pliki folderu"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Show them"
 msgstr "Pokaż je"
@@ -13018,7 +13074,6 @@ msgid "Single tenant"
 msgstr "Jeden tenant"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Size"
 msgstr "Rozmiar"
 
@@ -13188,10 +13243,6 @@ msgstr "Sort email in plain words"
 msgid "Sorted automatically"
 msgstr "Posortowane automatycznie"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Source"
-msgstr "Źródło"
-
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
@@ -13226,7 +13277,7 @@ msgstr "Widok podzielony"
 msgid "Splits you build yourself land here."
 msgstr "Karty, które utworzysz samodzielnie, pojawią się tutaj."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Spreadsheet"
 msgstr "Arkusz kalkulacyjny"
 
@@ -13350,14 +13401,6 @@ msgstr "Zatrzymaj udostępnianie"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Stopped labeling {0} as {1}"
 msgstr "Przestano oznaczać {0} etykietą {1}"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage"
-msgstr "Przechowywanie"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage list updated"
-msgstr "Zaktualizowano listę przechowywania"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
@@ -13981,6 +14024,10 @@ msgstr "Ta funkcja jest w ograniczonym wdrożeniu. Dołącz do wczesnego dostęp
 msgid "This feature is not available during the free trial. Start your paid plan to use it."
 msgstr "Ta funkcja nie jest dostępna w bezpłatnym okresie próbnym. Rozpocznij płatny plan, aby z niej korzystać."
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "This file has no link to open."
+msgstr "Ten plik nie ma linku do otwarcia."
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "This file is empty."
 msgstr "Ten plik jest pusty."
@@ -14395,6 +14442,7 @@ msgstr "Spróbuj innego filtra lub zakresu dat."
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Try again"
 msgstr "Spróbuj ponownie"
 
@@ -14466,10 +14514,6 @@ msgstr "Wyłączenie tego sprawia, że AI nie będzie celowo wybierać wielu wł
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
 msgstr "Dwa razy dziennie"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Type"
-msgstr "Typ"
 
 #: components/CommandK.tsx
 msgid "Type a command or search..."
@@ -14729,10 +14773,6 @@ msgstr "Zaktualizuj"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Update inbox settings for this inbox."
 msgstr "Zmieniaj ustawienia tej skrzynki."
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Update list"
-msgstr "Aktualizuj listę"
 
 #: components/PremiumCard.tsx
 msgid "Update payment to continue AI features"

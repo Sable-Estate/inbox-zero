@@ -310,6 +310,11 @@ msgstr "{0}（無効）"
 msgid "{0} (Primary)"
 msgstr "{0}（メイン）"
 
+#. placeholder {0}: failedSources .map((source) => STORAGE_SOURCE_LABELS[source] ?? source) .join(", ")
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "{0} couldn't be updated."
+msgstr "{0} を更新できませんでした。"
+
 #. placeholder {0}: config.name
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "{0} disconnected"
@@ -1659,6 +1664,10 @@ msgstr "すべてのメール"
 msgid "All emails removed from category"
 msgstr "すべてのメールをカテゴリから削除しました"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "All files"
+msgstr "すべてのファイル"
+
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "All inboxes"
 msgstr "すべての受信トレイ"
@@ -1693,10 +1702,6 @@ msgstr "すべてのルールを無効にしました"
 msgid "All senders"
 msgstr "すべての送信者"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "All sources"
-msgstr "すべてのソース"
-
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "古い下書きはすべて編集済みのため、削除されたものはありません。"
@@ -1705,7 +1710,7 @@ msgstr "古い下書きはすべて編集済みのため、削除されたもの
 msgid "All time"
 msgstr "全期間"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "All types"
 msgstr "すべての種類"
 
@@ -2387,6 +2392,7 @@ msgstr "平均応答時間"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/SideNav.tsx
 msgid "Back"
 msgstr "戻る"
@@ -2705,6 +2711,10 @@ msgstr "Webhook を呼び出す"
 #: app/(app)/[emailAccountId]/usage/usage.tsx
 msgid "calls"
 msgstr "通話"
+
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Came with"
+msgstr "添付メール"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Can we move Thursday's call?"
@@ -3460,6 +3470,10 @@ msgstr "{BRAND_NAME} で整理済み"
 msgid "Clear"
 msgstr "クリア"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear folder filter"
+msgstr "フォルダーフィルターをクリア"
+
 #: components/FolderSelector.tsx
 msgid "Clear folder selection"
 msgstr "フォルダの選択を解除"
@@ -3716,6 +3730,10 @@ msgstr "再接続"
 #: components/app-navigation.ts
 msgid "Connect and manage calendars"
 msgstr "Connect and manage calendars"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Connect another drive"
+msgstr "別のドライブを接続"
 
 #: utils/messaging/platforms.ts
 msgid "Connect app"
@@ -3989,6 +4007,7 @@ msgid "Copy email with details"
 msgstr "詳細付きでメールをコピー"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Copy link"
 msgstr "リンクをコピー"
 
@@ -4121,6 +4140,10 @@ msgstr "さらにファイルを読み込めませんでした。"
 msgid "Could not load the draft's attachments."
 msgstr "下書きの添付ファイルを読み込めませんでした。"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Could not look for new files"
+msgstr "新しいファイルを検索できませんでした"
+
 #: components/assistant-chat/tools.tsx
 msgid "Could not move these emails to trash."
 msgstr "これらのメールをゴミ箱に移動できませんでした。"
@@ -4186,10 +4209,6 @@ msgstr "{0} の配信を停止できませんでした"
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Could not update delivery."
 msgstr "配信を更新できませんでした。"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Could not update the storage list"
-msgstr "ストレージリストを更新できませんでした"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not upload the attachment. Try again."
@@ -5071,7 +5090,7 @@ msgstr "操作"
 msgid "Docs and OneDrive"
 msgstr "ドキュメントと OneDrive"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Document"
 msgstr "ドキュメント"
 
@@ -6035,10 +6054,6 @@ msgstr "すべてのメールに「To Reply」「Newsletter」「Cold Email」�
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "返信が必要なメールすべてに、あなたの口調で書かれた下書きが作成されます。"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Raven Drive、Google Drive、OneDrive、Dropbox、Box のすべてのファイル。保存されるのはファイルの詳細のみで、内容は保存されません。アクセスを制限して接続した Google Drive には、Elite が作成または開いたファイルのみが表示されます。"
-
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "ここにあるすべての操作はマウスなしで行えます。"
@@ -6130,7 +6145,7 @@ msgstr "有効期限"
 msgid "Export"
 msgstr "エクスポート"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Export CSV"
 msgstr "CSVをエクスポート"
 
@@ -6596,10 +6611,6 @@ msgstr "メールを取得中..."
 msgid "File"
 msgstr "ファイル"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "File name"
-msgstr "ファイル名"
-
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "{filedCount, plural, other {# 件の添付ファイル}}を整理しました、{skippedCount, plural, other {# 件スキップ}}:"
@@ -6609,9 +6620,14 @@ msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "{filedCount, plural, other {# 件の添付ファイル}}を整理しました:"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: components/app-navigation.ts
 msgid "Files"
 msgstr "Files"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Files updated"
+msgstr "ファイルを更新しました"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing failed"
@@ -6646,6 +6662,10 @@ msgstr "このフォルダを絞り込む"
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Filter this folder…"
 msgstr "このフォルダを絞り込む…"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Find a file"
+msgstr "ファイルを検索"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
@@ -6686,7 +6706,6 @@ msgstr "フォルダ"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Folder"
 msgstr "フォルダ"
 
@@ -6708,6 +6727,10 @@ msgstr "フォルダパス"
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Folder: {0}"
 msgstr "フォルダ: {0}"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Folder: {folder}"
+msgstr "フォルダー: {folder}"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
@@ -6891,6 +6914,11 @@ msgstr "差出人"
 msgid "from {0}"
 msgstr "{0}から"
 
+#. placeholder {0}: file.sourceSenderName
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From {0}"
+msgstr "{0} から"
+
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat"
 msgstr "チャットから"
@@ -6908,6 +6936,14 @@ msgstr "Raven Drive から"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
 msgid "From this device"
 msgstr "このデバイスから"
+
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From email"
+msgstr "メールから"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "From sender"
+msgstr "送信者で絞り込み"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -7636,7 +7672,7 @@ msgstr "結果に問題がなければ、受信トレイの残りの処理を続
 msgid "If your organization restricts user consent, ask your Microsoft 365 admin to approve {BRAND_NAME} and then reconnect your account."
 msgstr "組織でユーザーの同意が制限されている場合は、Microsoft 365管理者に{BRAND_NAME}の承認を依頼してから、アカウントを再接続してください。"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Image"
 msgstr "画像"
 
@@ -8604,6 +8640,10 @@ msgstr "ライセンスが有効になりました!"
 msgid "License Key"
 msgstr "ライセンスキー"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Link copied"
+msgstr "リンクをコピーしました"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "リンクをクリップボードにコピーしました!"
@@ -8636,6 +8676,10 @@ msgstr "すべてのファイルを一覧表示"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "List and inspect automation rules for this inbox."
 msgstr "この受信トレイの自動化ルールを一覧表示して確認します。"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "List options"
+msgstr "リストオプション"
 
 #: lib/shortcuts/registry.ts
 msgid "List view / split view"
@@ -8783,6 +8827,10 @@ msgstr "読み込み中…"
 #: app/(app)/accounts/page.tsx
 msgid "Local mailbox still on this device"
 msgstr "このデバイスに残っているローカルメールボックス"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Look for new files"
+msgstr "新しいファイルを検索"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Look for the \"{FOLLOW_UP_LABEL}\" category in Outlook."
@@ -9278,15 +9326,11 @@ msgstr "ルール更新の詳細がありません"
 msgid "Model"
 msgstr "モデル"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Modified"
-msgstr "更新日"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified from"
 msgstr "更新日（開始）"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified to"
 msgstr "更新日（終了）"
 
@@ -9324,6 +9368,7 @@ msgstr "その他"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: lib/shortcuts/registry.ts
 msgid "More actions"
@@ -9461,7 +9506,6 @@ msgstr "自分の組織"
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
@@ -9621,10 +9665,6 @@ msgstr "次のメッセージ"
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 msgid "Next messages"
 msgstr "次のメッセージ"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Next page"
-msgstr "次のページ"
 
 #: lib/shortcuts/registry.ts
 msgid "Next split"
@@ -9819,9 +9859,13 @@ msgstr "この期間に実行されたルールは見つかりません。"
 msgid "No expiry"
 msgstr "有効期限なし"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "No files yet. Connect a drive, then choose Update list."
-msgstr "ファイルはまだありません。ドライブを接続して、「リストを更新」を選択してください。"
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files match."
+msgstr "一致するファイルがありません。"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files yet. Connect a drive, then look for new files."
+msgstr "まだファイルがありません。ドライブを接続してから、新しいファイルを検索してください。"
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -10412,7 +10456,7 @@ msgid "Only the ones I turn on myself"
 msgstr "自分でオンにしたものだけ"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Open"
 msgstr "開く"
@@ -10566,7 +10610,7 @@ msgstr "元のメッセージ"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Other"
 msgstr "その他"
 
@@ -10673,6 +10717,10 @@ msgstr "支払いの領収書"
 #: components/PremiumCard.tsx
 msgid "Payment Required"
 msgstr "お支払いが必要です"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "PDF"
+msgstr "PDF"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
@@ -10913,7 +10961,7 @@ msgstr "ルール「{ruleName}」の削除を準備中..."
 msgid "Preparing to move emails to trash..."
 msgstr "メールをゴミ箱に移動する準備をしています..."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Presentation"
 msgstr "プレゼンテーション"
 
@@ -12261,6 +12309,10 @@ msgstr "<0>チャンネル</0>で送信先を選択すると、アプリ通知�
 msgid "Select a different time period to view statistics"
 msgstr "統計を表示する期間を別に選択してください"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Select a file to open it"
+msgstr "ファイルを選択して開く"
+
 #: components/FolderSelector.tsx
 msgid "Select a folder..."
 msgstr "フォルダを選択..."
@@ -12555,7 +12607,7 @@ msgstr "送信者の分類はすでに実行中です"
 msgid "Sender categorization needs AI access"
 msgstr "送信者の分類には AI へのアクセスが必要です"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Sender email"
 msgstr "送信者のメールアドレス"
 
@@ -12940,6 +12992,10 @@ msgstr "引用部分を表示"
 msgid "Show search options"
 msgstr "検索オプションを表示"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Show the folder's files"
+msgstr "フォルダーのファイルを表示"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Show them"
 msgstr "表示する"
@@ -13018,7 +13074,6 @@ msgid "Single tenant"
 msgstr "シングルテナント"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Size"
 msgstr "サイズ"
 
@@ -13188,10 +13243,6 @@ msgstr "Sort email in plain words"
 msgid "Sorted automatically"
 msgstr "自動で振り分け済み"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Source"
-msgstr "ソース"
-
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
@@ -13226,7 +13277,7 @@ msgstr "分割ビュー"
 msgid "Splits you build yourself land here."
 msgstr "自分で作成した分割はここに表示されます。"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Spreadsheet"
 msgstr "スプレッドシート"
 
@@ -13350,14 +13401,6 @@ msgstr "共有を停止"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Stopped labeling {0} as {1}"
 msgstr "{0} への {1} ラベルの付与を停止しました"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage"
-msgstr "ストレージ"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage list updated"
-msgstr "ストレージリストを更新しました"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
@@ -13981,6 +14024,10 @@ msgstr "この機能は限定公開中です。アーリーアクセスに参加
 msgid "This feature is not available during the free trial. Start your paid plan to use it."
 msgstr "この機能は無料トライアル中は利用できません。有料プランを開始してご利用ください。"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "This file has no link to open."
+msgstr "このファイルには開くためのリンクがありません。"
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "This file is empty."
 msgstr "このファイルは空です。"
@@ -14395,6 +14442,7 @@ msgstr "別のフィルターまたは期間をお試しください。"
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Try again"
 msgstr "もう一度試す"
 
@@ -14466,10 +14514,6 @@ msgstr "これをオフにすると、AI が 1 通のメールに対して複数
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
 msgstr "1 日 2 回"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Type"
-msgstr "種類"
 
 #: components/CommandK.tsx
 msgid "Type a command or search..."
@@ -14729,10 +14773,6 @@ msgstr "更新"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Update inbox settings for this inbox."
 msgstr "この受信トレイの設定を更新します。"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Update list"
-msgstr "リストを更新"
 
 #: components/PremiumCard.tsx
 msgid "Update payment to continue AI features"

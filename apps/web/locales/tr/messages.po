@@ -310,6 +310,11 @@ msgstr "{0} (devre dışı)"
 msgid "{0} (Primary)"
 msgstr "{0} (Birincil)"
 
+#. placeholder {0}: failedSources .map((source) => STORAGE_SOURCE_LABELS[source] ?? source) .join(", ")
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "{0} couldn't be updated."
+msgstr "{0} güncellenemedi."
+
 #. placeholder {0}: config.name
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "{0} disconnected"
@@ -1659,6 +1664,10 @@ msgstr "Tüm e-postalar"
 msgid "All emails removed from category"
 msgstr "Tüm e-postalar kategoriden kaldırıldı"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "All files"
+msgstr "Tüm dosyalar"
+
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "All inboxes"
 msgstr "Tüm gelen kutuları"
@@ -1693,10 +1702,6 @@ msgstr "Tüm kurallar devre dışı bırakıldı"
 msgid "All senders"
 msgstr "Tüm göndericiler"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "All sources"
-msgstr "Tüm kaynaklar"
-
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "Eski taslakların tümünü siz düzenlediğiniz için hiçbiri kaldırılmadı."
@@ -1705,7 +1710,7 @@ msgstr "Eski taslakların tümünü siz düzenlediğiniz için hiçbiri kaldır�
 msgid "All time"
 msgstr "Tüm zamanlar"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "All types"
 msgstr "Tüm türler"
 
@@ -2387,6 +2392,7 @@ msgstr "Ortalama yanıt süresi"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/SideNav.tsx
 msgid "Back"
 msgstr "Geri"
@@ -2705,6 +2711,10 @@ msgstr "Web kancasını çağır"
 #: app/(app)/[emailAccountId]/usage/usage.tsx
 msgid "calls"
 msgstr "görüşmeler"
+
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Came with"
+msgstr "Şununla geldi"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Can we move Thursday's call?"
@@ -3460,6 +3470,10 @@ msgstr "{BRAND_NAME} ile temizlendi"
 msgid "Clear"
 msgstr "Temizle"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear folder filter"
+msgstr "Klasör filtresini temizle"
+
 #: components/FolderSelector.tsx
 msgid "Clear folder selection"
 msgstr "Klasör seçimini temizle"
@@ -3716,6 +3730,10 @@ msgstr "Yeniden bağlan"
 #: components/app-navigation.ts
 msgid "Connect and manage calendars"
 msgstr "Connect and manage calendars"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Connect another drive"
+msgstr "Başka bir sürücü bağla"
 
 #: utils/messaging/platforms.ts
 msgid "Connect app"
@@ -3989,6 +4007,7 @@ msgid "Copy email with details"
 msgstr "E-postayı ayrıntılarıyla kopyala"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Copy link"
 msgstr "Bağlantıyı kopyala"
 
@@ -4121,6 +4140,10 @@ msgstr "Daha fazla dosya yüklenemedi."
 msgid "Could not load the draft's attachments."
 msgstr "Taslağın ekleri yüklenemedi."
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Could not look for new files"
+msgstr "Yeni dosyalar aranamadı"
+
 #: components/assistant-chat/tools.tsx
 msgid "Could not move these emails to trash."
 msgstr "Bu e-postalar çöp kutusuna taşınamadı."
@@ -4186,10 +4209,6 @@ msgstr "{0} aboneliğinden çıkılamadı"
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Could not update delivery."
 msgstr "Teslimat güncellenemedi."
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Could not update the storage list"
-msgstr "Depolama listesi güncellenemedi"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not upload the attachment. Try again."
@@ -5071,7 +5090,7 @@ msgstr "Bir şey yap"
 msgid "Docs and OneDrive"
 msgstr "Docs ve OneDrive"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Document"
 msgstr "Belge"
 
@@ -6035,10 +6054,6 @@ msgstr "Her e-postaya \"To Reply\", \"Newsletter\" veya \"Cold Email\" gibi bir 
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "Yanıt gerektiren her e-posta için sizin üslubunuzla yazılmış bir taslak hazırlanır."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Raven Drive, Google Drive, OneDrive, Dropbox ve Box'taki tüm dosyalar. Yalnızca dosya ayrıntıları saklanır, içerik asla. Sınırlı erişimle bağlanan Google Drive yalnızca Elite'in oluşturduğu veya açtığı dosyaları gösterir."
-
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "Buradaki her şey fare olmadan çalışır."
@@ -6130,7 +6145,7 @@ msgstr "Son kullanma"
 msgid "Export"
 msgstr "Dışa aktar"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Export CSV"
 msgstr "CSV olarak dışa aktar"
 
@@ -6596,10 +6611,6 @@ msgstr "E-postalar alınıyor..."
 msgid "File"
 msgstr "Dosya"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "File name"
-msgstr "Dosya adı"
-
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "{filedCount, plural, one {# ek dosyalandı} other {# ek dosyalandı}}, {skippedCount, plural, one {# atlandı} other {# atlandı}}:"
@@ -6609,9 +6620,14 @@ msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "{filedCount, plural, one {# ek dosyalandı} other {# ek dosyalandı}}:"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: components/app-navigation.ts
 msgid "Files"
 msgstr "Files"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Files updated"
+msgstr "Dosyalar güncellendi"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing failed"
@@ -6646,6 +6662,10 @@ msgstr "Bu klasörü filtrele"
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Filter this folder…"
 msgstr "Bu klasörü filtrele…"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Find a file"
+msgstr "Bir dosya bul"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
@@ -6686,7 +6706,6 @@ msgstr "klasör"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Folder"
 msgstr "Klasör"
 
@@ -6708,6 +6727,10 @@ msgstr "Klasör yolu"
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Folder: {0}"
 msgstr "Klasör: {0}"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Folder: {folder}"
+msgstr "Klasör: {folder}"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
@@ -6891,6 +6914,11 @@ msgstr "Kimden"
 msgid "from {0}"
 msgstr "gönderen: {0}"
 
+#. placeholder {0}: file.sourceSenderName
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From {0}"
+msgstr "{0} kişisinden"
+
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat"
 msgstr "Sohbetten"
@@ -6908,6 +6936,14 @@ msgstr "Raven Drive'dan"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
 msgid "From this device"
 msgstr "Bu cihazdan"
+
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From email"
+msgstr "E-postadan"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "From sender"
+msgstr "Gönderenden"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -7636,7 +7672,7 @@ msgstr "Sonuçlardan memnunsanız gelen kutunuzun geri kalanını işlemeye deva
 msgid "If your organization restricts user consent, ask your Microsoft 365 admin to approve {BRAND_NAME} and then reconnect your account."
 msgstr "Kuruluşunuz kullanıcı iznini kısıtlıyorsa Microsoft 365 yöneticinizden {BRAND_NAME} uygulamasını onaylamasını isteyin, ardından hesabınızı yeniden bağlayın."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Image"
 msgstr "Resim"
 
@@ -8604,6 +8640,10 @@ msgstr "Lisans etkinleştirildi!"
 msgid "License Key"
 msgstr "Lisans anahtarı"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Link copied"
+msgstr "Bağlantı kopyalandı"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "Bağlantı panoya kopyalandı!"
@@ -8636,6 +8676,10 @@ msgstr "Tüm dosyaları listele"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "List and inspect automation rules for this inbox."
 msgstr "Bu gelen kutusu için otomasyon kurallarını listeleyin ve inceleyin."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "List options"
+msgstr "Liste seçenekleri"
 
 #: lib/shortcuts/registry.ts
 msgid "List view / split view"
@@ -8783,6 +8827,10 @@ msgstr "Yükleniyor…"
 #: app/(app)/accounts/page.tsx
 msgid "Local mailbox still on this device"
 msgstr "Yerel posta kutusu hâlâ bu cihazda"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Look for new files"
+msgstr "Yeni dosyaları ara"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Look for the \"{FOLLOW_UP_LABEL}\" category in Outlook."
@@ -9278,15 +9326,11 @@ msgstr "Kural güncelleme ayrıntıları eksik"
 msgid "Model"
 msgstr "Model"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Modified"
-msgstr "Değiştirilme"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified from"
 msgstr "Değiştirilme başlangıcı"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified to"
 msgstr "Değiştirilme bitişi"
 
@@ -9324,6 +9368,7 @@ msgstr "Daha fazla"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: lib/shortcuts/registry.ts
 msgid "More actions"
@@ -9461,7 +9506,6 @@ msgstr "Kuruluşum"
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
@@ -9621,10 +9665,6 @@ msgstr "Sonraki mesaj"
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 msgid "Next messages"
 msgstr "Sonraki mesajlar"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Next page"
-msgstr "Sonraki sayfa"
 
 #: lib/shortcuts/registry.ts
 msgid "Next split"
@@ -9819,9 +9859,13 @@ msgstr "Bu dönem için çalıştırılan kural bulunamadı."
 msgid "No expiry"
 msgstr "Süre sınırı yok"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "No files yet. Connect a drive, then choose Update list."
-msgstr "Henüz dosya yok. Bir sürücü bağlayın, ardından Listeyi güncelle'yi seçin."
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files match."
+msgstr "Eşleşen dosya yok."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files yet. Connect a drive, then look for new files."
+msgstr "Henüz dosya yok. Bir sürücü bağlayın, sonra yeni dosyaları arayın."
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -10412,7 +10456,7 @@ msgid "Only the ones I turn on myself"
 msgstr "Yalnızca kendim açtıklarım"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Open"
 msgstr "Aç"
@@ -10566,7 +10610,7 @@ msgstr "Özgün mesaj"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Other"
 msgstr "Diğer"
 
@@ -10673,6 +10717,10 @@ msgstr "Ödeme makbuzları"
 #: components/PremiumCard.tsx
 msgid "Payment Required"
 msgstr "Ödeme gerekli"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "PDF"
+msgstr "PDF"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
@@ -10913,7 +10961,7 @@ msgstr "“{ruleName}” kuralı silinmeye hazırlanıyor..."
 msgid "Preparing to move emails to trash..."
 msgstr "E-postalar çöp kutusuna taşınmak için hazırlanıyor..."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Presentation"
 msgstr "Sunum"
 
@@ -12261,6 +12309,10 @@ msgstr "Uygulama bildirimlerini etkinleştirmek için <0>Kanallar</0> bölümün
 msgid "Select a different time period to view statistics"
 msgstr "İstatistikleri görmek için farklı bir dönem seçin"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Select a file to open it"
+msgstr "Açmak için bir dosya seçin"
+
 #: components/FolderSelector.tsx
 msgid "Select a folder..."
 msgstr "Bir klasör seçin..."
@@ -12555,7 +12607,7 @@ msgstr "Gönderen kategorilendirmesi zaten sürüyor"
 msgid "Sender categorization needs AI access"
 msgstr "Gönderen kategorilendirmesi için yapay zeka erişimi gerekir"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Sender email"
 msgstr "Gönderen e-postası"
 
@@ -12940,6 +12992,10 @@ msgstr "Alıntılanan içeriği göster"
 msgid "Show search options"
 msgstr "Arama seçeneklerini göster"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Show the folder's files"
+msgstr "Klasörün dosyalarını göster"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Show them"
 msgstr "Göster"
@@ -13018,7 +13074,6 @@ msgid "Single tenant"
 msgstr "Tek kiracılı"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Size"
 msgstr "Boyut"
 
@@ -13188,10 +13243,6 @@ msgstr "Sort email in plain words"
 msgid "Sorted automatically"
 msgstr "Otomatik olarak sıralandı"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Source"
-msgstr "Kaynak"
-
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
@@ -13226,7 +13277,7 @@ msgstr "Bölünmüş görünüm"
 msgid "Splits you build yourself land here."
 msgstr "Kendi oluşturduğunuz sekmeler burada görünür."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Spreadsheet"
 msgstr "Elektronik tablo"
 
@@ -13350,14 +13401,6 @@ msgstr "Paylaşımı durdur"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Stopped labeling {0} as {1}"
 msgstr "{0} öğesini {1} olarak etiketleme durduruldu"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage"
-msgstr "Depolama"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage list updated"
-msgstr "Depolama listesi güncellendi"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
@@ -13981,6 +14024,10 @@ msgstr "Bu özellik sınırlı kullanıma sunuldu. Hesabınız için entegrasyon
 msgid "This feature is not available during the free trial. Start your paid plan to use it."
 msgstr "Bu özellik ücretsiz deneme sırasında kullanılamaz. Kullanmak için ücretli planınızı başlatın."
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "This file has no link to open."
+msgstr "Bu dosyanın açılacak bir bağlantısı yok."
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "This file is empty."
 msgstr "Bu dosya boş."
@@ -14395,6 +14442,7 @@ msgstr "Farklı bir filtre veya tarih aralığı deneyin."
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Try again"
 msgstr "Tekrar dene"
 
@@ -14466,10 +14514,6 @@ msgstr "Bunu kapatmak, yapay zekanın bir e-posta için bilerek birden fazla öz
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
 msgstr "Günde iki kez"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Type"
-msgstr "Tür"
 
 #: components/CommandK.tsx
 msgid "Type a command or search..."
@@ -14729,10 +14773,6 @@ msgstr "Güncelle"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Update inbox settings for this inbox."
 msgstr "Bu gelen kutusunun ayarlarını güncelleyin."
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Update list"
-msgstr "Listeyi güncelle"
 
 #: components/PremiumCard.tsx
 msgid "Update payment to continue AI features"
