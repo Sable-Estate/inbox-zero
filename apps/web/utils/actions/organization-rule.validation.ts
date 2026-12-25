@@ -12,9 +12,13 @@ import {
 } from "@/utils/organizations/rule-action-types";
 import { addDisabledRuleActionIssue } from "@/utils/rule-action-feature-gates";
 
+// The refused types stay in the enum so the refusal carries a plain message.
 const organizationRuleActionType = z.enum([
   ...ORGANIZATION_RULE_ACTION_TYPES,
-  ...(ORGANIZATION_RULE_BLOCKED_ACTION_TYPES as typeof ORGANIZATION_RULE_ACTION_TYPES),
+  ActionType.REPLY,
+  ActionType.FORWARD,
+  ActionType.SEND_EMAIL,
+  ActionType.CALL_WEBHOOK,
 ]);
 
 export const organizationRuleActionSchema = z
@@ -60,17 +64,6 @@ export const organizationRuleActionSchema = z
         }
       }
     }
-    if (
-      (data.type === ActionType.FORWARD ||
-        data.type === ActionType.SEND_EMAIL) &&
-      !data.to?.trim()
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Please enter a recipient email address",
-        path: ["to"],
-      });
-    }
     if (!data.id && addDisabledRuleActionIssue(data.type, ctx)) return;
     if (!data.id && !isOrganizationRuleActionTypeAvailable(data.type)) {
       ctx.addIssue({
@@ -79,13 +72,6 @@ export const organizationRuleActionSchema = z
         path: ["type"],
       });
       return;
-    }
-    if (data.type === ActionType.CALL_WEBHOOK && !data.url?.trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Please enter a webhook URL",
-        path: ["url"],
-      });
     }
     if (data.type === ActionType.MOVE_FOLDER && !data.folderName?.trim()) {
       ctx.addIssue({

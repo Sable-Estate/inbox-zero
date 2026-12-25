@@ -13137,7 +13137,7 @@ msgstr "팀 이름"
 
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "Team rules sort and draft. Reply, forward, send and web address actions on this rule no longer run."
-msgstr ""
+msgstr "팀 규칙은 분류와 초안 작성만 합니다. 이 규칙의 답장, 전달, 보내기, 웹 주소 호출 작업은 더 이상 실행되지 않습니다."
 
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."

@@ -13137,7 +13137,7 @@ msgstr "Teamnaam"
 
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "Team rules sort and draft. Reply, forward, send and web address actions on this rule no longer run."
-msgstr ""
+msgstr "Teamregels sorteren en maken concepten. Acties voor beantwoorden, doorsturen, verzenden en een webadres aanroepen worden bij deze regel niet meer uitgevoerd."
 
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
