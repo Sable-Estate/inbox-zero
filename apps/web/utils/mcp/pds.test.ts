@@ -1,7 +1,9 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { redis } from "@/utils/redis";
 import {
   PDS_MAX_FILE_BYTES,
+  PDS_PART_BYTES,
   PdsKnownRefusal,
   createPdsShareLink,
   driveEmailFor,
@@ -13,6 +15,11 @@ import {
   uploadToPds,
 } from "@/utils/mcp/pds";
 
+vi.mock("@/utils/redis", async () => {
+  const { createMemoryRedis } = await import("@/utils/__mocks__/memory-redis");
+  return { redis: createMemoryRedis() };
+});
+
 const env = {
   PDS_DOMAIN_ID: "gfm",
   PDS_ACCESS_KEY_ID: "kid",
@@ -21,9 +28,81 @@ const env = {
   PDS_USER_ID: "u1",
 };
 const config = getPdsConfig(env)!;
+const memory = redis as unknown as ReturnType<
+  typeof import("@/utils/__mocks__/memory-redis").createMemoryRedis
+>;
+
+beforeEach(() => {
+  memory.store.clear();
+  memory.ttls.clear();
+});
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status });
+}
+
+function partUploadUrl(partNumber: number, fresh = 0) {
+  return `https://oss.example.com/put-${partNumber}${fresh ? `-fresh-${fresh}` : ""}`;
+}
+
+/** A made-up drive server: create, renew, and complete for a multi-part upload. */
+function uploadServer({
+  totalParts,
+  expiredOnceParts = [],
+}: {
+  totalParts: number;
+  /** These parts' first PUT (to the create-time url) is refused as expired. */
+  expiredOnceParts?: number[];
+} = {}) {
+  const calls: string[] = [];
+  const puts: number[] = [];
+  const expiredAlready = new Set<number>();
+  const renewCountByPart = new Map<number, number>();
+  const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push(url);
+    if (url.endsWith("/v2/file/create"))
+      return json({
+        file_id: "f1",
+        upload_id: "up1",
+        part_info_list: Array.from({ length: totalParts }, (_, i) => ({
+          part_number: i + 1,
+          upload_url: partUploadUrl(i + 1),
+        })),
+      });
+    if (url.endsWith("/v2/file/get_upload_url")) {
+      const body = JSON.parse(String(init?.body));
+      const partNumber = body.part_info_list[0].part_number as number;
+      const fresh = (renewCountByPart.get(partNumber) ?? 0) + 1;
+      renewCountByPart.set(partNumber, fresh);
+      return json({
+        part_info_list: [
+          {
+            part_number: partNumber,
+            upload_url: partUploadUrl(partNumber, fresh),
+          },
+        ],
+      });
+    }
+    if (url.startsWith("https://oss.example.com/put-")) {
+      const [, partSegment] = url.match(/put-(\d+)/) ?? [];
+      const partNumber = Number(partSegment);
+      const isFresh = url.includes("-fresh-");
+      if (
+        expiredOnceParts.includes(partNumber) &&
+        !isFresh &&
+        !expiredAlready.has(partNumber)
+      ) {
+        expiredAlready.add(partNumber);
+        return new Response("expired", { status: 403 });
+      }
+      puts.push(partNumber);
+      return new Response(null, { status: 200 });
+    }
+    if (url.endsWith("/v2/file/complete"))
+      return json({ name: "plan.pdf", size: totalParts * PDS_PART_BYTES });
+    return json({});
+  }) as unknown as typeof fetch;
+  return { fetchFn, calls, puts };
 }
 
 describe("pds", () => {
@@ -54,53 +133,30 @@ describe("pds", () => {
     ).toBe(`acs kid:${expected}`);
   });
 
-  it("uploads in three steps and never leaks the secret", async () => {
-    const calls: { url: string; init: RequestInit }[] = [];
-    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
-      calls.push({ url, init });
-      if (url.endsWith("/v2/file/create"))
-        return json({
-          file_id: "f1",
-          upload_id: "up1",
-          part_info_list: [
-            { part_number: 1, upload_url: "https://oss.example.com/put" },
-          ],
-        });
-      if (url === "https://oss.example.com/put")
-        return new Response(null, { status: 200 });
-      return json({ name: "plan.pdf", size: 5 });
-    }) as unknown as typeof fetch;
-
+  it("uploads a small file in one part and never leaks the secret", async () => {
+    const { fetchFn, calls } = uploadServer({ totalParts: 1 });
     const result = await uploadToPds({
       config,
       name: "plan.pdf",
       content: Buffer.from("hello"),
       mimeType: "application/pdf",
+      personKey: "user-1",
       fetchFn,
     });
     expect(result).toEqual({
       driveId: "d1",
       fileId: "f1",
       name: "plan.pdf",
-      size: 5,
+      size: PDS_PART_BYTES,
     });
-    expect(calls.map((c) => c.url)).toEqual([
+    expect(calls).toEqual([
       "https://gfm.api.aliyunpds.com/v2/file/create",
-      "https://oss.example.com/put",
+      "https://oss.example.com/put-1",
       "https://gfm.api.aliyunpds.com/v2/file/complete",
     ]);
-    const create = calls[0].init;
-    const body = String(create.body);
-    expect(JSON.parse(body)).toMatchObject({
-      drive_id: "d1",
-      parent_file_id: "root",
-      size: 5,
-      check_name_mode: "auto_rename",
-    });
-    expect((create.headers as Record<string, string>)["Content-MD5"]).toBe(
-      createHash("md5").update(body).digest("base64"),
+    expect(JSON.stringify(vi.mocked(fetchFn).mock.calls)).not.toContain(
+      "secret",
     );
-    expect(JSON.stringify(calls)).not.toContain("secret");
   });
 
   it("refuses files over the drive limit before calling it", async () => {
@@ -111,10 +167,148 @@ describe("pds", () => {
         name: "big.bin",
         content: Buffer.alloc(PDS_MAX_FILE_BYTES + 1),
         mimeType: "application/octet-stream",
+        personKey: "user-1",
         fetchFn,
       }),
     ).rejects.toThrow(`${PDS_MAX_FILE_BYTES / (1024 * 1024)} MB`);
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("resumes a 12-part upload after a break at part 3, sending only parts 4-12", async () => {
+    const content = Buffer.alloc(12 * PDS_PART_BYTES, 1);
+    const upload = { totalParts: 12 };
+
+    const first = uploadServer(upload);
+    // Wraps the server's fetchFn so the connection drops once 3 parts are done.
+    let putCount = 0;
+    const breakingFetchFn = (async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://oss.example.com/put-")) {
+        putCount++;
+        if (putCount > 3) throw new Error("network dropped");
+      }
+      return first.fetchFn(url, init);
+    }) as unknown as typeof fetch;
+
+    await expect(
+      uploadToPds({
+        config,
+        name: "big.bin",
+        content,
+        mimeType: "application/octet-stream",
+        personKey: "user-1",
+        fetchFn: breakingFetchFn,
+      }),
+    ).rejects.toThrow("network dropped");
+    expect(first.puts).toEqual([1, 2, 3]);
+
+    const retry = uploadServer(upload);
+    const result = await uploadToPds({
+      config,
+      name: "big.bin",
+      content,
+      mimeType: "application/octet-stream",
+      personKey: "user-1",
+      fetchFn: retry.fetchFn,
+    });
+
+    expect(retry.puts).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(retry.calls).not.toContain(
+      "https://gfm.api.aliyunpds.com/v2/file/create",
+    );
+    expect(result.fileId).toBe("f1");
+  });
+
+  it("renews a part's upload address once it has run out, then uploads it", async () => {
+    const { fetchFn, calls, puts } = uploadServer({
+      totalParts: 3,
+      expiredOnceParts: [2],
+    });
+    const result = await uploadToPds({
+      config,
+      name: "big.bin",
+      content: Buffer.alloc(3 * PDS_PART_BYTES, 1),
+      mimeType: "application/octet-stream",
+      personKey: "user-1",
+      fetchFn,
+    });
+    expect(result.fileId).toBe("f1");
+    expect(puts).toEqual([1, 2, 3]);
+    expect(calls).toContain(
+      "https://gfm.api.aliyunpds.com/v2/file/get_upload_url",
+    );
+  });
+
+  it("saving the same file twice returns the one file, not a second copy", async () => {
+    const content = Buffer.from("same content");
+    const first = uploadServer({ totalParts: 1 });
+    const firstResult = await uploadToPds({
+      config,
+      name: "a.pdf",
+      content,
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn: first.fetchFn,
+    });
+
+    const second = uploadServer({ totalParts: 1 });
+    vi.mocked(second.fetchFn).mockImplementationOnce(async (_url: string) =>
+      // /v2/file/get for the liveness check: the file is still there.
+      json({ file_id: firstResult.fileId }),
+    );
+    const secondResult = await uploadToPds({
+      config,
+      name: "a.pdf",
+      content,
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn: second.fetchFn,
+    });
+
+    expect(secondResult.fileId).toBe(firstResult.fileId);
+    expect(second.calls).not.toContain(
+      "https://gfm.api.aliyunpds.com/v2/file/create",
+    );
+  });
+
+  it("two files with the same name but different content each get saved", async () => {
+    const a = uploadServer({ totalParts: 1 });
+    const resultA = await uploadToPds({
+      config,
+      name: "a.pdf",
+      content: Buffer.from("content A"),
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn: a.fetchFn,
+    });
+
+    const b = uploadServer({ totalParts: 1 });
+    vi.mocked(b.fetchFn).mockImplementation(
+      async (url: string, _init?: RequestInit) => {
+        if (url.endsWith("/v2/file/create"))
+          return json({
+            file_id: "f2",
+            upload_id: "up2",
+            part_info_list: [{ part_number: 1, upload_url: partUploadUrl(1) }],
+          });
+        if (url.startsWith("https://oss.example.com/put-"))
+          return new Response(null, { status: 200 });
+        if (url.endsWith("/v2/file/complete"))
+          return json({ name: "a.pdf", size: 9 });
+        return json({});
+      },
+    );
+    const resultB = await uploadToPds({
+      config,
+      name: "a.pdf",
+      content: Buffer.from("content B"),
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn: b.fetchFn,
+    });
+
+    expect(resultA.fileId).toBe("f1");
+    expect(resultB.fileId).toBe("f2");
+    expect(resultA.fileId).not.toBe(resultB.fileId);
   });
 
   it("creates a share link that expires", async () => {

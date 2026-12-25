@@ -267,6 +267,7 @@ export async function saveToDriveForMcp({
     content: source.content,
     mimeType: sourceMimeType(source, mimeType),
     parentFileId: folderId,
+    personKey: userId,
     fetchFn,
   });
 

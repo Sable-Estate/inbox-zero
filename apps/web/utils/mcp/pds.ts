@@ -1,4 +1,11 @@
 import { createHash, createHmac } from "node:crypto";
+import {
+  contentHashOf,
+  getUploadLedgerEntry,
+  saveUploadLedgerEntry,
+  uploadLedgerKey,
+  type UploadLedgerEntry,
+} from "@/utils/mcp/upload-ledger";
 
 /**
  * Alibaba Cloud Drive and Photo Service (PDS) client: upload a file with an
@@ -32,6 +39,7 @@ export type PdsConfig = {
 };
 
 export const PDS_MAX_FILE_BYTES = 100 * 1024 * 1024;
+export const PDS_PART_BYTES = 8 * 1024 * 1024;
 
 export function getPdsConfig(
   env: Record<string, string | undefined> = process.env,
@@ -233,19 +241,169 @@ function parseErrorCode(text: string): string | undefined {
   }
 }
 
+type PartInfo = { part_number: number; upload_url?: string };
+
 type CreateFileResponse = {
   file_id: string;
   upload_id?: string;
-  rapid_upload?: boolean;
-  part_info_list?: { part_number: number; upload_url: string }[];
+  part_info_list?: PartInfo[];
 };
 
+function partCount(size: number) {
+  return Math.max(1, Math.ceil(size / PDS_PART_BYTES));
+}
+
+function partUrlsFrom(list: PartInfo[] | undefined): Record<number, string> {
+  const urls: Record<number, string> = {};
+  for (const part of list ?? [])
+    if (part.upload_url) urls[part.part_number] = part.upload_url;
+  return urls;
+}
+
+/** A fresh signed PUT url for one part, when the one from create has expired or run out. */
+async function renewPartUploadUrl({
+  config,
+  driveId,
+  fileId,
+  uploadId,
+  partNumber,
+  fetchFn,
+}: {
+  config: PdsConfig;
+  driveId: string;
+  fileId: string;
+  uploadId: string;
+  partNumber: number;
+  fetchFn: FetchLike;
+}): Promise<string> {
+  const result = await pdsCall<{ part_info_list?: PartInfo[] }>(
+    config,
+    "/v2/file/get_upload_url",
+    {
+      drive_id: driveId,
+      file_id: fileId,
+      upload_id: uploadId,
+      part_info_list: [{ part_number: partNumber }],
+    },
+    fetchFn,
+  );
+  const url = result.part_info_list?.[0]?.upload_url;
+  if (!url)
+    throw new Error("Raven Drive did not return a fresh upload address.");
+  return url;
+}
+
+/** Whether a file id still resolves to something on the drive (outcome 2's "as long as it still is there"). */
+async function driveFileStillExists({
+  config,
+  driveId,
+  fileId,
+  fetchFn,
+}: {
+  config: PdsConfig;
+  driveId: string;
+  fileId: string;
+  fetchFn: FetchLike;
+}): Promise<boolean> {
+  try {
+    const found = await pdsCall<{ file_id?: string }>(
+      config,
+      "/v2/file/get",
+      { drive_id: driveId, file_id: fileId },
+      fetchFn,
+    );
+    return !!found.file_id;
+  } catch {
+    // Unknown either way; safer to re-upload than to hand back a dangling id.
+    return false;
+  }
+}
+
+async function uploadRemainingParts({
+  config,
+  driveId,
+  content,
+  entry,
+  key,
+  fetchFn,
+}: {
+  config: PdsConfig;
+  driveId: string;
+  content: Buffer;
+  entry: UploadLedgerEntry;
+  key: string;
+  fetchFn: FetchLike;
+}) {
+  const total = partCount(content.length);
+  const done = new Set(entry.completedParts);
+  for (let partNumber = 1; partNumber <= total; partNumber++) {
+    if (done.has(partNumber)) continue;
+    const start = (partNumber - 1) * PDS_PART_BYTES;
+    const end = Math.min(start + PDS_PART_BYTES, content.length);
+    const chunk = content.subarray(start, end);
+
+    let uploadUrl = entry.partUrls[partNumber];
+    if (!uploadUrl) {
+      uploadUrl = await renewPartUploadUrl({
+        config,
+        driveId,
+        fileId: entry.fileId,
+        uploadId: entry.uploadId,
+        partNumber,
+        fetchFn,
+      });
+      entry.partUrls[partNumber] = uploadUrl;
+    }
+
+    let put = await fetchFn(uploadUrl, {
+      method: "PUT",
+      body: new Uint8Array(chunk),
+      redirect: "error",
+      signal: AbortSignal.timeout(10 * 60_000),
+    });
+    // A signed PUT url that has run out is refused (not a transient 429/5xx);
+    // get a new one for this part only and try once more.
+    if (!put.ok && put.status !== 429 && put.status < 500) {
+      uploadUrl = await renewPartUploadUrl({
+        config,
+        driveId,
+        fileId: entry.fileId,
+        uploadId: entry.uploadId,
+        partNumber,
+        fetchFn,
+      });
+      entry.partUrls[partNumber] = uploadUrl;
+      put = await fetchFn(uploadUrl, {
+        method: "PUT",
+        body: new Uint8Array(chunk),
+        redirect: "error",
+        signal: AbortSignal.timeout(10 * 60_000),
+      });
+    }
+    if (!put.ok)
+      throw new Error(`Raven Drive refused the file upload (${put.status}).`);
+
+    done.add(partNumber);
+    entry.completedParts = [...done];
+    await saveUploadLedgerEntry(key, entry);
+  }
+}
+
+/**
+ * Uploads a file in 8 MB parts, resuming from wherever an earlier attempt on
+ * the same person + drive + folder + name + content left off (tracked in the
+ * upload ledger for 24 hours). A repeat of the same save, within that window
+ * and while the earlier file is still there, returns that file instead of
+ * uploading again; a different file sharing the same name still gets its own
+ * drive-assigned name via check_name_mode: auto_rename.
+ */
 export async function uploadToPds({
   config,
   name,
   content,
   mimeType,
   parentFileId,
+  personKey,
   fetchFn = fetch,
 }: {
   config: PdsConfig;
@@ -253,6 +411,8 @@ export async function uploadToPds({
   content: Buffer;
   mimeType: string;
   parentFileId?: string;
+  /** Who is saving this file — scopes the ledger and outcome 2's dedup. */
+  personKey: string;
   fetchFn?: FetchLike;
 }) {
   if (content.length > PDS_MAX_FILE_BYTES)
@@ -261,52 +421,87 @@ export async function uploadToPds({
     );
 
   const driveId = await resolvePdsDriveId(config, fetchFn);
-  const created = await pdsCall<CreateFileResponse>(
-    config,
-    "/v2/file/create",
-    {
-      drive_id: driveId,
-      parent_file_id: parentFileId || config.parentFileId,
-      name,
-      type: "file",
-      size: content.length,
-      content_type: mimeType,
-      check_name_mode: "auto_rename",
-      part_info_list: [{ part_number: 1 }],
-    },
-    fetchFn,
-  );
-
-  const uploadUrl = created.part_info_list?.[0]?.upload_url;
-  if (!created.file_id || !created.upload_id || !uploadUrl)
-    throw new Error("Raven Drive did not return an upload address.");
-
-  const put = await fetchFn(uploadUrl, {
-    method: "PUT",
-    body: new Uint8Array(content),
-    redirect: "error",
-    signal: AbortSignal.timeout(10 * 60_000),
+  const folderId = parentFileId || config.parentFileId;
+  const contentHash = contentHashOf(content);
+  const key = uploadLedgerKey({
+    personKey,
+    driveId,
+    parentFileId: folderId,
+    name,
+    contentHash,
   });
-  if (!put.ok)
-    throw new Error(`Raven Drive refused the file upload (${put.status}).`);
+
+  let entry = await getUploadLedgerEntry(key);
+  if (entry?.status === "uploaded") {
+    if (
+      await driveFileStillExists({
+        config,
+        driveId,
+        fileId: entry.fileId,
+        fetchFn,
+      })
+    )
+      return { driveId, fileId: entry.fileId, name, size: entry.size };
+    entry = null;
+  }
+
+  if (!entry) {
+    const created = await pdsCall<CreateFileResponse>(
+      config,
+      "/v2/file/create",
+      {
+        drive_id: driveId,
+        parent_file_id: folderId,
+        name,
+        type: "file",
+        size: content.length,
+        content_type: mimeType,
+        check_name_mode: "auto_rename",
+        part_info_list: Array.from(
+          { length: partCount(content.length) },
+          (_, i) => ({
+            part_number: i + 1,
+          }),
+        ),
+      },
+      fetchFn,
+      { retryable: false },
+    );
+    if (!created.file_id || !created.upload_id)
+      throw new Error("Raven Drive did not return an upload address.");
+    entry = {
+      fileId: created.file_id,
+      uploadId: created.upload_id,
+      size: content.length,
+      completedParts: [],
+      partUrls: partUrlsFrom(created.part_info_list),
+      status: "uploading",
+    };
+    await saveUploadLedgerEntry(key, entry);
+  }
+
+  await uploadRemainingParts({ config, driveId, content, entry, key, fetchFn });
 
   const completed = await pdsCall<{ name?: string; size?: number }>(
     config,
     "/v2/file/complete",
     {
       drive_id: driveId,
-      file_id: created.file_id,
-      upload_id: created.upload_id,
+      file_id: entry.fileId,
+      upload_id: entry.uploadId,
     },
     fetchFn,
+    { retryable: false },
   );
 
-  return {
+  const result = {
     driveId,
-    fileId: created.file_id,
+    fileId: entry.fileId,
     name: completed.name ?? name,
     size: completed.size ?? content.length,
   };
+  await saveUploadLedgerEntry(key, { ...entry, status: "uploaded" });
+  return result;
 }
 
 export async function createPdsShareLink({
