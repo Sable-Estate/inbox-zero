@@ -486,6 +486,38 @@ describe("createEmailProviderOperationExecutor", () => {
     );
   });
 
+  it("passes sendFrom to the durable send and does not look the letter up in the home mailbox", async () => {
+    vi.mocked(executeDurableEmailSend).mockResolvedValue({
+      status: "applied",
+      result: { messageId: "sent-elsewhere", threadId: "t-2" },
+    });
+    const getMessage = vi.fn();
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: { name: "google", getMessage } as unknown as EmailProvider,
+    });
+    const operation = sendOperation();
+    const sendFrom = { emailAccountId: "other", headerMessageId: "<h@x>" };
+    if (operation.intent.kind !== "send") throw new Error("expected send");
+    operation.intent.sendFrom = sendFrom;
+
+    const result = await executor.execute({
+      operation,
+      attemptId: "a-send-from",
+      signal: new AbortController().signal,
+    });
+
+    expect(result.status).toBe("confirmed");
+    expect(executeDurableEmailSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          email: expect.objectContaining({ sendFrom }),
+        }),
+      }),
+    );
+    expect(getMessage).not.toHaveBeenCalled();
+  });
+
   it("observes the sent message so the mailbox can drop the draft", async () => {
     vi.mocked(executeDurableEmailSend).mockResolvedValue({
       status: "applied",

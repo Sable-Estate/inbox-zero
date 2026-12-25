@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { moveDraftToMailbox } from "./move-draft";
+import { copyDraftToMailbox, moveDraftToMailbox } from "./move-draft";
 
 const content = {
   to: "ann@example.com",
@@ -240,4 +240,59 @@ describe("moveDraftToMailbox", () => {
     expect(Object.keys(source)).not.toContain("sendDraft");
     expect(Object.keys(target)).not.toContain("sendDraft");
   });
+});
+
+describe("copying a draft for a send from another mailbox", () => {
+  it("copies the draft and its files and leaves the source alone", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    const id = await copyDraftToMailbox({
+      source,
+      target,
+      draftId: "d1",
+      content,
+    });
+    expect(id).toBe("new-draft");
+    expect(target.addDraftAttachment).toHaveBeenCalledTimes(1);
+    expect(source.deleteDraft).not.toHaveBeenCalled();
+  });
+
+  it("refuses a draft that is gone instead of reading it as no files", async () => {
+    const { source, target } = setup();
+    source.getDraftAttachments.mockResolvedValue(null as never);
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toThrow("Nothing was sent");
+    expect(target.createDraft).not.toHaveBeenCalled();
+  });
+
+  it("refuses a file that cannot be read", async () => {
+    const { source, target } = setup({
+      files: ["a.txt"],
+      unreadable: ["a.txt"],
+    });
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toThrow("a.txt");
+    expect(target.createDraft).not.toHaveBeenCalled();
+  });
+
+  it("removes a partial copy when a file does not arrive", async () => {
+    const { source, target } = setup({
+      files: ["a.txt"],
+      addFails: ["a.txt"],
+    });
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toMatchObject({ side: "target" });
+    expect(target.deleteDraft).toHaveBeenCalledWith("new-draft");
+  });
+});
+
+it("a move refuses a draft that is gone", async () => {
+  const { source, target } = setup();
+  source.getDraftAttachments.mockResolvedValue(null as never);
+  await expect(
+    moveDraftToMailbox({ source, target, draftId: "d1", content }),
+  ).rejects.toThrow("Nothing was sent");
+  expect(source.deleteDraft).not.toHaveBeenCalled();
 });
