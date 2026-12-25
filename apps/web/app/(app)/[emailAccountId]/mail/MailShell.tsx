@@ -50,6 +50,7 @@ import {
   type SenderThread,
 } from "@/utils/split-inbox/split-senders";
 import { InboxZeroCelebration } from "@/app/(app)/[emailAccountId]/mail/InboxZeroCelebration";
+import { FailedMailboxesNote } from "@/app/(app)/[emailAccountId]/mail/FailedMailboxesNote";
 import { SnoozedListNote } from "@/app/(app)/[emailAccountId]/mail/SnoozedListNote";
 import { useEndSnooze } from "@/app/(app)/[emailAccountId]/mail/use-end-snooze";
 import { MailboxDisplayProvider } from "@/app/(app)/[emailAccountId]/mail/MailboxDisplayContext";
@@ -2592,14 +2593,13 @@ export function MailShell() {
                     </h2>
                   </div>
                 ) : null}
-                {isAllAccounts &&
-                combinedThreadState.failedAccountIds.length ? (
-                  <div className="border-border border-b bg-amber-50 px-3 py-2 text-amber-900 text-xs dark:bg-amber-950/30 dark:text-amber-200">
-                    <Trans>
-                      Some inboxes couldn&apos;t be loaded. Try again shortly or
-                      check their connections.
-                    </Trans>
-                  </div>
+                {isAllAccounts ? (
+                  <MailboxDisplayProvider value={mailboxDisplays}>
+                    <FailedMailboxesNote
+                      failedAccountIds={combinedThreadState.failedAccountIds}
+                      onRetry={combinedThreadState.refetch}
+                    />
+                  </MailboxDisplayProvider>
                 ) : null}
                 <MailPanelErrorBoundary
                   resetKey={JSON.stringify([

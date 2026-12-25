@@ -621,6 +621,10 @@ msgstr "{messageCount, plural, one {Obsłużono wiadomości: #} few {Obsłużono
 msgid "{name} (custom)"
 msgstr "{name} (własna)"
 
+#: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+msgid "{name} couldn't be loaded"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
 msgstr "{option} min"
@@ -2311,6 +2315,10 @@ msgstr "Średnia odpowiedź"
 msgid "Back"
 msgstr "Wstecz"
 
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Back in your inbox"
+msgstr ""
+
 #: components/AccountCommandList.tsx
 msgid "Back to commands"
 msgstr "Wróć do poleceń"
@@ -2319,6 +2327,7 @@ msgstr "Wróć do poleceń"
 msgid "Back to inbox"
 msgstr "Wróć do skrzynki odbiorczej"
 
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 msgid "Back to inbox now"
 msgstr ""
@@ -4118,7 +4127,7 @@ msgstr "Nie udało się wczytać tej skrzynki."
 msgid "Couldn't move conversations. Please try again."
 msgstr "Nie udało się przenieść rozmów. Spróbuj ponownie."
 
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't move it back to the inbox"
 msgstr ""
 
@@ -4167,8 +4176,8 @@ msgstr "Nie udało się dodać do kolejki przeniesienia do odebranych"
 msgid "Couldn't reach the server to undo. Try again."
 msgstr "Nie udało się połączyć z serwerem, aby cofnąć. Spróbuj ponownie."
 
-#. placeholder {0}: snoozedData.failedAccountIds .map( (id) => mailboxDisplays[id]?.name ?? id, ) .join(", ")
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#. placeholder {0}: failedNames.join(", ")
+#: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Couldn't read the snooze times of: {0}"
 msgstr ""
 
@@ -4193,6 +4202,10 @@ msgstr "Nie udało się przywrócić"
 #: app/(app)/[emailAccountId]/mail/MailSplitTabs.tsx
 msgid "Couldn't save that"
 msgstr "Nie udało się tego zapisać"
+
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Couldn't snooze it again"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -6476,6 +6489,10 @@ msgstr "Aktualizacje archiwizacji korzystają z miejsca docelowego wiadomości p
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing your {0, plural, one {# most recent attachment} other {# most recent attachments}}..."
 msgstr "Archiwizowanie {0, plural, one {twojego # ostatniego załącznika} few {twoich # ostatnich załączników} many {twoich # ostatnich załączników} other {twojego # ostatniego załącznika}}..."
+
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+msgid "Filter"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
@@ -12658,7 +12675,7 @@ msgstr "Wyświetlamy twoje najważniejsze: {0}. Wykryjemy kolejne w miarę korzy
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
 msgstr "Pokazuje każdy plik na stronie Przechowywanie. Odczytuje tylko szczegóły plików, nigdy treść."
 
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Shows what was snoozed here, with the time it comes back."
 msgstr ""
 
@@ -12848,10 +12865,6 @@ msgstr "Społecznościowe"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Software Engineer"
 msgstr "Inżynier oprogramowania"
-
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
-msgid "Some inboxes couldn't be loaded. Try again shortly or check their connections."
-msgstr "Nie udało się wczytać niektórych skrzynek. Spróbuj ponownie za chwilę lub sprawdź ich połączenia."
 
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
@@ -14042,6 +14055,7 @@ msgstr "Spróbuj wpisać datę, na przykład jutro o 15:00."
 msgid "Try a different filter or date range."
 msgstr "Spróbuj innego filtra lub zakresu dat."
 
+#: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Try again"
@@ -14193,6 +14207,7 @@ msgstr "Zobacz, co zapełnia twoją skrzynkę"
 
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Undo"
 msgstr "Cofnij"
 

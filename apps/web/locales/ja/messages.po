@@ -621,6 +621,10 @@ msgstr "{messageCount, plural, other {# 件のメッセージを処理しまし�
 msgid "{name} (custom)"
 msgstr "{name}（カスタム）"
 
+#: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+msgid "{name} couldn't be loaded"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
 msgstr "{option} 分"
@@ -2311,6 +2315,10 @@ msgstr "平均応答時間"
 msgid "Back"
 msgstr "戻る"
 
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Back in your inbox"
+msgstr ""
+
 #: components/AccountCommandList.tsx
 msgid "Back to commands"
 msgstr "コマンドに戻る"
@@ -2319,6 +2327,7 @@ msgstr "コマンドに戻る"
 msgid "Back to inbox"
 msgstr "受信トレイに戻る"
 
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 msgid "Back to inbox now"
 msgstr ""
@@ -4118,7 +4127,7 @@ msgstr "このメールボックスを読み込めませんでした。"
 msgid "Couldn't move conversations. Please try again."
 msgstr "スレッドを移動できませんでした。もう一度お試しください。"
 
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't move it back to the inbox"
 msgstr ""
 
@@ -4167,8 +4176,8 @@ msgstr "受信トレイへの移動をキューに追加できませんでした
 msgid "Couldn't reach the server to undo. Try again."
 msgstr "サーバーに接続できず、元に戻せませんでした。もう一度お試しください。"
 
-#. placeholder {0}: snoozedData.failedAccountIds .map( (id) => mailboxDisplays[id]?.name ?? id, ) .join(", ")
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#. placeholder {0}: failedNames.join(", ")
+#: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Couldn't read the snooze times of: {0}"
 msgstr ""
 
@@ -4193,6 +4202,10 @@ msgstr "復元できませんでした"
 #: app/(app)/[emailAccountId]/mail/MailSplitTabs.tsx
 msgid "Couldn't save that"
 msgstr "保存できませんでした"
+
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Couldn't snooze it again"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -6476,6 +6489,10 @@ msgstr "整理の更新は、この連携アプリのダイレクトメッセー
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing your {0, plural, one {# most recent attachment} other {# most recent attachments}}..."
 msgstr "直近の{0, plural, other {# 件の添付ファイル}}を整理中..."
+
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+msgid "Filter"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
@@ -12658,7 +12675,7 @@ msgstr "上位 {0} 件を表示しています。Inbox Zero を使うほど、�
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
 msgstr "ストレージページにすべてのファイルを表示します。ファイルの詳細のみ読み取り、内容は読み取りません。"
 
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Shows what was snoozed here, with the time it comes back."
 msgstr ""
 
@@ -12848,10 +12865,6 @@ msgstr "ソーシャル"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Software Engineer"
 msgstr "ソフトウェアエンジニア"
-
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
-msgid "Some inboxes couldn't be loaded. Try again shortly or check their connections."
-msgstr "一部の受信トレイを読み込めませんでした。しばらくしてからもう一度お試しいただくか、接続を確認してください。"
 
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
@@ -14042,6 +14055,7 @@ msgstr "「明日の午後 3 時」のような日付を試してください。
 msgid "Try a different filter or date range."
 msgstr "別のフィルターまたは期間をお試しください。"
 
+#: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Try again"
@@ -14193,6 +14207,7 @@ msgstr "受信トレイを埋めているものを把握しましょう"
 
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Undo"
 msgstr "元に戻す"
 

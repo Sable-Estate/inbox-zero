@@ -621,6 +621,10 @@ msgstr "{messageCount, plural, one {메시지 #개 처리됨} other {메시지 #
 msgid "{name} (custom)"
 msgstr "{name} (사용자 지정)"
 
+#: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+msgid "{name} couldn't be loaded"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
 msgstr "{option}분"
@@ -2311,6 +2315,10 @@ msgstr "평균 응답"
 msgid "Back"
 msgstr "뒤로"
 
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Back in your inbox"
+msgstr ""
+
 #: components/AccountCommandList.tsx
 msgid "Back to commands"
 msgstr "명령어로 돌아가기"
@@ -2319,6 +2327,7 @@ msgstr "명령어로 돌아가기"
 msgid "Back to inbox"
 msgstr "받은편지함으로 돌아가기"
 
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 msgid "Back to inbox now"
 msgstr ""
@@ -4118,7 +4127,7 @@ msgstr "이 메일함을 불러오지 못했어요."
 msgid "Couldn't move conversations. Please try again."
 msgstr "대화를 이동하지 못했어요. 다시 시도해 주세요."
 
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't move it back to the inbox"
 msgstr ""
 
@@ -4167,8 +4176,8 @@ msgstr "받은편지함 이동을 대기열에 추가하지 못했어요"
 msgid "Couldn't reach the server to undo. Try again."
 msgstr "서버에 연결하지 못해 되돌릴 수 없었어요. 다시 시도해 주세요."
 
-#. placeholder {0}: snoozedData.failedAccountIds .map( (id) => mailboxDisplays[id]?.name ?? id, ) .join(", ")
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#. placeholder {0}: failedNames.join(", ")
+#: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Couldn't read the snooze times of: {0}"
 msgstr ""
 
@@ -4193,6 +4202,10 @@ msgstr "복원하지 못했어요"
 #: app/(app)/[emailAccountId]/mail/MailSplitTabs.tsx
 msgid "Couldn't save that"
 msgstr "저장하지 못했어요"
+
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Couldn't snooze it again"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -6476,6 +6489,10 @@ msgstr "분류 업데이트는 연결된 이 앱의 다이렉트 메시지 대�
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing your {0, plural, one {# most recent attachment} other {# most recent attachments}}..."
 msgstr "최근 첨부 파일 {0, plural, other {#개}} 분류 중..."
+
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+msgid "Filter"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
@@ -12658,7 +12675,7 @@ msgstr "상위 {0}개를 표시하고 있어요. Inbox Zero를 사용할수록 �
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
 msgstr "저장소 페이지에 모든 파일을 표시합니다. 파일 정보만 읽고 내용은 읽지 않습니다."
 
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Shows what was snoozed here, with the time it comes back."
 msgstr ""
 
@@ -12848,10 +12865,6 @@ msgstr "소셜"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Software Engineer"
 msgstr "소프트웨어 엔지니어"
-
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
-msgid "Some inboxes couldn't be loaded. Try again shortly or check their connections."
-msgstr "일부 받은편지함을 불러오지 못했어요. 잠시 후 다시 시도하거나 연결을 확인해 주세요."
 
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
@@ -14042,6 +14055,7 @@ msgstr "“내일 오후 3시”처럼 날짜를 입력해 보세요."
 msgid "Try a different filter or date range."
 msgstr "다른 필터나 기간을 시도해 보세요."
 
+#: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Try again"
@@ -14193,6 +14207,7 @@ msgstr "받은편지함을 채우는 게 무엇인지 파악하세요"
 
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Undo"
 msgstr "실행 취소"
 
