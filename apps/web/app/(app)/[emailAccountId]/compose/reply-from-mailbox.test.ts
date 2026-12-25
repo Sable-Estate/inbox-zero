@@ -1,9 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   canReplyFromOtherMailbox,
   getReplyFromAccounts,
   getRecipientsAfterSenderChange,
-  replyFromOtherMailbox,
 } from "./reply-from-mailbox";
 
 const base = {
@@ -77,70 +76,30 @@ describe("getRecipientsAfterSenderChange", () => {
   });
 });
 
-afterEach(() => {
-  replyFromOtherMailbox.enabled = false;
-});
-
-describe("with the switch off", () => {
-  const accounts = [{ id: "a" }, { id: "b" }];
-
-  it("offers a reply only its own mailbox, a new message every one, a forward none", () => {
-    expect(getReplyFromAccounts({}, accounts, "b")).toEqual([{ id: "b" }]);
-    expect(getReplyFromAccounts(undefined, accounts, "b")).toEqual(accounts);
-    expect(
-      getReplyFromAccounts({ forwardedMessageId: "m" }, accounts, "a"),
-    ).toBe(undefined);
-    expect(canReplyFromOtherMailbox({})).toBe(false);
-  });
-
-  it("brings the other mailboxes back when the switch is on", () => {
-    replyFromOtherMailbox.enabled = true;
-    expect(getReplyFromAccounts({}, accounts, "b")).toEqual(accounts);
-    expect(
-      getReplyFromAccounts({ forwardedMessageId: "m" }, accounts, "a"),
-    ).toBe(undefined);
-  });
-});
-
 describe("canReplyFromOtherMailbox", () => {
-  beforeEach(() => {
-    replyFromOtherMailbox.enabled = true;
-  });
-
   it("is false for a forward, whose files only the receiving mailbox can attach", () => {
     expect(canReplyFromOtherMailbox({ forwardedMessageId: "m1" })).toBe(false);
   });
 
   it("is true for a reply", () => {
-    expect(canReplyFromOtherMailbox({})).toBe(true);
+    expect(canReplyFromOtherMailbox({ messageId: "m1" })).toBe(true);
   });
 });
 
 describe("getReplyFromAccounts", () => {
-  beforeEach(() => {
-    replyFromOtherMailbox.enabled = true;
-  });
-
   it("shows no picker to a person with one mailbox", () => {
-    expect(
-      getReplyFromAccounts({ messageId: "m1" } as never, [{ id: "a" }], "a"),
-    ).toBe(undefined);
+    expect(getReplyFromAccounts({ messageId: "m1" } as never, ["a"])).toBe(
+      undefined,
+    );
   });
 
   it("offers every mailbox for a reply when there are several", () => {
-    expect(getReplyFromAccounts({}, [{ id: "a" }, { id: "b" }], "a")).toEqual([
-      { id: "a" },
-      { id: "b" },
-    ]);
+    expect(getReplyFromAccounts({}, ["a", "b"])).toEqual(["a", "b"]);
   });
 
   it("offers none for a forward", () => {
-    expect(
-      getReplyFromAccounts(
-        { forwardedMessageId: "m" },
-        [{ id: "a" }, { id: "b" }],
-        "a",
-      ),
-    ).toBe(undefined);
+    expect(getReplyFromAccounts({ forwardedMessageId: "m" }, ["a", "b"])).toBe(
+      undefined,
+    );
   });
 });

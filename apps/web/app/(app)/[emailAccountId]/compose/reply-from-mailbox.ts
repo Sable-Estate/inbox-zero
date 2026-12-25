@@ -56,29 +56,21 @@ export function getRecipientsAfterSenderChange({
   return { to, cc, bcc };
 }
 
-// Off until the new design for changing the mailbox of a reply replaces the move of the draft.
-export const replyFromOtherMailbox = { enabled: false };
-
 export function canReplyFromOtherMailbox(replyingToEmail: {
   forwardedMessageId?: string;
 }) {
-  return replyFromOtherMailbox.enabled && !replyingToEmail.forwardedMessageId;
+  return !replyingToEmail.forwardedMessageId;
 }
 
 /**
  * The mailboxes a reply can be sent from. A person with one mailbox is not
  * shown a picker; a forward keeps none.
  */
-export function getReplyFromAccounts<Account extends { id: string }>(
+export function getReplyFromAccounts<Account>(
   replyingToEmail: { forwardedMessageId?: string } | undefined,
   accounts: Account[] | undefined,
-  selectedAccountId: string,
 ) {
   if (!replyingToEmail) return accounts;
-  if (replyingToEmail.forwardedMessageId) return;
-  if (!canReplyFromOtherMailbox(replyingToEmail))
-    return accounts && accounts.length > 1
-      ? accounts.filter((account) => account.id === selectedAccountId)
-      : undefined;
+  if (!canReplyFromOtherMailbox(replyingToEmail)) return;
   return accounts && accounts.length > 1 ? accounts : undefined;
 }
