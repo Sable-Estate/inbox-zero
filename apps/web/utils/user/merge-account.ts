@@ -118,6 +118,11 @@ export async function mergeAccount({
         email,
       },
     }),
+    // Move saved outputs to the surviving user before the old one is deleted.
+    prisma.savedOutput.updateMany({
+      where: { userId: sourceUserId },
+      data: { userId: targetUserId },
+    }),
     prisma.user.delete({
       where: {
         id: sourceUserId,
