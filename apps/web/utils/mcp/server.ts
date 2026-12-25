@@ -1804,7 +1804,7 @@ async function saveRuleWithConfirmation({
     }),
   });
   if (!outcome.sent) return { emailAccount, ...outcome };
-  return outcome.result;
+  return outcome.result as ToolResultData;
 }
 
 function optionalString(value: unknown) {
