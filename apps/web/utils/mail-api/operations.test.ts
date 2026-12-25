@@ -486,6 +486,38 @@ describe("createEmailProviderOperationExecutor", () => {
     );
   });
 
+  it("passes sendFrom to the durable send and does not look the letter up in the home mailbox", async () => {
+    vi.mocked(executeDurableEmailSend).mockResolvedValue({
+      status: "applied",
+      result: { messageId: "sent-elsewhere", threadId: "t-2" },
+    });
+    const getMessage = vi.fn();
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: { name: "google", getMessage } as unknown as EmailProvider,
+    });
+    const operation = sendOperation();
+    const sendFrom = { emailAccountId: "other", headerMessageId: "<h@x>" };
+    if (operation.intent.kind !== "send") throw new Error("expected send");
+    operation.intent.sendFrom = sendFrom;
+
+    const result = await executor.execute({
+      operation,
+      attemptId: "a-send-from",
+      signal: new AbortController().signal,
+    });
+
+    expect(result.status).toBe("confirmed");
+    expect(executeDurableEmailSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          email: expect.objectContaining({ sendFrom }),
+        }),
+      }),
+    );
+    expect(getMessage).not.toHaveBeenCalled();
+  });
+
   it("observes the sent message so the mailbox can drop the draft", async () => {
     vi.mocked(executeDurableEmailSend).mockResolvedValue({
       status: "applied",
@@ -602,6 +634,75 @@ describe("createEmailProviderOperationExecutor", () => {
     });
     expect(result.status).toBe("confirmed");
     expect(executeDurableEmailSend).not.toHaveBeenCalled();
+  });
+
+  it("refuses another person's mailbox when holding a send, with no provider call", async () => {
+    vi.mocked(findScheduledEmail).mockResolvedValue(null);
+    vi.mocked(holdEmailForUndo).mockRejectedValue(
+      new SafeError("You can only send from your own mailboxes."),
+    );
+    const operation = heldSendOperation(Date.now() + 30_000);
+    if (operation.intent.kind !== "send") throw new Error("expected send");
+    operation.intent.sendFrom = { emailAccountId: "stranger" };
+    const provider = { name: "google" } as unknown as EmailProvider;
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider,
+    });
+
+    const result = await executor.execute({
+      operation,
+      attemptId: "a-held-stranger",
+      signal: new AbortController().signal,
+    });
+
+    expect(result).toMatchObject({
+      status: "rejected",
+      code: "You can only send from your own mailboxes.",
+    });
+    expect(executeDurableEmailSend).not.toHaveBeenCalled();
+  });
+
+  it("an inspect of a send stopped while copying answers 'not sent' and releases it", async () => {
+    prisma.emailSendOperation.findUnique.mockResolvedValue({
+      id: "op",
+      status: "PROCESSING",
+      processingStartedAt: new Date(Date.now() - 10 * 60_000),
+      result: { stage: "copy" },
+    } as never);
+    prisma.emailSendOperation.deleteMany.mockResolvedValue({ count: 1 });
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: { name: "google" } as unknown as EmailProvider,
+    });
+    const result = await executor.inspect({
+      operation: sendOperation(),
+      receiptId: "receipt",
+      signal: new AbortController().signal,
+    });
+    expect(result.status).toBe("not_dispatched");
+    expect(prisma.emailSendOperation.deleteMany).toHaveBeenCalled();
+    expect(executeDurableEmailSend).not.toHaveBeenCalled();
+  });
+
+  it("an inspect of a send stopped while sending stays uncertain", async () => {
+    prisma.emailSendOperation.findUnique.mockResolvedValue({
+      id: "op",
+      status: "PROCESSING",
+      processingStartedAt: new Date(Date.now() - 10 * 60_000),
+      result: { stage: "send" },
+    } as never);
+    const executor = createEmailProviderOperationExecutor({
+      accountId: "acc-1",
+      provider: { name: "google" } as unknown as EmailProvider,
+    });
+    const result = await executor.inspect({
+      operation: sendOperation(),
+      receiptId: "receipt",
+      signal: new AbortController().signal,
+    });
+    expect(result.status).toBe("uncertain");
+    expect(prisma.emailSendOperation.deleteMany).not.toHaveBeenCalled();
   });
 
   it("holds an undo-window send on the server instead of sending it", async () => {

@@ -1123,6 +1123,7 @@ export async function createSqliteMailStore(
           frozenDraftId: input.draft.draftId,
           frozenDraftRevision: input.draftRevision,
           ...(content.from ? { from: content.from } : {}),
+          ...(content.sendFrom ? { sendFrom: content.sendFrom } : {}),
           to: content.to,
           cc: content.cc,
           bcc: content.bcc,
