@@ -212,22 +212,24 @@ export async function upsertChatMessages(input: {
 }
 
 /**
- * Always the count of stored unread messages in one conversation, written
- * with a single UPDATE — never by incrementing, so a redelivered or
- * concurrently-arriving message can never be double-counted or drift from
- * what is actually stored.
+ * The count of stored unread messages in one conversation, set by a single
+ * UPDATE whose SET clause counts the rows itself. Two of these running at the
+ * same moment still each see the other's committed write, because Postgres
+ * takes the row lock before evaluating the subquery: counting and writing as
+ * two separate statements (count, then update) would let a message that
+ * arrives in between be missed by whichever caller's count ran first.
  */
 export async function recomputeUnreadCount(
   conversationId: string,
-): Promise<number> {
-  const unreadCount = await prisma.chatReadMessage.count({
-    where: { conversationId, isRead: false },
-  });
-  await prisma.chatReadConversation.update({
-    where: { id: conversationId },
-    data: { unreadCount },
-  });
-  return unreadCount;
+): Promise<void> {
+  await prisma.$executeRaw`
+    UPDATE "ChatReadConversation"
+    SET "unreadCount" = (
+      SELECT COUNT(*)::int FROM "ChatReadMessage"
+      WHERE "conversationId" = ${conversationId} AND "isRead" = false
+    )
+    WHERE "id" = ${conversationId}
+  `;
 }
 
 /**
@@ -254,9 +256,13 @@ export async function findRememberedSenderName(input: {
 
 /**
  * Records a sync attempt. `lastMessageAt`/`syncCursor` only ever move
- * forward: they are written together, and only when the new `lastMessageAt`
- * is newer than what is stored, so a resync or a redelivery of an old message
- * can never pull the conversation's position backward.
+ * forward, by one UPDATE whose WHERE clause carries the "is this actually
+ * newer" check: two of these racing for the same conversation each evaluate
+ * that condition against the row as it stands when they get the lock, not
+ * against a value read earlier, so neither can overwrite the other's more
+ * recent position with its own older one. `syncedAt`/`syncError`/
+ * `pendingFetch` always move, in a separate statement, since nothing about
+ * them needs to be forward-only.
  */
 export async function recordConversationSync(input: {
   conversationId: string;
@@ -265,25 +271,30 @@ export async function recordConversationSync(input: {
   syncError?: string | null;
   pendingFetch?: boolean;
 }): Promise<void> {
-  const current = await prisma.chatReadConversation.findUnique({
-    where: { id: input.conversationId },
-    select: { lastMessageAt: true },
-  });
-  const advances =
-    input.lastMessageAt !== null &&
-    (!current?.lastMessageAt || input.lastMessageAt > current.lastMessageAt);
-
-  await prisma.chatReadConversation.update({
+  await prisma.chatReadConversation.updateMany({
     where: { id: input.conversationId },
     data: {
-      ...(advances
-        ? { syncCursor: input.syncCursor, lastMessageAt: input.lastMessageAt }
-        : {}),
       syncedAt: new Date(),
       syncError: input.syncError ?? null,
       ...(input.pendingFetch === undefined
         ? {}
         : { pendingFetch: input.pendingFetch }),
+    },
+  });
+
+  if (input.lastMessageAt === null) return;
+
+  await prisma.chatReadConversation.updateMany({
+    where: {
+      id: input.conversationId,
+      OR: [
+        { lastMessageAt: null },
+        { lastMessageAt: { lt: input.lastMessageAt } },
+      ],
+    },
+    data: {
+      syncCursor: input.syncCursor,
+      lastMessageAt: input.lastMessageAt,
     },
   });
 }

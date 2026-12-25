@@ -210,6 +210,36 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
 
   return {
     __store: store,
+    /**
+     * Stands in for `recomputeUnreadCount`'s raw `UPDATE ... SET x = (SELECT
+     * COUNT...)` — the only raw query this module issues. The in-memory
+     * store has no SQL to parse, so this recognises that one shape by its
+     * text and recomputes the count directly instead.
+     */
+    $executeRaw: async (
+      strings: TemplateStringsArray,
+      ...values: unknown[]
+    ) => {
+      const sql = strings.join("?");
+      if (
+        !(sql.includes('"ChatReadConversation"') && sql.includes("unreadCount"))
+      ) {
+        throw new Error(
+          "memory prisma: unsupported raw query (extend the double rather than guessing)",
+        );
+      }
+      const conversationId = values[0] as string;
+      const row = store.chatReadConversation.find(
+        (candidate) => candidate.id === conversationId,
+      );
+      if (!row) return 0;
+      row.unreadCount = store.chatReadMessage.filter(
+        (message) =>
+          message.conversationId === conversationId && message.isRead === false,
+      ).length;
+      row.updatedAt = new Date();
+      return 1;
+    },
     chatReadConnection: model("chatReadConnection", [
       ["id"],
       ["emailAccountId", "provider"],
