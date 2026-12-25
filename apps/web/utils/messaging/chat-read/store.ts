@@ -317,6 +317,7 @@ export type ChatReadSearchFilters = {
 };
 
 export type ChatReadSearchHit = StoredMessage & {
+  connectionId: string;
   conversationId: string;
   conversationName: string | null;
   provider: ChatReadProvider;
@@ -372,6 +373,7 @@ export async function searchChatMessages(
     return [
       {
         ...toStoredMessage(row),
+        connectionId: row.connectionId,
         conversationId: row.conversation.id,
         conversationName: row.conversation.name,
         provider,

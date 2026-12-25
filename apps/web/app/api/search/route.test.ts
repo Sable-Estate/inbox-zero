@@ -306,6 +306,7 @@ describe("GET /api/search", () => {
     vi.mocked(searchChatMessages).mockResolvedValue([
       {
         id: "chat-1",
+        connectionId: "conn_slack",
         providerMessageId: "ts-1",
         senderId: "U1",
         senderName: "Alice",

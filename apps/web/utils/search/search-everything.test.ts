@@ -389,6 +389,78 @@ describe("searchEverything — mail, item shape, and deduplication", () => {
     expect(result.items).toHaveLength(2);
   });
 
+  it("keeps two different messages with the same Message-ID in one mailbox as separate items", async () => {
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([workAccount]);
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      searchMessages: vi.fn().mockResolvedValue({
+        messages: [
+          makeMessage({
+            id: "work-msg-1",
+            threadId: "thread-1",
+            subject: "First message",
+            snippet: "First snippet",
+            date: "2026-03-11T10:00:00.000Z",
+            internalDate: String(Date.parse("2026-03-11T10:00:00.000Z")),
+            headers: {
+              from: "Alice <alice@example.com>",
+              to: "work@acme.example",
+              subject: "First message",
+              date: "2026-03-11T10:00:00.000Z",
+              "message-id": "<shared-same-box@example.com>",
+            },
+          }),
+          makeMessage({
+            id: "work-msg-2",
+            threadId: "thread-2",
+            subject: "Second message",
+            snippet: "Second snippet",
+            date: "2026-03-10T10:00:00.000Z",
+            internalDate: String(Date.parse("2026-03-10T10:00:00.000Z")),
+            headers: {
+              from: "Bob <bob@example.com>",
+              to: "work@acme.example",
+              subject: "Second message",
+              date: "2026-03-10T10:00:00.000Z",
+              "message-id": "<shared-same-box@example.com>",
+            },
+          }),
+        ],
+      }),
+    } as never);
+
+    const events: Array<{
+      addedIds: string[];
+      mergedCount: number;
+      itemsSoFar: number;
+    }> = [];
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "message",
+      sources: ["mail"],
+      logger,
+      onSourceResult: (event) => {
+        events.push({
+          addedIds: event.items.map((item) => item.id),
+          mergedCount: event.merged.length,
+          itemsSoFar: event.totals.itemsSoFar,
+        });
+      },
+    });
+
+    expect(events).toEqual([
+      {
+        addedIds: ["work-msg-1", "work-msg-2"],
+        mergedCount: 0,
+        itemsSoFar: 2,
+      },
+    ]);
+    expect(result.items.map((item) => item.id)).toEqual([
+      "work-msg-1",
+      "work-msg-2",
+    ]);
+    expect(result.totals.totalItems).toBe(2);
+  });
+
   it("leaves drafts, spam, and trash out of the results", async () => {
     const searchMessages = vi.fn().mockResolvedValue({
       messages: [
@@ -819,6 +891,7 @@ describe("searchEverything — chats and files", () => {
     vi.mocked(searchChatMessages).mockResolvedValue([
       {
         id: "chat-1",
+        connectionId: "conn_slack_1",
         providerMessageId: "1773300000.000100",
         senderId: "U1",
         senderName: "Alice",
@@ -986,6 +1059,7 @@ describe("searchEverything — chats and files", () => {
     vi.mocked(searchChatMessages).mockResolvedValue([
       {
         id: "chat-1",
+        connectionId: "conn_teams_1",
         providerMessageId: "m1",
         senderId: "u1",
         senderName: "Alice",
@@ -1000,6 +1074,7 @@ describe("searchEverything — chats and files", () => {
       },
       {
         id: "chat-2",
+        connectionId: "conn_teams_1",
         providerMessageId: "m2",
         senderId: "u1",
         senderName: "Alice",
@@ -1085,6 +1160,84 @@ describe("searchEverything — chats and files", () => {
       },
     ]);
     expect(searchChatMessages).not.toHaveBeenCalled();
+  });
+
+  it("keeps equal chat providerMessageIds from two connections as separate items", async () => {
+    prisma.chatReadConnection.findMany.mockResolvedValue([
+      {
+        id: "conn_slack_work",
+        emailAccountId: workAccount.id,
+        provider: "SLACK",
+        isConnected: true,
+        workspaceName: "Acme",
+      },
+      {
+        id: "conn_slack_home",
+        emailAccountId: homeAccount.id,
+        provider: "SLACK",
+        isConnected: true,
+        workspaceName: "Personal",
+      },
+    ] as never);
+    vi.mocked(searchChatMessages).mockImplementation(
+      async ({ emailAccountId }) => {
+        if (emailAccountId === workAccount.id) {
+          return [
+            {
+              id: "chat-work-1",
+              connectionId: "conn_slack_work",
+              providerMessageId: "1700000000.000100",
+              senderId: "U1",
+              senderName: "Alice",
+              sentAt: new Date("2026-03-12T10:00:00.000Z"),
+              text: "Work harbor note",
+              permalink: "https://acme.slack.com/archives/C1/p1",
+              threadId: null,
+              isRead: true,
+              conversationId: "conv-work",
+              conversationName: "#work",
+              provider: "SLACK",
+            },
+          ];
+        }
+        return [
+          {
+            id: "chat-home-1",
+            connectionId: "conn_slack_home",
+            providerMessageId: "1700000000.000100",
+            senderId: "U2",
+            senderName: "Bob",
+            sentAt: new Date("2026-03-12T09:00:00.000Z"),
+            text: "Home harbor note",
+            permalink: "https://personal.slack.com/archives/C2/p1",
+            threadId: null,
+            isRead: true,
+            conversationId: "conv-home",
+            conversationName: "#home",
+            provider: "SLACK",
+          },
+        ];
+      },
+    );
+
+    const mergedEvents: number[] = [];
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["chats"],
+      logger,
+      onSourceResult: (event) => {
+        mergedEvents.push(event.merged.length);
+      },
+    });
+
+    expect(mergedEvents).toEqual([0, 0]);
+    expect(result.items.map((item) => [item.id, item.account])).toEqual([
+      ["chat-work-1", "Slack (Acme)"],
+      ["chat-home-1", "Slack (Personal)"],
+    ]);
+    expect(result.items.every((item) => item.accounts.length === 1)).toBe(true);
+    expect(result.totals.totalItems).toBe(2);
   });
 
   it("never reads chats or files for another user's account id", async () => {

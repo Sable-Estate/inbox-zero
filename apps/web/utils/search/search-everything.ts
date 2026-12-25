@@ -308,7 +308,8 @@ export async function searchEverything(
 
   const sourcesTotal = tasks.length;
   const completedResults = new Array<SourceExecutionResult>(sourcesTotal);
-  const mergedByKey = new Map<string, IndexedSearchEntry>();
+  const mergedByKey = new Map<string, IndexedSearchEntry[]>();
+  let itemsSoFar = 0;
   let sourcesDone = 0;
 
   await Promise.all(
@@ -324,6 +325,7 @@ export async function searchEverything(
         result.entries,
         arrivalOrder,
       );
+      itemsSoFar += added.length;
 
       if (input.onSourceResult) {
         input.onSourceResult({
@@ -332,7 +334,7 @@ export async function searchEverything(
           items: added,
           merged,
           totals: {
-            itemsSoFar: mergedByKey.size,
+            itemsSoFar,
             sourcesDone,
             sourcesTotal,
           },
@@ -600,6 +602,7 @@ async function buildChatTasks({
             const entries = sortEntriesNewestFirst(
               page.map((hit) =>
                 toChatEntry({
+                  connectionId: connection.id,
                   emailAccountId: connection.emailAccountId,
                   label,
                   hit,
@@ -883,10 +886,12 @@ function formatChatSourceLabel(
 }
 
 function toChatEntry({
+  connectionId,
   emailAccountId,
   label,
   hit,
 }: {
+  connectionId: string;
   emailAccountId: string;
   label: string;
   hit: ChatReadSearchHit;
@@ -915,10 +920,11 @@ function toChatEntry({
     },
   };
 
+  const chatConnectionId = hit.connectionId || connectionId;
   return {
     dedupeKey: hit.providerMessageId
-      ? `chat:${hit.provider}:${hit.providerMessageId}`
-      : `chat:${hit.id}`,
+      ? `chat:${chatConnectionId}:${hit.providerMessageId}`
+      : `chat:${chatConnectionId}:${hit.id}`,
     item,
     timestampMs: Number.isNaN(timestampMs)
       ? Number.NEGATIVE_INFINITY
@@ -1024,8 +1030,18 @@ function mergeDuplicateItem(
   };
 }
 
+function canMergeItems(existing: SearchItem, incoming: SearchItem): boolean {
+  if (existing.open.kind === "email" && incoming.open.kind === "email") {
+    const incomingAccountId = incoming.open.emailAccountId;
+    return !existing.open.locations.some(
+      (loc) => loc.emailAccountId === incomingAccountId,
+    );
+  }
+  return true;
+}
+
 function recordArrivedEntries(
-  mergedByKey: Map<string, IndexedSearchEntry>,
+  mergedByKey: Map<string, IndexedSearchEntry[]>,
   entries: SourceExecutionResult["entries"],
   arrivalOrder: number,
 ): { added: SearchItem[]; merged: SearchItemMerge[] } {
@@ -1033,15 +1049,23 @@ function recordArrivedEntries(
   const merged: SearchItemMerge[] = [];
 
   entries.forEach((entry, itemOrder) => {
-    const existing = mergedByKey.get(entry.dedupeKey);
+    const bucket = mergedByKey.get(entry.dedupeKey);
+    const existing = bucket?.find((candidate) =>
+      canMergeItems(candidate.item, entry.item),
+    );
     if (!existing) {
-      mergedByKey.set(entry.dedupeKey, {
+      const nextEntry: IndexedSearchEntry = {
         dedupeKey: entry.dedupeKey,
         item: entry.item,
         timestampMs: entry.timestampMs,
         arrivalOrder,
         itemOrder,
-      });
+      };
+      if (bucket) {
+        bucket.push(nextEntry);
+      } else {
+        mergedByKey.set(entry.dedupeKey, [nextEntry]);
+      }
       added.push(entry.item);
       return;
     }
@@ -1066,9 +1090,10 @@ function recordArrivedEntries(
 }
 
 function finalizeMergedEntries(
-  mergedByKey: Map<string, IndexedSearchEntry>,
+  mergedByKey: Map<string, IndexedSearchEntry[]>,
 ): SearchItem[] {
   return [...mergedByKey.values()]
+    .flat()
     .sort((a, b) => {
       if (b.timestampMs !== a.timestampMs) return b.timestampMs - a.timestampMs;
       if (a.arrivalOrder !== b.arrivalOrder) {
