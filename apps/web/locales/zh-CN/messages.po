@@ -13135,6 +13135,10 @@ msgstr "团队"
 msgid "Team name"
 msgstr "团队名称"
 
+#: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
+msgid "Team rules sort and draft. Reply, forward, send and web address actions on this rule no longer run."
+msgstr "团队规则只负责分类和起草。此规则中的回复、转发、发送和调用网址操作不再运行。"
+
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Teammates can read this conversation, including future replies, and leave internal comments. They can't send email from your account."
 msgstr "队友可以阅读此会话（包括之后的回复）并留下内部评论，但不能通过你的账号发送邮件。"

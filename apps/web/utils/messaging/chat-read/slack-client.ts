@@ -16,6 +16,7 @@ const SLACK_API_BASE = "https://slack.com/api";
 export const SLACK_CHAT_READ_METHODS = [
   "auth.test",
   "conversations.list",
+  "conversations.info",
   "conversations.history",
   "conversations.replies",
   "chat.getPermalink",
@@ -32,6 +33,7 @@ const conversationSchema = z.object({
   is_private: z.boolean().optional(),
   is_channel: z.boolean().optional(),
   is_group: z.boolean().optional(),
+  is_member: z.boolean().optional(),
   user: z.string().optional(),
   members: z.array(z.string()).optional(),
 });
@@ -81,7 +83,31 @@ export function createSlackChatReadClient({
     /** Identifies the workspace and the authorizing user. */
     authTest: () => call("auth.test", {}, authTestResponse),
 
-    listConversations: (cursor: string | null): Promise<ChatReadPage<SlackConversation>> =>
+    /** Whether the token's owner is in the conversation. */
+    isMemberOf: async (channelId: string): Promise<"member" | "not_member"> => {
+      try {
+        const info = await call(
+          "conversations.info",
+          { channel: channelId },
+          z.object({
+            channel: z.object({ is_member: z.boolean().optional() }),
+          }),
+        );
+        return info.channel.is_member === false ? "not_member" : "member";
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message.endsWith("error: channel_not_found")
+        ) {
+          return "not_member";
+        }
+        throw error;
+      }
+    },
+
+    listConversations: (
+      cursor: string | null,
+    ): Promise<ChatReadPage<SlackConversation>> =>
       call(
         "conversations.list",
         {
@@ -156,7 +182,16 @@ export function createSlackChatReadClient({
       }
     },
 
-    listUsers: (cursor: string | null): Promise<ChatReadPage<{ id: string; real_name?: string; name?: string; profile?: { display_name?: string } }>> =>
+    listUsers: (
+      cursor: string | null,
+    ): Promise<
+      ChatReadPage<{
+        id: string;
+        real_name?: string;
+        name?: string;
+        profile?: { display_name?: string };
+      }>
+    > =>
       call(
         "users.list",
         { limit: SLACK_PAGE_SIZE, cursor: cursor ?? undefined },
@@ -185,10 +220,14 @@ export function createSlackChatReadClient({
 const messagesPageSchema = z.object({
   messages: z.array(messageSchema),
   has_more: z.boolean().optional(),
-  response_metadata: z.object({ next_cursor: z.string().optional() }).optional(),
+  response_metadata: z
+    .object({ next_cursor: z.string().optional() })
+    .optional(),
 });
 
-function toPage(page: z.infer<typeof messagesPageSchema>): ChatReadPage<SlackMessage> {
+function toPage(
+  page: z.infer<typeof messagesPageSchema>,
+): ChatReadPage<SlackMessage> {
   return {
     items: page.messages,
     nextCursor:
@@ -231,9 +270,12 @@ async function callSlack<S extends z.ZodTypeAny>(
     );
   }
   if (response.status >= 500) {
-    throw Object.assign(new Error(`Slack ${method} returned ${response.status}`), {
-      name: "ChatReadTransient",
-    });
+    throw Object.assign(
+      new Error(`Slack ${method} returned ${response.status}`),
+      {
+        name: "ChatReadTransient",
+      },
+    );
   }
 
   const raw = (await response.json()) as Record<string, unknown>;
