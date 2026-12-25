@@ -47,6 +47,7 @@ export const MailReaderPane = memo(function MailReaderPane({
   onCopy,
   isMenuOpen,
   onMenuOpenChange,
+  onForward,
   ...readerProps
 }: Omit<ThreadReaderProps, "onBackToInbox" | "menu" | "renderMessageMenu"> & {
   /** Undefined while the account owning the open thread is still loading. */
@@ -131,6 +132,7 @@ export const MailReaderPane = memo(function MailReaderPane({
         >
           <ThreadReader
             {...readerProps}
+            onForward={onForward}
             onDelete={onDelete}
             onMove={onMove}
             showChat={showFixWithChat}
@@ -151,6 +153,7 @@ export const MailReaderPane = memo(function MailReaderPane({
                 onComment={onComment}
                 onPrint={onPrint}
                 onCopy={onCopy}
+                onForward={onForward}
                 open={isMenuOpen}
                 onOpenChange={onMenuOpenChange}
               />
