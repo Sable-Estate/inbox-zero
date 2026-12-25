@@ -31,6 +31,19 @@ function bar(props: Partial<React.ComponentProps<typeof ReaderToolbar>> = {}) {
   );
 }
 
+describe("ReaderToolbar snoozed", () => {
+  it("shows Back to inbox now in place of Snooze for a snoozed email", () => {
+    const onEndSnooze = vi.fn();
+    render(bar({ onEndSnooze }));
+    expect(
+      screen.getByRole("button", { name: "Back to inbox now" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Snooze" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to inbox now" }));
+    expect(onEndSnooze).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("ReaderToolbar", () => {
   it("has Archive, Snooze, Delete and Move, each with its own action", () => {
     const onArchive = vi.fn();

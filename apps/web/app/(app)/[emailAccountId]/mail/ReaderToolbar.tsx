@@ -9,6 +9,7 @@ import {
   ArchiveRestoreIcon,
   ArrowLeftIcon,
   ChevronsDownUpIcon,
+  ClockIcon,
   ChevronsUpDownIcon,
   MessageCircleIcon,
   MailIcon,
@@ -43,6 +44,8 @@ type ReaderToolbarProps = {
   onRemoveLabel?: (labelId: string) => void;
   onBackToInbox: () => void;
   onSnooze: () => void;
+  /** Set for an email in the Snoozed list: ends the snooze in place of Snooze. */
+  onEndSnooze?: () => void;
   onArchive: () => void;
   onDelete?: () => void;
   onMove?: () => void;
@@ -80,6 +83,7 @@ export function ReaderToolbar({
   onRemoveLabel,
   onBackToInbox,
   onSnooze,
+  onEndSnooze,
   onArchive,
   onDelete,
   onMove,
@@ -120,7 +124,19 @@ export function ReaderToolbar({
       ))}
       menu={
         <>
-          <SnoozeButton onClick={onSnooze} />
+          {onEndSnooze ? (
+            <Button
+              className="gap-1.5"
+              onClick={onEndSnooze}
+              size="xs-2"
+              variant="ghost"
+            >
+              <ClockIcon aria-hidden className="size-3.5" />
+              {t`Back to inbox now`}
+            </Button>
+          ) : (
+            <SnoozeButton onClick={onSnooze} />
+          )}
           {onDelete ? (
             <Button
               className="gap-1.5"

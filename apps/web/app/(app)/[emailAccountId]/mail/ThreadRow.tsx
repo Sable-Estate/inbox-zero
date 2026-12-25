@@ -138,6 +138,7 @@ export const ThreadRow = memo(function ThreadRow({
         onRowAction ? (
           <ThreadRowActions
             onAction={(action) => onRowAction(action, thread)}
+            snoozed={Boolean(snoozedUntil)}
           />
         ) : undefined
       }

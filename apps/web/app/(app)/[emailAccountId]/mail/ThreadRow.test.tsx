@@ -174,6 +174,21 @@ describe("ThreadRow mailbox tag and actions", () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it("offers Back to inbox now in the Snoozed list, in place of Snooze, on the row's own mailbox", () => {
+    const onRowAction = vi.fn();
+    render(
+      row(secondMailboxThread(), {
+        onRowAction,
+        snoozedUntil: new Date("2026-12-26T09:00:00.000Z"),
+      }),
+    );
+    expect(screen.queryByRole("button", { name: "Snooze" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to inbox now" }));
+    expect(
+      onRowAction.mock.calls.map(([action, t]) => [action, t.account.id]),
+    ).toEqual([["unsnooze", "account-2"]]);
+  });
+
   it("has no actions when the list gives none", () => {
     render(row(thread([false])));
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
@@ -189,8 +204,10 @@ function row(
     onSelectRangeTo = () => {},
     onToggleSelect,
     onRowAction,
+    snoozedUntil,
     userLabels = {},
   }: {
+    snoozedUntil?: Date;
     hasAnySelection?: boolean;
     hasLocalDraft?: boolean;
     onOpen?: (index: number) => void;
@@ -210,6 +227,7 @@ function row(
       layout="list"
       onOpen={onOpen}
       onRowAction={onRowAction}
+      snoozedUntil={snoozedUntil}
       onSelectRangeTo={onSelectRangeTo}
       onToggleSelect={onToggleSelect ?? (() => {})}
       selectionEnabled={Boolean(onToggleSelect)}

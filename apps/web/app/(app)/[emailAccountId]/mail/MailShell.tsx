@@ -50,12 +50,11 @@ import {
   type SenderThread,
 } from "@/utils/split-inbox/split-senders";
 import { InboxZeroCelebration } from "@/app/(app)/[emailAccountId]/mail/InboxZeroCelebration";
+import { SnoozedListNote } from "@/app/(app)/[emailAccountId]/mail/SnoozedListNote";
+import { useEndSnooze } from "@/app/(app)/[emailAccountId]/mail/use-end-snooze";
 import { MailboxDisplayProvider } from "@/app/(app)/[emailAccountId]/mail/MailboxDisplayContext";
 import type { ThreadRowAction } from "@/app/(app)/[emailAccountId]/mail/ThreadRowActions";
-import {
-  endSnooze,
-  loadSnoozedUntil,
-} from "@/app/(app)/[emailAccountId]/mail/snoozed-until";
+import { loadSnoozedUntil } from "@/app/(app)/[emailAccountId]/mail/snoozed-until";
 import { getMailboxDisplays } from "@/utils/mailbox/mailbox-display";
 import useSWR from "swr";
 import { MailboxPicker } from "@/app/(app)/[emailAccountId]/mail/MailboxPicker";
@@ -1473,20 +1472,22 @@ export function MailShell() {
     () => actionTargets.map((target) => target.selection),
     [actionTargets],
   );
+  const endSnoozeFor = useStableCallback(
+    useEndSnooze({
+      untilByKey: snoozedData?.until,
+      refresh: () => Promise.all([mutateSnoozed(), refetchThreadList()]),
+    }),
+  );
   const onRowAction = useStableCallback(
     async (action: ThreadRowAction, thread: ListThread) => {
       const key = getListThreadKey(thread);
-      if (action === "unsnooze") {
-        try {
-          await endSnooze({
-            accountId: getListThreadEmailAccountId(thread, emailAccountId),
-            threadId: thread.id,
-          });
-          await Promise.all([mutateSnoozed(), refetchThreadList()]);
-        } catch {
-          toastError({ description: t`Couldn't move it back to the inbox` });
-        }
-      } else if (action === "archive") archive([key]);
+      if (action === "unsnooze")
+        await endSnoozeFor(
+          getListThreadEmailAccountId(thread, emailAccountId),
+          thread.id,
+          key,
+        );
+      else if (action === "archive") archive([key]);
       else if (action === "trash") trash([key]);
       else
         setPalettePage({
@@ -2659,28 +2660,13 @@ export function MailShell() {
                         }
                       >
                         {isSnoozedView ? (
-                          <p
-                            className="border-border border-b px-4 py-2 text-muted-foreground text-xs"
-                            role="status"
-                          >
-                            <Trans>
-                              Shows what was snoozed here, with the time it
-                              comes back.
-                            </Trans>
-                            {snoozedData?.failedAccountIds.length ? (
-                              <>
-                                {" "}
-                                <Trans>
-                                  Couldn't read the snooze times of:{" "}
-                                  {snoozedData.failedAccountIds
-                                    .map(
-                                      (id) => mailboxDisplays[id]?.name ?? id,
-                                    )
-                                    .join(", ")}
-                                </Trans>
-                              </>
-                            ) : null}
-                          </p>
+                          <MailboxDisplayProvider value={mailboxDisplays}>
+                            <SnoozedListNote
+                              failedAccountIds={
+                                snoozedData?.failedAccountIds ?? []
+                              }
+                            />
+                          </MailboxDisplayProvider>
                         ) : null}
                         <MailboxDisplayProvider value={mailboxDisplays}>
                           <ThreadList
@@ -2783,6 +2769,19 @@ export function MailShell() {
                 labelHref={labelHref}
                 onRemoveLabel={onRemoveLabel}
                 onSnooze={readerActions.openSnooze}
+                onEndSnooze={
+                  isSnoozedView &&
+                  openThreadSelection &&
+                  openThreadKey &&
+                  snoozedData?.until.has(openThreadKey)
+                    ? () =>
+                        endSnoozeFor(
+                          openThreadSelection.emailAccountId,
+                          openThreadSelection.threadId,
+                          openThreadKey,
+                        )
+                    : undefined
+                }
                 position={readerPosition}
                 onArchive={readerActions.archive}
                 onMoveToInbox={readerActions.moveToInbox}
