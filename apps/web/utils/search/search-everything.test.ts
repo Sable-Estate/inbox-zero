@@ -1255,6 +1255,136 @@ describe("searchEverything — chats and files", () => {
     expect(searchStorageFiles).not.toHaveBeenCalled();
     expect(createEmailProvider).not.toHaveBeenCalled();
   });
+
+  it("passes multi-account ids into searchStorageFiles so two of three accounts report the right count and hasMore", async () => {
+    const thirdAccount = {
+      id: "acc_third",
+      email: "third@acme.example",
+      name: "Third",
+      provider: "google",
+    };
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      workAccount,
+      homeAccount,
+      thirdAccount,
+    ]);
+
+    const allFiles: Awaited<ReturnType<typeof searchStorageFiles>>["files"] = [
+      {
+        id: "third-newest-1",
+        emailAccountId: thirdAccount.id,
+        name: "Lease-third-1.pdf",
+        source: "google",
+        sourceLabel: "Google Drive",
+        mimeType: "application/pdf",
+        folder: "/",
+        sizeBytes: 100,
+        modifiedAt: new Date("2026-03-20T10:00:00.000Z"),
+        link: "https://example.com/third-1",
+        sourceMessageId: null,
+      },
+      {
+        id: "third-newest-2",
+        emailAccountId: thirdAccount.id,
+        name: "Lease-third-2.pdf",
+        source: "google",
+        sourceLabel: "Google Drive",
+        mimeType: "application/pdf",
+        folder: "/",
+        sizeBytes: 100,
+        modifiedAt: new Date("2026-03-19T10:00:00.000Z"),
+        link: "https://example.com/third-2",
+        sourceMessageId: null,
+      },
+      {
+        id: "work-file-1",
+        emailAccountId: workAccount.id,
+        name: "Lease-work.pdf",
+        source: "google",
+        sourceLabel: "Google Drive",
+        mimeType: "application/pdf",
+        folder: "/",
+        sizeBytes: 100,
+        modifiedAt: new Date("2026-03-15T10:00:00.000Z"),
+        link: "https://example.com/work-1",
+        sourceMessageId: null,
+      },
+      {
+        id: "home-file-1",
+        emailAccountId: homeAccount.id,
+        name: "Lease-home.pdf",
+        source: "microsoft",
+        sourceLabel: "OneDrive",
+        mimeType: "application/pdf",
+        folder: "/",
+        sizeBytes: 100,
+        modifiedAt: new Date("2026-03-14T10:00:00.000Z"),
+        link: "https://example.com/home-1",
+        sourceMessageId: null,
+      },
+    ];
+
+    vi.mocked(searchStorageFiles).mockImplementation(
+      async ({ emailAccountId, emailAccountIds, filters }) => {
+        const scoped = allFiles.filter((file) => {
+          if (emailAccountId) return file.emailAccountId === emailAccountId;
+          if (emailAccountIds) {
+            return emailAccountIds.includes(file.emailAccountId);
+          }
+          return true;
+        });
+        const hasMore = scoped.length > filters.limit;
+        const page = hasMore ? scoped.slice(0, filters.limit) : scoped;
+        return {
+          files: page,
+          nextCursor: hasMore ? page.at(-1)?.id : undefined,
+        };
+      },
+    );
+
+    const exactTwo = await searchEverything({
+      userId: "user_1",
+      text: "lease",
+      emailAccountIds: [workAccount.id, homeAccount.id],
+      sources: ["files"],
+      limit: 2,
+      logger,
+    });
+
+    expect(searchStorageFiles).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_1",
+        emailAccountIds: [workAccount.id, homeAccount.id],
+      }),
+    );
+    expect(exactTwo.items.map((item) => item.id)).toEqual([
+      "work-file-1",
+      "home-file-1",
+    ]);
+    expect(exactTwo.sources[0]).toMatchObject({
+      id: "files",
+      state: "ok",
+      count: 2,
+      hasMore: false,
+    });
+
+    const limitedToOne = await searchEverything({
+      userId: "user_1",
+      text: "lease",
+      emailAccountIds: [workAccount.id, homeAccount.id],
+      sources: ["files"],
+      limit: 1,
+      logger,
+    });
+
+    expect(limitedToOne.items.map((item) => item.id)).toEqual(["work-file-1"]);
+    expect(limitedToOne.sources[0]).toMatchObject({
+      id: "files",
+      state: "ok",
+      count: 1,
+      hasMore: true,
+    });
+  });
 });
 
 describe("searchEverything — timeouts and source states", () => {

@@ -421,17 +421,18 @@ export async function searchEverything(
   };
 
   const runFiles = async (accounts?: LinkedAccount[]) => {
-    const allowedAccountIds =
-      requestedAccountIds && accounts
-        ? new Set(accounts.map((account) => account.id))
+    const emailAccountId =
+      requestedAccountIds && accounts?.length === 1
+        ? accounts[0]?.id
+        : undefined;
+    const emailAccountIds =
+      requestedAccountIds && accounts && accounts.length > 1
+        ? accounts.map((account) => account.id)
         : undefined;
     const result = await searchFilesSource({
       userId: input.userId,
-      emailAccountId:
-        requestedAccountIds && accounts?.length === 1
-          ? accounts[0]?.id
-          : undefined,
-      allowedAccountIds,
+      emailAccountId,
+      emailAccountIds,
       text: textPredicate?.value,
       person,
       from,
@@ -790,7 +791,7 @@ async function searchChatConnection({
 async function searchFilesSource({
   userId,
   emailAccountId,
-  allowedAccountIds,
+  emailAccountIds,
   text,
   person,
   from,
@@ -802,7 +803,7 @@ async function searchFilesSource({
 }: {
   userId: string;
   emailAccountId?: string;
-  allowedAccountIds?: Set<string>;
+  emailAccountIds?: string[];
   text?: string;
   person?: string;
   from?: Date;
@@ -826,6 +827,7 @@ async function searchFilesSource({
         const result = await searchStorageFiles({
           userId,
           emailAccountId,
+          ...(emailAccountIds ? { emailAccountIds } : {}),
           filters: {
             query: text,
             modifiedFrom: from,
@@ -836,12 +838,7 @@ async function searchFilesSource({
           signal,
         });
         signal.throwIfAborted();
-        const visibleFiles = allowedAccountIds
-          ? result.files.filter((file) =>
-              allowedAccountIds.has(file.emailAccountId),
-            )
-          : result.files;
-        const entries = sortEntriesNewestFirst(visibleFiles.map(toFileEntry));
+        const entries = sortEntriesNewestFirst(result.files.map(toFileEntry));
 
         return {
           status: {

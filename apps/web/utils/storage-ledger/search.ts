@@ -42,22 +42,30 @@ const mimeFragments: Record<
 export async function searchStorageFiles({
   userId,
   emailAccountId,
+  emailAccountIds,
   filters,
   signal,
 }: {
   userId: string;
   emailAccountId?: string;
+  emailAccountIds?: string[];
   filters: StorageSearchFilters;
   signal?: AbortSignal;
 }) {
   signal?.throwIfAborted();
   const senderMessageIds = filters.senderEmail
-    ? await findMessageIdsFromSender({ userId, emailAccountId, filters })
+    ? await findMessageIdsFromSender({
+        userId,
+        emailAccountId,
+        emailAccountIds,
+        filters,
+      })
     : undefined;
   signal?.throwIfAborted();
   const where = buildWhere({
     userId,
     emailAccountId,
+    emailAccountIds,
     filters,
     senderMessageIds,
   });
@@ -92,11 +100,13 @@ export async function searchStorageFiles({
 function buildWhere({
   userId,
   emailAccountId,
+  emailAccountIds,
   filters,
   senderMessageIds,
 }: {
   userId: string;
   emailAccountId?: string;
+  emailAccountIds?: string[];
   filters: StorageSearchFilters;
   senderMessageIds?: string[];
 }): Prisma.StorageFileWhereInput {
@@ -112,7 +122,11 @@ function buildWhere({
   if (senderMessageIds) and.push({ sourceMessageId: { in: senderMessageIds } });
   return {
     deletedAt: null,
-    emailAccount: { userId, ...(emailAccountId && { id: emailAccountId }) },
+    emailAccount: buildEmailAccountScope({
+      userId,
+      emailAccountId,
+      emailAccountIds,
+    }),
     AND: and,
   };
 }
@@ -140,21 +154,46 @@ function typeFilter(
 async function findMessageIdsFromSender({
   userId,
   emailAccountId,
+  emailAccountIds,
   filters,
 }: {
   userId: string;
   emailAccountId?: string;
+  emailAccountIds?: string[];
   filters: StorageSearchFilters;
 }) {
   const messages = await prisma.emailMessage.findMany({
     where: {
-      emailAccount: { userId, ...(emailAccountId && { id: emailAccountId }) },
+      emailAccount: buildEmailAccountScope({
+        userId,
+        emailAccountId,
+        emailAccountIds,
+      }),
       from: { contains: filters.senderEmail, mode: "insensitive" },
     },
     select: { messageId: true },
     take: 5000,
   });
   return messages.map((message) => message.messageId);
+}
+
+function buildEmailAccountScope({
+  userId,
+  emailAccountId,
+  emailAccountIds,
+}: {
+  userId: string;
+  emailAccountId?: string;
+  emailAccountIds?: string[];
+}): Prisma.EmailAccountWhereInput {
+  if (emailAccountId && emailAccountIds) {
+    return emailAccountIds.includes(emailAccountId)
+      ? { userId, id: emailAccountId }
+      : { userId, id: { in: [] } };
+  }
+  if (emailAccountId) return { userId, id: emailAccountId };
+  if (emailAccountIds) return { userId, id: { in: emailAccountIds } };
+  return { userId };
 }
 
 export function storageFilesToCsv(
