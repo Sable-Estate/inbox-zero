@@ -41,6 +41,8 @@ describe("what each engine answer means for a queued row", () => {
     ["remove_person", answer(403, "person_forbidden"), { action: "done" }],
     ["batch", answer(403, "person_forbidden"), { action: "pause" }],
     ["remove_connection", answer(503), { action: "retry" }],
+    ["remove_connection", answer(400, "bad_request"), { action: "retry" }],
+    ["remove_person", answer(400, "bad_request"), { action: "retry" }],
   ] as const)("%s %s", (kind, error, expected) => {
     expect(classifyAnswer(kind, error)).toEqual(expected);
   });

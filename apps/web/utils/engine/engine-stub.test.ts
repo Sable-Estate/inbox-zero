@@ -54,6 +54,21 @@ describe.skipIf(!stub.url)("against the engine stand-in", () => {
   );
 
   it("sends 250 items, finds one, updates one, deletes one, lists, removes", async () => {
+    // How the engine names a person and a connection it has never seen; the
+    // full list introduces the connection on these answers.
+    const unknown = (id: string) =>
+      reconcile(person, {
+        connection_id: id,
+        epoch,
+        reconcile_id: `r0-${run}`,
+        page: 0,
+        final: true,
+        items: [],
+      }).catch((error) => error);
+    expect(await unknown(connectionId)).toMatchObject({
+      status: 403,
+      code: "person_forbidden",
+    });
     for (let i = 0; i < 250; i += 100) {
       await ingest({
         ...base,
@@ -61,6 +76,10 @@ describe.skipIf(!stub.url)("against the engine stand-in", () => {
         items: items.slice(i, i + 100),
       });
     }
+    expect(await unknown(`none-${run}`)).toMatchObject({
+      status: 403,
+      code: "connection_forbidden",
+    });
     const found = await search(person, { query: `n007 ${run}` });
     expect(found.items.map((i) => i.item_id)).toEqual(["m-7"]);
 
