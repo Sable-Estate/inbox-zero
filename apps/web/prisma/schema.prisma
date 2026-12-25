@@ -3413,7 +3413,8 @@ model EngineListItem {
   @@id([connectionId, listId, itemId])
 }
 
-// Where the mail or calendar reader of one connection is. Ids and cursors only.
+// Where the mail (Gmail or Outlook) or calendar reader of one connection is.
+// Ids and cursors only.
 // The calendar reader keeps its moving window in after/before and the time of its
 // last daily calendar-list refresh in changeCursor.
 model EngineMailReader {
@@ -3426,15 +3427,18 @@ model EngineMailReader {
   nextReadAt    DateTime
   tries         Int       @default(0)
   leaseUntil    DateTime?
+  checkCursor   String? // Outlook: where the check for permanent deletions is
+  checkNumber   Int       @default(0) // the check now running or last finished
+  checkNextAt   DateTime?
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 
   @@index([nextReadAt])
 }
 
-// One sent store item, Gmail message, or event of a connection.
-// Store marks are MD5 hashes of the sent
-// metadata, files = 0 and due = 0. Gmail marks are historyIds.
+// One sent store item, file, Gmail or Outlook message, or event of a connection.
+// Store and file marks are MD5 hashes of the sent metadata, files = 0, due = 0.
+// Gmail marks are historyIds; Outlook marks are changeKey and folder when read.
 // due: 0 nothing, 1 check again, 2 catch-up, 3 changed.
 // For an event, messageId is the item id and files is 0.
 model EngineMailItem {
@@ -3442,9 +3446,12 @@ model EngineMailItem {
   messageId    String
   seq          Int     @default(autoincrement())
   version      BigInt? // empty until sent
-  mark         String? // what was sent: Gmail historyId, or the event content hash
+  mark         String? // what was sent: store or file MD5, Gmail historyId, Outlook changeKey and folder, or the event content hash
   files        Int     @default(0)
   due          Int     @default(0)
+  checkSeen    Int? // the check for permanent deletions that last named it
+  tries        Int     @default(0) // failed reads of this message in a row
+  nextTryAt    DateTime?
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 

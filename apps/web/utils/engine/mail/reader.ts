@@ -1,52 +1,47 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { EngineMailItem } from "@/generated/prisma/client";
-import type { gmail_v1 } from "@googleapis/gmail";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
-import { getGmailClientForEmail } from "@/utils/email-account-client";
 import { LocalMailSyncPausedError } from "@/utils/email/local-mail-sync-budget";
-import {
-  captureGmailMailHistoryCursor,
-  getGmailMailBackfillPage,
-  getGmailMailChangesPage,
-} from "@/utils/gmail/local-mail-sync";
-import { extractErrorInfo } from "@/utils/gmail/retry";
 import {
   ensureEngineConnection,
   type EngineLink,
 } from "@/utils/engine/identity";
 import { batchRows } from "@/utils/engine/outbox";
 import type { RunClock } from "@/utils/engine/run-clock";
-import type { EngineItem } from "@/utils/engine/types";
+import { openAdapter } from "@/utils/engine/mail/adapters";
+import { deleteItems } from "@/utils/engine/mail/gmail-map";
 import {
-  MESSAGES_PER_RESERVATION,
-  readGmailMessages,
-  readUserLabelNames,
-} from "@/utils/engine/mail/gmail-read";
+  claimReader,
+  failureWaitMs,
+  isLeaseGuardFailure,
+  LEASE_MS,
+  leaseGuard,
+  LeaseLost,
+  nextVersion,
+  type Lease,
+} from "@/utils/engine/mail/lease";
 import {
-  deleteItems,
-  isKeptOut,
-  mapGmailMessage,
-  sentAtMs,
-} from "@/utils/engine/mail/gmail-map";
+  BEFORE_MARGIN_MS,
+  DUE,
+  GIVE_UP_TRIES,
+  MessageError,
+  MINUTE_MS,
+  RETRY_WAITS_MS,
+  type Commit,
+  type MailAdapter,
+  type MailRead,
+  type PassTools,
+  type Priority,
+  type ReaderState,
+} from "@/utils/engine/mail/pass-types";
+import { MESSAGES_PER_RESERVATION } from "@/utils/engine/mail/gmail-read";
 
 const logger = createScopedLogger("engine-mail");
 
-const MINUTE_MS = 60 * 1000;
-const HOUR_MS = 60 * MINUTE_MS;
 const QUIET_MS = 2 * MINUTE_MS;
-const LEASE_MS = 5 * MINUTE_MS;
-const PAGE = 100;
 const WAITING_BATCHES_LIMIT = 20;
-// Mail that arrives before the first catch-up page has its change cursor is
-// still inside the list.
-const BEFORE_MARGIN_MS = 30 * 24 * HOUR_MS;
 
-export const DUE = { none: 0, again: 1, catchup: 2, changed: 3 } as const;
-
-export class LeaseLost extends Error {}
-
-export type Lease = { connectionId: string; until: Date };
 type Outcome = "idle" | "more" | "waiting";
 
 export function startingBounds(start: Date) {
@@ -62,14 +57,14 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
   const connection = await prisma.engineConnection.findFirst({
     where: {
       id: connectionId,
-      source: "gmail",
+      source: { in: ["gmail", "microsoft_mail"] },
       retiredAt: null,
       signedOut: false,
     },
   });
   if (!connection) return { ran: false };
   const link = await ensureEngineConnection({
-    source: "gmail",
+    source: connection.source as "gmail" | "microsoft_mail",
     sourceRowId: connection.sourceRowId,
     now: clock.now(),
   });
@@ -88,15 +83,11 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
 
   let next: Prisma.EngineMailReaderUpdateManyMutationInput;
   try {
-    const gmail = await getGmailClientForEmail({
-      emailAccountId: connection.sourceRowId,
-      logger,
-    });
     const outcome = await new Pass({
       connectionId,
       emailAccountId: connection.sourceRowId,
+      source: link.source as "gmail" | "microsoft_mail",
       link,
-      gmail,
       lease,
       clock,
       state: reader,
@@ -129,229 +120,268 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
   return { ran: true };
 }
 
-export function failureWaitMs(tries: number) {
-  return Math.min(30_000 * 2 ** Math.max(tries - 1, 0), HOUR_MS);
-}
-
-type Commit = {
-  reader?: Prisma.EngineMailReaderUpdateManyMutationInput;
-  due?: { ids: string[]; due: number };
-  sent?: { id: string; version: number; mark: string; files: number }[];
-  unchanged?: string[];
-  removed?: string[];
-  items?: EngineItem[];
-  allSentAgain?: boolean;
-};
-
 type PassContext = {
   connectionId: string;
   emailAccountId: string;
+  source: "gmail" | "microsoft_mail";
   link: EngineLink;
-  gmail: gmail_v1.Gmail;
   lease: Lease;
   clock: RunClock;
-  state: {
-    after: Date;
-    before: Date;
-    changeCursor: string | null;
-    catchupCursor: string | null;
-    catchupDone: boolean;
-  };
+  state: ReaderState;
 };
 
-class Pass {
-  private userLabels: Map<string, string> | null = null;
+type Row = Pick<
+  EngineMailItem,
+  "messageId" | "version" | "mark" | "files" | "due" | "tries" | "nextTryAt"
+>;
+
+class Pass implements PassTools {
   private readonly c: PassContext;
+  // A 5xx counts against one message only if another was read in this run.
+  private readOk = false;
   constructor(context: PassContext) {
     this.c = context;
   }
 
+  get connectionId() {
+    return this.c.connectionId;
+  }
+  get emailAccountId() {
+    return this.c.emailAccountId;
+  }
+  get clock() {
+    return this.c.clock;
+  }
+  get state() {
+    return this.c.state;
+  }
+
   async run(): Promise<Outcome> {
     const { clock } = this.c;
-    await this.changes();
+    const adapter = await openAdapter(this.c.source, this);
+    const waits = () => adapter.waitsForOutbox && this.outboxFull();
+    if (!(await waits())) await adapter.changes();
     for (;;) {
       if (clock.expired()) return "more";
       await this.keepLease();
       const changed = await this.take(DUE.changed);
       if (changed.length > 0) {
         if (await this.outboxFull()) return "waiting";
-        await this.readRows(changed, "current");
+        await this.readRows(adapter, changed, "current");
         continue;
       }
       const catchup = await this.take(DUE.catchup);
       if (catchup.length > 0) {
         if (await this.outboxFull()) return "waiting";
-        await this.readRows(catchup, "backfill");
+        await this.readRows(adapter, catchup, "backfill");
         continue;
       }
       if (!this.c.state.catchupDone) {
-        await this.catchUpPage();
+        if (await waits()) return "waiting";
+        await adapter.catchUpPage();
         continue;
       }
       const again = await this.take(DUE.again);
-      if (again.length === 0) return "idle";
-      if (await this.outboxFull()) return "waiting";
-      await this.readRows(again, "backfill");
+      if (again.length > 0) {
+        if (await this.outboxFull()) return "waiting";
+        await this.readRows(adapter, again, "backfill");
+        continue;
+      }
+      if (await waits()) return "waiting";
+      if (await adapter.more?.()) continue;
+      return "idle";
     }
-  }
-
-  private async changes() {
-    const { c } = this;
-    while (c.state.changeCursor && !c.clock.expired()) {
-      await this.keepLease();
-      const page = await getGmailMailChangesPage({
-        emailAccountId: c.emailAccountId,
-        gmail: c.gmail,
-        logger,
-        after: c.state.after,
-        before: c.state.before,
-        limit: PAGE,
-        cursor: c.state.changeCursor,
-        priority: "current",
-      });
-      if (page.resetRequired) return await this.startAgain();
-      const deleted = new Set(page.confirmedDeletedMessageIds);
-      const gone = await prisma.engineMailItem.findMany({
-        where: {
-          connectionId: c.connectionId,
-          messageId: { in: [...deleted] },
-        },
-      });
-      const version = this.versionNow();
-      await this.commit({
-        reader: { changeCursor: page.cursor },
-        due: {
-          ids: page.messageIds.filter((id) => !deleted.has(id)),
-          due: DUE.changed,
-        },
-        removed: [...deleted],
-        items: gone
-          .filter((row) => row.version !== null)
-          .flatMap((row) =>
-            deleteItems(row.messageId, row.files, nextVersion(row, version)),
-          ),
-      });
-      c.state.changeCursor = page.cursor;
-      if (!page.hasMore) return;
-    }
-  }
-
-  // The change cursor is too old: list the mailbox again and check what was sent.
-  private async startAgain() {
-    const { c } = this;
-    const before = new Date(c.clock.now().getTime() + BEFORE_MARGIN_MS);
-    const changeCursor = await captureGmailMailHistoryCursor({
-      emailAccountId: c.emailAccountId,
-      gmail: c.gmail,
-      logger,
-      after: c.state.after,
-      before,
-    });
-    await this.commit({
-      reader: { before, changeCursor, catchupCursor: null, catchupDone: false },
-      allSentAgain: true,
-    });
-    Object.assign(c.state, {
-      before,
-      changeCursor,
-      catchupCursor: null,
-      catchupDone: false,
-    });
-  }
-
-  private async catchUpPage() {
-    const { c } = this;
-    let page: Awaited<ReturnType<typeof getGmailMailBackfillPage>>;
-    try {
-      page = await getGmailMailBackfillPage({
-        emailAccountId: c.emailAccountId,
-        gmail: c.gmail,
-        logger,
-        after: c.state.after,
-        before: c.state.before,
-        limit: PAGE,
-        cursor: c.state.catchupCursor ?? undefined,
-        priority: "backfill",
-      });
-    } catch (error) {
-      if (!c.state.catchupCursor || !cursorRefused(error)) throw error;
-      // Known ids are skipped when the list goes again from the start.
-      await this.commit({ reader: { catchupCursor: null } });
-      c.state.catchupCursor = null;
-      return;
-    }
-    const catchupCursor = page.nextCursor ?? null;
-    const changeCursor = c.state.changeCursor ?? page.historyCursor;
-    await this.commit({
-      reader: { catchupCursor, catchupDone: !catchupCursor, changeCursor },
-      due: { ids: page.messageIds, due: DUE.catchup },
-    });
-    Object.assign(c.state, {
-      catchupCursor,
-      catchupDone: !catchupCursor,
-      changeCursor,
-    });
   }
 
   private async readRows(
+    adapter: MailAdapter<unknown>,
     rows: EngineMailItem[],
-    priority: "current" | "backfill",
+    priority: Priority,
   ) {
-    const { c } = this;
-    const readAt = this.versionNow();
-    const reads = await readGmailMessages({
-      gmail: c.gmail,
-      emailAccountId: c.emailAccountId,
-      ids: rows.map((r) => r.messageId),
-      priority,
-    });
-    const labels = reads.some((r) => !r.gone)
-      ? await this.labelNames(priority)
-      : new Map<string, string>();
+    const reads = await adapter.read(rows, priority);
     const byId = new Map(rows.map((r) => [r.messageId, r]));
+    const failed = reads.filter((r) => r.failed);
+    const succeeded = reads.length > failed.length;
+    const outage = failed.find(
+      (r) => r.failed && (r.failed.status ?? 0) >= 500,
+    );
+    if (outage?.failed && !succeeded && !this.readOk) throw outage.failed.error;
+    if (succeeded) this.readOk = true;
+    await this.commit(
+      await this.decide(
+        adapter,
+        reads,
+        (id) => byId.get(id) as Row,
+        this.versionNow(),
+      ),
+    );
+  }
+
+  async applyMessages<M>(
+    adapter: MailAdapter<M>,
+    all: { id: string; message: M; modifiedAt?: number }[],
+    save: Commit,
+  ) {
+    const known = await prisma.engineMailItem.findMany({
+      where: {
+        connectionId: this.c.connectionId,
+        messageId: { in: all.map((m) => m.id) },
+      },
+    });
+    const byId = new Map<string, Row>(known.map((r) => [r.messageId, r]));
+    // A message that failed is tried again by its own timetable; only a
+    // change after it was given up starts it afresh.
+    const messages = all.filter((m) => {
+      const row = byId.get(m.id);
+      if (!row || row.tries === 0) return true;
+      const changedSince =
+        row.tries >= GIVE_UP_TRIES &&
+        row.due === DUE.none &&
+        row.nextTryAt !== null &&
+        m.modifiedAt !== undefined &&
+        m.modifiedAt > row.nextTryAt.getTime();
+      if (changedSince) byId.set(m.id, { ...row, tries: 0 });
+      return changedSince;
+    });
+    const missing = messages.filter((m) => !byId.has(m.id)).map((m) => m.id);
+    const reads: MailRead<M>[] = messages.map((m) => ({
+      id: m.id,
+      gone: false,
+      message: m.message,
+    }));
+    if (messages.length > 0) this.readOk = true;
+    const decided = await this.decide(
+      adapter,
+      reads,
+      (id) =>
+        byId.get(id) ?? {
+          messageId: id,
+          version: null,
+          mark: null,
+          files: 0,
+          due: DUE.none,
+          tries: 0,
+          nextTryAt: null,
+        },
+      this.versionNow(),
+    );
+    await this.commit({
+      ...save,
+      ...decided,
+      ensure: missing,
+    });
+  }
+
+  // What each read means for its row, as one change to save.
+  private async decide<M>(
+    adapter: MailAdapter<M>,
+    reads: MailRead<M>[],
+    rowOf: (id: string) => Row,
+    readAt: number,
+  ) {
     const out: Required<
-      Pick<Commit, "sent" | "unchanged" | "removed" | "items">
-    > = {
+      Pick<Commit, "sent" | "unchanged" | "removed" | "items" | "failed">
+    > &
+      Commit = {
       sent: [],
       unchanged: [],
       removed: [],
       items: [],
+      failed: [],
     };
     for (const read of reads) {
-      const row = byId.get(read.id) as EngineMailItem;
+      const row = rowOf(read.id);
       const version = nextVersion(row, readAt);
-      if (read.gone || isKeptOut(read.message)) {
-        out.removed.push(read.id);
-        if (row.version !== null) {
-          out.items.push(...deleteItems(read.id, row.files, version));
+      if (read.failed) {
+        out.failed.push(this.failure(row));
+        continue;
+      }
+      if (read.gone) {
+        this.remove(out, row, version);
+        continue;
+      }
+      let keptOut: boolean;
+      try {
+        keptOut = await adapter.keptOut(read.message);
+      } catch (error) {
+        // The budget, the network and the mailbox stop the pass; only the
+        // message's own faults mark its row.
+        if (!(error instanceof MessageError)) throw error;
+        out.failed.push(this.failure(row));
+        continue;
+      }
+      try {
+        if (keptOut) {
+          this.remove(out, row, version);
+          continue;
         }
-      } else if (row.version !== null && row.mark === read.message.historyId) {
-        out.unchanged.push(read.id);
-      } else if (
-        row.version === null &&
-        sentAtMs(read.message) < c.state.after.getTime()
-      ) {
-        out.removed.push(read.id);
-      } else {
-        const mapped = mapGmailMessage({
-          message: read.message,
-          userLabels: labels,
-          version,
-        });
-        out.items.push(...mapped.items);
-        out.sent.push({
-          id: read.id,
-          version,
-          mark: mapped.mark,
-          files: mapped.files,
-        });
+        const mark = adapter.mark(read.message);
+        const sentAt = adapter.sentAt(read.message);
+        if (row.version !== null && row.mark === mark) {
+          if (row.due !== DUE.none)
+            out.unchanged.push({ id: read.id, mark, due: row.due });
+        } else if (
+          row.version === null &&
+          sentAt < this.c.state.after.getTime()
+        ) {
+          out.removed.push(read.id);
+        } else {
+          const mapped = adapter.map(read.message, version);
+          out.items.push(...mapped.items);
+          out.sent.push({
+            id: read.id,
+            version,
+            mark: mapped.mark,
+            files: mapped.files,
+          });
+        }
+      } catch {
+        out.failed.push(this.failure(row));
       }
     }
-    await this.commit(out);
+    return out;
+  }
+
+  private remove(
+    out: Required<Pick<Commit, "removed" | "items">>,
+    row: Row,
+    version: number,
+  ) {
+    out.removed.push(row.messageId);
+    if (row.version !== null) {
+      out.items.push(...deleteItems(row.messageId, row.files, version));
+    }
+  }
+
+  // The message that cannot be read is tried again after 2, 10, 30, 120
+  // minutes; after the fifth try it is left alone until it changes.
+  private failure(row: Row) {
+    const tries = row.tries + 1;
+    if (tries >= GIVE_UP_TRIES) {
+      logger.error("Mail message could not be read; given up", {
+        connectionId: this.c.connectionId,
+        messageId: row.messageId,
+      });
+      return {
+        id: row.messageId,
+        tries,
+        nextTryAt: this.c.clock.now(),
+        due: DUE.none,
+      };
+    }
+    return {
+      id: row.messageId,
+      tries,
+      nextTryAt: new Date(
+        this.c.clock.now().getTime() + (RETRY_WAITS_MS[tries - 1] as number),
+      ),
+      // Read in a list, it has no due yet: the retry reads it alone.
+      due: row.due === DUE.none ? DUE.again : null,
+    };
   }
 
   // One transaction, only while this run still holds the lease.
-  private async commit(change: Commit) {
+  async commit(change: Commit) {
     const { c } = this;
     const where = { connectionId: c.connectionId };
     const now = c.clock.now();
@@ -362,21 +392,31 @@ class Pass {
         data: change.reader ?? {},
       }),
     ];
-    if (change.due && change.due.ids.length > 0) {
-      const data = change.due.ids.map((messageId) => ({
-        ...where,
-        messageId,
-        due: change.due!.due,
-      }));
+    if (change.ensure?.length) {
       statements.push(
-        prisma.engineMailItem.createMany({ data, skipDuplicates: true }),
+        prisma.engineMailItem.createMany({
+          data: change.ensure.map((messageId) => ({ ...where, messageId })),
+          skipDuplicates: true,
+        }),
       );
-      // A changed message is read again whatever its row says.
-      if (change.due.due === DUE.changed) {
+    }
+    for (const due of change.due ?? []) {
+      if (due.ids.length === 0) continue;
+      statements.push(
+        prisma.engineMailItem.createMany({
+          data: due.ids.map((messageId) => ({
+            ...where,
+            messageId,
+            due: due.due,
+          })),
+          skipDuplicates: true,
+        }),
+      );
+      if (due.force) {
         statements.push(
           prisma.engineMailItem.updateMany({
-            where: { ...where, messageId: { in: change.due.ids } },
-            data: { due: DUE.changed },
+            where: { ...where, messageId: { in: due.ids } },
+            data: { due: due.due, tries: 0, nextTryAt: null },
           }),
         );
       }
@@ -390,15 +430,30 @@ class Pass {
             mark: s.mark,
             files: s.files,
             due: DUE.none,
+            tries: 0,
+            nextTryAt: null,
           },
         }),
       );
     }
-    if (change.unchanged?.length) {
+    // A repair request that came while the message was read keeps its due.
+    for (const u of change.unchanged ?? []) {
       statements.push(
         prisma.engineMailItem.updateMany({
-          where: { ...where, messageId: { in: change.unchanged } },
-          data: { due: DUE.none },
+          where: { ...where, messageId: u.id, mark: u.mark, due: u.due },
+          data: { due: DUE.none, tries: 0, nextTryAt: null },
+        }),
+      );
+    }
+    for (const f of change.failed ?? []) {
+      statements.push(
+        prisma.engineMailItem.updateMany({
+          where: { ...where, messageId: f.id },
+          data: {
+            tries: f.tries,
+            nextTryAt: f.nextTryAt,
+            ...(f.due === null ? {} : { due: f.due }),
+          },
         }),
       );
     }
@@ -406,6 +461,31 @@ class Pass {
       statements.push(
         prisma.engineMailItem.deleteMany({
           where: { ...where, messageId: { in: change.removed } },
+        }),
+      );
+    }
+    if (change.seen?.ids.length) {
+      statements.push(
+        prisma.engineMailItem.updateMany({
+          where: { ...where, messageId: { in: change.seen.ids } },
+          data: { checkSeen: change.seen.number },
+        }),
+      );
+    }
+    if (change.checkEnded !== undefined) {
+      statements.push(
+        prisma.engineMailItem.updateMany({
+          where: {
+            ...where,
+            version: { not: null },
+            due: DUE.none,
+            tries: { lt: GIVE_UP_TRIES },
+            OR: [
+              { checkSeen: null },
+              { checkSeen: { not: change.checkEnded } },
+            ],
+          },
+          data: { due: DUE.again },
         }),
       );
     }
@@ -434,13 +514,17 @@ class Pass {
 
   private take(due: number) {
     return prisma.engineMailItem.findMany({
-      where: { connectionId: this.c.connectionId, due },
+      where: {
+        connectionId: this.c.connectionId,
+        due,
+        OR: [{ nextTryAt: null }, { nextTryAt: { lte: this.c.clock.now() } }],
+      },
       orderBy: { seq: "asc" },
       take: MESSAGES_PER_RESERVATION,
     });
   }
 
-  private async outboxFull() {
+  async outboxFull() {
     const waiting = await prisma.engineOutbox.count({
       where: {
         connectionId: this.c.connectionId,
@@ -451,20 +535,11 @@ class Pass {
     return waiting >= WAITING_BATCHES_LIMIT;
   }
 
-  private async labelNames(priority: "current" | "backfill") {
-    this.userLabels ??= await readUserLabelNames({
-      gmail: this.c.gmail,
-      emailAccountId: this.c.emailAccountId,
-      priority,
-    });
-    return this.userLabels;
-  }
-
-  private versionNow() {
+  versionNow() {
     return this.c.clock.now().getTime();
   }
 
-  private async keepLease() {
+  async keepLease() {
     const { lease, clock } = this.c;
     const until = new Date(clock.now().getTime() + LEASE_MS);
     const { count } = await prisma.engineMailReader.updateMany({
@@ -474,43 +549,4 @@ class Pass {
     if (count === 0) throw new LeaseLost();
     lease.until = until;
   }
-}
-
-export function nextVersion(row: EngineMailItem, readAt: number) {
-  return Math.max(readAt, Number(row.version ?? 0) + 1);
-}
-
-function cursorRefused(error: unknown) {
-  return (
-    (error instanceof Error &&
-      error.message === "Invalid local mail sync cursor") ||
-    extractErrorInfo(error).status === 400
-  );
-}
-
-export async function claimReader(connectionId: string, now: Date) {
-  const until = new Date(now.getTime() + LEASE_MS);
-  const { count } = await prisma.engineMailReader.updateMany({
-    where: {
-      connectionId,
-      OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }],
-    },
-    data: { leaseUntil: until },
-  });
-  return count > 0 ? { connectionId, until } : null;
-}
-
-// Fails (and so rolls back the whole transaction) unless this run still holds
-// the lease; the row stays locked until the transaction ends.
-export function leaseGuard(lease: Lease) {
-  return prisma.$queryRaw`
-    SELECT 1 / count(*)::int AS held FROM (
-      SELECT 1 FROM "EngineMailReader"
-      WHERE "connectionId" = ${lease.connectionId}
-        AND "leaseUntil" = ${lease.until.toISOString()}::timestamp
-      FOR UPDATE) locked`;
-}
-
-export function isLeaseGuardFailure(error: unknown) {
-  return error instanceof Error && /division by zero/i.test(error.message);
 }

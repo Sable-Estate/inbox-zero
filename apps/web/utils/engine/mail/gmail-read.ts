@@ -4,6 +4,7 @@ import {
   withLocalMailSyncBudget,
 } from "@/utils/email/local-mail-sync-budget";
 import { extractErrorInfo } from "@/utils/gmail/retry";
+import type { MailRead } from "@/utils/engine/mail/pass-types";
 
 export const MESSAGES_PER_RESERVATION = 10;
 const PART_DEPTH = 5;
@@ -19,10 +20,6 @@ function nestedParts(depth: number): string {
     : `${PART_FIELDS},parts(${nestedParts(depth - 1)})`;
 }
 
-export type MailRead =
-  | { id: string; gone: true }
-  | { id: string; gone: false; message: gmail_v1.Schema$Message };
-
 // One reservation for up to MESSAGES_PER_RESERVATION messages, read one by one.
 export async function readGmailMessages({
   gmail,
@@ -34,7 +31,7 @@ export async function readGmailMessages({
   emailAccountId: string;
   ids: string[];
   priority: "current" | "backfill";
-}): Promise<MailRead[]> {
+}): Promise<MailRead<gmail_v1.Schema$Message>[]> {
   if (ids.length === 0) return [];
   return await withLocalMailSyncBudget(
     {
@@ -44,7 +41,7 @@ export async function readGmailMessages({
       cost: ids.length * gmailMailSyncCosts.message,
     },
     async (signal) => {
-      const reads: MailRead[] = [];
+      const reads: MailRead<gmail_v1.Schema$Message>[] = [];
       for (const id of ids) {
         try {
           const { data } = await gmail.users.messages.get(
@@ -54,8 +51,12 @@ export async function readGmailMessages({
           if (data.id !== id) throw new Error("Gmail returned another message");
           reads.push({ id, gone: false, message: data });
         } catch (error) {
-          if (extractErrorInfo(error).status !== 404) throw error;
-          reads.push({ id, gone: true });
+          const status = extractErrorInfo(error).status;
+          if (status === 404) reads.push({ id, gone: true });
+          // Only this message is at fault; the others are still read.
+          else if (status === 400 || (status !== undefined && status >= 500))
+            reads.push({ id, gone: false, failed: { status, error } });
+          else throw error;
         }
       }
       return reads;
