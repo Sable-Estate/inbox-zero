@@ -17,17 +17,23 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { usePickerCounts } from "@/app/(app)/[emailAccountId]/mail/use-picker-counts";
+import { threadsQueryToPredicate } from "@/utils/mail-engine/threads-query";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { getMailboxDisplays } from "@/utils/mailbox/mailbox-display";
 
+const ALL = "all";
+const UNREAD = threadsQueryToPredicate({ type: "unread" });
+
 /** Above the list: all mailboxes, or one. Shows nothing for a single mailbox. */
 export function MailboxPicker({
   isAllAccounts,
-  unreadByAccount,
+  joinedAccountIds,
 }: {
   isAllAccounts: boolean;
-  unreadByAccount?: Record<string, number>;
+  /** The mailboxes "All mailboxes" joins; their unread is shown beside it. */
+  joinedAccountIds: string[];
 }) {
   const { t } = useLingui();
   const router = useRouter();
@@ -35,10 +41,24 @@ export function MailboxPicker({
   const { emailAccountId } = useAccount();
   const { data, mutate } = useAccounts();
   const [isChoosing, setIsChoosing] = useState(false);
+  const [open, setOpen] = useState(false);
 
   const accounts = (data?.emailAccounts ?? []).filter(
     (account) => account.account.disconnectedAt === null,
   );
+  const unreadCounts = usePickerCounts({
+    enabled: open,
+    requests: [
+      ...accounts.map((account) => ({
+        id: account.id,
+        accountIds: [account.id],
+        predicate: UNREAD,
+      })),
+      ...(joinedAccountIds.length
+        ? [{ id: ALL, accountIds: joinedAccountIds, predicate: UNREAD }]
+        : []),
+    ],
+  });
   if (accounts.length < 2) return null;
 
   const displays = new Map(
@@ -48,7 +68,7 @@ export function MailboxPicker({
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={setOpen} open={open}>
         <DropdownMenuTrigger asChild>
           <Button className="gap-1.5" size="xs-2" variant="ghost">
             {isAllAccounts || !active ? (
@@ -71,11 +91,11 @@ export function MailboxPicker({
             <span className="flex-1">
               <Trans>All mailboxes</Trans>
             </span>
+            <Unread value={unreadCounts.get(ALL)?.total} />
             {isAllAccounts ? <CheckIcon className="size-3.5" /> : null}
           </DropdownMenuItem>
           {accounts.map((account) => {
             const display = displays.get(account.id);
-            const unread = unreadByAccount?.[account.id];
             return (
               <DropdownMenuItem
                 key={account.id}
@@ -90,11 +110,7 @@ export function MailboxPicker({
                     {account.email}
                   </span>
                 </span>
-                {unread ? (
-                  <span className="text-muted-foreground text-xs tabular-nums">
-                    {unread}
-                  </span>
-                ) : null}
+                <Unread value={unreadCounts.get(account.id)?.total} />
                 {!isAllAccounts && account.id === emailAccountId ? (
                   <CheckIcon className="size-3.5" />
                 ) : null}
@@ -125,5 +141,13 @@ function ColorSquare({ color }: { color?: string }) {
       className="size-2.5 shrink-0 rounded-[3px]"
       style={{ backgroundColor: color }}
     />
+  );
+}
+
+/** The number of unread conversations; unknown or none shows nothing. */
+function Unread({ value }: { value: number | undefined }) {
+  if (!value) return null;
+  return (
+    <span className="text-muted-foreground text-xs tabular-nums">{value}</span>
   );
 }

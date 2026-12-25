@@ -2517,8 +2517,19 @@ export function MailShell() {
                 selectAll={showSplitTabs ? null : selectAllCheckbox}
                 pickers={
                   <>
-                    <MailboxPicker isAllAccounts={isAllAccounts} />
-                    <FolderPicker />
+                    <MailboxPicker
+                      isAllAccounts={isAllAccounts}
+                      joinedAccountIds={combinedAccounts.map(
+                        (account) => account.id,
+                      )}
+                    />
+                    <FolderPicker
+                      allAccountIds={
+                        isAllAccounts
+                          ? combinedAccounts.map((account) => account.id)
+                          : undefined
+                      }
+                    />
                   </>
                 }
                 selectedCount={selection.selectedCount}
