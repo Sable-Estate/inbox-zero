@@ -819,7 +819,7 @@ export async function listScheduledEmailsForMcp({
       where: {
         emailAccountId: emailAccount.id,
         threadId,
-        heldForUndo: false,
+        OR: [{ heldForUndo: false }, { status: "FAILED" }],
         status: { not: "CANCELLED" },
       },
       select: {
@@ -860,7 +860,7 @@ export async function listScheduledEmailsForMcp({
       "payload" -> 'email' ->> 'subject' AS "subject"
     FROM "ScheduledEmail"
     WHERE "emailAccountId" = ${emailAccount.id}
-      AND NOT "heldForUndo"
+      AND (NOT "heldForUndo" OR "status"::text = 'FAILED')
       AND "status"::text IN (${Prisma.join(UPCOMING_SCHEDULED_STATUSES)})
     ORDER BY "sendAt" ASC
     LIMIT ${MAX_LIST_LIMIT}

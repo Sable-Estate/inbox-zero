@@ -5,6 +5,7 @@ import {
   sendEmailForMcp,
   scheduleEmailForMcp,
   cancelScheduledEmailForMcp,
+  listScheduledEmailsForMcp,
 } from "@/utils/mcp/workflow-tools";
 import { sendDraftForMcp } from "@/utils/mcp/send-draft";
 import { sendMailForMcp } from "@/utils/mcp/mail-client";
@@ -484,5 +485,89 @@ describe("another user replaying a confirmation id", () => {
     };
     expect(owner.sent).not.toBe(false);
     expect(sentCount()).toBe(1);
+  });
+});
+
+describe("send guards", () => {
+  async function confirmed(
+    tool: (typeof tools)[keyof typeof tools],
+    extra: Record<string, unknown> = {},
+  ) {
+    const first = (await tool.call(extra)) as { confirmationId: string };
+    return tool.call({ ...extra, confirmationId: first.confirmationId });
+  }
+  const heldEmail = () =>
+    vi.mocked(holdEmailForUndo).mock.calls[0]![0].input.email;
+
+  it("refuses a draft that is not found, before any preview", async () => {
+    draft = null as never;
+    await expect(tools.send_draft.call()).rejects.toThrow("Draft not found");
+    expect(sentCount()).toBe(0);
+  });
+
+  it("refuses a draft with no recipient", async () => {
+    draft = { ...draft, headers: { to: " " } };
+    await expect(tools.send_draft.call()).rejects.toThrow("no recipient");
+    expect(sentCount()).toBe(0);
+  });
+
+  it.each(["send_email", "schedule_email", "send_mail"] as const)("%s refuses a wrong recipient address", async (name) => {
+    await expect(
+      tools[name].call({ to: "not-an-address" }),
+    ).rejects.toThrow("valid recipient");
+    await expect(
+      tools[name].call({ to: "a@example.com", cc: "bad cc" }),
+    ).rejects.toThrow("valid recipient");
+    expect(sentCount()).toBe(0);
+  });
+
+  it("send_email keeps the reply headers of the message it answers", async () => {
+    vi.mocked(createEmailProvider).mockImplementation((async () => ({
+      getMessage: async () => ({
+        id: "m1",
+        threadId: "t9",
+        headers: { "message-id": "<m1@x>", references: "<m0@x>" },
+      }),
+      getDraftAttachments: async () => null,
+    })) as never);
+    await confirmed(tools.send_email, { replyToMessageId: "m1" });
+    expect(heldEmail().replyToEmail).toMatchObject({
+      threadId: "t9",
+      messageId: "m1",
+      headerMessageId: "<m1@x>",
+      references: "<m0@x>",
+    });
+  });
+
+  it("escapes plain text and keeps real HTML", async () => {
+    await confirmed(tools.send_email, { body: "a < b & c" });
+    expect(heldEmail().messageHtml).toContain("a &lt; b &amp; c");
+    vi.mocked(holdEmailForUndo).mockClear();
+    await confirmed(tools.send_email, { body: "<p>Hi</p>" });
+    expect(heldEmail().messageHtml).toBe("<p>Hi</p>");
+  });
+
+  it("lists a thread's scheduled emails, including a failed held send", async () => {
+    prisma.scheduledEmail.findMany.mockResolvedValueOnce([
+      {
+        id: "s1",
+        status: "FAILED",
+        sendAt: new Date("2030-01-01T00:00:00Z"),
+        remindAt: null,
+        reminderStatus: "NONE",
+        sentAt: null,
+        error: "changed",
+      },
+    ] as never);
+    const result = await listScheduledEmailsForMcp({
+      userId: "u1",
+      threadId: "t1",
+    });
+    expect(result.scheduledEmails).toEqual([
+      expect.objectContaining({ id: "s1", status: "FAILED", error: "changed" }),
+    ]);
+    expect(
+      prisma.scheduledEmail.findMany.mock.calls[0]![0]!.where,
+    ).toMatchObject({ emailAccountId: "acc1", threadId: "t1" });
   });
 });
