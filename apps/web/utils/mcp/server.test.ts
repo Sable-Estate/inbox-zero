@@ -103,11 +103,15 @@ import { isMcpServerEnabledForUser } from "@/utils/mcp/access";
 import { getMailClientResourceUri } from "@/utils/mcp/mail-client-bundle";
 import { env } from "@/env";
 
+const testEnv = env as {
+  -readonly [K in keyof typeof env]: (typeof env)[K];
+};
+
 beforeEach(() => {
-  env.NEXT_PUBLIC_EMAIL_SEND_ENABLED = true;
-  env.NEXT_PUBLIC_MAIL_APP_ENABLED = true;
-  env.MCP_MAILBOX_TOOLS_ENABLED = true;
-  env.NEXT_PUBLIC_CONTACTS_ENABLED = true;
+  testEnv.NEXT_PUBLIC_EMAIL_SEND_ENABLED = true;
+  testEnv.NEXT_PUBLIC_MAIL_APP_ENABLED = true;
+  testEnv.MCP_MAILBOX_TOOLS_ENABLED = true;
+  testEnv.NEXT_PUBLIC_CONTACTS_ENABLED = true;
 });
 
 describe("mcp-server", () => {
@@ -139,6 +143,17 @@ describe("mcp-server", () => {
 
     expect(
       registerTool.mock.calls.find(([name]) => name === "search_inbox")?.[1],
+    ).toMatchObject({
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: true,
+      },
+    });
+    expect(
+      registerTool.mock.calls.find(
+        ([name]) => name === "search_everything",
+      )?.[1],
     ).toMatchObject({
       annotations: {
         readOnlyHint: true,
@@ -204,6 +219,26 @@ describe("mcp-server", () => {
     expect(description("send_draft")).toContain("confirmationId");
   });
 
+  it("notes in the old search tool descriptions that search_everything covers all accounts", async () => {
+    testEnv.NEXT_PUBLIC_CHAT_READ_ENABLED = true;
+    try {
+      await handleMcpServerRequest(
+        new Request("http://localhost/mcp", { method: "POST" }),
+        { userId: "user_1", scopes: ["mcp:read"] } as never,
+      );
+      const description = (name: string) =>
+        registerTool.mock.calls.find(([n]) => n === name)?.[1].description;
+
+      expect(description("search_inbox")).toContain("search_everything");
+      expect(description("search_chats")).toContain("search_everything");
+      expect(description("search_storage_files")).toContain(
+        "search_everything",
+      );
+    } finally {
+      testEnv.NEXT_PUBLIC_CHAT_READ_ENABLED = false;
+    }
+  });
+
   describe("deployment flags", () => {
     const allScopes = ["mcp:read", "mcp:write", "mcp:send"];
     const registered = async () => {
@@ -221,7 +256,7 @@ describe("mcp-server", () => {
     });
 
     it("limits the server to accounts, rules, and stats when mailbox tools are off", async () => {
-      env.MCP_MAILBOX_TOOLS_ENABLED = false;
+      testEnv.MCP_MAILBOX_TOOLS_ENABLED = false;
       expect(await registered()).toEqual([
         "list_email_accounts",
         "list_rules",
@@ -235,7 +270,7 @@ describe("mcp-server", () => {
     });
 
     it("drops the mail client tools when the mail app is off", async () => {
-      env.NEXT_PUBLIC_MAIL_APP_ENABLED = false;
+      testEnv.NEXT_PUBLIC_MAIL_APP_ENABLED = false;
       const tools = await registered();
       expect(tools).toContain("search_inbox");
       expect(tools).toContain("create_draft");
@@ -245,7 +280,7 @@ describe("mcp-server", () => {
     });
 
     it("drops send_mail but keeps the mail client when sending is off", async () => {
-      env.NEXT_PUBLIC_EMAIL_SEND_ENABLED = false;
+      testEnv.NEXT_PUBLIC_EMAIL_SEND_ENABLED = false;
       const tools = await registered();
       expect(tools).toContain("open_mail");
       expect(tools).toContain("save_mail_draft");
@@ -316,6 +351,7 @@ describe("MCP tool permissions and rule writes", () => {
 
   it.each([
     "list_email_accounts",
+    "search_everything",
     "search_inbox",
     "read_thread",
     "list_rules",
@@ -557,7 +593,7 @@ describe("MCP tool permissions and rule writes", () => {
   });
 
   it("omits send and schedule tools when email sending is disabled", async () => {
-    env.NEXT_PUBLIC_EMAIL_SEND_ENABLED = false;
+    testEnv.NEXT_PUBLIC_EMAIL_SEND_ENABLED = false;
     await handleMcpServerRequest(
       new Request("http://localhost/mcp", { method: "POST" }),
       { userId: "user_1", scopes: ["mcp:read", "mcp:write", "mcp:send"] },

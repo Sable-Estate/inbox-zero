@@ -313,9 +313,11 @@ export type ChatReadSearchFilters = {
   from?: Date;
   to?: Date;
   limit?: number;
+  signal?: AbortSignal;
 };
 
 export type ChatReadSearchHit = StoredMessage & {
+  connectionId: string;
   conversationId: string;
   conversationName: string | null;
   provider: ChatReadProvider;
@@ -325,10 +327,12 @@ export type ChatReadSearchHit = StoredMessage & {
 export async function searchChatMessages(
   filters: ChatReadSearchFilters,
 ): Promise<ChatReadSearchHit[]> {
+  filters.signal?.throwIfAborted();
   const connections = await connectionsForAccount(
     filters.emailAccountId,
     filters.source,
   );
+  filters.signal?.throwIfAborted();
   if (connections.length === 0) return [];
   const providerByConnection = new Map(
     connections.map((connection) => [connection.id, connection.provider]),
@@ -369,6 +373,7 @@ export async function searchChatMessages(
     return [
       {
         ...toStoredMessage(row),
+        connectionId: row.connectionId,
         conversationId: row.conversation.id,
         conversationName: row.conversation.name,
         provider,

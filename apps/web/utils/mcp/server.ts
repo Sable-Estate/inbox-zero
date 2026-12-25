@@ -91,6 +91,11 @@ import {
   searchStorageFilesInputShape,
 } from "@/utils/mcp/storage-search";
 import {
+  searchEverythingForMcp,
+  searchEverythingInputShape,
+} from "@/utils/mcp/search-everything-tool";
+import type { SearchSourceKind } from "@/utils/search/search-everything";
+import {
   createDriveFolderForMcp,
   createDriveFolderInputShape,
   deleteDriveItemForMcp,
@@ -186,7 +191,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use list_email_accounts when targeting a specific inbox. Browse and search mail with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email show a preview first and send only when called again with its confirmationId after the user agrees. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive; files under 18 MB are attached to the email, and a file over 18 MB is saved and returns an expiring share link to put in the email body (before create_draft); never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item work in the signed-in person's own Raven Drive space, or in a team space of theirs when given its spaceId from list_drive_spaces; search_storage_files searches the ledger of files across Raven Drive, Google Drive, OneDrive, Dropbox and Box. send_draft (requires send permission) sends an existing draft, with its attachments, using the same preview and confirmationId; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rules that send (REPLY, FORWARD, SEND_EMAIL, NOTIFY_SENDER, CALL_WEBHOOK) need the send permission and the same preview and confirmationId once, when saved. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use search_everything to search across all linked mailboxes, chats and files at once, and list_email_accounts when targeting a specific inbox. Browse and search one inbox with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email show a preview first and send only when called again with its confirmationId after the user agrees. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive; files under 18 MB are attached to the email, and a file over 18 MB is saved and returns an expiring share link to put in the email body (before create_draft); never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item work in the signed-in person's own Raven Drive space, or in a team space of theirs when given its spaceId from list_drive_spaces; search_storage_files searches the ledger of files across Raven Drive, Google Drive, OneDrive, Dropbox and Box. send_draft (requires send permission) sends an existing draft, with its attachments, using the same preview and confirmationId; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rules that send (REPLY, FORWARD, SEND_EMAIL, NOTIFY_SENDER, CALL_WEBHOOK) need the send permission and the same preview and confirmationId once, when saved. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -234,7 +239,7 @@ export async function handleMcpServerRequest(
       {
         title: "Search chats",
         description:
-          "Search the signed-in person's own Slack conversations and Microsoft Teams chats, synced from the separate read-only chat connection they opted into. Filter by source (SLACK, TEAMS or ALL), person (sender display name or provider id), text substring and from/to dates. Returns message text, sender, time, conversation name and a permalink to open it in Slack or Teams. Read-only: it cannot post, edit, react to or delete anything. Teams channel messages are not included, only 1:1 and group chats.",
+          "Search one account's synced Slack conversations and Microsoft Teams chats, from the separate read-only chat connection the signed-in person opted into. Filter by source (SLACK, TEAMS or ALL), person (sender display name or provider id), text substring and from/to dates. Returns message text, sender, time, conversation name and a permalink to open it in Slack or Teams. Read-only: it cannot post, edit, react to or delete anything. Teams channel messages are not included, only 1:1 and group chats. Use search_everything instead to search across all linked accounts, mail, chats and files at once.",
         inputSchema: searchChatsInputShape,
         annotations: { ...readOnlyAnnotations, title: "Search chats" },
       },
@@ -268,11 +273,42 @@ export async function handleMcpServerRequest(
 
   if (env.MCP_MAILBOX_TOOLS_ENABLED) {
     server.registerTool(
+      "search_everything",
+      {
+        title: "Search everything",
+        description:
+          "Search across all of the signed-in person's linked mailboxes, synced Slack and Teams chats, and stored files at once. Accepts text (wrap the whole string in double quotes for an exact phrase; otherwise each word is matched literally in any order), optional person, from/to ISO 8601 dates, sources (mail, chats, files; all by default) and per-source limit. Returns short deduplicated results newest first (never full message bodies) plus per-source states (ok, slow, link_expired, switched_off, busy with retryAt) so you can report any mailbox or app that did not answer. Read-only: does not send or modify anything.",
+        inputSchema: searchEverythingInputShape,
+        annotations: {
+          ...mailboxReadAnnotations,
+          title: "Search everything",
+        },
+      },
+      runTool("search_everything", "mcp:read", async (args) =>
+        searchEverythingForMcp({
+          userId,
+          text: typeof args.text === "string" ? args.text : undefined,
+          person: typeof args.person === "string" ? args.person : undefined,
+          from: typeof args.from === "string" ? args.from : undefined,
+          to: typeof args.to === "string" ? args.to : undefined,
+          sources: Array.isArray(args.sources)
+            ? args.sources.filter(
+                (source): source is SearchSourceKind =>
+                  source === "mail" || source === "chats" || source === "files",
+              )
+            : undefined,
+          limit: typeof args.limit === "number" ? args.limit : undefined,
+          logger: toolLogger,
+        }),
+      ),
+    );
+
+    server.registerTool(
       "search_inbox",
       {
         title: "Search inbox",
         description:
-          "Search one inbox and return message metadata and snippets. Does not return full message bodies, send email, or change mail.",
+          "Search one inbox and return message metadata and snippets. Does not return full message bodies, send email, or change mail. Use search_everything instead to search across all linked accounts, mail, chats and files at once.",
         inputSchema: searchInboxInputShape,
         annotations: { ...mailboxReadAnnotations, title: "Search inbox" },
       },
@@ -985,7 +1021,7 @@ export async function handleMcpServerRequest(
       {
         title: "Search storage files",
         description:
-          "Search the ledger of every file across the signed-in person's linked drives (Raven Drive, Google Drive, OneDrive, Dropbox, Box) by name, type, source, modified date range and the sender of the email the file was saved from. Returns name, source, folder, modified date, size, link and the source email subject. It lists file details only, never file contents, and only the person's own files. Files in Google Drive connected with limited access are only those Elite made or opened.",
+          "Search the ledger of files across the signed-in person's linked drives (Raven Drive, Google Drive, OneDrive, Dropbox, Box) by name, type, source, modified date range and the sender of the email the file was saved from. Returns name, source, folder, modified date, size, link and the source email subject. It lists file details only, never file contents, and only the person's own files. Files in Google Drive connected with limited access are only those Elite made or opened. Use search_everything instead to search across all linked accounts, mail, chats and files at once.",
         inputSchema: searchStorageFilesInputShape,
         annotations: {
           ...mailboxReadAnnotations,

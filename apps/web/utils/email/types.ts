@@ -163,6 +163,9 @@ export type GetThreadOptions = {
 
 export type ProviderMailboxSearch = {
   text?: Extract<MailPredicate, { kind: "text" }>;
+  person?: string;
+  after?: Date;
+  before?: Date;
   mailbox:
     | "all"
     | "inbox"
@@ -491,6 +494,9 @@ export interface EmailProvider {
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
     mailboxSearch?: ProviderMailboxSearch;
+    retryRateLimits?: boolean;
+    signal?: AbortSignal;
+    onFolderError?: (folder: string, error: unknown) => void;
   }): Promise<{
     messages: ParsedMessage[];
     nextPageToken?: string;
