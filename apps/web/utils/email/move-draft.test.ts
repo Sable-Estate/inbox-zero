@@ -45,6 +45,10 @@ function setup({
       if (createFails) throw new Error("save failed");
       return { id: "new-draft" };
     }),
+    deleteDraft: vi.fn(async (id: string) => {
+      log.push(`delete target ${id}`);
+      return true;
+    }),
     addDraftAttachment: vi.fn(async (_d: string, a: { filename: string }) => {
       log.push(`put ${a.filename}`);
       if (addFails.includes(a.filename)) throw new Error("put failed");
@@ -90,6 +94,39 @@ describe("moveDraftToMailbox", () => {
     expect(target.addDraftAttachment).not.toHaveBeenCalled();
   });
 
+  it("a file that fails to arrive removes the new draft and leaves one draft", async () => {
+    const { source, target, log } = setup({
+      files: ["a.txt", "b.txt"],
+      addFails: ["b.txt"],
+    });
+    const result = await moveDraftToMailbox({
+      source: source as never,
+      target: target as never,
+      draftId: "d1",
+      content,
+    });
+    expect(result).toEqual({
+      targetDraftId: null,
+      failedAttachments: ["b.txt"],
+      sourceDraftDeleted: false,
+    });
+    expect(log).toContain("delete target new-draft");
+    expect(source.deleteDraft).not.toHaveBeenCalled();
+  });
+
+  it("moves two files whole to the other mailbox", async () => {
+    const { source, target } = setup({ files: ["a.txt", "b.txt"] });
+    const result = await moveDraftToMailbox({
+      source: source as never,
+      target: target as never,
+      draftId: "d1",
+      content,
+    });
+    expect(target.addDraftAttachment).toHaveBeenCalledTimes(2);
+    expect(result.targetDraftId).toBe("new-draft");
+    expect(source.deleteDraft).toHaveBeenCalledWith("d1");
+  });
+
   it("a stop after the new draft is created leaves both complete", async () => {
     const { source, target } = setup({ files: ["a.txt"] });
     target.addDraftAttachment.mockRejectedValueOnce(new Error("stop"));
@@ -103,7 +140,7 @@ describe("moveDraftToMailbox", () => {
     expect(source.deleteDraft).not.toHaveBeenCalled();
   });
 
-  it("names an attachment that cannot be read, moves the others and keeps the first draft", async () => {
+  it("names an attachment that cannot be read, creates nothing and keeps the first draft", async () => {
     const { source, target } = setup({
       files: ["a.txt", "b.txt"],
       unreadable: ["a.txt"],
@@ -115,7 +152,7 @@ describe("moveDraftToMailbox", () => {
       content,
     });
     expect(result.failedAttachments).toEqual(["a.txt"]);
-    expect(target.addDraftAttachment).toHaveBeenCalledTimes(1);
+    expect(target.createDraft).not.toHaveBeenCalled();
     expect(result.sourceDraftDeleted).toBe(false);
   });
 

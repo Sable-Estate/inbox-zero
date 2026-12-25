@@ -17,8 +17,9 @@ type MovedDraftContent = {
  * 2. create the draft in the chosen mailbox and put the files on it;
  * 3. delete the draft in the first mailbox, only when every file arrived.
  *
- * A file that cannot be read or put on the new draft is named in the result
- * and the others continue. The first draft stays then, so the file is not lost.
+ * A file that cannot be read or put on the new draft is named in the result and
+ * the move does not happen: a new draft already made is deleted again and the
+ * first draft stays, so there is one draft and no file is lost.
  */
 export async function moveDraftToMailbox({
   source,
@@ -30,11 +31,14 @@ export async function moveDraftToMailbox({
     EmailProvider,
     "getDraftAttachments" | "getAttachment" | "deleteDraft"
   >;
-  target: Pick<EmailProvider, "createDraft" | "addDraftAttachment">;
+  target: Pick<
+    EmailProvider,
+    "createDraft" | "addDraftAttachment" | "deleteDraft"
+  >;
   draftId: string;
   content: MovedDraftContent;
 }): Promise<{
-  targetDraftId: string;
+  targetDraftId: string | null;
   failedAttachments: string[];
   sourceDraftDeleted: boolean;
 }> {
@@ -74,6 +78,13 @@ export async function moveDraftToMailbox({
     }
   }
 
+  if (failedAttachments.length)
+    return {
+      targetDraftId: null,
+      failedAttachments,
+      sourceDraftDeleted: false,
+    };
+
   const created = await target.createDraft({
     to: content.to,
     cc: content.cc,
@@ -95,12 +106,14 @@ export async function moveDraftToMailbox({
     }
   }
 
-  if (failedAttachments.length)
+  if (failedAttachments.length) {
+    await target.deleteDraft(created.id).catch(() => false);
     return {
-      targetDraftId: created.id,
+      targetDraftId: null,
       failedAttachments,
       sourceDraftDeleted: false,
     };
+  }
 
   await source.deleteDraft(draftId);
   return {
