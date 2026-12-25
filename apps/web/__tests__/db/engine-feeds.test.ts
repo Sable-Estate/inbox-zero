@@ -14,6 +14,8 @@ const settings = vi.hoisted(() => ({
   ENGINE_CLAIM_KEY: "made-up-claim-key-of-32-characters!!" as
     | string
     | undefined,
+  STORAGE_DROPBOX_ENABLED: true as boolean,
+  STORAGE_BOX_ENABLED: true as boolean,
 }));
 vi.mock("@/env", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/env")>();
@@ -27,6 +29,7 @@ vi.mock("@/env", async (importOriginal) => {
 });
 
 import prisma from "@/utils/prisma";
+import type { Prisma } from "@/generated/prisma/client";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
 import { upsertDriveConnection } from "@/utils/drive/handle-drive-callback";
 import { FILE_SOURCES } from "@/utils/engine/store-feeds/files";
@@ -56,6 +59,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
     settings.ENGINE_URL = "http://engine.invalid";
     settings.ENGINE_SERVICE_KEY = "made-up-service-key";
     settings.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    settings.STORAGE_DROPBOX_ENABLED = true;
+    settings.STORAGE_BOX_ENABLED = true;
     engine = new FakeEngine();
     accepted = [];
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
@@ -304,19 +309,62 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
 
     const original = prisma.$queryRaw.bind(prisma);
     const raw = vi.spyOn(prisma, "$queryRaw");
-    raw.mockImplementation(async (...args: unknown[]) => {
-      if (JSON.stringify(args).includes(a.id)) throw new Error("made-up stop");
-      return await original(...(args as never));
+    raw.mockImplementation(async (query, ...values) => {
+      // The link's row id is what reaches prisma.$queryRaw (ensureEngineConnection);
+      // the engine connection id only ever reaches the transaction client.
+      if (JSON.stringify(values).includes("drive-a"))
+        throw new Error("made-up stop");
+      return await original(query, ...values);
     });
+    await file("drive-a", "blocked", "blocked file");
     await file("drive-b", "after-failure", "after failure");
     await runStoreFeeds(clock, frozenClock());
     raw.mockRestore();
     expect(await sentRow("drive-b", "after-failure")).toBeTruthy();
+    expect(
+      await prisma.engineMailItem.count({ where: { messageId: "blocked" } }),
+    ).toBe(0);
 
     settings.ENGINE_CLAIM_KEY = undefined;
     const offQuery = vi.spyOn(prisma, "$queryRaw");
     expect(await runStoreFeeds(clock)).toEqual({ engine: "off" });
     expect(offQuery).not.toHaveBeenCalled();
+  });
+
+  it("Dropbox and Box: switch off sends nothing, on sends", async () => {
+    await storageConnection("dropbox-link", "dropbox-account");
+    await prisma.storageConnection.create({
+      data: {
+        id: "box-link",
+        provider: "box",
+        email: "box@example.invalid",
+        providerAccountId: "box-account",
+        emailAccountId: "engine-feed-a",
+      },
+    });
+    await file("storage:dropbox-link", "dropbox-file", "dropbox title", {
+      source: "dropbox",
+      storageConnectionId: "dropbox-link",
+    });
+    await file("storage:box-link", "box-file", "box title", {
+      source: "box",
+      storageConnectionId: "box-link",
+    });
+
+    settings.STORAGE_DROPBOX_ENABLED = false;
+    settings.STORAGE_BOX_ENABLED = false;
+    await step();
+    expect(
+      await prisma.engineMailItem.count({
+        where: { messageId: { in: ["dropbox-file", "box-file"] } },
+      }),
+    ).toBe(0);
+
+    settings.STORAGE_DROPBOX_ENABLED = true;
+    settings.STORAGE_BOX_ENABLED = true;
+    await step(MINUTE);
+    expect(await sentRow("dropbox-link", "dropbox-file")).toBeTruthy();
+    expect(await sentRow("box-link", "box-file")).toBeTruthy();
   });
 
   it("maps Google Drive, OneDrive, Raven Drive, Dropbox and Box with only contract file metadata", async () => {
@@ -447,7 +495,7 @@ async function file(
   connectionKey: string,
   fileId: string,
   name: string,
-  extra: Record<string, unknown> = {},
+  extra: Partial<Prisma.StorageFileUncheckedCreateInput> = {},
 ) {
   const drive = connectionKey.startsWith("drive-")
     ? connectionKey
