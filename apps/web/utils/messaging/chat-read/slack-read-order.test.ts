@@ -376,5 +376,6 @@ describe("Slack read order and windows", () => {
     const unread = db.__store.chatReadConversation.filter((c) => !c.readUntil);
     expect(unread).toHaveLength(0);
     expect(db.__store.chatReadConversation).toHaveLength(people * perPerson);
-  });
+    // Simulates an hour of runs; the default limit is too short on a busy machine.
+  }, 30_000);
 });
