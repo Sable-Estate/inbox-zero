@@ -20,7 +20,11 @@ import { Tooltip } from "@/components/Tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getMailRowCheckboxClassName } from "@/app/(app)/[emailAccountId]/mail/SelectAllCheckbox";
 import type { EmailLabels } from "@/providers/email-label-types";
-import { formatShortDate, internalDateToDate } from "@/utils/date";
+import {
+  formatDayAtTime,
+  formatShortDate,
+  internalDateToDate,
+} from "@/utils/date";
 import { decodeSnippet } from "@/utils/gmail/decode";
 import { GmailLabel } from "@/utils/gmail/label";
 import { getConversationSubject } from "@/utils/email/subject";
@@ -51,6 +55,8 @@ export type ThreadRowProps = {
   onSelectRangeTo: (index: number) => void;
   rowRef?: Ref<HTMLDivElement>;
   /** Archive, Snooze or Delete this row's thread, on the row's own mailbox. */
+  /** Set in the Snoozed list: the row says until when and offers Back to inbox now. */
+  snoozedUntil?: Date;
   onRowAction?: (action: ThreadRowAction, thread: ListThread) => void;
   /** This tab, or another, holds an unsent reply for the thread. */
   hasLocalDraft?: boolean;
@@ -78,6 +84,7 @@ export const ThreadRow = memo(function ThreadRow({
   onSelectRangeTo,
   rowRef,
   onRowAction,
+  snoozedUntil,
   hasLocalDraft = false,
   sentMessageOpen,
 }: ThreadRowProps) {
@@ -116,6 +123,9 @@ export const ThreadRow = memo(function ThreadRow({
   const hasAttachment = thread.messages.some(
     (message) => message.hasAttachment,
   );
+  const snoozedUntilLabel = snoozedUntil
+    ? formatDayAtTime(snoozedUntil, i18n)
+    : "";
   const snippet = decodeSnippet(thread.snippet || message.snippet);
   const otpCode = getThreadOtpCode(thread, userLabels);
 
@@ -149,10 +159,12 @@ export const ThreadRow = memo(function ThreadRow({
             <SentMessageOpenStatus compact open={sentMessageOpen} />
           ) : null}
           <span className="shrink-0 whitespace-nowrap text-muted-foreground text-xs">
-            {formatShortDate(internalDateToDate(message.internalDate), {
-              lowercase: true,
-              locale: i18n.locale,
-            })}
+            {snoozedUntil
+              ? t`Until ${snoozedUntilLabel}`
+              : formatShortDate(internalDateToDate(message.internalDate), {
+                  lowercase: true,
+                  locale: i18n.locale,
+                })}
           </span>
         </div>
       }

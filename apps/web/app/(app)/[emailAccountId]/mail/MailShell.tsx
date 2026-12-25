@@ -51,7 +51,14 @@ import {
 import { InboxZeroCelebration } from "@/app/(app)/[emailAccountId]/mail/InboxZeroCelebration";
 import { MailboxDisplayProvider } from "@/app/(app)/[emailAccountId]/mail/MailboxDisplayContext";
 import type { ThreadRowAction } from "@/app/(app)/[emailAccountId]/mail/ThreadRowActions";
+import {
+  endSnooze,
+  loadSnoozedUntil,
+} from "@/app/(app)/[emailAccountId]/mail/snoozed-until";
 import { getMailboxDisplays } from "@/utils/mailbox/mailbox-display";
+import useSWR from "swr";
+import { MailboxPicker } from "@/app/(app)/[emailAccountId]/mail/MailboxPicker";
+import { FolderPicker } from "@/app/(app)/[emailAccountId]/mail/FolderPicker";
 import { ThreadList } from "@/app/(app)/[emailAccountId]/mail/ThreadList";
 import { useStableCallback } from "@/app/(app)/[emailAccountId]/mail/use-stable-callback";
 import { useTranslateThread } from "@/app/(app)/[emailAccountId]/mail/use-thread-translation";
@@ -69,6 +76,7 @@ import {
   resolveThreadActionTargets,
 } from "@/app/(app)/[emailAccountId]/mail/thread-list-behavior";
 import {
+  getListThreadEmailAccountId,
   getListThreadKey,
   getListThreadSelection,
   getThreadSelectionKey,
@@ -418,6 +426,23 @@ export function MailShell() {
     return () => clearTimeout(timeout);
   }, [searchQuery]);
   const searchSettled = !searchQuery || searchQuery === settledSearch;
+  const isSnoozedView = scopeType === "snoozed" && !searchQuery;
+  const snoozedAccountIds = useMemo(
+    () =>
+      isAllAccounts ? combinedAccounts.map((a) => a.id) : [emailAccountId],
+    [combinedAccounts, emailAccountId, isAllAccounts],
+  );
+  const { data: snoozedData, mutate: mutateSnoozed } = useSWR(
+    isSnoozedView
+      ? ["snoozed-until", isAllAccounts, ...snoozedAccountIds]
+      : null,
+    () =>
+      loadSnoozedUntil({
+        accountIds: snoozedAccountIds,
+        joined: isAllAccounts,
+      }),
+    { revalidateOnFocus: false },
+  );
   const setSearch = useCallback(
     (value: string) => {
       setSearchDraft(undefined);
@@ -531,6 +556,7 @@ export function MailShell() {
     accounts: combinedAccounts,
     emailAccountId,
     enabled: isAllAccounts && searchSettled,
+    folder: scopeLabelId || scopeFolderId ? null : scopeType,
     isUnread:
       !searchQuery &&
       !!activeSplit?.filters.length &&
@@ -1431,9 +1457,19 @@ export function MailShell() {
     [actionTargets],
   );
   const onRowAction = useStableCallback(
-    (action: ThreadRowAction, thread: ListThread) => {
+    async (action: ThreadRowAction, thread: ListThread) => {
       const key = getListThreadKey(thread);
-      if (action === "archive") archive([key]);
+      if (action === "unsnooze") {
+        try {
+          await endSnooze({
+            accountId: getListThreadEmailAccountId(thread, emailAccountId),
+            threadId: thread.id,
+          });
+          await Promise.all([mutateSnoozed(), refetchThreadList()]);
+        } catch {
+          toastError({ description: t`Couldn't move it back to the inbox` });
+        }
+      } else if (action === "archive") archive([key]);
       else if (action === "trash") trash([key]);
       else
         setPalettePage({
@@ -2461,6 +2497,12 @@ export function MailShell() {
                 }
                 isSetupSuggested={settings?.setup !== MailSetupState.DONE}
                 selectAll={showSplitTabs ? null : selectAllCheckbox}
+                pickers={
+                  <>
+                    <MailboxPicker isAllAccounts={isAllAccounts} />
+                    <FolderPicker />
+                  </>
+                }
                 selectedCount={selection.selectedCount}
                 onSnoozeSelected={openSelectionSnooze}
                 onArchiveSelected={archiveTargets}
@@ -2595,9 +2637,34 @@ export function MailShell() {
                           </div>
                         }
                       >
+                        {isSnoozedView ? (
+                          <p
+                            className="border-border border-b px-4 py-2 text-muted-foreground text-xs"
+                            role="status"
+                          >
+                            <Trans>
+                              Shows what was snoozed here, with the time it
+                              comes back.
+                            </Trans>
+                            {snoozedData?.failedAccountIds.length ? (
+                              <>
+                                {" "}
+                                <Trans>
+                                  Couldn't read the snooze times of:{" "}
+                                  {snoozedData.failedAccountIds
+                                    .map(
+                                      (id) => mailboxDisplays[id]?.name ?? id,
+                                    )
+                                    .join(", ")}
+                                </Trans>
+                              </>
+                            ) : null}
+                          </p>
+                        ) : null}
                         <MailboxDisplayProvider value={mailboxDisplays}>
                           <ThreadList
                             onRowAction={onRowAction}
+                            snoozedUntilByKey={snoozedData?.until}
                             threads={threads}
                             emptyMessage={emptyListMessage}
                             layout={layout}

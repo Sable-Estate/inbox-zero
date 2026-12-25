@@ -1594,6 +1594,10 @@ msgstr "Todas as caixas de entrada"
 msgid "All Mail"
 msgstr "Todos os e-mails"
 
+#: app/(app)/[emailAccountId]/mail/MailboxPicker.tsx
+msgid "All mailboxes"
+msgstr ""
+
 #: components/assistant-chat/inline-email-card.tsx
 msgid "All marked read"
 msgstr "Tudo marcado como lido"
@@ -1875,6 +1879,7 @@ msgstr "Aprovar"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/clean/ActionSelectionStep.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
@@ -2309,6 +2314,10 @@ msgstr "Voltar aos comandos"
 msgid "Back to inbox"
 msgstr "Voltar à caixa de entrada"
 
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
+msgid "Back to inbox now"
+msgstr ""
+
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
 msgstr "Voltar às personas"
@@ -2382,6 +2391,10 @@ msgstr "Cobrança"
 #: app/(app)/premium/Pricing.tsx
 msgid "Billing access restricted"
 msgstr "Acesso à cobrança restrito"
+
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+msgid "Bin"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
@@ -3268,6 +3281,10 @@ msgstr "Escolher entre exemplos"
 msgid "Choose how filing updates should reach you"
 msgstr "Escolha como as atualizações de organização de arquivos devem chegar até você"
 
+#: app/(app)/[emailAccountId]/mail/MailboxPicker.tsx
+msgid "Choose mailboxes"
+msgstr ""
+
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Choose persona"
 msgstr "Escolher persona"
@@ -4091,6 +4108,10 @@ msgstr "Não foi possível carregar esta caixa de entrada."
 msgid "Couldn't move conversations. Please try again."
 msgstr "Não foi possível mover as conversas. Tente novamente."
 
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+msgid "Couldn't move it back to the inbox"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
 msgstr "Não foi possível abrir esta conversa"
@@ -4135,6 +4156,11 @@ msgstr "Não foi possível colocar a movimentação para a caixa de entrada na f
 #: app/(app)/[emailAccountId]/compose/undo-send.ts
 msgid "Couldn't reach the server to undo. Try again."
 msgstr "Não foi possível acessar o servidor para desfazer. Tente novamente."
+
+#. placeholder {0}: snoozedData.failedAccountIds .map( (id) => mailboxDisplays[id]?.name ?? id, ) .join(", ")
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+msgid "Couldn't read the snooze times of: {0}"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
@@ -5048,6 +5074,7 @@ msgstr "Rascunho no canal de chat"
 msgid "Drafted replies"
 msgstr "Respostas redigidas"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
@@ -6492,6 +6519,7 @@ msgstr "Pasta criada!"
 msgid "Folder name"
 msgstr "Nome da pasta"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Folders"
@@ -7492,6 +7520,7 @@ msgstr "Na lista de mensagens"
 msgid "Inactive"
 msgstr "Inativo"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -11740,6 +11769,7 @@ msgstr "Verificando seus e-mails..."
 msgid "Schedule"
 msgstr "Agendar"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Scheduled"
@@ -12266,6 +12296,7 @@ msgstr "Será enviada quando o assistente terminar"
 msgid "Sensitive data protection"
 msgstr "Proteção de dados sensíveis"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
@@ -12601,6 +12632,10 @@ msgstr "Mostrando seus {0} principais. Vamos continuar identificando mais confor
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
 msgstr "Mostra todos os arquivos na página Armazenamento. Lê apenas detalhes dos arquivos, nunca o conteúdo."
 
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+msgid "Shows what was snoozed here, with the time it comes back."
+msgstr ""
+
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Sign in with {0}."
@@ -12774,6 +12809,10 @@ msgstr "Adiar até"
 msgid "Snooze until {0}"
 msgstr "Adiar até {0}"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+msgid "Snoozed"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: components/SideNav.tsx
@@ -12812,6 +12851,7 @@ msgstr "Organizado automaticamente"
 msgid "Source"
 msgstr "Fonte"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Spam"
@@ -12871,6 +12911,7 @@ msgstr "Marcar com estrela"
 msgid "Star / unstar"
 msgstr "Marcar / desmarcar estrela"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
@@ -14272,6 +14313,10 @@ msgstr "Cancelando inscrição em {senderName}"
 #: components/assistant-chat/tools.tsx
 msgid "Unsubscribing senders"
 msgstr "Cancelando inscrição de remetentes"
+
+#: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
+msgid "Until {snoozedUntilLabel}"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/meetings/UpcomingMeetingsToggleList.tsx
 msgid "Up next"

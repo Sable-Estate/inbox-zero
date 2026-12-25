@@ -61,6 +61,8 @@ export type ThreadListProps = {
   selectedCount: number;
   onOpenThread: (index: number) => void;
   onHoverThread?: (thread: ListThread) => void;
+  /** Until when each thread is snoozed, by `accountId:threadId`; set only in the Snoozed list. */
+  snoozedUntilByKey?: Map<string, Date>;
   onRowAction?: (action: ThreadRowAction, thread: ListThread) => void;
   onToggleSelect: (index: number) => void;
   onSelectRangeTo: (index: number) => void;
@@ -91,6 +93,7 @@ export const ThreadList = memo(function ThreadList({
   onOpenThread,
   onHoverThread,
   onRowAction,
+  snoozedUntilByKey,
   onToggleSelect,
   onSelectRangeTo,
   showLoadMore,
@@ -250,6 +253,7 @@ export const ThreadList = memo(function ThreadList({
               layout={layout}
               onOpen={row.onOpen}
               onRowAction={onRowAction}
+              snoozedUntil={snoozedUntilByKey?.get(getListThreadKey(row.item))}
               onSelectRangeTo={row.onSelectRangeTo}
               onToggleSelect={row.onToggleSelect}
               rowRef={row.rowRef}
