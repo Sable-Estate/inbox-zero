@@ -99,7 +99,10 @@ import { createRule, updateRule, deleteRule } from "@/utils/rule/rule";
 import { createEmailProvider } from "@/utils/email/provider";
 import { ProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
 import { MailboxBusyError } from "@/utils/mcp/mailbox-budget";
-import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
+import {
+  listMcpEmailAccounts,
+  resolveMcpEmailAccount,
+} from "@/utils/mcp/account-selection";
 import prisma from "@/utils/__mocks__/prisma";
 import { handleMcpServerRequest } from "@/utils/mcp/server";
 import { isMcpServerEnabledForUser } from "@/utils/mcp/access";
@@ -579,11 +582,38 @@ describe("MCP tool permissions and rule writes", () => {
     "unsnooze_threads",
     "manage_sender",
     "comment_on_thread",
+    "save_output",
   ])("denies %s without mcp:write", async (name) => {
     const tool = await getTool(name, ["mcp:read"]);
     await expect(tool({})).rejects.toThrow(
       "Missing required permission: mcp:write",
     );
+  });
+
+  it("refuses save_output without mcp:write and saves nothing", async () => {
+    const tool = await getTool("save_output", ["mcp:read"]);
+    await expect(tool({ title: "T", text: "X", sources: [] })).rejects.toThrow(
+      "Missing required permission: mcp:write",
+    );
+    expect(prisma.savedOutput.upsert).not.toHaveBeenCalled();
+  });
+
+  it("saves with one call when mcp:write is granted", async () => {
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      { id: "ea_1", email: "a@example.com", name: null, provider: "google" },
+    ] as never);
+    prisma.oauthClient.findUnique.mockResolvedValue(null);
+    prisma.savedOutput.upsert.mockResolvedValue({ id: "out_1" } as never);
+
+    const tool = await getTool("save_output", ["mcp:read", "mcp:write"]);
+    const result = (await tool({
+      title: "Weekly summary",
+      text: "Here is the summary.",
+      sources: [],
+    })) as { structuredContent: { outputId: string; href: string } };
+
+    expect(result.structuredContent.outputId).toBe("out_1");
+    expect(prisma.savedOutput.upsert).toHaveBeenCalledTimes(1);
   });
 
   it.each([
