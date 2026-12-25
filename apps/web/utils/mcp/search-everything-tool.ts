@@ -54,6 +54,12 @@ export const searchEverythingInputShape = {
     .max(SEARCH_EVERYTHING_MAX_LIMIT)
     .optional()
     .describe("Maximum results per source (default 10, max 20)."),
+  thread: z
+    .string()
+    .optional()
+    .describe(
+      "Whole conversation: a thread or message id exactly as written (with < >). Asks the index alone across the person's mailboxes; other criteria are ignored.",
+    ),
 };
 
 export async function searchEverythingForMcp({
@@ -64,6 +70,7 @@ export async function searchEverythingForMcp({
   to,
   sources,
   limit,
+  thread,
   logger,
 }: {
   userId: string;
@@ -73,6 +80,7 @@ export async function searchEverythingForMcp({
   to?: string;
   sources?: SearchSourceKind[];
   limit?: number;
+  thread?: string;
   logger: Logger;
 }) {
   try {
@@ -84,6 +92,7 @@ export async function searchEverythingForMcp({
       to,
       sources,
       limit,
+      thread,
       logger,
       createProvider: (input) =>
         createMcpEmailProvider(input, { maxBusyWaitMs: 0 }),

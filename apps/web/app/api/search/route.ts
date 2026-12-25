@@ -34,6 +34,7 @@ const searchQuerySchema = z.object({
   sources: z.array(searchSourceSchema).optional(),
   limit: z.coerce.number().int().min(1).max(20).optional(),
   emailAccountIds: z.array(z.string().trim().min(1)).optional(),
+  thread: z.string().trim().min(1).optional(),
 });
 
 export const GET = withAuth("search", async (request) => {
@@ -94,6 +95,7 @@ export const GET = withAuth("search", async (request) => {
         sources: params.sources,
         limit: params.limit,
         emailAccountIds: params.emailAccountIds,
+        thread: params.thread,
         signal: abortController.signal,
         logger,
         onSourceResult: sendLine,
@@ -149,6 +151,7 @@ function parseSearchQueryParams(searchParams: URLSearchParams): {
   sources?: SearchSourceKind[];
   limit?: number;
   emailAccountIds?: string[];
+  thread?: string;
 } {
   const rawSources = parseListParam(searchParams.getAll("sources"));
   const rawAccountIds = parseListParam([
@@ -164,6 +167,7 @@ function parseSearchQueryParams(searchParams: URLSearchParams): {
     sources: rawSources,
     limit: searchParams.get("limit") ?? undefined,
     emailAccountIds: rawAccountIds,
+    thread: searchParams.get("thread") ?? undefined,
   });
 }
 

@@ -40,6 +40,7 @@ import {
 import prisma from "@/utils/prisma";
 import { getEngineConfig } from "@/utils/engine/config";
 import { EngineHttpError } from "@/utils/engine/client";
+import { type IndexFreshness, indexFreshness } from "@/utils/engine/freshness";
 import { searchEngine } from "@/utils/engine/search";
 import type { EngineItemKind, SearchRequest } from "@/utils/engine/types";
 import {
@@ -96,6 +97,8 @@ export type SearchSourceStatus = {
     total: number | null;
     more: boolean;
   }[];
+  // Only the index source sets this: how far behind indexing is.
+  freshness?: IndexFreshness;
 };
 
 export type SearchEmailLocation = {
@@ -209,6 +212,8 @@ export type SearchEverythingInput = {
   sources?: SearchSourceKind[];
   limit?: number;
   emailAccountIds?: string[];
+  // Whole conversation: the engine alone is asked, by thread key.
+  thread?: string;
   signal?: AbortSignal;
   logger: Logger;
   // AI tools pass a budgeted factory; the person's own screen keeps the
@@ -242,6 +247,14 @@ export async function searchEverything(
   input: SearchEverythingInput,
 ): Promise<SearchEverythingResult> {
   input.signal?.throwIfAborted();
+  if (input.thread) {
+    return searchConversation(
+      input.userId,
+      input.thread,
+      input.signal,
+      input.logger,
+    );
+  }
   const textPredicate = buildTextPredicate(input.text);
   const person = input.person?.trim() || undefined;
   const from = parseSearchDate(input.from, "from");
@@ -1171,6 +1184,7 @@ async function searchIndexSource({
 
   if (parentSignal?.aborted) throw parentSignal.reason;
   if (failed && entries.length === 0) return off;
+  const freshness = await indexFreshness(userId).catch(() => undefined);
   return {
     status: {
       ...baseStatus,
@@ -1178,6 +1192,7 @@ async function searchIndexSource({
       count: entries.length,
       hasMore: false,
       indexGroups,
+      freshness,
     },
     entries,
   };
@@ -1213,6 +1228,59 @@ function raceIndexDeadline<T>(
       },
     );
   });
+}
+
+// Whole conversation: the engine alone is asked by thread key, across the
+// person's own mailboxes. A failure propagates so the screen shows the existing
+// "The answer broke off. Search again".
+async function searchConversation(
+  userId: string,
+  thread: string,
+  signal: AbortSignal | undefined,
+  logger: Logger,
+): Promise<SearchEverythingResult> {
+  const result = await searchEngine(
+    userId,
+    { filters: { thread } },
+    { signal },
+  );
+  const accountRows = await prisma.emailAccount.findMany({
+    where: { userId },
+    select: { id: true, email: true },
+  });
+  const accounts = new Map(accountRows.map((row) => [row.id, row.email]));
+  const connMap = new Map(result.connections.map((c) => [c.id, c.sourceRowId]));
+  const ctx: EngineRowContext = { accounts, queryWords: [], personWords: [] };
+  const entries = result.items.flatMap((item) => {
+    const sourceRowId = connMap.get(item.connection_id);
+    if (!sourceRowId) return [];
+    const line = lineForSource(item.source);
+    return line
+      ? line.toEntries([{ ...item, source_row_id: sourceRowId }], ctx)
+      : [];
+  });
+  const items = sortEntriesNewestFirst(entries).map((entry) => entry.item);
+  logger.trace("Conversation search", { count: items.length });
+  return {
+    items,
+    sources: [
+      {
+        id: "index",
+        kind: "index",
+        label: "Index",
+        state: "ok",
+        count: items.length,
+        hasMore: false,
+      },
+    ],
+    totals: {
+      totalItems: items.length,
+      sourcesTotal: 1,
+      sourcesDone: 1,
+      sourcesOk: 1,
+      hasMore: false,
+    },
+  };
 }
 
 function buildTextPredicate(rawText?: string): ProviderMailboxSearch["text"] {

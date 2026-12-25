@@ -1,10 +1,15 @@
 "use client";
 
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQueryState } from "nuqs";
-import { ChevronDownIcon, Loader2Icon, XIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  Loader2Icon,
+  MessagesSquareIcon,
+  XIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,9 +25,11 @@ import {
 import { toastError } from "@/components/Toast";
 import { useAccounts } from "@/hooks/useAccounts";
 import { getAccountLinkingUrl } from "@/utils/account-linking";
+import type { IndexFreshness } from "@/utils/engine/freshness";
 import { redirectToSafeUrl } from "@/utils/redirect";
 import type {
   SearchItem,
+  SearchItemWhy,
   SearchSourceStatus,
 } from "@/utils/search/search-everything";
 import { searchItemOpenTarget } from "@/utils/search/search-open";
@@ -57,6 +64,7 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   const [qParam, setQParam] = useQueryState("q");
   const [kindParam, setKindParam] = useQueryState("kind");
   const [accountsParam, setAccountsParam] = useQueryState("accounts");
+  const [threadParam, setThreadParam] = useQueryState("thread");
   const pageState = useMemo(
     () =>
       readSearchPageState(
@@ -64,15 +72,17 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
           ...(qParam ? { q: qParam } : {}),
           ...(kindParam ? { kind: kindParam } : {}),
           ...(accountsParam ? { accounts: accountsParam } : {}),
+          ...(threadParam ? { thread: threadParam } : {}),
         }),
       ),
-    [qParam, kindParam, accountsParam],
+    [qParam, kindParam, accountsParam, threadParam],
   );
   const updatePageState = (next: SearchPageState) => {
     const params = writeSearchPageState(next);
     setQParam(params.get("q"));
     setKindParam(params.get("kind"));
     setAccountsParam(params.get("accounts"));
+    setThreadParam(params.get("thread"));
   };
 
   const { data: accountsData } = useAccounts();
@@ -105,12 +115,18 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     inResolution.unmatched.length > 0 ||
     (effectiveAccountIds !== undefined && effectiveAccountIds.length === 0);
 
-  const apiUrl =
-    pageState.q.trim() && hasServerCriteria(parsed) && !noMailboxMatch
-      ? buildSearchApiUrl(
-          buildSearchApiQuery(parsed, pageState.kind, effectiveAccountIds),
-        )
-      : null;
+  let apiUrl: string | null = null;
+  if (pageState.thread) {
+    apiUrl = buildSearchApiUrl({ thread: pageState.thread });
+  } else if (
+    pageState.q.trim() &&
+    hasServerCriteria(parsed) &&
+    !noMailboxMatch
+  ) {
+    apiUrl = buildSearchApiUrl(
+      buildSearchApiQuery(parsed, pageState.kind, effectiveAccountIds),
+    );
+  }
 
   const [state, setState] = useState<SearchStreamState>(
     initialSearchStreamState,
@@ -183,6 +199,24 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
 
   const groupLabel = (kind: SearchGroupKind) =>
     kind === "email" ? t`Emails` : kind === "chat" ? t`Messages` : t`Files`;
+
+  const indexGroups =
+    state.sources.find((source) => source.id === "index")?.indexGroups ?? [];
+  const groupCountLabel = (kind: SearchGroupKind, shown: number) => {
+    const group = indexGroups.find((candidate) => candidate.kind === kind);
+    if (!group?.more) return `${shown}`;
+    if (group.total === null) return `${shown}+`;
+    return t`${shown} of about ${group.total.toLocaleString()}`;
+  };
+  const moreGroups = indexGroups.filter((group) => group.more);
+  const headingCount =
+    moreGroups.length === 0
+      ? `${visibleCount}`
+      : moreGroups.every((group) => group.total !== null)
+        ? t`${visibleCount} of about ${moreGroups
+            .reduce((sum, group) => sum + (group.total ?? 0), 0)
+            .toLocaleString()}`
+        : `${visibleCount}+`;
 
   return (
     <div className="mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6">
@@ -281,7 +315,7 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
         </div>
       ) : null}
 
-      {!pageState.q.trim() ? (
+      {!pageState.q.trim() && !pageState.thread ? (
         <div className="py-16 text-center">
           <h1 className="text-lg font-semibold">
             <Trans>Search everything</Trans>
@@ -295,10 +329,27 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
         </div>
       ) : (
         <>
-          <h1 className="mt-4 text-lg font-semibold" aria-live="polite">
-            <Plural value={visibleCount} one="# result" other="# results" />{" "}
-            <Trans>for “{pageState.q}”</Trans>
-          </h1>
+          {pageState.thread ? (
+            <div className="mt-4 flex items-center gap-2">
+              <h1 className="text-lg font-semibold" aria-live="polite">
+                <Trans>Whole conversation</Trans>
+              </h1>
+              <button
+                type="button"
+                aria-label={t`Back to search`}
+                onClick={() =>
+                  updatePageState({ ...pageState, thread: undefined })
+                }
+                className="rounded p-1 text-muted-foreground hover:bg-accent"
+              >
+                <XIcon className="size-4" />
+              </button>
+            </div>
+          ) : (
+            <h1 className="mt-4 text-lg font-semibold" aria-live="polite">
+              {headingCount} <Trans>results for “{pageState.q}”</Trans>
+            </h1>
+          )}
 
           {hasFile ? (
             <p className="mt-1 text-xs text-muted-foreground">
@@ -354,6 +405,12 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
               </p>
             );
           })}
+
+          <IndexFreshnessNotice
+            freshness={
+              state.sources.find((source) => source.id === "index")?.freshness
+            }
+          />
 
           {signedOut ? (
             <div className="py-10 text-center" role="alert">
@@ -419,7 +476,8 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                     group.items.length === 0 && !running ? null : (
                       <section key={group.kind} className="mt-6">
                         <h2 className="flex items-baseline gap-2 text-sm font-semibold">
-                          {groupLabel(group.kind)} ({group.items.length})
+                          {groupLabel(group.kind)} (
+                          {groupCountLabel(group.kind, group.items.length)})
                           {running ? (
                             <span className="text-xs font-normal text-muted-foreground">
                               <Trans>so far</Trans>
@@ -433,6 +491,9 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                                 item={item}
                                 activeEmailAccountId={emailAccountId}
                                 mailboxes={mailboxes}
+                                onOpenConversation={(thread) =>
+                                  updatePageState({ ...pageState, thread })
+                                }
                               />
                             </li>
                           ))}
@@ -454,6 +515,7 @@ function ResultRow({
   item,
   activeEmailAccountId,
   mailboxes,
+  onOpenConversation,
 }: {
   item: SearchItem;
   activeEmailAccountId: string;
@@ -463,6 +525,7 @@ function ResultRow({
     name: string | null;
     image: string | null;
   }[];
+  onOpenConversation: (thread: string) => void;
 }) {
   const { t } = useLingui();
   const target = searchItemOpenTarget(item, activeEmailAccountId);
@@ -510,22 +573,39 @@ function ResultRow({
             <Trans>Folder: {target.folder}</Trans>
           </span>
         ) : null}
+        {item.why ? (
+          <span className="block truncate text-xs text-muted-foreground">
+            <WhyLine why={item.why} />
+          </span>
+        ) : null}
       </span>
     </span>
   );
 
   const rowClassName =
-    "flex w-full min-w-0 items-start px-3 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none";
+    "flex min-w-0 flex-1 items-start px-3 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none";
 
+  const conversation = item.conversation ? (
+    <button
+      type="button"
+      aria-label={t`Whole conversation`}
+      title={t`Whole conversation`}
+      onClick={() => onOpenConversation(item.conversation as string)}
+      className="mt-2 mr-2 shrink-0 rounded p-1 text-muted-foreground hover:bg-accent"
+    >
+      <MessagesSquareIcon className="size-4" />
+    </button>
+  ) : null;
+
+  let row: ReactNode;
   if (target.type === "internal") {
-    return (
+    row = (
       <Link href={target.href} className={rowClassName}>
         {content}
       </Link>
     );
-  }
-  if (target.type === "external") {
-    return (
+  } else if (target.type === "external") {
+    row = (
       <a
         href={target.href}
         target="_blank"
@@ -535,8 +615,61 @@ function ResultRow({
         {content}
       </a>
     );
+  } else {
+    row = <div className={rowClassName}>{content}</div>;
   }
-  return <div className={rowClassName}>{content}</div>;
+
+  return (
+    <div className="flex w-full min-w-0 items-start">
+      {row}
+      {conversation}
+    </div>
+  );
+}
+
+function WhyLine({ why }: { why: SearchItemWhy }) {
+  switch (why.kind) {
+    case "title":
+      return <Trans>Matched the title</Trans>;
+    case "label":
+      return <Trans>Matched the label {why.name}</Trans>;
+    case "person":
+      return <Trans>Matched the person {why.name}</Trans>;
+    case "fileName":
+      return <Trans>Matched the file name</Trans>;
+    case "inside":
+      return <Trans>Found inside</Trans>;
+  }
+}
+
+function IndexFreshnessNotice({ freshness }: { freshness?: IndexFreshness }) {
+  if (!freshness) return null;
+  if (freshness.catchingUp) {
+    return (
+      <p className="mt-1 text-xs text-muted-foreground">
+        <Trans>Older email is still being indexed.</Trans>
+      </p>
+    );
+  }
+  if (freshness.behind && freshness.through) {
+    return (
+      <p className="mt-1 text-xs text-muted-foreground">
+        <Trans>Indexed up to {formatFreshnessTime(freshness.through)}</Trans>
+      </p>
+    );
+  }
+  return null;
+}
+
+function formatFreshnessTime(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(parsed);
 }
 
 function formatResultDate(date: string | null): string {
