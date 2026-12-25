@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { withEmailAccount } from "@/utils/middleware";
-import { listChatMessages } from "@/utils/messaging/chat-read/store";
+import {
+  findRememberedSenderNames,
+  listChatMessages,
+} from "@/utils/messaging/chat-read/store";
 
 export type GetChatReadConversationResponse = Awaited<
   ReturnType<typeof getChatReadConversation>
@@ -83,6 +86,21 @@ async function getChatReadConversation({
       before,
     });
 
+  const providerUserId = conversation?.providerUserId;
+  const mentionedIds = [
+    ...new Set(
+      messages.flatMap((message) =>
+        [...message.text.matchAll(/<@([A-Z0-9]+)>/g)].map((match) => match[1]),
+      ),
+    ),
+  ];
+  const senderNames = conversation
+    ? await findRememberedSenderNames({
+        connectionId: conversation.connectionId,
+        senderIds: mentionedIds,
+      })
+    : {};
+
   return {
     conversation: conversation && {
       id: conversation.id,
@@ -92,6 +110,8 @@ async function getChatReadConversation({
       name: conversation.name,
       kind: conversation.kind,
       lastMessageAt: conversation.lastMessageAt,
+      syncError: conversation.syncError,
+      isDone: Boolean(conversation.doneAt),
       openUrl: openUrlFor(conversation),
     },
     messages: messages.map((message) => ({
@@ -103,7 +123,9 @@ async function getChatReadConversation({
       permalink: message.permalink,
       threadId: message.threadId,
       isRead: message.isRead,
+      isOwn: providerUserId !== null && message.senderId === providerUserId,
     })),
+    senderNames,
     hasMore,
     position: nextBefore,
   };

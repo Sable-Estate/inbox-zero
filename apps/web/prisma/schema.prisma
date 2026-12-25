@@ -2100,6 +2100,8 @@ model ChatReadConversation {
   participantIds         String[]
   lastMessageAt          DateTime?
   unreadCount            Int                      @default(0)
+  doneAt                 DateTime?
+  markedUnreadAt         DateTime?
   isOpen                 Boolean                  @default(false)
   /// Where the next sync continues from: a Slack `ts`, or a Graph timestamp.
   syncCursor             String?

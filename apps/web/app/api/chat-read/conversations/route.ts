@@ -16,6 +16,7 @@ export const GET = withEmailAccount(
   async (request) => {
     const { emailAccountId } = request.auth;
     const source = request.nextUrl.searchParams.get("source");
+    const includeDone = request.nextUrl.searchParams.get("done") === "true";
     return NextResponse.json(
       await getChatReadConversations({
         emailAccountId,
@@ -23,6 +24,7 @@ export const GET = withEmailAccount(
           source === ChatReadProvider.SLACK || source === ChatReadProvider.TEAMS
             ? source
             : "ALL",
+        includeDone,
       }),
     );
   },
@@ -31,13 +33,16 @@ export const GET = withEmailAccount(
 async function getChatReadConversations({
   emailAccountId,
   source,
+  includeDone,
 }: {
   emailAccountId: string;
   source: ChatReadProvider | "ALL";
+  includeDone: boolean;
 }) {
   const conversations = await listChatConversations({
     emailAccountId,
     source,
+    includeDone,
   });
 
   return {
@@ -50,6 +55,16 @@ async function getChatReadConversations({
       lastMessageAt: conversation.lastMessageAt,
       unreadCount: conversation.unreadCount,
       syncError: conversation.syncError,
+      isDone: Boolean(conversation.doneAt),
+      lastMessage: conversation.lastMessage && {
+        id: conversation.lastMessage.id,
+        senderName: conversation.lastMessage.senderName,
+        sentAt: conversation.lastMessage.sentAt,
+        text: conversation.lastMessage.text,
+        isOwn:
+          conversation.providerUserId !== null &&
+          conversation.lastMessage.senderId === conversation.providerUserId,
+      },
     })),
   };
 }
