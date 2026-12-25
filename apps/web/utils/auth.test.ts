@@ -701,7 +701,6 @@ describe("autoJoinOrganization", () => {
       id: "member_1",
       createdAt: new Date(),
     } as never);
-    prisma.member.count.mockResolvedValue(1);
 
     await handleLinkAccount(getGoogleAccount());
 
@@ -714,13 +713,16 @@ describe("autoJoinOrganization", () => {
         }),
       }),
     );
-    expect(prisma.member.count).toHaveBeenCalledWith({
-      where: { emailAccount: { userId: "user_1" } },
-    });
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "user_1" },
-      data: { driveLinkEndedAt: null },
-    });
+    // The automatic join no longer counts memberships and writes the mark
+    // itself: one statement that reads them runs in a transaction of its own.
+    expect(prisma.member.count).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledWith([
+      prisma.$queryRaw.mock.results[0]!.value,
+      prisma.$executeRaw.mock.results[0]!.value,
+    ]);
+    expect(prisma.$queryRaw.mock.calls[0]![1]).toBe("user_1");
+    expect(prisma.$executeRaw.mock.calls[0]![1]).toBe("user_1");
   });
 });
 

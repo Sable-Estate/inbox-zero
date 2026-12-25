@@ -974,7 +974,7 @@ async function autoJoinOrganization(emailAccountId: string, userId: string) {
     select: { id: true, createdAt: true },
   });
 
-  await syncDriveLinkToMemberships(userId);
+  await prisma.$transaction(syncDriveLinkToMemberships(userId));
 
   logger.info("[autoJoinOrganization] Auto-joined user to organization", {
     emailAccountId,
