@@ -54,7 +54,10 @@ overrides:
   vite: "7.3.8"
   # These parents pin vulnerable releases exactly; patched versions are
   # semver-compatible drop-ins.
-  "glob@13.0.6": "13.0.7"
+  # glob 13 is pinned exactly by @sentry/bundler-plugins, @serwist/build, @serwist/cli
+  # and ultracite; they use the named glob()/globSync() exports that glob 14 keeps.
+  "glob@13.0.6": "14.0.6"
+  "glob@13.0.7": "14.0.6"
   # minimatch 9 and 10 are pinned by @electron/universal, app-builder-lib, @oclif/core,
   # @vercel/queue, braintrust and glob 13; they only use the named minimatch()
   # export, which minimatch 11 keeps (Node 20 or newer).
