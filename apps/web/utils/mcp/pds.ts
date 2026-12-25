@@ -290,6 +290,7 @@ export async function uploadToPds({
       config,
       driveId,
       fileId: entry.fileId,
+      expectedSize: entry.size,
       fetchFn,
       logger,
       sleepFn,
@@ -327,8 +328,8 @@ export async function uploadToPds({
         { retryable: false, logger },
       );
     } catch (err) {
-      // outcome 6/H2: an unknown reply to create must not leave the key stuck
-      // "being saved" — free it so a retry creates once, cleanly.
+      // A created file stays unlisted until complete, and is cleared after
+      // 10 days, so a lost reply here is safe to retry.
       await clearUploadLedgerEntry(key).catch(() => undefined);
       throw err;
     }
@@ -373,6 +374,7 @@ export async function uploadToPds({
       config,
       driveId,
       fileId: entry.fileId,
+      expectedSize: size,
       fetchFn,
       logger,
       sleepFn,
@@ -675,11 +677,17 @@ async function claimOrWaitForEntry({
   );
 }
 
-/** The file at this id, unless it is not there (not found, or in the recycle bin). Other errors are passed on. */
+/**
+ * The file at this id, unless it is not there (not found, or in the recycle
+ * bin), still mid-upload (PDS leaves a created file "uploading" until
+ * complete ends it; a missing status means it already finished), or not yet
+ * the full `expectedSize`. Other errors are passed on.
+ */
 async function findExistingFile({
   config,
   driveId,
   fileId,
+  expectedSize,
   fetchFn,
   logger,
   sleepFn,
@@ -687,6 +695,7 @@ async function findExistingFile({
   config: PdsConfig;
   driveId: string;
   fileId: string;
+  expectedSize: number;
   fetchFn: FetchLike;
   logger?: Logger;
   sleepFn?: (ms: number) => Promise<void>;
@@ -712,9 +721,11 @@ async function findExistingFile({
     if (
       found.trashed ||
       found.status === "trashed" ||
-      found.status === "recycled"
+      found.status === "recycled" ||
+      found.status === "uploading"
     )
       return null;
+    if (found.size !== expectedSize) return null;
     return { fileId: found.file_id, name: found.name, size: found.size };
   } catch (err) {
     if (isNotFound(err)) return null;
@@ -877,8 +888,20 @@ async function uploadRemainingParts({
   const total = partCount(size);
   const done = new Set(entry.completedParts);
   let partNumber = 0;
+  let uploadedBytes = 0;
   for await (const chunk of parts) {
     partNumber++;
+    uploadedBytes += chunk.length;
+    if (uploadedBytes > size) {
+      await clearUploadLedgerEntry(key).catch(() => undefined);
+      throw new Error(
+        `The file source delivered more than the declared ${size} bytes.`,
+      );
+    }
+
+    // outcome 3: refresh the reservation before each part, in case the
+    // once-off save right after create was lost to a Redis blip.
+    await saveUploadLedgerEntry(key, entry).catch(() => undefined);
     if (done.has(partNumber)) continue;
 
     let uploadUrl =
@@ -931,10 +954,12 @@ async function uploadRemainingParts({
     entry.completedParts = [...done];
     await saveUploadLedgerEntry(key, entry).catch(() => undefined);
   }
-  if (partNumber !== total)
+  if (partNumber !== total || uploadedBytes !== size) {
+    await clearUploadLedgerEntry(key).catch(() => undefined);
     throw new Error(
-      `The file source ended after ${partNumber} of ${total} parts.`,
+      `The file source delivered ${uploadedBytes} of the declared ${size} bytes, in ${partNumber} of ${total} parts.`,
     );
+  }
 }
 
 async function findUserByAddress({

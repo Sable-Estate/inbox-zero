@@ -2,6 +2,11 @@ import { createHash, createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { redis } from "@/utils/redis";
 import {
+  contentHashOf,
+  getUploadLedgerEntry,
+  uploadLedgerKey,
+} from "@/utils/mcp/upload-ledger";
+import {
   PDS_MAX_FILE_BYTES,
   PDS_PART_BYTES,
   PdsKnownRefusal,
@@ -103,6 +108,68 @@ function uploadServer({
     return json({});
   }) as unknown as typeof fetch;
   return { fetchFn, calls, puts };
+}
+
+/**
+ * A made-up drive that keeps state across calls, the way the real one does:
+ * create leaves a file "uploading" (even when its own reply never arrives),
+ * complete marks it "available", and list only ever shows available files.
+ * Used for outcome 4: a lost reply to create must be judged against what the
+ * drive actually did, not against a server that forgets the first file ever
+ * existed.
+ */
+function statefulDriveServer() {
+  const files = new Map<
+    string,
+    { name: string; size: number; status: "uploading" | "available" }
+  >();
+  let nextId = 1;
+  const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.startsWith("https://oss.example.com/put-"))
+      return new Response(null, { status: 200 });
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    if (url.endsWith("/v2/file/create")) {
+      const fileId = `f${nextId++}`;
+      files.set(fileId, {
+        name: body.name,
+        size: body.size,
+        status: "uploading",
+      });
+      return json({
+        file_id: fileId,
+        upload_id: `up-${fileId}`,
+        part_info_list: [{ part_number: 1, upload_url: partUploadUrl(1) }],
+      });
+    }
+    if (url.endsWith("/v2/file/complete")) {
+      const file = files.get(String(body.file_id));
+      if (file) file.status = "available";
+      return json({ name: file?.name, size: file?.size });
+    }
+    if (url.endsWith("/v2/file/list"))
+      return json({
+        items: [...files]
+          .filter(([, file]) => file.status === "available")
+          .map(([fileId, file]) => ({
+            file_id: fileId,
+            name: file.name,
+            status: file.status,
+          })),
+      });
+    return json({});
+  }) as unknown as typeof fetch;
+  return {
+    fetchFn,
+    list: async () => {
+      const response = await fetchFn(
+        "https://gfm.api.aliyunpds.com/v2/file/list",
+        {
+          body: "{}",
+        } as RequestInit,
+      );
+      return ((await response.json()) as { items: unknown[] }).items;
+    },
+  };
 }
 
 describe("pds", () => {
@@ -255,7 +322,7 @@ describe("pds", () => {
     // always lands on /v2/file/get, regardless of what else runs first.
     const secondFetchFn = vi.fn(async (url: string, init?: RequestInit) =>
       url.endsWith("/v2/file/get")
-        ? json({ file_id: firstResult.fileId })
+        ? json({ file_id: firstResult.fileId, size: content.length })
         : second.fetchFn(url, init),
     ) as unknown as typeof fetch;
     const secondResult = await uploadToPds({
@@ -295,7 +362,7 @@ describe("pds", () => {
     const bServer = uploadServer({ totalParts: 1 });
     const b = vi.fn(async (url: string, init?: RequestInit) =>
       url.endsWith("/v2/file/get")
-        ? json({ file_id: "f1" })
+        ? json({ file_id: "f1", size: content.length })
         : bServer.fetchFn(url, init),
     ) as unknown as typeof fetch;
 
@@ -329,12 +396,20 @@ describe("pds", () => {
     ).toBe(false);
   });
 
-  it("a lost reply to create, then a retry, ends with one file", async () => {
+  it("a lost reply to create makes a second file, same as the docs say is safe to retry (outcome 4)", async () => {
     const content = Buffer.from("retry-create content");
-    const broken = vi.fn(async (url: string) => {
-      if (url.endsWith("/v2/file/create")) throw new Error("socket hang up");
-      return json({});
+    const drive = statefulDriveServer();
+    let loseNextCreateReply = true;
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v2/file/create") && loseNextCreateReply) {
+        loseNextCreateReply = false;
+        // The drive makes the file; only the reply to this call is lost.
+        await drive.fetchFn(url, init);
+        throw new Error("socket hang up");
+      }
+      return drive.fetchFn(url, init);
     }) as unknown as typeof fetch;
+
     await expect(
       uploadToPds({
         config,
@@ -342,23 +417,24 @@ describe("pds", () => {
         content,
         mimeType: "application/pdf",
         personKey: "user-1",
-        fetchFn: broken,
+        fetchFn,
       }),
     ).rejects.toThrow("socket hang up");
 
-    const retry = uploadServer({ totalParts: 1 });
     const result = await uploadToPds({
       config,
       name: "lost.pdf",
       content,
       mimeType: "application/pdf",
       personKey: "user-1",
-      fetchFn: retry.fetchFn,
+      fetchFn,
     });
-    expect(result.fileId).toBe("f1");
-    expect(
-      retry.calls.filter((c) => c.endsWith("/v2/file/create")),
-    ).toHaveLength(1);
+    expect(result.fileId).toBe("f2");
+
+    const listed = await drive.list();
+    expect(listed).toEqual([
+      { file_id: "f2", name: "lost.pdf", status: "available" },
+    ]);
   });
 
   it("a lost reply to complete, then a retry, ends with one file (M1)", async () => {
@@ -370,7 +446,8 @@ describe("pds", () => {
         completeCalls++;
         throw new Error("response lost");
       }
-      if (url.endsWith("/v2/file/get")) return json({ file_id: "f1", size: 9 });
+      if (url.endsWith("/v2/file/get"))
+        return json({ file_id: "f1", size: content.length });
       return server.fetchFn(url, init);
     }) as unknown as typeof fetch;
 
@@ -384,6 +461,54 @@ describe("pds", () => {
     });
     expect(result.fileId).toBe("f1");
     expect(completeCalls).toBe(1);
+  });
+
+  it("a lost reply to complete, with the file still 'uploading' at the right size, is an error (outcome 1)", async () => {
+    const content = Buffer.from("still-uploading content");
+    const server = uploadServer({ totalParts: 1 });
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v2/file/complete")) throw new Error("response lost");
+      if (url.endsWith("/v2/file/get"))
+        return json({
+          file_id: "f1",
+          size: content.length,
+          status: "uploading",
+        });
+      return server.fetchFn(url, init);
+    }) as unknown as typeof fetch;
+
+    await expect(
+      uploadToPds({
+        config,
+        name: "still-uploading.pdf",
+        content,
+        mimeType: "application/pdf",
+        personKey: "user-1",
+        fetchFn,
+      }),
+    ).rejects.toThrow("response lost");
+  });
+
+  it("a lost reply to complete, with the found file one byte short, is an error (outcome 1)", async () => {
+    const content = Buffer.from("one-byte-short content");
+    const server = uploadServer({ totalParts: 1 });
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v2/file/complete")) throw new Error("response lost");
+      if (url.endsWith("/v2/file/get"))
+        return json({ file_id: "f1", size: content.length - 1 });
+      return server.fetchFn(url, init);
+    }) as unknown as typeof fetch;
+
+    await expect(
+      uploadToPds({
+        config,
+        name: "one-byte-short.pdf",
+        content,
+        mimeType: "application/pdf",
+        personKey: "user-1",
+        fetchFn,
+      }),
+    ).rejects.toThrow("response lost");
   });
 
   it("keeps saving the file when Redis is down, just without resume tracking", async () => {
@@ -406,6 +531,95 @@ describe("pds", () => {
       expect(result.fileId).toBe("f1");
     } finally {
       getSpy.mockRestore();
+      setSpy.mockRestore();
+    }
+  });
+
+  it("losing the once-off save right after create does not open the slot to a second save 90 seconds later, while the first still uploads (outcome 3)", async () => {
+    const content = Buffer.from("slow-reservation content");
+    // Tracks the ttl each successful `set` armed the key with, on a virtual
+    // clock the test drives by hand — no need to wait out real seconds.
+    let virtualSeconds = 0;
+    const lastSetTtl = new Map<string, number>();
+    let setCalls = 0;
+    const realSet = memory.set.bind(memory);
+    const setSpy = vi
+      .spyOn(memory, "set")
+      .mockImplementation(
+        async (
+          key: string,
+          value: unknown,
+          options?: { ex?: number; nx?: boolean },
+        ) => {
+          setCalls++;
+          // The one save right after /v2/file/create is the one Redis drops.
+          if (setCalls === 2) throw new Error("redis down");
+          const result = await realSet(key, value, options);
+          if (result === "OK" && options?.ex) lastSetTtl.set(key, options.ex);
+          return result;
+        },
+      );
+
+    let releasePart1: () => void = () => undefined;
+    const part1Gate = new Promise<void>((resolve) => {
+      releasePart1 = resolve;
+    });
+    let reachedGate: () => void = () => undefined;
+    const gateReached = new Promise<void>((resolve) => {
+      reachedGate = resolve;
+    });
+    const firstServer = uploadServer({ totalParts: 1 });
+    const firstFetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://oss.example.com/put-")) {
+        reachedGate();
+        await part1Gate;
+      }
+      return firstServer.fetchFn(url, init);
+    }) as unknown as typeof fetch;
+
+    try {
+      const firstPromise = uploadToPds({
+        config,
+        name: "slow.pdf",
+        content,
+        mimeType: "application/pdf",
+        personKey: "user-1",
+        fetchFn: firstFetchFn,
+      });
+      await gateReached;
+
+      const key = uploadLedgerKey({
+        personKey: "user-1",
+        driveId: "d1",
+        parentFileId: "root",
+        name: "slow.pdf",
+        contentHash: contentHashOf(content),
+      });
+      // Simulate 90 real Redis seconds passing: anything whose last
+      // recorded ttl would have expired by now is gone.
+      virtualSeconds = 90;
+      if ((lastSetTtl.get(key) ?? 0) < virtualSeconds) memory.store.delete(key);
+
+      const secondServer = uploadServer({ totalParts: 1 });
+      const secondResult = await uploadToPds({
+        config,
+        name: "slow.pdf",
+        content,
+        mimeType: "application/pdf",
+        personKey: "user-1",
+        fetchFn: secondServer.fetchFn,
+        sleepFn: async () => undefined,
+      });
+
+      releasePart1();
+      const firstResult = await firstPromise;
+
+      expect(firstResult.fileId).toBe(secondResult.fileId);
+      const creates = [...firstServer.calls, ...secondServer.calls].filter(
+        (c) => c.endsWith("/v2/file/create"),
+      );
+      expect(creates).toHaveLength(1);
+    } finally {
       setSpy.mockRestore();
     }
   });
@@ -587,6 +801,87 @@ describe("pds", () => {
     expect(result.fileId).toBe("f1");
     expect(server.puts).toHaveLength(totalParts);
     expect(grewByMb).toBeLessThan(40);
+  });
+
+  it("a link that delivers fewer bytes than it declared is an error, never completed (outcome 2)", async () => {
+    const declaredSize = 8_388_613;
+    const deliveredSize = 8_388_609;
+    let sent = 0;
+    const source = {
+      size: declaredSize,
+      contentHash: "short-link-hash",
+      read: async () => {
+        if (sent >= deliveredSize) return null;
+        const next = Math.min(64 * 1024, deliveredSize - sent);
+        sent += next;
+        return new Uint8Array(next);
+      },
+    };
+    const server = uploadServer({ totalParts: 2 });
+    const key = uploadLedgerKey({
+      personKey: "user-1",
+      driveId: "d1",
+      parentFileId: "root",
+      name: "short-link.bin",
+      contentHash: source.contentHash,
+    });
+
+    await expect(
+      uploadToPds({
+        config,
+        name: "short-link.bin",
+        content: source,
+        mimeType: "application/octet-stream",
+        personKey: "user-1",
+        fetchFn: server.fetchFn,
+      }),
+    ).rejects.toThrow(/8388609.*8388613|8,388,609.*8,388,613/);
+
+    expect(server.calls.some((c) => c.endsWith("/v2/file/complete"))).toBe(
+      false,
+    );
+    expect(await getUploadLedgerEntry(key)).toBeNull();
+  });
+
+  it("a link that delivers more bytes than it declared stops before the extra part is sent (outcome 2)", async () => {
+    const declaredSize = PDS_PART_BYTES;
+    const deliveredSize = PDS_PART_BYTES + 10;
+    let sent = 0;
+    const source = {
+      size: declaredSize,
+      contentHash: "long-link-hash",
+      read: async () => {
+        if (sent >= deliveredSize) return null;
+        const next = Math.min(64 * 1024, deliveredSize - sent);
+        sent += next;
+        return new Uint8Array(next);
+      },
+    };
+    const server = uploadServer({ totalParts: 1 });
+    const key = uploadLedgerKey({
+      personKey: "user-1",
+      driveId: "d1",
+      parentFileId: "root",
+      name: "long-link.bin",
+      contentHash: source.contentHash,
+    });
+
+    await expect(
+      uploadToPds({
+        config,
+        name: "long-link.bin",
+        content: source,
+        mimeType: "application/octet-stream",
+        personKey: "user-1",
+        fetchFn: server.fetchFn,
+      }),
+    ).rejects.toThrow(/more than the declared/);
+
+    expect(server.puts).toEqual([1]);
+    expect(server.calls.some((c) => c.endsWith("/v2/file/complete"))).toBe(
+      false,
+    );
+    expect(await getUploadLedgerEntry(key)).toBeNull();
   });
 
   it("two files with the same name but different content each get saved", async () => {
