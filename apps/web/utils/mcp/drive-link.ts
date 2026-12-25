@@ -74,7 +74,8 @@ export async function checkDriveAccountMatch({
     where: { pdsUserId, id: { not: userId } },
     select: { id: true },
   });
-  if (holder) return { ok: false, reason: "drive account held by someone else" };
+  if (holder)
+    return { ok: false, reason: "drive account held by someone else" };
 
   const owner = await prisma.user.findFirst({
     where: {
@@ -91,8 +92,7 @@ export async function checkDriveAccountMatch({
     },
     select: { id: true },
   });
-  if (owner)
-    return { ok: false, reason: "address belongs to another person" };
+  if (owner) return { ok: false, reason: "address belongs to another person" };
   return { ok: true };
 }
 

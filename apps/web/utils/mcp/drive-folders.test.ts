@@ -11,7 +11,7 @@ vi.mock("@/utils/mcp/email-tools", () => ({ mcpAccountSelectorShape: {} }));
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/mcp/drive-link", () => ({
   assertDriveLinkActive: vi.fn(async () => undefined),
-  isDriveAddressVerified: vi.fn(async () => true),
+  checkDriveAccountMatch: vi.fn(async () => ({ ok: true })),
 }));
 
 import {

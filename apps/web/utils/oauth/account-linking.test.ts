@@ -74,6 +74,47 @@ describe("handleAccountLinking", () => {
     });
   });
 
+  it("prefers the exact-case mailbox, then the oldest of those that differ only in case", async () => {
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      accountId: "exact",
+      userId: "target-user-id",
+      account: { provider: "google" },
+    } as any);
+    const exact = await handleAccountLinking({
+      existingAccountId: null,
+      hasEmailAccount: false,
+      existingUserId: null,
+      targetUserId: "target-user-id",
+      provider: "google",
+      providerEmail: "Ana@x.com",
+      logger,
+    });
+    expect(exact).toEqual({
+      type: "update_existing_account",
+      existingAccountId: "exact",
+    });
+    expect(prisma.emailAccount.findFirst).not.toHaveBeenCalled();
+
+    prisma.emailAccount.findUnique.mockResolvedValue(null);
+    prisma.emailAccount.findFirst.mockResolvedValue({
+      accountId: "oldest",
+      userId: "target-user-id",
+      account: { provider: "google" },
+    } as any);
+    await handleAccountLinking({
+      existingAccountId: null,
+      hasEmailAccount: false,
+      existingUserId: null,
+      targetUserId: "target-user-id",
+      provider: "google",
+      providerEmail: "ANA@x.com",
+      logger,
+    });
+    expect(prisma.emailAccount.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: { createdAt: "asc" } }),
+    );
+  });
+
   it("should return continue_create when no existing account", async () => {
     const result = await handleAccountLinking({
       existingAccountId: null,

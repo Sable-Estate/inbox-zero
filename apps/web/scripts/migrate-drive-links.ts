@@ -16,8 +16,8 @@
 
 import "dotenv/config";
 import prisma from "@/utils/prisma";
-import { checkDriveAccountMatch } from "@/utils/mcp/drive-link";
-import { driveEmailFor, getPdsConfig, pdsCall } from "@/utils/mcp/pds";
+import { getPdsConfig } from "@/utils/mcp/pds";
+import { tryStoreDriveId } from "@/utils/mcp/drive-id-sweep";
 
 async function main() {
   const apply = process.argv.includes("--apply");
@@ -74,50 +74,13 @@ async function storeDriveIds(apply: boolean) {
   );
   const stats = { people: people.length, stored: 0, listed: 0 };
   for (const person of people) {
-    const reason = await tryStore({ person, adminConfig, held, apply });
+    const reason = await tryStoreDriveId({ person, adminConfig, held, apply });
     if (reason) {
       stats.listed++;
       console.log(`LISTED user ${person.id}: ${reason}`);
     } else stats.stored++;
   }
   console.log("drive ids", { apply, ...stats });
-}
-
-async function tryStore({
-  person,
-  adminConfig,
-  held,
-  apply,
-}: {
-  person: { id: string; emailAccounts: { email: string }[] };
-  adminConfig: NonNullable<ReturnType<typeof getPdsConfig>>;
-  held: Set<string | null>;
-  apply: boolean;
-}) {
-  if (person.emailAccounts.length !== 1) return "not exactly one mailbox";
-  const driveEmail = driveEmailFor(person.emailAccounts[0].email);
-  const found = await pdsCall<{
-    items?: { user_id: string; email?: string }[];
-  }>(adminConfig, "/v2/user/search", { email: driveEmail, limit: 10 }, fetch);
-  const matches = (found.items ?? []).filter(
-    (item) => item.email?.trim().toLowerCase() === driveEmail,
-  );
-  if (matches.length !== 1) return `${matches.length} drive accounts match`;
-  const pdsUserId = matches[0].user_id;
-  if (held.has(pdsUserId)) return "that drive belongs to someone else";
-  const match = await checkDriveAccountMatch({
-    userId: person.id,
-    email: person.emailAccounts[0].email,
-    pdsUserId,
-  });
-  if (!match.ok) return match.reason;
-  held.add(pdsUserId);
-  if (apply)
-    await prisma.user.update({
-      where: { id: person.id },
-      data: { pdsUserId },
-    });
-  return null;
 }
 
 main()

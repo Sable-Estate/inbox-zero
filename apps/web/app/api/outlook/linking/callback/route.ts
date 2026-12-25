@@ -500,10 +500,10 @@ interface MicrosoftTokens {
   access_token: string;
   expires_at?: number;
   expires_in?: string | number;
+  id_token?: string | null;
   refresh_token?: string | null;
   scope?: string | null;
   token_type?: string | null;
-  id_token?: string | null;
 }
 
 const MICROSOFT_LINKING_SCOPES_TO_VALIDATE = OUTLOOK_REQUIRED_SCOPES.filter(

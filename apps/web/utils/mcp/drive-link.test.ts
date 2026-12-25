@@ -3,6 +3,7 @@ import { SignJWT } from "jose";
 import prisma from "@/utils/__mocks__/prisma";
 import {
   assertDriveLinkActive,
+  checkDriveAccountMatch,
   endPersonAccess,
   isDriveAddressVerified,
   restorePersonAccess,
@@ -118,6 +119,70 @@ describe("isDriveAddressVerified", () => {
       sessions: [{ id: "s" }],
     } as never);
     expect(await verified()).toBe(true);
+  });
+});
+
+describe("checkDriveAccountMatch", () => {
+  const check = () =>
+    checkDriveAccountMatch({
+      userId: "user",
+      email: "Ana@x.com",
+      pdsUserId: "pds-1",
+    });
+
+  beforeEach(() => {
+    prisma.account.findMany.mockResolvedValue([
+      { provider: "google", id_token: null },
+    ] as never);
+    prisma.user.findUnique.mockResolvedValue({
+      email: "ana@x.com",
+      emailVerified: true,
+      sessions: [{ id: "s" }],
+    } as never);
+    prisma.user.findFirst.mockResolvedValue(null);
+  });
+
+  it("accepts a verified address nobody else holds or owns", async () => {
+    expect(await check()).toEqual({ ok: true });
+  });
+
+  it("a newly linked Microsoft mailbox in our tenant gets its drive", async () => {
+    env.MICROSOFT_TENANT_ID = "tenant-1";
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.account.findMany.mockResolvedValue([
+      { provider: "microsoft", id_token: await token({ tid: "tenant-1" }) },
+    ] as never);
+    expect(await check()).toEqual({ ok: true });
+  });
+
+  it("refuses an address that is not verified, without looking further", async () => {
+    prisma.user.findUnique.mockResolvedValue(null);
+    expect(await check()).toEqual({
+      ok: false,
+      reason: "address not verified for this person",
+    });
+    expect(prisma.user.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("refuses when a colleague already holds the drive account id", async () => {
+    prisma.user.findFirst.mockResolvedValueOnce({ id: "colleague" } as never);
+    expect(await check()).toEqual({
+      ok: false,
+      reason: "drive account held by someone else",
+    });
+  });
+
+  it("refuses when the address is a colleague's sign-in address or only mailbox and they hold no id yet", async () => {
+    prisma.user.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "colleague" } as never);
+    expect(await check()).toEqual({
+      ok: false,
+      reason: "address belongs to another person",
+    });
+    const where = prisma.user.findFirst.mock.calls[1][0]?.where;
+    expect(where?.id).toEqual({ not: "user" });
+    expect(JSON.stringify(where?.OR)).toContain("every");
   });
 });
 

@@ -312,7 +312,7 @@ describe("personal spaces", () => {
       calls.push(url);
       return json({ items: [{ drive_id: "d1" }] });
     }) as unknown as typeof fetch;
-    const canMatchByAddress = vi.fn(async () => true);
+    const canMatchByAddress = vi.fn(async (_pdsUserId: string) => true);
     const space = await ensureUserSpace({
       config: adminConfig,
       email: "renamed@gashley.com",
@@ -339,6 +339,7 @@ describe("personal spaces", () => {
         env: {},
       }),
     ).rejects.toThrow("Ask an admin to add this person");
-    expect(vi.mocked(fetchFn)).not.toHaveBeenCalled();
+    expect(vi.mocked(fetchFn)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetchFn).mock.calls[0][0]).toContain("/v2/user/search");
   });
 });

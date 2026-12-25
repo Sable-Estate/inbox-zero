@@ -9,7 +9,7 @@ import { createPdsShareLink, getPdsConfig, uploadToPds } from "@/utils/mcp/pds";
 import { loadAttachmentSource } from "@/utils/mcp/attach-draft";
 import {
   assertDriveLinkActive,
-  isDriveAddressVerified,
+  checkDriveAccountMatch,
 } from "@/utils/mcp/drive-link";
 
 vi.mock("@/utils/prisma");
@@ -28,7 +28,7 @@ vi.mock("@/utils/mcp/attach-draft", async (importOriginal) => ({
 }));
 vi.mock("@/utils/mcp/drive-link", () => ({
   assertDriveLinkActive: vi.fn(async () => undefined),
-  isDriveAddressVerified: vi.fn(async () => true),
+  checkDriveAccountMatch: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("@/utils/mcp/pds", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/mcp/pds")>()),
@@ -50,7 +50,7 @@ const adminConfig = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(assertDriveLinkActive).mockResolvedValue(undefined);
-  vi.mocked(isDriveAddressVerified).mockResolvedValue(true);
+  vi.mocked(checkDriveAccountMatch).mockResolvedValue({ ok: true });
   vi.mocked(getPdsConfig).mockReturnValue(adminConfig);
   vi.mocked(uploadToPds).mockResolvedValue({
     driveId: "d1",
@@ -86,22 +86,10 @@ describe("resolveUserDriveConfig", () => {
 
   it("does not hand a colleague's drive to a second person", async () => {
     prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
-    prisma.user.findFirst.mockResolvedValue({ id: "colleague" } as never);
-    const { fetchFn } = drive();
-    await expect(
-      resolveUserDriveConfig({
-        config: adminConfig,
-        userId: "u2",
-        email: "ana@x.com",
-        fetchFn,
-      }),
-    ).rejects.toThrow("Ask an admin to add this person");
-    expect(prisma.user.update).not.toHaveBeenCalled();
-  });
-
-  it("asks an admin when the address cannot be verified", async () => {
-    prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
-    vi.mocked(isDriveAddressVerified).mockResolvedValue(false);
+    vi.mocked(checkDriveAccountMatch).mockResolvedValue({
+      ok: false,
+      reason: "drive account held by someone else",
+    });
     const { calls, fetchFn } = drive();
     await expect(
       resolveUserDriveConfig({
@@ -111,7 +99,31 @@ describe("resolveUserDriveConfig", () => {
         fetchFn,
       }),
     ).rejects.toThrow("Ask an admin to add this person");
-    expect(calls).toHaveLength(0);
+    expect(checkDriveAccountMatch).toHaveBeenCalledWith({
+      userId: "u2",
+      email: "ana@x.com",
+      pdsUserId: "pu1",
+    });
+    expect(calls.filter((url) => !url.endsWith("/v2/user/search"))).toEqual([]);
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("asks an admin when the address cannot be verified", async () => {
+    prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
+    vi.mocked(checkDriveAccountMatch).mockResolvedValue({
+      ok: false,
+      reason: "address not verified for this person",
+    });
+    const { calls, fetchFn } = drive();
+    await expect(
+      resolveUserDriveConfig({
+        config: adminConfig,
+        userId: "u2",
+        email: "ana@x.com",
+        fetchFn,
+      }),
+    ).rejects.toThrow("Ask an admin to add this person");
+    expect(calls.filter((url) => !url.endsWith("/v2/user/search"))).toEqual([]);
   });
 
   it("keeps using the stored id after the address changes, without a search", async () => {
@@ -158,6 +170,12 @@ describe("saveToDriveForMcp links", () => {
   it("still makes a link when one is asked for", async () => {
     mockSource(10);
     const result = await save({ createLink: true });
+    expect(result.link?.url).toContain("/s/s1");
+  });
+
+  it("links a file over the size limit even when createLink is false", async () => {
+    mockSource(EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1);
+    const result = await save({ createLink: false });
     expect(result.link?.url).toContain("/s/s1");
   });
 
