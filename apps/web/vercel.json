@@ -121,6 +121,14 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/engine-sync",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/engine-mail",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/mail-work",
       "schedule": "* * * * *"
     },
