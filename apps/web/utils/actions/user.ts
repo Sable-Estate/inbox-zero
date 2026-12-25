@@ -7,6 +7,7 @@ import prisma from "@/utils/prisma";
 import { withThreadPageBufferDeletion } from "@/utils/redis/thread-page-buffer";
 import { deleteUser } from "@/utils/user/delete";
 import { releaseMailbox } from "@/utils/user/release-mailbox";
+import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 import { actionClient, actionClientUser } from "@/utils/actions/safe-action";
 import { captureException, SafeError } from "@/utils/error";
 import { updateAccountSeats } from "@/utils/premium/seats";
@@ -267,6 +268,13 @@ export const deleteEmailAccountAction = actionClientUser
         );
       }
 
+      after(() =>
+        clearMailboxCache({
+          userId,
+          emailAccountId,
+          email: emailAccount.email,
+        }),
+      );
       after(() =>
         deleteTinybirdEmailData([emailAccount.email]).catch((error) => {
           logger.error("Error deleting Tinybird data", { error });

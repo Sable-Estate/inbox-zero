@@ -96,10 +96,14 @@ async function sendMailboxPushes({
   });
 }
 
+export function getMailboxPushCooldownKey(emailAccountId: string) {
+  return `mailbox-push-cooldown:${emailAccountId}`;
+}
+
 async function reserveMailboxPush(emailAccountId: string, logger: Logger) {
   try {
     const acquired = await redis.set(
-      `mailbox-push-cooldown:${emailAccountId}`,
+      getMailboxPushCooldownKey(emailAccountId),
       "1",
       { nx: true, ex: MAILBOX_PUSH_COOLDOWN_SECONDS },
     );

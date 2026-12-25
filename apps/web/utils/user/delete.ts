@@ -12,6 +12,7 @@ import {
 } from "@/utils/posthog";
 import { captureException, SafeError } from "@/utils/error";
 import { releaseMailbox } from "@/utils/user/release-mailbox";
+import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 import type { Logger } from "@/utils/logger";
 import { prepareMemberRemovalNotifications } from "@/utils/team-comments/member-removal";
 import { clearCachedResearchForUser } from "@/utils/redis/research-cache";
@@ -117,6 +118,12 @@ export async function deleteUser({
       if (failedRelease) throw failedRelease.reason;
 
       await deleteUserRows({ userId, emailAccountIds, logger });
+
+      await Promise.all(
+        emailAccounts.map(({ id, email }) =>
+          clearMailboxCache({ userId, emailAccountId: id, email }),
+        ),
+      );
 
       await Promise.allSettled(
         emailAccounts.flatMap(({ email }) => [

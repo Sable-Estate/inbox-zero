@@ -266,7 +266,7 @@ async function refreshCachedInboxCount({
   }
 }
 
-function getCacheKey(emailAccountId: string) {
+export function getCacheKey(emailAccountId: string) {
   return `${CACHE_KEY_PREFIX}:${emailAccountId}`;
 }
 

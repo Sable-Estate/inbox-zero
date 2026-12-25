@@ -67,7 +67,7 @@ export async function saveSummary({
   }
 }
 
-function getSummaryKey({
+export function getSummaryKey({
   emailAccountId,
   text,
 }: {

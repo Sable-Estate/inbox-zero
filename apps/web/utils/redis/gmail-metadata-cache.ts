@@ -106,10 +106,10 @@ function isRedisConfigured() {
   return Boolean(env.REDIS_HTTP_URL && env.REDIS_HTTP_TOKEN);
 }
 
-function labelsKey(emailAccountId: string) {
+export function labelsKey(emailAccountId: string) {
   return `gmail:labels:${emailAccountId}`;
 }
 
-function sendAsKey(emailAccountId: string) {
+export function sendAsKey(emailAccountId: string) {
   return `gmail:send-as:${emailAccountId}`;
 }

@@ -22,7 +22,7 @@ export async function withMessageProcessingLock(
   { userEmail, messageId }: MessageKey,
   fn: () => Promise<unknown>,
 ): Promise<{ skipped: boolean; alreadyDone?: true }> {
-  const key = `processing-message:${userEmail}:${messageId}`;
+  const key = getProcessingMessageKey({ userEmail, messageId });
   const lockToken = await acquireOwnedLock({
     key,
     processingTtlSeconds: 60 * 5,
@@ -74,7 +74,7 @@ export async function claimFilingReplyAnswer({
   messageId: string;
 }): Promise<boolean> {
   const token = await acquireOwnedLock({
-    key: `filing-reply-answer:${emailAccountId}:${messageId}`,
+    key: getFilingReplyAnswerKey({ emailAccountId, messageId }),
     processingTtlSeconds: DONE_TTL_SECONDS,
   });
   return token !== null;
@@ -91,8 +91,19 @@ async function markMessageDone(message: MessageKey) {
   }
 }
 
-function getMessageDoneKey({ userEmail, messageId }: MessageKey) {
+export function getMessageDoneKey({ userEmail, messageId }: MessageKey) {
   return `message-done:${userEmail}:${messageId}`;
+}
+
+export function getProcessingMessageKey({ userEmail, messageId }: MessageKey) {
+  return `processing-message:${userEmail}:${messageId}`;
+}
+
+export function getFilingReplyAnswerKey({
+  emailAccountId,
+  messageId,
+}: OutboundMessageKey) {
+  return `filing-reply-answer:${emailAccountId}:${messageId}`;
 }
 
 type OutboundMessageKey = {
@@ -135,7 +146,7 @@ export async function clearOutboundMessageLock({
   });
 }
 
-function getOutboundMessageKey({
+export function getOutboundMessageKey({
   emailAccountId,
   messageId,
 }: OutboundMessageKey) {

@@ -27,7 +27,7 @@ export async function getCachedProcessedFollowUpHistoryIds({
   if (!threadIds.length || !isRedisConfigured()) return result;
 
   try {
-    const key = getKey(emailAccountId, systemType);
+    const key = getFollowUpProcessedKey(emailAccountId, systemType);
     const values = await redis.hmget<Record<string, string | null>>(
       key,
       ...threadIds,
@@ -67,7 +67,7 @@ export async function cacheProcessedFollowUpHistoryIds({
   if (!entries.length || !isRedisConfigured()) return;
 
   try {
-    const key = getKey(emailAccountId, systemType);
+    const key = getFollowUpProcessedKey(emailAccountId, systemType);
     const record: Record<string, string> = {};
     for (const { threadId, historyId } of entries) {
       if (threadId && historyId) {
@@ -85,7 +85,10 @@ export async function cacheProcessedFollowUpHistoryIds({
   }
 }
 
-function getKey(emailAccountId: string, systemType: string) {
+export function getFollowUpProcessedKey(
+  emailAccountId: string,
+  systemType: string,
+) {
   return `follow-up:processed-history:${emailAccountId}:${systemType}`;
 }
 

@@ -14,6 +14,7 @@ import { clearLastEmailAccountCookie } from "@/utils/cookies.server";
 import { LAST_EMAIL_ACCOUNT_COOKIE } from "@/utils/cookies";
 import { publishConversationChange } from "@/utils/team-comments/events";
 import { deleteTinybirdEmailData } from "@inboxzero/tinybird";
+import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 import { deleteAccountAction, deleteEmailAccountAction } from "./user";
 
 vi.mock("@/utils/prisma");
@@ -22,6 +23,9 @@ vi.mock("@/utils/team-comments/events", () => ({
 }));
 vi.mock("@/utils/redis/thread-page-buffer", () => ({
   withThreadPageBufferDeletion: vi.fn(async (_ids, operation) => operation()),
+}));
+vi.mock("@/utils/redis/mailbox-keys", () => ({
+  clearMailboxCache: vi.fn(),
 }));
 vi.mock("@/utils/auth", () => ({
   auth: vi.fn(async () => ({
@@ -194,6 +198,7 @@ describe("deleteEmailAccountAction", () => {
     });
 
     expect(result?.serverError).toBe("Email account already changed");
+    expect(clearMailboxCache).not.toHaveBeenCalled();
     expect(aliasPosthogUser).not.toHaveBeenCalled();
     expect(updateAccountSeats).not.toHaveBeenCalled();
   });

@@ -37,6 +37,9 @@ vi.mock("@/utils/team-comments/events", () => ({
 vi.mock("@/utils/redis/research-cache", () => ({
   clearCachedResearchForUser: vi.fn(() => Promise.resolve()),
 }));
+vi.mock("@/utils/redis/mailbox-keys", () => ({
+  clearMailboxCache: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("@/ee/billing/stripe/account-deletion", () => ({
   cancelStripeSubscriptionForDeletedUser: vi.fn(() => Promise.resolve()),
 }));
