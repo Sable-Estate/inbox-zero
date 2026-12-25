@@ -17,7 +17,7 @@ import type {
   MessageKey,
   OperationKey,
 } from "./identities";
-import type { OperationState } from "./operations";
+import type { OperationState, PreparedOperation } from "./operations";
 import {
   MAX_CHANGES_BATCH_READS,
   type MailboxSource,
@@ -250,6 +250,7 @@ export function createMailEngine(input: {
   // command confirmed until the next catch-up. Each read remembers how many
   // commands had settled when it started and skips messages settled since.
   let settledCommandCount = 0;
+  let settlingCommand: Promise<void> = Promise.resolve();
   const messagesSettledAt = new Map<string, number>();
   const openChangeReads = new Map<number, number>();
   let closed = false;
@@ -604,14 +605,7 @@ export function createMailEngine(input: {
             attemptId: work.attemptId,
             signal: signal ?? new AbortController().signal,
           });
-          // Mark confirmed targets before awaiting settleAttempt so a sync page
-          // queued behind this write cannot overwrite the confirmed state.
-          noteSettledMessages(result);
-          await store.settleAttempt({
-            attemptId: work.attemptId,
-            operation: work.operation,
-            result,
-          });
+          await settleAndNote(work, result);
           await queries.refreshAccount(work.operation.key.accountId);
           continue;
         }
@@ -621,12 +615,7 @@ export function createMailEngine(input: {
             receiptId: work.receiptId,
             signal: signal ?? new AbortController().signal,
           });
-          noteSettledMessages(result);
-          await store.settleAttempt({
-            attemptId: work.attemptId,
-            operation: work.operation,
-            result,
-          });
+          await settleAndNote(work, result);
           await queries.refreshAccount(work.operation.key.accountId);
           continue;
         }
@@ -890,6 +879,7 @@ export function createMailEngine(input: {
             const contentRetention = await currentContentRetention(
               changes.page.changes,
             );
+            await afterSettling();
             const page = withoutMessagesSettledSince(changes.page, readFence);
             const applied = await store.applySyncPage({
               page,
@@ -1699,6 +1689,8 @@ export function createMailEngine(input: {
         changes.page.changes,
       );
       if (signal.aborted) return null;
+      await afterSettling();
+      if (signal.aborted) return null;
       const page = withoutMessagesSettledSince(changes.page, readFence);
       const applied = await store.applySyncPage({
         page,
@@ -1863,6 +1855,7 @@ export function createMailEngine(input: {
       const contentRetention = await currentContentRetention(
         newest.value.changes,
       );
+      await afterSettling();
       const page = withoutMessagesSettledSince(
         {
           session,
@@ -1894,6 +1887,31 @@ export function createMailEngine(input: {
     } finally {
       closeChangeRead(readFence);
     }
+  }
+
+  async function settleAndNote(
+    work: { attemptId: string; operation: PreparedOperation },
+    result: ExecutionResult,
+  ) {
+    const settling = store
+      .settleAttempt({
+        attemptId: work.attemptId,
+        operation: work.operation,
+        result,
+      })
+      .then((settled) => {
+        if (settled.status === "committed") noteSettledMessages(result);
+      });
+    settlingCommand = settling.catch(() => {});
+    await settling;
+  }
+
+  async function afterSettling() {
+    let current: Promise<void>;
+    do {
+      current = settlingCommand;
+      await current;
+    } while (current !== settlingCommand);
   }
 
   function noteSettledMessages(result: ExecutionResult) {
