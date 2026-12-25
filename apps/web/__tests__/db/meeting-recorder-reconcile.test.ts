@@ -591,13 +591,13 @@ describe.skipIf(!RUN_DB_TESTS)(
       const updateMeeting = prisma.meeting.update.bind(prisma.meeting);
       const updateSpy = vi
         .spyOn(prisma.meeting, "update")
-        .mockImplementationOnce(async (args) => {
+        .mockImplementationOnce((async (args) => {
           await prisma.meetingRecording.update({
             where: { id: recording.id },
             data: { status: MeetingRecordingStatus.CANCELLING },
           });
           return updateMeeting(args);
-        });
+        }) as never);
 
       await reconcile.reconcileSingleEvent({
         emailAccount: account(accountAId, ACCOUNT_A),

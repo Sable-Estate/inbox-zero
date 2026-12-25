@@ -233,6 +233,7 @@ const parsedEnv = createEnv({
       (value) => (value === "" ? undefined : value),
       z.enum(["bullmq", "internal", "qstash"]).optional(),
     ),
+    WORKER_QUEUES: z.string().optional(),
 
     GOOGLE_PUBSUB_TOPIC_NAME: z.string().min(1),
     GOOGLE_PUBSUB_VERIFICATION_TOKEN: z.string().optional(),

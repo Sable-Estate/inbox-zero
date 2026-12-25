@@ -55,7 +55,7 @@ describe("sendEmailWithHtml", () => {
       async () =>
         ({ id: "reply-1", conversationId: "conversation-1" }) as Message,
     );
-    const patchDraft = vi.fn(async () => ({}));
+    const patchDraft = vi.fn(async (_options: unknown) => ({}));
     const sendPost = vi.fn(async () => ({}));
 
     const client = createMockOutlookClient((path) => {
@@ -114,7 +114,7 @@ describe("sendEmailWithHtml", () => {
 
   it("sends only to the test sink when configured", async () => {
     process.env.EMAIL_TEST_SINK = "catch-all@example.test";
-    const patchDraft = vi.fn(async () => ({}));
+    const patchDraft = vi.fn(async (_options: unknown) => ({}));
     const client = createMockOutlookClient((path) => {
       if (path === "/me/messages/message-1/createReply") {
         return {
@@ -162,7 +162,7 @@ describe("sendEmailWithHtml", () => {
       async () =>
         ({ id: "reply-1", conversationId: "conversation-1" }) as Message,
     );
-    const patchDraft = vi.fn(async () => ({}));
+    const patchDraft = vi.fn(async (_options: unknown) => ({}));
 
     const client = createMockOutlookClient((path) => {
       if (path === "/me/messages/message-1/createReply")
@@ -197,7 +197,7 @@ describe("sendEmailWithHtml", () => {
   it("keeps the Reply-To and sender name on a threaded reply", async () => {
     // Filing notifications reply in the source thread and ask the user to
     // answer the +ai address, which is how their correction gets routed back.
-    const patchDraft = vi.fn(async () => ({}));
+    const patchDraft = vi.fn(async (_options: unknown) => ({}));
     const client = createMockOutlookClient((path) => {
       if (path === "/me/messages/message-1/createReply") {
         return {
@@ -255,7 +255,7 @@ describe("sendEmailWithHtml", () => {
   });
 
   it("keeps the Reply-To on a forward", async () => {
-    const patchDraft = vi.fn(async () => ({}));
+    const patchDraft = vi.fn(async (_options: unknown) => ({}));
     const client = createMockOutlookClient((path) => {
       if (path === "/me/messages/message-1/createForward") {
         return {
@@ -635,7 +635,7 @@ describe("sendEmailWithHtml", () => {
       async () =>
         ({ id: "forward-1", conversationId: "conversation-1" }) as Message,
     );
-    const patchDraft = vi.fn(async () => ({}));
+    const patchDraft = vi.fn(async (_options: unknown) => ({}));
     const sendPost = vi.fn(async () => ({}));
 
     const client = createMockOutlookClient((path) => {
@@ -768,7 +768,7 @@ describe("replyToEmail", () => {
 
     const result = await replyToEmail(
       client,
-      getMockMessage({ id: "message-1" }) as EmailForAction,
+      getMockMessage({ id: "message-1" }) as unknown as EmailForAction,
       "Reply content",
       createTestLogger(),
     );
@@ -792,7 +792,7 @@ describe("replyToEmail", () => {
 
     await replyToEmail(
       client,
-      getMockMessage({ id: "message-1" }) as EmailForAction,
+      getMockMessage({ id: "message-1" }) as unknown as EmailForAction,
       "Done, moved it to Taxes/2026.",
       createTestLogger(),
       { replyTo: "Inbox Zero Assistant <owner+ai@example.com>" },
@@ -827,7 +827,7 @@ describe("replyToEmail", () => {
 
     await replyToEmail(
       client,
-      getMockMessage({ id: "message-1" }) as EmailForAction,
+      getMockMessage({ id: "message-1" }) as unknown as EmailForAction,
       "Reply content",
       createTestLogger(),
       {
@@ -1061,7 +1061,7 @@ describe("draftEmail", () => {
         },
         textPlain: "Original body",
         textHtml: "<p>Original body</p>",
-      } as EmailForAction,
+      } as unknown as EmailForAction,
       {
         to: "Recipient Name <recipient@example.com>",
         content: "Draft body",
@@ -1115,7 +1115,7 @@ describe("draftEmail", () => {
         },
         textPlain: "Can you send the contract?",
         textHtml: "<p>Can you send the contract?</p>",
-      } as EmailForAction,
+      } as unknown as EmailForAction,
       {
         to: "Legal <legal@example.com>, finance@example.com",
         content: "Looping in legal and finance.",
@@ -1156,7 +1156,7 @@ describe("draftEmail", () => {
           },
           textPlain: "Can you send the contract?",
           textHtml: "<p>Can you send the contract?</p>",
-        } as EmailForAction,
+        } as unknown as EmailForAction,
         { to: "{{recipient}}", content: "Here it is." },
         "owner@example.com",
         createTestLogger(),
@@ -1203,7 +1203,7 @@ describe("draftEmail", () => {
         },
         textPlain: "Original body",
         textHtml: "<p>Original body</p>",
-      } as EmailForAction,
+      } as unknown as EmailForAction,
       { content: "Thanks for reaching out" },
       "owner@example.com",
       createTestLogger(),
@@ -1263,7 +1263,7 @@ describe("draftEmail", () => {
         },
         textPlain: "Original body",
         textHtml: "<p>Original body</p>",
-      } as EmailForAction,
+      } as unknown as EmailForAction,
       { content: "Thanks" },
       "owner@example.com",
       createTestLogger(),
@@ -1316,7 +1316,7 @@ describe("draftEmail", () => {
         },
         textPlain: "Original body",
         textHtml: "<p>Original body</p>",
-      } as EmailForAction,
+      } as unknown as EmailForAction,
       {
         content: "Draft body",
       },

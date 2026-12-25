@@ -1,9 +1,6 @@
-type Recipients = {
-  to?: string;
-  cc?: string;
-  bcc?: string;
-  subject?: string;
-};
+import type Mail from "nodemailer/lib/mailer";
+
+type Recipients = Pick<Mail.Options, "to" | "cc" | "bcc" | "subject">;
 
 export function redirectToEmailTestSink<T extends Recipients>(message: T): T {
   const sink = process.env.EMAIL_TEST_SINK?.trim();

@@ -18,35 +18,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: pnpm
-      - name: Install dependencies
-        run: bash scripts/pnpm-install-without-desktop.sh --frozen-lockfile
-      - name: Lint and type-check changed packages
-        run: pnpm turbo run lint typecheck --filter=...[origin/${{ github.base_ref }}]
-      - name: Run related tests
-        shell: bash
-        run: |
-          mapfile -t files < <(git diff --name-only --diff-filter=ACMR origin/${{ github.base_ref }}...HEAD -- 'apps/web/**/*.ts' 'apps/web/**/*.tsx')
-          if ((${#files[@]})); then
-            pnpm -F inbox-zero-ai exec vitest related --run "${files[@]}"
-          fi
-        env:
-          RUN_AI_TESTS: false
-      - name: Validate Prisma schema
-        run: pnpm -F inbox-zero-ai exec prisma validate
-
-  migrations:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:15@sha256:868b5ee219026c0f34c99d696d4494ccb3705cf1a18bed1e0b9de64d9c011ccd
@@ -60,15 +32,10 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/inboxzero_test
-      DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/inboxzero_test
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
         with:
-          ref: feat/mcp-send-draft
-          path: migration-base
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -76,9 +43,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: bash scripts/pnpm-install-without-desktop.sh --frozen-lockfile
-      - name: Apply base migrations
-        working-directory: migration-base/apps/web
-        run: pnpm exec prisma migrate deploy
-      - name: Apply pull request migrations
-        working-directory: apps/web
-        run: pnpm exec prisma migrate deploy --config prisma.test-db.config.ts
+      - name: Run branch checks
+        run: bash scripts/branch-checks.sh "${{ github.event.pull_request.base.sha }}"
+        env:
+          CHECK_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/inboxzero_test
+          RUN_AI_TESTS: false

@@ -14,27 +14,31 @@ const target = {
 describe("syncStorageConnection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    prisma.storageSyncState.upsert.mockResolvedValue({});
-    prisma.storageSyncState.findUnique.mockResolvedValue({ cursor: null });
-    prisma.storageSyncState.findFirst.mockResolvedValue({ id: "state-1" });
+    prisma.storageSyncState.upsert.mockResolvedValue({} as never);
+    prisma.storageSyncState.findUnique.mockResolvedValue({
+      cursor: null,
+    } as never);
+    prisma.storageSyncState.findFirst.mockResolvedValue({
+      id: "state-1",
+    } as never);
     prisma.storageSyncState.updateMany.mockResolvedValue({ count: 1 });
     prisma.storageFile.updateMany.mockResolvedValue({ count: 0 });
   });
 
-  it("does not start a second scan while the connection lease is held", async () => {
-    const firstRun = vi.fn().mockResolvedValue({ full: false, cursor: null });
+  it("does not start a second scan while the first is blocked", async () => {
+    const first = deferred<{ full: boolean; cursor: null }>();
+    const firstRun = vi.fn().mockReturnValue(first.promise);
     const secondRun = vi.fn();
     prisma.storageSyncState.updateMany
       .mockResolvedValueOnce({ count: 1 })
-      .mockResolvedValueOnce({ count: 1 })
-      .mockResolvedValueOnce({ count: 1 })
       .mockResolvedValueOnce({ count: 0 });
 
-    await syncStorageConnection({
+    const firstSync = syncStorageConnection({
       target,
       run: firstRun,
       logger: createScopedLogger("test"),
     });
+    await vi.waitFor(() => expect(firstRun).toHaveBeenCalled());
     const second = await syncStorageConnection({
       target,
       run: secondRun,
@@ -43,6 +47,97 @@ describe("syncStorageConnection", () => {
 
     expect(second).toEqual({ status: "skipped" });
     expect(secondRun).not.toHaveBeenCalled();
+    first.resolve({ full: false, cursor: null });
+    await expect(firstSync).resolves.toEqual({ status: "synced", files: 0 });
+  });
+
+  it("renews the lease while a long scan is still working", async () => {
+    vi.useFakeTimers();
+    const running = deferred<{ full: boolean; cursor: null }>();
+    const sync = syncStorageConnection({
+      target,
+      run: () => running.promise,
+      logger: createScopedLogger("test"),
+    });
+
+    await vi.advanceTimersByTimeAsync(16 * 60 * 1000);
+
+    expect(prisma.storageSyncState.updateMany).toHaveBeenCalledWith({
+      where: {
+        connectionKey: "raven:account-1",
+        leaseToken: expect.any(String),
+      },
+      data: { leaseExpiresAt: expect.any(Date) },
+    });
+    running.resolve({ full: false, cursor: null });
+    await sync;
+    vi.useRealTimers();
+  });
+
+  it("writes no page data after losing its lease", async () => {
+    prisma.storageSyncState.findFirst.mockResolvedValue(null);
+    const run = vi.fn(async (_cursor, writePage) => {
+      await writePage({ upserts: [ledgerEntry], deletedIds: ["deleted-file"] });
+      return { full: false, cursor: null };
+    });
+
+    await expect(
+      syncStorageConnection({
+        target,
+        run,
+        logger: createScopedLogger("test"),
+      }),
+    ).resolves.toEqual({ status: "skipped" });
+    expect(prisma.storageSyncState.findFirst).toHaveBeenCalledWith({
+      where: {
+        connectionKey: "raven:account-1",
+        leaseToken: expect.any(String),
+        leaseExpiresAt: { gt: expect.any(Date) },
+      },
+      select: { id: true },
+    });
+    expect(prisma.storageFile.upsert).not.toHaveBeenCalled();
+    expect(prisma.storageFile.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("fences page writes with the lease in one transaction", async () => {
+    const run = vi.fn(async (_cursor, writePage) => {
+      await writePage({ upserts: [ledgerEntry], deletedIds: ["deleted-file"] });
+      return { full: false, cursor: null };
+    });
+
+    await syncStorageConnection({
+      target,
+      run,
+      logger: createScopedLogger("test"),
+    });
+
+    expect(prisma.$executeRaw).toHaveBeenCalled();
+    expect(prisma.$transaction.mock.calls[0][0]).toHaveLength(3);
+  });
+
+  it("takes over a scan whose lease has expired", async () => {
+    await expect(
+      syncStorageConnection({
+        target,
+        run: vi.fn().mockResolvedValue({ full: false, cursor: null }),
+        logger: createScopedLogger("test"),
+      }),
+    ).resolves.toEqual({ status: "synced", files: 0 });
+    expect(prisma.storageSyncState.updateMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        connectionKey: "raven:account-1",
+        OR: [
+          { leaseToken: expect.any(String) },
+          { leaseToken: null },
+          { leaseExpiresAt: { lte: expect.any(Date) } },
+        ],
+      },
+      data: {
+        leaseToken: expect.any(String),
+        leaseExpiresAt: expect.any(Date),
+      },
+    });
   });
 
   it("only deletes files not seen since the older scan started", async () => {
@@ -67,3 +162,17 @@ describe("syncStorageConnection", () => {
     });
   });
 });
+
+const ledgerEntry = {
+  fileId: "file-1",
+  name: "fixture.txt",
+  shared: false,
+};
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+  return { promise, resolve };
+}

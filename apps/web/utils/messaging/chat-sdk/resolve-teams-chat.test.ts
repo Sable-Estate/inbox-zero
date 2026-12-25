@@ -9,11 +9,11 @@ describe("resolveTeamsChat", () => {
 
   it("finds and fills a legacy chat owned by the same person", async () => {
     prisma.chat.findUnique.mockResolvedValue(null);
-    prisma.chat.findFirst.mockResolvedValue({ id: "teams-thread-1" });
+    prisma.chat.findFirst.mockResolvedValue({ id: "teams-thread-1" } as never);
     prisma.chat.update.mockResolvedValue({
       id: "teams-thread-1",
       emailAccountId: "account-1",
-    });
+    } as never);
 
     await expect(
       resolveTeamsChat({
