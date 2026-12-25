@@ -537,6 +537,7 @@ describe("expired message content eviction", () => {
         status: "available",
         html: "<p>persisted recent body</p>",
       });
+      await driver.write(async () => {});
       expect(await readLastOpenedAt(driver, "acc-1", "m-recent")).toBe(NOW);
 
       // Eviction removes only the unopened old message.
@@ -546,6 +547,193 @@ describe("expired message content eviction", () => {
       expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-recent"]);
       await reopened.close();
     } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("still opens a stored mail with its text when the opening-date write fails", async () => {
+    const baseDriver = createNodeSqliteDriver();
+    let failWrites = false;
+    const driver: SqliteDriver = {
+      read: (work) => baseDriver.read(work),
+      write: (work) => {
+        if (failWrites) {
+          return Promise.reject(
+            Object.assign(new Error("database or disk is full"), {
+              code: "SQLITE_FULL",
+            }),
+          );
+        }
+        return baseDriver.write(work);
+      },
+      close: () => baseDriver.close(),
+    };
+    const store = await createSqliteMailStore(driver);
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await seedMessages(store, "acc-1", [
+        {
+          id: "m-stored",
+          conversationId: "c-stored",
+          receivedAtMs: Date.UTC(2024, 0, 1),
+          body: "readable on full disk",
+        },
+      ]);
+
+      failWrites = true;
+      const view = await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-stored" },
+        { after: null, pageSize: 10 },
+        { nowMs: NOW },
+      );
+      expect(view.view.messages[0]?.content).toMatchObject({
+        status: "available",
+        html: "<p>readable on full disk</p>",
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(unhandled).toEqual([]);
+      expect(
+        await readLastOpenedAt(baseDriver, "acc-1", "m-stored"),
+      ).toBeNull();
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+      failWrites = false;
+      await store.close();
+    }
+  });
+
+  it("opens a stored mail at once when the opening-date write hangs", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "mail-age-hang-"));
+    const path = join(directory, "mailbox.sqlite");
+    const baseDriver = createNodeSqliteDriver(path);
+    let blockWrites = false;
+    let writeStarted = false;
+    let writeFinished = false;
+    let releaseWrite = () => {};
+    const blockedGate = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    const driver: SqliteDriver = {
+      read: (work) => baseDriver.read(work),
+      write: (work) => {
+        if (!blockWrites) return baseDriver.write(work);
+        writeStarted = true;
+        return blockedGate
+          .then(() => baseDriver.write(work))
+          .finally(() => {
+            writeFinished = true;
+          });
+      },
+      close: () => baseDriver.close(),
+    };
+    const store = await createSqliteMailStore(driver);
+    try {
+      await seedMessages(store, "acc-1", [
+        {
+          id: "m-hang",
+          conversationId: "c-hang",
+          receivedAtMs: Date.UTC(2024, 0, 1),
+          body: "opens without waiting for write",
+        },
+      ]);
+
+      blockWrites = true;
+      const opened = await Promise.race([
+        store.readConversation(
+          { accountId: "acc-1", conversationId: "c-hang" },
+          { after: null, pageSize: 10 },
+          { nowMs: NOW },
+        ),
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error("readConversation waited on write")),
+            200,
+          ),
+        ),
+      ]);
+      expect(opened.view.messages[0]?.content).toMatchObject({
+        status: "available",
+        html: "<p>opens without waiting for write</p>",
+      });
+      expect(writeStarted).toBe(true);
+      expect(writeFinished).toBe(false);
+    } finally {
+      blockWrites = false;
+      releaseWrite();
+      await store.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("writes the opening date once when a mail is opened twice in a day", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "mail-age-once-"));
+    const path = join(directory, "mailbox.sqlite");
+    const baseDriver = createNodeSqliteDriver(path);
+    let writeCalls = 0;
+    const driver: SqliteDriver = {
+      read: (work) => baseDriver.read(work),
+      write: (work) => {
+        writeCalls += 1;
+        return baseDriver.write(work);
+      },
+      close: () => baseDriver.close(),
+    };
+    const store = await createSqliteMailStore(driver);
+    try {
+      await seedMessages(store, "acc-1", [
+        {
+          id: "m-daily",
+          conversationId: "c-daily",
+          receivedAtMs: Date.UTC(2024, 0, 1),
+          body: "opened twice today",
+        },
+      ]);
+      writeCalls = 0;
+
+      // Two reads back-to-back in the same day trigger only one write.
+      await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-daily" },
+        { after: null, pageSize: 10 },
+        { nowMs: NOW },
+      );
+      await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-daily" },
+        { after: null, pageSize: 10 },
+        { nowMs: NOW + 60_000 },
+      );
+      await baseDriver.write(async () => {});
+      expect(writeCalls).toBe(1);
+      expect(await readLastOpenedAt(baseDriver, "acc-1", "m-daily")).toBe(NOW);
+
+      // Reading again later the same day writes nothing.
+      await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-daily" },
+        { after: null, pageSize: 10 },
+        { nowMs: NOW + 12 * 60 * 60 * 1000 },
+      );
+      await baseDriver.write(async () => {});
+      expect(writeCalls).toBe(1);
+      expect(await readLastOpenedAt(baseDriver, "acc-1", "m-daily")).toBe(NOW);
+
+      // Reading the next day writes the updated date once.
+      const nextDay = NOW + ONE_DAY_MS;
+      await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-daily" },
+        { after: null, pageSize: 10 },
+        { nowMs: nextDay },
+      );
+      await baseDriver.write(async () => {});
+      expect(writeCalls).toBe(2);
+      expect(await readLastOpenedAt(baseDriver, "acc-1", "m-daily")).toBe(
+        nextDay,
+      );
+    } finally {
+      await store.close();
       await rm(directory, { recursive: true, force: true });
     }
   });

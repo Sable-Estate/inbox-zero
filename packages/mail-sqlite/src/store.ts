@@ -163,6 +163,10 @@ export async function createSqliteMailStore(
     complete: fts5 && (await readSearchIndexComplete(tx)),
   });
 
+  // Tracks recent background opening-date writes so concurrent or rapid reads
+  // before WAL visibility do not queue duplicate writes for the same day.
+  const openedStampAt = new Map<string, number>();
+
   const store: MailStore = {
     readContactSuggestions(query) {
       return driver.read((tx) => readContactSuggestions(tx, query));
@@ -196,6 +200,7 @@ export async function createSqliteMailStore(
       return evictExpiredMessageContent(driver, input);
     },
     evictReplaceableContent() {
+      openedStampAt.clear();
       return evictReplaceableMessageContent(driver);
     },
     async indexSearchBacklog() {
@@ -239,6 +244,10 @@ export async function createSqliteMailStore(
       return { remaining: false };
     },
     async purgeAccount(accountId) {
+      const accountPrefix = `${accountId}\0`;
+      for (const id of openedStampAt.keys()) {
+        if (id.startsWith(accountPrefix)) openedStampAt.delete(id);
+      }
       return driver.write(async (tx) => {
         await deleteAccountSearchIndex(tx, accountId);
         await deleteAccountContactSuggestions(tx, accountId);
@@ -1332,11 +1341,45 @@ export async function createSqliteMailStore(
           },
         };
       });
-      if (openedMessageIds.length > 0) {
-        await recordMessageContentOpened(driver, {
+      const toRecord = openedMessageIds.filter((messageId) => {
+        const stampedAt = openedStampAt.get(
+          messageKeyIdentity({ accountId: key.accountId, messageId }),
+        );
+        return (
+          stampedAt === undefined ||
+          nowMs < stampedAt ||
+          nowMs - stampedAt >= ONE_DAY_MS
+        );
+      });
+      if (toRecord.length > 0) {
+        if (openedStampAt.size > 1024) {
+          for (const [id, stampedAt] of openedStampAt) {
+            if (nowMs < stampedAt || nowMs - stampedAt >= ONE_DAY_MS) {
+              openedStampAt.delete(id);
+            }
+          }
+          if (openedStampAt.size > 1024) openedStampAt.clear();
+        }
+        for (const messageId of toRecord) {
+          openedStampAt.set(
+            messageKeyIdentity({ accountId: key.accountId, messageId }),
+            nowMs,
+          );
+        }
+        recordMessageContentOpened(driver, {
           accountId: key.accountId,
-          messageIds: openedMessageIds,
+          messageIds: toRecord,
           nowMs,
+        }).catch(() => {
+          for (const messageId of toRecord) {
+            const id = messageKeyIdentity({
+              accountId: key.accountId,
+              messageId,
+            });
+            if (openedStampAt.get(id) === nowMs) {
+              openedStampAt.delete(id);
+            }
+          }
         });
       }
       return result;
