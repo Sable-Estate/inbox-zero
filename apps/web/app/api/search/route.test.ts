@@ -471,8 +471,10 @@ describe("GET /api/search", () => {
     );
     const done = lines.at(-1);
     expect(done?.type).toBe("done");
-    expect(done?.items).toEqual([]);
-    expect(done?.totals.totalItems).toBe(0);
+    if (done?.type === "done") {
+      expect(done.items).toEqual([]);
+      expect(done.totals.totalItems).toBe(0);
+    }
   });
 
   it("asks no source when no search criteria are provided", async () => {

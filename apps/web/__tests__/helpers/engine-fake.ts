@@ -266,7 +266,12 @@ export class FakeEngine {
           [p.name, p.address, p.handle].filter(Boolean).map(fold),
         );
         if (thread) {
-          const links = item.links ?? {};
+          const links = (item.links ?? {}) as {
+            provider_thread_id?: string;
+            message_id?: string;
+            in_reply_to?: string;
+            references?: string[];
+          };
           const ids = [
             links.provider_thread_id,
             links.message_id,
@@ -290,8 +295,12 @@ export class FakeEngine {
           );
           if (!ok) continue;
         }
-        const dateStr =
-          item.dates?.sent_at ?? item.dates?.created_at ?? item.dates?.start_at;
+        const dates = (item.dates ?? {}) as {
+          sent_at?: string;
+          created_at?: string;
+          start_at?: string;
+        };
+        const dateStr = dates.sent_at ?? dates.created_at ?? dates.start_at;
         if (filters.dates?.from && (!dateStr || dateStr < filters.dates.from))
           continue;
         if (filters.dates?.to && (!dateStr || dateStr > filters.dates.to))

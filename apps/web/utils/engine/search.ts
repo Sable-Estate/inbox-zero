@@ -3,7 +3,11 @@ import { EngineHttpError, search } from "@/utils/engine/client";
 import { requireEngineConfig } from "@/utils/engine/config";
 import { LIVE_SOURCES_SQL } from "@/utils/engine/identity";
 import { runLane } from "@/utils/engine/outbox";
-import type { SearchRequest, SearchResult } from "@/utils/engine/types";
+import type {
+  EngineSource,
+  SearchRequest,
+  SearchResult,
+} from "@/utils/engine/types";
 
 // Searches as one person. A removal that is waiting is sent first. Results of
 // a link that no longer exists on our side are left out at once; the counts
@@ -33,7 +37,7 @@ export async function searchEngine(
   });
   if (!response) return emptyResult();
   const existing = await prisma.$queryRaw<
-    { id: string; source: string; sourceRowId: string }[]
+    { id: string; source: EngineSource; sourceRowId: string }[]
   >`
     SELECT c.id, c.source, c."sourceRowId" FROM "EngineConnection" c
     WHERE c."personId" = ${person.id} AND c."retiredAt" IS NULL

@@ -93,16 +93,16 @@ describe("indexFreshness", () => {
       { id: "c1" },
       { id: "c2" },
     ] as never);
-    prisma.engineMailReader.findUnique.mockImplementation(
-      async ({ connectionId }: { connectionId: string }) =>
-        reader({
-          connectionId,
-          nextReadAt:
-            connectionId === "c1"
-              ? new Date(NOW.getTime() + 2 * MINUTE)
-              : new Date(NOW.getTime() - 40 * MINUTE),
-        }) as never,
-    );
+    prisma.engineMailReader.findUnique.mockImplementation((async (args: {
+      where: { connectionId: string };
+    }) =>
+      reader({
+        connectionId: args.where.connectionId,
+        nextReadAt:
+          args.where.connectionId === "c1"
+            ? new Date(NOW.getTime() + 2 * MINUTE)
+            : new Date(NOW.getTime() - 40 * MINUTE),
+      })) as never);
 
     const result = await indexFreshness("user_1", NOW);
 
