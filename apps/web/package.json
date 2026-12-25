@@ -24,6 +24,7 @@
     "eval:pool-ablations": "tsx --tsconfig tsconfig.eval-script.json scripts/eval-pool-ablations.ts",
     "eval-report": "tsx scripts/eval-report/generate-eval-report.ts",
     "generate-llm-pricing": "tsx scripts/generate-llm-pricing.ts",
+    "generate:brand": "node scripts/generate-brand-assets.mjs",
     "preinstall": "npx only-allow pnpm",
     "postinstall": "prisma generate",
     "intl:extract": "lingui extract --clean",
