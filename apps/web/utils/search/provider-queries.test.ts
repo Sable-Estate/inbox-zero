@@ -205,7 +205,7 @@ describe("structured provider queries for searchEverything", () => {
     );
   });
 
-  it("quotes and escapes special characters in person for both providers", async () => {
+  it("keeps person as one literal in Gmail while preserving Outlook escaping", async () => {
     await searchEverything({
       userId: "user_1",
       person: 'O"Connor\\Jr',
@@ -214,12 +214,53 @@ describe("structured provider queries for searchEverything", () => {
     });
 
     expect(gmailList.mock.calls[0]?.[0]).toMatchObject({
-      q: '{from:"O\\"Connor\\\\Jr" to:"O\\"Connor\\\\Jr" cc:"O\\"Connor\\\\Jr"} -in:drafts -in:spam -in:trash',
+      q: '{from:"O Connor Jr" to:"O Connor Jr" cc:"O Connor Jr"} -in:drafts -in:spam -in:trash',
     });
 
     const encodedSearch = outlookRequest.search.mock.calls[0]?.[0] as string;
     expect(decodeURIComponent(encodedSearch)).toBe(
       JSON.stringify('participants:"O\\"Connor\\\\Jr"'),
+    );
+  });
+
+  it('keeps person x" OR "harbor as one quoted value with no other quotes in Gmail', async () => {
+    await searchEverything({
+      userId: "user_1",
+      person: 'x" OR "harbor',
+      sources: ["mail"],
+      logger,
+    });
+
+    const query = gmailList.mock.calls[0]?.[0]?.q as string;
+    expect(query).toBe(
+      '{from:"x OR harbor" to:"x OR harbor" cc:"x OR harbor"} -in:drafts -in:spam -in:trash',
+    );
+    // Exactly one quoted pair per field (from, to, cc), with no extra quotes or backslashes inside.
+    expect(query.match(/"/g)).toHaveLength(6);
+    expect(query).not.toContain("\\");
+
+    const encodedSearch = outlookRequest.search.mock.calls[0]?.[0] as string;
+    expect(decodeURIComponent(encodedSearch)).toBe(
+      JSON.stringify('participants:"x\\" OR \\"harbor"'),
+    );
+  });
+
+  it("treats a Gmail person made only of quotes and backslashes as not given", async () => {
+    await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      person: ' "" \\\\ " ',
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(gmailList.mock.calls[0]?.[0]).toMatchObject({
+      q: '"harbor" -in:drafts -in:spam -in:trash',
+    });
+
+    const encodedSearch = outlookRequest.search.mock.calls[0]?.[0] as string;
+    expect(decodeURIComponent(encodedSearch)).toBe(
+      JSON.stringify('"harbor" AND participants:"\\"\\" \\\\\\\\ \\""'),
     );
   });
 

@@ -2559,9 +2559,12 @@ function gmailMailboxQuery(search: ProviderMailboxSearch): string {
       );
     }
   }
-  const person = search.person?.trim();
+  const person = search.person
+    ?.replace(/["\\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (person) {
-    const literal = quoteGmailLiteral(person);
+    const literal = `"${person}"`;
     parts.push(`{from:${literal} to:${literal} cc:${literal}}`);
   }
   if (search.after && !Number.isNaN(search.after.getTime())) {
