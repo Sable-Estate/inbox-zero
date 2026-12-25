@@ -159,6 +159,11 @@ msgstr "{0, plural, one {# arşivlemek için güvenli} other {# arşivlemek içi
 msgid "{0, plural, one {# sender} other {# senders}}"
 msgstr "{0, plural, one {# gönderen} other {# gönderen}}"
 
+#. placeholder {0}: output.sourceCount
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "{0, plural, one {# source} other {# sources}}"
+msgstr "{0, plural, one {# kaynak} other {# kaynak}}"
+
 #. placeholder {0}: groupedByConfidence.low.length
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "{0, plural, one {# to review} other {# to review}}"
@@ -1826,6 +1831,14 @@ msgstr "VE"
 msgid "Annually"
 msgstr "Yıllık"
 
+#: components/app-navigation.ts
+msgid "Answers from the assistant that you saved"
+msgstr "Kaydettiğin asistan yanıtları"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
+msgid "Answers you saved. Each one keeps its sources."
+msgstr "Kaydettiğin yanıtlar. Her biri kaynaklarını korur."
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "any"
 msgstr "herhangi"
@@ -2349,6 +2362,7 @@ msgstr "Ortalama yanıt süresi"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/SideNav.tsx
 msgid "Back"
@@ -3936,10 +3950,12 @@ msgid "Copied"
 msgstr "Kopyalandı"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Copied to clipboard"
 msgstr "Panoya kopyalandı"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copy"
 msgstr "Kopyala"
@@ -4178,6 +4194,10 @@ msgstr "Bu arama tamamlanamadı."
 msgid "Couldn't confirm delivery"
 msgstr "Teslimat doğrulanamadı"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Couldn't copy to clipboard"
+msgstr "Panoya kopyalanamadı"
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "{senderName} için otomatik arşivleme devre dışı bırakılamadı"
@@ -4288,6 +4308,10 @@ msgstr "Geri yüklenemedi"
 msgid "Couldn't save that"
 msgstr "Bu kaydedilemedi"
 
+#: components/assistant-chat/save-reply-button.tsx
+msgid "Couldn't save this answer"
+msgstr "Bu yanıt kaydedilemedi"
+
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
 msgstr ""
@@ -4366,12 +4390,20 @@ msgid "Create Category"
 msgstr "Kategori oluştur"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail and files, and manage rules"
-msgstr "Taslak oluşturun, e-postaları ve dosyaları düzenleyin ve kuralları yönetin"
+#~ msgid "Create drafts, organize mail and files, and manage rules"
+#~ msgstr "Taslak oluşturun, e-postaları ve dosyaları düzenleyin ve kuralları yönetin"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail, and manage rules"
-msgstr "Taslak oluşturun, e-postaları düzenleyin ve kuralları yönetin"
+#~ msgid "Create drafts, organize mail, and manage rules"
+#~ msgstr "Taslak oluşturun, e-postaları düzenleyin ve kuralları yönetin"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, save answers, organize mail and files, and manage rules"
+msgstr "Taslak oluşturma, yanıt kaydetme, e-posta ve dosya düzenleme ve kural yönetimi"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, save answers, organize mail, and manage rules"
+msgstr "Taslak oluşturma, yanıt kaydetme, e-posta düzenleme ve kural yönetimi"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Create folder"
@@ -4593,6 +4625,7 @@ msgstr "Tanım"
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/accounts/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -6862,7 +6895,11 @@ msgstr "Kimden"
 msgid "from {0}"
 msgstr "gönderen: {0}"
 
+#. placeholder {0}: data.appName
 #. placeholder {0}: file.sourceSenderName
+#. placeholder {0}: output.appName
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From {0}"
 msgstr "{0} kişisinden"
@@ -6884,6 +6921,11 @@ msgstr "E-postadan"
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
 msgstr "Gönderenden"
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "From the assistant"
+msgstr "Asistandan"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -9842,6 +9884,10 @@ msgstr "Henüz öğrenilen desen bulunamadı."
 msgid "No learned patterns yet"
 msgstr "Henüz öğrenilen desen yok"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "No longer available"
+msgstr "Artık kullanılamıyor"
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "No mailbox matches “{value}”."
 msgstr "“{value}” ile eşleşen posta kutusu yok."
@@ -10180,6 +10226,10 @@ msgstr "Burada henüz bir şey yok; bu sekmeler için bu hesapta olmayan etiketl
 msgid "Nothing left to review"
 msgstr "İncelenecek bir şey kalmadı"
 
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "Nothing saved yet. Ask the assistant something and press Save."
+msgstr "Henüz bir şey kaydedilmedi. Asistana bir şey sor ve Kaydet'e bas."
+
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Nothing scheduled."
 msgstr ""
@@ -10385,6 +10435,7 @@ msgstr "Yalnızca kendim açtıklarım"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
+#: components/assistant-chat/save-reply-button.tsx
 msgid "Open"
 msgstr "Aç"
 
@@ -10561,6 +10612,11 @@ msgstr "Yapay zekamız, daha önce hiç iletişim kurmadığınız göndericiler
 msgid "Our email app with the AI assistant built in."
 msgstr "Yapay zeka asistanı yerleşik e-posta uygulamamız."
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Output deleted"
+msgstr "Output silindi"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
 #: components/app-navigation.ts
 msgid "Outputs"
 msgstr "Outputs"
@@ -11942,6 +11998,7 @@ msgstr "Cumartesi"
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
+#: components/assistant-chat/save-reply-button.tsx
 #: components/BulkArchiveCards.tsx
 msgid "Save"
 msgstr "Kaydet"
@@ -11988,6 +12045,7 @@ msgstr "Parçayı kaydet"
 msgid "Save up to 20%"
 msgstr "%20'ye varan tasarruf"
 
+#: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
 msgstr "Kaydedildi"
@@ -12882,6 +12940,7 @@ msgid "Show matched emails in your digest summary."
 msgstr "Eşleşen e-postaları özet bölümünüzde gösterin."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "Show more"
 msgstr "Daha fazla göster"
 
@@ -13155,6 +13214,10 @@ msgstr "Sort email in plain words"
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Sorted automatically"
 msgstr "Otomatik olarak sıralandı"
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Sources"
+msgstr "Kaynaklar"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
@@ -14667,6 +14730,10 @@ msgstr "Göndericilerin aboneliğinden çıkılıyor"
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Until {snoozedUntilLabel}"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Untitled"
+msgstr "Başlıksız"
 
 #: app/(app)/[emailAccountId]/meetings/UpcomingMeetingsToggleList.tsx
 msgid "Up next"
