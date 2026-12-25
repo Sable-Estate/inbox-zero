@@ -2,10 +2,8 @@ import type { ParsedMessageHeaders } from "@/utils/types";
 import {
   extractEmailAddress,
   extractEmailAddresses,
-  isSameEmailAddress,
   splitRecipientList,
 } from "@/utils/email";
-import { GmailLabel } from "@/utils/gmail/label";
 
 export interface ReplyAllRecipients {
   cc: string[];
@@ -59,26 +57,6 @@ export function buildReplyAllRecipients(
     to: replyToRaw, // Keep the original format for the TO field
     cc: Array.from(ccSet),
   };
-}
-
-/**
- * Whether a message has a recipient besides the user and its own sender, the
- * only case where "Reply all" differs from a plain reply. A reply already
- * keeps the CC list, so this only has to check To.
- */
-export function canReplyAllTo(
-  message: { headers: ParsedMessageHeaders; labelIds?: string[] },
-  userEmail: string,
-): boolean {
-  const isSent = message.labelIds?.includes(GmailLabel.SENT) ?? false;
-  return (
-    !isSent &&
-    splitRecipientList(message.headers.to ?? "").some(
-      (recipient) =>
-        !isSameEmailAddress(recipient, userEmail) &&
-        !isSameEmailAddress(recipient, message.headers.from),
-    )
-  );
 }
 
 /**

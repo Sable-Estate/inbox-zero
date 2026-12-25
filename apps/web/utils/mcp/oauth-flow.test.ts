@@ -253,11 +253,7 @@ describe("MCP OAuth flow", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           clientId: flow.clientId,
-          user: {
-            mcpServerEnabled: true,
-            scimAccessDisabled: false,
-            mcpTokenVersion: 0,
-          },
+          user: { mcpServerEnabled: true, mcpTokenVersion: 0 },
         }),
       }),
     );
@@ -383,53 +379,6 @@ describe("MCP OAuth flow", () => {
     });
   });
 
-  it("issues an MCP-audience token to clients that never send the resource parameter", async () => {
-    const flow = await createFlow("mcp:read offline_access", {
-      sendResource: false,
-    });
-    const response = await flow.request(
-      `/oauth2/authorize?${flow.query}`,
-      undefined,
-      flow.cookie,
-    );
-    const location = response.headers.get("location");
-    assert(location);
-    const approval = await flow.request(
-      "/oauth2/consent",
-      {
-        accept: true,
-        oauth_query: new URL(location, origin).searchParams.toString(),
-      },
-      flow.cookie,
-    );
-    const code = new URL((await approval.json()).url).searchParams.get("code");
-    assert(code);
-    const exchanged = await flow.token(code, flow.verifier);
-    expect(exchanged.status).toBe(200);
-    const tokens = await exchanged.json();
-    prisma.oauthConsent.findFirst.mockResolvedValue({
-      scopes: ["mcp:read", "offline_access"],
-    } as never);
-    const principal = await verifyMcpToken(
-      tokens.access_token,
-      await flow.auth.api.getJwks(),
-    );
-    expect(principal?.clientId).toBe(flow.clientId);
-
-    const refresh = await flow.request("/oauth2/token", {
-      client_id: flow.clientId,
-      grant_type: "refresh_token",
-      refresh_token: tokens.refresh_token,
-    });
-    expect(refresh.status).toBe(200);
-    expect(
-      await verifyMcpToken(
-        (await refresh.json()).access_token,
-        await flow.auth.api.getJwks(),
-      ),
-    ).not.toBeNull();
-  });
-
   it("returns access_denied without issuing a code when consent is denied", async () => {
     const flow = await createFlow();
     const response = await flow.request(
@@ -518,10 +467,7 @@ async function signUp() {
   return { auth, db, request, cookie, userId };
 }
 
-async function createFlow(
-  scope = "mcp:read offline_access",
-  { sendResource = true } = {},
-) {
+async function createFlow(scope = "mcp:read offline_access") {
   const { auth, db, request, cookie, userId } = await signUp();
   const registration = await registerClient(request, scope);
   expect(registration.status).toBe(201);
@@ -532,7 +478,7 @@ async function createFlow(
     redirect_uri: "https://client.example.com/callback",
     response_type: "code",
     scope,
-    ...(sendResource ? { resource } : {}),
+    resource,
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: "S256",
     state: "test-state",
@@ -544,7 +490,7 @@ async function createFlow(
       client_id: client.client_id,
       redirect_uri: "https://client.example.com/callback",
       code_verifier: codeVerifier,
-      ...(sendResource ? { resource } : {}),
+      resource,
     });
   return {
     auth,

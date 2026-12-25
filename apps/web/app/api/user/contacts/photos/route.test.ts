@@ -2,16 +2,8 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestLogger } from "@/__tests__/helpers";
 
-const {
-  createEmailProviderMock,
-  envMock,
-  findUniqueEmailAccountMock,
-  getContactPhotosMock,
-  redisMock,
-} = vi.hoisted(() => ({
-  createEmailProviderMock: vi.fn(),
+const { envMock, getContactPhotosMock, redisMock } = vi.hoisted(() => ({
   envMock: { NEXT_PUBLIC_CONTACTS_ENABLED: true },
-  findUniqueEmailAccountMock: vi.fn(),
   getContactPhotosMock: vi.fn(),
   redisMock: { get: vi.fn(), set: vi.fn() },
 }));
@@ -19,16 +11,8 @@ const {
 vi.mock("server-only", () => ({}));
 vi.mock("@/env", () => ({ env: envMock }));
 vi.mock("@/utils/redis", () => ({ redis: redisMock }));
-vi.mock("@/utils/prisma", () => ({
-  default: {
-    emailAccount: { findUnique: findUniqueEmailAccountMock },
-  },
-}));
-vi.mock("@/utils/email/provider", () => ({
-  createEmailProvider: createEmailProviderMock,
-}));
 vi.mock("@/utils/middleware", () => ({
-  withEmailAccount:
+  withEmailProvider:
     (
       _scope: string,
       handler: (
@@ -38,7 +22,8 @@ vi.mock("@/utils/middleware", () => ({
     (request: NextRequest) =>
       handler(
         Object.assign(request, {
-          auth: { userId: "user-1", emailAccountId: "account-1" },
+          auth: { emailAccountId: "account-1" },
+          emailProvider: { getContactPhotos: getContactPhotosMock },
           logger: createTestLogger(),
         }),
       ),
@@ -50,19 +35,6 @@ describe("GET /api/user/contacts/photos", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     envMock.NEXT_PUBLIC_CONTACTS_ENABLED = true;
-    findUniqueEmailAccountMock.mockResolvedValue({
-      id: "account-1",
-      account: {
-        provider: "google",
-        access_token: "access-token",
-        refresh_token: "refresh-token",
-        expires_at: null,
-        scope: null,
-      },
-    });
-    createEmailProviderMock.mockResolvedValue({
-      getContactPhotos: getContactPhotosMock,
-    });
   });
 
   it("serves cached photos without sweeping the provider again", async () => {
@@ -70,8 +42,6 @@ describe("GET /api/user/contacts/photos", () => {
 
     const body = await getPhotos();
 
-    expect(findUniqueEmailAccountMock).not.toHaveBeenCalled();
-    expect(createEmailProviderMock).not.toHaveBeenCalled();
     expect(getContactPhotosMock).not.toHaveBeenCalled();
     expect(body).toEqual({ photos: { "a@example.com": "https://photo/a" } });
   });

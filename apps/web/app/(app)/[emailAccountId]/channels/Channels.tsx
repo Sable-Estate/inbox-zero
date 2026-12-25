@@ -655,10 +655,7 @@ function LinkCodeDialog({
   if (!dialog) return null;
 
   const providerName = dialog.provider === "TEAMS" ? "Teams" : "Telegram";
-  const command =
-    dialog.provider === "TEAMS"
-      ? `connect ${dialog.code}`
-      : `/connect ${dialog.code}`;
+  const command = `/connect ${dialog.code}`;
   const openBotLabel =
     dialog.provider === "TEAMS" ? t`Open Teams app` : t`Open Telegram bot`;
 

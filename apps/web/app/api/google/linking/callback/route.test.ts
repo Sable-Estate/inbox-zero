@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
 import prisma from "@/utils/__mocks__/prisma";
-import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 
 const {
   mockValidateOAuthCallback,
@@ -55,7 +54,6 @@ vi.mock("@/utils/middleware", async () => {
 });
 
 vi.mock("@/utils/prisma");
-vi.mock("@/utils/redis/mailbox-keys", () => ({ clearMailboxCache: vi.fn() }));
 vi.mock("@/utils/error-messages", () => ({
   clearAccountDisconnectedErrorIfResolved: vi.fn().mockResolvedValue(undefined),
 }));
@@ -227,43 +225,6 @@ describe("google linking callback route", () => {
     expect(response.headers.get("location")).toContain("error=invalid_state");
     expect(mockGetOAuthCodeResult).not.toHaveBeenCalled();
     expect(mockHandleAccountLinking).not.toHaveBeenCalled();
-  });
-
-  it("resets sync state and clears cache for another provider account at the same address", async () => {
-    mockHandleAccountLinking.mockResolvedValue({
-      type: "update_existing_account",
-      existingAccountId: "existing-account-123",
-    });
-    prisma.emailAccount.update.mockResolvedValue({
-      id: "mailbox-123",
-    } as never);
-    prisma.$transaction.mockImplementation(async (operations) =>
-      Promise.all(operations as Promise<unknown>[]),
-    );
-
-    const response = await GET(
-      createRequest("http://localhost:3000/api/google/linking/callback"),
-    );
-
-    expect(response.headers.get("location")).toContain(
-      "success=tokens_updated",
-    );
-    expect(prisma.emailAccount.update).toHaveBeenCalledWith({
-      where: { accountId: "existing-account-123" },
-      data: {
-        lastSyncedHistoryId: null,
-        watchEmailsExpirationDate: null,
-        watchEmailsSubscriptionId: null,
-      },
-      select: { id: true },
-    });
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    await mockAfter.mock.calls[0][0]();
-    expect(clearMailboxCache).toHaveBeenCalledWith({
-      userId: "user-123",
-      emailAccountId: "mailbox-123",
-      email: "user@example.com",
-    });
   });
 
   it("rejects existing-account recovery when the Google email claim is unverified", async () => {

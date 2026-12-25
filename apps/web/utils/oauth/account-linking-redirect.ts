@@ -4,12 +4,14 @@ import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 
 export function createAccountLinkingRedirect(params?: {
-  path?: "/welcome-redirect" | `/${string}/onboarding`;
+  path?: string;
   query?: Record<string, string | null | undefined>;
   stateCookieName?: string;
 }) {
-  const redirectUrl = new URL("/accounts", env.NEXT_PUBLIC_BASE_URL);
-  if (params?.path) redirectUrl.pathname = params.path;
+  const redirectUrl = new URL(
+    params?.path ?? "/accounts",
+    env.NEXT_PUBLIC_BASE_URL,
+  );
 
   for (const [key, value] of Object.entries(params?.query ?? {})) {
     if (value != null) {
@@ -61,7 +63,7 @@ export async function createTokensUpdatedRedirect({
   // accounts page.
   return createAccountLinkingRedirect({
     path: reconnectEmailAccountId
-      ? `/${encodeURIComponent(reconnectEmailAccountId)}/onboarding`
+      ? `/${reconnectEmailAccountId}/onboarding`
       : "/welcome-redirect",
     stateCookieName,
   });

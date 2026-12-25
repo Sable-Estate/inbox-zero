@@ -16,7 +16,6 @@ import { NewsletterStatus } from "@/generated/prisma/enums";
 import type { EmailAccount } from "@/generated/prisma/client";
 import { canonicalizeEmailAddress, extractNameFromEmail } from "@/utils/email";
 import { isIgnoredSender } from "@/utils/filter-ignored-senders";
-import { isMessageNotFoundError } from "@/utils/email/is-message-not-found-error";
 import type { EmailProvider } from "@/utils/email/types";
 import type { ParsedMessage, RuleWithActions } from "@/utils/types";
 import type { EmailAccountForDrafting } from "@/utils/ai/choose-rule/choose-args";
@@ -341,9 +340,24 @@ export async function processHistoryItem(
       );
     }
   } catch (error: unknown) {
-    if (isMessageNotFoundError(error)) {
-      logger.info("Message not found");
-      return;
+    // Handle provider-specific "not found" errors
+    if (error instanceof Error) {
+      const isGoogleNotFound =
+        error.message === "Requested entity was not found.";
+
+      // Outlook can return ErrorItemNotFound code or "not found in the store" message
+      const err = error as { code?: string };
+      const isOutlookNotFound =
+        err?.code === "ErrorItemNotFound" ||
+        err?.code === "itemNotFound" ||
+        error.message.includes("ItemNotFound") ||
+        error.message.includes("not found in the store") ||
+        error.message.includes("ResourceNotFound");
+
+      if (isGoogleNotFound || isOutlookNotFound) {
+        logger.info("Message not found");
+        return;
+      }
     }
 
     if (error instanceof SafeError) {

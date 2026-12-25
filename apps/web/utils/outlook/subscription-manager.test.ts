@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { OutlookSubscriptionManager } from "@/utils/outlook/subscription-manager";
-import { requestMailCheckAfterWatchEnded } from "@/utils/mail-work/request";
 import prisma from "@/utils/prisma";
 import type { EmailProvider } from "@/utils/email/types";
 import type { SubscriptionHistoryEntry } from "@/utils/outlook/subscription-history";
@@ -22,10 +21,6 @@ vi.mock("@/utils/prisma", () => ({
     },
     $executeRaw: vi.fn(),
   },
-}));
-
-vi.mock("@/utils/mail-work/request", () => ({
-  requestMailCheckAfterWatchEnded: vi.fn(),
 }));
 
 vi.mock("@/utils/error", async (importOriginal) => ({
@@ -410,87 +405,6 @@ describe("OutlookSubscriptionManager", () => {
           subscriptionId: "replacement-subscription-id",
           changed: true,
         }),
-      );
-    });
-  });
-
-  describe("mail missed between two subscriptions", () => {
-    const now = new Date("2026-04-14T12:00:00Z");
-    const inAnHour = new Date("2026-04-14T13:00:00Z");
-    const fiveHoursAgo = new Date("2026-04-14T07:00:00Z");
-
-    beforeEach(() => {
-      vi.useFakeTimers({ now, toFake: ["Date"] });
-      vi.mocked(mockProvider.watchEmails).mockResolvedValue({
-        subscriptionId: "new-subscription-id",
-        expirationDate: new Date("2026-04-17T12:00:00Z"),
-      });
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it.each([
-      {
-        name: "lapsed: its stored end",
-        old: { id: "old", expires: fiveHoursAgo },
-        asks: { endedAt: fiveHoursAgo, hadWatch: true },
-      },
-      {
-        name: "replaced: just before it was cancelled",
-        old: { id: "old", expires: inAnHour },
-        asks: { endedAt: new Date("2026-04-14T11:55:00Z"), hadWatch: true },
-      },
-      {
-        name: "could not be cancelled: not known",
-        old: { id: "old", expires: inAnHour },
-        cancelFails: true,
-        asks: { endedAt: null, hadWatch: true },
-      },
-      {
-        name: "none: a first link",
-        old: { id: null, expires: null },
-        asks: { endedAt: null, hadWatch: false },
-      },
-    ])("$name", async ({ old, cancelFails, asks }) => {
-      vi.mocked(prisma.emailAccount.findUnique).mockResolvedValue({
-        watchEmailsSubscriptionId: old.id,
-        watchEmailsExpirationDate: old.expires,
-        createdAt: new Date("2026-03-01T00:00:00Z"),
-      } as any);
-      if (cancelFails) {
-        vi.mocked(mockProvider.unwatchEmails).mockRejectedValue(
-          new Error("Graph 503"),
-        );
-      }
-
-      await manager.createAndPersistSubscription();
-
-      expect(requestMailCheckAfterWatchEnded).toHaveBeenCalledWith({
-        emailAccountId,
-        ...asks,
-      });
-      expect(
-        vi.mocked(requestMailCheckAfterWatchEnded).mock.invocationCallOrder[0],
-      ).toBeLessThan(
-        vi.mocked(prisma.emailAccount.update).mock.invocationCallOrder[0],
-      );
-    });
-
-    it("doesn't save the new subscription when the request can't be saved", async () => {
-      vi.mocked(prisma.emailAccount.findUnique).mockResolvedValue({
-        watchEmailsSubscriptionId: "old",
-        watchEmailsExpirationDate: fiveHoursAgo,
-        createdAt: new Date("2026-03-01T00:00:00Z"),
-      } as any);
-      vi.mocked(requestMailCheckAfterWatchEnded).mockRejectedValueOnce(
-        new Error("db down"),
-      );
-
-      expect(await manager.createAndPersistSubscription()).toBeNull();
-      expect(prisma.emailAccount.update).not.toHaveBeenCalled();
-      expect(mockProvider.unwatchEmails).toHaveBeenCalledWith(
-        "new-subscription-id",
       );
     });
   });

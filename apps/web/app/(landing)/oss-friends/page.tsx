@@ -11,12 +11,8 @@ import {
 import { Button } from "@/components/new-landing/common/Button";
 import { BlogHeader } from "@/components/layouts/BlogLayout";
 import { getBrandTitle } from "@/utils/branding";
-import { LandingLinguiProvider } from "@/providers/LandingLinguiProvider";
-import { initLandingLingui } from "@/utils/i18n/server";
-
-// The root layout reads the landing locale header, which would skip prerender.
-// This URL is English and has no request data.
-export const dynamic = "force-static";
+import { LinguiClientProvider } from "@/providers/LinguiClientProvider";
+import { getLandingMessages, initLandingLingui } from "@/utils/i18n/server";
 
 export const metadata: Metadata = {
   title: getBrandTitle("Open Source Friends"),
@@ -39,7 +35,7 @@ export default async function OSSFriendsPage() {
     initLandingLingui("en");
 
     return (
-      <LandingLinguiProvider locale="en">
+      <LinguiClientProvider locale="en" messages={getLandingMessages("en")}>
         <BlogHeader />
 
         <div className="mx-auto mt-20 max-w-6xl pb-10">
@@ -72,7 +68,7 @@ export default async function OSSFriendsPage() {
 
         <FinalCTA />
         <Footer />
-      </LandingLinguiProvider>
+      </LinguiClientProvider>
     );
   } catch (error) {
     console.error(error);

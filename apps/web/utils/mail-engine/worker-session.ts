@@ -8,12 +8,6 @@ import {
   type WorkerResponse,
 } from "./worker-protocol";
 
-type SessionState =
-  | { kind: "idle" }
-  | { kind: "starting"; accountId: string }
-  | { kind: "running"; accountId: string; engine: MailEngine }
-  | { kind: "closing"; accountId: string; engine: MailEngine };
-
 export function createMailWorkerHost(hooks: {
   createEngine: (input: BrowserEngineStart) => Promise<MailEngine>;
   post: (message: WorkerResponse) => void;
@@ -22,35 +16,22 @@ export function createMailWorkerHost(hooks: {
     string,
     { close: () => void; loadMore?: () => Promise<void> }
   >();
-  let state: SessionState = { kind: "idle" };
-  let lifecycleQueue = Promise.resolve();
-  let lifecyclePending = 0;
-
-  function enqueueLifecycle(work: () => Promise<void>) {
-    lifecyclePending += 1;
-    const run = lifecyclePending === 1 ? work() : lifecycleQueue.then(work);
-    lifecycleQueue = run.then(
-      () => {
-        lifecyclePending -= 1;
-      },
-      () => {
-        lifecyclePending -= 1;
-      },
-    );
-    return run;
-  }
+  let engine: MailEngine | undefined;
+  let startedAccount: string | undefined;
+  let startQueue = Promise.resolve();
 
   async function handle(message: WorkerRequest) {
     try {
       if (message.type === "start") {
-        await enqueueLifecycle(() => start(message));
+        const run = startQueue.then(() => start(message));
+        startQueue = run.then(
+          () => undefined,
+          () => undefined,
+        );
+        await run;
         return;
       }
-      if (message.type === "close") {
-        await enqueueLifecycle(() => close(message));
-        return;
-      }
-      if (state.kind !== "running") {
+      if (!engine) {
         hooks.post({
           id: message.id,
           type: "error",
@@ -58,7 +39,15 @@ export function createMailWorkerHost(hooks: {
         });
         return;
       }
-      const { engine } = state;
+      if (message.type === "close") {
+        for (const item of handles.values()) item.close();
+        handles.clear();
+        await engine.close();
+        engine = undefined;
+        startedAccount = undefined;
+        hooks.post({ id: message.id, type: "ok" });
+        return;
+      }
       if (message.type === "loadMore") {
         const handle = handles.get(message.handleId);
         if (!handle?.loadMore) throw new Error("Mailbox window is unavailable");
@@ -116,8 +105,7 @@ export function createMailWorkerHost(hooks: {
   }
 
   async function start(message: Extract<WorkerRequest, { type: "start" }>) {
-    const activeAccount = state.kind === "idle" ? undefined : state.accountId;
-    const fence = workerStartFence(activeAccount, message.input.accountId);
+    const fence = workerStartFence(startedAccount, message.input.accountId);
     if (fence) {
       hooks.post({
         id: message.id,
@@ -126,38 +114,16 @@ export function createMailWorkerHost(hooks: {
       });
       return;
     }
-    if (state.kind === "running") {
+    if (engine) {
       hooks.post({ id: message.id, type: "ok" });
       return;
     }
-    state = { kind: "starting", accountId: message.input.accountId };
+    startedAccount = message.input.accountId;
     try {
-      const engine = await hooks.createEngine(message.input);
-      state = { kind: "running", accountId: message.input.accountId, engine };
+      engine = await hooks.createEngine(message.input);
     } catch (error) {
-      state = { kind: "idle" };
+      startedAccount = undefined;
       throw error;
-    }
-    hooks.post({ id: message.id, type: "ok" });
-  }
-
-  async function close(message: Extract<WorkerRequest, { type: "close" }>) {
-    if (state.kind !== "running") {
-      hooks.post({
-        id: message.id,
-        type: "error",
-        message: "engine not started",
-      });
-      return;
-    }
-    const { accountId, engine } = state;
-    state = { kind: "closing", accountId, engine };
-    for (const item of handles.values()) item.close();
-    handles.clear();
-    try {
-      await engine.close();
-    } finally {
-      state = { kind: "idle" };
     }
     hooks.post({ id: message.id, type: "ok" });
   }

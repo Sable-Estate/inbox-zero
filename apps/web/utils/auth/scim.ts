@@ -2,7 +2,6 @@ import type { scim } from "@better-auth/scim";
 import { APIError } from "better-auth";
 import { env } from "@/env";
 import prisma from "@/utils/prisma";
-import { endPersonAccess } from "@/utils/mcp/drive-link";
 
 export function getScimOptions(): Parameters<typeof scim>[0] {
   return {
@@ -28,22 +27,17 @@ export function getScimOptions(): Parameters<typeof scim>[0] {
           ? { action: "link", userId: link.userId, profile: "preserve" }
           : { action: "create" };
       },
-      async reconcileUser({ userId, active }) {
-        if (active) {
-          // Being disabled and being removed by an organisation are separate
-          // facts: re-enabling clears the first and leaves the second alone.
-          await prisma.user.update({
-            where: { id: userId },
-            data: { scimAccessDisabled: false },
+      async reconcileUser({ userId, active }, { database }) {
+        await database.update({
+          model: "user",
+          where: [{ field: "id", value: userId }],
+          update: { scimAccessDisabled: !active },
+        });
+        if (!active)
+          await database.deleteMany({
+            model: "session",
+            where: [{ field: "userId", value: userId }],
           });
-          return;
-        }
-        await endPersonAccess(userId, [
-          prisma.user.update({
-            where: { id: userId },
-            data: { scimAccessDisabled: true },
-          }),
-        ]);
       },
     },
   };

@@ -19,7 +19,7 @@ const copiedOriginalSources = new WeakMap<Element, string>();
  * profile the core applies before sending.
  */
 export function sanitizeEmailHtmlToFragment(html: string): DocumentFragment {
-  const fragment = getPurifier().sanitize(html, {
+  return getPurifier().sanitize(html, {
     ALLOWED_TAGS: [...EMAIL_BODY_TAGS],
     ALLOWED_ATTR: [...EMAIL_BODY_ATTRIBUTES],
     ALLOW_ARIA_ATTR: false,
@@ -34,7 +34,6 @@ export function sanitizeEmailHtmlToFragment(html: string): DocumentFragment {
     KEEP_CONTENT: true,
     RETURN_DOM_FRAGMENT: true,
   });
-  return fragment ?? document.createDocumentFragment();
 }
 
 /**

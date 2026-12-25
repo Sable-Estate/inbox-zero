@@ -38,16 +38,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { toastSuccess, toastError, toastInfo } from "@/components/Toast";
-import { useChatReadEnabled, useTeamsEnabled } from "@/hooks/useFeatureFlags";
+import { useTeamsEnabled } from "@/hooks/useFeatureFlags";
 import { useMessagingChannels } from "@/hooks/useMessagingChannels";
-import useSWR from "swr";
-import type { GetChatReadConnectionsResponse } from "@/app/api/chat-read/connections/route";
-import type { GetChatReadSlackAuthUrlResponse } from "@/app/api/chat-read/slack/auth-url/route";
-import type { GetChatReadTeamsAuthUrlResponse } from "@/app/api/chat-read/teams/auth-url/route";
-import {
-  disconnectChatReadAction,
-  syncChatReadAction,
-} from "@/utils/actions/chat-read";
 import {
   createMessagingLinkCodeAction,
   disconnectChannelAction,
@@ -109,7 +101,6 @@ export function ConnectedAppsSection({
     (channel) => channel.provider === "TELEGRAM",
   );
   const teamsEnabled = useTeamsEnabled();
-  const chatReadEnabled = useChatReadEnabled();
   const slackAvailable =
     channelsData?.availableProviders?.includes("SLACK") ?? false;
   const teamsAvailable =
@@ -166,7 +157,6 @@ export function ConnectedAppsSection({
 
   if (
     !isLoading &&
-    !chatReadEnabled &&
     !slackAvailable &&
     !teamsAvailable &&
     !telegramAvailable &&
@@ -306,9 +296,6 @@ export function ConnectedAppsSection({
           </div>
         )}
       </LoadingContent>
-      {chatReadEnabled && (
-        <ChatReadConnections emailAccountId={emailAccountId} />
-      )}
       <MessagingConnectCodeDialog
         open={Boolean(linkCodeDialog)}
         provider={linkCodeDialog?.provider ?? null}
@@ -639,159 +626,4 @@ function resolveSlackErrorReason(
   }
 
   return null;
-}
-
-/**
- * The opt-in, read-only chat connection. Separate from the notification bot
- * above: it has its own OAuth consent, its own scopes and its own rows, and
- * connecting or disconnecting it never touches a `MessagingChannel`.
- */
-function ChatReadConnections({ emailAccountId }: { emailAccountId: string }) {
-  const { t } = useLingui();
-  const [connecting, setConnecting] = useState<"SLACK" | "TEAMS" | null>(null);
-
-  const { data, mutate } = useSWR(
-    ["chat-read-connections", emailAccountId],
-    async () => {
-      const response = await fetchWithAccount({
-        url: "/api/chat-read/connections",
-        emailAccountId,
-      });
-      if (!response.ok) throw new Error("Failed to load chat connections");
-      return (await response.json()) as GetChatReadConnectionsResponse;
-    },
-  );
-
-  const { execute: executeDisconnect, status: disconnectStatus } = useAction(
-    disconnectChatReadAction.bind(null, emailAccountId),
-    {
-      onSuccess: () => {
-        toastSuccess({ description: t`Chat connection removed` });
-        mutate();
-      },
-      onError: (error) => {
-        toastError({
-          description: getActionErrorMessage(
-            error.error,
-            t`Failed to disconnect`,
-          ),
-        });
-      },
-    },
-  );
-
-  const { execute: executeSync, status: syncStatus } = useAction(
-    syncChatReadAction.bind(null, emailAccountId),
-    {
-      onSuccess: ({ data: synced }) => {
-        toastSuccess({
-          description: t`Synced ${synced?.conversations ?? 0} conversations`,
-        });
-        mutate();
-      },
-      onError: (error) => {
-        toastError({
-          description: getActionErrorMessage(error.error, t`Sync failed`),
-        });
-      },
-    },
-  );
-
-  const connect = async (provider: "SLACK" | "TEAMS") => {
-    setConnecting(provider);
-    try {
-      const response = await fetchWithAccount({
-        url: `/api/chat-read/${provider === "SLACK" ? "slack" : "teams"}/auth-url`,
-        emailAccountId,
-      });
-      if (!response.ok) throw new Error("Failed to start chat connection");
-      const payload = (await response.json()) as
-        | GetChatReadSlackAuthUrlResponse
-        | GetChatReadTeamsAuthUrlResponse;
-      redirectToSafeUrl(payload.url, { allowExternal: true });
-    } catch (error) {
-      captureException(error, { extra: { context: "chat read OAuth" } });
-      toastError({ description: t`Failed to start the connection` });
-      setConnecting(null);
-    }
-  };
-
-  const available = data?.availableProviders ?? [];
-  const connections = data?.connections ?? [];
-
-  return (
-    <LoadingContent loading={!data} error={undefined} loadingComponent={null}>
-      <div className="space-y-2 px-4 pb-3">
-        {available.map((provider) => {
-          const connection = connections.find(
-            (candidate) =>
-              candidate.provider === provider && candidate.isConnected,
-          );
-          const name = provider === "SLACK" ? "Slack" : "Teams";
-          const Icon =
-            provider === "SLACK" ? MessagesSquareIcon : MessageCircleIcon;
-
-          return (
-            <div
-              key={provider}
-              className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2"
-            >
-              <div className="flex min-w-0 items-center gap-2 text-sm">
-                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="min-w-0">
-                  {provider === "SLACK"
-                    ? t`Show my Slack conversations in the inbox`
-                    : t`Show my Teams chats in the inbox`}
-                  {connection?.workspaceName && (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      &middot; {connection.workspaceName}
-                    </span>
-                  )}
-                  <span className="block text-xs text-muted-foreground">
-                    <Trans>
-                      Read-only. Nothing is sent, edited or deleted.
-                    </Trans>
-                  </span>
-                </span>
-              </div>
-
-              {connection ? (
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    disabled={syncStatus === "executing"}
-                    onClick={() => executeSync({ provider })}
-                  >
-                    {syncStatus === "executing" ? t`Syncing...` : t`Sync now`}
-                  </Button>
-                  <Button
-                    variant="destructiveGhost"
-                    size="xs"
-                    disabled={disconnectStatus === "executing"}
-                    onClick={() => executeDisconnect({ provider })}
-                  >
-                    <Trans>Disconnect</Trans>
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="xs"
-                  className="shrink-0"
-                  disabled={connecting === provider}
-                  onClick={() => connect(provider)}
-                >
-                  {connecting === provider
-                    ? t`Connecting...`
-                    : t`Connect ${name}`}
-                </Button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </LoadingContent>
-  );
 }

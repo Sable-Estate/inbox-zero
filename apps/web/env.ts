@@ -1,3 +1,4 @@
+/* eslint-disable no-process-env */
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 import { buildLegacyLlmsEnv, optionalEnvValue } from "@/env-legacy-llms";
@@ -61,16 +62,6 @@ const parsedEnv = createEnv({
     ),
 
     AUTH_SECRET: z.string().optional(),
-    RAVEN_SSO_SECRET: z.string().min(32).optional(),
-    ENGINE_URL: z.preprocess(optionalEnvValue, z.string().url().optional()),
-    ENGINE_SERVICE_KEY: z.preprocess(
-      optionalEnvValue,
-      z.string().min(1).optional(),
-    ),
-    ENGINE_CLAIM_KEY: z.preprocess(
-      optionalEnvValue,
-      z.string().min(32).optional(),
-    ),
     SCIM_CREDENTIAL_HASH_SECRET: z.string().min(32).optional(),
     NEXTAUTH_SECRET: z.string().optional(),
     AUTH_ALLOWED_EMAILS: z
@@ -97,13 +88,6 @@ const parsedEnv = createEnv({
     GOOGLE_BASE_URL: z.string().url().optional(),
     // Local Microsoft emulation only; used for both OAuth and Microsoft Graph APIs.
     MICROSOFT_BASE_URL: z.string().url().optional(),
-    DROPBOX_CLIENT_ID: z.string().optional(),
-    DROPBOX_CLIENT_SECRET: z.string().optional(),
-    BOX_CLIENT_ID: z.string().optional(),
-    BOX_CLIENT_SECRET: z.string().optional(),
-    STORAGE_DROPBOX_ENABLED: booleanString.optional().default(false),
-    STORAGE_BOX_ENABLED: booleanString.optional().default(false),
-    STORAGE_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(5).default(60),
     MICROSOFT_CLIENT_ID: z.string().optional(),
     MICROSOFT_CLIENT_SECRET: z.string().optional(),
     MICROSOFT_TENANT_ID: z.preprocess(
@@ -127,7 +111,6 @@ const parsedEnv = createEnv({
       ),
     EMAIL_ENCRYPT_SECRET: z.string(),
     EMAIL_ENCRYPT_SALT: z.string(),
-    EMAIL_TEST_SINK: z.string().email().optional(),
 
     DEFAULT_LLMS: defaultLlmsEnv, // Ordered provider:model chain; first valid entry is primary, later entries are fallbacks
     ECONOMY_LLMS: llmsEnv(legacyLlmsEnv.ECONOMY_LLMS), // Ordered provider:model chain for economy model plus fallbacks
@@ -242,7 +225,6 @@ const parsedEnv = createEnv({
       (value) => (value === "" ? undefined : value),
       z.enum(["bullmq", "internal", "qstash"]).optional(),
     ),
-    WORKER_QUEUES: z.string().optional(),
 
     GOOGLE_PUBSUB_TOPIC_NAME: z.string().min(1),
     GOOGLE_PUBSUB_VERIFICATION_TOKEN: z.string().optional(),
@@ -344,14 +326,6 @@ const parsedEnv = createEnv({
       .optional()
       .default("Inbox Zero <updates@transactional.getinboxzero.com>"),
     CRON_SECRET: z.string().optional(),
-    PDS_TEAM_QUOTA_GB: z.coerce.number().positive().optional(),
-    INDEXNOW_KEY: z.preprocess(
-      optionalEnvValue,
-      z
-        .string()
-        .regex(/^[a-zA-Z0-9-]{8,128}$/)
-        .optional(),
-    ),
     BLOG_SYNC_WEBHOOK_SECRET: z.string().min(1).optional(),
     BLOG_SYNC_SANITY_AUTHOR_ID: z.string().min(1).optional(),
     BLOG_SYNC_IMAGE_ALLOWED_HOSTS: z.string().optional(),
@@ -437,17 +411,6 @@ const parsedEnv = createEnv({
     SLACK_CLIENT_ID: z.string().optional(),
     SLACK_CLIENT_SECRET: z.string().optional(),
     SLACK_SIGNING_SECRET: z.string().optional(),
-
-    // Read-only Slack/Teams chat connection. Deliberately separate credentials
-    // from the notification bot above: connecting this never touches the bot's
-    // install, its scopes or its MessagingChannel row.
-    CHAT_READ_SLACK_CLIENT_ID: z.string().optional(),
-    CHAT_READ_SLACK_CLIENT_SECRET: z.string().optional(),
-    CHAT_READ_SLACK_SIGNING_SECRET: z.string().optional(),
-    CHAT_READ_TEAMS_CLIENT_ID: z.string().optional(),
-    CHAT_READ_TEAMS_CLIENT_SECRET: z.string().optional(),
-    CHAT_READ_TEAMS_TENANT_ID: z.string().optional(),
-    CHAT_READ_TEAMS_NOTIFICATION_SECRET: z.string().optional(),
 
     // Chat SDK messaging adapters
     TEAMS_BOT_APP_ID: z.string().optional(),
@@ -548,7 +511,6 @@ const parsedEnv = createEnv({
     NEXT_PUBLIC_FOLLOW_UP_REMINDERS_ENABLED: booleanString.optional(),
     NEXT_PUBLIC_INTEGRATIONS_ENABLED: booleanString.optional(),
     NEXT_PUBLIC_TEAMS_ENABLED: booleanString.optional(),
-    NEXT_PUBLIC_CHAT_READ_ENABLED: booleanString.optional(),
     NEXT_PUBLIC_SMART_FILING_ENABLED: booleanString.optional(),
     NEXT_PUBLIC_CLEANER_ENABLED: booleanString.optional(),
     NEXT_PUBLIC_DELETE_EMAIL_ACTION_ENABLED: booleanString.optional(),
@@ -663,7 +625,6 @@ const parsedEnv = createEnv({
     NEXT_PUBLIC_INTEGRATIONS_ENABLED:
       process.env.NEXT_PUBLIC_INTEGRATIONS_ENABLED,
     NEXT_PUBLIC_TEAMS_ENABLED: process.env.NEXT_PUBLIC_TEAMS_ENABLED,
-    NEXT_PUBLIC_CHAT_READ_ENABLED: process.env.NEXT_PUBLIC_CHAT_READ_ENABLED,
     NEXT_PUBLIC_SMART_FILING_ENABLED:
       process.env.NEXT_PUBLIC_SMART_FILING_ENABLED,
     NEXT_PUBLIC_CLEANER_ENABLED: process.env.NEXT_PUBLIC_CLEANER_ENABLED,

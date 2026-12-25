@@ -6,30 +6,28 @@ import { usePostHog } from "posthog-js/react";
 import { type SubmitHandler, useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/Button";
-import { Button as UIButton } from "@/components/ui/button";
 import { Input } from "@/components/Input";
 import { toastError, toastSuccess } from "@/components/Toast";
 import { useRouter, useSearchParams } from "next/navigation";
 import { normalizeInternalPath } from "@/utils/path";
-import type { GetSsoSignInResponse } from "@/app/api/sso/signin/route";
+import type {
+  GetSsoSignInParams,
+  GetSsoSignInResponse,
+} from "@/app/api/sso/signin/route";
 import {
   trackAuthFailure,
   trackAuthStarted,
 } from "@/utils/analytics/auth-funnel";
 
-const ORGANIZATION_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-
 const ssoLoginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
   organizationSlug: z
     .string()
-    .trim()
-    .max(63, "Organization slug must be 63 characters or fewer")
-    .refine(
-      (value) => !value || ORGANIZATION_SLUG_PATTERN.test(value),
+    .regex(
+      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/,
       "Please enter a valid organization slug",
     )
-    .optional(),
+    .max(63, "Organization slug must be 63 characters or fewer"),
 });
 
 type SsoLoginBody = z.infer<typeof ssoLoginSchema>;
@@ -57,22 +55,23 @@ function SSOLoginForm() {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showOrganizationSlug, setShowOrganizationSlug] = useState(false);
 
   const onSubmit: SubmitHandler<SsoLoginBody> = useCallback(
     async (data) => {
       setIsSubmitting(true);
       trackAuthStarted(posthog, "sso");
       try {
-        const paramsString = new URLSearchParams({
+        const params: GetSsoSignInParams = {
           email: data.email,
-          next: nextPath,
-        });
-        if (data.organizationSlug)
-          paramsString.set("organizationSlug", data.organizationSlug);
+          organizationSlug: data.organizationSlug,
+        };
 
+        const paramsString = new URLSearchParams({
+          ...params,
+          next: nextPath,
+        }).toString();
         const url = new URL(
-          `/api/sso/signin?${paramsString.toString()}`,
+          `/api/sso/signin?${paramsString}`,
           window.location.origin,
         );
 
@@ -121,7 +120,7 @@ function SSOLoginForm() {
         <div className="flex flex-col text-center">
           <h1 className="font-title text-2xl text-foreground">SSO Sign In</h1>
           <p className="mt-4 text-muted-foreground">
-            Sign in with your company email address
+            Sign in to your organization account
           </p>
         </div>
 
@@ -136,32 +135,18 @@ function SSOLoginForm() {
                 error={errors.email}
               />
 
-              {showOrganizationSlug && (
-                <Input
-                  type="text"
-                  name="organizationSlug"
-                  label="Organization Slug (optional)"
-                  placeholder="your-org-slug"
-                  registerProps={register("organizationSlug")}
-                  error={errors.organizationSlug}
-                />
-              )}
+              <Input
+                type="text"
+                name="organizationSlug"
+                label="Organization Slug"
+                placeholder="your-org-slug"
+                registerProps={register("organizationSlug")}
+                error={errors.organizationSlug}
+              />
 
               <Button type="submit" size="lg" full loading={isSubmitting}>
                 Continue with SSO
               </Button>
-
-              <UIButton
-                type="button"
-                variant="link"
-                size="sm"
-                className="w-full"
-                onClick={() => setShowOrganizationSlug((show) => !show)}
-              >
-                {showOrganizationSlug
-                  ? "Hide the organization slug"
-                  : "Sign in with an organization slug"}
-              </UIButton>
             </form>
           </div>
         </div>

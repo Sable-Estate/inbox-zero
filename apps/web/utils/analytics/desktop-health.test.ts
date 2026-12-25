@@ -77,7 +77,6 @@ describe("buildDesktopHealthProperties", () => {
                 streams: 4,
                 streamsBehind: 2,
                 streamsPaused: 1,
-                oldestPausedStreamCaughtUpAgeMs: 7_000_000,
                 oldestStreamCaughtUpAgeMs: 5_400_000,
               },
               {
@@ -98,7 +97,6 @@ describe("buildDesktopHealthProperties", () => {
       mail_streams: 6,
       mail_streams_behind: 2,
       mail_streams_paused: 1,
-      mail_paused_stream_caught_up_age_max_ms: 7_000_000,
       mail_inbox_newest_age_min_ms: 60_000,
       mail_inbox_newest_age_max_ms: 7_200_000,
       mail_stream_caught_up_age_max_ms: 5_400_000,
@@ -135,9 +133,6 @@ describe("buildDesktopHealthProperties", () => {
     expect(properties).toMatchObject({ mail_accounts: 1, mail_streams: 0 });
     expect(properties).not.toHaveProperty("mail_inbox_newest_age_max_ms");
     expect(properties).not.toHaveProperty("mail_stream_caught_up_age_max_ms");
-    expect(properties).not.toHaveProperty(
-      "mail_paused_stream_caught_up_age_max_ms",
-    );
   });
 
   it("reports a stopped engine without engine metrics", () => {

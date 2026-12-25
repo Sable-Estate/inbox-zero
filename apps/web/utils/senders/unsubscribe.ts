@@ -74,7 +74,6 @@ export async function setSenderStatusWithAutoArchive({
   status,
   labelId,
   labelName,
-  prefetchedFilters,
 }: {
   emailAccountId: string;
   emailProvider: EmailProvider;
@@ -82,13 +81,12 @@ export async function setSenderStatusWithAutoArchive({
   status: NewsletterStatus | null;
   labelId?: string;
   labelName?: string;
-  prefetchedFilters?: Awaited<ReturnType<EmailProvider["getFiltersList"]>>;
 }) {
   const senderEmail = extractEmailOrThrow(rawSenderEmail);
 
   // Deliberately not `getEmailFilters`, which returns [] on provider errors so
   // the stats page still renders. Here that would read as "no filter exists".
-  const filters = prefetchedFilters ?? (await emailProvider.getFiltersList());
+  const filters = await emailProvider.getFiltersList();
   const existingFilters = findAutoArchiveFilters(
     filters,
     senderEmail,

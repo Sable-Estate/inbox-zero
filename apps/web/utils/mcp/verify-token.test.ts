@@ -48,19 +48,6 @@ it("limits a token to the permissions still granted to its client", async () => 
   ).toEqual({ userId: "owner", clientId: "client", scopes: ["mcp:read"] });
 });
 
-it("refuses a person whose access was disabled by their organization", async () => {
-  await verifyMcpToken(await sign(), jwks);
-  expect(prisma.oauthConsent.findFirst).toHaveBeenCalledWith(
-    expect.objectContaining({
-      where: expect.objectContaining({
-        user: expect.objectContaining({ scimAccessDisabled: false }),
-      }),
-    }),
-  );
-  prisma.oauthConsent.findFirst.mockResolvedValue(null);
-  expect(await verifyMcpToken(await sign(), jwks)).toBeNull();
-});
-
 it("drops a send grant while the deployment cannot send", async () => {
   prisma.oauthConsent.findFirst.mockResolvedValue({
     scopes: ["mcp:read", "mcp:send"],
@@ -92,11 +79,7 @@ it("rejects revoked or disabled grants", async () => {
         userId: "owner",
         clientId: "client",
         client: { disabled: false },
-        user: {
-          mcpServerEnabled: true,
-          scimAccessDisabled: false,
-          mcpTokenVersion: 3,
-        },
+        user: { mcpServerEnabled: true, mcpTokenVersion: 3 },
       },
     }),
   );

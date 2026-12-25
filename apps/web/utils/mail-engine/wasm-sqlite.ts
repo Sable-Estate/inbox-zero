@@ -106,7 +106,8 @@ function createTransaction(database: Database): SqlTransaction {
         sql,
         bind: bindings as never,
       });
-      return { changedRows: database.changes() };
+      const changed = Number(database.selectValue("SELECT changes()") ?? 0);
+      return { changedRows: changed };
     },
   };
 }

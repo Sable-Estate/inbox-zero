@@ -67,12 +67,16 @@ export function extractEmailAddress(email: string): string {
     return trimmedEmail;
   }
 
-  // Scan each header token once. Searching for @ and a dot in one
-  // unanchored pattern can repeatedly rescan long malformed addresses.
-  for (const [token] of trimmedEmail.matchAll(/[^\s<>]+/g)) {
-    if (!token.includes("@")) continue;
-    const candidate = token.match(/\b.+\b/)?.[0];
-    if (candidate && isValidEmail(candidate)) return candidate;
+  // As a last resort, look for any email-like pattern in the string
+  const emailPattern = /\b[^\s<>]+@[^\s<>]+\.[^\s<>]+\b/g;
+  const matches = trimmedEmail.match(emailPattern);
+  if (matches) {
+    // Try each match to find a valid email
+    for (const match of matches) {
+      if (isValidEmail(match)) {
+        return match;
+      }
+    }
   }
 
   return "";

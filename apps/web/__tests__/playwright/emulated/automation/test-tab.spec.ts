@@ -67,9 +67,7 @@ test("preserves search, custom email, and Apply workspace state", async ({
 
   await page.goto(`/${emailAccountId}/automation?tab=test`);
   await expect(
-    page
-      .getByRole("button", { name: "Test", exact: true })
-      .and(page.locator("[data-selected]")),
+    page.getByRole("button", { name: "Test", exact: true }),
   ).toHaveAttribute("data-selected", "true");
   const search = page.getByPlaceholder("Search emails...");
   await search.fill("Playwright Test Message");

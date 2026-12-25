@@ -328,7 +328,6 @@ describe("clearFollowUpLabel", () => {
         messageId: true,
         followUpAppliedAt: true,
         followUpDraftId: true,
-        followUpDraftContent: true,
         followUpNotifications: true,
         resolved: true,
       },
@@ -388,49 +387,12 @@ describe("clearFollowUpLabel", () => {
     );
   });
 
-  it.each([
-    { textPlain: "Edited" },
-    { textPlain: "Original", hasAttachment: true },
-    { textPlain: "Original" },
-  ])("keeps edited drafts and refused deletes tracked: %o", async (draft) => {
-    const provider = createMockEmailProvider({
-      getDraft: vi.fn().mockResolvedValue({ ...draft, draftVersion: "v1" }),
-      deleteDraft: vi.fn().mockResolvedValue(false),
-    });
-    prisma.threadTracker.findMany.mockResolvedValue([
-      {
-        id: "tracker-1",
-        followUpDraftId: "draft-abc",
-        followUpDraftContent: "Original",
-      },
-    ]);
-    await clearFollowUpLabel({
-      emailAccountId: "account-1",
-      threadId: "thread-1",
-      provider,
-      logger,
-    });
-    expect(provider.getDraft).toHaveBeenCalledWith("draft-abc", {
-      includeAttachments: true,
-    });
-    expect(provider.deleteDraft).toHaveBeenCalledTimes(
-      draft.textPlain === "Original" && !draft.hasAttachment ? 1 : 0,
-    );
-    expect(prisma.threadTracker.updateMany).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ followUpDraftId: null }),
-      }),
-    );
-  });
   it("deletes follow-up draft and clears followUpDraftId on success", async () => {
     const mockProvider = createMockEmailProvider({
       getLabelByName: vi
         .fn()
         .mockResolvedValue({ id: "label-123", name: "Follow-up" }),
-      getDraft: vi
-        .fn()
-        .mockResolvedValue({ textPlain: "Original", draftVersion: "v1" }),
-      deleteDraft: vi.fn().mockResolvedValue(true),
+      deleteDraft: vi.fn().mockResolvedValue(undefined),
     });
 
     prisma.threadTracker.findMany.mockResolvedValue([
@@ -439,7 +401,6 @@ describe("clearFollowUpLabel", () => {
         messageId: "message-1",
         followUpAppliedAt: new Date("2026-05-20T10:00:00.000Z"),
         followUpDraftId: "draft-abc",
-        followUpDraftContent: "Original",
         resolved: false,
       },
     ]);
@@ -452,16 +413,14 @@ describe("clearFollowUpLabel", () => {
       logger,
     });
 
-    expect(mockProvider.deleteDraft).toHaveBeenCalledWith("draft-abc", "v1");
+    expect(mockProvider.deleteDraft).toHaveBeenCalledWith("draft-abc");
     // Clears followUpDraftId for successfully deleted drafts
     expect(prisma.threadTracker.updateMany).toHaveBeenCalledWith({
       where: {
-        OR: [{ id: "tracker-1", followUpDraftId: "draft-abc" }],
+        id: { in: ["tracker-1"] },
       },
       data: {
         followUpDraftId: null,
-        followUpDraftCreatedAt: null,
-        followUpDraftContent: null,
       },
     });
     expect(mockProvider.removeThreadLabel).toHaveBeenCalledWith(
@@ -475,9 +434,6 @@ describe("clearFollowUpLabel", () => {
       getLabelByName: vi
         .fn()
         .mockResolvedValue({ id: "label-123", name: "Follow-up" }),
-      getDraft: vi
-        .fn()
-        .mockResolvedValue({ textPlain: "Original", draftVersion: "v1" }),
       deleteDraft: vi.fn().mockRejectedValue(new Error("Draft not found")),
     });
 
@@ -487,7 +443,6 @@ describe("clearFollowUpLabel", () => {
         messageId: "message-1",
         followUpAppliedAt: new Date("2026-05-20T10:00:00.000Z"),
         followUpDraftId: "draft-abc",
-        followUpDraftContent: "Original",
         resolved: false,
       },
     ]);
@@ -500,11 +455,12 @@ describe("clearFollowUpLabel", () => {
       logger,
     });
 
-    expect(mockProvider.deleteDraft).toHaveBeenCalledWith("draft-abc", "v1");
+    expect(mockProvider.deleteDraft).toHaveBeenCalledWith("draft-abc");
     // Should NOT clear followUpDraftId (deletion failed)
     expect(prisma.threadTracker.updateMany).not.toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ followUpDraftId: null }),
+        where: { id: { in: ["tracker-1"] } },
+        data: { followUpDraftId: null },
       }),
     );
     expect(prisma.threadTracker.updateMany).toHaveBeenCalledWith({
@@ -531,26 +487,15 @@ describe("clearFollowUpLabel", () => {
       getLabelByName: vi
         .fn()
         .mockResolvedValue({ id: "label-123", name: "Follow-up" }),
-      getDraft: vi
-        .fn()
-        .mockResolvedValue({ textPlain: "Original", draftVersion: "v1" }),
       deleteDraft: vi
         .fn()
-        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(undefined)
         .mockRejectedValueOnce(new Error("Network failure")),
     });
 
     prisma.threadTracker.findMany.mockResolvedValue([
-      {
-        id: "tracker-1",
-        followUpDraftId: "draft-abc",
-        followUpDraftContent: "Original",
-      },
-      {
-        id: "tracker-2",
-        followUpDraftId: "draft-def",
-        followUpDraftContent: "Original",
-      },
+      { id: "tracker-1", followUpDraftId: "draft-abc" },
+      { id: "tracker-2", followUpDraftId: "draft-def" },
     ]);
     prisma.threadTracker.updateMany.mockResolvedValue({ count: 1 });
 
@@ -561,25 +506,15 @@ describe("clearFollowUpLabel", () => {
       logger,
     });
 
-    expect(mockProvider.deleteDraft).toHaveBeenNthCalledWith(
-      1,
-      "draft-abc",
-      "v1",
-    );
-    expect(mockProvider.deleteDraft).toHaveBeenNthCalledWith(
-      2,
-      "draft-def",
-      "v1",
-    );
+    expect(mockProvider.deleteDraft).toHaveBeenNthCalledWith(1, "draft-abc");
+    expect(mockProvider.deleteDraft).toHaveBeenNthCalledWith(2, "draft-def");
     // Only tracker-1 succeeded, so only its draftId is cleared
     expect(prisma.threadTracker.updateMany).toHaveBeenCalledWith({
       where: {
-        OR: [{ id: "tracker-1", followUpDraftId: "draft-abc" }],
+        id: { in: ["tracker-1"] },
       },
       data: {
         followUpDraftId: null,
-        followUpDraftCreatedAt: null,
-        followUpDraftContent: null,
       },
     });
   });

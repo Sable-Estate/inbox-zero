@@ -1,7 +1,3 @@
-import { after } from "next/server";
-import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
-import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
-import { isSameMicrosoftProviderAccount } from "@/utils/oauth/microsoft-provider-account";
 import { env } from "@/env";
 import { auth } from "@/utils/auth";
 import { hash } from "@/utils/hash";
@@ -189,7 +185,7 @@ export const GET = withError("outlook/linking/callback", async (request) => {
     try {
       const result = await fetchMicrosoftUserProfile(tokens.access_token);
       profile = result.profile;
-      providerEmail = result.email.trim().toLowerCase();
+      providerEmail = result.email;
 
       const { oid } = decodeMicrosoftIdTokenClaims(tokens.id_token);
       if (!oid) {
@@ -226,13 +222,7 @@ export const GET = withError("outlook/linking/callback", async (request) => {
     for (const legacyId of legacyProviderAccountIds) {
       if (existingAccount) break;
       existingAccount = await findMicrosoftAccountByProviderAccountId(legacyId);
-      shouldMigrateProviderAccountId =
-        !!existingAccount &&
-        isSameMicrosoftProviderAccount({
-          currentProviderAccountId: legacyId,
-          nextProviderAccountId: providerAccountId,
-          legacyProviderAccountIds,
-        });
+      shouldMigrateProviderAccountId = !!existingAccount;
     }
 
     if (
@@ -288,12 +278,7 @@ export const GET = withError("outlook/linking/callback", async (request) => {
       await updateMicrosoftAccountTokens(
         linkingResult.existingAccountId,
         tokens,
-        {
-          providerAccountId,
-          userId: targetUserId,
-          logger,
-          resetSync: { email: providerEmail },
-        },
+        { providerAccountId },
       );
 
       return completeMicrosoftTokenUpdate({
@@ -347,7 +332,6 @@ export const GET = withError("outlook/linking/callback", async (request) => {
             expires_at: expiresAt,
             scope: tokens.scope,
             token_type: tokens.token_type,
-            id_token: tokens.id_token,
             emailAccount: {
               create: {
                 email: providerEmail,
@@ -396,10 +380,7 @@ export const GET = withError("outlook/linking/callback", async (request) => {
               },
             );
 
-            await updateMicrosoftAccountTokens(accountNow.id, tokens, {
-              userId: targetUserId,
-              logger,
-            });
+            await updateMicrosoftAccountTokens(accountNow.id, tokens);
             logger.info("OAuth linking callback completed", {
               accountId: accountNow.id,
               outcome: "tokens_updated",
@@ -431,13 +412,7 @@ export const GET = withError("outlook/linking/callback", async (request) => {
       await updateMicrosoftAccountTokens(
         linkingResult.existingAccountId,
         tokens,
-        {
-          userId: targetUserId,
-          logger,
-          providerAccountId: shouldMigrateProviderAccountId
-            ? providerAccountId
-            : undefined,
-        },
+        shouldMigrateProviderAccountId ? { providerAccountId } : undefined,
       );
 
       logger.info("Successfully updated tokens for Microsoft account", {
@@ -471,8 +446,6 @@ export const GET = withError("outlook/linking/callback", async (request) => {
     });
 
     await updateMicrosoftAccountTokens(linkingResult.sourceAccountId, tokens, {
-      userId: targetUserId,
-      logger,
       providerAccountId,
     });
 
@@ -514,7 +487,6 @@ interface MicrosoftTokens {
   access_token: string;
   expires_at?: number;
   expires_in?: string | number;
-  id_token?: string | null;
   refresh_token?: string | null;
   scope?: string | null;
   token_type?: string | null;
@@ -634,20 +606,15 @@ function findMicrosoftAccountByProviderAccountId(providerAccountId: string) {
   });
 }
 
-export async function updateMicrosoftAccountTokens(
+async function updateMicrosoftAccountTokens(
   accountId: string,
   tokens: MicrosoftTokens,
-  options: {
-    providerAccountId?: string;
-    userId: string;
-    logger: Logger;
-    resetSync?: { email: string };
-  },
+  options?: { providerAccountId?: string },
 ) {
-  const accountUpdate = prisma.account.update({
+  await prisma.account.update({
     where: { id: accountId },
     data: {
-      ...(options.providerAccountId && {
+      ...(options?.providerAccountId && {
         providerAccountId: options.providerAccountId,
       }),
       access_token: tokens.access_token,
@@ -658,50 +625,18 @@ export async function updateMicrosoftAccountTokens(
       expires_at: parseMicrosoftExpiresAt(tokens),
       scope: tokens.scope,
       token_type: tokens.token_type,
-      ...(tokens.id_token != null && { id_token: tokens.id_token }),
       disconnectedAt: null,
     },
   });
 
-  if (options.resetSync) {
-    const [, mailbox] = await prisma.$transaction([
-      accountUpdate,
-      prisma.emailAccount.update({
-        where: { accountId },
-        data: {
-          lastSyncedHistoryId: null,
-          watchEmailsExpirationDate: null,
-          watchEmailsSubscriptionId: null,
-        },
-        select: { id: true },
-      }),
-    ]);
-    after(() =>
-      clearMailboxCache({
-        userId: options.userId,
-        emailAccountId: mailbox.id,
-        email: options.resetSync!.email,
-      }),
-    );
-  } else {
-    await accountUpdate;
-  }
-
-  await clearAccountDisconnectedErrorIfResolved({
-    userId: options.userId,
-    logger: options.logger,
-  });
-
   // Force subscription renewal on next watch cycle after reconnect.
   // This avoids reusing stale subscription state that can survive token issues.
-  if (!options.resetSync) {
-    await prisma.emailAccount.updateMany({
-      where: { accountId },
-      data: {
-        watchEmailsExpirationDate: new Date(0),
-      },
-    });
-  }
+  await prisma.emailAccount.updateMany({
+    where: { accountId },
+    data: {
+      watchEmailsExpirationDate: new Date(0),
+    },
+  });
 }
 
 function handleMicrosoftOAuthAuthorizeError(params: {

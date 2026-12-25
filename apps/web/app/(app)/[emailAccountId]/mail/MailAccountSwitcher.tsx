@@ -16,6 +16,7 @@ import Link from "next/link";
 import {
   CheckIcon,
   ChevronsUpDownIcon,
+  LogOutIcon,
   PlusIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
@@ -30,7 +31,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { RailTooltip } from "./RailTooltip";
+import { RailTooltip } from "@/app/(app)/[emailAccountId]/mail/MailSidebar";
 import {
   Tooltip,
   TooltipContent,
@@ -47,9 +48,9 @@ import { getMailAccountUrl } from "@/app/(app)/[emailAccountId]/mail/mail-accoun
 import { getInboxZeroDesktopApp } from "@/utils/desktop-app";
 import { reorderEmailAccountsAction } from "@/utils/actions/all-accounts";
 import { getActionErrorMessage } from "@/utils/error";
+import { logOut } from "@/utils/user";
 import { cn } from "@/utils";
 import { useDragReorder } from "./use-drag-reorder";
-import { AccountMenuItems } from "@/components/AccountMenuItems";
 
 export const MailAccountSwitcher = memo(function MailAccountSwitcher({
   isAllAccounts,
@@ -116,7 +117,7 @@ export const MailAccountSwitcher = memo(function MailAccountSwitcher({
   }
 
   return (
-    <div className="shrink-0 px-2 pb-2">
+    <div className="mt-2 shrink-0 border-border border-t pt-2">
       <DropdownMenu>
         <RailTooltip label={collapsed ? activeLabel : null}>
           <DropdownMenuTrigger asChild>
@@ -194,7 +195,17 @@ export const MailAccountSwitcher = memo(function MailAccountSwitcher({
               </span>
             </Link>
           </DropdownMenuItem>
-          <AccountMenuItems />
+          <DropdownMenuItem
+            className="gap-3 rounded-xl p-3"
+            onSelect={() => logOut(window.location.origin)}
+          >
+            <MenuItemIcon>
+              <LogOutIcon />
+            </MenuItemIcon>
+            <span className="font-medium text-muted-foreground">
+              <Trans>Sign out</Trans>
+            </span>
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {isSelectionOpen ? (

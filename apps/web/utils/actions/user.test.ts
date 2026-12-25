@@ -3,18 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/utils/__mocks__/prisma";
 import { updateAccountSeats } from "@/utils/premium/seats";
-import { aliasPosthogUser, deletePosthogUser } from "@/utils/posthog";
+import { aliasPosthogUser } from "@/utils/posthog";
 import { betterAuthConfig } from "@/utils/auth";
 import { deleteUser } from "@/utils/user/delete";
 import { stopWatchingEmailAccount } from "@/utils/email/watch-manager";
-import { releaseAccountRecordings } from "@/utils/meeting-recorder/delete-media";
-import { deleteContact as deleteLoopsContact } from "@inboxzero/loops";
-import { deleteContact as deleteResendContact } from "@inboxzero/transactional-email";
 import { clearLastEmailAccountCookie } from "@/utils/cookies.server";
 import { LAST_EMAIL_ACCOUNT_COOKIE } from "@/utils/cookies";
 import { publishConversationChange } from "@/utils/team-comments/events";
 import { deleteTinybirdEmailData } from "@inboxzero/tinybird";
-import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 import { deleteAccountAction, deleteEmailAccountAction } from "./user";
 
 vi.mock("@/utils/prisma");
@@ -23,9 +19,6 @@ vi.mock("@/utils/team-comments/events", () => ({
 }));
 vi.mock("@/utils/redis/thread-page-buffer", () => ({
   withThreadPageBufferDeletion: vi.fn(async (_ids, operation) => operation()),
-}));
-vi.mock("@/utils/redis/mailbox-keys", () => ({
-  clearMailboxCache: vi.fn(),
 }));
 vi.mock("@/utils/auth", () => ({
   auth: vi.fn(async () => ({
@@ -58,14 +51,8 @@ vi.mock("@/utils/user/delete", () => ({
 vi.mock("@/utils/email/watch-manager", () => ({
   stopWatchingEmailAccount: vi.fn(),
 }));
-vi.mock("@/utils/meeting-recorder/delete-media", () => ({
-  releaseAccountRecordings: vi.fn(),
-}));
-vi.mock("@inboxzero/loops", () => ({ deleteContact: vi.fn() }));
-vi.mock("@inboxzero/transactional-email", () => ({ deleteContact: vi.fn() }));
 vi.mock("@/utils/posthog", () => ({
   aliasPosthogUser: vi.fn(),
-  deletePosthogUser: vi.fn(),
 }));
 vi.mock("@/utils/premium/seats", () => ({
   updateAccountSeats: vi.fn(),
@@ -79,7 +66,6 @@ describe("deleteEmailAccountAction", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     cookiesGet.mockReset();
-    vi.mocked(releaseAccountRecordings).mockResolvedValue(undefined);
     prisma.emailAccount.delete.mockResolvedValue({
       id: "primary-email-account",
     } as any);
@@ -198,7 +184,6 @@ describe("deleteEmailAccountAction", () => {
     });
 
     expect(result?.serverError).toBe("Email account already changed");
-    expect(clearMailboxCache).not.toHaveBeenCalled();
     expect(aliasPosthogUser).not.toHaveBeenCalled();
     expect(updateAccountSeats).not.toHaveBeenCalled();
   });
@@ -226,25 +211,6 @@ describe("deleteEmailAccountAction", () => {
       },
     });
     expect(updateAccountSeats).not.toHaveBeenCalled();
-  });
-
-  it("deleting one's own mailbox leaves the drive mark alone", async () => {
-    prisma.emailAccount.findUnique.mockResolvedValue({
-      email: "secondary@example.com",
-      accountId: "account-2",
-      account: { provider: "microsoft" },
-      user: { email: "primary@example.com" },
-    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
-
-    const result = await deleteEmailAccountAction({
-      emailAccountId: "secondary-account",
-    });
-
-    expect(result?.serverError).toBeUndefined();
-    expect(prisma.$transaction).toHaveBeenCalled();
-    expect(prisma.member.count).not.toHaveBeenCalled();
-    for (const [args] of prisma.user.update.mock.calls)
-      expect(args?.data).not.toHaveProperty("driveLinkEndedAt");
   });
 
   it("stops watching a removed mailbox before deleting it", async () => {
@@ -281,97 +247,6 @@ describe("deleteEmailAccountAction", () => {
 
     expect(result?.serverError).toBeUndefined();
     expect(prisma.$transaction).toHaveBeenCalled();
-  });
-
-  it("removing one of two mailboxes releases only its meeting recordings", async () => {
-    prisma.emailAccount.findUnique.mockResolvedValue({
-      email: "secondary@example.com",
-      accountId: "account-2",
-      account: { provider: "microsoft" },
-      user: { email: "primary@example.com" },
-    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
-
-    const result = await deleteEmailAccountAction({
-      emailAccountId: "secondary-account",
-    });
-
-    expect(result?.serverError).toBeUndefined();
-    expect(releaseAccountRecordings).toHaveBeenCalledExactlyOnceWith({
-      emailAccountId: "secondary-account",
-      logger: expect.anything(),
-    });
-  });
-
-  it("removing the primary mailbox releases only its meeting recordings", async () => {
-    prisma.emailAccount.findMany.mockResolvedValue([
-      {
-        id: "alternate-email-account",
-        email: "alternate@example.com",
-        name: "Alternate",
-        image: null,
-      },
-    ] as Awaited<ReturnType<typeof prisma.emailAccount.findMany>>);
-
-    const result = await deleteEmailAccountAction({
-      emailAccountId: "primary-email-account",
-    });
-
-    expect(result?.serverError).toBeUndefined();
-    expect(releaseAccountRecordings).toHaveBeenCalledExactlyOnceWith({
-      emailAccountId: "primary-email-account",
-      logger: expect.anything(),
-    });
-  });
-
-  it("a recorder failure stops mailbox removal before any row is deleted", async () => {
-    prisma.emailAccount.findMany.mockResolvedValue([
-      {
-        id: "alternate-email-account",
-        email: "alternate@example.com",
-        name: "Alternate",
-        image: null,
-      },
-    ] as Awaited<ReturnType<typeof prisma.emailAccount.findMany>>);
-    vi.mocked(releaseAccountRecordings).mockRejectedValue(
-      new Error("fixture recorder failure"),
-    );
-
-    const result = await deleteEmailAccountAction({
-      emailAccountId: "primary-email-account",
-    });
-
-    expect(result?.serverError).toBe(
-      "We couldn't stop the meeting recorder. Please try again.",
-    );
-    expect(prisma.emailAccount.delete).not.toHaveBeenCalled();
-    expect(prisma.account.delete).not.toHaveBeenCalled();
-    expect(prisma.user.update).not.toHaveBeenCalled();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  it("removes only the deleted address from mailing lists without deleting PostHog history", async () => {
-    prisma.emailAccount.findUnique.mockResolvedValue({
-      email: "secondary@example.com",
-      accountId: "account-2",
-      account: { provider: "google" },
-      user: { email: "primary@example.com" },
-    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
-    vi.mocked(deleteLoopsContact).mockRejectedValue(
-      new Error("fixture mailing-list failure"),
-    );
-
-    const result = await deleteEmailAccountAction({
-      emailAccountId: "secondary-account",
-    });
-
-    expect(result?.serverError).toBeUndefined();
-    expect(deleteLoopsContact).toHaveBeenCalledExactlyOnceWith(
-      "secondary@example.com",
-    );
-    expect(deleteResendContact).toHaveBeenCalledExactlyOnceWith({
-      email: "secondary@example.com",
-    });
-    expect(deletePosthogUser).not.toHaveBeenCalled();
   });
 
   it("keeps watching the only mailbox when its removal is refused", async () => {

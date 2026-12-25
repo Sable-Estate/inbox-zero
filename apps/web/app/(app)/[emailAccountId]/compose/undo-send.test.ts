@@ -7,8 +7,8 @@ import {
   finishUndoSendToast,
   getUndoSendHoldUntil,
   undoPendingSend,
+  UNDO_SEND_DELAY_MS,
 } from "./undo-send";
-import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
 
 const notifications = vi.hoisted(() => ({
   dismiss: vi.fn(),

@@ -15,19 +15,12 @@ export function createQueryRegistry() {
     observe<T>(
       key: string,
       load: () => Promise<{ revision: LocalRevision; data: T }>,
-      accountIds?: readonly string[],
-      conversationId?: string,
     ): QueryHandle<T> {
       let group = groups.get(key) as QueryGroup<T> | undefined;
       if (!group) {
-        group = createGroup(
-          load,
-          () => {
-            if (group && group.handles.size === 0) groups.delete(key);
-          },
-          accountIds ? new Set(accountIds) : null,
-          conversationId ?? null,
-        );
+        group = createGroup(load, () => {
+          if (group && group.handles.size === 0) groups.delete(key);
+        });
         groups.set(key, group as QueryGroup<unknown>);
       }
       return group.observe();
@@ -40,49 +33,6 @@ export function createQueryRegistry() {
         [...groups.entries()]
           .filter(([key]) => key.startsWith(prefix))
           .map(([, group]) => group.refresh()),
-      );
-    },
-    async refreshAccount(
-      accountId: string,
-      options?: { conversationIds?: ReadonlySet<string> },
-    ) {
-      const conversationIds = options?.conversationIds;
-      await Promise.all(
-        [...groups.values()]
-          .filter(
-            (group) =>
-              (group.accountIds === null || group.accountIds.has(accountId)) &&
-              (!conversationIds ||
-                group.conversationId === null ||
-                conversationIds.has(group.conversationId)),
-          )
-          .map((group) => group.refresh()),
-      );
-    },
-    async refreshAccounts(
-      accountIds: Iterable<string>,
-      options?: { conversationIds?: ReadonlySet<string> },
-    ) {
-      const target = new Set(accountIds);
-      if (target.size === 0) return;
-      const conversationIds = options?.conversationIds;
-      await Promise.all(
-        [...groups.values()]
-          .filter((group) => {
-            if (
-              conversationIds &&
-              group.conversationId !== null &&
-              !conversationIds.has(group.conversationId)
-            ) {
-              return false;
-            }
-            if (group.accountIds === null) return true;
-            for (const id of target) {
-              if (group.accountIds.has(id)) return true;
-            }
-            return false;
-          })
-          .map((group) => group.refresh()),
       );
     },
     async refreshAll() {
@@ -104,8 +54,6 @@ export function mailboxCountsQueryKey(query: MailboxCountsQuery): string {
 }
 
 type QueryGroup<T> = {
-  accountIds: ReadonlySet<string> | null;
-  conversationId: string | null;
   handles: Set<MutableHandle<T>>;
   observe(): QueryHandle<T>;
   refresh(): Promise<void>;
@@ -119,33 +67,21 @@ type MutableHandle<T> = {
   close(): void;
 };
 
-type GroupLoadState =
-  | { status: "idle" }
-  | { status: "loading"; read: number; promise: Promise<void> }
-  | {
-      status: "loading_with_follow_up";
-      read: number;
-      promise: Promise<void>;
-      followUp: Promise<void>;
-      resolveFollowUp: () => void;
-      rejectFollowUp: (error: unknown) => void;
-    };
-
 function createGroup<T>(
   load: () => Promise<{ revision: LocalRevision; data: T }>,
   onEmpty: () => void,
-  accountIds: ReadonlySet<string> | null,
-  conversationId: string | null,
 ): QueryGroup<T> {
   const handles = new Set<MutableHandle<T>>();
   let latestRead = 0;
-  let loadState: GroupLoadState = { status: "idle" };
+  let inFlight: Promise<void> | null = null;
+  let followUp: Promise<void> | null = null;
   let publishedData: string | null = null;
   // A late observer of a loaded query starts from its last ready snapshot
   // instead of waiting for its own read.
   let settled: QuerySnapshot<T> | null = null;
 
-  async function runLoad(read: number) {
+  async function runLoad() {
+    const read = ++latestRead;
     try {
       const loaded = await load();
       if (read !== latestRead) return;
@@ -171,7 +107,6 @@ function createGroup<T>(
       if (read !== latestRead) return;
       // A late observer should load rather than start in the error state.
       settled = null;
-      publishedData = null;
       for (const handle of handles) {
         const current = handle.getSnapshot();
         handle.publish({
@@ -182,75 +117,35 @@ function createGroup<T>(
           error: { code: "unavailable", retryable: true },
         });
       }
-    } finally {
-      finishLoad(read);
     }
-  }
-
-  function finishLoad(read: number) {
-    if (loadState.status === "idle" || loadState.read !== read) return;
-    if (loadState.status === "loading") {
-      loadState = { status: "idle" };
-      return;
-    }
-    const { resolveFollowUp, rejectFollowUp } = loadState;
-    if (handles.size === 0) {
-      loadState = { status: "idle" };
-      resolveFollowUp();
-      return;
-    }
-    // Start the queued follow-up synchronously before this load's promise
-    // resolves so no caller can observe an idle gap and launch a second load.
-    const next = startLoad();
-    next.then(resolveFollowUp, rejectFollowUp);
   }
 
   // A caller waits for the load in flight plus at most one load that starts
   // after its request, never for refreshes requested later.
-  function refresh(): Promise<void> {
-    if (handles.size === 0) return Promise.resolve();
-    if (loadState.status === "idle") return startLoad();
-    if (loadState.status === "loading") {
-      let resolveFollowUp!: () => void;
-      let rejectFollowUp!: (error: unknown) => void;
-      const followUp = new Promise<void>((resolve, reject) => {
-        resolveFollowUp = resolve;
-        rejectFollowUp = reject;
-      });
-      loadState = {
-        status: "loading_with_follow_up",
-        read: loadState.read,
-        promise: loadState.promise,
-        followUp,
-        resolveFollowUp,
-        rejectFollowUp,
-      };
-    }
-    return loadState.followUp;
+  async function refresh() {
+    if (handles.size === 0) return;
+    if (!inFlight) return startLoad();
+    followUp ??= inFlight.then(() => {
+      followUp = null;
+      return handles.size > 0 ? startLoad() : undefined;
+    });
+    return followUp;
   }
 
-  function startLoad(): Promise<void> {
+  function startLoad() {
     for (const handle of handles) {
       const current = handle.getSnapshot();
       if (current.status === "loading" && !current.refreshing) {
         handle.publish({ ...current, refreshing: true });
       }
     }
-    const read = ++latestRead;
-    const loadingState: Extract<GroupLoadState, { status: "loading" }> = {
-      status: "loading",
-      read,
-      promise: Promise.resolve(),
-    };
-    loadState = loadingState;
-    const promise = runLoad(read);
-    loadingState.promise = promise;
-    return promise;
+    inFlight = runLoad().finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
   }
 
   return {
-    accountIds,
-    conversationId,
     handles,
     observe() {
       const handle = createHandle<T>(settled);
@@ -292,13 +187,9 @@ function createHandle<T>(seed: QuerySnapshot<T> | null): MutableHandle<T> {
       if (closed) return;
       if (snapshotEquals(snapshot, next)) return;
       snapshot = next;
-      for (const listener of [...listeners]) {
-        if (closed || !listeners.has(listener)) continue;
-        listener();
-      }
+      for (const listener of listeners) listener();
     },
     subscribe(listener) {
-      if (closed) return () => undefined;
       listeners.add(listener);
       return () => listeners.delete(listener);
     },

@@ -71,6 +71,6 @@ export async function getAccountAnalysisStatus(
   return "running";
 }
 
-export function getAnalysisKey(emailAccountId: string, kind: AnalysisKind) {
+function getAnalysisKey(emailAccountId: string, kind: AnalysisKind) {
   return `${kind}-analysis:${emailAccountId}`;
 }

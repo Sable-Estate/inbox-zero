@@ -45,18 +45,6 @@ describe("env LLM compatibility conversion", () => {
     expect(env.MICROSOFT_TENANT_ID).toBe("common");
   });
 
-  it.each([
-    "",
-    "   ",
-  ])("starts with the engine link off for blank settings %j", async (blank) => {
-    process.env.DEFAULT_LLMS = "openai:gpt-5.4-mini";
-    process.env.ENGINE_URL = blank;
-    process.env.ENGINE_SERVICE_KEY = blank;
-    process.env.ENGINE_CLAIM_KEY = blank;
-    const { getEngineConfig } = await import("@/utils/engine/config");
-    expect(getEngineConfig()).toBeNull();
-  });
-
   it("accepts a configured unsubscribe credit limit from the environment", async () => {
     process.env.DEFAULT_LLMS = "openai:gpt-5.4-mini";
     process.env.NEXT_PUBLIC_FREE_UNSUBSCRIBE_CREDITS = "10";

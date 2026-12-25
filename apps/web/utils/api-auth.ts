@@ -143,7 +143,6 @@ async function getStoredApiKey(secretKey: string) {
       emailAccountId: true,
       expiresAt: true,
       scopes: true,
-      user: { select: { scimAccessDisabled: true } },
       emailAccount: {
         select: {
           id: true,
@@ -160,8 +159,6 @@ async function getStoredApiKey(secretKey: string) {
       },
     },
   });
-
-  if (storedApiKey?.user.scimAccessDisabled) return null;
 
   if (
     storedApiKey?.emailAccountId &&

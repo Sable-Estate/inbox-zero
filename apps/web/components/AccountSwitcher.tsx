@@ -26,7 +26,6 @@ import { setLastEmailAccountAction } from "@/utils/actions/email-account-cookie"
 import { ProfileImage } from "@/components/ProfileImage";
 import { getAccountSwitchUrl } from "@/utils/account-switch-url";
 import { redirectToSafeUrl } from "@/utils/redirect";
-import { AccountMenuItems } from "@/components/AccountMenuItems";
 export function AccountSwitcher() {
   const { data: accountsData } = useAccounts();
 
@@ -166,7 +165,6 @@ export function AccountSwitcherInternal({
                 </div>
               </DropdownMenuItem>
             </Link>
-            <AccountMenuItems />
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

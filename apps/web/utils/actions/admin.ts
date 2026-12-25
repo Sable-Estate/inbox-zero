@@ -84,7 +84,7 @@ export const adminProcessHistoryAction = adminActionClient
         startHistoryId,
       });
 
-      const outcome = await processProviderHistory({
+      await processProviderHistory({
         provider,
         emailAddress: normalizedEmailAddress,
         historyId,
@@ -104,9 +104,7 @@ export const adminProcessHistoryAction = adminActionClient
         provider,
         historyId,
         startHistoryId,
-        outcome,
       });
-      return { outcome };
     },
   );
 

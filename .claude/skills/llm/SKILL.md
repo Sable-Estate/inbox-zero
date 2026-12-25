@@ -143,4 +143,4 @@ ${emailAccount.about ? `<user_info>${emailAccount.about}</user_info>` : ""}`;
 
 ## Testing
 
-See [LLM testing guidelines](../testing/llm.md)
+See [llm-test.mdc](mdc:.cursor/rules/llm-test.mdc)

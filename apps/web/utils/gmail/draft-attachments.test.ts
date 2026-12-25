@@ -118,28 +118,6 @@ describe("rewriteGmailDraft", () => {
     expect(email.attachments[0]?.filename).toBe("report.pdf");
   });
 
-  it("keeps In-Reply-To and References across a later text save", async () => {
-    getDraft.mockResolvedValue({
-      ...draftWithReport(),
-      headers: {
-        ...draftWithReport().headers,
-        "in-reply-to": "<parent@example.com>",
-        references: "<root@example.com> <parent@example.com>",
-      },
-    });
-    const gmail = gmailClient();
-    await rewriteGmailDraft({
-      gmail,
-      draftId: "r-1",
-      text: { messageHtml: "<p>Second save</p>" },
-    });
-    const raw = await readStream(uploadedBody(gmail));
-    expect(raw).toMatch(/^In-Reply-To: <parent@example.com>/im);
-    expect(raw).toMatch(
-      /^References: <root@example.com> <parent@example.com>/im,
-    );
-  });
-
   it.each([
     { to: "", cc: "", bcc: "" },
     { to: "", cc: "copied@example.com", bcc: "" },

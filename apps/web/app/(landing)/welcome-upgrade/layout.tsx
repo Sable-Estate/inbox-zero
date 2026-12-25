@@ -1,5 +1,5 @@
-import { AppLinguiProvider } from "@/providers/AppLinguiProvider";
-import { getLocale } from "@/utils/i18n/server";
+import { LinguiClientProvider } from "@/providers/LinguiClientProvider";
+import { getLocale, getMessages } from "@/utils/i18n/server";
 
 // The upgrade page renders the app's pricing components, which are translated.
 export default async function WelcomeUpgradeLayout({
@@ -9,5 +9,9 @@ export default async function WelcomeUpgradeLayout({
 }) {
   const locale = await getLocale();
 
-  return <AppLinguiProvider locale={locale}>{children}</AppLinguiProvider>;
+  return (
+    <LinguiClientProvider locale={locale} messages={getMessages(locale)}>
+      {children}
+    </LinguiClientProvider>
+  );
 }

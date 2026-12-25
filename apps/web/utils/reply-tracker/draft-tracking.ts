@@ -1,4 +1,3 @@
-import { cleanupFollowUpDrafts } from "@/utils/follow-up/cleanup-drafts";
 import { after } from "next/server";
 import { ActionType, DraftEmailStatus } from "@/generated/prisma/enums";
 import type { ParsedMessage } from "@/utils/types";
@@ -26,46 +25,6 @@ import { getDraftSendLogSimilarityFields } from "./draft-similarity";
 import { logReplyTrackerError } from "./error-logging";
 
 const DRAFT_SENT_SIMILARITY_THRESHOLD = 0.7;
-
-/**
- * The thread's active assistant-authored draft, resolved to its current
- * message id so the reader can gate auto-opening it on a button instead of
- * opening it by itself. A mailbox draft with no matching ExecutedAction row
- * is the person's own, not the assistant's.
- */
-export async function getAssistantDraftMessageId({
-  emailAccountId,
-  threadId,
-  provider,
-}: {
-  emailAccountId: string;
-  threadId: string;
-  provider: EmailProvider;
-}): Promise<string | null> {
-  const executedAction = await prisma.executedAction.findFirst({
-    where: {
-      executedRule: { emailAccountId, threadId },
-      type: ActionType.DRAFT_EMAIL,
-      draftId: { not: null },
-      draftSendLog: null,
-      OR: [
-        { draftStatus: null },
-        { draftStatus: { not: DraftEmailStatus.CLEANED_UP_UNUSED } },
-        {
-          draftStatus: DraftEmailStatus.CLEANED_UP_UNUSED,
-          wasDraftSent: false,
-        },
-      ],
-    },
-    orderBy: { createdAt: "desc" },
-    select: { draftId: true },
-  });
-  if (!executedAction?.draftId) return null;
-
-  const draft = await provider.getDraft(executedAction.draftId);
-  return draft?.id ?? null;
-}
-
 /**
  * Checks if a sent message originated from an AI draft and logs its similarity.
  */
@@ -499,15 +458,36 @@ export async function cleanupThreadAIDrafts({
       select: {
         id: true,
         followUpDraftId: true,
-        followUpDraftContent: true,
       },
     });
 
-    await cleanupFollowUpDrafts({
-      trackers: followUpTrackers,
-      provider,
-      logger,
-    });
+    if (followUpTrackers.length > 0) {
+      logger.info("Found follow-up drafts to cleanup", {
+        count: followUpTrackers.length,
+      });
+
+      for (const tracker of followUpTrackers) {
+        if (!tracker.followUpDraftId) continue;
+
+        try {
+          await provider.deleteDraft(tracker.followUpDraftId);
+          await prisma.threadTracker.update({
+            where: { id: tracker.id },
+            data: { followUpDraftId: null },
+          });
+          logger.info("Deleted follow-up draft", {
+            trackerId: tracker.id,
+            draftId: tracker.followUpDraftId,
+          });
+        } catch (error) {
+          logger.error("Error deleting follow-up draft", {
+            trackerId: tracker.id,
+            draftId: tracker.followUpDraftId,
+            error,
+          });
+        }
+      }
+    }
 
     logger.info("Completed cleanup of AI drafts for thread");
   } catch (error) {

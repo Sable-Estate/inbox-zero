@@ -9,29 +9,24 @@ export type GetOrganizationMembershipResponse = Awaited<
 export const GET = withEmailAccount(
   "user/organization-membership",
   async (request) => {
-    const { emailAccountId, email } = request.auth;
+    const { emailAccountId } = request.auth;
 
-    const result = await getData({ emailAccountId, email });
+    const result = await getData({ emailAccountId });
     return NextResponse.json(result);
   },
 );
 
-async function getData({
-  emailAccountId,
-  email,
-}: {
-  emailAccountId: string;
-  email: string;
-}) {
-  const [emailAccount, hasPendingInvitation, membership] = await Promise.all([
-    prisma.emailAccount.findUnique({
-      where: { id: emailAccountId },
-      select: { name: true },
-    }),
-    email
+async function getData({ emailAccountId }: { emailAccountId: string }) {
+  const emailAccount = await prisma.emailAccount.findUnique({
+    where: { id: emailAccountId },
+    select: { email: true, name: true },
+  });
+
+  const [hasPendingInvitation, membership] = await Promise.all([
+    emailAccount
       ? prisma.invitation.findFirst({
           where: {
-            email: { equals: email, mode: "insensitive" },
+            email: { equals: emailAccount.email, mode: "insensitive" },
             status: "pending",
             expiresAt: { gt: new Date() },
           },

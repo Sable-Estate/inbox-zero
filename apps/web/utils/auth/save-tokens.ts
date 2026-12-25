@@ -18,7 +18,6 @@ export async function saveTokens({
     access_token?: string;
     refresh_token?: string;
     expires_at?: number;
-    id_token?: string;
   };
   accountRefreshToken: string | null;
   provider: string;
@@ -47,7 +46,6 @@ export async function saveTokens({
     access_token: tokens.access_token,
     expires_at: tokens.expires_at ? new Date(tokens.expires_at * 1000) : null,
     refresh_token: refreshToken,
-    ...(tokens.id_token && { id_token: tokens.id_token }),
     disconnectedAt: null,
   };
 

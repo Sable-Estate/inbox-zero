@@ -10,7 +10,7 @@
 - Run AI tests: `pnpm --filter inbox-zero-ai test-ai`
 - Run single test: `pnpm test path/to/test-file.test.ts`
 - Run focused browser test: `pnpm -F inbox-zero-ai test:playwright:emulated <area-or-spec>`; for browser-facing UI changes, inspect the generated screenshots before finishing
-- Before renaming, moving, or hiding a control, run `node apps/web/scripts/find-playwright-selectors.mjs "Old label"` from the repo root. It finds static Playwright locators, including regexes. Also search `apps/web/__tests__/playwright` for dynamic labels and helpers without truncating results.
+- Moving, renaming, or hiding a UI affordance breaks specs that select it by visible name. Grep `__tests__/playwright` for that name before pushing, and never pipe the grep through `head` — a truncated result read as complete misses call sites. Screenshots will not catch this; the UI still looks right.
 - Waiting on slow work (CI, a Playwright run, a build): background one command that exits when the work is actually done. The harness notifies you when it exits, so a polling loop on top of it only duplicates that signal.
 - Bound anything that can hang so it always exits and reports rather than waiting forever. `timeout(1)` is not on macOS; use the Bash tool's own `timeout` parameter, or `perl -e 'alarm shift; exec @ARGV' <seconds> <command>`. If you must match on log output, anchor the pattern to the real summary line (`^\s+[0-9]+ (passed|failed)`), not a bare `failed` that startup banners also contain.
 - Run specific AI/eval test: `pnpm --filter inbox-zero-ai test-ai __tests__/eval/your-test.test.ts`
@@ -48,7 +48,6 @@
 - Do not duplicate substantial logic or correctness-sensitive rules. If copied code must stay in sync to avoid bugs, extract or centralize it early.
 - Extract helpers when they make surrounding code clearer, name a meaningful domain concept, or keep shared behavior consistent across flows.
 - Don't extract helpers that just rename and forward parameters; that's a layer without meaning.
-- No implicit state machines. When something moves through several states (e.g. loading, pending, ready, failed), model it as a discriminated union whose states carry their own data and timers, changed through one transition function, not as booleans and optional fields that must be kept in sync. A single independent flag is fine.
 - Avoid large/nested ternaries. Prefer straightforward control flow, a small helper, or a lookup table when it improves readability.
 - No barrel files. Import directly from source files.
 - Colocate page components next to their `page.tsx`. No nested `components/` subfolders in route directories.

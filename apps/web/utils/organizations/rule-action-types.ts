@@ -4,18 +4,7 @@ import { env } from "@/env";
 export const ORGANIZATION_RULE_ACTION_DISABLED_MESSAGE =
   "This action is disabled in this deployment.";
 
-export const ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE =
-  "Team rules sort and draft. They can't reply, forward, send or call a web address.";
-
-// Team rules sort and draft; they never send, forward or call a web address.
-// Keep zod-free because client components import these lists.
-export const ORGANIZATION_RULE_BLOCKED_ACTION_TYPES: readonly ActionType[] = [
-  ActionType.REPLY,
-  ActionType.FORWARD,
-  ActionType.SEND_EMAIL,
-  ActionType.CALL_WEBHOOK,
-];
-
+// Keep zod-free because client components import this list.
 export const ORGANIZATION_RULE_ACTION_TYPES = [
   ActionType.LABEL,
   ActionType.ARCHIVE,
@@ -23,7 +12,11 @@ export const ORGANIZATION_RULE_ACTION_TYPES = [
   ActionType.MARK_SPAM,
   ActionType.STAR,
   ActionType.MOVE_FOLDER,
+  ActionType.FORWARD,
+  ActionType.REPLY,
+  ActionType.SEND_EMAIL,
   ActionType.DRAFT_EMAIL,
+  ActionType.CALL_WEBHOOK,
   ActionType.DIGEST,
   ActionType.DELETE,
 ] as const;
@@ -39,10 +32,20 @@ export function getAvailableOrganizationRuleActionTypes(
 }
 
 export function isOrganizationRuleActionTypeAvailable(type: ActionType) {
-  if (ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(type)) return false;
-
   if (type === ActionType.DRAFT_EMAIL) {
     return !env.NEXT_PUBLIC_AUTO_DRAFT_DISABLED;
+  }
+
+  if (
+    type === ActionType.REPLY ||
+    type === ActionType.FORWARD ||
+    type === ActionType.SEND_EMAIL
+  ) {
+    return env.NEXT_PUBLIC_EMAIL_SEND_ENABLED !== false;
+  }
+
+  if (type === ActionType.CALL_WEBHOOK) {
+    return env.NEXT_PUBLIC_WEBHOOK_ACTION_ENABLED !== false;
   }
 
   if (type === ActionType.DELETE) {

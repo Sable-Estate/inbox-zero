@@ -1,6 +1,5 @@
 "use server";
 
-import { destinationCalendarQuery } from "@/utils/calendar/destination-calendar";
 import { SafeError } from "@/utils/error";
 import { actionClient } from "@/utils/actions/safe-action";
 import {
@@ -100,20 +99,10 @@ export const updateBookingLinkAction = actionClient
             emailAccountId,
             destinationCalendarId: parsedInput.destinationCalendarId,
           });
-    let destinationCalendarProvider =
+    const destinationCalendarProvider =
       destinationCalendarId === undefined
         ? bookingLink.destinationCalendar?.connection.provider
         : destinationCalendarId?.provider;
-    if (
-      destinationCalendarId === undefined &&
-      !bookingLink.destinationCalendar &&
-      parsedInput.locationType &&
-      isProviderVideoLocationType(parsedInput.locationType)
-    ) {
-      destinationCalendarProvider = (
-        await getOwnedDestinationCalendar({ emailAccountId })
-      )?.provider;
-    }
     const locationType = getUpdatedLocationType({
       currentLocationType: bookingLink.locationType,
       requestedLocationType: parsedInput.locationType,
@@ -282,15 +271,42 @@ async function getOwnedDestinationCalendar({
   emailAccountId: string;
   destinationCalendarId?: string | null;
 }) {
-  const calendar = await prisma.calendar.findFirst({
-    ...destinationCalendarQuery(emailAccountId, destinationCalendarId),
-    select: { id: true, connection: { select: { provider: true } } },
-  });
-  if (!calendar) {
-    if (destinationCalendarId)
-      throw new SafeError("Destination calendar not found");
-    return null;
+  if (!destinationCalendarId) {
+    const calendar = await prisma.calendar.findFirst({
+      where: {
+        isEnabled: true,
+        connection: { emailAccountId, isConnected: true },
+      },
+      orderBy: [{ primary: "desc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        connection: {
+          select: { provider: true },
+        },
+      },
+    });
+
+    return calendar
+      ? { id: calendar.id, provider: calendar.connection.provider }
+      : null;
   }
+
+  const calendar = await prisma.calendar.findFirst({
+    where: {
+      id: destinationCalendarId,
+      isEnabled: true,
+      connection: { emailAccountId, isConnected: true },
+    },
+    select: {
+      id: true,
+      connection: {
+        select: { provider: true },
+      },
+    },
+  });
+
+  if (!calendar) throw new SafeError("Destination calendar not found");
+
   return { id: calendar.id, provider: calendar.connection.provider };
 }
 

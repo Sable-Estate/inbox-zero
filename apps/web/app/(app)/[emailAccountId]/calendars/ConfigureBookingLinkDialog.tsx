@@ -4,7 +4,7 @@ import { useState, type ChangeEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useAction } from "next-safe-action/hooks";
-import { Input } from "@/components/Input";
+import { Input, Label } from "@/components/Input";
 import { Button } from "@/components/ui/button";
 import {
   BookingLinkDialog,
@@ -17,6 +17,13 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toastError, toastSuccess } from "@/components/Toast";
 import { useBookingLinks } from "@/hooks/useBookingLinks";
 import { useAccount } from "@/providers/EmailAccountProvider";
@@ -27,25 +34,32 @@ import {
 } from "@/utils/actions/booking";
 import { BookingLinkLocationType } from "@/generated/prisma/enums";
 import { cn } from "@/utils";
-import { isProviderVideoLocationType } from "@/utils/booking/location";
-import { BookingLinkFields, useBookingLinkForm } from "./BookingLinkFields";
+import { normalizeBookingSlug } from "@/utils/booking/slug";
+import {
+  DURATION_OPTIONS,
+  getCalendarOptions,
+  getDefaultDestinationCalendarId,
+  getProviderVideoLocationType,
+  getSelectedCalendarProvider,
+  getVideoLocationLabel,
+  isProviderVideoLocationType,
+} from "./booking-calendar-helpers";
+import { VideoConferencingItem } from "./VideoConferencingItem";
 
 type BookingLink = NonNullable<
   ReturnType<typeof useBookingLinks>["data"]
 >["bookingLinks"][number];
 type ConfigureBookingLinkTab = "general" | "advanced";
 
-type BookingLinkDialogProps = {
-  link: BookingLink;
-  onClose: () => void;
-  onSaved: () => void;
-};
-
 export function ConfigureBookingLinkDialog({
   link,
   onClose,
   onSaved,
-}: BookingLinkDialogProps) {
+}: {
+  link: BookingLink;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const { t } = useLingui();
   const [tab, setTab] = useState<ConfigureBookingLinkTab>("general");
 
@@ -78,12 +92,8 @@ export function ConfigureBookingLinkDialog({
         </div>
       }
     >
-      {tab === "general" && (
-        <GeneralTab link={link} onClose={onClose} onSaved={onSaved} />
-      )}
-      {tab === "advanced" && (
-        <AdvancedTab link={link} onClose={onClose} onSaved={onSaved} />
-      )}
+      {tab === "general" && <GeneralTab link={link} onSaved={onSaved} />}
+      {tab === "advanced" && <AdvancedTab link={link} onSaved={onSaved} />}
     </BookingLinkDialog>
   );
 }
@@ -113,23 +123,44 @@ function TabButton({
   );
 }
 
-function GeneralTab({ link, onClose, onSaved }: BookingLinkDialogProps) {
-  const { t } = useLingui();
+function GeneralTab({
+  link,
+  onSaved,
+}: {
+  link: BookingLink;
+  onSaved: () => void;
+}) {
+  const { t, i18n } = useLingui();
   const { emailAccountId } = useAccount();
   const { data } = useBookingLinks();
 
-  const [noticeDraft, setMinimumNoticeHours] = useState<string>();
-  const minimumNoticeHours =
-    noticeDraft ?? formatHours(link.minimumNoticeMinutes / 60);
-  const hadVideo = isProviderVideoLocationType(link.locationType);
-  const form = useBookingLinkForm(data, {
-    title: link.title,
-    slug: link.slug,
-    durationMinutes: link.durationMinutes,
-    destinationCalendarId: link.destinationCalendarId,
-    videoEnabled: hadVideo,
-    description: link.description ?? "",
-  });
+  const [title, setTitle] = useState(link.title);
+  const [slug, setSlug] = useState(link.slug);
+  const [duration, setDuration] = useState<number>(link.durationMinutes);
+  const [minimumNoticeHours, setMinimumNoticeHours] = useState(() =>
+    formatHours(link.minimumNoticeMinutes / 60),
+  );
+  const defaultDestinationCalendarId = getDefaultDestinationCalendarId(data);
+  const [destinationCalendarId, setDestinationCalendarId] = useState<string>(
+    link.destinationCalendarId ?? defaultDestinationCalendarId,
+  );
+  const [videoEnabled, setVideoEnabled] = useState(() =>
+    isProviderVideoLocationType(link.locationType),
+  );
+  const [description, setDescription] = useState<string>(
+    link.description ?? "",
+  );
+
+  const selectedCalendarProvider = getSelectedCalendarProvider(
+    data,
+    destinationCalendarId,
+  );
+  const videoLocationType = getProviderVideoLocationType(
+    selectedCalendarProvider,
+  );
+  const videoLabel = getVideoLocationLabel(videoLocationType);
+  const canAddVideo = Boolean(videoLocationType);
+  const calendarOptions = getCalendarOptions(data, i18n);
 
   const { executeAsync: updateLink, isExecuting: isSaving } = useAction(
     updateBookingLinkAction.bind(null, emailAccountId),
@@ -145,6 +176,11 @@ function GeneralTab({ link, onClose, onSaved }: BookingLinkDialogProps) {
     },
   );
 
+  const publicUrlPrefix =
+    typeof window !== "undefined"
+      ? `${window.location.origin.replace(/^https?:\/\//, "")}/book/`
+      : "/book/";
+
   const handleSave = async () => {
     const minimumNoticeMinutes = parseMinimumNoticeHours(minimumNoticeHours);
     if (minimumNoticeMinutes === null) {
@@ -155,18 +191,26 @@ function GeneralTab({ link, onClose, onSaved }: BookingLinkDialogProps) {
     }
 
     try {
-      const { videoEnabled, ...changes } = form.edits;
+      const nextLocationType =
+        videoEnabled && videoLocationType
+          ? videoLocationType
+          : isProviderVideoLocationType(link.locationType)
+            ? BookingLinkLocationType.CUSTOM
+            : link.locationType;
+      const nextLocationValue = isProviderVideoLocationType(nextLocationType)
+        ? null
+        : link.locationValue;
+
       const result = await updateLink({
         id: link.id,
-        ...changes,
-        ...(noticeDraft !== undefined && { minimumNoticeMinutes }),
-        ...(videoEnabled !== undefined &&
-          videoEnabled !== hadVideo && {
-            locationType:
-              videoEnabled && form.videoLocationType
-                ? form.videoLocationType
-                : BookingLinkLocationType.CUSTOM,
-          }),
+        slug,
+        title,
+        description,
+        durationMinutes: duration,
+        minimumNoticeMinutes,
+        locationType: nextLocationType,
+        locationValue: nextLocationValue,
+        destinationCalendarId,
       });
       if (hasActionResultError(result)) return;
 
@@ -184,7 +228,55 @@ function GeneralTab({ link, onClose, onSaved }: BookingLinkDialogProps) {
 
   return (
     <>
-      <BookingLinkFields form={form} slugPlaceholder="elie">
+      <div className="space-y-5 px-6 py-5">
+        <Input
+          type="text"
+          name="title"
+          label={t`What guests see`}
+          placeholder={t`15 min intro`}
+          registerProps={{
+            value: title,
+            onChange: (event: ChangeEvent<HTMLInputElement>) =>
+              setTitle(event.target.value),
+          }}
+        />
+
+        <Input
+          type="text"
+          name="slug"
+          label={t`Link URL`}
+          leftText={publicUrlPrefix}
+          placeholder="elie"
+          registerProps={{
+            value: slug,
+            onChange: (event: ChangeEvent<HTMLInputElement>) =>
+              setSlug(normalizeBookingSlug(event.target.value)),
+          }}
+        />
+
+        <div>
+          <Label name="duration" label={t`Duration`} />
+          <div className="mt-1 grid grid-cols-4 gap-2">
+            {DURATION_OPTIONS.map((option) => {
+              const active = option === duration;
+              return (
+                <Button
+                  key={option}
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDuration(option)}
+                  className={cn(
+                    "w-full",
+                    active && "border-primary ring-1 ring-primary",
+                  )}
+                >
+                  {t`${option} min`}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+
         <Item variant="outline">
           <ItemContent>
             <ItemTitle>
@@ -211,13 +303,61 @@ function GeneralTab({ link, onClose, onSaved }: BookingLinkDialogProps) {
             />
           </ItemActions>
         </Item>
-      </BookingLinkFields>
-      <DialogFooter onClose={onClose} onSave={handleSave} loading={isSaving} />
+
+        <div>
+          <Label name="destinationCalendarId" label={t`Add events to`} />
+          <Select
+            name="destinationCalendarId"
+            value={destinationCalendarId}
+            onValueChange={setDestinationCalendarId}
+          >
+            <SelectTrigger className="mt-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {calendarOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <VideoConferencingItem
+          canAddVideo={canAddVideo}
+          videoEnabled={videoEnabled}
+          videoLabel={videoLabel}
+          onChange={setVideoEnabled}
+        />
+
+        <Input
+          type="text"
+          autosizeTextarea
+          rows={3}
+          name="description"
+          label={t`Description (optional)`}
+          placeholder={t`Tell guests what to expect.`}
+          registerProps={{
+            value: description,
+            onChange: (event: ChangeEvent<HTMLTextAreaElement>) =>
+              setDescription(event.target.value),
+          }}
+        />
+      </div>
+
+      <DialogFooter onSaved={onSaved} onSave={handleSave} loading={isSaving} />
     </>
   );
 }
 
-function AdvancedTab({ link, onClose, onSaved }: BookingLinkDialogProps) {
+function AdvancedTab({
+  link,
+  onSaved,
+}: {
+  link: BookingLink;
+  onSaved: () => void;
+}) {
   const { t } = useLingui();
   const { emailAccountId } = useAccount();
   const { executeAsync: deleteLink, isExecuting: isDeleting } = useAction(
@@ -284,7 +424,7 @@ function AdvancedTab({ link, onClose, onSaved }: BookingLinkDialogProps) {
       </div>
 
       <BookingLinkDialogFooter>
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" onClick={onSaved}>
           <Trans>Close</Trans>
         </Button>
       </BookingLinkDialogFooter>
@@ -292,17 +432,17 @@ function AdvancedTab({ link, onClose, onSaved }: BookingLinkDialogProps) {
   );
 }
 function DialogFooter({
-  onClose,
+  onSaved,
   onSave,
   loading,
 }: {
-  onClose: () => void;
+  onSaved: () => void;
   onSave: () => void;
   loading: boolean;
 }) {
   return (
     <BookingLinkDialogFooter>
-      <Button variant="outline" onClick={onClose}>
+      <Button variant="outline" onClick={onSaved}>
         <Trans>Cancel</Trans>
       </Button>
       <Button onClick={onSave} loading={loading}>

@@ -5,7 +5,6 @@ import prisma from "@/utils/__mocks__/prisma";
 import {
   activatePreparedSnoozedThread,
   cancelSnoozedThreadByClientMutationId,
-  cancelSnoozedThreads,
   markSnoozedThreadAsExecuting,
   prepareSnoozedThread,
   releaseSnoozedThreadForRetry,
@@ -148,9 +147,7 @@ describe("snoozed thread scheduler", () => {
       where: {
         emailAccountId: "account",
         threadId: "thread",
-        status: {
-          in: [SnoozedThreadStatus.PENDING, SnoozedThreadStatus.EXECUTING],
-        },
+        status: SnoozedThreadStatus.PENDING,
       },
       select: { id: true },
     });
@@ -158,9 +155,7 @@ describe("snoozed thread scheduler", () => {
       where: {
         emailAccountId: "account",
         threadId: "thread",
-        status: {
-          in: [SnoozedThreadStatus.PENDING, SnoozedThreadStatus.EXECUTING],
-        },
+        status: SnoozedThreadStatus.PENDING,
       },
       data: { status: SnoozedThreadStatus.CANCELLED },
     });
@@ -284,9 +279,7 @@ describe("snoozed thread scheduler", () => {
       where: {
         emailAccountId: "account",
         threadId: "thread",
-        status: {
-          in: [SnoozedThreadStatus.PENDING, SnoozedThreadStatus.EXECUTING],
-        },
+        status: SnoozedThreadStatus.PENDING,
         OR: [
           { clientMutationId: null },
           { clientMutationId: { not: "mutation" } },
@@ -473,31 +466,5 @@ describe("snoozed thread scheduler", () => {
 
     expect(publishJSON).toHaveBeenCalledOnce();
     expect(result).toBe(record);
-  });
-
-  it("guards cancelSnoozedThreads updateMany so COMPLETED rows are never overwritten", async () => {
-    prisma.snoozedThread.findMany.mockResolvedValue([
-      { id: "snooze-1", threadId: "thread-1" },
-    ] as never);
-    prisma.snoozedThread.updateMany.mockResolvedValue({ count: 0 });
-
-    await cancelSnoozedThreads({
-      emailAccountId: "account",
-      threadIds: ["thread-1"],
-    });
-
-    expect(prisma.snoozedThread.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: { in: ["snooze-1"] },
-        status: {
-          in: [
-            SnoozedThreadStatus.PREPARING,
-            SnoozedThreadStatus.PENDING,
-            SnoozedThreadStatus.EXECUTING,
-          ],
-        },
-      },
-      data: { status: SnoozedThreadStatus.CANCELLED },
-    });
   });
 });

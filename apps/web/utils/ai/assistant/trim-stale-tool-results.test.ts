@@ -63,10 +63,6 @@ describe("trimStaleToolResults", () => {
       attachments: Array<{ attachmentId: string }>;
     };
 
-    expect(readResult).toMatchObject({
-      thread: { messages: [{ messageId: "reply", sent: true }] },
-    });
-    expect(JSON.stringify(readResult)).not.toContain("long reply");
     expect(readResult.content.length).toBeLessThan(1000);
     expect(readResult.attachments).toEqual([
       { attachmentId: "attachment-1", filename: "contract.pdf" },
@@ -255,12 +251,6 @@ function readEmailRound(callId: string, content: string): ModelMessage[] {
             value: {
               messageId: "message-read",
               threadId: "thread-read",
-              thread: {
-                omittedEarlierMessages: 0,
-                messages: [
-                  { messageId: "reply", sent: true, content: "long reply" },
-                ],
-              },
               externalUrl: "https://mail.example.com/read",
               from: "legal@example.com",
               to: "user@example.com",

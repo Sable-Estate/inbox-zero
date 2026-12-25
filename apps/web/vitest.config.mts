@@ -4,7 +4,6 @@ import { lingui } from "@lingui/vite-plugin";
 import { config } from "dotenv";
 import { configDefaults, defineConfig } from "vitest/config";
 import tsconfigPaths from "vite-tsconfig-paths";
-import { getTestDatabaseUrl } from "./scripts/test-database-url";
 
 const require = createRequire(import.meta.url);
 const zodV4CorePath = require.resolve("zod/v4/core");
@@ -14,13 +13,8 @@ const zodV4CorePath = require.resolve("zod/v4/core");
 const bullmqPath = require.resolve("bullmq");
 const ioredisPath = require.resolve("ioredis");
 const isE2E = process.env.RUN_E2E_FLOW_TESTS === "true";
-const shell = { ...process.env };
 const envFile = isE2E ? "./.env.e2e" : "./.env.test";
 const env = existsSync(envFile) ? config({ path: envFile }).parsed : undefined;
-
-if (shell.RUN_DB_TESTS || env?.RUN_DB_TESTS) {
-  getTestDatabaseUrl(shell, env);
-}
 
 export default defineConfig({
   plugins: [tsconfigPaths(), lingui({ macroTransform: true })],
@@ -40,9 +34,8 @@ export default defineConfig({
     environment: "node",
     // Node 25+ enables its own Web Storage by default, and without a
     // --localstorage-file its global `localStorage` is undefined and shadows
-    // jsdom's implementation in jsdom test files. --expose-gc lets a memory
-    // test force a collection before measuring heap growth.
-    execArgv: ["--no-experimental-webstorage", "--expose-gc"],
+    // jsdom's implementation in jsdom test files.
+    execArgv: ["--no-experimental-webstorage"],
     setupFiles: ["./__tests__/setup.ts"],
     exclude: [...configDefaults.exclude, "__tests__/playwright/**"],
     server: {

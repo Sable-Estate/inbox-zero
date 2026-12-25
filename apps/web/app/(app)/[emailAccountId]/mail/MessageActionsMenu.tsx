@@ -45,14 +45,10 @@ type FixWithChatResults = ComponentProps<typeof FixWithChat>["results"];
 export function MessageActionsMenu({
   message,
   plans,
-  isLoadingPlans = false,
-  onOpenMenu,
   showFixWithChat,
 }: {
   message: ParsedMessage;
   plans: ThreadPlan[];
-  isLoadingPlans?: boolean;
-  onOpenMenu?: () => void;
   showFixWithChat: boolean;
 }) {
   const { t, i18n } = useLingui();
@@ -84,11 +80,7 @@ export function MessageActionsMenu({
 
   return (
     <>
-      <DropdownMenu
-        onOpenChange={(open) => {
-          if (open) onOpenMenu?.();
-        }}
-      >
+      <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             aria-label={t`More message actions`}
@@ -116,11 +108,7 @@ export function MessageActionsMenu({
                 onClick={(event) => event.stopPropagation()}
                 onKeyDown={(event) => event.stopPropagation()}
               >
-                {isLoadingPlans ? (
-                  <p className="p-3 text-muted-foreground text-xs">
-                    <Trans>Loading…</Trans>
-                  </p>
-                ) : messagePlans.length ? (
+                {messagePlans.length ? (
                   messagePlans.map((plan) => (
                     <RuleAttribution
                       key={plan.id}

@@ -76,6 +76,6 @@ export async function markComposeSessionSent({
 }
 
 // The account is part of the key, so another account's session id finds nothing.
-export function sessionKey(emailAccountId: string, sessionId: string) {
+function sessionKey(emailAccountId: string, sessionId: string) {
   return `compose-session-draft:${emailAccountId}:${sessionId}`;
 }

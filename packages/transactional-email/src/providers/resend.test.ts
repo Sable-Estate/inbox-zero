@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createResendTransactionalEmailProvider } from "./resend";
 
 const { mockSend } = vi.hoisted(() => ({
@@ -14,10 +14,6 @@ vi.mock("resend", () => ({
 describe("Resend transactional email provider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  afterEach(() => {
-    delete process.env.EMAIL_TEST_SINK;
   });
 
   it("maps a provider-neutral message to Resend", async () => {
@@ -61,28 +57,6 @@ describe("Resend transactional email provider", () => {
       { idempotencyKey: "test-id" },
     );
     expect(result).toEqual({ messageId: "message_1" });
-  });
-
-  it("sends only to the configured test sink", async () => {
-    process.env.EMAIL_TEST_SINK = "catch-all@example.test";
-    mockSend.mockResolvedValue({ data: { id: "message_1" }, error: null });
-    const provider = createResendTransactionalEmailProvider("api_key");
-
-    await provider.send({
-      from: "sender@example.test",
-      to: "recipient@example.test",
-      subject: "Subject",
-      html: "<p>Hello</p>",
-      text: "Hello",
-    });
-
-    expect(mockSend).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: "catch-all@example.test",
-        subject: "[Test recipients: to recipient@example.test] Subject",
-      }),
-      undefined,
-    );
   });
 
   it("throws provider errors", async () => {

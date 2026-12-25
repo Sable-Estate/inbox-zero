@@ -5,7 +5,6 @@ import {
   reorderEmailAccountsBody,
   updateAllAccountsSelectionBody,
 } from "@/utils/actions/all-accounts.validation";
-import { updateMailboxAppearanceBody } from "@/utils/actions/mailbox-appearance.validation";
 import { SafeError } from "@/utils/error";
 import prisma from "@/utils/prisma";
 
@@ -69,20 +68,3 @@ export const reorderEmailAccountsAction = actionClientUser
       ),
     );
   });
-
-/** Names and colours one of the person's own mailboxes in lists and pickers. */
-export const updateMailboxAppearanceAction = actionClientUser
-  .metadata({ name: "updateMailboxAppearance" })
-  .inputSchema(updateMailboxAppearanceBody)
-  .action(
-    async ({
-      ctx: { userId },
-      parsedInput: { emailAccountId, mailboxName, mailboxColor },
-    }) => {
-      const result = await prisma.emailAccount.updateMany({
-        where: { id: emailAccountId, userId },
-        data: { mailboxName: mailboxName || null, mailboxColor },
-      });
-      if (result.count === 0) throw new SafeError("Email account not found");
-    },
-  );

@@ -115,18 +115,6 @@ const STALE_RESULT_PROJECTIONS: Record<
     };
   },
   readEmail: (value) => ({
-    ...(isJsonObject(value.thread) && Array.isArray(value.thread.messages)
-      ? {
-          thread: {
-            omittedEarlierMessages: value.thread.omittedEarlierMessages,
-            messages: value.thread.messages.map((message) =>
-              isJsonObject(message)
-                ? pick(message, ["messageId", "sent", "date"])
-                : message,
-            ),
-          },
-        }
-      : pick(value, ["thread"])),
     ...pick(value, [
       "messageId",
       "threadId",

@@ -1,12 +1,10 @@
 # Inbox Zero MCP plugin
 
-Agent Plugin that connects AI assistants to an Inbox Zero MCP server.
+Cursor plugin that connects to an Inbox Zero MCP server.
 
 ## Install
 
-Install from this repository folder in any Agent Plugins-compatible client (such as Rakazo or Cursor).
-
-For Cursor, copy or symlink this directory to `~/.cursor/plugins/local/inbox-zero-mcp`, then reload Cursor.
+Copy or symlink this directory to `~/.cursor/plugins/local/inbox-zero-mcp`, then reload Cursor.
 
 Set the URL in `mcp.json` to your Inbox Zero origin, for example `https://www.getinboxzero.com/mcp` or `https://your-inbox-zero-host/mcp`.
 

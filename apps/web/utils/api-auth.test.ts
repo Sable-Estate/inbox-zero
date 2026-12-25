@@ -50,17 +50,6 @@ describe("api-auth", () => {
       );
     });
 
-    it("rejects keys of a person whose access was disabled", async () => {
-      mockApiKeyLookup(
-        buildApiKeyRecord({ user: { scimAccessDisabled: true } }),
-      );
-
-      await expect(validateApiKey(getRequest("some-key"))).rejects.toThrow(
-        "Invalid API key",
-      );
-      expect(await getUserFromApiKey("some-key")).toBeNull();
-    });
-
     it("rejects expired keys", async () => {
       mockApiKeyLookup(
         buildApiKeyRecord({ expiresAt: new Date("2020-01-01T00:00:00Z") }),
@@ -264,7 +253,6 @@ function buildApiKeyRecord(overrides: Record<string, unknown> = {}) {
     emailAccountId: "email-account-id",
     expiresAt: null,
     scopes: ["RULES_READ"],
-    user: { scimAccessDisabled: false },
     emailAccount: buildEmailAccountRecord(),
     ...overrides,
   };

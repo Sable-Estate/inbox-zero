@@ -11,10 +11,6 @@ export function createResendTransactionalEmailProvider(
 
   return {
     async send(message, options): Promise<TransactionalEmailProviderResult> {
-      const sink = process.env.EMAIL_TEST_SINK?.trim();
-      const recipients = Array.isArray(message.to)
-        ? message.to.join(", ")
-        : message.to;
       const result = await resend.emails.send(
         {
           attachments: message.attachments,
@@ -22,14 +18,10 @@ export function createResendTransactionalEmailProvider(
           headers: message.headers,
           html: message.html,
           replyTo: message.replyTo,
-          subject: truncateResendSubject(
-            sink
-              ? `[Test recipients: to ${recipients}] ${message.subject}`
-              : message.subject,
-          ),
+          subject: truncateResendSubject(message.subject),
           tags: message.tags,
           text: message.text,
-          to: sink || (options?.test ? "delivered@resend.dev" : message.to),
+          to: options?.test ? "delivered@resend.dev" : message.to,
         },
         options?.idempotencyKey
           ? { idempotencyKey: options.idempotencyKey }

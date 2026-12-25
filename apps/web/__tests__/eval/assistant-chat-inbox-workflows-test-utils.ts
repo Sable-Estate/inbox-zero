@@ -61,8 +61,6 @@ const hoisted = vi.hoisted(() => ({
   mockCountMessages: vi.fn(),
   mockGetLabels: vi.fn(),
   mockGetMessage: vi.fn(),
-  mockGetThread: vi.fn(),
-  mockGetSendAsAddresses: vi.fn(),
   mockArchiveThreadWithLabel: vi.fn(),
   mockMarkReadThread: vi.fn(),
   mockBulkArchiveFromSenders: vi.fn(),
@@ -86,8 +84,6 @@ export const mockSearchMessages = hoisted.mockSearchMessages;
 export const mockCountMessages = hoisted.mockCountMessages;
 export const mockGetLabels = hoisted.mockGetLabels;
 export const mockGetMessage = hoisted.mockGetMessage;
-export const mockGetThread = hoisted.mockGetThread;
-export const mockGetSendAsAddresses = hoisted.mockGetSendAsAddresses;
 export { mockArchiveThreadWithLabel };
 export const mockGetFolders = hoisted.mockGetFolders;
 export const mockGetOrCreateFolderIdByName =
@@ -200,22 +196,15 @@ export function setupInboxWorkflowEval() {
     });
     mockMoveThreadToFolder.mockResolvedValue(undefined);
 
-    mockGetSendAsAddresses.mockReset().mockResolvedValue([]);
-    mockGetThread.mockReset().mockResolvedValue({ messages: [] });
     mockGetMessage.mockImplementation(async (messageId: string) =>
       getMessageById(messageId),
     );
 
-    mockCreateEmailProvider.mockImplementation(async ({ provider }) => ({
-      name: provider,
+    mockCreateEmailProvider.mockResolvedValue({
       searchMessages: mockSearchMessages,
       countMessages: mockCountMessages,
       getLabels: mockGetLabels,
       getMessage: mockGetMessage,
-      getThread: mockGetThread,
-      getSendAsAddresses: mockGetSendAsAddresses,
-      isSentMessage: (message: { labelIds: string[] }) =>
-        message.labelIds.includes("SENT"),
       archiveThreadWithLabel: mockArchiveThreadWithLabel,
       markReadThread: mockMarkReadThread,
       bulkArchiveFromSenders: mockBulkArchiveFromSenders,
@@ -226,7 +215,7 @@ export function setupInboxWorkflowEval() {
         messages: [],
         nextPageToken: undefined,
       }),
-    }));
+    });
   });
 }
 

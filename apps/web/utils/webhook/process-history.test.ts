@@ -4,7 +4,7 @@ import prisma from "@/utils/prisma";
 import { processProviderHistory } from "@/utils/webhook/process-history";
 import { processHistoryForUser as processGoogleHistoryForUser } from "@/utils/webhook/google/process-history";
 import { processHistoryForUser as processOutlookHistoryForUser } from "@/utils/webhook/outlook/process-history";
-import { requestMailCheck } from "@/utils/mail-work/request";
+import { backfillRecentOutlookMessages } from "@/utils/outlook/backfill-recent-messages";
 
 vi.mock("@/utils/prisma", () => ({
   default: {
@@ -19,9 +19,8 @@ vi.mock("@/utils/webhook/google/process-history", () => ({
 vi.mock("@/utils/webhook/outlook/process-history", () => ({
   processHistoryForUser: vi.fn(),
 }));
-vi.mock("@/utils/mail-work/request", async (importActual) => ({
-  ...(await importActual<typeof import("@/utils/mail-work/request")>()),
-  requestMailCheck: vi.fn(),
+vi.mock("@/utils/outlook/backfill-recent-messages", () => ({
+  backfillRecentOutlookMessages: vi.fn(),
 }));
 
 describe("processProviderHistory", () => {
@@ -31,23 +30,30 @@ describe("processProviderHistory", () => {
     vi.clearAllMocks();
   });
 
-  it("starts a mail check for Outlook when no specific resource data is provided", async () => {
+  it("reconciles recent Outlook messages when no specific resource data is provided", async () => {
     vi.mocked(prisma.emailAccount.findUnique).mockResolvedValue({
       id: "email-account-id",
     } as any);
+    vi.mocked(backfillRecentOutlookMessages).mockResolvedValue({
+      processedCount: 2,
+      candidateCount: 3,
+    });
 
-    const outcome = await processProviderHistory({
+    await processProviderHistory({
       provider: "microsoft",
       emailAddress: "user@example.com",
       subscriptionId: "subscription-id",
       logger,
     });
 
-    expect(outcome).toBe("mail-check-started");
-    expect(requestMailCheck).toHaveBeenCalledWith({
-      emailAccountId: "email-account-id",
-      from: expect.any(Date),
-    });
+    expect(backfillRecentOutlookMessages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailAccountId: "email-account-id",
+        emailAddress: "user@example.com",
+        subscriptionId: "subscription-id",
+        maxMessages: 100,
+      }),
+    );
     expect(processOutlookHistoryForUser).not.toHaveBeenCalled();
   });
 
@@ -71,7 +77,7 @@ describe("processProviderHistory", () => {
       },
       logger,
     });
-    expect(requestMailCheck).not.toHaveBeenCalled();
+    expect(backfillRecentOutlookMessages).not.toHaveBeenCalled();
   });
 
   it("keeps the Google history path unchanged", async () => {

@@ -1,6 +1,3 @@
-import { mailHealthLogger } from "@/utils/email/mail-health";
-import type { Logger } from "@/utils/logger";
-import { GRAPH_PAGINATION_ERROR } from "@/utils/outlook/page-token";
 import { messageMatchesPredicate } from "@inboxzero/mail-core/query-semantics";
 import type { MailPredicate } from "@inboxzero/mail-core/queries";
 import type {
@@ -25,7 +22,6 @@ import {
   parsedMessagePatch,
 } from "@/utils/mail-api/observations";
 import { isProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
-import { isOutlookItemNotFoundError } from "@/utils/error";
 import { extractErrorInfo as extractGmailErrorInfo } from "@/utils/gmail/retry";
 import { OutlookSyncFolderUnavailableError } from "@/utils/outlook/errors";
 import { extractErrorInfo as extractOutlookErrorInfo } from "@/utils/outlook/retry";
@@ -38,9 +34,6 @@ import { convertEmailHtmlToText } from "@/utils/mail";
 // Outlook allows four concurrent Graph requests per mailbox, shared with
 // webhook processing, so batched folder reads stay below that.
 const CHANGES_BATCH_CONCURRENCY = 3;
-// Caps inline bodies on a Gmail delta page so a page of multi-MB newsletters
-// never blows up the HTTP response; overflow messages fall back to hydration.
-const MAX_DELTA_PAGE_BODY_BYTES = 1_500_000;
 
 const SUPPORTED_CHANGES = [
   "archive",
@@ -67,7 +60,6 @@ type BootstrapToken = {
   catchUpFrom?: SyncPosition | null;
   folderId?: string | null;
   pageToken?: string;
-  inboxPageToken?: string;
   scopeId?: string;
 };
 
@@ -138,21 +130,16 @@ export function createEmailProviderMailboxSource(input: {
           },
         };
       } catch (error) {
-        return mapProviderError(error, mailHealthLogger);
+        return mapProviderError(error);
       }
     },
     async enumerate({ page, session, pageSize }) {
       try {
         const token = JSON.parse(page) as BootstrapToken;
-        // Gmail needs an Inbox search constraint. Keep its cursor separate
-        // so upgrades and rollbacks restart instead of mixing query scopes.
-        const inboxOnly =
-          provider.name === "google" && token.folderId === "INBOX";
         const syncPage = await provider.getMessagesWithPagination({
           maxResults: Math.min(pageSize, maxPageSize),
           folderId: token.folderId ?? undefined,
-          ...(inboxOnly && { inboxOnly }),
-          pageToken: inboxOnly ? token.inboxPageToken : token.pageToken,
+          pageToken: token.pageToken,
           includeDrafts: true,
         });
         const { changes, requiredHydration, bodies } = enumeratedObservations(
@@ -173,9 +160,7 @@ export function createEmailProviderMailboxSource(input: {
                 afterMs: token.afterMs ?? 0,
                 catchUpFrom: token.catchUpFrom ?? null,
                 folderId: token.folderId ?? null,
-                ...(inboxOnly
-                  ? { inboxPageToken: syncPage.nextPageToken }
-                  : { pageToken: syncPage.nextPageToken }),
+                pageToken: syncPage.nextPageToken,
                 scopeId: token.scopeId ?? "primary",
               }),
               catchUpFrom: null,
@@ -203,13 +188,12 @@ export function createEmailProviderMailboxSource(input: {
         if (error instanceof InvalidMailboxSyncCursorError) {
           return { status: "reset_required", scopeId: "primary" };
         }
-        return mapProviderError(error, mailHealthLogger);
+        return mapProviderError(error);
       }
     },
     async readChanges({ position, session, requestId, pageSize, signal }) {
       try {
         signal.throwIfAborted();
-        const includeBodies = provider.name === "google";
         const page = await provider.getMailboxSyncPage({
           cursor: position.checkpoint || undefined,
           folderId:
@@ -217,47 +201,15 @@ export function createEmailProviderMailboxSource(input: {
               ? position.streamId
               : undefined,
           limit: pageSize,
-          ...(includeBodies ? { includeBodies: true } : {}),
           signal,
         });
         if (page.reset) {
           return { status: "reset_required", scopeId: position.streamId };
         }
-        const patches: ProviderChange[] = [];
-        const bodies: BodyObservation[] = [];
-        const requiredHydration: MessageKey[] = [];
-        let bodyBytes = 0;
-
-        for (const message of page.upsertedMessages) {
-          const patch = parsedMessagePatch(accountId, provider.name, message);
-          if (!patch) continue;
-          patches.push(patch);
-
-          // Gmail delta sync already fetches full messages in one batch; reuse
-          // their bodies up to the response budget instead of queueing a second
-          // hydration fetch for the same messages.
-          const body = includeBodies
-            ? parsedMessageBodyObservation(accountId, message)
-            : null;
-          const hasBodyContent = Boolean(
-            body &&
-              (body.html || body.text || (body.attachments?.length ?? 0) > 0),
-          );
-          const estimatedBytes = body
-            ? (body.html ? Buffer.byteLength(body.html, "utf8") : 0) +
-              (body.text ? Buffer.byteLength(body.text, "utf8") : 0)
-            : 0;
-          if (
-            body &&
-            hasBodyContent &&
-            bodyBytes + estimatedBytes <= MAX_DELTA_PAGE_BODY_BYTES
-          ) {
-            bodies.push(body);
-            bodyBytes += estimatedBytes;
-          } else {
-            requiredHydration.push(patch.key);
-          }
-        }
+        const patches = page.upsertedMessages.flatMap(
+          (message) =>
+            parsedMessagePatch(accountId, provider.name, message) ?? [],
+        );
         return {
           status: "page" as const,
           page: {
@@ -284,8 +236,9 @@ export function createEmailProviderMailboxSource(input: {
                 scopeId: position.streamId,
               })),
             ],
-            requiredHydration,
-            ...(bodies.length > 0 ? { bodies } : {}),
+            // Delta pages carry metadata only, so a body-derived flag such as
+            // a meeting invitation must not stand in for the body.
+            requiredHydration: patches.map((patch) => patch.key),
             roundComplete: !page.hasMore,
           },
         };
@@ -294,14 +247,10 @@ export function createEmailProviderMailboxSource(input: {
           return { status: "reset_required", scopeId: position.streamId };
         }
         if (error instanceof OutlookSyncFolderUnavailableError) {
-          mailHealthLogger.warn("Mail sync provider unavailable");
           return {
             status: "paused",
             reason: "unavailable",
             retryAfterMs: 10 * 60_000,
-            ...(position.streamId !== "primary" && {
-              missingScopePriority: error.priority,
-            }),
           };
         }
         if (
@@ -322,48 +271,19 @@ export function createEmailProviderMailboxSource(input: {
                 : 15_000,
           };
         }
-        return mapProviderError(error, mailHealthLogger);
+        return mapProviderError(error);
       }
     },
     async hydrate({ keys, purpose }) {
       try {
-        const messages: ParsedMessage[] = [];
-        const unresolved: Array<{ key: MessageKey; reason: "not_found" }> = [];
-        if (
-          keys.length > 1 &&
-          typeof provider.getMessagesBatch === "function"
-        ) {
-          const batched = await provider.getMessagesBatch(
-            keys.map((key) => key.messageId),
-          );
-          const foundIds = new Set(batched.map((message) => message.id));
-          messages.push(...batched);
-          // OutlookProvider.getMessagesBatch only skips missing-item errors
-          // (`isOutlookItemNotFoundError`) and rethrows all other errors, so
-          // omitted Microsoft keys are already confirmed missing. Gmail's batch
-          // helper skips non-retryable per-item errors too, so verify omitted
-          // Gmail keys individually.
-          for (const key of keys) {
-            if (foundIds.has(key.messageId)) continue;
-            if (provider.name === "microsoft") {
-              unresolved.push({ key, reason: "not_found" as const });
-              continue;
-            }
-            try {
-              messages.push(await provider.getMessage(key.messageId));
-            } catch (error) {
-              if (!isMissingProviderResource(error)) throw error;
-              unresolved.push({ key, reason: "not_found" as const });
-            }
-          }
-        } else {
-          for (const key of keys) {
-            try {
-              messages.push(await provider.getMessage(key.messageId));
-            } catch (error) {
-              if (!isMissingProviderResource(error)) throw error;
-              unresolved.push({ key, reason: "not_found" as const });
-            }
+        const messages = [];
+        const unresolved = [];
+        for (const key of keys) {
+          try {
+            messages.push(await provider.getMessage(key.messageId));
+          } catch (error) {
+            if (!isMissingProviderResource(error)) throw error;
+            unresolved.push({ key, reason: "not_found" as const });
           }
         }
         const changes: ProviderChange[] = [];
@@ -379,7 +299,7 @@ export function createEmailProviderMailboxSource(input: {
           value: { changes, bodies, unresolved },
         };
       } catch (error) {
-        return mapProviderError(error, mailHealthLogger);
+        return mapProviderError(error);
       }
     },
     async readConversationMembership({
@@ -655,8 +575,7 @@ function encodedGmailCursorFromMessages(
 function isMissingProviderResource(error: unknown) {
   return (
     extractGmailErrorInfo(error).status === 404 ||
-    extractOutlookErrorInfo(error).status === 404 ||
-    isOutlookItemNotFoundError(error)
+    extractOutlookErrorInfo(error).status === 404
   );
 }
 
@@ -667,7 +586,7 @@ function isRejectedProviderRequest(error: unknown) {
   );
 }
 
-function mapProviderError(error: unknown, logger?: Logger) {
+function mapProviderError(error: unknown) {
   if (isProviderRateLimitModeError(error)) {
     return {
       status: "paused" as const,
@@ -683,19 +602,6 @@ function mapProviderError(error: unknown, logger?: Logger) {
     lowered.includes("invalid_grant")
   ) {
     return { status: "blocked_auth" as const };
-  }
-  const status = extractOutlookErrorInfo(error).status;
-  if (message === GRAPH_PAGINATION_ERROR) {
-    logger?.warn("Mail sync provider unavailable", {
-      errorMessage: GRAPH_PAGINATION_ERROR,
-    });
-  } else if (
-    typeof status === "number" &&
-    status >= 500 &&
-    status < 600 &&
-    !(error instanceof Error && error.name === "AbortError")
-  ) {
-    logger?.warn("Mail sync provider unavailable");
   }
   return {
     status: "paused" as const,

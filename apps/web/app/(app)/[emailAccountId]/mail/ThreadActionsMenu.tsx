@@ -7,7 +7,6 @@ import {
   ArrowBigUpIcon,
   ArchiveRestoreIcon,
   ExternalLinkIcon,
-  ForwardIcon,
   FolderInputIcon,
   LanguagesIcon,
   MailXIcon,
@@ -41,7 +40,6 @@ import {
   type ShortcutId,
 } from "@/lib/shortcuts/registry";
 import { useAccount } from "@/providers/EmailAccountProvider";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { ConditionType } from "@/utils/config";
 import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 import { getOpenInMailboxLabel } from "@/utils/url";
@@ -51,7 +49,6 @@ export type ThreadActionsMenuProps = {
   message: ParsedMessage | null;
   /** The newest message someone else sent, whose sender a new rule targets. */
   receivedMessage: ParsedMessage | null;
-  showActionShortcuts?: boolean;
   isStarred: boolean;
   onToggleStar: () => void;
   onMarkSpam: () => void;
@@ -62,8 +59,6 @@ export type ThreadActionsMenuProps = {
   onComment?: () => void;
   onPrint?: () => void;
   onCopy?: () => void;
-  /** On phone, the reply bar drops Forward here instead of showing it. */
-  onForward?: () => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
@@ -74,7 +69,6 @@ export type ThreadActionsMenuProps = {
 export function ThreadActionsMenu({
   message,
   receivedMessage,
-  showActionShortcuts = true,
   isStarred,
   onToggleStar,
   onMarkSpam,
@@ -85,13 +79,11 @@ export function ThreadActionsMenu({
   onComment,
   onPrint,
   onCopy,
-  onForward,
   open,
   onOpenChange,
 }: ThreadActionsMenuProps) {
   const { t } = useLingui();
   const { provider, userEmail } = useAccount();
-  const isMobile = useIsMobile();
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const senderFrom = receivedMessage?.headers.from ?? "";
   const senderEmail = extractEmailAddress(senderFrom);
@@ -120,7 +112,7 @@ export function ThreadActionsMenu({
   return (
     <>
       {canUnsubscribe ? (
-        <Tooltip hide={!showActionShortcuts} shortcuts={["unsubscribe"]}>
+        <Tooltip shortcuts={["unsubscribe"]}>
           <Button
             disabled={isUnsubscribeDisabled}
             onClick={onUnsubscribe}
@@ -145,19 +137,11 @@ export function ThreadActionsMenu({
           className="w-80 max-w-[calc(100vw-1rem)]"
           onEscapeKeyDown={(event) => event.stopPropagation()}
         >
-          {isMobile && onForward && (
-            <DropdownMenuItem onSelect={onForward}>
-              <ForwardIcon className="mr-2 size-4" />
-              <Trans>Forward</Trans>
-              {showActionShortcuts && <MenuShortcut id="forward" />}
-            </DropdownMenuItem>
-          )}
-
           {onLabel && (
             <DropdownMenuItem onSelect={onLabel}>
               <TagIcon className="mr-2 size-4" />
               <Trans>Label</Trans>
-              {showActionShortcuts && <MenuShortcut id="label" />}
+              <MenuShortcut id="label" />
             </DropdownMenuItem>
           )}
 
@@ -165,7 +149,7 @@ export function ThreadActionsMenu({
             <DropdownMenuItem onSelect={onMove}>
               <FolderInputIcon className="mr-2 size-4" />
               <Trans>Move</Trans>
-              {showActionShortcuts && <MenuShortcut id="move" />}
+              <MenuShortcut id="move" />
             </DropdownMenuItem>
           )}
 
@@ -176,7 +160,7 @@ export function ThreadActionsMenu({
               <StarIcon className="mr-2 size-4" />
             )}
             {isStarred ? <Trans>Unstar</Trans> : <Trans>Star</Trans>}
-            {showActionShortcuts && <MenuShortcut id="star" />}
+            <MenuShortcut id="star" />
           </DropdownMenuItem>
 
           <DropdownMenuSeparator />
@@ -184,13 +168,13 @@ export function ThreadActionsMenu({
           <DropdownMenuItem onSelect={onDelete}>
             <Trash2Icon aria-hidden className="mr-2 size-4" />
             <Trans>Delete</Trans>
-            {showActionShortcuts && <MenuShortcut id="delete" />}
+            <MenuShortcut id="delete" />
           </DropdownMenuItem>
 
           <DropdownMenuItem onSelect={onMarkSpam}>
             <ShieldAlertIcon className="mr-2 size-4" />
             <Trans>Mark as spam</Trans>
-            {showActionShortcuts && <MenuShortcut id="markSpam" />}
+            <MenuShortcut id="markSpam" />
           </DropdownMenuItem>
 
           {canManageAutoArchive ? (
@@ -200,7 +184,7 @@ export function ThreadActionsMenu({
             >
               <MailXIcon className="mr-2 size-4" />
               {unsubscribeLabel}
-              {showActionShortcuts && <MenuShortcut id="unsubscribe" />}
+              <MenuShortcut id="unsubscribe" />
             </DropdownMenuItem>
           ) : null}
 
@@ -234,7 +218,7 @@ export function ThreadActionsMenu({
               ) : (
                 <Trans>Auto archive future emails</Trans>
               )}
-              {showActionShortcuts && <MenuShortcut id="toggleAutoArchive" />}
+              <MenuShortcut id="toggleAutoArchive" />
             </DropdownMenuItem>
           ) : null}
 
@@ -275,7 +259,7 @@ export function ThreadActionsMenu({
               <a href={openUrl} rel="noopener noreferrer" target="_blank">
                 <ExternalLinkIcon className="mr-2 size-4" />
                 {getOpenInMailboxLabel(provider) ?? t`Open in email provider`}
-                {showActionShortcuts && <MenuShortcut id="openExternal" />}
+                <MenuShortcut id="openExternal" />
               </a>
             </DropdownMenuItem>
           ) : null}

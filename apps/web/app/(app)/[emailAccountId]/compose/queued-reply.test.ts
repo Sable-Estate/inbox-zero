@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OperationState } from "@inboxzero/mail-core/operations";
 import type { QueryHandle } from "@inboxzero/mail-core/queries";
 import { queueReaderEmail } from "./queued-reply";
-import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
+import { UNDO_SEND_DELAY_MS } from "./undo-send";
 import { admissionRejectionCopy } from "@/utils/mail-engine/admission-notice";
 
 describe("queueReaderEmail", () => {

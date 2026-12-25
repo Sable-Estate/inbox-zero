@@ -5,7 +5,6 @@ import { useForm, useFieldArray, type UseFormReturn } from "react-hook-form";
 import { InboxIcon, ZapIcon } from "lucide-react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LogicalOperator } from "@/generated/prisma/enums";
-import { ORGANIZATION_RULE_BLOCKED_ACTION_TYPES } from "@/utils/organizations/rule-action-types";
 import {
   Dialog,
   DialogContent,
@@ -65,8 +64,6 @@ export function OrgRuleDialog({
   const editing = !!rule;
   // biome-ignore lint/correctness/useExhaustiveDependencies: isOpen forces a re-derive so reopening "New rule" starts clean.
   const values = useMemo(() => toFormValues(rule), [rule, isOpen]);
-
-  const hasBlockedActions = !!rule?.actions.some(isBlockedAction);
 
   const form = useForm<OrgRuleFormValues>({ values });
   const {
@@ -211,14 +208,6 @@ export function OrgRuleDialog({
             </RuleSectionCard>
 
             <RuleSectionCard icon={ZapIcon} color="green" title={t`Then`}>
-              {hasBlockedActions && (
-                <p className="mb-3 text-sm text-muted-foreground">
-                  <Trans>
-                    Team rules sort and draft. Reply, forward, send and web
-                    address actions on this rule no longer run.
-                  </Trans>
-                </p>
-              )}
               <OrgActionSteps
                 fields={actionFields}
                 register={register}
@@ -281,14 +270,7 @@ export function OrgRuleDialog({
   );
 }
 
-function isBlockedAction(action: { type: OrgRule["actions"][number]["type"] }) {
-  return ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(action.type);
-}
-
 function toFormValues(rule?: OrgRule): OrgRuleFormValues {
-  const editableActions = (rule?.actions ?? []).filter(
-    (action) => !isBlockedAction(action),
-  );
   // The shared condition editor has no Body type, so drop any legacy body-only
   // condition from the editable list and carry the value through separately
   // rather than surfacing it as a phantom empty Subject condition.
@@ -305,8 +287,8 @@ function toFormValues(rule?: OrgRule): OrgRuleFormValues {
     body: rule?.body ?? null,
     conditionalOperator: rule?.conditionalOperator ?? LogicalOperator.AND,
     runOnThreads: rule?.runOnThreads ?? false,
-    actions: editableActions.length
-      ? editableActions.map((action) => ({
+    actions: rule?.actions.length
+      ? rule.actions.map((action) => ({
           id: action.id,
           type: action.type,
           label: action.label ?? "",

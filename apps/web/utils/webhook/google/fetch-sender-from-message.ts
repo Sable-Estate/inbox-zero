@@ -13,9 +13,7 @@ export async function fetchSenderFromMessage(
   logger: Logger,
 ): Promise<string | null> {
   try {
-    const parsedMessage = await provider.getMessage(messageId, {
-      format: "metadata",
-    });
+    const parsedMessage = await provider.getMessage(messageId);
     return extractEmailAddress(parsedMessage.headers.from);
   } catch (error) {
     const errorObj = error as {

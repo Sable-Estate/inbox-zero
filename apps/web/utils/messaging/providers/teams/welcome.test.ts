@@ -43,8 +43,7 @@ describe("sendTeamsInstallationWelcome", () => {
       serviceUrl: activity.serviceUrl,
     });
     const rendered = JSON.stringify(cardToAdaptiveCard(card));
-    expect(rendered).toContain("connect <code>");
-    expect(rendered).not.toContain("/connect");
+    expect(rendered).toContain("/connect <code>");
     expect(rendered).toContain("/docs/essentials/channels");
     expect(rendered).toContain("support@");
   });

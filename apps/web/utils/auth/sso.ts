@@ -6,7 +6,6 @@ import {
   getSessionFromCtx,
 } from "better-auth/api";
 import { isAdmin } from "@/utils/admin";
-import prisma from "@/utils/prisma";
 
 const managementPaths = new Set([
   "/sso/register",
@@ -20,28 +19,8 @@ const managementPaths = new Set([
 
 export function adminSso(options: Parameters<typeof sso>[0]) {
   // The SSO declaration omits its runtime hooks; retain them through the plugin contract.
-  const plugin: ReturnType<typeof sso> & Pick<BetterAuthPlugin, "hooks"> = sso({
-    ...options,
-    resolveUser: async (input) => {
-      const provider = await prisma.ssoProvider.findUnique({
-        where: { providerId: input.providerId },
-        select: { domain: true },
-      });
-      const email = input.providerUser.email.trim().toLowerCase();
-      const domain = email.split("@").at(-1);
-      if (!provider || domain !== provider.domain.toLowerCase()) {
-        return { action: "reject", code: "account_not_linked" };
-      }
-
-      const user = await prisma.user.findFirst({
-        where: { email: { equals: email, mode: "insensitive" } },
-        select: { id: true },
-      });
-      return user
-        ? { action: "link", userId: user.id, profile: "preserve" }
-        : { action: "continue" };
-    },
-  });
+  const plugin: ReturnType<typeof sso> & Pick<BetterAuthPlugin, "hooks"> =
+    sso(options);
   return {
     ...plugin,
     hooks: {

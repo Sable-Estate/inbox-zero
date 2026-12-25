@@ -4,7 +4,7 @@ import { captureException } from "@/utils/error";
 import { sendActionRequiredEmail } from "@inboxzero/transactional-email";
 import { env } from "@/env";
 import { createUnsubscribeToken } from "@/utils/unsubscribe";
-import { Prisma } from "@/generated/prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 
 // Used to store error messages for a user which we display in the UI
 
@@ -24,14 +24,10 @@ export const ErrorType = {
   ANTHROPIC_INSUFFICIENT_BALANCE: "Anthropic insufficient balance",
 } as const;
 
-const EMAIL_CLAIM_MS = 10 * 60_000;
-
 type ErrorMessageEntry = {
   message: string;
   timestamp: string;
   emailSentAt?: string;
-  disconnectedAt?: string;
-  emailClaim?: { id: string; expiresAt: number };
   actionUrl?: string;
   actionLabel?: string;
 };
@@ -56,14 +52,27 @@ export function mailboxFullErrorKey(emailAccountId: string) {
 export async function getUserErrorMessages(
   userId: string,
 ): Promise<ErrorMessages | null> {
-  const messages = await updateErrorMessages({ id: userId }, (current) => {
-    if (!current[ErrorType.TRIAL_AI_LIMIT_REACHED]) return;
-    const next = { ...current };
-    delete next[ErrorType.TRIAL_AI_LIMIT_REACHED];
-    return next;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { errorMessages: true },
   });
-  if (!messages || !Object.keys(messages).length) return null;
-  return addLegacyAccountRecoveryAction(userId, messages);
+  const errorMessages = (user?.errorMessages as ErrorMessages) || null;
+
+  if (errorMessages?.[ErrorType.TRIAL_AI_LIMIT_REACHED]) {
+    const updatedErrorMessages = { ...errorMessages };
+    delete updatedErrorMessages[ErrorType.TRIAL_AI_LIMIT_REACHED];
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { errorMessages: updatedErrorMessages },
+    });
+
+    return Object.keys(updatedErrorMessages).length
+      ? addLegacyAccountRecoveryAction(userId, updatedErrorMessages)
+      : null;
+  }
+
+  return addLegacyAccountRecoveryAction(userId, errorMessages);
 }
 
 export function getAccountRecoveryAction(emailAccountId: string) {
@@ -79,15 +88,26 @@ export async function addUserErrorMessage(
   errorMessage: string,
   logger: Logger,
 ): Promise<void> {
-  const result = await updateErrorMessages({ id: userId }, (current) => ({
-    ...current,
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    logger.warn("User not found");
+    return;
+  }
+
+  const currentErrorMessages = (user?.errorMessages as ErrorMessages) || {};
+
+  const newErrorMessages = {
+    ...currentErrorMessages,
     [errorKey]: {
-      ...current[errorKey],
       message: errorMessage,
       timestamp: new Date().toISOString(),
     },
-  }));
-  if (!result) logger.warn("User not found");
+  };
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { errorMessages: newErrorMessages },
+  });
 }
 
 export async function clearUserErrorMessages({
@@ -118,11 +138,23 @@ export async function clearSpecificErrorMessages({
   logger: Logger;
 }): Promise<void> {
   try {
-    await updateErrorMessages({ id: userId }, (current) => {
-      if (!errorTypes.some((key) => Object.hasOwn(current, key))) return;
-      const next = { ...current };
-      for (const key of errorTypes) delete next[key];
-      return next;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { errorMessages: true },
+    });
+
+    if (!user) return;
+
+    const currentErrorMessages = (user.errorMessages as ErrorMessages) || {};
+    const updatedErrorMessages = { ...currentErrorMessages };
+
+    for (const errorType of errorTypes) {
+      delete updatedErrorMessages[errorType];
+    }
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { errorMessages: updatedErrorMessages },
     });
   } catch (error) {
     logger.error("Error clearing specific error messages:", {
@@ -141,44 +173,13 @@ export async function clearAccountDisconnectedErrorIfResolved({
   userId: string;
   logger: Logger;
 }): Promise<void> {
+  let disconnectedAccounts: number;
   try {
-    await updateErrorMessages({ id: userId }, async (current) => {
-      const keys = Object.keys(current).filter(
-        (key) =>
-          key === ErrorType.ACCOUNT_DISCONNECTED ||
-          key.startsWith(`${ErrorType.ACCOUNT_DISCONNECTED}:`),
-      );
-      if (!keys.length) return;
-      const accounts = await prisma.emailAccount.findMany({
-        where: { userId },
-        select: {
-          id: true,
-          email: true,
-          account: { select: { disconnectedAt: true } },
-        },
-      });
-      const activeKeys = new Set(
-        accounts
-          .filter(({ account }) => account?.disconnectedAt)
-          .map(({ id }) => disconnectedErrorKey(id)),
-      );
-      const legacy = current[ErrorType.ACCOUNT_DISCONNECTED];
-      if (legacy && activeKeys.size) {
-        const matches = accounts.filter(({ id, email }) =>
-          matchesLegacyDisconnect(legacy, id, email),
-        );
-        // Keep ambiguous legacy warnings until all mailboxes have recovered.
-        if (matches.length !== 1 || matches[0].account?.disconnectedAt)
-          activeKeys.add(ErrorType.ACCOUNT_DISCONNECTED);
-      }
-      const next = { ...current };
-      let changed = false;
-      for (const key of keys) {
-        if (activeKeys.has(key)) continue;
-        delete next[key];
-        changed = true;
-      }
-      if (changed) return next;
+    disconnectedAccounts = await prisma.emailAccount.count({
+      where: {
+        userId,
+        account: { disconnectedAt: { not: null } },
+      },
     });
   } catch (error) {
     logger.error("Error checking account disconnected errors:", {
@@ -186,7 +187,16 @@ export async function clearAccountDisconnectedErrorIfResolved({
       error,
     });
     captureException(error, { extra: { userId } });
+    return;
   }
+
+  if (disconnectedAccounts > 0) return;
+
+  await clearSpecificErrorMessages({
+    userId,
+    errorTypes: [ErrorType.ACCOUNT_DISCONNECTED],
+    logger,
+  });
 }
 
 // Callers must confirm the account's watch is healthy before calling this.
@@ -277,11 +287,7 @@ export async function addUserErrorMessageWithNotification({
   emailAccountId,
   errorType,
   errorMessage,
-  storageKey = errorType === ErrorType.ACCOUNT_DISCONNECTED
-    ? disconnectedErrorKey(emailAccountId)
-    : errorType,
-  alreadyNotified = false,
-  disconnectedAt,
+  storageKey = errorType,
   actionUrl,
   actionLabel,
   logger,
@@ -292,13 +298,24 @@ export async function addUserErrorMessageWithNotification({
   errorType: PersistedErrorType;
   errorMessage: string;
   storageKey?: string;
-  alreadyNotified?: boolean;
-  disconnectedAt?: Date;
   actionUrl?: string;
   actionLabel?: string;
   logger: Logger;
 }): Promise<void> {
   try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { errorMessages: true },
+    });
+
+    if (!user) {
+      logger.warn("User not found");
+      return;
+    }
+
+    const currentErrorMessages = (user.errorMessages as ErrorMessages) || {};
+    const existingEntry = currentErrorMessages[storageKey];
+    const shouldSendEmail = !existingEntry?.emailSentAt;
     const config = errorTypeConfig[errorType];
     const isAccountRecoveryError =
       errorType === ErrorType.ACCOUNT_DISCONNECTED ||
@@ -309,106 +326,30 @@ export async function addUserErrorMessageWithNotification({
     const resolvedActionUrl = actionUrl ?? defaultAction.actionUrl;
     const resolvedActionLabel = actionLabel ?? defaultAction.actionLabel;
 
-    const matchesNotification = (entry: ErrorMessageEntry | undefined) =>
-      entry?.message === errorMessage &&
-      entry.actionUrl === resolvedActionUrl &&
-      entry.actionLabel === resolvedActionLabel;
-    const incident = disconnectedAt?.toISOString();
-    // A reconnect or reassignment can finish while credential cleanup is still running.
-    const where = {
-      id: userId,
-      ...(disconnectedAt && {
-        emailAccounts: {
-          some: { id: emailAccountId, account: { disconnectedAt } },
-        },
-      }),
-    };
-    const claimId = crypto.randomUUID();
-    const messages = await updateErrorMessages(where, (current) => {
-      const legacy = current[ErrorType.ACCOUNT_DISCONNECTED];
-      const migrateLegacy =
-        errorType === ErrorType.ACCOUNT_DISCONNECTED &&
-        storageKey === disconnectedErrorKey(emailAccountId) &&
-        legacy &&
-        matchesLegacyDisconnect(legacy, emailAccountId, userEmail);
-      const previous =
-        current[storageKey] ?? (migrateLegacy ? legacy : undefined);
-      // Only the transition from connected to disconnected supplies a new incident.
-      if (
-        incident &&
-        previous?.disconnectedAt &&
-        previous.disconnectedAt > incident
-      )
-        return;
-      const entry =
-        incident && previous?.disconnectedAt !== incident
-          ? undefined
-          : previous;
-      const sentAt = entry?.emailSentAt;
-      const canClaim =
-        !alreadyNotified &&
-        !sentAt &&
-        !(entry?.emailClaim && entry.emailClaim.expiresAt > Date.now());
-      if (
-        !migrateLegacy &&
-        !canClaim &&
-        matchesNotification(entry) &&
-        (!alreadyNotified || sentAt)
-      )
-        return;
-      const next = { ...current };
-      if (migrateLegacy) delete next[ErrorType.ACCOUNT_DISCONNECTED];
-      next[storageKey] = {
-        ...(alreadyNotified || sentAt
-          ? { emailSentAt: sentAt ?? new Date().toISOString() }
-          : entry),
-        ...(incident && { disconnectedAt: incident }),
-        message: errorMessage,
-        timestamp: new Date().toISOString(),
-        actionUrl: resolvedActionUrl,
-        actionLabel: resolvedActionLabel,
-        // Allow a later attempt to recover if the worker exits during delivery.
-        ...(canClaim && {
-          emailClaim: { id: claimId, expiresAt: Date.now() + EMAIL_CLAIM_MS },
-        }),
-      };
-      return next;
-    });
-    if (!messages) {
-      if (!disconnectedAt) logger.warn("User not found");
+    // Nothing changed since the last write - skip it.
+    if (
+      !shouldSendEmail &&
+      existingEntry?.message === errorMessage &&
+      existingEntry.actionUrl === resolvedActionUrl &&
+      existingEntry.actionLabel === resolvedActionLabel
+    ) {
       return;
     }
-    if (messages[storageKey]?.emailClaim?.id !== claimId) return;
-    let emailSentAt: string | undefined;
-    try {
-      const unsubscribeToken = await createUnsubscribeToken({
-        emailAccountId,
-      });
 
-      // Token creation can outlast the lease or race with a cleared warning.
-      const latest = await updateErrorMessages(where, (current) => {
-        const entry = current[storageKey];
-        const claim = entry?.emailClaim;
-        if (
-          claim?.id !== claimId ||
-          claim.expiresAt > Date.now() + EMAIL_CLAIM_MS / 2
-        )
-          return;
-        return {
-          ...current,
-          [storageKey]: {
-            ...entry,
-            emailClaim: {
-              id: claimId,
-              expiresAt: Date.now() + EMAIL_CLAIM_MS,
-            },
-          },
-        };
-      });
-      const pending = latest?.[storageKey];
-      const claim = pending?.emailClaim;
-      if (claim?.id !== claimId || claim.expiresAt <= Date.now()) return;
-      if (matchesNotification(pending)) {
+    const newEntry: ErrorMessageEntry = {
+      message: errorMessage,
+      timestamp: new Date().toISOString(),
+      emailSentAt: existingEntry?.emailSentAt,
+      actionUrl: resolvedActionUrl,
+      actionLabel: resolvedActionLabel,
+    };
+
+    if (shouldSendEmail) {
+      try {
+        const unsubscribeToken = await createUnsubscribeToken({
+          emailAccountId,
+        });
+
         await sendActionRequiredEmail({
           from: env.RESEND_FROM_EMAIL,
           to: userEmail,
@@ -423,23 +364,24 @@ export async function addUserErrorMessageWithNotification({
           },
         });
 
-        emailSentAt = new Date().toISOString();
+        newEntry.emailSentAt = new Date().toISOString();
         logger.info("Sent action required email", { errorType });
+      } catch (emailError) {
+        logger.error("Failed to send action required email", {
+          error: emailError,
+        });
+        // Continue to save the error message even if email fails
       }
-    } catch (error) {
-      logger.error("Failed to send action required email", { error });
     }
-    await updateErrorMessages(where, (current) => {
-      const entry = current[storageKey];
-      if (entry?.emailClaim?.id !== claimId) return;
-      const { emailClaim, ...rest } = entry;
-      return {
-        ...current,
-        [storageKey]: {
-          ...rest,
-          ...(emailSentAt && matchesNotification(entry) && { emailSentAt }),
-        },
-      };
+
+    const newErrorMessages = {
+      ...currentErrorMessages,
+      [storageKey]: newEntry,
+    };
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { errorMessages: newErrorMessages },
     });
   } catch (error) {
     logger.error("Error in addUserErrorMessageWithNotification", { error });
@@ -463,7 +405,7 @@ async function addLegacyAccountRecoveryAction(
   });
 
   const matchingDisconnectedAccounts = disconnectedAccounts.filter(
-    ({ id, email }) => matchesLegacyDisconnect(accountError, id, email),
+    ({ email }) => accountError.message.includes(email),
   );
   const action =
     matchingDisconnectedAccounts.length === 1
@@ -495,54 +437,4 @@ async function addLegacyAccountRecoveryAction(
   }
 
   return updatedErrorMessages;
-}
-
-function matchesLegacyDisconnect(
-  entry: ErrorMessageEntry,
-  emailAccountId: string,
-  email: string,
-) {
-  if (entry.actionUrl && entry.actionUrl !== "/accounts")
-    return (
-      entry.actionUrl === getAccountRecoveryAction(emailAccountId).actionUrl
-    );
-  // Older warnings identify the affected mailbox only in the displayed message.
-  return entry.message
-    .split(/\s+/)
-    .some(
-      (word) =>
-        word.replace(/[.,:;]$/, "").toLowerCase() === email.toLowerCase(),
-    );
-}
-
-function disconnectedErrorKey(emailAccountId: string) {
-  return `${ErrorType.ACCOUNT_DISCONNECTED}:${emailAccountId}`;
-}
-
-// Only retry side-effect-free edits. Sending mail must stay outside the retry loop.
-async function updateErrorMessages(
-  where: { id: string; emailAccounts?: Prisma.UserWhereInput["emailAccounts"] },
-  edit: (
-    current: ErrorMessages,
-  ) => ErrorMessages | undefined | Promise<ErrorMessages | undefined>,
-) {
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const user = await prisma.user.findUnique({
-      where,
-      select: { errorMessages: true },
-    });
-    if (!user) return null;
-    const current = (user.errorMessages ?? {}) as ErrorMessages;
-    const next = await edit(current);
-    if (!next) return current;
-    const result = await prisma.user.updateMany({
-      where: {
-        ...where,
-        errorMessages: { equals: user.errorMessages ?? Prisma.AnyNull },
-      },
-      data: { errorMessages: next },
-    });
-    if (result.count) return next;
-  }
-  throw new Error("Concurrent updates prevented saving user error messages");
 }

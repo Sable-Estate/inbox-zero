@@ -70,6 +70,6 @@ export async function takeOutlookRateLimitCatchUp(
   }
 }
 
-export function getOutlookRateLimitCatchUpKey(emailAccountId: string) {
+function getOutlookRateLimitCatchUpKey(emailAccountId: string) {
   return `${OUTLOOK_RATE_LIMIT_CATCH_UP_KEY_PREFIX}:${emailAccountId}`;
 }

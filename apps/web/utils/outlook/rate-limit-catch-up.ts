@@ -1,5 +1,6 @@
+import { isEmailProviderRateLimitError } from "@/utils/email/is-provider-rate-limit-error";
 import type { Logger } from "@/utils/logger";
-import { requestMailCheck } from "@/utils/mail-work/request";
+import { backfillRecentOutlookMessages } from "@/utils/outlook/backfill-recent-messages";
 import {
   markOutlookRateLimitCatchUp,
   takeOutlookRateLimitCatchUp,
@@ -7,31 +8,60 @@ import {
 
 // Covers mail that arrived just before the first skipped notification.
 const CATCH_UP_BUFFER_MS = 5 * 60 * 1000;
+const CATCH_UP_MAX_MESSAGES = 100;
 
 /**
- * Asks for a check of the mail whose notifications were skipped while Microsoft
- * was rate limiting the account. If the request can't be saved, the window is
- * put back so a later notification can ask again.
+ * Processes mail whose notifications were skipped while Microsoft was rate
+ * limiting the account. If the account is rate limited again partway through,
+ * the window is put back so a later notification can finish it.
  */
 export async function catchUpAfterOutlookRateLimit({
-  emailAccountId,
+  emailAccount,
   logger,
 }: {
-  emailAccountId: string;
+  emailAccount: {
+    id: string;
+    email: string;
+    watchEmailsSubscriptionId: string | null;
+  };
   logger: Logger;
 }) {
-  const since = await takeOutlookRateLimitCatchUp(emailAccountId, logger);
+  const since = await takeOutlookRateLimitCatchUp(emailAccount.id, logger);
   if (!since) return;
 
   const log = logger.with({ catchUpSince: since.toISOString() });
+  log.info("Catching up on Outlook mail skipped during rate limit");
+
   try {
-    await requestMailCheck({
-      emailAccountId,
-      from: new Date(since.getTime() - CATCH_UP_BUFFER_MS),
+    const result = await backfillRecentOutlookMessages({
+      emailAccountId: emailAccount.id,
+      emailAddress: emailAccount.email,
+      subscriptionId: emailAccount.watchEmailsSubscriptionId ?? undefined,
+      after: new Date(since.getTime() - CATCH_UP_BUFFER_MS),
+      maxMessages: CATCH_UP_MAX_MESSAGES,
+      logger: log,
     });
-    log.info("Mail check started for mail skipped during rate limit");
+
+    if (result.rateLimited) {
+      await markOutlookRateLimitCatchUp({
+        emailAccountId: emailAccount.id,
+        since,
+        logger: log,
+      });
+    }
   } catch (error) {
-    log.error("Failed to ask for mail skipped during rate limit", { error });
-    await markOutlookRateLimitCatchUp({ emailAccountId, since, logger: log });
+    if (isEmailProviderRateLimitError({ error, provider: "microsoft" })) {
+      await markOutlookRateLimitCatchUp({
+        emailAccountId: emailAccount.id,
+        since,
+        logger: log,
+      });
+      log.warn("Outlook rate-limit catch-up deferred by another rate limit");
+      return;
+    }
+
+    log.error("Failed to catch up on Outlook mail skipped during rate limit", {
+      error,
+    });
   }
 }

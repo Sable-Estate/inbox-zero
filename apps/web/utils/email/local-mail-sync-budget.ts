@@ -123,7 +123,7 @@ export async function withLocalMailSyncBudget<T>(
     input.cost > policy.maximumCost
   )
     throw new Error("Invalid local mail sync reservation");
-  const prefix = localMailBudgetPrefix(input.provider);
+  const prefix = `local-mail-budget:${input.provider}`;
   const account = `${prefix}:${input.emailAccountId}`;
   const keys = [
     `${account}:total`,
@@ -225,10 +225,6 @@ export async function withLocalMailSyncBudget<T>(
     // Failed release leaves a short-lived lease; it cannot admit excess work.
     await redis.eval(releaseScript, activeKeys, [owner]).catch(() => undefined);
   }
-}
-
-export function localMailBudgetPrefix(provider: "google" | "microsoft") {
-  return `local-mail-budget:${provider}`;
 }
 
 export function normalizeThrottleHeaders(error: unknown) {

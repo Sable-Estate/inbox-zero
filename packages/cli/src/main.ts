@@ -5,7 +5,6 @@ import { homedir } from "node:os";
 import { basename, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { program } from "commander";
-import satisfies from "semver/functions/satisfies";
 import * as p from "@clack/prompts";
 import {
   generateSecret,
@@ -134,15 +133,6 @@ function findEnvFile(name?: string): string | null {
 }
 
 async function main() {
-  if (
-    !process.versions.bun &&
-    !satisfies(process.versions.node, packageJson.engines.node)
-  ) {
-    throw new Error(
-      `Unsupported Node.js ${process.version}. Upgrade to a version matching ${packageJson.engines.node}.`,
-    );
-  }
-
   stripSetupAwsDoubleDash(process.argv);
 
   program

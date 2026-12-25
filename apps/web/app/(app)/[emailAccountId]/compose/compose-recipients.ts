@@ -20,19 +20,10 @@ export function resolveComposeRecipientFields({
       pendingRecipient: pendingRecipients[field],
     });
 
-  // Unfinished contact search text (e.g. "jane@" with no domain yet) would
-  // otherwise be silently dropped; name the field so the caller can block
-  // the send and put the cursor back on it.
-  const incompleteField = (["to", "cc", "bcc"] as const).find((field) => {
-    const pending = pendingRecipients[field].trim();
-    return pending.length > 0 && !isValidComposeRecipientList(pending);
-  });
-
   return {
     to: resolveField("to"),
     cc: resolveField("cc") || undefined,
     bcc: resolveField("bcc") || undefined,
-    ...(incompleteField ? { incompleteField } : {}),
   };
 }
 

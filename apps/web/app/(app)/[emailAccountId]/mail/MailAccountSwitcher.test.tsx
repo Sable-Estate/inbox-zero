@@ -19,16 +19,12 @@ const {
   mockReorderEmailAccounts,
   mockUseAccounts,
   mockUseAccount,
-  mockOpenSettings,
-  mockUseCurrentOrganization,
 } = vi.hoisted(() => ({
   menuState: { forceOpen: true },
   mockOpenWindow: vi.fn().mockResolvedValue(undefined),
   mockReorderEmailAccounts: vi.fn().mockResolvedValue({}),
   mockUseAccounts: vi.fn(),
   mockUseAccount: vi.fn(),
-  mockOpenSettings: vi.fn(),
-  mockUseCurrentOrganization: vi.fn(),
 }));
 
 vi.mock("next/link", () => ({
@@ -58,14 +54,6 @@ vi.mock("@/utils/actions/all-accounts", () => ({
 }));
 
 vi.mock("@/utils/user", () => ({ logOut: vi.fn() }));
-
-vi.mock("@/hooks/useSettingsDialog", () => ({
-  useSettingsDialog: () => ({ openSettings: mockOpenSettings }),
-}));
-
-vi.mock("@/hooks/useCurrentOrganization", () => ({
-  useCurrentOrganization: () => mockUseCurrentOrganization(),
-}));
 
 vi.mock("./AllAccountsSelectionDialog", () => ({
   AllAccountsSelectionDialog: () => null,
@@ -115,10 +103,7 @@ describe("MailAccountSwitcher", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     menuState.forceOpen = true;
-    mockUseCurrentOrganization.mockReturnValue({ name: "Team" });
     mockUseAccount.mockReturnValue({
-      emailAccountId: "account-1",
-      provider: "google",
       emailAccount: {
         id: "account-1",
         name: "Work",
@@ -218,40 +203,6 @@ describe("MailAccountSwitcher", () => {
       }),
     );
     expect(onSelectAccount).not.toHaveBeenCalled();
-  });
-
-  it("keeps account settings and existing destinations in the account menu", () => {
-    renderSwitcher({ onSelectAccount: vi.fn() });
-
-    for (const name of [
-      "Settings",
-      "My Organization",
-      "Cold Email Blocker",
-      "Feature Requests",
-      "Add or manage accounts",
-      "Sign out",
-    ]) {
-      expect(screen.getByText(name)).toBeDefined();
-    }
-    fireEvent.click(screen.getByRole("menuitem", { name: "Settings" }));
-    expect(mockOpenSettings).toHaveBeenCalledOnce();
-  });
-
-  it.each([
-    "Premium",
-    "Refer a Friend",
-    "Help Center",
-    "Install extension",
-  ])("does not offer %s in the account menu", (name) => {
-    renderSwitcher({ onSelectAccount: vi.fn() });
-    expect(screen.queryByRole("menuitem", { name })).toBeNull();
-  });
-
-  it("shows the account initial when no picture exists", () => {
-    renderSwitcher({ onSelectAccount: vi.fn() });
-    expect(screen.getByRole("button", { name: /work/i }).textContent).toContain(
-      "W",
-    );
   });
 
   it("does not leave focus on the trigger after the menu closes", async () => {

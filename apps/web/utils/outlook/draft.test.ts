@@ -48,7 +48,6 @@ describe("outlook/draft", () => {
       get: vi.fn(async () => ({
         id: "draft-1",
         parentFolderId: "drafts",
-        changeKey: "version-1",
         attachments: expanded ? [attachment] : undefined,
       })),
     };
@@ -60,13 +59,12 @@ describe("outlook/draft", () => {
       getClient: () => ({ api: () => request }),
     } as unknown as OutlookClient;
     vi.mocked(getCategoryMap).mockResolvedValue(new Map());
-    const draft = await getDraft({
+    await getDraft({
       client,
       draftId: "draft-1",
       logger: createTestLogger(),
       includeAttachments: true,
     });
-    expect(draft?.draftVersion).toBe('W/"version-1"');
     expect(request.expand).toHaveBeenCalledWith(MESSAGE_EXPAND_ATTACHMENTS);
     expect(convertMessage).toHaveBeenCalledWith(
       expect.objectContaining({ attachments: [attachment] }),

@@ -1,6 +1,9 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { getHomeMetadata } from "@/app/(landing)/home/home-metadata";
+import { HomePage } from "@/app/(landing)/home/HomePage";
 
-// This deployment has no public marketing page: visitors go straight to sign in.
-export default function Home() {
-  redirect("/login");
+export const metadata: Metadata = getHomeMetadata("en");
+
+export default function NewLanding() {
+  return <HomePage locale="en" />;
 }

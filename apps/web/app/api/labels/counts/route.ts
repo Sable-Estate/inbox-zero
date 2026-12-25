@@ -1,16 +1,10 @@
 import { NextResponse } from "next/server";
 import { withEmailProvider } from "@/utils/middleware";
 import { isGoogleProvider } from "@/utils/email/provider-types";
-import { isProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
 import type { EmailProvider } from "@/utils/email/types";
 import { GmailLabel } from "@/utils/gmail/label";
-import {
-  extractErrorInfo as extractGmailErrorInfo,
-  isRetryableError as isGmailRetryableError,
-} from "@/utils/gmail/retry";
 import type { Logger } from "@/utils/logger";
 import { redis } from "@/utils/redis";
-import { getLabelCountsCacheKey } from "@/utils/redis/label-counts-key";
 import { isDefined } from "@/utils/types";
 import { runWithBoundedConcurrency } from "@/utils/async";
 
@@ -18,6 +12,7 @@ import { runWithBoundedConcurrency } from "@/utils/async";
 // rather than hang: a slow provider is worth less than an empty sidebar.
 export const maxDuration = 15;
 
+const CACHE_KEY_PREFIX = "label-counts";
 const CACHE_TTL_SECONDS = 60;
 const MAX_USER_LABELS = 100;
 const LABEL_LOOKUP_CONCURRENCY = 8;
@@ -142,79 +137,40 @@ async function getGmailCounts({
   ];
 
   // Gmail's `labels.list` carries no counts, so each label needs its own
-  // `labels.get`. Prefer Gmail's HTTP batch endpoint so a label-heavy account
-  // resolves in a handful of batched round-trips instead of 100+ single calls.
-  // If batching throws, fall back to bounded per-label lookups so one failed
-  // lookup does not blank the rest of the sidebar.
+  // `labels.get`. Bounded so a label-heavy account doesn't fire a hundred
+  // requests at once, and one failure must not cost us the rest of the sidebar.
   let anyFailed = false;
-  let counts: LabelCount[] | null = null;
+  const settled = await runWithBoundedConcurrency({
+    items: targets,
+    concurrency: LABEL_LOOKUP_CONCURRENCY,
+    run: async (target) => {
+      const label = await emailProvider.getLabelById(target.id);
+      if (!label) return null;
+      return {
+        ...target,
+        total: label.threadsTotal ?? 0,
+        unread: label.threadsUnread ?? 0,
+      };
+    },
+  });
 
-  if (typeof emailProvider.getLabelsByIds === "function") {
-    try {
-      const labelsById = await emailProvider.getLabelsByIds(
-        targets.map((target) => target.id),
-      );
-      counts = targets
-        .map((target) => {
-          const label = labelsById.get(target.id);
-          if (!label) {
-            anyFailed = true;
-            return null;
-          }
-          return {
-            ...target,
-            total: label.threadsTotal ?? 0,
-            unread: label.threadsUnread ?? 0,
-          };
-        })
-        .filter(isDefined);
-    } catch (error) {
-      if (
-        isProviderRateLimitModeError(error) ||
-        isGmailRetryableError(extractGmailErrorInfo(error)).isRateLimit
-      ) {
-        throw error;
+  const counts = settled
+    .map(({ item, result }) => {
+      if (result.status === "fulfilled") {
+        // The Gmail provider turns a failed lookup into a null rather than a
+        // rejection, so a null is a failure too — otherwise a transient miss
+        // gets frozen in the cache for a minute.
+        if (result.value === null) anyFailed = true;
+        return result.value;
       }
-      logger.warn(
-        "Failed to batch-fetch label counts, falling back to per-label lookups",
-        { error },
-      );
-    }
-  }
-
-  if (counts === null) {
-    const settled = await runWithBoundedConcurrency({
-      items: targets,
-      concurrency: LABEL_LOOKUP_CONCURRENCY,
-      run: async (target) => {
-        const label = await emailProvider.getLabelById(target.id);
-        if (!label) return null;
-        return {
-          ...target,
-          total: label.threadsTotal ?? 0,
-          unread: label.threadsUnread ?? 0,
-        };
-      },
-    });
-
-    counts = settled
-      .map(({ item, result }) => {
-        if (result.status === "fulfilled") {
-          // The Gmail provider turns a failed lookup into a null rather than a
-          // rejection, so a null is a failure too — otherwise a transient miss
-          // gets frozen in the cache for a minute.
-          if (result.value === null) anyFailed = true;
-          return result.value;
-        }
-        anyFailed = true;
-        logger.warn("Failed to fetch count for label", {
-          labelId: item.id,
-          error: result.reason,
-        });
-        return null;
-      })
-      .filter(isDefined);
-  }
+      anyFailed = true;
+      logger.warn("Failed to fetch count for label", {
+        labelId: item.id,
+        error: result.reason,
+      });
+      return null;
+    })
+    .filter(isDefined);
 
   return {
     counts,
@@ -266,11 +222,13 @@ async function refreshCachedInboxCount({
   }
 }
 
+function getCacheKey(emailAccountId: string) {
+  return `${CACHE_KEY_PREFIX}:${emailAccountId}`;
+}
+
 async function getCachedCounts(emailAccountId: string, logger: Logger) {
   try {
-    return await redis.get<LabelCountsResponse>(
-      getLabelCountsCacheKey(emailAccountId),
-    );
+    return await redis.get<LabelCountsResponse>(getCacheKey(emailAccountId));
   } catch (error) {
     logger.warn("Failed to read cached label counts", { error });
     return null;
@@ -283,7 +241,7 @@ async function setCachedCounts(
   logger: Logger,
 ) {
   try {
-    await redis.set(getLabelCountsCacheKey(emailAccountId), response, {
+    await redis.set(getCacheKey(emailAccountId), response, {
       ex: CACHE_TTL_SECONDS,
     });
   } catch (error) {

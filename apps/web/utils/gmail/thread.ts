@@ -226,7 +226,6 @@ export async function getThreadsFromSenderWithSubject(
     threadIds,
     accessToken,
     logger,
-    { format: "metadata" },
   );
   return threadsWithSubject
     .map((t) =>

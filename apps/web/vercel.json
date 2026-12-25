@@ -1,6 +1,6 @@
 {
-  "buildCommand": "bash scripts/vercel-build.sh",
-  "installCommand": "cd ../.. && export pnpm_config_enable_global_virtual_store=false && node scripts/install-private-build.mjs && unset PRIVATE_BUILD_TOKEN && bash clone-marketing.sh && corepack pnpm install --filter '!@inboxzero/desktop' --no-frozen-lockfile",
+  "buildCommand": "cd ../.. && unset PRIVATE_BUILD_TOKEN && if [ \"$VERCEL_ENV\" = preview ] && [ \"$IS_OAUTH_PROXY_SERVER\" != true ]; then NEXT_PUBLIC_BASE_URL=https://$VERCEL_URL turbo run build --force --filter={apps/web}...; else turbo run build --filter={apps/web}...; fi",
+  "installCommand": "cd ../.. && node scripts/install-private-build.mjs && unset PRIVATE_BUILD_TOKEN && bash clone-marketing.sh && corepack pnpm install --filter '!@inboxzero/desktop' --no-frozen-lockfile",
   "ignoreCommand": "bash scripts/vercel-ignore-build.sh",
   "functions": {
     "app/api/follow-up-reminders/account/queue/route.ts": {
@@ -121,18 +121,6 @@
       "schedule": "* * * * *"
     },
     {
-      "path": "/api/cron/engine-sync",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/cron/engine-mail",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/cron/mail-work",
-      "schedule": "* * * * *"
-    },
-    {
       "path": "/api/watch/all",
       "schedule": "0 * * * *"
     },
@@ -183,18 +171,6 @@
     {
       "path": "/api/cron/draft-cleanup",
       "schedule": "0 4 * * *"
-    },
-    {
-      "path": "/api/cron/indexnow",
-      "schedule": "30 6 * * *"
-    },
-    {
-      "path": "/api/cron/storage-sync",
-      "schedule": "*/15 * * * *"
-    },
-    {
-      "path": "/api/cron/chat-read-teams",
-      "schedule": "*/5 * * * *"
     }
   ]
 }

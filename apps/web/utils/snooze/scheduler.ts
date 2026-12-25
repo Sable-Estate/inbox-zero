@@ -32,20 +32,18 @@ export async function scheduleSnoozedThread({
   scheduledFor: Date;
   threadId: string;
 }) {
-  const activeSnooze = {
+  const pendingSnooze = {
     emailAccountId,
     threadId,
-    status: {
-      in: [SnoozedThreadStatus.PENDING, SnoozedThreadStatus.EXECUTING],
-    },
+    status: SnoozedThreadStatus.PENDING,
   };
   const [replacedSnoozes, , snoozedThread] = await prisma.$transaction([
     prisma.snoozedThread.findMany({
-      where: activeSnooze,
+      where: pendingSnooze,
       select: { id: true },
     }),
     prisma.snoozedThread.updateMany({
-      where: activeSnooze,
+      where: pendingSnooze,
       data: { status: SnoozedThreadStatus.CANCELLED },
     }),
     prisma.snoozedThread.create({
@@ -224,15 +222,13 @@ async function activateWithConflictRetry({
   archiveClaimedAt: Date;
   targets: TargetOutcome[];
 }) {
-  const activeSnooze = {
+  const pendingSnooze = {
     emailAccountId,
     threadId,
-    status: {
-      in: [SnoozedThreadStatus.PENDING, SnoozedThreadStatus.EXECUTING],
-    },
+    status: SnoozedThreadStatus.PENDING,
   };
-  const replaceableActiveSnooze = {
-    ...activeSnooze,
+  const replaceablePendingSnooze = {
+    ...pendingSnooze,
     OR: [
       { clientMutationId: null },
       { clientMutationId: { not: clientMutationId } },
@@ -242,11 +238,11 @@ async function activateWithConflictRetry({
     try {
       const [replacedSnoozes, , activated] = await prisma.$transaction([
         prisma.snoozedThread.findMany({
-          where: replaceableActiveSnooze,
+          where: replaceablePendingSnooze,
           select: { id: true },
         }),
         prisma.snoozedThread.updateMany({
-          where: replaceableActiveSnooze,
+          where: replaceablePendingSnooze,
           data: { status: SnoozedThreadStatus.CANCELLED },
         }),
         prisma.snoozedThread.update({
@@ -390,26 +386,24 @@ export async function cancelSnoozedThreads({
 }) {
   if (threadIds.length === 0) return [];
 
-  const cancellableStatuses = [
-    SnoozedThreadStatus.PREPARING,
-    SnoozedThreadStatus.PENDING,
-    SnoozedThreadStatus.EXECUTING,
-  ];
   const rows = await prisma.snoozedThread.findMany({
     where: {
       emailAccountId,
       threadId: { in: threadIds },
-      status: { in: cancellableStatuses },
+      status: {
+        in: [
+          SnoozedThreadStatus.PREPARING,
+          SnoozedThreadStatus.PENDING,
+          SnoozedThreadStatus.EXECUTING,
+        ],
+      },
     },
     select: { id: true, threadId: true },
   });
   if (rows.length === 0) return [];
 
   await prisma.snoozedThread.updateMany({
-    where: {
-      id: { in: rows.map((row) => row.id) },
-      status: { in: cancellableStatuses },
-    },
+    where: { id: { in: rows.map((row) => row.id) } },
     data: { status: SnoozedThreadStatus.CANCELLED },
   });
   const client = getQstashClient();

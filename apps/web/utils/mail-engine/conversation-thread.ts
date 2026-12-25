@@ -3,10 +3,6 @@ import type { MailClient } from "@inboxzero/mail-core/engine";
 import type { OperationStatus } from "@inboxzero/mail-core/operations";
 import type { ConversationView } from "@inboxzero/mail-core/ports/mail-store";
 import type { ThreadResponse } from "@/app/api/threads/[id]/route";
-import {
-  extractHtmlContentIds,
-  isEmbeddedInlineAttachment,
-} from "@/utils/attachments/inline";
 import { messageLabelIds } from "@/utils/mail-engine/list-thread";
 import type { Attachment, ParsedMessage } from "@/utils/types";
 
@@ -40,25 +36,12 @@ export function conversationMessageToParsed(
     message.content.status === "available" ? message.content.text : null;
   const descriptors =
     message.content.status === "available" ? message.content.attachments : [];
-  let htmlContentIds: Set<string> | undefined;
-  const isInline = (attachment: MessageAttachmentDescriptor) => {
-    if (!attachment.inline) return false;
-    if (!htmlContentIds && html) {
-      htmlContentIds = extractHtmlContentIds(html);
-    }
-    return isEmbeddedInlineAttachment({
-      inline: attachment.inline,
-      mimeType: attachment.mimeType,
-      contentId: attachment.contentId,
-      html: html ?? "",
-      text,
-      htmlContentIds,
-    });
-  };
   const fileAttachments = descriptors
-    .filter((attachment) => !isInline(attachment))
+    .filter((attachment) => !attachment.inline)
     .map(descriptorToAttachment);
-  const inline = descriptors.filter(isInline).map(descriptorToInline);
+  const inline = descriptors
+    .filter((attachment) => attachment.inline)
+    .map(descriptorToInline);
   return {
     id: message.key.messageId,
     threadId: view.key.conversationId,

@@ -6,7 +6,6 @@ import {
   assertProviderNotRateLimited,
   getEmailProviderRateLimitState,
   getProviderRateLimitRetryAfterSeconds,
-  isProviderRateLimitErrorRecorded,
   recordRateLimitFromApiError,
   recordProviderRateLimitFromError,
   setEmailProviderRateLimitState,
@@ -63,24 +62,6 @@ describe("email provider rate-limit state", () => {
 
     expect(state?.retryAt.toISOString()).toBe(retryAt.toISOString());
     expect(state?.source).toBe("test");
-  });
-
-  it("marks a recorded 429 so the provider proxy does not record it twice", async () => {
-    vi.mocked(redis.get).mockResolvedValue(null);
-    const error = Object.assign(new Error("Rate limit exceeded"), {
-      status: 429,
-    });
-    expect(isProviderRateLimitErrorRecorded(error)).toBe(false);
-
-    const state = await recordProviderRateLimitFromError({
-      error,
-      emailAccountId: "account-1",
-      provider: "google",
-      logger,
-    });
-
-    expect(state).not.toBeNull();
-    expect(isProviderRateLimitErrorRecorded(error)).toBe(true);
   });
 
   it("keeps ttl aligned to retryAt even for long windows", async () => {

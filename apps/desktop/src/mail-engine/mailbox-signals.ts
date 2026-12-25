@@ -38,19 +38,6 @@ export async function followMailboxSignal(input: {
   }
 }
 
-type AccountFollowSlot =
-  | {
-      kind: "active";
-      controller: AbortController;
-      abortChild: () => void;
-    }
-  | {
-      kind: "stopping";
-      controller: AbortController;
-      abortChild: () => void;
-      restartWhenStopped: boolean;
-    };
-
 export async function watchMailboxSignals(input: {
   readAccountIds: () => Promise<string[]>;
   follow: (
@@ -62,43 +49,9 @@ export async function watchMailboxSignals(input: {
   signal: AbortSignal;
   rescanMs?: number;
 }) {
-  const slots = new Map<string, AccountFollowSlot>();
+  const active = new Map<string, AbortController>();
   const follows = new Set<Promise<void>>();
   const changes = new Set<Promise<void>>();
-  let watcherPhase: "running" | "stopping" = "running";
-
-  function launchAccountFollow(accountId: string) {
-    if (watcherPhase !== "running" || input.signal.aborted) return;
-    const controller = new AbortController();
-    const abortChild = () => controller.abort();
-    input.signal.addEventListener("abort", abortChild, { once: true });
-    slots.set(accountId, { kind: "active", controller, abortChild });
-    track(
-      follows,
-      Promise.resolve()
-        .then(() =>
-          input.follow(accountId, controller.signal, () => {
-            const pending = input.onChange(accountId);
-            if (pending instanceof Promise) track(changes, pending);
-          }),
-        )
-        .finally(() => {
-          input.signal.removeEventListener("abort", abortChild);
-          const current = slots.get(accountId);
-          if (current?.controller !== controller) return;
-          slots.delete(accountId);
-          if (
-            current.kind === "stopping" &&
-            current.restartWhenStopped &&
-            watcherPhase === "running" &&
-            !input.signal.aborted
-          ) {
-            launchAccountFollow(accountId);
-          }
-        }),
-    );
-  }
-
   try {
     while (!input.signal.aborted) {
       let accountIds: string[];
@@ -108,39 +61,69 @@ export async function watchMailboxSignals(input: {
         await abortableDelay(input.rescanMs ?? ACCOUNT_RESCAN_MS, input.signal);
         continue;
       }
-      if (input.signal.aborted) break;
       const wanted = new Set(accountIds);
-      for (const [accountId, slot] of slots) {
-        if (wanted.has(accountId)) {
-          if (slot.kind === "stopping") slot.restartWhenStopped = true;
-          continue;
-        }
-        if (slot.kind === "active") {
-          slots.set(accountId, {
-            kind: "stopping",
-            controller: slot.controller,
-            abortChild: slot.abortChild,
-            restartWhenStopped: false,
-          });
-          slot.controller.abort();
-        } else {
-          slot.restartWhenStopped = false;
-        }
+      for (const [accountId, controller] of active) {
+        if (wanted.has(accountId)) continue;
+        controller.abort();
+        active.delete(accountId);
       }
       for (const accountId of wanted) {
-        if (slots.has(accountId)) continue;
-        launchAccountFollow(accountId);
+        if (active.has(accountId)) continue;
+        const controller = new AbortController();
+        const abortChild = () => controller.abort();
+        input.signal.addEventListener("abort", abortChild, { once: true });
+        active.set(accountId, controller);
+        startAccountFollow({
+          input,
+          accountId,
+          controller,
+          active,
+          abortChild,
+          follows,
+          changes,
+        });
       }
       await abortableDelay(input.rescanMs ?? ACCOUNT_RESCAN_MS, input.signal);
     }
   } finally {
-    watcherPhase = "stopping";
-    for (const slot of slots.values()) slot.controller.abort();
+    for (const controller of active.values()) controller.abort();
+    active.clear();
     // Followers can still emit a sync while they unwind. Drain that after
     // the followers themselves so close does not race the engine.
     await Promise.allSettled(follows);
     await Promise.allSettled(changes);
   }
+}
+
+function startAccountFollow({
+  input,
+  accountId,
+  controller,
+  active,
+  abortChild,
+  follows,
+  changes,
+}: {
+  input: Parameters<typeof watchMailboxSignals>[0];
+  accountId: string;
+  controller: AbortController;
+  active: Map<string, AbortController>;
+  abortChild: () => void;
+  follows: Set<Promise<void>>;
+  changes: Set<Promise<void>>;
+}) {
+  track(
+    follows,
+    input
+      .follow(accountId, controller.signal, () => {
+        const pending = input.onChange(accountId);
+        if (pending instanceof Promise) track(changes, pending);
+      })
+      .finally(() => {
+        input.signal.removeEventListener("abort", abortChild);
+        if (active.get(accountId) === controller) active.delete(accountId);
+      }),
+  );
 }
 
 async function readMailboxSignal(
@@ -176,7 +159,7 @@ async function readMailboxSignal(
   try {
     while (!input.signal.aborted) {
       const { done, value } = await reader.read();
-      if (done || input.signal.aborted) return;
+      if (done) return;
       buffer += decoder.decode(value, { stream: true });
       const consumed = consumeMailboxSignalBuffer(buffer);
       buffer = consumed.rest;
@@ -202,18 +185,16 @@ function cookieFor(
       reject(abortError());
     };
     signal.addEventListener("abort", onAbort, { once: true });
-    Promise.resolve()
-      .then(() => cookieHeader(url))
-      .then(
-        (value) => {
-          signal.removeEventListener("abort", onAbort);
-          resolve(value);
-        },
-        (error) => {
-          signal.removeEventListener("abort", onAbort);
-          reject(error);
-        },
-      );
+    Promise.resolve(cookieHeader(url)).then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
   });
 }
 

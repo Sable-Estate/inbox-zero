@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import { ApiKeysSection } from "@/app/(app)/[emailAccountId]/settings/ApiKeysSection";
 import { McpSection } from "@/app/(app)/[emailAccountId]/settings/McpSection";
-import { MailboxAppearanceSetting } from "@/app/(app)/settings/MailboxAppearanceSetting";
 import { EmailOtpSection } from "@/app/(app)/settings/EmailOtpSection";
 import { AppearanceSection } from "@/app/(app)/settings/AppearanceSection";
 import { LanguageSection } from "@/app/(app)/settings/LanguageSection";
@@ -305,12 +304,6 @@ function EmailAccountSettingsCard({
 
       {expanded && (
         <>
-          <MailboxAppearanceSetting
-            email={emailAccount.email}
-            emailAccountId={emailAccount.id}
-            mailboxColor={emailAccount.mailboxColor}
-            mailboxName={emailAccount.mailboxName}
-          />
           <SentMessageOpenTrackingSetting emailAccountId={emailAccount.id} />
           <SentWithSignatureSection emailAccountId={emailAccount.id} />
           <OrgAnalyticsConsentSection emailAccountId={emailAccount.id} />
