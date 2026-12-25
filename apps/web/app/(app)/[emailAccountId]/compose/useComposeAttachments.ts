@@ -24,6 +24,7 @@ import {
   type AttachmentLimitIssue,
   checkSingleAttachmentLimits,
   type ComposeAttachment,
+  isDriveFileAttached,
   mergeDraftAttachments,
   toAttachmentMetadata,
 } from "./compose-attachments";
@@ -47,12 +48,14 @@ export function useComposeAttachments({
   editorRef,
   isSubmitting,
   replyingToEmail,
+  onDriveUnavailable,
 }: {
   draft: ReturnType<typeof useComposeDraft>;
   emailAccountId: string;
   editorRef: RefObject<EmailEditorHandle | null>;
   isSubmitting: boolean;
   replyingToEmail?: ReplyingToEmail;
+  onDriveUnavailable?: () => void;
 }) {
   const { t, i18n } = useLingui();
   const {
@@ -76,6 +79,8 @@ export function useComposeAttachments({
   isSubmittingRef.current = isSubmitting;
   const isDiscardingRef = useRef(Boolean(draft.isDiscarding));
   isDiscardingRef.current = Boolean(draft.isDiscarding);
+  const onDriveUnavailableRef = useRef(onDriveUnavailable);
+  onDriveUnavailableRef.current = onDriveUnavailable;
   const driveDownloadControllersRef = useRef(
     new Map<string, AbortController>(),
   );
@@ -347,14 +352,12 @@ export function useComposeAttachments({
       return;
     }
 
-    const attachedDriveIds = new Set(
-      attachmentsRef.current
-        .filter((item) => item.status !== "failed" && item.ravenDriveFileId)
-        .map((item) => item.ravenDriveFileId!),
-    );
     const seen = new Set<string>();
     const uniqueItems = items.filter((item) => {
-      if (attachedDriveIds.has(item.id) || seen.has(item.id)) {
+      if (
+        isDriveFileAttached(attachmentsRef.current, item) ||
+        seen.has(item.id)
+      ) {
         return false;
       }
       seen.add(item.id);
@@ -445,6 +448,12 @@ export function useComposeAttachments({
           driveDownloadControllersRef.current.delete(attachment.id);
           if (!isStillActive(attachment.id, controller.signal)) return;
           dropPlaceholder(attachment.id);
+          if (
+            error instanceof RavenDriveError &&
+            error.code === "unavailable"
+          ) {
+            onDriveUnavailableRef.current?.();
+          }
           toastError({
             description: formatDriveDownloadError(item.name, error),
           });

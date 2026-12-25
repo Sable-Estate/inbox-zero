@@ -554,6 +554,31 @@ msgstr "{failedCount, plural, other {# 件の項目で失敗しました。}}"
 msgid "{failedCount, plural, one {Failed on # sender.} other {Failed on # senders.}}"
 msgstr "{failedCount, plural, other {# 件の送信者で失敗しました。}}"
 
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is larger than 18 MB and wasn't attached."
+msgstr "{filename} は 18 MB を超えているため添付されませんでした。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is too large and wasn't attached."
+msgstr "{filename} はサイズが大きすぎるため添付されませんでした。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because attachments must total 18 MB or less."
+msgstr "添付ファイルの合計は 18 MB 以下にする必要があるため、{filename} は添付されませんでした。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because Raven Drive is not available."
+msgstr "Raven Drive を利用できないため、{filename} は添付されませんでした。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
+msgstr "ファイルが Raven Drive に存在しないため、{filename} は添付されませんでした。"
+
+#. placeholder {0}: EMAIL_ATTACHMENT_LIMITS.maxFiles
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because you can attach at most {0} files."
+msgstr "添付できるファイルは最大 {0} 件までのため、{filename} は添付されませんでした。"
+
 #: app/(app)/[emailAccountId]/assistant/attachment-source-selection.ts
 msgid "{files, plural, one {# file} other {# files}}"
 msgstr "{files, plural, other {# 個のファイル}}"
@@ -3911,12 +3936,12 @@ msgid "Correct?"
 msgstr "正しいですか？"
 
 #. placeholder {0}: attachment.filename
-#. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "Could not attach {0}."
 msgstr "{0} を添付できませんでした。"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "Could not attach {filename}."
 msgstr "{filename} を添付できませんでした。"
 
@@ -9651,6 +9676,10 @@ msgstr "一致するものが見つかりません"
 msgid "No matched rules for this message."
 msgstr "このメッセージに一致したルールはありません。"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "No matches in the files loaded so far."
+msgstr "これまでに読み込んだファイルに一致するものはありません。"
+
 #: components/email-list/CalendarInvitation.tsx
 msgid "No matching calendar event was verified. Your response will be emailed to the organizer."
 msgstr "一致するカレンダーイベントは確認されませんでした。あなたの返答は主催者にメールで送信されます。"
@@ -10861,6 +10890,26 @@ msgstr "簡単な自己紹介"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "古いメールをアーカイブして、受信トレイを素早く整理します"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is being set up. Try again in a minute."
+msgstr "Raven Drive をセットアップしています。1 分ほど待ってからもう一度お試しください。"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available for this account."
+msgstr "このアカウントでは Raven Drive を利用できません。"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available."
+msgstr "Raven Drive は利用できません。"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not set up on this server."
+msgstr "このサーバーでは Raven Drive が設定されていません。"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is turned off. You can turn it on in settings."
+msgstr "Raven Drive はオフになっています。設定からオンにできます。"
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Raven Drive team space"

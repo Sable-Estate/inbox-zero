@@ -554,6 +554,31 @@ msgstr "{failedCount, plural, one {Fehler bei # Element.} other {Fehler bei # El
 msgid "{failedCount, plural, one {Failed on # sender.} other {Failed on # senders.}}"
 msgstr "{failedCount, plural, one {Fehler bei # Absender.} other {Fehler bei # Absendern.}}"
 
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is larger than 18 MB and wasn't attached."
+msgstr "{filename} ist größer als 18 MB und wurde nicht angehängt."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is too large and wasn't attached."
+msgstr "{filename} ist zu groß und wurde nicht angehängt."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because attachments must total 18 MB or less."
+msgstr "{filename} wurde nicht angehängt, da Anhänge insgesamt höchstens 18 MB groß sein dürfen."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because Raven Drive is not available."
+msgstr "{filename} wurde nicht angehängt, da Raven Drive nicht verfügbar ist."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
+msgstr "{filename} wurde nicht angehängt, da die Datei nicht mehr in Raven Drive vorhanden ist."
+
+#. placeholder {0}: EMAIL_ATTACHMENT_LIMITS.maxFiles
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because you can attach at most {0} files."
+msgstr "{filename} wurde nicht angehängt, da Sie höchstens {0} Dateien anhängen können."
+
 #: app/(app)/[emailAccountId]/assistant/attachment-source-selection.ts
 msgid "{files, plural, one {# file} other {# files}}"
 msgstr "{files, plural, one {# Datei} other {# Dateien}}"
@@ -3911,12 +3936,12 @@ msgid "Correct?"
 msgstr "Richtig?"
 
 #. placeholder {0}: attachment.filename
-#. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "Could not attach {0}."
 msgstr "{0} konnte nicht angehängt werden."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "Could not attach {filename}."
 msgstr "{filename} konnte nicht angehängt werden."
 
@@ -9651,6 +9676,10 @@ msgstr "Kein Treffer gefunden"
 msgid "No matched rules for this message."
 msgstr "Keine zutreffenden Regeln für diese Nachricht."
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "No matches in the files loaded so far."
+msgstr "Keine Treffer in den bisher geladenen Dateien."
+
 #: components/email-list/CalendarInvitation.tsx
 msgid "No matching calendar event was verified. Your response will be emailed to the organizer."
 msgstr "Es wurde kein passender Kalendertermin bestätigt. Deine Antwort wird per E-Mail an den Organisator gesendet."
@@ -10861,6 +10890,26 @@ msgstr "Kurze Einführung"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "Räume deinen Posteingang schnell auf, indem du alte E-Mails archivierst"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is being set up. Try again in a minute."
+msgstr "Raven Drive wird eingerichtet. Versuchen Sie es in einer Minute erneut."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available for this account."
+msgstr "Raven Drive ist für dieses Konto nicht verfügbar."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available."
+msgstr "Raven Drive ist nicht verfügbar."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not set up on this server."
+msgstr "Raven Drive ist auf diesem Server nicht eingerichtet."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is turned off. You can turn it on in settings."
+msgstr "Raven Drive ist ausgeschaltet. Sie können es in den Einstellungen aktivieren."
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Raven Drive team space"

@@ -148,3 +148,20 @@ export function checkSingleAttachmentLimits({
   }
   return { valid: true };
 }
+
+export function isDriveFileAttached(
+  attachments: readonly ComposeAttachment[],
+  item: { id: string; name: string; size?: number },
+): boolean {
+  return attachments.some((attachment) => {
+    if (attachment.status === "failed") return false;
+    if (attachment.ravenDriveFileId === item.id) return true;
+    return (
+      !attachment.ravenDriveFileId &&
+      attachment.disposition === "attachment" &&
+      typeof item.size === "number" &&
+      attachment.filename === item.name &&
+      attachment.size === item.size
+    );
+  });
+}

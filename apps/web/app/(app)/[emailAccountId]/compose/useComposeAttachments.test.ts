@@ -1028,4 +1028,83 @@ describe("useComposeAttachments Raven Drive integration", () => {
     });
     expect(getAttachments().map((a) => a.filename)).toEqual(["Small.txt"]);
   });
+
+  it("notifies onDriveUnavailable when a download returns 403 or 503", async () => {
+    const { draft } = createDraftHarness();
+    const onDriveUnavailable = vi.fn();
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        { error: "Raven Drive can be added in settings." },
+        { status: 403 },
+      ),
+    );
+
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+        onDriveUnavailable,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.attachRavenDriveFiles([
+        driveItem("f-off", "Plan.pdf", 1024),
+      ]);
+    });
+
+    expect(onDriveUnavailable).toHaveBeenCalledTimes(1);
+    expect(toastErrorMock).toHaveBeenCalledWith({
+      description:
+        "Plan.pdf wasn't attached because Raven Drive is not available.",
+    });
+  });
+
+  it("does not re-attach a Raven Drive file that a reopened draft already holds with the same name and size", async () => {
+    const { draft, getAttachments } = createDraftHarness([
+      {
+        id: "reopened-att-1",
+        draftAttachmentId: "reopened-att-1",
+        filename: "Proposal.pdf",
+        mimeType: "application/pdf",
+        size: 4096,
+        disposition: "attachment",
+        status: "uploaded",
+      },
+    ]);
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(new Uint8Array(8192), {
+        status: 200,
+        headers: { "Content-Type": "application/pdf" },
+      }),
+    );
+
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.attachRavenDriveFiles([
+        driveItem("drive-same", "Proposal.pdf", 4096),
+        driveItem("drive-updated", "Proposal.pdf", 8192),
+      ]);
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]![0]).toContain("/drive-updated");
+    expect(
+      getAttachments().map((a) => ({ name: a.filename, size: a.size })),
+    ).toEqual([
+      { name: "Proposal.pdf", size: 4096 },
+      { name: "Proposal.pdf", size: 8192 },
+    ]);
+  });
 });

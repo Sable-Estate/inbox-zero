@@ -293,4 +293,111 @@ describe("RavenDrivePickerDialog", () => {
     fireEvent.keyDown(freshRow, { key: "ArrowUp" });
     expect(document.activeElement).toBe(folderBtn);
   });
+
+  it("says No matches in the files loaded so far beside Load more while more pages exist", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonPage({
+          folderId: "root",
+          items: [{ id: "f-1", name: "Alpha.pdf", kind: "file", size: 100 }],
+          nextMarker: "marker-2",
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonPage({
+          folderId: "root",
+          items: [{ id: "f-2", name: "Target.pdf", kind: "file", size: 200 }],
+          nextMarker: null,
+        }),
+      );
+
+    render(
+      <RavenDrivePickerDialog
+        emailAccountId="acc-1"
+        onAttach={vi.fn()}
+        onOpenChange={vi.fn()}
+        open
+      />,
+    );
+
+    await screen.findByRole("checkbox", { name: /Alpha\.pdf/ });
+    const filterInput = screen.getByRole("searchbox", {
+      name: "Filter this folder",
+    });
+    fireEvent.change(filterInput, { target: { value: "target" } });
+
+    expect(
+      screen.getByText("No matches in the files loaded so far."),
+    ).toBeTruthy();
+    expect(screen.queryByText("No matching files in this folder.")).toBeNull();
+
+    const loadMoreButtons = screen.getAllByRole("button", {
+      name: "Load more",
+    });
+    expect(loadMoreButtons).toHaveLength(1);
+    fireEvent.click(loadMoreButtons[0]!);
+
+    expect(
+      await screen.findByRole("checkbox", { name: /Target\.pdf/ }),
+    ).toBeTruthy();
+  });
+
+  it("shows the reason with no Try again button and notifies parent when Raven Drive was switched off", async () => {
+    const onDriveUnavailable = vi.fn();
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        { error: "Raven Drive can be added in settings." },
+        { status: 403 },
+      ),
+    );
+
+    render(
+      <RavenDrivePickerDialog
+        emailAccountId="acc-1"
+        onAttach={vi.fn()}
+        onDriveUnavailable={onDriveUnavailable}
+        onOpenChange={vi.fn()}
+        open
+      />,
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Raven Drive is turned off");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(onDriveUnavailable).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks files matched by isFileAttached as already attached for reopened drafts", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonPage({
+        folderId: "root",
+        items: [
+          { id: "f-reopened", name: "Proposal.pdf", kind: "file", size: 4096 },
+          { id: "f-new", name: "Other.pdf", kind: "file", size: 1024 },
+        ],
+        nextMarker: null,
+      }),
+    );
+
+    render(
+      <RavenDrivePickerDialog
+        emailAccountId="acc-1"
+        isFileAttached={(item) =>
+          item.name === "Proposal.pdf" && item.size === 4096
+        }
+        onAttach={vi.fn()}
+        onOpenChange={vi.fn()}
+        open
+      />,
+    );
+
+    const reopenedRow = await screen.findByRole("checkbox", {
+      name: /Proposal\.pdf/,
+    });
+    expect((reopenedRow as HTMLButtonElement).disabled).toBe(true);
+    expect(reopenedRow.textContent).toContain("Attached");
+
+    const newRow = screen.getByRole("checkbox", { name: /Other\.pdf/ });
+    expect((newRow as HTMLButtonElement).disabled).toBe(false);
+  });
 });

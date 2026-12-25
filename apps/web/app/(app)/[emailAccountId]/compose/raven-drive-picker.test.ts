@@ -96,6 +96,17 @@ describe("reduceRavenDriveFolderState", () => {
       nextMarker: "m2",
       pageState: { status: "more-error" },
     });
+
+    const unavailable = reduceRavenDriveFolderState(loading, {
+      type: "load-unavailable",
+      folderId: "root",
+      reason: "Raven Drive can be added in settings.",
+    });
+    expect(unavailable).toEqual({
+      status: "unavailable",
+      folderId: "root",
+      reason: "Raven Drive can be added in settings.",
+    });
   });
 });
 
@@ -181,6 +192,44 @@ describe("fetchRavenDriveFolderPage", () => {
     });
 
     expect(fetchMock.mock.calls[0]![0]).toBe("/api/user/raven-drive/files");
+  });
+
+  it("throws RavenDriveError unavailable with the server reason on 403 or 503", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        { error: "Raven Drive can be added in settings." },
+        { status: 403 },
+      ),
+    );
+    await expect(
+      fetchRavenDriveFolderPage({
+        emailAccountId: "account-1",
+        folderId: "root",
+      }),
+    ).rejects.toMatchObject({
+      name: "RavenDriveError",
+      code: "unavailable",
+      status: 403,
+      serverMessage: "Raven Drive can be added in settings.",
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        { error: "Raven Drive is not set up on this server." },
+        { status: 503 },
+      ),
+    );
+    await expect(
+      fetchRavenDriveFolderPage({
+        emailAccountId: "account-1",
+        folderId: "root",
+      }),
+    ).rejects.toMatchObject({
+      name: "RavenDriveError",
+      code: "unavailable",
+      status: 503,
+      serverMessage: "Raven Drive is not set up on this server.",
+    });
   });
 });
 

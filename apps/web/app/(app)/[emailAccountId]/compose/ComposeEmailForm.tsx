@@ -16,7 +16,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -69,7 +68,10 @@ import { useComposeDraftAttachments } from "./useComposeDraftAttachments";
 import { useComposeDraft } from "./useComposeDraft";
 import { useComposeAttachments } from "./useComposeAttachments";
 import { useComposeSend } from "./useComposeSend";
-import type { ComposeAttachment } from "./compose-attachments";
+import {
+  type ComposeAttachment,
+  isDriveFileAttached,
+} from "./compose-attachments";
 import { ComposeAttachButton } from "./ComposeAttachButton";
 import { ComposeAttachmentList } from "./ComposeAttachmentList";
 import { RavenDrivePickerDialog } from "./RavenDrivePickerDialog";
@@ -192,11 +194,21 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
   // cache, and a reconnect refetch must not swap the open form to a spinner.
   // The form reads these only when it mounts, so after switching sender it
   // must wait for the new account's values rather than show the previous ones.
-  const { data: composeSignature, error: signatureError } =
-    useSWR<GetSignatureResponse>(
-      getAccountScopedKey("/api/user/signature", selectedEmailAccountId),
-      { keepPreviousData: false },
-    );
+  const {
+    data: composeSignature,
+    error: signatureError,
+    mutate: mutateSignature,
+  } = useSWR<GetSignatureResponse>(
+    getAccountScopedKey("/api/user/signature", selectedEmailAccountId),
+    { keepPreviousData: false },
+  );
+  const handleDriveUnavailable = useCallback(() => {
+    mutateSignature(
+      (current) => (current ? { ...current, ravenDriveReady: false } : current),
+      { revalidate: false },
+    ).catch(() => undefined);
+    mutateSignature().catch(() => undefined);
+  }, [mutateSignature]);
   // A failed lookup sends from the default address, as before.
   const { data: sendAs, error: sendAsError } = useSWR<GetSendAsResponse>(
     getAccountScopedKey("/api/user/send-as", selectedEmailAccountId),
@@ -264,6 +276,7 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
             sentWithFooterHtml={composeSignature?.footerHtml ?? ""}
             signatures={composeSignature?.signatures ?? []}
             ravenDriveReady={Boolean(composeSignature?.ravenDriveReady)}
+            onDriveUnavailable={handleDriveUnavailable}
             key={composeSessionKey}
             onSelectEmailAccount={fixSender}
             onWrite={() => {
@@ -293,6 +306,7 @@ function ComposeEmailFormContent({
   sentWithFooterHtml,
   signatures,
   ravenDriveReady,
+  onDriveUnavailable,
   selectedEmailAccountId,
   onSelectEmailAccount,
   onWrite,
@@ -324,6 +338,7 @@ function ComposeEmailFormContent({
   sentWithFooterHtml: string;
   signatures: GetSignatureResponse["signatures"];
   ravenDriveReady: boolean;
+  onDriveUnavailable: () => void;
   selectedEmailAccountId: string;
   onSelectEmailAccount: (emailAccountId: string) => void;
   onWrite: () => void;
@@ -456,20 +471,18 @@ function ComposeEmailFormContent({
     editorRef,
     isSubmitting,
     replyingToEmail,
+    onDriveUnavailable,
   });
 
-  const attachedDriveFileIds = useMemo(
-    () =>
-      new Set(
-        attachments
-          .filter(
-            (attachment) =>
-              attachment.status !== "failed" && attachment.ravenDriveFileId,
-          )
-          .map((attachment) => attachment.ravenDriveFileId!),
-      ),
+  const isFileAttached = useCallback(
+    (item: { id: string; name: string; size?: number }) =>
+      isDriveFileAttached(attachments, item),
     [attachments],
   );
+
+  useEffect(() => {
+    if (!ravenDriveReady) setAttachMenuOpen(false);
+  }, [ravenDriveReady]);
 
   const handleEditorStateChange = (state: EmailEditorState) => {
     removeUnusedInlineAttachments(state.inlineContentIds);
@@ -705,13 +718,14 @@ function ComposeEmailFormContent({
         onDismiss={dismissSendWarnings}
         onSendAnyway={sendDespiteWarnings}
       />
-      {ravenDriveReady && (
+      {(ravenDriveReady || drivePickerOpen) && (
         <RavenDrivePickerDialog
-          attachedDriveFileIds={attachedDriveFileIds}
           emailAccountId={selectedEmailAccountId}
+          isFileAttached={isFileAttached}
           onAttach={(items) => {
             attachRavenDriveFiles(items);
           }}
+          onDriveUnavailable={onDriveUnavailable}
           onOpenChange={setDrivePickerOpen}
           open={drivePickerOpen}
         />

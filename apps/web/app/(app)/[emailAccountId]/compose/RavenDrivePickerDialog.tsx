@@ -1,5 +1,7 @@
 "use client";
 
+import type { I18n, MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import {
   CheckIcon,
@@ -37,6 +39,7 @@ import {
   filterAndOrderDriveItems,
   formatDriveFileSize,
   formatDriveUpdatedDate,
+  RavenDriveError,
   type RavenDriveFolderCrumb,
   reduceRavenDriveFolderState,
 } from "./raven-drive-picker";
@@ -48,12 +51,16 @@ export function RavenDrivePickerDialog({
   onOpenChange,
   emailAccountId,
   attachedDriveFileIds,
+  isFileAttached,
+  onDriveUnavailable,
   onAttach,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   emailAccountId: string;
   attachedDriveFileIds?: ReadonlySet<string>;
+  isFileAttached?: (item: RavenDriveFileItem) => boolean;
+  onDriveUnavailable?: () => void;
   onAttach: (files: RavenDriveFileItem[]) => void | Promise<void>;
 }) {
   const { t, i18n } = useLingui();
@@ -71,8 +78,13 @@ export function RavenDrivePickerDialog({
   const listRef = useRef<HTMLDivElement>(null);
   const loadAbortRef = useRef<AbortController | null>(null);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
+  const onDriveUnavailableRef = useRef(onDriveUnavailable);
+  onDriveUnavailableRef.current = onDriveUnavailable;
 
   const currentFolder = folderTrail[folderTrail.length - 1] ?? ROOT_CRUMB;
+
+  const isAlreadyAttached = (item: RavenDriveFileItem) =>
+    Boolean(attachedDriveFileIds?.has(item.id) || isFileAttached?.(item));
 
   const loadFolder = useCallback(
     (folderId: string) => {
@@ -97,8 +109,20 @@ export function RavenDrivePickerDialog({
             nextMarker: page.nextMarker,
           });
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           if (controller.signal.aborted) return;
+          if (
+            error instanceof RavenDriveError &&
+            error.code === "unavailable"
+          ) {
+            dispatch({
+              type: "load-unavailable",
+              folderId,
+              reason: error.serverMessage,
+            });
+            onDriveUnavailableRef.current?.();
+            return;
+          }
           dispatch({ type: "load-error", folderId });
         });
     },
@@ -146,7 +170,7 @@ export function RavenDrivePickerDialog({
   };
 
   const toggleFile = (item: RavenDriveFileItem) => {
-    if (attachedDriveFileIds?.has(item.id)) return;
+    if (isAlreadyAttached(item)) return;
     setSelected((prev) => {
       const next = new Map(prev);
       if (next.has(item.id)) next.delete(item.id);
@@ -185,8 +209,17 @@ export function RavenDrivePickerDialog({
           nextMarker: page.nextMarker,
         });
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (controller.signal.aborted) return;
+        if (error instanceof RavenDriveError && error.code === "unavailable") {
+          dispatch({
+            type: "load-unavailable",
+            folderId,
+            reason: error.serverMessage,
+          });
+          onDriveUnavailableRef.current?.();
+          return;
+        }
         dispatch({ type: "load-more-error", folderId });
       });
   };
@@ -340,6 +373,17 @@ export function RavenDrivePickerDialog({
             </div>
           )}
 
+          {folderState.status === "unavailable" && (
+            <div
+              className="flex h-56 flex-col items-center justify-center gap-2 p-4 text-center"
+              role="alert"
+            >
+              <p className="text-sm text-destructive">
+                {getUnavailableMessage(folderState.reason, i18n)}
+              </p>
+            </div>
+          )}
+
           {folderState.status === "ready" && folderState.items.length === 0 && (
             <div className="flex h-56 items-center justify-center p-4 text-sm text-muted-foreground">
               <Trans>This folder is empty.</Trans>
@@ -349,9 +393,47 @@ export function RavenDrivePickerDialog({
           {folderState.status === "ready" && folderState.items.length > 0 && (
             <>
               {visibleItems.length === 0 ? (
-                <div className="flex h-40 items-center justify-center p-4 text-sm text-muted-foreground">
-                  <Trans>No matching files in this folder.</Trans>
-                </div>
+                folderState.nextMarker ? (
+                  <div className="flex h-48 flex-col items-center justify-center gap-3 p-4 text-center">
+                    <p className="text-sm text-muted-foreground">
+                      <Trans>No matches in the files loaded so far.</Trans>
+                    </p>
+                    {folderState.pageState.status === "more-error" ? (
+                      <>
+                        <p className="text-xs text-destructive" role="alert">
+                          <Trans>Could not load more files.</Trans>
+                        </p>
+                        <Button
+                          onClick={loadMore}
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          <Trans>Try again</Trans>
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        disabled={
+                          folderState.pageState.status === "loading-more"
+                        }
+                        onClick={loadMore}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        {folderState.pageState.status === "loading-more" && (
+                          <ButtonLoader />
+                        )}
+                        <Trans>Load more</Trans>
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex h-40 items-center justify-center p-4 text-sm text-muted-foreground">
+                    <Trans>No matching files in this folder.</Trans>
+                  </div>
+                )
               ) : (
                 <ul className="divide-y">
                   {visibleItems.map((item) => {
@@ -383,9 +465,7 @@ export function RavenDrivePickerDialog({
                       );
                     }
 
-                    const alreadyAttached = Boolean(
-                      attachedDriveFileIds?.has(item.id),
-                    );
+                    const alreadyAttached = isAlreadyAttached(item);
                     const isChecked = alreadyAttached || selected.has(item.id);
                     const sizeText = formatDriveFileSize(item.size);
                     const dateText = formatDriveUpdatedDate(
@@ -451,7 +531,7 @@ export function RavenDrivePickerDialog({
                 </ul>
               )}
 
-              {folderState.nextMarker && (
+              {visibleItems.length > 0 && folderState.nextMarker && (
                 <div className="flex flex-col items-center gap-2 border-t p-3">
                   {folderState.pageState.status === "more-error" ? (
                     <>
@@ -510,7 +590,9 @@ export function RavenDrivePickerDialog({
               <Trans>Cancel</Trans>
             </Button>
             <Button
-              disabled={selected.size === 0}
+              disabled={
+                selected.size === 0 || folderState.status === "unavailable"
+              }
               onClick={handleConfirm}
               size="sm"
               type="button"
@@ -530,4 +612,20 @@ export function RavenDrivePickerDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+const DRIVE_UNAVAILABLE_MESSAGES: Record<string, MessageDescriptor> = {
+  "Raven Drive can be added in settings.": msg`Raven Drive is turned off. You can turn it on in settings.`,
+  "Raven Drive is not available for this account.": msg`Raven Drive is not available for this account.`,
+  "Raven Drive is being set up. Try again in a minute.": msg`Raven Drive is being set up. Try again in a minute.`,
+  "Raven Drive is not set up on this server.": msg`Raven Drive is not set up on this server.`,
+};
+
+function getUnavailableMessage(reason: string | undefined, i18n: I18n) {
+  if (reason) {
+    const descriptor = DRIVE_UNAVAILABLE_MESSAGES[reason];
+    if (descriptor) return i18n._(descriptor);
+    return reason;
+  }
+  return i18n._(msg`Raven Drive is not available.`);
 }

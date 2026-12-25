@@ -26,7 +26,8 @@ export type RavenDriveFolderState =
       nextMarker: string | null;
       pageState: RavenDrivePageState;
     }
-  | { status: "error"; folderId: string };
+  | { status: "error"; folderId: string }
+  | { status: "unavailable"; folderId: string; reason?: string };
 
 export type RavenDriveFolderEvent =
   | { type: "load-start"; folderId: string }
@@ -37,6 +38,7 @@ export type RavenDriveFolderEvent =
       nextMarker: string | null;
     }
   | { type: "load-error"; folderId: string }
+  | { type: "load-unavailable"; folderId: string; reason?: string }
   | { type: "load-more-start"; folderId: string }
   | {
       type: "load-more-success";
@@ -65,6 +67,13 @@ export function reduceRavenDriveFolderState(
     case "load-error":
       if (state.folderId !== event.folderId) return state;
       return { status: "error", folderId: event.folderId };
+    case "load-unavailable":
+      if (state.folderId !== event.folderId) return state;
+      return {
+        status: "unavailable",
+        folderId: event.folderId,
+        reason: event.reason,
+      };
     case "load-more-start":
       if (state.status !== "ready" || state.folderId !== event.folderId)
         return state;
@@ -151,7 +160,10 @@ export async function fetchRavenDriveFolderPage({
     init: { cache: "no-store", signal },
   });
   if (!response.ok) {
-    throw new Error("Could not load files from Raven Drive.");
+    throw await toRavenDriveResponseError(
+      response,
+      "Could not load files from Raven Drive.",
+    );
   }
   return response.json();
 }

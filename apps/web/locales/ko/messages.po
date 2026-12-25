@@ -554,6 +554,31 @@ msgstr "{failedCount, plural, one {항목 #개에서 실패했어요.} other {�
 msgid "{failedCount, plural, one {Failed on # sender.} other {Failed on # senders.}}"
 msgstr "{failedCount, plural, one {보낸 사람 #명에서 실패했어요.} other {보낸 사람 #명에서 실패했어요.}}"
 
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is larger than 18 MB and wasn't attached."
+msgstr "{filename} 파일이 18 MB를 초과하여 첨부되지 않았습니다."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is too large and wasn't attached."
+msgstr "{filename} 파일이 너무 커서 첨부되지 않았습니다."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because attachments must total 18 MB or less."
+msgstr "첨부 파일의 총 크기는 18 MB 이하여야 하므로 {filename}이(가) 첨부되지 않았습니다."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because Raven Drive is not available."
+msgstr "Raven Drive를 사용할 수 없어 {filename}이(가) 첨부되지 않았습니다."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
+msgstr "파일이 더 이상 Raven Drive에 없어 {filename}이(가) 첨부되지 않았습니다."
+
+#. placeholder {0}: EMAIL_ATTACHMENT_LIMITS.maxFiles
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because you can attach at most {0} files."
+msgstr "파일은 최대 {0}개까지 첨부할 수 있어 {filename}이(가) 첨부되지 않았습니다."
+
 #: app/(app)/[emailAccountId]/assistant/attachment-source-selection.ts
 msgid "{files, plural, one {# file} other {# files}}"
 msgstr "{files, plural, one {파일 #개} other {파일 #개}}"
@@ -3911,12 +3936,12 @@ msgid "Correct?"
 msgstr "맞나요?"
 
 #. placeholder {0}: attachment.filename
-#. placeholder {0}: item.name
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "Could not attach {0}."
 msgstr "{0}을(를) 첨부하지 못했어요."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "Could not attach {filename}."
 msgstr "{filename}을(를) 첨부하지 못했어요."
 
@@ -9651,6 +9676,10 @@ msgstr "일치하는 항목을 찾지 못했어요"
 msgid "No matched rules for this message."
 msgstr "이 메시지와 일치하는 규칙이 없어요."
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "No matches in the files loaded so far."
+msgstr "지금까지 불러온 파일 중 일치하는 항목이 없습니다."
+
 #: components/email-list/CalendarInvitation.tsx
 msgid "No matching calendar event was verified. Your response will be emailed to the organizer."
 msgstr "일치하는 캘린더 일정이 확인되지 않았어요. 응답은 주최자에게 이메일로 전송돼요."
@@ -10861,6 +10890,26 @@ msgstr "간단한 소개"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "오래된 이메일을 보관해 받은편지함을 빠르게 정리하세요"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is being set up. Try again in a minute."
+msgstr "Raven Drive를 설정하는 중입니다. 잠시 후 다시 시도해 주세요."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available for this account."
+msgstr "이 계정에서는 Raven Drive를 사용할 수 없습니다."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available."
+msgstr "Raven Drive를 사용할 수 없습니다."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not set up on this server."
+msgstr "이 서버에는 Raven Drive가 설정되어 있지 않습니다."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is turned off. You can turn it on in settings."
+msgstr "Raven Drive가 꺼져 있습니다. 설정에서 켤 수 있습니다."
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Raven Drive team space"

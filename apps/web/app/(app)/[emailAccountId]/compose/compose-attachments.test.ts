@@ -4,6 +4,7 @@ import type { DraftAttachment } from "@/utils/email/types";
 import {
   checkSingleAttachmentLimits,
   type ComposeAttachment,
+  isDriveFileAttached,
   mergeDraftAttachments,
   toAttachmentReference,
 } from "./compose-attachments";
@@ -219,5 +220,79 @@ describe("checkSingleAttachmentLimits", () => {
         candidate: { filename: "UnknownSize.pdf" },
       }),
     ).toEqual({ valid: true });
+  });
+});
+
+describe("isDriveFileAttached", () => {
+  it("matches by ravenDriveFileId or by name and size for a reopened draft without a stored drive id", () => {
+    const reopenedDraftAttachment = attachment({
+      id: "draft-att-1",
+      draftAttachmentId: "draft-att-1",
+      filename: "Proposal.pdf",
+      size: 4096,
+      disposition: "attachment",
+      status: "uploaded",
+    });
+
+    // Reopened draft match on name + size
+    expect(
+      isDriveFileAttached([reopenedDraftAttachment], {
+        id: "drive-file-1",
+        name: "Proposal.pdf",
+        size: 4096,
+      }),
+    ).toBe(true);
+
+    // Same name but different size is not treated as the same file
+    expect(
+      isDriveFileAttached([reopenedDraftAttachment], {
+        id: "drive-file-2",
+        name: "Proposal.pdf",
+        size: 8192,
+      }),
+    ).toBe(false);
+
+    // Distinct drive id attached in the same session does not block another file with the same name and size
+    const sameSessionAttachment = attachment({
+      id: "local-1",
+      filename: "Notes.txt",
+      size: 100,
+      ravenDriveFileId: "drive-a",
+      status: "uploaded",
+    });
+    expect(
+      isDriveFileAttached([sameSessionAttachment], {
+        id: "drive-b",
+        name: "Notes.txt",
+        size: 100,
+      }),
+    ).toBe(false);
+    expect(
+      isDriveFileAttached([sameSessionAttachment], {
+        id: "drive-a",
+        name: "Notes.txt",
+        size: 100,
+      }),
+    ).toBe(true);
+
+    // Failed or inline attachments do not block attaching
+    expect(
+      isDriveFileAttached(
+        [
+          attachment({
+            filename: "Proposal.pdf",
+            size: 4096,
+            status: "failed",
+          }),
+          attachment({
+            filename: "Proposal.pdf",
+            size: 4096,
+            disposition: "inline",
+            status: "uploaded",
+          }),
+        ],
+        { id: "drive-file-1", name: "Proposal.pdf", size: 4096 },
+      ),
+    ).toBe(false);
   });
 });
