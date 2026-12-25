@@ -3882,6 +3882,10 @@ msgstr "Inhoud: {content}"
 msgid "Continue"
 msgstr "Doorgaan"
 
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Continue draft"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Contracts go to Transactions by property address.\n"
 "Receipts go to Receipts by month."
@@ -6613,6 +6617,18 @@ msgstr "Zoeken in verzonden e-mail"
 msgid "Finding recent attachments..."
 msgstr "Recente bijlagen zoeken..."
 
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "Voltooi of verwijder het adres in Bcc."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "Voltooi of verwijder het adres in Cc."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "Voltooi of verwijder het adres in Aan."
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
 msgstr "Vijf ideeën om deze week te stelen"
@@ -6705,6 +6721,8 @@ msgstr "Forums"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
@@ -11533,6 +11551,7 @@ msgstr "Beantwoord aan {recipient}"
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "Antwoorden komen binnen met kennis van het abonnement, de tickets en de geschiedenis van de afzender."
 
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: providers/ComposeModalProvider.tsx
@@ -11541,6 +11560,7 @@ msgstr "Antwoorden komen binnen met kennis van het abonnement, de tickets en de 
 msgid "Reply"
 msgstr "Beantwoorden"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "Allen beantwoorden"
@@ -11734,6 +11754,10 @@ msgstr "Bekijk alle e-mails van questions@pr.com en kijk of er iets over financi
 #: components/assistant-chat/tools.tsx
 msgid "Review before enabling"
 msgstr "Controleer voordat je activeert"
+
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Review draft reply"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Review Recommended"
@@ -13896,6 +13920,10 @@ msgstr "Dit concept is nog niet klaar om op te slaan."
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "Dit concept is elders verzonden, verwijderd of gewijzigd, dus bewerkingen hier worden niet meer in je mailbox opgeslagen."
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "Deze e-mail heeft geen onderwerp."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."

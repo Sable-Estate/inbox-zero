@@ -19,6 +19,7 @@ import type {
   MailLayoutMode,
 } from "@/app/(app)/[emailAccountId]/mail/types";
 import { EmailThread } from "@/components/email-list/EmailThread";
+import { ThreadReplyBar } from "@/components/email-list/ThreadReplyBar";
 import type { ThreadMessage } from "@/components/email-list/types";
 import { getEmailMessageCellLabels } from "@/components/EmailMessageCellLabels";
 import { LoadingContent } from "@/components/LoadingContent";
@@ -96,7 +97,12 @@ export type ThreadReaderProps = {
    * a message that already has an AI draft.
    */
   autoOpenReplyForMessageId?: string;
+  autoOpenReplyAllForMessageId?: string;
   autoOpenForwardForMessageId?: string;
+  /** Drive the persistent Reply/Reply all/Forward bar, same as the shortcuts. */
+  onReply?: () => void;
+  onReplyAll?: () => void;
+  onForward?: () => void;
   showActionShortcuts?: boolean;
   showChat?: boolean;
   /** The ⋯ dropdown, i.e. `ThreadActionsMenu`, composed by the shell. */
@@ -131,7 +137,11 @@ export function ThreadReader({
   refetch,
   onSendSuccess,
   autoOpenReplyForMessageId,
+  autoOpenReplyAllForMessageId,
   autoOpenForwardForMessageId,
+  onReply,
+  onReplyAll,
+  onForward,
   menu,
   showActionShortcuts = true,
   showChat = true,
@@ -277,7 +287,21 @@ export function ThreadReader({
           renderMessageMenu={renderMessageMenu}
           enableMessageNavigation={enableMessageNavigation}
           autoOpenReplyForMessageId={autoOpenReplyForMessageId}
+          autoOpenReplyAllForMessageId={autoOpenReplyAllForMessageId}
           autoOpenForwardForMessageId={autoOpenForwardForMessageId}
+          renderReplyBar={
+            onReply && onReplyAll && onForward
+              ? ({ canReplyAll, assistantDraft }) => (
+                  <ThreadReplyBar
+                    assistantDraft={assistantDraft}
+                    canReplyAll={canReplyAll}
+                    onForward={onForward}
+                    onReply={onReply}
+                    onReplyAll={onReplyAll}
+                  />
+                )
+              : undefined
+          }
           key={threadId}
           messages={messages}
           missingBodyIds={localAvailability?.missingBodyIds}

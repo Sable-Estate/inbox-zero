@@ -3882,6 +3882,10 @@ msgstr "内容：{content}"
 msgid "Continue"
 msgstr "继续"
 
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Continue draft"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Contracts go to Transactions by property address.\n"
 "Receipts go to Receipts by month."
@@ -6613,6 +6617,18 @@ msgstr "在已发送邮件中查找"
 msgid "Finding recent attachments..."
 msgstr "正在查找最近的附件..."
 
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "请完成或删除密送中的地址。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "请完成或删除抄送中的地址。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "请完成或删除收件人中的地址。"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
 msgstr "本周值得借鉴的五个点子"
@@ -6705,6 +6721,8 @@ msgstr "论坛"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
@@ -11533,6 +11551,7 @@ msgstr "已回复 {recipient}"
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "回复时即可了解发件人的套餐、工单和历史记录。"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: providers/ComposeModalProvider.tsx
@@ -11541,6 +11560,7 @@ msgstr "回复时即可了解发件人的套餐、工单和历史记录。"
 msgid "Reply"
 msgstr "回复"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "全部回复"
@@ -11734,6 +11754,10 @@ msgstr "查看来自 questions@pr.com 的所有邮件，看看是否有与财务
 #: components/assistant-chat/tools.tsx
 msgid "Review before enabling"
 msgstr "启用前请先检查"
+
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Review draft reply"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Review Recommended"
@@ -13896,6 +13920,10 @@ msgstr "此草稿尚未准备好保存。"
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "此草稿已在别处被发送、删除或修改，因此在此处所做的编辑不会再保存到你的邮箱。"
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "这封邮件没有主题。"
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."

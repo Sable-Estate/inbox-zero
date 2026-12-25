@@ -3882,6 +3882,10 @@ msgstr "Contenu : {content}"
 msgid "Continue"
 msgstr "Continuer"
 
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Continue draft"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Contracts go to Transactions by property address.\n"
 "Receipts go to Receipts by month."
@@ -6613,6 +6617,18 @@ msgstr "Rechercher dans les e-mails envoyés"
 msgid "Finding recent attachments..."
 msgstr "Recherche des pièces jointes récentes..."
 
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "Terminez ou supprimez l'adresse dans Cci."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "Terminez ou supprimez l'adresse dans Cc."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "Terminez ou supprimez l'adresse dans À."
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
 msgstr "Cinq idées à piquer cette semaine"
@@ -6705,6 +6721,8 @@ msgstr "Forums"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
@@ -11533,6 +11551,7 @@ msgstr "Réponse envoyée à {recipient}"
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "Les réponses tiennent compte du forfait, des tickets et de l'historique de l'expéditeur."
 
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: providers/ComposeModalProvider.tsx
@@ -11541,6 +11560,7 @@ msgstr "Les réponses tiennent compte du forfait, des tickets et de l'historique
 msgid "Reply"
 msgstr "Répondre"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "Répondre à tous"
@@ -11734,6 +11754,10 @@ msgstr "Examine les e-mails de questions@pr.com et vérifie si certains portent 
 #: components/assistant-chat/tools.tsx
 msgid "Review before enabling"
 msgstr "Vérifier avant d'activer"
+
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Review draft reply"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Review Recommended"
@@ -13896,6 +13920,10 @@ msgstr "Ce brouillon n'est pas encore prêt à être enregistré."
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "Ce brouillon a été envoyé, supprimé ou modifié ailleurs, les modifications faites ici ne sont donc plus enregistrées dans ta messagerie."
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "Cet e-mail n'a pas d'objet."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."

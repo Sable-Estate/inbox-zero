@@ -26,6 +26,46 @@ import { getDraftSendLogSimilarityFields } from "./draft-similarity";
 import { logReplyTrackerError } from "./error-logging";
 
 const DRAFT_SENT_SIMILARITY_THRESHOLD = 0.7;
+
+/**
+ * The thread's active assistant-authored draft, resolved to its current
+ * message id so the reader can gate auto-opening it on a button instead of
+ * opening it by itself. A mailbox draft with no matching ExecutedAction row
+ * is the person's own, not the assistant's.
+ */
+export async function getAssistantDraftMessageId({
+  emailAccountId,
+  threadId,
+  provider,
+}: {
+  emailAccountId: string;
+  threadId: string;
+  provider: EmailProvider;
+}): Promise<string | null> {
+  const executedAction = await prisma.executedAction.findFirst({
+    where: {
+      executedRule: { emailAccountId, threadId },
+      type: ActionType.DRAFT_EMAIL,
+      draftId: { not: null },
+      draftSendLog: null,
+      OR: [
+        { draftStatus: null },
+        { draftStatus: { not: DraftEmailStatus.CLEANED_UP_UNUSED } },
+        {
+          draftStatus: DraftEmailStatus.CLEANED_UP_UNUSED,
+          wasDraftSent: false,
+        },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    select: { draftId: true },
+  });
+  if (!executedAction?.draftId) return null;
+
+  const draft = await provider.getDraft(executedAction.draftId);
+  return draft?.id ?? null;
+}
+
 /**
  * Checks if a sent message originated from an AI draft and logs its similarity.
  */

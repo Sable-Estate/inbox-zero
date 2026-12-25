@@ -3882,6 +3882,10 @@ msgstr "İçerik: {content}"
 msgid "Continue"
 msgstr "Devam"
 
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Continue draft"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Contracts go to Transactions by property address.\n"
 "Receipts go to Receipts by month."
@@ -6613,6 +6617,18 @@ msgstr "Gönderilen postalarda bul"
 msgid "Finding recent attachments..."
 msgstr "Son ekler aranıyor..."
 
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "Bcc alanındaki adresi tamamlayın veya kaldırın."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "Cc alanındaki adresi tamamlayın veya kaldırın."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "Kime alanındaki adresi tamamlayın veya kaldırın."
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
 msgstr "Bu hafta çalmaya değer beş fikir"
@@ -6705,6 +6721,8 @@ msgstr "Forumlar"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
@@ -11533,6 +11551,7 @@ msgstr "Yanıtlanan: {recipient}"
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "Yanıtlar, göndericinin planını, taleplerini ve geçmişini bilerek hazırlanır."
 
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: providers/ComposeModalProvider.tsx
@@ -11541,6 +11560,7 @@ msgstr "Yanıtlar, göndericinin planını, taleplerini ve geçmişini bilerek h
 msgid "Reply"
 msgstr "Yanıtla"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "Tümünü yanıtla"
@@ -11734,6 +11754,10 @@ msgstr "questions@pr.com adresinden gelen e-postaları inceleyin ve finansla ilg
 #: components/assistant-chat/tools.tsx
 msgid "Review before enabling"
 msgstr "Etkinleştirmeden önce inceleyin"
+
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Review draft reply"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Review Recommended"
@@ -13896,6 +13920,10 @@ msgstr "Bu taslak henüz kaydedilmeye hazır değil."
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "Bu taslak başka bir yerde gönderildi, silindi veya değiştirildi; bu nedenle buradaki düzenlemeler artık posta kutunuza kaydedilmiyor."
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "Bu e-postanın konusu yok."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
