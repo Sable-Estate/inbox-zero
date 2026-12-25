@@ -166,10 +166,6 @@ export function isItemNotFound(error: unknown) {
   );
 }
 
-const CHECK_START_MARGIN_MS = 60 * 60 * 1000;
-
-// Each permanent-deletion check starts at the present, not at the bound fixed
-// when the mailbox was connected, so mail received since is named too.
-export function checkStartTime(now: Date) {
-  return now.getTime() + CHECK_START_MARGIN_MS;
-}
+// Each permanent-deletion check lists from the present (plus this margin for
+// clocks that differ), not from the bound fixed when the mailbox was connected.
+export const CHECK_MARGIN_MS = 5 * 60 * 1000;

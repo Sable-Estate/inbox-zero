@@ -463,22 +463,26 @@ async function parkItems({
   }));
   const rows = JSON.stringify([...kept, ...parked]);
   const at = now.toISOString();
-  // One statement, so a stop leaves the refused batch whole or parked.
-  if (rest.length === 0) {
-    await prisma.$executeRaw`
-      WITH replaced AS (DELETE FROM "EngineOutbox" WHERE seq = ANY(${replaced}::int[])),
-        added AS (${insertParked(rows, at)}),
-        sent AS (DELETE FROM "EngineOutbox" WHERE seq = ${sentRow.seq} AND "batchId" = ${sentRow.batchId})
-      SELECT 1`;
-    return;
-  }
+  // One statement, so a stop leaves the refused batch whole or parked. The
+  // sent row's guarded change goes first: when it matched nothing (the row
+  // changed meanwhile), nothing is replaced or added.
+  const change =
+    rest.length === 0
+      ? Prisma.sql`DELETE FROM "EngineOutbox"
+          WHERE seq = ${sentRow.seq} AND "batchId" = ${sentRow.batchId}
+          RETURNING 1`
+      : Prisma.sql`UPDATE "EngineOutbox"
+          SET body = ${JSON.stringify({ items: rest })}::jsonb,
+            "batchId" = ${randomUUID()}, tries = 0
+          WHERE seq = ${sentRow.seq} AND "batchId" = ${sentRow.batchId}
+          RETURNING 1`;
   await prisma.$executeRaw`
-    WITH replaced AS (DELETE FROM "EngineOutbox" WHERE seq = ANY(${replaced}::int[])),
+    WITH sent AS (${change}),
+      replaced AS (
+        DELETE FROM "EngineOutbox"
+        WHERE seq = ANY(${replaced}::int[]) AND EXISTS (SELECT 1 FROM sent)),
       added AS (${insertParked(rows, at)})
-    UPDATE "EngineOutbox"
-    SET body = ${JSON.stringify({ items: rest })}::jsonb,
-      "batchId" = ${randomUUID()}, tries = 0
-    WHERE seq = ${sentRow.seq} AND "batchId" = ${sentRow.batchId}`;
+    SELECT 1`;
 }
 
 function insertParked(rows: string, at: string) {
@@ -488,5 +492,6 @@ function insertParked(rows: string, at: string) {
     SELECT x."personId", x."connectionId", x.kind, x."batchId", x."parkedCode", x."parkedItems", x.tries, coalesce(x."createdAt", ${at}::timestamp)
     FROM jsonb_to_recordset(${rows}::jsonb) AS x(
       "personId" text, "connectionId" text, kind text, "batchId" text,
-      "parkedCode" text, "parkedItems" jsonb, tries int, "createdAt" timestamp)`;
+      "parkedCode" text, "parkedItems" jsonb, tries int, "createdAt" timestamp)
+    WHERE EXISTS (SELECT 1 FROM sent)`;
 }
