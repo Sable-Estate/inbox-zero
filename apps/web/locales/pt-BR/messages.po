@@ -4230,6 +4230,14 @@ msgstr "Criar categorias"
 msgid "Create Category"
 msgstr "Criar categoria"
 
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, organize mail and files, and manage rules"
+msgstr "Criar rascunhos, organizar e-mails e arquivos e gerenciar regras"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, organize mail, and manage rules"
+msgstr "Criar rascunhos, organizar e-mails e gerenciar regras"
+
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Create folder"
 msgstr "Criar pasta"
@@ -5053,10 +5061,6 @@ msgstr "Os rascunhos também vão para o chat — configurado nas ações acima.
 #: app/(app)/[emailAccountId]/onboarding/StepDraftReplies.tsx
 msgid "Drafts ready to send"
 msgstr "Rascunhos prontos para enviar"
-
-#: app/(app)/[emailAccountId]/settings/McpSection.tsx
-msgid "Drafts, organization, and rules"
-msgstr "Rascunhos, organização e regras"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "drive"
@@ -8603,6 +8607,10 @@ msgstr "Gerenciar assinatura do Lemon"
 msgid "Manage organization settings"
 msgstr "Gerenciar configurações da organização"
 
+#: utils/mcp/permission-label.ts
+msgid "Manage rules, including rules that act on your mail"
+msgstr "Gerenciar regras, incluindo as que agem nos seus e-mails"
+
 #: app/(app)/[emailAccountId]/settings/WebhookSection.tsx
 msgid "Manage Secret"
 msgstr "Gerenciar segredo"
@@ -10824,9 +10832,17 @@ msgstr "Lido"
 msgid "Read aggregated inbox statistics for this inbox."
 msgstr "Leia as estatísticas agregadas desta caixa de entrada."
 
-#: app/(app)/[emailAccountId]/settings/McpSection.tsx
-msgid "Read and search mail"
-msgstr "Ler e pesquisar e-mails"
+#: utils/mcp/permission-label.ts
+msgid "Read and search your mail and files (required)"
+msgstr "Ler e pesquisar seus e-mails e arquivos (obrigatório)"
+
+#: utils/mcp/permission-label.ts
+msgid "Read and search your mail, messages and files (required)"
+msgstr "Ler e pesquisar seus e-mails, mensagens e arquivos (obrigatório)"
+
+#: utils/mcp/permission-label.ts
+msgid "Read and search your messages, and view rules and statistics (required)"
+msgstr "Ler e pesquisar suas mensagens e ver regras e estatísticas (obrigatório)"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Read and send email from every account in one fast inbox"
@@ -14591,6 +14607,10 @@ msgstr "Ver regra"
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 msgid "View rules"
 msgstr "Ver regras"
+
+#: utils/mcp/permission-label.ts
+msgid "View rules and statistics (required)"
+msgstr "Ver regras e estatísticas (obrigatório)"
 
 #: app/(app)/[emailAccountId]/briefs/UpcomingMeetings.tsx
 msgid "View send history →"

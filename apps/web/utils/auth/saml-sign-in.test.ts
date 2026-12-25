@@ -7,31 +7,23 @@ import {
   randomUUID,
 } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
+import { AppRouteRouteModule } from "next/dist/server/route-modules/app-route/module";
+import type { RouteKind } from "next/dist/server/route-kind";
+import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { parseSetCookieHeader } from "better-auth/cookies";
 
-const { responseCookies } = vi.hoisted(() => ({
-  responseCookies: new Map<string, { value: string; options: unknown }>(),
-}));
-
 vi.mock("server-only", () => ({}));
+// For the app's own session lookup; better-auth keeps the real module.
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/dub", () => ({ trackDubSignUp: vi.fn(async () => {}) }));
 vi.mock("@inboxzero/loops", () => ({ createContact: vi.fn(async () => {}) }));
 vi.mock("@inboxzero/transactional-email", () => ({
   createContact: vi.fn(async () => {}),
 }));
-// Next.js merges what is set here into the route handler's answer.
-vi.mock("next/headers.js", () => ({
-  headers: async () => new Headers(),
-  cookies: async () => ({
-    set: (name: string, value: string, options: unknown) =>
-      responseCookies.set(name, { value, options }),
-  }),
-}));
-
 const idpOrigin = "https://idp.example.net";
 const providerId = "company-saml";
 const email = "person@example.com";
@@ -150,6 +142,39 @@ describe("SAML sign-in on https", () => {
   });
 
   it.each([
+    ["/mcp/login?client_id=client", true],
+    [landingPage, false],
+  ])("answers GET /api/sso/signin for %s with the AI app marker: %s", async (next, marked) => {
+    // The sso plugin's methods are missing from the inferred api type.
+    const { signInSSO } = app.auth.api as unknown as Record<string, never>;
+    Object.assign(app.betterAuthConfig.api, { signInSSO });
+    app.prisma.ssoProvider.findMany.mockResolvedValue([
+      { providerId },
+    ] as never);
+
+    const response = await runRoute(
+      app.signInRoute,
+      new NextRequest(
+        `${origin}/api/sso/signin?${new URLSearchParams({ email, next })}`,
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    const answered = new Map(
+      response.headers
+        .getSetCookie()
+        .flatMap((cookie) => [...parseSetCookieHeader(cookie)]),
+    );
+    const crossSite = { samesite: "none", secure: true, httponly: true };
+    expect(answered.get(relayCookie)).toMatchObject(crossSite);
+    expect(answered.get("__Secure-better-auth.ai_app_sign_in")).toMatchObject({
+      ...crossSite,
+      value: marked ? expect.stringMatching(/./) : "",
+      "max-age": marked ? 900 : 0,
+    });
+  });
+
+  it.each([
     ["google", "/api/auth/sign-in/social", { provider: "google" }],
     ["microsoft", "/api/auth/sign-in/social", { provider: "microsoft" }],
     ["company OIDC", "/api/auth/sign-in/sso", { providerId: "company-oidc" }],
@@ -221,7 +246,7 @@ async function loadApp(origin: string) {
   for (const [name, value] of Object.entries({
     NEXT_PUBLIC_BASE_URL: origin,
     ADMINS: "admin@example.com",
-    LOGIN_PROVIDERS: "google,microsoft,sso",
+    SSO_LOGIN_ENABLED: "true",
     GOOGLE_CLIENT_ID: "google-client",
     GOOGLE_CLIENT_SECRET: "google-secret",
     MICROSOFT_CLIENT_ID: "microsoft-client",
@@ -340,7 +365,7 @@ async function loadApp(origin: string) {
           },
           body: form
             ? new URLSearchParams(form).toString()
-            : json && JSON.stringify(json),
+            : JSON.stringify(json),
         }),
       );
       for (const setCookie of response.headers.getSetCookie()) {
@@ -395,13 +420,38 @@ async function loadApp(origin: string) {
     createBrowser,
     reset() {
       currentApp = { db };
-      responseCookies.clear();
       for (const rows of Object.values(db)) rows.length = 0;
       db.ssoProvider.push(...providers.map((provider) => ({ ...provider })));
       prisma.user.findUnique.mockResolvedValue({ email } as never);
       prisma.$transaction.mockResolvedValue([{ id: "mailbox" }] as never);
     },
   };
+}
+
+// Cookies set through next/headers join the answer only when Next.js itself
+// runs the route handler.
+function runRoute(GET: App["signInRoute"], request: NextRequest) {
+  const page = "/api/sso/signin/route";
+  const route = new AppRouteRouteModule({
+    definition: {
+      kind: "APP_ROUTE" as RouteKind.APP_ROUTE,
+      page,
+      pathname: "/api/sso/signin",
+      filename: "route",
+      bundlePath: "",
+    },
+    userland: () => ({ GET }) as never,
+    distDir: "",
+    relativeProjectDir: "",
+    resolvedPagePath: page,
+    nextConfigOutput: undefined,
+  });
+  return route.handle(request, {
+    params: {},
+    previewProps: undefined,
+    renderOpts: { experimental: {} },
+    sharedContext: { buildId: "test", deploymentId: "" },
+  } as never);
 }
 
 function readSamlRequest(url: string): SamlRequest {

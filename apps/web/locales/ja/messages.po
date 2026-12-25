@@ -4230,6 +4230,14 @@ msgstr "カテゴリを作成"
 msgid "Create Category"
 msgstr "カテゴリを作成"
 
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, organize mail and files, and manage rules"
+msgstr "下書きの作成、メールとファイルの整理、ルールの管理"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, organize mail, and manage rules"
+msgstr "下書きの作成、メールの整理、ルールの管理"
+
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Create folder"
 msgstr "フォルダを作成"
@@ -5053,10 +5061,6 @@ msgstr "下書きはチャットにも送られます。上のアクションで
 #: app/(app)/[emailAccountId]/onboarding/StepDraftReplies.tsx
 msgid "Drafts ready to send"
 msgstr "送信可能な下書き"
-
-#: app/(app)/[emailAccountId]/settings/McpSection.tsx
-msgid "Drafts, organization, and rules"
-msgstr "下書き、整理、ルール"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "drive"
@@ -8603,6 +8607,10 @@ msgstr "Lemonのサブスクリプションを管理"
 msgid "Manage organization settings"
 msgstr "組織の設定を管理"
 
+#: utils/mcp/permission-label.ts
+msgid "Manage rules, including rules that act on your mail"
+msgstr "ルールの管理（メールに作用するルールを含む）"
+
 #: app/(app)/[emailAccountId]/settings/WebhookSection.tsx
 msgid "Manage Secret"
 msgstr "シークレットを管理"
@@ -10824,9 +10832,17 @@ msgstr "既読"
 msgid "Read aggregated inbox statistics for this inbox."
 msgstr "この受信トレイの集計済みの受信トレイ統計を読み取ります。"
 
-#: app/(app)/[emailAccountId]/settings/McpSection.tsx
-msgid "Read and search mail"
-msgstr "メールの読み取りと検索"
+#: utils/mcp/permission-label.ts
+msgid "Read and search your mail and files (required)"
+msgstr "メールとファイルの読み取りと検索（必須）"
+
+#: utils/mcp/permission-label.ts
+msgid "Read and search your mail, messages and files (required)"
+msgstr "メール、メッセージ、ファイルの読み取りと検索（必須）"
+
+#: utils/mcp/permission-label.ts
+msgid "Read and search your messages, and view rules and statistics (required)"
+msgstr "メッセージの読み取りと検索、ルールと統計の表示（必須）"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Read and send email from every account in one fast inbox"
@@ -14591,6 +14607,10 @@ msgstr "ルールを表示"
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 msgid "View rules"
 msgstr "ルールを表示"
+
+#: utils/mcp/permission-label.ts
+msgid "View rules and statistics (required)"
+msgstr "ルールと統計の表示（必須）"
 
 #: app/(app)/[emailAccountId]/briefs/UpcomingMeetings.tsx
 msgid "View send history →"
