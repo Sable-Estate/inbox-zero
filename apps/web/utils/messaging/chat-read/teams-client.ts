@@ -54,6 +54,12 @@ const graphChatSchema = z.object({
   topic: z.string().nullish(),
   createdDateTime: z.string().nullish(),
   lastUpdatedDateTime: z.string().nullish(),
+  // Both ride along on a plain `GET /me/chats` in v1.0 — no `$expand` or
+  // `$select` needed (learn.microsoft.com/en-us/graph/api/chat-list).
+  webUrl: z.string().nullish(),
+  viewpoint: z
+    .object({ lastMessageReadDateTime: z.string().nullish() })
+    .nullish(),
   members: z.array(chatMemberSchema).optional(),
   lastMessagePreview: z
     .object({
@@ -117,7 +123,10 @@ export function createTeamsChatReadClient({
         nextLink ??
         `/me/chats?$expand=members,lastMessagePreview&$top=${TEAMS_PAGE_SIZE}`;
       const page = await request("GET", path, graphPageSchema(graphChatSchema));
-      return { items: page.value, nextLink: relativize(page["@odata.nextLink"]) };
+      return {
+        items: page.value,
+        nextLink: relativize(page["@odata.nextLink"]),
+      };
     },
 
     listChatMessages: async (
@@ -132,7 +141,10 @@ export function createTeamsChatReadClient({
         path,
         graphPageSchema(graphMessageSchema),
       );
-      return { items: page.value, nextLink: relativize(page["@odata.nextLink"]) };
+      return {
+        items: page.value,
+        nextLink: relativize(page["@odata.nextLink"]),
+      };
     },
 
     /**
@@ -151,19 +163,14 @@ export function createTeamsChatReadClient({
       clientState: string;
       expirationDateTime: string;
     }) =>
-      request(
-        "POST",
-        "/subscriptions",
-        graphSubscriptionSchema,
-        {
-          changeType: "created",
-          notificationUrl,
-          resource: `/me/chats/${encodeURIComponent(chatId)}/messages`,
-          expirationDateTime,
-          clientState,
-          includeResourceData: false,
-        },
-      ),
+      request("POST", "/subscriptions", graphSubscriptionSchema, {
+        changeType: "created",
+        notificationUrl,
+        resource: `/me/chats/${encodeURIComponent(chatId)}/messages`,
+        expirationDateTime,
+        clientState,
+        includeResourceData: false,
+      }),
 
     renewSubscription: (subscriptionId: string, expirationDateTime: string) =>
       request(

@@ -99,6 +99,7 @@ export async function upsertChatConversations(
     kind: ChatReadConversationKind;
     participantIds: string[];
     isOpen?: boolean;
+    webUrl?: string | null;
   }>,
 ): Promise<string[]> {
   const ids: string[] = [];
@@ -117,6 +118,9 @@ export async function upsertChatConversations(
         ...(conversation.isOpen === undefined
           ? {}
           : { isOpen: conversation.isOpen }),
+        ...(conversation.webUrl === undefined
+          ? {}
+          : { webUrl: conversation.webUrl }),
       },
       create: {
         connectionId,
@@ -125,6 +129,7 @@ export async function upsertChatConversations(
         kind: conversation.kind,
         participantIds: conversation.participantIds,
         isOpen: conversation.isOpen ?? false,
+        webUrl: conversation.webUrl ?? null,
       },
       select: { id: true },
     });

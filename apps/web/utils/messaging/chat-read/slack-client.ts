@@ -21,6 +21,7 @@ export const SLACK_CHAT_READ_METHODS = [
   "conversations.replies",
   "chat.getPermalink",
   "users.list",
+  "users.info",
 ] as const;
 
 export type SlackChatReadMethod = (typeof SLACK_CHAT_READ_METHODS)[number];
@@ -104,6 +105,45 @@ export function createSlackChatReadClient({
         throw error;
       }
     },
+
+    /**
+     * The person's own read marker for the conversation, `null` when Slack
+     * does not report one (channels the docs don't show `last_read` on) or on
+     * any error — treated the same as "no information" by the sync, never as
+     * a reason to fail it.
+     */
+    getLastRead: (channelId: string): Promise<string | null> =>
+      call(
+        "conversations.info",
+        { channel: channelId },
+        z.object({ channel: z.object({ last_read: z.string().optional() }) }),
+      )
+        .then((info) => info.channel.last_read ?? null)
+        .catch(() => null),
+
+    /** The display name for one sender id. `null` when Slack has none or on error. */
+    getUserName: (userId: string): Promise<string | null> =>
+      call(
+        "users.info",
+        { user: userId },
+        z.object({
+          user: z.object({
+            name: z.string().optional(),
+            real_name: z.string().optional(),
+            profile: z
+              .object({ display_name: z.string().optional() })
+              .optional(),
+          }),
+        }),
+      )
+        .then(
+          (info) =>
+            info.user.profile?.display_name ||
+            info.user.real_name ||
+            info.user.name ||
+            null,
+        )
+        .catch(() => null),
 
     listConversations: (
       cursor: string | null,

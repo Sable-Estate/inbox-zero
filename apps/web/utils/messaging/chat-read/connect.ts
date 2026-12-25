@@ -108,6 +108,7 @@ export async function runChatReadFirstSync(input: {
         accessToken: connection.accessToken,
         workspaceId: connection.workspaceId,
         providerUserId: connection.providerUserId,
+        createdAt: connection.createdAt,
       },
       { logger: input.logger },
     );
@@ -129,9 +130,15 @@ export async function runChatReadFirstSync(input: {
     return null;
   }
 
-  const result = await syncTeamsChatRead({ id: connection.id }, client, {
-    logger: input.logger,
-  });
+  const result = await syncTeamsChatRead(
+    {
+      id: connection.id,
+      providerUserId: connection.providerUserId,
+      createdAt: connection.createdAt,
+    },
+    client,
+    { logger: input.logger },
+  );
   input.logger.info("Teams chat read first sync finished", {
     connectionId: connection.id,
     conversations: result.conversations,
@@ -220,9 +227,15 @@ export async function maintainTeamsChatRead(input: {
     const client = await createTeamsClientForConnection(row, input.logger);
     if (!client) continue;
     try {
-      await syncTeamsChatRead({ id: connection.id }, client, {
-        logger: input.logger,
-      });
+      await syncTeamsChatRead(
+        {
+          id: row.id,
+          providerUserId: row.providerUserId,
+          createdAt: row.createdAt,
+        },
+        client,
+        { logger: input.logger },
+      );
       polled += 1;
     } catch (error) {
       input.logger.warn("Teams chat read poll fallback failed", {

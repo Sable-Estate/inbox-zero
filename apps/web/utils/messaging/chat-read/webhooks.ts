@@ -250,6 +250,8 @@ async function handleSlackMessageEvent(input: {
           typeof event.thread_ts === "string" && event.thread_ts !== ts
             ? event.thread_ts
             : null,
+        // A live message is new, so it is unread unless it is the owner's own.
+        isRead: Boolean(senderId) && senderId === connection.providerUserId,
       },
       kind: slackEventKind(channel, event),
       participantIds: [
