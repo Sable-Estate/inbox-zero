@@ -217,6 +217,7 @@ export async function syncSlackChatRead(
       ]),
     );
 
+    const listStartedAt = new Date(now());
     // conversations.list also returns public channels the person has not joined.
     const conversations = (
       await drainPages((cursor) => client.listConversations(cursor), {
@@ -241,6 +242,9 @@ export async function syncSlackChatRead(
     await removeUnlistedConversations({
       connectionId: connection.id,
       listedConversationIds: ids,
+      listStartedAt,
+      // drainPages returns only after the last page, or throws.
+      listComplete: true,
     });
 
     const states = await prisma.chatReadConversation.findMany({
@@ -468,15 +472,20 @@ export async function syncTeamsChatRead(
   );
   const only = deps.onlyProviderConversationIds;
 
-  const chats = only
-    ? await getMarkedChats({
-        connectionId: connection.id,
-        client,
-        ids: only,
-        backoff,
-        result,
-      })
+  const listStartedAt = new Date();
+  const listed = only
+    ? {
+        items: await getMarkedChats({
+          connectionId: connection.id,
+          client,
+          ids: only,
+          backoff,
+          result,
+        }),
+        complete: false,
+      }
     : await drainGraphPages((nextLink) => client.listChats(nextLink), backoff);
+  const chats = listed.items;
 
   const ids = await upsertChatConversations(
     connection.id,
@@ -495,6 +504,8 @@ export async function syncTeamsChatRead(
     await removeUnlistedConversations({
       connectionId: connection.id,
       listedConversationIds: ids,
+      listStartedAt,
+      listComplete: listed.complete,
     });
   }
   const states = await prisma.chatReadConversation.findMany({
@@ -677,14 +688,16 @@ async function drainGraphPages<T>(
     nextLink: string | null;
   }>,
   backoff: BackoffOptions,
-): Promise<T[]> {
+): Promise<{ items: T[]; complete: boolean }> {
   const items: T[] = [];
   let nextLink: string | null = null;
   for (;;) {
     const page = await callWithBackoff(() => fetchPage(nextLink), backoff);
     items.push(...page.items);
-    if (!page.nextLink || page.nextLink === nextLink) return items;
-    if (items.length > TEAMS_PAGE_SIZE * 200) return items;
+    if (!page.nextLink || page.nextLink === nextLink) {
+      return { items, complete: true };
+    }
+    if (items.length > TEAMS_PAGE_SIZE * 200) return { items, complete: false };
     nextLink = page.nextLink;
   }
 }

@@ -73,7 +73,7 @@ describe("Teams reads only its window", () => {
       getAccessToken: async () => "token",
       fetchImpl,
     });
-    return { client, urls };
+    return { client, urls, fetchImpl };
   }
 
   async function connect() {
@@ -278,6 +278,77 @@ describe("Teams reads only its window", () => {
       await seedMarkedChat(404);
       expect(db.__store.chatReadMessage).toHaveLength(0);
       expect(db.__store.chatReadConversation).toHaveLength(0);
+    });
+  });
+
+  describe("removing conversations the list no longer holds", () => {
+    const sync = (
+      connection: Awaited<ReturnType<typeof connect>>,
+      client: ReturnType<typeof graph>["client"],
+    ) =>
+      syncTeamsChatRead(
+        { id: connection.id, createdAt: connection.createdAt },
+        client,
+        { logger },
+      );
+
+    async function seedStored(connectionId: string) {
+      const row = await db.chatReadConversation.create({
+        data: {
+          connectionId,
+          providerConversationId: "19:left@thread.v2",
+          kind: "DM",
+          participantIds: [],
+          createdAt: new Date("2026-01-01T00:00:00Z"),
+        },
+      });
+      await db.chatReadMessage.create({
+        data: {
+          connectionId,
+          conversationId: row.id,
+          providerMessageId: "left-m",
+          sentAt: new Date(),
+          text: "synthetic",
+        },
+      });
+    }
+
+    it("an empty list removes nothing", async () => {
+      const connection = await connect();
+      await seedStored(connection.id);
+      await sync(connection, graph({}).client);
+      expect(db.__store.chatReadConversation).toHaveLength(1);
+      expect(db.__store.chatReadMessage).toHaveLength(1);
+    });
+
+    it("a conversation that arrives live while the list is read stays", async () => {
+      const connection = await connect();
+      const now = Date.now();
+      const served = graph({ "19:a@thread.v2": [[message("m1", now - HOUR)]] });
+      const realFetch = vi.fn(async (input: string, init?: RequestInit) => {
+        const response = await served.fetchImpl(input, init);
+        if (!String(input).includes("/messages")) {
+          await db.chatReadConversation.create({
+            data: {
+              connectionId: connection.id,
+              providerConversationId: "19:live@thread.v2",
+              kind: "DM",
+              participantIds: [],
+            },
+          });
+        }
+        return response;
+      }) as unknown as typeof fetch;
+      const client = createTeamsChatReadClient({
+        getAccessToken: async () => "token",
+        fetchImpl: realFetch,
+      });
+      await sync(connection, client);
+      expect(
+        db.__store.chatReadConversation
+          .map((row) => row.providerConversationId)
+          .sort(),
+      ).toEqual(["19:a@thread.v2", "19:live@thread.v2"]);
     });
   });
 });

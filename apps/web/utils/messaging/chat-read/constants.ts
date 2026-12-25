@@ -67,6 +67,9 @@ export const TEAMS_CHAT_READ_TENANT = "organizations";
 /** The first sync covers this many days back per conversation. */
 export const CHAT_READ_HISTORY_DAYS = 30;
 
+/** The most ids any one delete statement takes, and the size of the pages stored ids are read in. */
+export const CHAT_READ_DELETE_BATCH = 1000;
+
 /** Page sizes stay at each provider's documented maximum. */
 export const SLACK_PAGE_SIZE = 200;
 export const TEAMS_PAGE_SIZE = 50;
