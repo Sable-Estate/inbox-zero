@@ -2068,6 +2068,13 @@ model ChatReadConnection {
 
   lastSyncedAt DateTime?
 
+  /// One run at a time per connection. The lease is taken and renewed in one
+  /// conditional update and frees itself when `leaseUntil` passes.
+  leaseOwner     String?
+  leaseUntil     DateTime?
+  /// When the scheduled read last started this connection (at most every 15 minutes).
+  lastSlackRunAt DateTime?
+
   emailAccountId String
   emailAccount   EmailAccount           @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
   conversations  ChatReadConversation[]
@@ -2105,6 +2112,10 @@ model ChatReadConversation {
   /// next `maintainTeamsChatRead` run re-syncs this conversation instead of
   /// leaving an empty row. Cleared once that sync succeeds.
   pendingFetch           Boolean                  @default(false)
+  /// The range of the last complete read: messages from `readFrom` to
+  /// `readUntil` are all stored. The next read starts 24 hours before `readUntil`.
+  readFrom               DateTime?
+  readUntil              DateTime?
 
   connectionId String
   connection   ChatReadConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)

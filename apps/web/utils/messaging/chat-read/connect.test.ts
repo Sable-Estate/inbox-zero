@@ -29,6 +29,7 @@ import {
 } from "@/__tests__/helpers/memory-chat-read-prisma";
 import { maintainTeamsChatRead } from "./connect";
 import { createTeamsClientForConnection } from "./teams-token";
+import { GraphRequestError } from "./teams-client";
 
 describe("maintainTeamsChatRead picking up a pendingFetch conversation", () => {
   let prisma: MemoryChatReadPrisma;
@@ -66,18 +67,12 @@ describe("maintainTeamsChatRead picking up a pendingFetch conversation", () => {
     });
 
     const fakeClient = {
-      listChats: async () => ({
-        items: [
-          {
-            id: "19:thread@thread.v2",
-            chatType: "oneOnOne",
-            topic: "Fixture chat",
-            members: [{ "teams:userId": "sender-id" }],
-            webUrl:
-              "https://teams.microsoft.com/l/chat/19%3Athread%40thread.v2/0",
-          },
-        ],
-        nextLink: null,
+      getChat: async () => ({
+        id: "19:thread@thread.v2",
+        chatType: "oneOnOne",
+        topic: "Fixture chat",
+        members: [{ "teams:userId": "sender-id" }],
+        webUrl: "https://teams.microsoft.com/l/chat/19%3Athread%40thread.v2/0",
       }),
       listChatMessages: async () => ({
         items: [
@@ -139,7 +134,9 @@ describe("maintainTeamsChatRead picking up a pendingFetch conversation", () => {
       },
     });
     vi.mocked(createTeamsClientForConnection).mockResolvedValue({
-      listChats: async () => ({ items: [], nextLink: null }),
+      getChat: async () => {
+        throw new GraphRequestError("GET", "/me/chats/19%3Aleft", 403);
+      },
     } as unknown as Awaited<ReturnType<typeof createTeamsClientForConnection>>);
 
     const run = () =>

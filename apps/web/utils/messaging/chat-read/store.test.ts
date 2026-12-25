@@ -23,6 +23,9 @@ import {
   listChatConversations,
   listChatMessages,
   markChatConversationRead,
+  purgeExpiredChatMessages,
+  removeUnlistedConversations,
+  removeUnreturnedMessages,
   searchChatMessages,
   upsertChatConversations,
   upsertChatMessages,
@@ -511,5 +514,244 @@ describe("chat read store paging", () => {
 
     expect(messages).toHaveLength(200);
     expect(hasMore).toBe(true);
+  });
+});
+
+describe("purgeExpiredChatMessages", () => {
+  const day = 86_400_000;
+  const now = new Date("2026-12-20T00:00:00Z");
+
+  function seed(
+    counts: Array<{ conversation: string; old: number; recent: number }>,
+  ) {
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+    for (const { conversation, old, recent } of counts) {
+      prisma.__store.chatReadConversation.push({
+        id: conversation,
+        connectionId: "c1",
+        unreadCount: old + recent,
+        pendingFetch: false,
+      });
+      for (let i = 0; i < old + recent; i++) {
+        prisma.__store.chatReadMessage.push({
+          id: `${conversation}-${i}`,
+          connectionId: "c1",
+          conversationId: conversation,
+          providerMessageId: `${conversation}-${i}`,
+          sentAt: new Date(now.getTime() - (i < old ? 31 : 29) * day),
+          text: "synthetic",
+          isRead: false,
+        });
+      }
+    }
+    return prisma;
+  }
+
+  it("deletes messages older than 30 days, recounts unread and keeps every conversation", async () => {
+    const prisma = seed([
+      { conversation: "mixed", old: 1, recent: 1 },
+      { conversation: "old-only", old: 1, recent: 0 },
+      { conversation: "untouched", old: 0, recent: 0 },
+    ]);
+
+    const done = await purgeExpiredChatMessages({ now: now.getTime() });
+
+    expect(done).toEqual({ messages: 2, conversations: 2, complete: true });
+    expect(prisma.__store.chatReadMessage.map((m) => m.id)).toEqual([
+      "mixed-1",
+    ]);
+    expect(prisma.__store.chatReadConversation.map((c) => c.id).sort()).toEqual(
+      ["mixed", "old-only", "untouched"],
+    );
+    const counts = Object.fromEntries(
+      prisma.__store.chatReadConversation.map((c) => [c.id, c.unreadCount]),
+    );
+    expect(counts).toEqual({ mixed: 1, "old-only": 0, untouched: 0 });
+  });
+
+  it("deletes in groups of at most 1,000 ids", async () => {
+    const prisma = seed([
+      { conversation: "a", old: 1500, recent: 0 },
+      { conversation: "b", old: 1000, recent: 2 },
+    ]);
+    const spy = vi.spyOn(prisma.chatReadMessage, "deleteMany");
+
+    const done = await purgeExpiredChatMessages({ now: now.getTime() });
+
+    expect(done.messages).toBe(2500);
+    expect(spy).toHaveBeenCalledTimes(3);
+    for (const [args] of spy.mock.calls) {
+      expect(
+        (args as { where: { id: { in: string[] } } }).where.id.in.length,
+      ).toBeLessThanOrEqual(1000);
+    }
+    expect(prisma.__store.chatReadMessage).toHaveLength(2);
+  });
+
+  it("starts no group after the deadline and says it did not finish", async () => {
+    const prisma = seed([{ conversation: "a", old: 2500, recent: 0 }]);
+    let clockNow = 0;
+    const clock = () => clockNow++;
+
+    const done = await purgeExpiredChatMessages({
+      now: now.getTime(),
+      deadlineAt: 2,
+      clock,
+    });
+
+    expect(done).toEqual({ messages: 2000, conversations: 1, complete: false });
+    expect(prisma.__store.chatReadMessage).toHaveLength(500);
+  });
+});
+
+describe("removals", () => {
+  const seedConversations = (ids: string[], createdAt: Date) => {
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+    for (const id of ids) {
+      prisma.__store.chatReadConversation.push({
+        id,
+        connectionId: "c1",
+        createdAt,
+      });
+      prisma.__store.chatReadMessage.push({
+        id: `${id}-m`,
+        connectionId: "c1",
+        conversationId: id,
+        providerMessageId: `${id}-m`,
+        sentAt: createdAt,
+        createdAt,
+        text: "synthetic",
+      });
+    }
+    return prisma;
+  };
+  const before = new Date("2026-12-01T00:00:00Z");
+  const asked = new Date("2026-12-02T00:00:00Z");
+
+  it("a left conversation goes with its messages; the listed ones stay", async () => {
+    const prisma = seedConversations(["kept", "left"], before);
+    const removed = await removeUnlistedConversations({
+      connectionId: "c1",
+      listedConversationIds: ["kept"],
+      listStartedAt: asked,
+      listComplete: true,
+    });
+    expect(removed).toBe(1);
+    expect(prisma.__store.chatReadConversation.map((c) => c.id)).toEqual([
+      "kept",
+    ]);
+    expect(prisma.__store.chatReadMessage.map((m) => m.id)).toEqual(["kept-m"]);
+  });
+
+  it("an empty list removes nothing", async () => {
+    const prisma = seedConversations(["a", "b"], before);
+    await removeUnlistedConversations({
+      connectionId: "c1",
+      listedConversationIds: [],
+      listStartedAt: asked,
+      listComplete: true,
+    });
+    expect(prisma.__store.chatReadConversation).toHaveLength(2);
+  });
+
+  it("a list that was not read to its end removes nothing", async () => {
+    const prisma = seedConversations(["a", "b"], before);
+    await removeUnlistedConversations({
+      connectionId: "c1",
+      listedConversationIds: ["a"],
+      listStartedAt: asked,
+      listComplete: false,
+    });
+    expect(prisma.__store.chatReadConversation).toHaveLength(2);
+  });
+
+  it("a conversation that arrived after the list was asked for stays", async () => {
+    const prisma = seedConversations(["old", "live"], before);
+    prisma.__store.chatReadConversation[1].createdAt = new Date(
+      asked.getTime() + 1,
+    );
+    await removeUnlistedConversations({
+      connectionId: "c1",
+      listedConversationIds: ["listed"],
+      listStartedAt: asked,
+      listComplete: true,
+    });
+    expect(prisma.__store.chatReadConversation.map((c) => c.id)).toEqual([
+      "live",
+    ]);
+  });
+
+  it("takes no more than 1,000 ids in a statement, however many conversations", async () => {
+    const ids = Array.from({ length: 2500 }, (_, i) => `c${i}`);
+    const prisma = seedConversations(ids, before);
+    const spies = [
+      vi.spyOn(prisma.chatReadConversation, "deleteMany"),
+      vi.spyOn(prisma.chatReadMessage, "deleteMany"),
+    ];
+    const removed = await removeUnlistedConversations({
+      connectionId: "c1",
+      listedConversationIds: ids.slice(0, 5),
+      listStartedAt: asked,
+      listComplete: true,
+    });
+    expect(removed).toBe(2495);
+    for (const spy of spies) {
+      for (const [args] of spy.mock.calls) {
+        const where = (args as { where: Record<string, { in: string[] }> })
+          .where;
+        expect(
+          (where.id ?? where.conversationId).in.length,
+        ).toBeLessThanOrEqual(1000);
+      }
+    }
+  });
+
+  it("removeUnreturnedMessages keeps messages stored after the read began and takes at most 1,000 ids", async () => {
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+    const from = new Date("2026-12-01T00:00:00Z");
+    const until = new Date("2026-12-10T00:00:00Z");
+    for (let i = 0; i < 2500; i++) {
+      prisma.__store.chatReadMessage.push({
+        id: `m${i}`,
+        conversationId: "conv",
+        providerMessageId: `p${i}`,
+        threadId: null,
+        sentAt: new Date("2026-12-05T00:00:00Z"),
+        createdAt: new Date("2026-12-05T00:00:00Z"),
+      });
+    }
+    prisma.__store.chatReadMessage.push({
+      id: "live",
+      conversationId: "conv",
+      providerMessageId: "live-p",
+      threadId: null,
+      sentAt: new Date("2026-12-09T00:00:00Z"),
+      createdAt: new Date("2026-12-10T00:00:01Z"),
+    });
+    const spy = vi.spyOn(prisma.chatReadMessage, "deleteMany");
+
+    const removed = await removeUnreturnedMessages({
+      conversationId: "conv",
+      from,
+      until,
+      returnedProviderMessageIds: Array.from(
+        { length: 2498 },
+        (_, i) => `p${i}`,
+      ),
+      rereadThreadIds: [],
+    });
+
+    expect(removed).toBe(2);
+    expect(
+      prisma.__store.chatReadMessage.map((m) => m.id).includes("live"),
+    ).toBe(true);
+    for (const [args] of spy.mock.calls) {
+      expect(
+        (args as { where: { id: { in: string[] } } }).where.id.in.length,
+      ).toBeLessThanOrEqual(1000);
+    }
   });
 });
