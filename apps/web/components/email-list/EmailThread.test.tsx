@@ -108,6 +108,14 @@ vi.mock("@/hooks/useReplyDrafts", () => ({
 vi.mock("@/hooks/useSentMessageOpens", () => ({
   useSentMessageOpens: () => ({ data: undefined }),
 }));
+const { assistantDraftMessageId } = vi.hoisted(() => ({
+  assistantDraftMessageId: { current: null as string | null },
+}));
+vi.mock("@/hooks/useAssistantDraftMessageId", () => ({
+  useAssistantDraftMessageId: () => ({
+    data: { draftMessageId: assistantDraftMessageId.current },
+  }),
+}));
 vi.mock("@/components/Toast", () => ({ toastError: vi.fn() }));
 vi.mock("@/app/(app)/[emailAccountId]/compose/ComposeEmailFormLazy", () => ({
   ComposeEmailFormLazy: MockComposer,
@@ -1181,6 +1189,212 @@ describe("organizeThreadMessages", () => {
 
   it("handles an empty thread", () => {
     expect(organizeThreadMessages([])).toEqual([]);
+  });
+});
+
+describe("EmailThread reply bar", () => {
+  afterEach(cleanup);
+  beforeEach(() => {
+    assistantDraftMessageId.current = null;
+  });
+
+  function renderReplyBar({
+    canReplyAll,
+    assistantDraft,
+  }: {
+    canReplyAll: boolean;
+    assistantDraft?: {
+      reviewed: boolean;
+      onReview: () => void;
+    };
+  }) {
+    return (
+      <div data-testid="reply-bar">
+        <span data-testid="reply-bar-can-reply-all">{String(canReplyAll)}</span>
+        {assistantDraft ? (
+          <button onClick={assistantDraft.onReview} type="button">
+            {assistantDraft.reviewed ? "Continue draft" : "Review draft reply"}
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+
+  // Reply-all only matters once someone besides the sender and the user is on
+  // the thread; CC recipients already behave like this via canReplyAllTo.
+  it("with only one recipient (yourself), offers no reply-all", () => {
+    render(
+      <EmailThread
+        messages={[
+          {
+            ...createReaderMessage("one-recipient", "1000"),
+            headers: {
+              ...createReaderMessage("one-recipient", "1000").headers,
+              to: "user@example.com",
+            },
+          },
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.getByTestId("reply-bar-can-reply-all").textContent).toBe(
+      "false",
+    );
+  });
+
+  it("with only yourself besides the sender, offers no reply-all", () => {
+    render(
+      <EmailThread
+        messages={[
+          {
+            ...createReaderMessage("self-only", "1000"),
+            headers: {
+              ...createReaderMessage("self-only", "1000").headers,
+              to: "user@example.com, sender@example.com",
+            },
+          },
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.getByTestId("reply-bar-can-reply-all").textContent).toBe(
+      "false",
+    );
+  });
+
+  it("with three recipients, offers reply-all", () => {
+    render(
+      <EmailThread
+        messages={[
+          {
+            ...createReaderMessage("three-recipients", "1000"),
+            headers: {
+              ...createReaderMessage("three-recipients", "1000").headers,
+              to: "user@example.com, other@example.com, third@example.com",
+            },
+          },
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.getByTestId("reply-bar-can-reply-all").textContent).toBe(
+      "true",
+    );
+  });
+
+  it("hides the bar while a reply is open", () => {
+    render(
+      <EmailThread
+        messages={[createReaderMessage("parent", "1000")]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.getByTestId("reply-bar")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(screen.queryByTestId("reply-bar")).toBeNull();
+  });
+
+  it("hides the bar for a draft-only conversation", () => {
+    render(
+      <EmailThread
+        messages={[createReaderDraft("only-draft", "1000")]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.queryByTestId("reply-bar")).toBeNull();
+  });
+
+  it("acts on the last real message when the newest message is a draft in progress", () => {
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("in-progress", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    // The draft already has an open composer, so the bar stays hidden.
+    expect(screen.queryByTestId("reply-bar")).toBeNull();
+  });
+
+  it("still shows the bar when the thread's last message is one the user sent", () => {
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createSentMessage("sent-last", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.getByTestId("reply-bar")).toBeTruthy();
+    expect(screen.getByTestId("reply-bar-can-reply-all").textContent).toBe(
+      "false",
+    );
+  });
+
+  it("keeps a draft the person began opening by itself, with no review button", () => {
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("own-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.getByRole("textbox", { name: "Email message" })).toBeTruthy();
+    // Already open, so the bar (and any review button) stays hidden.
+    expect(screen.queryByTestId("reply-bar")).toBeNull();
+  });
+
+  it("offers Review draft reply for an assistant-prepared draft instead of opening it by itself", () => {
+    assistantDraftMessageId.current = "assistant-draft";
+    render(
+      <EmailThread
+        messages={[
+          createReaderMessage("parent", "1000"),
+          createReaderDraft("assistant-draft", "2000"),
+        ]}
+        refetch={vi.fn()}
+        renderReplyBar={renderReplyBar}
+        showReplyButton
+      />,
+    );
+    expect(screen.queryByRole("textbox", { name: "Email message" })).toBeNull();
+    const reviewButton = screen.getByRole("button", {
+      name: "Review draft reply",
+    });
+
+    fireEvent.click(reviewButton);
+
+    const editor = screen.getByRole("textbox", { name: "Email message" });
+    expect(editor.dataset.draftSessionId).toBe("assistant-draft:reply");
+    expect(editor.dataset.providerDraftMessageId).toBe("assistant-draft");
+    fireEvent.change(editor, { target: { value: "Edited draft text" } });
+    expect((editor as HTMLTextAreaElement).value).toBe("Edited draft text");
+    expect(screen.queryByTestId("reply-bar")).toBeNull();
+
+    // Closing it again, the bar now offers "Continue draft" instead.
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(screen.getByRole("button", { name: "Continue draft" })).toBeTruthy();
   });
 });
 

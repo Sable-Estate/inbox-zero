@@ -279,8 +279,9 @@ export function ThreadReader({
           autoOpenForwardForMessageId={autoOpenForwardForMessageId}
           renderReplyBar={
             onReply && onReplyAll && onForward
-              ? ({ canReplyAll }) => (
+              ? ({ canReplyAll, assistantDraft }) => (
                   <ThreadReplyBar
+                    assistantDraft={assistantDraft}
                     canReplyAll={canReplyAll}
                     onForward={onForward}
                     onReply={onReply}

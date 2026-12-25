@@ -34,6 +34,8 @@ import { internalDateToDate } from "@/utils/date";
 import { GmailLabel } from "@/utils/gmail/label";
 import { canReplyAllTo } from "@/utils/email/reply-all";
 import { useSentMessageOpens } from "@/hooks/useSentMessageOpens";
+import { useAssistantDraftMessageId } from "@/hooks/useAssistantDraftMessageId";
+import type { AssistantDraftReview } from "@/components/email-list/ThreadReplyBar";
 import type { OutgoingThreadMessage } from "@/utils/mail-engine/conversation-thread";
 
 const NO_OUTGOING: OutgoingThreadMessage[] = [];
@@ -92,7 +94,10 @@ export function EmailThread({
     onToggleAll: () => void;
   }) => ReactNode;
   /** The persistent Reply/Reply all/Forward bar, hidden while a composer is open. */
-  renderReplyBar?: (controls: { canReplyAll: boolean }) => ReactNode;
+  renderReplyBar?: (controls: {
+    canReplyAll: boolean;
+    assistantDraft?: AssistantDraftReview;
+  }) => ReactNode;
 }) {
   const { emailAccountId, userEmail } = useAccount();
   const threadId = messages[0]?.threadId ?? "";
@@ -201,6 +206,17 @@ export function EmailThread({
   const canReplyAllForBar = replyAnchor
     ? canReplyAllTo(replyAnchor, userEmail)
     : false;
+  const { data: assistantDraftData } = useAssistantDraftMessageId(
+    threadId || null,
+  );
+  const assistantDraftMessageId = assistantDraftData?.draftMessageId ?? null;
+  const assistantDraftOwner = assistantDraftMessageId
+    ? organizedMessages.find((organized) =>
+        organized.draftMessages.some(
+          (draft) => draft.id === assistantDraftMessageId,
+        ),
+      )
+    : undefined;
 
   const [expansionOverrides, setExpansionOverrides] = useState<
     Map<string, boolean>
@@ -270,6 +286,21 @@ export function EmailThread({
     autoOpenReplyAllForMessageId,
     threadId,
   ]);
+  // Once reviewed, the bar offers "Continue draft" instead for the rest of
+  // this view, even after the draft's composer is closed again.
+  const [assistantDraftReviewed, setAssistantDraftReviewed] = useState(false);
+  const onReviewAssistantDraft = () => {
+    const ownerId = assistantDraftOwner?.message.id;
+    if (!ownerId) return;
+    setAssistantDraftReviewed(true);
+    setActiveCompose({ threadId, messageId: ownerId });
+    setExpansionOverrides((previous) => new Map(previous).set(ownerId, true));
+    setRecoveredReply((previous) => ({
+      messageId: ownerId,
+      mode: "reply",
+      version: (previous?.version ?? 0) + 1,
+    }));
+  };
   const expanded = (id: string, hasDraft: boolean) =>
     expansionOverrides.get(id) ?? (id === lastMessageId || hasDraft);
   // A sent reply keeps its local draft until delivery so undo can restore it,
@@ -511,6 +542,7 @@ export function EmailThread({
               recoveredMode ?? autoOpenMode ?? localDraftModeFor(message);
             return (
               <EmailMessage
+                assistantDraftMessageId={assistantDraftMessageId ?? undefined}
                 bodyAvailable={!missingBodyIds?.has(message.id)}
                 missingBodyIds={missingBodyIds}
                 onNavigateMessage={
@@ -634,7 +666,15 @@ export function EmailThread({
         {showReplyButton &&
           replyAnchor &&
           openComposerMessageIds.size === 0 &&
-          renderReplyBar?.({ canReplyAll: canReplyAllForBar })}
+          renderReplyBar?.({
+            canReplyAll: canReplyAllForBar,
+            assistantDraft: assistantDraftOwner
+              ? {
+                  reviewed: assistantDraftReviewed,
+                  onReview: onReviewAssistantDraft,
+                }
+              : undefined,
+          })}
       </div>
     </OpenedConversationAttachments>
   );

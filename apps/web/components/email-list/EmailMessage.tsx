@@ -99,6 +99,7 @@ export function EmailMessage({
   awaitSentReply,
   sendOperationId,
   concealed,
+  assistantDraftMessageId,
 }: {
   message: ThreadMessage;
   bodyAvailable?: boolean;
@@ -152,6 +153,8 @@ export function EmailMessage({
   sendOperationId?: string;
   /** Laid out but invisible, so its body loads before it replaces the composer that sent it. */
   concealed?: boolean;
+  /** An assistant-drafted mailbox reply here starts hidden behind "Review draft reply" instead of opening by itself. */
+  assistantDraftMessageId?: string;
 }) {
   const { emailAccountId } = useAccount();
   const { poppedOutDraftSessionId } = useComposeModal();
@@ -181,9 +184,17 @@ export function EmailMessage({
     message: draft,
     sessionMessageId: getDraftSessionMessageId(emailAccountId, draft.id),
   }));
-  const [dismissedDraftIds, setDismissedDraftIds] = useState(
-    () => new Set<string>(),
-  );
+  // An assistant-drafted reply starts dismissed, so it opens from "Review
+  // draft reply" instead of by itself; a draft the person began still opens
+  // as it always has.
+  const [dismissedDraftIds, setDismissedDraftIds] = useState(() => {
+    const assistantDraft = (draftMessages ?? []).find(
+      (draft) => draft.id === assistantDraftMessageId,
+    );
+    return assistantDraft
+      ? new Set([getDraftSessionMessageId(emailAccountId, assistantDraft.id)])
+      : new Set<string>();
+  });
   const setDraftDismissed = useCallback(
     (sessionMessageId: string, dismissed: boolean) => {
       setDismissedDraftIds((previous) => {
@@ -202,12 +213,24 @@ export function EmailMessage({
       getReplyDraftSessionId(draft.sessionMessageId, "reply") !==
         poppedOutDraftSessionId,
   );
+  // A reply requested from outside (the persistent bar, its shortcut) must
+  // resume a dismissed mailbox draft rather than open beside it as a new one.
+  // Counted into the same render's isNewReply below, rather than left for a
+  // second render, so a restore can't latch newReplyOpen true in between.
+  const dismissedServerDraft = serverDrafts.find((draft) =>
+    dismissedDraftIds.has(draft.sessionMessageId),
+  );
+  if (composeMode === "reply" && dismissedServerDraft) {
+    setDraftDismissed(dismissedServerDraft.sessionMessageId, false);
+  }
+  const hasRestorableDraft =
+    visibleDrafts.length > 0 || Boolean(dismissedServerDraft);
   // A new reply's autosave can sync back as a mailbox draft before the thread
   // knows the open composer saved it. Once open, the new reply keeps the
   // editor instead of being swapped for that copy mid-sentence.
   const [newReplyOpen, setNewReplyOpen] = useState(false);
   const isNewReply =
-    composeMode === "reply" && (newReplyOpen || visibleDrafts.length === 0);
+    composeMode === "reply" && (newReplyOpen || !hasRestorableDraft);
   if (isNewReply !== newReplyOpen) setNewReplyOpen(isNewReply);
   const shownDrafts = isNewReply ? [] : visibleDrafts;
   const composingMailboxReply = composeMode === "reply" && !isNewReply;
