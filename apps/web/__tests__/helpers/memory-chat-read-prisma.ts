@@ -216,6 +216,14 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
      * store has no SQL to parse, so this recognises that one shape by its
      * text and recomputes the count directly instead.
      */
+    /** Only the row lock of `recomputeUnreadCount`; one process needs none. */
+    $queryRaw: async (strings: TemplateStringsArray) => {
+      if (!strings.join("?").includes("FOR NO KEY UPDATE")) {
+        throw new Error("memory prisma: unsupported raw query");
+      }
+      return [];
+    },
+    $transaction: (steps: Promise<unknown>[]) => Promise.all(steps),
     $executeRaw: async (
       strings: TemplateStringsArray,
       ...values: unknown[]

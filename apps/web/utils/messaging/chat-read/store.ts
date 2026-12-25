@@ -212,24 +212,28 @@ export async function upsertChatMessages(input: {
 }
 
 /**
- * The count of stored unread messages in one conversation, set by a single
- * UPDATE whose SET clause counts the rows itself. Two of these running at the
- * same moment still each see the other's committed write, because Postgres
- * takes the row lock before evaluating the subquery: counting and writing as
- * two separate statements (count, then update) would let a message that
- * arrives in between be missed by whichever caller's count ran first.
+ * Sets the conversation's count to the unread messages stored for it. The row
+ * lock is a statement of its own, so the count that follows sees every message
+ * committed by whoever held the lock before; a single UPDATE would keep the
+ * view it had when it started waiting.
  */
 export async function recomputeUnreadCount(
   conversationId: string,
 ): Promise<void> {
-  await prisma.$executeRaw`
-    UPDATE "ChatReadConversation"
-    SET "unreadCount" = (
-      SELECT COUNT(*)::int FROM "ChatReadMessage"
-      WHERE "conversationId" = ${conversationId} AND "isRead" = false
-    )
-    WHERE "id" = ${conversationId}
-  `;
+  await prisma.$transaction([
+    prisma.$queryRaw`
+      SELECT "id" FROM "ChatReadConversation"
+      WHERE "id" = ${conversationId} FOR NO KEY UPDATE
+    `,
+    prisma.$executeRaw`
+      UPDATE "ChatReadConversation"
+      SET "unreadCount" = (
+        SELECT COUNT(*)::int FROM "ChatReadMessage"
+        WHERE "conversationId" = ${conversationId} AND "isRead" = false
+      )
+      WHERE "id" = ${conversationId}
+    `,
+  ]);
 }
 
 /**

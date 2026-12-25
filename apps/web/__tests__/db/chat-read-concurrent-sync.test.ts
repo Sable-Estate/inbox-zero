@@ -113,6 +113,46 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       });
       expect(row.unreadCount).toBe(actualUnread);
     });
+
+    it("counts a message committed while the recount waited for the row", async () => {
+      const message = (providerMessageId: string) => ({
+        connectionId,
+        conversationId,
+        providerMessageId,
+        sentAt: new Date(),
+        text: "fixture",
+        isRead: false,
+      });
+      await prisma.chatReadMessage.create({ data: message("first") });
+
+      let recount: Promise<void> | undefined;
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`
+            SELECT "id" FROM "ChatReadConversation"
+            WHERE "id" = ${conversationId} FOR NO KEY UPDATE
+          `;
+          recount = recomputeUnreadCount(conversationId);
+          await expect
+            .poll(async () => {
+              const [waiting] = await prisma.$queryRaw<{ count: number }[]>`
+                SELECT COUNT(*)::int AS count FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+              `;
+              return waiting.count;
+            })
+            .toBeGreaterThan(0);
+          await tx.chatReadMessage.create({ data: message("second") });
+        },
+        { timeout: 20_000 },
+      );
+      await recount;
+
+      const row = await prisma.chatReadConversation.findUniqueOrThrow({
+        where: { id: conversationId },
+      });
+      expect(row.unreadCount).toBe(2);
+    });
   },
 );
 

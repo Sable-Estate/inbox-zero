@@ -116,6 +116,39 @@ describe("maintainTeamsChatRead picking up a pendingFetch conversation", () => {
     ).toBe(false);
   });
 
+  it("clears the mark of a chat the person has left, so it isn't read for ever", async () => {
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-1",
+        scopes: "Chat.Read",
+        accessToken: "token",
+        subscriptionId: "sub-1",
+        subscriptionExpiresAt: new Date(Date.now() + 30 * 60_000),
+        isConnected: true,
+      },
+    });
+    await prisma.chatReadConversation.create({
+      data: {
+        connectionId: connection.id,
+        providerConversationId: "19:left@thread.v2",
+        kind: "DM",
+        participantIds: [],
+        pendingFetch: true,
+      },
+    });
+    vi.mocked(createTeamsClientForConnection).mockResolvedValue({
+      listChats: async () => ({ items: [], nextLink: null }),
+    } as unknown as Awaited<ReturnType<typeof createTeamsClientForConnection>>);
+
+    const run = () =>
+      maintainTeamsChatRead({ logger: createTestLogger(), now: Date.now() });
+
+    expect(await run()).toEqual({ renewed: 0, polled: 1 });
+    expect(await run()).toEqual({ renewed: 0, polled: 0 });
+  });
+
   it("polls nothing when no subscription has lapsed and nothing is flagged", async () => {
     const notLapsed = new Date(Date.now() + 30 * 60_000);
     await prisma.chatReadConnection.create({

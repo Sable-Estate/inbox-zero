@@ -401,6 +401,16 @@ export async function syncTeamsChatRead(
     }
   }
 
+  // A chat the person has left is not listed, so no sync can clear its mark.
+  await prisma.chatReadConversation.updateMany({
+    where: {
+      connectionId: connection.id,
+      pendingFetch: true,
+      id: { notIn: ids },
+    },
+    data: { pendingFetch: false },
+  });
+
   await prisma.chatReadConnection.update({
     where: { id: connection.id },
     data: { lastSyncedAt: new Date() },

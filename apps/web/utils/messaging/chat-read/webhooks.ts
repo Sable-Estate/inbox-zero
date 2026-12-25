@@ -641,23 +641,27 @@ export async function handleTeamsChatNotification(input: {
       continue;
     }
 
-    for (const connection of connections) {
-      try {
-        stored += await handleTeamsChatNotificationForConnection({
-          connection,
-          chatId,
-          messageId,
-          changeType: notification.changeType,
-          createClient,
-          logger: input.logger,
-        });
-      } catch (error) {
-        input.logger.warn("Teams chat notification failed for one sign-in", {
-          connectionId: connection.id,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
+    const counts = await Promise.all(
+      connections.map(async (connection) => {
+        try {
+          return await handleTeamsChatNotificationForConnection({
+            connection,
+            chatId,
+            messageId,
+            changeType: notification.changeType,
+            createClient,
+            logger: input.logger,
+          });
+        } catch (error) {
+          input.logger.warn("Teams chat notification failed for one sign-in", {
+            connectionId: connection.id,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          return 0;
+        }
+      }),
+    );
+    for (const count of counts) stored += count;
   }
 
   return { status: 202, body: { ok: true, stored } };
