@@ -117,6 +117,7 @@ import type {
   EmailLabel,
   EmailFilter,
   EmailSignature,
+  MessageIdPage,
   SentMessagePage,
   BulkArchiveThread,
   BulkArchiveResult,
@@ -444,6 +445,21 @@ export class GmailProvider implements EmailProvider {
       })),
       nextPageToken: response.nextPageToken,
     };
+  }
+
+  async getMessageIdsInFolder(options: {
+    folder: "inbox" | "sent";
+    after: Date;
+    maxResults: number;
+    pageToken?: string;
+  }): Promise<MessageIdPage> {
+    const { folder, after, maxResults, pageToken } = options;
+    return getMessages(this.client, {
+      query: `after:${Math.floor(after.getTime() / 1000) - 1} -label:${GmailLabel.DRAFT}`,
+      maxResults,
+      pageToken,
+      labelIds: [folder === "inbox" ? GmailLabel.INBOX : GmailLabel.SENT],
+    });
   }
 
   async getSentThreadsExcluding(options: {

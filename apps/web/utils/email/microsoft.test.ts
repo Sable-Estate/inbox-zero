@@ -199,6 +199,35 @@ describe("OutlookProvider.countMessages", () => {
   });
 });
 
+describe("OutlookProvider.getMessageIdsInFolder", () => {
+  it.each([
+    ["inbox", "/me/mailFolders/inbox/messages"],
+    ["sent", "/me/mailFolders/sentitems/messages"],
+  ] as const)("lists the ids of the %s folder by the date received", async (folder, apiPath) => {
+    const client = createMockOutlookClient([
+      createMessage({ id: "message-1", conversationId: "thread-1" }),
+    ]);
+    const provider = new OutlookProvider(client);
+
+    const result = await provider.getMessageIdsInFolder({
+      folder,
+      after: new Date("2026-03-31T12:00:00.000Z"),
+      maxResults: 500,
+    });
+
+    expect(client.getRequestLog()).toEqual([
+      expect.objectContaining({
+        apiPath,
+        filter: "receivedDateTime ge 2026-03-31T12:00:00.000Z",
+      }),
+    ]);
+    expect(result).toEqual({
+      messages: [{ id: "message-1", threadId: "thread-1" }],
+      nextPageToken: undefined,
+    });
+  });
+});
+
 describe("OutlookProvider.searchMessages", () => {
   it.each([
     ["sent", "sentitems", "sent-folder-id", false, "SENT"],

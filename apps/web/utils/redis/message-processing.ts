@@ -22,7 +22,7 @@ export async function withMessageProcessingLock(
   { userEmail, messageId }: MessageKey,
   fn: () => Promise<unknown>,
 ): Promise<{ skipped: boolean; alreadyDone?: true }> {
-  const key = `processing-message:${userEmail}:${messageId}`;
+  const key = getProcessingMessageKey({ userEmail, messageId });
   const lockToken = await acquireOwnedLock({
     key,
     processingTtlSeconds: 60 * 5,
@@ -65,19 +65,22 @@ export async function isMessageDone(message: MessageKey): Promise<boolean> {
   }
 }
 
-/** True once for each message, so that a second try can't answer again. */
+/**
+ * The lock token once for each message, then null, so that a second try can't
+ * answer again. Free the claim only if it is certain that nothing was sent.
+ */
 export async function claimFilingReplyAnswer({
   emailAccountId,
   messageId,
 }: {
   emailAccountId: string;
   messageId: string;
-}): Promise<boolean> {
+}): Promise<string | null> {
   const token = await acquireOwnedLock({
-    key: `filing-reply-answer:${emailAccountId}:${messageId}`,
+    key: getFilingReplyAnswerKey({ emailAccountId, messageId }),
     processingTtlSeconds: DONE_TTL_SECONDS,
   });
-  return token !== null;
+  return token;
 }
 
 async function markMessageDone(message: MessageKey) {
@@ -91,8 +94,19 @@ async function markMessageDone(message: MessageKey) {
   }
 }
 
-function getMessageDoneKey({ userEmail, messageId }: MessageKey) {
+export function getMessageDoneKey({ userEmail, messageId }: MessageKey) {
   return `message-done:${userEmail}:${messageId}`;
+}
+
+export function getProcessingMessageKey({ userEmail, messageId }: MessageKey) {
+  return `processing-message:${userEmail}:${messageId}`;
+}
+
+export function getFilingReplyAnswerKey({
+  emailAccountId,
+  messageId,
+}: OutboundMessageKey) {
+  return `filing-reply-answer:${emailAccountId}:${messageId}`;
 }
 
 type OutboundMessageKey = {
@@ -135,7 +149,7 @@ export async function clearOutboundMessageLock({
   });
 }
 
-function getOutboundMessageKey({
+export function getOutboundMessageKey({
   emailAccountId,
   messageId,
 }: OutboundMessageKey) {

@@ -179,6 +179,8 @@ model EmailAccount {
   watchEmailsSubscriptionId      String? // For Outlook subscription ID
   watchEmailsSubscriptionHistory Json? // Historical Outlook subscription IDs: [{ subscriptionId, createdAt, replacedAt }]
   lastSyncedHistoryId            String?
+  mailCheckFrom                  DateTime? // look through mail received since then; null = nothing to do
+  mailCheckNextTryAt             DateTime? // renewed by every request, see utils/mail-work/request.ts
   behaviorProfile                Json?
   personaAnalysis                Json? // ai analysis of the user's persona
   role                           String? // the role confirmed by the user - previously `User.surveyRole`
@@ -293,6 +295,7 @@ model EmailAccount {
   mailSplits             MailSplit[]
   mailWork               MailWork[]
 
+  @@index([mailCheckNextTryAt])
   @@index([userId])
   @@index([lastSummaryEmailAt])
   @@index([lastInboxHealthEmailAt])

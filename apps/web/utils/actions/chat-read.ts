@@ -27,6 +27,7 @@ export const disconnectChatReadAction = actionClient
     const result = await disconnectChatReadConnection({
       emailAccountId,
       provider: parsedInput.provider,
+      logger,
     });
     logger.info("Chat read connection disconnected", {
       provider: parsedInput.provider,

@@ -50,9 +50,15 @@ vi.mock("@/utils/redis/outlook-rate-limit-catch-up", () => ({
 vi.mock("@/utils/webhook/error-handler", () => ({
   handleWebhookError: vi.fn(),
 }));
-vi.mock("@/app/api/outlook/webhook/process-lifecycle", () => ({
-  processOutlookLifecycleNotification: vi.fn(),
-}));
+vi.mock(
+  "@/app/api/outlook/webhook/process-lifecycle",
+  async (importActual) => ({
+    ...(await importActual<
+      typeof import("@/app/api/outlook/webhook/process-lifecycle")
+    >()),
+    processOutlookLifecycleNotification: vi.fn(),
+  }),
+);
 vi.mock("@/utils/logger-flush", () => ({
   runWithBackgroundLoggerFlush: ({ task }: { task: () => Promise<void> }) =>
     task(),
@@ -155,7 +161,7 @@ describe("Outlook realtime webhook hints", () => {
     expect((await POST(request())).status).toBe(200);
     await vi.waitFor(() =>
       expect(catchUpAfterOutlookRateLimit).toHaveBeenCalledWith(
-        expect.objectContaining({ emailAccount: { id: "account-a" } }),
+        expect.objectContaining({ emailAccountId: "account-a" }),
       ),
     );
     expect(processHistoryForUser).toHaveBeenCalledOnce();

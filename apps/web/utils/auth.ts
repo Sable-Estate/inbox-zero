@@ -1,6 +1,10 @@
 import { mcpOAuthPlugins } from "@/utils/mcp/oauth-provider";
 import { INITIAL_MAIL_SPLITS } from "@/utils/split-inbox/initial-splits";
 import { adminSso } from "@/utils/auth/sso";
+import {
+  aiAppSignInPlugin,
+  assertAccountNotCreatedByAiApp,
+} from "@/utils/auth/ai-app-sign-in";
 import { scim } from "@better-auth/scim";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import type { GenericOAuthConfig } from "better-auth/plugins/generic-oauth";
@@ -16,6 +20,8 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
+import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
+import { isSameMicrosoftProviderAccount } from "@/utils/oauth/microsoft-provider-account";
 import { cache } from "react";
 import { env } from "@/env";
 import {
@@ -276,6 +282,7 @@ export const betterAuthConfig = betterAuth({
     transaction: true,
   }),
   plugins: [
+    aiAppSignInPlugin(),
     emailOtpPlugin,
     adminSso({
       disableImplicitSignUp: false,
@@ -360,13 +367,14 @@ export const betterAuthConfig = betterAuth({
     },
     user: {
       create: {
-        before: async (user) => {
+        before: async (user, context) => {
           if (!isAllowedAuthSignupEmail(user.email)) {
             logger.warn("Blocked auth sign-up outside configured allowlist", {
               emailDomain: user.email.split("@")[1]?.toLowerCase(),
             });
             assertAllowedAuthSignupEmail(user.email);
           }
+          await assertAccountNotCreatedByAiApp(context);
 
           return dropInlineImage(user);
         },
@@ -716,7 +724,7 @@ export async function handleLinkAccount(
         email: true,
         userId: true,
         accountId: true,
-        account: { select: { provider: true } },
+        account: { select: { provider: true, providerAccountId: true } },
       },
     });
     const existingEmailAccount =
@@ -727,7 +735,7 @@ export async function handleLinkAccount(
           id: true,
           userId: true,
           accountId: true,
-          account: { select: { provider: true } },
+          account: { select: { provider: true, providerAccountId: true } },
         },
       }));
 
@@ -807,11 +815,30 @@ export async function handleLinkAccount(
           })
         : undefined;
 
+    const providerAccountChanged =
+      !linkedEmailAccount &&
+      !!existingEmailAccount &&
+      existingEmailAccount.account.provider === account.providerId &&
+      (account.providerId === "microsoft"
+        ? !isSameMicrosoftProviderAccount({
+            currentProviderAccountId:
+              existingEmailAccount.account.providerAccountId,
+            nextProviderAccountId: account.accountId,
+          })
+        : existingEmailAccount.account.providerAccountId !== account.accountId);
+    const syncReset = providerAccountChanged
+      ? {
+          lastSyncedHistoryId: null,
+          watchEmailsExpirationDate: null,
+          watchEmailsSubscriptionId: null,
+        }
+      : {};
     const data = {
       userId: account.userId,
       accountId: account.id,
       name: primaryName,
       image: primaryPhotoUrl,
+      ...syncReset,
     };
 
     const upsertedEmailAccount =
@@ -858,6 +885,16 @@ export async function handleLinkAccount(
           }),
         ])
       )[0];
+
+    if (providerAccountChanged) {
+      after(() =>
+        clearMailboxCache({
+          userId: account.userId,
+          emailAccountId: upsertedEmailAccount.id,
+          email: normalizedEmail,
+        }),
+      );
+    }
 
     await clearAccountDisconnectedErrorIfResolved({
       userId: account.userId,

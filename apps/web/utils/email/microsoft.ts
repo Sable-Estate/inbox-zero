@@ -98,6 +98,7 @@ import type {
   EmailFilter,
   EmailSignature,
   EmailFolderCount,
+  MessageIdPage,
   SentMessagePage,
   BulkArchiveThread,
   BulkArchiveResult,
@@ -497,6 +498,42 @@ export class OutlookProvider implements EmailProvider {
           : [],
       ),
       nextPageToken: new GraphPagination(pageToken).next(
+        response["@odata.nextLink"],
+      ),
+    };
+  }
+
+  async getMessageIdsInFolder(options: {
+    folder: "inbox" | "sent";
+    after: Date;
+    maxResults: number;
+    pageToken?: string;
+  }): Promise<MessageIdPage> {
+    const { folder, after, maxResults, pageToken } = options;
+    const nextLink = resolveMicrosoftGraphNextLink(pageToken);
+
+    const response: {
+      value?: { id?: string; conversationId?: string }[];
+      "@odata.nextLink"?: string;
+    } = await withMicrosoftGraphRetry(() => {
+      const client = this.client.getClient();
+      if (nextLink) return client.api(nextLink).get();
+      return client
+        .api(
+          `/me/mailFolders/${folder === "inbox" ? "inbox" : "sentitems"}/messages`,
+        )
+        .select("id,conversationId")
+        .top(maxResults)
+        .orderby("receivedDateTime desc")
+        .filter(encodeODataFilter(`receivedDateTime ge ${after.toISOString()}`))
+        .get();
+    }, this.logger);
+
+    return {
+      messages: (response.value || []).flatMap(({ id, conversationId }) =>
+        id ? [{ id, threadId: conversationId }] : [],
+      ),
+      nextPageToken: new GraphPagination(pageToken).requireNext(
         response["@odata.nextLink"],
       ),
     };

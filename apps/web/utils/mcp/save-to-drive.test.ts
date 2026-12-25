@@ -6,7 +6,10 @@ import {
   saveToDriveForMcp,
 } from "@/utils/mcp/save-to-drive";
 import { createPdsShareLink, getPdsConfig, uploadToPds } from "@/utils/mcp/pds";
-import { loadAttachmentSource } from "@/utils/mcp/attach-draft";
+import {
+  loadAttachmentSource,
+  openUrlPartSource,
+} from "@/utils/mcp/attach-draft";
 import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import {
   assertDriveLinkActive,
@@ -35,6 +38,7 @@ vi.mock("@/utils/mcp/account-selection", () => ({
 vi.mock("@/utils/mcp/attach-draft", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/mcp/attach-draft")>()),
   loadAttachmentSource: vi.fn(),
+  openUrlPartSource: vi.fn(),
 }));
 vi.mock("@/utils/mcp/drive-provisioning", () => ({
   provisionDriveForUser: vi.fn(),
@@ -184,6 +188,57 @@ describe("saveToDriveForMcp links", () => {
     const result = await save({});
     expect(result.link?.url).toContain("/s/s1");
     expect(createPdsShareLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed share link still reports the file as saved, with a note (outcome 3)", async () => {
+    mockSource(10);
+    vi.mocked(createPdsShareLink).mockRejectedValue(
+      new Error("link service down"),
+    );
+    const result = await save({ createLink: true });
+    expect(result.file.fileId).toBe("f1");
+    expect(result.link).toBeUndefined();
+    expect(result.linkError).toMatch(/file was saved/i);
+    expect(result.linkError).toMatch(/call save_to_drive again/i);
+  });
+
+  it("logs only the error's name and status for a failed share link, never its message (outcome 5)", async () => {
+    mockSource(10);
+    const err = Object.assign(new Error("secret bucket path /internal/x"), {
+      name: "PdsKnownRefusal",
+      status: 409,
+    });
+    vi.mocked(createPdsShareLink).mockRejectedValue(err);
+    await save({ createLink: true });
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Could not create a share link for a saved file",
+      { errorName: "PdsKnownRefusal", status: 409 },
+    );
+    const logged = JSON.stringify(vi.mocked(logger.warn).mock.calls);
+    expect(logged).not.toContain("secret bucket path");
+  });
+
+  it("streams a link straight to the upload instead of buffering it first", async () => {
+    const read = vi.fn().mockResolvedValue(null);
+    vi.mocked(openUrlPartSource).mockResolvedValue({
+      size: EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1,
+      contentHash: "link-hash",
+      filename: "report.pdf",
+      mimeType: "application/pdf",
+      read,
+    });
+    const result = await saveToDriveForMcp({
+      userId: "u1",
+      url: "https://files.example.com/report.pdf",
+      logger,
+      fetchFn: drive().fetchFn,
+    });
+    expect(loadAttachmentSource).not.toHaveBeenCalled();
+    expect(result.link?.url).toContain("/s/s1");
+    expect(vi.mocked(uploadToPds).mock.calls[0][0]).toMatchObject({
+      name: "report.pdf",
+      mimeType: "application/pdf",
+    });
   });
 });
 

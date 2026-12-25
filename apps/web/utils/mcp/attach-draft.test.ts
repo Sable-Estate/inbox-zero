@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
-import { attachToDraftForMcp } from "@/utils/mcp/attach-draft";
+import {
+  attachToDraftForMcp,
+  openUrlPartSource,
+} from "@/utils/mcp/attach-draft";
 
 const getDraft = vi.fn();
 const getAttachment = vi.fn();
@@ -48,6 +51,37 @@ function run(extra: Record<string, unknown>) {
 
 function streamOf(size: number, headers: Record<string, string> = {}) {
   return new Response(new Uint8Array(size), { status: 200, headers });
+}
+
+/** A body that is generated chunk by chunk, so a "100 MB" test never allocates 100 MB up front. */
+function generatedStream(size: number, headers: Record<string, string> = {}) {
+  const chunkSize = 64 * 1024;
+  let sent = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent >= size) {
+        controller.close();
+        return;
+      }
+      const next = Math.min(chunkSize, size - sent);
+      sent += next;
+      controller.enqueue(new Uint8Array(next));
+    },
+  });
+  return new Response(stream, {
+    status: 200,
+    headers: { "content-length": String(size), ...headers },
+  });
+}
+
+async function drain(source: { read(): Promise<Uint8Array | null> }) {
+  let total = 0;
+  for (;;) {
+    const chunk = await source.read();
+    if (chunk === null) break;
+    total += chunk.byteLength;
+  }
+  return total;
 }
 
 describe("attachToDraftForMcp", () => {
@@ -132,5 +166,88 @@ describe("attachToDraftForMcp", () => {
     await expect(
       run({ contentBase64: "aGk=", filename: "a.txt" }),
     ).rejects.toThrow("Draft not found");
+  });
+});
+
+describe("openUrlPartSource", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("reads the declared size back out in order, part by part", async () => {
+    safePublicFetch.mockResolvedValue(
+      generatedStream(1024, { "content-type": "application/pdf" }),
+    );
+    const source = await openUrlPartSource(
+      "https://files.example.com/x",
+      10 * 1024 * 1024,
+    );
+    expect(source.size).toBe(1024);
+    expect(source.mimeType).toBe("application/pdf");
+    expect(await drain(source)).toBe(1024);
+  });
+
+  it("refuses a link that does not declare a size", async () => {
+    safePublicFetch.mockResolvedValue(
+      new Response(new ReadableStream(), { status: 200 }),
+    );
+    await expect(
+      openUrlPartSource("https://files.example.com/x", 1024),
+    ).rejects.toThrow("did not declare a file size");
+  });
+
+  it("refuses a link whose declared size is over the limit, before reading it", async () => {
+    safePublicFetch.mockResolvedValue(generatedStream(2000));
+    await expect(
+      openUrlPartSource("https://files.example.com/x", 1000),
+    ).rejects.toThrow("smaller");
+  });
+
+  it("stops and refuses once the body sends more than it declared", async () => {
+    // Declares 10 bytes but the stream actually sends more.
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(new Uint8Array(20));
+        controller.close();
+      },
+    });
+    safePublicFetch.mockResolvedValue(
+      new Response(stream, {
+        status: 200,
+        headers: { "content-length": "10" },
+      }),
+    );
+    const source = await openUrlPartSource("https://files.example.com/x", 10);
+    await expect(drain(source)).rejects.toThrow(/smaller/);
+  });
+
+  it("gives two different files the same identity only when the link and size match", async () => {
+    safePublicFetch.mockResolvedValue(generatedStream(500));
+    const a = await openUrlPartSource("https://files.example.com/a", 10_000);
+    safePublicFetch.mockResolvedValue(generatedStream(500));
+    const aAgain = await openUrlPartSource(
+      "https://files.example.com/a",
+      10_000,
+    );
+    safePublicFetch.mockResolvedValue(generatedStream(500));
+    const b = await openUrlPartSource("https://files.example.com/b", 10_000);
+    expect(a.contentHash).toBe(aAgain.contentHash);
+    expect(a.contentHash).not.toBe(b.contentHash);
+  });
+
+  it("downloads a 100 MB link without ever holding it whole in memory", async () => {
+    safePublicFetch.mockResolvedValue(generatedStream(100 * 1024 * 1024));
+    if (global.gc) global.gc();
+    const before = process.memoryUsage().heapUsed;
+
+    const source = await openUrlPartSource(
+      "https://files.example.com/big",
+      100 * 1024 * 1024,
+    );
+    expect(await drain(source)).toBe(100 * 1024 * 1024);
+
+    if (global.gc) global.gc();
+    const grewByMb = (process.memoryUsage().heapUsed - before) / (1024 * 1024);
+    expect(grewByMb).toBeLessThan(40);
   });
 });

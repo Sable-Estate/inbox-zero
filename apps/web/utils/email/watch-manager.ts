@@ -10,6 +10,7 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { captureException, isInvalidGrantError } from "@/utils/error";
 import { cleanupInvalidTokens } from "@/utils/auth/cleanup-invalid-tokens";
 import type { EmailProvider } from "@/utils/email/types";
+import { requestMailCheckAfterWatchEnded } from "@/utils/mail-work/request";
 import { createManagedOutlookSubscription } from "@/utils/outlook/subscription-manager";
 import {
   isGoogleProvider,
@@ -77,6 +78,7 @@ async function getEmailAccountsToWatch(userIds: string[] | null) {
       email: true,
       watchEmailsExpirationDate: true,
       watchEmailsSubscriptionId: true,
+      lastSyncedHistoryId: true,
       userId: true,
       accountId: true,
       account: {
@@ -211,6 +213,8 @@ async function watchEmailAccount(
   const result = await watchEmails({
     emailAccountId: emailAccount.id,
     provider,
+    watchEndsAt: watchEmailsExpirationDate,
+    lastSyncedHistoryId: emailAccount.lastSyncedHistoryId,
     logger,
   });
 
@@ -290,10 +294,14 @@ async function watchEmailAccount(
 async function watchEmails({
   emailAccountId,
   provider,
+  watchEndsAt,
+  lastSyncedHistoryId,
   logger,
 }: {
   emailAccountId: string;
   provider: EmailProvider;
+  watchEndsAt: Date | null;
+  lastSyncedHistoryId: string | null;
   logger: Logger;
 }): Promise<
   | { success: true; expirationDate: Date }
@@ -320,6 +328,13 @@ async function watchEmails({
       const result = await provider.watchEmails();
 
       if (result) {
+        if (!watchEndsAt || watchEndsAt < new Date()) {
+          await requestMailCheckAfterWatchEnded({
+            emailAccountId,
+            endedAt: watchEndsAt,
+            hadWatch: Boolean(lastSyncedHistoryId),
+          });
+        }
         await prisma.emailAccount.update({
           where: { id: emailAccountId },
           data: { watchEmailsExpirationDate: result.expirationDate },

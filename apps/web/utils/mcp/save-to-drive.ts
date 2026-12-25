@@ -14,6 +14,7 @@ import {
   attachToDraftInputShape,
   countSources,
   loadAttachmentSource,
+  openUrlPartSource,
   sourceFileName,
   sourceMimeType,
 } from "@/utils/mcp/attach-draft";
@@ -237,48 +238,84 @@ export async function saveToDriveForMcp({
       fetchFn,
       logger,
     }));
-  const provider = await createMcpEmailProvider({
-    emailAccountId: emailAccount.id,
-    provider: emailAccount.provider,
-    logger,
-  });
+  // A link is read and uploaded one part at a time (outcome 7: it never sits
+  // whole in memory); an email attachment or inline content is small enough
+  // that the mail provider's own buffer is used as is.
+  let resolvedName: string;
+  let resolvedMimeType: string;
+  let resolvedSize: number;
+  let content: Buffer | Awaited<ReturnType<typeof openUrlPartSource>>;
 
-  const source = await loadAttachmentSource({
-    provider,
-    fromMessageId,
-    attachmentId,
-    url,
-    contentBase64,
-    filename,
-    maxBytes: PDS_MAX_FILE_BYTES,
-  });
+  if (url) {
+    const streamed = await openUrlPartSource(url, PDS_MAX_FILE_BYTES);
+    content = streamed;
+    resolvedName = sourceFileName(streamed, filename);
+    resolvedMimeType = sourceMimeType(streamed, mimeType);
+    resolvedSize = streamed.size;
+  } else {
+    const provider = await createMcpEmailProvider({
+      emailAccountId: emailAccount.id,
+      provider: emailAccount.provider,
+      logger,
+    });
+    const source = await loadAttachmentSource({
+      provider,
+      fromMessageId,
+      attachmentId,
+      contentBase64,
+      filename,
+      maxBytes: PDS_MAX_FILE_BYTES,
+    });
+    content = source.content;
+    resolvedName = sourceFileName(source, filename);
+    resolvedMimeType = sourceMimeType(source, mimeType);
+    resolvedSize = source.content.length;
+  }
 
   const file = await uploadToPds({
     config: driveConfig,
-    name: sourceFileName(source, filename),
-    content: source.content,
-    mimeType: sourceMimeType(source, mimeType),
+    name: resolvedName,
+    content,
+    mimeType: resolvedMimeType,
     parentFileId: folderId,
+    personKey: userId,
     fetchFn,
+    logger,
   });
 
   const needsLink =
-    !!createLink ||
-    source.content.length > EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
-  const link = needsLink
-    ? await createPdsShareLink({
+    !!createLink || resolvedSize > EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
+  // outcome 3: a link failure must not fail the save — the file is already
+  // there. A repeat call only reattempts the link, since outcome 2's dedup
+  // returns the same file instead of uploading it again.
+  let link: Awaited<ReturnType<typeof createPdsShareLink>> | undefined;
+  let linkError: string | undefined;
+  if (needsLink) {
+    try {
+      link = await createPdsShareLink({
         config: driveConfig,
         fileId: file.fileId,
         driveId: file.driveId,
         expiresInDays: getShareExpiry(expiresInDays),
         password: linkPassword,
         fetchFn,
-      })
-    : undefined;
+      });
+    } catch (err) {
+      logger.warn("Could not create a share link for a saved file", {
+        errorName: err instanceof Error ? err.name : typeof err,
+        status:
+          err instanceof Error
+            ? (err as { status?: number }).status
+            : undefined,
+      });
+      linkError =
+        "The file was saved, but the share link could not be created. Call save_to_drive again with the same details to create just the link.";
+    }
+  }
 
   logger.info("Saved file to drive", { size: file.size, linked: !!link });
 
-  return { emailAccount, file, link };
+  return { emailAccount, file, link, linkError };
 }
 
 async function resolveReadyDriveConfig({

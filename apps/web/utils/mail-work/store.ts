@@ -1,3 +1,4 @@
+import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
 import { isEmailProviderRateLimitError } from "@/utils/email/is-provider-rate-limit-error";
@@ -10,6 +11,10 @@ const DEFAULT_RATE_LIMIT_WAIT_MS = MINUTE_MS;
 // Longer than the five minutes of the message lock.
 export const LOCK_HELD_WAIT_MS = 6 * MINUTE_MS;
 export const FAILURE_WAIT_MS = MINUTE_MS;
+
+// Not a message: while a mail check is unfinished, the row with this id holds
+// the lease of the mailbox, the tries and the start of the 24 hours.
+export const MAIL_CHECK_ROW_ID = "mail-check";
 
 type MailWorkKey = { emailAccountId: string; messageId: string };
 
@@ -117,4 +122,8 @@ export function getRateLimitRetryAt({
 // Messages of errors can quote mail, so only the name is kept or logged.
 export function getErrorName(error: unknown) {
   return error instanceof Error ? error.name.slice(0, 100) : "UnknownError";
+}
+
+export function timestamp(date: Date) {
+  return Prisma.sql`${date.toISOString()}::timestamp`;
 }

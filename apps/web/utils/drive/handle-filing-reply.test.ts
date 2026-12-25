@@ -14,7 +14,6 @@ import type {
 } from "@/generated/prisma/client";
 import { DocumentFilingStatus } from "@/generated/prisma/enums";
 import { aiParseFilingReply } from "@/utils/ai/document-filing/parse-filing-reply";
-import { claimFilingReplyAnswer } from "@/utils/redis/message-processing";
 import { processFilingReply } from "./handle-filing-reply";
 
 vi.mock("@/utils/prisma");
@@ -24,8 +23,20 @@ vi.mock("@/utils/ai/document-filing/parse-filing-reply", () => ({
 vi.mock("@/utils/ai/content-sanitizer", () => ({
   emailToContentForAI: vi.fn().mockReturnValue("Update the second document"),
 }));
-vi.mock("@/utils/redis/message-processing", () => ({
-  claimFilingReplyAnswer: vi.fn(),
+const redisValues = vi.hoisted(() => new Map<string, string>());
+vi.mock("@/utils/redis", () => ({
+  redis: {
+    set: vi.fn(async (key: string, value: string) => {
+      if (redisValues.has(key)) return null;
+      redisValues.set(key, value);
+      return "OK";
+    }),
+    eval: vi.fn(async (_script: string, [key]: string[], [token]: string[]) => {
+      if (redisValues.get(key) !== token) return 0;
+      redisValues.delete(key);
+      return 1;
+    }),
+  },
 }));
 vi.mock("@/utils/drive/provider", () => ({
   createDriveProviderWithRefresh: vi.fn(),
@@ -46,7 +57,7 @@ describe("processFilingReply", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.filingFolder.findMany.mockResolvedValue([]);
-    vi.mocked(claimFilingReplyAnswer).mockResolvedValue(true);
+    redisValues.clear();
     vi.mocked(aiParseFilingReply).mockResolvedValue({
       actions: [],
       reply: "",
@@ -190,12 +201,40 @@ describe("processFilingReply", () => {
       actions: [],
       reply: "Done",
     });
-    vi.mocked(claimFilingReplyAnswer).mockResolvedValue(false);
     const params = getReplyParams();
 
     await processFilingReply(params);
+    await processFilingReply(params);
 
-    expect(params.emailProvider.replyToEmail).not.toHaveBeenCalled();
+    expect(params.emailProvider.replyToEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { name: "429", error: { status: 429 }, replies: 2 },
+    { name: "Graph 403", error: { statusCode: 403 }, replies: 2 },
+    { name: "408", error: { status: 408 }, replies: 1 },
+    { name: "503", error: { statusCode: 503 }, replies: 1 },
+    { name: "a timeout", error: { code: "ETIMEDOUT" }, replies: 1 },
+    { name: "a broken connection", error: {}, replies: 1 },
+  ])("after $name the next try sends $replies in total", async ({
+    error,
+    replies,
+  }) => {
+    const filings = getFilingBatch();
+    prisma.documentFiling.findFirst.mockResolvedValue(filings[0]);
+    prisma.documentFiling.findMany.mockResolvedValue(filings);
+    vi.mocked(aiParseFilingReply).mockResolvedValue({
+      actions: [],
+      reply: "Done",
+    });
+    const params = getReplyParams();
+    const failure = Object.assign(new Error("Could not send"), error);
+    vi.mocked(params.emailProvider.replyToEmail).mockRejectedValueOnce(failure);
+
+    await expect(processFilingReply(params)).rejects.toBe(failure);
+    await processFilingReply(params);
+
+    expect(params.emailProvider.replyToEmail).toHaveBeenCalledTimes(replies);
   });
 
   it("replaces confirmation when a requested move is incomplete", async () => {

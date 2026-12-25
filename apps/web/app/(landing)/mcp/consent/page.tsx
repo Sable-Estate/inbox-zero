@@ -6,7 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { env } from "@/env";
 import { auth, betterAuthConfig } from "@/utils/auth";
 import { getMcpServerAccess } from "@/utils/mcp/access";
-import { getMcpScopes, isMcpServerAvailable } from "@/utils/mcp/config";
+import {
+  getMcpScopes,
+  isMcpSendAvailable,
+  isMcpServerAvailable,
+} from "@/utils/mcp/config";
+import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
 import { buildLoginRedirectUrl, buildRedirectUrl } from "@/utils/redirect";
 import { McpConsent } from "@/app/(landing)/mcp/consent/McpConsent";
 
@@ -68,6 +73,8 @@ export default async function McpConsentPage({
       scopes={scopes}
       enabled={access.enabled}
       mailboxTools={env.MCP_MAILBOX_TOOLS_ENABLED}
+      chatTools={isChatReadEnabled()}
+      driveChangeTools={isMcpSendAvailable()}
       defaultSelectAllScopes={isOpenAiOAuthRedirectUri(params.redirect_uri)}
     />
   );
