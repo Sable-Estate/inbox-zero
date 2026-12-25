@@ -13,6 +13,7 @@ export const MAX_GMAIL_BLOCKING_RETRY_DELAY_MS = 10_000;
 interface RetryLogContext {
   logger?: Logger;
   retryRateLimits?: boolean;
+  signal?: AbortSignal;
 }
 
 interface ErrorInfo {
@@ -64,6 +65,7 @@ async function withGmailRetryPolicy<T>(
     maxBlockingDelayMs: MAX_GMAIL_BLOCKING_RETRY_DELAY_MS,
     retryPolicy,
     retryRateLimits: context?.retryRateLimits,
+    signal: context?.signal,
     classify: (attempt) => {
       const errorInfo = extractErrorInfo(attempt.error);
       const { retryable, isRateLimit, isServerError, isFailedPrecondition } =

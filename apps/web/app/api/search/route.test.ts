@@ -532,6 +532,41 @@ describe("GET /api/search", () => {
       ],
     });
   });
+
+  it("forwards request.signal so aborting the HTTP request cancels in-flight source work", async () => {
+    let observedSignal: AbortSignal | undefined;
+    const started = new Promise<void>((resolve) => {
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        searchMessages: vi
+          .fn()
+          .mockImplementation(({ signal }: { signal?: AbortSignal }) => {
+            observedSignal = signal;
+            resolve();
+            return new Promise(() => {});
+          }),
+      } as never);
+    });
+
+    const controller = new AbortController();
+    const request = new NextRequest(
+      "http://localhost/api/search?text=harbor&sources=mail",
+      { signal: controller.signal },
+    );
+
+    const response = await GET(request, routeContext);
+    await started;
+
+    expect(observedSignal).toBeInstanceOf(AbortSignal);
+    expect(observedSignal?.aborted).toBe(false);
+
+    controller.abort();
+    expect(observedSignal?.aborted).toBe(true);
+
+    // Stream closes cleanly after request abort.
+    const reader = response.body!.getReader();
+    const next = await reader.read();
+    expect(next.done).toBe(true);
+  });
 });
 
 async function readNdjson(response: Response): Promise<SearchStreamLine[]> {

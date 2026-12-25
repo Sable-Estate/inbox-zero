@@ -429,6 +429,7 @@ function createMockGraphRequest() {
     search: vi.fn(),
     filter: vi.fn(),
     orderby: vi.fn(),
+    options: vi.fn(),
     get: vi.fn().mockResolvedValue({ value: [] }),
     post: vi.fn().mockResolvedValue({ value: [] }),
   };
@@ -438,6 +439,7 @@ function createMockGraphRequest() {
   request.search.mockReturnValue(request);
   request.filter.mockReturnValue(request);
   request.orderby.mockReturnValue(request);
+  request.options.mockReturnValue(request);
   return request;
 }
 

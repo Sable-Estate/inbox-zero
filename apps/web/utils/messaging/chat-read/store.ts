@@ -313,6 +313,7 @@ export type ChatReadSearchFilters = {
   from?: Date;
   to?: Date;
   limit?: number;
+  signal?: AbortSignal;
 };
 
 export type ChatReadSearchHit = StoredMessage & {
@@ -325,10 +326,12 @@ export type ChatReadSearchHit = StoredMessage & {
 export async function searchChatMessages(
   filters: ChatReadSearchFilters,
 ): Promise<ChatReadSearchHit[]> {
+  filters.signal?.throwIfAborted();
   const connections = await connectionsForAccount(
     filters.emailAccountId,
     filters.source,
   );
+  filters.signal?.throwIfAborted();
   if (connections.length === 0) return [];
   const providerByConnection = new Map(
     connections.map((connection) => [connection.id, connection.provider]),

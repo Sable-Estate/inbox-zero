@@ -495,6 +495,7 @@ export interface EmailProvider {
     folder?: "spam" | "trash";
     mailboxSearch?: ProviderMailboxSearch;
     retryRateLimits?: boolean;
+    signal?: AbortSignal;
   }): Promise<{
     messages: ParsedMessage[];
     nextPageToken?: string;

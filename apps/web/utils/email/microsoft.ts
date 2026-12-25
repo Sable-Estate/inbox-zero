@@ -1492,18 +1492,24 @@ export class OutlookProvider implements EmailProvider {
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
     retryRateLimits?: boolean;
+    signal?: AbortSignal;
   }): Promise<{ messages: ParsedMessage[]; nextPageToken?: string }> {
+    options.signal?.throwIfAborted();
     const categoryName = await resolveOutlookCategoryName({
       emailProvider: this,
       categoryName: options.labelName,
     });
+    options.signal?.throwIfAborted();
     const folderId =
       options.folderId ??
       (await outlookSpamTrashFolderId({
         client: this.client,
         logger: this.logger,
         folder: options.folder ?? spamTrashFolderFromLabels(options.labelIds),
+        signal: options.signal,
+        retryRateLimits: options.retryRateLimits,
       }));
+    options.signal?.throwIfAborted();
     const mailbox = options.mailboxSearch?.mailbox;
     const wellKnownFolder = mailbox
       ? {
@@ -1534,6 +1540,7 @@ export class OutlookProvider implements EmailProvider {
         includeDrafts:
           options.mailboxSearch !== undefined || !!options.folderId,
         retryRateLimits: options.retryRateLimits,
+        ...(options.signal ? { signal: options.signal } : {}),
       },
       this.logger,
     );
@@ -3499,12 +3506,19 @@ async function outlookSpamTrashFolderId({
   client,
   logger,
   folder,
+  signal,
+  retryRateLimits,
 }: {
   client: OutlookClient;
   logger: Logger;
   folder?: "spam" | "trash";
+  signal?: AbortSignal;
+  retryRateLimits?: boolean;
 }) {
   if (!folder) return;
-  const folderIds = await getFolderIds(client, logger);
+  const folderIds =
+    signal || retryRateLimits !== undefined
+      ? await getFolderIds(client, logger, { signal, retryRateLimits })
+      : await getFolderIds(client, logger);
   return folder === "spam" ? folderIds.junkemail : folderIds.deleteditems;
 }

@@ -44,36 +44,46 @@ export const GET = withAuth("search", async (request) => {
   const logger = request.logger;
   const encoder = new TextEncoder();
 
-  let closeStream = () => {};
+  let abortAndClose = () => {};
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       let closed = false;
+      const abortController = new AbortController();
 
       const close = () => {
         if (closed) return;
         closed = true;
-        request.signal.removeEventListener("abort", close);
+        request.signal.removeEventListener("abort", onRequestAbort);
         try {
           controller.close();
         } catch {
           // Reader may already have cancelled the stream.
         }
       };
-      closeStream = close;
+
+      const onRequestAbort = () => {
+        abortController.abort(request.signal.reason);
+        close();
+      };
+
+      abortAndClose = () => {
+        abortController.abort();
+        close();
+      };
 
       const sendLine = (line: SearchStreamLine) => {
         if (closed) return;
         try {
           controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
         } catch {
-          close();
+          abortAndClose();
         }
       };
 
-      request.signal.addEventListener("abort", close);
+      request.signal.addEventListener("abort", onRequestAbort, { once: true });
       if (request.signal.aborted) {
-        close();
+        onRequestAbort();
         return;
       }
 
@@ -86,6 +96,7 @@ export const GET = withAuth("search", async (request) => {
         sources: params.sources,
         limit: params.limit,
         emailAccountIds: params.emailAccountIds,
+        signal: abortController.signal,
         logger,
         onSourceResult: sendLine,
       })
@@ -98,6 +109,7 @@ export const GET = withAuth("search", async (request) => {
           });
         })
         .catch((error) => {
+          if (abortController.signal.aborted) return;
           logger.warn("Search stream failed", {
             errorName: error instanceof Error ? error.name : "UnknownError",
           });
@@ -105,7 +117,7 @@ export const GET = withAuth("search", async (request) => {
         .finally(close);
     },
     cancel() {
-      closeStream();
+      abortAndClose();
     },
   });
 

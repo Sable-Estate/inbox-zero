@@ -43,14 +43,18 @@ export async function searchStorageFiles({
   userId,
   emailAccountId,
   filters,
+  signal,
 }: {
   userId: string;
   emailAccountId?: string;
   filters: StorageSearchFilters;
+  signal?: AbortSignal;
 }) {
+  signal?.throwIfAborted();
   const senderMessageIds = filters.senderEmail
     ? await findMessageIdsFromSender({ userId, emailAccountId, filters })
     : undefined;
+  signal?.throwIfAborted();
   const where = buildWhere({
     userId,
     emailAccountId,

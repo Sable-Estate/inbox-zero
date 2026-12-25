@@ -155,20 +155,24 @@ export async function getMessage(
   messageId: string,
   gmail: gmail_v1.Gmail,
   format?: "full" | "metadata",
-  options?: { retryRateLimits?: boolean },
+  options?: { retryRateLimits?: boolean; signal?: AbortSignal },
 ): Promise<MessageWithPayload> {
   return withGmailRetry(
     async () => {
-      const message = await gmail.users.messages.get({
+      options?.signal?.throwIfAborted();
+      const params = {
         userId: "me",
         id: messageId,
         format,
-      });
+      };
+      const message = options?.signal
+        ? await gmail.users.messages.get(params, { signal: options.signal })
+        : await gmail.users.messages.get(params);
 
       return message.data as MessageWithPayload;
     },
     undefined,
-    { retryRateLimits: options?.retryRateLimits },
+    { retryRateLimits: options?.retryRateLimits, signal: options?.signal },
   );
 }
 
@@ -217,6 +221,7 @@ export async function getMessagesBatch({
   batchUrl,
   retryCount = 0,
   retryRateLimits,
+  signal,
   logger,
 }: {
   messageIds: string[];
@@ -224,8 +229,10 @@ export async function getMessagesBatch({
   batchUrl?: string;
   retryCount?: number;
   retryRateLimits?: boolean;
+  signal?: AbortSignal;
   logger: Logger;
 }): Promise<ParsedMessage[]> {
+  signal?.throwIfAborted();
   if (messageIds.length > 100) throw new Error("Too many messages. Max 100");
 
   return getBatchWithRetry<MessageWithPayload, ParsedMessage>({
@@ -236,6 +243,7 @@ export async function getMessagesBatch({
     parse: (message) => parseMessage(message),
     retryCount,
     retryRateLimits,
+    signal,
     logger,
   });
 }
@@ -299,6 +307,7 @@ export async function getMessages(
     labelIds?: string[];
     includeSpamTrash?: boolean;
     retryRateLimits?: boolean;
+    signal?: AbortSignal;
   },
 ): Promise<{
   messages: {
@@ -308,17 +317,22 @@ export async function getMessages(
   nextPageToken?: string;
 }> {
   const messages = await withGmailRetry(
-    () =>
-      gmail.users.messages.list({
+    () => {
+      options.signal?.throwIfAborted();
+      const params = {
         userId: "me",
         maxResults: options.maxResults,
         q: options.query,
         pageToken: options.pageToken,
         labelIds: options.labelIds,
         includeSpamTrash: options.includeSpamTrash,
-      }),
+      };
+      return options.signal
+        ? gmail.users.messages.list(params, { signal: options.signal })
+        : gmail.users.messages.list(params);
+    },
     undefined,
-    { retryRateLimits: options.retryRateLimits },
+    { retryRateLimits: options.retryRateLimits, signal: options.signal },
   );
 
   return {

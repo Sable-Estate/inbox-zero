@@ -871,6 +871,7 @@ describe("searchEverything — chats and files", () => {
       from: new Date("2026-03-01T00:00:00.000Z"),
       to: new Date("2026-03-15T00:00:00.000Z"),
       limit: 6,
+      signal: expect.any(AbortSignal),
     });
     expect(searchStorageFiles).toHaveBeenCalledWith({
       userId: "user_1",
@@ -882,6 +883,7 @@ describe("searchEverything — chats and files", () => {
         senderEmail: "Alice",
         limit: 5,
       },
+      signal: expect.any(AbortSignal),
     });
 
     expect(result.items.map((item) => [item.kind, item.id])).toEqual([
