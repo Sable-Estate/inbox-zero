@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestLogger } from "@/__tests__/helpers";
 import prisma from "@/utils/__mocks__/prisma";
 import { EngineHttpError } from "@/utils/engine/client";
-import type { SearchResult } from "@/utils/engine/types";
+import type { EngineItem, SearchResult } from "@/utils/engine/types";
 import type { ParsedMessage } from "@/utils/types";
 
 vi.mock("server-only", () => ({}));
@@ -41,6 +41,7 @@ import {
 } from "@/utils/mcp/account-selection";
 import { searchStorageFiles } from "@/utils/storage-ledger/search";
 import { searchEverything } from "./search-everything";
+import { ENGINE_SOURCE_LINES, type EngineSearchRow } from "./engine-sources";
 
 const logger = createTestLogger();
 
@@ -367,5 +368,261 @@ describe("searchEverything with the index on", () => {
     });
 
     expect(result.items).toHaveLength(0);
+  });
+
+  it("a chosen mailbox reads further pages", async () => {
+    liveMail([]);
+    const base = indexResult().items[0];
+    const connections = [
+      { id: "c1", source: "gmail" as const, sourceRowId: "acc_work" },
+    ];
+    vi.mocked(searchEngine)
+      .mockResolvedValueOnce(
+        indexResult({
+          items: [
+            {
+              ...base,
+              item_id: "keep1",
+              connection_id: "c1",
+              links: { message_id: "<keep1@harbor.example>" },
+            },
+            ...Array.from({ length: 3 }, (_, i) => ({
+              ...base,
+              item_id: `drop${i}`,
+              connection_id: "cX",
+              links: { message_id: `<drop${i}@harbor.example>` },
+            })),
+          ],
+          groups: [{ source: "gmail", kind: "email", count: 2 }],
+          next_cursor: "page-2",
+          connections,
+        }),
+      )
+      .mockResolvedValueOnce(
+        indexResult({
+          items: [
+            {
+              ...base,
+              item_id: "keep2",
+              connection_id: "c1",
+              links: { message_id: "<keep2@harbor.example>" },
+            },
+          ],
+          groups: [{ source: "gmail", kind: "email", count: 2 }],
+          next_cursor: null,
+          connections,
+        }),
+      );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      emailAccountIds: ["acc_work"],
+      logger,
+    });
+
+    expect(searchEngine).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(searchEngine).mock.calls[1][1].cursor).toBe("page-2");
+    expect(result.items.map((i) => i.id).sort()).toEqual(["keep1", "keep2"]);
+  });
+
+  it("many files don't push mail out", async () => {
+    liveMail([]);
+    const base = indexResult().items[0];
+    vi.mocked(searchEngine).mockImplementation(async (_userId, request) => {
+      if (request.filters?.kinds?.[0] === "file") {
+        return indexResult({
+          items: Array.from({ length: 500 }, (_, i) => ({
+            ...base,
+            item_id: `m${i}/file/0`,
+            kind: "file" as const,
+            connection_id: "c1",
+            title: `file ${i}`,
+          })),
+          groups: [{ source: "gmail", kind: "file", count: 500 }],
+          next_cursor: null,
+        });
+      }
+      return indexResult({
+        items: Array.from({ length: 200 }, (_, i) => ({
+          ...base,
+          item_id: `m${i}`,
+          connection_id: "c1",
+          links: { message_id: `<m${i}@harbor.example>` },
+        })),
+        groups: [{ source: "gmail", kind: "email", count: 200 }],
+        next_cursor: null,
+      });
+    });
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail", "files"],
+      logger,
+    });
+
+    const index = result.sources.find((s) => s.id === "index");
+    expect(index?.indexGroups?.find((g) => g.kind === "email")?.shown).toBe(
+      200,
+    );
+    expect(index?.indexGroups?.find((g) => g.kind === "file")?.shown).toBe(200);
+    expect(result.items.filter((i) => i.kind === "email")).toHaveLength(200);
+    expect(searchEngine).toHaveBeenCalledTimes(2);
+    for (const call of vi.mocked(searchEngine).mock.calls) {
+      expect(call[1].limit).toBe(500);
+    }
+  });
+
+  it("a made-up source needs only its line", async () => {
+    liveMail([]);
+    ENGINE_SOURCE_LINES.push({
+      source: "microsoft_mail",
+      kinds: ["email"],
+      group: "email",
+      toEntries: (rows: EngineSearchRow[]) =>
+        rows.map((row) => ({
+          dedupeKey: `email:${row.source_row_id}:${row.item_id}`,
+          item: {
+            kind: "email",
+            id: row.item_id,
+            account: "work@acme.example",
+            accounts: ["work@acme.example"],
+            title: row.title ?? "",
+            people: [],
+            date: null,
+            snippet: "",
+            threadId: null,
+            open: {
+              kind: "email",
+              emailAccountId: row.source_row_id,
+              messageId: row.item_id,
+              threadId: "",
+              locations: [],
+            },
+          },
+          timestampMs: 0,
+        })),
+    });
+    try {
+      vi.mocked(searchEngine).mockResolvedValue(
+        indexResult({
+          items: [
+            {
+              ...indexResult().items[0],
+              source: "microsoft_mail",
+              item_id: "ms1",
+            },
+          ],
+          connections: [
+            { id: "c1", source: "microsoft_mail", sourceRowId: "acc_work" },
+          ],
+        }),
+      );
+
+      const result = await searchEverything({
+        userId: "user_1",
+        text: "harbor",
+        sources: ["mail"],
+        logger,
+      });
+
+      expect(
+        vi.mocked(searchEngine).mock.calls[0][1].filters?.source,
+      ).toContain("microsoft_mail");
+      expect(result.items.map((i) => i.id)).toContain("ms1");
+    } finally {
+      ENGINE_SOURCE_LINES.pop();
+    }
+  });
+
+  it("each reason of outcome 6", async () => {
+    liveMail([]);
+    const base = indexResult().items[0];
+    const whyOf = async (item: Partial<EngineItem>, person?: string) => {
+      vi.mocked(searchEngine).mockResolvedValue(
+        indexResult({ items: [{ ...base, ...item }] }),
+      );
+      const result = await searchEverything({
+        userId: "user_1",
+        text: "harbor",
+        person,
+        sources: ["mail"],
+        logger,
+      });
+      return result.items[0]?.why;
+    };
+
+    expect(
+      await whyOf({ matched: ["query:harbor", "query:harbor:title"] }),
+    ).toEqual({ kind: "title" });
+    expect(
+      await whyOf({
+        matched: ["query:harbor", "query:harbor:label"],
+        labels: ["Harbor"],
+      }),
+    ).toEqual({ kind: "label", name: "Harbor" });
+    expect(
+      await whyOf(
+        {
+          matched: ["query:dana", "query:dana:person"],
+          people: [
+            { address: "dana@harbor.example", name: "Dana", role: "from" },
+          ],
+        },
+        "Dana",
+      ),
+    ).toEqual({ kind: "person", name: "Dana" });
+    expect(await whyOf({ matched: [] })).toEqual({ kind: "inside" });
+    expect(
+      await whyOf({
+        kind: "file",
+        item_id: "m1/file/0",
+        matched: ["query:harbor", "query:harbor:title"],
+      }),
+    ).toEqual({ kind: "fileName" });
+  });
+
+  it("accents fold in the why line", async () => {
+    liveMail([makeMessage({ subject: "Harbör lease" })]);
+    vi.mocked(searchEngine).mockResolvedValue(
+      indexResult({ items: [], groups: [] }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items[0]?.why).toEqual({ kind: "title" });
+  });
+
+  it("logs carry no searched word, title or address", async () => {
+    const quiet = createTestLogger();
+    const spies = (["trace", "info", "warn", "error"] as const).map((method) =>
+      vi.spyOn(quiet, method),
+    );
+    liveMail([makeMessage()]);
+    vi.mocked(searchEngine).mockResolvedValue(indexResult());
+
+    await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      person: "Dana",
+      sources: ["mail"],
+      logger: quiet,
+    });
+
+    const logged = spies
+      .flatMap((spy) => spy.mock.calls)
+      .map((call) => JSON.stringify(call))
+      .join("\n");
+    expect(logged).not.toContain("harbor");
+    expect(logged).not.toContain("Harbor lease");
+    expect(logged).not.toContain("dana@harbor.example");
+    for (const spy of spies) spy.mockRestore();
   });
 });
