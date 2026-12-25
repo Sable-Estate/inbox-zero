@@ -692,9 +692,12 @@ describe("autoJoinOrganization", () => {
       name: "Test User",
       image: null,
     } as any);
-    prisma.$transaction.mockResolvedValue([
+    prisma.$transaction.mockResolvedValueOnce([
       { id: "email_account_1" },
       { id: "account_1" },
+    ] as never);
+    prisma.$transaction.mockResolvedValueOnce([
+      { id: "member_1", createdAt: new Date() },
     ] as never);
     prisma.organization.findMany.mockResolvedValue([{ id: "org_1" }] as never);
     prisma.member.upsert.mockResolvedValue({
@@ -718,6 +721,7 @@ describe("autoJoinOrganization", () => {
     expect(prisma.member.count).not.toHaveBeenCalled();
     expect(prisma.user.update).not.toHaveBeenCalled();
     expect(prisma.$transaction).toHaveBeenCalledWith([
+      prisma.member.upsert.mock.results[0]!.value,
       prisma.$queryRaw.mock.results[0]!.value,
       prisma.$executeRaw.mock.results[0]!.value,
     ]);

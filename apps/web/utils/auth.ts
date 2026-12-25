@@ -962,19 +962,20 @@ async function autoJoinOrganization(emailAccountId: string, userId: string) {
 
   const organizationId = orgs[0].id;
 
-  const member = await prisma.member.upsert({
-    where: { emailAccountId },
-    update: {},
-    create: {
-      organizationId,
-      emailAccountId,
-      role: "member",
-      allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
-    },
-    select: { id: true, createdAt: true },
-  });
-
-  await prisma.$transaction(syncDriveLinkToMemberships(userId));
+  const [member] = await prisma.$transaction([
+    prisma.member.upsert({
+      where: { emailAccountId },
+      update: {},
+      create: {
+        organizationId,
+        emailAccountId,
+        role: "member",
+        allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
+      },
+      select: { id: true, createdAt: true },
+    }),
+    ...syncDriveLinkToMemberships(userId),
+  ]);
 
   logger.info("[autoJoinOrganization] Auto-joined user to organization", {
     emailAccountId,

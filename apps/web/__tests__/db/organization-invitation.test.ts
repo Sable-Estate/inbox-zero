@@ -75,6 +75,34 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       ).toMatchObject({ status: "accepted" });
     });
 
+    it("opens a closed drive in the same statement that saves the membership", async () => {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { driveLinkEndedAt: new Date(0) },
+      });
+      await acceptOrganizationInvitation(input);
+      expect(
+        (await prisma.user.findUnique({ where: { id: userId } }))
+          ?.driveLinkEndedAt,
+      ).toBeNull();
+    });
+
+    it("leaves a closed drive closed when the invitation is rejected", async () => {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { driveLinkEndedAt: new Date(0) },
+      });
+      await prisma.invitation.update({
+        where: { id: invitation.id },
+        data: { expiresAt: new Date(0) },
+      });
+      await expect(acceptOrganizationInvitation(input)).rejects.toThrow();
+      expect(
+        (await prisma.user.findUnique({ where: { id: userId } }))
+          ?.driveLinkEndedAt,
+      ).toEqual(new Date(0));
+    });
+
     it.each([
       "rename",
       "expiry",

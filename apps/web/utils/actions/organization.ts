@@ -212,7 +212,6 @@ export const handleInvitationAction = actionClientUser
       emailAccountId,
       invitation,
     });
-    await prisma.$transaction(syncDriveLinkToMemberships(userId));
     if (created) await syncNewMember(emailAccountId, invitation.organizationId);
 
     after(() =>

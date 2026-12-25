@@ -320,11 +320,13 @@ describe("leaving an organization and drive access", () => {
 
     expect(result?.serverError).toBeUndefined();
     expect(prisma.user.update).not.toHaveBeenCalled();
-    expect(prisma.$queryRaw.mock.calls[0]![1]).toBe("user-1");
-    expect(transactionOperations(0)).toEqual([
-      prisma.$queryRaw.mock.results[0]!.value,
-      prisma.$executeRaw.mock.results[0]!.value,
-    ]);
+    // The drive mark is written by the statement that saves the membership
+    // (proved in __tests__/db/organization-invitation.test.ts), so the action
+    // opens no second transaction for it.
+    expect(acceptOrganizationInvitation).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 });
 
@@ -404,7 +406,7 @@ describe("two organisation changes at the same moment", () => {
     }
   });
 
-  it("a removal and an accepted invitation at the same moment each write the mark in a transaction of their own", async () => {
+  it("a removal and an accepted invitation at the same moment each write the mark with the membership change", async () => {
     memberships = ["member-2"];
     prisma.invitation.findUnique.mockResolvedValue({
       id: "inv-1",
@@ -434,8 +436,8 @@ describe("two organisation changes at the same moment", () => {
     ]);
     expect(memberships).toEqual(["member-9"]);
     expect(prisma.user.update).not.toHaveBeenCalled();
-    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
   });
 });
 
