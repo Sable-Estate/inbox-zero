@@ -32,6 +32,7 @@ import {
 } from "@/utils/scheduled-email/service";
 import type { ScheduledEmail, SnoozedThread } from "@/generated/prisma/client";
 import { createScopedLogger } from "@/utils/logger";
+import { releaseStaleCopyOperation } from "@/utils/email/send-operation-stage";
 import {
   activatePreparedSnoozedThread,
   cancelSnoozedThreadByClientMutationId,
@@ -1046,6 +1047,20 @@ async function inspectSendOperation(
   if (!found) {
     return { status: "uncertain" as const, receiptId: mutationId };
   }
+  // A send that stopped before it sent is released: nothing left, so the
+  // engine may send it again.
+  if (
+    await releaseStaleCopyOperation({
+      emailAccountId: accountId,
+      operation: found,
+      logger,
+    })
+  )
+    return {
+      status: "not_dispatched" as const,
+      reason: "unavailable" as const,
+      retryAfterMs: 1000,
+    };
   if (found.status === EmailSendOperationStatus.SENT) {
     return {
       status: "confirmed" as const,
