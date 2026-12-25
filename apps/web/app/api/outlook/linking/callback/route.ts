@@ -333,6 +333,7 @@ export const GET = withError("outlook/linking/callback", async (request) => {
             expires_at: expiresAt,
             scope: tokens.scope,
             token_type: tokens.token_type,
+            id_token: tokens.id_token,
             emailAccount: {
               create: {
                 email: providerEmail,
@@ -502,6 +503,7 @@ interface MicrosoftTokens {
   refresh_token?: string | null;
   scope?: string | null;
   token_type?: string | null;
+  id_token?: string | null;
 }
 
 const MICROSOFT_LINKING_SCOPES_TO_VALIDATE = OUTLOOK_REQUIRED_SCOPES.filter(
@@ -637,6 +639,7 @@ async function updateMicrosoftAccountTokens(
       expires_at: parseMicrosoftExpiresAt(tokens),
       scope: tokens.scope,
       token_type: tokens.token_type,
+      ...(tokens.id_token != null && { id_token: tokens.id_token }),
       disconnectedAt: null,
     },
   });

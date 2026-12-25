@@ -335,7 +335,7 @@ export async function ensureUserSpace({
   config: PdsConfig;
   email: string;
   storedUserId?: string | null;
-  canMatchByAddress: () => Promise<boolean>;
+  canMatchByAddress: (pdsUserId: string) => Promise<boolean>;
   quotaBytes?: number;
   fetchFn?: FetchLike;
   env?: Record<string, string | undefined>;
@@ -393,13 +393,12 @@ async function findUserByAddress({
 }: {
   adminConfig: PdsConfig;
   driveEmail: string;
-  canMatchByAddress: () => Promise<boolean>;
+  canMatchByAddress: (pdsUserId: string) => Promise<boolean>;
   fetchFn: FetchLike;
 }) {
   const notFound = new Error(
     `No Raven Drive account was found for ${driveEmail}. Ask an admin to add this person to Raven Drive.`,
   );
-  if (!(await canMatchByAddress())) throw notFound;
   const found = await pdsCall<{
     items?: { user_id: string; email?: string; nick_name?: string }[];
   }>(adminConfig, "/v2/user/search", { email: driveEmail, limit: 10 }, fetchFn);
@@ -407,5 +406,6 @@ async function findUserByAddress({
     (item) => item.email?.trim().toLowerCase() === driveEmail,
   );
   if (!user?.user_id) throw notFound;
+  if (!(await canMatchByAddress(user.user_id))) throw notFound;
   return user;
 }

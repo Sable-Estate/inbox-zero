@@ -313,9 +313,18 @@ export const removeMemberAction = actionClientUser
       targetMember.emailAccountId,
     );
     const deleteMember = prisma.member.delete({ where: { id: memberId } });
-    if (removedEmailAccount?.user)
-      await endPersonAccess(removedEmailAccount.user.id, [deleteMember]);
-    else await deleteMember;
+    if (removedEmailAccount?.user) {
+      const otherMembership = await prisma.member.findFirst({
+        where: {
+          id: { not: memberId },
+          emailAccount: { userId: removedEmailAccount.user.id },
+        },
+        select: { id: true },
+      });
+      await endPersonAccess(removedEmailAccount.user.id, [deleteMember], {
+        endDriveLink: !otherMembership,
+      });
+    } else await deleteMember;
     await notifyConversations();
   });
 

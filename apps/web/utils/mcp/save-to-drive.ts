@@ -23,7 +23,7 @@ import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import {
   assertDriveLinkActive,
-  isDriveAddressVerified,
+  checkDriveAccountMatch,
 } from "@/utils/mcp/drive-link";
 
 const { fromMessageId, attachmentId, url, contentBase64, filename, mimeType } =
@@ -96,7 +96,8 @@ export async function resolveUserDriveConfig({
     config,
     email,
     storedUserId: person?.pdsUserId,
-    canMatchByAddress: () => isDriveAddressVerified({ userId, email }),
+    canMatchByAddress: async (pdsUserId) =>
+      (await checkDriveAccountMatch({ userId, email, pdsUserId })).ok,
     fetchFn,
   });
   if (!person?.pdsUserId) await storeDriveUserId(userId, space.userId);
@@ -270,7 +271,8 @@ export async function saveToDriveForMcp({
   });
 
   const needsLink =
-    createLink ?? source.content.length > EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
+    !!createLink ||
+    source.content.length > EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
   const link = needsLink
     ? await createPdsShareLink({
         config: driveConfig,

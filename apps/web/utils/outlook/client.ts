@@ -313,6 +313,7 @@ export const getOutlookClientWithRefresh = async ({
       tokens: {
         access_token: tokens.access_token,
         expires_at: Math.floor(Date.now() / 1000 + tokens.expires_in),
+        id_token: tokens.id_token,
       },
       accountRefreshToken: refreshToken,
       emailAccountId,

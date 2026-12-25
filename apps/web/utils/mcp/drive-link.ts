@@ -5,12 +5,13 @@ import prisma from "@/utils/prisma";
 
 /**
  * Ends everything a person holds outside the app (sessions, connector grants
- * and tokens, API keys) and marks their Raven Drive link as ended, in one
- * transaction. Their mailbox links and account stay.
+ * and tokens, API keys) in one transaction, and marks their Raven Drive link as
+ * ended unless `endDriveLink` is false. Their mailbox links and account stay.
  */
 export async function endPersonAccess(
   userId: string,
   extra: Prisma.PrismaPromise<unknown>[] = [],
+  { endDriveLink = true }: { endDriveLink?: boolean } = {},
 ) {
   await prisma.$transaction([
     ...extra,
@@ -19,10 +20,14 @@ export async function endPersonAccess(
     prisma.oauthRefreshToken.deleteMany({ where: { userId } }),
     prisma.oauthAccessToken.deleteMany({ where: { userId } }),
     prisma.apiKey.deleteMany({ where: { userId } }),
-    prisma.user.update({
-      where: { id: userId },
-      data: { driveLinkEndedAt: new Date() },
-    }),
+    ...(endDriveLink
+      ? [
+          prisma.user.update({
+            where: { id: userId },
+            data: { driveLinkEndedAt: new Date() },
+          }),
+        ]
+      : []),
   ]);
 }
 
@@ -42,6 +47,53 @@ export async function assertDriveLinkActive(userId: string) {
     throw new Error(
       "Raven Drive is not available for this person. Ask an admin to add them back.",
     );
+}
+
+type DriveMatch = { ok: true } | { ok: false; reason: string };
+
+/**
+ * The one check that decides whether a Raven Drive account found by address
+ * may become this person's: the address is verified for them, nobody else
+ * holds that account id, and the address is not another person's sign-in
+ * address or only mailbox.
+ */
+export async function checkDriveAccountMatch({
+  userId,
+  email,
+  pdsUserId,
+}: {
+  userId: string;
+  email: string;
+  pdsUserId: string;
+}): Promise<DriveMatch> {
+  const address = email.trim().toLowerCase();
+  if (!(await isDriveAddressVerified({ userId, email: address })))
+    return { ok: false, reason: "address not verified for this person" };
+
+  const holder = await prisma.user.findFirst({
+    where: { pdsUserId, id: { not: userId } },
+    select: { id: true },
+  });
+  if (holder) return { ok: false, reason: "drive account held by someone else" };
+
+  const owner = await prisma.user.findFirst({
+    where: {
+      id: { not: userId },
+      OR: [
+        { email: { equals: address, mode: "insensitive" } },
+        {
+          emailAccounts: {
+            every: { email: { equals: address, mode: "insensitive" } },
+            some: {},
+          },
+        },
+      ],
+    },
+    select: { id: true },
+  });
+  if (owner)
+    return { ok: false, reason: "address belongs to another person" };
+  return { ok: true };
 }
 
 /**

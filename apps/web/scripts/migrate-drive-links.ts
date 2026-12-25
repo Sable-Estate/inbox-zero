@@ -3,13 +3,20 @@
 //     where a lower-case row already exists (those are listed, not changed).
 //  2. A person with exactly one linked mailbox and exactly one Raven Drive
 //     account at that address gets the drive user id stored. Anyone with no
-//     match, several matches, or a drive already held by someone else is listed.
+//     match, several matches, or a match that fails the same check the running
+//     app makes (address verified for the person, drive account not held by
+//     someone else, address not another person's sign-in address or only
+//     mailbox) is listed with the reason, not stored.
+//
+// A dry run still searches Raven Drive by address with the admin key; it only
+// skips the database writes.
 //
 // Run with: `pnpm --filter inbox-zero-ai exec tsx scripts/migrate-drive-links.ts`
 // Apply changes with: `pnpm --filter inbox-zero-ai exec tsx scripts/migrate-drive-links.ts --apply`
 
 import "dotenv/config";
 import prisma from "@/utils/prisma";
+import { checkDriveAccountMatch } from "@/utils/mcp/drive-link";
 import { driveEmailFor, getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 
 async function main() {
@@ -98,6 +105,12 @@ async function tryStore({
   if (matches.length !== 1) return `${matches.length} drive accounts match`;
   const pdsUserId = matches[0].user_id;
   if (held.has(pdsUserId)) return "that drive belongs to someone else";
+  const match = await checkDriveAccountMatch({
+    userId: person.id,
+    email: person.emailAccounts[0].email,
+    pdsUserId,
+  });
+  if (!match.ok) return match.reason;
   held.add(pdsUserId);
   if (apply)
     await prisma.user.update({
