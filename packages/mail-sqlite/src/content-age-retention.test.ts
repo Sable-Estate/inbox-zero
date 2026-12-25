@@ -1,3 +1,7 @@
+import { DatabaseSync } from "node:sqlite";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ONE_DAY_MS } from "@inboxzero/mail-core/retention";
 import type { ProviderChange } from "@inboxzero/mail-core/sync";
@@ -244,6 +248,305 @@ describe("expired message content eviction", () => {
     expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-mid"]);
     await store.close();
   });
+
+  it("keeps drafts with attachments, queued sends, waiting operations, and open conversations", async () => {
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver);
+    const oldMs = Date.UTC(2024, 0, 1);
+    await seedMessages(store, "acc-1", [
+      {
+        id: "m-draft",
+        conversationId: "c-draft",
+        receivedAtMs: oldMs,
+        roles: ["draft"],
+        body: "draft body",
+        attachments: [
+          {
+            attachmentId: "att-draft-1",
+            filename: "notes.pdf",
+            mimeType: "application/pdf",
+            size: 123,
+            inline: false,
+          },
+        ],
+      },
+      {
+        id: "m-reply-target",
+        conversationId: "c-reply",
+        receivedAtMs: oldMs + 1000,
+        body: "replied-to old body",
+      },
+      {
+        id: "m-waiting-op",
+        conversationId: "c-waiting-op",
+        receivedAtMs: oldMs + 2000,
+        body: "queued archive target body",
+      },
+      {
+        id: "m-open",
+        conversationId: "c-open",
+        receivedAtMs: oldMs + 3000,
+        body: "currently open body",
+      },
+      {
+        id: "m-evict",
+        conversationId: "c-evict",
+        receivedAtMs: oldMs + 4000,
+        body: "disposable old body",
+      },
+    ]);
+
+    const saved = await store.saveDraft({
+      key: { accountId: "acc-1", draftId: "d-queued" },
+      expectedRevision: null,
+      content: {
+        to: ["ada@example.com"],
+        cc: [],
+        bcc: [],
+        subject: "Reply to old thread",
+        editableHtml: "<p>Queued reply</p>",
+        quotedHtml: "",
+        conversationId: "c-reply",
+      },
+    });
+    if (saved.status !== "saved") throw new Error("expected saved draft");
+    await store.admitSend({
+      commandId: "send-1",
+      draft: { accountId: "acc-1", draftId: "d-queued" },
+      draftRevision: saved.draftRevision,
+      replyTo: { accountId: "acc-1", messageId: "m-reply-target" },
+    });
+    await store.admitMetadata({
+      accountId: "acc-1",
+      commandId: "archive-1",
+      targets: [{ accountId: "acc-1", messageId: "m-waiting-op" }],
+      change: { kind: "archive" },
+    });
+
+    const result = await store.evictExpiredContent({
+      nowMs: NOW,
+      openConversations: [{ accountId: "acc-1", conversationId: "c-open" }],
+    });
+    expect(result).toEqual({
+      evictedBodies: 1,
+      remaining: false,
+      accountIds: ["acc-1"],
+    });
+    expect(await storedBodyIds(driver, "acc-1")).toEqual([
+      "m-draft",
+      "m-open",
+      "m-reply-target",
+      "m-waiting-op",
+    ]);
+    expect(
+      await store.readDraft({ accountId: "acc-1", draftId: "d-queued" }),
+    ).toMatchObject({
+      status: "found",
+      content: { subject: "Reply to old thread" },
+    });
+    const draftConversation = await store.readConversation(
+      { accountId: "acc-1", conversationId: "c-draft" },
+      { after: null, pageSize: 10 },
+      { nowMs: NOW },
+    );
+    expect(draftConversation.view.messages[0]?.content).toMatchObject({
+      status: "available",
+      attachments: [
+        expect.objectContaining({
+          attachmentId: "att-draft-1",
+          filename: "notes.pdf",
+        }),
+      ],
+    });
+
+    await store.cancelOperation({
+      accountId: "acc-1",
+      operationId: "archive-1",
+    });
+    const afterCancel = await store.evictExpiredContent({
+      nowMs: NOW,
+      openConversations: [{ accountId: "acc-1", conversationId: "c-open" }],
+    });
+    expect(afterCancel.evictedBodies).toBe(1);
+    expect(await storedBodyIds(driver, "acc-1")).toEqual([
+      "m-draft",
+      "m-open",
+      "m-reply-target",
+    ]);
+    await store.close();
+  });
+
+  it("keeps a reopened old mail for 7 days, stamps last_opened_at_ms at most once a day, and evicts it after 7 days", async () => {
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver);
+    await seedMessages(store, "acc-1", [
+      {
+        id: "m-old",
+        conversationId: "c-old",
+        receivedAtMs: Date.UTC(2024, 0, 1),
+        body: "reopened body text",
+      },
+    ]);
+
+    expect(
+      (await store.evictExpiredContent({ nowMs: NOW })).evictedBodies,
+    ).toBe(1);
+    expect(await storedBodyIds(driver, "acc-1")).toEqual([]);
+
+    await store.applyHydration({
+      session: { accountId: "acc-1", generation: "g1" },
+      requestId: "reopen-hydrate",
+      changes: [],
+      bodies: [
+        {
+          key: { accountId: "acc-1", messageId: "m-old" },
+          version: "1",
+          html: "<p>reopened body text</p>",
+          text: "reopened body text",
+        },
+      ],
+    });
+
+    const openedAt = NOW;
+    const firstRead = await store.readConversation(
+      { accountId: "acc-1", conversationId: "c-old" },
+      { after: null, pageSize: 10 },
+      { nowMs: openedAt },
+    );
+    expect(firstRead.view.messages[0]?.content).toMatchObject({
+      status: "available",
+      html: "<p>reopened body text</p>",
+    });
+    expect(await readLastOpenedAt(driver, "acc-1", "m-old")).toBe(openedAt);
+
+    // Reading again within 24 hours does not rewrite last_opened_at_ms.
+    await store.readConversation(
+      { accountId: "acc-1", conversationId: "c-old" },
+      { after: null, pageSize: 10 },
+      { nowMs: openedAt + 12 * 60 * 60 * 1000 },
+    );
+    expect(await readLastOpenedAt(driver, "acc-1", "m-old")).toBe(openedAt);
+
+    // Stays for 7 days from the opening.
+    expect(
+      (
+        await store.evictExpiredContent({
+          nowMs: openedAt + 6 * ONE_DAY_MS,
+        })
+      ).evictedBodies,
+    ).toBe(0);
+    expect(
+      (
+        await store.evictExpiredContent({
+          nowMs: openedAt + 7 * ONE_DAY_MS,
+        })
+      ).evictedBodies,
+    ).toBe(0);
+    expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-old"]);
+
+    // Still protected while open on screen even past 7 days.
+    expect(
+      (
+        await store.evictExpiredContent({
+          nowMs: openedAt + 10 * ONE_DAY_MS,
+          openConversations: [{ accountId: "acc-1", conversationId: "c-old" }],
+        })
+      ).evictedBodies,
+    ).toBe(0);
+
+    // Once closed and past 7 days, it goes.
+    expect(
+      (
+        await store.evictExpiredContent({
+          nowMs: openedAt + 7 * ONE_DAY_MS + 1,
+        })
+      ).evictedBodies,
+    ).toBe(1);
+    expect(await storedBodyIds(driver, "acc-1")).toEqual([]);
+    await store.close();
+  });
+
+  it("migrates an existing store with data to add last_opened_at_ms without losing content", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "mail-age-migration-"));
+    const path = join(directory, "mailbox.sqlite");
+    try {
+      const firstStore = await createSqliteMailStore(
+        createNodeSqliteDriver(path),
+      );
+      await seedMessages(firstStore, "acc-1", [
+        {
+          id: "m-old",
+          conversationId: "c-old",
+          receivedAtMs: Date.UTC(2024, 0, 1),
+          body: "persisted old body",
+        },
+        {
+          id: "m-recent",
+          conversationId: "c-recent",
+          receivedAtMs: Date.UTC(2026, 11, 1),
+          body: "persisted recent body",
+        },
+      ]);
+      await firstStore.close();
+
+      // Reconstruct pre-migration-15 table shape with existing data intact.
+      const db = new DatabaseSync(path);
+      try {
+        db.exec(`
+          CREATE TABLE message_content_legacy (
+            account_id TEXT NOT NULL,
+            message_id TEXT NOT NULL,
+            version TEXT,
+            html TEXT,
+            text TEXT,
+            attachments_json TEXT,
+            is_meeting_invitation INTEGER NOT NULL DEFAULT 0 CHECK (is_meeting_invitation IN (0, 1)),
+            PRIMARY KEY (account_id, message_id)
+          );
+          INSERT INTO message_content_legacy(account_id, message_id, version, html, text, attachments_json, is_meeting_invitation)
+            SELECT account_id, message_id, version, html, text, attachments_json, is_meeting_invitation
+            FROM message_content;
+          DROP TABLE message_content;
+          ALTER TABLE message_content_legacy RENAME TO message_content;
+          DELETE FROM schema_migrations WHERE id = 15;
+        `);
+      } finally {
+        db.close();
+      }
+
+      const driver = createNodeSqliteDriver(path);
+      const reopened = await createSqliteMailStore(driver);
+      const migrations = await driver.read((tx) =>
+        tx.query("SELECT id, name FROM schema_migrations WHERE id = 15"),
+      );
+      expect(migrations).toEqual([
+        { id: 15, name: "0015-message-content-last-opened" },
+      ]);
+      expect(await readLastOpenedAt(driver, "acc-1", "m-old")).toBeNull();
+      expect(await readLastOpenedAt(driver, "acc-1", "m-recent")).toBeNull();
+
+      // Reading the recent message preserves its body and stamps last_opened_at_ms.
+      const recent = await reopened.readConversation(
+        { accountId: "acc-1", conversationId: "c-recent" },
+        { after: null, pageSize: 10 },
+        { nowMs: NOW },
+      );
+      expect(recent.view.messages[0]?.content).toMatchObject({
+        status: "available",
+        html: "<p>persisted recent body</p>",
+      });
+      expect(await readLastOpenedAt(driver, "acc-1", "m-recent")).toBe(NOW);
+
+      // Eviction removes only the unopened old message.
+      expect(
+        (await reopened.evictExpiredContent({ nowMs: NOW })).evictedBodies,
+      ).toBe(1);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual(["m-recent"]);
+      await reopened.close();
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });
 
 type SeedMessage = {
@@ -256,6 +559,13 @@ type SeedMessage = {
   to?: string[];
   labelIds?: string[];
   roles?: Array<"inbox" | "sent" | "draft" | "trash" | "spam">;
+  attachments?: Array<{
+    attachmentId: string;
+    filename: string;
+    mimeType: string;
+    size: number;
+    inline: boolean;
+  }>;
   body: string;
 };
 
@@ -310,8 +620,25 @@ async function seedMessages(
       version: "1",
       html: `<p>${message.body}</p>`,
       text: message.body,
+      ...(message.attachments ? { attachments: message.attachments } : {}),
     })),
   });
+}
+
+async function readLastOpenedAt(
+  driver: SqliteDriver,
+  accountId: string,
+  messageId: string,
+): Promise<number | null> {
+  const rows = await driver.read((tx) =>
+    tx.query(
+      "SELECT last_opened_at_ms FROM message_content WHERE account_id = ? AND message_id = ?",
+      [accountId, messageId],
+    ),
+  );
+  return rows[0]?.last_opened_at_ms == null
+    ? null
+    : Number(rows[0].last_opened_at_ms);
 }
 
 async function storedBodyIds(driver: SqliteDriver, accountId: string) {

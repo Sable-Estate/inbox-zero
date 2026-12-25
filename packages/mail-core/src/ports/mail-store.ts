@@ -208,6 +208,7 @@ export type MailStoreInspectionInput = {
 export type EvictExpiredContentInput = {
   nowMs: number;
   batchSize?: number;
+  openConversations?: readonly ConversationKey[];
 };
 
 export type EvictExpiredContentResult = {
@@ -383,6 +384,7 @@ export interface MailStore {
   readConversation(
     key: ConversationKey,
     page: { after: string | null; pageSize: number },
+    options?: { nowMs?: number },
   ): Promise<{ revision: LocalRevision; view: ConversationView }>;
   readDraft(key: DraftKey): Promise<DraftReadResult>;
   /**

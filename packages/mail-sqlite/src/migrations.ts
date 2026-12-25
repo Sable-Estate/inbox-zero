@@ -427,6 +427,24 @@ export async function migrateMailbox(
   await migrateContactSuggestions(tx);
   await migrateSyncStreamRetryDeadline(tx);
   await migrateGuardedIndexTriggers(tx);
+  await migrateMessageContentLastOpened(tx);
+}
+
+async function migrateMessageContentLastOpened(tx: SqlTransaction) {
+  const applied = await tx.query(
+    "SELECT 1 FROM schema_migrations WHERE id = 15",
+  );
+  if (applied.length) return;
+  try {
+    await tx.exec(
+      "ALTER TABLE message_content ADD COLUMN last_opened_at_ms INTEGER",
+    );
+  } catch {
+    // column already exists
+  }
+  await tx.execute(
+    "INSERT INTO schema_migrations(id, name) VALUES (15, '0015-message-content-last-opened')",
+  );
 }
 
 async function migrateSyncStreamRetryDeadline(tx: SqlTransaction) {

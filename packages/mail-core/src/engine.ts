@@ -203,6 +203,10 @@ export function createMailEngine(input: {
   let wakeGeneration = 0;
   const assistant = input.assistant;
   const queries = createQueryRegistry();
+  const openConversations = new Map<
+    string,
+    { key: ConversationKey; count: number }
+  >();
   let evictedForCurrentPressure = false;
   const idleCatchUpGates = new Map<string, IdleCatchUpGate>();
   const syncLaneStates = new Map<string, SyncLaneState>();
@@ -287,16 +291,36 @@ export function createMailEngine(input: {
       };
     },
     observeConversation(key, page) {
-      return queries.observe(
+      const openKey = conversationKeyId(key);
+      const existingOpen = openConversations.get(openKey);
+      if (existingOpen) existingOpen.count += 1;
+      else openConversations.set(openKey, { key, count: 1 });
+      const handle = queries.observe(
         `conversation:${key.accountId}:${key.conversationId}:${page.after ?? ""}:${page.pageSize}`,
         () =>
-          store.readConversation(key, page).then((result) => ({
-            revision: result.revision,
-            data: result.view,
-          })),
+          store
+            .readConversation(key, page, { nowMs: runtime.nowMs() })
+            .then((result) => ({
+              revision: result.revision,
+              data: result.view,
+            })),
         [key.accountId],
         key.conversationId,
       );
+      let handleClosed = false;
+      return {
+        ...handle,
+        close() {
+          if (handleClosed) return;
+          handleClosed = true;
+          const entry = openConversations.get(openKey);
+          if (entry) {
+            entry.count -= 1;
+            if (entry.count <= 0) openConversations.delete(openKey);
+          }
+          handle.close();
+        },
+      };
     },
     observeOperation(key) {
       return queries.observe(`operation:${key.accountId}:${key.operationId}`, async () => {
@@ -881,6 +905,7 @@ export function createMailEngine(input: {
         return done;
       });
       await Promise.allSettled(lanes);
+      openConversations.clear();
       queries.closeAll();
       await store.close();
     },
@@ -2232,6 +2257,10 @@ function changedMessageKey(change: ProviderChange): MessageKey[] {
 
 function messageKeyId(key: MessageKey) {
   return `${key.accountId}\0${key.messageId}`;
+}
+
+function conversationKeyId(key: ConversationKey) {
+  return `${key.accountId}\0${key.conversationId}`;
 }
 
 /**

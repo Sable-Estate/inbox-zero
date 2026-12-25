@@ -48,6 +48,7 @@ import type {
   MailStoreInspection,
   SyncStreamPosition,
 } from "@inboxzero/mail-core/ports/mail-store";
+import { ONE_DAY_MS } from "@inboxzero/mail-core/retention";
 import type {
   BodyObservation,
   ProviderChange,
@@ -1210,8 +1211,9 @@ export async function createSqliteMailStore(
         ),
       );
     },
-    async readConversation(key, page) {
-      return driver.read(async (tx) => {
+    async readConversation(key, page, options) {
+      const nowMs = options?.nowMs ?? runtime.nowMs();
+      const { result, openedMessageIds } = await driver.read(async (tx) => {
         const revision = await readRevision(tx);
         const sends = await readConversationSends(tx, key);
         const replacedDrafts = sends.flatMap((send) => send.draftMessageIds);
@@ -1252,64 +1254,85 @@ export async function createSqliteMailStore(
         );
         const slice = rows.slice(0, page.pageSize);
         const contents = await tx.query(
-          `SELECT message_id, html, text, attachments_json, is_meeting_invitation FROM message_content WHERE account_id = ? AND message_id IN (${slice.map(() => "?").join(",") || "NULL"})`,
+          `SELECT message_id, html, text, attachments_json, is_meeting_invitation, last_opened_at_ms FROM message_content WHERE account_id = ? AND message_id IN (${slice.map(() => "?").join(",") || "NULL"})`,
           [key.accountId, ...slice.map((row) => String(row.message_id))],
         );
+        const openedIds: string[] = [];
         const contentById = new Map(
           await Promise.all(
-            contents.map(
-              async (row) =>
-                [
-                  String(row.message_id),
-                  {
-                    status: "available" as const,
-                    html: await decodeMessageBody(bodyCodec, row.html),
-                    text: await decodeMessageBody(bodyCodec, row.text),
-                    attachments: parseStoredAttachments(row.attachments_json),
-                    isMeetingInvitation:
-                      Number(row.is_meeting_invitation) === 1,
-                  },
-                ] as const,
-            ),
+            contents.map(async (row) => {
+              const messageId = String(row.message_id);
+              const lastOpenedAtMs =
+                row.last_opened_at_ms == null
+                  ? null
+                  : Number(row.last_opened_at_ms);
+              if (
+                lastOpenedAtMs === null ||
+                nowMs - lastOpenedAtMs >= ONE_DAY_MS
+              ) {
+                openedIds.push(messageId);
+              }
+              return [
+                messageId,
+                {
+                  status: "available" as const,
+                  html: await decodeMessageBody(bodyCodec, row.html),
+                  text: await decodeMessageBody(bodyCodec, row.text),
+                  attachments: parseStoredAttachments(row.attachments_json),
+                  isMeetingInvitation: Number(row.is_meeting_invitation) === 1,
+                },
+              ] as const;
+            }),
           ),
         );
         return {
-          revision,
-          view: {
-            key,
-            messages: slice.map((row) => {
-              const content = contentById.get(String(row.message_id));
-              return {
-                key: {
-                  accountId: String(row.account_id),
-                  messageId: String(row.message_id),
-                },
-                metadata: metadataFromEffective(row),
-                content: content ?? { status: "not_requested" as const },
-                pendingOperationIds: JSON.parse(
-                  String(row.pending_operation_ids_json),
-                ) as string[],
-                sendOperationId: sends.find(
-                  (send) => send.sentMessageId === String(row.message_id),
-                )?.operationId,
-              };
-            }),
-            // Pending sends are newer than anything synced, so they close the
-            // conversation's last page.
-            outgoing:
-              rows.length > page.pageSize
-                ? []
-                : sends.flatMap((send) =>
-                    send.outgoing ? [send.outgoing] : [],
-                  ),
-            nextPage:
-              rows.length > page.pageSize
-                ? String(slice.at(-1)?.message_id ?? "")
-                : null,
-            coverage: await readCoverage(tx, [key.accountId]),
+          openedMessageIds: openedIds,
+          result: {
+            revision,
+            view: {
+              key,
+              messages: slice.map((row) => {
+                const content = contentById.get(String(row.message_id));
+                return {
+                  key: {
+                    accountId: String(row.account_id),
+                    messageId: String(row.message_id),
+                  },
+                  metadata: metadataFromEffective(row),
+                  content: content ?? { status: "not_requested" as const },
+                  pendingOperationIds: JSON.parse(
+                    String(row.pending_operation_ids_json),
+                  ) as string[],
+                  sendOperationId: sends.find(
+                    (send) => send.sentMessageId === String(row.message_id),
+                  )?.operationId,
+                };
+              }),
+              // Pending sends are newer than anything synced, so they close the
+              // conversation's last page.
+              outgoing:
+                rows.length > page.pageSize
+                  ? []
+                  : sends.flatMap((send) =>
+                      send.outgoing ? [send.outgoing] : [],
+                    ),
+              nextPage:
+                rows.length > page.pageSize
+                  ? String(slice.at(-1)?.message_id ?? "")
+                  : null,
+              coverage: await readCoverage(tx, [key.accountId]),
+            },
           },
         };
       });
+      if (openedMessageIds.length > 0) {
+        await recordMessageContentOpened(driver, {
+          accountId: key.accountId,
+          messageIds: openedMessageIds,
+          nowMs,
+        });
+      }
+      return result;
     },
     async readOperation(key) {
       return driver.read(async (tx) => {
@@ -3920,4 +3943,24 @@ function parseDraftContent(value: import("./driver").SqlValue) {
   } catch {
     return null;
   }
+}
+
+async function recordMessageContentOpened(
+  driver: SqliteDriver,
+  input: { accountId: string; messageIds: string[]; nowMs: number },
+) {
+  const cutoff = input.nowMs - ONE_DAY_MS;
+  await driver.write(async (tx) => {
+    for (let offset = 0; offset < input.messageIds.length; offset += 500) {
+      const chunk = input.messageIds.slice(offset, offset + 500);
+      await tx.execute(
+        `UPDATE message_content
+         SET last_opened_at_ms = ?
+         WHERE account_id = ?
+           AND message_id IN (${chunk.map(() => "?").join(", ")})
+           AND (last_opened_at_ms IS NULL OR last_opened_at_ms <= ?)`,
+        [input.nowMs, input.accountId, ...chunk, cutoff],
+      );
+    }
+  });
 }
