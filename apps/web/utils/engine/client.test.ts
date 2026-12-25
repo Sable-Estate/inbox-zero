@@ -87,7 +87,7 @@ describe("engine client", () => {
     fetchMock.mockImplementation(async () => json({ hidden: true }));
     await removeConnection(subject, "conn/1");
     await removePerson(subject);
-    fetchMock.mockResolvedValue(json({}));
+    fetchMock.mockImplementation(async () => json({}));
     await reconcile(subject, {
       connection_id: "c",
       epoch: "e",

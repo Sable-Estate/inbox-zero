@@ -1,0 +1,209 @@
+import { Prisma } from "@/generated/prisma/client";
+import prisma from "@/utils/prisma";
+import { createScopedLogger } from "@/utils/logger";
+import { feedHealth } from "@/utils/engine/client";
+import { getEngineConfig } from "@/utils/engine/config";
+import { registeredFeedSources } from "@/utils/engine/feed";
+import { runFullList } from "@/utils/engine/full-list";
+import {
+  ensureEngineConnection,
+  LIVE_SOURCES_SQL,
+  PERSON_ORG_SQL,
+  retireConnection,
+  retirePerson,
+} from "@/utils/engine/identity";
+import { claimLane, releaseLane, runLane } from "@/utils/engine/outbox";
+import type { EngineSource } from "@/utils/engine/types";
+
+const logger = createScopedLogger("engine-sync");
+
+const HEALTH_INTERVAL_MS = 60 * 60 * 1000;
+const WORK_LIMIT = 100;
+const FULL_LISTS_PER_RUN = 5;
+
+type Work = { action: string; id: string };
+
+// One pass of the link: compare our identities with what still exists, send
+// what is due, then start the full lists that are due. A pass with nothing to
+// do makes one database query.
+export async function runEngineSync(now = new Date()) {
+  if (!getEngineConfig()) return { engine: "off" as const };
+
+  let work = await findWork(now);
+  const summary = {
+    engine: "on" as const,
+    retired: 0,
+    lanes: 0,
+    fullLists: 0,
+    sent: 0,
+  };
+  if (work.length === 0) return summary;
+  const ids = (action: string) =>
+    work.filter((w) => w.action === action).map((w) => w.id);
+
+  // Removals first, then the changes that start something new.
+  for (const id of ids("retire_person")) {
+    await retirePerson(id, now);
+    summary.retired++;
+  }
+  for (const id of ids("retire_connection")) {
+    await retireConnection(id, now);
+    summary.retired++;
+  }
+  await Promise.all([
+    prisma.engineConnection.updateMany({
+      where: { id: { in: ids("signed_out") } },
+      data: { signedOut: true },
+    }),
+    // A repaired sign-in of the same account keeps identity and epoch; the
+    // full list catches what changed meanwhile.
+    prisma.engineConnection.updateMany({
+      where: { id: { in: ids("repaired") } },
+      data: { signedOut: false, nextFullListAt: now },
+    }),
+  ]);
+  for (const id of ids("relink")) {
+    const [source, sourceRowId] = splitRef(id);
+    await ensureEngineConnection({ source, sourceRowId, now });
+  }
+  for (const id of ids("health")) await checkHealth(id, now);
+
+  // The sweep may have queued removals and started new links: look again.
+  const changed = work.some((w) => !["lane", "full_list"].includes(w.action));
+  if (changed) work = await findWork(now);
+
+  for (const id of ids("full_list").slice(0, FULL_LISTS_PER_RUN)) {
+    if (!(await claimLane(id, now))) continue;
+    try {
+      const result = await runFullList(id, now);
+      if (result.done) summary.fullLists++;
+    } finally {
+      await releaseLane(id);
+    }
+  }
+
+  const lanes = summary.fullLists > 0 ? await findLanes(now) : ids("lane");
+  for (const id of lanes) {
+    const result = await runLane(id, now);
+    summary.lanes++;
+    summary.sent += result.sent;
+  }
+  return summary;
+}
+
+async function findLanes(now: Date) {
+  const rows = await findWork(now);
+  return rows.filter((w) => w.action === "lane").map((w) => w.id);
+}
+
+// Everything that needs doing, in one query.
+async function findWork(now: Date): Promise<Work[]> {
+  const at = Prisma.sql`${now.toISOString()}::timestamp`;
+  const feedSources = registeredFeedSources();
+  const feeds = Prisma.sql`ARRAY[${Prisma.join(
+    feedSources.length ? feedSources : [""],
+  )}]::text[]`;
+  const sameLink = Prisma.sql`l.source = c.source AND l.row_id = c."sourceRowId" AND l.account_hash = c."accountHash" AND l.user_id = p."userId"`;
+
+  return await prisma.$queryRaw<Work[]>`
+    WITH live AS (${LIVE_SOURCES_SQL}),
+    person_org AS (${PERSON_ORG_SQL})
+    (SELECT 'retire_person' AS action, p.id AS id
+      FROM "EnginePerson" p
+      LEFT JOIN "User" u ON u.id = p."userId"
+      LEFT JOIN person_org po ON po.user_id = p."userId"
+      WHERE p."retiredAt" IS NULL AND (
+        u.id IS NULL
+        OR (po.org_id IS NULL AND p."orgId" NOT LIKE 'private-%')
+        OR (po.org_id IS NOT NULL AND po.org_id <> p."orgId"))
+      LIMIT ${WORK_LIMIT})
+    UNION ALL
+    (SELECT 'retire_connection', c.id
+      FROM "EngineConnection" c JOIN "EnginePerson" p ON p.id = c."personId"
+      WHERE c."retiredAt" IS NULL AND p."retiredAt" IS NULL
+        AND NOT EXISTS (SELECT 1 FROM live l WHERE ${sameLink})
+      LIMIT ${WORK_LIMIT})
+    UNION ALL
+    (SELECT CASE WHEN l.signed_out THEN 'signed_out' ELSE 'repaired' END, c.id
+      FROM "EngineConnection" c JOIN "EnginePerson" p ON p.id = c."personId"
+      JOIN live l ON ${sameLink}
+      WHERE c."retiredAt" IS NULL AND p."retiredAt" IS NULL
+        AND l.signed_out <> c."signedOut"
+      LIMIT ${WORK_LIMIT})
+    UNION ALL
+    (SELECT 'relink', l.source || ':' || l.row_id
+      FROM live l
+      WHERE l.source = ANY(${feeds})
+        AND NOT EXISTS (SELECT 1 FROM "EngineConnection" c
+          WHERE c.source = l.source AND c."sourceRowId" = l.row_id AND c."retiredAt" IS NULL)
+      LIMIT ${WORK_LIMIT})
+    UNION ALL
+    (SELECT 'lane', h.lane FROM (
+        SELECT DISTINCT ON (lane) COALESCE(o."connectionId", o."personId") AS lane, o."nextTryAt"
+        FROM "EngineOutbox" o WHERE o."parkedCode" IS NULL
+        ORDER BY lane, o.seq) h
+      WHERE h."nextTryAt" <= ${at}
+      LIMIT ${WORK_LIMIT})
+    UNION ALL
+    (SELECT 'full_list', c.id
+      FROM "EngineConnection" c
+      WHERE c."retiredAt" IS NULL AND NOT c."signedOut"
+        AND c."nextFullListAt" <= ${at} AND c.source = ANY(${feeds})
+        AND NOT EXISTS (SELECT 1 FROM "EngineOutbox" o
+          WHERE o."connectionId" = c.id AND o."parkedCode" IS NULL)
+      ORDER BY c."nextFullListAt"
+      LIMIT ${WORK_LIMIT})
+    UNION ALL
+    (SELECT 'health', p.id
+      FROM "EnginePerson" p
+      WHERE p."retiredAt" IS NULL AND p."nextHealthAt" <= ${at}
+        AND EXISTS (SELECT 1 FROM "EngineConnection" c
+          WHERE c."personId" = p.id AND c."retiredAt" IS NULL AND c.source = ANY(${feeds}))
+      LIMIT ${WORK_LIMIT})`;
+}
+
+// The engine counts what it is missing; a connection with a gap gets its full
+// list brought forward.
+async function checkHealth(personId: string, now: Date) {
+  const person = await prisma.enginePerson.findFirst({
+    where: { id: personId, retiredAt: null },
+  });
+  if (!person) return;
+  await prisma.enginePerson.updateMany({
+    where: { id: personId },
+    data: { nextHealthAt: new Date(now.getTime() + HEALTH_INTERVAL_MS) },
+  });
+  try {
+    const health = await feedHealth({ personId, orgId: person.orgId });
+    const gaps = health.connections
+      .filter((c) => c.missing > 0)
+      .map((c) => c.connection_id);
+    if (gaps.length === 0) return;
+    await prisma.engineConnection.updateMany({
+      where: {
+        id: { in: gaps },
+        personId,
+        retiredAt: null,
+        // not again right after a list that just ran
+        OR: [
+          { lastFullListAt: null },
+          {
+            lastFullListAt: {
+              lt: new Date(now.getTime() - HEALTH_INTERVAL_MS),
+            },
+          },
+        ],
+      },
+      data: { nextFullListAt: now },
+    });
+  } catch (error) {
+    logger.warn("Feed health check failed", {
+      error: error instanceof Error ? error.name : "error",
+    });
+  }
+}
+
+function splitRef(ref: string): [EngineSource, string] {
+  const at = ref.indexOf(":");
+  return [ref.slice(0, at) as EngineSource, ref.slice(at + 1)];
+}

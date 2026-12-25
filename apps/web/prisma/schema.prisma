@@ -3319,3 +3319,53 @@ model SharedPersonLink {
   matchedBy     String
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
+// Raven Elite's own identities in the engine link. Deliberately no relations:
+// these rows outlive the user, mailbox or link they describe until the engine
+// has confirmed the removal. A partial unique index (migration only) allows one
+// active (retiredAt IS NULL) row per user, and per (source, sourceRowId).
+model EnginePerson {
+  id           String    @id // random engine person id
+  userId       String
+  orgId        String // member organization id, or "private-<random>" for a person alone
+  retiredAt    DateTime?
+  leaseUntil   DateTime?
+  nextHealthAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model EngineConnection {
+  id             String    @id // random engine connection id
+  personId       String
+  source         String // engine source kind, e.g. "gmail"
+  sourceRowId    String // id of our own row (mailbox, drive link, ...)
+  accountHash    String // sha256 of the provider account id
+  epoch          String
+  signedOut      Boolean   @default(false)
+  retiredAt      DateTime?
+  leaseUntil     DateTime?
+  nextFullListAt DateTime
+  lastFullListAt DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([personId])
+  @@index([source, sourceRowId])
+}
+
+model EngineOutbox {
+  seq          Int       @id @default(autoincrement())
+  personId     String
+  connectionId String? // null for a person removal
+  kind         String // "batch" | "remove_connection" | "remove_person"
+  body         Json? // {items}; deleted with the row once sent
+  batchId      String?
+  tries        Int       @default(0)
+  nextTryAt    DateTime  @default(now())
+  parkedCode   String?
+  createdAt    DateTime  @default(now())
+
+  @@index([connectionId, seq])
+  @@index([personId])
+}
