@@ -113,59 +113,80 @@ export function MailSearchSuggestionList({
       role="listbox"
     >
       {suggestions.map((suggestion, index) => (
-        <div
-          aria-selected={index === activeIndex}
-          className={cn(
-            "flex cursor-pointer items-center gap-3 px-3 py-1.5",
-            index === activeIndex && "bg-accent text-accent-foreground",
-          )}
+        <MailSearchSuggestionOption
+          active={index === activeIndex}
           id={suggestionOptionId(id, index)}
           key={`${suggestion.kind}:${suggestion.query}`}
-          // Selecting on mousedown keeps the input focused, which is what
-          // holds the list open long enough for the click to land.
-          onMouseDown={(event) => {
-            event.preventDefault();
-            onSelect(suggestion);
-          }}
-          role="option"
-          // Focus stays on the input; aria-activedescendant conveys the
-          // highlighted option.
-          tabIndex={-1}
-        >
-          {suggestion.kind === "recent" ? (
-            <>
-              <HistoryIcon className="size-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 truncate text-foreground">
-                {suggestion.query}
-              </span>
-            </>
-          ) : (
-            <>
-              <Avatar className="size-6">
-                <AvatarImage
-                  alt=""
-                  src={suggestion.profilePictureUrl ?? undefined}
-                />
-                <AvatarFallback className="text-xs">
-                  {(suggestion.name || suggestion.emailAddress)
-                    .at(0)
-                    ?.toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <span className="flex min-w-0 flex-col">
-                {suggestion.name ? (
-                  <span className="truncate font-medium text-foreground">
-                    {suggestion.name}
-                  </span>
-                ) : null}
-                <span className="truncate text-muted-foreground text-xs">
-                  {suggestion.emailAddress}
-                </span>
-              </span>
-            </>
-          )}
-        </div>
+          onSelect={onSelect}
+          suggestion={suggestion}
+        />
       ))}
+    </div>
+  );
+}
+
+export function MailSearchSuggestionOption({
+  active,
+  id,
+  onSelect,
+  suggestion,
+}: {
+  active: boolean;
+  id: string;
+  onSelect: (suggestion: MailSearchSuggestion) => void;
+  suggestion: MailSearchSuggestion;
+}) {
+  return (
+    <div
+      aria-selected={active}
+      className={cn(
+        "flex cursor-pointer items-center gap-3 px-3 py-1.5",
+        active && "bg-accent text-accent-foreground",
+      )}
+      id={id}
+      // Selecting on mousedown keeps the input focused, which is what
+      // holds the list open long enough for the click to land.
+      onMouseDown={(event) => {
+        event.preventDefault();
+        onSelect(suggestion);
+      }}
+      role="option"
+      // Focus stays on the input; aria-activedescendant conveys the
+      // highlighted option.
+      tabIndex={-1}
+    >
+      {suggestion.kind === "recent" ? (
+        <>
+          <HistoryIcon className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 truncate text-foreground">
+            {suggestion.query}
+          </span>
+        </>
+      ) : (
+        <>
+          <Avatar className="size-6">
+            <AvatarImage
+              alt=""
+              src={suggestion.profilePictureUrl ?? undefined}
+            />
+            <AvatarFallback className="text-xs">
+              {(suggestion.name || suggestion.emailAddress)
+                .at(0)
+                ?.toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <span className="flex min-w-0 flex-col">
+            {suggestion.name ? (
+              <span className="truncate font-medium text-foreground">
+                {suggestion.name}
+              </span>
+            ) : null}
+            <span className="truncate text-muted-foreground text-xs">
+              {suggestion.emailAddress}
+            </span>
+          </span>
+        </>
+      )}
     </div>
   );
 }

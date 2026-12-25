@@ -16,6 +16,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { SearchEverythingBox } from "@/components/SearchEverythingBox";
 import { SideNav } from "@/components/SideNav";
 import { SidebarRight } from "@/components/SidebarRight";
 import { chatSidebarWidthCss } from "@/components/chat-sidebar-width";
@@ -57,6 +58,7 @@ function ContentWrapper({ children }: { children: React.ReactNode }) {
           isMailRoute && "h-svh pt-[var(--mail-account-tabs-height,0px)]",
         )}
       >
+        {!isMailRoute && <SearchEverythingBox mode="page" />}
         {children}
       </SidebarInset>
       {shouldLoadCrisp ? (
