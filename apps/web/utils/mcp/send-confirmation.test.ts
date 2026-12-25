@@ -1,0 +1,376 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SafeError } from "@/utils/error";
+import prisma from "@/utils/__mocks__/prisma";
+import {
+  sendEmailForMcp,
+  scheduleEmailForMcp,
+  cancelScheduledEmailForMcp,
+} from "@/utils/mcp/workflow-tools";
+import { sendDraftForMcp } from "@/utils/mcp/send-draft";
+import { sendMailForMcp } from "@/utils/mcp/mail-client";
+import { SEND_CONFIRMATION_TTL_SECONDS } from "@/utils/mcp/send-confirmation";
+import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
+import { createEmailProvider } from "@/utils/email/provider";
+import {
+  cancelScheduledEmail,
+  holdEmailForUndo,
+  scheduleEmail,
+} from "@/utils/scheduled-email/service";
+
+const redisStore = vi.hoisted(() => new Map<string, unknown>());
+const redisTtls = vi.hoisted(() => new Map<string, number>());
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/utils/prisma");
+vi.mock("@/utils/mail", () => ({ ensureEmailSendingEnabled: vi.fn() }));
+vi.mock("@/utils/email/provider");
+vi.mock("@/utils/mcp/account-selection");
+vi.mock("@/utils/scheduled-email/service");
+vi.mock("@/env", async (importActual) => {
+  const actual = await importActual<typeof import("@/env")>();
+  return { env: { ...actual.env, NEXT_PUBLIC_EMAIL_SEND_ENABLED: true } };
+});
+vi.mock("@/utils/redis", () => ({
+  redis: {
+    set: async (key: string, value: unknown, options: { ex: number }) => {
+      redisStore.set(key, value);
+      redisTtls.set(key, options.ex);
+      return "OK";
+    },
+    getdel: async (key: string) => {
+      const value = redisStore.get(key) ?? null;
+      redisStore.delete(key);
+      return value;
+    },
+  },
+}));
+
+const logger = {
+  with: () => logger,
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+} as never;
+const accounts = {
+  acc1: { id: "acc1", email: "me@example.com", provider: "google", name: null },
+  acc2: {
+    id: "acc2",
+    email: "other@example.com",
+    provider: "google",
+    name: null,
+  },
+};
+const draftId = "draft1";
+let heldRows: Map<
+  string,
+  {
+    id: string;
+    status: string;
+    sendAt: Date;
+    createdAt: Date;
+    error: string | null;
+  }
+>;
+let draft: Record<string, unknown>;
+let draftAttachments: Array<{ id: string; filename: string; size: number }>;
+let sentMessages: unknown[];
+
+const email = {
+  userId: "u1",
+  to: "alice@example.com",
+  subject: "Hi",
+  body: "Hello there",
+  logger,
+};
+
+function pending(result: { confirmationId: string }) {
+  return result.confirmationId;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  redisStore.clear();
+  redisTtls.clear();
+  heldRows = new Map();
+  draft = {
+    id: draftId,
+    threadId: "t1",
+    subject: "Draft subject",
+    headers: { to: "bob@example.com", cc: "", bcc: "" },
+    textPlain: "Draft body",
+    textHtml: "<p>Draft body</p>",
+  };
+  draftAttachments = [];
+  sentMessages = [];
+  vi.mocked(resolveMcpEmailAccount).mockImplementation(
+    (async ({ emailAccountId }: { emailAccountId?: string }) =>
+      accounts[(emailAccountId as keyof typeof accounts) ?? "acc1"]) as never,
+  );
+  vi.mocked(createEmailProvider).mockImplementation((async () => ({
+    getMessage: vi.fn(),
+    getDraft: async () => draft,
+    getDraftAttachments: async () => ({
+      messageId: "m",
+      attachments: draftAttachments,
+    }),
+    getSentMessages: async () => sentMessages,
+  })) as never);
+  vi.mocked(holdEmailForUndo).mockImplementation((async ({
+    input,
+    sendAt,
+  }: {
+    input: { clientMutationId: string };
+    sendAt: Date;
+  }) => {
+    const existing = heldRows.get(input.clientMutationId);
+    if (existing) return existing;
+    const row = {
+      id: `row-${heldRows.size + 1}`,
+      status: "PENDING",
+      sendAt,
+      createdAt: new Date(),
+      error: null,
+    };
+    heldRows.set(input.clientMutationId, row);
+    return row;
+  }) as never);
+  vi.mocked(scheduleEmail).mockImplementation((async (
+    _a: string,
+    input: { sendAt: string },
+  ) => ({
+    id: "sched1",
+    status: "PENDING",
+    sendAt: new Date(input.sendAt),
+    remindAt: null,
+  })) as never);
+});
+
+const future = () => new Date(Date.now() + 3_600_000).toISOString();
+
+const tools = {
+  send_email: {
+    call: (extra: Record<string, unknown> = {}) =>
+      sendEmailForMcp({ ...email, ...extra } as never),
+    change: [
+      { body: "Changed" },
+      { to: "mallory@example.com" },
+      { emailAccountId: "acc2" },
+    ],
+  },
+  schedule_email: {
+    call: (extra: Record<string, unknown> = {}) =>
+      scheduleEmailForMcp({
+        ...email,
+        sendAt: "2030-02-01T10:00:00.000Z",
+        ...extra,
+      } as never),
+    change: [
+      { body: "Changed" },
+      { to: "mallory@example.com" },
+      { emailAccountId: "acc2" },
+      { sendAt: "2030-03-01T10:00:00.000Z" },
+    ],
+  },
+  send_draft: {
+    call: (extra: Record<string, unknown> = {}) =>
+      sendDraftForMcp({ userId: "u1", draftId, logger, ...extra } as never),
+    change: [{ emailAccountId: "acc2" }],
+  },
+  send_mail: {
+    call: (extra: Record<string, unknown> = {}) =>
+      sendMailForMcp(
+        "u1",
+        {
+          emailAccountId: "acc1",
+          to: email.to,
+          subject: email.subject,
+          body: email.body,
+          ...extra,
+        } as never,
+        logger,
+      ),
+    change: [],
+  },
+};
+
+const sentCount = () =>
+  heldRows.size + vi.mocked(scheduleEmail).mock.calls.length;
+
+describe.each([
+  "send_email",
+  "schedule_email",
+  "send_draft",
+] as const)("%s", (name) => {
+  const tool = tools[name];
+
+  it("sends nothing on the first call and returns a preview and an id", async () => {
+    const result = (await tool.call()) as {
+      sent: boolean;
+      confirmationId: string;
+      message: string;
+      preview: { from: string };
+    };
+    expect(result.sent).toBe(false);
+    expect(result.confirmationId).toBeTruthy();
+    expect(result.message).toContain("Show this to the user and ask once");
+    expect(result.preview.from).toBe("me@example.com");
+    expect(sentCount()).toBe(0);
+  });
+
+  it("sends once with the id, and the same id used twice or in parallel sends once", async () => {
+    const id = pending((await tool.call()) as never);
+    const settled = await Promise.all([
+      tool.call({ confirmationId: id }),
+      tool.call({ confirmationId: id }),
+    ]);
+    expect(
+      settled.filter((r) => (r as { sent?: boolean }).sent !== false),
+    ).toHaveLength(1);
+    expect(sentCount()).toBe(1);
+    const again = (await tool.call({ confirmationId: id })) as {
+      sent: boolean;
+    };
+    expect(again.sent).toBe(false);
+    expect(sentCount()).toBe(1);
+  });
+
+  it("sends nothing when the id has expired", async () => {
+    const id = pending((await tool.call()) as never);
+    expect(redisTtls.get(`mcp-send-confirmation:${id}`)).toBe(
+      SEND_CONFIRMATION_TTL_SECONDS,
+    );
+    redisStore.clear();
+    const result = (await tool.call({ confirmationId: id })) as {
+      sent: boolean;
+    };
+    expect(result.sent).toBe(false);
+    expect(sentCount()).toBe(0);
+  });
+
+  it.each(
+    tool.change,
+  )("sends nothing when the email changed after the preview (%o)", async (change) => {
+    const id = pending((await tool.call()) as never);
+    const result = (await tool.call({ ...change, confirmationId: id })) as {
+      sent: boolean;
+      confirmationId: string;
+    };
+    expect(result.sent).toBe(false);
+    expect(result.confirmationId).not.toBe(id);
+    expect(sentCount()).toBe(0);
+  });
+});
+
+describe("send_email undo", () => {
+  it("holds the email for the undo window and returns the row id", async () => {
+    const id = pending((await tools.send_email.call()) as never);
+    const result = (await tools.send_email.call({ confirmationId: id })) as {
+      status: string;
+      scheduledEmailId: string;
+      sendsAt: string;
+    };
+    expect(result.status).toBe("held");
+    expect(result.scheduledEmailId).toBe("row-1");
+    const delay = new Date(result.sendsAt).getTime() - Date.now();
+    expect(delay).toBeGreaterThan(8000);
+    expect(delay).toBeLessThanOrEqual(10_000);
+  });
+
+  it("cancels with the returned id while held, and says it was already sent after", async () => {
+    vi.mocked(cancelScheduledEmail).mockResolvedValueOnce(undefined);
+    await expect(
+      cancelScheduledEmailForMcp({ userId: "u1", id: "row-1" }),
+    ).resolves.toMatchObject({ cancelled: true });
+    vi.mocked(cancelScheduledEmail).mockRejectedValueOnce(
+      new SafeError(
+        "This email has started sending or is no longer scheduled.",
+      ),
+    );
+    prisma.scheduledEmail.findFirst.mockResolvedValueOnce({
+      status: "SENT",
+    } as never);
+    const late = await cancelScheduledEmailForMcp({
+      userId: "u1",
+      id: "row-1",
+    });
+    expect(late).toMatchObject({ cancelled: false });
+    expect(JSON.stringify(late)).toContain("already sent");
+  });
+});
+
+describe("send_draft with an attachment", () => {
+  beforeEach(() => {
+    draftAttachments = [{ id: "a1", filename: "contract.pdf", size: 10 }];
+  });
+
+  it("shows the attachment name and binds the id to the attachment list", async () => {
+    const first = (await tools.send_draft.call()) as {
+      preview: { attachments: string[] };
+      confirmationId: string;
+    };
+    expect(first.preview.attachments).toEqual(["contract.pdf"]);
+    draftAttachments = [
+      ...draftAttachments,
+      { id: "a2", filename: "extra.pdf", size: 5 },
+    ];
+    const result = (await tools.send_draft.call({
+      confirmationId: first.confirmationId,
+    })) as { sent: boolean };
+    expect(result.sent).toBe(false);
+    expect(heldRows.size).toBe(0);
+  });
+
+  it("sends the draft itself and does not send twice when the reply was lost", async () => {
+    const mutationId = "7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f60";
+    const first = (await tools.send_draft.call({ mutationId })) as {
+      confirmationId: string;
+    };
+    await tools.send_draft.call({
+      mutationId,
+      confirmationId: first.confirmationId,
+    });
+    expect(
+      vi.mocked(holdEmailForUndo).mock.calls[0]?.[0].input.email
+        .providerDraftId,
+    ).toBe(draftId);
+
+    heldRows.get(mutationId)!.status = "UNCERTAIN";
+    const second = (await tools.send_draft.call({ mutationId })) as {
+      confirmationId: string;
+    };
+    const retry = (await tools.send_draft.call({
+      mutationId,
+      confirmationId: second.confirmationId,
+    })) as { status: string };
+    expect(retry.status).toBe("uncertain");
+    expect(heldRows.size).toBe(1);
+
+    sentMessages = [
+      {
+        subject: "Draft subject",
+        date: new Date().toISOString(),
+        headers: { to: "bob@example.com" },
+      },
+    ];
+    const third = (await tools.send_draft.call({ mutationId })) as {
+      confirmationId: string;
+    };
+    const found = (await tools.send_draft.call({
+      mutationId,
+      confirmationId: third.confirmationId,
+    })) as { status: string };
+    expect(found.status).toBe("sent");
+    expect(heldRows.size).toBe(1);
+  });
+});
+
+describe("send_mail (embedded screen)", () => {
+  it("sends with one press: both calls are made by the screen, no second question", async () => {
+    const result = (await tools.send_mail.call({
+      mutationId: "7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f61",
+    })) as { status: string; sent?: boolean };
+    expect(result.status).toBe("held");
+    expect(result.sent).toBeUndefined();
+    expect(heldRows.size).toBe(1);
+  });
+});

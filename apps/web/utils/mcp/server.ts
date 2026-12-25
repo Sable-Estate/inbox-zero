@@ -1751,10 +1751,7 @@ async function saveRuleWithConfirmation({
     SENDING_ACTION_TYPES.includes(action.type),
   );
   if (!sendingActions.length) return save();
-  if (!scopes.includes("mcp:send"))
-    throw new Error(
-      NO_SEND_PERMISSION_MESSAGE,
-    );
+  if (!scopes.includes("mcp:send")) throw new Error(NO_SEND_PERMISSION_MESSAGE);
 
   const targets = sendingActions.map(
     (action) =>
