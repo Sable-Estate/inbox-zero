@@ -1,6 +1,8 @@
 import type { OutlookClient } from "@/utils/outlook/client";
 import type { Logger } from "@/utils/logger";
 import { runWithBoundedConcurrency } from "@/utils/async";
+import { isOutlookItemNotFoundError } from "@/utils/error";
+import { isNotFoundError } from "@/utils/outlook/errors";
 import {
   encodeODataFilter,
   escapeODataString,
@@ -140,14 +142,29 @@ export async function runThreadMessageMutation({
 
   const firstFailure = failures[0];
   if (!firstFailure) return;
-  const reason = firstFailure.result.reason;
-  const error = reason instanceof Error ? reason : new Error(String(reason));
+  const toError = (reason: unknown) => {
+    if (reason instanceof Error) return reason;
+    if (reason && typeof reason === "object") {
+      return Object.assign(new Error(String(reason)), reason);
+    }
+    return new Error(String(reason));
+  };
 
   if (!continueOnError) {
-    throw error;
+    throw toError(firstFailure.result.reason);
   }
+
+  const nonNotFoundFailure = failures.find(
+    (failure) =>
+      !isNotFoundError(failure.result.reason) &&
+      !isOutlookItemNotFoundError(failure.result.reason),
+  );
+  if (nonNotFoundFailure) {
+    throw toError(nonNotFoundFailure.result.reason);
+  }
+
   if (throwIfAllFail && failures.length === messageIds.length) {
-    throw error;
+    throw toError(firstFailure.result.reason);
   }
 }
 
@@ -162,6 +179,7 @@ export async function processThreadMessagesFallback({
   messageHandler,
   noMessagesMessage,
   throwIfAllFail = false,
+  shouldProcessMessage,
 }: {
   client: OutlookClient;
   threadId: string;
@@ -169,21 +187,35 @@ export async function processThreadMessagesFallback({
   messageHandler: (messageId: string) => Promise<unknown>;
   noMessagesMessage: string;
   throwIfAllFail?: boolean;
+  shouldProcessMessage?: (message: {
+    id: string;
+    conversationId: string;
+    parentFolderId?: string;
+  }) => boolean;
 }) {
   const messages = await client
     .getClient()
     .api("/me/messages")
-    .select("id,conversationId")
+    .select("id,conversationId,parentFolderId")
+    .top(THREAD_MESSAGE_PAGE_SIZE)
     .get();
 
   const threadMessages = messages.value.filter(
-    (message: { conversationId: string }) =>
-      message.conversationId === threadId,
+    (message: {
+      id: string;
+      conversationId: string;
+      parentFolderId?: string;
+    }) => message.conversationId === threadId,
   );
 
   if (threadMessages.length > 0) {
+    const messagesToProcess = shouldProcessMessage
+      ? threadMessages.filter(shouldProcessMessage)
+      : threadMessages;
     await runThreadMessageMutation({
-      messageIds: threadMessages.map((message: { id: string }) => message.id),
+      messageIds: messagesToProcess.map(
+        (message: { id: string }) => message.id,
+      ),
       threadId,
       logger,
       messageHandler,
@@ -194,6 +226,8 @@ export async function processThreadMessagesFallback({
   } else {
     logger.warn(noMessagesMessage, { threadId });
   }
+
+  return threadMessages.length;
 }
 
 async function getNextThreadMessagePage<TPage>({

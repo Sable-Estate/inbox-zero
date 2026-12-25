@@ -206,6 +206,211 @@ describe("archiveThread", () => {
 
     expect(post).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { statusCode: 403, code: "ErrorAccessDenied", moved: "fails" },
+    { statusCode: 404, code: "ErrorItemNotFound", moved: "is skipped" },
+  ])("$moved when no message could be moved: $code", async (graphError) => {
+    const { client, post } = createPagingClient([{ value: [{ id: "m1" }] }]);
+    post.mockRejectedValue(Object.assign(new Error("Graph"), graphError));
+
+    const move = archiveThread({
+      client,
+      threadId: "thread-1",
+      ownerEmail: "user@example.com",
+      actionSource: "automation",
+      logger: createTestLogger(),
+    });
+
+    if (graphError.statusCode === 403) {
+      await expect(move).rejects.toThrow("Graph");
+    } else {
+      await expect(move).resolves.toMatchObject({ status: 404 });
+    }
+  });
+
+  it("propagates a non-404 error when a thread move fails with mixed 404 and 403 errors", async () => {
+    const { client, post } = createPagingClient([
+      { value: [{ id: "m1" }, { id: "m2" }] },
+    ]);
+    post
+      .mockRejectedValueOnce(
+        Object.assign(new Error("Not found"), {
+          statusCode: 404,
+          code: "ErrorItemNotFound",
+        }),
+      )
+      .mockRejectedValueOnce(
+        Object.assign(new Error("Access denied"), {
+          statusCode: 403,
+          code: "ErrorAccessDenied",
+        }),
+      );
+
+    await expect(
+      archiveThread({
+        client,
+        threadId: "thread-1",
+        ownerEmail: "user@example.com",
+        actionSource: "automation",
+        logger: createTestLogger(),
+      }),
+    ).rejects.toThrow("Access denied");
+  });
+
+  it("rethrows the filter error when the fallback finds no matching messages", async () => {
+    const { client, post } = createPagingClient([
+      { error: Object.assign(new Error("Filter failed"), { statusCode: 400 }) },
+      { value: [{ id: "other", conversationId: "other-thread" }] },
+    ]);
+
+    await expect(
+      archiveThread({
+        client,
+        threadId: "thread-1",
+        ownerEmail: "user@example.com",
+        actionSource: "automation",
+        logger: createTestLogger(),
+      }),
+    ).rejects.toThrow("Filter failed");
+
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("skips messages already in the destination folder, Sent Items, Drafts, or Deleted Items", async () => {
+    mockGetFolderIds.mockResolvedValue({
+      inbox: "inbox-id",
+      archive: "archive-id",
+      sentitems: "sent-id",
+      drafts: "drafts-id",
+      deleteditems: "deleted-id",
+    });
+    const { client, postedPaths } = createPagingClient([
+      {
+        value: [
+          { id: "m-inbox", parentFolderId: "inbox-id" },
+          { id: "m-already-archived", parentFolderId: "archive-id" },
+          { id: "m-sent", parentFolderId: "sent-id" },
+          { id: "m-draft", parentFolderId: "drafts-id" },
+          { id: "m-deleted", parentFolderId: "deleted-id" },
+        ],
+      },
+    ]);
+
+    const result = await archiveThread({
+      client,
+      threadId: "thread-1",
+      ownerEmail: "user@example.com",
+      actionSource: "automation",
+      folderId: "archive",
+      logger: createTestLogger(),
+    });
+
+    expect(result).toEqual({ status: 200 });
+    expect(postedPaths).toEqual(["/me/messages/m-inbox/move"]);
+  });
+
+  it("succeeds without moving when all thread messages are already in skipped folders", async () => {
+    mockGetFolderIds.mockResolvedValue({
+      archive: "archive-id",
+      sentitems: "sent-id",
+    });
+    const { client, post } = createPagingClient([
+      {
+        value: [
+          { id: "m-already-archived", parentFolderId: "archive-id" },
+          { id: "m-sent", parentFolderId: "sent-id" },
+        ],
+      },
+    ]);
+
+    const result = await archiveThread({
+      client,
+      threadId: "thread-1",
+      ownerEmail: "user@example.com",
+      actionSource: "automation",
+      folderId: "archive",
+      logger: createTestLogger(),
+    });
+
+    expect(result).toEqual({ status: 200 });
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("fails when one message succeeds and another fails with a non-404 error", async () => {
+    const { client, post } = createPagingClient([
+      { value: [{ id: "m1" }, { id: "m2" }] },
+    ]);
+    post
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(
+        Object.assign(new Error("Service unavailable"), { statusCode: 500 }),
+      );
+
+    await expect(
+      archiveThread({
+        client,
+        threadId: "thread-1",
+        ownerEmail: "user@example.com",
+        actionSource: "automation",
+        logger: createTestLogger(),
+      }),
+    ).rejects.toThrow("Service unavailable");
+  });
+
+  it("skips already-archived, sent, draft, and deleted messages in the fallback path", async () => {
+    mockGetFolderIds.mockResolvedValue({
+      inbox: "inbox-id",
+      archive: "archive-id",
+      sentitems: "sent-id",
+      drafts: "drafts-id",
+      deleteditems: "deleted-id",
+    });
+    const { client, postedPaths } = createPagingClient([
+      { error: Object.assign(new Error("Filter failed"), { statusCode: 400 }) },
+      {
+        value: [
+          {
+            id: "m-inbox",
+            conversationId: "thread-1",
+            parentFolderId: "inbox-id",
+          },
+          {
+            id: "m-archived",
+            conversationId: "thread-1",
+            parentFolderId: "archive-id",
+          },
+          {
+            id: "m-sent",
+            conversationId: "thread-1",
+            parentFolderId: "sent-id",
+          },
+          {
+            id: "m-draft",
+            conversationId: "thread-1",
+            parentFolderId: "drafts-id",
+          },
+          {
+            id: "m-deleted",
+            conversationId: "thread-1",
+            parentFolderId: "deleted-id",
+          },
+        ],
+      },
+    ]);
+
+    const result = await archiveThread({
+      client,
+      threadId: "thread-1",
+      ownerEmail: "user@example.com",
+      actionSource: "automation",
+      folderId: "archive",
+      logger: createTestLogger(),
+    });
+
+    expect(result).toEqual({ status: 200 });
+    expect(postedPaths).toEqual(["/me/messages/m-inbox/move"]);
+  });
 });
 
 describe("markReadThread", () => {
@@ -450,7 +655,17 @@ function createCategoryClient(
 }
 
 function createPagingClient(
-  pages: ({ value: { id: string }[]; next?: string } | { error: Error })[],
+  pages: (
+    | {
+        value: {
+          id: string;
+          conversationId?: string;
+          parentFolderId?: string;
+        }[];
+        next?: string;
+      }
+    | { error: Error }
+  )[],
 ) {
   const post = vi.fn().mockResolvedValue(undefined);
   const patch = vi.fn().mockResolvedValue(undefined);
