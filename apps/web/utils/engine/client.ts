@@ -1,0 +1,152 @@
+import {
+  createEngineClaim,
+  type EngineClaimSubject,
+} from "@/utils/engine/claim";
+import { requireEngineConfig, type EngineConfig } from "@/utils/engine/config";
+import type {
+  FeedHealthResponse,
+  IngestRequest,
+  IngestResponse,
+  ReconcileRequest,
+  ReconcileResponse,
+  SearchRequest,
+  SearchResponse,
+} from "@/utils/engine/types";
+
+const DEFAULT_TIMEOUT_MS = 15_000;
+const INGEST_TIMEOUT_MS = 60_000;
+
+// Carries only the status and the engine's error code: never keys, claims,
+// titles or addresses, so it is safe to log and to show.
+export class EngineHttpError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string) {
+    super(`engine answered ${status} ${code}`);
+    this.name = "EngineHttpError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+// status 0: no answer (network failure or time limit).
+export function isNoAnswer(error: unknown) {
+  return error instanceof EngineHttpError && error.status === 0;
+}
+
+export function ingest(request: IngestRequest) {
+  return call<IngestResponse>({
+    method: "POST",
+    path: "/v1/ingest",
+    body: request,
+    timeoutMs: INGEST_TIMEOUT_MS,
+  });
+}
+
+export function reconcile(
+  subject: EngineClaimSubject,
+  request: ReconcileRequest,
+) {
+  return call<ReconcileResponse>({
+    method: "POST",
+    path: "/v1/reconcile",
+    body: request,
+    subject,
+  });
+}
+
+export function search(subject: EngineClaimSubject, request: SearchRequest) {
+  return call<SearchResponse>({
+    method: "POST",
+    path: "/v1/search",
+    body: request,
+    subject,
+  });
+}
+
+export function removeConnection(
+  subject: EngineClaimSubject,
+  connectionId: string,
+) {
+  return call<{ hidden: true }>({
+    method: "DELETE",
+    path: `/v1/connections/${encodeURIComponent(connectionId)}`,
+    subject,
+  });
+}
+
+export function removePerson(subject: EngineClaimSubject) {
+  return call<{ hidden: true }>({
+    method: "DELETE",
+    path: `/v1/people/${encodeURIComponent(subject.personId)}`,
+    subject,
+  });
+}
+
+export function feedHealth(subject: EngineClaimSubject) {
+  return call<FeedHealthResponse>({
+    method: "GET",
+    path: "/v1/health/feeds",
+    subject,
+  });
+}
+
+async function call<T>({
+  method,
+  path,
+  body,
+  subject,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+}: {
+  method: "GET" | "POST" | "DELETE";
+  path: string;
+  body?: unknown;
+  subject?: EngineClaimSubject;
+  timeoutMs?: number;
+}): Promise<T> {
+  const config = requireEngineConfig();
+  let response: Response;
+  try {
+    response = await fetch(`${config.url}${path}`, {
+      method,
+      headers: headers(config, subject),
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
+    throw new EngineHttpError(0, timedOut ? "timeout" : "unreachable");
+  }
+
+  if (!response.ok) {
+    throw new EngineHttpError(response.status, await readErrorCode(response));
+  }
+  return (await response.json()) as T;
+}
+
+function headers(config: EngineConfig, subject?: EngineClaimSubject) {
+  const result: Record<string, string> = {
+    authorization: `Bearer ${config.serviceKey}`,
+    "content-type": "application/json",
+  };
+  if (subject) {
+    result["x-user-claim"] = createEngineClaim({
+      subject,
+      key: config.claimKey,
+    });
+  }
+  return result;
+}
+
+// Only a short code made of lowercase letters is ever kept.
+async function readErrorCode(response: Response) {
+  try {
+    const parsed = (await response.json()) as { error?: { code?: unknown } };
+    const code = parsed?.error?.code;
+    if (typeof code === "string" && /^[a-z0-9_]{1,64}$/.test(code)) return code;
+  } catch {
+    // not JSON
+  }
+  return "unknown";
+}

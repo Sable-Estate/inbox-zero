@@ -62,6 +62,9 @@ const parsedEnv = createEnv({
 
     AUTH_SECRET: z.string().optional(),
     RAVEN_SSO_SECRET: z.string().min(32).optional(),
+    ENGINE_URL: z.string().url().optional(),
+    ENGINE_SERVICE_KEY: z.string().min(1).optional(),
+    ENGINE_CLAIM_KEY: z.string().min(32).optional(),
     SCIM_CREDENTIAL_HASH_SECRET: z.string().min(32).optional(),
     NEXTAUTH_SECRET: z.string().optional(),
     AUTH_ALLOWED_EMAILS: z
