@@ -3,7 +3,7 @@ import type { OutlookClient } from "@/utils/outlook/client-types";
 import {
   CHECK_PAGE,
   CHECK_SELECT,
-  checkStartTime,
+  CHECK_MARGIN_MS,
   graphGet,
   graphStatus,
   isAllowedMessagesLink,
@@ -43,6 +43,9 @@ const CHECK_EVERY_MS = 6 * HOUR_MS;
 const ATTEMPTS = 3;
 
 type Position = { t: number; skip: number };
+// The check's cursor keeps when the check began: its list starts a small margin
+// after that, and only mail read before it can be missed by it.
+type CheckCursor = Position & { startedAt: number };
 type ChangeCursor = Position & { newest: number; done: boolean };
 type Order = {
   prop: "receivedDateTime" | "lastModifiedDateTime";
@@ -242,9 +245,9 @@ export function outlookAdapter(
         return false;
       priority = "backfill";
       const number = running ? state.checkNumber : state.checkNumber + 1;
-      const position = state.checkCursor
-        ? (JSON.parse(state.checkCursor) as Position)
-        : { t: checkStartTime(now), skip: 0 };
+      const position: CheckCursor = state.checkCursor
+        ? (JSON.parse(state.checkCursor) as CheckCursor)
+        : { t: now.getTime() + CHECK_MARGIN_MS, skip: 0, startedAt: now.getTime() };
       await pass.keepLease();
       const page = await listPage(graph("backfill"), walks.check, position, {
         prop: "receivedDateTime",
@@ -293,7 +296,13 @@ export function outlookAdapter(
             checkCursor: null,
             checkNextAt: new Date(now.getTime() + CHECK_EVERY_MS),
           }
-        : { checkNumber: number, checkCursor: JSON.stringify(page.next) };
+        : {
+            checkNumber: number,
+            checkCursor: JSON.stringify({
+              ...page.next,
+              startedAt: position.startedAt,
+            } satisfies CheckCursor),
+          };
       await pass.commit({
         reader,
         due: [
@@ -301,7 +310,9 @@ export function outlookAdapter(
           { ids: promote, due: DUE.again, force: true },
         ],
         seen: { ids: seen, number },
-        checkEnded: page.end ? number : undefined,
+        checkEnded: page.end
+          ? { number, startedAt: position.startedAt }
+          : undefined,
       });
       Object.assign(state, reader);
       return true;

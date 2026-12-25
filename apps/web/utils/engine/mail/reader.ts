@@ -137,8 +137,10 @@ type Row = Pick<
 
 class Pass implements PassTools {
   private readonly c: PassContext;
-  // A 5xx counts against one message only if another was read in this run.
-  private readOk = false;
+  // A 5xx counts against one message only if another message was read after
+  // it in this run; until then it is held (not tried again in this run, not
+  // written) and, if no read follows, it is the mailbox's failure.
+  private readonly held = new Map<string, { row: Row; error: unknown }>();
   constructor(context: PassContext) {
     this.c = context;
   }
@@ -189,6 +191,8 @@ class Pass implements PassTools {
       }
       if (await waits()) return "waiting";
       if (await adapter.more?.()) continue;
+      const outage = this.held.values().next().value;
+      if (outage) throw outage.error;
       return "idle";
     }
   }
@@ -200,21 +204,33 @@ class Pass implements PassTools {
   ) {
     const reads = await adapter.read(rows, priority);
     const byId = new Map(rows.map((r) => [r.messageId, r]));
-    const failed = reads.filter((r) => r.failed);
-    const succeeded = reads.length > failed.length;
-    const outage = failed.find(
-      (r) => r.failed && (r.failed.status ?? 0) >= 500,
-    );
-    if (outage?.failed && !succeeded && !this.readOk) throw outage.failed.error;
-    if (succeeded) this.readOk = true;
+    const lastRead = reads.findLastIndex((r) => !r.failed);
+    if (lastRead >= 0) await this.chargeHeld();
+    const decided: MailRead<unknown>[] = [];
+    reads.forEach((read, i) => {
+      if (read.failed && (read.failed.status ?? 0) >= 500 && i > lastRead)
+        this.held.set(read.id, {
+          row: byId.get(read.id) as Row,
+          error: read.failed.error,
+        });
+      else decided.push(read);
+    });
     await this.commit(
       await this.decide(
         adapter,
-        reads,
+        decided,
         (id) => byId.get(id) as Row,
         this.versionNow(),
       ),
     );
+  }
+
+  // A read worked: the held failures were the messages' own after all.
+  private async chargeHeld() {
+    if (this.held.size === 0) return;
+    const failed = [...this.held.values()].map(({ row }) => this.failure(row));
+    this.held.clear();
+    await this.commit({ failed });
   }
 
   async applyMessages<M>(
@@ -249,7 +265,7 @@ class Pass implements PassTools {
       gone: false,
       message: m.message,
     }));
-    if (messages.length > 0) this.readOk = true;
+    if (messages.length > 0) await this.chargeHeld();
     const decided = await this.decide(
       adapter,
       reads,
@@ -477,12 +493,12 @@ class Pass implements PassTools {
         prisma.engineMailItem.updateMany({
           where: {
             ...where,
-            version: { not: null },
+            version: { lt: BigInt(change.checkEnded.startedAt) },
             due: DUE.none,
             tries: { lt: GIVE_UP_TRIES },
             OR: [
               { checkSeen: null },
-              { checkSeen: { not: change.checkEnded } },
+              { checkSeen: { not: change.checkEnded.number } },
             ],
           },
           data: { due: DUE.again },
@@ -517,6 +533,7 @@ class Pass implements PassTools {
       where: {
         connectionId: this.c.connectionId,
         due,
+        messageId: { notIn: [...this.held.keys()] },
         OR: [{ nextTryAt: null }, { nextTryAt: { lte: this.c.clock.now() } }],
       },
       orderBy: { seq: "asc" },

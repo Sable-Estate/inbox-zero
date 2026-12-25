@@ -530,6 +530,140 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(world.thrownInside).toContain(429);
     });
 
+    it.each([
+      ["day 45: the check reads no healthy new mail again", 45],
+      ["day 400", 400],
+    ])("%s", async (_name, days) => {
+      fill(a, 30);
+      await step();
+      await step();
+      expect(await engineIds()).toEqual(expectedIds(a));
+      await step(days * 24 * HOUR());
+      for (let i = 1; i <= 20; i++)
+        a.add({ id: `n${i}`, received: clock.getTime() - i * MINUTE });
+      await step();
+      await step();
+      expect(await engineIds()).toEqual(expectedIds(a));
+      a.calls.length = 0;
+      for (let i = 0; i < 8; i++) await step(2 * HOUR());
+      // At least one whole check ran, started at the present.
+      const checks = checkCalls(a);
+      expect(checks.length).toBeGreaterThan(0);
+      const first = /lt (\S+Z)/.exec(checks[0]!.params.$filter ?? "");
+      expect(Date.parse(first?.[1] ?? "")).toBeGreaterThan(
+        clock.getTime() - 16 * HOUR(),
+      );
+      expect(singleReads(a)).toEqual([]);
+      expect(await engineIds()).toEqual(expectedIds(a));
+    });
+
+    it("mail that arrives during the check stays; a check stopped halfway goes on with its bound", async () => {
+      fill(a, 20);
+      await step();
+      await step();
+      a.pageLimit = 5;
+      // Stop the check after its first page.
+      stopCheckAt(3);
+      await step(7 * HOUR());
+      const stopped = JSON.parse(
+        (await readerOf("engine-a")).checkCursor as string,
+      );
+      expect(stopped.startedAt).toBeGreaterThan(0);
+      // New mail arrives, is read by the changes, and the check goes on later.
+      a.now = clock.getTime();
+      a.add({ id: "late-1", received: clock.getTime() });
+      stopCheckAt(2);
+      await step(HOUR());
+      const again = JSON.parse(
+        (await readerOf("engine-a")).checkCursor as string,
+      );
+      expect(again.startedAt).toBe(stopped.startedAt);
+      expect(await engineIds()).toContain("late-1");
+      a.beforeCall = null;
+      a.calls.length = 0;
+      for (let i = 0; i < 4; i++) await step(11 * MINUTE);
+      expect((await readerOf("engine-a")).checkCursor).toBeNull();
+      expect(a.calls.map((c) => c.url)).not.toContain("/me/messages/late-1");
+      expect(singleReads(a)).toEqual([]);
+      expect(await engineIds()).toEqual(expectedIds(a));
+    });
+
+    it("Graph fails in the middle of a run, five runs long: no message is given up", async () => {
+      fill(a, 30);
+      await step();
+      await step();
+      await prisma.engineMailItem.updateMany({ data: { due: 1 } });
+      let reads = 0;
+      a.beforeCall = ({ url }) => {
+        if (!/^\/me\/messages\/[^/?]+$/.test(url)) return;
+        if (++reads > 10)
+          throw Object.assign(new Error("Graph fails"), { statusCode: 500 });
+      };
+      for (let i = 0; i < 6; i++) await step(3 * HOUR());
+      const rows = await prisma.engineMailItem.findMany();
+      expect(rows.filter((r) => r.tries > 0)).toEqual([]);
+      expect(rows.filter((r) => r.due === 1).length).toBe(20);
+      a.beforeCall = null;
+      await step(3 * HOUR());
+      await step(3 * HOUR());
+      expect(await prisma.engineMailItem.count({ where: { due: 1 } })).toBe(0);
+      expect(await engineIds()).toEqual(expectedIds(a));
+    });
+
+    it("one bad message among ten is given up after five tries, the nine are sent", async () => {
+      a.add({ id: "bad" });
+      for (let i = 1; i <= 9; i++) a.add({ id: `u${i}` });
+      await step();
+      await step();
+      a.failures.push({
+        match: (url) => url === "/me/messages/bad",
+        status: 500,
+        times: 1000,
+      });
+      await prisma.engineMailItem.updateMany({
+        data: { due: 1, tries: 0, nextTryAt: null },
+      });
+      const row = () =>
+        prisma.engineMailItem.findFirstOrThrow({ where: { messageId: "bad" } });
+      for (let i = 0; i < 45; i++) await step(5 * MINUTE);
+      const given = await row();
+      expect(given.tries).toBe(5);
+      expect(given.due).toBe(0);
+      expect(await prisma.engineMailItem.count({ where: { due: 1 } })).toBe(0);
+      expect(await engineIds()).toHaveLength(10);
+    });
+
+    it("a message that is always read alone and gets a 5xx loses no try and holds up nobody", async () => {
+      for (let i = 1; i <= 9; i++) a.add({ id: `u${i}` });
+      await step();
+      await step();
+      a.add({ id: "zlast" });
+      await step();
+      await step();
+      a.failures.push({
+        match: (url) => url === "/me/messages/zlast",
+        status: 500,
+        times: 1000,
+      });
+      a.now = clock.getTime();
+      for (let i = 1; i <= 9; i++) a.change(`u${i}`, { subject: `again ${i}` });
+      await prisma.engineMailItem.updateMany({
+        data: { due: 1, tries: 0, nextTryAt: null },
+      });
+      for (let i = 0; i < 10; i++) await step(3 * HOUR());
+      throw new Error("DBG" + JSON.stringify(a.calls.filter((c) => c.url.includes("zlast")).length) + JSON.stringify(a.calls.slice(-6)) + JSON.stringify(await prisma.engineMailItem.findMany({select:{messageId:true,due:true,tries:true,seq:true}})));
+      const last = await prisma.engineMailItem.findFirstOrThrow({
+        where: { messageId: "zlast" },
+      });
+      expect(last).toMatchObject({ tries: 0, due: 1 });
+      expect(await prisma.engineMailItem.count({ where: { due: 1 } })).toBe(1);
+      expect(
+        engine
+          .visibleItems((await link()).id)
+          .filter((i) => i.title?.startsWith("again")),
+      ).toHaveLength(9);
+    });
+
     it("an error of the mailbox is not an error of a message: the folder list failing gives up on no message; a short page with a link is not the end; a 404 of the mailbox deletes nothing", async () => {
       fill(a, 12);
       a.failures.push({
@@ -576,6 +710,35 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
     });
   },
 );
+
+// The list requests of the check for permanent deletions.
+function checkCalls(box: FakeOutlook) {
+  return box.calls.filter(
+    (c) =>
+      c.url === "/me/messages" &&
+      c.params.$select === "id,receivedDateTime,parentFolderId,changeKey",
+  );
+}
+
+function singleReads(box: FakeOutlook) {
+  return box.calls
+    .map((c) => c.url)
+    .filter((url) => /^\/me\/messages\/[^/?]+$/.test(url));
+}
+
+// Stops the run at the nth list request of the check, counted from now.
+function stopCheckAt(nth: number) {
+  let seen = 0;
+  a.beforeCall = () => {
+    const last = a.calls.at(-1);
+    if (
+      last &&
+      checkCalls(a).includes(last) &&
+      ++seen === nth
+    )
+      throw new Crash();
+  };
+}
 
 function HOUR() {
   return 60 * MINUTE;

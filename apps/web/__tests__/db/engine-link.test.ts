@@ -156,6 +156,28 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
     expect(await prisma.engineOutbox.count()).toBe(0);
   });
 
+  it("a sent row that changed is parked once", async () => {
+    await queue("engine-a", makeItems(1));
+    const id = makeItems(1)[0].item_id;
+    refuseItems(id);
+    // Another run took the row on while the engine's answer was on its way.
+    let changed = false;
+    engine.onRequest = async (r) => {
+      if (r.path === "/v1/ingest" && !changed) {
+        changed = true;
+        await prisma.engineOutbox.updateMany({
+          data: { batchId: "changed-meanwhile" },
+        });
+      }
+    };
+    await run();
+    engine.onRequest = null;
+    // The changed row is sent again and parked then: once, with one try.
+    const rows = await prisma.engineOutbox.findMany();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ parkedCode: "invalid_ingest", tries: 1 });
+  });
+
   it("one bad item among 99 good ones: 99 arrive in order, one is parked, the next batch goes on", async () => {
     await queue("engine-a", makeItems(150));
     refuseItems("item-37");

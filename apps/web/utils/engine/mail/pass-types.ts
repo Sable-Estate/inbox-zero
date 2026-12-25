@@ -60,8 +60,9 @@ export type Commit = {
     due: number | null;
   }[];
   seen?: { ids: string[]; number: number };
-  // The check ended: sent rows it did not name are looked at again.
-  checkEnded?: number;
+  // The check ended: sent rows it did not name are looked at again, but only
+  // those read before the check began; newer ones may be above its cursor.
+  checkEnded?: { number: number; startedAt: number };
   allSentAgain?: boolean;
 };
 
