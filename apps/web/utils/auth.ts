@@ -20,6 +20,8 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
+import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
+import { isSameMicrosoftProviderAccount } from "@/utils/oauth/microsoft-provider-account";
 import { cache } from "react";
 import { env } from "@/env";
 import {
@@ -722,7 +724,7 @@ export async function handleLinkAccount(
         email: true,
         userId: true,
         accountId: true,
-        account: { select: { provider: true } },
+        account: { select: { provider: true, providerAccountId: true } },
       },
     });
     const existingEmailAccount =
@@ -733,7 +735,7 @@ export async function handleLinkAccount(
           id: true,
           userId: true,
           accountId: true,
-          account: { select: { provider: true } },
+          account: { select: { provider: true, providerAccountId: true } },
         },
       }));
 
@@ -813,11 +815,30 @@ export async function handleLinkAccount(
           })
         : undefined;
 
+    const providerAccountChanged =
+      !linkedEmailAccount &&
+      !!existingEmailAccount &&
+      existingEmailAccount.account.provider === account.providerId &&
+      (account.providerId === "microsoft"
+        ? !isSameMicrosoftProviderAccount({
+            currentProviderAccountId:
+              existingEmailAccount.account.providerAccountId,
+            nextProviderAccountId: account.accountId,
+          })
+        : existingEmailAccount.account.providerAccountId !== account.accountId);
+    const syncReset = providerAccountChanged
+      ? {
+          lastSyncedHistoryId: null,
+          watchEmailsExpirationDate: null,
+          watchEmailsSubscriptionId: null,
+        }
+      : {};
     const data = {
       userId: account.userId,
       accountId: account.id,
       name: primaryName,
       image: primaryPhotoUrl,
+      ...syncReset,
     };
 
     const upsertedEmailAccount =
@@ -864,6 +885,16 @@ export async function handleLinkAccount(
           }),
         ])
       )[0];
+
+    if (providerAccountChanged) {
+      after(() =>
+        clearMailboxCache({
+          userId: account.userId,
+          emailAccountId: upsertedEmailAccount.id,
+          email: normalizedEmail,
+        }),
+      );
+    }
 
     await clearAccountDisconnectedErrorIfResolved({
       userId: account.userId,
