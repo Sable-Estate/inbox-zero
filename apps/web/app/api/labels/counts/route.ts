@@ -10,6 +10,7 @@ import {
 } from "@/utils/gmail/retry";
 import type { Logger } from "@/utils/logger";
 import { redis } from "@/utils/redis";
+import { getLabelCountsCacheKey } from "@/utils/redis/label-counts-key";
 import { isDefined } from "@/utils/types";
 import { runWithBoundedConcurrency } from "@/utils/async";
 
@@ -17,7 +18,6 @@ import { runWithBoundedConcurrency } from "@/utils/async";
 // rather than hang: a slow provider is worth less than an empty sidebar.
 export const maxDuration = 15;
 
-const CACHE_KEY_PREFIX = "label-counts";
 const CACHE_TTL_SECONDS = 60;
 const MAX_USER_LABELS = 100;
 const LABEL_LOOKUP_CONCURRENCY = 8;
@@ -266,13 +266,11 @@ async function refreshCachedInboxCount({
   }
 }
 
-export function getCacheKey(emailAccountId: string) {
-  return `${CACHE_KEY_PREFIX}:${emailAccountId}`;
-}
-
 async function getCachedCounts(emailAccountId: string, logger: Logger) {
   try {
-    return await redis.get<LabelCountsResponse>(getCacheKey(emailAccountId));
+    return await redis.get<LabelCountsResponse>(
+      getLabelCountsCacheKey(emailAccountId),
+    );
   } catch (error) {
     logger.warn("Failed to read cached label counts", { error });
     return null;
@@ -285,7 +283,7 @@ async function setCachedCounts(
   logger: Logger,
 ) {
   try {
-    await redis.set(getCacheKey(emailAccountId), response, {
+    await redis.set(getLabelCountsCacheKey(emailAccountId), response, {
       ex: CACHE_TTL_SECONDS,
     });
   } catch (error) {

@@ -1,4 +1,3 @@
-import { getCacheKey } from "@/app/api/labels/counts/route";
 import { getAnalysisKey } from "@/utils/ai/knowledge/schedule-account-analysis";
 import { getDigestSummaryLimitKey } from "@/utils/digest/summary-limit";
 import { localMailBudgetPrefix } from "@/utils/email/local-mail-sync-budget";
@@ -16,6 +15,7 @@ import { threadKey } from "@/utils/redis/clean";
 import { sessionKey } from "@/utils/redis/compose-session-draft";
 import { getContactPhotosKey } from "@/utils/redis/contact-photos";
 import { uploadKey } from "@/utils/redis/draft-attachment-upload";
+import { getLabelCountsCacheKey } from "@/utils/redis/label-counts-key";
 import { getRateLimitKey } from "@/utils/redis/email-provider-rate-limit";
 import { getFollowUpProcessedKey } from "@/utils/redis/follow-up-processed";
 import { getGmailHistoryCatchUpKey } from "@/utils/redis/gmail-history-catch-up";
@@ -48,6 +48,7 @@ export const MAILBOX_KEY_COVERAGE = new Set([
   "clean.ts",
   "compose-session-draft.ts",
   "contact-photos.ts",
+  "label-counts-key.ts",
   "draft-attachment-upload.ts",
   "email-provider-rate-limit.ts",
   "follow-up-processed.ts",
@@ -109,7 +110,7 @@ async function clearKeys(input: {
     folderIdsKey(id),
     categoryMapKey(id),
     getOutlookRateLimitCatchUpKey(id),
-    getCacheKey(id),
+    getLabelCountsCacheKey(id),
     getMailboxPushCooldownKey(id),
     getAnalysisKey(id, "persona"),
     getAnalysisKey(id, "behavior"),
