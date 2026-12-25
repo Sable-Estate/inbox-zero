@@ -1,0 +1,609 @@
+import type { ChatReadProvider } from "@/generated/prisma/enums";
+import { splitRecipientList } from "@/utils/email";
+import { getMessageTimestamp } from "@/utils/email/message-timestamp";
+import { createEmailProvider } from "@/utils/email/provider";
+import type { ProviderMailboxSearch } from "@/utils/email/types";
+import type { Logger } from "@/utils/logger";
+import { parsedMessageMetadata } from "@/utils/mail-api/observations";
+import {
+  listMcpEmailAccounts,
+  resolveMcpEmailAccount,
+} from "@/utils/mcp/account-selection";
+import type { ParsedMessage } from "@/utils/types";
+
+export const DEFAULT_SEARCH_LIMIT = 10;
+const MAX_SNIPPET_LENGTH = 200;
+const ALL_SOURCES: readonly SearchSourceKind[] = ["mail", "chats", "files"];
+const EXCLUDED_MAIL_ROLES = new Set(["draft", "spam", "trash"]);
+const EXCLUDED_MAIL_LABELS = new Set(["DRAFT", "SPAM", "TRASH"]);
+
+export type SearchSourceKind = "mail" | "chats" | "files";
+
+export type SearchSourceState =
+  | "ok"
+  | "slow"
+  | "link_expired"
+  | "switched_off"
+  | "busy"
+  | "error";
+
+export type SearchSourceStatus = {
+  id: string;
+  kind: SearchSourceKind;
+  label: string;
+  emailAccountId?: string;
+  provider?: string;
+  state: SearchSourceState;
+  count: number;
+  hasMore: boolean;
+  retryAt?: string;
+  retryAfterSeconds?: number;
+};
+
+export type SearchEmailLocation = {
+  emailAccountId: string;
+  account: string;
+  messageId: string;
+  threadId: string;
+  externalUrl?: string;
+};
+
+export type SearchItemOpen =
+  | {
+      kind: "email";
+      emailAccountId: string;
+      messageId: string;
+      threadId: string;
+      externalUrl?: string;
+      locations: SearchEmailLocation[];
+    }
+  | {
+      kind: "chat";
+      emailAccountId: string;
+      provider: ChatReadProvider;
+      conversationId: string;
+      messageId: string;
+      threadId?: string | null;
+      permalink?: string | null;
+    }
+  | {
+      kind: "file";
+      emailAccountId: string;
+      fileId: string;
+      source: string;
+      url: string | null;
+      folder: string | null;
+      sourceMessageId?: string | null;
+    };
+
+export type SearchItem = {
+  kind: "email" | "chat" | "file";
+  id: string;
+  account: string;
+  accounts: string[];
+  title: string;
+  people: string[];
+  date: string | null;
+  snippet: string;
+  threadId: string | null;
+  open: SearchItemOpen;
+};
+
+export type SearchItemMerge = {
+  id: string;
+  accounts: string[];
+  open: SearchItemOpen;
+};
+
+export type SearchSourceEvent = {
+  type: "source";
+  source: SearchSourceStatus;
+  items: SearchItem[];
+  merged: SearchItemMerge[];
+  totals: {
+    itemsSoFar: number;
+    sourcesDone: number;
+    sourcesTotal: number;
+  };
+};
+
+export type SearchTotals = {
+  totalItems: number;
+  sourcesTotal: number;
+  sourcesDone: number;
+  sourcesOk: number;
+  hasMore: boolean;
+};
+
+export type SearchEverythingResult = {
+  items: SearchItem[];
+  sources: SearchSourceStatus[];
+  totals: SearchTotals;
+};
+
+export type SearchEverythingInput = {
+  userId: string;
+  text?: string;
+  person?: string;
+  from?: Date | string;
+  to?: Date | string;
+  sources?: SearchSourceKind[];
+  limit?: number;
+  emailAccountIds?: string[];
+  logger: Logger;
+  onSourceResult?: (event: SearchSourceEvent) => void;
+};
+
+type LinkedAccount = Awaited<ReturnType<typeof listMcpEmailAccounts>>[number];
+
+type IndexedSearchEntry = {
+  dedupeKey: string;
+  item: SearchItem;
+  timestampMs: number;
+  sourceOrder: number;
+  itemOrder: number;
+};
+
+type SourceExecutionResult = {
+  status: SearchSourceStatus;
+  entries: Array<{
+    dedupeKey: string;
+    item: SearchItem;
+    timestampMs: number;
+  }>;
+};
+
+type SourceTask = {
+  order: number;
+  run: () => Promise<SourceExecutionResult>;
+};
+
+export async function searchEverything(
+  input: SearchEverythingInput,
+): Promise<SearchEverythingResult> {
+  const textPredicate = buildTextPredicate(input.text);
+  const person = input.person?.trim() || undefined;
+  const from = parseSearchDate(input.from, "from");
+  const to = parseSearchDate(input.to, "to");
+  const requestedSources = normalizeSources(input.sources);
+
+  if (
+    (!textPredicate && !person && !from && !to) ||
+    requestedSources.length === 0
+  ) {
+    return emptyResult();
+  }
+
+  const limit = Math.max(1, Math.trunc(input.limit ?? DEFAULT_SEARCH_LIMIT));
+  const userAccounts = await listMcpEmailAccounts(input.userId);
+  const requestedAccountIds = normalizeAccountIds(input.emailAccountIds);
+  const accounts = requestedAccountIds
+    ? userAccounts.filter((account) => requestedAccountIds.has(account.id))
+    : userAccounts;
+
+  if (requestedAccountIds && accounts.length === 0) {
+    return emptyResult();
+  }
+
+  const tasks: SourceTask[] = [];
+  let nextOrder = 0;
+
+  if (requestedSources.includes("mail")) {
+    if (accounts.length === 0) {
+      tasks.push({
+        order: nextOrder++,
+        run: async () => ({
+          status: {
+            id: "mail",
+            kind: "mail",
+            label: "Mail",
+            state: "switched_off",
+            count: 0,
+            hasMore: false,
+          },
+          entries: [],
+        }),
+      });
+    } else {
+      const mailboxSearch: ProviderMailboxSearch = {
+        mailbox: "all",
+        ...(textPredicate ? { text: textPredicate } : {}),
+        excludedRoles: ["draft", "spam", "trash"],
+      };
+      for (const account of accounts) {
+        tasks.push({
+          order: nextOrder++,
+          run: () =>
+            searchMailbox({
+              userId: input.userId,
+              account,
+              mailboxSearch,
+              limit,
+              logger: input.logger,
+            }),
+        });
+      }
+    }
+  }
+
+  const sourcesTotal = tasks.length;
+  const completedResults = new Array<SourceExecutionResult>(sourcesTotal);
+  const streamedByKey = new Map<string, SearchItem>();
+  let sourcesDone = 0;
+
+  await Promise.all(
+    tasks.map(async (task) => {
+      const result = await task.run();
+      completedResults[task.order] = result;
+      sourcesDone += 1;
+
+      if (input.onSourceResult) {
+        const { added, merged } = recordStreamedEntries(
+          streamedByKey,
+          result.entries,
+        );
+        input.onSourceResult({
+          type: "source",
+          source: result.status,
+          items: added,
+          merged,
+          totals: {
+            itemsSoFar: streamedByKey.size,
+            sourcesDone,
+            sourcesTotal,
+          },
+        });
+      }
+    }),
+  );
+
+  const items = mergeCompletedEntries(completedResults);
+  const sources = completedResults.map((result) => result.status);
+
+  return {
+    items,
+    sources,
+    totals: {
+      totalItems: items.length,
+      sourcesTotal,
+      sourcesDone,
+      sourcesOk: sources.filter((source) => source.state === "ok").length,
+      hasMore: sources.some((source) => source.hasMore),
+    },
+  };
+}
+
+async function searchMailbox({
+  userId,
+  account,
+  mailboxSearch,
+  limit,
+  logger,
+}: {
+  userId: string;
+  account: LinkedAccount;
+  mailboxSearch: ProviderMailboxSearch;
+  limit: number;
+  logger: Logger;
+}): Promise<SourceExecutionResult> {
+  const baseStatus = {
+    id: `mail:${account.id}`,
+    kind: "mail" as const,
+    label: account.email,
+    emailAccountId: account.id,
+    provider: account.provider,
+  };
+
+  try {
+    const resolved = await resolveMcpEmailAccount({
+      userId,
+      emailAccountId: account.id,
+    });
+    const emailProvider = await createEmailProvider({
+      emailAccountId: resolved.id,
+      provider: resolved.provider,
+      logger,
+    });
+    const searchResult = await emailProvider.searchMessages({
+      query: "",
+      mailboxSearch,
+      maxResults: limit,
+    });
+
+    const visibleMessages = searchResult.messages.filter(
+      (message) => !isExcludedMailMessage(message),
+    );
+    const entries = sortEntriesNewestFirst(
+      visibleMessages.map((message) => toEmailEntry(resolved, message)),
+    );
+
+    return {
+      status: {
+        ...baseStatus,
+        state: "ok",
+        count: entries.length,
+        hasMore: Boolean(searchResult.nextPageToken),
+      },
+      entries,
+    };
+  } catch (error) {
+    logger.warn("Search mailbox failed", {
+      emailAccountId: account.id,
+      provider: account.provider,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return {
+      status: {
+        ...baseStatus,
+        state: "error",
+        count: 0,
+        hasMore: false,
+      },
+      entries: [],
+    };
+  }
+}
+
+export function buildTextPredicate(
+  rawText?: string,
+): ProviderMailboxSearch["text"] {
+  const trimmed = rawText?.trim() ?? "";
+  if (!trimmed) return;
+
+  if (
+    trimmed.length >= 2 &&
+    trimmed.startsWith('"') &&
+    trimmed.endsWith('"') &&
+    trimmed.indexOf('"', 1) === trimmed.length - 1
+  ) {
+    const phrase = trimmed.slice(1, -1).trim();
+    if (!phrase) return;
+    return { kind: "text", field: "any", value: phrase, match: "phrase" };
+  }
+
+  const cleaned = trimmed.replace(/"/g, "").trim();
+  if (!cleaned) return;
+  return { kind: "text", field: "any", value: cleaned, match: "term" };
+}
+
+function parseSearchDate(
+  value: Date | string | undefined,
+  field: "from" | "to",
+): Date | undefined {
+  if (value === undefined) return;
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      throw new Error(`Invalid date for ${field}.`);
+    }
+    return value;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error(`"${value}" is not a valid ISO 8601 date for ${field}.`);
+  }
+  return parsed;
+}
+
+function normalizeSources(sources?: SearchSourceKind[]): SearchSourceKind[] {
+  if (sources === undefined) return [...ALL_SOURCES];
+  return [...new Set(sources)];
+}
+
+function normalizeAccountIds(
+  emailAccountIds?: string[],
+): Set<string> | undefined {
+  if (!emailAccountIds || emailAccountIds.length === 0) return;
+  const cleaned = emailAccountIds
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0);
+  return cleaned.length > 0 ? new Set(cleaned) : undefined;
+}
+
+function emptyResult(): SearchEverythingResult {
+  return {
+    items: [],
+    sources: [],
+    totals: {
+      totalItems: 0,
+      sourcesTotal: 0,
+      sourcesDone: 0,
+      sourcesOk: 0,
+      hasMore: false,
+    },
+  };
+}
+
+function isExcludedMailMessage(message: ParsedMessage): boolean {
+  if (message.labelIds?.some((label) => EXCLUDED_MAIL_LABELS.has(label))) {
+    return true;
+  }
+  if (
+    message.parentFolderType &&
+    EXCLUDED_MAIL_LABELS.has(message.parentFolderType.toUpperCase())
+  ) {
+    return true;
+  }
+  return parsedMessageMetadata(message).roles.some((role) =>
+    EXCLUDED_MAIL_ROLES.has(role),
+  );
+}
+
+function toEmailEntry(account: LinkedAccount, message: ParsedMessage) {
+  const timestampMs = getMessageTimestamp(message);
+  const date =
+    timestampMs > 0
+      ? new Date(timestampMs).toISOString()
+      : message.date || null;
+  const location: SearchEmailLocation = {
+    emailAccountId: account.id,
+    account: account.email,
+    messageId: message.id,
+    threadId: message.threadId,
+    ...(message.externalUrl ? { externalUrl: message.externalUrl } : {}),
+  };
+  const item: SearchItem = {
+    kind: "email",
+    id: message.id,
+    account: account.email,
+    accounts: [account.email],
+    title: message.subject || "",
+    people: collectEmailPeople(message),
+    date,
+    snippet: truncateSnippet(message.snippet || ""),
+    threadId: message.threadId || null,
+    open: {
+      kind: "email",
+      emailAccountId: account.id,
+      messageId: message.id,
+      threadId: message.threadId,
+      ...(message.externalUrl ? { externalUrl: message.externalUrl } : {}),
+      locations: [location],
+    },
+  };
+
+  return {
+    dedupeKey: emailDedupeKey(account.id, message),
+    item,
+    timestampMs: timestampMs > 0 ? timestampMs : Number.NEGATIVE_INFINITY,
+  };
+}
+
+function emailDedupeKey(
+  emailAccountId: string,
+  message: ParsedMessage,
+): string {
+  const rfc822Id = message.headers["message-id"]
+    ?.trim()
+    .replace(/^<|>$/g, "")
+    .trim();
+  if (rfc822Id) return `email-msgid:${rfc822Id.toLowerCase()}`;
+  return `email:${emailAccountId}:${message.id}`;
+}
+
+function collectEmailPeople(message: ParsedMessage): string[] {
+  const seen = new Set<string>();
+  const people: string[] = [];
+  for (const field of [
+    message.headers.from,
+    message.headers.to,
+    message.headers.cc,
+  ]) {
+    if (!field) continue;
+    for (const address of splitRecipientList(field)) {
+      const normalized = address.toLowerCase();
+      if (seen.has(normalized)) continue;
+      seen.add(normalized);
+      people.push(address);
+    }
+  }
+  return people;
+}
+
+function truncateSnippet(value: string): string {
+  const collapsed = value.replace(/\s+/g, " ").trim();
+  if (collapsed.length <= MAX_SNIPPET_LENGTH) return collapsed;
+  return `${collapsed.slice(0, MAX_SNIPPET_LENGTH - 1)}…`;
+}
+
+function sortEntriesNewestFirst<T extends { timestampMs: number }>(
+  entries: T[],
+): T[] {
+  return [...entries].sort((a, b) => b.timestampMs - a.timestampMs);
+}
+
+function mergeDuplicateItem(
+  existing: SearchItem,
+  duplicate: SearchItem,
+): SearchItem {
+  const accounts = [...existing.accounts];
+  for (const account of duplicate.accounts) {
+    if (!accounts.includes(account)) accounts.push(account);
+  }
+
+  let open = existing.open;
+  if (existing.open.kind === "email" && duplicate.open.kind === "email") {
+    const locations = [...existing.open.locations];
+    for (const location of duplicate.open.locations) {
+      const alreadyPresent = locations.some(
+        (loc) =>
+          loc.emailAccountId === location.emailAccountId &&
+          loc.messageId === location.messageId,
+      );
+      if (!alreadyPresent) locations.push(location);
+    }
+    open = { ...existing.open, locations };
+  }
+
+  return {
+    ...existing,
+    accounts,
+    open,
+  };
+}
+
+function recordStreamedEntries(
+  streamedByKey: Map<string, SearchItem>,
+  entries: SourceExecutionResult["entries"],
+): { added: SearchItem[]; merged: SearchItemMerge[] } {
+  const added: SearchItem[] = [];
+  const merged: SearchItemMerge[] = [];
+
+  for (const entry of entries) {
+    const existing = streamedByKey.get(entry.dedupeKey);
+    if (!existing) {
+      streamedByKey.set(entry.dedupeKey, entry.item);
+      added.push(entry.item);
+      continue;
+    }
+
+    const updated = mergeDuplicateItem(existing, entry.item);
+    streamedByKey.set(entry.dedupeKey, updated);
+    if (
+      updated.accounts.length !== existing.accounts.length ||
+      (updated.open.kind === "email" &&
+        existing.open.kind === "email" &&
+        updated.open.locations.length !== existing.open.locations.length)
+    ) {
+      merged.push({
+        id: updated.id,
+        accounts: updated.accounts,
+        open: updated.open,
+      });
+    }
+  }
+
+  return { added, merged };
+}
+
+function mergeCompletedEntries(results: SourceExecutionResult[]): SearchItem[] {
+  // Collapse duplicates in deterministic source order so concurrent arrival
+  // order never changes which copy is canonical or swaps within-source order.
+  const byKey = new Map<string, IndexedSearchEntry>();
+
+  results.forEach((result, sourceOrder) => {
+    result.entries.forEach((entry, itemOrder) => {
+      const existing = byKey.get(entry.dedupeKey);
+      if (!existing) {
+        byKey.set(entry.dedupeKey, {
+          dedupeKey: entry.dedupeKey,
+          item: entry.item,
+          timestampMs: entry.timestampMs,
+          sourceOrder,
+          itemOrder,
+        });
+        return;
+      }
+      existing.item = mergeDuplicateItem(existing.item, entry.item);
+    });
+  });
+
+  return [...byKey.values()]
+    .sort((a, b) => {
+      if (b.timestampMs !== a.timestampMs) return b.timestampMs - a.timestampMs;
+      if (a.sourceOrder !== b.sourceOrder) return a.sourceOrder - b.sourceOrder;
+      return a.itemOrder - b.itemOrder;
+    })
+    .map((entry) => entry.item);
+}

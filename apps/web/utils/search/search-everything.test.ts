@@ -1,0 +1,587 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createTestLogger } from "@/__tests__/helpers";
+import type { ParsedMessage } from "@/utils/types";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/utils/email/provider", () => ({
+  createEmailProvider: vi.fn(),
+}));
+vi.mock("@/utils/mcp/account-selection", () => ({
+  listMcpEmailAccounts: vi.fn(),
+  resolveMcpEmailAccount: vi.fn(),
+}));
+
+import { createEmailProvider } from "@/utils/email/provider";
+import {
+  listMcpEmailAccounts,
+  resolveMcpEmailAccount,
+} from "@/utils/mcp/account-selection";
+import { searchEverything } from "./search-everything";
+
+const logger = createTestLogger();
+
+const workAccount = {
+  id: "acc_work",
+  email: "work@acme.example",
+  name: "Work",
+  provider: "google",
+};
+
+const homeAccount = {
+  id: "acc_home",
+  email: "home@outlook.example",
+  name: "Home",
+  provider: "microsoft",
+};
+
+function makeMessage(overrides: Partial<ParsedMessage> = {}): ParsedMessage {
+  return {
+    id: "msg-1",
+    threadId: "thread-1",
+    snippet: "Harbor lease renewal attached.",
+    historyId: "",
+    inline: [],
+    subject: "Harbor lease",
+    date: "2026-03-10T10:00:00.000Z",
+    internalDate: String(Date.parse("2026-03-10T10:00:00.000Z")),
+    labelIds: ["INBOX"],
+    headers: {
+      from: "Landlord <landlord@harbor.example>",
+      to: "work@acme.example",
+      cc: "legal@acme.example",
+      subject: "Harbor lease",
+      date: "2026-03-10T10:00:00.000Z",
+      "message-id": "<lease-1@harbor.example>",
+    },
+    textPlain: "SECRET FULL BODY SHOULD NEVER APPEAR",
+    textHtml: "<p>SECRET HTML BODY</p>",
+    ...overrides,
+  };
+}
+
+describe("searchEverything — mail, item shape, and deduplication", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      workAccount,
+      homeAccount,
+    ]);
+    vi.mocked(resolveMcpEmailAccount).mockImplementation(
+      async ({ userId, emailAccountId }) => {
+        if (userId !== "user_1") {
+          throw new Error(
+            "Email account not found for the authenticated user.",
+          );
+        }
+        const match = [workAccount, homeAccount].find(
+          (account) => account.id === emailAccountId,
+        );
+        if (!match) {
+          throw new Error(
+            "Email account not found for the authenticated user.",
+          );
+        }
+        return match;
+      },
+    );
+  });
+
+  it("returns no items and asks no source when text, person, and dates are all empty", async () => {
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "   ",
+      person: "  ",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items).toEqual([]);
+    expect(result.sources).toEqual([]);
+    expect(result.totals).toEqual({
+      totalItems: 0,
+      sourcesTotal: 0,
+      sourcesDone: 0,
+      sourcesOk: 0,
+      hasMore: false,
+    });
+    expect(listMcpEmailAccounts).not.toHaveBeenCalled();
+    expect(resolveMcpEmailAccount).not.toHaveBeenCalled();
+    expect(createEmailProvider).not.toHaveBeenCalled();
+  });
+
+  it("treats empty quoted text as empty and asks no source", async () => {
+    const result = await searchEverything({
+      userId: "user_1",
+      text: '""',
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items).toEqual([]);
+    expect(listMcpEmailAccounts).not.toHaveBeenCalled();
+  });
+
+  it("queries every linked mailbox of the user in parallel and maps the unified item shape without bodies", async () => {
+    const workSearch = vi.fn().mockResolvedValue({
+      messages: [
+        makeMessage({
+          id: "gmail-1",
+          threadId: "gmail-thread-1",
+          date: "2026-03-10T10:00:00.000Z",
+          internalDate: String(Date.parse("2026-03-10T10:00:00.000Z")),
+          headers: {
+            from: "Alice <alice@example.com>",
+            to: "work@acme.example",
+            subject: "Harbor lease",
+            date: "2026-03-10T10:00:00.000Z",
+            "message-id": "<gmail-only@example.com>",
+          },
+        }),
+      ],
+      nextPageToken: "gmail-next",
+    });
+    const homeSearch = vi.fn().mockResolvedValue({
+      messages: [
+        makeMessage({
+          id: "outlook-1",
+          threadId: "outlook-conv-1",
+          externalUrl: "https://outlook.office.com/mail/id/outlook-1",
+          subject: "Harbor parking",
+          snippet: "Parking pass for April",
+          date: "2026-03-12T15:30:00.000Z",
+          internalDate: "2026-03-12T15:30:00.000Z",
+          headers: {
+            from: "Bob <bob@example.com>",
+            to: "home@outlook.example",
+            subject: "Harbor parking",
+            date: "2026-03-12T15:30:00.000Z",
+            "message-id": "<outlook-only@example.com>",
+          },
+        }),
+      ],
+    });
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId }) =>
+        ({
+          searchMessages:
+            emailAccountId === workAccount.id ? workSearch : homeSearch,
+        }) as never,
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor lease",
+      sources: ["mail"],
+      limit: 5,
+      logger,
+    });
+
+    expect(resolveMcpEmailAccount).toHaveBeenCalledWith({
+      userId: "user_1",
+      emailAccountId: workAccount.id,
+    });
+    expect(resolveMcpEmailAccount).toHaveBeenCalledWith({
+      userId: "user_1",
+      emailAccountId: homeAccount.id,
+    });
+    expect(workSearch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: "",
+        maxResults: 5,
+        mailboxSearch: expect.objectContaining({
+          mailbox: "all",
+          text: {
+            kind: "text",
+            field: "any",
+            value: "harbor lease",
+            match: "term",
+          },
+          excludedRoles: ["draft", "spam", "trash"],
+        }),
+      }),
+    );
+    expect(homeSearch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: "",
+        maxResults: 5,
+      }),
+    );
+
+    // Newest first across both mailboxes
+    expect(result.items).toHaveLength(2);
+    expect(result.items[0]).toEqual({
+      kind: "email",
+      id: "outlook-1",
+      account: "home@outlook.example",
+      accounts: ["home@outlook.example"],
+      title: "Harbor parking",
+      people: ["Bob <bob@example.com>", "home@outlook.example"],
+      date: "2026-03-12T15:30:00.000Z",
+      snippet: "Parking pass for April",
+      threadId: "outlook-conv-1",
+      open: {
+        kind: "email",
+        emailAccountId: "acc_home",
+        messageId: "outlook-1",
+        threadId: "outlook-conv-1",
+        externalUrl: "https://outlook.office.com/mail/id/outlook-1",
+        locations: [
+          {
+            emailAccountId: "acc_home",
+            account: "home@outlook.example",
+            messageId: "outlook-1",
+            threadId: "outlook-conv-1",
+            externalUrl: "https://outlook.office.com/mail/id/outlook-1",
+          },
+        ],
+      },
+    });
+    expect(result.items[1]?.id).toBe("gmail-1");
+    expect(JSON.stringify(result)).not.toContain("SECRET FULL BODY");
+    expect(JSON.stringify(result)).not.toContain("SECRET HTML BODY");
+
+    expect(result.sources).toEqual([
+      {
+        id: "mail:acc_work",
+        kind: "mail",
+        label: "work@acme.example",
+        emailAccountId: "acc_work",
+        provider: "google",
+        state: "ok",
+        count: 1,
+        hasMore: true,
+      },
+      {
+        id: "mail:acc_home",
+        kind: "mail",
+        label: "home@outlook.example",
+        emailAccountId: "acc_home",
+        provider: "microsoft",
+        state: "ok",
+        count: 1,
+        hasMore: false,
+      },
+    ]);
+    expect(result.totals).toEqual({
+      totalItems: 2,
+      sourcesTotal: 2,
+      sourcesDone: 2,
+      sourcesOk: 2,
+      hasMore: true,
+    });
+  });
+
+  it("collapses the same Message-ID in two mailboxes into one item naming both", async () => {
+    const sharedWork = makeMessage({
+      id: "gmail-copy",
+      threadId: "gmail-thread",
+      headers: {
+        from: "Landlord <landlord@harbor.example>",
+        to: "work@acme.example, home@outlook.example",
+        subject: "Harbor lease",
+        date: "2026-03-10T10:00:00.000Z",
+        "message-id": " <Shared-123@harbor.example> ",
+      },
+    });
+    const sharedHome = makeMessage({
+      id: "outlook-copy",
+      threadId: "outlook-thread",
+      externalUrl: "https://outlook.office.com/mail/id/outlook-copy",
+      headers: {
+        from: "Landlord <landlord@harbor.example>",
+        to: "work@acme.example, home@outlook.example",
+        subject: "Harbor lease",
+        date: "2026-03-10T10:00:00.000Z",
+        "message-id": "shared-123@harbor.example",
+      },
+    });
+
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId }) =>
+        ({
+          searchMessages: vi.fn().mockResolvedValue({
+            messages: [
+              emailAccountId === workAccount.id ? sharedWork : sharedHome,
+            ],
+          }),
+        }) as never,
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]?.accounts).toEqual([
+      "work@acme.example",
+      "home@outlook.example",
+    ]);
+    expect(result.items[0]?.open).toEqual({
+      kind: "email",
+      emailAccountId: "acc_work",
+      messageId: "gmail-copy",
+      threadId: "gmail-thread",
+      locations: [
+        {
+          emailAccountId: "acc_work",
+          account: "work@acme.example",
+          messageId: "gmail-copy",
+          threadId: "gmail-thread",
+        },
+        {
+          emailAccountId: "acc_home",
+          account: "home@outlook.example",
+          messageId: "outlook-copy",
+          threadId: "outlook-thread",
+          externalUrl: "https://outlook.office.com/mail/id/outlook-copy",
+        },
+      ],
+    });
+  });
+
+  it("keeps distinct messages separate when Message-ID header is absent", async () => {
+    vi.mocked(createEmailProvider).mockImplementation(
+      async ({ emailAccountId }) =>
+        ({
+          searchMessages: vi.fn().mockResolvedValue({
+            messages: [
+              makeMessage({
+                id: `${emailAccountId}-msg`,
+                headers: {
+                  from: "sender@example.com",
+                  to: "me@example.com",
+                  subject: "No id",
+                  date: "2026-03-10T10:00:00.000Z",
+                  "message-id": "",
+                },
+              }),
+            ],
+          }),
+        }) as never,
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "no id",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items).toHaveLength(2);
+  });
+
+  it("leaves drafts, spam, and trash out of the results", async () => {
+    const searchMessages = vi.fn().mockResolvedValue({
+      messages: [
+        makeMessage({
+          id: "real-msg",
+          labelIds: ["INBOX"],
+          headers: {
+            from: "a@example.com",
+            to: "work@acme.example",
+            subject: "Real",
+            date: "2026-03-10T10:00:00.000Z",
+            "message-id": "<real@example.com>",
+          },
+        }),
+        makeMessage({
+          id: "draft-msg",
+          labelIds: ["DRAFT"],
+          parentFolderType: "DRAFT",
+          headers: {
+            from: "work@acme.example",
+            to: "a@example.com",
+            subject: "Draft",
+            date: "2026-03-11T10:00:00.000Z",
+            "message-id": "<draft@example.com>",
+          },
+        }),
+        makeMessage({
+          id: "spam-msg",
+          labelIds: ["SPAM"],
+          parentFolderType: "SPAM",
+          headers: {
+            from: "spam@example.com",
+            to: "work@acme.example",
+            subject: "Spam",
+            date: "2026-03-11T11:00:00.000Z",
+            "message-id": "<spam@example.com>",
+          },
+        }),
+        makeMessage({
+          id: "trash-msg",
+          labelIds: ["TRASH"],
+          parentFolderType: "TRASH",
+          headers: {
+            from: "old@example.com",
+            to: "work@acme.example",
+            subject: "Trash",
+            date: "2026-03-11T12:00:00.000Z",
+            "message-id": "<trash@example.com>",
+          },
+        }),
+      ],
+    });
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([workAccount]);
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      searchMessages,
+    } as never);
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items.map((item) => item.id)).toEqual(["real-msg"]);
+    expect(result.sources[0]?.count).toBe(1);
+  });
+
+  it("keeps stable ordering so later sources never reorder what one source returned", async () => {
+    const sameDate = "2026-03-10T10:00:00.000Z";
+    let resolveHome!: (value: { messages: ParsedMessage[] }) => void;
+    const homeReady = new Promise<void>((resolve) => {
+      vi.mocked(createEmailProvider).mockImplementation(
+        async ({ emailAccountId }) => {
+          if (emailAccountId === workAccount.id) {
+            return {
+              searchMessages: vi.fn().mockResolvedValue({
+                messages: [
+                  makeMessage({
+                    id: "work-first",
+                    date: sameDate,
+                    internalDate: String(Date.parse(sameDate)),
+                    headers: {
+                      from: "a@example.com",
+                      to: "work@acme.example",
+                      subject: "First",
+                      date: sameDate,
+                      "message-id": "<work-first@example.com>",
+                    },
+                  }),
+                  makeMessage({
+                    id: "work-second",
+                    date: sameDate,
+                    internalDate: String(Date.parse(sameDate)),
+                    headers: {
+                      from: "b@example.com",
+                      to: "work@acme.example",
+                      subject: "Second",
+                      date: sameDate,
+                      "message-id": "<work-second@example.com>",
+                    },
+                  }),
+                ],
+              }),
+            } as never;
+          }
+          return {
+            searchMessages: vi.fn().mockImplementation(
+              () =>
+                new Promise<{ messages: ParsedMessage[] }>((resolveSearch) => {
+                  resolveHome = resolveSearch;
+                  resolve();
+                }),
+            ),
+          } as never;
+        },
+      );
+    });
+
+    const promise = searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+
+    await homeReady;
+    resolveHome({
+      messages: [
+        makeMessage({
+          id: "home-tie",
+          date: sameDate,
+          internalDate: String(Date.parse(sameDate)),
+          headers: {
+            from: "c@example.com",
+            to: "home@outlook.example",
+            subject: "Tie",
+            date: sameDate,
+            "message-id": "<home-tie@example.com>",
+          },
+        }),
+      ],
+    });
+
+    const result = await promise;
+    expect(result.items.map((item) => item.id)).toEqual([
+      "work-first",
+      "work-second",
+      "home-tie",
+    ]);
+  });
+
+  it("never reads another user's account id when passed in emailAccountIds", async () => {
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      emailAccountIds: ["acc_other_user"],
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items).toEqual([]);
+    expect(resolveMcpEmailAccount).not.toHaveBeenCalled();
+    expect(createEmailProvider).not.toHaveBeenCalled();
+  });
+
+  it("uses phrase match when the whole text is wrapped in double quotes and drops stray quotes otherwise", async () => {
+    const searchMessages = vi.fn().mockResolvedValue({ messages: [] });
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([workAccount]);
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      searchMessages,
+    } as never);
+
+    await searchEverything({
+      userId: "user_1",
+      text: '"harbor lease"',
+      sources: ["mail"],
+      logger,
+    });
+    expect(searchMessages).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        mailboxSearch: expect.objectContaining({
+          text: {
+            kind: "text",
+            field: "any",
+            value: "harbor lease",
+            match: "phrase",
+          },
+        }),
+      }),
+    );
+
+    await searchEverything({
+      userId: "user_1",
+      text: '"harbor lease',
+      sources: ["mail"],
+      logger,
+    });
+    expect(searchMessages).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        mailboxSearch: expect.objectContaining({
+          text: {
+            kind: "text",
+            field: "any",
+            value: "harbor lease",
+            match: "term",
+          },
+        }),
+      }),
+    );
+  });
+});
