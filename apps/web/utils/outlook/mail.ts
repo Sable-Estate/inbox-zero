@@ -22,6 +22,7 @@ import { ensureEmailSendingEnabled } from "@/utils/mail";
 import { uploadResumableChunks } from "@/utils/outlook/upload-session";
 import type { Logger } from "@/utils/logger";
 import type { SendEmailOptions } from "@/utils/email/types";
+import { redirectToEmailTestSink } from "@/utils/email/test-sink";
 
 type GraphRecipient = {
   emailAddress: { address: string; name?: string };
@@ -40,27 +41,28 @@ export async function sendEmailWithHtml(
   options?: SendEmailOptions,
 ): Promise<SentEmailResult> {
   ensureEmailSendingEnabled();
+  const redirectedBody = redirectToEmailTestSink(body);
 
-  const toRecipients = buildGraphRecipients(body.to);
+  const toRecipients = buildGraphRecipients(redirectedBody.to);
   if (!toRecipients?.length)
     throw new SafeError("Recipient address is required");
 
   // For replies with a message ID, use createReply for proper threading
   // Microsoft Graph's sendMail doesn't support In-Reply-To/References headers
-  if (body.replyToEmail?.messageId) {
-    return sendReplyUsingCreateReply(client, body, logger, options);
+  if (redirectedBody.replyToEmail?.messageId) {
+    return sendReplyUsingCreateReply(client, redirectedBody, logger, options);
   }
 
-  if (body.replyToEmail?.forwardedMessageId) {
+  if (redirectedBody.replyToEmail?.forwardedMessageId) {
     return sendForwardUsingCreateForward(
       client,
-      body,
-      body.replyToEmail.forwardedMessageId,
+      redirectedBody,
+      redirectedBody.replyToEmail.forwardedMessageId,
       logger,
     );
   }
 
-  return sendNewDraft(client, body, logger);
+  return sendNewDraft(client, redirectedBody, logger);
 }
 
 export async function sendEmailWithPlainText(
@@ -107,8 +109,15 @@ export async function replyToEmail(
     options?.from,
     replyDraft.from?.emailAddress?.address,
   );
-  const ccRecipients = buildGraphRecipients(options?.cc);
-  const bccRecipients = buildGraphRecipients(options?.bcc);
+  const redirected = redirectToEmailTestSink({
+    to: message.headers.from,
+    cc: options?.cc,
+    bcc: options?.bcc,
+    subject: message.headers.subject,
+  });
+  const toRecipients = buildGraphRecipients(redirected.to);
+  const ccRecipients = buildGraphRecipients(redirected.cc);
+  const bccRecipients = buildGraphRecipients(redirected.bcc);
   const replyToRecipients = buildGraphRecipients(options?.replyTo);
 
   // Update the draft with our content
@@ -122,6 +131,8 @@ export async function replyToEmail(
             contentType: "html",
             content: html,
           },
+          subject: redirected.subject,
+          ...(toRecipients ? { toRecipients } : {}),
           ...(fromField ? { from: fromField } : {}),
           ...(ccRecipients ? { ccRecipients } : {}),
           ...(bccRecipients ? { bccRecipients } : {}),
@@ -168,10 +179,11 @@ export async function forwardEmail(
 
   if (!options.to.trim()) throw new Error("Recipient address is required");
 
-  const toRecipients = buildGraphRecipients(options.to);
+  const redirected = redirectToEmailTestSink(options);
+  const toRecipients = buildGraphRecipients(redirected.to);
   if (!toRecipients?.length) throw new Error("Recipient address is required");
-  const ccRecipients = buildGraphRecipients(options.cc);
-  const bccRecipients = buildGraphRecipients(options.bcc);
+  const ccRecipients = buildGraphRecipients(redirected.cc);
+  const bccRecipients = buildGraphRecipients(redirected.bcc);
 
   // Get the original message
   const originalMessage: Message = await withMicrosoftGraphRetry(
@@ -224,7 +236,10 @@ export async function forwardEmail(
           ...(ccRecipients ? { ccRecipients } : {}),
           ...(bccRecipients ? { bccRecipients } : {}),
           ...(fromField ? { from: fromField } : {}),
-          subject: forwardEmailSubject(message.headers.subject),
+          subject: redirectToEmailTestSink({
+            ...options,
+            subject: forwardEmailSubject(message.headers.subject),
+          }).subject,
           body: {
             contentType: "html",
             content: forwardEmailHtml({
@@ -286,45 +301,8 @@ export async function draftEmail(
     throw new SafeError("Draft recipient address is invalid");
   }
 
-  const fallbackToRecipient = {
-    emailAddress: {
-      address: extractEmailAddress(recipients.to),
-      name: extractNameFromEmail(recipients.to),
-    },
-  };
-
-  // Reply-To wins over From, as in buildReplyAllRecipients, and may list
-  // several addresses. Without one, the raw From recipient is used so its
-  // display name is kept as Outlook has it.
-  const replyToRecipients = originalEmail.headers["reply-to"]
-    ? buildGraphRecipients(recipients.to)
-    : undefined;
-  const rawFromRecipient = originalEmail.headers["reply-to"]
-    ? undefined
-    : originalEmail.rawRecipients?.from;
-
-  const toRecipients = overrideToRecipients ??
-    replyToRecipients ?? [rawFromRecipient ?? fallbackToRecipient];
-
-  // Build CC list from reply-all and args
   const ccAddresses = mergeAndDedupeRecipients(recipients.cc, args.cc);
-
-  // Convert CC addresses to Outlook format
-  const ccRecipients = ccAddresses.map((addr) => ({
-    emailAddress: {
-      address: extractEmailAddress(addr),
-      name: extractNameFromEmail(addr),
-    },
-  }));
-
-  // Handle BCC if provided
   const bccAddresses = mergeAndDedupeRecipients([], args.bcc);
-  const bccRecipients = bccAddresses.map((addr) => ({
-    emailAddress: {
-      address: extractEmailAddress(addr),
-      name: extractNameFromEmail(addr),
-    },
-  }));
 
   // Get the original message's isRead status before creating the draft
   // Microsoft Graph's createReplyAll automatically marks the original as read
@@ -359,17 +337,23 @@ export async function draftEmail(
     updateRequest.header("If-Match", etag);
   }
 
+  const redirected = redirectToEmailTestSink({
+    to: recipients.to,
+    cc: ccAddresses.join(", "),
+    bcc: bccAddresses.join(", "),
+    subject: args.subject || originalEmail.headers.subject,
+  });
   const updatedDraft: Message = await withMicrosoftGraphWriteRetry(
     () =>
       updateRequest.patch({
-        subject: args.subject || originalEmail.headers.subject,
+        subject: redirected.subject,
         body: {
           contentType: "html",
           content: html,
         },
-        toRecipients,
-        ccRecipients,
-        bccRecipients,
+        toRecipients: buildGraphRecipients(redirected.to),
+        ccRecipients: buildGraphRecipients(redirected.cc) ?? [],
+        bccRecipients: buildGraphRecipients(redirected.bcc) ?? [],
       }),
     logger,
   );

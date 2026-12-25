@@ -4,6 +4,7 @@ import { parseMessage } from "@/utils/gmail/message";
 import { GmailLabel } from "@/utils/gmail/label";
 import type { MessageWithPayload } from "@/utils/types";
 import { isGmailError } from "@/utils/error";
+import { redirectRawMessageToEmailTestSink } from "@/utils/email/test-sink";
 import {
   withGmailRetry,
   withGmailNonIdempotentWriteRetry,
@@ -137,11 +138,26 @@ export async function sendDraft(
 ): Promise<{ messageId: string; threadId: string }> {
   logger.info("Sending draft", { draftId });
 
+  let raw: string | undefined;
+  if (process.env.EMAIL_TEST_SINK) {
+    const draft = await gmail.users.drafts.get({
+      userId: "me",
+      id: draftId,
+      format: "raw",
+    });
+    raw = Buffer.from(
+      redirectRawMessageToEmailTestSink(
+        Buffer.from(draft.data.message?.raw || "", "base64url").toString(),
+      ),
+    ).toString("base64url");
+  }
+
   const response = await withGmailNonIdempotentWriteRetry(() =>
     gmail.users.drafts.send({
       userId: "me",
       requestBody: {
         id: draftId,
+        ...(raw ? { message: { raw } } : {}),
       },
     }),
   );

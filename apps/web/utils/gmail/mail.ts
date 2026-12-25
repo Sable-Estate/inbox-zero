@@ -11,6 +11,7 @@ import {
 } from "@/utils/gmail/forward";
 import type { ParsedMessage } from "@/utils/types";
 import { createReplyContent } from "@/utils/gmail/reply";
+import { redirectToEmailTestSink } from "@/utils/email/test-sink";
 import { renderReplyBodyHtml } from "@/utils/email/reply-body-html";
 import { formatReplyQuotedHeader } from "@/utils/email/reply-quote";
 import type { EmailForAction } from "@/utils/ai/types";
@@ -54,7 +55,7 @@ const encodeMessage = (message: Buffer) =>
     .replace(/=+$/, "");
 
 export async function buildMailMessage(options: Mail.Options) {
-  const mailComposer = new MailComposer(options);
+  const mailComposer = new MailComposer(redirectToEmailTestSink(options));
   const compiledMessage = mailComposer.compile();
   compiledMessage.keepBcc = true;
   return compiledMessage.build();

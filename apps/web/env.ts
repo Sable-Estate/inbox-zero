@@ -118,6 +118,7 @@ const parsedEnv = createEnv({
       ),
     EMAIL_ENCRYPT_SECRET: z.string(),
     EMAIL_ENCRYPT_SALT: z.string(),
+    EMAIL_TEST_SINK: z.string().email().optional(),
 
     DEFAULT_LLMS: defaultLlmsEnv, // Ordered provider:model chain; first valid entry is primary, later entries are fallbacks
     ECONOMY_LLMS: llmsEnv(legacyLlmsEnv.ECONOMY_LLMS), // Ordered provider:model chain for economy model plus fallbacks
@@ -709,6 +710,12 @@ if (
 ) {
   throw new Error(
     `${decisionModelApiKeyName}${acceptsLlmApiKey ? " or LLM_API_KEY" : ""} is required for DEFAULT_DECISION_MODEL=${process.env.DEFAULT_DECISION_MODEL}.`,
+  );
+}
+
+if (parsedEnv.NODE_ENV === "production" && parsedEnv.EMAIL_TEST_SINK) {
+  process.emitWarning(
+    "EMAIL_TEST_SINK is enabled; all outgoing mail will use the test sink",
   );
 }
 
