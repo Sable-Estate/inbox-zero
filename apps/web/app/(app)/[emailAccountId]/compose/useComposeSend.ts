@@ -11,7 +11,7 @@ import {
   threadScheduledEmailsKey,
   UNCONFIRMED_SCHEDULED_EMAIL_PREFIX,
 } from "@/components/email-list/ThreadDeliveryStatus";
-import { toastError, toastSuccess } from "@/components/Toast";
+import { toastError, toastInfo, toastSuccess } from "@/components/Toast";
 import { useDisplayedEmail } from "@/hooks/useDisplayedEmail";
 import {
   hideSendingDraftMessages,
@@ -226,6 +226,24 @@ export function useComposeSend({
         return;
       }
       const sentFromAddress = sendFromAccount?.email;
+      // The letter may be in the Sent folder of the mailbox it left from.
+      const showMaybeSent = () => {
+        if (!sendFromAccount) {
+          toastError({
+            description: t`This reply may have been sent. Check Sent before retrying.`,
+          });
+          return;
+        }
+        const sentUrl = `/${sendFromAccount.id}/mail?type=sent`;
+        toastInfo({
+          title: t`This reply may have been sent.`,
+          description: t`Check Sent in ${sendFromAccount.email} before retrying.`,
+          action: {
+            label: t`Check Sent`,
+            onClick: () => window.location.assign(sentUrl),
+          },
+        });
+      };
 
       // Files go to the mailbox draft as they are attached, so a send waits
       // for them and never carries their bytes itself.
@@ -649,9 +667,7 @@ export function useComposeSend({
                 settled.status === "uncertain" &&
                 settled.ownsNotification
               ) {
-                toastError({
-                  description: t`This reply may have been sent. Check Sent before retrying.`,
-                });
+                showMaybeSent();
               }
             })
             .catch(() =>
@@ -688,11 +704,7 @@ export function useComposeSend({
           if (markDoneAfterSend) onMarkDone?.();
           onClose?.();
         } else if (outcome.status === "uncertain") {
-          if (outcome.ownsNotification) {
-            toastError({
-              description: t`This reply may have been sent. Check Sent before retrying.`,
-            });
-          }
+          if (outcome.ownsNotification) showMaybeSent();
           onClose?.();
         } else if (outcome.status === "failed" && outcome.ownsNotification) {
           toastError({
@@ -851,6 +863,7 @@ function showScheduledEmail(
     sentAt: null,
     error: null,
     draftMessageIds: [],
+    sentFrom: null,
   };
   mutate<ScheduledEmailsResponse>(
     key,

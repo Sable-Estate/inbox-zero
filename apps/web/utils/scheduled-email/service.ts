@@ -686,7 +686,7 @@ type UpcomingScheduledEmail = {
  * run to megabytes.
  */
 export async function listUpcomingScheduledEmails(emailAccountId: string) {
-  const scheduledEmails = await prisma.$queryRaw<UpcomingScheduledEmail[]>`
+  const rows = await prisma.$queryRaw<UpcomingScheduledEmail[]>`
     SELECT
       "id",
       "status",
@@ -703,5 +703,63 @@ export async function listUpcomingScheduledEmails(emailAccountId: string) {
     ORDER BY "sendAt" ASC
     LIMIT 200
   `;
-  return { scheduledEmails };
+  return {
+    scheduledEmails: await withSentFromMailbox(emailAccountId, rows),
+  };
+}
+
+/**
+ * Names the mailbox each letter was, or will be, sent from when that is not
+ * the one holding the row. Only a mailbox of the same person is ever named.
+ */
+export async function withSentFromMailbox<Row extends { id: string }>(
+  emailAccountId: string,
+  rows: Row[],
+): Promise<
+  Array<Row & { sentFrom: { emailAccountId: string; email: string } | null }>
+> {
+  if (!rows.length) return [];
+  const [stored, home] = await Promise.all([
+    prisma.$queryRaw<Array<{ id: string; mailboxId: string | null }>>`
+      SELECT
+        "id",
+        COALESCE(
+          "payload" #>> '{sentFrom,emailAccountId}',
+          "payload" #>> '{email,sendFrom,emailAccountId}'
+        ) AS "mailboxId"
+      FROM "ScheduledEmail"
+      WHERE "emailAccountId" = ${emailAccountId}
+        AND "id" IN (${Prisma.join(rows.map((row) => row.id))})
+    `,
+    prisma.emailAccount.findUnique({
+      where: { id: emailAccountId },
+      select: { userId: true },
+    }),
+  ]);
+  const mailboxIds = [
+    ...new Set(
+      stored
+        .map((row) => row.mailboxId)
+        .filter((id): id is string => !!id && id !== emailAccountId),
+    ),
+  ];
+  const mailboxes =
+    home && mailboxIds.length
+      ? await prisma.emailAccount.findMany({
+          where: { id: { in: mailboxIds }, userId: home.userId },
+          select: { id: true, email: true },
+        })
+      : [];
+  const mailboxIdByRow = new Map(stored.map((row) => [row.id, row.mailboxId]));
+  return rows.map((row) => {
+    const mailbox = mailboxes.find(
+      (candidate) => candidate.id === mailboxIdByRow.get(row.id),
+    );
+    return {
+      ...row,
+      sentFrom: mailbox
+        ? { emailAccountId: mailbox.id, email: mailbox.email }
+        : null,
+    };
+  });
 }

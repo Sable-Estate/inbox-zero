@@ -16,6 +16,7 @@ import {
   releaseHeldEmail,
   holdEmailForUndo,
   cancelHeldEmail,
+  withSentFromMailbox,
 } from "./service";
 import { Prisma, type ScheduledEmail } from "@/generated/prisma/client";
 import type { ParsedMessage } from "@/utils/types";
@@ -1183,3 +1184,83 @@ function row(overrides: Partial<ScheduledEmail> = {}): ScheduledEmail {
     ...overrides,
   };
 }
+
+describe("withSentFromMailbox", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("names the other mailbox of the same person that a letter leaves from", async () => {
+    prisma.$queryRaw.mockResolvedValue([
+      { id: "row-1", mailboxId: "other" },
+      { id: "row-2", mailboxId: null },
+    ]);
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      userId: "user-1",
+    } as never);
+    prisma.emailAccount.findMany.mockResolvedValue([
+      { id: "other", email: "other@example.com" },
+    ] as never);
+
+    const rows = await withSentFromMailbox("home", [
+      { id: "row-1" },
+      { id: "row-2" },
+    ]);
+
+    expect(rows).toEqual([
+      {
+        id: "row-1",
+        sentFrom: { emailAccountId: "other", email: "other@example.com" },
+      },
+      { id: "row-2", sentFrom: null },
+    ]);
+    expect(prisma.emailAccount.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ["other"] }, userId: "user-1" },
+      }),
+    );
+  });
+
+  it("never names a mailbox that belongs to someone else", async () => {
+    prisma.$queryRaw.mockResolvedValue([{ id: "row-1", mailboxId: "theirs" }]);
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      userId: "user-1",
+    } as never);
+    prisma.emailAccount.findMany.mockResolvedValue([]);
+
+    await expect(
+      withSentFromMailbox("home", [{ id: "row-1" }]),
+    ).resolves.toEqual([{ id: "row-1", sentFrom: null }]);
+  });
+});
+
+describe("sending a scheduled letter from another mailbox", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("refuses a mailbox that belongs to someone else, when scheduling and when holding", async () => {
+    prisma.scheduledEmail.findUnique.mockResolvedValue(null);
+    prisma.emailAccount.findUnique.mockImplementation((async (args: {
+      where: { id: string };
+    }) =>
+      args.where.id === "home"
+        ? { userId: "user-1" }
+        : {
+            id: "theirs",
+            email: "theirs@example.com",
+            userId: "user-2",
+            account: { provider: "google", disconnectedAt: null },
+          }) as never);
+    const email = { ...input.email, sendFrom: { emailAccountId: "theirs" } };
+
+    await expect(
+      scheduleEmail("home", { ...input, email }, now),
+    ).rejects.toThrow("your own mailboxes");
+    await expect(
+      holdEmailForUndo({
+        emailAccountId: "home",
+        input: { ...input, email },
+        sendAt: now,
+        logger,
+      }),
+    ).rejects.toThrow("your own mailboxes");
+    expect(prisma.scheduledEmail.create).not.toHaveBeenCalled();
+  });
+});
