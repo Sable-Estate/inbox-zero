@@ -30,7 +30,7 @@ import {
   getMailNavPath,
   MAIL_SCHEDULED_TYPE,
   MAILBOX_ITEMS,
-} from "@/app/(app)/[emailAccountId]/mail/MailSidebar";
+} from "@/app/(app)/[emailAccountId]/mail/mail-nav";
 import { MailShellSidebar } from "@/app/(app)/[emailAccountId]/mail/MailShellSidebar";
 import { MailAccountTabs } from "@/app/(app)/[emailAccountId]/mail/MailAccountTabs";
 import { MailSplitTabs } from "@/app/(app)/[emailAccountId]/mail/MailSplitTabs";
