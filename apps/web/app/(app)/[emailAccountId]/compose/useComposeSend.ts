@@ -235,9 +235,10 @@ export function useComposeSend({
           return;
         }
         const sentUrl = `/${sendFromAccount.id}/mail?type=sent`;
+        const address = sendFromAccount.email;
         toastInfo({
           title: t`This reply may have been sent.`,
-          description: t`Check Sent in ${sendFromAccount.email} before retrying.`,
+          description: t`Check Sent in ${address} before retrying.`,
           action: {
             label: t`Check Sent`,
             onClick: () => window.location.assign(sentUrl),
@@ -680,7 +681,8 @@ export function useComposeSend({
         await discardLocalDraft(outcome.status);
         if (outcome.status === "sent") {
           if (sentFromAddress) {
-            toastSuccess({ description: t`Sent from ${sentFromAddress}` });
+            const address = sentFromAddress;
+            toastSuccess({ description: t`Sent from ${address}` });
           } else if (!isInlineReply) {
             const viewSentEmail = getViewSentEmail(
               outcome.messageId,

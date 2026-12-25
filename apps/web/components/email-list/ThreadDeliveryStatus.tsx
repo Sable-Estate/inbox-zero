@@ -476,13 +476,14 @@ export function CheckSentLink({
   href?: (accountId: string) => string;
 }) {
   const accountId = mailbox?.emailAccountId ?? emailAccountId;
+  const address = mailbox?.email;
   return (
     <a
       className={className}
       href={href?.(accountId) ?? `/${accountId}/mail?type=sent`}
     >
       {mailbox ? (
-        <Trans>Check Sent in {mailbox.email}</Trans>
+        <Trans>Check Sent in {address}</Trans>
       ) : (
         <Trans>Check Sent</Trans>
       )}
