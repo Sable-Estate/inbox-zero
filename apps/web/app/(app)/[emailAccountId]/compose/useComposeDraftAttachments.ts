@@ -153,6 +153,10 @@ async function loadDraftAttachments({
     }
     return { draftId, attachments };
   } catch {
-    return { draftId, attachments: stored, listFailed: expectFiles };
+    return {
+      draftId,
+      attachments: stored,
+      listFailed: expectFiles && stored.length === 0,
+    };
   }
 }

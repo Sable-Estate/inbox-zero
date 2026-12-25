@@ -154,7 +154,7 @@ export function useComposeSend({
     [emailAccountId, isInlineReply, selectedEmailAccountId, showEmail],
   );
 
-  const submit: SubmitHandler<ComposeFormValues> = useCallback(
+  const submit: SubmitHandler<ComposeFormValues, Promise<void>> = useCallback(
     async (data, event) => {
       const submitter = (event?.nativeEvent as SubmitEvent | undefined)
         ?.submitter;
@@ -699,20 +699,21 @@ export function useComposeSend({
 
   // A second submit gets the running one back, so the form stays submitting
   // until the first ends. While the sender is being changed nothing is sent.
-  const onSubmit: SubmitHandler<ComposeFormValues> = useCallback(
-    (data, event) => {
-      if (runningSubmit.current) return runningSubmit.current;
-      const release = draft.activity.enter("sending");
-      if (!release) return;
-      const running = submit(data, event).finally(() => {
-        release();
-        runningSubmit.current = undefined;
-      });
-      runningSubmit.current = running;
-      return running;
-    },
-    [submit, draft.activity.enter],
-  );
+  const onSubmit: SubmitHandler<ComposeFormValues, Promise<void> | undefined> =
+    useCallback(
+      (data, event) => {
+        if (runningSubmit.current) return runningSubmit.current;
+        const release = draft.activity.enter("sending");
+        if (!release) return;
+        const running = submit(data, event).finally(() => {
+          release();
+          runningSubmit.current = undefined;
+        });
+        runningSubmit.current = running;
+        return running;
+      },
+      [submit, draft.activity.enter],
+    );
 
   const sendDespiteWarnings = useCallback(() => {
     skipSendWarningsRef.current = true;

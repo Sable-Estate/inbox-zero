@@ -22,6 +22,7 @@ import {
   setReplySender,
 } from "./reply-sender-store";
 import { ComposeEmailForm } from "./ComposeEmailForm";
+import { replyFromOtherMailbox } from "./reply-from-mailbox";
 
 type Listed = {
   id: string;
@@ -36,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   queueReaderEmail: vi.fn(),
   moveDraft: vi.fn(),
   driveFetch: vi.fn(),
+  resolveDraftId: vi.fn(),
   editor: {
     html: "",
     props: undefined as
@@ -385,7 +387,7 @@ vi.mock("./upload-draft-attachment", () => ({
     return { messageId: "m", attachments: [...list] };
   },
   forgetAttachedFiles: vi.fn(),
-  resolveDraftId: async () => undefined,
+  resolveDraftId: (...args: unknown[]) => mocks.resolveDraftId(...args),
   readDraftAttachmentBytes: async () => null,
   fetchDraftAttachments: async ({ draftId }: { draftId: string }) => {
     if (backend.listFails) throw new Error("offline");
@@ -421,9 +423,16 @@ let moveGate: Promise<void> | undefined;
 let driveBodies: { push: (text: string) => void; finish: () => void }[] = [];
 const onSuccess = vi.fn();
 
-function Harness({ layout = "default" }: { layout?: "default" | "window" }) {
+function Harness({
+  layout = "default",
+  reopened,
+}: {
+  layout?: "default" | "window";
+  reopened?: { providerDraftMessageId: string };
+}) {
   return (
     <ComposeEmailForm
+      providerDraftMessageId={reopened?.providerDraftMessageId}
       defaultFromAccountId={getReplySender(SENDER_KEY)}
       draftKeyMessageId="m1"
       draftMode="reply"
@@ -433,13 +442,18 @@ function Harness({ layout = "default" }: { layout?: "default" | "window" }) {
       onRestore={(id) => setReplySender(SENDER_KEY, id)}
       onSenderFixed={(id) => setReplySender(SENDER_KEY, id)}
       onSuccess={onSuccess}
-      replyingToEmail={replyingToEmail}
+      replyingToEmail={{
+        ...replyingToEmail,
+        ...(reopened ? { draftHasAttachments: true } : {}),
+      }}
     />
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  replyFromOtherMailbox.enabled = true;
+  mocks.resolveDraftId.mockResolvedValue(undefined);
   backend.drafts.clear();
   backend.local.clear();
   backend.deleted.clear();
@@ -501,12 +515,16 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  replyFromOtherMailbox.enabled = false;
   vi.useRealTimers();
   cleanup();
 });
 
-async function openForm(layout?: "default" | "window") {
-  const view = render(<Harness layout={layout} />);
+async function openForm(
+  layout?: "default" | "window",
+  reopened?: { providerDraftMessageId: string },
+) {
+  const view = render(<Harness layout={layout} reopened={reopened} />);
   await waitFor(() =>
     expect(
       (screen.getByTestId("from-acc-2") as HTMLButtonElement).disabled,
@@ -649,6 +667,11 @@ describe("one thing at a time", () => {
     // A file dropped while the move runs is not taken.
     await attachDeviceFile("late.txt");
     expect(fileLines()).toEqual(["a.txt|uploaded"]);
+    // Nor is a file taken off while the move runs.
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("remove-a.txt"));
+    });
+    expect(fileLines()).toEqual(["a.txt|uploaded"]);
 
     await act(async () => {
       release();
@@ -751,16 +774,62 @@ describe("the chosen mailbox stays with the reply", () => {
   });
 });
 
-describe("files that cannot be listed", () => {
-  it("says so, holds Send, and recovers with Try again", async () => {
-    await openForm();
-    await attachDeviceFile("a.txt");
-    await waitFor(() => expect(fileLines()).toEqual(["a.txt|uploaded"]));
-    backend.listFails = true;
-    await act(async () => {
-      fireEvent.click(screen.getByTestId("from-acc-2"));
+describe("a reopened reply whose files cannot be listed", () => {
+  const storedFile = {
+    id: "old",
+    filename: "old.txt",
+    mimeType: "text/plain",
+    size: 3,
+    disposition: "attachment",
+    draftAttachmentId: "old-att",
+  };
+
+  function storeReopened(attachments: unknown[], providerDraftId?: string) {
+    backend.local.set("acc-1:t1:reply:m1", {
+      emailAccountId: "acc-1",
+      threadId: "t1",
+      messageId: "reply:m1",
+      revision: 1,
+      updatedAt: 1,
+      content: {
+        ...(providerDraftId ? { providerDraftId } : {}),
+        requestId: "req-2",
+        values: { to: "them@example.test", subject: "Re: Hello" },
+        draft: { editableHtml: "<p>kept text</p>", mode: "edited" },
+        preservedBlocks: [],
+        attachments,
+        sendAt: "",
+        remindAt: "",
+      },
     });
-    await waitFor(() => expect(sender()).toBe("acc-2"));
+    backend.listFails = true;
+  }
+
+  it.each([
+    true,
+    false,
+  ])("sends with the stored list of files (online: %s)", async (online) => {
+    storeReopened([storedFile], "draft-x");
+    Object.defineProperty(window.navigator, "onLine", {
+      configurable: true,
+      value: online,
+    });
+    await openForm("default", { providerDraftMessageId: "dm-1" });
+    await waitFor(() => expect(fileLines()).toEqual(["old.txt|uploaded"]));
+    expect(screen.queryByText("Couldn't load the files")).toBeNull();
+    expect(sendButton().disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(sendButton());
+    });
+    await waitFor(() =>
+      expect(mocks.queueReaderEmail).toHaveBeenCalledTimes(1),
+    );
+  });
+
+  it("holds Send when there is no stored list, and Try again finds a missing draft id", async () => {
+    storeReopened([]);
+    mocks.resolveDraftId.mockRejectedValueOnce(new Error("offline"));
+    await openForm("default", { providerDraftMessageId: "dm-1" });
     await screen.findByText("Couldn't load the files");
     expect(sendButton().disabled).toBe(true);
     await act(async () => {
@@ -769,13 +838,40 @@ describe("files that cannot be listed", () => {
     expect(mocks.queueReaderEmail).not.toHaveBeenCalled();
 
     backend.listFails = false;
+    backend.drafts.set("draft-found", [
+      {
+        id: "found-1",
+        filename: "found.txt",
+        mimeType: "text/plain",
+        size: 3,
+        disposition: "attachment",
+      },
+    ]);
+    mocks.resolveDraftId.mockResolvedValue("draft-found");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     });
     await waitFor(() =>
       expect(screen.queryByText("Couldn't load the files")).toBeNull(),
     );
-    expect(fileLines()).toEqual(["a.txt|uploaded"]);
+    expect(fileLines()).toEqual(["found.txt|uploaded"]);
+    expect(sendButton().disabled).toBe(false);
+  });
+});
+
+describe("files that cannot be listed after a change of From", () => {
+  it("keeps the stored list and does not hold Send", async () => {
+    await openForm();
+    await attachDeviceFile("a.txt");
+    await waitFor(() => expect(fileLines()).toEqual(["a.txt|uploaded"]));
+    backend.listFails = true;
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("from-acc-2"));
+    });
+    await waitFor(() => expect(sender()).toBe("acc-2"));
+    await waitFor(() => expect(fileLines()).toEqual(["a.txt|uploaded"]));
+    expect(screen.queryByText("Couldn't load the files")).toBeNull();
+    expect(sendButton().disabled).toBe(false);
     await act(async () => {
       fireEvent.click(sendButton());
     });

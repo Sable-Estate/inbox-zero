@@ -66,7 +66,10 @@ import {
 import { getReplyToEmailPayload } from "./reply-to-email-payload";
 import { moveReplyDraft } from "./move-reply-draft";
 import { disposeComposeAttachmentSession } from "./compose-attachment-session";
-import { fetchDraftAttachments } from "./upload-draft-attachment";
+import {
+  fetchDraftAttachments,
+  resolveDraftId,
+} from "./upload-draft-attachment";
 import { waitForDraftOperations } from "./draft-operation-queue";
 import { moveComposeDraftAction } from "@/utils/actions/move-compose-draft";
 import { buildComposeMessageHtml } from "./compose-message-html";
@@ -190,12 +193,13 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
       canReplyFromOtherMailbox(props.replyingToEmail ?? {}) &&
       !props.fromAccounts,
   );
+  const selectedEmailAccountId =
+    fixedEmailAccountId ?? props.defaultFromAccountId ?? emailAccountId;
   const fromAccounts = getReplyFromAccounts(
     props.replyingToEmail,
     props.fromAccounts ?? accountsData?.emailAccounts,
+    selectedEmailAccountId,
   );
-  const selectedEmailAccountId =
-    fixedEmailAccountId ?? props.defaultFromAccountId ?? emailAccountId;
   const fixSender = (accountId: string) => {
     setFixedEmailAccountId(accountId);
     props.onSenderFixed?.(accountId);
@@ -552,10 +556,19 @@ function ComposeEmailFormContent({
   );
   const [isRetryingFiles, setIsRetryingFiles] = useState(false);
   const retryFiles = async () => {
-    const draftId = draft.providerDraftId.current;
-    if (!draftId || isRetryingFiles) return;
+    if (isRetryingFiles) return;
     setIsRetryingFiles(true);
     try {
+      const draftId =
+        draft.providerDraftId.current ??
+        (providerDraftMessageId
+          ? await resolveDraftId({
+              emailAccountId: selectedEmailAccountId,
+              messageId: providerDraftMessageId,
+            })
+          : undefined);
+      if (!draftId) throw new Error("The draft was not found.");
+      draft.providerDraftId.current = draftId;
       const listed = await fetchDraftAttachments({
         emailAccountId: selectedEmailAccountId,
         draftId,

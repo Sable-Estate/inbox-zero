@@ -352,6 +352,7 @@ export function useComposeAttachments({
   };
 
   const removeAttachment = (attachment: ComposeAttachment) => {
+    if (cannotAttach()) return;
     // Detached first, so the editor change this causes finds nothing to remove.
     detachAttachment(attachment);
     if (attachment.contentId && attachment.managed) {

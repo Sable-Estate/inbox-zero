@@ -343,11 +343,11 @@ export function ComposeModalProvider(props: { children: React.ReactNode }) {
                   defaultFromAccountId={
                     replySenderKey ? getReplySender(replySenderKey) : undefined
                   }
-                  onSenderFixed={(accountId) => {
+                  onSenderFixed={(accountId: string) => {
                     if (replySenderKey)
                       setReplySender(replySenderKey, accountId);
                   }}
-                  onRestore={(accountId) => {
+                  onRestore={(accountId: string) => {
                     if (replySenderKey)
                       setReplySender(replySenderKey, accountId);
                     restoreCompose();

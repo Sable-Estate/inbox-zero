@@ -123,6 +123,41 @@ describe("mergeDraftAttachments", () => {
     ]);
   });
 
+  it("never gives one of two same-named, same-sized files the other's Raven Drive mark", () => {
+    const merged = mergeDraftAttachments(
+      [
+        attachment({
+          id: "local-a",
+          draftAttachmentId: "old-a",
+          ravenDriveFileId: "drive-a",
+        }),
+        attachment({ id: "local-b", draftAttachmentId: "old-b" }),
+      ],
+      [listed({ id: "new-1" }), listed({ id: "new-2" })],
+    );
+    expect(merged.map((item) => item.ravenDriveFileId)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("still recognises a single file by name and size after new ids", () => {
+    const merged = mergeDraftAttachments(
+      [
+        attachment({
+          id: "local-a",
+          draftAttachmentId: "old-a",
+          ravenDriveFileId: "drive-a",
+        }),
+      ],
+      [listed({ id: "new-1" })],
+    );
+    expect(merged[0]).toMatchObject({
+      id: "local-a",
+      ravenDriveFileId: "drive-a",
+    });
+  });
+
   it("keeps ravenDriveFileId across draft merges and stored references without leaking progress", () => {
     const merged = mergeDraftAttachments(
       [

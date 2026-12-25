@@ -33,24 +33,40 @@ export function mergeDraftAttachments(
   listed: DraftAttachment[],
 ): ComposeAttachment[] {
   const claimed = new Set<ComposeAttachment>();
-  const uploaded = listed.map((item): ComposeAttachment => {
+  const byId = listed.map((item) => {
+    const match = current.find(
+      (attachment) =>
+        !claimed.has(attachment) &&
+        (attachment.draftAttachmentId === item.id ||
+          (item.contentId && attachment.contentId === item.contentId)),
+    );
+    if (match) claimed.add(match);
+    return match;
+  });
+  const sameFile = (
+    a: Pick<ComposeAttachment, "disposition" | "filename" | "size">,
+    b: Pick<ComposeAttachment, "disposition" | "filename" | "size">,
+  ) =>
+    a.disposition === b.disposition &&
+    a.filename === b.filename &&
+    a.size === b.size;
+  const uploaded = listed.map((item, index): ComposeAttachment => {
     // A draft moved to another mailbox lists its files under new ids, so a file
-    // is also recognised by its name and size and keeps its Raven Drive id.
-    const known =
-      current.find(
-        (attachment) =>
-          attachment.draftAttachmentId === item.id ||
-          (item.contentId && attachment.contentId === item.contentId),
-      ) ??
-      current.find(
+    // is also recognised by its name and size, but only when exactly one file
+    // fits on each side: with twins, which is which can't be told.
+    let known = byId[index];
+    if (!known) {
+      const candidates = current.filter(
         (attachment) =>
           !claimed.has(attachment) &&
           attachment.status === "uploaded" &&
-          attachment.disposition === item.disposition &&
-          attachment.filename === item.filename &&
-          attachment.size === item.size,
+          sameFile(attachment, item),
       );
-    if (known) claimed.add(known);
+      const twins = listed.filter(
+        (other, otherIndex) => !byId[otherIndex] && sameFile(other, item),
+      );
+      if (candidates.length === 1 && twins.length === 1) known = candidates[0];
+    }
     return {
       id: known?.id ?? item.id,
       filename: item.filename,

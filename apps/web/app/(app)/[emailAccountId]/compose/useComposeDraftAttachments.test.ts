@@ -162,6 +162,47 @@ it("keeps ravenDriveFileId when reopening an Outlook draft whose reported attach
   ]);
 });
 
+it("holds Send back only when a failed listing leaves no stored list of files", async () => {
+  vi.mocked(fetchDraftAttachments).mockRejectedValue(new Error("offline"));
+  const stored = renderHook(() =>
+    useComposeDraftAttachments({
+      emailAccountId: "account-1",
+      sessionKey: "with-list",
+      storedDraft: storedDraft({
+        providerDraftId: "draft-1",
+        attachments: [
+          {
+            id: "local-1",
+            filename: "report.pdf",
+            mimeType: "application/pdf",
+            size: 1200,
+            disposition: "attachment",
+            draftAttachmentId: "file-1",
+          },
+        ],
+      }),
+      loadMailboxDraft: false,
+      enabled: true,
+    }),
+  );
+  await waitFor(() => expect(stored.result.current.isLoading).toBe(false));
+  expect(stored.result.current.listFailed).toBe(false);
+  expect(stored.result.current.attachments).toHaveLength(1);
+
+  const none = renderHook(() =>
+    useComposeDraftAttachments({
+      emailAccountId: "account-1",
+      sessionKey: "no-list",
+      providerDraftMessageId: "draft-message-1",
+      storedDraft: storedDraft({ providerDraftId: "draft-1", attachments: [] }),
+      loadMailboxDraft: true,
+      enabled: true,
+    }),
+  );
+  await waitFor(() => expect(none.result.current.isLoading).toBe(false));
+  expect(none.result.current.listFailed).toBe(true);
+});
+
 function storedDraft(
   content: Partial<NonNullable<StoredReplyDraft["content"]>>,
 ): StoredReplyDraft {

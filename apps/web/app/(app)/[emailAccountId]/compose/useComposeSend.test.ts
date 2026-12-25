@@ -227,6 +227,7 @@ function createComposeSendHarness() {
       sendAndMarkDoneButtonRef: { current: null },
       pendingRecipientsRef: { current: { to: "", cc: "", bcc: "" } },
       forwardedAttachmentCount: 0,
+      filesUnavailable: false,
       sendAt: "",
       remindAt: "",
       setSubmissionError: vi.fn(),
@@ -463,8 +464,8 @@ describe("useComposeSend with Raven Drive downloads", () => {
     });
 
     // Trigger Send twice back-to-back before React disables the button.
-    let firstSend!: Promise<void>;
-    let secondSend!: Promise<void>;
+    let firstSend: Promise<void> | undefined;
+    let secondSend: Promise<void> | undefined;
     act(() => {
       firstSend = result.current.rawOnSubmit();
       secondSend = result.current.rawOnSubmit();

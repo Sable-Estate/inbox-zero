@@ -963,7 +963,9 @@ function ReplyPanel({
         draftMode={composeMode}
         draftSessionId={draftSessionId}
         defaultFromAccountId={getReplySender(senderKey)}
-        onSenderFixed={(accountId) => setReplySender(senderKey, accountId)}
+        onSenderFixed={(accountId: string) =>
+          setReplySender(senderKey, accountId)
+        }
         onSubmitting={concealSentReply}
         onClose={(queuedOperationId?: string) => {
           // An offline send closes again once queued; the handoff closes it.
@@ -981,14 +983,14 @@ function ReplyPanel({
           setHandingOffSend(true);
           awaitSentReply(queuedOperationId).then(closeAfterSend);
         }}
-        onRestore={(fromAccountId) => {
+        onRestore={(fromAccountId: string) => {
           // The restored reply opens from the mailbox it was written from.
           setReplySender(senderKey, fromAccountId);
           // Undo restores a fresh composer, which needs this one closed first.
           if (handoffStarted.current) closeAfterSend();
           onRestore?.();
         }}
-        onDiscard={async (draftId) => {
+        onDiscard={async (draftId?: string) => {
           const discarded = await onDiscard(draftId);
           if (discarded !== false) clearReplySender(senderKey);
           return discarded;
