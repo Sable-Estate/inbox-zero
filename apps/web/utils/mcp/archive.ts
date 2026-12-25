@@ -59,7 +59,7 @@ function paxPath(data: Buffer) {
     const match = /^\d+ path=(.*)$/.exec(line);
     if (match) return match[1];
   }
-  return;
+  return undefined;
 }
 
 function listTar(buffer: Buffer): ArchiveEntry[] {

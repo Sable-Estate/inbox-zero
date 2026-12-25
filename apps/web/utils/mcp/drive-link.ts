@@ -1,5 +1,6 @@
 import { decodeJwt } from "jose";
 import { env } from "@/env";
+import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 
 /**
@@ -9,7 +10,7 @@ import prisma from "@/utils/prisma";
  */
 export async function endPersonAccess(
   userId: string,
-  extra: Parameters<typeof prisma.$transaction>[0] = [],
+  extra: Prisma.PrismaPromise<unknown>[] = [],
 ) {
   await prisma.$transaction([
     ...extra,

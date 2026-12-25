@@ -15,7 +15,7 @@ export function readZipEntries(buffer: Buffer) {
     i >= Math.max(0, buffer.length - 65_557);
     i--
   ) {
-    if (buffer.readUInt32LE(i) === 0x06_05_4b_50) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) {
       eocd = i;
       break;
     }
@@ -24,7 +24,7 @@ export function readZipEntries(buffer: Buffer) {
   const count = buffer.readUInt16LE(eocd + 10);
   let pos = buffer.readUInt32LE(eocd + 16);
   for (let n = 0; n < count; n++) {
-    if (buffer.readUInt32LE(pos) !== 0x02_01_4b_50) break;
+    if (buffer.readUInt32LE(pos) !== 0x02014b50) break;
     const flags = buffer.readUInt16LE(pos + 8);
     const method = buffer.readUInt16LE(pos + 10);
     const compressedSize = buffer.readUInt32LE(pos + 20);
@@ -36,7 +36,7 @@ export function readZipEntries(buffer: Buffer) {
     const name = buffer.toString("utf8", pos + 46, pos + 46 + nameLen);
     pos += 46 + nameLen + extraLen + commentLen;
     if (flags & 1) throw new Error("This zip file is password protected.");
-    if (compressedSize === 0xff_ff_ff_ff || size === 0xff_ff_ff_ff)
+    if (compressedSize === 0xffffffff || size === 0xffffffff)
       throw new Error(
         "This zip file is too large or uses an unsupported format.",
       );
