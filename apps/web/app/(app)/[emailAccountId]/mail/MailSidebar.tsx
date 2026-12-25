@@ -17,10 +17,8 @@ import {
   type LucideIcon,
   MegaphoneIcon,
   MessagesSquareIcon,
-  PenLineIcon,
   PlusIcon,
   SendIcon,
-  SettingsIcon,
   ShieldAlertIcon,
   SparklesIcon,
   StarIcon,
@@ -29,20 +27,17 @@ import {
   UserIcon,
   Users2Icon,
 } from "lucide-react";
-import { useChatReadEnabled } from "@/hooks/useFeatureFlags";
 import type { MailboxLabelCount } from "@/utils/mail-engine/label-count-targets";
-import { Kbd } from "@/components/Kbd";
-import { Tooltip as ShortcutTooltip } from "@/components/Tooltip";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
+import { AppNavigation } from "@/components/AppNavigation";
 import { AppSidebarHeader } from "@/components/AppSidebarHeader";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { getShortcutHint } from "@/lib/shortcuts/registry";
 import type { EmailLabel } from "@/providers/email-label-types";
 import { GmailLabel } from "@/utils/gmail/label";
 import { cn } from "@/utils";
@@ -240,10 +235,8 @@ export function MailSidebar({
   categoryHeading,
   labelsHeading,
   labelSingular,
-  emailAccountId,
   hideToggle,
   onCompose,
-  onOpenSettings,
   onCreateLabel,
   labelKeys,
   onEditMailboxItem,
@@ -253,13 +246,11 @@ export function MailSidebar({
   supportsLabelVisibility = false,
   collapsibleCategories = false,
   collapsed = false,
-  team,
   footer,
   unified = false,
   className,
 }: MailSidebarProps) {
   const { t, i18n } = useLingui();
-  const chatReadEnabled = useChatReadEnabled();
   const [isAddingLabel, setIsAddingLabel] = useState(false);
   const [newLabelName, setNewLabelName] = useState("");
   const sidebarFolders = getMailSidebarFolders(folders);
@@ -335,44 +326,8 @@ export function MailSidebar({
         className,
       )}
     >
-      <AppSidebarHeader
-        active="mail"
-        emailAccountId={emailAccountId}
-        collapsed={collapsed}
-        hideToggle={hideToggle}
-      />
-
-      {collapsed ? (
-        <ShortcutTooltip
-          shortcuts={[{ id: "compose", label: t`Compose` }]}
-          side="right"
-        >
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={onCompose}
-            aria-label={t`Compose`}
-            className="mb-2 size-8 shrink-0 self-center rounded-lg"
-          >
-            <PenLineIcon className="size-4 text-blue-600 dark:text-blue-400" />
-          </Button>
-        </ShortcutTooltip>
-      ) : (
-        <Button
-          variant="outline"
-          onClick={onCompose}
-          aria-label={t`Compose`}
-          aria-keyshortcuts="c"
-          // The 9px inset plus the border lines the icon up with the rows below.
-          className="mb-3 w-full shrink-0 justify-start gap-2.5 rounded-xl px-[9px]"
-        >
-          <PenLineIcon className="size-4 shrink-0 text-blue-600 dark:text-blue-400" />
-          <span className="flex-1 text-left">
-            <Trans>Compose</Trans>
-          </span>
-          <Kbd>{getShortcutHint("compose")}</Kbd>
-        </Button>
-      )}
+      <AppSidebarHeader collapsed={collapsed} hideToggle={hideToggle} />
+      <AppNavigation collapsed={collapsed} onCompose={onCompose} />
 
       {/* The negative margin lets the scrollbar sit in the sidebar's own
           padding, so a platform-width bar can't crowd the unread counts. */}
@@ -393,17 +348,6 @@ export function MailSidebar({
             emphasizeCount
             collapsed={collapsed}
           />
-          {unified && chatReadEnabled && (
-            <NavRow
-              href={`/${emailAccountId}/mail/chats`}
-              onNavigate={onNavigate}
-              active={false}
-              icon={<MessagesSquareIcon className="size-4 shrink-0" />}
-              name={t`Chats`}
-              count={null}
-              collapsed={collapsed}
-            />
-          )}
         </nav>
 
         {!unified && (!collapsed || showMailboxRows) && (
@@ -632,29 +576,6 @@ export function MailSidebar({
           </>
         ) : null}
       </div>
-      <nav className="flex shrink-0 flex-col gap-px pt-2">
-        {team && (
-          <NavRow
-            href={team.href}
-            onNavigate={onNavigate}
-            active={false}
-            icon={<Users2Icon className="size-4 shrink-0" />}
-            name={t`Discussions`}
-            count={team.unreadCount}
-            emphasizeCount
-            collapsed={collapsed}
-          />
-        )}
-        <NavRow
-          onClick={onOpenSettings}
-          onNavigate={onNavigate}
-          active={false}
-          icon={<SettingsIcon className="size-4 shrink-0" />}
-          name={t`Settings`}
-          count={null}
-          collapsed={collapsed}
-        />
-      </nav>
       {footer}
     </aside>
   );
