@@ -1,0 +1,202 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
+import prisma from "@/utils/__mocks__/prisma";
+import {
+  resolveUserDriveConfig,
+  saveToDriveForMcp,
+} from "@/utils/mcp/save-to-drive";
+import { createPdsShareLink, getPdsConfig, uploadToPds } from "@/utils/mcp/pds";
+import { loadAttachmentSource } from "@/utils/mcp/attach-draft";
+import {
+  assertDriveLinkActive,
+  isDriveAddressVerified,
+} from "@/utils/mcp/drive-link";
+
+vi.mock("@/utils/prisma");
+vi.mock("@/utils/email/provider", () => ({ createEmailProvider: vi.fn() }));
+vi.mock("@/utils/mcp/email-tools", () => ({ mcpAccountSelectorShape: {} }));
+vi.mock("@/utils/mcp/account-selection", () => ({
+  resolveMcpEmailAccount: vi.fn(async () => ({
+    id: "ea1",
+    email: "ana@x.com",
+    provider: "google",
+  })),
+}));
+vi.mock("@/utils/mcp/attach-draft", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/mcp/attach-draft")>()),
+  loadAttachmentSource: vi.fn(),
+}));
+vi.mock("@/utils/mcp/drive-link", () => ({
+  assertDriveLinkActive: vi.fn(async () => undefined),
+  isDriveAddressVerified: vi.fn(async () => true),
+}));
+vi.mock("@/utils/mcp/pds", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/mcp/pds")>()),
+  getPdsConfig: vi.fn(),
+  uploadToPds: vi.fn(),
+  createPdsShareLink: vi.fn(),
+}));
+
+const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
+const adminConfig = {
+  domainId: "gfm",
+  accessKeyId: "kid",
+  accessKeySecret: "secret",
+  parentFileId: "root",
+  endpoint: "https://gfm.example.com",
+  shareBaseUrl: "https://drive.example.com/s/",
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(assertDriveLinkActive).mockResolvedValue(undefined);
+  vi.mocked(isDriveAddressVerified).mockResolvedValue(true);
+  vi.mocked(getPdsConfig).mockReturnValue(adminConfig);
+  vi.mocked(uploadToPds).mockResolvedValue({
+    driveId: "d1",
+    fileId: "f1",
+    name: "a.pdf",
+    size: 10,
+  });
+  vi.mocked(createPdsShareLink).mockResolvedValue({
+    shareId: "s1",
+    url: "https://drive.example.com/s/s1",
+    password: undefined,
+    expiresAt: "2027-01-01T00:00:00.000Z",
+  });
+});
+
+describe("resolveUserDriveConfig", () => {
+  it("stores the drive user id the first time the address is confirmed", async () => {
+    prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
+    prisma.user.findFirst.mockResolvedValue(null);
+    const { fetchFn } = drive();
+    const result = await resolveUserDriveConfig({
+      config: adminConfig,
+      userId: "u1",
+      email: "ana@x.com",
+      fetchFn,
+    });
+    expect(result.userId).toBe("pu1");
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { pdsUserId: "pu1" },
+    });
+  });
+
+  it("does not hand a colleague's drive to a second person", async () => {
+    prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
+    prisma.user.findFirst.mockResolvedValue({ id: "colleague" } as never);
+    const { fetchFn } = drive();
+    await expect(
+      resolveUserDriveConfig({
+        config: adminConfig,
+        userId: "u2",
+        email: "ana@x.com",
+        fetchFn,
+      }),
+    ).rejects.toThrow("Ask an admin to add this person");
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("asks an admin when the address cannot be verified", async () => {
+    prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
+    vi.mocked(isDriveAddressVerified).mockResolvedValue(false);
+    const { calls, fetchFn } = drive();
+    await expect(
+      resolveUserDriveConfig({
+        config: adminConfig,
+        userId: "u2",
+        email: "ana@x.com",
+        fetchFn,
+      }),
+    ).rejects.toThrow("Ask an admin to add this person");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("keeps using the stored id after the address changes, without a search", async () => {
+    prisma.user.findUnique.mockResolvedValue({ pdsUserId: "pu1" } as never);
+    const { calls, fetchFn } = drive();
+    const result = await resolveUserDriveConfig({
+      config: adminConfig,
+      userId: "u1",
+      email: "new-address@x.com",
+      fetchFn,
+    });
+    expect(result.userId).toBe("pu1");
+    expect(calls.some((url) => url.endsWith("/v2/user/search"))).toBe(false);
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses once the drive link has ended", async () => {
+    vi.mocked(assertDriveLinkActive).mockRejectedValue(new Error("ended"));
+    const { calls, fetchFn } = drive();
+    await expect(
+      resolveUserDriveConfig({
+        config: adminConfig,
+        userId: "u1",
+        email: "ana@x.com",
+        fetchFn,
+      }),
+    ).rejects.toThrow("ended");
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("saveToDriveForMcp links", () => {
+  beforeEach(() => {
+    prisma.user.findUnique.mockResolvedValue({ pdsUserId: "pu1" } as never);
+  });
+
+  it("returns no link by default", async () => {
+    mockSource(10);
+    const result = await save({});
+    expect(result.link).toBeUndefined();
+    expect(createPdsShareLink).not.toHaveBeenCalled();
+  });
+
+  it("still makes a link when one is asked for", async () => {
+    mockSource(10);
+    const result = await save({ createLink: true });
+    expect(result.link?.url).toContain("/s/s1");
+  });
+
+  it("links a file too big to attach, because it is being sent", async () => {
+    mockSource(EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1);
+    const result = await save({});
+    expect(result.link?.url).toContain("/s/s1");
+    expect(createPdsShareLink).toHaveBeenCalledTimes(1);
+  });
+});
+
+function mockSource(size: number) {
+  vi.mocked(loadAttachmentSource).mockResolvedValue({
+    content: { length: size },
+  } as never);
+}
+
+function save(extra: { createLink?: boolean }) {
+  return saveToDriveForMcp({
+    userId: "u1",
+    contentBase64: "AA==",
+    filename: "a.pdf",
+    logger,
+    fetchFn: drive().fetchFn,
+    ...extra,
+  });
+}
+
+function drive() {
+  const calls: string[] = [];
+  const fetchFn = vi.fn(async (url: string) => {
+    calls.push(url);
+    if (url.endsWith("/v2/user/search"))
+      return json({ items: [{ user_id: "pu1", email: "ana@x.com" }] });
+    return json({ items: [{ drive_id: "d1" }] });
+  }) as unknown as typeof fetch;
+  return { calls, fetchFn };
+}
+
+function json(data: unknown) {
+  return new Response(JSON.stringify(data), { status: 200 });
+}

@@ -319,16 +319,23 @@ export function driveEmailFor(
  * Finds the person's own drive account and personal space, and creates the
  * space (with the standard quota) when none exists yet. Never touches anyone
  * else's space and never raises or lowers an existing quota.
+ *
+ * A stored drive user id is used as is. Without one, the drive account is
+ * found by address, and only when canMatchByAddress confirms the address.
  */
 export async function ensureUserSpace({
   config,
   email,
+  storedUserId,
+  canMatchByAddress,
   quotaBytes = getUserQuotaBytes(),
   fetchFn = fetch,
   env = process.env,
 }: {
   config: PdsConfig;
   email: string;
+  storedUserId?: string | null;
+  canMatchByAddress: () => Promise<boolean>;
   quotaBytes?: number;
   fetchFn?: FetchLike;
   env?: Record<string, string | undefined>;
@@ -338,16 +345,14 @@ export async function ensureUserSpace({
   const adminConfig = { ...config, apiKey: undefined };
   const driveEmail = driveEmailFor(email, env);
 
-  const found = await pdsCall<{
-    items?: { user_id: string; email?: string; nick_name?: string }[];
-  }>(adminConfig, "/v2/user/search", { email: driveEmail, limit: 10 }, fetchFn);
-  const user = (found.items ?? []).find(
-    (item) => item.email?.trim().toLowerCase() === driveEmail,
-  );
-  if (!user?.user_id)
-    throw new Error(
-      `No Raven Drive account was found for ${driveEmail}. Ask an admin to add this person to Raven Drive.`,
-    );
+  const user = storedUserId
+    ? { user_id: storedUserId, nick_name: undefined }
+    : await findUserByAddress({
+        adminConfig,
+        driveEmail,
+        canMatchByAddress,
+        fetchFn,
+      });
 
   const drives = await pdsCall<{ items?: { drive_id: string }[] }>(
     adminConfig,
@@ -378,4 +383,29 @@ export async function ensureUserSpace({
   if (!created.drive_id)
     throw new Error("Raven Drive did not create a personal space.");
   return { userId: user.user_id, driveId: created.drive_id, created: true };
+}
+
+async function findUserByAddress({
+  adminConfig,
+  driveEmail,
+  canMatchByAddress,
+  fetchFn,
+}: {
+  adminConfig: PdsConfig;
+  driveEmail: string;
+  canMatchByAddress: () => Promise<boolean>;
+  fetchFn: FetchLike;
+}) {
+  const notFound = new Error(
+    `No Raven Drive account was found for ${driveEmail}. Ask an admin to add this person to Raven Drive.`,
+  );
+  if (!(await canMatchByAddress())) throw notFound;
+  const found = await pdsCall<{
+    items?: { user_id: string; email?: string; nick_name?: string }[];
+  }>(adminConfig, "/v2/user/search", { email: driveEmail, limit: 10 }, fetchFn);
+  const user = (found.items ?? []).find(
+    (item) => item.email?.trim().toLowerCase() === driveEmail,
+  );
+  if (!user?.user_id) throw notFound;
+  return user;
 }

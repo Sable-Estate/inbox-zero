@@ -8,6 +8,11 @@ vi.mock("@/utils/mcp/account-selection", () => ({
   })),
 }));
 vi.mock("@/utils/mcp/email-tools", () => ({ mcpAccountSelectorShape: {} }));
+vi.mock("@/utils/prisma");
+vi.mock("@/utils/mcp/drive-link", () => ({
+  assertDriveLinkActive: vi.fn(async () => undefined),
+  isDriveAddressVerified: vi.fn(async () => true),
+}));
 
 import {
   createDriveFolderForMcp,
