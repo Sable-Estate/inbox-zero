@@ -13,6 +13,10 @@ if command -v pnpm >/dev/null 2>&1; then
   PNPM=(pnpm)
 else
   PNPM=(corepack pnpm)
+  mkdir -p "$TEMP_DIR/bin"
+  printf '#!/bin/sh\nexec corepack pnpm "$@"\n' >"$TEMP_DIR/bin/pnpm"
+  chmod +x "$TEMP_DIR/bin/pnpm"
+  export PATH="$TEMP_DIR/bin:$PATH"
 fi
 
 cleanup() {
