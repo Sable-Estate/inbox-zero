@@ -6662,7 +6662,7 @@ msgstr "差出人"
 msgid "From"
 msgstr "差出人"
 
-#. placeholder {0}: selectedSendAs.email
+#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "{0}から"

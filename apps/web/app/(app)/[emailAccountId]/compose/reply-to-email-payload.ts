@@ -28,15 +28,14 @@ export function getReplyToEmailPayload(
     fromOtherMailbox?: boolean;
   },
 ): SendEmailBody["replyToEmail"] | undefined {
-  if (options?.fromOtherMailbox) {
+  const threadId = replyingToEmail?.threadId?.trim();
+  // A payload already stripped for another mailbox has headers only.
+  if (options?.fromOtherMailbox || !threadId) {
     const headerMessageId = replyingToEmail?.headerMessageId?.trim();
     if (!headerMessageId) return;
     const references = replyingToEmail?.references;
     return { headerMessageId, ...(references ? { references } : {}) };
   }
-
-  const threadId = replyingToEmail?.threadId?.trim();
-  if (!threadId) return;
 
   const headerMessageId = replyingToEmail?.headerMessageId?.trim();
   const references = replyingToEmail?.references;

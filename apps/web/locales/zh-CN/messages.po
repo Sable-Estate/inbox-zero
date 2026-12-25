@@ -6662,7 +6662,7 @@ msgstr "来自"
 msgid "From"
 msgstr "发件人"
 
-#. placeholder {0}: selectedSendAs.email
+#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "来自 {0}"

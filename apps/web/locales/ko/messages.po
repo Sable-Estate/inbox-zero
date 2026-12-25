@@ -6662,7 +6662,7 @@ msgstr "보낸 사람"
 msgid "From"
 msgstr "보낸 사람"
 
-#. placeholder {0}: selectedSendAs.email
+#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "{0}에서"

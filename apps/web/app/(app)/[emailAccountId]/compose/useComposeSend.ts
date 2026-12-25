@@ -253,7 +253,10 @@ export function useComposeSend({
         (isInlineReply
           ? deliveryPath.current !== "outbox"
           : canScheduleDelivery);
-      const scheduledThreadId = replyingToEmail?.threadId ?? null;
+      // The thread belongs to the mailbox that received the email.
+      const scheduledThreadId = enrichedData.replyToEmail?.threadId
+        ? (replyingToEmail?.threadId ?? null)
+        : null;
       let withdrawSchedule = () => {};
       let sessionDraftIds: string[] = [];
       if (schedulesAtOnce) {
