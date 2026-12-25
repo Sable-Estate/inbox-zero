@@ -232,7 +232,7 @@ const socialProviders = {
   ...(appleSocialProvider ? { apple: appleSocialProvider } : {}),
 };
 
-const isHttps = env.NEXT_PUBLIC_BASE_URL.startsWith("https://");
+const isHttps = env.NEXT_PUBLIC_BASE_URL?.startsWith("https://") ?? false;
 
 const OAUTH_RESOURCE_SEED_RETRY_MESSAGE =
   "oauth-provider: could not seed `resources` at startup";
