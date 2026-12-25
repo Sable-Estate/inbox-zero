@@ -159,9 +159,11 @@ describe("RavenDrivePickerDialog", () => {
 
     await screen.findByRole("checkbox", { name: /Alpha\.pdf/ });
     const loadMore = screen.getByRole("button", { name: "Load more" });
+    loadMore.focus();
     fireEvent.click(loadMore);
 
-    await screen.findByRole("checkbox", { name: /Beta\.docx/ });
+    const betaRow = await screen.findByRole("checkbox", { name: /Beta\.docx/ });
+    expect(document.activeElement).toBe(betaRow);
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
     expect(fetchMock).toHaveBeenLastCalledWith(
       "/api/user/raven-drive/files?marker=marker-2",
@@ -176,7 +178,9 @@ describe("RavenDrivePickerDialog", () => {
     expect(screen.getByRole("checkbox", { name: /Beta\.docx/ })).toBeTruthy();
 
     fireEvent.change(filterInput, { target: { value: "does-not-exist" } });
-    expect(screen.getByText("No matching files in this folder.")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain(
+      "No matching files in this folder.",
+    );
   });
 
   it("lets a user pick three files across two folders, navigate back, and closes immediately on Attach 3 files", async () => {
@@ -294,7 +298,7 @@ describe("RavenDrivePickerDialog", () => {
     expect(document.activeElement).toBe(folderBtn);
   });
 
-  it("says No matches in the files loaded so far beside Load more while more pages exist", async () => {
+  it("announces No matches in the files loaded so far with role=status and moves focus to the first new file after Load more", async () => {
     fetchMock
       .mockResolvedValueOnce(
         jsonPage({
@@ -306,7 +310,10 @@ describe("RavenDrivePickerDialog", () => {
       .mockResolvedValueOnce(
         jsonPage({
           folderId: "root",
-          items: [{ id: "f-2", name: "Target.pdf", kind: "file", size: 200 }],
+          items: [
+            { id: "f-2", name: "Target.pdf", kind: "file", size: 200 },
+            { id: "f-3", name: "Target-2.pdf", kind: "file", size: 300 },
+          ],
           nextMarker: null,
         }),
       );
@@ -326,20 +333,22 @@ describe("RavenDrivePickerDialog", () => {
     });
     fireEvent.change(filterInput, { target: { value: "target" } });
 
-    expect(
-      screen.getByText("No matches in the files loaded so far."),
-    ).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain(
+      "No matches in the files loaded so far.",
+    );
     expect(screen.queryByText("No matching files in this folder.")).toBeNull();
 
     const loadMoreButtons = screen.getAllByRole("button", {
       name: "Load more",
     });
     expect(loadMoreButtons).toHaveLength(1);
+    loadMoreButtons[0]!.focus();
     fireEvent.click(loadMoreButtons[0]!);
 
-    expect(
-      await screen.findByRole("checkbox", { name: /Target\.pdf/ }),
-    ).toBeTruthy();
+    const firstNew = await screen.findByRole("checkbox", {
+      name: /Target\.pdf/,
+    });
+    expect(document.activeElement).toBe(firstNew);
   });
 
   it("shows the reason with no Try again button and notifies parent when Raven Drive was switched off", async () => {

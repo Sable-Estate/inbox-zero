@@ -76,6 +76,7 @@ export function RavenDrivePickerDialog({
     folderId: "root",
   });
   const listRef = useRef<HTMLDivElement>(null);
+  const pendingFocusIdsRef = useRef<Set<string> | null>(null);
   const loadAbortRef = useRef<AbortController | null>(null);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
   const onDriveUnavailableRef = useRef(onDriveUnavailable);
@@ -88,6 +89,7 @@ export function RavenDrivePickerDialog({
 
   const loadFolder = useCallback(
     (folderId: string) => {
+      pendingFocusIdsRef.current = null;
       loadAbortRef.current?.abort();
       loadMoreAbortRef.current?.abort();
       loadMoreAbortRef.current = null;
@@ -131,6 +133,7 @@ export function RavenDrivePickerDialog({
 
   useEffect(() => {
     if (!open) {
+      pendingFocusIdsRef.current = null;
       loadAbortRef.current?.abort();
       loadAbortRef.current = null;
       loadMoreAbortRef.current?.abort();
@@ -153,18 +156,44 @@ export function RavenDrivePickerDialog({
     return filterAndOrderDriveItems(folderState.items, filterQuery);
   }, [folderState, filterQuery]);
 
+  useEffect(() => {
+    const newIds = pendingFocusIdsRef.current;
+    if (!newIds || folderState.status !== "ready") return;
+    pendingFocusIdsRef.current = null;
+    const container = listRef.current;
+    if (!container) return;
+    const controls = Array.from(
+      container.querySelectorAll<HTMLButtonElement>(
+        "[data-drive-item-control]:not(:disabled)",
+      ),
+    );
+    const firstNewControl = controls.find((control) =>
+      newIds.has(control.dataset.driveItemId ?? ""),
+    );
+    if (firstNewControl) {
+      firstNewControl.focus();
+      return;
+    }
+    container
+      .querySelector<HTMLButtonElement>("[data-drive-load-more]:not(:disabled)")
+      ?.focus();
+  }, [folderState]);
+
   const openFolder = (item: RavenDriveFileItem) => {
+    pendingFocusIdsRef.current = null;
     setFilterQuery("");
     setFolderTrail((trail) => [...trail, { id: item.id, name: item.name }]);
   };
 
   const navigateToCrumb = (index: number) => {
+    pendingFocusIdsRef.current = null;
     setFilterQuery("");
     setFolderTrail((trail) => trail.slice(0, index + 1));
   };
 
   const goBack = () => {
     if (folderTrail.length <= 1) return;
+    pendingFocusIdsRef.current = null;
     setFilterQuery("");
     setFolderTrail((trail) => trail.slice(0, -1));
   };
@@ -189,6 +218,7 @@ export function RavenDrivePickerDialog({
     }
     const folderId = folderState.folderId;
     const marker = folderState.nextMarker;
+    const previousIds = new Set(folderState.items.map((item) => item.id));
     loadMoreAbortRef.current?.abort();
     const controller = new AbortController();
     loadMoreAbortRef.current = controller;
@@ -202,6 +232,11 @@ export function RavenDrivePickerDialog({
     })
       .then((page) => {
         if (controller.signal.aborted) return;
+        pendingFocusIdsRef.current = new Set(
+          page.items
+            .map((item) => item.id)
+            .filter((id) => !previousIds.has(id)),
+        );
         dispatch({
           type: "load-more-success",
           folderId,
@@ -211,6 +246,7 @@ export function RavenDrivePickerDialog({
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
+        pendingFocusIdsRef.current = null;
         if (error instanceof RavenDriveError && error.code === "unavailable") {
           dispatch({
             type: "load-unavailable",
@@ -330,7 +366,10 @@ export function RavenDrivePickerDialog({
           <Input
             aria-label={t`Filter this folder`}
             className="h-9 pl-8 text-sm"
-            onChange={(event) => setFilterQuery(event.target.value)}
+            onChange={(event) => {
+              pendingFocusIdsRef.current = null;
+              setFilterQuery(event.target.value);
+            }}
             placeholder={t`Filter this folder…`}
             type="search"
             value={filterQuery}
@@ -395,7 +434,7 @@ export function RavenDrivePickerDialog({
               {visibleItems.length === 0 ? (
                 folderState.nextMarker ? (
                   <div className="flex h-48 flex-col items-center justify-center gap-3 p-4 text-center">
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm text-muted-foreground" role="status">
                       <Trans>No matches in the files loaded so far.</Trans>
                     </p>
                     {folderState.pageState.status === "more-error" ? (
@@ -414,6 +453,7 @@ export function RavenDrivePickerDialog({
                       </>
                     ) : (
                       <Button
+                        data-drive-load-more
                         disabled={
                           folderState.pageState.status === "loading-more"
                         }
@@ -430,7 +470,10 @@ export function RavenDrivePickerDialog({
                     )}
                   </div>
                 ) : (
-                  <div className="flex h-40 items-center justify-center p-4 text-sm text-muted-foreground">
+                  <div
+                    className="flex h-40 items-center justify-center p-4 text-sm text-muted-foreground"
+                    role="status"
+                  >
                     <Trans>No matching files in this folder.</Trans>
                   </div>
                 )
@@ -443,6 +486,7 @@ export function RavenDrivePickerDialog({
                           <button
                             className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                             data-drive-item-control
+                            data-drive-item-id={item.id}
                             onClick={() => openFolder(item)}
                             type="button"
                           >
@@ -486,6 +530,7 @@ export function RavenDrivePickerDialog({
                             alreadyAttached && "cursor-not-allowed opacity-60",
                           )}
                           data-drive-item-control
+                          data-drive-item-id={item.id}
                           disabled={alreadyAttached}
                           onClick={() => toggleFile(item)}
                           role="checkbox"
@@ -549,6 +594,7 @@ export function RavenDrivePickerDialog({
                     </>
                   ) : (
                     <Button
+                      data-drive-load-more
                       disabled={folderState.pageState.status === "loading-more"}
                       onClick={loadMore}
                       size="sm"
