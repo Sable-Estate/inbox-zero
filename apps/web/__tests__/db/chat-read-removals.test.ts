@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import prisma from "@/utils/prisma";
 import {
+  getStoredThreadStats,
   purgeExpiredChatMessages,
   removeUnlistedConversations,
   removeUnreturnedMessages,
@@ -170,6 +171,42 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         ).map((row) => [row.id, row.unreadCount]),
       );
       expect(counts).toEqual({ [a.id]: 0, [b.id]: 3, [c.id]: 0 });
+    });
+
+    it("counts the stored replies of each thread and finds the newest, in one query", async () => {
+      const { id: conversationId } = await conversation("C1");
+      const { id: otherId } = await conversation("C2");
+      const base = Date.now();
+      const at = (minutes: number) => new Date(base - minutes * 60_000);
+      const row = (
+        conversation: string,
+        id: string,
+        threadId: string | null,
+        sentAt: Date,
+      ) => ({
+        connectionId,
+        conversationId: conversation,
+        providerMessageId: id,
+        threadId,
+        sentAt,
+        text: "synthetic",
+      });
+      await prisma.chatReadMessage.createMany({
+        data: [
+          row(conversationId, "root", null, at(100)),
+          row(conversationId, "r1", "root", at(90)),
+          row(conversationId, "r2", "root", at(80)),
+          row(conversationId, "s1", "other-root", at(70)),
+          row(otherId, "x1", "root", at(5)),
+        ],
+      });
+
+      const stats = await getStoredThreadStats(conversationId);
+
+      expect([...stats.keys()].sort()).toEqual(["other-root", "root"]);
+      expect(stats.get("root")?.replies).toBe(2);
+      expect(stats.get("root")?.newestSentAt).toEqual(at(80));
+      expect(stats.get("other-root")?.replies).toBe(1);
     });
 
     it("removes the unlisted among thousands of conversations, with their messages", async () => {
