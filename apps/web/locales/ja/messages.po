@@ -3414,8 +3414,8 @@ msgstr "コールドメールブロッカー"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/page.tsx
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
-#: components/NavUser.tsx
 msgid "Cold Email Blocker"
 msgstr "コールドメールブロッカー"
 
@@ -4262,8 +4262,8 @@ msgstr "キーを作成"
 msgid "Create new secret key"
 msgstr "新しいシークレットキーを作成"
 
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
-#: components/NavUser.tsx
 msgid "Create organization"
 msgstr "組織を作成"
 
@@ -4881,6 +4881,7 @@ msgstr "ディスカッションのオプション"
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 #: app/(app)/shared/SharedTabs.tsx
+#: components/app-navigation.ts
 msgid "Discussions"
 msgstr "ディスカッション"
 
@@ -6396,7 +6397,7 @@ msgstr "検索の高速化、オフラインモード、新しいキーボード
 msgid "Feature"
 msgstr "機能"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Feature Requests"
 msgstr "機能リクエスト"
 
@@ -6996,11 +6997,6 @@ msgstr "含む単語"
 #: components/PermissionsConsent.tsx
 msgid "Having trouble? <0>Sign out</0> and sign back in again."
 msgstr "問題がありますか?<0>ログアウト</0>して、もう一度ログインしてください。"
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Help Center"
-msgstr "ヘルプセンター"
 
 #: components/assistant-chat/chat.tsx
 msgid "Help me handle my inbox today"
@@ -7619,11 +7615,6 @@ msgstr "スニペットを挿入"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Install"
 msgstr "インストール"
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Install extension"
-msgstr "拡張機能をインストール"
 
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Install manually"
@@ -8666,10 +8657,6 @@ msgstr "チャットアプリに配信する内容を管理します。"
 msgid "Manage your organization"
 msgstr "Manage your organization"
 
-#: components/app-navigation.ts
-msgid "Manage your plan"
-msgstr "Manage your plan"
-
 #: app/(app)/[emailAccountId]/assistant/Rules.tsx
 msgid "Managed by Organization"
 msgstr "組織が管理"
@@ -9226,7 +9213,7 @@ msgstr "私の名前はAlex Smithです。Acmeの創業者です。\n"
 "- CCに入っている場合は、To Replyではありません\n"
 "- jane@accounting.comからのメールはNotificationsではありません"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "My Organization"
 msgstr "自分の組織"
 
@@ -10608,11 +10595,6 @@ msgstr "AIによる日程調整と会議ブリーフを支えています。"
 msgid "Preferences saved"
 msgstr "設定を保存しました"
 
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Premium"
-msgstr "プレミアム"
-
 #: components/PremiumAlert.tsx
 msgid "Premium Feature"
 msgstr "プレミアム機能"
@@ -10723,6 +10705,7 @@ msgstr "料金"
 msgid "Primary"
 msgstr "メイン"
 
+#: components/AppNavigation.tsx
 #: components/MobileAppNavigation.tsx
 msgid "Primary navigation"
 msgstr "Primary navigation"
@@ -10911,10 +10894,6 @@ msgstr "すべてのアカウントのメールを 1 つの高速な受信トレ
 #: components/assistant-chat/tools.tsx
 msgid "Read Email"
 msgstr "メールを読む"
-
-#: components/app-navigation.ts
-msgid "Read guides and answers"
-msgstr "Read guides and answers"
 
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Read inbox settings for this inbox."
@@ -11122,11 +11101,6 @@ msgstr "墨消し"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Redirecting to Slack authorization..."
 msgstr "Slackの認証にリダイレクト中..."
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Refer a Friend"
-msgstr "友達を紹介"
 
 #: components/ReferralDialog.tsx
 msgid "Refer friend"
@@ -12474,9 +12448,9 @@ msgstr "設定中"
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 #: app/(app)/settings/page.tsx
 #: app/(app)/settings/SettingsDialog.tsx
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
 #: components/CommandK.tsx
-#: components/NavUser.tsx
 #: hooks/useCommandPaletteCommands.ts
 msgid "Settings"
 msgstr "設定"
@@ -12533,10 +12507,6 @@ msgstr "LinkedIn でシェア"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Share on X"
 msgstr "X でシェア"
-
-#: components/app-navigation.ts
-msgid "Share Raven Elite with someone"
-msgstr "Share Raven Elite with someone"
 
 #: components/ReferralDialog.tsx
 msgid "Share this code with friends to earn rewards"
@@ -12674,8 +12644,7 @@ msgstr "ストレージページにすべてのファイルを表示します。
 msgid "Sign in with {0}."
 msgstr "{0} でログイン。"
 
-#: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Sign out"
 msgstr "ログアウト"
 
@@ -13219,6 +13188,10 @@ msgstr "メールを同期中…"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Syncing..."
 msgstr "同期中..."
+
+#: components/app-navigation.ts
+msgid "Talk with your team"
+msgstr "チームと話す"
 
 #: utils/mcp/tool-specs-messages.ts
 msgid "Task"
@@ -14573,10 +14546,6 @@ msgstr "プロンプトを使用"
 #: components/SlackNotificationTargetSelect.tsx
 msgid "Use public channel"
 msgstr "公開チャンネルを使用"
-
-#: components/app-navigation.ts
-msgid "Use Raven Elite in your browser"
-msgstr "Use Raven Elite in your browser"
 
 #: components/app-navigation.ts
 msgid "Use Raven Elite on all your devices"

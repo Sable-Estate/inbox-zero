@@ -3414,8 +3414,8 @@ msgstr "Cold-emailblokkering"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/page.tsx
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
-#: components/NavUser.tsx
 msgid "Cold Email Blocker"
 msgstr "Cold-emailblokkering"
 
@@ -4262,8 +4262,8 @@ msgstr "Sleutel aanmaken"
 msgid "Create new secret key"
 msgstr "Nieuwe geheime sleutel aanmaken"
 
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
-#: components/NavUser.tsx
 msgid "Create organization"
 msgstr "Organisatie aanmaken"
 
@@ -4881,6 +4881,7 @@ msgstr "Opties voor discussie"
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 #: app/(app)/shared/SharedTabs.tsx
+#: components/app-navigation.ts
 msgid "Discussions"
 msgstr "Discussies"
 
@@ -6396,7 +6397,7 @@ msgstr "Sneller zoeken, offlinemodus en een nieuw overzicht met sneltoetsen"
 msgid "Feature"
 msgstr "Functie"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Feature Requests"
 msgstr "Functieverzoeken"
 
@@ -6996,11 +6997,6 @@ msgstr "Bevat de woorden"
 #: components/PermissionsConsent.tsx
 msgid "Having trouble? <0>Sign out</0> and sign back in again."
 msgstr "Problemen? <0>Log uit</0> en log opnieuw in."
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Help Center"
-msgstr "Helpcentrum"
 
 #: components/assistant-chat/chat.tsx
 msgid "Help me handle my inbox today"
@@ -7619,11 +7615,6 @@ msgstr "Fragment invoegen"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Install"
 msgstr "Installeren"
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Install extension"
-msgstr "Extensie installeren"
 
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Install manually"
@@ -8666,10 +8657,6 @@ msgstr "Beheer wat er naar je chat-apps wordt gestuurd."
 msgid "Manage your organization"
 msgstr "Manage your organization"
 
-#: components/app-navigation.ts
-msgid "Manage your plan"
-msgstr "Manage your plan"
-
 #: app/(app)/[emailAccountId]/assistant/Rules.tsx
 msgid "Managed by Organization"
 msgstr "Beheerd door organisatie"
@@ -9226,7 +9213,7 @@ msgstr "Mijn naam is Alex Smith. Ik ben de oprichter van Acme.\n"
 "- Als ik in de CC sta, is het geen To Reply\n"
 "- E-mails van jane@accounting.com zijn geen Notifications"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "My Organization"
 msgstr "Mijn organisatie"
 
@@ -10608,11 +10595,6 @@ msgstr "Voor AI-planning en vergaderbriefings."
 msgid "Preferences saved"
 msgstr "Voorkeuren opgeslagen"
 
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Premium"
-msgstr "Premium"
-
 #: components/PremiumAlert.tsx
 msgid "Premium Feature"
 msgstr "Premiumfunctie"
@@ -10723,6 +10705,7 @@ msgstr "Prijzen"
 msgid "Primary"
 msgstr "Primair"
 
+#: components/AppNavigation.tsx
 #: components/MobileAppNavigation.tsx
 msgid "Primary navigation"
 msgstr "Primary navigation"
@@ -10911,10 +10894,6 @@ msgstr "Lees en verstuur e-mail van al je accounts in één snelle inbox"
 #: components/assistant-chat/tools.tsx
 msgid "Read Email"
 msgstr "E-mail gelezen"
-
-#: components/app-navigation.ts
-msgid "Read guides and answers"
-msgstr "Read guides and answers"
 
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Read inbox settings for this inbox."
@@ -11122,11 +11101,6 @@ msgstr "Afschermen"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Redirecting to Slack authorization..."
 msgstr "Doorsturen naar Slack-autorisatie..."
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Refer a Friend"
-msgstr "Verwijs een vriend"
 
 #: components/ReferralDialog.tsx
 msgid "Refer friend"
@@ -12474,9 +12448,9 @@ msgstr "Wordt ingesteld"
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 #: app/(app)/settings/page.tsx
 #: app/(app)/settings/SettingsDialog.tsx
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
 #: components/CommandK.tsx
-#: components/NavUser.tsx
 #: hooks/useCommandPaletteCommands.ts
 msgid "Settings"
 msgstr "Instellingen"
@@ -12533,10 +12507,6 @@ msgstr "Delen op LinkedIn"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Share on X"
 msgstr "Delen op X"
-
-#: components/app-navigation.ts
-msgid "Share Raven Elite with someone"
-msgstr "Share Raven Elite with someone"
 
 #: components/ReferralDialog.tsx
 msgid "Share this code with friends to earn rewards"
@@ -12674,8 +12644,7 @@ msgstr "Toont elk bestand op de Opslag-pagina. Leest alleen bestandsgegevens, no
 msgid "Sign in with {0}."
 msgstr "Inloggen met {0}."
 
-#: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Sign out"
 msgstr "Uitloggen"
 
@@ -13219,6 +13188,10 @@ msgstr "Je e-mail synchroniseren…"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Syncing..."
 msgstr "Synchroniseren..."
+
+#: components/app-navigation.ts
+msgid "Talk with your team"
+msgstr "Praat met je team"
 
 #: utils/mcp/tool-specs-messages.ts
 msgid "Task"
@@ -14573,10 +14546,6 @@ msgstr "Prompt gebruiken"
 #: components/SlackNotificationTargetSelect.tsx
 msgid "Use public channel"
 msgstr "Openbaar kanaal gebruiken"
-
-#: components/app-navigation.ts
-msgid "Use Raven Elite in your browser"
-msgstr "Use Raven Elite in your browser"
 
 #: components/app-navigation.ts
 msgid "Use Raven Elite on all your devices"

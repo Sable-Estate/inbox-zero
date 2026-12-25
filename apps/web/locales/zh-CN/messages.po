@@ -3414,8 +3414,8 @@ msgstr "冷邮件拦截器"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/page.tsx
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
-#: components/NavUser.tsx
 msgid "Cold Email Blocker"
 msgstr "冷邮件拦截器"
 
@@ -4262,8 +4262,8 @@ msgstr "创建密钥"
 msgid "Create new secret key"
 msgstr "创建新的密钥"
 
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
-#: components/NavUser.tsx
 msgid "Create organization"
 msgstr "创建组织"
 
@@ -4881,6 +4881,7 @@ msgstr "讨论选项"
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 #: app/(app)/shared/SharedTabs.tsx
+#: components/app-navigation.ts
 msgid "Discussions"
 msgstr "讨论"
 
@@ -6396,7 +6397,7 @@ msgstr "更快的搜索、离线模式和全新的键盘快捷键表"
 msgid "Feature"
 msgstr "功能"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Feature Requests"
 msgstr "功能请求"
 
@@ -6996,11 +6997,6 @@ msgstr "包含以下词语"
 #: components/PermissionsConsent.tsx
 msgid "Having trouble? <0>Sign out</0> and sign back in again."
 msgstr "遇到问题？<0>退出登录</0>后重新登录。"
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Help Center"
-msgstr "帮助中心"
 
 #: components/assistant-chat/chat.tsx
 msgid "Help me handle my inbox today"
@@ -7619,11 +7615,6 @@ msgstr "插入片段"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Install"
 msgstr "安装"
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Install extension"
-msgstr "安装扩展程序"
 
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Install manually"
@@ -8666,10 +8657,6 @@ msgstr "管理发送到你的聊天应用的内容。"
 msgid "Manage your organization"
 msgstr "Manage your organization"
 
-#: components/app-navigation.ts
-msgid "Manage your plan"
-msgstr "Manage your plan"
-
 #: app/(app)/[emailAccountId]/assistant/Rules.tsx
 msgid "Managed by Organization"
 msgstr "由组织管理"
@@ -9226,7 +9213,7 @@ msgstr "我叫 Alex Smith，是 Acme 的创始人。\n"
 "- 如果我只是被抄送，则不属于 To Reply\n"
 "- 来自 jane@accounting.com 的邮件不属于 Notifications"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "My Organization"
 msgstr "我的组织"
 
@@ -10608,11 +10595,6 @@ msgstr "为 AI 日程安排和会议简报提供支持。"
 msgid "Preferences saved"
 msgstr "偏好设置已保存"
 
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Premium"
-msgstr "Premium"
-
 #: components/PremiumAlert.tsx
 msgid "Premium Feature"
 msgstr "高级功能"
@@ -10723,6 +10705,7 @@ msgstr "定价"
 msgid "Primary"
 msgstr "主要"
 
+#: components/AppNavigation.tsx
 #: components/MobileAppNavigation.tsx
 msgid "Primary navigation"
 msgstr "Primary navigation"
@@ -10911,10 +10894,6 @@ msgstr "在一个快速收件箱中阅读和发送所有账号的邮件"
 #: components/assistant-chat/tools.tsx
 msgid "Read Email"
 msgstr "读取邮件"
-
-#: components/app-navigation.ts
-msgid "Read guides and answers"
-msgstr "Read guides and answers"
 
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Read inbox settings for this inbox."
@@ -11122,11 +11101,6 @@ msgstr "隐去"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Redirecting to Slack authorization..."
 msgstr "正在跳转到 Slack 授权页面..."
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Refer a Friend"
-msgstr "推荐朋友"
 
 #: components/ReferralDialog.tsx
 msgid "Refer friend"
@@ -12474,9 +12448,9 @@ msgstr "设置中"
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 #: app/(app)/settings/page.tsx
 #: app/(app)/settings/SettingsDialog.tsx
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
 #: components/CommandK.tsx
-#: components/NavUser.tsx
 #: hooks/useCommandPaletteCommands.ts
 msgid "Settings"
 msgstr "设置"
@@ -12533,10 +12507,6 @@ msgstr "分享到 LinkedIn"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Share on X"
 msgstr "分享到 X"
-
-#: components/app-navigation.ts
-msgid "Share Raven Elite with someone"
-msgstr "Share Raven Elite with someone"
 
 #: components/ReferralDialog.tsx
 msgid "Share this code with friends to earn rewards"
@@ -12674,8 +12644,7 @@ msgstr "在存储页面显示所有文件。只读取文件详情，不读取内
 msgid "Sign in with {0}."
 msgstr "使用 {0} 登录。"
 
-#: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Sign out"
 msgstr "退出登录"
 
@@ -13219,6 +13188,10 @@ msgstr "正在同步你的邮件…"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Syncing..."
 msgstr "正在同步..."
+
+#: components/app-navigation.ts
+msgid "Talk with your team"
+msgstr "与团队交流"
 
 #: utils/mcp/tool-specs-messages.ts
 msgid "Task"
@@ -14573,10 +14546,6 @@ msgstr "使用提示词"
 #: components/SlackNotificationTargetSelect.tsx
 msgid "Use public channel"
 msgstr "使用公开频道"
-
-#: components/app-navigation.ts
-msgid "Use Raven Elite in your browser"
-msgstr "Use Raven Elite in your browser"
 
 #: components/app-navigation.ts
 msgid "Use Raven Elite on all your devices"

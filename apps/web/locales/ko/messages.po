@@ -3414,8 +3414,8 @@ msgstr "콜드 이메일 차단기"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/page.tsx
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
-#: components/NavUser.tsx
 msgid "Cold Email Blocker"
 msgstr "콜드 이메일 차단기"
 
@@ -4262,8 +4262,8 @@ msgstr "키 만들기"
 msgid "Create new secret key"
 msgstr "새 시크릿 키 만들기"
 
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
-#: components/NavUser.tsx
 msgid "Create organization"
 msgstr "조직 만들기"
 
@@ -4881,6 +4881,7 @@ msgstr "논의 옵션"
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 #: app/(app)/shared/SharedTabs.tsx
+#: components/app-navigation.ts
 msgid "Discussions"
 msgstr "논의"
 
@@ -6396,7 +6397,7 @@ msgstr "더 빠른 검색, 오프라인 모드, 새로운 단축키 시트"
 msgid "Feature"
 msgstr "기능"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Feature Requests"
 msgstr "기능 요청"
 
@@ -6996,11 +6997,6 @@ msgstr "포함된 단어"
 #: components/PermissionsConsent.tsx
 msgid "Having trouble? <0>Sign out</0> and sign back in again."
 msgstr "문제가 있나요? <0>로그아웃</0>한 뒤 다시 로그인해 보세요."
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Help Center"
-msgstr "도움말 센터"
 
 #: components/assistant-chat/chat.tsx
 msgid "Help me handle my inbox today"
@@ -7619,11 +7615,6 @@ msgstr "스니펫 삽입"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Install"
 msgstr "설치"
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Install extension"
-msgstr "확장 프로그램 설치"
 
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Install manually"
@@ -8666,10 +8657,6 @@ msgstr "채팅 앱으로 전달되는 항목을 관리하세요."
 msgid "Manage your organization"
 msgstr "Manage your organization"
 
-#: components/app-navigation.ts
-msgid "Manage your plan"
-msgstr "Manage your plan"
-
 #: app/(app)/[emailAccountId]/assistant/Rules.tsx
 msgid "Managed by Organization"
 msgstr "조직에서 관리"
@@ -9226,7 +9213,7 @@ msgstr "제 이름은 Alex Smith이고 Acme의 창업자예요.\n"
 "- 제가 참조(CC)로 들어간 메일은 To Reply가 아니에요\n"
 "- jane@accounting.com에서 온 이메일은 Notification이 아니에요"
 
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "My Organization"
 msgstr "내 조직"
 
@@ -10608,11 +10595,6 @@ msgstr "AI 일정 조율과 회의 브리핑을 지원해요."
 msgid "Preferences saved"
 msgstr "환경설정을 저장했어요"
 
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Premium"
-msgstr "프리미엄"
-
 #: components/PremiumAlert.tsx
 msgid "Premium Feature"
 msgstr "프리미엄 기능"
@@ -10723,6 +10705,7 @@ msgstr "요금"
 msgid "Primary"
 msgstr "기본"
 
+#: components/AppNavigation.tsx
 #: components/MobileAppNavigation.tsx
 msgid "Primary navigation"
 msgstr "Primary navigation"
@@ -10911,10 +10894,6 @@ msgstr "모든 계정의 이메일을 하나의 빠른 받은편지함에서 읽
 #: components/assistant-chat/tools.tsx
 msgid "Read Email"
 msgstr "이메일 읽기"
-
-#: components/app-navigation.ts
-msgid "Read guides and answers"
-msgstr "Read guides and answers"
 
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Read inbox settings for this inbox."
@@ -11122,11 +11101,6 @@ msgstr "가리기"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Redirecting to Slack authorization..."
 msgstr "Slack 승인 페이지로 이동하는 중..."
-
-#: components/app-navigation.ts
-#: components/NavUser.tsx
-msgid "Refer a Friend"
-msgstr "친구 추천"
 
 #: components/ReferralDialog.tsx
 msgid "Refer friend"
@@ -12474,9 +12448,9 @@ msgstr "설정 중"
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 #: app/(app)/settings/page.tsx
 #: app/(app)/settings/SettingsDialog.tsx
+#: components/AccountMenuItems.tsx
 #: components/app-navigation.ts
 #: components/CommandK.tsx
-#: components/NavUser.tsx
 #: hooks/useCommandPaletteCommands.ts
 msgid "Settings"
 msgstr "설정"
@@ -12533,10 +12507,6 @@ msgstr "LinkedIn에 공유"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Share on X"
 msgstr "X에 공유"
-
-#: components/app-navigation.ts
-msgid "Share Raven Elite with someone"
-msgstr "Share Raven Elite with someone"
 
 #: components/ReferralDialog.tsx
 msgid "Share this code with friends to earn rewards"
@@ -12674,8 +12644,7 @@ msgstr "저장소 페이지에 모든 파일을 표시합니다. 파일 정보�
 msgid "Sign in with {0}."
 msgstr "{0}(으)로 로그인하세요."
 
-#: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
-#: components/NavUser.tsx
+#: components/AccountMenuItems.tsx
 msgid "Sign out"
 msgstr "로그아웃"
 
@@ -13219,6 +13188,10 @@ msgstr "메일 동기화 중…"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Syncing..."
 msgstr "동기화 중..."
+
+#: components/app-navigation.ts
+msgid "Talk with your team"
+msgstr "팀과 대화하기"
 
 #: utils/mcp/tool-specs-messages.ts
 msgid "Task"
@@ -14573,10 +14546,6 @@ msgstr "프롬프트 사용"
 #: components/SlackNotificationTargetSelect.tsx
 msgid "Use public channel"
 msgstr "공개 채널 사용"
-
-#: components/app-navigation.ts
-msgid "Use Raven Elite in your browser"
-msgstr "Use Raven Elite in your browser"
 
 #: components/app-navigation.ts
 msgid "Use Raven Elite on all your devices"
