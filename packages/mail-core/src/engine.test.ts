@@ -723,6 +723,237 @@ describe("mail engine changes read across a command", () => {
     await engine.close();
   });
 
+  it("keeps a message's in-flight change when a confirmed command settle is stale", async () => {
+    const nowMs = 0;
+    let releaseFirstRead = () => {};
+    const firstReadHeld = new Promise<void>((resolve) => {
+      releaseFirstRead = resolve;
+    });
+    let releaseSettle = () => {};
+    const settleHeld = new Promise<void>((resolve) => {
+      releaseSettle = resolve;
+    });
+    let readCount = 0;
+    const applied: string[][] = [];
+    const queued = ["op-1"];
+    const streams = [
+      {
+        accountId: "acc-1",
+        streamId: "inbox",
+        generation: "g1",
+        checkpoint: "start",
+      },
+    ];
+    const store = {
+      ...idleCatchUpStore(streams),
+      async claimWork() {
+        const operationId = queued.shift();
+        if (!operationId) return null;
+        return {
+          kind: "command",
+          attemptId: `attempt-${operationId}`,
+          operation: { key: { accountId: "acc-1", operationId } },
+        };
+      },
+      async settleAttempt() {
+        releaseFirstRead();
+        await settleHeld;
+        return { status: "stale" as const };
+      },
+      async applySyncPage(input: Parameters<MailStore["applySyncPage"]>[0]) {
+        applied.push(
+          input.page.changes.map((change) =>
+            change.kind === "message_patch" ? change.key.messageId : "",
+          ),
+        );
+        return {
+          status: "committed",
+          revision: { databaseEpoch: "test", sequence: 1 },
+        };
+      },
+    } as unknown as MailStore;
+    const source: MailboxSource = {
+      ...idleSource(),
+      async discoverScopes() {
+        return {
+          status: "ok",
+          value: {
+            scopes: [{ id: "inbox", kind: "folder", folderId: "inbox" }],
+            nextPage: null,
+          },
+        };
+      },
+      async readChanges({ session, requestId, position }) {
+        readCount += 1;
+        if (readCount === 1) await firstReadHeld;
+        return {
+          status: "page",
+          page: {
+            session,
+            requestId,
+            from: position,
+            to: { ...position, checkpoint: `cp-${readCount}` },
+            changes: [messagePatch("msg-1"), messagePatch("msg-2")],
+            requiredHydration: [],
+            bodies: [],
+            roundComplete: true,
+          },
+        };
+      },
+    };
+    const engine = createMailEngine({
+      store,
+      source,
+      executor: {
+        ...idleExecutor(),
+        async execute() {
+          await waitUntil(() => readCount === 1);
+          setTimeout(releaseSettle, 10);
+          return {
+            status: "confirmed",
+            receiptId: "receipt-1",
+            observations: [messagePatch("msg-1")],
+            targets: [
+              {
+                key: { accountId: "acc-1", messageId: "msg-1" },
+                outcome: "applied",
+                code: null,
+              },
+            ],
+          };
+        },
+      },
+      runtime: createHostRuntime({
+        nowMs: () => nowMs,
+        randomId: () => `id-${readCount}`,
+      }),
+    });
+
+    await engine.runUntil(10_000);
+    expect(applied).toEqual([["msg-1", "msg-2"]]);
+    await engine.close();
+  });
+
+  it("rethrows a failing settle to its caller without stopping or dropping an in-flight lane", async () => {
+    let nowMs = 0;
+    let releaseFirstRead = () => {};
+    const firstReadHeld = new Promise<void>((resolve) => {
+      releaseFirstRead = resolve;
+    });
+    let releaseSettle = () => {};
+    const settleHeld = new Promise<void>((resolve) => {
+      releaseSettle = resolve;
+    });
+    let readCount = 0;
+    const applied: string[][] = [];
+    const queued = ["op-1"];
+    const streams = [
+      {
+        accountId: "acc-1",
+        streamId: "inbox",
+        generation: "g1",
+        checkpoint: "start",
+      },
+    ];
+    const store = {
+      ...idleCatchUpStore(streams),
+      async claimWork() {
+        const operationId = queued.shift();
+        if (!operationId) return null;
+        return {
+          kind: "command",
+          attemptId: `attempt-${operationId}`,
+          operation: { key: { accountId: "acc-1", operationId } },
+        };
+      },
+      async settleAttempt() {
+        releaseFirstRead();
+        await settleHeld;
+        throw new Error("settle failed");
+      },
+      async applySyncPage(input: Parameters<MailStore["applySyncPage"]>[0]) {
+        applied.push(
+          input.page.changes.map((change) =>
+            change.kind === "message_patch" ? change.key.messageId : "",
+          ),
+        );
+        return {
+          status: "committed",
+          revision: { databaseEpoch: "test", sequence: 1 },
+        };
+      },
+    } as unknown as MailStore;
+    const source: MailboxSource = {
+      ...idleSource(),
+      async discoverScopes() {
+        return {
+          status: "ok",
+          value: {
+            scopes: [{ id: "inbox", kind: "folder", folderId: "inbox" }],
+            nextPage: null,
+          },
+        };
+      },
+      async readChanges({ session, requestId, position }) {
+        readCount += 1;
+        if (readCount === 1) await firstReadHeld;
+        return {
+          status: "page",
+          page: {
+            session,
+            requestId,
+            from: position,
+            to: { ...position, checkpoint: `cp-${readCount}` },
+            changes: [messagePatch("msg-1"), messagePatch("msg-2")],
+            requiredHydration: [],
+            bodies: [],
+            roundComplete: true,
+          },
+        };
+      },
+    };
+    const engine = createMailEngine({
+      store,
+      source,
+      executor: {
+        ...idleExecutor(),
+        async execute() {
+          await waitUntil(() => readCount === 1);
+          setTimeout(releaseSettle, 10);
+          return {
+            status: "confirmed",
+            receiptId: "receipt-1",
+            observations: [messagePatch("msg-1")],
+            targets: [
+              {
+                key: { accountId: "acc-1", messageId: "msg-1" },
+                outcome: "applied",
+                code: null,
+              },
+            ],
+          };
+        },
+      },
+      runtime: createHostRuntime({
+        nowMs: () => nowMs,
+        randomId: () => `id-${readCount}`,
+      }),
+    });
+
+    await expect(engine.runUntil(10_000)).rejects.toThrow("settle failed");
+    await waitUntil(() => applied.length === 1);
+    expect(applied).toEqual([["msg-1", "msg-2"]]);
+
+    // The lane continues syncing on later runs.
+    nowMs += 60_000;
+    await engine.runUntil(70_000);
+    expect(applied).toEqual([
+      ["msg-1", "msg-2"],
+      ["msg-1", "msg-2"],
+    ]);
+    await engine.close();
+  });
+
   it("does not start a sync lane for an account purged while readAccountSyncStates is in flight", async () => {
     let releaseAccounts!: (accounts: AccountSyncState[]) => void;
     let readCalls = 0;
