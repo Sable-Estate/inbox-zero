@@ -159,6 +159,7 @@ export async function sendDraftForMcp({
     emailAccount,
     draftId,
     confirmationId: outcome.confirmationId,
+    repeat: outcome.repeat,
     ...outcome.result,
   };
 }

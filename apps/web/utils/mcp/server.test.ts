@@ -72,24 +72,13 @@ vi.mock("@/utils/mcp/account-selection", () => ({
 }));
 vi.mock("@/utils/mcp/mail-client-bundle", () => ({
   getMailClientResourceUri: vi.fn(),
+  mailClientSupportsTwoCallSend: vi.fn(() => true),
   readMailClientHtml: vi.fn(),
 }));
 vi.mock("@/utils/prisma");
-vi.mock("@/utils/redis", () => {
-  const store = new Map<string, unknown>();
-  return {
-    redis: {
-      set: async (key: string, value: unknown) => {
-        store.set(key, value);
-        return "OK";
-      },
-      getdel: async (key: string) => {
-        const value = store.get(key) ?? null;
-        store.delete(key);
-        return value;
-      },
-    },
-  };
+vi.mock("@/utils/redis", async () => {
+  const { createMemoryRedis } = await import("@/utils/__mocks__/memory-redis");
+  return { redis: createMemoryRedis() };
 });
 vi.mock("@/env", async (importActual) => {
   const actual = await importActual<typeof import("@/env")>();

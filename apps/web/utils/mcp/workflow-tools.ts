@@ -1108,12 +1108,13 @@ function flattenSendOutcome<T extends object>(
   emailAccount: unknown,
   outcome:
     | { sent: false; confirmationId: string; preview: unknown; message: string }
-    | { sent: true; confirmationId: string; result: T },
+    | { sent: true; confirmationId: string; repeat: boolean; result: T },
 ) {
   if (!outcome.sent) return { emailAccount, ...outcome };
   return {
     emailAccount,
     confirmationId: outcome.confirmationId,
+    repeat: outcome.repeat,
     ...outcome.result,
   };
 }

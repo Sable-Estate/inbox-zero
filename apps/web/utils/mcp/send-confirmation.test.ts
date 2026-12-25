@@ -9,16 +9,15 @@ import {
 import { sendDraftForMcp } from "@/utils/mcp/send-draft";
 import { sendMailForMcp } from "@/utils/mcp/mail-client";
 import { SEND_CONFIRMATION_TTL_SECONDS } from "@/utils/mcp/send-confirmation";
+import { redis } from "@/utils/redis";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { createEmailProvider } from "@/utils/email/provider";
 import {
   cancelScheduledEmail,
+  findScheduledEmail,
   holdEmailForUndo,
   scheduleEmail,
 } from "@/utils/scheduled-email/service";
-
-const redisStore = vi.hoisted(() => new Map<string, unknown>());
-const redisTtls = vi.hoisted(() => new Map<string, number>());
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/prisma");
@@ -30,20 +29,10 @@ vi.mock("@/env", async (importActual) => {
   const actual = await importActual<typeof import("@/env")>();
   return { env: { ...actual.env, NEXT_PUBLIC_EMAIL_SEND_ENABLED: true } };
 });
-vi.mock("@/utils/redis", () => ({
-  redis: {
-    set: async (key: string, value: unknown, options: { ex: number }) => {
-      redisStore.set(key, value);
-      redisTtls.set(key, options.ex);
-      return "OK";
-    },
-    getdel: async (key: string) => {
-      const value = redisStore.get(key) ?? null;
-      redisStore.delete(key);
-      return value;
-    },
-  },
-}));
+vi.mock("@/utils/redis", async () => {
+  const { createMemoryRedis } = await import("@/utils/__mocks__/memory-redis");
+  return { redis: createMemoryRedis() };
+});
 
 const logger = {
   with: () => logger,
@@ -51,6 +40,9 @@ const logger = {
   warn: vi.fn(),
   error: vi.fn(),
 } as never;
+const memory = redis as unknown as ReturnType<
+  typeof import("@/utils/__mocks__/memory-redis").createMemoryRedis
+>;
 const accounts = {
   acc1: { id: "acc1", email: "me@example.com", provider: "google", name: null },
   acc2: {
@@ -66,6 +58,8 @@ let heldRows: Map<
   {
     id: string;
     status: string;
+    heldForUndo: boolean;
+    payload: unknown;
     sendAt: Date;
     createdAt: Date;
     error: string | null;
@@ -89,8 +83,8 @@ function pending(result: { confirmationId: string }) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  redisStore.clear();
-  redisTtls.clear();
+  memory.store.clear();
+  memory.ttls.clear();
   heldRows = new Map();
   draft = {
     id: draftId,
@@ -127,6 +121,8 @@ beforeEach(() => {
     const row = {
       id: `row-${heldRows.size + 1}`,
       status: "PENDING",
+      heldForUndo: true,
+      payload: {},
       sendAt,
       createdAt: new Date(),
       error: null,
@@ -136,13 +132,25 @@ beforeEach(() => {
   }) as never);
   vi.mocked(scheduleEmail).mockImplementation((async (
     _a: string,
-    input: { sendAt: string },
-  ) => ({
-    id: "sched1",
-    status: "PENDING",
-    sendAt: new Date(input.sendAt),
-    remindAt: null,
-  })) as never);
+    input: { sendAt: string; clientMutationId: string },
+  ) => {
+    const row = {
+      id: "sched1",
+      status: "PENDING",
+      heldForUndo: false,
+      payload: {},
+      sendAt: new Date(input.sendAt),
+      createdAt: new Date(),
+      error: null,
+      remindAt: null,
+    };
+    heldRows.set(input.clientMutationId, row);
+    return row;
+  }) as never);
+  vi.mocked(findScheduledEmail).mockImplementation((async (
+    _a: string,
+    mutationId: string,
+  ) => heldRows.get(mutationId) ?? null) as never);
 });
 
 const tools = {
@@ -191,8 +199,7 @@ const tools = {
   },
 };
 
-const sentCount = () =>
-  heldRows.size + vi.mocked(scheduleEmail).mock.calls.length;
+const sentCount = () => heldRows.size;
 
 describe.each([
   "send_email",
@@ -223,22 +230,73 @@ describe.each([
       tool.call({ confirmationId: id }),
     ]);
     expect(
-      settled.filter((r) => (r as { sent?: boolean }).sent !== false),
+      settled.filter((r) => (r as { repeat?: boolean }).repeat !== true),
     ).toHaveLength(1);
     expect(sentCount()).toBe(1);
     const again = (await tool.call({ confirmationId: id })) as {
       sent: boolean;
+      status: string;
+    };
+    expect(again.sent).not.toBe(false);
+    expect(sentCount()).toBe(1);
+  });
+
+  it.each([
+    ["without", {}],
+    ["with", { mutationId: "7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f99" }],
+  ])("gives the same answer and one mail when repeated %s a mutationId", async (_label, extra) => {
+    const first = (await tool.call(extra)) as { confirmationId: string };
+    const sentOnce = (await tool.call({
+      ...extra,
+      confirmationId: first.confirmationId,
+    })) as Record<string, unknown>;
+    const repeat = (await tool.call({
+      ...extra,
+      confirmationId: first.confirmationId,
+    })) as Record<string, unknown>;
+    expect(sentCount()).toBe(1);
+    expect(repeat.sent).not.toBe(false);
+    if (sentOnce.scheduledEmailId) expect(repeat.status).toBe(sentOnce.status);
+    expect(repeat.scheduledEmailId ?? repeat.id).toBe(
+      sentOnce.scheduledEmailId ?? sentOnce.id,
+    );
+  });
+
+  it("a new preview of the same mail says when it was already sent", async () => {
+    const first = (await tool.call()) as { confirmationId: string };
+    await tool.call({ confirmationId: first.confirmationId });
+    const again = (await tool.call()) as {
+      sent: boolean;
+      alreadySentAt?: string;
+      message: string;
     };
     expect(again.sent).toBe(false);
-    expect(sentCount()).toBe(1);
+    expect(again.alreadySentAt).toBeTruthy();
+    expect(again.message).toContain("already sent");
+  });
+
+  it("answers 'sending now' and 'needs sign-in', never 'held'", async () => {
+    const first = (await tool.call()) as { confirmationId: string };
+    await tool.call({ confirmationId: first.confirmationId });
+    const row = [...heldRows.values()][0]!;
+    row.status = "PROCESSING";
+    const sending = (await tool.call({
+      confirmationId: first.confirmationId,
+    })) as { status: string };
+    expect(sending.status).toBe("sending");
+    row.status = "BLOCKED_AUTH";
+    const blocked = (await tool.call({
+      confirmationId: first.confirmationId,
+    })) as { status: string };
+    expect(blocked.status).toBe("needs_sign_in");
   });
 
   it("sends nothing when the id has expired", async () => {
     const id = pending((await tool.call()) as never);
-    expect(redisTtls.get(`mcp-send-confirmation:${id}`)).toBe(
+    expect(memory.ttls.get(`mcp-send-confirmation:u1:${id}`)).toBe(
       SEND_CONFIRMATION_TTL_SECONDS,
     );
-    redisStore.clear();
+    memory.store.clear();
     const result = (await tool.call({ confirmationId: id })) as {
       sent: boolean;
     };
@@ -257,6 +315,11 @@ describe.each([
     expect(result.sent).toBe(false);
     expect(result.confirmationId).not.toBe(id);
     expect(sentCount()).toBe(0);
+    const owner = (await tool.call({ confirmationId: id })) as {
+      sent: boolean;
+    };
+    expect(owner.sent).not.toBe(false);
+    expect(sentCount()).toBe(1);
   });
 });
 
@@ -416,5 +479,10 @@ describe("another user replaying a confirmation id", () => {
     expect(result.sent).toBe(false);
     expect(result.confirmationId).not.toBe(id);
     expect(sentCount()).toBe(0);
+    const owner = (await tool.call({ confirmationId: id })) as {
+      sent: boolean;
+    };
+    expect(owner.sent).not.toBe(false);
+    expect(sentCount()).toBe(1);
   });
 });
