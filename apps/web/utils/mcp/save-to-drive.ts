@@ -8,6 +8,7 @@ import {
   attachToDraftInputShape,
   countSources,
   loadAttachmentSource,
+  openUrlPartSource,
   sourceFileName,
   sourceMimeType,
 } from "@/utils/mcp/attach-draft";
@@ -245,35 +246,53 @@ export async function saveToDriveForMcp({
       email: emailAccount.email,
       fetchFn,
     }));
-  const provider = await createEmailProvider({
-    emailAccountId: emailAccount.id,
-    provider: emailAccount.provider,
-    logger,
-  });
+  // A link is read and uploaded one part at a time (outcome 7: it never sits
+  // whole in memory); an email attachment or inline content is small enough
+  // that the mail provider's own buffer is used as is.
+  let resolvedName: string;
+  let resolvedMimeType: string;
+  let resolvedSize: number;
+  let content: Buffer | Awaited<ReturnType<typeof openUrlPartSource>>;
 
-  const source = await loadAttachmentSource({
-    provider,
-    fromMessageId,
-    attachmentId,
-    url,
-    contentBase64,
-    filename,
-    maxBytes: PDS_MAX_FILE_BYTES,
-  });
+  if (url) {
+    const streamed = await openUrlPartSource(url, PDS_MAX_FILE_BYTES);
+    content = streamed;
+    resolvedName = sourceFileName(streamed, filename);
+    resolvedMimeType = sourceMimeType(streamed, mimeType);
+    resolvedSize = streamed.size;
+  } else {
+    const provider = await createEmailProvider({
+      emailAccountId: emailAccount.id,
+      provider: emailAccount.provider,
+      logger,
+    });
+    const source = await loadAttachmentSource({
+      provider,
+      fromMessageId,
+      attachmentId,
+      contentBase64,
+      filename,
+      maxBytes: PDS_MAX_FILE_BYTES,
+    });
+    content = source.content;
+    resolvedName = sourceFileName(source, filename);
+    resolvedMimeType = sourceMimeType(source, mimeType);
+    resolvedSize = source.content.length;
+  }
 
   const file = await uploadToPds({
     config: driveConfig,
-    name: sourceFileName(source, filename),
-    content: source.content,
-    mimeType: sourceMimeType(source, mimeType),
+    name: resolvedName,
+    content,
+    mimeType: resolvedMimeType,
     parentFileId: folderId,
     personKey: userId,
     fetchFn,
+    logger,
   });
 
   const needsLink =
-    !!createLink ||
-    source.content.length > EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
+    !!createLink || resolvedSize > EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
   const link = needsLink
     ? await createPdsShareLink({
         config: driveConfig,

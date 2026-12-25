@@ -1,11 +1,15 @@
 import { createHash, createHmac } from "node:crypto";
 import {
+  clearUploadLedgerEntry,
   contentHashOf,
   getUploadLedgerEntry,
+  markCreating,
+  reserveUploadSlot,
   saveUploadLedgerEntry,
   uploadLedgerKey,
   type UploadLedgerEntry,
 } from "@/utils/mcp/upload-ledger";
+import type { Logger } from "@/utils/logger";
 
 /**
  * Alibaba Cloud Drive and Photo Service (PDS) client: upload a file with an
@@ -102,73 +106,28 @@ type FetchLike = typeof fetch;
 const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
 const RETRY_BACKOFF_MS = [1000, 2000, 4000];
 const MAX_RETRIES = 3;
+/** Retry-After is honoured up to this long; anything past it is capped, never trusted blindly. */
+const MAX_RETRY_AFTER_MS = 30_000;
 
-function defaultSleep(ms: number) {
-  return new Promise<void>((resolve) => setTimeout(resolve, ms));
-}
-
-/** Retry-After as seconds or an HTTP date; null when absent or unparsable. */
-function retryAfterMs(header: string | null): number | null {
-  if (!header) return null;
-  const seconds = Number(header);
-  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
-  const at = Date.parse(header);
-  return Number.isFinite(at) ? Math.max(0, at - Date.now()) : null;
-}
-
-/** A refused call whose body names a specific, recognizable reason (e.g. a name clash on move). */
+/** A refused call whose body names a specific, recognizable reason (e.g. a name clash on move, or not found). */
 export class PdsKnownRefusal extends Error {
   code: string;
-  constructor(code: string, message: string) {
+  status: number;
+  constructor(code: string, message: string, status: number) {
     super(message);
     this.name = "PdsKnownRefusal";
     this.code = code;
+    this.status = status;
   }
 }
 
-function authHeader(
-  config: PdsConfig,
-  path: string,
-  bodyMd5: string,
-  date: string,
-) {
-  if (config.apiKey) return `Bearer ${config.apiKey}`;
-  return signPdsRequest({
-    config: {
-      accessKeyId: config.accessKeyId!,
-      accessKeySecret: config.accessKeySecret!,
-    },
-    path,
-    bodyMd5,
-    date,
-  });
-}
-
-/** The drive to save into: the configured one, or the user's personal drive. */
-export async function resolvePdsDriveId(
-  config: PdsConfig,
-  fetchFn: FetchLike = fetch,
-): Promise<string> {
-  if (config.driveId) return config.driveId;
-  if (!config.apiKey)
-    throw new Error("No Raven Drive is selected for this request.");
-  const result = await pdsCall<{
-    items?: { drive_id: string; drive_type?: string; owner_type?: string }[];
-  }>(config, "/v2/drive/list_my_drives", {}, fetchFn);
-  const items = result.items ?? [];
-  const personal =
-    items.find((d) => d.drive_type === "normal" || d.owner_type === "user") ??
-    items[0];
-  if (!personal?.drive_id)
-    throw new Error("Raven Drive did not list a personal drive for this key.");
-  return personal.drive_id;
-}
-
 /**
- * Posts one PDS call. On 429 or 5xx it waits as `Retry-After` says, or
- * 1/2/4 seconds, and tries again up to 3 times. Pass `retryable: false` for a
- * call whose side effect must never run twice without an explicit check first
- * (file create, file complete) — those throw on the first refusal instead.
+ * Posts one PDS call. On 429 or 5xx it waits as `Retry-After` says (capped at
+ * 30s), or 1/2/4 seconds, and tries again up to 3 times. Pass `retryable:
+ * false` for a call whose side effect must never run twice without an
+ * explicit check first (file create, file complete) — those throw on the
+ * first refusal instead. Retries are logged with the attempt and status only,
+ * never with the request body or path's identifying details.
  */
 export async function pdsCall<T>(
   config: PdsConfig,
@@ -178,7 +137,12 @@ export async function pdsCall<T>(
   {
     retryable = true,
     sleepFn = defaultSleep,
-  }: { retryable?: boolean; sleepFn?: (ms: number) => Promise<void> } = {},
+    logger,
+  }: {
+    retryable?: boolean;
+    sleepFn?: (ms: number) => Promise<void>;
+    logger?: Logger;
+  } = {},
 ): Promise<T> {
   const payload = JSON.stringify({ domain_id: config.domainId, ...body });
   const bodyMd5 = createHash("md5").update(payload, "utf8").digest("base64");
@@ -210,184 +174,59 @@ export async function pdsCall<T>(
       throw new PdsKnownRefusal(
         code,
         `Raven Drive refused the request (${response.status} on ${path}): ${text}`,
+        response.status,
       );
     const canRetry =
       retryable &&
       RETRYABLE_STATUS.has(response.status) &&
       attempt < MAX_RETRIES;
     if (!canRetry)
-      throw new Error(
-        `Raven Drive refused the request (${response.status} on ${path}): ${text}`,
+      throw Object.assign(
+        new Error(
+          `Raven Drive refused the request (${response.status} on ${path}): ${text}`,
+        ),
+        { status: response.status },
       );
     const wait =
       retryAfterMs(response.headers.get("retry-after")) ??
       RETRY_BACKOFF_MS[attempt] ??
       RETRY_BACKOFF_MS.at(-1)!;
+    logger?.warn("Raven Drive call slowed down", {
+      attempt: attempt + 1,
+      status: response.status,
+    });
     await sleepFn(wait);
   }
 }
 
-// Codes a caller may want to react to instead of treating as a generic failure.
-const KNOWN_REFUSAL_CODES = new Set(["AlreadyExist"]);
-
-/** A recognizable refusal reason (e.g. `{"code":"AlreadyExist"}`), if the body names one we handle. */
-function parseErrorCode(text: string): string | undefined {
-  try {
-    const parsed = JSON.parse(text) as { code?: string; Code?: string };
-    const code = parsed.code || parsed.Code;
-    return code && KNOWN_REFUSAL_CODES.has(code) ? code : undefined;
-  } catch {
-    return;
-  }
+/** The drive to save into: the configured one, or the user's personal drive. */
+export async function resolvePdsDriveId(
+  config: PdsConfig,
+  fetchFn: FetchLike = fetch,
+): Promise<string> {
+  if (config.driveId) return config.driveId;
+  if (!config.apiKey)
+    throw new Error("No Raven Drive is selected for this request.");
+  const result = await pdsCall<{
+    items?: { drive_id: string; drive_type?: string; owner_type?: string }[];
+  }>(config, "/v2/drive/list_my_drives", {}, fetchFn);
+  const items = result.items ?? [];
+  const personal =
+    items.find((d) => d.drive_type === "normal" || d.owner_type === "user") ??
+    items[0];
+  if (!personal?.drive_id)
+    throw new Error("Raven Drive did not list a personal drive for this key.");
+  return personal.drive_id;
 }
 
-type PartInfo = { part_number: number; upload_url?: string };
-
-type CreateFileResponse = {
-  file_id: string;
-  upload_id?: string;
-  part_info_list?: PartInfo[];
+/** A file source read front-to-back once, part sized chunks at a time, never held whole in memory. */
+export type PdsUploadSource = {
+  size: number;
+  /** A stand-in for the content hash when hashing the whole file first would defeat the memory saving. */
+  contentHash: string;
+  /** Returns the next chunk, or null at the end. Sequential only; a resumed call reads from the start again. */
+  read(): Promise<Uint8Array | null>;
 };
-
-function partCount(size: number) {
-  return Math.max(1, Math.ceil(size / PDS_PART_BYTES));
-}
-
-function partUrlsFrom(list: PartInfo[] | undefined): Record<number, string> {
-  const urls: Record<number, string> = {};
-  for (const part of list ?? [])
-    if (part.upload_url) urls[part.part_number] = part.upload_url;
-  return urls;
-}
-
-/** A fresh signed PUT url for one part, when the one from create has expired or run out. */
-async function renewPartUploadUrl({
-  config,
-  driveId,
-  fileId,
-  uploadId,
-  partNumber,
-  fetchFn,
-}: {
-  config: PdsConfig;
-  driveId: string;
-  fileId: string;
-  uploadId: string;
-  partNumber: number;
-  fetchFn: FetchLike;
-}): Promise<string> {
-  const result = await pdsCall<{ part_info_list?: PartInfo[] }>(
-    config,
-    "/v2/file/get_upload_url",
-    {
-      drive_id: driveId,
-      file_id: fileId,
-      upload_id: uploadId,
-      part_info_list: [{ part_number: partNumber }],
-    },
-    fetchFn,
-  );
-  const url = result.part_info_list?.[0]?.upload_url;
-  if (!url)
-    throw new Error("Raven Drive did not return a fresh upload address.");
-  return url;
-}
-
-/** Whether a file id still resolves to something on the drive (outcome 2's "as long as it still is there"). */
-async function driveFileStillExists({
-  config,
-  driveId,
-  fileId,
-  fetchFn,
-}: {
-  config: PdsConfig;
-  driveId: string;
-  fileId: string;
-  fetchFn: FetchLike;
-}): Promise<boolean> {
-  try {
-    const found = await pdsCall<{ file_id?: string }>(
-      config,
-      "/v2/file/get",
-      { drive_id: driveId, file_id: fileId },
-      fetchFn,
-    );
-    return !!found.file_id;
-  } catch {
-    // Unknown either way; safer to re-upload than to hand back a dangling id.
-    return false;
-  }
-}
-
-async function uploadRemainingParts({
-  config,
-  driveId,
-  content,
-  entry,
-  key,
-  fetchFn,
-}: {
-  config: PdsConfig;
-  driveId: string;
-  content: Buffer;
-  entry: UploadLedgerEntry;
-  key: string;
-  fetchFn: FetchLike;
-}) {
-  const total = partCount(content.length);
-  const done = new Set(entry.completedParts);
-  for (let partNumber = 1; partNumber <= total; partNumber++) {
-    if (done.has(partNumber)) continue;
-    const start = (partNumber - 1) * PDS_PART_BYTES;
-    const end = Math.min(start + PDS_PART_BYTES, content.length);
-    const chunk = content.subarray(start, end);
-
-    let uploadUrl = entry.partUrls[partNumber];
-    if (!uploadUrl) {
-      uploadUrl = await renewPartUploadUrl({
-        config,
-        driveId,
-        fileId: entry.fileId,
-        uploadId: entry.uploadId,
-        partNumber,
-        fetchFn,
-      });
-      entry.partUrls[partNumber] = uploadUrl;
-    }
-
-    let put = await fetchFn(uploadUrl, {
-      method: "PUT",
-      body: new Uint8Array(chunk),
-      redirect: "error",
-      signal: AbortSignal.timeout(10 * 60_000),
-    });
-    // A signed PUT url that has run out is refused (not a transient 429/5xx);
-    // get a new one for this part only and try once more.
-    if (!put.ok && put.status !== 429 && put.status < 500) {
-      uploadUrl = await renewPartUploadUrl({
-        config,
-        driveId,
-        fileId: entry.fileId,
-        uploadId: entry.uploadId,
-        partNumber,
-        fetchFn,
-      });
-      entry.partUrls[partNumber] = uploadUrl;
-      put = await fetchFn(uploadUrl, {
-        method: "PUT",
-        body: new Uint8Array(chunk),
-        redirect: "error",
-        signal: AbortSignal.timeout(10 * 60_000),
-      });
-    }
-    if (!put.ok)
-      throw new Error(`Raven Drive refused the file upload (${put.status}).`);
-
-    done.add(partNumber);
-    entry.completedParts = [...done];
-    await saveUploadLedgerEntry(key, entry);
-  }
-}
 
 /**
  * Uploads a file in 8 MB parts, resuming from wherever an earlier attempt on
@@ -396,6 +235,12 @@ async function uploadRemainingParts({
  * and while the earlier file is still there, returns that file instead of
  * uploading again; a different file sharing the same name still gets its own
  * drive-assigned name via check_name_mode: auto_rename.
+ *
+ * `content` may be a `Buffer` (email attachments, base64 content — already in
+ * memory) or a `PdsUploadSource` (a link download, read and uploaded one part
+ * at a time so a 100 MB file never sits whole in memory). A Redis outage
+ * degrades to a plain upload: the file still saves, it just cannot resume a
+ * later retry.
  */
 export async function uploadToPds({
   config,
@@ -405,24 +250,31 @@ export async function uploadToPds({
   parentFileId,
   personKey,
   fetchFn = fetch,
+  logger,
+  sleepFn = defaultSleep,
 }: {
   config: PdsConfig;
   name: string;
-  content: Buffer;
+  content: Buffer | PdsUploadSource;
   mimeType: string;
   parentFileId?: string;
   /** Who is saving this file — scopes the ledger and outcome 2's dedup. */
   personKey: string;
   fetchFn?: FetchLike;
+  logger?: Logger;
+  sleepFn?: (ms: number) => Promise<void>;
 }) {
-  if (content.length > PDS_MAX_FILE_BYTES)
+  const size = Buffer.isBuffer(content) ? content.length : content.size;
+  if (size > PDS_MAX_FILE_BYTES)
     throw new Error(
       `Files must be ${PDS_MAX_FILE_BYTES / (1024 * 1024)} MB or smaller.`,
     );
 
   const driveId = await resolvePdsDriveId(config, fetchFn);
   const folderId = parentFileId || config.parentFileId;
-  const contentHash = contentHashOf(content);
+  const contentHash = Buffer.isBuffer(content)
+    ? contentHashOf(content)
+    : content.contentHash;
   const key = uploadLedgerKey({
     personKey,
     driveId,
@@ -431,76 +283,113 @@ export async function uploadToPds({
     contentHash,
   });
 
-  let entry = await getUploadLedgerEntry(key);
+  let entry = await claimOrWaitForEntry({ key, sleepFn });
+
   if (entry?.status === "uploaded") {
-    if (
-      await driveFileStillExists({
-        config,
-        driveId,
-        fileId: entry.fileId,
-        fetchFn,
-      })
-    )
+    const existing = await findExistingFile({
+      config,
+      driveId,
+      fileId: entry.fileId,
+      fetchFn,
+      logger,
+      sleepFn,
+    });
+    if (existing)
       return { driveId, fileId: entry.fileId, name, size: entry.size };
+    // The file is gone: this call now owns a fresh upload under the same key.
+    await markCreating(key).catch(() => undefined);
     entry = null;
   }
 
+  // The part source, created fresh from a Buffer or lazily read from the
+  // PdsUploadSource. Local only: never written to the ledger (outcome 6/M3).
+  const partUrls: Record<number, string> = {};
+
   if (!entry) {
-    const created = await pdsCall<CreateFileResponse>(
-      config,
-      "/v2/file/create",
-      {
-        drive_id: driveId,
-        parent_file_id: folderId,
-        name,
-        type: "file",
-        size: content.length,
-        content_type: mimeType,
-        check_name_mode: "auto_rename",
-        part_info_list: Array.from(
-          { length: partCount(content.length) },
-          (_, i) => ({
+    let created: CreateFileResponse;
+    try {
+      created = await pdsCall<CreateFileResponse>(
+        config,
+        "/v2/file/create",
+        {
+          drive_id: driveId,
+          parent_file_id: folderId,
+          name,
+          type: "file",
+          size,
+          content_type: mimeType,
+          check_name_mode: "auto_rename",
+          part_info_list: Array.from({ length: partCount(size) }, (_, i) => ({
             part_number: i + 1,
-          }),
-        ),
-      },
-      fetchFn,
-      { retryable: false },
-    );
+          })),
+        },
+        fetchFn,
+        { retryable: false, logger },
+      );
+    } catch (err) {
+      // outcome 6/H2: an unknown reply to create must not leave the key stuck
+      // "being saved" — free it so a retry creates once, cleanly.
+      await clearUploadLedgerEntry(key).catch(() => undefined);
+      throw err;
+    }
     if (!created.file_id || !created.upload_id)
       throw new Error("Raven Drive did not return an upload address.");
+    Object.assign(partUrls, partUrlsFrom(created.part_info_list));
     entry = {
       fileId: created.file_id,
       uploadId: created.upload_id,
-      size: content.length,
+      size,
       completedParts: [],
-      partUrls: partUrlsFrom(created.part_info_list),
       status: "uploading",
     };
-    await saveUploadLedgerEntry(key, entry);
+    await saveUploadLedgerEntry(key, entry).catch(() => undefined);
   }
 
-  await uploadRemainingParts({ config, driveId, content, entry, key, fetchFn });
-
-  const completed = await pdsCall<{ name?: string; size?: number }>(
+  await uploadRemainingParts({
     config,
-    "/v2/file/complete",
-    {
-      drive_id: driveId,
-      file_id: entry.fileId,
-      upload_id: entry.uploadId,
-    },
+    driveId,
+    parts: partsFrom(content, size),
+    size,
+    entry,
+    key,
+    partUrls,
     fetchFn,
-    { retryable: false },
-  );
+    logger,
+    sleepFn,
+  });
+
+  let completed: { name?: string; size?: number };
+  try {
+    completed = await pdsCall<{ name?: string; size?: number }>(
+      config,
+      "/v2/file/complete",
+      { drive_id: driveId, file_id: entry.fileId, upload_id: entry.uploadId },
+      fetchFn,
+      { retryable: false, logger },
+    );
+  } catch (err) {
+    // outcome 6/M1: the reply to complete can be lost even though it ran.
+    const existing = await findExistingFile({
+      config,
+      driveId,
+      fileId: entry.fileId,
+      fetchFn,
+      logger,
+      sleepFn,
+    });
+    if (!existing) throw err;
+    completed = { name: existing.name, size: existing.size };
+  }
 
   const result = {
     driveId,
     fileId: entry.fileId,
     name: completed.name ?? name,
-    size: completed.size ?? content.length,
+    size: completed.size ?? size,
   };
-  await saveUploadLedgerEntry(key, { ...entry, status: "uploaded" });
+  await saveUploadLedgerEntry(key, { ...entry, status: "uploaded" }).catch(
+    () => undefined,
+  );
   return result;
 }
 
@@ -648,6 +537,404 @@ export async function ensureUserSpace({
   if (!created.drive_id)
     throw new Error("Raven Drive did not create a personal space.");
   return { userId: user.user_id, driveId: created.drive_id, created: true };
+}
+
+/**
+ * Polls `/v2/task/get_async_task` for up to 30 seconds (outcome 4: a move,
+ * trash or restore the drive finishes later). Returns the last known status;
+ * the caller decides what "still running past 30s" means for its own answer.
+ */
+export async function pollAsyncTask({
+  config,
+  asyncTaskId,
+  fetchFn = fetch,
+  sleepFn = defaultSleep,
+  logger,
+  maxWaitMs = 30_000,
+}: {
+  config: PdsConfig;
+  asyncTaskId: string;
+  fetchFn?: FetchLike;
+  sleepFn?: (ms: number) => Promise<void>;
+  logger?: Logger;
+  maxWaitMs?: number;
+}): Promise<"succeeded" | "failed" | "running"> {
+  const waits = [1000, 2000, 4000, 8000, 15_000];
+  let waited = 0;
+  for (let attempt = 0; ; attempt++) {
+    const task = await pdsCall<{ status?: string }>(
+      config,
+      "/v2/task/get_async_task",
+      { async_task_id: asyncTaskId },
+      fetchFn,
+      { logger },
+    );
+    if (task.status === "Succeed") return "succeeded";
+    if (task.status === "Failed") return "failed";
+    const wait = waits[attempt] ?? waits.at(-1)!;
+    if (waited + wait > maxWaitMs) return "running";
+    waited += wait;
+    await sleepFn(wait);
+  }
+}
+
+// --- helpers below (AGENTS.md: helper functions go at the bottom) ---
+
+function defaultSleep(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+/** Retry-After as seconds or an HTTP date, capped at 30s; null when absent, unparsable, or already past. */
+function retryAfterMs(header: string | null): number | null {
+  if (!header) return null;
+  const seconds = Number(header);
+  const ms = Number.isFinite(seconds)
+    ? seconds * 1000
+    : (() => {
+        const at = Date.parse(header);
+        return Number.isFinite(at) ? at - Date.now() : null;
+      })();
+  return ms === null ? null : Math.min(Math.max(0, ms), MAX_RETRY_AFTER_MS);
+}
+
+function authHeader(
+  config: PdsConfig,
+  path: string,
+  bodyMd5: string,
+  date: string,
+) {
+  if (config.apiKey) return `Bearer ${config.apiKey}`;
+  return signPdsRequest({
+    config: {
+      accessKeyId: config.accessKeyId!,
+      accessKeySecret: config.accessKeySecret!,
+    },
+    path,
+    bodyMd5,
+    date,
+  });
+}
+
+// Codes a caller may want to react to instead of treating as a generic failure.
+const KNOWN_REFUSAL_CODES = new Set(["AlreadyExist"]);
+
+/** A recognizable refusal reason (e.g. `{"code":"AlreadyExist"}`), if the body names one we handle. */
+function parseErrorCode(text: string): string | undefined {
+  try {
+    const parsed = JSON.parse(text) as { code?: string; Code?: string };
+    const code = parsed.code || parsed.Code;
+    return code && KNOWN_REFUSAL_CODES.has(code) ? code : undefined;
+  } catch {
+    return;
+  }
+}
+
+type PartInfo = { part_number: number; upload_url?: string };
+
+type CreateFileResponse = {
+  file_id: string;
+  upload_id?: string;
+  part_info_list?: PartInfo[];
+};
+
+function partCount(size: number) {
+  return Math.max(1, Math.ceil(size / PDS_PART_BYTES));
+}
+
+function partUrlsFrom(list: PartInfo[] | undefined): Record<number, string> {
+  const urls: Record<number, string> = {};
+  for (const part of list ?? [])
+    if (part.upload_url) urls[part.part_number] = part.upload_url;
+  return urls;
+}
+
+/** Whether a creating/uploading/uploaded entry already exists, waiting briefly for a concurrent creator to finish. */
+async function claimOrWaitForEntry({
+  key,
+  sleepFn,
+}: {
+  key: string;
+  sleepFn: (ms: number) => Promise<void>;
+}): Promise<UploadLedgerEntry | null> {
+  let reserved: boolean;
+  try {
+    reserved = await reserveUploadSlot(key);
+  } catch {
+    // Redis down: proceed without the concurrency guard rather than fail the upload.
+    return null;
+  }
+  if (reserved) return null;
+
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const found = await getUploadLedgerEntry(key).catch(() => null);
+    if (found && found.status !== "creating") return found;
+    await sleepFn(500);
+  }
+  throw new Error(
+    "This file is still being saved by another request. Try again shortly.",
+  );
+}
+
+/** The file at this id, unless it is not there (not found, or in the recycle bin). Other errors are passed on. */
+async function findExistingFile({
+  config,
+  driveId,
+  fileId,
+  fetchFn,
+  logger,
+  sleepFn,
+}: {
+  config: PdsConfig;
+  driveId: string;
+  fileId: string;
+  fetchFn: FetchLike;
+  logger?: Logger;
+  sleepFn?: (ms: number) => Promise<void>;
+}): Promise<{ fileId: string; name?: string; size?: number } | null> {
+  try {
+    const found = await pdsCall<{
+      file_id?: string;
+      name?: string;
+      size?: number;
+      trashed?: boolean;
+      status?: string;
+    }>(
+      config,
+      "/v2/file/get",
+      { drive_id: driveId, file_id: fileId },
+      fetchFn,
+      {
+        logger,
+        sleepFn,
+      },
+    );
+    if (!found.file_id) return null;
+    if (
+      found.trashed ||
+      found.status === "trashed" ||
+      found.status === "recycled"
+    )
+      return null;
+    return { fileId: found.file_id, name: found.name, size: found.size };
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
+  }
+}
+
+function isNotFound(err: unknown): boolean {
+  return err instanceof Error && (err as { status?: number }).status === 404;
+}
+
+/** A fresh signed PUT url for one part, when the one from create has expired or run out. */
+async function renewPartUploadUrl({
+  config,
+  driveId,
+  fileId,
+  uploadId,
+  partNumber,
+  fetchFn,
+  logger,
+}: {
+  config: PdsConfig;
+  driveId: string;
+  fileId: string;
+  uploadId: string;
+  partNumber: number;
+  fetchFn: FetchLike;
+  logger?: Logger;
+}): Promise<string> {
+  const result = await pdsCall<{ part_info_list?: PartInfo[] }>(
+    config,
+    "/v2/file/get_upload_url",
+    {
+      drive_id: driveId,
+      file_id: fileId,
+      upload_id: uploadId,
+      part_info_list: [{ part_number: partNumber }],
+    },
+    fetchFn,
+    { logger },
+  );
+  const url = result.part_info_list?.[0]?.upload_url;
+  if (!url)
+    throw new Error("Raven Drive did not return a fresh upload address.");
+  return url;
+}
+
+/** PUTs one part, waiting on 429/5xx the same way as `pdsCall`. Returns the final response either way. */
+async function putPart({
+  url,
+  chunk,
+  fetchFn,
+  sleepFn,
+  logger,
+  partNumber,
+}: {
+  url: string;
+  chunk: Uint8Array;
+  fetchFn: FetchLike;
+  sleepFn: (ms: number) => Promise<void>;
+  logger?: Logger;
+  partNumber: number;
+}): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetchFn(url, {
+      method: "PUT",
+      body: chunk as BodyInit,
+      redirect: "error",
+      signal: AbortSignal.timeout(10 * 60_000),
+    });
+    if (response.ok || attempt >= MAX_RETRIES) return response;
+    if (!RETRYABLE_STATUS.has(response.status)) return response;
+    const wait =
+      retryAfterMs(response.headers.get("retry-after")) ??
+      RETRY_BACKOFF_MS[attempt] ??
+      RETRY_BACKOFF_MS.at(-1)!;
+    logger?.warn("Raven Drive part upload slowed down", {
+      partNumber,
+      status: response.status,
+      attempt: attempt + 1,
+    });
+    await sleepFn(wait);
+  }
+}
+
+/** A 403 whose body names expiry, specifically — not any 4xx — gets a fresh upload address instead of failing. */
+function isExpiredPartUrl(status: number, bodyText: string): boolean {
+  return status === 403 && /expir/i.test(bodyText);
+}
+
+function concatChunks(chunks: Uint8Array[], length: number): Uint8Array {
+  if (chunks.length === 1) return chunks[0];
+  const combined = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return combined;
+}
+
+/** Splits a Buffer or a PdsUploadSource into part-sized chunks, reading a stream source once, part by part. */
+function partsFrom(
+  content: Buffer | PdsUploadSource,
+  size: number,
+): AsyncIterable<Uint8Array> {
+  if (Buffer.isBuffer(content)) {
+    return (async function* bufferParts() {
+      const total = partCount(size);
+      for (let i = 0; i < total; i++) {
+        const start = i * PDS_PART_BYTES;
+        yield content.subarray(start, Math.min(start + PDS_PART_BYTES, size));
+      }
+    })();
+  }
+  const source = content;
+  return (async function* streamParts() {
+    let pending: Uint8Array[] = [];
+    let pendingLength = 0;
+    for (;;) {
+      const chunk = await source.read();
+      if (chunk === null) break;
+      pending.push(chunk);
+      pendingLength += chunk.length;
+      while (pendingLength >= PDS_PART_BYTES) {
+        const combined = concatChunks(pending, pendingLength);
+        yield combined.subarray(0, PDS_PART_BYTES);
+        const rest = combined.subarray(PDS_PART_BYTES);
+        pending = rest.length ? [rest] : [];
+        pendingLength = rest.length;
+      }
+    }
+    if (pendingLength > 0) yield concatChunks(pending, pendingLength);
+  })();
+}
+
+async function uploadRemainingParts({
+  config,
+  driveId,
+  parts,
+  size,
+  entry,
+  key,
+  partUrls,
+  fetchFn,
+  logger,
+  sleepFn,
+}: {
+  config: PdsConfig;
+  driveId: string;
+  parts: AsyncIterable<Uint8Array>;
+  size: number;
+  entry: UploadLedgerEntry;
+  key: string;
+  partUrls: Record<number, string>;
+  fetchFn: FetchLike;
+  logger?: Logger;
+  sleepFn: (ms: number) => Promise<void>;
+}) {
+  const total = partCount(size);
+  const done = new Set(entry.completedParts);
+  let partNumber = 0;
+  for await (const chunk of parts) {
+    partNumber++;
+    if (done.has(partNumber)) continue;
+
+    let uploadUrl =
+      partUrls[partNumber] ??
+      (await renewPartUploadUrl({
+        config,
+        driveId,
+        fileId: entry.fileId,
+        uploadId: entry.uploadId,
+        partNumber,
+        fetchFn,
+        logger,
+      }));
+
+    let put = await putPart({
+      url: uploadUrl,
+      chunk,
+      fetchFn,
+      sleepFn,
+      logger,
+      partNumber,
+    });
+    if (!put.ok) {
+      const bodyText = await put.text().catch(() => "");
+      if (isExpiredPartUrl(put.status, bodyText)) {
+        uploadUrl = await renewPartUploadUrl({
+          config,
+          driveId,
+          fileId: entry.fileId,
+          uploadId: entry.uploadId,
+          partNumber,
+          fetchFn,
+          logger,
+        });
+        partUrls[partNumber] = uploadUrl;
+        put = await putPart({
+          url: uploadUrl,
+          chunk,
+          fetchFn,
+          sleepFn,
+          logger,
+          partNumber,
+        });
+      }
+    }
+    if (!put.ok)
+      throw new Error(`Raven Drive refused the file upload (${put.status}).`);
+
+    done.add(partNumber);
+    entry.completedParts = [...done];
+    await saveUploadLedgerEntry(key, entry).catch(() => undefined);
+  }
+  if (partNumber !== total)
+    throw new Error(
+      `The file source ended after ${partNumber} of ${total} parts.`,
+    );
 }
 
 async function findUserByAddress({

@@ -6,7 +6,10 @@ import {
   saveToDriveForMcp,
 } from "@/utils/mcp/save-to-drive";
 import { createPdsShareLink, getPdsConfig, uploadToPds } from "@/utils/mcp/pds";
-import { loadAttachmentSource } from "@/utils/mcp/attach-draft";
+import {
+  loadAttachmentSource,
+  openUrlPartSource,
+} from "@/utils/mcp/attach-draft";
 import {
   assertDriveLinkActive,
   checkDriveAccountMatch,
@@ -25,6 +28,7 @@ vi.mock("@/utils/mcp/account-selection", () => ({
 vi.mock("@/utils/mcp/attach-draft", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/mcp/attach-draft")>()),
   loadAttachmentSource: vi.fn(),
+  openUrlPartSource: vi.fn(),
 }));
 vi.mock("@/utils/mcp/drive-link", () => ({
   assertDriveLinkActive: vi.fn(async () => undefined),
@@ -184,6 +188,29 @@ describe("saveToDriveForMcp links", () => {
     const result = await save({});
     expect(result.link?.url).toContain("/s/s1");
     expect(createPdsShareLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("streams a link straight to the upload instead of buffering it first", async () => {
+    const read = vi.fn().mockResolvedValue(null);
+    vi.mocked(openUrlPartSource).mockResolvedValue({
+      size: EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1,
+      contentHash: "link-hash",
+      filename: "report.pdf",
+      mimeType: "application/pdf",
+      read,
+    });
+    const result = await saveToDriveForMcp({
+      userId: "u1",
+      url: "https://files.example.com/report.pdf",
+      logger,
+      fetchFn: drive().fetchFn,
+    });
+    expect(loadAttachmentSource).not.toHaveBeenCalled();
+    expect(result.link?.url).toContain("/s/s1");
+    expect(vi.mocked(uploadToPds).mock.calls[0][0]).toMatchObject({
+      name: "report.pdf",
+      mimeType: "application/pdf",
+    });
   });
 });
 

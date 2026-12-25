@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { redis } from "@/utils/redis";
 import {
+  clearUploadLedgerEntry,
   contentHashOf,
   getUploadLedgerEntry,
+  markCreating,
+  reserveUploadSlot,
   saveUploadLedgerEntry,
   uploadLedgerKey,
   type UploadLedgerEntry,
@@ -82,10 +85,39 @@ describe("the ledger round-trip", () => {
       uploadId: "up1",
       size: 10,
       completedParts: [1],
-      partUrls: { 2: "https://oss.example.com/put-2" },
       status: "uploading",
     };
     await saveUploadLedgerEntry(key, entry);
     expect(await getUploadLedgerEntry(key)).toEqual(entry);
+  });
+});
+
+describe("reserveUploadSlot", () => {
+  it("claims a fresh key, and a second claim on the same key fails", async () => {
+    const key = "pds-upload:reserve-1";
+    expect(await reserveUploadSlot(key)).toBe(true);
+    expect(await reserveUploadSlot(key)).toBe(false);
+    expect(await getUploadLedgerEntry(key)).toEqual({ status: "creating" });
+  });
+
+  it("markCreating resets an existing key so a fresh upload can start", async () => {
+    const key = "pds-upload:reserve-2";
+    await saveUploadLedgerEntry(key, {
+      fileId: "f1",
+      uploadId: "up1",
+      size: 10,
+      completedParts: [1],
+      status: "uploaded",
+    });
+    await markCreating(key);
+    expect(await getUploadLedgerEntry(key)).toEqual({ status: "creating" });
+  });
+
+  it("clearUploadLedgerEntry frees the key for an immediate fresh claim", async () => {
+    const key = "pds-upload:reserve-3";
+    await reserveUploadSlot(key);
+    await clearUploadLedgerEntry(key);
+    expect(await getUploadLedgerEntry(key)).toBeNull();
+    expect(await reserveUploadSlot(key)).toBe(true);
   });
 });

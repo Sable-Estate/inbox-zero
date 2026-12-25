@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { redis } from "@/utils/redis";
 import {
@@ -251,23 +251,342 @@ describe("pds", () => {
     });
 
     const second = uploadServer({ totalParts: 1 });
-    vi.mocked(second.fetchFn).mockImplementationOnce(async (_url: string) =>
-      // /v2/file/get for the liveness check: the file is still there.
-      json({ file_id: firstResult.fileId }),
-    );
+    // A branch keyed on the path, not call order (M5): the liveness check
+    // always lands on /v2/file/get, regardless of what else runs first.
+    const secondFetchFn = vi.fn(async (url: string, init?: RequestInit) =>
+      url.endsWith("/v2/file/get")
+        ? json({ file_id: firstResult.fileId })
+        : second.fetchFn(url, init),
+    ) as unknown as typeof fetch;
     const secondResult = await uploadToPds({
       config,
       name: "a.pdf",
       content,
       mimeType: "application/pdf",
       personKey: "user-1",
-      fetchFn: second.fetchFn,
+      fetchFn: secondFetchFn,
     });
 
     expect(secondResult.fileId).toBe(firstResult.fileId);
-    expect(second.calls).not.toContain(
-      "https://gfm.api.aliyunpds.com/v2/file/create",
-    );
+    expect(
+      vi
+        .mocked(secondFetchFn)
+        .mock.calls.some((c) => String(c[0]).endsWith("/v2/file/create")),
+    ).toBe(false);
+  });
+
+  it("never stores a part's signed upload address in the ledger (M3)", async () => {
+    const { fetchFn } = uploadServer({ totalParts: 1 });
+    await uploadToPds({
+      config,
+      name: "no-urls.pdf",
+      content: Buffer.from("x"),
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn,
+    });
+    for (const value of memory.store.values())
+      expect(value).not.toHaveProperty("partUrls");
+  });
+
+  it("two saves of the same file at the same moment make one file, not two", async () => {
+    const content = Buffer.from("race content");
+    const a = uploadServer({ totalParts: 1 });
+    const bServer = uploadServer({ totalParts: 1 });
+    const b = vi.fn(async (url: string, init?: RequestInit) =>
+      url.endsWith("/v2/file/get")
+        ? json({ file_id: "f1" })
+        : bServer.fetchFn(url, init),
+    ) as unknown as typeof fetch;
+
+    const [resultA, resultB] = await Promise.all([
+      uploadToPds({
+        config,
+        name: "race.pdf",
+        content,
+        mimeType: "application/pdf",
+        personKey: "user-1",
+        fetchFn: a.fetchFn,
+        sleepFn: async () => undefined,
+      }),
+      uploadToPds({
+        config,
+        name: "race.pdf",
+        content,
+        mimeType: "application/pdf",
+        personKey: "user-1",
+        fetchFn: b,
+        sleepFn: async () => undefined,
+      }),
+    ]);
+
+    expect(resultA.fileId).toBe("f1");
+    expect(resultB.fileId).toBe("f1");
+    expect(
+      vi
+        .mocked(b)
+        .mock.calls.some((c) => String(c[0]).endsWith("/v2/file/create")),
+    ).toBe(false);
+  });
+
+  it("a lost reply to create, then a retry, ends with one file", async () => {
+    const content = Buffer.from("retry-create content");
+    const broken = vi.fn(async (url: string) => {
+      if (url.endsWith("/v2/file/create")) throw new Error("socket hang up");
+      return json({});
+    }) as unknown as typeof fetch;
+    await expect(
+      uploadToPds({
+        config,
+        name: "lost.pdf",
+        content,
+        mimeType: "application/pdf",
+        personKey: "user-1",
+        fetchFn: broken,
+      }),
+    ).rejects.toThrow("socket hang up");
+
+    const retry = uploadServer({ totalParts: 1 });
+    const result = await uploadToPds({
+      config,
+      name: "lost.pdf",
+      content,
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn: retry.fetchFn,
+    });
+    expect(result.fileId).toBe("f1");
+    expect(
+      retry.calls.filter((c) => c.endsWith("/v2/file/create")),
+    ).toHaveLength(1);
+  });
+
+  it("a lost reply to complete, then a retry, ends with one file (M1)", async () => {
+    const content = Buffer.from("retry-complete content");
+    let completeCalls = 0;
+    const server = uploadServer({ totalParts: 1 });
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v2/file/complete")) {
+        completeCalls++;
+        throw new Error("response lost");
+      }
+      if (url.endsWith("/v2/file/get")) return json({ file_id: "f1", size: 9 });
+      return server.fetchFn(url, init);
+    }) as unknown as typeof fetch;
+
+    const result = await uploadToPds({
+      config,
+      name: "complete-lost.pdf",
+      content,
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn,
+    });
+    expect(result.fileId).toBe("f1");
+    expect(completeCalls).toBe(1);
+  });
+
+  it("keeps saving the file when Redis is down, just without resume tracking", async () => {
+    const getSpy = vi
+      .spyOn(memory, "get")
+      .mockRejectedValue(new Error("redis down"));
+    const setSpy = vi
+      .spyOn(memory, "set")
+      .mockRejectedValue(new Error("redis down"));
+    try {
+      const { fetchFn } = uploadServer({ totalParts: 1 });
+      const result = await uploadToPds({
+        config,
+        name: "no-redis.pdf",
+        content: Buffer.from("content"),
+        mimeType: "application/pdf",
+        personKey: "user-1",
+        fetchFn,
+      });
+      expect(result.fileId).toBe("f1");
+    } finally {
+      getSpy.mockRestore();
+      setSpy.mockRestore();
+    }
+  });
+
+  it("a file in the recycle bin is not treated as already saved, and is saved again (M4)", async () => {
+    const content = Buffer.from("trashed content");
+    const first = uploadServer({ totalParts: 1 });
+    await uploadToPds({
+      config,
+      name: "a.pdf",
+      content,
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn: first.fetchFn,
+    });
+
+    const second = uploadServer({ totalParts: 1 });
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v2/file/get"))
+        return json({ file_id: "f1", trashed: true });
+      if (url.endsWith("/v2/file/create"))
+        return json({
+          file_id: "f2",
+          upload_id: "up2",
+          part_info_list: [{ part_number: 1, upload_url: partUploadUrl(1) }],
+        });
+      return second.fetchFn(url, init);
+    }) as unknown as typeof fetch;
+
+    const result = await uploadToPds({
+      config,
+      name: "a.pdf",
+      content,
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn,
+    });
+    expect(result.fileId).toBe("f2");
+  });
+
+  it("an error other than not-found checking an existing file is passed on, not swallowed (M4)", async () => {
+    const content = Buffer.from("flaky-check content");
+    const first = uploadServer({ totalParts: 1 });
+    await uploadToPds({
+      config,
+      name: "a.pdf",
+      content,
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn: first.fetchFn,
+    });
+
+    const fetchFn = vi.fn(async (url: string) => {
+      if (url.endsWith("/v2/file/get"))
+        return new Response("server error", { status: 503 });
+      return json({});
+    }) as unknown as typeof fetch;
+
+    await expect(
+      uploadToPds({
+        config,
+        name: "a.pdf",
+        content,
+        mimeType: "application/pdf",
+        personKey: "user-1",
+        fetchFn,
+        sleepFn: async () => undefined,
+      }),
+    ).rejects.toThrow(/503/);
+  });
+
+  it("a part that gets a 503 waits and goes on", async () => {
+    const server = uploadServer({ totalParts: 1 });
+    let putAttempts = 0;
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://oss.example.com/put-")) {
+        putAttempts++;
+        if (putAttempts === 1) return new Response("busy", { status: 503 });
+      }
+      return server.fetchFn(url, init);
+    }) as unknown as typeof fetch;
+
+    const result = await uploadToPds({
+      config,
+      name: "slow-put.pdf",
+      content: Buffer.from("part content"),
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn,
+      sleepFn: async () => undefined,
+    });
+    expect(result.fileId).toBe("f1");
+    expect(putAttempts).toBe(2);
+  });
+
+  it("a part that gets 429 with Retry-After waits that long and goes on", async () => {
+    const server = uploadServer({ totalParts: 1 });
+    let putAttempts = 0;
+    const sleepFn = vi.fn(async () => undefined);
+    const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("https://oss.example.com/put-")) {
+        putAttempts++;
+        if (putAttempts === 1)
+          return new Response("", {
+            status: 429,
+            headers: { "Retry-After": "3" },
+          });
+      }
+      return server.fetchFn(url, init);
+    }) as unknown as typeof fetch;
+
+    const result = await uploadToPds({
+      config,
+      name: "throttled-put.pdf",
+      content: Buffer.from("part content"),
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn,
+      sleepFn,
+    });
+    expect(result.fileId).toBe("f1");
+    expect(sleepFn).toHaveBeenCalledWith(3000);
+  });
+
+  it("checks the Content-MD5 of what is actually sent", async () => {
+    const { fetchFn } = uploadServer({ totalParts: 1 });
+    await uploadToPds({
+      config,
+      name: "md5.pdf",
+      content: Buffer.from("hello"),
+      mimeType: "application/pdf",
+      personKey: "user-1",
+      fetchFn,
+    });
+    const createCall = vi
+      .mocked(fetchFn)
+      .mock.calls.find((c) => String(c[0]).endsWith("/v2/file/create"))! as [
+      string,
+      RequestInit,
+    ];
+    const headers = createCall[1].headers as Record<string, string>;
+    const expectedMd5 = createHash("md5")
+      .update(String(createCall[1].body), "utf8")
+      .digest("base64");
+    expect(headers["Content-MD5"]).toBe(expectedMd5);
+  });
+
+  it("reads a large source one part at a time, never buffering the whole file (outcome 7)", async () => {
+    const totalSize = 100 * 1024 * 1024;
+    const totalParts = Math.ceil(totalSize / PDS_PART_BYTES);
+    let sent = 0;
+    const source = {
+      size: totalSize,
+      contentHash: "link-identity-hash",
+      read: async () => {
+        if (sent >= totalSize) return null;
+        const next = Math.min(64 * 1024, totalSize - sent);
+        sent += next;
+        return new Uint8Array(next);
+      },
+    };
+    const server = uploadServer({ totalParts });
+
+    if (global.gc) global.gc();
+    const before = process.memoryUsage().heapUsed;
+
+    const result = await uploadToPds({
+      config,
+      name: "big-link.bin",
+      content: source,
+      mimeType: "application/octet-stream",
+      personKey: "user-1",
+      fetchFn: server.fetchFn,
+    });
+
+    if (global.gc) global.gc();
+    const grewByMb = (process.memoryUsage().heapUsed - before) / (1024 * 1024);
+
+    expect(result.fileId).toBe("f1");
+    expect(server.puts).toHaveLength(totalParts);
+    expect(grewByMb).toBeLessThan(40);
   });
 
   it("two files with the same name but different content each get saved", async () => {
