@@ -1528,6 +1528,7 @@ export class OutlookProvider implements EmailProvider {
     labelIds?: string[];
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
+    format?: "full" | "metadata";
     retryRateLimits?: boolean;
     signal?: AbortSignal;
     onFolderError?: (folder: string, error: unknown) => void;
@@ -1574,6 +1575,7 @@ export class OutlookProvider implements EmailProvider {
         folderId: wellKnownFolder ?? folderId,
         categoryNames,
         mailboxSearch: options.mailboxSearch,
+        format: options.format,
         // An explicit folder scope returns what is in it, so the Drafts folder is searchable.
         includeDrafts:
           options.mailboxSearch !== undefined || !!options.folderId,

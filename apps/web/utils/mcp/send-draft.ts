@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createEmailProvider } from "@/utils/email/provider";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import { draftAttachmentKeys } from "@/utils/email/compose-draft";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
@@ -72,7 +72,7 @@ export async function sendDraftForMcp({
     emailAccountId,
     emailAddress,
   });
-  const provider = await createEmailProvider({
+  const provider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,

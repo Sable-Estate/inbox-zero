@@ -1611,6 +1611,7 @@ export class GmailProvider implements EmailProvider {
     labelIds?: string[];
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
+    format?: "full" | "metadata";
     retryRateLimits?: boolean;
     signal?: AbortSignal;
   }): Promise<{ messages: ParsedMessage[]; nextPageToken?: string }> {
@@ -1651,6 +1652,7 @@ export class GmailProvider implements EmailProvider {
       .map((message) => message.id)
       .filter((id): id is string => Boolean(id));
     const parsedMessages = await this.fetchParsedMessages(messageIds, {
+      format: options.format,
       retryRateLimits: options.retryRateLimits,
       signal: options.signal,
     });
@@ -1784,7 +1786,11 @@ export class GmailProvider implements EmailProvider {
 
   async getMessagesBatch(
     messageIds: string[],
-    options?: { retryRateLimits?: boolean; signal?: AbortSignal },
+    options?: {
+      format?: "full" | "metadata";
+      retryRateLimits?: boolean;
+      signal?: AbortSignal;
+    },
   ): Promise<ParsedMessage[]> {
     const rootUrl = this.client.context._options.rootUrl;
     const batchUrl = rootUrl
@@ -1797,18 +1803,24 @@ export class GmailProvider implements EmailProvider {
       retryRateLimits: options?.retryRateLimits,
       signal: options?.signal,
       logger: this.logger,
+      format: options?.format,
     });
   }
 
   private async fetchParsedMessages(
     messageIds: string[],
-    options?: { retryRateLimits?: boolean; signal?: AbortSignal },
+    options?: {
+      format?: "full" | "metadata";
+      retryRateLimits?: boolean;
+      signal?: AbortSignal;
+    },
   ): Promise<ParsedMessage[]> {
     options?.signal?.throwIfAborted();
     if (messageIds.length === 0) return [];
     if (messageIds.length === 1) {
       return [
         await this.getMessage(messageIds[0], {
+          format: options?.format,
           retryRateLimits: options?.retryRateLimits,
           signal: options?.signal,
         }),
@@ -1838,6 +1850,7 @@ export class GmailProvider implements EmailProvider {
       } else {
         ordered.push(
           await this.getMessage(id, {
+            format: options?.format,
             retryRateLimits: options?.retryRateLimits,
             signal: options?.signal,
           }),

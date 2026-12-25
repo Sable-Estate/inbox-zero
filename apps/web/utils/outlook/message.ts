@@ -600,6 +600,7 @@ export async function queryBatchMessages(
     categoryNames?: string[];
     includeDrafts?: boolean;
     mailboxSearch?: ProviderMailboxSearch;
+    format?: "full" | "metadata";
     retryRateLimits?: boolean;
     signal?: AbortSignal;
     onFolderError?: (folder: string, error: unknown) => void;
@@ -746,7 +747,9 @@ export async function queryBatchMessages(
   });
 
   // Build the base request
-  let request = createMessagesRequest(client, folderId).top(maxResults);
+  let request = createMessagesRequest(client, folderId, {
+    metadata: options.format === "metadata",
+  }).top(maxResults);
 
   let nextPageToken: string | undefined;
 
@@ -1219,6 +1222,7 @@ export async function getMessages(
 export function createMessagesRequest(
   client: OutlookClient,
   folderId?: string,
+  options?: { metadata?: boolean },
 ) {
   return client
     .getClient()
@@ -1227,7 +1231,9 @@ export function createMessagesRequest(
         ? `/me/mailFolders/${encodeURIComponent(folderId)}/messages`
         : "/me/messages",
     )
-    .select(MESSAGE_SELECT_FIELDS)
+    .select(
+      options?.metadata ? MESSAGE_LIST_SELECT_FIELDS : MESSAGE_SELECT_FIELDS,
+    )
     .expand(MESSAGE_EXPAND_ATTACHMENTS);
 }
 

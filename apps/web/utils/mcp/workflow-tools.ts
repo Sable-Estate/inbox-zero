@@ -7,7 +7,7 @@ import {
   type ScheduledEmailStatus,
   SnoozedThreadStatus,
 } from "@/generated/prisma/enums";
-import { createEmailProvider } from "@/utils/email/provider";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import { draftAttachmentKeys } from "@/utils/email/compose-draft";
 import type { Logger } from "@/utils/logger";
 import { ensureEmailSendingEnabled } from "@/utils/mail";
@@ -358,7 +358,7 @@ export async function snoozeThreadsForMcp({
     emailAccountId,
     emailAddress,
   });
-  const provider = await createEmailProvider({
+  const provider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
@@ -397,7 +397,7 @@ export async function unsnoozeThreadsForMcp({
     emailAccountId,
     emailAddress,
   });
-  const provider = await createEmailProvider({
+  const provider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
@@ -445,7 +445,7 @@ export async function listSendersForMcp({
     emailAccountId,
     emailAddress,
   });
-  const emailProvider = await createEmailProvider({
+  const emailProvider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
@@ -532,7 +532,7 @@ export async function manageSenderForMcp({
     return { emailAccount, action, ...result };
   }
 
-  const emailProvider = await createEmailProvider({
+  const emailProvider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
@@ -609,7 +609,7 @@ export async function sendEmailForMcp({
   const draftAttachments = draftId
     ? ((
         await (
-          await createEmailProvider({
+          await createMcpEmailProvider({
             emailAccountId: emailAccount.id,
             provider: emailAccount.provider,
             logger,
@@ -645,7 +645,7 @@ export async function sendEmailForMcp({
       sendTime: "now (after a 10 second undo window)",
     },
     send: async (id) => {
-      const provider = await createEmailProvider({
+      const provider = await createMcpEmailProvider({
         emailAccountId: emailAccount.id,
         provider: emailAccount.provider,
         logger,
@@ -754,7 +754,7 @@ export async function scheduleEmailForMcp({
     send: async (id) => {
       const reply = replyToMessageId
         ? await (
-            await createEmailProvider({
+            await createMcpEmailProvider({
               emailAccountId: emailAccount.id,
               provider: emailAccount.provider,
               logger,

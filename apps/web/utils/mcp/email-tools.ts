@@ -3,7 +3,10 @@ import { mapWithConcurrency } from "@/utils/async";
 import { readStreamWithLimit } from "@/utils/attachments/read-stream";
 import { extractTextFromDocument } from "@/utils/drive/document-extraction";
 import { getMessageTimestamp } from "@/utils/email/message-timestamp";
-import { createEmailProvider } from "@/utils/email/provider";
+import {
+  createMcpEmailProvider,
+  MailboxBusyError,
+} from "@/utils/mcp/mailbox-budget";
 import type { EmailProvider, EmailThread } from "@/utils/email/types";
 import { getEmailForLLM } from "@/utils/get-email-from-message";
 import { parsedMessageMetadata } from "@/utils/mail-api/observations";
@@ -23,7 +26,6 @@ const SEARCH_INBOX_MAX_RESULTS = 20;
 const LIST_THREADS_MAX_RESULTS = 50;
 const LIST_DRAFTS_MAX_RESULTS = 50;
 const UPDATE_THREADS_MAX_BATCH = 50;
-const UPDATE_THREADS_CONCURRENCY = 5;
 // Outlook Graph throttles above 4 concurrent mailbox requests.
 const DRAFT_REFERENCE_CONCURRENCY = 3;
 const READ_THREAD_MAX_MESSAGES = 20;
@@ -276,7 +278,7 @@ export async function searchInboxForMcp({
     emailAccountId,
     emailAddress,
   });
-  const emailProvider = await createEmailProvider({
+  const emailProvider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
@@ -285,6 +287,7 @@ export async function searchInboxForMcp({
     query,
     maxResults: maxResults ?? 10,
     pageToken,
+    format: "metadata",
   });
 
   return {
@@ -316,7 +319,7 @@ export async function readThreadForMcp({
     emailAccountId,
     emailAddress,
   });
-  const emailProvider = await createEmailProvider({
+  const emailProvider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
@@ -573,41 +576,37 @@ export async function updateThreadsForMcp({
     }
   }
 
+  // Sequential so a 429 stops the batch before any further provider call.
   const uniqueThreadIds = [...new Set(threadIds)];
-  const outcomes = await mapWithConcurrency(
-    uniqueThreadIds,
-    UPDATE_THREADS_CONCURRENCY,
-    async (threadId) => {
-      try {
-        await applyThreadUpdate({
-          emailProvider,
-          ownerEmail: emailAccount.email,
-          threadId,
-          action,
-          addLabelIds: uniqueAddLabels,
-          removeLabelIds: uniqueRemoveLabels,
-          labelNamesById,
-        });
-        return { threadId, ok: true as const };
-      } catch (error) {
-        return {
-          threadId,
-          ok: false as const,
-          error: error instanceof Error ? error.message : "Update failed.",
-        };
-      }
-    },
-  );
+  const updatedThreadIds: string[] = [];
+  const failed: { threadId: string; error: string }[] = [];
+  const pendingThreadIds: string[] = [];
+  let retryAfterSeconds: number | undefined;
 
-  const updatedThreadIds = outcomes
-    .filter((item) => item.ok)
-    .map((item) => item.threadId);
-  const failed = outcomes
-    .filter(
-      (item): item is { threadId: string; ok: false; error: string } =>
-        !item.ok,
-    )
-    .map(({ threadId, error }) => ({ threadId, error }));
+  for (const [index, threadId] of uniqueThreadIds.entries()) {
+    try {
+      await applyThreadUpdate({
+        emailProvider,
+        ownerEmail: emailAccount.email,
+        threadId,
+        action,
+        addLabelIds: uniqueAddLabels,
+        removeLabelIds: uniqueRemoveLabels,
+        labelNamesById,
+      });
+      updatedThreadIds.push(threadId);
+    } catch (error) {
+      if (error instanceof MailboxBusyError) {
+        retryAfterSeconds = error.retryAfterSeconds;
+        pendingThreadIds.push(...uniqueThreadIds.slice(index));
+        break;
+      }
+      failed.push({
+        threadId,
+        error: error instanceof Error ? error.message : "Update failed.",
+      });
+    }
+  }
 
   return {
     emailAccount,
@@ -618,6 +617,8 @@ export async function updateThreadsForMcp({
     }),
     updatedThreadIds,
     failed,
+    pendingThreadIds,
+    ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),
   };
 }
 
@@ -906,7 +907,7 @@ async function resolveMcpProvider({
     emailAccountId,
     emailAddress,
   });
-  const emailProvider = await createEmailProvider({
+  const emailProvider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,

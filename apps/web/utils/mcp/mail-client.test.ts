@@ -13,6 +13,13 @@ import {
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/email/provider");
+vi.mock("@/utils/redis/email-provider-rate-limit", async (importActual) => ({
+  ...(await importActual<
+    typeof import("@/utils/redis/email-provider-rate-limit")
+  >()),
+  isEmailProviderRateLimitRedisConfigured: () => false,
+  getEmailProviderRateLimitStateFromRedis: async () => null,
+}));
 vi.mock("@/utils/mcp/account-selection");
 vi.mock("@/utils/email/durable-email-send");
 vi.mock("@/env", async (importActual) => {

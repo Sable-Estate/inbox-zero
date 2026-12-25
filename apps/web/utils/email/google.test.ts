@@ -4,6 +4,7 @@ import type { EmailThread } from "@/utils/email/types";
 import type { ParsedMessage } from "@/utils/types";
 import { GmailLabel } from "@/utils/gmail/label";
 import * as gmailLabelModule from "@/utils/gmail/label";
+import * as gmailMessageModule from "@/utils/gmail/message";
 import * as gmailThreadModule from "@/utils/gmail/thread";
 import { DraftNotFoundError } from "@/utils/error";
 import { GmailProvider } from "./google";
@@ -1645,6 +1646,153 @@ function createParsedMessage({
     textHtml: "",
   };
 }
+
+describe("GmailProvider.searchMessages format", () => {
+  const shownFields = (message: ParsedMessage) => ({
+    messageId: message.id,
+    threadId: message.threadId,
+    subject: message.subject,
+    from: message.headers.from,
+    to: message.headers.to,
+    date: message.date,
+    snippet: message.snippet,
+  });
+
+  function searchFixture(withBody: boolean) {
+    return {
+      id: "m1",
+      threadId: "t1",
+      snippet: "Can we meet Thursday?",
+      internalDate: "1767225600000",
+      labelIds: ["INBOX"],
+      payload: {
+        mimeType: withBody ? "multipart/alternative" : "text/plain",
+        headers: [
+          { name: "From", value: "contact@example.com" },
+          { name: "To", value: "owner@example.com" },
+          { name: "Subject", value: "Question" },
+          { name: "Date", value: "Thu, 01 Jan 2026 00:00:00 +0000" },
+          { name: "Message-ID", value: "<m1@example.com>" },
+        ],
+        ...(withBody
+          ? {
+              parts: [
+                {
+                  mimeType: "text/plain",
+                  body: {
+                    data: Buffer.from("Secret body").toString("base64url"),
+                  },
+                },
+              ],
+            }
+          : {}),
+      },
+    };
+  }
+
+  function createSearchProvider(get: ReturnType<typeof vi.fn>) {
+    const list = vi.fn().mockResolvedValue({
+      data: { messages: [{ id: "m1", threadId: "t1" }] },
+    });
+    return new GmailProvider(createGmailClient({ list, get: get as never }));
+  }
+
+  it("asks Gmail for metadata with the shown headers and Message-ID", async () => {
+    const get = vi.fn().mockResolvedValue({ data: searchFixture(false) });
+    const provider = createSearchProvider(get);
+
+    const result = await provider.searchMessages({
+      query: "question",
+      maxResults: 1,
+      format: "metadata",
+    });
+
+    expect(get).toHaveBeenCalledWith({
+      userId: "me",
+      id: "m1",
+      format: "metadata",
+      metadataHeaders: ["From", "To", "Cc", "Subject", "Date", "Message-ID"],
+    });
+    expect(result.messages[0]).toMatchObject({
+      id: "m1",
+      threadId: "t1",
+      subject: "Question",
+      snippet: "Can we meet Thursday?",
+    });
+  });
+
+  it("keeps the full format by default", async () => {
+    const get = vi.fn().mockResolvedValue({ data: searchFixture(true) });
+    const provider = createSearchProvider(get);
+
+    await provider.searchMessages({ query: "question", maxResults: 1 });
+
+    expect(get).toHaveBeenCalledWith({
+      userId: "me",
+      id: "m1",
+      format: "full",
+    });
+  });
+
+  it("passes the metadata format to the batch fetch", async () => {
+    const list = vi.fn().mockResolvedValue({
+      data: {
+        messages: [
+          { id: "m1", threadId: "t1" },
+          { id: "m2", threadId: "t2" },
+        ],
+      },
+    });
+    const batch = vi
+      .spyOn(gmailMessageModule, "getMessagesBatch")
+      .mockResolvedValue([
+        { id: "m1", threadId: "t1" },
+        { id: "m2", threadId: "t2" },
+      ] as never);
+    const provider = new GmailProvider({
+      users: { messages: { list } },
+      context: {
+        _options: { auth: { credentials: { access_token: "access-token" } } },
+      },
+    } as never);
+
+    const result = await provider.searchMessages({
+      query: "question",
+      maxResults: 2,
+      format: "metadata",
+    });
+
+    expect(batch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageIds: ["m1", "m2"],
+        format: "metadata",
+      }),
+    );
+    expect(result.messages.map((message) => message.id)).toEqual(["m1", "m2"]);
+  });
+
+  it("returns the same search fields from metadata as from full messages", async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ data: searchFixture(true) })
+      .mockResolvedValueOnce({ data: searchFixture(false) });
+    const provider = createSearchProvider(get);
+
+    const full = await provider.searchMessages({
+      query: "question",
+      maxResults: 1,
+    });
+    const metadata = await provider.searchMessages({
+      query: "question",
+      maxResults: 1,
+      format: "metadata",
+    });
+
+    expect(metadata.messages.map(shownFields)).toEqual(
+      full.messages.map(shownFields),
+    );
+  });
+});
 
 function createGmailClient(
   messages: Partial<gmail_v1.Gmail["users"]["messages"]>,

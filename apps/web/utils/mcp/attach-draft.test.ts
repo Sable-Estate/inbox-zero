@@ -18,6 +18,13 @@ vi.mock("@/utils/mcp/account-selection", () => ({
     email: "me@example.com",
   })),
 }));
+vi.mock("@/utils/redis/email-provider-rate-limit", async (importActual) => ({
+  ...(await importActual<
+    typeof import("@/utils/redis/email-provider-rate-limit")
+  >()),
+  isEmailProviderRateLimitRedisConfigured: () => false,
+  getEmailProviderRateLimitStateFromRedis: async () => null,
+}));
 vi.mock("@/utils/email/provider", () => ({
   createEmailProvider: vi.fn(async () => ({
     getDraft,

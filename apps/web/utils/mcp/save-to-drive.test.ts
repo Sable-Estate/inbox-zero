@@ -17,7 +17,16 @@ import {
 } from "@/utils/mcp/drive-link";
 
 vi.mock("@/utils/prisma");
-vi.mock("@/utils/email/provider", () => ({ createEmailProvider: vi.fn() }));
+vi.mock("@/utils/email/provider", () => ({
+  createEmailProvider: vi.fn(async () => ({ name: "google" })),
+}));
+vi.mock("@/utils/redis/email-provider-rate-limit", async (importActual) => ({
+  ...(await importActual<
+    typeof import("@/utils/redis/email-provider-rate-limit")
+  >()),
+  isEmailProviderRateLimitRedisConfigured: () => false,
+  getEmailProviderRateLimitStateFromRedis: async () => null,
+}));
 vi.mock("@/utils/mcp/email-tools", () => ({ mcpAccountSelectorShape: {} }));
 vi.mock("@/utils/mcp/account-selection", () => ({
   resolveMcpEmailAccount: vi.fn(async () => ({

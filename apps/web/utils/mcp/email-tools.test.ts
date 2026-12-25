@@ -1,6 +1,7 @@
 import { buildReplyAllRecipients } from "@/utils/email/reply-all";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmailProvider } from "@/utils/email/provider";
+import { MailboxBusyError } from "@/utils/mcp/mailbox-budget";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { createTestLogger } from "@/__tests__/helpers";
 import type { ParsedMessage } from "@/utils/types";
@@ -21,6 +22,13 @@ import {
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/email/provider");
+vi.mock("@/utils/redis/email-provider-rate-limit", async (importActual) => ({
+  ...(await importActual<
+    typeof import("@/utils/redis/email-provider-rate-limit")
+  >()),
+  isEmailProviderRateLimitRedisConfigured: () => false,
+  getEmailProviderRateLimitStateFromRedis: async () => null,
+}));
 vi.mock("@/utils/mcp/account-selection", () => ({
   resolveMcpEmailAccount: vi.fn(),
 }));
@@ -78,6 +86,7 @@ describe("MCP email tools", () => {
       query: "from:contact@example.com",
       maxResults: 10,
       pageToken: undefined,
+      format: "metadata",
     });
     expect(result.hasMore).toBe(true);
     expect(result.messages[0]).toMatchObject({
@@ -86,6 +95,47 @@ describe("MCP email tools", () => {
       snippet: "Can we meet Thursday?",
       from: "contact@example.com",
     });
+    expect(JSON.stringify(result)).not.toContain("SECRET BODY");
+  });
+
+  it("returns the same search answer from metadata as from full messages", async () => {
+    const full = message({
+      textPlain: "SECRET BODY",
+      textHtml: "<p>SECRET BODY</p>",
+    });
+    const searchMessages = vi
+      .fn()
+      .mockImplementation(async ({ format }: { format?: string }) => ({
+        messages: [
+          format === "metadata"
+            ? { ...full, textPlain: undefined, textHtml: undefined }
+            : full,
+        ],
+      }));
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      searchMessages,
+    } as never);
+
+    const result = await searchInboxForMcp({
+      userId: "user_1",
+      query: "question",
+      logger,
+    });
+
+    expect(searchMessages).toHaveBeenCalledWith(
+      expect.objectContaining({ format: "metadata" }),
+    );
+    expect(result.messages).toEqual([
+      {
+        messageId: full.id,
+        threadId: full.threadId,
+        subject: full.subject,
+        from: full.headers.from,
+        to: full.headers.to,
+        date: full.date,
+        snippet: full.snippet,
+      },
+    ]);
     expect(JSON.stringify(result)).not.toContain("SECRET BODY");
   });
 
@@ -385,6 +435,54 @@ describe("MCP email tools", () => {
     expect(result.failed).toEqual([
       { threadId: "thread-2", error: "Thread not found" },
     ]);
+  });
+
+  it("stops at the first 429 and names what is done and what is not yet", async () => {
+    const archiveThread = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new MailboxBusyError(30));
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      archiveThread,
+    } as never);
+
+    const result = await updateThreadsForMcp({
+      userId: "user_1",
+      threadIds: ["t1", "t2", "t3", "t4", "t5"],
+      action: "archive",
+      logger,
+    });
+
+    expect(result.updatedThreadIds).toEqual(["t1", "t2"]);
+    expect(result.pendingThreadIds).toEqual(["t3", "t4", "t5"]);
+    expect(result.retryAfterSeconds).toBe(30);
+    expect(result.failed).toEqual([]);
+    expect(archiveThread).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps going after a failure that is not a rate limit", async () => {
+    const archiveThread = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("nope"))
+      .mockResolvedValueOnce(undefined);
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      archiveThread,
+    } as never);
+
+    const result = await updateThreadsForMcp({
+      userId: "user_1",
+      threadIds: ["t1", "t2", "t3"],
+      action: "archive",
+      logger,
+    });
+
+    expect(result.updatedThreadIds).toEqual(["t1", "t3"]);
+    expect(result.failed).toEqual([{ threadId: "t2", error: "nope" }]);
+    expect(result.pendingThreadIds).toEqual([]);
+    expect(result.retryAfterSeconds).toBeUndefined();
+    expect(archiveThread).toHaveBeenCalledTimes(3);
   });
 
   it("rejects updateThreadsForMcp when no action or label changes are provided", async () => {

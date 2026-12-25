@@ -32,6 +32,7 @@ import {
 import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
 import { searchChatMessages } from "@/utils/messaging/chat-read/store";
 import { searchStorageFiles } from "@/utils/storage-ledger/search";
+import { MailboxBusyError } from "@/utils/mcp/mailbox-budget";
 import { searchEverything } from "./search-everything";
 
 const logger = createTestLogger();
@@ -204,6 +205,7 @@ describe("searchEverything — mail, item shape, and deduplication", () => {
       expect.objectContaining({
         query: "",
         maxResults: 5,
+        format: "metadata",
         mailboxSearch: expect.objectContaining({
           mailbox: "all",
           text: {
@@ -220,6 +222,7 @@ describe("searchEverything — mail, item shape, and deduplication", () => {
       expect.objectContaining({
         query: "",
         maxResults: 5,
+        format: "metadata",
       }),
     );
 
@@ -1792,5 +1795,104 @@ describe("searchEverything — timeouts and source states", () => {
       }),
     ]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("searchEverything — mail connection factory and busy mailboxes", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      workAccount,
+      homeAccount,
+    ]);
+    vi.mocked(resolveMcpEmailAccount).mockImplementation(
+      async ({ emailAccountId }) =>
+        emailAccountId === workAccount.id ? workAccount : homeAccount,
+    );
+  });
+
+  it("uses the given mail connection factory instead of the default one", async () => {
+    const workSearch = vi.fn().mockResolvedValue({ messages: [makeMessage()] });
+    const homeSearch = vi.fn().mockResolvedValue({ messages: [] });
+    const createProvider = vi.fn(
+      async ({ emailAccountId }: { emailAccountId: string }) =>
+        ({
+          searchMessages:
+            emailAccountId === workAccount.id ? workSearch : homeSearch,
+        }) as never,
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+      createProvider,
+    });
+
+    expect(createProvider).toHaveBeenCalledTimes(2);
+    expect(createEmailProvider).not.toHaveBeenCalled();
+    expect(result.sources.map((source) => source.state)).toEqual(["ok", "ok"]);
+  });
+
+  it("reports a mailbox whose provider answers busy with its retry time, without blocking the other", async () => {
+    const workSearch = vi.fn().mockRejectedValue(new MailboxBusyError(12));
+    const homeSearch = vi.fn().mockResolvedValue({
+      messages: [makeMessage({ id: "home-1", threadId: "home-thread" })],
+    });
+    const createProvider = vi.fn(
+      async ({ emailAccountId }: { emailAccountId: string }) =>
+        ({
+          searchMessages:
+            emailAccountId === workAccount.id ? workSearch : homeSearch,
+        }) as never,
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+      createProvider,
+    });
+
+    const busy = result.sources.find((source) => source.id === "mail:acc_work");
+    expect(busy).toMatchObject({
+      state: "busy",
+      count: 0,
+      hasMore: false,
+      retryAfterSeconds: 12,
+    });
+    expect(busy?.retryAt).toBeDefined();
+    expect(
+      result.sources.find((source) => source.id === "mail:acc_home"),
+    ).toMatchObject({ state: "ok", count: 1 });
+    expect(result.items).toHaveLength(1);
+  });
+
+  it("reports a mailbox busy when the factory itself refuses it", async () => {
+    const createProvider = vi.fn(
+      async ({ emailAccountId }: { emailAccountId: string }) => {
+        if (emailAccountId === workAccount.id) throw new MailboxBusyError(7);
+        return {
+          searchMessages: vi.fn().mockResolvedValue({ messages: [] }),
+        } as never;
+      },
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+      createProvider,
+    });
+
+    expect(
+      result.sources.find((source) => source.id === "mail:acc_work"),
+    ).toMatchObject({ state: "busy", retryAfterSeconds: 7 });
+    expect(
+      result.sources.find((source) => source.id === "mail:acc_home"),
+    ).toMatchObject({ state: "ok" });
   });
 });
