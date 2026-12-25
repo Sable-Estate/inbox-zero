@@ -541,6 +541,163 @@ describe("searchEverything — mail, item shape, and deduplication", () => {
     ]);
   });
 
+  it("keeps the copy that answered first in both the stream and final list when mailbox B answers before A", async () => {
+    const sameDate = "2026-03-10T10:00:00.000Z";
+    let resolveWork!: (value: { messages: ParsedMessage[] }) => void;
+    const workStarted = new Promise<void>((resolve) => {
+      vi.mocked(createEmailProvider).mockImplementation(
+        async ({ emailAccountId }) => {
+          if (emailAccountId === workAccount.id) {
+            return {
+              searchMessages: vi.fn().mockImplementation(
+                () =>
+                  new Promise<{ messages: ParsedMessage[] }>(
+                    (resolveSearch) => {
+                      resolveWork = resolveSearch;
+                      resolve();
+                    },
+                  ),
+              ),
+            } as never;
+          }
+          return {
+            searchMessages: vi.fn().mockResolvedValue({
+              messages: [
+                makeMessage({
+                  id: "home-shared",
+                  threadId: "home-thread",
+                  externalUrl: "https://outlook.office.com/mail/id/home-shared",
+                  date: sameDate,
+                  internalDate: String(Date.parse(sameDate)),
+                  headers: {
+                    from: "Landlord <landlord@harbor.example>",
+                    to: "work@acme.example, home@outlook.example",
+                    subject: "Harbor lease",
+                    date: sameDate,
+                    "message-id": "<shared-ba@harbor.example>",
+                  },
+                }),
+                makeMessage({
+                  id: "home-tie",
+                  threadId: "home-tie-thread",
+                  date: sameDate,
+                  internalDate: String(Date.parse(sameDate)),
+                  headers: {
+                    from: "Bob <bob@example.com>",
+                    to: "home@outlook.example",
+                    subject: "Home only",
+                    date: sameDate,
+                    "message-id": "<home-tie@harbor.example>",
+                  },
+                }),
+              ],
+            }),
+          } as never;
+        },
+      );
+    });
+
+    const events: Array<{
+      sourceId: string;
+      addedIds: string[];
+      merged: Array<{ id: string; accounts: string[] }>;
+    }> = [];
+    const searchPromise = searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+      onSourceResult: (event) => {
+        events.push({
+          sourceId: event.source.id,
+          addedIds: event.items.map((item) => item.id),
+          merged: event.merged.map((m) => ({ id: m.id, accounts: m.accounts })),
+        });
+      },
+    });
+
+    await workStarted;
+    // Let mailbox B (home) settle before releasing mailbox A (work).
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    resolveWork({
+      messages: [
+        makeMessage({
+          id: "work-shared",
+          threadId: "work-thread",
+          date: sameDate,
+          internalDate: String(Date.parse(sameDate)),
+          headers: {
+            from: "Landlord <landlord@harbor.example>",
+            to: "work@acme.example, home@outlook.example",
+            subject: "Harbor lease",
+            date: sameDate,
+            "message-id": "<shared-ba@harbor.example>",
+          },
+        }),
+        makeMessage({
+          id: "work-tie",
+          threadId: "work-tie-thread",
+          date: sameDate,
+          internalDate: String(Date.parse(sameDate)),
+          headers: {
+            from: "Alice <alice@example.com>",
+            to: "work@acme.example",
+            subject: "Work only",
+            date: sameDate,
+            "message-id": "<work-tie@harbor.example>",
+          },
+        }),
+      ],
+    });
+
+    const result = await searchPromise;
+
+    expect(events).toEqual([
+      {
+        sourceId: "mail:acc_home",
+        addedIds: ["home-shared", "home-tie"],
+        merged: [],
+      },
+      {
+        sourceId: "mail:acc_work",
+        addedIds: ["work-tie"],
+        merged: [
+          {
+            id: "home-shared",
+            accounts: ["home@outlook.example", "work@acme.example"],
+          },
+        ],
+      },
+    ]);
+    expect(result.items.map((item) => item.id)).toEqual([
+      "home-shared",
+      "home-tie",
+      "work-tie",
+    ]);
+    expect(result.items[0]).toMatchObject({
+      id: "home-shared",
+      account: "home@outlook.example",
+      accounts: ["home@outlook.example", "work@acme.example"],
+      open: {
+        kind: "email",
+        emailAccountId: "acc_home",
+        messageId: "home-shared",
+        threadId: "home-thread",
+        locations: [
+          expect.objectContaining({
+            emailAccountId: "acc_home",
+            messageId: "home-shared",
+          }),
+          expect.objectContaining({
+            emailAccountId: "acc_work",
+            messageId: "work-shared",
+          }),
+        ],
+      },
+    });
+  });
+
   it("never reads another user's account id when passed in emailAccountIds", async () => {
     const result = await searchEverything({
       userId: "user_1",

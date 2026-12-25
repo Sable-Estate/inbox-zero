@@ -171,7 +171,7 @@ type IndexedSearchEntry = {
   dedupeKey: string;
   item: SearchItem;
   timestampMs: number;
-  sourceOrder: number;
+  arrivalOrder: number;
   itemOrder: number;
 };
 
@@ -301,27 +301,30 @@ export async function searchEverything(
 
   const sourcesTotal = tasks.length;
   const completedResults = new Array<SourceExecutionResult>(sourcesTotal);
-  const streamedByKey = new Map<string, SearchItem>();
+  const mergedByKey = new Map<string, IndexedSearchEntry>();
   let sourcesDone = 0;
 
   await Promise.all(
     tasks.map(async (task) => {
       const result = await task.run();
       completedResults[task.order] = result;
+      const arrivalOrder = sourcesDone;
       sourcesDone += 1;
 
+      const { added, merged } = recordArrivedEntries(
+        mergedByKey,
+        result.entries,
+        arrivalOrder,
+      );
+
       if (input.onSourceResult) {
-        const { added, merged } = recordStreamedEntries(
-          streamedByKey,
-          result.entries,
-        );
         input.onSourceResult({
           type: "source",
           source: result.status,
           items: added,
           merged,
           totals: {
-            itemsSoFar: streamedByKey.size,
+            itemsSoFar: mergedByKey.size,
             sourcesDone,
             sourcesTotal,
           },
@@ -330,7 +333,7 @@ export async function searchEverything(
     }),
   );
 
-  const items = mergeCompletedEntries(completedResults);
+  const items = finalizeMergedEntries(mergedByKey);
   const sources = completedResults.map((result) => result.status);
 
   return {
@@ -986,66 +989,56 @@ function mergeDuplicateItem(
   };
 }
 
-function recordStreamedEntries(
-  streamedByKey: Map<string, SearchItem>,
+function recordArrivedEntries(
+  mergedByKey: Map<string, IndexedSearchEntry>,
   entries: SourceExecutionResult["entries"],
+  arrivalOrder: number,
 ): { added: SearchItem[]; merged: SearchItemMerge[] } {
   const added: SearchItem[] = [];
   const merged: SearchItemMerge[] = [];
 
-  for (const entry of entries) {
-    const existing = streamedByKey.get(entry.dedupeKey);
+  entries.forEach((entry, itemOrder) => {
+    const existing = mergedByKey.get(entry.dedupeKey);
     if (!existing) {
-      streamedByKey.set(entry.dedupeKey, entry.item);
+      mergedByKey.set(entry.dedupeKey, {
+        dedupeKey: entry.dedupeKey,
+        item: entry.item,
+        timestampMs: entry.timestampMs,
+        arrivalOrder,
+        itemOrder,
+      });
       added.push(entry.item);
-      continue;
+      return;
     }
 
-    const updated = mergeDuplicateItem(existing, entry.item);
-    streamedByKey.set(entry.dedupeKey, updated);
-    if (
-      updated.accounts.length !== existing.accounts.length ||
+    const updated = mergeDuplicateItem(existing.item, entry.item);
+    const changed =
+      updated.accounts.length !== existing.item.accounts.length ||
       (updated.open.kind === "email" &&
-        existing.open.kind === "email" &&
-        updated.open.locations.length !== existing.open.locations.length)
-    ) {
+        existing.item.open.kind === "email" &&
+        updated.open.locations.length !== existing.item.open.locations.length);
+    existing.item = updated;
+    if (changed) {
       merged.push({
         id: updated.id,
         accounts: updated.accounts,
         open: updated.open,
       });
     }
-  }
+  });
 
   return { added, merged };
 }
 
-function mergeCompletedEntries(results: SourceExecutionResult[]): SearchItem[] {
-  // Collapse duplicates in deterministic source order so concurrent arrival
-  // order never changes which copy is canonical or swaps within-source order.
-  const byKey = new Map<string, IndexedSearchEntry>();
-
-  results.forEach((result, sourceOrder) => {
-    result.entries.forEach((entry, itemOrder) => {
-      const existing = byKey.get(entry.dedupeKey);
-      if (!existing) {
-        byKey.set(entry.dedupeKey, {
-          dedupeKey: entry.dedupeKey,
-          item: entry.item,
-          timestampMs: entry.timestampMs,
-          sourceOrder,
-          itemOrder,
-        });
-        return;
-      }
-      existing.item = mergeDuplicateItem(existing.item, entry.item);
-    });
-  });
-
-  return [...byKey.values()]
+function finalizeMergedEntries(
+  mergedByKey: Map<string, IndexedSearchEntry>,
+): SearchItem[] {
+  return [...mergedByKey.values()]
     .sort((a, b) => {
       if (b.timestampMs !== a.timestampMs) return b.timestampMs - a.timestampMs;
-      if (a.sourceOrder !== b.sourceOrder) return a.sourceOrder - b.sourceOrder;
+      if (a.arrivalOrder !== b.arrivalOrder) {
+        return a.arrivalOrder - b.arrivalOrder;
+      }
       return a.itemOrder - b.itemOrder;
     })
     .map((entry) => entry.item);

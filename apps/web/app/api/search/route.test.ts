@@ -411,6 +411,127 @@ describe("GET /api/search", () => {
       totals: { totalItems: 0, sourcesTotal: 0 },
     });
   });
+
+  it("keeps the same id, account, and order between stream lines and done line when mailbox B answers before A", async () => {
+    const sameDate = "2026-03-10T10:00:00.000Z";
+    let resolveWork!: (value: { messages: ParsedMessage[] }) => void;
+    const workStarted = new Promise<void>((resolve) => {
+      vi.mocked(createEmailProvider).mockImplementation(
+        async ({ emailAccountId }) => {
+          if (emailAccountId === workAccount.id) {
+            return {
+              searchMessages: vi.fn().mockImplementation(
+                () =>
+                  new Promise<{ messages: ParsedMessage[] }>(
+                    (resolveSearch) => {
+                      resolveWork = resolveSearch;
+                      resolve();
+                    },
+                  ),
+              ),
+            } as never;
+          }
+          return {
+            searchMessages: vi.fn().mockResolvedValue({
+              messages: [
+                makeMessage({
+                  id: "home-msg",
+                  threadId: "home-thread",
+                  date: sameDate,
+                  internalDate: String(Date.parse(sameDate)),
+                  headers: {
+                    from: "Alice <alice@example.com>",
+                    to: "work@acme.example, home@outlook.example",
+                    subject: "Harbor lease",
+                    date: sameDate,
+                    "message-id": "<same-msg@example.com>",
+                  },
+                }),
+              ],
+            }),
+          } as never;
+        },
+      );
+    });
+
+    const response = await GET(
+      new NextRequest("http://localhost/api/search?text=harbor&sources=mail"),
+      routeContext,
+    );
+
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    const firstChunk = await reader.read();
+    await workStarted;
+
+    const firstLines = decoder
+      .decode(firstChunk.value, { stream: true })
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as SearchStreamLine);
+
+    expect(firstLines).toHaveLength(1);
+    expect(firstLines[0]).toMatchObject({
+      type: "source",
+      source: { id: "mail:acc_home" },
+      items: [{ id: "home-msg", account: "home@outlook.example" }],
+    });
+
+    resolveWork({
+      messages: [
+        makeMessage({
+          id: "work-msg",
+          threadId: "work-thread",
+          date: sameDate,
+          internalDate: String(Date.parse(sameDate)),
+          headers: {
+            from: "Alice <alice@example.com>",
+            to: "work@acme.example, home@outlook.example",
+            subject: "Harbor lease",
+            date: sameDate,
+            "message-id": "<same-msg@example.com>",
+          },
+        }),
+      ],
+    });
+
+    let rest = "";
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      rest += decoder.decode(chunk.value, { stream: true });
+    }
+    rest += decoder.decode();
+    const laterLines = rest
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as SearchStreamLine);
+
+    const secondSource = laterLines.find((line) => line.type === "source");
+    const done = laterLines.find((line) => line.type === "done");
+
+    expect(secondSource).toMatchObject({
+      type: "source",
+      source: { id: "mail:acc_work" },
+      items: [],
+      merged: [
+        {
+          id: "home-msg",
+          accounts: ["home@outlook.example", "work@acme.example"],
+        },
+      ],
+    });
+    expect(done).toMatchObject({
+      type: "done",
+      items: [
+        {
+          id: "home-msg",
+          account: "home@outlook.example",
+          accounts: ["home@outlook.example", "work@acme.example"],
+        },
+      ],
+    });
+  });
 });
 
 async function readNdjson(response: Response): Promise<SearchStreamLine[]> {

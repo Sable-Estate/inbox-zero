@@ -418,7 +418,7 @@ describe("searchEverything date bounds across mail, chats, and files", () => {
       .filter((item) => item.kind === "file")
       .map((item) => item.id);
 
-    expect(emailIds).toEqual(["gmail-on-to-day", "outlook-on-to-day"]);
+    expect(emailIds.sort()).toEqual(["gmail-on-to-day", "outlook-on-to-day"]);
     expect(chatSnippets).toEqual(["Afternoon chat on to day"]);
     expect(fileIds).toEqual(["file-on-to-day"]);
   });
