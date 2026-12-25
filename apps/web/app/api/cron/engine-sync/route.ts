@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { withError } from "@/utils/middleware";
 import { hasCronSecret, hasPostCronSecret } from "@/utils/cron";
 import { captureException } from "@/utils/error";
+import "@/utils/engine/mail/register";
 import { runEngineSync } from "@/utils/engine/run";
 
 export const maxDuration = 300;
