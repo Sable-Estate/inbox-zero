@@ -27,6 +27,12 @@ export const GET = withEmailAccount(
     const searchParams = request.nextUrl.searchParams;
     const limit = Number.parseInt(searchParams.get("limit") ?? "", 10);
     const before = parseBeforeParam(searchParams);
+    if (before === "invalid") {
+      return NextResponse.json(
+        { error: "Invalid 'before'/'beforeId' paging cursor." },
+        { status: 400 },
+      );
+    }
 
     return NextResponse.json(
       await getChatReadConversation({
@@ -39,14 +45,22 @@ export const GET = withEmailAccount(
   },
 );
 
+/**
+ * `undefined` means no cursor was given at all — a valid request for the
+ * newest page. `"invalid"` means one was given but could not be used: only
+ * one of `before`/`beforeId` present, or `before` not a parseable date. The
+ * two are never conflated, so a typo in the cursor cannot silently fall back
+ * to the newest page instead of being rejected.
+ */
 function parseBeforeParam(
   searchParams: URLSearchParams,
-): { sentAt: Date; id: string } | undefined {
+): { sentAt: Date; id: string } | undefined | "invalid" {
   const sentAt = searchParams.get("before");
   const id = searchParams.get("beforeId");
-  if (!sentAt || !id) return;
+  if (!sentAt && !id) return;
+  if (!sentAt || !id) return "invalid";
   const parsed = new Date(sentAt);
-  if (Number.isNaN(parsed.getTime())) return;
+  if (Number.isNaN(parsed.getTime())) return "invalid";
   return { sentAt: parsed, id };
 }
 

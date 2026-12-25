@@ -120,6 +120,53 @@ describe("GET /api/chat-read/conversations/[conversationId]", () => {
     );
   });
 
+  it("rejects a before cursor with an unparseable date", async () => {
+    const response = await GET(
+      createRequest("?before=not-a-date&beforeId=msg-1"),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(400);
+    expect(listChatMessages).not.toHaveBeenCalled();
+  });
+
+  it("rejects a before cursor missing its beforeId", async () => {
+    const response = await GET(
+      createRequest("?before=2026-12-20T09%3A00%3A00.000Z"),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(400);
+    expect(listChatMessages).not.toHaveBeenCalled();
+  });
+
+  it("rejects a beforeId with no before", async () => {
+    const response = await GET(
+      createRequest("?beforeId=msg-1"),
+      routeContext(),
+    );
+
+    expect(response.status).toBe(400);
+    expect(listChatMessages).not.toHaveBeenCalled();
+  });
+
+  it("treats no cursor at all as a valid request for the newest page", async () => {
+    vi.mocked(listChatMessages).mockResolvedValue({
+      conversation: null,
+      messages: [],
+      hasMore: false,
+      nextBefore: null,
+    });
+
+    const response = await GET(createRequest(), routeContext());
+
+    expect(response.status).toBe(200);
+    expect(listChatMessages).toHaveBeenCalledWith({
+      emailAccountId: "email-account-1",
+      conversationId: "conv-1",
+    });
+  });
+
   it("gives another account's conversation id nothing", async () => {
     vi.mocked(listChatMessages).mockResolvedValue({
       conversation: null,
