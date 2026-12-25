@@ -21,12 +21,16 @@ export function McpConsent({
   scopes,
   enabled,
   mailboxTools,
+  chatTools,
+  driveChangeTools,
   defaultSelectAllScopes = false,
 }: {
   clientName: string;
   scopes: string[];
   enabled: boolean;
   mailboxTools: boolean;
+  chatTools: boolean;
+  driveChangeTools: boolean;
   defaultSelectAllScopes?: boolean;
 }) {
   const [selected, setSelected] = useState(() =>
@@ -68,6 +72,15 @@ export function McpConsent({
     }
   }
 
+  const permissions = scopes.map((scope) => ({
+    scope,
+    label: permissionLabel(scope, {
+      mailboxTools,
+      chatTools,
+      driveChangeTools,
+    }),
+  }));
+
   return (
     <main className="mx-auto flex min-h-screen max-w-md items-center px-4 py-12">
       <Card className="w-full">
@@ -76,7 +89,7 @@ export function McpConsent({
         </CardHeader>
         <CardContent className="space-y-4">
           <fieldset className="space-y-4" disabled={busy}>
-            {scopes.map((scope) => (
+            {permissions.map(({ scope, label }) => (
               <label
                 key={scope}
                 htmlFor={`permission-${scope}`}
@@ -93,9 +106,9 @@ export function McpConsent({
                         : current.filter((value) => value !== scope),
                     )
                   }
-                  aria-label={permissionLabel(scope, mailboxTools)}
+                  aria-label={label}
                 />
-                <span>{permissionLabel(scope, mailboxTools)}</span>
+                <span>{label}</span>
               </label>
             ))}
           </fieldset>
@@ -127,16 +140,32 @@ export function McpConsent({
   );
 }
 
-function permissionLabel(scope: string, mailboxTools: boolean) {
+// Each text names everything the scope opens in utils/mcp/server.ts.
+function permissionLabel(
+  scope: string,
+  {
+    mailboxTools,
+    chatTools,
+    driveChangeTools,
+  }: { mailboxTools: boolean; chatTools: boolean; driveChangeTools: boolean },
+) {
   switch (scope) {
     case "mcp:read":
-      return mailboxTools
-        ? "Read and search mail (required)"
+      if (mailboxTools) {
+        return chatTools
+          ? "Read and search your mail, messages and files (required)"
+          : "Read and search your mail and files (required)";
+      }
+      return chatTools
+        ? "Read and search your messages, and view rules and statistics (required)"
         : "View rules and statistics (required)";
     case "mcp:write":
-      return mailboxTools
-        ? "Create drafts, organize mail, and manage rules"
-        : "Manage rules, including rules that act on your mail";
+      if (!mailboxTools) {
+        return "Manage rules, including rules that act on your mail";
+      }
+      return driveChangeTools
+        ? "Create drafts, organize mail and files, and manage rules"
+        : "Create drafts, organize mail, and manage rules";
     case "mcp:send":
       return "Send email";
     case "offline_access":
