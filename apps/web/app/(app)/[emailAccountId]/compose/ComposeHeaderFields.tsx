@@ -41,6 +41,7 @@ export function ComposeHeaderFields({
   selectedEmailAccountId,
   onSelectEmailAccount,
   sendingAddress,
+  senderIsOtherMailbox,
   sendAsAddresses,
   selectedSendAs,
   sendAsDisabled,
@@ -62,6 +63,7 @@ export function ComposeHeaderFields({
   selectedEmailAccountId: string;
   onSelectEmailAccount: (emailAccountId: string) => void;
   sendingAddress: string;
+  senderIsOtherMailbox: boolean;
   sendAsAddresses: SendAsAddress[];
   selectedSendAs?: SendAsAddress;
   sendAsDisabled: boolean;
@@ -138,10 +140,12 @@ export function ComposeHeaderFields({
     reconnectRequired: contactsReconnectRequired,
   };
 
-  const showAccountPicker = Boolean(fromAccounts?.length) && !replyingToEmail;
   const canCollapseInlineReplyFields =
     isInlineReply && Boolean(replyingToEmail?.to);
   const showInlineReplySummary = canCollapseInlineReplyFields && !editReply;
+  // The short form of an inline reply names the sender instead of the picker.
+  const showAccountPicker =
+    Boolean(fromAccounts?.length) && !showInlineReplySummary;
   const openInlineReplyFields = () => {
     setEditReply(true);
     requestAnimationFrame(() =>
@@ -258,9 +262,10 @@ export function ComposeHeaderFields({
             <span className="min-w-0 truncate">
               <Trans>to {summaryRecipients}</Trans>
             </span>
-            {selectedSendAs && !selectedSendAs.isDefault && (
+            {((selectedSendAs && !selectedSendAs.isDefault) ||
+              senderIsOtherMailbox) && (
               <span className="min-w-0 truncate font-normal text-muted-foreground">
-                <Trans>from {selectedSendAs.email}</Trans>
+                <Trans>from {selectedSendAs?.email ?? sendingAddress}</Trans>
               </span>
             )}
             <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" />

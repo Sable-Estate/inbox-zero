@@ -1156,6 +1156,32 @@ describe("GmailProvider.createDraft", () => {
   });
 });
 
+describe("GmailProvider.createDraft from another mailbox", () => {
+  it("threads by the given headers when the message is not in this mailbox", async () => {
+    const create = vi.fn().mockResolvedValue({ data: { id: "draft-1" } });
+    const provider = new GmailProvider({
+      context: { _options: {} },
+      users: { drafts: { create } },
+    } as any);
+
+    await provider.createDraft({
+      to: "recipient@example.com",
+      subject: "Re: Example",
+      messageHtml: "<p>Example</p>",
+      replyHeaders: {
+        headerMessageId: "<parent@example.com>",
+        references: "<root@example.com>",
+      },
+    });
+
+    const mime = await readStream(create.mock.calls[0]?.[0].media.body);
+    expect(mime).toContain("In-Reply-To: <parent@example.com>");
+    expect(mime).toContain(
+      "References: <root@example.com> <parent@example.com>",
+    );
+  });
+});
+
 describe("GmailProvider.createDraft quoting the source", () => {
   const logo = {
     filename: "logo.png",

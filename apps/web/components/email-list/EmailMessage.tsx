@@ -1143,6 +1143,7 @@ const prepareReplyingToEmail = ({
     // If following an email from yourself, use original recipients, otherwise reply to sender
     to: sentFromUser ? message.headers.to : replyTo,
     fromHint: getFromHint(message),
+    replyAll: replyAll || undefined,
     // If following an email from yourself, don't add "Re:" prefix
     subject: sentFromUser
       ? message.headers.subject

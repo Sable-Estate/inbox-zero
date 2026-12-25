@@ -40,7 +40,7 @@ export async function scheduleEmail(
   if (remindAt && remindAt <= sendAt)
     throw new SafeError("The reminder must be after the send time.");
   if (
-    input.email.replyToEmail &&
+    input.email.replyToEmail?.threadId &&
     input.email.replyToEmail.threadId !== input.threadId
   )
     throw new SafeError("The reply belongs to a different conversation.");

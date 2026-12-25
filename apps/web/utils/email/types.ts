@@ -243,6 +243,12 @@ export interface EmailProvider {
     subject: string;
     messageHtml: string;
     replyToMessageId?: string; // For proper threading
+    /**
+     * Threading for a reply to a message that is in another mailbox, so there
+     * is no message id to give: the draft is placed in the same conversation
+     * by the message's internet headers.
+     */
+    replyHeaders?: { headerMessageId: string; references?: string };
     /** Starts the draft as a forward of this message, carrying its files. */
     forwardedMessageId?: string;
     /**

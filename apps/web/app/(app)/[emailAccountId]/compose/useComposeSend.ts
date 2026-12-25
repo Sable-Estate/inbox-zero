@@ -57,6 +57,7 @@ import {
   type SendWarning,
 } from "./send-warnings";
 import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
+import { getReaderRowIds, getScheduledMessageIds } from "./reader-row-ids";
 import { beginUndoSend, finishUndoSendToast } from "./undo-send";
 import type { useComposeDraft } from "./useComposeDraft";
 
@@ -135,6 +136,7 @@ export function useComposeSend({
   } = draft;
   const { draft: initialDraft, preservedBlocks } = initialComposer;
   const isNewCompose = !replyingToEmail && !providerDraftMessageId;
+  const fromOtherMailbox = selectedEmailAccountId !== emailAccountId;
   const [sendWarnings, setSendWarnings] = useState<SendWarning[]>([]);
   const skipSendWarningsRef = useRef(false);
   const warnedSubmitterRef = useRef<HTMLElement | null>(null);
@@ -273,7 +275,10 @@ export function useComposeSend({
         (isInlineReply
           ? deliveryPath.current !== "outbox"
           : canScheduleDelivery);
-      const scheduledThreadId = replyingToEmail?.threadId ?? null;
+      // The thread belongs to the mailbox that received the email.
+      const scheduledThreadId = enrichedData.replyToEmail?.threadId
+        ? (replyingToEmail?.threadId ?? null)
+        : null;
       let withdrawSchedule = () => {};
       let sessionDraftIds: string[] = [];
       if (schedulesAtOnce) {
@@ -378,7 +383,10 @@ export function useComposeSend({
           const result = await scheduleEmailAction(selectedEmailAccountId, {
             clientMutationId: requestId,
             threadId: scheduledThreadId,
-            messageIds: draftKeyMessageId ? [draftKeyMessageId] : [],
+            messageIds: getScheduledMessageIds({
+              fromOtherMailbox,
+              draftKeyMessageId,
+            }),
             email: enrichedData,
             draftMessageIds: draftMessageIds.slice(-50),
             sendAt: deliveryTimes.sendAt,
@@ -421,14 +429,18 @@ export function useComposeSend({
           refetch?.();
           return;
         }
-        const readerThreadId =
-          replyingToEmail?.threadId?.trim() ||
-          localDraftIdentity?.threadId ||
-          requestId;
-        const readerMessageId =
-          (isInlineReply ? draftKeyMessageId : replyingToEmail?.messageId) ??
-          localDraftIdentity?.messageId ??
-          requestId;
+        const { threadId: readerThreadId, messageIds: readerMessageIds } =
+          getReaderRowIds({
+            fromOtherMailbox,
+            isInlineReply,
+            isNewCompose,
+            replyThreadId: replyingToEmail?.threadId,
+            replyMessageId: replyingToEmail?.messageId,
+            draftKeyMessageId,
+            localThreadId: localDraftIdentity?.threadId,
+            localMessageId: localDraftIdentity?.messageId,
+            requestId,
+          });
         if (!client) {
           setSubmissionError(
             t`Mail is still starting. Try sending again in a moment.`,
@@ -455,7 +467,7 @@ export function useComposeSend({
             mutationId: requestId,
             emailAccountId: selectedEmailAccountId,
             holdForUndo: online,
-            messageIds: isNewCompose ? [] : [readerMessageId],
+            messageIds: readerMessageIds,
             providerDraftMessageIds: draftMessageIds,
             attachments: attachments.flatMap(toAttachmentReference),
             online,
@@ -490,7 +502,7 @@ export function useComposeSend({
                   })
                   .catch(() => {});
               }
-              if (replyingToEmail?.threadId?.trim()) {
+              if (replyingToEmail?.threadId?.trim() && !fromOtherMailbox) {
                 mutate([
                   "thread-deliveries",
                   selectedEmailAccountId,
@@ -651,6 +663,7 @@ export function useComposeSend({
       initialDraft,
       isInlineReply,
       isNewCompose,
+      fromOtherMailbox,
       localDraftIdentity,
       sendAt,
       remindAt,

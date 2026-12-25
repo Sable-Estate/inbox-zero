@@ -51,6 +51,7 @@ import {
   replyToEmail,
   sendEmailWithPlainText,
   sendEmailWithHtml,
+  findMessageIdByInternetMessageId,
 } from "@/utils/outlook/mail";
 import {
   archiveThread,
@@ -784,10 +785,24 @@ export class OutlookProvider implements EmailProvider {
     subject: string;
     messageHtml: string;
     replyToMessageId?: string;
+    replyHeaders?: { headerMessageId: string; references?: string };
     forwardedMessageId?: string;
     quoteSource?: boolean;
   }): Promise<{ id: string }> {
-    const params = redirectToEmailTestSink(input);
+    const redirected = redirectToEmailTestSink(input);
+    // A reply written in another mailbox: answer this mailbox's copy of the
+    // message when it has one, so the draft keeps the conversation.
+    const localMessageId =
+      redirected.replyHeaders && !redirected.replyToMessageId
+        ? await findMessageIdByInternetMessageId(
+            this.client,
+            redirected.replyHeaders.headerMessageId,
+            this.logger,
+          )
+        : undefined;
+    const params = localMessageId
+      ? { ...redirected, replyToMessageId: localMessageId }
+      : redirected;
     this.logger.info("Creating draft", {
       replyToMessageId: params.replyToMessageId,
       forwardedMessageId: params.forwardedMessageId,

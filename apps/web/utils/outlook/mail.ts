@@ -19,6 +19,10 @@ import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 import { formatRecipientsList } from "@/utils/outlook/message";
 import { isOutlookItemNotFoundError, SafeError } from "@/utils/error";
 import { ensureEmailSendingEnabled } from "@/utils/mail";
+import {
+  encodeODataFilter,
+  escapeODataString,
+} from "@/utils/outlook/odata-escape";
 import { uploadResumableChunks } from "@/utils/outlook/upload-session";
 import type { Logger } from "@/utils/logger";
 import type { SendEmailOptions } from "@/utils/email/types";
@@ -51,6 +55,38 @@ export async function sendEmailWithHtml(
   // Microsoft Graph's sendMail doesn't support In-Reply-To/References headers
   if (redirectedBody.replyToEmail?.messageId) {
     return sendReplyUsingCreateReply(client, redirectedBody, logger, options);
+  }
+
+  // A reply from another mailbox carries no message id of its own: Outlook
+  // answers by the id of a message in the sending mailbox, so find it by its
+  // internet message id. When it is not there, a new message goes out
+  // instead; the recipients see an answer either way.
+  const headerMessageId = redirectedBody.replyToEmail?.headerMessageId?.trim();
+  if (headerMessageId && !redirectedBody.replyToEmail?.forwardedMessageId) {
+    const foundMessageId = await findMessageIdByInternetMessageId(
+      client,
+      headerMessageId,
+      logger,
+    );
+    if (foundMessageId) {
+      try {
+        return await sendReplyUsingCreateReply(
+          client,
+          {
+            ...redirectedBody,
+            replyToEmail: {
+              ...redirectedBody.replyToEmail,
+              messageId: foundMessageId,
+            },
+          },
+          logger,
+          options,
+        );
+      } catch (error) {
+        if (!isOutlookItemNotFoundError(error)) throw error;
+        logger.warn("Reply source disappeared; sending a new message");
+      }
+    }
   }
 
   if (redirectedBody.replyToEmail?.forwardedMessageId) {
@@ -390,6 +426,35 @@ function convertTextToHtmlParagraphs(text?: string | null): string {
   if (!text) return "";
 
   return `<html><body>${textToHtmlParagraphs(text)}</body></html>`;
+}
+
+export async function findMessageIdByInternetMessageId(
+  client: OutlookClient,
+  headerMessageId: string,
+  logger: Logger,
+): Promise<string | undefined> {
+  const withBrackets = `<${headerMessageId.replace(/^<|>$/g, "")}>`;
+  try {
+    const response = await withMicrosoftGraphRetry(
+      () =>
+        client
+          .getClient()
+          .api("/me/messages")
+          .filter(
+            encodeODataFilter(
+              `internetMessageId eq '${escapeODataString(withBrackets)}'`,
+            ),
+          )
+          .select("id")
+          .top(1)
+          .get(),
+      logger,
+    );
+    return response?.value?.[0]?.id || undefined;
+  } catch (error) {
+    if (isOutlookItemNotFoundError(error)) return;
+    throw error;
+  }
 }
 
 async function sendReplyUsingCreateReply(

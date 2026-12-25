@@ -2341,6 +2341,7 @@ msgstr "Ortalama yanıt süresi"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/SideNav.tsx
@@ -3227,10 +3228,6 @@ msgstr "Bilgi bulmak ve eylem yapmak için gelen kutunuzla sohbet edin"
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT, Claude veya başka bir YZ"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Chats"
-msgstr "Sohbetler"
-
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
 msgstr "Kurallarınızın önceki e-postalarda nasıl performans gösterdiğini kontrol edin"
@@ -3700,8 +3697,8 @@ msgid "Connect Slack in Settings"
 msgstr "Slack'i Ayarlar'dan bağlayın"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
-msgstr "Konuşmalarınızı burada görmek için Ayarlar'da Slack veya Teams'i bağlayın. Salt okunurdur ve bağlamak bildirim botunuzu asla değiştirmez."
+msgid "Connect Slack or Teams in Settings to see your conversations here."
+msgstr "Konuşmalarınızı burada görmek için Ayarlar'dan Slack veya Teams'i bağlayın."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3882,6 +3879,14 @@ msgstr "Sözleşmeler mülk adresine göre İşlemler klasörüne gider.\n"
 msgid "Conversation"
 msgstr "Konuşma"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation done"
+msgstr "Konuşma tamamlandı"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation restored"
+msgstr "Konuşma geri yüklendi"
+
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "Conversation shared"
 msgstr "Konuşma paylaşıldı"
@@ -3902,6 +3907,7 @@ msgid "Conversation shared by you"
 msgstr "Konuşmayı siz paylaştınız"
 
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/shared/SharedTabs.tsx
 msgid "Conversations"
@@ -5049,6 +5055,7 @@ msgid "done"
 msgstr "bitti"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Done"
 msgstr "Bitti"
@@ -6827,7 +6834,7 @@ msgstr "gönderen"
 msgid "From"
 msgstr "Kimden"
 
-#. placeholder {0}: selectedSendAs.email
+#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "gönderen: {0}"
@@ -7655,6 +7662,7 @@ msgstr "Mesaj listesinde"
 msgid "Inactive"
 msgstr "Pasif"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
@@ -8615,6 +8623,7 @@ msgstr "Eski etkinlikleri yükle"
 msgid "Load older comments"
 msgstr "Eski yorumları yükle"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Load older messages"
 msgstr "Eski mesajları yükle"
@@ -8682,6 +8691,10 @@ msgstr "Daha fazlası yükleniyor"
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Loading more..."
 msgstr "Daha fazlası yükleniyor..."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Loading older messages…"
+msgstr "Eski mesajlar yükleniyor…"
 
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 msgid "Loading recently organized emails"
@@ -8885,6 +8898,10 @@ msgstr "Spam işaretle"
 #: utils/action-display-messages.ts
 msgid "Mark Spam"
 msgstr "Spam işaretle"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Mark unread"
+msgstr "Okunmadı olarak işaretle"
 
 #. placeholder {0}: remainingReadThreadIds.length
 #: components/assistant-chat/inline-email-card.tsx
@@ -9114,6 +9131,7 @@ msgstr "Mesaj kopyalandı"
 msgid "Message copied to clipboard"
 msgstr "Mesaj panoya kopyalandı"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/app-navigation.ts
 msgid "Messages"
@@ -11626,6 +11644,10 @@ msgstr "Güncellemeyi tamamlamak için uygulamayı yeniden başlatın."
 msgid "Restart to update"
 msgstr "Güncellemek için yeniden başlatın"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Restore"
+msgstr "Geri yükle"
+
 #: providers/ComposeModalProvider.tsx
 msgid "Restore compose"
 msgstr "Yazma ekranını geri yükle"
@@ -13567,6 +13589,10 @@ msgstr "Yanıt yarıda kesildi."
 msgid "The authentication request was invalid. Please try again."
 msgstr "Kimlik doğrulama isteği geçersizdi. Lütfen tekrar deneyin."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The draft could not be moved to that mailbox. It stays where it is."
+msgstr "Taslak bu posta kutusuna taşınamadı. Olduğu yerde kalıyor."
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "Taslak yanıt eylemi tamamlanamadı."
@@ -13602,6 +13628,10 @@ msgstr "Zorunlu bir alan boş olduğu için entegrasyon eylemi çalıştırılam
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The integration isn't connected. Connect it on the Integrations page."
 msgstr "Entegrasyon bağlı değil. Entegrasyonlar sayfasından bağlayın."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "The latest read failed. Showing stored messages."
+msgstr "Son okuma başarısız oldu. Kayıtlı mesajlar gösteriliyor."
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
@@ -13660,6 +13690,11 @@ msgstr "Gönderenin e-posta adresi bulunamadığı için gönderen bildirimi gö
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be sent."
 msgstr "Gönderen bildirimi gönderilemedi."
+
+#. placeholder {0}: outcome.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The sender was not changed. This file could not be moved: {0}"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 msgid "The service returned an authorization error. Please try again."
@@ -14018,6 +14053,10 @@ msgstr "Birkaç saniye düşündü"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Thread actions"
 msgstr "Konuşma eylemleri"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Thread reply"
+msgstr "Konu yanıtı"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -14919,10 +14958,6 @@ msgstr "Daha fazlasını görüntüle"
 msgid "View options"
 msgstr "Görünüm seçenekleri"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "View original"
-msgstr "Orijinali görüntüle"
-
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"
 msgstr "Yük yapısını görüntüle"
@@ -15476,6 +15511,10 @@ msgstr "Evet, lütfen"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "Dün"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "You"
+msgstr "Sen"
 
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"

@@ -16,6 +16,7 @@ vi.mock("@/utils/middleware", () => ({
 
 vi.mock("@/utils/messaging/chat-read/store", () => ({
   listChatMessages: vi.fn(),
+  findRememberedSenderNames: vi.fn().mockResolvedValue({}),
 }));
 
 import { listChatMessages } from "@/utils/messaging/chat-read/store";
