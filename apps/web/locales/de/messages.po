@@ -2341,6 +2341,7 @@ msgstr "Durchschnittliche Antwortzeit"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/SideNav.tsx
@@ -3227,10 +3228,6 @@ msgstr "Chatte mit deinem Posteingang, um Infos zu finden und Aktionen auszufüh
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT, Claude oder eine andere KI"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Chats"
-msgstr "Chats"
-
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
 msgstr "Prüfe, wie deine Regeln bei früheren E-Mails abschneiden"
@@ -3700,8 +3697,8 @@ msgid "Connect Slack in Settings"
 msgstr "Slack in den Einstellungen verbinden"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
-msgstr "Verbinde Slack oder Teams in den Einstellungen, um hier deine Unterhaltungen zu sehen. Sie sind schreibgeschützt, und das Verbinden ändert nie deinen Benachrichtigungs-Bot."
+msgid "Connect Slack or Teams in Settings to see your conversations here."
+msgstr "Verbinde Slack oder Teams in den Einstellungen, um deine Unterhaltungen hier zu sehen."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3878,6 +3875,14 @@ msgstr "Verträge kommen nach Objektadresse in „Transaktionen“.\n"
 msgid "Conversation"
 msgstr "Unterhaltung"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation done"
+msgstr "Unterhaltung erledigt"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation restored"
+msgstr "Unterhaltung wiederhergestellt"
+
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "Conversation shared"
 msgstr "Unterhaltung geteilt"
@@ -3898,6 +3903,7 @@ msgid "Conversation shared by you"
 msgstr "Von dir geteilte Unterhaltung"
 
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/shared/SharedTabs.tsx
 msgid "Conversations"
@@ -5045,6 +5051,7 @@ msgid "done"
 msgstr "fertig"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Done"
 msgstr "Fertig"
@@ -7637,6 +7644,7 @@ msgstr "In der Nachrichtenliste"
 msgid "Inactive"
 msgstr "Inaktiv"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
@@ -8597,6 +8605,7 @@ msgstr "Ältere Aktivitäten laden"
 msgid "Load older comments"
 msgstr "Ältere Kommentare laden"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Load older messages"
 msgstr "Ältere Nachrichten laden"
@@ -8664,6 +8673,10 @@ msgstr "Mehr wird geladen"
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Loading more..."
 msgstr "Mehr wird geladen..."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Loading older messages…"
+msgstr "Ältere Nachrichten werden geladen…"
 
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 msgid "Loading recently organized emails"
@@ -8867,6 +8880,10 @@ msgstr "Spam"
 #: utils/action-display-messages.ts
 msgid "Mark Spam"
 msgstr "Spam"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Mark unread"
+msgstr "Als ungelesen markieren"
 
 #. placeholder {0}: remainingReadThreadIds.length
 #: components/assistant-chat/inline-email-card.tsx
@@ -9096,6 +9113,7 @@ msgstr "Nachricht kopiert"
 msgid "Message copied to clipboard"
 msgstr "Nachricht in die Zwischenablage kopiert"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/app-navigation.ts
 msgid "Messages"
@@ -11606,6 +11624,10 @@ msgstr "Starte die App neu, um das Update abzuschließen."
 msgid "Restart to update"
 msgstr "Zum Aktualisieren neu starten"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Restore"
+msgstr "Wiederherstellen"
+
 #: providers/ComposeModalProvider.tsx
 msgid "Restore compose"
 msgstr "Verfassen wiederherstellen"
@@ -13579,6 +13601,10 @@ msgstr "Die Integrationsaktion konnte nicht ausgeführt werden, weil ein Pflicht
 msgid "The integration isn't connected. Connect it on the Integrations page."
 msgstr "Die Integration ist nicht verbunden. Verbinde sie auf der Seite „Integrationen“."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "The latest read failed. Showing stored messages."
+msgstr "Der letzte Lesezugriff ist fehlgeschlagen. Gespeicherte Nachrichten werden angezeigt."
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "Der lokale Entwurf wird verworfen. Im Postfach kann noch ein Entwurf existieren; prüfe die Entwürfe in Gmail oder Outlook."
@@ -13990,6 +14016,10 @@ msgstr "Ein paar Sekunden nachgedacht"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Thread actions"
 msgstr "Aktionen für die Unterhaltung"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Thread reply"
+msgstr "Thread-Antwort"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -14891,10 +14921,6 @@ msgstr "Mehr ansehen"
 msgid "View options"
 msgstr "Ansichtsoptionen"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "View original"
-msgstr "Original anzeigen"
-
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"
 msgstr "Payload-Struktur ansehen"
@@ -15448,6 +15474,10 @@ msgstr "Ja, bitte"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "Gestern"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "You"
+msgstr "Du"
 
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"

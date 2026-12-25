@@ -1,7 +1,12 @@
 "use client";
 
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  ExternalLinkIcon,
+  MailIcon,
+} from "lucide-react";
 import { useQueryState } from "nuqs";
 import {
   Fragment,
@@ -16,8 +21,13 @@ import type { GetChatReadConversationResponse } from "@/app/api/chat-read/conver
 import type { GetChatReadConnectionsResponse } from "@/app/api/chat-read/connections/route";
 import type { GetChatReadConversationsResponse } from "@/app/api/chat-read/conversations/route";
 import { LoadingContent } from "@/components/LoadingContent";
+import { toastUndo } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
-import { markChatReadAction } from "@/utils/actions/chat-read";
+import {
+  markChatReadAction,
+  markChatUnreadAction,
+  setChatDoneAction,
+} from "@/utils/actions/chat-read";
 import { fetchWithAccount } from "@/utils/fetch";
 import {
   chatLastLine,
@@ -34,6 +44,7 @@ type Message = GetChatReadConversationResponse["messages"][number];
 export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
   const { t } = useLingui();
   const [source, setSource] = useState<Source>("ALL");
+  const [showDone, setShowDone] = useState(false);
   const [selectedId, setSelectedId] = useQueryState("conversationId");
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -49,12 +60,12 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
     },
   );
 
-  const listKey = ["chat-read-conversations", emailAccountId, source];
+  const listKey = ["chat-read-conversations", emailAccountId, source, showDone];
   const { data, isLoading, error, mutate } = useSWR(
     listKey,
     async () => {
       const response = await fetchWithAccount({
-        url: `/api/chat-read/conversations?source=${source}`,
+        url: `/api/chat-read/conversations?source=${source}&done=${showDone}`,
         emailAccountId,
       });
       if (!response.ok) throw new Error("Failed to load chats");
@@ -83,6 +94,34 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
     [emailAccountId, mutate, setSelectedId],
   );
 
+  const setDone = useCallback(
+    async (conversationId: string, done: boolean) => {
+      await setChatDoneAction(emailAccountId, { conversationId, done });
+      if (done && !showDone) setSelectedId(null);
+      await mutate();
+      toastUndo({
+        message: done ? t`Conversation done` : t`Conversation restored`,
+        onUndo: async () => {
+          await setChatDoneAction(emailAccountId, {
+            conversationId,
+            done: !done,
+          });
+          await mutate();
+        },
+      });
+    },
+    [emailAccountId, mutate, setSelectedId, showDone, t],
+  );
+
+  const markUnread = useCallback(
+    async (conversationId: string) => {
+      await markChatUnreadAction(emailAccountId, { conversationId });
+      setSelectedId(null);
+      await mutate();
+    },
+    [emailAccountId, mutate, setSelectedId],
+  );
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -92,6 +131,16 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
       )
         return;
       if (event.key === "Escape") setSelectedId(null);
+      if (selectedId && event.key.toLowerCase() === "e") {
+        event.preventDefault();
+        setDone(selectedId, !showDone);
+        return;
+      }
+      if (selectedId && event.key.toLowerCase() === "u") {
+        event.preventDefault();
+        markUnread(selectedId);
+        return;
+      }
       if (selectedId) return;
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
@@ -111,7 +160,16 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [activeIndex, conversations, openConversation, selectedId, setSelectedId]);
+  }, [
+    activeIndex,
+    conversations,
+    markUnread,
+    openConversation,
+    selectedId,
+    setDone,
+    setSelectedId,
+    showDone,
+  ]);
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -120,9 +178,22 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
         className={`${selectedId ? "hidden" : "flex"} min-w-0 flex-col border-r max-[820px]:w-full min-[821px]:flex min-[821px]:w-80`}
       >
         <div className="border-b px-3 py-2">
-          <h1 className="mb-2 text-lg font-semibold">
-            <Trans>Messages</Trans>
-          </h1>
+          <div className="mb-2 flex items-center justify-between">
+            <h1 className="text-lg font-semibold">
+              <Trans>Messages</Trans>
+            </h1>
+            <Button
+              variant={showDone ? "secondary" : "ghost"}
+              size="sm"
+              className="min-h-11"
+              onClick={() => {
+                setShowDone((value) => !value);
+                setSelectedId(null);
+              }}
+            >
+              {showDone ? t`Inbox` : t`Done`}
+            </Button>
+          </div>
           {providers.size > 1 && (
             <div className="flex gap-1">
               {(["ALL", "SLACK", "TEAMS"] as const)
@@ -198,6 +269,8 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
             emailAccountId={emailAccountId}
             conversationId={selectedId}
             onBack={() => setSelectedId(null)}
+            onDone={(done) => setDone(selectedId, done)}
+            onUnread={() => markUnread(selectedId)}
           />
         ) : (
           <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
@@ -242,9 +315,11 @@ function ConversationRow({
         >
           {conversation.name || t`Unnamed conversation`}
         </span>
-        {conversation.lastMessageAt && (
+        {(conversation.lastMessage?.sentAt || conversation.lastMessageAt) && (
           <time className="shrink-0 text-xs text-muted-foreground">
-            {chatRowTime(conversation.lastMessageAt)}
+            {chatRowTime(
+              conversation.lastMessage?.sentAt || conversation.lastMessageAt!,
+            )}
           </time>
         )}
       </span>
@@ -272,17 +347,24 @@ function ChatReader({
   emailAccountId,
   conversationId,
   onBack,
+  onDone,
+  onUnread,
 }: {
   emailAccountId: string;
   conversationId: string;
   onBack: () => void;
+  onDone: (done: boolean) => void;
+  onUnread: () => void;
 }) {
   const { t } = useLingui();
   const [olderPages, setOlderPages] = useState<Message[][]>([]);
+  const [nextBefore, setNextBefore] =
+    useState<GetChatReadConversationResponse["position"]>(null);
   const [hasMore, setHasMore] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const previousHeight = useRef<number | null>(null);
+  const didInitialScroll = useRef(false);
   const { data, isLoading, error } = useSWR(
     ["chat-read-conversation", emailAccountId, conversationId],
     async () => {
@@ -301,13 +383,12 @@ function ChatReader({
   );
   const conversation = data?.conversation;
   const messages = mergeChatPages(olderPages.flat(), data?.messages ?? []);
-  const senderNames = new Map(
-    messages.flatMap((message) =>
-      message.senderId && message.senderName
-        ? [[message.senderId, message.senderName]]
-        : [],
-    ),
-  );
+  const senderNames = new Map(Object.entries(data?.senderNames ?? {}));
+  messages.forEach((message) => {
+    if (message.senderId && message.senderName) {
+      senderNames.set(message.senderId, message.senderName);
+    }
+  });
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -315,19 +396,21 @@ function ChatReader({
     if (previousHeight.current !== null) {
       element.scrollTop += element.scrollHeight - previousHeight.current;
       previousHeight.current = null;
-    } else if (olderPages.length === 0) {
+    } else if (olderPages.length === 0 && !didInitialScroll.current) {
       element.scrollTop = element.scrollHeight;
+      didInitialScroll.current = true;
     }
   }, [data, olderPages]);
 
   const loadOlder = async () => {
-    if (!data?.position || loadingOlder) return;
+    const position = nextBefore ?? data?.position;
+    if (!position || loadingOlder) return;
     setLoadingOlder(true);
     previousHeight.current = scrollRef.current?.scrollHeight ?? null;
     try {
       const cursor = new URLSearchParams({
-        before: data.position.sentAt.toISOString(),
-        beforeId: data.position.id,
+        before: position.sentAt.toISOString(),
+        beforeId: position.id,
       });
       const response = await fetchWithAccount({
         url: `/api/chat-read/conversations/${conversationId}?${cursor}`,
@@ -335,7 +418,8 @@ function ChatReader({
       });
       if (!response.ok) throw new Error("Failed to load older messages");
       const page = (await response.json()) as GetChatReadConversationResponse;
-      setOlderPages((pages) => [...pages, page.messages]);
+      setOlderPages((pages) => [page.messages, ...pages]);
+      setNextBefore(page.position);
       setHasMore(page.hasMore);
     } finally {
       setLoadingOlder(false);
@@ -359,6 +443,22 @@ function ChatReader({
           <span className="min-w-0 flex-1 truncate px-2 font-medium">
             {conversation?.name || t`Conversation`}
           </span>
+          {conversation && (
+            <>
+              <Button
+                variant="ghost"
+                className="min-h-11"
+                onClick={() => onDone(!conversation.isDone)}
+              >
+                <CheckIcon className="size-4" />
+                {conversation.isDone ? t`Restore` : t`Done`}
+              </Button>
+              <Button variant="ghost" className="min-h-11" onClick={onUnread}>
+                <MailIcon className="size-4" />
+                <Trans>Mark unread</Trans>
+              </Button>
+            </>
+          )}
           {conversation?.openUrl && (
             <Button asChild variant="ghost" className="min-h-11">
               <a href={conversation.openUrl} target="_blank" rel="noreferrer">

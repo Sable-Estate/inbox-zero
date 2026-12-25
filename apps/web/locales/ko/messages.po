@@ -2341,6 +2341,7 @@ msgstr "평균 응답"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/SideNav.tsx
@@ -3227,10 +3228,6 @@ msgstr "받은편지함과 채팅하며 정보를 찾고 작업을 실행하세�
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT, Claude 또는 다른 AI"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Chats"
-msgstr "채팅"
-
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
 msgstr "이전 이메일에 규칙이 어떻게 작동하는지 확인하세요"
@@ -3700,8 +3697,8 @@ msgid "Connect Slack in Settings"
 msgstr "설정에서 Slack 연결"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
-msgstr "설정에서 Slack 또는 Teams를 연결하면 여기에서 대화를 볼 수 있습니다. 읽기 전용이며, 연결해도 알림 봇은 변경되지 않습니다."
+msgid "Connect Slack or Teams in Settings to see your conversations here."
+msgstr "설정에서 Slack 또는 Teams를 연결하면 여기에서 대화를 볼 수 있습니다."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3878,6 +3875,14 @@ msgstr "계약서는 부동산 주소별로 Transactions 폴더에 정리하세�
 msgid "Conversation"
 msgstr "대화"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation done"
+msgstr "대화를 완료했습니다"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation restored"
+msgstr "대화를 복원했습니다"
+
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "Conversation shared"
 msgstr "대화를 공유했어요"
@@ -3898,6 +3903,7 @@ msgid "Conversation shared by you"
 msgstr "내가 공유한 대화"
 
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/shared/SharedTabs.tsx
 msgid "Conversations"
@@ -5045,6 +5051,7 @@ msgid "done"
 msgstr "완료"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Done"
 msgstr "완료"
@@ -7637,6 +7644,7 @@ msgstr "메시지 목록에 있음"
 msgid "Inactive"
 msgstr "비활성"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
@@ -8597,6 +8605,7 @@ msgstr "이전 활동 불러오기"
 msgid "Load older comments"
 msgstr "이전 댓글 불러오기"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Load older messages"
 msgstr "이전 메시지 불러오기"
@@ -8664,6 +8673,10 @@ msgstr "더 불러오는 중"
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Loading more..."
 msgstr "더 불러오는 중..."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Loading older messages…"
+msgstr "이전 메시지를 불러오는 중…"
 
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 msgid "Loading recently organized emails"
@@ -8867,6 +8880,10 @@ msgstr "스팸 표시"
 #: utils/action-display-messages.ts
 msgid "Mark Spam"
 msgstr "스팸 표시"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Mark unread"
+msgstr "읽지 않음으로 표시"
 
 #. placeholder {0}: remainingReadThreadIds.length
 #: components/assistant-chat/inline-email-card.tsx
@@ -9096,6 +9113,7 @@ msgstr "메시지를 복사했습니다"
 msgid "Message copied to clipboard"
 msgstr "메시지를 클립보드에 복사했어요"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/app-navigation.ts
 msgid "Messages"
@@ -11606,6 +11624,10 @@ msgstr "업데이트를 완료하려면 앱을 다시 시작하세요."
 msgid "Restart to update"
 msgstr "다시 시작하여 업데이트"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Restore"
+msgstr "복원"
+
 #: providers/ComposeModalProvider.tsx
 msgid "Restore compose"
 msgstr "작성 내용 복원"
@@ -13579,6 +13601,10 @@ msgstr "필수 필드가 비어 있어서 연동 작업을 실행하지 못했�
 msgid "The integration isn't connected. Connect it on the Integrations page."
 msgstr "연동이 연결되어 있지 않아요. 연동 페이지에서 연결해 주세요."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "The latest read failed. Showing stored messages."
+msgstr "최신 읽기에 실패했습니다. 저장된 메시지를 표시합니다."
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "로컬 초안은 삭제돼요. 메일함에 초안이 남아 있을 수 있으니 Gmail 또는 Outlook의 임시보관함을 확인하세요."
@@ -13990,6 +14016,10 @@ msgstr "몇 초간 생각함"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Thread actions"
 msgstr "스레드 작업"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Thread reply"
+msgstr "스레드 답글"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -14891,10 +14921,6 @@ msgstr "더 보기"
 msgid "View options"
 msgstr "보기 옵션"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "View original"
-msgstr "원본 보기"
-
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"
 msgstr "페이로드 구조 보기"
@@ -15448,6 +15474,10 @@ msgstr "네, 부탁해요"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "어제"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "You"
+msgstr "나"
 
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"

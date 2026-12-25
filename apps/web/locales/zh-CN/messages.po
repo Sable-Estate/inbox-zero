@@ -2341,6 +2341,7 @@ msgstr "平均响应时间"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/SideNav.tsx
@@ -3227,10 +3228,6 @@ msgstr "与你的收件箱聊天，查找信息并执行操作"
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT、Claude 或其他 AI"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Chats"
-msgstr "聊天"
-
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
 msgstr "查看你的规则在过往邮件上的表现"
@@ -3700,8 +3697,8 @@ msgid "Connect Slack in Settings"
 msgstr "在设置中连接 Slack"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
-msgstr "在设置中连接 Slack 或 Teams，即可在此查看你的对话。它们是只读的，连接不会改变你的通知机器人。"
+msgid "Connect Slack or Teams in Settings to see your conversations here."
+msgstr "在设置中连接 Slack 或 Teams，即可在这里查看对话。"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3878,6 +3875,14 @@ msgstr "合同按房产地址归入“Transactions”。\n"
 msgid "Conversation"
 msgstr "会话"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation done"
+msgstr "对话已完成"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation restored"
+msgstr "对话已恢复"
+
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "Conversation shared"
 msgstr "会话已分享"
@@ -3898,6 +3903,7 @@ msgid "Conversation shared by you"
 msgstr "你分享了会话"
 
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/shared/SharedTabs.tsx
 msgid "Conversations"
@@ -5045,6 +5051,7 @@ msgid "done"
 msgstr "完成"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Done"
 msgstr "完成"
@@ -7637,6 +7644,7 @@ msgstr "在邮件列表中"
 msgid "Inactive"
 msgstr "未启用"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
@@ -8597,6 +8605,7 @@ msgstr "加载更早的活动"
 msgid "Load older comments"
 msgstr "加载更早的评论"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Load older messages"
 msgstr "加载更早的消息"
@@ -8664,6 +8673,10 @@ msgstr "正在加载更多"
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Loading more..."
 msgstr "正在加载更多..."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Loading older messages…"
+msgstr "正在加载较早的消息…"
 
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 msgid "Loading recently organized emails"
@@ -8867,6 +8880,10 @@ msgstr "标记垃圾邮件"
 #: utils/action-display-messages.ts
 msgid "Mark Spam"
 msgstr "标记垃圾邮件"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Mark unread"
+msgstr "标为未读"
 
 #. placeholder {0}: remainingReadThreadIds.length
 #: components/assistant-chat/inline-email-card.tsx
@@ -9096,6 +9113,7 @@ msgstr "消息已复制"
 msgid "Message copied to clipboard"
 msgstr "消息已复制到剪贴板"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/app-navigation.ts
 msgid "Messages"
@@ -11606,6 +11624,10 @@ msgstr "重新启动应用以完成更新。"
 msgid "Restart to update"
 msgstr "重启以更新"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Restore"
+msgstr "恢复"
+
 #: providers/ComposeModalProvider.tsx
 msgid "Restore compose"
 msgstr "恢复撰写内容"
@@ -13579,6 +13601,10 @@ msgstr "由于必填字段为空，集成操作无法运行。"
 msgid "The integration isn't connected. Connect it on the Integrations page."
 msgstr "该集成尚未连接。请在集成页面进行连接。"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "The latest read failed. Showing stored messages."
+msgstr "最新读取失败。正在显示已保存的消息。"
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "本地草稿将被丢弃。邮箱中可能仍存在草稿；请在 Gmail 或 Outlook 的草稿箱中查看。"
@@ -13990,6 +14016,10 @@ msgstr "思考了几秒钟"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Thread actions"
 msgstr "会话操作"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Thread reply"
+msgstr "话题回复"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -14891,10 +14921,6 @@ msgstr "查看更多"
 msgid "View options"
 msgstr "查看选项"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "View original"
-msgstr "查看原文"
-
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"
 msgstr "查看负载结构"
@@ -15448,6 +15474,10 @@ msgstr "好的，请"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "昨天"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "You"
+msgstr "你"
 
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"

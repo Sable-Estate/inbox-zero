@@ -2341,6 +2341,7 @@ msgstr "Tempo médio de resposta"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/SideNav.tsx
@@ -3227,10 +3228,6 @@ msgstr "Converse com sua caixa de entrada para encontrar informações e realiza
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT, Claude ou outra IA"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Chats"
-msgstr "Chats"
-
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
 msgstr "Veja o desempenho das suas regras em e-mails anteriores"
@@ -3700,8 +3697,8 @@ msgid "Connect Slack in Settings"
 msgstr "Conecte o Slack nas Configurações"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
-msgstr "Conecte o Slack ou o Teams em Configurações para ver suas conversas aqui. Elas são somente leitura, e conectar nunca altera seu bot de notificações."
+msgid "Connect Slack or Teams in Settings to see your conversations here."
+msgstr "Conecte o Slack ou Teams nas Configurações para ver suas conversas aqui."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3878,6 +3875,14 @@ msgstr "Contratos vão para Transactions por endereço do imóvel.\n"
 msgid "Conversation"
 msgstr "Conversa"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation done"
+msgstr "Conversa concluída"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation restored"
+msgstr "Conversa restaurada"
+
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "Conversation shared"
 msgstr "Conversa compartilhada"
@@ -3898,6 +3903,7 @@ msgid "Conversation shared by you"
 msgstr "Conversa compartilhada por você"
 
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/shared/SharedTabs.tsx
 msgid "Conversations"
@@ -5045,6 +5051,7 @@ msgid "done"
 msgstr "concluído"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Done"
 msgstr "Concluído"
@@ -7637,6 +7644,7 @@ msgstr "Na lista de mensagens"
 msgid "Inactive"
 msgstr "Inativo"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
@@ -8597,6 +8605,7 @@ msgstr "Carregar atividades anteriores"
 msgid "Load older comments"
 msgstr "Carregar comentários anteriores"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Load older messages"
 msgstr "Carregar mensagens anteriores"
@@ -8664,6 +8673,10 @@ msgstr "Carregando mais"
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Loading more..."
 msgstr "Carregando mais..."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Loading older messages…"
+msgstr "Carregando mensagens anteriores…"
 
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 msgid "Loading recently organized emails"
@@ -8867,6 +8880,10 @@ msgstr "Marcar como spam"
 #: utils/action-display-messages.ts
 msgid "Mark Spam"
 msgstr "Marcar como spam"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Mark unread"
+msgstr "Marcar como não lida"
 
 #. placeholder {0}: remainingReadThreadIds.length
 #: components/assistant-chat/inline-email-card.tsx
@@ -9096,6 +9113,7 @@ msgstr "Mensagem copiada"
 msgid "Message copied to clipboard"
 msgstr "Mensagem copiada para a área de transferência"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/app-navigation.ts
 msgid "Messages"
@@ -11606,6 +11624,10 @@ msgstr "Reinicie o app para concluir a atualização."
 msgid "Restart to update"
 msgstr "Reiniciar para atualizar"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Restore"
+msgstr "Restaurar"
+
 #: providers/ComposeModalProvider.tsx
 msgid "Restore compose"
 msgstr "Restaurar composição"
@@ -13579,6 +13601,10 @@ msgstr "A ação da integração não pôde ser executada porque um campo obriga
 msgid "The integration isn't connected. Connect it on the Integrations page."
 msgstr "A integração não está conectada. Conecte-a na página de Integrações."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "The latest read failed. Showing stored messages."
+msgstr "Falha na última leitura. Mostrando mensagens armazenadas."
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "O rascunho local será descartado. Um rascunho ainda pode existir na caixa de e-mail; verifique Rascunhos no Gmail ou no Outlook."
@@ -13990,6 +14016,10 @@ msgstr "Pensou por alguns segundos"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Thread actions"
 msgstr "Ações da conversa"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Thread reply"
+msgstr "Resposta na conversa"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -14891,10 +14921,6 @@ msgstr "Ver mais"
 msgid "View options"
 msgstr "Opções de visualização"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "View original"
-msgstr "Ver original"
-
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"
 msgstr "Ver estrutura do payload"
@@ -15448,6 +15474,10 @@ msgstr "Sim, por favor"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "Ontem"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "You"
+msgstr "Você"
 
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
