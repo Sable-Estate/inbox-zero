@@ -8,6 +8,10 @@ vi.mock("@/utils/prisma", () => ({
   },
 }));
 
+vi.mock("@/utils/redis", () => ({
+  redis: { eval: vi.fn().mockRejectedValue(new Error("no redis in tests")) },
+}));
+
 import { createTestLogger } from "@/__tests__/helpers";
 import {
   createMemoryChatReadPrisma,

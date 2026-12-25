@@ -4,6 +4,8 @@ import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import { releaseTeamsSubscription } from "@/utils/user/release-mailbox";
 import {
+  CHAT_READ_DELETE_BATCH,
+  CHAT_READ_HISTORY_DAYS,
   CHAT_READ_MESSAGE_PAGE_DEFAULT,
   CHAT_READ_MESSAGE_PAGE_MAX,
 } from "./constants";
@@ -301,6 +303,252 @@ export async function recordConversationSync(input: {
       lastMessageAt: input.lastMessageAt,
     },
   });
+}
+
+/**
+ * Marks that every message from `from` to `until` is stored. Both ends only
+ * widen, so a later read can never shrink what an earlier one proved.
+ */
+export async function recordCompleteRead(input: {
+  conversationId: string;
+  from: Date;
+  until: Date;
+}): Promise<void> {
+  await prisma.chatReadConversation.updateMany({
+    where: {
+      id: input.conversationId,
+      OR: [{ readUntil: null }, { readUntil: { lt: input.until } }],
+    },
+    data: { readUntil: input.until },
+  });
+  await prisma.chatReadConversation.updateMany({
+    where: {
+      id: input.conversationId,
+      OR: [{ readFrom: null }, { readFrom: { gt: input.from } }],
+    },
+    data: { readFrom: input.from },
+  });
+}
+
+/**
+ * Removes stored messages the provider no longer returns for a window it has
+ * just been read in full. A reply is only judged when its thread was read
+ * again, because Slack's history lists thread roots alone. A message stored
+ * after the read began (`until`) is never judged, and no statement takes more
+ * than `CHAT_READ_DELETE_BATCH` ids: stored ids are read in pages, compared in
+ * memory, and the missing ones deleted in groups.
+ */
+export async function removeUnreturnedMessages(input: {
+  conversationId: string;
+  from: Date;
+  /** The start of this read: the window ends here and newer rows are left alone. */
+  until: Date;
+  returnedProviderMessageIds: string[];
+  rereadThreadIds: string[];
+}): Promise<number> {
+  const returned = new Set(input.returnedProviderMessageIds);
+  const reread = new Set(input.rereadThreadIds);
+  let removed = 0;
+  let after: string | undefined;
+  for (;;) {
+    const page: Array<{
+      id: string;
+      providerMessageId: string;
+      threadId: string | null;
+    }> = await prisma.chatReadMessage.findMany({
+      where: {
+        conversationId: input.conversationId,
+        sentAt: { gt: input.from, lte: input.until },
+        createdAt: { lt: input.until },
+        ...(after === undefined ? {} : { id: { gt: after } }),
+      },
+      orderBy: { id: "asc" },
+      take: CHAT_READ_DELETE_BATCH,
+      select: { id: true, providerMessageId: true, threadId: true },
+    });
+    if (page.length === 0) break;
+    after = page[page.length - 1].id;
+    const gone = page
+      .filter(
+        (row) =>
+          !returned.has(row.providerMessageId) &&
+          (row.threadId == null || reread.has(row.threadId)),
+      )
+      .map((row) => row.id);
+    if (gone.length > 0) {
+      const deleted = await prisma.chatReadMessage.deleteMany({
+        where: { id: { in: gone } },
+      });
+      removed += deleted.count;
+    }
+    if (page.length < CHAT_READ_DELETE_BATCH) break;
+  }
+  return removed;
+}
+
+/**
+ * What is stored for each thread of a conversation: the number of replies (the
+ * first message is not one) and the time of the newest. One grouped query,
+ * compared with Slack's `reply_count` and `latest_reply` to find threads whose
+ * stored replies differ from Slack's.
+ */
+export async function getStoredThreadStats(
+  conversationId: string,
+): Promise<Map<string, { replies: number; newestSentAt: Date | null }>> {
+  const groups = await prisma.chatReadMessage.groupBy({
+    by: ["threadId"],
+    where: { conversationId, threadId: { not: null } },
+    _count: { _all: true },
+    _max: { sentAt: true },
+  });
+  const stats = new Map<
+    string,
+    { replies: number; newestSentAt: Date | null }
+  >();
+  for (const group of groups) {
+    if (group.threadId === null) continue;
+    stats.set(group.threadId, {
+      replies: group._count._all,
+      newestSentAt: group._max.sentAt,
+    });
+  }
+  return stats;
+}
+
+/** Removes messages the provider reported deleted. */
+export async function removeMessagesByProviderId(input: {
+  conversationId: string;
+  providerMessageIds: string[];
+}): Promise<void> {
+  if (input.providerMessageIds.length === 0) return;
+  await prisma.chatReadMessage.deleteMany({
+    where: {
+      conversationId: input.conversationId,
+      providerMessageId: { in: input.providerMessageIds },
+    },
+  });
+}
+
+/**
+ * Removes the connection's conversations, and their messages, that a complete
+ * list no longer holds: the person left them. It removes nothing unless the
+ * list was read to its end and held at least one conversation, and it never
+ * judges a row stored after the list was asked for (`listStartedAt`), such as a
+ * conversation that arrived live meanwhile.
+ */
+export async function removeUnlistedConversations(input: {
+  connectionId: string;
+  listedConversationIds: string[];
+  listStartedAt: Date;
+  listComplete: boolean;
+}): Promise<number> {
+  if (!input.listComplete || input.listedConversationIds.length === 0) return 0;
+  const listed = new Set(input.listedConversationIds);
+  let removed = 0;
+  let after: string | undefined;
+  for (;;) {
+    const page: Array<{ id: string }> =
+      await prisma.chatReadConversation.findMany({
+        where: {
+          connectionId: input.connectionId,
+          createdAt: { lt: input.listStartedAt },
+          ...(after === undefined ? {} : { id: { gt: after } }),
+        },
+        orderBy: { id: "asc" },
+        take: CHAT_READ_DELETE_BATCH,
+        select: { id: true },
+      });
+    if (page.length === 0) break;
+    after = page[page.length - 1].id;
+    const goneIds = page.map((row) => row.id).filter((id) => !listed.has(id));
+    if (goneIds.length > 0) {
+      await prisma.chatReadMessage.deleteMany({
+        where: { conversationId: { in: goneIds } },
+      });
+      const deleted = await prisma.chatReadConversation.deleteMany({
+        where: { id: { in: goneIds } },
+      });
+      removed += deleted.count;
+    }
+    if (page.length < CHAT_READ_DELETE_BATCH) break;
+  }
+  return removed;
+}
+
+/** Clears the "read this chat again" mark of a chat whose read failed, keeping its messages. */
+export async function clearPendingFetch(input: {
+  connectionId: string;
+  providerConversationId: string;
+}): Promise<void> {
+  await prisma.chatReadConversation.updateMany({
+    where: {
+      connectionId: input.connectionId,
+      providerConversationId: input.providerConversationId,
+    },
+    data: { pendingFetch: false },
+  });
+}
+
+/** Removes one conversation the provider no longer lets the person read. */
+export async function removeLeftConversation(input: {
+  connectionId: string;
+  providerConversationId: string;
+}): Promise<void> {
+  const conversation = await prisma.chatReadConversation.findFirst({
+    where: {
+      connectionId: input.connectionId,
+      providerConversationId: input.providerConversationId,
+    },
+    select: { id: true },
+  });
+  if (!conversation) return;
+  await prisma.chatReadMessage.deleteMany({
+    where: { conversationId: conversation.id },
+  });
+  await prisma.chatReadConversation.deleteMany({
+    where: { id: conversation.id },
+  });
+}
+
+/**
+ * Deletes stored messages older than the history window, `CHAT_READ_DELETE_BATCH`
+ * at a time, and recounts the unread messages of the conversations each group
+ * touched. Conversation rows stay: a quiet conversation is still the person's.
+ * No group starts after `deadlineAt`; `complete` is false then, and the next
+ * run goes on.
+ */
+export async function purgeExpiredChatMessages(input: {
+  now: number;
+  deadlineAt?: number;
+  clock?: () => number;
+}): Promise<{ messages: number; conversations: number; complete: boolean }> {
+  const clock = input.clock ?? Date.now;
+  const cutoff = new Date(input.now - CHAT_READ_HISTORY_DAYS * 86_400_000);
+  const touched = new Set<string>();
+  let messages = 0;
+  for (;;) {
+    if (input.deadlineAt !== undefined && clock() >= input.deadlineAt) {
+      return { messages, conversations: touched.size, complete: false };
+    }
+    const group: Array<{ id: string; conversationId: string }> =
+      await prisma.chatReadMessage.findMany({
+        where: { sentAt: { lt: cutoff } },
+        take: CHAT_READ_DELETE_BATCH,
+        select: { id: true, conversationId: true },
+      });
+    if (group.length === 0) {
+      return { messages, conversations: touched.size, complete: true };
+    }
+    const deleted = await prisma.chatReadMessage.deleteMany({
+      where: { id: { in: group.map((row) => row.id) } },
+    });
+    messages += deleted.count;
+    const inGroup = new Set(group.map((row) => row.conversationId));
+    for (const conversationId of inGroup) {
+      touched.add(conversationId);
+      await recomputeUnreadCount(conversationId);
+    }
+  }
 }
 
 export async function listChatConversations(input: {

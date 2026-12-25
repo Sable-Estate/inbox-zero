@@ -48,6 +48,7 @@ const messageSchema = z.object({
   type: z.string().optional(),
   subtype: z.string().optional(),
   reply_count: z.number().optional(),
+  latest_reply: z.string().optional(),
 });
 
 export type SlackConversation = z.infer<typeof conversationSchema>;

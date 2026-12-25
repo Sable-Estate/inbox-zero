@@ -1,6 +1,69 @@
-import { describe, expect, it } from "vitest";
+/** @vitest-environment jsdom */
+
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { threadsQueryToPredicate } from "@/utils/mail-engine/threads-query";
+import { useEngineMailThreads } from "./use-engine-mail-threads";
 import { mailPredicateSchema } from "@inboxzero/mail-core/queries";
-import { labelNamesToAccountScopedPredicate } from "./use-combined-mail-threads";
+import {
+  labelNamesToAccountScopedPredicate,
+  useCombinedMailThreads,
+} from "./use-combined-mail-threads";
+
+vi.mock("./use-engine-mail-threads", () => ({
+  useEngineMailThreads: vi.fn(() => ({ threads: [] })),
+}));
+vi.mock("swr", () => ({
+  default: vi.fn(() => ({ data: undefined })),
+  useSWRConfig: () => ({ fetcher: undefined }),
+}));
+
+describe("useCombinedMailThreads folder", () => {
+  const accounts = [
+    { id: "gmail-1", email: "a@example.com", name: null, image: null },
+    { id: "outlook-1", email: "b@example.org", name: null, image: null },
+  ];
+
+  it.each([
+    "sent",
+    "draft",
+    "archive",
+    "spam",
+    "trash",
+    "snoozed",
+    "starred",
+  ])("passes %s on to the predicate for a Gmail and an Outlook mailbox", (folder) => {
+    renderHook(() =>
+      useCombinedMailThreads({
+        accounts,
+        emailAccountId: "gmail-1",
+        enabled: true,
+        folder,
+        isUnread: false,
+      }),
+    );
+    const call = vi.mocked(useEngineMailThreads).mock.lastCall![0];
+    expect(call.accountIds).toEqual(["gmail-1", "outlook-1"]);
+    expect(threadsQueryToPredicate(call.query)).toEqual(
+      threadsQueryToPredicate({ type: folder }),
+    );
+    expect(call.query.type).toBe(folder);
+  });
+
+  it("stays on the inbox without a folder", () => {
+    renderHook(() =>
+      useCombinedMailThreads({
+        accounts,
+        emailAccountId: "gmail-1",
+        enabled: true,
+        isUnread: false,
+      }),
+    );
+    expect(vi.mocked(useEngineMailThreads).mock.lastCall![0].query).toEqual({
+      type: "inbox",
+    });
+  });
+});
 
 describe("labelNamesToAccountScopedPredicate", () => {
   it("resolves the same label name to each account's own label id", () => {

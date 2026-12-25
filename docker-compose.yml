@@ -215,8 +215,8 @@ services:
         ) &
         (
           while true; do
-            echo \"[cron] Reading Teams conversations...\"
-            curl -fsS -X GET 'http://web:3000/api/cron/chat-read-teams' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: chat-read-teams request failed\"
+            echo \"[cron] Reading chats...\"
+            curl -fsS -X GET 'http://web:3000/api/cron/chat-read-teams' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: chat read request failed\"
             sleep 300
           done
         ) &

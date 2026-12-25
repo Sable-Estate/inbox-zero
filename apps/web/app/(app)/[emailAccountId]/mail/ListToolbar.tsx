@@ -67,6 +67,8 @@ export type ListToolbarProps = {
   isSetupSuggested: boolean;
   /** Rendered here only when the split tabs row isn't showing to hold it. */
   selectAll?: ReactNode;
+  /** The mailbox and folder pickers, shown beside the folder when nothing is selected. */
+  pickers?: ReactNode;
   selectedCount: number;
   onSnoozeSelected: () => void;
   onArchiveSelected: () => void;
@@ -110,6 +112,7 @@ export const ListToolbar = memo(function ListToolbar({
   onOpenSetup,
   isSetupSuggested,
   selectAll,
+  pickers,
   selectedCount,
   onSnoozeSelected,
   onArchiveSelected,
@@ -146,6 +149,7 @@ export const ListToolbar = memo(function ListToolbar({
         <PanelLeftIcon className="size-3.5" />
       </button>
       {selectAll}
+      {selectedCount === 0 ? pickers : null}
 
       {selectedCount > 0 ? (
         <>
