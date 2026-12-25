@@ -2,7 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import {
   getMailCategories,
   getMailNavPath,
-} from "@/app/(app)/[emailAccountId]/mail/MailSidebar";
+} from "@/app/(app)/[emailAccountId]/mail/mail-nav";
 import {
   getLabelTree,
   type SidebarLabel,

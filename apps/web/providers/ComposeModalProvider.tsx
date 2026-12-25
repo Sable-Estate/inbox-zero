@@ -58,6 +58,7 @@ export type PoppedOutReply = {
 
 type Context = {
   onOpen: () => void;
+  isOpen: boolean;
   popOutReply: (reply: PoppedOutReply) => void;
   poppedOutDraftSessionId?: string;
 };
@@ -67,6 +68,7 @@ const WARM_ONLY = { revalidateOnFocus: false, revalidateOnReconnect: false };
 
 const ComposeModalContext = createContext<Context>({
   onOpen: async () => {},
+  isOpen: false,
   popOutReply: () => {},
 });
 
@@ -222,6 +224,7 @@ export function ComposeModalProvider(props: { children: React.ReactNode }) {
   const contextValue = useMemo(
     () => ({
       onOpen: openCompose,
+      isOpen,
       popOutReply,
       poppedOutDraftSessionId: isOpen ? reply?.draftSessionId : undefined,
     }),
