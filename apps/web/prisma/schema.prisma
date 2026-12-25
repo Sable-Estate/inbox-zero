@@ -3390,7 +3390,9 @@ model EngineConnection {
   holdUntil      DateTime? // regular batches wait until then
   createdAt      DateTime  @default(now())
 
-  listItems EngineListItem[]
+  listItems  EngineListItem[]
+  mailReader EngineMailReader?
+  mailItems  EngineMailItem[]
 
   @@unique([source, sourceRowId], map: "EngineConnection_active_source_row_key", where: raw("\"retiredAt\" IS NULL"))
   @@index([personId])
@@ -3407,6 +3409,39 @@ model EngineListItem {
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 
   @@id([connectionId, listId, itemId])
+}
+
+// Where the mail reader of one connection is. Ids and cursors only.
+model EngineMailReader {
+  connectionId  String    @id
+  after         DateTime // 12 months before the start; fixed
+  before        DateTime
+  changeCursor  String?
+  catchupCursor String?
+  catchupDone   Boolean   @default(false)
+  nextReadAt    DateTime
+  tries         Int       @default(0)
+  leaseUntil    DateTime?
+
+  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([nextReadAt])
+}
+
+// One message of a connection. due: 0 nothing, 1 check again, 2 catch-up, 3 changed.
+model EngineMailItem {
+  connectionId String
+  messageId    String
+  seq          Int     @default(autoincrement())
+  version      BigInt? // empty until sent
+  mark         String? // Gmail historyId of the message when it was read
+  files        Int     @default(0)
+  due          Int     @default(0)
+
+  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, messageId])
+  @@index([connectionId, due, seq])
 }
 
 model EngineOutbox {
