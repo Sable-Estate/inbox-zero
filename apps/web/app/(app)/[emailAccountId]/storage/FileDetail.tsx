@@ -34,6 +34,7 @@ export function FileDetail({
   onShowFolder: (folder: string) => void;
 }) {
   const { t } = useLingui();
+  const folder = file.folder;
 
   const copyLink = async () => {
     if (!file.link) return;
@@ -43,7 +44,7 @@ export function FileDetail({
 
   const meta = [
     file.sourceLabel,
-    file.folder,
+    folder,
     formatFileSize(file.sizeBytes),
     file.modifiedAt ? formatWhen(file.modifiedAt) : null,
     file.owner,
@@ -84,8 +85,8 @@ export function FileDetail({
                 <Trans>Copy link</Trans>
               </DropdownMenuItem>
             )}
-            {file.folder && (
-              <DropdownMenuItem onSelect={() => onShowFolder(file.folder)}>
+            {folder && (
+              <DropdownMenuItem onSelect={() => onShowFolder(folder)}>
                 <FolderOpenIcon className="size-4" />
                 <Trans>Show the folder&apos;s files</Trans>
               </DropdownMenuItem>
