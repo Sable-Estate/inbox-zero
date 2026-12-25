@@ -1243,6 +1243,20 @@ export function MailShell() {
     selection.clear();
     setOpenThread(getListThreadSelection(thread, emailAccountId));
   });
+  const readerPosition = (() => {
+    const index = openThreadKey
+      ? threads.findIndex(
+          (thread) => getListThreadKey(thread) === openThreadKey,
+        )
+      : -1;
+    if (index < 0) return;
+    return {
+      index,
+      total: threads.length,
+      onPrevious: index > 0 ? () => openAt(index - 1) : undefined,
+      onNext: index < threads.length - 1 ? () => openAt(index + 1) : undefined,
+    };
+  })();
 
   const collapseBundle = useStableCallback((bundleId: string) => {
     const members = [...(rowBundles?.values() ?? [])].find(
@@ -2762,6 +2776,7 @@ export function MailShell() {
                 labelHref={labelHref}
                 onRemoveLabel={onRemoveLabel}
                 onSnooze={readerActions.openSnooze}
+                position={readerPosition}
                 onArchive={readerActions.archive}
                 onMoveToInbox={readerActions.moveToInbox}
                 isUnread={isOpenThreadUnread}
