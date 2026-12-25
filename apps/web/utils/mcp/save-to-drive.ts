@@ -1,5 +1,6 @@
 import { resolveTeamSpaceConfig } from "@/utils/mcp/team-spaces";
 import { z } from "zod";
+import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { createEmailProvider } from "@/utils/email/provider";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
@@ -19,6 +20,11 @@ import {
   type PdsConfig,
 } from "@/utils/mcp/pds";
 import type { Logger } from "@/utils/logger";
+import prisma from "@/utils/prisma";
+import {
+  assertDriveLinkActive,
+  checkDriveAccountMatch,
+} from "@/utils/mcp/drive-link";
 
 const { fromMessageId, attachmentId, url, contentBase64, filename, mimeType } =
   attachToDraftInputShape;
@@ -66,26 +72,53 @@ export function canUseSharedDriveKey(
  */
 export async function resolveUserDriveConfig({
   config,
+  userId,
   email,
   fetchFn,
 }: {
   config: PdsConfig;
+  userId: string;
   email: string;
   fetchFn?: typeof fetch;
 }): Promise<PdsConfig> {
+  await assertDriveLinkActive(userId);
   if (config.apiKey && canUseSharedDriveKey(email))
     return { ...config, accessKeyId: undefined, accessKeySecret: undefined };
   if (!config.accessKeyId || !config.accessKeySecret)
     throw new Error(
       "Your own Raven Drive space is not set up yet, so files cannot be saved to Raven Drive for this mailbox.",
     );
-  const space = await ensureUserSpace({ config, email, fetchFn });
+  const person = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { pdsUserId: true },
+  });
+  const space = await ensureUserSpace({
+    config,
+    email,
+    storedUserId: person?.pdsUserId,
+    canMatchByAddress: async (pdsUserId) =>
+      (await checkDriveAccountMatch({ userId, email, pdsUserId })).ok,
+    fetchFn,
+  });
+  if (!person?.pdsUserId) await storeDriveUserId(userId, space.userId);
   return {
     ...config,
     apiKey: undefined,
     driveId: space.driveId,
     userId: space.userId,
   };
+}
+
+async function storeDriveUserId(userId: string, pdsUserId: string) {
+  const holder = await prisma.user.findFirst({
+    where: { pdsUserId, id: { not: userId } },
+    select: { id: true },
+  });
+  if (holder)
+    throw new Error(
+      "No Raven Drive account was found for this person. Ask an admin to add this person to Raven Drive.",
+    );
+  await prisma.user.update({ where: { id: userId }, data: { pdsUserId } });
 }
 
 export const saveToDriveInputShape = {
@@ -117,7 +150,9 @@ export const saveToDriveInputShape = {
   createLink: z
     .boolean()
     .optional()
-    .describe("Also create a share link (default true)."),
+    .describe(
+      "Also create a share link. Defaults to false, except a file too large to attach to an email, which gets one.",
+    ),
   expiresInDays: z
     .number()
     .int()
@@ -147,7 +182,7 @@ export async function saveToDriveForMcp({
   mimeType,
   spaceId,
   folderId,
-  createLink = true,
+  createLink,
   expiresInDays,
   linkPassword,
   emailAccountId,
@@ -192,7 +227,11 @@ export async function saveToDriveForMcp({
     emailAddress,
   });
   const teamConfig = spaceId
-    ? await resolveTeamSpaceConfig({ emailAccountId: emailAccount.id, spaceId })
+    ? await resolveTeamSpaceConfig({
+        userId,
+        emailAccountId: emailAccount.id,
+        spaceId,
+      })
     : null;
   if (spaceId && !teamConfig)
     throw new Error(
@@ -202,6 +241,7 @@ export async function saveToDriveForMcp({
     teamConfig ??
     (await resolveUserDriveConfig({
       config,
+      userId,
       email: emailAccount.email,
       fetchFn,
     }));
@@ -230,7 +270,10 @@ export async function saveToDriveForMcp({
     fetchFn,
   });
 
-  const link = createLink
+  const needsLink =
+    !!createLink ||
+    source.content.length > EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
+  const link = needsLink
     ? await createPdsShareLink({
         config: driveConfig,
         fileId: file.fileId,

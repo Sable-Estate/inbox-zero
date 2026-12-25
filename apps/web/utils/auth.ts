@@ -55,6 +55,7 @@ import { getAppleClientSecret } from "@/utils/auth/apple-client-secret";
 import { reconcileMicrosoftAccountSubject } from "@/utils/auth/microsoft-account-subject";
 import { getScimOptions, assertScimUserActive } from "@/utils/auth/scim";
 import prisma from "@/utils/prisma";
+import { syncDriveLinkToMemberships } from "@/utils/mcp/drive-link";
 import {
   getAuthProviderFromContext,
   isNewUserAuthContext,
@@ -864,12 +865,14 @@ export async function handleLinkAccount(
     });
 
     if (env.AUTO_JOIN_ORGANIZATION_ENABLED) {
-      await autoJoinOrganization(upsertedEmailAccount.id).catch((error) => {
-        logger.error("[linkAccount] Error auto-joining organization", {
-          error,
-        });
-        captureException(error, { extra: { userId: account.userId } });
-      });
+      await autoJoinOrganization(upsertedEmailAccount.id, account.userId).catch(
+        (error) => {
+          logger.error("[linkAccount] Error auto-joining organization", {
+            error,
+          });
+          captureException(error, { extra: { userId: account.userId } });
+        },
+      );
     }
 
     // Handle premium account seats
@@ -940,7 +943,7 @@ export const auth = async (
   }
 };
 
-async function autoJoinOrganization(emailAccountId: string) {
+async function autoJoinOrganization(emailAccountId: string, userId: string) {
   const orgs = await prisma.organization.findMany({
     select: { id: true },
     take: 2,
@@ -970,6 +973,8 @@ async function autoJoinOrganization(emailAccountId: string) {
     },
     select: { id: true, createdAt: true },
   });
+
+  await syncDriveLinkToMemberships(userId);
 
   logger.info("[autoJoinOrganization] Auto-joined user to organization", {
     emailAccountId,

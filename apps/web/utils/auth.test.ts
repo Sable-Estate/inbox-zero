@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { MailSplitFilterKind } from "@/generated/prisma/enums";
 import type { Account } from "better-auth";
 import { setSessionCookie } from "better-auth/cookies";
 import { cookies } from "next/headers";
+import { env } from "@/env";
 import { createReferral } from "@/utils/referral/referral-code";
 import { captureException, SafeError } from "@/utils/error";
 import { saveTokens } from "@/utils/auth/save-tokens";
@@ -667,6 +668,58 @@ describe("handleLinkAccount", () => {
     expect(ensureEmailAccountsWatched).toHaveBeenCalledWith({
       userIds: ["user_1"],
       logger: expect.anything(),
+    });
+  });
+});
+
+describe("autoJoinOrganization", () => {
+  const autoJoinSetting = env.AUTO_JOIN_ORGANIZATION_ENABLED;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    env.AUTO_JOIN_ORGANIZATION_ENABLED = true;
+  });
+
+  afterEach(() => {
+    env.AUTO_JOIN_ORGANIZATION_ENABLED = autoJoinSetting;
+  });
+
+  it("removed, then joined automatically: the drive opens", async () => {
+    mockGoogleProfile();
+    prisma.emailAccount.findUnique.mockResolvedValue(null);
+    prisma.user.findUnique.mockResolvedValue({
+      email: "user@example.com",
+      name: "Test User",
+      image: null,
+    } as any);
+    prisma.$transaction.mockResolvedValue([
+      { id: "email_account_1" },
+      { id: "account_1" },
+    ] as never);
+    prisma.organization.findMany.mockResolvedValue([{ id: "org_1" }] as never);
+    prisma.member.upsert.mockResolvedValue({
+      id: "member_1",
+      createdAt: new Date(),
+    } as never);
+    prisma.member.count.mockResolvedValue(1);
+
+    await handleLinkAccount(getGoogleAccount());
+
+    expect(prisma.member.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { emailAccountId: "email_account_1" },
+        create: expect.objectContaining({
+          organizationId: "org_1",
+          role: "member",
+        }),
+      }),
+    );
+    expect(prisma.member.count).toHaveBeenCalledWith({
+      where: { emailAccount: { userId: "user_1" } },
+    });
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: "user_1" },
+      data: { driveLinkEndedAt: null },
     });
   });
 });

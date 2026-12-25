@@ -9,8 +9,13 @@ vi.mock("@/utils/mcp/account-selection", () => ({
 }));
 vi.mock("@/utils/mcp/email-tools", () => ({ mcpAccountSelectorShape: {} }));
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/mcp/drive-link", () => ({
+  assertDriveLinkActive: vi.fn(async () => undefined),
+  checkDriveAccountMatch: vi.fn(async () => ({ ok: true })),
+}));
 
 import prisma from "@/utils/prisma";
+import { assertDriveLinkActive } from "@/utils/mcp/drive-link";
 import {
   createDriveFolderForMcp,
   deleteDriveItemForMcp,
@@ -33,6 +38,7 @@ const teamRow = {
 describe("team spaces", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(assertDriveLinkActive).mockResolvedValue(undefined);
     // A person on their own personal space: no shared key, admin AccessKey only.
     vi.stubEnv("PDS_DOMAIN_ID", "gfm");
     vi.stubEnv("PDS_API_KEY", "");
@@ -42,6 +48,23 @@ describe("team spaces", () => {
     vi.mocked(prisma.orgTeamMember.findMany).mockResolvedValue([
       teamRow,
     ] as never);
+  });
+
+  it("refuses every drive tool once the person's drive link has ended", async () => {
+    vi.mocked(assertDriveLinkActive).mockRejectedValue(
+      new Error("Raven Drive is not available for this person."),
+    );
+    const { calls, fetchFn } = drive();
+    await expect(listDriveFilesForMcp({ ...base, fetchFn })).rejects.toThrow(
+      "not available",
+    );
+    await expect(
+      listDriveFilesForMcp({ ...base, fetchFn, spaceId: "1090" }),
+    ).rejects.toThrow("not available");
+    await expect(listMyTeamsForMcp({ ...base })).rejects.toThrow(
+      "not available",
+    );
+    expect(calls).toHaveLength(0);
   });
 
   it("refuses a space that is not one of the caller's teams", async () => {
@@ -69,7 +92,11 @@ describe("team spaces", () => {
     vi.stubEnv("PDS_ACCESS_KEY_ID", "");
     vi.stubEnv("PDS_ACCESS_KEY_SECRET", "");
     await expect(
-      resolveTeamSpaceConfig({ emailAccountId: "ea1", spaceId: "1090" }),
+      resolveTeamSpaceConfig({
+        userId: "u",
+        emailAccountId: "ea1",
+        spaceId: "1090",
+      }),
     ).rejects.toThrow("admin key is not set up");
   });
 

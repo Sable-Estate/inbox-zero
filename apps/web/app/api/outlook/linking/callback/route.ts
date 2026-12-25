@@ -186,7 +186,7 @@ export const GET = withError("outlook/linking/callback", async (request) => {
     try {
       const result = await fetchMicrosoftUserProfile(tokens.access_token);
       profile = result.profile;
-      providerEmail = result.email;
+      providerEmail = result.email.trim().toLowerCase();
 
       const { oid } = decodeMicrosoftIdTokenClaims(tokens.id_token);
       if (!oid) {
@@ -333,6 +333,7 @@ export const GET = withError("outlook/linking/callback", async (request) => {
             expires_at: expiresAt,
             scope: tokens.scope,
             token_type: tokens.token_type,
+            id_token: tokens.id_token,
             emailAccount: {
               create: {
                 email: providerEmail,
@@ -499,6 +500,7 @@ interface MicrosoftTokens {
   access_token: string;
   expires_at?: number;
   expires_in?: string | number;
+  id_token?: string | null;
   refresh_token?: string | null;
   scope?: string | null;
   token_type?: string | null;
@@ -637,6 +639,7 @@ async function updateMicrosoftAccountTokens(
       expires_at: parseMicrosoftExpiresAt(tokens),
       scope: tokens.scope,
       token_type: tokens.token_type,
+      ...(tokens.id_token != null && { id_token: tokens.id_token }),
       disconnectedAt: null,
     },
   });

@@ -29,6 +29,22 @@ describe("sanitizeMailHtml", () => {
     expect(parsedDocument.querySelector("a")?.getAttribute("href")).toBeNull();
   });
 
+  it("removes scripts and event handlers while keeping ordinary mail formatting", () => {
+    const sanitized = sanitizeMailHtml(
+      `<table style="width:100%"><tr><td><p style="color:#333">Hello <b>bold</b> <i>italic</i></p><a href="https://example.com/x" onclick="steal()">link</a><img src="https://example.com/a.png" width="120" height="80" onerror="steal()"><script>steal()</script></td></tr></table>`,
+    );
+
+    expect(sanitized).not.toContain("<script");
+    expect(sanitized).not.toContain("onclick");
+    expect(sanitized).not.toContain("onerror");
+    expect(sanitized).toContain("<table");
+    expect(sanitized).toContain("<b>bold</b>");
+    expect(sanitized).toContain("<i>italic</i>");
+    expect(sanitized).toContain('href="https://example.com/x"');
+    expect(sanitized).toContain("color:#333");
+    expect(sanitized).toContain('src="https://example.com/a.png"');
+  });
+
   it("drops tracking pixels so they are never requested or drawn broken", () => {
     const sanitized = sanitizeMailHtml(`
       <html>

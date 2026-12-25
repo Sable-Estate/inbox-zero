@@ -266,6 +266,10 @@ describe("outlook linking callback route", () => {
         data: expect.objectContaining({
           provider: "microsoft",
           providerAccountId: "entra-object-id",
+          id_token: createIdToken({
+            oid: "entra-object-id",
+            sub: "better-auth-subject",
+          }),
         }),
       }),
     );
@@ -438,6 +442,10 @@ describe("outlook linking callback route", () => {
         where: { id: "account-123" },
         data: expect.objectContaining({
           providerAccountId: "entra-object-id",
+          id_token: createIdToken({
+            oid: "entra-object-id",
+            sub: "better-auth-subject",
+          }),
         }),
       }),
     );
