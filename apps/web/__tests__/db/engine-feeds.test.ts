@@ -541,5 +541,6 @@ async function cleanup() {
   await prisma.engineOutbox.deleteMany();
   await prisma.engineConnection.deleteMany();
   await prisma.enginePerson.deleteMany();
+  await prisma.chatReadConnection.deleteMany();
   await prisma.user.deleteMany({ where: { id: { in: users } } });
 }
