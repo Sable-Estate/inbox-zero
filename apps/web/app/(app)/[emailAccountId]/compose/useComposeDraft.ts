@@ -173,7 +173,8 @@ export function useComposeDraft({
     if (!content) return;
     return {
       subject: content.values.subject ?? "",
-      from: content.values.from,
+      // The home draft never carries another mailbox's alias.
+      from: content.values.sendFrom ? undefined : content.values.from,
       to: content.values.to ?? "",
       cc: content.values.cc ?? "",
       bcc: content.values.bcc ?? "",
