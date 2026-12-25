@@ -52,10 +52,12 @@ export async function runEngineSync(
 
   // Removals first, then the changes that start something new.
   for (const id of ids("retire_person")) {
+    if (clock.expired()) break;
     await retirePerson(id, now);
     summary.retired++;
   }
   for (const id of ids("retire_connection")) {
+    if (clock.expired()) break;
     await retireConnection(id, now);
     summary.retired++;
   }
@@ -72,10 +74,10 @@ export async function runEngineSync(
     }),
   ]);
   for (const id of ids("relink")) {
+    if (clock.expired()) break;
     const [source, sourceRowId] = splitRef(id);
     await ensureEngineConnection({ source, sourceRowId, now });
   }
-  for (const id of ids("health")) await checkHealth(id, now);
   if (ids("purge").length > 0) {
     const { count } = await prisma.engineOutbox.deleteMany({
       where: { parkedCode: { not: null }, createdAt: { lt: keptSince(now) } },
@@ -85,29 +87,38 @@ export async function runEngineSync(
 
   // The sweep may have queued removals and started new links: look again.
   const changed = work.some(
-    (w) => !["lane", "full_list", "purge"].includes(w.action),
+    (w) => !["lane", "full_list", "health", "purge"].includes(w.action),
   );
   if (changed) work = await findWork(clock.now());
 
-  for (const id of ids("full_list").slice(0, FULL_LISTS_PER_RUN)) {
-    if (clock.expired()) break;
+  let listsRun = 0;
+  for (const id of ids("full_list")) {
+    if (clock.expired() || listsRun >= FULL_LISTS_PER_RUN) break;
+    // What waits and is not held back goes before the list.
+    summary.sent += (await runLane(id, clock)).sent;
     const lease = await claimLane(id, clock.now());
     if (!lease) continue;
     try {
       const result = await runFullList(id, lease, clock);
+      if (result.started) listsRun++;
       if (result.done) summary.fullLists++;
     } finally {
       await releaseLane(lease);
     }
   }
 
-  const lanes =
-    summary.fullLists > 0 ? await findLanes(clock.now()) : ids("lane");
+  const lanes = listsRun > 0 ? await findLanes(clock.now()) : ids("lane");
   for (const id of lanes) {
     if (clock.expired()) break;
     const result = await runLane(id, clock);
     summary.lanes++;
     summary.sent += result.sent;
+  }
+
+  // Last, so that a slow engine cannot use up the time of the lanes.
+  for (const id of ids("health")) {
+    if (clock.expired()) break;
+    await checkHealth(id, clock.now());
   }
   return summary;
 }
@@ -171,6 +182,7 @@ async function findWork(now: Date): Promise<Work[]> {
       LEFT JOIN "EngineConnection" c ON c.id = h.lane
       WHERE h."nextTryAt" <= ${at}
         AND NOT (h.kind = 'batch' AND COALESCE(c."holdUntil" > ${at}, false))
+      ORDER BY h."nextTryAt", h.lane
       LIMIT ${WORK_LIMIT})
     UNION ALL
     (SELECT 'full_list', c.id
@@ -178,7 +190,8 @@ async function findWork(now: Date): Promise<Work[]> {
       WHERE c."retiredAt" IS NULL AND NOT c."signedOut"
         AND c."nextFullListAt" <= ${at} AND c.source = ANY(${feeds})
         AND (c."listId" IS NOT NULL OR NOT EXISTS (SELECT 1 FROM "EngineOutbox" o
-          WHERE o."connectionId" = c.id AND o."parkedCode" IS NULL))
+          WHERE o."connectionId" = c.id AND o."parkedCode" IS NULL
+            AND o."nextTryAt" > ${at}))
       ORDER BY c."nextFullListAt"
       LIMIT ${WORK_LIMIT})
     UNION ALL
@@ -187,6 +200,7 @@ async function findWork(now: Date): Promise<Work[]> {
       WHERE p."retiredAt" IS NULL AND p."nextHealthAt" <= ${at}
         AND EXISTS (SELECT 1 FROM "EngineConnection" c
           WHERE c."personId" = p.id AND c."retiredAt" IS NULL AND c.source = ANY(${feeds}))
+      ORDER BY p."nextHealthAt"
       LIMIT ${WORK_LIMIT})
     UNION ALL
     (SELECT 'purge', '' WHERE EXISTS (SELECT 1 FROM "EngineOutbox" o

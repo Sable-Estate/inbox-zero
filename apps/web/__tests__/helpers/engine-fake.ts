@@ -187,7 +187,8 @@ export class FakeEngine {
 
   private reconcile(claim: { sub: string }, b: any) {
     const c = this.connections.get(b.connection_id);
-    if (!c || c.hidden || c.epoch !== b.epoch)
+    if (!c) return error(403, "connection_forbidden");
+    if (c.hidden || c.epoch !== b.epoch)
       return error(409, "connection_unavailable");
     if (c.personId !== claim.sub) return error(403, "forbidden");
     let run = c.runs.get(b.reconcile_id);
@@ -203,10 +204,14 @@ export class FakeEngine {
         .filter(([, i]) => i.op === "upsert")
         .map(([id, i]) => [id, i.version]),
     );
-    const missing = [...run.seen.keys()].filter((id) => !indexed.has(id));
-    const stale = [...run.seen]
-      .filter(([id, v]) => indexed.has(id) && indexed.get(id) !== v)
-      .map(([id]) => id);
+    // Each answer names the items of its own page only.
+    const page = b.items as { item_id: string; version: number }[];
+    const missing = page
+      .filter((i) => !indexed.has(i.item_id))
+      .map((i) => i.item_id);
+    const stale = page
+      .filter((i) => (indexed.get(i.item_id) ?? i.version) !== i.version)
+      .map((i) => i.item_id);
     const extra = b.final
       ? [...indexed.keys()].filter((id) => !run!.seen.has(id))
       : [];

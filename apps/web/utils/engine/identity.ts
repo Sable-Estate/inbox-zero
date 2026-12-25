@@ -182,6 +182,7 @@ export async function retireConnection(connectionId: string, now = new Date()) {
       data: { retiredAt: now },
     }),
     prisma.engineOutbox.deleteMany({ where: { connectionId } }),
+    prisma.engineListItem.deleteMany({ where: { connectionId } }),
     prisma.engineOutbox.create({
       data: {
         personId: connection.personId,
@@ -204,6 +205,7 @@ export async function retirePerson(personId: string, now = new Date()) {
       data: { retiredAt: now },
     }),
     prisma.engineOutbox.deleteMany({ where: { personId } }),
+    prisma.engineListItem.deleteMany({ where: { connection: { personId } } }),
     prisma.engineOutbox.create({
       data: { personId, kind: "remove_person", nextTryAt: now },
     }),

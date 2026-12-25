@@ -1,14 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { Prisma, type EngineConnection } from "@/generated/prisma/client";
+import type { EngineConnection, Prisma } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
 import { EngineHttpError, ingest, reconcile } from "@/utils/engine/client";
 import { getEngineFeed, type FeedConnection } from "@/utils/engine/feed";
-import {
-  enqueueEngineItems,
-  renewLane,
-  type Lease,
-} from "@/utils/engine/outbox";
+import { ensureEngineConnection } from "@/utils/engine/identity";
+import { batchRows, renewLane, type Lease } from "@/utils/engine/outbox";
 import type { RunClock } from "@/utils/engine/run-clock";
 import type { EngineSource } from "@/utils/engine/types";
 
@@ -19,11 +16,19 @@ const DAY_MS = 24 * HOUR_MS;
 const HOLD_MS = 10 * 60 * 1000;
 const LISTS_BEFORE_LONG_HOLD = 3;
 const READ_CHUNK = 100;
-const RESTART_CODES = new Set(["reconcile_restart", "page_out_of_order"]);
-
-// [item id, version it was listed with]; null when the engine named an item
-// from a page we no longer have.
-type Wanted = Map<string, number | null>;
+// The engine does not go on with this list; only a new one can end.
+const RESTART_CODES = new Set([
+  "reconcile_restart",
+  "reconcile_expired",
+  "page_out_of_order",
+  "page_reused",
+  "duplicate_inventory_item",
+]);
+const UNKNOWN_CONNECTION_CODES = new Set([
+  "connection_unavailable",
+  "connection_forbidden",
+  "person_forbidden",
+]);
 
 type ListState =
   | { phase: "listing"; id: string; page: number; cursor: string | null }
@@ -50,7 +55,7 @@ export async function runFullList(
       })
     : null;
   const feed = connection && getEngineFeed(connection.source as EngineSource);
-  if (!connection || !person || !feed) return { done: false };
+  if (!connection || !person || !feed) return { started: false, done: false };
 
   const feedConnection: FeedConnection = {
     connectionId,
@@ -62,64 +67,96 @@ export async function runFullList(
   const subject = { personId: person.id, orgId: person.orgId };
 
   const saved = loadList(connection);
+  if (!saved) {
+    // Items still in the outbox would only be listed as missing.
+    const waiting = await prisma.engineOutbox.count({
+      where: { connectionId, parkedCode: null },
+    });
+    if (waiting > 0) return { started: false, done: false };
+    await dropListItems();
+  }
   const state: ListState = saved ?? {
     phase: "listing",
     id: randomUUID(),
     page: 0,
     cursor: null,
   };
-  const wanted: Wanted = new Map(saved ? readWanted(connection) : []);
   const startedAt = saved
     ? (connection.listStartedAt ?? clock.now())
     : clock.now();
+  // The lane waits from the start of the list, however long its pages take.
+  const holdUntil = new Date(
+    startedAt.getTime() +
+      (connection.listFailed >= LISTS_BEFORE_LONG_HOLD ? HOUR_MS : HOLD_MS),
+  );
   let introduced = false;
 
-  let complete = false;
   try {
-    const ended = state.phase === "reading" || (await listPages(state));
-    complete = ended && (await readWantedItems());
+    return { started: true, done: await runToEnd() };
   } catch (error) {
-    if (error instanceof LeaseLost) return { done: false };
-    if (error instanceof RestartList) return await startOver();
-    // Only a code is logged; titles and addresses never are.
-    logger.error("Full list paused", {
-      code: error instanceof EngineHttpError ? error.code : "feed_failed",
-      status: error instanceof EngineHttpError ? error.status : undefined,
-    });
-    await save({ nextFullListAt: new Date(clock.now().getTime() + HOUR_MS) });
-    return { done: false };
+    if (error instanceof LeaseLost) return { started: true, done: false };
+    throw error;
   }
-  if (!complete) return { done: false }; // out of time; the next run goes on
 
-  await save({
-    ...clearedList,
-    listFailed: 0,
-    holdUntil: null,
-    lastFullListAt: clock.now(),
-    nextFullListAt: new Date(clock.now().getTime() + DAY_MS),
-  });
-  return { done: true };
+  async function runToEnd() {
+    try {
+      const ended = state.phase === "reading" || (await listPages(state));
+      // Out of time, or a batch goes first; the next run goes on.
+      if (!ended || !(await queueWantedItems())) return false;
+    } catch (error) {
+      if (error instanceof LeaseLost) throw error;
+      if (error instanceof RestartList) {
+        await startOver();
+        return false;
+      }
+      // Only a code is logged; titles and addresses never are.
+      logger.error("Full list paused", {
+        code: error instanceof EngineHttpError ? error.code : "feed_failed",
+        status: error instanceof EngineHttpError ? error.status : undefined,
+      });
+      await save({ nextFullListAt: new Date(clock.now().getTime() + HOUR_MS) });
+      return false;
+    }
+    await save({
+      ...clearedList,
+      listFailed: 0,
+      holdUntil: null,
+      lastFullListAt: clock.now(),
+      nextFullListAt: new Date(clock.now().getTime() + DAY_MS),
+    });
+    return true;
+  }
 
   // true: the engine has the last page.
   async function listPages(listing: Extract<ListState, { phase: "listing" }>) {
     for (;;) {
       if (clock.expired()) return false;
-      if (!(await renewLane(lease, clock.now()))) throw new LeaseLost();
+      await keepLane();
       const { items, nextCursor } = await feed!.listItems(
         feedConnection,
         listing.cursor,
       );
+      await keepLane();
       const final = nextCursor === null;
       const answer = await reconcilePage(listing, final, items);
-      const versions = new Map(items.map((i) => [i.itemId, i.version]));
-      for (const id of [...answer.missing, ...answer.stale]) {
-        if (!wanted.has(id)) wanted.set(id, versions.get(id) ?? null);
+      const named = new Set([...answer.missing, ...answer.stale]);
+      const wanted = items.filter((i) => named.has(i.itemId));
+      if (wanted.length > 0) {
+        // A page asked again after a stop finds its rows already there.
+        await prisma.engineListItem.createMany({
+          data: wanted.map((i) => ({
+            connectionId,
+            listId: listing.id,
+            itemId: i.itemId,
+            version: i.version,
+          })),
+          skipDuplicates: true,
+        });
       }
       if (final) {
         await save({
           listId: listing.id,
           listReading: true,
-          listWanted: wantedJson(),
           listStartedAt: startedAt,
           holdUntil: null,
         });
@@ -131,12 +168,12 @@ export async function runFullList(
         listId: listing.id,
         listPage: listing.page,
         listCursor: listing.cursor,
-        listWanted: wantedJson(),
         listReading: false,
         listStartedAt: startedAt,
-        holdUntil: new Date(clock.now().getTime() + holdMs()),
+        holdUntil,
         nextFullListAt: clock.now(),
       });
+      if (await batchGoesFirst()) return false;
     }
   }
 
@@ -158,7 +195,7 @@ export async function runFullList(
     } catch (error) {
       if (!(error instanceof EngineHttpError)) throw error;
       if (RESTART_CODES.has(error.code)) throw new RestartList();
-      if (error.code !== "connection_unavailable" || introduced) throw error;
+      if (!UNKNOWN_CONNECTION_CODES.has(error.code) || introduced) throw error;
       // The engine learns a connection from its first batch; an empty one does.
       introduced = true;
       await introduce();
@@ -181,29 +218,44 @@ export async function runFullList(
   }
 
   // true: everything wanted is queued.
-  async function readWantedItems() {
+  async function queueWantedItems() {
     const parked = await parkedVersions(connectionId);
-    for (const [id, version] of wanted) {
-      if (alreadyParked(parked.get(id), version)) wanted.delete(id);
-    }
-    const ids = [...wanted.keys()];
-    while (ids.length > 0) {
-      if (clock.expired()) {
-        await save({ listWanted: wantedJson() });
-        return false;
-      }
-      if (!(await renewLane(lease, clock.now()))) throw new LeaseLost();
-      const chunk = ids.splice(0, READ_CHUNK);
-      const items = await feed!.readItems(feedConnection, chunk);
-      await enqueueEngineItems({
+    for (;;) {
+      const rows = await prisma.engineListItem.findMany({
+        where: { connectionId, listId: state.id },
+        orderBy: { itemId: "asc" },
+        take: READ_CHUNK,
+      });
+      if (rows.length === 0) return true;
+      if (clock.expired()) return false;
+      await keepLane();
+      const ids = rows
+        .filter((r) => !alreadyParked(parked.get(r.itemId), r.version))
+        .map((r) => r.itemId);
+      const items =
+        ids.length > 0 ? await feed!.readItems(feedConnection, ids) : [];
+      const link = await ensureEngineConnection({
         source: feedConnection.source,
         sourceRowId: feedConnection.sourceRowId,
-        items,
         now: clock.now(),
       });
-      for (const id of chunk) wanted.delete(id);
+      // Unlinked, or linked to another account, while the list ran.
+      if (link?.connectionId !== connectionId) return false;
+      await keepLane();
+      // Together, so a stop neither loses an item nor queues it twice.
+      await prisma.$transaction([
+        prisma.engineOutbox.createMany({
+          data: batchRows(link, items, clock.now()),
+        }),
+        prisma.engineListItem.deleteMany({
+          where: {
+            connectionId,
+            listId: state.id,
+            itemId: { in: rows.map((r) => r.itemId) },
+          },
+        }),
+      ]);
     }
-    return true;
   }
 
   async function startOver() {
@@ -224,15 +276,28 @@ export async function runFullList(
         Math.max(now.getTime(), startedAt.getTime() + HOUR_MS),
       ),
     });
-    return { done: false };
+    await dropListItems();
   }
 
-  function holdMs() {
-    return connection!.listFailed >= LISTS_BEFORE_LONG_HOLD ? HOUR_MS : HOLD_MS;
+  // Checked after a page only, so that a list always gets one page further.
+  async function batchGoesFirst() {
+    if (clock.now() < holdUntil) return false;
+    const due = await prisma.engineOutbox.count({
+      where: {
+        connectionId,
+        parkedCode: null,
+        nextTryAt: { lte: clock.now() },
+      },
+    });
+    return due > 0;
   }
 
-  function wantedJson() {
-    return [...wanted];
+  async function dropListItems() {
+    await prisma.engineListItem.deleteMany({ where: { connectionId } });
+  }
+
+  async function keepLane() {
+    if (!(await renewLane(lease, clock.now()))) throw new LeaseLost();
   }
 
   // Only while this run still holds the lane.
@@ -249,7 +314,6 @@ const clearedList = {
   listId: null,
   listPage: 0,
   listCursor: null,
-  listWanted: Prisma.DbNull,
   listReading: false,
 };
 
@@ -263,10 +327,6 @@ function loadList(connection: EngineConnection): ListState | null {
     page: connection.listPage,
     cursor: connection.listCursor,
   };
-}
-
-function readWanted(connection: EngineConnection) {
-  return (connection.listWanted ?? []) as [string, number | null][];
 }
 
 async function parkedVersions(connectionId: string) {
@@ -284,6 +344,6 @@ async function parkedVersions(connectionId: string) {
 }
 
 // A parked version is not queued again; a newer one is tried once.
-function alreadyParked(parked: number | undefined, listed: number | null) {
-  return parked !== undefined && (listed === null || parked >= listed);
+function alreadyParked(parked: number | undefined, listed: bigint) {
+  return parked !== undefined && parked >= listed;
 }

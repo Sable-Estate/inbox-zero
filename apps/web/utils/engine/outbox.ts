@@ -10,7 +10,10 @@ import {
   removeConnection,
   removePerson,
 } from "@/utils/engine/client";
-import { ensureEngineConnection } from "@/utils/engine/identity";
+import {
+  ensureEngineConnection,
+  type EngineLink,
+} from "@/utils/engine/identity";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import type { EngineItem, EngineSource } from "@/utils/engine/types";
 
@@ -48,18 +51,20 @@ export async function enqueueEngineItems({
   if (!link) return { queued: false, reason: "no such link" };
   if (items.length === 0) return { queued: true, batches: 0 };
 
-  const rows = chunk(items.map(onlyContractFields), BATCH_SIZE).map(
-    (batch) => ({
-      personId: link.personId,
-      connectionId: link.connectionId,
-      kind: "batch",
-      body: { items: batch },
-      batchId: randomUUID(),
-      nextTryAt: now,
-    }),
-  );
+  const rows = batchRows(link, items, now);
   await prisma.engineOutbox.createMany({ data: rows });
   return { queued: true, batches: rows.length };
+}
+
+export function batchRows(link: EngineLink, items: EngineItem[], now: Date) {
+  return chunk(items.map(onlyContractFields), BATCH_SIZE).map((batch) => ({
+    personId: link.personId,
+    connectionId: link.connectionId,
+    kind: "batch",
+    body: { items: batch },
+    batchId: randomUUID(),
+    nextTryAt: now,
+  }));
 }
 
 export type AnswerAction =
@@ -84,6 +89,8 @@ export function classifyAnswer(
   if (status === 401 || status === 403) return { action: "pause" };
   if (isRemoval && (status === 404 || status === 409))
     return { action: "done" };
+  // A removal is kept until the engine has confirmed it.
+  if (isRemoval) return { action: "retry" };
   if (status === 409 && REMOVED_IDENTITY_CODES.has(code))
     return { action: "drop" };
   if (status === 400 || status === 409) return { action: "park", code };
@@ -140,30 +147,81 @@ async function sendRow(row: EngineOutbox, now: Date) {
   const error = await attempt(row);
   const answer = classifyAnswer(row.kind, error);
 
+  // Bound to the batch id just sent, so a step is never taken twice.
+  const sentRow = { seq: row.seq, batchId: row.batchId };
+
   switch (answer.action) {
-    case "done":
-      await finishRow(row);
-      return true;
-    case "drop":
-      await prisma.engineOutbox.deleteMany({ where: { seq: row.seq } });
-      return true;
-    case "park":
-      logger.error("Engine refused a batch; parked", {
-        code: answer.code,
-        status: error?.status,
-        kind: row.kind,
-      });
-      // Titles and addresses go at once; ids and versions stay so a later
-      // list does not queue the same version again.
+    case "done": {
+      const { part, rest } = nextPart(row);
+      if (rest.length === 0) {
+        await finishRow(row);
+        return true;
+      }
       await prisma.engineOutbox.updateMany({
-        where: { seq: row.seq },
+        where: sentRow,
         data: {
-          parkedCode: answer.code,
-          body: Prisma.DbNull,
-          parkedItems: itemVersions(row),
+          body: { items: rest },
+          batchId: randomUUID(),
+          partSize: part.length * 2,
+          tries: 0,
         },
       });
       return true;
+    }
+    case "drop":
+      await prisma.engineOutbox.deleteMany({ where: { seq: row.seq } });
+      return true;
+    case "park": {
+      const { part, rest } = nextPart(row);
+      if (part.length > 1) {
+        logger.warn("Engine refused a batch; sending it in parts", {
+          code: answer.code,
+          status: error?.status,
+          items: part.length,
+        });
+        // The row keeps its place in the lane, so nothing overtakes.
+        await prisma.engineOutbox.updateMany({
+          where: sentRow,
+          data: {
+            batchId: randomUUID(),
+            partSize: Math.ceil(part.length / 2),
+            tries: 0,
+          },
+        });
+        return true;
+      }
+      logger.error("Engine refused an item; parked", {
+        code: answer.code,
+        status: error?.status,
+      });
+      // Titles and addresses go at once; ids and versions stay so a later
+      // list does not queue the same version again.
+      const parkedItems = part.map((i) => [i.item_id, i.version]);
+      if (rest.length === 0) {
+        await prisma.engineOutbox.updateMany({
+          where: sentRow,
+          data: {
+            parkedCode: answer.code,
+            body: Prisma.DbNull,
+            parkedItems,
+          },
+        });
+        return true;
+      }
+      await prisma.$executeRaw`
+        WITH others AS (
+          UPDATE "EngineOutbox"
+          SET body = ${JSON.stringify({ items: rest })}::jsonb,
+            "batchId" = ${randomUUID()}, tries = 0
+          WHERE seq = ${row.seq} AND "batchId" = ${row.batchId}
+          RETURNING "personId", "connectionId", kind)
+        INSERT INTO "EngineOutbox"
+          ("personId", "connectionId", kind, "batchId", "parkedCode", "parkedItems", "createdAt")
+        SELECT "personId", "connectionId", kind, ${row.batchId}, ${answer.code},
+          ${JSON.stringify(parkedItems)}::jsonb, ${now.toISOString()}::timestamp
+        FROM others`;
+      return true;
+    }
     case "pause":
       logger.error("Engine refused our credentials; waiting an hour", {
         status: error?.status,
@@ -175,6 +233,12 @@ async function sendRow(row: EngineOutbox, now: Date) {
       });
       return false;
     case "retry": {
+      if (row.kind !== "batch" && error && error.status >= 400) {
+        logger.error("Engine refused a removal; trying again later", {
+          status: error.status,
+          code: error.code,
+        });
+      }
       const tries = row.tries + 1;
       await prisma.engineOutbox.updateMany({
         where: { seq: row.seq },
@@ -216,7 +280,6 @@ async function call(row: EngineOutbox) {
   });
   // Retired meanwhile: its removal is queued, so this batch is not wanted.
   if (!connection || connection.retiredAt) return;
-  const body = row.body as { items: EngineItem[] } | null;
   await ingest({
     person_id: person.id,
     org_id: person.orgId,
@@ -224,7 +287,7 @@ async function call(row: EngineOutbox) {
     source: connection.source as EngineSource,
     epoch: connection.epoch,
     batch_id: row.batchId ?? randomUUID(),
-    items: body?.items ?? [],
+    items: nextPart(row).part,
   });
 }
 
@@ -337,9 +400,13 @@ function onlyContractFields(item: EngineItem): EngineItem {
   return out as EngineItem;
 }
 
-function itemVersions(row: EngineOutbox) {
+// A refused batch is sent in parts from its front: half as many items after a
+// refusal, twice as many after a success.
+function nextPart(row: EngineOutbox) {
   const body = row.body as { items?: EngineItem[] } | null;
-  return (body?.items ?? []).map((i) => [i.item_id, i.version]);
+  const items = body?.items ?? [];
+  const size = row.partSize ?? items.length;
+  return { part: items.slice(0, size), rest: items.slice(size) };
 }
 
 function chunk<T>(list: T[], size: number) {
