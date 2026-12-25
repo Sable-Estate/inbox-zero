@@ -750,6 +750,11 @@ msgstr "{senderCount, plural, one {보낸 사람 #명의 구독을 취소했어�
 msgid "{sendersCount, plural, one {# sender} other {# senders}}"
 msgstr "{sendersCount, plural, one {보낸 사람 #명} other {보낸 사람 #명}}"
 
+#. placeholder {0}: group.total.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{shown} of about {0}"
+msgstr "{shown} / 약 {0}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{skipped, plural, one {# already existed} other {# already existed}}"
 msgstr "{skipped, plural, one {#개는 이미 있었어요} other {#개는 이미 있었어요}}"
@@ -866,9 +871,10 @@ msgstr "{unhandledCount, plural, one {받은편지함에 읽지 않은 이메일
 msgid "{userEmail} connected"
 msgstr "{userEmail} 연결됨"
 
+#. placeholder {0}: moreGroups .reduce((sum, group) => sum + (group.total ?? 0), 0) .toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {#개 결과} other {#개 결과}}"
+msgid "{visibleCount} of about {0}"
+msgstr "{visibleCount} / 약 {0}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
@@ -2374,6 +2380,10 @@ msgstr ""
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
 msgstr "페르소나로 돌아가기"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Back to search"
+msgstr "검색으로 돌아가기"
 
 #: lib/shortcuts/registry.ts
 msgid "Back to the app"
@@ -6685,11 +6695,6 @@ msgstr "후속 메일 초안을 작성해 뒀어요"
 msgid "Follow-up reminders"
 msgstr "후속 조치 알림"
 
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "“{0}”에 대한 검색"
-
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "개발자용: 이메일 데이터를 사용자 지정 URL로 보내 외부 연동을 실행해요"
@@ -6792,6 +6797,10 @@ msgstr "지난주 뉴스레터 12개를 찾았어요. 지금 보관할게요."
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Found in your sent mail"
 msgstr "보낸 메일에서 찾았어요"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Found inside"
+msgstr "내용에서 찾음"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
@@ -7757,6 +7766,11 @@ msgstr "조직 통계에 내 분석 포함"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Included from the message you are forwarding"
 msgstr "전달하는 메시지에서 가져온 내용"
+
+#. placeholder {0}: formatFreshnessTime(freshness.through)
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Indexed up to {0}"
+msgstr "{0}까지 색인됨"
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Individual"
@@ -9011,6 +9025,24 @@ msgstr "일치한 이유"
 msgid "Matched rule:"
 msgstr "일치한 규칙:"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the file name"
+msgstr "파일 이름 일치"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the label {0}"
+msgstr "라벨 {0} 일치"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the person {0}"
+msgstr "인물 {0} 일치"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the title"
+msgstr "제목 일치"
+
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Matched:"
 msgstr "일치:"
@@ -10259,6 +10291,10 @@ msgstr "오프라인 상태예요. 댓글을 게시하려면 다시 연결해 �
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Offline. Showing the last known status."
 msgstr "오프라인 상태예요. 마지막으로 확인된 상태를 표시하고 있어요."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Older email is still being indexed."
+msgstr "이전 이메일을 아직 색인 중입니다."
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
@@ -11695,6 +11731,11 @@ msgstr "“{senderName}” 다시 구독"
 #: components/ai-elements/tool.tsx
 msgid "Result"
 msgstr "결과"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "results for “{0}”"
+msgstr "“{0}”에 대한 결과"
 
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
@@ -15447,6 +15488,10 @@ msgstr "어떤 탭을 사용하시겠어요?"
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "Who they are, their company, and role"
 msgstr "누구인지, 소속 회사와 역할"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Whole conversation"
+msgstr "전체 대화"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Why should this rule have been applied? (optional)"
