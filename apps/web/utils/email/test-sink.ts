@@ -6,6 +6,12 @@ export function redirectToEmailTestSink<T extends Recipients>(message: T): T {
   const sink = process.env.EMAIL_TEST_SINK?.trim();
   if (!sink) return message;
 
+  if (process.env.NODE_ENV === "production") {
+    process.emitWarning(
+      "EMAIL_TEST_SINK is enabled; all outgoing mail will use the test sink",
+    );
+  }
+
   const intended = formatIntendedRecipients(message);
   return {
     ...message,
@@ -24,7 +30,14 @@ export function redirectRawMessageToEmailTestSink(raw: string): string {
 
   const match = /^([\s\S]*?)\r?\n\r?\n/.exec(raw);
   if (!match) return raw;
-  const headers = match[1].split(/\r?\n/);
+  const headers = match[1].split(/\r?\n/).reduce<string[]>((unfolded, line) => {
+    if (/^\s/.test(line) && unfolded.length) {
+      unfolded[unfolded.length - 1] += ` ${line.trim()}`;
+    } else {
+      unfolded.push(line);
+    }
+    return unfolded;
+  }, []);
   const recipients: Recipients = {};
   let subject: string | undefined;
   const kept: string[] = [];
@@ -37,7 +50,7 @@ export function redirectRawMessageToEmailTestSink(raw: string): string {
         .join(", ");
     } else if (key === "subject") {
       subject = value.join(":").trim();
-    } else if (!/^\s/.test(header)) {
+    } else {
       kept.push(header);
     }
   }
@@ -45,7 +58,12 @@ export function redirectRawMessageToEmailTestSink(raw: string): string {
     ...recipients,
     subject: subject ?? "",
   });
-  return `${kept.join("\r\n")}\r\nTo: ${redirected.to}\r\nSubject: ${redirected.subject}\r\n${raw.slice(match[1].length)}`;
+  const redirectedHeaders = [
+    ...kept,
+    `To: ${redirected.to}`,
+    `Subject: ${redirected.subject}`,
+  ];
+  return `${redirectedHeaders.join("\r\n")}\r\n\r\n${raw.slice(match[0].length)}`;
 }
 
 function formatIntendedRecipients({ to, cc, bcc }: Recipients) {

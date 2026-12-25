@@ -48,6 +48,23 @@ describe("email test sink", () => {
     expect(raw).not.toContain("Cc: copy@example.test");
   });
 
+  it("keeps folded headers and the body byte for byte", () => {
+    const raw =
+      'From: sender@example.test\r\nContent-Type: multipart/mixed;\r\n boundary="abc"\r\nReferences: <first@example.test>\r\n <second@example.test>\r\nTo: person@example.test\r\nSubject: Update\r\n\r\n--abc\r\nbody\r\n--abc--\r\n';
+
+    const redirected = redirectRawMessageToEmailTestSink(raw);
+
+    expect(redirected).toContain(
+      'Content-Type: multipart/mixed; boundary="abc"\r\n',
+    );
+    expect(redirected).toContain(
+      "References: <first@example.test> <second@example.test>\r\n",
+    );
+    expect(redirected.endsWith("\r\n\r\n--abc\r\nbody\r\n--abc--\r\n")).toBe(
+      true,
+    );
+  });
+
   it("leaves mail unchanged when unset", () => {
     delete process.env.EMAIL_TEST_SINK;
     const message = { to: "person@example.test", subject: "Update" };

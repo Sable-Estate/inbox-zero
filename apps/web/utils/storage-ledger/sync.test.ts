@@ -22,6 +22,7 @@ describe("syncStorageConnection", () => {
       id: "state-1",
     } as never);
     prisma.storageSyncState.updateMany.mockResolvedValue({ count: 1 });
+    prisma.storageSyncState.update.mockResolvedValue({} as never);
     prisma.storageFile.updateMany.mockResolvedValue({ count: 0 });
   });
 
@@ -112,8 +113,16 @@ describe("syncStorageConnection", () => {
       logger: createScopedLogger("test"),
     });
 
-    expect(prisma.$executeRaw).toHaveBeenCalled();
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
     expect(prisma.$transaction.mock.calls[0][0]).toHaveLength(3);
+    expect(prisma.storageSyncState.update).toHaveBeenCalledWith({
+      where: {
+        connectionKey: "raven:account-1",
+        leaseToken: expect.any(String),
+        leaseExpiresAt: { gt: expect.any(Date) },
+      },
+      data: { leaseExpiresAt: expect.any(Date) },
+    });
   });
 
   it("takes over a scan whose lease has expired", async () => {

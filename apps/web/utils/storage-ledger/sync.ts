@@ -270,15 +270,15 @@ async function writePage({
 }
 
 function activeLeaseGuard(connectionKey: string, leaseToken: string) {
-  // A failed guard rolls back every write in the same transaction.
-  return prisma.$executeRaw`
-    SELECT CASE WHEN EXISTS (
-      SELECT 1 FROM "StorageSyncState"
-      WHERE "connectionKey" = ${connectionKey}
-        AND "leaseToken" = ${leaseToken}
-        AND "leaseExpiresAt" > NOW()
-    ) THEN 1 ELSE 1 / 0 END
-  `;
+  // Updating the row holds its lock and rolls back every write when it is absent.
+  return prisma.storageSyncState.update({
+    where: {
+      connectionKey,
+      leaseToken,
+      leaseExpiresAt: { gt: new Date() },
+    },
+    data: { leaseExpiresAt: new Date(Date.now() + LEASE_DURATION_MS) },
+  });
 }
 
 // A DocumentFiling row with the same connection and drive file id says which

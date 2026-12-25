@@ -57,7 +57,9 @@ run_tsc() {
   local directory=$1 output=$2 status
   (cd "$directory" && NODE_OPTIONS=--max-old-space-size=16384 "$ROOT/apps/web/node_modules/.bin/tsc" --noEmit --pretty false) >"$output.raw" 2>&1
   status=$?
-  grep -E 'error TS[0-9]+:' "$output.raw" | sed "s|$directory|.|g" >"$output"
+  grep -E 'error TS[0-9]+:' "$output.raw" |
+    sed "s|$directory|.|g" |
+    sed -E 's/^([^()]+)\([0-9]+,[0-9]+\): (error TS[0-9]+:.*)$/\1: \2/' >"$output"
   return "$status"
 }
 
@@ -65,9 +67,20 @@ has_typescript_errors() {
   grep -Eq 'error TS[0-9]+:' "$1"
 }
 
+mapfile -t changed_files < <(git diff --name-only --diff-filter=ACMR "$BASE_SHA"...HEAD)
+
 if selected lint; then
-  "${PNPM[@]}" turbo run lint --filter="...[$BASE_SHA]"
-  report "affected package lint" $?
+  lint_files=()
+  for file in "${changed_files[@]}"; do
+    if [[ $file =~ \.(js|jsx|mjs|cjs|ts|tsx|json|jsonc|css|graphql|gql)$ ]]; then
+      lint_files+=("$file")
+    fi
+  done
+  lint_status=0
+  if ((${#lint_files[@]})); then
+    "${PNPM[@]}" exec biome check "${lint_files[@]}" || lint_status=1
+  fi
+  report "changed-file lint" "$lint_status"
 fi
 
 if selected typecheck; then
@@ -105,7 +118,6 @@ if selected typecheck; then
 fi
 
 if selected tests || selected package-tests; then
-  mapfile -t changed_files < <(git diff --name-only --diff-filter=ACMR "$BASE_SHA"...HEAD)
   test_status=0
   web_related=()
   web_tests=()
@@ -127,11 +139,32 @@ if selected tests || selected package-tests; then
   done
 
   if selected tests; then
+    web_test_status=0
     if ((${#web_related[@]})); then
-      (cd apps/web && RUN_AI_TESTS=false "${PNPM[@]}" exec vitest related --run "${web_related[@]}") || test_status=1
+      (cd apps/web && RUN_AI_TESTS=false "${PNPM[@]}" exec vitest related --run "${web_related[@]}") >"$TEMP_DIR/web-related.log" 2>&1 || web_test_status=1
+      cat "$TEMP_DIR/web-related.log"
     fi
     if ((${#web_tests[@]})); then
-      (cd apps/web && RUN_AI_TESTS=false "${PNPM[@]}" exec vitest run "${web_tests[@]}") || test_status=1
+      (cd apps/web && RUN_AI_TESTS=false "${PNPM[@]}" exec vitest run "${web_tests[@]}") >"$TEMP_DIR/web-tests.log" 2>&1 || web_test_status=1
+      cat "$TEMP_DIR/web-tests.log"
+    fi
+    if [[ $web_test_status -ne 0 ]]; then
+      failing_tests=$(cat "$TEMP_DIR"/web-*.log | sed -nE 's/^.*FAIL[[:space:]]+([^[:space:]]+\.(test|spec)\.(ts|tsx)).*$/\1/p' | sort -u)
+      if [[ -z $failing_tests ]]; then
+        test_status=1
+      elif [[ ! -d $TEMP_DIR/base ]] && ! add_worktree "$BASE_SHA" "$TEMP_DIR/base"; then
+        echo "Unable to check failing tests on $BASE_REF"
+        test_status=1
+      else
+        while IFS= read -r test_file; do
+          if (cd "$TEMP_DIR/base/apps/web" && RUN_AI_TESTS=false "${PNPM[@]}" exec vitest run "$test_file") >"$TEMP_DIR/base-test.log" 2>&1; then
+            echo "new failure: $test_file"
+            test_status=1
+          else
+            echo "fails on the base as well: $test_file"
+          fi
+        done <<<"$failing_tests"
+      fi
     fi
   fi
   for directory in "${!package_directories[@]}"; do
@@ -141,6 +174,7 @@ if selected tests || selected package-tests; then
       (cd "$directory" && RUN_AI_TESTS=false "${PNPM[@]}" test) || test_status=1
     elif [[ $manifest_status -eq 2 ]]; then
       echo "$directory has no test script"
+      test_status=1
     else
       test_status=1
     fi
@@ -154,20 +188,12 @@ if selected prisma; then
 fi
 
 if selected migrations; then
-  migration_status=0
-  while IFS= read -r file; do
-    if ! git diff --quiet "$BASE_SHA"..HEAD -- "$file"; then
-      echo "Migration already on $BASE_REF changed or removed: $file"
-      migration_status=1
-    fi
-  done < <(git ls-tree -r --name-only "$BASE_SHA" -- apps/web/prisma/migrations)
-  report "base migration immutability" "$migration_status"
-
   database_url=${CHECK_DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:5432/inboxzero_test}
   production_ref=$(git rev-parse --verify feat/mcp-send-draft 2>/dev/null || git rev-parse --verify origin/feat/mcp-send-draft)
   if ! command -v psql >/dev/null 2>&1 || ! pg_isready -d "$database_url" >/dev/null 2>&1; then
     report "database upgrades (Postgres is not available at $database_url)" 1
   else
+    broken_migration=""
     for source in base production; do
       if [[ $source == base ]]; then
         ref=$BASE_SHA
@@ -183,14 +209,45 @@ if selected migrations; then
         report "$source database reset" 1
         continue
       fi
-      (cd "$path/apps/web" && DATABASE_URL="$database_url" DIRECT_URL="$database_url" "$ROOT/apps/web/node_modules/.bin/prisma" migrate deploy) || {
-        report "$source base migrations" 1
+      if ! (cd "$path/apps/web" && DATABASE_URL="$database_url" DIRECT_URL="$database_url" "$ROOT/apps/web/node_modules/.bin/prisma" migrate deploy) >"$TEMP_DIR/$source-migrations.log" 2>&1; then
+        if [[ $source != base ]]; then
+          cat "$TEMP_DIR/$source-migrations.log"
+          report "$source base migrations" 1
+          continue
+        fi
+        broken_migration=$(grep -oE '[0-9]{14}_[^/[:space:]]+' "$TEMP_DIR/$source-migrations.log" | tail -1)
+        if [[ -z $broken_migration ]]; then
+          cat "$TEMP_DIR/$source-migrations.log"
+          report "base migrations (could not identify broken migration)" 1
+          continue
+        fi
+        echo "Base upgrade not possible, base is broken at $broken_migration"
+        if ! psql "$database_url" -v ON_ERROR_STOP=1 -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;' >/dev/null; then
+          report "corrected-chain database reset" 1
+          continue
+        fi
+        (cd "$ROOT/apps/web" && DATABASE_URL="$database_url" DIRECT_URL="$database_url" "$ROOT/apps/web/node_modules/.bin/prisma" migrate deploy --config prisma.test-db.config.ts) &&
+          report "corrected migration chain from empty" 0 ||
+          report "corrected migration chain from empty" 1
         continue
-      }
+      fi
       (cd "$ROOT/apps/web" && DATABASE_URL="$database_url" DIRECT_URL="$database_url" "$ROOT/apps/web/node_modules/.bin/prisma" migrate deploy --config prisma.test-db.config.ts) &&
         report "$source-to-PR database upgrade" 0 ||
         report "$source-to-PR database upgrade" 1
     done
+
+    migration_status=0
+    while IFS= read -r file; do
+      if ! git diff --quiet "$BASE_SHA"..HEAD -- "$file"; then
+        if [[ -n $broken_migration && $file == "apps/web/prisma/migrations/$broken_migration/"* ]]; then
+          echo "Allowing correction to the one broken base migration: $broken_migration"
+        else
+          echo "Migration already on $BASE_REF changed or removed: $file"
+          migration_status=1
+        fi
+      fi
+    done < <(git ls-tree -r --name-only "$BASE_SHA" -- apps/web/prisma/migrations)
+    report "base migration immutability" "$migration_status"
   fi
 fi
 

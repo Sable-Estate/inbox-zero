@@ -75,7 +75,9 @@ describe("OAuth registration recovery", () => {
       prisma.mcpIntegration.upsert.getMockImplementation();
     if (!persistIntegration)
       throw new Error("Integration persistence mock missing");
-    prisma.mcpIntegration.upsert.mockImplementation((async (args) => {
+    prisma.mcpIntegration.upsert.mockImplementation((async (
+      args: Parameters<typeof prisma.mcpIntegration.upsert>[0],
+    ) => {
       if (args.update.oauthClientId) {
         prisma.mcpIntegration.upsert.mockImplementation(persistIntegration);
         throw new Error("Credential storage temporarily unavailable");

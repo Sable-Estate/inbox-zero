@@ -714,12 +714,6 @@ if (
   );
 }
 
-if (parsedEnv.NODE_ENV === "production" && parsedEnv.EMAIL_TEST_SINK) {
-  process.emitWarning(
-    "EMAIL_TEST_SINK is enabled; all outgoing mail will use the test sink",
-  );
-}
-
 export const env = parsedEnv;
 
 function redisHttpEnv(
