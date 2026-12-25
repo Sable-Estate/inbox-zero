@@ -43,6 +43,7 @@ export function chatDifferencesQuery(
             FROM "ChatReadMessage" m2
             JOIN "ChatReadConnection" cc ON cc.id = m2."connectionId"
             WHERE m2."conversationId" = c.id
+              AND c.name IS NULL
               AND m2."senderName" IS NOT NULL
               AND m2."senderId" IS NOT NULL
               AND m2."senderId" IS DISTINCT FROM cc."providerUserId"
@@ -72,6 +73,7 @@ export function chatDifferencesQuery(
           FROM "ChatReadMessage" m2
           JOIN "ChatReadConnection" cc ON cc.id = m2."connectionId"
           WHERE m2."conversationId" = c.id
+            AND c.name IS NULL
             AND m2."senderName" IS NOT NULL
             AND m2."senderId" IS NOT NULL
             AND m2."senderId" IS DISTINCT FROM cc."providerUserId"
