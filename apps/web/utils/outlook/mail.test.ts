@@ -21,6 +21,7 @@ vi.mock("@/utils/sleep", () => ({
 describe("sendEmailWithHtml", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    delete process.env.EMAIL_TEST_SINK;
   });
 
   it("rejects a reply without a recipient before creating the reply draft", async () => {
@@ -109,6 +110,51 @@ describe("sendEmailWithHtml", () => {
         ],
       }),
     );
+  });
+
+  it("sends only to the test sink when configured", async () => {
+    process.env.EMAIL_TEST_SINK = "catch-all@example.test";
+    const patchDraft = vi.fn(async () => ({}));
+    const client = createMockOutlookClient((path) => {
+      if (path === "/me/messages/message-1/createReply") {
+        return {
+          post: vi.fn(async () => ({
+            id: "reply-1",
+            conversationId: "thread-1",
+          })),
+        };
+      }
+      if (path === "/me/messages/reply-1") return { patch: patchDraft };
+      if (path === "/me/messages/reply-1/send") return { post: vi.fn() };
+      throw new Error(`Unexpected API path: ${path}`);
+    });
+
+    await sendEmailWithHtml(
+      client,
+      {
+        to: "recipient@example.test",
+        cc: "copy@example.test",
+        bcc: "blind@example.test",
+        subject: "Re: Subject",
+        messageHtml: "<p>Replying</p>",
+        replyToEmail: {
+          threadId: "thread-1",
+          headerMessageId: "<message-1@example.test>",
+          messageId: "message-1",
+        },
+      },
+      createTestLogger(),
+    );
+
+    expect(patchDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        toRecipients: [{ emailAddress: { address: "catch-all@example.test" } }],
+        subject:
+          "[Test recipients: to recipient@example.test; cc copy@example.test; bcc blind@example.test] Re: Subject",
+      }),
+    );
+    expect(patchDraft.mock.calls[0][0]).not.toHaveProperty("ccRecipients");
+    expect(patchDraft.mock.calls[0][0]).not.toHaveProperty("bccRecipients");
   });
 
   it("leaves out the recipient fields a reply does not use", async () => {
