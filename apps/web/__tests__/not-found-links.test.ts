@@ -3,7 +3,10 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const WEB_ROOT = path.join(import.meta.dirname, "..");
-const source = fs.readFileSync(path.join(WEB_ROOT, "app/not-found.tsx"), "utf8");
+const source = fs.readFileSync(
+  path.join(WEB_ROOT, "app/not-found.tsx"),
+  "utf8",
+);
 
 describe("not-found page", () => {
   it("links to no old product site", () => {

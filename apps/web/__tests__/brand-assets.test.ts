@@ -128,7 +128,8 @@ function servedPictures(): string[] {
   served.push("app/icon.png");
   for (const extension of ["png", "jpg", "jpeg", "svg"]) {
     const sharePreview = `app/opengraph-image.${extension}`;
-    if (fs.existsSync(path.join(WEB_ROOT, sharePreview))) served.push(sharePreview);
+    if (fs.existsSync(path.join(WEB_ROOT, sharePreview)))
+      served.push(sharePreview);
   }
   return [...new Set(served)];
 }
@@ -155,31 +156,26 @@ describe("brand picture generator", () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "brand-assets-"));
   generateAssets(outDir);
 
-  it(
-    "makes every expected picture at its expected size",
-    () => {
-      expect(BRAND_ASSETS.length).toBe(44);
-      for (const asset of BRAND_ASSETS) {
-        const file = path.join(outDir, asset.file);
-        expect(fs.existsSync(file), asset.file).toBe(true);
-        expect(pngSize(file), asset.file).toEqual([asset.width, asset.height]);
-      }
-    },
-    240_000,
-  );
+  it("makes every expected picture at its expected size", () => {
+    expect(BRAND_ASSETS.length).toBe(44);
+    for (const asset of BRAND_ASSETS) {
+      const file = path.join(outDir, asset.file);
+      expect(fs.existsSync(file), asset.file).toBe(true);
+      expect(pngSize(file), asset.file).toEqual([asset.width, asset.height]);
+    }
+  }, 240_000);
 
-  it(
-    "regenerates each committed picture within one percent of its pixels",
-    () => {
-      for (const asset of BRAND_ASSETS) {
-        expect(
-          differingPixels(path.join(outDir, asset.file), path.join(WEB_ROOT, asset.file)),
-          asset.file,
-        ).toBeLessThan(0.01);
-      }
-    },
-    240_000,
-  );
+  it("regenerates each committed picture within one percent of its pixels", () => {
+    for (const asset of BRAND_ASSETS) {
+      expect(
+        differingPixels(
+          path.join(outDir, asset.file),
+          path.join(WEB_ROOT, asset.file),
+        ),
+        asset.file,
+      ).toBeLessThan(0.01);
+    }
+  }, 240_000);
 
   it("serves no picture from before the rename", () => {
     expect(fs.existsSync(path.join(WEB_ROOT, "app/opengraph-image.jpg"))).toBe(
@@ -188,10 +184,9 @@ describe("brand picture generator", () => {
     for (const served of servedPictures()) {
       const file = path.join(WEB_ROOT, served);
       expect(fs.existsSync(file), served).toBe(true);
-      expect(
-        Object.values(LEGACY_PICTURE_HASHES),
-        served,
-      ).not.toContain(sha256(file));
+      expect(Object.values(LEGACY_PICTURE_HASHES), served).not.toContain(
+        sha256(file),
+      );
     }
     expect(Object.keys(LEGACY_PICTURE_HASHES).length).toBe(44);
   });
@@ -229,7 +224,9 @@ describe("brand picture generator", () => {
       path.join(WEB_ROOT, "..", "..", "pnpm-lock.yaml"),
       "utf8",
     );
-    expect(lockfile).toMatch(/pngjs@?\/?7\.0\.0|pngjs:\s*\n?\s*specifier: 7\.0\.0/);
+    expect(lockfile).toMatch(
+      /pngjs@?\/?7\.0\.0|pngjs:\s*\n?\s*specifier: 7\.0\.0/,
+    );
     const rasteriser = fs.readFileSync(
       path.join(WEB_ROOT, "scripts/brand-svg.mjs"),
       "utf8",

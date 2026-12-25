@@ -45,16 +45,8 @@ export const SPLASH_SCREENS = [
   ["12.9__iPad_Pro_portrait", 2048, 2732],
   ["13__iPad_Pro_M4_landscape", 2752, 2064],
   ["13__iPad_Pro_M4_portrait", 2064, 2752],
-  [
-    "4__iPhone_SE__iPod_touch_5th_generation_and_later_landscape",
-    1136,
-    640,
-  ],
-  [
-    "4__iPhone_SE__iPod_touch_5th_generation_and_later_portrait",
-    640,
-    1136,
-  ],
+  ["4__iPhone_SE__iPod_touch_5th_generation_and_later_landscape", 1136, 640],
+  ["4__iPhone_SE__iPod_touch_5th_generation_and_later_portrait", 640, 1136],
   ["8.3__iPad_Mini_landscape", 2266, 1488],
   ["8.3__iPad_Mini_portrait", 1488, 2266],
   [
@@ -86,11 +78,7 @@ export const SPLASH_SCREENS = [
     2778,
     1284,
   ],
-  [
-    "iPhone_14_Plus__iPhone_13_Pro_Max__iPhone_12_Pro_Max_portrait",
-    1284,
-    2778,
-  ],
+  ["iPhone_14_Plus__iPhone_13_Pro_Max__iPhone_12_Pro_Max_portrait", 1284, 2778],
   [
     "iPhone_14__iPhone_13_Pro__iPhone_13__iPhone_12_Pro__iPhone_12_landscape",
     2532,
@@ -106,11 +94,7 @@ export const SPLASH_SCREENS = [
     2796,
     1290,
   ],
-  [
-    "iPhone_15_Pro_Max__iPhone_15_Plus__iPhone_14_Pro_Max_portrait",
-    1290,
-    2796,
-  ],
+  ["iPhone_15_Pro_Max__iPhone_15_Plus__iPhone_14_Pro_Max_portrait", 1290, 2796],
   ["iPhone_15_Pro__iPhone_15__iPhone_14_Pro_landscape", 2556, 1179],
   ["iPhone_15_Pro__iPhone_15__iPhone_14_Pro_portrait", 1179, 2556],
   [
@@ -136,7 +120,11 @@ export const SPLASH_SCREENS = [
   ["icon", 512, 512],
 ];
 
-const SHARE_PREVIEW = { file: "app/opengraph-image.png", width: 1200, height: 630 };
+const SHARE_PREVIEW = {
+  file: "app/opengraph-image.png",
+  width: 1200,
+  height: 630,
+};
 
 /** Every picture this script writes, relative to apps/web. */
 export const BRAND_ASSETS = [
@@ -214,7 +202,9 @@ function renderSharePreview(width, height) {
     140,
   );
   const markWidth = 620;
-  const markHeight = Math.round((markWidth * wordmark.viewBox.height) / wordmark.viewBox.width);
+  const markHeight = Math.round(
+    (markWidth * wordmark.viewBox.height) / wordmark.viewBox.width,
+  );
   drawCanvas(
     canvas,
     renderWordmark(markWidth, markHeight, ICON_INK),
@@ -224,9 +214,14 @@ function renderSharePreview(width, height) {
   return canvas;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.join(import.meta.dirname, "generate-brand-assets.mjs")) {
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) ===
+    path.join(import.meta.dirname, "generate-brand-assets.mjs")
+) {
   const outIndex = process.argv.indexOf("--out");
-  const root = outIndex === -1 ? WEB_ROOT : path.resolve(process.argv[outIndex + 1]);
+  const root =
+    outIndex === -1 ? WEB_ROOT : path.resolve(process.argv[outIndex + 1]);
   const written = generateAssets(root);
   console.log(`generated ${written.length} brand pictures into ${root}`);
 }
