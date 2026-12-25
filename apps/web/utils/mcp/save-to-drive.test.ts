@@ -68,7 +68,10 @@ beforeEach(() => {
 
 describe("resolveUserDriveConfig", () => {
   it("stores the drive user id the first time the address is confirmed", async () => {
-    prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
     prisma.user.findFirst.mockResolvedValue(null);
     const { fetchFn } = drive();
     const result = await resolveUserDriveConfig({
@@ -85,7 +88,10 @@ describe("resolveUserDriveConfig", () => {
   });
 
   it("does not hand a colleague's drive to a second person", async () => {
-    prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
     vi.mocked(checkDriveAccountMatch).mockResolvedValue({
       ok: false,
       reason: "drive account held by someone else",
@@ -109,7 +115,10 @@ describe("resolveUserDriveConfig", () => {
   });
 
   it("asks an admin when the address cannot be verified", async () => {
-    prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
     vi.mocked(checkDriveAccountMatch).mockResolvedValue({
       ok: false,
       reason: "address not verified for this person",
@@ -127,7 +136,10 @@ describe("resolveUserDriveConfig", () => {
   });
 
   it("keeps using the stored id after the address changes, without a search", async () => {
-    prisma.user.findUnique.mockResolvedValue({ pdsUserId: "pu1" } as never);
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: "pu1",
+      ravenDriveEnabled: true,
+    } as never);
     const { calls, fetchFn } = drive();
     const result = await resolveUserDriveConfig({
       config: adminConfig,
@@ -137,6 +149,28 @@ describe("resolveUserDriveConfig", () => {
     });
     expect(result.userId).toBe("pu1");
     expect(calls.some((url) => url.endsWith("/v2/user/search"))).toBe(false);
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    true,
+    false,
+  ])("refuses and never creates a space when the person turned Raven Drive off (createSpace %s)", async (createSpace) => {
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: false,
+    } as never);
+    const { calls, fetchFn } = drive();
+    await expect(
+      resolveUserDriveConfig({
+        config: adminConfig,
+        userId: "u1",
+        email: "ana@x.com",
+        fetchFn,
+        createSpace,
+      }),
+    ).rejects.toThrow("Raven Drive is turned off");
+    expect(calls).toHaveLength(0);
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
@@ -157,7 +191,10 @@ describe("resolveUserDriveConfig", () => {
 
 describe("saveToDriveForMcp links", () => {
   beforeEach(() => {
-    prisma.user.findUnique.mockResolvedValue({ pdsUserId: "pu1" } as never);
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: "pu1",
+      ravenDriveEnabled: true,
+    } as never);
   });
 
   it("returns no link by default", async () => {

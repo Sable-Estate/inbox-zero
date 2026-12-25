@@ -175,6 +175,10 @@
     {
       "path": "/api/cron/indexnow",
       "schedule": "30 6 * * *"
+    },
+    {
+      "path": "/api/cron/storage-sync",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

@@ -85,16 +85,20 @@ export async function resolveUserDriveConfig({
   createSpace?: boolean;
 }): Promise<PdsConfig> {
   await assertDriveLinkActive(userId);
+  const person = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { pdsUserId: true, ravenDriveEnabled: true },
+  });
+  if (person && !person.ravenDriveEnabled)
+    throw new Error(
+      "Raven Drive is turned off for this person. It can be turned on in settings.",
+    );
   if (config.apiKey && canUseSharedDriveKey(email))
     return { ...config, accessKeyId: undefined, accessKeySecret: undefined };
   if (!config.accessKeyId || !config.accessKeySecret)
     throw new Error(
       "Your own Raven Drive space is not set up yet, so files cannot be saved to Raven Drive for this mailbox.",
     );
-  const person = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { pdsUserId: true },
-  });
   if (!createSpace) {
     if (person && !person.pdsUserId)
       throw new Error("Raven Drive is being set up.");
