@@ -9,12 +9,7 @@ import {
   type EmailEditorHandle,
   type EmailEditorState,
 } from "@inboxzero/email-editor/web";
-import {
-  ImageIcon,
-  PaperclipIcon,
-  PictureInPicture2Icon,
-  TrashIcon,
-} from "lucide-react";
+import { ImageIcon, PictureInPicture2Icon, TrashIcon } from "lucide-react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   type CSSProperties,
@@ -70,6 +65,11 @@ import {
 } from "./delivery-times";
 import { getReplyToEmailPayload } from "./reply-to-email-payload";
 import { moveReplyDraft } from "./move-reply-draft";
+import { disposeComposeAttachmentSession } from "./compose-attachment-session";
+import {
+  fetchDraftAttachments,
+  resolveDraftId,
+} from "./upload-draft-attachment";
 import { waitForDraftOperations } from "./draft-operation-queue";
 import { moveComposeDraftAction } from "@/utils/actions/move-compose-draft";
 import { buildComposeMessageHtml } from "./compose-message-html";
@@ -83,8 +83,14 @@ import { useComposeDraftAttachments } from "./useComposeDraftAttachments";
 import { useComposeDraft } from "./useComposeDraft";
 import { useComposeAttachments } from "./useComposeAttachments";
 import { useComposeSend } from "./useComposeSend";
-import type { ComposeAttachment } from "./compose-attachments";
+import {
+  type ComposeAttachment,
+  isDriveFileAttached,
+  mergeDraftAttachments,
+} from "./compose-attachments";
+import { ComposeAttachButton } from "./ComposeAttachButton";
 import { ComposeAttachmentList } from "./ComposeAttachmentList";
+import { RavenDrivePickerDialog } from "./RavenDrivePickerDialog";
 import { ComposeHeaderFields } from "./ComposeHeaderFields";
 import { ComposeSignaturePicker } from "./ComposeSignaturePicker";
 import { findSignatureId, getDraftSignatureHtml } from "./find-signature-id";
@@ -187,12 +193,13 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
       canReplyFromOtherMailbox(props.replyingToEmail ?? {}) &&
       !props.fromAccounts,
   );
+  const selectedEmailAccountId =
+    fixedEmailAccountId ?? props.defaultFromAccountId ?? emailAccountId;
   const fromAccounts = getReplyFromAccounts(
     props.replyingToEmail,
     props.fromAccounts ?? accountsData?.emailAccounts,
+    selectedEmailAccountId,
   );
-  const selectedEmailAccountId =
-    fixedEmailAccountId ?? props.defaultFromAccountId ?? emailAccountId;
   const fixSender = (accountId: string) => {
     setFixedEmailAccountId(accountId);
     props.onSenderFixed?.(accountId);
@@ -223,11 +230,21 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
   // cache, and a reconnect refetch must not swap the open form to a spinner.
   // The form reads these only when it mounts, so after switching sender it
   // must wait for the new account's values rather than show the previous ones.
-  const { data: composeSignature, error: signatureError } =
-    useSWR<GetSignatureResponse>(
-      getAccountScopedKey("/api/user/signature", selectedEmailAccountId),
-      { keepPreviousData: false },
-    );
+  const {
+    data: composeSignature,
+    error: signatureError,
+    mutate: mutateSignature,
+  } = useSWR<GetSignatureResponse>(
+    getAccountScopedKey("/api/user/signature", selectedEmailAccountId),
+    { keepPreviousData: false },
+  );
+  const handleDriveUnavailable = useCallback(() => {
+    mutateSignature(
+      (current) => (current ? { ...current, ravenDriveReady: false } : current),
+      { revalidate: false },
+    ).catch(() => undefined);
+    mutateSignature().catch(() => undefined);
+  }, [mutateSignature]);
   // A failed lookup sends from the default address, as before.
   const { data: sendAs, error: sendAsError } = useSWR<GetSendAsResponse>(
     getAccountScopedKey("/api/user/send-as", selectedEmailAccountId),
@@ -269,6 +286,12 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
     content: carried.content,
     updatedAt: 0,
   };
+  // A reply written from another mailbox has its own draft there; the one
+  // opened from the first mailbox no longer exists.
+  const providerDraftMessageId =
+    carried || selectedEmailAccountId !== emailAccountId
+      ? undefined
+      : props.providerDraftMessageId;
   const draftAttachments = useComposeDraftAttachments({
     emailAccountId: selectedEmailAccountId,
     sessionKey: composeSessionKey,
@@ -276,11 +299,9 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
     loadMailboxDraft:
       Boolean(carried?.hasFiles) ||
       Boolean(
-        !carried &&
-          props.providerDraftMessageId &&
-          props.replyingToEmail?.draftHasAttachments,
+        providerDraftMessageId && props.replyingToEmail?.draftHasAttachments,
       ),
-    providerDraftMessageId: carried ? undefined : props.providerDraftMessageId,
+    providerDraftMessageId,
     enabled: !localDraft.isLoading,
   });
   return (
@@ -303,13 +324,12 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
             onSwitchReplyMailbox={switchReplyMailbox}
             swapSignature={carried?.swapSignature}
             localDraftIdentity={localDraftIdentity}
-            providerDraftMessageId={
-              carried ? undefined : props.providerDraftMessageId
-            }
+            providerDraftMessageId={providerDraftMessageId}
             storedDraft={carriedDraft ?? localDraft.draft}
             initialAttachments={draftAttachments.attachments}
             initialProviderDraftId={draftAttachments.draftId}
             initialDraftMissing={draftAttachments.draftMissing}
+            initialFilesListFailed={draftAttachments.listFailed}
             draftLoadError={localDraft.error}
             accountProvider={selectedAccountProvider}
             accountSignatureHtml={composeSignature?.signatureHtml ?? ""}
@@ -317,6 +337,8 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
             sendAsAddresses={sendAs?.addresses ?? []}
             sentWithFooterHtml={composeSignature?.footerHtml ?? ""}
             signatures={composeSignature?.signatures ?? []}
+            ravenDriveReady={Boolean(composeSignature?.ravenDriveReady)}
+            onDriveUnavailable={handleDriveUnavailable}
             key={composeSessionKey}
             onSelectEmailAccount={fixSender}
             onWrite={() => {
@@ -345,6 +367,8 @@ function ComposeEmailFormContent({
   sendAsAddresses,
   sentWithFooterHtml,
   signatures,
+  ravenDriveReady,
+  onDriveUnavailable,
   selectedEmailAccountId,
   onSelectEmailAccount,
   onWrite,
@@ -362,6 +386,7 @@ function ComposeEmailFormContent({
   initialAttachments,
   initialProviderDraftId,
   initialDraftMissing,
+  initialFilesListFailed,
   originAccountId,
   onSwitchReplyMailbox,
   swapSignature,
@@ -374,6 +399,7 @@ function ComposeEmailFormContent({
   initialAttachments: ComposeAttachment[];
   initialProviderDraftId?: string;
   initialDraftMissing: boolean;
+  initialFilesListFailed: boolean;
   draftLoadError?: Error;
   accountProvider: string;
   accountSignatureHtml: string;
@@ -381,6 +407,8 @@ function ComposeEmailFormContent({
   sendAsAddresses: SendAsAddress[];
   sentWithFooterHtml: string;
   signatures: GetSignatureResponse["signatures"];
+  ravenDriveReady: boolean;
+  onDriveUnavailable: () => void;
   selectedEmailAccountId: string;
   onSelectEmailAccount: (emailAccountId: string) => void;
   onWrite: () => void;
@@ -405,6 +433,8 @@ function ComposeEmailFormContent({
   });
   const editorInitialized = useRef(false);
   const [editorReady, setEditorReady] = useState(false);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [drivePickerOpen, setDrivePickerOpen] = useState(false);
 
   const [initialComposer] = useState(() =>
     createInitialComposeContent({
@@ -493,6 +523,9 @@ function ComposeEmailFormContent({
     sendAt,
     remindAt,
   });
+  const { activity } = draft.activity;
+  const busy = activity.status !== "idle";
+  const locked = isSubmitting || busy;
   const {
     attachments,
     captureDraft,
@@ -505,6 +538,8 @@ function ComposeEmailFormContent({
   const {
     forwardedAttachments,
     addFiles,
+    attachRavenDriveFiles,
+    cancelDriveDownloads,
     removeAttachment,
     removeUnusedInlineAttachments,
     handleFileInput,
@@ -514,7 +549,54 @@ function ComposeEmailFormContent({
     editorRef,
     isSubmitting,
     replyingToEmail,
+    onDriveUnavailable,
   });
+
+  // The files of a moved or reopened draft could not be listed, so the form
+  // would send without some of them until they are listed again.
+  const [filesListFailed, setFilesListFailed] = useState(
+    initialFilesListFailed,
+  );
+  const [isRetryingFiles, setIsRetryingFiles] = useState(false);
+  const retryFiles = async () => {
+    if (isRetryingFiles) return;
+    setIsRetryingFiles(true);
+    try {
+      const draftId =
+        draft.providerDraftId.current ??
+        (providerDraftMessageId
+          ? await resolveDraftId({
+              emailAccountId: selectedEmailAccountId,
+              messageId: providerDraftMessageId,
+            })
+          : undefined);
+      if (!draftId) throw new Error("The draft was not found.");
+      draft.providerDraftId.current = draftId;
+      const listed = await fetchDraftAttachments({
+        emailAccountId: selectedEmailAccountId,
+        draftId,
+      });
+      if (!listed) throw new Error("The draft was not found.");
+      draft.updateAttachments(
+        mergeDraftAttachments(draft.attachmentsRef.current, listed.attachments),
+      );
+      setFilesListFailed(false);
+    } catch {
+      toastError({ description: t`Couldn't load the files.` });
+    } finally {
+      setIsRetryingFiles(false);
+    }
+  };
+
+  const isFileAttached = useCallback(
+    (item: { id: string; name: string; size?: number }) =>
+      isDriveFileAttached(attachments, item),
+    [attachments],
+  );
+
+  useEffect(() => {
+    if (!ravenDriveReady) setAttachMenuOpen(false);
+  }, [ravenDriveReady]);
 
   const handleEditorStateChange = (state: EmailEditorState) => {
     removeUnusedInlineAttachments(state.inlineContentIds);
@@ -553,6 +635,7 @@ function ComposeEmailFormContent({
       pendingRecipientsRef,
       focusIncompleteRecipientFieldRef,
       forwardedAttachmentCount: forwardedAttachments.length,
+      filesUnavailable: filesListFailed,
       sendAt,
       remindAt,
       setSubmissionError,
@@ -565,6 +648,7 @@ function ComposeEmailFormContent({
       refetch,
       onSuccess,
       onMarkDone,
+      onDeliveryStart: cancelDriveDownloads,
       onSubmitting,
       onClose,
       onRestore,
@@ -604,6 +688,16 @@ function ComposeEmailFormContent({
     }
   };
   const changeMailbox = async (nextAccountId: string) => {
+    if (isSubmitting || draft.isDiscarding) return;
+    const release = draft.activity.enter("changing-sender");
+    if (!release) return;
+    try {
+      await moveToMailbox(nextAccountId);
+    } finally {
+      release();
+    }
+  };
+  const moveToMailbox = async (nextAccountId: string) => {
     const nextAddress = fromAccounts?.find(
       (account) => account.id === nextAccountId,
     )?.email;
@@ -675,6 +769,9 @@ function ComposeEmailFormContent({
     }
     const { content } = outcome;
     const recipients = buildRecipients(content.values);
+    // The first mailbox's files and removals must not come back if the reply
+    // moves back to it.
+    disposeComposeAttachmentSession(draft.draftQueueKey);
     onSwitchReplyMailbox(nextAccountId, {
       swapSignature:
         !previousSignature ||
@@ -683,10 +780,10 @@ function ComposeEmailFormContent({
       content: {
         ...content,
         // The first mailbox's draft is not the new mailbox's; the files are
-        // listed again from the new draft once the form opens.
+        // listed again from the new draft once the form opens. Until then the
+        // old references keep the letter known to have files.
         providerDraftId: outcome.targetDraftId,
         providerDraftMessageIds: undefined,
-        attachments: [],
         values: {
           ...content.values,
           ...recipients,
@@ -727,14 +824,24 @@ function ComposeEmailFormContent({
     captureDraft({ remindAt: value });
   };
   const handleDiscard = useCallback(async () => {
-    if (!onDiscard || isSubmitting) return;
+    if (
+      !onDiscard ||
+      isSubmitting ||
+      draft.activity.activityRef.current.status !== "idle"
+    )
+      return;
     await discard(onDiscard);
-  }, [discard, isSubmitting, onDiscard]);
+  }, [discard, draft.activity.activityRef, isSubmitting, onDiscard]);
 
   // The popped-out composer reopens from the local draft, so keep writing
   // here if the latest edits could not be saved.
   const handlePopOut = async () => {
-    if (!onPopOut || isSubmitting) return;
+    if (
+      !onPopOut ||
+      isSubmitting ||
+      draft.activity.activityRef.current.status !== "idle"
+    )
+      return;
     if (await flushDraft()) onPopOut();
   };
   const popOutButton = onPopOut && (
@@ -742,7 +849,7 @@ function ComposeEmailFormContent({
       <Button
         aria-label={t`Pop out draft`}
         className="ml-auto size-7 shrink-0 hover:bg-transparent"
-        disabled={isSubmitting}
+        disabled={locked}
         onClick={handlePopOut}
         size="icon"
         type="button"
@@ -760,25 +867,26 @@ function ComposeEmailFormContent({
     };
   useShortcuts({
     send: forThisForm(() => {
-      if (!isSubmitting) formRef.current?.requestSubmit();
+      if (!locked) formRef.current?.requestSubmit();
     }),
     sendAndMarkDone: onMarkDone
       ? forThisForm(() => {
           const submitter = sendAndMarkDoneButtonRef.current;
-          if (submitter && !isSubmitting)
-            formRef.current?.requestSubmit(submitter);
+          if (submitter && !locked) formRef.current?.requestSubmit(submitter);
         })
       : undefined,
     sendLater:
-      canScheduleDelivery && !isSubmitting
+      canScheduleDelivery && !locked
         ? forThisForm(() => deliveryOptionsRef.current?.open("sendLater"))
         : undefined,
     remindMe:
-      canScheduleDelivery && !isSubmitting
+      canScheduleDelivery && !locked
         ? forThisForm(() => deliveryOptionsRef.current?.open("remindMe"))
         : undefined,
     attachFiles: forThisForm(() => {
-      if (!isSubmitting) attachmentInputRef.current?.click();
+      if (locked) return;
+      if (ravenDriveReady) setAttachMenuOpen(true);
+      else attachmentInputRef.current?.click();
     }),
     popOutDraft: onPopOut ? forThisForm(handlePopOut) : undefined,
     discardDraft: onDiscard ? forThisForm(handleDiscard) : undefined,
@@ -821,7 +929,7 @@ function ComposeEmailFormContent({
         sendingAddress={sendingAddress}
         sendAsAddresses={sendAsAddresses}
         selectedSendAs={selectedSendAs}
-        sendAsDisabled={!editorReady}
+        sendAsDisabled={!editorReady || locked}
         onChangeSendAs={changeSendAs}
         recipients={{ to: watch("to"), cc: watch("cc"), bcc: watch("bcc") }}
         onRecipientsChange={(field, recipients) => setValue(field, recipients)}
@@ -859,6 +967,18 @@ function ComposeEmailFormContent({
         onDismiss={dismissSendWarnings}
         onSendAnyway={sendDespiteWarnings}
       />
+      {(ravenDriveReady || drivePickerOpen) && (
+        <RavenDrivePickerDialog
+          emailAccountId={selectedEmailAccountId}
+          isFileAttached={isFileAttached}
+          onAttach={(items) => {
+            attachRavenDriveFiles(items);
+          }}
+          onDriveUnavailable={onDriveUnavailable}
+          onOpenChange={setDrivePickerOpen}
+          open={drivePickerOpen}
+        />
+      )}
       {submissionError && (
         <p
           role="alert"
@@ -868,6 +988,26 @@ function ComposeEmailFormContent({
           )}
         >
           {submissionError}
+        </p>
+      )}
+      {filesListFailed && (
+        <p
+          role="alert"
+          className={cn(
+            "flex items-center gap-2 text-destructive text-sm",
+            isComposeWindow && "shrink-0 px-4",
+          )}
+        >
+          <Trans>Couldn't load the files</Trans>
+          <Button
+            disabled={isRetryingFiles}
+            onClick={retryFiles}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <Trans>Try again</Trans>
+          </Button>
         </p>
       )}
       <ComposeAttachmentList
@@ -888,7 +1028,11 @@ function ComposeEmailFormContent({
             shortcuts={onMarkDone ? ["send", "sendAndMarkDone"] : ["send"]}
             showShortcutLabels={!!onMarkDone}
           >
-            <Button disabled={isSubmitting} type="submit" variant="gradient">
+            <Button
+              disabled={locked || filesListFailed}
+              type="submit"
+              variant="gradient"
+            >
               {isSubmitting && <ButtonLoader />}
               <Trans>Send</Trans>
             </Button>
@@ -905,7 +1049,7 @@ function ComposeEmailFormContent({
               ref={deliveryOptionsRef}
               sendAt={sendAt}
               remindAt={remindAt}
-              disabled={isSubmitting}
+              disabled={locked}
               onSendAtChange={handleSendAtChange}
               onRemindAtChange={handleRemindAtChange}
               shortcutOwnerId={shortcutOwnerId}
@@ -918,7 +1062,7 @@ function ComposeEmailFormContent({
           <ComposeSignaturePicker
             signatures={signatures}
             selectedId={signatureId}
-            disabled={isSubmitting || !editorReady}
+            disabled={locked || !editorReady}
             onSelect={(signature) => {
               if (
                 editorRef.current?.replaceSignature(
@@ -951,19 +1095,15 @@ function ComposeEmailFormContent({
             ref={attachmentInputRef}
             type="file"
           />
-          <Tooltip shortcuts={["attachFiles"]}>
-            <Button
-              aria-label={t`Attach files`}
-              className="hover:bg-transparent"
-              disabled={isSubmitting}
-              onClick={() => attachmentInputRef.current?.click()}
-              size="icon"
-              type="button"
-              variant="ghostMuted"
-            >
-              <PaperclipIcon className="size-4" />
-            </Button>
-          </Tooltip>
+          <ComposeAttachButton
+            disabled={locked}
+            menuOpen={attachMenuOpen}
+            onAttachFromDevice={() => attachmentInputRef.current?.click()}
+            onAttachFromRavenDrive={() => setDrivePickerOpen(true)}
+            onMenuOpenChange={setAttachMenuOpen}
+            ravenDriveReady={ravenDriveReady}
+            shortcutOwnerId={shortcutOwnerId}
+          />
           <input
             accept={EMAIL_INLINE_IMAGE_MIME_TYPES.join(",")}
             className="hidden"
@@ -976,7 +1116,7 @@ function ComposeEmailFormContent({
           <Button
             aria-label={t`Insert inline images`}
             className="hover:bg-transparent"
-            disabled={isSubmitting}
+            disabled={locked}
             onClick={() => inlineImageInputRef.current?.click()}
             size="icon"
             type="button"
@@ -989,7 +1129,7 @@ function ComposeEmailFormContent({
               <Button
                 aria-label={t`Discard draft`}
                 className="hover:bg-transparent"
-                disabled={isSubmitting || isDiscarding}
+                disabled={locked || isDiscarding}
                 onClick={handleDiscard}
                 size="icon"
                 type="button"
