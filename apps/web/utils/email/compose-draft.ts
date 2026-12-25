@@ -139,8 +139,30 @@ export async function sendComposeDraft({
   email: SendEmailBody;
 }) {
   ensureEmailSendingEnabled();
+  if (email.confirmedAttachments) {
+    const current = draftAttachmentKeys(
+      (await provider.getDraftAttachments(draftId))?.attachments ?? [],
+    );
+    if (
+      current.join("\n") !==
+      [...new Set(email.confirmedAttachments)].sort().join("\n")
+    )
+      throw new SafeError(ATTACHMENTS_CHANGED_MESSAGE);
+  }
   await provider.updateDraft(draftId, composeDraftTextUpdate(email));
   return provider.sendDraft(draftId);
+}
+
+export const ATTACHMENTS_CHANGED_MESSAGE =
+  "The draft's attachments changed after you confirmed. Nothing was sent; confirm again.";
+
+/** One entry per attachment, sorted, so the same set in another order compares equal. */
+export function draftAttachmentKeys(
+  attachments: { id?: string; filename: string; size?: number }[],
+) {
+  return [
+    ...new Set(attachments.map((a) => `${a.id}|${a.filename}|${a.size}`)),
+  ].sort();
 }
 
 // Attachments are added to and removed from the mailbox draft as the user

@@ -63,6 +63,7 @@ export async function syncSlackChatRead(
     id: string;
     accessToken: string | null;
     workspaceId: string;
+    providerUserId?: string | null;
   },
   deps: SyncDeps & { fetchImpl?: typeof fetch },
 ): Promise<ChatReadSyncResult> {
@@ -102,10 +103,13 @@ export async function syncSlackChatRead(
     ]),
   );
 
-  const conversations = await drainPages(
-    (cursor) => client.listConversations(cursor),
-    { ...backoff, label: "slack-conversations.list" },
-  );
+  // conversations.list also returns public channels the person has not joined.
+  const conversations = (
+    await drainPages((cursor) => client.listConversations(cursor), {
+      ...backoff,
+      label: "slack-conversations.list",
+    })
+  ).filter((conversation) => conversation.is_member !== false);
 
   const ids = await upsertChatConversations(
     connection.id,
@@ -113,7 +117,10 @@ export async function syncSlackChatRead(
       providerConversationId: conversation.id,
       name: slackConversationName(conversation, nameById),
       kind: slackConversationKind(conversation),
-      participantIds: conversation.members ?? [],
+      participantIds: slackParticipantIds(
+        conversation,
+        connection.providerUserId,
+      ),
     })),
   );
   result.conversations = ids.length;
@@ -352,6 +359,7 @@ export async function ingestLiveChatMessage(input: {
   };
   conversationName?: string | null;
   kind?: ChatReadConversationKind;
+  participantIds?: string[];
   logger: Logger;
 }): Promise<{ stored: boolean }> {
   const conversation = await prisma.chatReadConversation.findUnique({
@@ -372,7 +380,9 @@ export async function ingestLiveChatMessage(input: {
         providerConversationId: input.providerConversationId,
         name: input.conversationName ?? null,
         kind: input.kind ?? "DM",
-        participantIds: input.message.senderId ? [input.message.senderId] : [],
+        participantIds:
+          input.participantIds ??
+          (input.message.senderId ? [input.message.senderId] : []),
       },
     ]);
     if (!created) return { stored: false };
@@ -447,6 +457,19 @@ function slackConversationKind(
   if (conversation.is_im) return "DM";
   if (conversation.is_mpim) return "GROUP_DM";
   return "CHANNEL";
+}
+
+function slackParticipantIds(
+  conversation: SlackConversation,
+  ownUserId: string | null | undefined,
+): string[] {
+  // The person's own token listed this conversation, so they are in it.
+  const ids = new Set([
+    ...(conversation.members ?? []),
+    ...(conversation.is_im && conversation.user ? [conversation.user] : []),
+    ...(ownUserId ? [ownUserId] : []),
+  ]);
+  return [...ids];
 }
 
 function slackConversationName(

@@ -52,9 +52,11 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
   const openConversation = useCallback(
     (conversationId: string) => {
       setSelectedId(conversationId);
-      markChatReadAction({ conversationId }).then(() => mutate());
+      markChatReadAction(emailAccountId, { conversationId })
+        .catch(() => {})
+        .then(() => mutate());
     },
-    [mutate],
+    [emailAccountId, mutate],
   );
 
   return (

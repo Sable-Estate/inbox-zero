@@ -56,11 +56,8 @@ import {
   getSendWarnings,
   type SendWarning,
 } from "./send-warnings";
-import {
-  beginUndoSend,
-  finishUndoSendToast,
-  UNDO_SEND_DELAY_MS,
-} from "./undo-send";
+import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
+import { beginUndoSend, finishUndoSendToast } from "./undo-send";
 import type { useComposeDraft } from "./useComposeDraft";
 
 export function useComposeSend({

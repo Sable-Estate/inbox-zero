@@ -179,16 +179,21 @@ describe("assertOrganizationRuleActionsSupported", () => {
     ).toThrow();
   });
 
-  it("rejects outbound actions when email sending is disabled", () => {
-    mockEnv.emailSendEnabled = false;
-
+  it("refuses reply, forward, send and webhook actions, even on a rule that already has one", () => {
     for (const type of [
       ActionType.REPLY,
       ActionType.FORWARD,
       ActionType.SEND_EMAIL,
+      ActionType.CALL_WEBHOOK,
     ]) {
       expect(() =>
         assertOrganizationRuleActionsSupported([{ type }]),
+      ).toThrow();
+      expect(() =>
+        assertOrganizationRuleActionsSupported(
+          [{ id: "organization-action-1", type }],
+          [{ id: "organization-action-1", type }],
+        ),
       ).toThrow();
     }
   });
@@ -226,6 +231,35 @@ describe("syncOrganizationRuleToMembers", () => {
       enabled: true,
       name: "Invoices",
     });
+  });
+
+  it("does not copy a reply, forward, send or webhook action to members", async () => {
+    prisma.organizationRule.findUnique.mockResolvedValue(
+      orgRule({
+        actions: [
+          orgAction(),
+          orgAction({
+            id: "org-action-2",
+            type: ActionType.FORWARD,
+            to: "forward@example.com",
+          }),
+        ],
+      }) as never,
+    );
+    prisma.rule.findMany.mockResolvedValueOnce([]);
+    prisma.rule.create.mockResolvedValue({} as never);
+
+    await syncOrganizationRuleToMembers({
+      organizationRuleId: "org-rule-1",
+      logger,
+    });
+
+    const createData = prisma.rule.create.mock.calls[0]?.[0]?.data as {
+      actions: { createMany: { data: Record<string, unknown>[] } };
+    };
+    expect(createData.actions.createMany.data.map((a) => a.type)).toEqual([
+      ActionType.LABEL,
+    ]);
   });
 
   it("copies only portable action fields, never provider-specific ids", async () => {

@@ -914,6 +914,8 @@ model ExecutedRule {
   ruleId String?
   rule   Rule?   @relation(fields: [ruleId], references: [id])
 
+  fromOrganizationRule Boolean?
+
   // storing user here in case rule was deleted
   emailAccountId String
   emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)

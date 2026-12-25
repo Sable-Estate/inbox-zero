@@ -1,15 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestLogger } from "@/__tests__/helpers";
 import { NewsletterStatus } from "@/generated/prisma/enums";
-import { executeDurableEmailSend } from "@/utils/email/durable-email-send";
 import { createEmailProvider } from "@/utils/email/provider";
-import { ensureEmailSendingEnabled } from "@/utils/mail";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import prisma from "@/utils/__mocks__/prisma";
-import {
-  cancelScheduledEmail,
-  scheduleEmail,
-} from "@/utils/scheduled-email/service";
 import { getSenderEmailStats } from "@/utils/sender-stats";
 import {
   setSenderStatusWithAutoArchive,
@@ -19,15 +13,11 @@ import { snoozeThreads } from "@/utils/snooze/snooze";
 import { unsnoozeThreads } from "@/utils/snooze/unsnooze";
 import { getComments, postComment } from "@/utils/team-comments/comments";
 import {
-  cancelScheduledEmailForMcp,
   commentOnThreadForMcp,
   listSendersForMcp,
-  listScheduledEmailsForMcp,
   listSnoozedThreadsForMcp,
   listThreadCommentsForMcp,
   manageSenderForMcp,
-  scheduleEmailForMcp,
-  sendEmailForMcp,
   snoozeThreadsForMcp,
   unsnoozeThreadsForMcp,
 } from "./workflow-tools";
@@ -258,141 +248,6 @@ describe("MCP workflow tools", () => {
       }),
     ).rejects.toThrow("Invalid sender email address");
     expect(bulkArchiveSenderOrThrow).toHaveBeenCalledTimes(1);
-  });
-
-  it("sends, schedules, lists, and cancels scheduled emails", async () => {
-    vi.mocked(createEmailProvider).mockResolvedValue({
-      getMessage: vi.fn(),
-    } as never);
-    vi.mocked(executeDurableEmailSend).mockResolvedValue({
-      status: "sent",
-      messageId: "sent_1",
-      threadId: "thread_1",
-    } as never);
-    vi.mocked(scheduleEmail).mockResolvedValue({
-      id: "sched_1",
-      status: "PENDING",
-      sendAt: new Date("2030-02-01T10:00:00.000Z"),
-      remindAt: null,
-    } as never);
-    prisma.scheduledEmail.findMany.mockResolvedValue([
-      {
-        id: "sched_1",
-        status: "PENDING",
-        sendAt: new Date("2030-02-01T10:00:00.000Z"),
-        remindAt: null,
-        reminderStatus: "NONE",
-        sentAt: null,
-        error: null,
-      },
-    ] as never);
-
-    await expect(
-      sendEmailForMcp({
-        userId: "user_1",
-        to: "not-an-email",
-        subject: "Hi",
-        body: "Hello",
-        logger,
-      }),
-    ).rejects.toThrow("valid recipient");
-
-    const sent = await sendEmailForMcp({
-      userId: "user_1",
-      to: "alice@example.com",
-      subject: "Hi",
-      body: "Hello",
-      logger,
-    });
-    expect(ensureEmailSendingEnabled).toHaveBeenCalled();
-    expect(sent).toMatchObject({ status: "sent", messageId: "sent_1" });
-    expect(executeDurableEmailSend).toHaveBeenCalledWith(
-      expect.objectContaining({
-        emailAccountId: "account_1",
-        input: expect.objectContaining({
-          email: expect.objectContaining({
-            to: "alice@example.com",
-            subject: "Hi",
-            messageHtml: "<p>Hello</p>",
-          }),
-        }),
-      }),
-    );
-
-    const scheduled = await scheduleEmailForMcp({
-      userId: "user_1",
-      to: "alice@example.com",
-      subject: "Later",
-      body: "Hello later",
-      sendAt: "2030-02-01T10:00:00.000Z",
-      logger,
-    });
-    expect(scheduled.id).toBe("sched_1");
-    expect(scheduleEmail).toHaveBeenCalledWith(
-      "account_1",
-      expect.objectContaining({
-        sendAt: "2030-02-01T10:00:00.000Z",
-        email: expect.objectContaining({
-          to: "alice@example.com",
-          subject: "Later",
-        }),
-      }),
-    );
-
-    const listed = await listScheduledEmailsForMcp({
-      userId: "user_1",
-      threadId: "thread_1",
-    });
-    expect(listed.scheduledEmails[0]?.id).toBe("sched_1");
-
-    const cancelled = await cancelScheduledEmailForMcp({
-      userId: "user_1",
-      id: "sched_1",
-    });
-    expect(cancelScheduledEmail).toHaveBeenCalledWith("account_1", "sched_1");
-    expect(cancelled.cancelled).toBe(true);
-  });
-
-  it("replays an identical retried send and rejects reuse for different content", async () => {
-    vi.mocked(createEmailProvider).mockResolvedValue({
-      getMessage: vi.fn(),
-    } as never);
-    const mutationId = "7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f60";
-    vi.mocked(executeDurableEmailSend).mockResolvedValue({
-      status: "applied",
-      result: { messageId: "sent_1" },
-    } as never);
-    const request = {
-      userId: "user_1",
-      to: "alice@example.com",
-      subject: "Hi",
-      body: "Hello",
-      mutationId,
-      logger,
-    };
-
-    prisma.emailSendOperation.findFirst.mockResolvedValue(null);
-    await sendEmailForMcp(request);
-    const storedId = vi.mocked(executeDurableEmailSend).mock.calls[0]?.[0].input
-      .mutationId;
-    expect(storedId?.startsWith(`${mutationId}:`)).toBe(true);
-
-    prisma.emailSendOperation.findFirst.mockResolvedValue({
-      clientMutationId: storedId,
-      status: "SENT",
-      result: { messageId: "sent_1" },
-    } as never);
-    const retried = await sendEmailForMcp(request);
-    expect(retried).toMatchObject({
-      mutationId,
-      status: "already_applied",
-      result: { messageId: "sent_1" },
-    });
-
-    await expect(
-      sendEmailForMcp({ ...request, body: "A different message" }),
-    ).rejects.toThrow("already used for a different email");
-    expect(executeDurableEmailSend).toHaveBeenCalledTimes(1);
   });
 
   it("lists and posts team comments by threadId", async () => {

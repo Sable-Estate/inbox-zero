@@ -72,9 +72,14 @@ vi.mock("@/utils/mcp/account-selection", () => ({
 }));
 vi.mock("@/utils/mcp/mail-client-bundle", () => ({
   getMailClientResourceUri: vi.fn(),
+  mailClientSupportsTwoCallSend: vi.fn(() => true),
   readMailClientHtml: vi.fn(),
 }));
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/redis", async () => {
+  const { createMemoryRedis } = await import("@/utils/__mocks__/memory-redis");
+  return { redis: createMemoryRedis() };
+});
 vi.mock("@/env", async (importActual) => {
   const actual = await importActual<typeof import("@/env")>();
   return { env: { ...actual.env } };
@@ -196,7 +201,7 @@ describe("mcp-server", () => {
     expect(description("create_draft")).toContain("forwardMessageId");
     expect(description("create_draft")).toContain("without sending");
     expect(description("send_draft")).toContain("sendAt");
-    expect(description("send_draft")).toContain("sends real email");
+    expect(description("send_draft")).toContain("confirmationId");
   });
 
   describe("deployment flags", () => {
@@ -282,7 +287,7 @@ describe("MCP tool permissions and rule writes", () => {
 
   it("does not expand an existing draft-write grant into send access", async () => {
     const tool = await getTool("send_mail", ["mcp:read", "mcp:write"]);
-    await expect(tool({})).rejects.toThrow("mcp:send");
+    await expect(tool({})).rejects.toThrow("not allowed to send email");
     expect(resolveMcpEmailAccount).not.toHaveBeenCalled();
     const registration = registerTool.mock.calls.find(
       ([name]) => name === "send_mail",
@@ -301,7 +306,7 @@ describe("MCP tool permissions and rule writes", () => {
   ])("denies %s to a read-only client before accessing an inbox", async (name) => {
     const tool = await getTool(name, ["mcp:read"]);
     await expect(tool({ id: "rule_1", rule: {} })).rejects.toThrow(
-      "Missing required permission",
+      /Missing required permission|not allowed to send email/,
     );
     expect(resolveMcpEmailAccount).not.toHaveBeenCalled();
     expect(createRule).not.toHaveBeenCalled();
@@ -333,6 +338,141 @@ describe("MCP tool permissions and rule writes", () => {
       "Upgrade required",
     );
     expect(createRule).not.toHaveBeenCalled();
+  });
+
+  describe("rules that send", () => {
+    it("refuses a forwarding rule with only mcp:write and saves nothing", async () => {
+      const tool = await getTool("create_rule", ["mcp:read", "mcp:write"]);
+      await expect(tool({ rule: forwardRuleBody })).rejects.toThrow(
+        "not allowed to send email",
+      );
+      expect(createRule).not.toHaveBeenCalled();
+    });
+
+    it("saves a labelling rule with mcp:write and no question", async () => {
+      vi.mocked(createRule).mockResolvedValue({ id: "rule_new" } as never);
+      prisma.rule.findUnique.mockResolvedValue({ id: "rule_new" } as never);
+      const tool = await getTool("create_rule", ["mcp:write"]);
+      const result = (await tool({ rule: labelRuleBody })) as {
+        structuredContent: Record<string, unknown>;
+      };
+      expect(createRule).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(result)).not.toContain("confirmationId");
+    });
+
+    it("previews a forwarding rule once, then saves it with the id", async () => {
+      vi.mocked(createRule).mockResolvedValue({ id: "rule_new" } as never);
+      prisma.rule.findUnique.mockResolvedValue({ id: "rule_new" } as never);
+      const tool = await getTool("create_rule", ["mcp:write", "mcp:send"]);
+      const first = JSON.stringify(await tool({ rule: forwardRuleBody }));
+      expect(createRule).not.toHaveBeenCalled();
+      expect(first).toContain("books@example.com");
+      const confirmationId = /"confirmationId":"([^"]+)"/.exec(first)?.[1];
+      await tool({ rule: forwardRuleBody, confirmationId });
+      expect(createRule).toHaveBeenCalledTimes(1);
+      await tool({ rule: forwardRuleBody, confirmationId });
+      expect(createRule).toHaveBeenCalledTimes(1);
+    });
+
+    it("says an earlier rule was saved, and only while it exists", async () => {
+      vi.mocked(createRule).mockResolvedValue({ id: "rule_new" } as never);
+      prisma.rule.findUnique.mockResolvedValue({ id: "rule_new" } as never);
+      const tool = await getTool("create_rule", ["mcp:write", "mcp:send"]);
+      const rule = { ...forwardRuleBody, name: "Forward receipts" };
+
+      const first = JSON.stringify(await tool({ rule }));
+      expect(first).not.toContain("already saved");
+      const confirmationId = /"confirmationId":"([^"]+)"/.exec(first)?.[1];
+      await tool({ rule, confirmationId });
+      expect(createRule).toHaveBeenCalledTimes(1);
+
+      prisma.rule.findFirst.mockResolvedValueOnce({ id: "rule_new" } as never);
+      const again = JSON.stringify(await tool({ rule }));
+      expect(again).toContain("already saved");
+      expect(again).toContain("alreadySavedAt");
+      expect(again).not.toContain("already sent");
+      expect(createRule).toHaveBeenCalledTimes(1);
+
+      // The rule was deleted, so the same rule is offered as a new one.
+      prisma.rule.findFirst.mockResolvedValueOnce(null);
+      const afterDelete = JSON.stringify(await tool({ rule }));
+      expect(afterDelete).not.toContain("already saved");
+      expect(afterDelete).toContain("confirmationId");
+      expect(createRule).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows every recipient, the condition, subject and first lines of a rule", async () => {
+      const tool = await getTool("create_rule", ["mcp:write", "mcp:send"]);
+      const shown = JSON.stringify(
+        await tool({
+          rule: {
+            name: "Forward invoices",
+            condition: { aiInstructions: "Invoices from suppliers" },
+            actions: [
+              {
+                type: "FORWARD",
+                fields: {
+                  to: "to@example.com",
+                  cc: "cc@example.com",
+                  bcc: "bcc@example.com",
+                  subject: "Fwd: invoice",
+                  content: "Please book this",
+                },
+              },
+              {
+                type: "CALL_WEBHOOK",
+                fields: { webhookUrl: "https://hooks.example.com/x" },
+              },
+            ],
+          },
+        }),
+      );
+      for (const text of [
+        "to@example.com",
+        "cc@example.com",
+        "bcc@example.com",
+        "https://hooks.example.com/x",
+        "Invoices from suppliers",
+        "Fwd: invoice",
+        "Please book this",
+      ])
+        expect(shown).toContain(text);
+      expect(createRule).not.toHaveBeenCalled();
+    });
+
+    it("does not save a forwarding rule when another user replays the id", async () => {
+      vi.mocked(createRule).mockResolvedValue({ id: "rule_new" } as never);
+      const scopes = ["mcp:write", "mcp:send"];
+      const first = JSON.stringify(
+        await (await getTool("create_rule", scopes))({ rule: forwardRuleBody }),
+      );
+      const confirmationId = /"confirmationId":"([^"]+)"/.exec(first)?.[1];
+      const result = JSON.stringify(
+        await (await getTool("create_rule", scopes, "user_2"))({
+          rule: forwardRuleBody,
+          confirmationId,
+        }),
+      );
+      expect(createRule).not.toHaveBeenCalled();
+      expect(result).not.toContain(confirmationId);
+    });
+
+    it.each([
+      "update_rule",
+      "delete_rule",
+    ])("does not let an app %s a rule that belongs to the organisation", async (name) => {
+      prisma.rule.findFirst.mockResolvedValueOnce({
+        id: "rule_1",
+        organizationRuleId: "org_rule_1",
+        actions: [],
+      } as never);
+      const tool = await getTool(name, ["mcp:write", "mcp:send"]);
+      await expect(tool({ id: "rule_1", rule: labelRuleBody })).rejects.toThrow(
+        "belongs to your organisation",
+      );
+      expect(updateRule).not.toHaveBeenCalled();
+      expect(deleteRule).not.toHaveBeenCalled();
+    });
   });
 
   it("passes existing actions to the digest check when replacing a rule", async () => {
@@ -413,9 +553,7 @@ describe("MCP tool permissions and rule writes", () => {
     "cancel_scheduled_email",
   ])("denies %s without mcp:send", async (name) => {
     const tool = await getTool(name, ["mcp:read", "mcp:write"]);
-    await expect(tool({})).rejects.toThrow(
-      "Missing required permission: mcp:send",
-    );
+    await expect(tool({})).rejects.toThrow("not allowed to send email");
   });
 
   it("omits send and schedule tools when email sending is disabled", async () => {
@@ -431,16 +569,29 @@ describe("MCP tool permissions and rule writes", () => {
   });
 });
 
+const forwardRuleBody = {
+  name: "Forward invoices",
+  condition: { aiInstructions: "Invoices" },
+  actions: [{ type: "FORWARD", fields: { to: "books@example.com" } }],
+};
+
+const labelRuleBody = {
+  name: "Label receipts",
+  condition: { aiInstructions: "Receipts" },
+  actions: [{ type: "LABEL", fields: { label: "Receipts" } }],
+};
+
 const digestRuleBody = {
   name: "Digest",
   condition: { aiInstructions: "Match digest emails" },
   actions: [{ type: "DIGEST" }],
 };
 
-async function getTool(name: string, scopes: string[]) {
+async function getTool(name: string, scopes: string[], userId = "user_1") {
+  registerTool.mockClear();
   await handleMcpServerRequest(
     new Request("http://localhost/mcp", { method: "POST" }),
-    { userId: "user_1", scopes },
+    { userId, scopes },
   );
   const registration = registerTool.mock.calls.find(
     ([toolName]) => toolName === name,

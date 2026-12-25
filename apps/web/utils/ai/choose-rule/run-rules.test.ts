@@ -903,6 +903,88 @@ describe("runRules outbound guardrails", () => {
       "email- or domain-based From condition",
     );
   });
+
+  it("does not forward for a member copy of a team rule that still holds a FORWARD action", async () => {
+    const teamRule = {
+      ...createRule("team-rule", null, [
+        getAction({
+          id: "label-action-1",
+          type: ActionType.LABEL,
+          label: "Team",
+        }),
+        getAction({
+          id: "forward-action-2",
+          type: ActionType.FORWARD,
+          to: "forward@example.com",
+        }),
+      ]),
+      organizationRuleId: "org-rule-1",
+    };
+
+    vi.mocked(findMatchingRules).mockResolvedValue({
+      matches: [
+        { rule: teamRule, matchReasons: [{ type: ConditionType.STATIC }] },
+      ],
+      reasoning: "Matched team rule",
+    } as any);
+    vi.mocked(getActionItemsWithAiArgs).mockResolvedValue([]);
+    mockExecutedRuleCreate({
+      id: "exec-team-1",
+      status: ExecutedRuleStatus.APPLIED,
+      rule: teamRule,
+    });
+
+    await runRulesWithDefaults({
+      message: getRunRulesMessage(),
+      rules: [teamRule],
+    });
+
+    const selectedRule = vi.mocked(getActionItemsWithAiArgs).mock.calls[0]?.[0]
+      .selectedRule;
+    expect(selectedRule?.actions.map((action) => action.type)).toEqual([
+      ActionType.LABEL,
+    ]);
+  });
+
+  it("records a team copy whose actions are all refused as skipped, with the reason", async () => {
+    const teamRule = {
+      ...createRule("team-rule", null, [
+        getAction({
+          id: "forward-action-1",
+          type: ActionType.FORWARD,
+          to: "forward@example.com",
+        }),
+      ]),
+      organizationRuleId: "org-rule-1",
+    };
+    vi.mocked(findMatchingRules).mockResolvedValue({
+      matches: [
+        { rule: teamRule, matchReasons: [{ type: ConditionType.STATIC }] },
+      ],
+      reasoning: "Matched team rule",
+    } as any);
+    mockExecutedRuleCreate({
+      id: "exec-team-2",
+      status: ExecutedRuleStatus.SKIPPED,
+      rule: teamRule,
+    });
+
+    await runRulesWithDefaults({
+      message: getRunRulesMessage(),
+      rules: [teamRule],
+    });
+
+    expect(getActionItemsWithAiArgs).not.toHaveBeenCalled();
+    expect(prisma.executedRule.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: ExecutedRuleStatus.SKIPPED,
+          fromOrganizationRule: true,
+          reason: expect.stringContaining("Team rules sort and draft"),
+        }),
+      }),
+    );
+  });
 });
 
 describe("runRules selection metadata", () => {

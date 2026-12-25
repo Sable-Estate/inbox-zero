@@ -20,6 +20,7 @@ vi.mock("@/utils/rule/rule", () => ({
 vi.mock("@/utils/email/provider", () => ({ createEmailProvider: vi.fn() }));
 vi.mock("@/utils/mcp/mail-client-bundle", () => ({
   getMailClientResourceUri: () => "ui://mail/test.html",
+  mailClientSupportsTwoCallSend: () => true,
   readMailClientHtml: vi.fn(),
 }));
 vi.mock("@/app/api/user/stats/by-period/controller", () => ({

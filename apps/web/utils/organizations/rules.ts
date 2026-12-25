@@ -14,6 +14,8 @@ import {
   isOrganizationRuleActionTypeAvailable,
   ORGANIZATION_RULE_ACTION_DISABLED_MESSAGE,
   ORGANIZATION_RULE_ACTION_TYPES,
+  ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+  ORGANIZATION_RULE_BLOCKED_ACTION_TYPES,
 } from "@/utils/organizations/rule-action-types";
 
 export const RULE_MANAGED_BY_ORGANIZATION_ERROR =
@@ -81,6 +83,14 @@ export function assertOrganizationRuleActionsSupported(
     throw new SafeError(
       "Messaging channel actions can't be used in organization rules because each member needs their own channel.",
     );
+  }
+
+  if (
+    actions.some((action) =>
+      ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(action.type),
+    )
+  ) {
+    throw new SafeError(ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE);
   }
 
   const supportedActionTypes: readonly ActionType[] =
@@ -423,7 +433,12 @@ function withoutOrganizationRuleActionId({
 function mapOrganizationRuleActions(
   actions: OrganizationRuleAction[],
 ): RuleActionCreateData[] {
-  return actions.map((action) => {
+  // Rules saved before these actions were refused still hold them; members'
+  // copies never get them.
+  const allowed = actions.filter(
+    (action) => !ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(action.type),
+  );
+  return allowed.map((action) => {
     const data: Record<string, unknown> = {};
     for (const field of ORGANIZATION_RULE_ACTION_COPY_FIELDS) {
       const value = action[field];

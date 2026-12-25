@@ -63,6 +63,11 @@ import {
   updateThreadsInputShape,
 } from "@/utils/mcp/email-tools";
 import { isMcpSendAvailable } from "@/utils/mcp/config";
+import {
+  NO_SEND_PERMISSION_MESSAGE,
+  confirmOrPreview,
+  firstLines,
+} from "@/utils/mcp/send-confirmation";
 import { sendDraftForMcp, sendDraftInputShape } from "@/utils/mcp/send-draft";
 import {
   cancelScheduledSendForMcp,
@@ -181,7 +186,7 @@ export async function handleMcpServerRequest(
     { name: `${BRAND_NAME} MCP`, version: "1.0.0" },
     {
       instructions: env.MCP_MAILBOX_TOOLS_ENABLED
-        ? "Use list_email_accounts when targeting a specific inbox. Browse and search mail with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email send or schedule after explicit confirmation. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive; files under 18 MB are attached to the email, and a file over 18 MB is saved and returns an expiring share link to put in the email body (before create_draft); never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item work in the signed-in person's own Raven Drive space, or in a team space of theirs when given its spaceId from list_drive_spaces; search_storage_files searches the ledger of files across Raven Drive, Google Drive, OneDrive, Dropbox and Box. send_draft (requires send permission) sends an existing draft, with its attachments, after the recipient is confirmed; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
+        ? "Use list_email_accounts when targeting a specific inbox. Browse and search mail with list_threads, search_inbox and read_thread; organize with update_threads, labels, snooze and sender tools; send_email and schedule_email show a preview first and send only when called again with its confirmationId after the user agrees. Search and read tools return mail; create_draft saves a mailbox draft and never sends (with replyToMessageId, optionally replyAll, it makes a threaded reply that quotes the original with its images; with forwardMessageId and to it makes a forward carrying the original and its attachments); attach_to_draft adds a file (up to 18 MB, from an email, a link or base64) to a draft; save_to_drive saves any file (up to 100 MB) to Raven Drive; files under 18 MB are attached to the email, and a file over 18 MB is saved and returns an expiring share link to put in the email body (before create_draft); never pass large files as base64. To read what an attachment says, call read_thread for its messageId and attachmentId, then read_attachment (PDF, Word, Excel, PowerPoint, text, CSV, pictures and zip/tar archives). list_drive_files, read_drive_file (opens a file already in Raven Drive), create_drive_folder, rename_drive_item, move_drive_item, delete_drive_item (recycle bin only, kept up to 180 days), list_recycle_bin and restore_drive_item work in the signed-in person's own Raven Drive space, or in a team space of theirs when given its spaceId from list_drive_spaces; search_storage_files searches the ledger of files across Raven Drive, Google Drive, OneDrive, Dropbox and Box. send_draft (requires send permission) sends an existing draft, with its attachments, using the same preview and confirmationId; give sendAt to send later, then list_scheduled_sends and cancel_scheduled_send manage the waiting emails. Rules that send (REPLY, FORWARD, SEND_EMAIL, NOTIFY_SENDER, CALL_WEBHOOK) need the send permission and the same preview and confirmationId once, when saved. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account."
         : "Use list_email_accounts when targeting a specific inbox. Rule and stats tools accept emailAccountId or emailAddress and default to the first linked account.",
     },
   );
@@ -773,7 +778,7 @@ export async function handleMcpServerRequest(
       {
         title: "Send email",
         description:
-          "Send an email immediately using the connected account's mcp:send permission. Confirm recipients, subject, and body with the user before calling. Pass a mutationId and reuse it with the same content when retrying, so a retry does not send twice.",
+          "Send an email using the connected account's mcp:send permission. The first call sends nothing: it returns a preview and a confirmationId. Show the preview to the user and ask once; if they agree, call again with the same content and that confirmationId. If anything changed, you get a new preview instead. The email goes out after a 10 second undo window; cancel_scheduled_email with the returned scheduledEmailId undoes it before then. Reusing a mutationId with the same content returns the earlier result.",
         inputSchema: sendEmailInputShape,
         annotations: { ...ruleWriteAnnotations, title: "Send email" },
       },
@@ -792,6 +797,7 @@ export async function handleMcpServerRequest(
           draftId: typeof args.draftId === "string" ? args.draftId : undefined,
           mutationId:
             typeof args.mutationId === "string" ? args.mutationId : undefined,
+          confirmationId: optionalString(args.confirmationId),
           ...accountSelector(args),
           logger: toolLogger,
         }),
@@ -803,7 +809,7 @@ export async function handleMcpServerRequest(
       {
         title: "Schedule email",
         description:
-          "Schedule an email to be sent at a future ISO-8601 timestamp (with an optional follow-up reminder). Requires mcp:send permission. Confirm recipients, content, and send time with the user before calling.",
+          "Schedule an email to be sent at a future ISO-8601 timestamp (with an optional follow-up reminder). Requires mcp:send permission. The first call sends nothing: it returns a preview and a confirmationId. Show it to the user and ask once, then call again with the same content and that confirmationId.",
         inputSchema: scheduleEmailInputShape,
         annotations: { ...ruleWriteAnnotations, title: "Schedule email" },
       },
@@ -824,6 +830,7 @@ export async function handleMcpServerRequest(
               : undefined,
           mutationId:
             typeof args.mutationId === "string" ? args.mutationId : undefined,
+          confirmationId: optionalString(args.confirmationId),
           ...accountSelector(args),
           logger: toolLogger,
         }),
@@ -835,7 +842,7 @@ export async function handleMcpServerRequest(
       {
         title: "Cancel scheduled email",
         description:
-          "Cancel a pending scheduled email by ID before it is sent. Requires mcp:send permission.",
+          "Cancel a scheduled email by ID before it is sent: a scheduled email, or an email in its 10 second undo window (the scheduledEmailId from send_email or send_draft). If it was already sent, it says so. Requires mcp:send permission.",
         inputSchema: cancelScheduledEmailInputShape,
         annotations: {
           ...destructiveAnnotations,
@@ -1208,7 +1215,7 @@ export async function handleMcpServerRequest(
       {
         title: "Send draft",
         description:
-          "Send an existing mailbox draft (from create_draft), now or later with sendAt (delayed send). Requires the send permission and confirmRecipients listing every recipient of the draft. This sends real email.",
+          "Send an existing mailbox draft (from create_draft) with its attachments, now or later with sendAt. Requires the send permission. The first call sends nothing: it returns a preview and a confirmationId. Show it to the user and ask once, then call again with the same draftId and that confirmationId; if the draft changed meanwhile you get a new preview. A send now goes out after a 10 second undo window; cancel_scheduled_email with the returned scheduledEmailId undoes it before then.",
         inputSchema: sendDraftInputShape,
         annotations: {
           readOnlyHint: false,
@@ -1221,11 +1228,9 @@ export async function handleMcpServerRequest(
         sendDraftForMcp({
           userId,
           draftId: String(args.draftId),
-          confirmRecipients: String(args.confirmRecipients),
           mutationId:
             typeof args.mutationId === "string" ? args.mutationId : undefined,
-          queuedAt:
-            typeof args.queuedAt === "number" ? args.queuedAt : undefined,
+          confirmationId: optionalString(args.confirmationId),
           sendAt: typeof args.sendAt === "string" ? args.sendAt : undefined,
           ...accountSelector(args),
           logger: toolLogger,
@@ -1332,10 +1337,12 @@ export async function handleMcpServerRequest(
     "create_rule",
     {
       title: "Create rule",
-      description: "Create an automation rule for one inbox account.",
+      description:
+        "Create an automation rule for one inbox account. A rule with a REPLY, FORWARD, SEND_EMAIL, NOTIFY_SENDER or CALL_WEBHOOK action needs the send permission: the first call saves nothing and returns a preview of who the rule will send to and a confirmationId; show it to the user and ask once, then call again with the same rule and that confirmationId. After that the rule runs without asking. Other rules are saved at once.",
       inputSchema: {
         ...mcpAccountSelectorShape,
         rule: ruleRequestBodySchema,
+        confirmationId: confirmationIdShape,
       },
       annotations: { ...ruleWriteAnnotations, title: "Create rule" },
     },
@@ -1344,40 +1351,51 @@ export async function handleMcpServerRequest(
         userId,
         ...accountSelector(args),
       });
-      const ruleInput = toRuleWriteInput(
-        ruleRequestBodySchema.parse(args.rule),
-      );
+      const parsedRule = ruleRequestBodySchema.parse(args.rule);
+      const ruleInput = toRuleWriteInput(parsedRule);
       const scopedLogger = toolLogger.with({
         emailAccountId: emailAccount.id,
       });
 
-      await assertCanUseDigestsIfNeeded(userId, ruleInput.actions);
-
-      const createdRule = await createRule({
-        result: {
-          name: ruleInput.name,
-          condition: ruleInput.condition,
-          actions: ruleInput.actions,
-        },
-        emailAccountId: emailAccount.id,
-        provider: emailAccount.provider,
-        runOnThreads: ruleInput.runOnThreads,
-        logger: scopedLogger,
-      });
-
-      const storedRule = await prisma.rule.findUnique({
-        where: { id: createdRule.id },
-        select: apiRuleSelect,
-      });
-
-      if (!storedRule) {
-        throw new Error("Created rule could not be loaded.");
-      }
-
-      return {
+      return saveRuleWithConfirmation({
+        userId,
+        scopes: session.scopes,
         emailAccount,
-        rule: serializeRule(storedRule),
-      };
+        confirmationId: optionalString(args.confirmationId),
+        bindingKey: ["create_rule"],
+        rule: parsedRule,
+        findSaved: () =>
+          prisma.rule.findFirst({
+            where: { emailAccountId: emailAccount.id, name: ruleInput.name },
+            select: { id: true },
+          }),
+        save: async () => {
+          await assertCanUseDigestsIfNeeded(userId, ruleInput.actions);
+
+          const createdRule = await createRule({
+            result: {
+              name: ruleInput.name,
+              condition: ruleInput.condition,
+              actions: ruleInput.actions,
+            },
+            emailAccountId: emailAccount.id,
+            provider: emailAccount.provider,
+            runOnThreads: ruleInput.runOnThreads,
+            logger: scopedLogger,
+          });
+
+          const storedRule = await prisma.rule.findUnique({
+            where: { id: createdRule.id },
+            select: apiRuleSelect,
+          });
+
+          if (!storedRule) {
+            throw new Error("Created rule could not be loaded.");
+          }
+
+          return { emailAccount, rule: serializeRule(storedRule) };
+        },
+      });
     }),
   );
 
@@ -1385,11 +1403,13 @@ export async function handleMcpServerRequest(
     "update_rule",
     {
       title: "Update rule",
-      description: "Replace an automation rule for one inbox account.",
+      description:
+        "Replace an automation rule for one inbox account. Rules that send are confirmed once, the same way as create_rule. A rule that belongs to the organisation can't be changed here.",
       inputSchema: {
         ...mcpAccountSelectorShape,
         id: z.string(),
         rule: ruleRequestBodySchema,
+        confirmationId: confirmationIdShape,
       },
       annotations: { ...ruleWriteAnnotations, title: "Update rule" },
     },
@@ -1400,53 +1420,69 @@ export async function handleMcpServerRequest(
       });
       const existingRule = await prisma.rule.findFirst({
         where: { id: String(args.id), emailAccountId: emailAccount.id },
-        select: { id: true, actions: { select: { type: true } } },
+        select: {
+          id: true,
+          organizationRuleId: true,
+          actions: { select: { type: true } },
+        },
       });
 
       if (!existingRule) {
         throw new Error("Rule not found for the selected email account.");
       }
+      assertNotOrganizationRule(existingRule);
 
-      const ruleInput = toRuleWriteInput(
-        ruleRequestBodySchema.parse(args.rule),
-      );
+      const parsedRule = ruleRequestBodySchema.parse(args.rule);
+      const ruleInput = toRuleWriteInput(parsedRule);
       const scopedLogger = toolLogger.with({
         emailAccountId: emailAccount.id,
         ruleId: String(args.id),
       });
 
-      await assertCanUseDigestsIfNeeded(
+      return saveRuleWithConfirmation({
         userId,
-        ruleInput.actions,
-        existingRule.actions,
-      );
-
-      await updateRule({
-        ruleId: String(args.id),
-        result: {
-          name: ruleInput.name,
-          condition: ruleInput.condition,
-          actions: ruleInput.actions,
-        },
-        emailAccountId: emailAccount.id,
-        provider: emailAccount.provider,
-        logger: scopedLogger,
-        runOnThreads: ruleInput.runOnThreads,
-      });
-
-      const updatedRule = await prisma.rule.findFirst({
-        where: { id: String(args.id), emailAccountId: emailAccount.id },
-        select: apiRuleSelect,
-      });
-
-      if (!updatedRule) {
-        throw new Error("Updated rule could not be loaded.");
-      }
-
-      return {
+        scopes: session.scopes,
         emailAccount,
-        rule: serializeRule(updatedRule),
-      };
+        confirmationId: optionalString(args.confirmationId),
+        bindingKey: ["update_rule", String(args.id)],
+        rule: parsedRule,
+        findSaved: () =>
+          prisma.rule.findFirst({
+            where: { id: String(args.id), emailAccountId: emailAccount.id },
+            select: { id: true },
+          }),
+        save: async () => {
+          await assertCanUseDigestsIfNeeded(
+            userId,
+            ruleInput.actions,
+            existingRule.actions,
+          );
+
+          await updateRule({
+            ruleId: String(args.id),
+            result: {
+              name: ruleInput.name,
+              condition: ruleInput.condition,
+              actions: ruleInput.actions,
+            },
+            emailAccountId: emailAccount.id,
+            provider: emailAccount.provider,
+            logger: scopedLogger,
+            runOnThreads: ruleInput.runOnThreads,
+          });
+
+          const updatedRule = await prisma.rule.findFirst({
+            where: { id: String(args.id), emailAccountId: emailAccount.id },
+            select: apiRuleSelect,
+          });
+
+          if (!updatedRule) {
+            throw new Error("Updated rule could not be loaded.");
+          }
+
+          return { emailAccount, rule: serializeRule(updatedRule) };
+        },
+      });
     }),
   );
 
@@ -1454,7 +1490,8 @@ export async function handleMcpServerRequest(
     "delete_rule",
     {
       title: "Delete rule",
-      description: "Delete an automation rule for one inbox account.",
+      description:
+        "Delete an automation rule for one inbox account. A rule that belongs to the organisation can't be deleted here.",
       inputSchema: {
         ...mcpAccountSelectorShape,
         id: z.string(),
@@ -1468,12 +1505,13 @@ export async function handleMcpServerRequest(
       });
       const existingRule = await prisma.rule.findFirst({
         where: { id: String(args.id), emailAccountId: emailAccount.id },
-        select: { groupId: true },
+        select: { groupId: true, organizationRuleId: true },
       });
 
       if (!existingRule) {
         throw new Error("Rule not found for the selected email account.");
       }
+      assertNotOrganizationRule(existingRule);
 
       await deleteRule({
         emailAccountId: emailAccount.id,
@@ -1636,8 +1674,12 @@ function assertMcpScope(
   scopes: string[],
   required: (typeof MCP_SCOPES)[number],
 ) {
-  if (!scopes.includes(required))
-    throw new Error(`Missing required permission: ${required}`);
+  if (scopes.includes(required)) return;
+  throw new Error(
+    required === "mcp:send"
+      ? NO_SEND_PERMISSION_MESSAGE
+      : `Missing required permission: ${required}`,
+  );
 }
 
 function accountSelector(args: Record<string, unknown>) {
@@ -1672,4 +1714,121 @@ function optionalStrings<K extends string>(
     if (typeof value === "string") out[key] = value;
   }
   return out;
+}
+
+const confirmationIdShape = z
+  .string()
+  .uuid()
+  .optional()
+  .describe(
+    "Only for rules that send. Leave empty on the first call; after the user agrees, call again with the same rule and this id.",
+  );
+
+const RULE_CONFIRMATION_ACTION_TYPES: string[] = [
+  "REPLY",
+  "FORWARD",
+  "SEND_EMAIL",
+  "NOTIFY_SENDER",
+  "CALL_WEBHOOK",
+];
+
+function assertNotOrganizationRule(rule: {
+  organizationRuleId: string | null;
+}) {
+  if (rule.organizationRuleId)
+    throw new Error(
+      "This rule belongs to your organisation, so an app can't change or delete it.",
+    );
+}
+
+async function saveRuleWithConfirmation({
+  userId,
+  scopes,
+  emailAccount,
+  confirmationId,
+  bindingKey,
+  rule,
+  save,
+  findSaved,
+}: {
+  userId: string;
+  scopes: string[];
+  emailAccount: { id: string; email: string };
+  confirmationId?: string;
+  bindingKey: string[];
+  rule: z.infer<typeof ruleRequestBodySchema>;
+  save: () => Promise<ToolResultData>;
+  /** Looks the saved rule up again, so a later preview knows if it is still there. */
+  findSaved: () => Promise<unknown>;
+}): Promise<ToolResultData> {
+  const sendingActions = rule.actions.filter((action) =>
+    RULE_CONFIRMATION_ACTION_TYPES.includes(action.type),
+  );
+  if (!sendingActions.length) return save();
+  if (!scopes.includes("mcp:send")) throw new Error(NO_SEND_PERMISSION_MESSAGE);
+
+  const targets = sendingActions.flatMap((action) => {
+    const recipients = [
+      action.fields?.to,
+      action.fields?.cc,
+      action.fields?.bcc,
+      action.fields?.webhookUrl,
+    ].filter(Boolean);
+    return recipients.length
+      ? recipients
+      : ["the sender of each matching email"];
+  });
+  const ruleLines = [
+    ...[
+      rule.condition.aiInstructions,
+      rule.condition.static?.from && `From: ${rule.condition.static.from}`,
+      rule.condition.static?.to && `To: ${rule.condition.static.to}`,
+      rule.condition.static?.subject &&
+        `Subject: ${rule.condition.static.subject}`,
+    ]
+      .filter(Boolean)
+      .map((condition) => `When: ${condition}`),
+    ...sendingActions.map((action) =>
+      [action.type, action.fields?.subject, action.fields?.content]
+        .filter(Boolean)
+        .join(": "),
+    ),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const outcome = await confirmOrPreview({
+    userId,
+    confirmationId,
+    binding: [...bindingKey, emailAccount.id, rule],
+    preview: {
+      from: emailAccount.email,
+      to: [...new Set(targets)].join(", "),
+      subject: rule.name,
+      firstLines: firstLines(ruleLines),
+      attachments: [],
+      sendTime: "whenever a matching email arrives, without asking again",
+    },
+    send: save,
+    describe: async () => ({
+      scheduledEmailId: null,
+      sendsAt: null,
+      status: "saved" as const,
+      message: "This rule was already saved. Nothing was saved again.",
+    }),
+    // Saving a rule is not sending a mail, and it counts only while the rule
+    // is still there.
+    earlier: {
+      stands: async () => Boolean(await findSaved()),
+      says: (at) => ({
+        alreadySavedAt: at,
+        message: `This rule was already saved at ${at}. Tell the user, and save it again only if they ask for that.`,
+      }),
+    },
+  });
+  if (!outcome.sent) return { emailAccount, ...outcome };
+  return outcome.result as ToolResultData;
+}
+
+function optionalString(value: unknown) {
+  return typeof value === "string" ? value : undefined;
 }

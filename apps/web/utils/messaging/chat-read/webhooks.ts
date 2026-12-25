@@ -4,6 +4,8 @@ import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import { validateSlackWebhookRequest } from "@/utils/messaging/providers/slack/verify-signature";
 import { TEAMS_SUBSCRIPTION_TTL_MINUTES } from "./constants";
+import { createSlackChatReadClient } from "./slack-client";
+import { upsertChatConversations } from "./store";
 import { ingestLiveChatMessage } from "./sync";
 import type { TeamsChatReadClient } from "./teams-client";
 
@@ -31,6 +33,12 @@ const SLACK_CONVERSATION_META_EVENTS = new Set([
   "mpim_joined",
 ]);
 
+type SlackConnection = {
+  id: string;
+  providerUserId: string | null;
+  accessToken: string | null;
+};
+
 const slackEventEnvelopeSchema = z.union([
   z.object({
     type: z.literal("url_verification"),
@@ -40,7 +48,12 @@ const slackEventEnvelopeSchema = z.union([
     type: z.literal("event_callback"),
     team_id: z.string().optional(),
     authorizations: z
-      .array(z.object({ team_id: z.string().nullish() }))
+      .array(
+        z.object({
+          team_id: z.string().nullish(),
+          user_id: z.string().nullish(),
+        }),
+      )
       .optional(),
     event: z.record(z.string(), z.unknown()),
   }),
@@ -52,6 +65,11 @@ const slackEventEnvelopeSchema = z.union([
  * The signature is verified **before any database read**, so a forged request
  * cannot even enumerate which workspaces are connected. A bad or stale
  * signature is a 401 with no work done.
+ *
+ * An event is stored only for connected people who are in that conversation:
+ * the person the event's `authorizations` names, a person whose stored member
+ * list includes them, or a person Slack confirms with their own link. If Slack
+ * does not answer, nothing is stored; the regular sync brings it later.
  */
 export async function handleChatReadSlackEvent(input: {
   rawBody: string;
@@ -59,6 +77,7 @@ export async function handleChatReadSlackEvent(input: {
   signature: string;
   signingSecret: string;
   logger: Logger;
+  fetchImpl?: typeof fetch;
 }): Promise<WebhookResponse> {
   const validation = validateSlackWebhookRequest({
     signingSecret: input.signingSecret,
@@ -99,7 +118,7 @@ export async function handleChatReadSlackEvent(input: {
       workspaceId: teamId,
       isConnected: true,
     },
-    select: { id: true, providerUserId: true },
+    select: { id: true, providerUserId: true, accessToken: true },
   });
 
   // A workspace with no read connection is the bot's business, not ours.
@@ -109,18 +128,36 @@ export async function handleChatReadSlackEvent(input: {
 
   const event = payload.event;
   const eventType = typeof event.type === "string" ? event.type : "";
+  const authorizedUserIds = new Set(
+    (payload.authorizations ?? []).flatMap((authorization) =>
+      authorization.user_id ? [authorization.user_id] : [],
+    ),
+  );
 
   if (SLACK_MESSAGE_EVENTS.has(eventType)) {
     return handleSlackMessageEvent({
       connections,
+      authorizedUserIds,
       event,
-      teamId,
       logger: input.logger,
+      fetchImpl: input.fetchImpl,
     });
   }
 
   if (SLACK_CONVERSATION_META_EVENTS.has(eventType)) {
-    await handleSlackConversationMetaEvent({ connections, event, teamId });
+    await handleSlackConversationMetaEvent({
+      connections,
+      authorizedUserIds,
+      event,
+    });
+    return { status: 200, body: { ok: true } };
+  }
+
+  if (
+    eventType === "member_joined_channel" ||
+    eventType === "member_left_channel"
+  ) {
+    await handleSlackMembershipEvent({ connections, event });
     return { status: 200, body: { ok: true } };
   }
 
@@ -128,22 +165,60 @@ export async function handleChatReadSlackEvent(input: {
 }
 
 async function handleSlackMessageEvent(input: {
-  connections: Array<{ id: string; providerUserId: string | null }>;
+  connections: SlackConnection[];
+  authorizedUserIds: Set<string>;
   event: Record<string, unknown>;
-  teamId: string;
   logger: Logger;
+  fetchImpl?: typeof fetch;
 }): Promise<WebhookResponse> {
   const { event, logger } = input;
-
-  // Edits and deletions are recorded as metadata on the stored text; this
-  // feature never sends an edit or a delete back to Slack.
   const subtype = typeof event.subtype === "string" ? event.subtype : undefined;
+  const channel = typeof event.channel === "string" ? event.channel : undefined;
+
   if (subtype === "message_deleted") {
-    return { status: 200, body: { ok: true }, ignored: "message_deleted" };
+    const deletedTs =
+      typeof event.deleted_ts === "string" ? event.deleted_ts : undefined;
+    if (!channel || !deletedTs) {
+      return { status: 200, body: { ok: true }, ignored: "incomplete_event" };
+    }
+    const removed = await removeHeldMessage({
+      connections: input.connections,
+      channel,
+      providerMessageId: deletedTs,
+    });
+    return { status: 200, body: { ok: true, removed } };
+  }
+
+  if (subtype === "message_changed") {
+    const edited = event.message as
+      | { ts?: unknown; text?: unknown }
+      | undefined;
+    if (!channel || typeof edited?.ts !== "string") {
+      return { status: 200, body: { ok: true }, ignored: "incomplete_event" };
+    }
+    if (typeof edited.text !== "string") {
+      return { status: 200, body: { ok: true, updated: 0 } };
+    }
+    const memberConnections = [];
+    for (const connection of input.connections) {
+      const membership = await slackMembership({
+        connection,
+        channel,
+        authorizedUserIds: input.authorizedUserIds,
+        slack: { fetchImpl: input.fetchImpl, logger },
+      });
+      if (membership === "member") memberConnections.push(connection);
+    }
+    const updated = await updateHeldMessageText({
+      connections: memberConnections,
+      channel,
+      providerMessageId: edited.ts,
+      text: edited.text,
+    });
+    return { status: 200, body: { ok: true, updated } };
   }
 
   const ts = typeof event.ts === "string" ? event.ts : undefined;
-  const channel = typeof event.channel === "string" ? event.channel : undefined;
   if (!ts || !channel) {
     return { status: 200, body: { ok: true }, ignored: "incomplete_event" };
   }
@@ -153,6 +228,14 @@ async function handleSlackMessageEvent(input: {
 
   let stored = 0;
   for (const connection of input.connections) {
+    const membership = await slackMembership({
+      connection,
+      channel,
+      authorizedUserIds: input.authorizedUserIds,
+      slack: { fetchImpl: input.fetchImpl, logger },
+    });
+    if (membership !== "member") continue;
+
     const result = await ingestLiveChatMessage({
       connectionId: connection.id,
       providerConversationId: channel,
@@ -169,6 +252,13 @@ async function handleSlackMessageEvent(input: {
             : null,
       },
       kind: slackEventKind(channel, event),
+      participantIds: [
+        ...new Set(
+          [senderId, connection.providerUserId].filter((id): id is string =>
+            Boolean(id),
+          ),
+        ),
+      ],
       logger,
     });
     if (result.stored) stored += 1;
@@ -178,9 +268,9 @@ async function handleSlackMessageEvent(input: {
 }
 
 async function handleSlackConversationMetaEvent(input: {
-  connections: Array<{ id: string }>;
+  connections: SlackConnection[];
+  authorizedUserIds: Set<string>;
   event: Record<string, unknown>;
-  teamId: string;
 }): Promise<void> {
   const { event } = input;
   const channel =
@@ -190,6 +280,13 @@ async function handleSlackConversationMetaEvent(input: {
     (event.channel as { name?: unknown } | undefined)?.name ?? event.name;
 
   for (const connection of input.connections) {
+    const membership = await slackMembership({
+      connection,
+      channel,
+      authorizedUserIds: input.authorizedUserIds,
+    });
+    if (membership !== "member") continue;
+
     await prisma.chatReadConversation.updateMany({
       where: { connectionId: connection.id, providerConversationId: channel },
       data: {
@@ -201,6 +298,156 @@ async function handleSlackConversationMetaEvent(input: {
       },
     });
   }
+}
+
+/** Keeps each person's stored member list for the conversation current. */
+async function handleSlackMembershipEvent(input: {
+  connections: SlackConnection[];
+  event: Record<string, unknown>;
+}): Promise<void> {
+  const { event } = input;
+  const channel = typeof event.channel === "string" ? event.channel : undefined;
+  const userId = typeof event.user === "string" ? event.user : undefined;
+  if (!channel || !userId) return;
+  const joined = event.type === "member_joined_channel";
+
+  for (const connection of input.connections) {
+    const conversation = await findStoredConversation(connection.id, channel);
+    if (!conversation) {
+      // The first sync has not seen this channel for this person yet; it adds
+      // the channel itself. Only the person's own join is worth a row now.
+      if (joined && connection.providerUserId === userId) {
+        await upsertChatConversations(connection.id, [
+          {
+            providerConversationId: channel,
+            name: null,
+            kind: slackEventKind(channel, event),
+            participantIds: [userId],
+          },
+        ]);
+      }
+      continue;
+    }
+
+    const others = conversation.participantIds.filter((id) => id !== userId);
+    await prisma.chatReadConversation.update({
+      where: { id: conversation.id },
+      data: { participantIds: joined ? [...others, userId] : others },
+    });
+  }
+}
+
+/**
+ * Without `slack`, only the event's own authorizations and the stored member
+ * list are used. With it, a person not named there is asked about once with
+ * their own Slack link, and a "member" answer is kept on the stored
+ * conversation. If Slack does not answer, nothing is stored and the next sync
+ * fills it in.
+ */
+async function slackMembership(input: {
+  connection: SlackConnection;
+  channel: string;
+  authorizedUserIds: Set<string>;
+  slack?: { fetchImpl?: typeof fetch; logger: Logger };
+}): Promise<"member" | "not_member"> {
+  const { connection, slack } = input;
+  const ownerId = connection.providerUserId;
+  if (!ownerId) return "not_member";
+  if (input.authorizedUserIds.has(ownerId)) return "member";
+
+  const conversation = await findStoredConversation(
+    connection.id,
+    input.channel,
+  );
+  if (conversation?.participantIds.includes(ownerId)) return "member";
+  if (!slack || !connection.accessToken) return "not_member";
+
+  try {
+    const answer = await createSlackChatReadClient({
+      userToken: connection.accessToken,
+      fetchImpl: slack.fetchImpl,
+    }).isMemberOf(input.channel);
+    if (answer === "not_member") return "not_member";
+  } catch (error) {
+    slack.logger.warn("Slack membership check failed", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return "not_member";
+  }
+
+  if (conversation) {
+    await prisma.chatReadConversation.update({
+      where: { id: conversation.id },
+      data: { participantIds: [...conversation.participantIds, ownerId] },
+    });
+  }
+  return "member";
+}
+
+async function findStoredConversation(
+  connectionId: string,
+  providerConversationId: string,
+) {
+  return prisma.chatReadConversation.findUnique({
+    where: {
+      connectionId_providerConversationId: {
+        connectionId,
+        providerConversationId,
+      },
+    },
+    select: { id: true, participantIds: true },
+  });
+}
+
+async function updateHeldMessageText(input: {
+  connections: SlackConnection[];
+  channel: string;
+  providerMessageId: string;
+  text: string;
+}): Promise<number> {
+  let updated = 0;
+  for (const connection of input.connections) {
+    const result = await prisma.chatReadMessage.updateMany({
+      where: {
+        connectionId: connection.id,
+        providerMessageId: input.providerMessageId,
+        conversation: { providerConversationId: input.channel },
+      },
+      data: { text: input.text },
+    });
+    updated += result.count;
+  }
+  return updated;
+}
+
+async function removeHeldMessage(input: {
+  connections: SlackConnection[];
+  channel: string;
+  providerMessageId: string;
+}): Promise<number> {
+  let removed = 0;
+  for (const connection of input.connections) {
+    const held = await prisma.chatReadMessage.findFirst({
+      where: {
+        connectionId: connection.id,
+        providerMessageId: input.providerMessageId,
+        conversation: { providerConversationId: input.channel },
+      },
+      select: { id: true, conversationId: true },
+    });
+    if (!held) continue;
+
+    await prisma.chatReadMessage.deleteMany({ where: { id: held.id } });
+    const unreadCount = await prisma.chatReadMessage.count({
+      where: { conversationId: held.conversationId, isRead: false },
+    });
+    await prisma.chatReadConversation.update({
+      where: { id: held.conversationId },
+      data: { unreadCount },
+    });
+    removed += 1;
+  }
+  return removed;
 }
 
 function slackEventKind(
@@ -295,13 +542,17 @@ export async function handleTeamsChatNotification(input: {
   let stored = 0;
   for (const notification of notifications) {
     if (notification.clientState !== input.clientStateSecret) {
-      input.logger.warn("Teams chat notification refused: clientState mismatch");
+      input.logger.warn(
+        "Teams chat notification refused: clientState mismatch",
+      );
       continue;
     }
 
     const connection = await resolveTeamsConnection(notification);
     if (!connection) {
-      input.logger.warn("Teams chat notification refused: unknown subscription");
+      input.logger.warn(
+        "Teams chat notification refused: unknown subscription",
+      );
       continue;
     }
 
@@ -446,7 +697,12 @@ export async function findTeamsConnectionsNeedingPolling(input: {
       provider: ChatReadProvider.TEAMS,
       isConnected: true,
     },
-    select: { id: true, subscriptionId: true, subscriptionExpiresAt: true, lastSyncedAt: true },
+    select: {
+      id: true,
+      subscriptionId: true,
+      subscriptionExpiresAt: true,
+      lastSyncedAt: true,
+    },
   });
 
   return connections.filter((connection) => {

@@ -107,6 +107,7 @@ export async function runChatReadFirstSync(input: {
         id: connection.id,
         accessToken: connection.accessToken,
         workspaceId: connection.workspaceId,
+        providerUserId: connection.providerUserId,
       },
       { logger: input.logger },
     );
