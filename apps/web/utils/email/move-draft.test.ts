@@ -1,0 +1,133 @@
+import { describe, expect, it, vi } from "vitest";
+import { moveDraftToMailbox } from "./move-draft";
+
+const content = {
+  to: "ann@example.com",
+  subject: "Re: Plan",
+  messageHtml: "<p>Hi</p>",
+};
+const file = (name: string) => ({
+  id: name,
+  filename: name,
+  mimeType: "text/plain",
+  size: 3,
+  disposition: "attachment" as const,
+  messageId: "m1",
+  providerAttachmentId: `pa-${name}`,
+});
+
+function setup({
+  files = [] as string[],
+  unreadable = [] as string[],
+  createFails = false,
+  addFails = [] as string[],
+} = {}) {
+  const log: string[] = [];
+  const source = {
+    getDraftAttachments: vi.fn(async () => ({
+      messageId: "m1",
+      attachments: files.map(file),
+    })),
+    getAttachment: vi.fn(async (_m: string, id: string) => {
+      log.push(`read ${id}`);
+      if (unreadable.some((name) => id === `pa-${name}`))
+        throw new Error("unreadable");
+      return { data: Buffer.from("abc").toString("base64"), size: 3 };
+    }),
+    deleteDraft: vi.fn(async () => {
+      log.push("delete source");
+      return true;
+    }),
+  };
+  const target = {
+    createDraft: vi.fn(async () => {
+      log.push("create target");
+      if (createFails) throw new Error("save failed");
+      return { id: "new-draft" };
+    }),
+    addDraftAttachment: vi.fn(async (_d: string, a: { filename: string }) => {
+      log.push(`put ${a.filename}`);
+      if (addFails.includes(a.filename)) throw new Error("put failed");
+      return { messageId: "x", attachments: [], attachmentId: "a" };
+    }),
+  };
+  return { source, target, log };
+}
+
+describe("moveDraftToMailbox", () => {
+  it("deletes the first draft only after the new one holds everything", async () => {
+    const { source, target, log } = setup({ files: ["a.txt"] });
+    const result = await moveDraftToMailbox({
+      source: source as never,
+      target: target as never,
+      draftId: "d1",
+      content,
+    });
+    expect(log).toEqual([
+      "read pa-a.txt",
+      "create target",
+      "put a.txt",
+      "delete source",
+    ]);
+    expect(result).toMatchObject({
+      targetDraftId: "new-draft",
+      sourceDraftDeleted: true,
+      failedAttachments: [],
+    });
+  });
+
+  it("a stop after the read leaves the first draft and writes nothing", async () => {
+    const { source, target } = setup({ files: ["a.txt"], createFails: true });
+    await expect(
+      moveDraftToMailbox({
+        source: source as never,
+        target: target as never,
+        draftId: "d1",
+        content,
+      }),
+    ).rejects.toThrow("save failed");
+    expect(source.deleteDraft).not.toHaveBeenCalled();
+    expect(target.addDraftAttachment).not.toHaveBeenCalled();
+  });
+
+  it("a stop after the new draft is created leaves both complete", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    target.addDraftAttachment.mockRejectedValueOnce(new Error("stop"));
+    const result = await moveDraftToMailbox({
+      source: source as never,
+      target: target as never,
+      draftId: "d1",
+      content,
+    });
+    expect(result.sourceDraftDeleted).toBe(false);
+    expect(source.deleteDraft).not.toHaveBeenCalled();
+  });
+
+  it("names an attachment that cannot be read, moves the others and keeps the first draft", async () => {
+    const { source, target } = setup({
+      files: ["a.txt", "b.txt"],
+      unreadable: ["a.txt"],
+    });
+    const result = await moveDraftToMailbox({
+      source: source as never,
+      target: target as never,
+      draftId: "d1",
+      content,
+    });
+    expect(result.failedAttachments).toEqual(["a.txt"]);
+    expect(target.addDraftAttachment).toHaveBeenCalledTimes(1);
+    expect(result.sourceDraftDeleted).toBe(false);
+  });
+
+  it("never sends: the providers offer no send here", async () => {
+    const { source, target } = setup();
+    await moveDraftToMailbox({
+      source: source as never,
+      target: target as never,
+      draftId: "d1",
+      content,
+    });
+    expect(Object.keys(source)).not.toContain("sendDraft");
+    expect(Object.keys(target)).not.toContain("sendDraft");
+  });
+});
