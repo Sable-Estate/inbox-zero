@@ -6,6 +6,7 @@ import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import { runStoreFeed } from "@/utils/engine/store-feeds/compare";
 import { FILE_SOURCES } from "@/utils/engine/store-feeds/files";
 import type { EngineSource } from "@/utils/engine/types";
+import { isStorageProviderEnabled } from "@/utils/storage/oauth";
 
 const logger = createScopedLogger("engine-store-feeds");
 const RUN_BUDGET_MS = 60_000;
@@ -17,11 +18,18 @@ export async function runStoreFeeds(
 ) {
   if (!getEngineConfig()) return { engine: "off" as const };
 
+  // Switched-off providers are left out before the limit, so they cannot take
+  // the place of a connection that would send.
+  const sources = FILE_SOURCES.filter(
+    (source) =>
+      (source !== "dropbox" && source !== "box") ||
+      isStorageProviderEnabled(source),
+  );
   const connections = await prisma.$queryRaw<
     { source: EngineSource; row_id: string }[]
   >`
     SELECT source, row_id FROM (${LIVE_SOURCES_SQL}) live
-    WHERE source = ANY(${FILE_SOURCES}::text[])
+    WHERE source = ANY(${sources}::text[])
     ORDER BY random()
     LIMIT ${FIND_LIMIT}`;
 

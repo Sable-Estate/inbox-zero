@@ -130,16 +130,23 @@ export async function upsertStorageConnection({
     where,
     select: { id: true, email: true, providerAccountId: true },
   });
+  const upsert = prisma.storageConnection.upsert({
+    where,
+    update: data,
+    create: { ...data, provider, emailAccountId },
+  });
   if (
     existing &&
     (existing.providerAccountId || existing.email.toLowerCase()) !==
       (data.providerAccountId || data.email.toLowerCase())
   ) {
-    await prisma.storageConnection.delete({ where: { id: existing.id } });
+    // One transaction: a stop between the delete and the create would leave
+    // the mailbox with no link at all.
+    const [, connection] = await prisma.$transaction([
+      prisma.storageConnection.delete({ where: { id: existing.id } }),
+      upsert,
+    ]);
+    return connection;
   }
-  return await prisma.storageConnection.upsert({
-    where,
-    update: data,
-    create: { ...data, provider, emailAccountId },
-  });
+  return await upsert;
 }
