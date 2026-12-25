@@ -17,10 +17,8 @@ import {
   CHAT_READ_PKCE_COOKIE_NAME,
   CHAT_READ_STATE_COOKIE_NAME,
 } from "./constants";
-import {
-  createTeamsClientForConnection,
-  runChatReadFirstSync,
-} from "./connect";
+import { runChatReadFirstSync } from "./connect";
+import { createTeamsClientForConnection } from "./teams-token";
 import {
   ChatReadOAuthFailure,
   completeSlackChatReadOAuth,

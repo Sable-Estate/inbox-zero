@@ -64,7 +64,21 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
   const project = (row: Row, args: { select?: Row; include?: Row }) => {
     if (args.select) {
       const out: Row = {};
-      for (const key of Object.keys(args.select)) out[key] = row[key];
+      for (const key of Object.keys(args.select)) {
+        const nested = (args.select as Row)[key];
+        if (
+          key in RELATION_TARGET &&
+          typeof nested === "object" &&
+          nested !== null
+        ) {
+          const related = relatedRow(row, key, store);
+          out[key] = related
+            ? project(related, nested as { select?: Row; include?: Row })
+            : null;
+        } else {
+          out[key] = row[key];
+        }
+      }
       return out;
     }
     const out = { ...row };

@@ -909,3 +909,133 @@ describe("ingestLiveChatMessage", () => {
     );
   });
 });
+
+describe("no message text or sender name in logs", () => {
+  const TEXT_MARKER = "SECRET_MESSAGE_TEXT_MARKER";
+  const NAME_MARKER = "Secret Sender Name Marker";
+
+  function captureConsole() {
+    return {
+      info: vi.spyOn(console, "log").mockImplementation(() => undefined),
+      warn: vi.spyOn(console, "warn").mockImplementation(() => undefined),
+      error: vi.spyOn(console, "error").mockImplementation(() => undefined),
+    };
+  }
+
+  function allLoggedText(spies: ReturnType<typeof captureConsole>): string {
+    return [
+      ...spies.info.mock.calls,
+      ...spies.warn.mock.calls,
+      ...spies.error.mock.calls,
+    ]
+      .flat()
+      .map(String)
+      .join("\n");
+  }
+
+  it("never logs a message's text or sender name while syncing Slack", async () => {
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "SLACK",
+        workspaceId: "T_FIXTURE",
+        emailAccountId: "account-1",
+        scopes: "channels:history",
+        accessToken: "xoxp-fixture",
+        providerUserId: "U_OWNER",
+        isConnected: true,
+      },
+    });
+    const { fetchImpl } = createSlackFetch({
+      ...baseSlackRoutes,
+      "users.list": () =>
+        slackJson({
+          members: [{ id: "U_OTHER", real_name: NAME_MARKER }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "C_ONE", name: "one", is_channel: true }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.history": () =>
+        slackJson({
+          messages: [
+            { ts: `${nowSeconds}.000100`, user: "U_OTHER", text: TEXT_MARKER },
+          ],
+          has_more: false,
+        }),
+    });
+    const spies = captureConsole();
+
+    await syncSlackChatRead(
+      { ...connection, createdAt: new Date("2020-01-01") },
+      { logger, fetchImpl, sleep: vi.fn() },
+    );
+
+    const logged = allLoggedText(spies);
+    expect(logged).not.toContain(TEXT_MARKER);
+    expect(logged).not.toContain(NAME_MARKER);
+    spies.info.mockRestore();
+    spies.warn.mockRestore();
+    spies.error.mockRestore();
+  });
+
+  it("never logs a message's text or sender name while syncing Teams, even on a conversation sync failure", async () => {
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-1",
+        scopes: "Chat.Read",
+        accessToken: "graph-token",
+        isConnected: true,
+      },
+    });
+    const fetchImpl = vi.fn(async (input: string) => {
+      const url = String(input);
+      if (url.includes("/messages")) {
+        // Force the per-conversation failure path, which logs a warning.
+        return new Response("", { status: 500 });
+      }
+      return new Response(
+        JSON.stringify({
+          value: [
+            {
+              id: "19:chat@thread.v2",
+              chatType: "oneOnOne",
+              topic: null,
+              members: [{ "teams:userId": "user-a", displayName: NAME_MARKER }],
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+    const client = createTeamsChatReadClient({
+      getAccessToken: async () => "graph-token",
+      fetchImpl,
+    });
+    const spies = captureConsole();
+
+    await syncTeamsChatRead(
+      {
+        id: connection.id,
+        providerUserId: connection.providerUserId,
+        createdAt: connection.createdAt,
+      },
+      client,
+      { logger, sleep: vi.fn() },
+    );
+
+    const logged = allLoggedText(spies);
+    expect(logged).not.toContain(TEXT_MARKER);
+    expect(logged).not.toContain(NAME_MARKER);
+    spies.info.mockRestore();
+    spies.warn.mockRestore();
+    spies.error.mockRestore();
+  });
+});

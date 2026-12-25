@@ -5,86 +5,19 @@ import {
   TEAMS_POLL_FALLBACK_MINUTES,
   TEAMS_SUBSCRIPTION_RENEWAL_WINDOW_MINUTES,
 } from "./constants";
-import {
-  chatReadTeamsNotificationUrl,
-  chatReadTeamsRedirectUri,
-  getTeamsChatReadConfig,
-} from "./config";
-import { refreshTeamsChatReadToken } from "./oauth";
+import { chatReadTeamsNotificationUrl, getTeamsChatReadConfig } from "./config";
 import {
   syncSlackChatRead,
   syncTeamsChatRead,
   type ChatReadSyncResult,
 } from "./sync";
-import {
-  createTeamsChatReadClient,
-  type TeamsChatReadClient,
-} from "./teams-client";
+import { createTeamsClientForConnection } from "./teams-token";
 import {
   createTeamsChatSubscriptions,
-  subscriptionNeedsRenewal,
+  findTeamsConnectionsNeedingPendingFetch,
   findTeamsConnectionsNeedingPolling,
+  subscriptionNeedsRenewal,
 } from "./webhooks";
-
-/**
- * A Teams client for one stored connection. Graph access tokens live about an
- * hour, so the getter refreshes lazily and persists the new tokens; the
- * connection keeps working across a long sync without a second consent.
- */
-export async function createTeamsClientForConnection(
-  connection: {
-    id: string;
-    accessToken: string | null;
-    refreshToken: string | null;
-    expiresAt: Date | null;
-    workspaceId: string;
-  },
-  logger: Logger,
-): Promise<TeamsChatReadClient | null> {
-  const config = getTeamsChatReadConfig();
-  if (!config) return null;
-
-  let accessToken = connection.accessToken;
-  let refreshToken = connection.refreshToken;
-  let expiresAt = connection.expiresAt;
-
-  return createTeamsChatReadClient({
-    getAccessToken: async () => {
-      const needsRefresh =
-        !accessToken ||
-        (expiresAt && expiresAt.getTime() - Date.now() < 300_000);
-      if (!needsRefresh) return accessToken as string;
-      if (!refreshToken) {
-        throw new Error("teams_chat_read_token_expired");
-      }
-
-      const refreshed = await refreshTeamsChatReadToken({
-        refreshToken,
-        clientId: config.clientId,
-        clientSecret: config.clientSecret,
-        redirectUri: chatReadTeamsRedirectUri(),
-        tenantId: connection.workspaceId,
-      });
-
-      accessToken = refreshed.accessToken;
-      expiresAt = refreshed.expiresAt;
-      if (refreshed.refreshToken) refreshToken = refreshed.refreshToken;
-
-      await prisma.chatReadConnection.update({
-        where: { id: connection.id },
-        data: {
-          accessToken,
-          refreshToken,
-          expiresAt,
-        },
-      });
-      logger.info("Teams chat read token refreshed", {
-        connectionId: connection.id,
-      });
-      return accessToken;
-    },
-  });
-}
 
 /**
  * First pass after connect: the last 30 days per conversation. For Teams the
@@ -219,10 +152,19 @@ export async function maintainTeamsChatRead(input: {
     pollIntervalMs: TEAMS_POLL_FALLBACK_MINUTES * 60_000,
     now: input.now,
   });
+  // A connection whose immediate message fetch failed gets re-synced here too,
+  // whether or not its subscription has also lapsed, so the message a failed
+  // fetch left out is never stuck waiting on an unrelated renewal window.
+  const pendingFetchConnectionIds =
+    await findTeamsConnectionsNeedingPendingFetch();
+  const toPoll = new Set([
+    ...stale.map((connection) => connection.id),
+    ...pendingFetchConnectionIds,
+  ]);
 
   let polled = 0;
-  for (const connection of stale) {
-    const row = connections.find((candidate) => candidate.id === connection.id);
+  for (const connectionId of toPoll) {
+    const row = connections.find((candidate) => candidate.id === connectionId);
     if (!row) continue;
     const client = await createTeamsClientForConnection(row, input.logger);
     if (!client) continue;
@@ -239,7 +181,7 @@ export async function maintainTeamsChatRead(input: {
       polled += 1;
     } catch (error) {
       input.logger.warn("Teams chat read poll fallback failed", {
-        connectionId: connection.id,
+        connectionId,
         error: error instanceof Error ? error.message : String(error),
       });
     }

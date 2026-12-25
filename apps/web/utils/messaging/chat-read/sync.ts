@@ -609,7 +609,7 @@ function toTeamsStoredMessage(
 }
 
 /** Graph returns HTML for chat bodies; the inbox stores and shows plain text. */
-function stripTeamsHtml(html: string): string {
+export function stripTeamsHtml(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li)>/gi, "\n")

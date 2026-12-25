@@ -25,6 +25,7 @@ export const GRAPH_CHAT_READ_REQUESTS: ReadonlyArray<{
   { method: "GET", path: /^\/me$/ },
   { method: "GET", path: /^\/me\/chats(\?.*)?$/ },
   { method: "GET", path: /^\/me\/chats\/[^/]+\/messages(\?.*)?$/ },
+  { method: "GET", path: /^\/me\/chats\/[^/]+\/messages\/[^/]+(\?.*)?$/ },
   { method: "POST", path: /^\/subscriptions$/ },
   { method: "PATCH", path: /^\/subscriptions\/[^/]+$/ },
   { method: "DELETE", path: /^\/subscriptions\/[^/]+$/ },
@@ -146,6 +147,17 @@ export function createTeamsChatReadClient({
         nextLink: relativize(page["@odata.nextLink"]),
       };
     },
+
+    /** One message, fetched at once for a Teams `created`/`updated` notification, which carries only the id. */
+    getChatMessage: (
+      chatId: string,
+      messageId: string,
+    ): Promise<GraphChatMessage> =>
+      request(
+        "GET",
+        `/me/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}`,
+        graphMessageSchema,
+      ),
 
     /**
      * Subscribes to new-message notifications for one chat. The caller's
