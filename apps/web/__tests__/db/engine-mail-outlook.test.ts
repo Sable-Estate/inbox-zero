@@ -625,7 +625,14 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       });
       const row = () =>
         prisma.engineMailItem.findFirstOrThrow({ where: { messageId: "bad" } });
-      for (let i = 0; i < 45; i++) await step(5 * MINUTE);
+      // The others are read after it in every run, so its failures are its own.
+      for (let i = 0; i < 45; i++) {
+        await prisma.engineMailItem.updateMany({
+          where: { messageId: { startsWith: "u" } },
+          data: { due: 1 },
+        });
+        await step(5 * MINUTE);
+      }
       const given = await row();
       expect(given.tries).toBe(5);
       expect(given.due).toBe(0);
@@ -637,7 +644,12 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       for (let i = 1; i <= 9; i++) a.add({ id: `u${i}` });
       await step();
       await step();
-      a.add({ id: "zlast" });
+      // Older than the change list's start: only ever read alone.
+      a.add({
+        id: "zlast",
+        received: clock.getTime() - 5 * 24 * HOUR(),
+        modified: clock.getTime() - 5 * 24 * HOUR(),
+      });
       await step();
       await step();
       a.failures.push({
@@ -651,7 +663,6 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         data: { due: 1, tries: 0, nextTryAt: null },
       });
       for (let i = 0; i < 10; i++) await step(3 * HOUR());
-      throw new Error("DBG" + JSON.stringify(a.calls.filter((c) => c.url.includes("zlast")).length) + JSON.stringify(a.calls.slice(-6)) + JSON.stringify(await prisma.engineMailItem.findMany({select:{messageId:true,due:true,tries:true,seq:true}})));
       const last = await prisma.engineMailItem.findFirstOrThrow({
         where: { messageId: "zlast" },
       });
@@ -731,11 +742,7 @@ function stopCheckAt(nth: number) {
   let seen = 0;
   a.beforeCall = () => {
     const last = a.calls.at(-1);
-    if (
-      last &&
-      checkCalls(a).includes(last) &&
-      ++seen === nth
-    )
+    if (last && checkCalls(a).includes(last) && ++seen === nth)
       throw new Crash();
   };
 }

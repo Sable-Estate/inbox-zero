@@ -31,7 +31,7 @@ import { FakeEngine } from "@/__tests__/helpers/engine-fake";
 import { upsertDriveConnection } from "@/utils/drive/handle-drive-callback";
 import { FILE_SOURCES } from "@/utils/engine/store-feeds/files";
 import { registerEngineFeed, unregisterEngineFeed } from "@/utils/engine/feed";
-import { gmailMailFeed } from "@/utils/engine/mail/mail-feed";
+import { mailFeed } from "@/utils/engine/mail/mail-feed";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { runEngineSync } from "@/utils/engine/run";
 import { searchEngine } from "@/utils/engine/search";
@@ -74,8 +74,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
     }
     clock = new Date("2026-12-25T10:00:00Z");
     for (const id of users) await seedUser(id);
-    for (const source of FILE_SOURCES)
-      registerEngineFeed(source, gmailMailFeed);
+    for (const source of FILE_SOURCES) registerEngineFeed(source, mailFeed);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
