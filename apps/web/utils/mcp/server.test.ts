@@ -196,7 +196,7 @@ describe("mcp-server", () => {
     expect(description("create_draft")).toContain("forwardMessageId");
     expect(description("create_draft")).toContain("without sending");
     expect(description("send_draft")).toContain("sendAt");
-    expect(description("send_draft")).toContain("sends real email");
+    expect(description("send_draft")).toContain("confirmationId");
   });
 
   describe("deployment flags", () => {
@@ -282,7 +282,7 @@ describe("MCP tool permissions and rule writes", () => {
 
   it("does not expand an existing draft-write grant into send access", async () => {
     const tool = await getTool("send_mail", ["mcp:read", "mcp:write"]);
-    await expect(tool({})).rejects.toThrow("mcp:send");
+    await expect(tool({})).rejects.toThrow("not allowed to send email");
     expect(resolveMcpEmailAccount).not.toHaveBeenCalled();
     const registration = registerTool.mock.calls.find(
       ([name]) => name === "send_mail",
@@ -414,7 +414,7 @@ describe("MCP tool permissions and rule writes", () => {
   ])("denies %s without mcp:send", async (name) => {
     const tool = await getTool(name, ["mcp:read", "mcp:write"]);
     await expect(tool({})).rejects.toThrow(
-      "Missing required permission: mcp:send",
+      "not allowed to send email",
     );
   });
 

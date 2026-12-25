@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { NO_SEND_PERMISSION_MESSAGE } from "@/utils/mcp/send-confirmation";
 import { RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 import { editorSchema } from "@/utils/mcp/mail-client-contract";
@@ -238,8 +239,12 @@ function result(data: Record<string, unknown>, scopes: string[]) {
 }
 
 function assertScope(scopes: string[], required: string) {
-  if (!scopes.includes(required))
-    throw new Error(`Missing required permission: ${required}`);
+  if (scopes.includes(required)) return;
+  throw new Error(
+    required === "mcp:send"
+      ? NO_SEND_PERMISSION_MESSAGE
+      : `Missing required permission: ${required}`,
+  );
 }
 
 export function getMailPermissions(scopes: string[]) {

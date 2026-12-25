@@ -1077,5 +1077,9 @@ function flattenSendOutcome<T extends object>(
     | { sent: true; confirmationId: string; result: T },
 ) {
   if (!outcome.sent) return { emailAccount, ...outcome };
-  return { emailAccount, confirmationId: outcome.confirmationId, ...outcome.result };
+  return {
+    emailAccount,
+    confirmationId: outcome.confirmationId,
+    ...outcome.result,
+  };
 }
