@@ -1112,11 +1112,15 @@ function isManagedMailbox({
 
   try {
     const claims = decodeJwt(idToken);
-    if (isGoogleProvider(provider)) return claims.hd === domain;
+    if (isGoogleProvider(provider)) {
+      return (
+        typeof claims.hd === "string" && claims.hd.toLowerCase() === domain
+      );
+    }
     if (isMicrosoftProvider(provider)) {
       return (
         typeof claims.tid === "string" &&
-        claims.tid !== "9188040d-6c67-4c5b-b112-36a304b66dad"
+        claims.tid.toLowerCase() !== "9188040d-6c67-4c5b-b112-36a304b66dad"
       );
     }
     return false;

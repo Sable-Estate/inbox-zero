@@ -835,7 +835,21 @@ describe("autoJoinOrganization", () => {
   it("does not join gmail.com, including when an owner has a gmail.com mailbox", async () => {
     mockGoogleProfile("gmail.com", false);
     prisma.organization.findMany.mockResolvedValue([
-      organization("org_1", "gmail.com"),
+      {
+        id: "org_1",
+        SsoProvider: null,
+        members: [
+          {
+            emailAccount: {
+              email: "owner@gmail.com",
+              account: {
+                provider: "google",
+                idToken: makeIdToken({}),
+              },
+            },
+          },
+        ],
+      },
     ] as never);
 
     await handleLinkAccount(getGoogleAccount("gmail.com", false));
