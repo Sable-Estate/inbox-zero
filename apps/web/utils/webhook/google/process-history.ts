@@ -444,14 +444,12 @@ async function processHistory(
 function isNewMailEvent({
   type,
   item,
-}: {
-  type: HistoryEventType;
-  item: { labelIds?: string[] | null };
-}) {
+}: Parameters<typeof processHistoryItem>[0]) {
+  if (type === HistoryEventType.MESSAGE_ADDED) return true;
   return (
-    type === HistoryEventType.MESSAGE_ADDED ||
-    (type === HistoryEventType.LABEL_ADDED &&
-      !!item.labelIds?.includes(GmailLabel.SENT))
+    type === HistoryEventType.LABEL_ADDED &&
+    "labelIds" in item &&
+    !!item.labelIds?.includes(GmailLabel.SENT)
   );
 }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { env } from "@/env";
 import {
   getUserTier,
@@ -22,6 +23,10 @@ import {
   isGoogleProvider,
   isMicrosoftProvider,
 } from "@/utils/email/provider-types";
+
+const subscriptionHistorySchema = z.array(
+  z.object({ subscriptionId: z.string() }),
+);
 
 const webhookEmailAccountSelect = {
   id: true,
@@ -147,6 +152,49 @@ export async function getWebhookEmailAccount(
   }
 
   return emailAccount;
+}
+
+/**
+ * The mailbox id of each Outlook subscription, or null if none has it. Finds
+ * mailboxes in the same two steps as `getWebhookEmailAccount`, but for all ids
+ * at once: one statement, and one more only when an id is an earlier one.
+ */
+export async function findMailboxIdsBySubscriptionId(
+  subscriptionIds: string[],
+): Promise<Map<string, string | null>> {
+  const found = new Map<string, string | null>(
+    subscriptionIds.map((subscriptionId) => [subscriptionId, null]),
+  );
+  if (found.size === 0) return found;
+
+  const current = await prisma.emailAccount.findMany({
+    where: { watchEmailsSubscriptionId: { in: [...found.keys()] } },
+    select: { id: true, watchEmailsSubscriptionId: true },
+  });
+  for (const { id, watchEmailsSubscriptionId } of current) {
+    if (watchEmailsSubscriptionId) found.set(watchEmailsSubscriptionId, id);
+  }
+
+  const missing = [...found.keys()].filter((key) => !found.get(key));
+  if (missing.length === 0) return found;
+
+  const earlier = await prisma.emailAccount.findMany({
+    where: {
+      OR: missing.map((subscriptionId) => ({
+        watchEmailsSubscriptionHistory: {
+          array_contains: [{ subscriptionId }],
+        },
+      })),
+    },
+    select: { id: true, watchEmailsSubscriptionHistory: true },
+  });
+  for (const { id, watchEmailsSubscriptionHistory: history } of earlier) {
+    const entries = subscriptionHistorySchema.safeParse(history).data ?? [];
+    for (const { subscriptionId } of entries) {
+      if (missing.includes(subscriptionId)) found.set(subscriptionId, id);
+    }
+  }
+  return found;
 }
 
 export type ValidatedWebhookAccountData = Awaited<

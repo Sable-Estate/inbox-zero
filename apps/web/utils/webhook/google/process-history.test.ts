@@ -288,6 +288,7 @@ describe("processHistoryForUser - 404 Handling", () => {
         },
         logger,
       );
+      return "handled";
     });
 
     let messageNumber = 0;

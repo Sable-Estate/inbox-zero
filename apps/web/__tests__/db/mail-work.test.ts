@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { Client } from "pg";
 import {
   afterAll,
@@ -75,6 +76,7 @@ import {
   createMockEmailProvider,
   getMockParsedMessage,
 } from "@/__tests__/mocks/email-provider.mock";
+import { POST } from "@/app/api/outlook/webhook/route";
 import { runRules } from "@/utils/ai/choose-rule/run-rules";
 import { createEmailProvider } from "@/utils/email/provider";
 import { ProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
@@ -451,6 +453,148 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mail work", () => {
     expect(runRules).not.toHaveBeenCalled();
   });
 
+  describe("Outlook", () => {
+    beforeEach(async () => {
+      await prisma.account.updateMany({
+        where: { userId: { in: boxes } },
+        data: { provider: "microsoft" },
+      });
+      for (const id of boxes) {
+        await prisma.emailAccount.update({
+          where: { id },
+          data: { watchEmailsSubscriptionId: `sub-${id}` },
+        });
+      }
+    });
+
+    it("the worker handles a message whose server stopped after the 200", async () => {
+      expect((await outlookWebhook([["mailwork-a", "o1"]])).status).toBe(200);
+      state.afterTasks = [];
+      const [saved] = await openRows();
+      expect(saved).toMatchObject({ messageId: "o1", tries: 0 });
+
+      await run();
+      expect(runRules).not.toHaveBeenCalled();
+      await run(new Date(Date.now() + 7 * MINUTE));
+      expect(ranMessages()).toEqual(["o1"]);
+      expect(await openRows()).toEqual([]);
+    });
+
+    it("saves 20 notifications for three mailboxes with two statements, three with an earlier subscription", async () => {
+      const notifications = Array.from(
+        { length: 20 },
+        (_, i): [string, string] => [boxes[i % 3], `o${i}`],
+      );
+      expect(await countStatements(() => outlookWebhook(notifications))).toBe(
+        2,
+      );
+      expect(await openRows()).toHaveLength(20);
+
+      await prisma.mailWork.deleteMany({ where: ours });
+      await prisma.emailAccount.update({
+        where: { id: "mailwork-b" },
+        data: {
+          watchEmailsSubscriptionId: "sub-new",
+          watchEmailsSubscriptionHistory: [
+            { subscriptionId: "sub-mailwork-b" },
+          ],
+        },
+      });
+      expect(await countStatements(() => outlookWebhook(notifications))).toBe(
+        3,
+      );
+      const rows = await openRows();
+      expect(rows).toHaveLength(20);
+      expect(
+        rows.filter((r) => r.emailAccountId === "mailwork-b"),
+      ).toHaveLength(7);
+      state.afterTasks = [];
+    });
+
+    it("answers 503 when the rows can't be saved", async () => {
+      const save = vi
+        .spyOn(prisma.mailWork, "createMany")
+        .mockRejectedValue(new Error("Database unavailable"));
+      const response = await outlookWebhook([["mailwork-a", "o1"]]);
+      save.mockRestore();
+      expect(response.status).toBe(503);
+      expect(state.afterTasks).toEqual([]);
+    });
+
+    it("removes the row of a finished message and of one that is not for processing", async () => {
+      messages.draft = { labelIds: ["DRAFT"] };
+      await prisma.rule.deleteMany({ where: { emailAccountId: "mailwork-b" } });
+      await outlookWebhook([
+        ["mailwork-a", "o1"],
+        ["mailwork-a", "draft"],
+        ["mailwork-b", "o2"],
+      ]);
+      expect(await openRows()).toHaveLength(3);
+      await runAfterTasks();
+      expect(ranMessages()).toEqual(["o1"]);
+      expect(await openRows()).toEqual([]);
+      for (const secret of SECRETS) {
+        expect(logged.join("\n")).not.toContain(secret);
+      }
+    });
+
+    it("leaves a draft alone in the worker too", async () => {
+      messages.draft = { labelIds: ["DRAFT"] };
+      await saveMailWork([row("draft")], 0);
+      await run();
+      expect(runRules).not.toHaveBeenCalled();
+      expect(await openRows()).toEqual([]);
+    });
+
+    it("tries a failed message again after a minute", async () => {
+      failing.set("o1", new Error("AI unavailable"));
+      await outlookWebhook([["mailwork-a", "o1"]]);
+      await runAfterTasks();
+      const [saved] = await openRows();
+      expect(saved).toMatchObject({ tries: 0, lastErrorName: "Error" });
+      expect(Number(saved.nextTryAt)).toBeLessThanOrEqual(Date.now() + MINUTE);
+
+      failing.clear();
+      await run(new Date(Date.now() + 2 * MINUTE));
+      expect(ranMessages()).toEqual(["o1", "o1"]);
+      expect(await openRows()).toEqual([]);
+    });
+
+    it("a 429 in the webhook makes the rows of the mailbox wait", async () => {
+      const retryAt = new Date(Date.now() + HOUR);
+      failing.set(
+        "o1",
+        new ProviderRateLimitModeError({ provider: "microsoft", retryAt }),
+      );
+      await outlookWebhook([
+        ["mailwork-a", "o1"],
+        ["mailwork-b", "o2"],
+      ]);
+      await runAfterTasks();
+      const [saved, ...others] = await openRows();
+      expect(others).toEqual([]);
+      expect(saved).toMatchObject({ messageId: "o1", tries: 0 });
+      expect(Math.abs(Number(saved.nextTryAt) - Number(retryAt))).toBeLessThan(
+        2000,
+      );
+    });
+
+    it("two workers and the webhook at once run the message once", async () => {
+      await outlookWebhook([["mailwork-a", "o1"]]);
+      vi.mocked(runRules).mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return [];
+      });
+      const later = new Date(Date.now() + 7 * MINUTE);
+      await Promise.all([run(later), run(later), runAfterTasks()]);
+      expect(runRules).toHaveBeenCalledTimes(1);
+
+      await run(new Date(later.getTime() + 10 * MINUTE));
+      expect(runRules).toHaveBeenCalledTimes(1);
+      expect(await openRows()).toEqual([]);
+    });
+  });
+
   describe("Gmail", () => {
     it("moves on past the one of three messages that fails, and the worker finishes it", async () => {
       failing.set("g2", new Error("AI unavailable"));
@@ -516,6 +660,27 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Mail work", () => {
     });
   });
 });
+
+function outlookWebhook(notifications: [box: string, messageId: string][]) {
+  return POST(
+    new NextRequest("http://localhost/api/outlook/webhook", {
+      method: "POST",
+      body: JSON.stringify({
+        value: notifications.map(([box, id]) => ({
+          subscriptionId: `sub-${box}`,
+          clientState: "made-up-state",
+          changeType: "created",
+          resourceData: { id },
+        })),
+      }),
+    }),
+    { params: Promise.resolve({}) },
+  );
+}
+
+async function runAfterTasks() {
+  while (state.afterTasks.length > 0) await state.afterTasks.shift()?.();
+}
 
 async function gmailWebhook(messageIds: string[], firstHistoryId = 1001) {
   vi.mocked(getHistory).mockResolvedValue({

@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { runMailWorkMock } = vi.hoisted(() => ({
@@ -28,9 +29,9 @@ describe("mail work cron route", () => {
   });
 
   it("rejects requests without the cron secret", async () => {
-    expect((await GET(new Request(URL), context)).status).toBe(401);
+    expect((await GET(new NextRequest(URL), context)).status).toBe(401);
     const post = await POST(
-      new Request(URL, { method: "POST", body: JSON.stringify({}) }),
+      new NextRequest(URL, { method: "POST", body: JSON.stringify({}) }),
       context,
     );
     expect(post.status).toBe(401);
@@ -39,7 +40,9 @@ describe("mail work cron route", () => {
 
   it("runs one pass for GET with the bearer token", async () => {
     const response = await GET(
-      new Request(URL, { headers: { authorization: "Bearer cron-secret" } }),
+      new NextRequest(URL, {
+        headers: { authorization: "Bearer cron-secret" },
+      }),
       context,
     );
     expect(response.status).toBe(200);
@@ -49,7 +52,7 @@ describe("mail work cron route", () => {
 
   it("runs one pass for POST with the cron secret in the body", async () => {
     const response = await POST(
-      new Request(URL, {
+      new NextRequest(URL, {
         method: "POST",
         body: JSON.stringify({ CRON_SECRET: "cron-secret" }),
       }),
