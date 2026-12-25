@@ -1,4 +1,5 @@
 import type { Message } from "@microsoft/microsoft-graph-types";
+import type { ParsedMessage } from "@/utils/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as outlookMessageModule from "@/utils/outlook/message";
 import * as outlookLabelModule from "@/utils/outlook/label";
@@ -2403,6 +2404,72 @@ describe("OutlookProvider.getThreadsWithParticipant", () => {
     });
 
     expect(threads).toEqual([]);
+  });
+});
+
+describe("OutlookProvider.searchMessages format", () => {
+  const shownFields = (message: ParsedMessage) => ({
+    messageId: message.id,
+    threadId: message.threadId,
+    subject: message.subject,
+    from: message.headers.from,
+    to: message.headers.to,
+    date: message.date,
+    snippet: message.snippet,
+  });
+
+  it("selects list fields with bodyPreview and without body for a metadata search", async () => {
+    const client = createMockOutlookClient([
+      createMessage({
+        id: "message-1",
+        bodyPreview: "Preview",
+        bodyContent: "SECRET",
+      }),
+    ]);
+    const provider = new OutlookProvider(client, createTestLogger());
+
+    await provider.searchMessages({ query: "invoice", format: "metadata" });
+
+    expect(client.getSelectLog().at(-1)).toContain("bodyPreview");
+    expect(client.getSelectLog().at(-1)?.split(",")).not.toContain("body");
+  });
+
+  it("keeps the body in the select by default", async () => {
+    const client = createMockOutlookClient([
+      createMessage({ id: "message-1" }),
+    ]);
+    const provider = new OutlookProvider(client, createTestLogger());
+
+    await provider.searchMessages({ query: "invoice" });
+
+    expect(client.getSelectLog().at(-1)?.split(",")).toContain("body");
+  });
+
+  it("returns the same search fields without body as with it", async () => {
+    const withBody = createMessage({
+      id: "message-1",
+      bodyPreview: "Preview",
+      bodyContent: "SECRET",
+    });
+    const { body: _body, ...withoutBody } = withBody;
+    const fullProvider = new OutlookProvider(
+      createMockOutlookClient([withBody]),
+      createTestLogger(),
+    );
+    const metadataProvider = new OutlookProvider(
+      createMockOutlookClient([withoutBody as Message]),
+      createTestLogger(),
+    );
+
+    const full = await fullProvider.searchMessages({ query: "invoice" });
+    const metadata = await metadataProvider.searchMessages({
+      query: "invoice",
+      format: "metadata",
+    });
+
+    expect(metadata.messages.map(shownFields)).toEqual(
+      full.messages.map(shownFields),
+    );
   });
 });
 

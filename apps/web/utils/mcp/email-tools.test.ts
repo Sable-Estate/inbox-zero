@@ -78,6 +78,7 @@ describe("MCP email tools", () => {
       query: "from:contact@example.com",
       maxResults: 10,
       pageToken: undefined,
+      format: "metadata",
     });
     expect(result.hasMore).toBe(true);
     expect(result.messages[0]).toMatchObject({
@@ -86,6 +87,47 @@ describe("MCP email tools", () => {
       snippet: "Can we meet Thursday?",
       from: "contact@example.com",
     });
+    expect(JSON.stringify(result)).not.toContain("SECRET BODY");
+  });
+
+  it("returns the same search answer from metadata as from full messages", async () => {
+    const full = message({
+      textPlain: "SECRET BODY",
+      textHtml: "<p>SECRET BODY</p>",
+    });
+    const searchMessages = vi
+      .fn()
+      .mockImplementation(async ({ format }: { format?: string }) => ({
+        messages: [
+          format === "metadata"
+            ? { ...full, textPlain: undefined, textHtml: undefined }
+            : full,
+        ],
+      }));
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      searchMessages,
+    } as never);
+
+    const result = await searchInboxForMcp({
+      userId: "user_1",
+      query: "question",
+      logger,
+    });
+
+    expect(searchMessages).toHaveBeenCalledWith(
+      expect.objectContaining({ format: "metadata" }),
+    );
+    expect(result.messages).toEqual([
+      {
+        messageId: full.id,
+        threadId: full.threadId,
+        subject: full.subject,
+        from: full.headers.from,
+        to: full.headers.to,
+        date: full.date,
+        snippet: full.snippet,
+      },
+    ]);
     expect(JSON.stringify(result)).not.toContain("SECRET BODY");
   });
 

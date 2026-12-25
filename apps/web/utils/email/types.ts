@@ -491,6 +491,8 @@ export interface EmailProvider {
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
     mailboxSearch?: ProviderMailboxSearch;
+    /** Metadata skips message bodies; headers and snippets stay. Defaults to full. */
+    format?: "full" | "metadata";
   }): Promise<{
     messages: ParsedMessage[];
     nextPageToken?: string;

@@ -1491,6 +1491,7 @@ export class OutlookProvider implements EmailProvider {
     labelIds?: string[];
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
+    format?: "full" | "metadata";
   }): Promise<{ messages: ParsedMessage[]; nextPageToken?: string }> {
     const categoryName = await resolveOutlookCategoryName({
       emailProvider: this,
@@ -1529,6 +1530,7 @@ export class OutlookProvider implements EmailProvider {
         folderId: wellKnownFolder ?? folderId,
         categoryNames,
         mailboxSearch: options.mailboxSearch,
+        format: options.format,
         // An explicit folder scope returns what is in it, so the Drafts folder is searchable.
         includeDrafts:
           options.mailboxSearch !== undefined || !!options.folderId,

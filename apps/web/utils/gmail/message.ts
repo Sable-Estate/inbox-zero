@@ -151,6 +151,15 @@ export function parseMessages(
   return messages;
 }
 
+// The headers a search result shows, plus Message-ID for cross-provider threading.
+export const MESSAGE_METADATA_HEADERS = [
+  "From",
+  "To",
+  "Subject",
+  "Date",
+  "Message-ID",
+];
+
 export async function getMessage(
   messageId: string,
   gmail: gmail_v1.Gmail,
@@ -161,6 +170,9 @@ export async function getMessage(
       userId: "me",
       id: messageId,
       format,
+      ...(format === "metadata"
+        ? { metadataHeaders: MESSAGE_METADATA_HEADERS }
+        : {}),
     });
 
     return message.data as MessageWithPayload;
@@ -212,12 +224,14 @@ export async function getMessagesBatch({
   batchUrl,
   retryCount = 0,
   logger,
+  format,
 }: {
   messageIds: string[];
   accessToken: string;
   batchUrl?: string;
   retryCount?: number;
   logger: Logger;
+  format?: "full" | "metadata";
 }): Promise<ParsedMessage[]> {
   if (messageIds.length > 100) throw new Error("Too many messages. Max 100");
 
@@ -229,7 +243,18 @@ export async function getMessagesBatch({
     parse: (message) => parseMessage(message),
     retryCount,
     logger,
+    queryString: messageBatchQueryString(format),
   });
+}
+
+function messageBatchQueryString(format?: "full" | "metadata") {
+  if (format !== "metadata") return;
+  const searchParams = new URLSearchParams();
+  searchParams.set("format", "metadata");
+  for (const header of MESSAGE_METADATA_HEADERS) {
+    searchParams.append("metadataHeaders", header);
+  }
+  return searchParams.toString();
 }
 
 async function findPreviousEmailsWithSender(

@@ -285,6 +285,7 @@ export async function searchInboxForMcp({
     query,
     maxResults: maxResults ?? 10,
     pageToken,
+    format: "metadata",
   });
 
   return {
