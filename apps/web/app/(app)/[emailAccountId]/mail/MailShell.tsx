@@ -1,7 +1,5 @@
 "use client";
 
-import type { ListThread } from "./types";
-
 import { MailPanelErrorBoundary } from "@/app/(app)/[emailAccountId]/mail/MailPanelErrorBoundary";
 import { isThreadStarred } from "@/app/(app)/[emailAccountId]/mail/star-state";
 import {
@@ -40,6 +38,7 @@ import { SelectAllCheckbox } from "@/app/(app)/[emailAccountId]/mail/SelectAllCh
 import { MailListPanel } from "@/app/(app)/[emailAccountId]/mail/MailListPanel";
 import { MailReaderPane } from "@/app/(app)/[emailAccountId]/mail/MailReaderPane";
 import { MailPreviewOverlay } from "@/app/(app)/[emailAccountId]/mail/MailPreviewOverlay";
+import { ScheduledMailboxesList } from "@/app/(app)/[emailAccountId]/mail/ScheduledMailboxesList";
 import { ScheduledEmailList } from "@/app/(app)/[emailAccountId]/mail/ScheduledEmailList";
 import type { MailboxItem } from "@/app/(app)/[emailAccountId]/mail/MailboxItemContextMenu";
 import { ListSenderCommands } from "@/app/(app)/[emailAccountId]/mail/ListSenderCommands";
@@ -51,6 +50,16 @@ import {
   type SenderThread,
 } from "@/utils/split-inbox/split-senders";
 import { InboxZeroCelebration } from "@/app/(app)/[emailAccountId]/mail/InboxZeroCelebration";
+import { FailedMailboxesNote } from "@/app/(app)/[emailAccountId]/mail/FailedMailboxesNote";
+import { SnoozedListNote } from "@/app/(app)/[emailAccountId]/mail/SnoozedListNote";
+import { useEndSnooze } from "@/app/(app)/[emailAccountId]/mail/use-end-snooze";
+import { MailboxDisplayProvider } from "@/app/(app)/[emailAccountId]/mail/MailboxDisplayContext";
+import type { ThreadRowAction } from "@/app/(app)/[emailAccountId]/mail/ThreadRowActions";
+import { loadSnoozedUntil } from "@/app/(app)/[emailAccountId]/mail/snoozed-until";
+import { getMailboxDisplays } from "@/utils/mailbox/mailbox-display";
+import useSWR from "swr";
+import { MailboxPicker } from "@/app/(app)/[emailAccountId]/mail/MailboxPicker";
+import { FolderPicker } from "@/app/(app)/[emailAccountId]/mail/FolderPicker";
 import { ThreadList } from "@/app/(app)/[emailAccountId]/mail/ThreadList";
 import { useStableCallback } from "@/app/(app)/[emailAccountId]/mail/use-stable-callback";
 import { useTranslateThread } from "@/app/(app)/[emailAccountId]/mail/use-thread-translation";
@@ -68,9 +77,11 @@ import {
   resolveThreadActionTargets,
 } from "@/app/(app)/[emailAccountId]/mail/thread-list-behavior";
 import {
+  getListThreadEmailAccountId,
   getListThreadKey,
   getListThreadSelection,
   getThreadSelectionKey,
+  type ListThread,
   type MailLayoutMode,
   type ThreadSelection,
 } from "@/app/(app)/[emailAccountId]/mail/types";
@@ -285,12 +296,25 @@ export function MailShell() {
             emailAccount.includeInAllAccounts &&
             emailAccount.account.disconnectedAt === null,
         )
-        .map(({ id, email, name, image }) => ({
+        .map(({ id, email, name, image, mailboxName, mailboxColor }) => ({
           id,
           email,
           name,
           image,
+          mailboxName,
+          mailboxColor,
         })),
+    [accountsData?.emailAccounts],
+  );
+  const mailboxDisplays = useMemo(
+    () =>
+      Object.fromEntries(
+        getMailboxDisplays(
+          (accountsData?.emailAccounts ?? []).filter(
+            (emailAccount) => emailAccount.account.disconnectedAt === null,
+          ),
+        ).map((display) => [display.id, display]),
+      ),
     [accountsData?.emailAccounts],
   );
   const layout: MailLayoutMode =
@@ -395,6 +419,8 @@ export function MailShell() {
   const searchQuery = searchValue.trim() || null;
   // Scheduled sends live in our own database, so this view has no thread
   // list to fetch.
+  const isScheduledAll =
+    isAllAccounts && !searchQuery && scopeType === MAIL_SCHEDULED_TYPE;
   const isScheduledView =
     !isAllAccounts && !searchQuery && scopeType === MAIL_SCHEDULED_TYPE;
   const [settledSearch, setSettledSearch] = useState(searchQuery);
@@ -403,6 +429,23 @@ export function MailShell() {
     return () => clearTimeout(timeout);
   }, [searchQuery]);
   const searchSettled = !searchQuery || searchQuery === settledSearch;
+  const isSnoozedView = scopeType === "snoozed" && !searchQuery;
+  const snoozedAccountIds = useMemo(
+    () =>
+      isAllAccounts ? combinedAccounts.map((a) => a.id) : [emailAccountId],
+    [combinedAccounts, emailAccountId, isAllAccounts],
+  );
+  const { data: snoozedData, mutate: mutateSnoozed } = useSWR(
+    isSnoozedView
+      ? ["snoozed-until", isAllAccounts, ...snoozedAccountIds]
+      : null,
+    () =>
+      loadSnoozedUntil({
+        accountIds: snoozedAccountIds,
+        joined: isAllAccounts,
+      }),
+    { revalidateOnFocus: false },
+  );
   const setSearch = useCallback(
     (value: string) => {
       setSearchDraft(undefined);
@@ -515,7 +558,8 @@ export function MailShell() {
   const combinedThreadState = useCombinedMailThreads({
     accounts: combinedAccounts,
     emailAccountId,
-    enabled: isAllAccounts && searchSettled,
+    enabled: isAllAccounts && searchSettled && !isScheduledAll,
+    folder: scopeLabelId || scopeFolderId ? null : scopeType,
     isUnread:
       !searchQuery &&
       !!activeSplit?.filters.length &&
@@ -1202,6 +1246,20 @@ export function MailShell() {
     selection.clear();
     setOpenThread(getListThreadSelection(thread, emailAccountId));
   });
+  const readerPosition = (() => {
+    const index = openThreadKey
+      ? threads.findIndex(
+          (thread) => getListThreadKey(thread) === openThreadKey,
+        )
+      : -1;
+    if (index < 0) return;
+    return {
+      index,
+      total: threads.length,
+      onPrevious: index > 0 ? () => openAt(index - 1) : undefined,
+      onNext: index < threads.length - 1 ? () => openAt(index + 1) : undefined,
+    };
+  })();
 
   const collapseBundle = useStableCallback((bundleId: string) => {
     const members = [...(rowBundles?.values() ?? [])].find(
@@ -1414,6 +1472,31 @@ export function MailShell() {
   const currentThreadTargets = useMemo(
     () => actionTargets.map((target) => target.selection),
     [actionTargets],
+  );
+  const endSnoozeFor = useStableCallback(
+    useEndSnooze({
+      untilByKey: snoozedData?.until,
+      refresh: () => Promise.all([mutateSnoozed(), refetchThreadList()]),
+    }),
+  );
+  const onRowAction = useStableCallback(
+    async (action: ThreadRowAction, thread: ListThread) => {
+      const key = getListThreadKey(thread);
+      if (action === "unsnooze")
+        await endSnoozeFor(
+          getListThreadEmailAccountId(thread, emailAccountId),
+          thread.id,
+          key,
+        );
+      else if (action === "archive") archive([key]);
+      else if (action === "trash") trash([key]);
+      else
+        setPalettePage({
+          page: "snooze",
+          source: "snooze",
+          targets: [getListThreadSelection(thread, emailAccountId)],
+        });
+    },
   );
   const openSelectionSnooze = useStableCallback(() => {
     if (!selection.hasSelection || !actionTargets.length) return;
@@ -2433,6 +2516,23 @@ export function MailShell() {
                 }
                 isSetupSuggested={settings?.setup !== MailSetupState.DONE}
                 selectAll={showSplitTabs ? null : selectAllCheckbox}
+                pickers={
+                  <>
+                    <MailboxPicker
+                      isAllAccounts={isAllAccounts}
+                      joinedAccountIds={combinedAccounts.map(
+                        (account) => account.id,
+                      )}
+                    />
+                    <FolderPicker
+                      allAccountIds={
+                        isAllAccounts
+                          ? combinedAccounts.map((account) => account.id)
+                          : undefined
+                      }
+                    />
+                  </>
+                }
                 selectedCount={selection.selectedCount}
                 onSnoozeSelected={openSelectionSnooze}
                 onArchiveSelected={archiveTargets}
@@ -2493,14 +2593,13 @@ export function MailShell() {
                     </h2>
                   </div>
                 ) : null}
-                {isAllAccounts &&
-                combinedThreadState.failedAccountIds.length ? (
-                  <div className="border-border border-b bg-amber-50 px-3 py-2 text-amber-900 text-xs dark:bg-amber-950/30 dark:text-amber-200">
-                    <Trans>
-                      Some inboxes couldn&apos;t be loaded. Try again shortly or
-                      check their connections.
-                    </Trans>
-                  </div>
+                {isAllAccounts ? (
+                  <MailboxDisplayProvider value={mailboxDisplays}>
+                    <FailedMailboxesNote
+                      failedAccountIds={combinedThreadState.failedAccountIds}
+                      onRetry={combinedThreadState.refetch}
+                    />
+                  </MailboxDisplayProvider>
                 ) : null}
                 <MailPanelErrorBoundary
                   resetKey={JSON.stringify([
@@ -2512,7 +2611,11 @@ export function MailShell() {
                   ])}
                   title={t`Unable to show your mail list`}
                 >
-                  {isScheduledView ? (
+                  {isScheduledAll ? (
+                    <ScheduledMailboxesList
+                      accountIds={combinedAccounts.map((a) => a.id)}
+                    />
+                  ) : isScheduledView ? (
                     <ScheduledEmailList />
                   ) : (
                     <>
@@ -2567,36 +2670,49 @@ export function MailShell() {
                           </div>
                         }
                       >
-                        <ThreadList
-                          threads={threads}
-                          emptyMessage={emptyListMessage}
-                          layout={layout}
-                          expandedPreview={expandedPreview}
-                          userEmail={userEmail}
-                          userLabels={isAllAccounts ? NO_LABELS : userLabels}
-                          labelsByAccount={labelsByAccount}
-                          focusedIndex={clampedIndex}
-                          isSelected={selection.isSelected}
-                          selectedCount={selection.selectedCount}
-                          onOpenThread={openAt}
-                          onHoverThread={warmThread}
-                          onToggleSelect={selection.toggle}
-                          onSelectRangeTo={selection.selectRangeTo}
-                          showLoadMore={hasMore}
-                          isLoadingMore={isLoadingMore}
-                          onLoadMore={loadMore}
-                          showSentOpenStatus={
-                            scopeType === "sent" && !isAllAccounts
-                          }
-                          onScrolledChange={setIsListScrolled}
-                          rowBundles={rowBundles}
-                          onToggleBundle={collapseBundle}
-                          listKey={
-                            isAllAccounts
-                              ? `all-accounts:${searchQuery ?? displayedActiveSplitId}`
-                              : JSON.stringify(query)
-                          }
-                        />
+                        {isSnoozedView ? (
+                          <MailboxDisplayProvider value={mailboxDisplays}>
+                            <SnoozedListNote
+                              failedAccountIds={
+                                snoozedData?.failedAccountIds ?? []
+                              }
+                            />
+                          </MailboxDisplayProvider>
+                        ) : null}
+                        <MailboxDisplayProvider value={mailboxDisplays}>
+                          <ThreadList
+                            onRowAction={onRowAction}
+                            snoozedUntilByKey={snoozedData?.until}
+                            threads={threads}
+                            emptyMessage={emptyListMessage}
+                            layout={layout}
+                            expandedPreview={expandedPreview}
+                            userEmail={userEmail}
+                            userLabels={isAllAccounts ? NO_LABELS : userLabels}
+                            labelsByAccount={labelsByAccount}
+                            focusedIndex={clampedIndex}
+                            isSelected={selection.isSelected}
+                            selectedCount={selection.selectedCount}
+                            onOpenThread={openAt}
+                            onHoverThread={warmThread}
+                            onToggleSelect={selection.toggle}
+                            onSelectRangeTo={selection.selectRangeTo}
+                            showLoadMore={hasMore}
+                            isLoadingMore={isLoadingMore}
+                            onLoadMore={loadMore}
+                            showSentOpenStatus={
+                              scopeType === "sent" && !isAllAccounts
+                            }
+                            onScrolledChange={setIsListScrolled}
+                            rowBundles={rowBundles}
+                            onToggleBundle={collapseBundle}
+                            listKey={
+                              isAllAccounts
+                                ? `all-accounts:${searchQuery ?? displayedActiveSplitId}`
+                                : JSON.stringify(query)
+                            }
+                          />
+                        </MailboxDisplayProvider>
                       </LoadingContent>
                     </>
                   )}
@@ -2664,6 +2780,20 @@ export function MailShell() {
                 labelHref={labelHref}
                 onRemoveLabel={onRemoveLabel}
                 onSnooze={readerActions.openSnooze}
+                onEndSnooze={
+                  isSnoozedView &&
+                  openThreadSelection &&
+                  openThreadKey &&
+                  snoozedData?.until.has(openThreadKey)
+                    ? () =>
+                        endSnoozeFor(
+                          openThreadSelection.emailAccountId,
+                          openThreadSelection.threadId,
+                          openThreadKey,
+                        )
+                    : undefined
+                }
+                position={readerPosition}
                 onArchive={readerActions.archive}
                 onMoveToInbox={readerActions.moveToInbox}
                 isUnread={isOpenThreadUnread}

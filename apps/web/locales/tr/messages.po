@@ -46,6 +46,7 @@ msgid "(disabled)"
 msgstr "(devre dışı)"
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 #: components/assistant-chat/chat.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -445,6 +446,10 @@ msgstr "Bu görünümde {countLabel}"
 msgid "{created, plural, one {# created} other {# created}}"
 msgstr "{created, plural, one {# oluşturuldu} other {# oluşturuldu}}"
 
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+msgid "{current} of {total}"
+msgstr ""
+
 #: utils/date.ts
 msgid "{day} at {time}"
 msgstr "{day}, {time}"
@@ -615,6 +620,10 @@ msgstr "{messageCount, plural, one {# mesaj ele alındı} other {# mesaj ele al�
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "{name} (custom)"
 msgstr "{name} (özel)"
+
+#: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+msgid "{name} couldn't be loaded"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -1594,6 +1603,10 @@ msgstr "Tüm gelen kutuları"
 msgid "All Mail"
 msgstr "Tüm posta"
 
+#: app/(app)/[emailAccountId]/mail/MailboxPicker.tsx
+msgid "All mailboxes"
+msgstr ""
+
 #: components/assistant-chat/inline-email-card.tsx
 msgid "All marked read"
 msgstr "Tümü okundu olarak işaretlendi"
@@ -1875,9 +1888,11 @@ msgstr "Onayla"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/clean/ActionSelectionStep.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -2300,6 +2315,10 @@ msgstr "Ortalama yanıt süresi"
 msgid "Back"
 msgstr "Geri"
 
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Back in your inbox"
+msgstr ""
+
 #: components/AccountCommandList.tsx
 msgid "Back to commands"
 msgstr "Komutlara dön"
@@ -2307,6 +2326,11 @@ msgstr "Komutlara dön"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Back to inbox"
 msgstr "Gelen kutusuna dön"
+
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
+msgid "Back to inbox now"
+msgstr ""
 
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
@@ -2381,6 +2405,10 @@ msgstr "Faturalandırma"
 #: app/(app)/premium/Pricing.tsx
 msgid "Billing access restricted"
 msgstr "Faturalandırma erişimi kısıtlı"
+
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+msgid "Bin"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
@@ -3267,6 +3295,10 @@ msgstr "Örneklerden seçin"
 msgid "Choose how filing updates should reach you"
 msgstr "Dosyalama güncellemelerinin size nasıl ulaşacağını seçin"
 
+#: app/(app)/[emailAccountId]/mail/MailboxPicker.tsx
+msgid "Choose mailboxes"
+msgstr ""
+
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Choose persona"
 msgstr "Persona seçin"
@@ -4078,6 +4110,11 @@ msgstr "Yalnızca kısmen değişen {0, plural, one {# konuşma} other {# konuş
 msgid "Couldn't load public context"
 msgstr "Herkese açık bağlam yüklenemedi"
 
+#. placeholder {0}: failedNames.join(", ")
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
+msgid "Couldn't load scheduled emails of: {0}"
+msgstr ""
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "Bu ek yüklenemedi."
@@ -4089,6 +4126,10 @@ msgstr "Bu posta kutusu yüklenemedi."
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Couldn't move conversations. Please try again."
 msgstr "Konuşmalar taşınamadı. Lütfen tekrar deneyin."
+
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Couldn't move it back to the inbox"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
@@ -4135,6 +4176,11 @@ msgstr "Gelen kutusuna taşıma sıraya alınamadı"
 msgid "Couldn't reach the server to undo. Try again."
 msgstr "Geri almak için sunucuya ulaşılamadı. Tekrar deneyin."
 
+#. placeholder {0}: failedNames.join(", ")
+#: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
+msgid "Couldn't read the snooze times of: {0}"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
 msgstr "Arama sonuçları yenilenemedi. Daha önce yüklenen e-postalar gösteriliyor."
@@ -4156,6 +4202,10 @@ msgstr "Geri yüklenemedi"
 #: app/(app)/[emailAccountId]/mail/MailSplitTabs.tsx
 msgid "Couldn't save that"
 msgstr "Bu kaydedilemedi"
+
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+msgid "Couldn't snooze it again"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -4449,7 +4499,9 @@ msgstr "Tanım"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/accounts/page.tsx
@@ -5046,6 +5098,7 @@ msgstr "Taslağı sohbet kanalına gönder"
 msgid "Drafted replies"
 msgstr "Hazırlanan yanıtlar"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
@@ -6437,6 +6490,10 @@ msgstr "Dosyalama güncellemeleri, bu bağlı uygulamanın doğrudan mesaj hedef
 msgid "Filing your {0, plural, one {# most recent attachment} other {# most recent attachments}}..."
 msgstr "{0, plural, one {Son # ekiniz} other {Son # ekiniz}} dosyalanıyor..."
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+msgid "Filter"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
 msgstr "Takip edilecekleri bul"
@@ -6490,6 +6547,7 @@ msgstr "Klasör oluşturuldu!"
 msgid "Folder name"
 msgstr "Klasör adı"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Folders"
@@ -7490,6 +7548,7 @@ msgstr "Mesaj listesinde"
 msgid "Inactive"
 msgstr "Pasif"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -7527,8 +7586,8 @@ msgid "Inbox Zero works in Gmail or Outlook, so you don't need to switch. If you
 msgstr "Inbox Zero, Gmail veya Outlook içinde çalışır, bu yüzden geçiş yapmanıza gerek yok. İsterseniz e-posta uygulamamızı web, masaüstü, iPhone ve Android'de kullanın."
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
-msgid "Inbox: {label}"
-msgstr "Gelen kutusu: {label}"
+msgid "Inbox:"
+msgstr ""
 
 #: components/assistant-chat/tools.tsx
 msgid "Include"
@@ -8571,6 +8630,14 @@ msgstr "E-posta gezintisi"
 msgid "Mail setup"
 msgstr "E-posta kurulumu"
 
+#: app/(app)/settings/MailboxAppearanceSetting.tsx
+msgid "Mailbox name"
+msgstr ""
+
+#: app/(app)/settings/MailboxAppearanceSetting.tsx
+msgid "Mailbox saved"
+msgstr ""
+
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Make lead"
 msgstr "Lider yap"
@@ -9082,6 +9149,7 @@ msgid "Morning"
 msgstr "Sabah"
 
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: lib/shortcuts/registry.ts
 msgid "Move"
@@ -9199,6 +9267,10 @@ msgstr "Ad"
 msgid "Name (optional)"
 msgstr "Ad (isteğe bağlı)"
 
+#: app/(app)/settings/MailboxAppearanceSetting.tsx
+msgid "Name and colour in lists"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Name the signature and set its content."
 msgstr "İmzaya bir ad verin ve içeriğini belirleyin."
@@ -9314,6 +9386,10 @@ msgstr "İleri"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Next delivery around {0}."
 msgstr "Sonraki teslimat: yaklaşık {0}."
+
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+msgid "Next email"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Next email from chat"
@@ -9687,6 +9763,7 @@ msgid "No recently filed documents."
 msgstr "Yakın zamanda dosyalanmış belge yok."
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "No recipient"
 msgstr "Alıcı yok"
 
@@ -9903,6 +9980,10 @@ msgstr "Burada henüz bir şey yok; bu sekmeler için bu hesapta olmayan etiketl
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "İncelenecek bir şey kalmadı"
+
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
+msgid "Nothing scheduled."
+msgstr ""
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
 msgid "Nothing scheduled. Emails you send later show up here until they're on their way."
@@ -10637,6 +10718,10 @@ msgstr "Önizleme çalıştır"
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Preview with my recent emails"
 msgstr "Son e-postalarımla önizle"
+
+#: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
+msgid "Previous email"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Previous email from chat"
@@ -11627,6 +11712,7 @@ msgstr "Cumartesi"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 #: app/(app)/[emailAccountId]/settings/ModelSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
 #: components/BulkArchiveCards.tsx
 msgid "Save"
@@ -11725,6 +11811,7 @@ msgstr "E-postalarınız taranıyor..."
 msgid "Schedule"
 msgstr "Zamanlama"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Scheduled"
@@ -11743,6 +11830,7 @@ msgid "Scheduled check-ins updated"
 msgstr "Zamanlanmış check-in'ler güncellendi"
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Scheduled emails"
 msgstr "Zamanlanmış e-postalar"
 
@@ -12251,6 +12339,7 @@ msgstr "Asistan bitirince gönderilecek"
 msgid "Sensitive data protection"
 msgstr "Hassas veri koruması"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
@@ -12586,6 +12675,10 @@ msgstr "İlk {0} gösteriliyor. Inbox Zero'yu kullandıkça daha fazlasını bul
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
 msgstr "Depolama sayfasındaki tüm dosyaları gösterir. Yalnızca dosya ayrıntılarını okur, içeriği asla."
 
+#: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
+msgid "Shows what was snoozed here, with the time it comes back."
+msgstr ""
+
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Sign in with {0}."
@@ -12745,6 +12838,7 @@ msgid "Snippets"
 msgstr "Parçalar"
 
 #: app/(app)/[emailAccountId]/mail/SnoozeButton.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: lib/shortcuts/registry.ts
 msgid "Snooze"
 msgstr "Ertele"
@@ -12758,6 +12852,10 @@ msgstr "Şu zamana kadar ertele"
 msgid "Snooze until {0}"
 msgstr "Ertele: {0}"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+msgid "Snoozed"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: components/SideNav.tsx
@@ -12767,10 +12865,6 @@ msgstr "Sosyal"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Software Engineer"
 msgstr "Yazılım mühendisi"
-
-#: app/(app)/[emailAccountId]/mail/MailShell.tsx
-msgid "Some inboxes couldn't be loaded. Try again shortly or check their connections."
-msgstr "Bazı gelen kutuları yüklenemedi. Kısa süre sonra tekrar deneyin veya bağlantılarını kontrol edin."
 
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
@@ -12796,6 +12890,7 @@ msgstr "Otomatik olarak sıralandı"
 msgid "Source"
 msgstr "Kaynak"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Spam"
@@ -12855,6 +12950,7 @@ msgstr "Yıldızla"
 msgid "Star / unstar"
 msgstr "Yıldızla / yıldızı kaldır"
 
+#: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
@@ -13959,6 +14055,7 @@ msgstr "“Yarın saat 15.00” gibi bir tarih deneyin."
 msgid "Try a different filter or date range."
 msgstr "Farklı bir filtre veya tarih aralığı deneyin."
 
+#: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Try again"
@@ -14110,6 +14207,7 @@ msgstr "Gelen kutunuzu nelerin doldurduğunu anlayın"
 
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
+#: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Undo"
 msgstr "Geri al"
 
@@ -14256,6 +14354,10 @@ msgstr "Abonelikten çıkılıyor: {senderName}"
 #: components/assistant-chat/tools.tsx
 msgid "Unsubscribing senders"
 msgstr "Göndericilerin aboneliğinden çıkılıyor"
+
+#: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
+msgid "Until {snoozedUntilLabel}"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/meetings/UpcomingMeetingsToggleList.tsx
 msgid "Up next"
