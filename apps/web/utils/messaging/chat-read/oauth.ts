@@ -269,6 +269,7 @@ export async function completeSlackChatReadOAuth({
     refreshToken: null,
     expiresAt: null,
     scopes: parsed.data.authed_user.scope ?? SLACK_CHAT_READ_SCOPE_STRING,
+    logger,
   });
 
   logger.info("Slack chat read connection created", {
@@ -363,6 +364,7 @@ export async function completeTeamsChatReadOAuth({
     refreshToken: tokens.refresh_token ?? null,
     expiresAt: expiresAtFrom(tokens.expires_in),
     scopes: tokens.scope ?? TEAMS_CHAT_READ_SCOPE_STRING,
+    logger,
   });
 
   logger.info("Teams chat read connection created", {
