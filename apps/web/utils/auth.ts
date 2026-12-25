@@ -254,7 +254,10 @@ export const betterAuthConfig = betterAuth({
         case "error":
           // The OAuth provider retries resource seeding on first use, so a
           // failed startup seed (usually a cold-start DB timeout) is not fatal.
-          if (message.startsWith(OAUTH_RESOURCE_SEED_RETRY_MESSAGE)) {
+          if (
+            typeof message === "string" &&
+            message.startsWith(OAUTH_RESOURCE_SEED_RETRY_MESSAGE)
+          ) {
             logger.warn(message, { args });
             break;
           }
