@@ -100,6 +100,66 @@ describe("maintainSlackChatRead", () => {
     expect(texts()).toContain("arrived while we were off");
   });
 
+  it("removes a message Slack deleted while the server was off", async () => {
+    await connect("tok-a");
+    const world: SlackWorld = {
+      conversations: [
+        {
+          id: "D1",
+          messages: [
+            {
+              ts: slackTs(clock.now() - 3 * MINUTE),
+              user: "U_D1",
+              text: "keep",
+            },
+            {
+              ts: slackTs(clock.now() - 2 * MINUTE),
+              user: "U_D1",
+              text: "gone",
+            },
+          ],
+        },
+      ],
+    };
+    await run({ "tok-a": world }).promise;
+    expect(texts().sort()).toEqual(["gone", "keep"]);
+
+    world.conversations[0].messages.pop();
+    clock.advance(16 * MINUTE);
+    await run({ "tok-a": world }).promise;
+    expect(texts()).toEqual(["keep"]);
+  });
+
+  it("removes a conversation the person left, with its messages", async () => {
+    await connect("tok-a");
+    const message = (text: string) => ({
+      ts: slackTs(clock.now() - 2 * MINUTE),
+      user: "U_X",
+      text,
+    });
+    const world: SlackWorld = {
+      conversations: [
+        { id: "C1", messages: [message("stays")] },
+        {
+          id: "C2",
+          messages: [
+            { ...message("leaves"), ts: slackTs(clock.now() - MINUTE) },
+          ],
+        },
+      ],
+    };
+    await run({ "tok-a": world }).promise;
+    expect(db.__store.chatReadConversation).toHaveLength(2);
+
+    world.conversations.pop();
+    clock.advance(16 * MINUTE);
+    await run({ "tok-a": world }).promise;
+    expect(
+      db.__store.chatReadConversation.map((row) => row.providerConversationId),
+    ).toEqual(["C1"]);
+    expect(texts()).toEqual(["stays"]);
+  });
+
   it("shows a message as read here after it was read in Slack", async () => {
     await connect("tok-a");
     const sent = clock.now() + MINUTE;

@@ -23,6 +23,7 @@ import {
   listChatConversations,
   listChatMessages,
   markChatConversationRead,
+  purgeExpiredChatMessages,
   searchChatMessages,
   upsertChatConversations,
   upsertChatMessages,
@@ -511,5 +512,51 @@ describe("chat read store paging", () => {
 
     expect(messages).toHaveLength(200);
     expect(hasMore).toBe(true);
+  });
+});
+
+describe("purgeExpiredChatMessages", () => {
+  it("deletes messages older than 30 days, recounts unread and drops emptied conversations", async () => {
+    const now = new Date("2026-12-20T00:00:00Z");
+    const day = 86_400_000;
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+    const row = (conversationId: string, id: string, ageDays: number) => ({
+      id,
+      connectionId: "c1",
+      conversationId,
+      providerMessageId: id,
+      sentAt: new Date(now.getTime() - ageDays * day),
+      text: "synthetic",
+      isRead: false,
+    });
+    prisma.__store.chatReadConversation.push(
+      { id: "mixed", connectionId: "c1", unreadCount: 2, pendingFetch: false },
+      {
+        id: "old-only",
+        connectionId: "c1",
+        unreadCount: 1,
+        pendingFetch: false,
+      },
+      {
+        id: "untouched",
+        connectionId: "c1",
+        unreadCount: 0,
+        pendingFetch: false,
+      },
+    );
+    prisma.__store.chatReadMessage.push(
+      row("mixed", "m-old", 45),
+      row("mixed", "m-new", 2),
+      row("old-only", "o-old", 31),
+    );
+
+    const removed = await purgeExpiredChatMessages({ now: now.getTime() });
+
+    expect(removed).toEqual({ messages: 2, conversations: 1 });
+    expect(prisma.__store.chatReadMessage.map((m) => m.id)).toEqual(["m-new"]);
+    expect(prisma.__store.chatReadConversation.map((c) => c.id).sort()).toEqual(
+      ["mixed", "untouched"],
+    );
   });
 });

@@ -171,4 +171,62 @@ describe("Teams reads only its window", () => {
       "m1",
     ]);
   });
+  it("removes a message Graph reports as deleted and keeps the rest", async () => {
+    const connection = await connect();
+    const now = Date.now();
+    const first = graph({
+      "19:a@thread.v2": [
+        [message("m1", now - HOUR), message("m2", now - 2 * HOUR)],
+      ],
+    });
+    await syncTeamsChatRead(
+      { id: connection.id, createdAt: connection.createdAt },
+      first.client,
+      { logger },
+    );
+    const second = graph({
+      "19:a@thread.v2": [
+        [
+          {
+            ...message("m2", now - 2 * HOUR),
+            deletedDateTime: new Date(now).toISOString(),
+          },
+        ],
+      ],
+    });
+    await syncTeamsChatRead(
+      { id: connection.id, createdAt: connection.createdAt },
+      second.client,
+      { logger },
+    );
+    expect(db.__store.chatReadMessage.map((m) => m.providerMessageId)).toEqual([
+      "m1",
+    ]);
+  });
+
+  it("removes a chat the person left, with its messages", async () => {
+    const connection = await connect();
+    const now = Date.now();
+    const both = graph({
+      "19:a@thread.v2": [[message("m1", now - HOUR)]],
+      "19:b@thread.v2": [[message("m2", now - HOUR)]],
+    });
+    await syncTeamsChatRead(
+      { id: connection.id, createdAt: connection.createdAt },
+      both.client,
+      { logger },
+    );
+    const one = graph({ "19:a@thread.v2": [[message("m1", now - HOUR)]] });
+    await syncTeamsChatRead(
+      { id: connection.id, createdAt: connection.createdAt },
+      one.client,
+      { logger },
+    );
+    expect(
+      db.__store.chatReadConversation.map((row) => row.providerConversationId),
+    ).toEqual(["19:a@thread.v2"]);
+    expect(db.__store.chatReadMessage.map((m) => m.providerMessageId)).toEqual([
+      "m1",
+    ]);
+  });
 });

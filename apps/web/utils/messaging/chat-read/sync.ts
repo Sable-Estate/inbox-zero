@@ -30,6 +30,10 @@ import type {
 import {
   recomputeUnreadCount,
   recordCompleteRead,
+  removeLeftConversation,
+  removeMessagesByProviderId,
+  removeUnlistedConversations,
+  removeUnreturnedMessages,
   recordConversationSync,
   upsertChatConversations,
   upsertChatMessages,
@@ -232,6 +236,10 @@ export async function syncSlackChatRead(
       })),
     );
     result.conversations = ids.length;
+    await removeUnlistedConversations({
+      connectionId: connection.id,
+      listedConversationIds: ids,
+    });
 
     const states = await prisma.chatReadConversation.findMany({
       where: { id: { in: ids } },
@@ -410,10 +418,20 @@ async function syncOneSlackConversation(input: {
     syncCursor: all.length > 0 ? all[0].ts : null,
     lastMessageAt: newest,
   });
+  const from = new Date(input.since);
+  const until = new Date(input.readStartedAt);
+  await removeUnreturnedMessages({
+    conversationId: input.conversationId,
+    from,
+    until,
+    returnedProviderMessageIds: all.map((message) => message.ts),
+    rereadThreadIds: threaded.map((root) => root.ts),
+  });
+  await recomputeUnreadCount(input.conversationId);
   await recordCompleteRead({
     conversationId: input.conversationId,
-    from: new Date(input.since),
-    until: new Date(input.readStartedAt),
+    from,
+    until,
   });
 
   return all.map((message) => message.ts);
@@ -471,6 +489,12 @@ export async function syncTeamsChatRead(
     })),
   );
   result.conversations = ids.length;
+  if (!only) {
+    await removeUnlistedConversations({
+      connectionId: connection.id,
+      listedConversationIds: ids,
+    });
+  }
   const states = await prisma.chatReadConversation.findMany({
     where: { id: { in: ids } },
     select: { id: true, readUntil: true },
@@ -498,6 +522,13 @@ export async function syncTeamsChatRead(
           !message.deletedDateTime &&
           new Date(message.createdDateTime) >= windowStart,
       );
+
+      await removeMessagesByProviderId({
+        conversationId,
+        providerMessageIds: messages
+          .filter((message) => message.deletedDateTime)
+          .map((message) => message.id),
+      });
 
       const written = await upsertChatMessages({
         connectionId: connection.id,
@@ -551,16 +582,6 @@ export async function syncTeamsChatRead(
   }
 
   if (only) return result;
-
-  // A chat the person has left is not listed, so no sync can clear its mark.
-  await prisma.chatReadConversation.updateMany({
-    where: {
-      connectionId: connection.id,
-      pendingFetch: true,
-      id: { notIn: ids },
-    },
-    data: { pendingFetch: false },
-  });
 
   await prisma.chatReadConnection.update({
     where: { id: connection.id },
@@ -717,12 +738,9 @@ async function getMarkedChats(input: {
       const reason = error instanceof Error ? error.message : "unknown";
       // A chat the person has left is gone for them, so its mark would stay for ever.
       if (/returned (403|404)\b/.test(reason)) {
-        await prisma.chatReadConversation.updateMany({
-          where: {
-            connectionId: input.connectionId,
-            providerConversationId: id,
-          },
-          data: { pendingFetch: false },
+        await removeLeftConversation({
+          connectionId: input.connectionId,
+          providerConversationId: id,
         });
         continue;
       }

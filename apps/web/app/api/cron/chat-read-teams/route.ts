@@ -4,6 +4,7 @@ import { hasCronSecret, hasPostCronSecret } from "@/utils/cron";
 import { captureException } from "@/utils/error";
 import { CHAT_READ_RUN_MAX_MS } from "@/utils/messaging/chat-read/constants";
 import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
+import { purgeExpiredChatMessages } from "@/utils/messaging/chat-read/store";
 import {
   maintainSlackChatRead,
   maintainTeamsChatRead,
@@ -44,8 +45,9 @@ async function run(
     return NextResponse.json({ skipped: "chat_read_disabled" });
   }
   const deadlineAt = Date.now() + CHAT_READ_RUN_MAX_MS;
+  const purged = await purgeExpiredChatMessages({ now: Date.now() });
   const teams = await maintainTeamsChatRead({ logger });
   const slack = await maintainSlackChatRead({ logger, deadlineAt });
-  logger.info("Chat read finished", { teams, slack });
-  return NextResponse.json({ ...teams, slack });
+  logger.info("Chat read finished", { teams, slack, purged });
+  return NextResponse.json({ ...teams, slack, purged });
 }
