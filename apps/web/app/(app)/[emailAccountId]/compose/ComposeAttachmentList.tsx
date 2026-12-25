@@ -1,5 +1,5 @@
 import type { EmailAttachmentMetadata } from "@inboxzero/email-editor/core";
-import type { MessageDescriptor } from "@lingui/core";
+import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import {
@@ -64,9 +64,7 @@ export function ComposeAttachmentList({
           <AttachmentIcon attachment={attachment} />
           <span className="max-w-52 truncate">{attachment.filename}</span>
           <span className="text-muted-foreground">
-            {attachment.status === "uploaded"
-              ? formatFileSize(attachment.size)
-              : i18n._(ATTACHMENT_STATUS_LABELS[attachment.status])}
+            {getAttachmentStatusText(attachment, i18n)}
           </span>
           <button
             aria-label={t`Remove ${attachment.filename}`}
@@ -100,6 +98,18 @@ function AttachmentIcon({ attachment }: { attachment: ComposeAttachment }) {
   if (attachment.disposition === "inline")
     return <ImageIcon aria-hidden className="size-3.5 shrink-0" />;
   return <PaperclipIcon aria-hidden className="size-3.5 shrink-0" />;
+}
+
+function getAttachmentStatusText(attachment: ComposeAttachment, i18n: I18n) {
+  if (attachment.status === "uploaded") {
+    return formatFileSize(attachment.size);
+  }
+  const label = i18n._(ATTACHMENT_STATUS_LABELS[attachment.status]);
+  if (attachment.status === "failed") return label;
+  const size = attachment.size > 0 ? formatFileSize(attachment.size) : null;
+  const progress =
+    attachment.progress !== undefined ? `${attachment.progress}%` : null;
+  return [size, label, progress].filter(Boolean).join(" · ");
 }
 
 function formatFileSize(size: number) {

@@ -72,6 +72,7 @@ export function useComposeSend({
   pendingRecipientsRef,
   focusIncompleteRecipientFieldRef,
   forwardedAttachmentCount,
+  filesUnavailable,
   sendAt,
   remindAt,
   setSubmissionError,
@@ -84,6 +85,7 @@ export function useComposeSend({
   refetch,
   onSuccess,
   onMarkDone,
+  onDeliveryStart,
   onSubmitting,
   onClose,
   onRestore,
@@ -100,6 +102,8 @@ export function useComposeSend({
     (field: ComposeRecipientField) => void
   >;
   forwardedAttachmentCount: number;
+  /** The files of the draft could not be listed, so a send could leave some out. */
+  filesUnavailable: boolean;
   sendAt: string;
   remindAt: string;
   setSubmissionError: (error: string) => void;
@@ -112,6 +116,8 @@ export function useComposeSend({
   refetch?: () => void;
   onSuccess?: (messageId: string, threadId: string) => void;
   onMarkDone?: () => void;
+  /** Called once send validation passes and delivery starts. */
+  onDeliveryStart?: () => void;
   onSubmitting?: (operationId: string) => () => void;
   /** Given the send's operation id when the email was queued to the outbox. */
   onClose?: (queuedOperationId?: string) => void;
@@ -138,6 +144,7 @@ export function useComposeSend({
   const isNewCompose = !replyingToEmail && !providerDraftMessageId;
   const fromOtherMailbox = selectedEmailAccountId !== emailAccountId;
   const [sendWarnings, setSendWarnings] = useState<SendWarning[]>([]);
+  const runningSubmit = useRef<Promise<void>>(undefined);
   const skipSendWarningsRef = useRef(false);
   const warnedSubmitterRef = useRef<HTMLElement | null>(null);
 
@@ -151,13 +158,19 @@ export function useComposeSend({
     [emailAccountId, isInlineReply, selectedEmailAccountId, showEmail],
   );
 
-  const onSubmit: SubmitHandler<ComposeFormValues> = useCallback(
+  const submit: SubmitHandler<ComposeFormValues, Promise<void>> = useCallback(
     async (data, event) => {
       const submitter = (event?.nativeEvent as SubmitEvent | undefined)
         ?.submitter;
       const markDoneAfterSend = submitter === sendAndMarkDoneButtonRef.current;
       const skipSendWarnings = skipSendWarningsRef.current;
       skipSendWarningsRef.current = false;
+      if (filesUnavailable) {
+        toastError({
+          description: t`Couldn't load the files. Try again before sending.`,
+        });
+        return;
+      }
       const recipients = resolveComposeRecipientFields({
         selectedRecipients: {
           to: data.to,
@@ -182,7 +195,9 @@ export function useComposeSend({
         return;
       }
       if (!recipients.to) {
-        toastError({ description: t`Enter a valid recipient email address.` });
+        toastError({
+          description: t`Enter a valid recipient email address.`,
+        });
         return;
       }
 
@@ -265,6 +280,7 @@ export function useComposeSend({
         !sendAt &&
         !remindAt &&
         deliveryPath.current !== "scheduled";
+      onDeliveryStart?.();
       const draftSaveSettled = stopProviderAutosave().then(() =>
         waitForDraftOperations(draftQueueKey),
       );
@@ -646,7 +662,9 @@ export function useComposeSend({
         setSubmissionError(
           t`Could not confirm delivery. Check the thread status before trying again.`,
         );
-        toastError({ description: t`There was an error sending the email :(` });
+        toastError({
+          description: t`There was an error sending the email :(`,
+        });
       } finally {
         if (!deliveryAccepted) resumeProviderAutosave();
       }
@@ -676,9 +694,11 @@ export function useComposeSend({
       flushDraft,
       forgetAttachedComposeFiles,
       forwardedAttachmentCount,
+      filesUnavailable,
       getViewSentEmail,
       mutate,
       onClose,
+      onDeliveryStart,
       onRestore,
       onMarkDone,
       onSubmitting,
@@ -697,6 +717,24 @@ export function useComposeSend({
       i18n,
     ],
   );
+
+  // A second submit gets the running one back, so the form stays submitting
+  // until the first ends. While the sender is being changed nothing is sent.
+  const onSubmit: SubmitHandler<ComposeFormValues, Promise<void> | undefined> =
+    useCallback(
+      (data, event) => {
+        if (runningSubmit.current) return runningSubmit.current;
+        const release = draft.activity.enter("sending");
+        if (!release) return;
+        const running = submit(data, event).finally(() => {
+          release();
+          runningSubmit.current = undefined;
+        });
+        runningSubmit.current = running;
+        return running;
+      },
+      [submit, draft.activity.enter],
+    );
 
   const sendDespiteWarnings = useCallback(() => {
     skipSendWarningsRef.current = true;
