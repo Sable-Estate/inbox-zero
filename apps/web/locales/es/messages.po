@@ -195,6 +195,11 @@ msgstr "{0, plural, one {¡# archivado!} other {¡# archivados!}}"
 msgid "{0, plural, one {Archived #} other {Archived #}}"
 msgstr "{0, plural, one {# archivado} other {# archivados}}"
 
+#. placeholder {0}: selected.size
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "{0, plural, one {Attach # file} other {Attach # files}}"
+msgstr "{0, plural, one {Adjuntar # archivo} other {Adjuntar # archivos}}"
+
 #. placeholder {0}: result.data.totalUncategorizedSenders
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "{0, plural, one {Categorizing # sender... This may take a few minutes.} other {Categorizing # senders... This may take a few minutes.}}"
@@ -593,6 +598,31 @@ msgstr "{failedCount, plural, one {Falló en # elemento.} other {Falló en # ele
 #: components/assistant-chat/tools.tsx
 msgid "{failedCount, plural, one {Failed on # sender.} other {Failed on # senders.}}"
 msgstr "{failedCount, plural, one {Falló en # remitente.} other {Falló en # remitentes.}}"
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is larger than 18 MB and wasn't attached."
+msgstr "{filename} supera los 18 MB y no se adjuntó."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is too large and wasn't attached."
+msgstr "{filename} es demasiado grande y no se adjuntó."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because attachments must total 18 MB or less."
+msgstr "{filename} no se adjuntó porque los archivos adjuntos no pueden superar los 18 MB en total."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because Raven Drive is not available."
+msgstr "{filename} no se adjuntó porque Raven Drive no está disponible."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
+msgstr "{filename} no se adjuntó porque el archivo ya no está en Raven Drive."
+
+#. placeholder {0}: EMAIL_ATTACHMENT_LIMITS.maxFiles
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because you can attach at most {0} files."
+msgstr "{filename} no se adjuntó porque puedes adjuntar como máximo {0} archivos."
 
 #: app/(app)/[emailAccountId]/assistant/attachment-source-selection.ts
 msgid "{files, plural, one {# file} other {# files}}"
@@ -2195,14 +2225,26 @@ msgstr "a las"
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
 msgstr "A su ritmo actual, son unos {yearlyEmails, plural, one {# correo menos} other {# correos menos}} al año."
 
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attach"
+msgstr "Adjuntar"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
 #: lib/shortcuts/registry.ts
 msgid "Attach files"
 msgstr "Adjuntar archivos"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attach from Raven Drive"
+msgstr "Adjuntar desde Raven Drive"
+
 #: components/assistant-chat/chat.tsx
 msgid "Attach images"
 msgstr "Adjuntar imágenes"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attached"
+msgstr "Adjuntado"
 
 #: components/assistant-chat/message-part.tsx
 msgid "attachment"
@@ -2359,6 +2401,7 @@ msgstr "Respuesta promedio"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
@@ -2700,6 +2743,7 @@ msgstr "¿Podemos mover la llamada del jueves?"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
 #: app/(app)/[emailAccountId]/mail/AllAccountsSelectionDialog.tsx
@@ -3335,6 +3379,10 @@ msgstr "Elegir fecha y hora"
 msgid "Choose examples"
 msgstr "Elegir ejemplos"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Choose files from your Raven Drive to attach to this email."
+msgstr "Elige archivos de tu Raven Drive para adjuntar a este correo."
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Choose files or folders the AI can search after you save."
 msgstr "Elige archivos o carpetas en los que la IA pueda buscar después de guardar."
@@ -3432,6 +3480,7 @@ msgid "Cleaned up with {BRAND_NAME}"
 msgstr "Limpiado con {BRAND_NAME}"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Clear"
 msgstr "Borrar"
 
@@ -4021,6 +4070,7 @@ msgid "Could not attach {0}."
 msgstr "No se pudo adjuntar {0}."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "Could not attach {filename}."
 msgstr "No se pudo adjuntar {filename}."
 
@@ -4097,6 +4147,14 @@ msgstr "No se pudo cargar la actividad."
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Could not load email content: {0}"
 msgstr "No se pudo cargar el contenido del correo: {0}"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Could not load files from Raven Drive."
+msgstr "No se pudieron cargar los archivos de Raven Drive."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Could not load more files."
+msgstr "No se pudieron cargar más archivos."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not load the draft's attachments."
@@ -6634,6 +6692,14 @@ msgstr "Archivando {0, plural, one {tu # adjunto más reciente} other {tus # adj
 msgid "Filter"
 msgstr ""
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Filter this folder"
+msgstr "Filtrar esta carpeta"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Filter this folder…"
+msgstr "Filtrar esta carpeta…"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Find a file"
 msgstr "Buscar un archivo"
@@ -6701,6 +6767,10 @@ msgstr "¡Carpeta creada!"
 #: utils/action-item.ts
 msgid "Folder name"
 msgstr "Nombre de la carpeta"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Folder path"
+msgstr "Ruta de la carpeta"
 
 #. placeholder {0}: target.folder
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -6913,6 +6983,14 @@ msgstr "Del chat"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat · {0} of {1}"
 msgstr "Del chat · {0} de {1}"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "Desde Raven Drive"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "Desde este dispositivo"
 
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From email"
@@ -8691,6 +8769,7 @@ msgstr "Tokens de LLM usados"
 msgid "Load from {providerName}"
 msgstr "Cargar desde {providerName}"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Load more"
@@ -8757,6 +8836,10 @@ msgstr "Cargando correo..."
 #: app/(app)/[emailAccountId]/mail/BufferedThreadReader.tsx
 msgid "Loading email…"
 msgstr "Cargando correo…"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Loading files…"
+msgstr "Cargando archivos…"
 
 #: components/FolderSelector.tsx
 msgid "Loading folders..."
@@ -9905,9 +9988,17 @@ msgstr "No se encontró ninguna coincidencia"
 msgid "No matched rules for this message."
 msgstr "Ninguna regla coincide con este mensaje."
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "No matches in the files loaded so far."
+msgstr "No hay coincidencias en los archivos cargados hasta ahora."
+
 #: components/email-list/CalendarInvitation.tsx
 msgid "No matching calendar event was verified. Your response will be emailed to the organizer."
 msgstr "No se verificó ningún evento de calendario coincidente. Tu respuesta se enviará por correo al organizador."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "No matching files in this folder."
+msgstr "No hay archivos que coincidan en esta carpeta."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "No matching folders."
@@ -11154,6 +11245,26 @@ msgstr "Una breve presentación"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "Limpia rápidamente tu bandeja de entrada archivando correos antiguos"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is being set up. Try again in a minute."
+msgstr "Raven Drive se está configurando. Inténtalo de nuevo en un minuto."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available for this account."
+msgstr "Raven Drive no está disponible para esta cuenta."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available."
+msgstr "Raven Drive no está disponible."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not set up on this server."
+msgstr "Raven Drive no está configurado en este servidor."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is turned off. You can turn it on in settings."
+msgstr "Raven Drive está desactivado. Puedes activarlo en la configuración."
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Raven Drive team space"
@@ -14016,6 +14127,10 @@ msgstr "Este archivo está vacío."
 msgid "This file is too large to preview."
 msgstr "Este archivo es demasiado grande para la vista previa."
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "This folder is empty."
+msgstr "Esta carpeta está vacía."
+
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "This helps us set up your inbox the way you actually need it."
 msgstr "Esto nos ayuda a configurar tu bandeja de entrada como realmente la necesitas."
@@ -14414,6 +14529,7 @@ msgstr "Prueba con una fecha como mañana a las 15:00."
 msgid "Try a different filter or date range."
 msgstr "Prueba con otro filtro o rango de fechas."
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx

@@ -21,6 +21,12 @@ import {
 } from "@/utils/email";
 import { formatShortDate } from "@/utils/date";
 import { ComposeEmailFormLazy } from "@/app/(app)/[emailAccountId]/compose/ComposeEmailFormLazy";
+import {
+  clearReplySender,
+  getReplySender,
+  getReplySenderKey,
+  setReplySender,
+} from "@/app/(app)/[emailAccountId]/compose/reply-sender-store";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import type { ParsedMessage } from "@/utils/types";
@@ -923,6 +929,7 @@ function ReplyPanel({
     composeMode,
   );
 
+  const senderKey = getReplySenderKey(emailAccountId, draftSessionId);
   const replyRef = useRef<HTMLDivElement>(null);
   // A forward owns its original source once composing starts. A later cache
   // fallback must not replace that source or discard the unsent editor state.
@@ -1052,6 +1059,10 @@ function ReplyPanel({
         draftKeyMessageId={replyTargetId}
         draftMode={composeMode}
         draftSessionId={draftSessionId}
+        defaultFromAccountId={getReplySender(senderKey)}
+        onSenderFixed={(accountId: string) =>
+          setReplySender(senderKey, accountId)
+        }
         onSubmitting={concealSentReply}
         onClose={(queuedOperationId?: string) => {
           // An offline send closes again once queued; the handoff closes it.
@@ -1069,12 +1080,18 @@ function ReplyPanel({
           setHandingOffSend(true);
           awaitSentReply(queuedOperationId).then(closeAfterSend);
         }}
-        onRestore={() => {
+        onRestore={(fromAccountId: string) => {
+          // The restored reply opens from the mailbox it was written from.
+          setReplySender(senderKey, fromAccountId);
           // Undo restores a fresh composer, which needs this one closed first.
           if (handoffStarted.current) closeAfterSend();
           onRestore?.();
         }}
-        onDiscard={onDiscard}
+        onDiscard={async (draftId?: string) => {
+          const discarded = await onDiscard(draftId);
+          if (discarded !== false) clearReplySender(senderKey);
+          return discarded;
+        }}
         onPopOut={() => {
           popOutReply({
             emailAccountId,
@@ -1090,6 +1107,7 @@ function ReplyPanel({
         }}
         onMarkDone={onMarkDone}
         onSuccess={(messageId: string, threadId: string) => {
+          clearReplySender(senderKey);
           onSendSuccess(messageId, threadId);
           onCloseCompose();
         }}

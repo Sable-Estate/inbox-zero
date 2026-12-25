@@ -21,6 +21,8 @@ import { randomUuid } from "@/utils/uuid";
  */
 export type ComposeAttachmentReference = EmailAttachmentMetadata & {
   draftAttachmentId: string;
+  /** Set for files attached from Raven Drive so reopened drafts recognize them even when the provider reports a different size. */
+  ravenDriveFileId?: string;
 };
 
 export type ReplyDraftContent = {
