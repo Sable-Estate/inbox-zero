@@ -900,9 +900,8 @@ describe("useComposeAttachments Raven Drive integration", () => {
     ]);
   });
 
-  it("cancels open downloads when the draft is discarded or delivery starts and uploads nothing afterwards", async () => {
-    const { draft } = createDraftHarness();
-    draft.providerDraftId.current = undefined;
+  it("does not abort open downloads merely because isDiscarding is true, and cancels them on cancelDriveDownloads", async () => {
+    const { draft, getAttachments } = createDraftHarness();
     let capturedSignal: AbortSignal | undefined;
     let resolveFetch!: (response: Response) => void;
     fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
@@ -926,16 +925,17 @@ describe("useComposeAttachments Raven Drive integration", () => {
     let attachPromise!: Promise<void>;
     act(() => {
       attachPromise = result.current.attachRavenDriveFiles([
-        driveItem("f-discard", "Discarded.pdf", 1024),
+        driveItem("f-discard", "KeepGoing.pdf", 1024),
       ]);
     });
 
     rerender({ isDiscarding: true });
-    expect(capturedSignal?.aborted).toBe(true);
+    expect(capturedSignal?.aborted).toBe(false);
 
+    rerender({ isDiscarding: false });
     await act(async () => {
       resolveFetch(
-        new Response("late bytes", {
+        new Response("file bytes", {
           status: 200,
           headers: { "Content-Type": "application/pdf" },
         }),
@@ -943,12 +943,18 @@ describe("useComposeAttachments Raven Drive integration", () => {
       await attachPromise;
     });
 
-    expect(draft.ensureProviderDraft).not.toHaveBeenCalled();
-    expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();
-    expect(toastErrorMock).not.toHaveBeenCalled();
+    expect(uploadDraftAttachmentMock).toHaveBeenCalledTimes(1);
+    expect(getAttachments()).toEqual([
+      expect.objectContaining({
+        filename: "KeepGoing.pdf",
+        status: "uploaded",
+      }),
+    ]);
 
-    // Direct cancellation (used when send delivery begins) also aborts open downloads.
-    rerender({ isDiscarding: false });
+    // Direct cancellation (used when send delivery begins) aborts open downloads.
+    draft.providerDraftId.current = undefined;
+    (draft.ensureProviderDraft as ReturnType<typeof vi.fn>).mockClear();
+    uploadDraftAttachmentMock.mockClear();
     let sendSignal: AbortSignal | undefined;
     let resolveSendFetch!: (response: Response) => void;
     fetchMock.mockImplementationOnce((_url: string, init?: RequestInit) => {

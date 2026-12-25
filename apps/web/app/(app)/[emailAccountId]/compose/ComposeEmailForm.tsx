@@ -585,9 +585,8 @@ function ComposeEmailFormContent({
   };
   const handleDiscard = useCallback(async () => {
     if (!onDiscard || isSubmitting) return;
-    cancelDriveDownloads();
     await discard(onDiscard);
-  }, [cancelDriveDownloads, discard, isSubmitting, onDiscard]);
+  }, [discard, isSubmitting, onDiscard]);
 
   // The popped-out composer reopens from the local draft, so keep writing
   // here if the latest edits could not be saved.

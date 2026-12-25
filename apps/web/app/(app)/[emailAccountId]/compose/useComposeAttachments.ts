@@ -21,6 +21,12 @@ import { randomUuid } from "@/utils/uuid";
 import type { ReplyingToEmail } from "./ComposeEmailForm";
 import { getComposeErrorMessage } from "./compose-error-messages";
 import {
+  type ComposeAttachmentSession,
+  disposeComposeAttachmentSession,
+  getComposeAttachmentSession,
+  getOrCreateComposeAttachmentSession,
+} from "./compose-attachment-session";
+import {
   type AttachmentLimitIssue,
   checkSingleAttachmentLimits,
   type ComposeAttachment,
@@ -84,20 +90,13 @@ export function useComposeAttachments({
   isDiscardingRef.current = Boolean(draft.isDiscarding);
   const onDriveUnavailableRef = useRef(onDriveUnavailable);
   onDriveUnavailableRef.current = onDriveUnavailable;
-  const driveDownloadControllersRef = useRef(
-    new Map<string, AbortController>(),
-  );
   const [scheduleDriveDownload] = useState(() =>
     createConcurrencyLimiter(MAX_CONCURRENT_DRIVE_DOWNLOADS),
   );
 
   const cancelDriveDownloads = useCallback(() => {
-    if (driveDownloadControllersRef.current.size === 0) return;
-    for (const controller of driveDownloadControllersRef.current.values()) {
-      controller.abort();
-    }
-    driveDownloadControllersRef.current.clear();
-  }, []);
+    disposeComposeAttachmentSession(draftQueueKey);
+  }, [draftQueueKey]);
 
   // After each change the mailbox's list is the truth for files on the draft.
   // This keeps running after the composer closes, so the local draft still
@@ -107,9 +106,14 @@ export function useComposeAttachments({
     current = attachmentsRef.current,
   ) => updateAttachments(mergeDraftAttachments(current, listed));
 
-  const uploadComposeAttachment = (file: File, attachment: ComposeAttachment) =>
+  const uploadComposeAttachment = (
+    file: File,
+    attachment: ComposeAttachment,
+    session = getOrCreateComposeAttachmentSession(draftQueueKey),
+  ) =>
     enqueueDraftOperation(draftQueueKey, async () => {
       const isAttached = () =>
+        !session.disposed &&
         attachmentsRef.current.some((item) => item.id === attachment.id);
       if (!isAttached()) return;
       try {
@@ -168,9 +172,10 @@ export function useComposeAttachments({
     });
 
   const detachAttachment = (attachment: ComposeAttachment) => {
-    const controller = driveDownloadControllersRef.current.get(attachment.id);
+    const session = getComposeAttachmentSession(draftQueueKey);
+    const controller = session?.controllers.get(attachment.id);
     if (controller) {
-      driveDownloadControllersRef.current.delete(attachment.id);
+      session?.controllers.delete(attachment.id);
       controller.abort();
     }
     revokePreview(attachment);
@@ -374,6 +379,8 @@ export function useComposeAttachments({
 
     if (!uniqueItems.length) return;
 
+    const session: ComposeAttachmentSession =
+      getOrCreateComposeAttachmentSession(draftQueueKey);
     const planned: Pick<EmailAttachmentMetadata, "size">[] =
       attachmentsRef.current.filter((item) => item.status !== "failed");
     const pending: {
@@ -403,7 +410,7 @@ export function useComposeAttachments({
         status: "uploading",
       };
       const controller = new AbortController();
-      driveDownloadControllersRef.current.set(attachment.id, controller);
+      session.controllers.set(attachment.id, controller);
       planned.push(attachment);
       pending.push({ item, attachment, controller });
     }
@@ -424,7 +431,7 @@ export function useComposeAttachments({
     ]);
 
     const isGone = (signal: AbortSignal) =>
-      !isMountedRef.current || signal.aborted || isDiscardingRef.current;
+      !isMountedRef.current || signal.aborted || session.disposed;
 
     const isStillPresent = (attachmentId: string) =>
       attachmentsRef.current.some((item) => item.id === attachmentId);
@@ -483,7 +490,7 @@ export function useComposeAttachments({
               controller.signal,
             );
           } catch (error) {
-            driveDownloadControllersRef.current.delete(attachment.id);
+            session.controllers.delete(attachment.id);
             if (isGone(controller.signal) || !isStillPresent(attachment.id)) {
               dropPlaceholder(attachment.id);
               return;
@@ -500,7 +507,7 @@ export function useComposeAttachments({
             return;
           }
 
-          driveDownloadControllersRef.current.delete(attachment.id);
+          session.controllers.delete(attachment.id);
           if (isGone(controller.signal) || !isStillPresent(attachment.id)) {
             dropPlaceholder(attachment.id);
             return;
@@ -538,15 +545,11 @@ export function useComposeAttachments({
               candidate.id === attachment.id ? updatedAttachment : candidate,
             ),
           );
-          await uploadComposeAttachment(file, updatedAttachment);
+          await uploadComposeAttachment(file, updatedAttachment, session);
         }),
       ),
     );
   };
-
-  useEffect(() => {
-    if (draft.isDiscarding) cancelDriveDownloads();
-  }, [draft.isDiscarding, cancelDriveDownloads]);
 
   useEffect(() => {
     isMountedRef.current = true;
