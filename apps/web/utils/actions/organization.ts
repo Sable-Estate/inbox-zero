@@ -27,6 +27,10 @@ import {
   removeUserFromPremium,
 } from "@/utils/premium/seats";
 import { env } from "@/env";
+import {
+  endPersonAccess,
+  syncDriveLinkToMemberships,
+} from "@/utils/mcp/drive-link";
 import { slugify } from "@/utils/string";
 import { posthogCaptureEvent } from "@/utils/posthog";
 import { createScopedLogger } from "@/utils/logger";
@@ -208,6 +212,7 @@ export const handleInvitationAction = actionClientUser
       emailAccountId,
       invitation,
     });
+    await syncDriveLinkToMemberships(userId);
     if (created) await syncNewMember(emailAccountId, invitation.organizationId);
 
     after(() =>
@@ -307,7 +312,16 @@ export const removeMemberAction = actionClientUser
       { id: memberId },
       logger,
     );
-    await prisma.member.delete({ where: { id: memberId } });
+    const removedEmailAccount = await getUserFromEmailAccount(
+      targetMember.emailAccountId,
+    );
+    const deleteMember = prisma.member.delete({ where: { id: memberId } });
+    if (removedEmailAccount?.user) {
+      await endPersonAccess(removedEmailAccount.user.id, [deleteMember]);
+      // Read the memberships once the removal is saved, so two removals at the
+      // same moment cannot each see the other's row.
+      await syncDriveLinkToMemberships(removedEmailAccount.user.id);
+    } else await deleteMember;
     await notifyConversations();
   });
 

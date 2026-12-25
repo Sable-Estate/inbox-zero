@@ -141,6 +141,7 @@ export async function ownDrive({
   });
   const driveConfig: PdsConfig = await resolveUserDriveConfig({
     config,
+    userId,
     email: emailAccount.email,
     fetchFn,
   });
@@ -185,6 +186,7 @@ export async function resolveDriveSpace({
     emailAddress: rest.emailAddress,
   });
   const driveConfig = await resolveTeamSpaceConfig({
+    userId: rest.userId,
     emailAccountId: emailAccount.id,
     spaceId,
   });

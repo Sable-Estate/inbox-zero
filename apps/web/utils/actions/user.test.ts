@@ -213,6 +213,25 @@ describe("deleteEmailAccountAction", () => {
     expect(updateAccountSeats).not.toHaveBeenCalled();
   });
 
+  it("deleting one's own mailbox leaves the drive mark alone", async () => {
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      email: "secondary@example.com",
+      accountId: "account-2",
+      account: { provider: "microsoft" },
+      user: { email: "primary@example.com" },
+    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
+
+    const result = await deleteEmailAccountAction({
+      emailAccountId: "secondary-account",
+    });
+
+    expect(result?.serverError).toBeUndefined();
+    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(prisma.member.count).not.toHaveBeenCalled();
+    for (const [args] of prisma.user.update.mock.calls)
+      expect(args?.data).not.toHaveProperty("driveLinkEndedAt");
+  });
+
   it("stops watching a removed mailbox before deleting it", async () => {
     prisma.emailAccount.findUnique.mockResolvedValue({
       email: "secondary@example.com",

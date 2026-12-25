@@ -260,6 +260,7 @@ describe("personal spaces", () => {
       email: "KGaskins@gashley.com",
       fetchFn,
       env: {},
+      canMatchByAddress: async () => true,
     });
     expect(space).toEqual({ userId: "u9", driveId: "d9", created: true });
     const create = calls.find((c) => c.url.endsWith("/v2/drive/create"))!;
@@ -284,6 +285,7 @@ describe("personal spaces", () => {
       email: "a@gashley.com",
       fetchFn,
       env: {},
+      canMatchByAddress: async () => true,
     });
     expect(space).toEqual({ userId: "u1", driveId: "d1", created: false });
     expect(vi.mocked(fetchFn)).toHaveBeenCalledTimes(2);
@@ -299,7 +301,45 @@ describe("personal spaces", () => {
         email: "nobody@gashley.com",
         fetchFn,
         env: {},
+        canMatchByAddress: async () => true,
       }),
     ).rejects.toThrow("No Raven Drive account");
+  });
+
+  it("looks up by the stored drive id only, even after the address changes", async () => {
+    const calls: string[] = [];
+    const fetchFn = vi.fn(async (url: string) => {
+      calls.push(url);
+      return json({ items: [{ drive_id: "d1" }] });
+    }) as unknown as typeof fetch;
+    const canMatchByAddress = vi.fn(async (_pdsUserId: string) => true);
+    const space = await ensureUserSpace({
+      config: adminConfig,
+      email: "renamed@gashley.com",
+      storedUserId: "u1",
+      canMatchByAddress,
+      fetchFn,
+      env: {},
+    });
+    expect(space).toEqual({ userId: "u1", driveId: "d1", created: false });
+    expect(calls.some((url) => url.endsWith("/v2/user/search"))).toBe(false);
+    expect(canMatchByAddress).not.toHaveBeenCalled();
+  });
+
+  it("does not take a colleague's drive when the address is not verified", async () => {
+    const fetchFn = vi.fn(async () =>
+      json({ items: [{ user_id: "u1", email: "boss@gashley.com" }] }),
+    ) as unknown as typeof fetch;
+    await expect(
+      ensureUserSpace({
+        config: adminConfig,
+        email: "boss@gashley.com",
+        canMatchByAddress: async () => false,
+        fetchFn,
+        env: {},
+      }),
+    ).rejects.toThrow("Ask an admin to add this person");
+    expect(vi.mocked(fetchFn)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetchFn).mock.calls[0][0]).toContain("/v2/user/search");
   });
 });
