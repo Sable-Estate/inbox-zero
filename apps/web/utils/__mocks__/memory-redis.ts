@@ -1,30 +1,36 @@
+/**
+ * A double of the Upstash client, which stores values as Redis strings (an
+ * object is JSON on the way in) and JSON-parses reads on the way out. Keeping
+ * both halves here means a test sees the same shapes production sees.
+ */
 export function createMemoryRedis() {
-  const store = new Map<string, unknown>();
+  const store = new Map<string, string>();
   const ttls = new Map<string, number>();
   return {
     store,
     ttls,
-    get: async (key: string) => store.get(key) ?? null,
+    get: async (key: string) => parseStored(store.get(key)),
     set: async (
       key: string,
       value: unknown,
       options?: { ex?: number; nx?: boolean },
     ) => {
       if (options?.nx && store.has(key)) return null;
-      store.set(key, value);
+      store.set(key, serialize(value));
       if (options?.ex) ttls.set(key, options.ex);
       return "OK";
     },
     del: async (key: string) => (store.delete(key) ? 1 : 0),
     getdel: async (key: string) => {
-      const value = store.get(key) ?? null;
+      const value = parseStored(store.get(key));
       store.delete(key);
       return value;
     },
     /**
      * Runs the scripts that name themselves with a leading `-- op:` line the
      * way Redis runs them: as one step, so a test can rely on the compare and
-     * the write being indivisible. Any other script is a missing double.
+     * the write being indivisible. The reply is JSON-parsed like the client
+     * parses an eval reply. Any other script is a missing double.
      */
     eval: async (script: string, keys: string[], args: string[]) => {
       const key = keys[0]!;
@@ -34,11 +40,11 @@ export function createMemoryRedis() {
           const [value, seconds] = args;
           const previous = store.get(key);
           const left = ttls.get(key) ?? 0;
-          store.set(key, value);
+          store.set(key, value!);
           ttls.set(key, Number(seconds));
-          return typeof previous === "string"
-            ? [previous, String(left)]
-            : ["", "0"];
+          return previous === undefined
+            ? ["", 0]
+            : [parseStored(previous), left];
         }
         case "revert-sent-marker": {
           const [mine, previous, seconds] = args;
@@ -47,7 +53,7 @@ export function createMemoryRedis() {
             store.delete(key);
             ttls.delete(key);
           } else {
-            store.set(key, previous);
+            store.set(key, previous!);
             ttls.set(key, Number(seconds));
           }
           return 1;
@@ -57,4 +63,20 @@ export function createMemoryRedis() {
       }
     },
   };
+}
+
+function serialize(value: unknown) {
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+function parseStored(stored: string | undefined) {
+  if (stored === undefined) return null;
+  try {
+    const parsed = JSON.parse(stored);
+    return typeof parsed === "number" && parsed.toString() !== stored
+      ? stored
+      : parsed;
+  } catch {
+    return stored;
+  }
 }

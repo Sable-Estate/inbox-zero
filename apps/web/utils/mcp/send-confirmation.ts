@@ -185,8 +185,8 @@ export async function confirmOrPreview<T extends object>({
             message: `This exact email was already sent at ${at}. Tell the user, and send it again only if they ask for that.`,
           },
   };
-  const marker = readSentMarker(
-    await redis.get(sentMarkerKey(userId, bindingHash)),
+  const marker = await redis.get<SentMarker>(
+    sentMarkerKey(userId, bindingHash),
   );
   const state = marker ? await standing(marker.mutationId) : null;
   const note =
@@ -226,19 +226,22 @@ function sentMarkerKey(userId: string, bindingHash: string) {
   return `mcp-send-marker:${userId}:${bindingHash}`;
 }
 
-/** Only this module writes a marker, as one JSON string of its own. */
-function readSentMarker(stored: unknown) {
-  return typeof stored === "string" ? (JSON.parse(stored) as SentMarker) : null;
-}
-
 /** Writes this call's marker and returns the one it replaced, in one step. */
 async function claimSentMarker(key: string, marker: SentMarker) {
-  const [value, seconds] = await redis.eval<string[], string[]>(
+  const [previous, seconds] = await redis.eval<
+    string[],
+    [SentMarker | "", number]
+  >(
     CLAIM_SENT_MARKER_SCRIPT,
     [key],
     [JSON.stringify(marker), SEND_CONFIRMATION_TTL_SECONDS.toString()],
   );
-  return value ? { value, ttlSeconds: Number(seconds) } : null;
+  // The client JSON-parses the script's reply, so the replaced marker arrives
+  // as an object; stringifying it again gives back the exact stored bytes the
+  // revert compares and restores.
+  return previous
+    ? { value: JSON.stringify(previous), ttlSeconds: seconds }
+    : null;
 }
 
 /** Takes this call's marker back, and only while the marker is still its own. */
