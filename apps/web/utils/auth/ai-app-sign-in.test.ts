@@ -156,6 +156,7 @@ describe("sign-in started by an AI app", () => {
           SAMLResponse: createSamlResponse(db),
           RelayState: relayState,
         },
+        crossSite: true,
       })
     ).headers.get("location");
 
@@ -388,7 +389,7 @@ async function setup() {
   const options = betterAuthConfig.options as BetterAuthOptions;
   const auth = betterAuth({
     ...options,
-    advanced: {},
+    advanced: { cookies: options.advanced?.cookies },
     rateLimit: { enabled: false },
     database: memoryAdapter(db),
     socialProviders: {},
@@ -546,10 +547,7 @@ function createSamlProvider() {
       wantAssertionsSigned: true,
       idpMetadata: { metadata },
       spMetadata: {
-        metadata: config.spMetadata.replace(
-          "<md:SPSSODescriptor",
-          '<md:SPSSODescriptor WantAssertionsSigned="true"',
-        ),
+        metadata: config.spMetadata,
         binding: "post",
       },
     }),
