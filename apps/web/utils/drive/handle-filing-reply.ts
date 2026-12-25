@@ -20,6 +20,7 @@ import {
   getFilebotReplyTo,
 } from "@/utils/filebot/is-filebot-email";
 import { emailToContentForAI } from "@/utils/ai/content-sanitizer";
+import { claimFilingReplyAnswer } from "@/utils/redis/message-processing";
 import { escapeHtml } from "@/utils/string";
 
 interface ProcessFilingReplyArgs {
@@ -144,6 +145,14 @@ export async function processFilingReply({
     ? FILING_ACTION_FAILURE_REPLY
     : parseResult.reply;
   if (reply) {
+    const claimed = await claimFilingReplyAnswer({
+      emailAccountId,
+      messageId: message.id,
+    });
+    if (!claimed) {
+      logger.info("Filing reply was already answered");
+      return;
+    }
     const filebotReplyTo = getFilebotReplyTo({ userEmail });
     const filebotFrom = getFilebotFrom({ userEmail });
     await emailProvider.replyToEmail(message, escapeHtml(reply), {
