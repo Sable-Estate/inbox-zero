@@ -11,9 +11,15 @@ export type GetStorageFilesResponse = Awaited<
 
 export const GET = withEmailAccount("user/storage/files", async (request) => {
   const { userId, emailAccountId } = request.auth;
-  const filters = storageSearchSchema.parse(
-    Object.fromEntries(new URL(request.url).searchParams),
-  );
-  const result = await searchStorageFiles({ userId, emailAccountId, filters });
+  const params = new URL(request.url).searchParams;
+  const filters = storageSearchSchema.parse(Object.fromEntries(params));
+  // scope=all lists every mailbox the user owns; the DB where still pins userId.
+  const allAccounts = params.get("scope") === "all";
+  const result = await searchStorageFiles({
+    userId,
+    ...(allAccounts ? {} : { emailAccountId }),
+    filters,
+    withSources: true,
+  });
   return NextResponse.json(result);
 });

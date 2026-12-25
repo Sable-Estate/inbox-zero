@@ -45,12 +45,15 @@ export async function searchStorageFiles({
   emailAccountIds,
   filters,
   signal,
+  withSources = false,
 }: {
   userId: string;
   emailAccountId?: string;
   emailAccountIds?: string[];
   filters: StorageSearchFilters;
   signal?: AbortSignal;
+  /** Also return the drives that have files, for the Files screen picker. */
+  withSources?: boolean;
 }) {
   signal?.throwIfAborted();
   const senderMessageIds = filters.senderEmail
@@ -92,9 +95,41 @@ export async function searchStorageFiles({
       modifiedAt: row.providerModifiedAt,
       link: row.webUrl,
       sourceMessageId: row.sourceMessageId,
+      fileId: row.fileId,
+      owner: row.ownerEmail,
     })),
     nextCursor: hasMore ? page[page.length - 1]?.id : undefined,
+    sources: withSources
+      ? await listSourcesWithFiles({ userId, emailAccountId, emailAccountIds })
+      : [],
   };
+}
+
+/** The drives that have at least one file in the mailbox scope, in label order. */
+async function listSourcesWithFiles({
+  userId,
+  emailAccountId,
+  emailAccountIds,
+}: {
+  userId: string;
+  emailAccountId?: string;
+  emailAccountIds?: string[];
+}) {
+  const groups = await prisma.storageFile.groupBy({
+    by: ["source"],
+    where: {
+      deletedAt: null,
+      emailAccount: buildEmailAccountScope({
+        userId,
+        emailAccountId,
+        emailAccountIds,
+      }),
+    },
+  });
+  const order = Object.keys(storageSourceLabels);
+  return groups
+    .map((group) => group.source)
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b));
 }
 
 function buildWhere({
