@@ -1,7 +1,5 @@
 "use client";
 
-import type { ListThread } from "./types";
-
 import { MailPanelErrorBoundary } from "@/app/(app)/[emailAccountId]/mail/MailPanelErrorBoundary";
 import { isThreadStarred } from "@/app/(app)/[emailAccountId]/mail/star-state";
 import {
@@ -51,6 +49,9 @@ import {
   type SenderThread,
 } from "@/utils/split-inbox/split-senders";
 import { InboxZeroCelebration } from "@/app/(app)/[emailAccountId]/mail/InboxZeroCelebration";
+import { MailboxDisplayProvider } from "@/app/(app)/[emailAccountId]/mail/MailboxDisplayContext";
+import type { ThreadRowAction } from "@/app/(app)/[emailAccountId]/mail/ThreadRowActions";
+import { getMailboxDisplays } from "@/utils/mailbox/mailbox-display";
 import { ThreadList } from "@/app/(app)/[emailAccountId]/mail/ThreadList";
 import { useStableCallback } from "@/app/(app)/[emailAccountId]/mail/use-stable-callback";
 import { useTranslateThread } from "@/app/(app)/[emailAccountId]/mail/use-thread-translation";
@@ -71,6 +72,7 @@ import {
   getListThreadKey,
   getListThreadSelection,
   getThreadSelectionKey,
+  type ListThread,
   type MailLayoutMode,
   type ThreadSelection,
 } from "@/app/(app)/[emailAccountId]/mail/types";
@@ -285,12 +287,25 @@ export function MailShell() {
             emailAccount.includeInAllAccounts &&
             emailAccount.account.disconnectedAt === null,
         )
-        .map(({ id, email, name, image }) => ({
+        .map(({ id, email, name, image, mailboxName, mailboxColor }) => ({
           id,
           email,
           name,
           image,
+          mailboxName,
+          mailboxColor,
         })),
+    [accountsData?.emailAccounts],
+  );
+  const mailboxDisplays = useMemo(
+    () =>
+      Object.fromEntries(
+        getMailboxDisplays(
+          (accountsData?.emailAccounts ?? []).filter(
+            (emailAccount) => emailAccount.account.disconnectedAt === null,
+          ),
+        ).map((display) => [display.id, display]),
+      ),
     [accountsData?.emailAccounts],
   );
   const layout: MailLayoutMode =
@@ -1414,6 +1429,19 @@ export function MailShell() {
   const currentThreadTargets = useMemo(
     () => actionTargets.map((target) => target.selection),
     [actionTargets],
+  );
+  const onRowAction = useStableCallback(
+    (action: ThreadRowAction, thread: ListThread) => {
+      const key = getListThreadKey(thread);
+      if (action === "archive") archive([key]);
+      else if (action === "trash") trash([key]);
+      else
+        setPalettePage({
+          page: "snooze",
+          source: "snooze",
+          targets: [getListThreadSelection(thread, emailAccountId)],
+        });
+    },
   );
   const openSelectionSnooze = useStableCallback(() => {
     if (!selection.hasSelection || !actionTargets.length) return;
@@ -2567,36 +2595,39 @@ export function MailShell() {
                           </div>
                         }
                       >
-                        <ThreadList
-                          threads={threads}
-                          emptyMessage={emptyListMessage}
-                          layout={layout}
-                          expandedPreview={expandedPreview}
-                          userEmail={userEmail}
-                          userLabels={isAllAccounts ? NO_LABELS : userLabels}
-                          labelsByAccount={labelsByAccount}
-                          focusedIndex={clampedIndex}
-                          isSelected={selection.isSelected}
-                          selectedCount={selection.selectedCount}
-                          onOpenThread={openAt}
-                          onHoverThread={warmThread}
-                          onToggleSelect={selection.toggle}
-                          onSelectRangeTo={selection.selectRangeTo}
-                          showLoadMore={hasMore}
-                          isLoadingMore={isLoadingMore}
-                          onLoadMore={loadMore}
-                          showSentOpenStatus={
-                            scopeType === "sent" && !isAllAccounts
-                          }
-                          onScrolledChange={setIsListScrolled}
-                          rowBundles={rowBundles}
-                          onToggleBundle={collapseBundle}
-                          listKey={
-                            isAllAccounts
-                              ? `all-accounts:${searchQuery ?? displayedActiveSplitId}`
-                              : JSON.stringify(query)
-                          }
-                        />
+                        <MailboxDisplayProvider value={mailboxDisplays}>
+                          <ThreadList
+                            onRowAction={onRowAction}
+                            threads={threads}
+                            emptyMessage={emptyListMessage}
+                            layout={layout}
+                            expandedPreview={expandedPreview}
+                            userEmail={userEmail}
+                            userLabels={isAllAccounts ? NO_LABELS : userLabels}
+                            labelsByAccount={labelsByAccount}
+                            focusedIndex={clampedIndex}
+                            isSelected={selection.isSelected}
+                            selectedCount={selection.selectedCount}
+                            onOpenThread={openAt}
+                            onHoverThread={warmThread}
+                            onToggleSelect={selection.toggle}
+                            onSelectRangeTo={selection.selectRangeTo}
+                            showLoadMore={hasMore}
+                            isLoadingMore={isLoadingMore}
+                            onLoadMore={loadMore}
+                            showSentOpenStatus={
+                              scopeType === "sent" && !isAllAccounts
+                            }
+                            onScrolledChange={setIsListScrolled}
+                            rowBundles={rowBundles}
+                            onToggleBundle={collapseBundle}
+                            listKey={
+                              isAllAccounts
+                                ? `all-accounts:${searchQuery ?? displayedActiveSplitId}`
+                                : JSON.stringify(query)
+                            }
+                          />
+                        </MailboxDisplayProvider>
                       </LoadingContent>
                     </>
                   )}

@@ -166,6 +166,9 @@ model EmailAccount {
 
   sortOrder Int? // Position in the user's account switcher; null sorts last, by createdAt
 
+  mailboxName  String? // Name the user gave the mailbox in lists and pickers; null falls back to the address
+  mailboxColor String? // One of MAILBOX_COLORS; null falls back to a colour fixed by the id
+
   about                          String?
   writingStyle                   String?
   signature                      String? // User's email signature from provider or manually set

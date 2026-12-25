@@ -20,6 +20,8 @@ export async function getEmailAccounts({ userId }: { userId: string }) {
         accountId: true,
         name: true,
         image: true,
+        mailboxName: true,
+        mailboxColor: true,
         timezone: true,
         includeInAllAccounts: true,
         behaviorProfile: true,

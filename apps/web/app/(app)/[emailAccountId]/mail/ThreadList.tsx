@@ -16,6 +16,7 @@ import {
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { MailboxThreadList } from "@inboxzero/mail-ui/MailboxSurface";
+import type { ThreadRowAction } from "@/app/(app)/[emailAccountId]/mail/ThreadRowActions";
 import { ThreadRow } from "@/app/(app)/[emailAccountId]/mail/ThreadRow";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import {
@@ -60,6 +61,7 @@ export type ThreadListProps = {
   selectedCount: number;
   onOpenThread: (index: number) => void;
   onHoverThread?: (thread: ListThread) => void;
+  onRowAction?: (action: ThreadRowAction, thread: ListThread) => void;
   onToggleSelect: (index: number) => void;
   onSelectRangeTo: (index: number) => void;
   showLoadMore: boolean;
@@ -88,6 +90,7 @@ export const ThreadList = memo(function ThreadList({
   selectedCount,
   onOpenThread,
   onHoverThread,
+  onRowAction,
   onToggleSelect,
   onSelectRangeTo,
   showLoadMore,
@@ -246,6 +249,7 @@ export const ThreadList = memo(function ThreadList({
               isSelected={row.isSelected}
               layout={layout}
               onOpen={row.onOpen}
+              onRowAction={onRowAction}
               onSelectRangeTo={row.onSelectRangeTo}
               onToggleSelect={row.onToggleSelect}
               rowRef={row.rowRef}

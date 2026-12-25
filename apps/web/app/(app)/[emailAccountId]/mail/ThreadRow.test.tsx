@@ -3,7 +3,9 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ThreadRow } from "./ThreadRow";
+import { ThreadRow, type ThreadRowProps } from "./ThreadRow";
+import { MailboxDisplayProvider } from "./MailboxDisplayContext";
+import { MAILBOX_COLORS } from "@/utils/mailbox/mailbox-display";
 import type { ListThread } from "./types";
 import type { EmailLabels } from "@/providers/email-label-types";
 
@@ -122,6 +124,62 @@ describe("ThreadRow", () => {
   });
 });
 
+function secondMailboxThread(): ListThread {
+  return {
+    ...thread([false]),
+    account: {
+      id: "account-2",
+      email: "pat@work.example.com",
+      name: "Sender Name",
+      image: null,
+    },
+  } as ListThread;
+}
+
+describe("ThreadRow mailbox tag and actions", () => {
+  it("shows the mailbox name, not the sender's name, in a list of several mailboxes", () => {
+    render(
+      <MailboxDisplayProvider
+        value={{
+          "account-2": {
+            id: "account-2",
+            name: "<b>Work</b>",
+            color: MAILBOX_COLORS[0],
+          },
+        }}
+      >
+        {row(secondMailboxThread())}
+      </MailboxDisplayProvider>,
+    );
+    expect(screen.getByText("<b>Work</b>")).toBeTruthy();
+    expect(document.querySelector("b")).toBeNull();
+    expect(screen.queryByText("Sender Name")).toBeNull();
+  });
+
+  it("archives, snoozes and deletes the row's own thread without opening it", () => {
+    const onOpen = vi.fn();
+    const onRowAction = vi.fn();
+    const target = secondMailboxThread();
+    render(row(target, { onOpen, onRowAction }));
+    for (const name of ["Archive", "Snooze", "Delete"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+    }
+    expect(
+      onRowAction.mock.calls.map(([action, t]) => [action, t.account.id]),
+    ).toEqual([
+      ["archive", "account-2"],
+      ["snooze", "account-2"],
+      ["trash", "account-2"],
+    ]);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("has no actions when the list gives none", () => {
+    render(row(thread([false])));
+    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+  });
+});
+
 function row(
   listThread: ListThread,
   {
@@ -130,6 +188,7 @@ function row(
     onOpen = () => {},
     onSelectRangeTo = () => {},
     onToggleSelect,
+    onRowAction,
     userLabels = {},
   }: {
     hasAnySelection?: boolean;
@@ -137,6 +196,7 @@ function row(
     onOpen?: (index: number) => void;
     onSelectRangeTo?: (index: number) => void;
     onToggleSelect?: (index: number) => void;
+    onRowAction?: ThreadRowProps["onRowAction"];
     userLabels?: EmailLabels;
   } = {},
 ) {
@@ -149,6 +209,7 @@ function row(
       isSelected={false}
       layout="list"
       onOpen={onOpen}
+      onRowAction={onRowAction}
       onSelectRangeTo={onSelectRangeTo}
       onToggleSelect={onToggleSelect ?? (() => {})}
       selectionEnabled={Boolean(onToggleSelect)}
