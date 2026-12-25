@@ -54,7 +54,10 @@ import type {
   SyncPage,
 } from "@inboxzero/mail-core/sync";
 import type { SqlTransaction, SqliteDriver } from "./driver";
-import { evictReplaceableMessageContent } from "./maintenance";
+import {
+  evictExpiredMessageContent,
+  evictReplaceableMessageContent,
+} from "./maintenance";
 import {
   readMailboxCountsFromSql,
   readMailboxViewFromSql,
@@ -181,6 +184,9 @@ export async function createSqliteMailStore(
         }
         return bumpRevision(tx);
       });
+    },
+    evictExpiredContent(input) {
+      return evictExpiredMessageContent(driver, input);
     },
     evictReplaceableContent() {
       return evictReplaceableMessageContent(driver);

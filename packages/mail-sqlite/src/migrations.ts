@@ -257,6 +257,8 @@ CREATE INDEX IF NOT EXISTS operations_status
   ON operations(status, next_attempt_at_ms);
 CREATE INDEX IF NOT EXISTS messages_conversation
   ON messages(account_id, conversation_id);
+CREATE INDEX IF NOT EXISTS messages_received_at
+  ON messages(received_at_ms, account_id, message_id);
 CREATE INDEX IF NOT EXISTS sync_jobs_claim
   ON sync_jobs(kind, retry_at_ms, claimed_until_ms);
 CREATE INDEX IF NOT EXISTS bootstrap_seen_lookup

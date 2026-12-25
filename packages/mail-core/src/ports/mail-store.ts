@@ -205,6 +205,17 @@ export type MailStoreInspectionInput = {
   limit?: number;
 };
 
+export type EvictExpiredContentInput = {
+  nowMs: number;
+  batchSize?: number;
+};
+
+export type EvictExpiredContentResult = {
+  evictedBodies: number;
+  remaining: boolean;
+  accountIds: string[];
+};
+
 export interface MailStore {
   admitConversations(input: SubmitConversationCommand): Promise<Admission>;
   admitMetadata(input: SubmitMetadataCommand): Promise<Admission>;
@@ -313,6 +324,9 @@ export interface MailStore {
     provider: "google" | "microsoft";
     generation: string;
   }): Promise<LocalRevision>;
+  evictExpiredContent(
+    input: EvictExpiredContentInput,
+  ): Promise<EvictExpiredContentResult>;
   evictReplaceableContent(): Promise<{ evictedBodies: number }>;
   failOperation(
     key: OperationKey,
