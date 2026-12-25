@@ -8,7 +8,13 @@ vi.mock("@/utils/mcp/account-selection", () => ({
   })),
 }));
 vi.mock("@/utils/mcp/email-tools", () => ({ mcpAccountSelectorShape: {} }));
+vi.mock("@/utils/prisma");
+vi.mock("@/utils/mcp/drive-link", () => ({
+  assertDriveLinkActive: vi.fn(async () => undefined),
+  checkDriveAccountMatch: vi.fn(async () => ({ ok: true })),
+}));
 
+import prisma from "@/utils/prisma";
 import { readDriveFileForMcp } from "@/utils/mcp/drive-read";
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
@@ -43,6 +49,10 @@ describe("read_drive_file", () => {
     vi.stubEnv("PDS_ACCESS_KEY_SECRET", "secret");
     vi.stubEnv("PDS_API_KEY", "");
     vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "");
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: "u9",
+      ravenDriveEnabled: true,
+    } as never);
   });
 
   it("reads a text file from the caller's own drive", async () => {

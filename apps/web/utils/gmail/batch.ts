@@ -14,7 +14,9 @@ export async function getBatch(
   accessToken: string,
   queryString?: string,
   batchUrl?: string,
+  signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted();
   if (!ids.length) return [];
   if (ids.length > BATCH_LIMIT) {
     throw new Error(
@@ -38,8 +40,10 @@ export async function getBatch(
       "User-Agent": "Inbox-Zero (gzip)",
     },
     body: batchRequestBody,
+    ...(signal ? { signal } : {}),
   });
 
+  signal?.throwIfAborted();
   const textRes = await res.text();
 
   const batch = parseBatchResponse(textRes, res.headers.get("Content-Type"));

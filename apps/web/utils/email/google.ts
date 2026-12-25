@@ -118,6 +118,7 @@ import type {
   EmailLabel,
   EmailFilter,
   EmailSignature,
+  MessageIdPage,
   SentMessagePage,
   BulkArchiveThread,
   BulkArchiveResult,
@@ -373,12 +374,15 @@ export class GmailProvider implements EmailProvider {
     options?: {
       includeCalendarContent?: boolean;
       format?: "full" | "metadata";
+      retryRateLimits?: boolean;
+      signal?: AbortSignal;
     },
   ): Promise<ParsedMessage> {
     const message = await getMessage(
       messageId,
       this.client,
       options?.format ?? "full",
+      { retryRateLimits: options?.retryRateLimits, signal: options?.signal },
     );
     return parseMessage(message, options);
   }
@@ -442,6 +446,21 @@ export class GmailProvider implements EmailProvider {
       })),
       nextPageToken: response.nextPageToken,
     };
+  }
+
+  async getMessageIdsInFolder(options: {
+    folder: "inbox" | "sent";
+    after: Date;
+    maxResults: number;
+    pageToken?: string;
+  }): Promise<MessageIdPage> {
+    const { folder, after, maxResults, pageToken } = options;
+    return getMessages(this.client, {
+      query: `after:${Math.floor(after.getTime() / 1000) - 1} -label:${GmailLabel.DRAFT}`,
+      maxResults,
+      pageToken,
+      labelIds: [folder === "inbox" ? GmailLabel.INBOX : GmailLabel.SENT],
+    });
   }
 
   async getSentThreadsExcluding(options: {
@@ -1593,7 +1612,11 @@ export class GmailProvider implements EmailProvider {
     labelIds?: string[];
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
+    format?: "full" | "metadata";
+    retryRateLimits?: boolean;
+    signal?: AbortSignal;
   }): Promise<{ messages: ParsedMessage[]; nextPageToken?: string }> {
+    options.signal?.throwIfAborted();
     const query = options.mailboxSearch
       ? gmailMailboxQuery(options.mailboxSearch)
       : options.query;
@@ -1621,12 +1644,19 @@ export class GmailProvider implements EmailProvider {
           (labelId) =>
             labelId === GmailLabel.SPAM || labelId === GmailLabel.TRASH,
         ),
+      retryRateLimits: options.retryRateLimits,
+      signal: options.signal,
     });
 
+    options.signal?.throwIfAborted();
     const messageIds = (response.messages || [])
       .map((message) => message.id)
       .filter((id): id is string => Boolean(id));
-    const parsedMessages = await this.fetchParsedMessages(messageIds);
+    const parsedMessages = await this.fetchParsedMessages(messageIds, {
+      format: options.format,
+      retryRateLimits: options.retryRateLimits,
+      signal: options.signal,
+    });
 
     return {
       messages: parsedMessages,
@@ -1755,7 +1785,14 @@ export class GmailProvider implements EmailProvider {
     return Promise.all(messagePromises);
   }
 
-  async getMessagesBatch(messageIds: string[]): Promise<ParsedMessage[]> {
+  async getMessagesBatch(
+    messageIds: string[],
+    options?: {
+      format?: "full" | "metadata";
+      retryRateLimits?: boolean;
+      signal?: AbortSignal;
+    },
+  ): Promise<ParsedMessage[]> {
     const rootUrl = this.client.context._options.rootUrl;
     const batchUrl = rootUrl
       ? `${rootUrl.replace(/\/$/, "")}/batch/gmail/v1`
@@ -1764,23 +1801,39 @@ export class GmailProvider implements EmailProvider {
       messageIds,
       accessToken: getAccessTokenFromClient(this.client),
       batchUrl,
+      retryRateLimits: options?.retryRateLimits,
+      signal: options?.signal,
       logger: this.logger,
+      format: options?.format,
     });
   }
 
   private async fetchParsedMessages(
     messageIds: string[],
+    options?: {
+      format?: "full" | "metadata";
+      retryRateLimits?: boolean;
+      signal?: AbortSignal;
+    },
   ): Promise<ParsedMessage[]> {
+    options?.signal?.throwIfAborted();
     if (messageIds.length === 0) return [];
     if (messageIds.length === 1) {
-      return [await this.getMessage(messageIds[0])];
+      return [
+        await this.getMessage(messageIds[0], {
+          format: options?.format,
+          retryRateLimits: options?.retryRateLimits,
+          signal: options?.signal,
+        }),
+      ];
     }
 
     const GMAIL_BATCH_LIMIT = 100;
     const byId = new Map<string, ParsedMessage>();
     for (let i = 0; i < messageIds.length; i += GMAIL_BATCH_LIMIT) {
+      options?.signal?.throwIfAborted();
       const chunk = messageIds.slice(i, i + GMAIL_BATCH_LIMIT);
-      const batch = await this.getMessagesBatch(chunk);
+      const batch = await this.getMessagesBatch(chunk, options);
       for (const message of batch) {
         byId.set(message.id, message);
       }
@@ -1791,11 +1844,18 @@ export class GmailProvider implements EmailProvider {
     // per-message errors surface instead of silently dropping a message.
     const ordered: ParsedMessage[] = [];
     for (const id of messageIds) {
+      options?.signal?.throwIfAborted();
       const message = byId.get(id);
       if (message) {
         ordered.push(message);
       } else {
-        ordered.push(await this.getMessage(id));
+        ordered.push(
+          await this.getMessage(id, {
+            format: options?.format,
+            retryRateLimits: options?.retryRateLimits,
+            signal: options?.signal,
+          }),
+        );
       }
     }
     return ordered;
@@ -2521,6 +2581,10 @@ function searchLabelIds(options: {
   return [];
 }
 
+function quoteGmailLiteral(value: string): string {
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
 function gmailMailboxQuery(search: ProviderMailboxSearch): string {
   const parts: string[] = [];
   if (search.text) {
@@ -2529,13 +2593,29 @@ function gmailMailboxQuery(search: ProviderMailboxSearch): string {
         ? [search.text.value.trim()].filter(Boolean)
         : search.text.value.trim().split(/\s+/).filter(Boolean);
     for (const term of terms) {
-      const literal = `"${term.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+      const literal = quoteGmailLiteral(term);
       parts.push(
         search.text.field === "any"
           ? literal
           : `${search.text.field}:${literal}`,
       );
     }
+  }
+  const person = search.person
+    ?.replace(/["\\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (person) {
+    const literal = `"${person}"`;
+    parts.push(`{from:${literal} to:${literal} cc:${literal}}`);
+  }
+  if (search.after && !Number.isNaN(search.after.getTime())) {
+    parts.push(`after:${Math.floor(search.after.getTime() / 1000)}`);
+  }
+  if (search.before && !Number.isNaN(search.before.getTime())) {
+    // Gmail's `before:` is exclusive with whole-second precision; ceiling rounds
+    // end-of-day `.999Z` timestamps up to the next UTC second so the whole day matches.
+    parts.push(`before:${Math.ceil(search.before.getTime() / 1000)}`);
   }
   const mailboxQueries = {
     all: "",

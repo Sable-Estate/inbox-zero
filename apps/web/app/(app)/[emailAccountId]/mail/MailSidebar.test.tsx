@@ -22,6 +22,14 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+vi.mock("@/components/AppNavigation", () => ({
+  AppNavigation: () => <div data-testid="app-navigation" />,
+}));
+
+vi.mock("@/components/AppSidebarHeader", () => ({
+  AppSidebarHeader: () => null,
+}));
+
 vi.mock("@/components/ui/sidebar", () => ({
   SidebarTrigger: () => null,
 }));
@@ -105,23 +113,12 @@ describe("MailSidebar", () => {
     ]);
   });
 
-  it("links to Discussions with its unread count only for organization members", () => {
-    const { rerender } = renderSidebar();
+  it("keeps Discussions and Settings out of the mailbox rows", () => {
+    renderSidebar({ team: { href: "/shared", unreadCount: 3 } });
+
     expect(screen.queryByText("Discussions")).toBeNull();
-
-    rerender(sidebar({ team: { href: "/shared", unreadCount: 3 } }));
-    const row = screen.getByText("Discussions").closest("a");
-    expect(row?.getAttribute("href")).toBe("/shared");
-    expect(row?.textContent).toContain("3");
-  });
-
-  it("opens settings from the sidebar", () => {
-    const onOpenSettings = vi.fn();
-    renderSidebar({ onOpenSettings });
-
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-
-    expect(onOpenSettings).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Settings")).toBeNull();
+    expect(screen.getByTestId("app-navigation")).toBeDefined();
   });
 
   it("opens the More group when one of its views is showing", () => {

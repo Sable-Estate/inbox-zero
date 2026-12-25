@@ -36,6 +36,14 @@ export const registerSSOProviderAction = adminActionClient
       );
     }
 
+    const existingDomain = await prisma.ssoProvider.findFirst({
+      where: { domain: { equals: domain, mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (existingDomain) {
+      throw new SafeError("This web domain already has company sign-in.");
+    }
+
     // Create organization
     const organizationSlug = slugify(organizationName);
 
@@ -115,6 +123,10 @@ export const registerSSOProviderAction = adminActionClient
         },
       })
       .catch((error: unknown) => {
+        if (isDuplicateError(error, "domain")) {
+          throw new SafeError("This web domain already has company sign-in.");
+        }
+
         if (isDuplicateError(error, "organizationId")) {
           throw new SafeError(
             "This organization already has an SSO provider configured.",

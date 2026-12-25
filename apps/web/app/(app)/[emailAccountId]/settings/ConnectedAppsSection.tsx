@@ -721,7 +721,7 @@ function ChatReadConnections({ emailAccountId }: { emailAccountId: string }) {
   const connections = data?.connections ?? [];
 
   return (
-    <LoadingContent loading={!data} error={null} loadingComponent={null}>
+    <LoadingContent loading={!data} error={undefined} loadingComponent={null}>
       <div className="space-y-2 px-4 pb-3">
         {available.map((provider) => {
           const connection = connections.find(

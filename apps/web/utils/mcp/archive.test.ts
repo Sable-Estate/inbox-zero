@@ -10,14 +10,14 @@ function zip(files: Record<string, string>) {
     const data = deflateRawSync(Buffer.from(text));
     const nameBuf = Buffer.from(name);
     const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt32LE(0x04_03_4b_50, 0);
     local.writeUInt16LE(8, 8);
     local.writeUInt32LE(data.length, 18);
     local.writeUInt32LE(Buffer.byteLength(text), 22);
     local.writeUInt16LE(nameBuf.length, 26);
     parts.push(local, nameBuf, data);
     const entry = Buffer.alloc(46);
-    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt32LE(0x02_01_4b_50, 0);
     entry.writeUInt16LE(8, 10);
     entry.writeUInt32LE(data.length, 20);
     entry.writeUInt32LE(Buffer.byteLength(text), 24);
@@ -28,7 +28,7 @@ function zip(files: Record<string, string>) {
   }
   const dir = Buffer.concat(central);
   const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt32LE(0x06_05_4b_50, 0);
   end.writeUInt16LE(Object.keys(files).length, 10);
   end.writeUInt32LE(dir.length, 12);
   end.writeUInt32LE(offset, 16);
@@ -91,6 +91,15 @@ describe("archives", () => {
       expect(entries.map((e) => e.path)).toEqual(["one.txt", "dir/two.txt"]);
       expect(read(entries[1])).toBe("second");
     }
+  });
+
+  it("drops a tar header field after a zero byte, including line breaks", () => {
+    const data = tar({ "placeholder.txt": "content" });
+    data.write("first.txt\0\nignored.txt", 0, "latin1");
+
+    const entries = listArchive(data, "tar", "archive.tar");
+
+    expect(entries.map((entry) => entry.path)).toEqual(["first.txt"]);
   });
 
   it("reads a single gzip file", () => {

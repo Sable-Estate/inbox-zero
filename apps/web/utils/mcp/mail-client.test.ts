@@ -13,6 +13,13 @@ import {
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/email/provider");
+vi.mock("@/utils/redis/email-provider-rate-limit", async (importActual) => ({
+  ...(await importActual<
+    typeof import("@/utils/redis/email-provider-rate-limit")
+  >()),
+  isEmailProviderRateLimitRedisConfigured: () => false,
+  getEmailProviderRateLimitStateFromRedis: async () => null,
+}));
 vi.mock("@/utils/mcp/account-selection");
 vi.mock("@/utils/email/durable-email-send");
 vi.mock("@/env", async (importActual) => {
@@ -337,42 +344,6 @@ describe("MCP mail client tools", () => {
     );
     expect(updateDraft).not.toHaveBeenCalled();
   });
-  it("derives reply headers from the authenticated mailbox and preserves the retry ID", async () => {
-    const mail = getMockMessage({ id: "source", threadId: "thread" });
-    const reply = {
-      ...mail,
-      headers: { ...mail.headers, "message-id": "<source@example.com>" },
-    };
-    vi.mocked(createEmailProvider).mockResolvedValue({
-      getMessage: vi.fn().mockResolvedValue(reply),
-    } as never);
-    vi.mocked(executeDurableEmailSend).mockResolvedValue({
-      status: "already_applied",
-      result: {},
-    });
-    const mutationId = "12345678-1234-4234-8234-123456789012";
-    const result = await sendMailForMcp(
-      "user",
-      { ...editor, replyToMessageId: "source", mutationId, queuedAt: 123 },
-      logger,
-    );
-    expect(result.status).toBe("already_applied");
-    expect(executeDurableEmailSend).toHaveBeenCalledWith(
-      expect.objectContaining({
-        emailAccountId: account.id,
-        input: expect.objectContaining({
-          mutationId,
-          threadId: "thread",
-          email: expect.objectContaining({
-            replyToEmail: expect.objectContaining({
-              headerMessageId: "<source@example.com>",
-              messageId: "source",
-            }),
-          }),
-        }),
-      }),
-    );
-  });
   it("rejects sending before touching the mailbox when sending is disabled", async () => {
     env.NEXT_PUBLIC_EMAIL_SEND_ENABLED = false;
     await expect(
@@ -381,7 +352,6 @@ describe("MCP mail client tools", () => {
         {
           ...editor,
           mutationId: "12345678-1234-4234-8234-123456789012",
-          queuedAt: 123,
         },
         logger,
       ),

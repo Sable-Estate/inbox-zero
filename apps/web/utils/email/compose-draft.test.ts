@@ -11,6 +11,7 @@ import {
   discardComposeDraft,
   discardDraftReplacedBySend,
   sendComposeDraft,
+  draftAttachmentKeys,
 } from "./compose-draft";
 
 vi.mock("@/utils/redis/compose-session-draft", () => ({
@@ -26,6 +27,7 @@ const provider = {
   getDraftReferenceForMessage: vi.fn(),
   deleteDraft: vi.fn(),
   sendDraft: vi.fn(),
+  getDraftAttachments: vi.fn(),
 } as unknown as EmailProvider;
 const content = {
   to: "recipient@example.com",
@@ -466,4 +468,55 @@ it("does not create a second draft when the session lookup fails", async () => {
     }),
   ).rejects.toThrow("down");
   expect(provider.createDraft).not.toHaveBeenCalled();
+});
+
+const attachment = (id: string, filename: string) => ({
+  id,
+  filename,
+  size: 1,
+  mimeType: "application/pdf",
+});
+
+it("sends the draft when its attachments are the confirmed ones, in any order", async () => {
+  vi.mocked(provider.getDraftAttachments).mockResolvedValue({
+    messageId: "m",
+    attachments: [attachment("b", "b.pdf"), attachment("a", "a.pdf")],
+  } as never);
+  vi.mocked(provider.sendDraft).mockResolvedValue({
+    messageId: "sent",
+    threadId: "t",
+  });
+  await sendComposeDraft({
+    draftId: "draft-1",
+    provider,
+    email: {
+      ...content,
+      confirmedAttachments: draftAttachmentKeys([
+        { id: "a", filename: "a.pdf", size: 1 },
+        { id: "b", filename: "b.pdf", size: 1 },
+      ]),
+    },
+  });
+  expect(provider.sendDraft).toHaveBeenCalledOnce();
+});
+
+it("sends nothing when an attachment was added after the confirmation", async () => {
+  vi.mocked(provider.getDraftAttachments).mockResolvedValue({
+    messageId: "m",
+    attachments: [attachment("a", "a.pdf"), attachment("c", "c.pdf")],
+  } as never);
+  await expect(
+    sendComposeDraft({
+      draftId: "draft-1",
+      provider,
+      email: {
+        ...content,
+        confirmedAttachments: draftAttachmentKeys([
+          { id: "a", filename: "a.pdf", size: 1 },
+        ]),
+      },
+    }),
+  ).rejects.toThrow("confirm again");
+  expect(provider.updateDraft).not.toHaveBeenCalled();
+  expect(provider.sendDraft).not.toHaveBeenCalled();
 });

@@ -2,6 +2,7 @@
 
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
+import { useQueryState } from "nuqs";
 import useSWR from "swr";
 import { MessageCircleIcon, MessagesSquareIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,9 @@ type Source = "ALL" | "SLACK" | "TEAMS";
 export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
   const { t } = useLingui();
   const [source, setSource] = useState<Source>("ALL");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The open conversation lives in the address so a search result can link to
+  // it and Back returns to the list.
+  const [selectedId, setSelectedId] = useQueryState("conversationId");
 
   const connectionsKey = ["chat-read-connections", emailAccountId];
   const { data: connections } = useSWR(connectionsKey, async () => {
@@ -52,13 +55,15 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
   const openConversation = useCallback(
     (conversationId: string) => {
       setSelectedId(conversationId);
-      markChatReadAction({ conversationId }).then(() => mutate());
+      markChatReadAction(emailAccountId, { conversationId })
+        .catch(() => {})
+        .then(() => mutate());
     },
-    [mutate],
+    [emailAccountId, mutate, setSelectedId],
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-1">
+    <div className="flex min-h-0 flex-1">
       <div className="flex w-full max-w-sm min-w-0 flex-col border-r">
         <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
           <span className="text-sm font-medium">

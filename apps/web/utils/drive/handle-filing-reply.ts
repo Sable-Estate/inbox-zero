@@ -21,6 +21,11 @@ import {
   getFilebotReplyTo,
 } from "@/utils/filebot/is-filebot-email";
 import { emailToContentForAI } from "@/utils/ai/content-sanitizer";
+import {
+  claimFilingReplyAnswer,
+  getFilingReplyAnswerKey,
+} from "@/utils/redis/message-processing";
+import { clearOwnedLock } from "@/utils/redis/owned-lock";
 import { escapeHtml } from "@/utils/string";
 
 interface ProcessFilingReplyArgs {
@@ -145,13 +150,47 @@ export async function processFilingReply({
     ? FILING_ACTION_FAILURE_REPLY
     : parseResult.reply;
   if (reply) {
+    const claim = { emailAccountId, messageId: message.id };
+    const lockToken = await claimFilingReplyAnswer(claim);
+    if (!lockToken) {
+      logger.info("Filing reply was already answered");
+      return;
+    }
     const filebotReplyTo = getFilebotReplyTo({ userEmail });
     const filebotFrom = getFilebotFrom({ userEmail });
-    await emailProvider.replyToEmail(message, escapeHtml(reply), {
-      replyTo: filebotReplyTo,
-      from: filebotFrom,
-    });
+    try {
+      await emailProvider.replyToEmail(message, escapeHtml(reply), {
+        replyTo: filebotReplyTo,
+        from: filebotFrom,
+      });
+    } catch (error) {
+      if (wasRejectedByProvider(error)) {
+        try {
+          await clearOwnedLock({
+            key: getFilingReplyAnswerKey(claim),
+            lockToken,
+          });
+        } catch (clearError) {
+          logger.warn("Failed to free the claim on a filing reply", {
+            error: clearError,
+          });
+        }
+      }
+      throw error;
+    }
   }
+}
+
+// Only a clear refusal proves that nothing was sent. After a timeout (408 too),
+// a broken connection or a server error the reply may be on its way.
+function wasRejectedByProvider(error: unknown) {
+  if (typeof error !== "object" || error === null) return false;
+  const { status, statusCode } = error as {
+    status?: unknown;
+    statusCode?: unknown;
+  };
+  const code = Number(status ?? statusCode);
+  return code >= 400 && code <= 499 && code !== 408;
 }
 
 function verifyUserSentEmail({

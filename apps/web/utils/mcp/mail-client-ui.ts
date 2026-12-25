@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { NO_SEND_PERMISSION_MESSAGE } from "@/utils/mcp/send-confirmation";
 import { RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 import { editorSchema } from "@/utils/mcp/mail-client-contract";
@@ -19,6 +20,7 @@ import { isMcpSendAvailable } from "@/utils/mcp/config";
 import type { Logger } from "@/utils/logger";
 import {
   getMailClientResourceUri,
+  mailClientSupportsTwoCallSend,
   readMailClientHtml,
 } from "@/utils/mcp/mail-client-bundle";
 import { BRAND_NAME } from "@/utils/branding";
@@ -136,12 +138,12 @@ export function registerMailClient(
     destructiveHint: false,
     resource: true,
   });
-  if (isMcpSendAvailable()) {
+  if (isMcpSendAvailable() && mailClientSupportsTwoCallSend()) {
     register({
       name: "send_mail",
       title: "Send mail",
       description:
-        "Send email using the connected application’s mcp:send capability. The mail client UI asks the user to confirm recipients and content before invoking this tool; callers must obtain that confirmation. Body is plain text. Reuse mutationId, queuedAt, and the exact payload on retries to avoid duplicate sends. An uncertain result must be reconciled in Sent before another send. Requires mcp:send permission.",
+        "Send email using the connected application’s mcp:send capability. Two calls: the first sends nothing and returns a preview and a confirmationId; show the preview to the user, and only after they agree call again with the same content and that confirmationId. Body is plain text. Reuse mutationId and the exact payload on retries to avoid duplicate sends. An uncertain result must be reconciled in Sent before another send. Requires mcp:send permission.",
       schema: sendMailSchema,
       scope: "mcp:send",
       handler: sendMailForMcp,
@@ -238,8 +240,12 @@ function result(data: Record<string, unknown>, scopes: string[]) {
 }
 
 function assertScope(scopes: string[], required: string) {
-  if (!scopes.includes(required))
-    throw new Error(`Missing required permission: ${required}`);
+  if (scopes.includes(required)) return;
+  throw new Error(
+    required === "mcp:send"
+      ? NO_SEND_PERMISSION_MESSAGE
+      : `Missing required permission: ${required}`,
+  );
 }
 
 export function getMailPermissions(scopes: string[]) {

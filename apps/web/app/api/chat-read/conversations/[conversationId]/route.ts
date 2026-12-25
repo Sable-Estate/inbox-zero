@@ -24,35 +24,64 @@ export const GET = withEmailAccount(
       );
     }
 
-    const limit = Number.parseInt(
-      request.nextUrl.searchParams.get("limit") ?? "",
-      10,
-    );
+    const searchParams = request.nextUrl.searchParams;
+    const limit = Number.parseInt(searchParams.get("limit") ?? "", 10);
+    const before = parseBeforeParam(searchParams);
+    if (before === "invalid") {
+      return NextResponse.json(
+        { error: "Invalid 'before'/'beforeId' paging cursor." },
+        { status: 400 },
+      );
+    }
 
     return NextResponse.json(
       await getChatReadConversation({
         emailAccountId,
         conversationId,
         ...(Number.isFinite(limit) && limit > 0 ? { limit } : {}),
+        ...(before ? { before } : {}),
       }),
     );
   },
 );
 
+/**
+ * `undefined` means no cursor was given at all — a valid request for the
+ * newest page. `"invalid"` means one was given but could not be used: only
+ * one of `before`/`beforeId` present, or `before` not a parseable date. The
+ * two are never conflated, so a typo in the cursor cannot silently fall back
+ * to the newest page instead of being rejected.
+ */
+function parseBeforeParam(
+  searchParams: URLSearchParams,
+): { sentAt: Date; id: string } | undefined | "invalid" {
+  const sentAt = searchParams.get("before");
+  const id = searchParams.get("beforeId");
+  if (!sentAt && !id) return;
+  if (!sentAt || !id) return "invalid";
+  const parsed = new Date(sentAt);
+  if (Number.isNaN(parsed.getTime())) return "invalid";
+  return { sentAt: parsed, id };
+}
+
 async function getChatReadConversation({
   emailAccountId,
   conversationId,
   limit,
+  before,
 }: {
   emailAccountId: string;
   conversationId: string;
   limit?: number;
+  before?: { sentAt: Date; id: string };
 }) {
-  const { conversation, messages } = await listChatMessages({
-    emailAccountId,
-    conversationId,
-    limit,
-  });
+  const { conversation, messages, hasMore, nextBefore } =
+    await listChatMessages({
+      emailAccountId,
+      conversationId,
+      limit,
+      before,
+    });
 
   return {
     conversation: conversation && {
@@ -63,6 +92,7 @@ async function getChatReadConversation({
       name: conversation.name,
       kind: conversation.kind,
       lastMessageAt: conversation.lastMessageAt,
+      openUrl: openUrlFor(conversation),
     },
     messages: messages.map((message) => ({
       id: message.id,
@@ -74,5 +104,18 @@ async function getChatReadConversation({
       threadId: message.threadId,
       isRead: message.isRead,
     })),
+    hasMore,
+    position: nextBefore,
   };
+}
+
+/** Slack has no stored deep link, so it is built from the workspace and channel ids. Teams stores Graph's own `webUrl`, when it gave one. */
+function openUrlFor(conversation: {
+  provider: "SLACK" | "TEAMS";
+  workspaceId: string;
+  providerConversationId: string;
+  webUrl: string | null;
+}): string | null {
+  if (conversation.provider === "TEAMS") return conversation.webUrl;
+  return `https://app.slack.com/client/${encodeURIComponent(conversation.workspaceId)}/${encodeURIComponent(conversation.providerConversationId)}`;
 }

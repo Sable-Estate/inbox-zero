@@ -151,20 +151,42 @@ export function parseMessages(
   return messages;
 }
 
+// The headers a search result shows, plus Message-ID for cross-provider threading.
+export const MESSAGE_METADATA_HEADERS = [
+  "From",
+  "To",
+  "Cc",
+  "Subject",
+  "Date",
+  "Message-ID",
+];
+
 export async function getMessage(
   messageId: string,
   gmail: gmail_v1.Gmail,
   format?: "full" | "metadata",
+  options?: { retryRateLimits?: boolean; signal?: AbortSignal },
 ): Promise<MessageWithPayload> {
-  return withGmailRetry(async () => {
-    const message = await gmail.users.messages.get({
-      userId: "me",
-      id: messageId,
-      format,
-    });
+  return withGmailRetry(
+    async () => {
+      options?.signal?.throwIfAborted();
+      const params = {
+        userId: "me",
+        id: messageId,
+        format,
+        ...(format === "metadata"
+          ? { metadataHeaders: MESSAGE_METADATA_HEADERS }
+          : {}),
+      };
+      const message = options?.signal
+        ? await gmail.users.messages.get(params, { signal: options.signal })
+        : await gmail.users.messages.get(params);
 
-    return message.data as MessageWithPayload;
-  });
+      return message.data as MessageWithPayload;
+    },
+    undefined,
+    { retryRateLimits: options?.retryRateLimits, signal: options?.signal },
+  );
 }
 
 /** The message exactly as the server stores it, headers and MIME parts included. */
@@ -211,14 +233,21 @@ export async function getMessagesBatch({
   accessToken,
   batchUrl,
   retryCount = 0,
+  retryRateLimits,
+  signal,
   logger,
+  format,
 }: {
   messageIds: string[];
   accessToken: string;
   batchUrl?: string;
   retryCount?: number;
+  retryRateLimits?: boolean;
+  signal?: AbortSignal;
   logger: Logger;
+  format?: "full" | "metadata";
 }): Promise<ParsedMessage[]> {
+  signal?.throwIfAborted();
   if (messageIds.length > 100) throw new Error("Too many messages. Max 100");
 
   return getBatchWithRetry<MessageWithPayload, ParsedMessage>({
@@ -228,8 +257,21 @@ export async function getMessagesBatch({
     batchUrl,
     parse: (message) => parseMessage(message),
     retryCount,
+    retryRateLimits,
+    signal,
     logger,
+    queryString: messageBatchQueryString(format),
   });
+}
+
+function messageBatchQueryString(format?: "full" | "metadata") {
+  if (format !== "metadata") return;
+  const searchParams = new URLSearchParams();
+  searchParams.set("format", "metadata");
+  for (const header of MESSAGE_METADATA_HEADERS) {
+    searchParams.append("metadataHeaders", header);
+  }
+  return searchParams.toString();
 }
 
 async function findPreviousEmailsWithSender(
@@ -290,6 +332,8 @@ export async function getMessages(
     pageToken?: string;
     labelIds?: string[];
     includeSpamTrash?: boolean;
+    retryRateLimits?: boolean;
+    signal?: AbortSignal;
   },
 ): Promise<{
   messages: {
@@ -298,15 +342,23 @@ export async function getMessages(
   }[];
   nextPageToken?: string;
 }> {
-  const messages = await withGmailRetry(() =>
-    gmail.users.messages.list({
-      userId: "me",
-      maxResults: options.maxResults,
-      q: options.query,
-      pageToken: options.pageToken,
-      labelIds: options.labelIds,
-      includeSpamTrash: options.includeSpamTrash,
-    }),
+  const messages = await withGmailRetry(
+    () => {
+      options.signal?.throwIfAborted();
+      const params = {
+        userId: "me",
+        maxResults: options.maxResults,
+        q: options.query,
+        pageToken: options.pageToken,
+        labelIds: options.labelIds,
+        includeSpamTrash: options.includeSpamTrash,
+      };
+      return options.signal
+        ? gmail.users.messages.list(params, { signal: options.signal })
+        : gmail.users.messages.list(params);
+    },
+    undefined,
+    { retryRateLimits: options.retryRateLimits, signal: options.signal },
   );
 
   return {

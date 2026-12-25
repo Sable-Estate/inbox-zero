@@ -25,6 +25,7 @@
     "./operations": "./src/operations.ts",
     "./effective-state": "./src/effective-state.ts",
     "./otp": "./src/otp.ts",
+    "./retention": "./src/retention.ts",
     "./sync": "./src/sync.ts",
     "./engine": "./src/engine.ts",
     "./optimistic-client": "./src/optimistic-client.ts",

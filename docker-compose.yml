@@ -163,6 +163,18 @@ services:
         ) &
         (
           while true; do
+            curl -fsS -X GET 'http://web:3000/api/cron/engine-sync' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: engine-sync request failed\"
+            sleep 60
+          done
+        ) &
+        (
+          while true; do
+            curl -fsS -X GET 'http://web:3000/api/cron/mail-work' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: mail-work request failed\"
+            sleep 60
+          done
+        ) &
+        (
+          while true; do
             echo \"[cron] Renewing email watches...\"
             curl -s -X GET 'http://web:3000/api/watch/all' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: watch request failed\"
             sleep 21600
@@ -192,6 +204,20 @@ services:
             echo \"[cron] Sending weekly summary emails...\"
             curl -fsS -X GET 'http://web:3000/api/resend/summary/all' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: summary request failed\"
             sleep 604800
+          done
+        ) &
+        (
+          while true; do
+            echo \"[cron] Syncing storage ledgers...\"
+            curl -fsS -X GET 'http://web:3000/api/cron/storage-sync' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: storage-sync request failed\"
+            sleep 900
+          done
+        ) &
+        (
+          while true; do
+            echo \"[cron] Reading chats...\"
+            curl -fsS -X GET 'http://web:3000/api/cron/chat-read-teams' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: chat read request failed\"
+            sleep 300
           done
         ) &
         wait

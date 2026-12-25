@@ -5,8 +5,8 @@ import { toastError, toastSuccess, toastUndo } from "@/components/Toast";
 import { getShortcutHint } from "@/lib/shortcuts/registry";
 import type { MailClient } from "@inboxzero/mail-core/engine";
 import type { OperationStatus } from "@inboxzero/mail-core/operations";
+import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
 
-export const UNDO_SEND_DELAY_MS = 10_000;
 const UNDO_SEND_TOAST_ID = "undo-send";
 const SENT_TOAST_DURATION_MS = 6000;
 // The server holds the send while it is executing or verifying, so undo stays

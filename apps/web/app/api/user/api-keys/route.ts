@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/utils/prisma";
 import { withEmailAccount } from "@/utils/middleware";
 import { getMcpServerAccess } from "@/utils/mcp/access";
+import { getMcpToolSwitches } from "@/utils/mcp/config";
 import { listMcpConnections } from "@/utils/mcp/connections";
 
 export type ApiKeyResponse = Awaited<ReturnType<typeof getApiKeys>>;
@@ -36,6 +37,7 @@ async function getApiKeys({
     apiKeys,
     mcpServerAvailable: mcpServerAccess.available,
     mcpServerEnabled: mcpServerAccess.enabled,
+    mcpToolSwitches: getMcpToolSwitches(),
     mcpConnections,
   };
 }

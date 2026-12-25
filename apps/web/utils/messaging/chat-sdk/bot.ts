@@ -56,6 +56,7 @@ import {
 import { createScopedLogger, type Logger } from "@/utils/logger";
 import { linkDirectMessageChannel } from "@/utils/messaging/chat-sdk/link-channel";
 import { consumeMessagingLinkCode } from "@/utils/messaging/chat-sdk/link-code-consume";
+import { resolveTeamsChat } from "@/utils/messaging/chat-sdk/resolve-teams-chat";
 import type { MessagingPlatform } from "@/utils/messaging/platforms";
 import { changeTeamsChatAccount } from "@/utils/messaging/providers/teams/change-account";
 import { getPendingTeamsMemoryChatId } from "@/utils/messaging/providers/teams/pending-memory";
@@ -651,14 +652,25 @@ async function processMessagingAssistantMessage({
       return false;
     }
 
-    const lookup =
+    const existingTeamsChat =
       context.provider === "teams"
+        ? await resolveTeamsChat({
+            teamsThreadId: context.chatId,
+            threadId: thread.id,
+            emailAccountId: context.emailAccountId,
+          })
+        : null;
+    const lookup = existingTeamsChat
+      ? { id: existingTeamsChat.id }
+      : context.provider === "teams"
         ? { teamsThreadId: context.chatId }
         : { id: context.chatId };
     let chat = await prisma.chat.upsert({
       where: lookup,
       create: {
-        ...lookup,
+        ...(context.provider === "teams"
+          ? { teamsThreadId: context.chatId }
+          : { id: context.chatId }),
         emailAccountId: context.emailAccountId,
       },
       update: {},

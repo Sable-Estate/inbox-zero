@@ -28,7 +28,9 @@ vi.mock("@/utils/email/provider", () => ({
   createEmailProvider: vi.fn(),
 }));
 
-vi.mock("@/utils/redis", () => ({ redis: { set: vi.fn(), eval: vi.fn() } }));
+vi.mock("@/utils/redis", () => ({
+  redis: { set: vi.fn(), get: vi.fn(), eval: vi.fn() },
+}));
 
 vi.mock("@/utils/webhook/process-history-item", () => ({
   processHistoryItem: vi.fn(),
@@ -41,6 +43,7 @@ vi.mock("@/utils/prisma", () => ({
     executedRule: {
       findFirst: vi.fn().mockResolvedValue(null),
     },
+    mailWork: { deleteMany: vi.fn(), updateMany: vi.fn() },
   },
 }));
 
@@ -57,6 +60,7 @@ vi.mock("@/utils/redis/outlook-rate-limit-catch-up", () => ({
 }));
 vi.mock("@/utils/email/rate-limit", () => ({
   withRateLimitRecording: vi.fn(async (_context, operation) => operation()),
+  getProviderRateLimitRetryAfterSeconds: vi.fn(),
 }));
 
 describe("Outlook processHistoryForUser - Folder Filtering", () => {

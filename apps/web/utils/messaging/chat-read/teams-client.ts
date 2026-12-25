@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TEAMS_PAGE_SIZE } from "./constants";
+import { TEAMS_PAGE_SIZE, TEAMS_SUBSCRIPTION_CHANGE_TYPES } from "./constants";
 import { ChatReadRateLimited } from "./paging";
 
 const GRAPH_BASE = "https://graph.microsoft.com/v1.0";
@@ -24,7 +24,9 @@ export const GRAPH_CHAT_READ_REQUESTS: ReadonlyArray<{
 }> = [
   { method: "GET", path: /^\/me$/ },
   { method: "GET", path: /^\/me\/chats(\?.*)?$/ },
+  { method: "GET", path: /^\/me\/chats\/[^/]+(\?.*)?$/ },
   { method: "GET", path: /^\/me\/chats\/[^/]+\/messages(\?.*)?$/ },
+  { method: "GET", path: /^\/me\/chats\/[^/]+\/messages\/[^/]+(\?.*)?$/ },
   { method: "POST", path: /^\/subscriptions$/ },
   { method: "PATCH", path: /^\/subscriptions\/[^/]+$/ },
   { method: "DELETE", path: /^\/subscriptions\/[^/]+$/ },
@@ -54,6 +56,12 @@ const graphChatSchema = z.object({
   topic: z.string().nullish(),
   createdDateTime: z.string().nullish(),
   lastUpdatedDateTime: z.string().nullish(),
+  // Both ride along on a plain `GET /me/chats` in v1.0 — no `$expand` or
+  // `$select` needed (learn.microsoft.com/en-us/graph/api/chat-list).
+  webUrl: z.string().nullish(),
+  viewpoint: z
+    .object({ lastMessageReadDateTime: z.string().nullish() })
+    .nullish(),
   members: z.array(chatMemberSchema).optional(),
   lastMessagePreview: z
     .object({
@@ -117,23 +125,58 @@ export function createTeamsChatReadClient({
         nextLink ??
         `/me/chats?$expand=members,lastMessagePreview&$top=${TEAMS_PAGE_SIZE}`;
       const page = await request("GET", path, graphPageSchema(graphChatSchema));
-      return { items: page.value, nextLink: relativize(page["@odata.nextLink"]) };
+      return {
+        items: page.value,
+        nextLink: relativize(page["@odata.nextLink"]),
+      };
     },
 
+    /** One chat, for reading a single marked conversation without listing all of them. */
+    getChat: (chatId: string): Promise<GraphChat> =>
+      request(
+        "GET",
+        `/me/chats/${encodeURIComponent(chatId)}?$expand=members`,
+        graphChatSchema,
+      ),
+
+    /**
+     * Graph lists chat messages newest change first
+     * (`lastModifiedDateTime desc`), and a `$filter` on that property only
+     * works together with the same `$orderby`. With `changedSince` the server
+     * leaves out everything changed earlier, so paging ends at the window.
+     */
     listChatMessages: async (
       chatId: string,
       nextLink: string | null,
+      changedSince?: Date,
     ): Promise<{ items: GraphChatMessage[]; nextLink: string | null }> => {
+      const window = changedSince
+        ? `&$orderby=lastModifiedDateTime%20desc&$filter=lastModifiedDateTime%20gt%20${changedSince.toISOString()}`
+        : "";
       const path =
         nextLink ??
-        `/me/chats/${encodeURIComponent(chatId)}/messages?$top=${TEAMS_PAGE_SIZE}`;
+        `/me/chats/${encodeURIComponent(chatId)}/messages?$top=${TEAMS_PAGE_SIZE}${window}`;
       const page = await request(
         "GET",
         path,
         graphPageSchema(graphMessageSchema),
       );
-      return { items: page.value, nextLink: relativize(page["@odata.nextLink"]) };
+      return {
+        items: page.value,
+        nextLink: relativize(page["@odata.nextLink"]),
+      };
     },
+
+    /** One message, fetched at once for a Teams `created`/`updated` notification, which carries only the id. */
+    getChatMessage: (
+      chatId: string,
+      messageId: string,
+    ): Promise<GraphChatMessage> =>
+      request(
+        "GET",
+        `/me/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}`,
+        graphMessageSchema,
+      ),
 
     /**
      * Subscribes to new-message notifications for one chat. The caller's
@@ -151,19 +194,14 @@ export function createTeamsChatReadClient({
       clientState: string;
       expirationDateTime: string;
     }) =>
-      request(
-        "POST",
-        "/subscriptions",
-        graphSubscriptionSchema,
-        {
-          changeType: "created",
-          notificationUrl,
-          resource: `/me/chats/${encodeURIComponent(chatId)}/messages`,
-          expirationDateTime,
-          clientState,
-          includeResourceData: false,
-        },
-      ),
+      request("POST", "/subscriptions", graphSubscriptionSchema, {
+        changeType: TEAMS_SUBSCRIPTION_CHANGE_TYPES,
+        notificationUrl,
+        resource: `/me/chats/${encodeURIComponent(chatId)}/messages`,
+        expirationDateTime,
+        clientState,
+        includeResourceData: false,
+      }),
 
     renewSubscription: (subscriptionId: string, expirationDateTime: string) =>
       request(
@@ -201,7 +239,8 @@ function relativize(nextLink: string | undefined): string | null {
   if (!nextLink) return null;
   try {
     const url = new URL(nextLink);
-    return `${url.pathname}${url.search}`;
+    // Graph's next links carry the API version, which GRAPH_BASE already has.
+    return `${url.pathname.replace(/^\/v1\.0/, "")}${url.search}`;
   } catch {
     return nextLink;
   }
@@ -232,13 +271,12 @@ async function callGraph<S extends z.ZodTypeAny>(
     );
   }
   if (response.status >= 500) {
-    throw Object.assign(
-      new Error(`Graph ${method} ${path} returned ${response.status}`),
-      { name: "ChatReadTransient" },
-    );
+    throw Object.assign(new GraphRequestError(method, path, response.status), {
+      name: "ChatReadTransient",
+    });
   }
   if (!response.ok) {
-    throw new Error(`Graph ${method} ${path} returned ${response.status}`);
+    throw new GraphRequestError(method, path, response.status);
   }
   if (method === "DELETE" || response.status === 204) {
     return shape.parse(undefined) as z.infer<S>;
@@ -271,4 +309,15 @@ function assertAllowedGraphRequest(
 function retryAfterFrom(header: string | null): number {
   const seconds = Number.parseFloat(header ?? "");
   return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60;
+}
+
+/** A Graph answer that was not a success; `status` is the HTTP status as a number. */
+export class GraphRequestError extends Error {
+  readonly status: number;
+
+  constructor(method: string, path: string, status: number) {
+    super(`Graph ${method} ${path} returned ${status}`);
+    this.name = "GraphRequestError";
+    this.status = status;
+  }
 }

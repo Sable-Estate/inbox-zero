@@ -92,6 +92,11 @@ model User {
   // settings
   mcpServerEnabled     Boolean  @default(false)
   mcpTokenVersion      Int      @default(0)
+  pdsUserId            String?  @unique // Raven Drive user id, stored when first confirmed
+  ravenDriveEnabled    Boolean  @default(true)
+  driveProvisioningAt           DateTime?
+  driveProvisioningAttemptedAt  DateTime?
+  driveLinkEndedAt     DateTime? // set when the person leaves; cleared when they are added back
   emailOtpEnabled      Boolean  @default(false)
   emailOtpVersion      Int      @default(0)
   aiProvider           String?
@@ -161,6 +166,9 @@ model EmailAccount {
 
   sortOrder Int? // Position in the user's account switcher; null sorts last, by createdAt
 
+  mailboxName  String? // Name the user gave the mailbox in lists and pickers; null falls back to the address
+  mailboxColor String? // One of MAILBOX_COLORS; null falls back to a colour fixed by the id
+
   about                          String?
   writingStyle                   String?
   signature                      String? // User's email signature from provider or manually set
@@ -174,6 +182,8 @@ model EmailAccount {
   watchEmailsSubscriptionId      String? // For Outlook subscription ID
   watchEmailsSubscriptionHistory Json? // Historical Outlook subscription IDs: [{ subscriptionId, createdAt, replacedAt }]
   lastSyncedHistoryId            String?
+  mailCheckFrom                  DateTime? // look through mail received since then; null = nothing to do
+  mailCheckNextTryAt             DateTime? // renewed by every request, see utils/mail-work/request.ts
   behaviorProfile                Json?
   personaAnalysis                Json? // ai analysis of the user's persona
   role                           String? // the role confirmed by the user - previously `User.surveyRole`
@@ -286,7 +296,9 @@ model EmailAccount {
   apiKeys                ApiKey[]
   classificationFeedback ClassificationFeedback[]
   mailSplits             MailSplit[]
+  mailWork               MailWork[]
 
+  @@index([mailCheckNextTryAt])
   @@index([userId])
   @@index([lastSummaryEmailAt])
   @@index([lastInboxHealthEmailAt])
@@ -587,7 +599,7 @@ model SsoProvider {
   domain         String
 
   @@index([emailAccountId])
-  @@index([domain])
+  // lower(trim(domain)) has a unique index in the database.
   @@map("ssoProvider")
 }
 
@@ -911,6 +923,8 @@ model ExecutedRule {
   // may be null if the rule was deleted
   ruleId String?
   rule   Rule?   @relation(fields: [ruleId], references: [id])
+
+  fromOrganizationRule Boolean?
 
   // storing user here in case rule was deleted
   emailAccountId String
@@ -2054,6 +2068,13 @@ model ChatReadConnection {
 
   lastSyncedAt DateTime?
 
+  /// One run at a time per connection. The lease is taken and renewed in one
+  /// conditional update and frees itself when `leaseUntil` passes.
+  leaseOwner     String?
+  leaseUntil     DateTime?
+  /// When the scheduled read last started this connection (at most every 15 minutes).
+  lastSlackRunAt DateTime?
+
   emailAccountId String
   emailAccount   EmailAccount           @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
   conversations  ChatReadConversation[]
@@ -2085,6 +2106,16 @@ model ChatReadConversation {
   syncedAt               DateTime?
   /// Set when a sync attempt hit a provider limit; the cursor stays behind it.
   syncError              String?
+  /// Teams chat deep link from `/me/chats`; the "Open in Teams" link.
+  webUrl                 String?
+  /// Set when a Teams notification's immediate message fetch failed, so the
+  /// next `maintainTeamsChatRead` run re-syncs this conversation instead of
+  /// leaving an empty row. Cleared once that sync succeeds.
+  pendingFetch           Boolean                  @default(false)
+  /// The range of the last complete read: messages from `readFrom` to
+  /// `readUntil` are all stored. The next read starts 24 hours before `readUntil`.
+  readFrom               DateTime?
+  readUntil              DateTime?
 
   connectionId String
   connection   ChatReadConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
@@ -2279,6 +2310,8 @@ model StorageSyncState {
   lastFullSyncAt DateTime?
   lastSyncAt     DateTime?
   lastError      String?
+  leaseToken     String?
+  leaseExpiresAt DateTime?
 
   driveConnectionId String?
   driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
@@ -3316,4 +3349,99 @@ model SharedPersonLink {
   linkedAt      DateTime @default(now())
   matchedBy     String
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Raven Elite's own identities in the engine link. Deliberately no relations:
+// these rows outlive the user, mailbox or link they describe until the engine
+// has confirmed the removal. A partial unique index allows one
+// active (retiredAt IS NULL) row per user, and per (source, sourceRowId).
+model EnginePerson {
+  id           String    @id // random engine person id
+  userId       String
+  orgId        String // member organization id, or "private-<random>" for a person alone
+  retiredAt    DateTime?
+  leaseUntil   DateTime?
+  nextHealthAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([userId], map: "EnginePerson_active_userId_key", where: raw("\"retiredAt\" IS NULL"))
+  @@index([userId])
+}
+
+model EngineConnection {
+  id             String    @id // random engine connection id
+  personId       String
+  source         String // engine source kind, e.g. "gmail"
+  sourceRowId    String // id of our own row (mailbox, drive link, ...)
+  accountHash    String // sha256 of the provider account id
+  epoch          String
+  signedOut      Boolean   @default(false)
+  retiredAt      DateTime?
+  leaseUntil     DateTime?
+  nextFullListAt DateTime
+  lastFullListAt DateTime?
+  // A daily list paused between runs: where to go on.
+  listId         String? // reconcile id
+  listPage       Int       @default(0)
+  listCursor     String? // the feed's own page marker
+  listReading    Boolean   @default(false) // the engine has the last page; the wanted items are being read
+  listStartedAt  DateTime?
+  listFailed     Int       @default(0) // lists that could not end
+  holdUntil      DateTime? // regular batches wait until then
+  createdAt      DateTime  @default(now())
+
+  listItems EngineListItem[]
+
+  @@unique([source, sourceRowId], map: "EngineConnection_active_source_row_key", where: raw("\"retiredAt\" IS NULL"))
+  @@index([personId])
+  @@index([source, sourceRowId])
+}
+
+// What the engine answered missing or stale in a full list, until it is queued.
+model EngineListItem {
+  connectionId String
+  listId       String
+  itemId       String
+  version      BigInt // the version it was listed with
+
+  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, listId, itemId])
+}
+
+model EngineOutbox {
+  seq          Int       @id @default(autoincrement())
+  personId     String
+  connectionId String? // null for a person removal
+  kind         String // "batch" | "remove_connection" | "remove_person"
+  body         Json? // {items}; deleted with the row once sent
+  batchId      String? // of the part that is sent next
+  partSize     Int? // set after a refusal: only the first items of the body are sent
+  tries        Int       @default(0)
+  nextTryAt    DateTime  @default(now())
+  parkedCode   String?
+  parkedItems  Json? // [item id, version] of a parked batch; its body is gone
+  createdAt    DateTime  @default(now())
+
+  @@index([connectionId, seq])
+  @@index([personId])
+}
+
+// New mail that still has to go through rules, filing and alerts. Holds ids
+// only, never a subject, an address or a text. The row goes once the message
+// is done; see utils/mail-work/.
+model MailWork {
+  emailAccountId String
+  emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  messageId      String // provider message id
+  threadId       String?
+  tries          Int          @default(0)
+  nextTryAt      DateTime
+  leaseUntil     DateTime? // a run holds the mailbox; set on all its open rows
+  givenUpAt      DateTime?
+  lastErrorName  String?
+  createdAt      DateTime     @default(now())
+
+  @@id([emailAccountId, messageId])
+  @@index([givenUpAt, nextTryAt])
 }

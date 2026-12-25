@@ -14,6 +14,8 @@ export type CombinedThreadsAccount = {
   email: string;
   name: string | null;
   image: string | null;
+  mailboxName?: string | null;
+  mailboxColor?: string | null;
   provider: string;
 };
 

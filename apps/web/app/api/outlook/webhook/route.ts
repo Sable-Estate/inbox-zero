@@ -1,7 +1,10 @@
 import { after, NextResponse } from "next/server";
 import { withError } from "@/utils/middleware";
 import { processHistoryForUser } from "@/utils/webhook/outlook/process-history";
-import { processOutlookLifecycleNotification } from "@/app/api/outlook/webhook/process-lifecycle";
+import {
+  processOutlookLifecycleNotification,
+  tellsOfMissedMail,
+} from "@/app/api/outlook/webhook/process-lifecycle";
 import type { Logger } from "@/utils/logger";
 import { env } from "@/env";
 import {
@@ -12,8 +15,19 @@ import { handleWebhookError } from "@/utils/webhook/error-handler";
 import { runWithBackgroundLoggerFlush } from "@/utils/logger-flush";
 import {
   cleanupWebhookAccountOnRateLimitSkip,
+  findMailboxIdsBySubscriptionId,
   getWebhookEmailAccount,
 } from "@/utils/webhook/validate-webhook-account";
+import {
+  getErrorName,
+  LOCK_HELD_WAIT_MS,
+  noteMailWorkFailure,
+  saveMailWork,
+} from "@/utils/mail-work/store";
+import {
+  getEarliestMailCheckDate,
+  requestMailCheck,
+} from "@/utils/mail-work/request";
 import { getEmailProviderRateLimitState } from "@/utils/email/rate-limit";
 import { isMicrosoftProvider } from "@/utils/email/provider-types";
 import { catchUpAfterOutlookRateLimit } from "@/utils/outlook/rate-limit-catch-up";
@@ -22,6 +36,12 @@ import { markOutlookRateLimitCatchUp } from "@/utils/redis/outlook-rate-limit-ca
 import { notifyMailboxChanged } from "@/utils/mailbox-push";
 
 export const maxDuration = 300;
+
+// Microsoft expects an answer within 3 seconds.
+const SAVE_TIMEOUT_MS = 2000;
+
+/** The mailbox id of each subscription in the request, or null if unknown. */
+type AccountsBySubscriptionId = Map<string, string | null>;
 
 export const POST = withError("outlook/webhook", async (request) => {
   const searchParams = new URL(request.url).searchParams;
@@ -79,7 +99,7 @@ export const POST = withError("outlook/webhook", async (request) => {
     }
   }
 
-  logger.info("Received webhook notification - acknowledging immediately", {
+  logger.info("Received webhook notification", {
     notificationCount: body.value.length,
     subscriptionIds: body.value.map((n) => n.subscriptionId),
   });
@@ -87,13 +107,36 @@ export const POST = withError("outlook/webhook", async (request) => {
   const notifications = body.value;
   const notifiedAccounts = new Set<string>();
 
+  // Saved before the answer, so that a stopped server loses no new mail. With
+  // a 503 Microsoft sends the notifications again.
+  let accountsBySubscriptionId: AccountsBySubscriptionId;
+  try {
+    accountsBySubscriptionId = await withTimeout(
+      saveNotifications(notifications),
+      SAVE_TIMEOUT_MS,
+    );
+  } catch (error) {
+    logger.error("Could not save Outlook notifications", {
+      errorName: getErrorName(error),
+    });
+    return NextResponse.json(
+      { error: "Could not save notifications" },
+      { status: 503 },
+    );
+  }
+
   // Process notifications asynchronously using after() to avoid Microsoft webhook timeout
   // Microsoft expects a response within 3 seconds
   after(() =>
     runWithBackgroundLoggerFlush({
       logger,
       task: () =>
-        processNotificationsAsync(notifications, logger, notifiedAccounts),
+        processNotificationsAsync(
+          notifications,
+          logger,
+          notifiedAccounts,
+          accountsBySubscriptionId,
+        ),
       extra: { url: "/api/outlook/webhook" },
     }),
   );
@@ -101,14 +144,54 @@ export const POST = withError("outlook/webhook", async (request) => {
   return NextResponse.json({ ok: true });
 });
 
+// New messages get a row each; a notice about missed notices asks for a check.
+async function saveNotifications(
+  notifications: OutlookWebhookNotification[],
+): Promise<AccountsBySubscriptionId> {
+  const changes = notifications.flatMap(
+    ({ lifecycleEvent, resourceData, subscriptionId, changeType }) =>
+      lifecycleEvent || !resourceData
+        ? []
+        : { subscriptionId, changeType, messageId: resourceData.id },
+  );
+  const missed = notifications.filter(tellsOfMissedMail);
+  const accountsBySubscriptionId = await findMailboxIdsBySubscriptionId(
+    [...changes, ...missed].map(({ subscriptionId }) => subscriptionId),
+  );
+
+  await saveMailWork(
+    changes.flatMap(({ subscriptionId, changeType, messageId }) => {
+      const emailAccountId = accountsBySubscriptionId.get(subscriptionId);
+      return emailAccountId && changeType === "created"
+        ? { emailAccountId, messageId }
+        : [];
+    }),
+    LOCK_HELD_WAIT_MS,
+  );
+  const mailboxesToCheck = new Set(
+    missed.map(({ subscriptionId }) =>
+      accountsBySubscriptionId.get(subscriptionId),
+    ),
+  );
+  for (const emailAccountId of mailboxesToCheck) {
+    if (!emailAccountId) continue;
+    await requestMailCheck({
+      emailAccountId,
+      from: getEarliestMailCheckDate(),
+    });
+  }
+  return accountsBySubscriptionId;
+}
+
 async function processNotificationsAsync(
   notifications: OutlookWebhookNotification[],
   log: Logger,
   notifiedAccounts: Set<string>,
+  accountsBySubscriptionId: AccountsBySubscriptionId,
 ) {
   // Microsoft Graph batches multiple notifications for the same subscription
-  // into a single webhook delivery; look up each subscription at most once.
-  const accountsBySubscriptionId = new Map<
+  // into a single webhook delivery; read each mailbox at most once.
+  const accountsById = new Map<
     string,
     Awaited<ReturnType<typeof getWebhookEmailAccount>>
   >();
@@ -122,6 +205,7 @@ async function processNotificationsAsync(
         : {}),
     });
 
+    const emailAccountId = accountsBySubscriptionId.get(subscriptionId);
     let emailAccount: Awaited<ReturnType<typeof getWebhookEmailAccount>> = null;
     try {
       if (notification.lifecycleEvent) {
@@ -143,14 +227,16 @@ async function processNotificationsAsync(
         changeType: notification.changeType,
       });
 
-      if (accountsBySubscriptionId.has(subscriptionId)) {
-        emailAccount = accountsBySubscriptionId.get(subscriptionId) ?? null;
+      if (!emailAccountId) {
+        logger.warn("Account not found");
+      } else if (accountsById.has(emailAccountId)) {
+        emailAccount = accountsById.get(emailAccountId) ?? null;
       } else {
         emailAccount = await getWebhookEmailAccount(
-          { watchEmailsSubscriptionId: subscriptionId },
+          { id: emailAccountId },
           logger,
         );
-        accountsBySubscriptionId.set(subscriptionId, emailAccount);
+        accountsById.set(emailAccountId, emailAccount);
       }
       const resolvedAccount = emailAccount;
       if (resolvedAccount && !notifiedAccounts.has(resolvedAccount.id)) {
@@ -185,7 +271,7 @@ async function processNotificationsAsync(
             logger,
             task: () =>
               catchUpAfterOutlookRateLimit({
-                emailAccount: resolvedAccount,
+                emailAccountId: resolvedAccount.id,
                 logger,
               }),
             extra: { operation: "outlook-rate-limit-catch-up" },
@@ -193,24 +279,17 @@ async function processNotificationsAsync(
         );
       }
     } catch (error) {
-      const errorAccount =
-        emailAccount ??
-        (accountsBySubscriptionId.has(subscriptionId)
-          ? (accountsBySubscriptionId.get(subscriptionId) ?? null)
-          : await getWebhookEmailAccount(
-              { watchEmailsSubscriptionId: subscriptionId },
-              logger,
-            ).catch((lookupError) => {
-              logger.error("Error getting email account", {
-                error: lookupError,
-              });
-              return null;
-            }));
+      if (emailAccountId && notification.resourceData) {
+        await noteMailWorkFailure(
+          { emailAccountId, messageId: notification.resourceData.id },
+          { error, provider: emailAccount?.account?.provider, logger },
+        );
+      }
 
-      if (errorAccount?.email) {
+      if (emailAccount?.email) {
         await handleWebhookError(error, {
-          email: errorAccount.email,
-          emailAccountId: errorAccount.id,
+          email: emailAccount.email,
+          emailAccountId: emailAccount.id,
           url: "/api/outlook/webhook",
           logger,
         });
@@ -220,6 +299,21 @@ async function processNotificationsAsync(
         });
       }
     }
+  }
+}
+
+async function withTimeout<T>(work: Promise<T>, timeoutMs: number) {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new DOMException("Took too long", "TimeoutError")),
+      timeoutMs,
+    );
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 

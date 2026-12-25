@@ -1,12 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import McpConsentPage from "@/app/(landing)/mcp/consent/page";
 
-const { auth, getOAuthClientPublic } = vi.hoisted(() => ({
+const { env, auth, getOAuthClientPublic } = vi.hoisted(() => ({
+  env: {
+    NEXT_PUBLIC_BASE_URL: "http://localhost:3000",
+    MCP_MAILBOX_TOOLS_ENABLED: false,
+    NEXT_PUBLIC_CHAT_READ_ENABLED: false,
+    NEXT_PUBLIC_EMAIL_SEND_ENABLED: true,
+    NEXT_PUBLIC_MAIL_APP_ENABLED: false,
+  },
   auth: vi.fn(),
   getOAuthClientPublic: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/env", () => ({ env }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/utils/auth", () => ({
@@ -59,6 +67,38 @@ describe("MCP consent page", () => {
       expect.objectContaining({ query: { client_id: "client-1" } }),
     );
     expect(element.props.defaultSelectAllScopes).toBe(false);
+  });
+
+  it.each([
+    [
+      true,
+      "Read and search your mail, messages and files (required)",
+      "Create drafts, organize mail and files, and manage rules",
+    ],
+    [
+      false,
+      "View rules and statistics (required)",
+      "Manage rules, including rules that act on your mail",
+    ],
+  ])("names what the deployment offers: every tool %s", async (offered, read, write) => {
+    env.MCP_MAILBOX_TOOLS_ENABLED = offered;
+    env.NEXT_PUBLIC_CHAT_READ_ENABLED = offered;
+    env.NEXT_PUBLIC_MAIL_APP_ENABLED = offered;
+    auth.mockResolvedValue({
+      user: { id: "user-1" },
+      session: { emailOtp: false },
+    });
+    const element = await McpConsentPage({
+      searchParams: Promise.resolve({
+        ...searchParams,
+        scope: "mcp:read mcp:write offline_access",
+      }),
+    });
+    expect(element.props.permissions).toEqual([
+      { scope: "mcp:read", label: read },
+      { scope: "mcp:write", label: write },
+      { scope: "offline_access", label: "Stay connected when you are away" },
+    ]);
   });
 
   it("defaults all requested scopes to checked only for HTTPS OpenAI/ChatGPT redirect URIs", async () => {

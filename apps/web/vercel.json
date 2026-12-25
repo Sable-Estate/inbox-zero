@@ -121,6 +121,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/mail-work",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/watch/all",
       "schedule": "0 * * * *"
     },
@@ -175,6 +179,14 @@
     {
       "path": "/api/cron/indexnow",
       "schedule": "30 6 * * *"
+    },
+    {
+      "path": "/api/cron/storage-sync",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/chat-read-teams",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   getMessagesBatch,
   hasPreviousCommunicationsWithSenderOrDomain,
+  MESSAGE_METADATA_HEADERS,
   parseMessage,
 } from "./message";
 import { getBatch } from "@/utils/gmail/batch";
@@ -552,6 +553,29 @@ describe("getMessagesBatch", () => {
       25, 25, 25, 25,
     ]);
     expect(maxActiveBatchRequests).toBe(1);
+  });
+
+  it("asks the batch for metadata with every shown header in the query string", async () => {
+    vi.mocked(getBatch).mockResolvedValueOnce([
+      { id: "id1", threadId: "thread1", payload: { headers: [] } },
+    ]);
+
+    await getMessagesBatch({
+      messageIds: ["id1"],
+      accessToken: "token",
+      logger,
+      format: "metadata",
+    });
+
+    expect(getBatch).toHaveBeenCalledWith(
+      ["id1"],
+      "/gmail/v1/users/me/messages",
+      "token",
+      "format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=Message-ID",
+    );
+    const params = new URLSearchParams(vi.mocked(getBatch).mock.calls[0]?.[3]);
+    expect(params.get("format")).toBe("metadata");
+    expect(params.getAll("metadataHeaders")).toEqual(MESSAGE_METADATA_HEADERS);
   });
 
   it("retries only rate-limited items in smaller sequential batches", async () => {

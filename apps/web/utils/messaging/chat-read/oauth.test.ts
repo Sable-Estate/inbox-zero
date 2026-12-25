@@ -32,10 +32,8 @@ import {
   MICROSOFT_PERSONAL_TENANT_ID,
   GRAPH_CHAT_READ_REQUESTS,
 } from "./teams-client";
-import {
-  SLACK_CHAT_READ_SCOPES,
-  TEAMS_CHAT_READ_SCOPES,
-} from "./constants";
+import { SLACK_CHAT_READ_METHODS } from "./slack-client";
+import { SLACK_CHAT_READ_SCOPES, TEAMS_CHAT_READ_SCOPES } from "./constants";
 
 const logger = createTestLogger();
 const REDIRECT_URI = "https://app.test/api/chat-read/slack/callback";
@@ -174,7 +172,11 @@ describe("completeSlackChatReadOAuth", () => {
   it("stores the user token on a new ChatReadConnection and never a MessagingChannel", async () => {
     const fetchImpl = jsonResponse({
       ok: true,
-      authed_user: { id: "U_OWNER", token: "xoxp-user", scope: "channels:history" },
+      authed_user: {
+        id: "U_OWNER",
+        token: "xoxp-user",
+        scope: "channels:history",
+      },
       team: { id: "T_FIXTURE", name: "Fixture Workspace" },
     }) as unknown as typeof fetch;
 
@@ -301,10 +303,13 @@ describe("completeTeamsChatReadOAuth", () => {
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
-      return new Response(JSON.stringify({ error: { code: "InvalidAuthenticationToken" } }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
+      return new Response(
+        JSON.stringify({ error: { code: "InvalidAuthenticationToken" } }),
+        {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
     }) as unknown as typeof fetch;
 
     await expect(
@@ -359,6 +364,35 @@ describe("read-only surface", () => {
     for (const allowed of GRAPH_CHAT_READ_REQUESTS) {
       if (allowed.method === "GET") continue;
       expect(allowed.path.source).not.toMatch(/chats|messages/);
+    }
+  });
+
+  it("allows GET of one message by id, but nothing after the id and no mutation of it", () => {
+    const messagePath = "/me/chats/19%3Aabc%40thread.v2/messages/msg-1";
+    const somethingAfterTheId = `${messagePath}/extra`;
+
+    const isAllowed = (method: string, path: string) =>
+      GRAPH_CHAT_READ_REQUESTS.some(
+        (request) => request.method === method && request.path.test(path),
+      );
+
+    expect(isAllowed("GET", messagePath)).toBe(true);
+    expect(isAllowed("GET", somethingAfterTheId)).toBe(false);
+    for (const method of ["POST", "PATCH", "DELETE"]) {
+      expect(isAllowed(method, messagePath)).toBe(false);
+      expect(isAllowed(method, somethingAfterTheId)).toBe(false);
+    }
+  });
+
+  it("refuses every Slack method outside the read-only allow-list", () => {
+    for (const method of [
+      "chat.postMessage",
+      "chat.update",
+      "chat.delete",
+      "reactions.add",
+      "conversations.join",
+    ]) {
+      expect(SLACK_CHAT_READ_METHODS).not.toContain(method);
     }
   });
 });

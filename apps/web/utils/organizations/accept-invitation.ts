@@ -42,6 +42,9 @@ export async function acceptOrganizationInvitation({
       FROM accepted
       ON CONFLICT ("organizationId", "emailAccountId") DO NOTHING
       RETURNING id
+    ), drive_mark AS (
+      UPDATE "User" SET "driveLinkEndedAt" = NULL, "updatedAt" = NOW()
+      WHERE id = ${userId} AND EXISTS (SELECT FROM accepted)
     )
     SELECT EXISTS (SELECT FROM joined) AS created FROM accepted
   `;

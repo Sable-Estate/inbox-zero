@@ -98,6 +98,7 @@ import type {
   EmailFilter,
   EmailSignature,
   EmailFolderCount,
+  MessageIdPage,
   SentMessagePage,
   BulkArchiveThread,
   BulkArchiveResult,
@@ -160,6 +161,7 @@ import { getOutlookMailboxSyncPage } from "@/utils/outlook/mailbox-sync";
 import { requireSentMessageId } from "@/utils/email/sent-message-id";
 import { searchContacts } from "@/utils/outlook/contact";
 import { mapWithConcurrency } from "@/utils/async";
+import { redirectToEmailTestSink } from "@/utils/email/test-sink";
 
 const REPLY_SEARCH_MAX_PAGES = 3;
 
@@ -501,6 +503,42 @@ export class OutlookProvider implements EmailProvider {
     };
   }
 
+  async getMessageIdsInFolder(options: {
+    folder: "inbox" | "sent";
+    after: Date;
+    maxResults: number;
+    pageToken?: string;
+  }): Promise<MessageIdPage> {
+    const { folder, after, maxResults, pageToken } = options;
+    const nextLink = resolveMicrosoftGraphNextLink(pageToken);
+
+    const response: {
+      value?: { id?: string; conversationId?: string }[];
+      "@odata.nextLink"?: string;
+    } = await withMicrosoftGraphRetry(() => {
+      const client = this.client.getClient();
+      if (nextLink) return client.api(nextLink).get();
+      return client
+        .api(
+          `/me/mailFolders/${folder === "inbox" ? "inbox" : "sentitems"}/messages`,
+        )
+        .select("id,conversationId")
+        .top(maxResults)
+        .orderby("receivedDateTime desc")
+        .filter(encodeODataFilter(`receivedDateTime ge ${after.toISOString()}`))
+        .get();
+    }, this.logger);
+
+    return {
+      messages: (response.value || []).flatMap(({ id, conversationId }) =>
+        id ? [{ id, threadId: conversationId }] : [],
+      ),
+      nextPageToken: new GraphPagination(pageToken).requireNext(
+        response["@odata.nextLink"],
+      ),
+    };
+  }
+
   async getSentThreadsExcluding(options: {
     excludeToEmails?: string[];
     excludeFromEmails?: string[];
@@ -739,7 +777,7 @@ export class OutlookProvider implements EmailProvider {
     return sendDraft({ client: this.client, draftId, logger: this.logger });
   }
 
-  async createDraft(params: {
+  async createDraft(input: {
     to: string;
     cc?: string;
     bcc?: string;
@@ -749,6 +787,7 @@ export class OutlookProvider implements EmailProvider {
     forwardedMessageId?: string;
     quoteSource?: boolean;
   }): Promise<{ id: string }> {
+    const params = redirectToEmailTestSink(input);
     this.logger.info("Creating draft", {
       replyToMessageId: params.replyToMessageId,
       forwardedMessageId: params.forwardedMessageId,
@@ -827,7 +866,7 @@ export class OutlookProvider implements EmailProvider {
 
   async updateDraft(
     draftId: string,
-    params: {
+    input: {
       messageHtml?: string;
       subject?: string;
       to?: string;
@@ -835,6 +874,7 @@ export class OutlookProvider implements EmailProvider {
       bcc?: string;
     },
   ): Promise<void> {
+    const params = redirectToEmailTestSink(input);
     this.logger.info("Updating draft", { draftId });
 
     const draft = await this.getDraftReferenceForMessage(draftId);
@@ -1488,18 +1528,27 @@ export class OutlookProvider implements EmailProvider {
     labelIds?: string[];
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
+    format?: "full" | "metadata";
+    retryRateLimits?: boolean;
+    signal?: AbortSignal;
+    onFolderError?: (folder: string, error: unknown) => void;
   }): Promise<{ messages: ParsedMessage[]; nextPageToken?: string }> {
+    options.signal?.throwIfAborted();
     const categoryName = await resolveOutlookCategoryName({
       emailProvider: this,
       categoryName: options.labelName,
     });
+    options.signal?.throwIfAborted();
     const folderId =
       options.folderId ??
       (await outlookSpamTrashFolderId({
         client: this.client,
         logger: this.logger,
         folder: options.folder ?? spamTrashFolderFromLabels(options.labelIds),
+        signal: options.signal,
+        retryRateLimits: options.retryRateLimits,
       }));
+    options.signal?.throwIfAborted();
     const mailbox = options.mailboxSearch?.mailbox;
     const wellKnownFolder = mailbox
       ? {
@@ -1526,9 +1575,15 @@ export class OutlookProvider implements EmailProvider {
         folderId: wellKnownFolder ?? folderId,
         categoryNames,
         mailboxSearch: options.mailboxSearch,
+        format: options.format,
         // An explicit folder scope returns what is in it, so the Drafts folder is searchable.
         includeDrafts:
           options.mailboxSearch !== undefined || !!options.folderId,
+        retryRateLimits: options.retryRateLimits,
+        ...(options.signal ? { signal: options.signal } : {}),
+        ...(options.onFolderError
+          ? { onFolderError: options.onFolderError }
+          : {}),
       },
       this.logger,
     );
@@ -3494,12 +3549,19 @@ async function outlookSpamTrashFolderId({
   client,
   logger,
   folder,
+  signal,
+  retryRateLimits,
 }: {
   client: OutlookClient;
   logger: Logger;
   folder?: "spam" | "trash";
+  signal?: AbortSignal;
+  retryRateLimits?: boolean;
 }) {
   if (!folder) return;
-  const folderIds = await getFolderIds(client, logger);
+  const folderIds =
+    signal || retryRateLimits !== undefined
+      ? await getFolderIds(client, logger, { signal, retryRateLimits })
+      : await getFolderIds(client, logger);
   return folder === "spam" ? folderIds.junkemail : folderIds.deleteditems;
 }

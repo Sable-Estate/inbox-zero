@@ -54,6 +54,10 @@ import { internalDateToDate } from "@/utils/date";
 import { ConditionType } from "@/utils/config";
 import type { Logger } from "@/utils/logger";
 import {
+  ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE,
+  ORGANIZATION_RULE_BLOCKED_ACTION_TYPES,
+} from "@/utils/organizations/rule-action-types";
+import {
   getBlockedLowTrustStaticFromActionTypes,
   LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE,
 } from "@/utils/rule/static-from-risk";
@@ -365,7 +369,7 @@ export function ensureConversationRuleForAiCalendarMatch<
 }
 
 async function executeMatchedRule(
-  rule: RuleWithActions,
+  matchedRule: RuleWithActions,
   message: ParsedMessage,
   emailAccount: EmailAccountForDrafting,
   client: EmailProvider,
@@ -378,6 +382,7 @@ async function executeMatchedRule(
   skipArchive?: boolean,
   skipDraftReplies?: boolean,
 ) {
+  const rule = withoutOrganizationBlockedActions(matchedRule);
   const blockedActionTypes = getBlockedLowTrustStaticFromActionTypes(
     rule.from,
     rule.actions.map((action) => action.type),
@@ -414,13 +419,17 @@ async function executeMatchedRule(
   });
 
   const skippedDraftOnlyRule = skipDraftReplies && rule.actions.length === 0;
+  const skippedTeamActions =
+    matchedRule.actions.length > 0 && rule.actions.length === 0;
   if (
     actionItems.length === 0 &&
-    (blockedActionTypes.length || skippedDraftOnlyRule)
+    (blockedActionTypes.length || skippedDraftOnlyRule || skippedTeamActions)
   ) {
-    const skipReason = skippedDraftOnlyRule
-      ? "Draft replies were disabled for this bulk run"
-      : LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE;
+    const skipReason = skippedTeamActions
+      ? ORGANIZATION_RULE_BLOCKED_ACTION_MESSAGE
+      : skippedDraftOnlyRule
+        ? "Draft replies were disabled for this bulk run"
+        : LOW_TRUST_STATIC_FROM_OUTBOUND_MESSAGE;
     const reasonToUse = reason ? `${reason}. ${skipReason}` : skipReason;
     let executedRule = null;
 
@@ -434,6 +443,7 @@ async function executeMatchedRule(
           reason: reasonToUse,
           matchMetadata: serializeMatchReasons(matchReasons),
           rule: rule?.id ? { connect: { id: rule.id } } : undefined,
+          fromOrganizationRule: Boolean(rule?.organizationRuleId),
           emailAccount: { connect: { id: emailAccount.id } },
           createdAt: batchTimestamp,
         },
@@ -522,6 +532,7 @@ async function executeMatchedRule(
           reason,
           matchMetadata: serializeMatchReasons(matchReasons),
           rule: rule?.id ? { connect: { id: rule.id } } : undefined,
+          fromOrganizationRule: Boolean(rule?.organizationRuleId),
           emailAccount: { connect: { id: emailAccount.id } },
           createdAt: batchTimestamp, // Use batch timestamp for grouping
         },
@@ -1033,6 +1044,18 @@ function collectMessagingChannelsFromOtherRules<
   }
 
   return actions;
+}
+
+// Copies of team rules sort and draft; a send, forward or web-address action
+// left on a copy is not run.
+function withoutOrganizationBlockedActions(rule: RuleWithActions) {
+  if (!rule.organizationRuleId) return rule;
+  return {
+    ...rule,
+    actions: rule.actions.filter(
+      (action) => !ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(action.type),
+    ),
+  };
 }
 
 function removeDraftReplyActionsFromMatches<

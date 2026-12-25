@@ -16,10 +16,12 @@ const SLACK_API_BASE = "https://slack.com/api";
 export const SLACK_CHAT_READ_METHODS = [
   "auth.test",
   "conversations.list",
+  "conversations.info",
   "conversations.history",
   "conversations.replies",
   "chat.getPermalink",
   "users.list",
+  "users.info",
 ] as const;
 
 export type SlackChatReadMethod = (typeof SLACK_CHAT_READ_METHODS)[number];
@@ -32,6 +34,7 @@ const conversationSchema = z.object({
   is_private: z.boolean().optional(),
   is_channel: z.boolean().optional(),
   is_group: z.boolean().optional(),
+  is_member: z.boolean().optional(),
   user: z.string().optional(),
   members: z.array(z.string()).optional(),
 });
@@ -45,6 +48,7 @@ const messageSchema = z.object({
   type: z.string().optional(),
   subtype: z.string().optional(),
   reply_count: z.number().optional(),
+  latest_reply: z.string().optional(),
 });
 
 export type SlackConversation = z.infer<typeof conversationSchema>;
@@ -81,7 +85,76 @@ export function createSlackChatReadClient({
     /** Identifies the workspace and the authorizing user. */
     authTest: () => call("auth.test", {}, authTestResponse),
 
-    listConversations: (cursor: string | null): Promise<ChatReadPage<SlackConversation>> =>
+    /** Whether the token's owner is in the conversation. */
+    isMemberOf: async (channelId: string): Promise<"member" | "not_member"> => {
+      try {
+        const info = await call(
+          "conversations.info",
+          { channel: channelId },
+          z.object({
+            channel: z.object({ is_member: z.boolean().optional() }),
+          }),
+        );
+        return info.channel.is_member === false ? "not_member" : "member";
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message.endsWith("error: channel_not_found")
+        ) {
+          return "not_member";
+        }
+        throw error;
+      }
+    },
+
+    /**
+     * The person's own read marker for the conversation, `null` when Slack
+     * does not report one (channels the docs don't show `last_read` on) or on
+     * an error other than rate limiting — treated the same as "no
+     * information" by the sync, never as a reason to fail it. A 429 is
+     * rethrown so the caller's backoff can wait and retry rather than
+     * mistaking "Slack is busy right now" for "no marker", which would make
+     * already-read messages look unread.
+     */
+    getLastRead: (channelId: string): Promise<string | null> =>
+      call(
+        "conversations.info",
+        { channel: channelId },
+        z.object({ channel: z.object({ last_read: z.string().optional() }) }),
+      )
+        .then((info) => info.channel.last_read ?? null)
+        .catch((error) => {
+          if (error instanceof ChatReadRateLimited) throw error;
+          return null;
+        }),
+
+    /** The display name for one sender id. `null` when Slack has none or on error. */
+    getUserName: (userId: string): Promise<string | null> =>
+      call(
+        "users.info",
+        { user: userId },
+        z.object({
+          user: z.object({
+            name: z.string().optional(),
+            real_name: z.string().optional(),
+            profile: z
+              .object({ display_name: z.string().optional() })
+              .optional(),
+          }),
+        }),
+      )
+        .then(
+          (info) =>
+            info.user.profile?.display_name ||
+            info.user.real_name ||
+            info.user.name ||
+            null,
+        )
+        .catch(() => null),
+
+    listConversations: (
+      cursor: string | null,
+    ): Promise<ChatReadPage<SlackConversation>> =>
       call(
         "conversations.list",
         {
@@ -156,7 +229,16 @@ export function createSlackChatReadClient({
       }
     },
 
-    listUsers: (cursor: string | null): Promise<ChatReadPage<{ id: string; real_name?: string; name?: string; profile?: { display_name?: string } }>> =>
+    listUsers: (
+      cursor: string | null,
+    ): Promise<
+      ChatReadPage<{
+        id: string;
+        real_name?: string;
+        name?: string;
+        profile?: { display_name?: string };
+      }>
+    > =>
       call(
         "users.list",
         { limit: SLACK_PAGE_SIZE, cursor: cursor ?? undefined },
@@ -185,10 +267,14 @@ export function createSlackChatReadClient({
 const messagesPageSchema = z.object({
   messages: z.array(messageSchema),
   has_more: z.boolean().optional(),
-  response_metadata: z.object({ next_cursor: z.string().optional() }).optional(),
+  response_metadata: z
+    .object({ next_cursor: z.string().optional() })
+    .optional(),
 });
 
-function toPage(page: z.infer<typeof messagesPageSchema>): ChatReadPage<SlackMessage> {
+function toPage(
+  page: z.infer<typeof messagesPageSchema>,
+): ChatReadPage<SlackMessage> {
   return {
     items: page.messages,
     nextCursor:
@@ -231,9 +317,12 @@ async function callSlack<S extends z.ZodTypeAny>(
     );
   }
   if (response.status >= 500) {
-    throw Object.assign(new Error(`Slack ${method} returned ${response.status}`), {
-      name: "ChatReadTransient",
-    });
+    throw Object.assign(
+      new Error(`Slack ${method} returned ${response.status}`),
+      {
+        name: "ChatReadTransient",
+      },
+    );
   }
 
   const raw = (await response.json()) as Record<string, unknown>;

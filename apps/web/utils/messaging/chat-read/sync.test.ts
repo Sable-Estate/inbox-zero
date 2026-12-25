@@ -8,12 +8,17 @@ vi.mock("@/utils/prisma", () => ({
   },
 }));
 
+vi.mock("@/utils/redis", () => ({
+  redis: { eval: vi.fn().mockRejectedValue(new Error("no redis in tests")) },
+}));
+
 import { createTestLogger } from "@/__tests__/helpers";
 import {
   createMemoryChatReadPrisma,
   type MemoryChatReadPrisma,
 } from "@/__tests__/helpers/memory-chat-read-prisma";
 import { SLACK_CHAT_READ_METHODS } from "./slack-client";
+import { markChatConversationRead } from "./store";
 import {
   ingestLiveChatMessage,
   syncSlackChatRead,
@@ -82,6 +87,10 @@ describe("syncSlackChatRead", () => {
     prismaMock.current = prisma;
   });
 
+  // Linked well before any fixture message, so "read before linking" never
+  // quietly marks a fixture message read by accident.
+  const LINKED_AT = new Date("2020-01-01T00:00:00Z");
+
   async function connect() {
     const connection = await prisma.chatReadConnection.create({
       data: {
@@ -91,14 +100,83 @@ describe("syncSlackChatRead", () => {
         scopes: "channels:history",
         accessToken: "xoxp-fixture",
         isConnected: true,
+        createdAt: LINKED_AT,
       },
     });
     return {
       id: connection.id,
       accessToken: "xoxp-fixture",
       workspaceId: "T_FIXTURE",
+      createdAt: LINKED_AT,
     };
   }
+
+  it("keeps only conversations the person has joined and records them as a member", async () => {
+    const connection = { ...(await connect()), providerUserId: "U_OWNER" };
+    const { fetchImpl } = createSlackFetch({
+      ...baseSlackRoutes,
+      "conversations.list": () =>
+        slackJson({
+          channels: [
+            {
+              id: "C_JOINED",
+              name: "joined",
+              is_channel: true,
+              is_member: true,
+            },
+            {
+              id: "C_NOT_JOINED",
+              name: "other",
+              is_channel: true,
+              is_member: false,
+            },
+          ],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.history": () =>
+        slackJson({ messages: [], has_more: false }),
+    });
+
+    await syncSlackChatRead(connection, {
+      logger,
+      fetchImpl,
+      sleep: async () => {},
+    });
+
+    expect(
+      prisma.__store.chatReadConversation.map((row) => [
+        row.providerConversationId,
+        row.participantIds,
+      ]),
+    ).toEqual([["C_JOINED", ["U_OWNER"]]]);
+  });
+
+  it("keeps direct messages, which Slack lists without is_member", async () => {
+    const connection = { ...(await connect()), providerUserId: "U_OWNER" };
+    const { fetchImpl } = createSlackFetch({
+      ...baseSlackRoutes,
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "D_DM", is_im: true, user: "U_OTHER" }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.history": () =>
+        slackJson({ messages: [], has_more: false }),
+    });
+
+    await syncSlackChatRead(connection, {
+      logger,
+      fetchImpl,
+      sleep: async () => {},
+    });
+
+    expect(
+      prisma.__store.chatReadConversation.map((row) => [
+        row.providerConversationId,
+        row.kind,
+      ]),
+    ).toEqual([["D_DM", "DM"]]);
+  });
 
   it("reads the last 30 days of every conversation, paged", async () => {
     const connection = await connect();
@@ -331,6 +409,220 @@ describe("syncSlackChatRead", () => {
       expect(method).not.toMatch(/postMessage|update|delete|reactions|join/i);
     }
   });
+
+  it("reads Slack's own last_read: at-or-before is read, newer is unread, the owner's own message is always read", async () => {
+    const connection = { ...(await connect()), providerUserId: "U_OWNER" };
+    const { fetchImpl } = createSlackFetch({
+      ...baseSlackRoutes,
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "C_ONE", name: "one", is_channel: true }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.info": () =>
+        slackJson({ channel: { last_read: `${nowSeconds - 30}.000000` } }),
+      "conversations.history": () =>
+        slackJson({
+          messages: [
+            { ts: `${nowSeconds - 60}.000100`, user: "U_OTHER", text: "old" },
+            { ts: `${nowSeconds}.000100`, user: "U_OTHER", text: "new" },
+            {
+              ts: `${nowSeconds}.000200`,
+              user: "U_OWNER",
+              text: "my own, still new",
+            },
+          ],
+          has_more: false,
+        }),
+    });
+
+    await syncSlackChatRead(connection, { logger, fetchImpl, sleep: vi.fn() });
+
+    const byText = Object.fromEntries(
+      prisma.__store.chatReadMessage.map((row) => [row.text, row.isRead]),
+    );
+    expect(byText.old).toBe(true);
+    expect(byText.new).toBe(false);
+    expect(byText["my own, still new"]).toBe(true);
+  });
+
+  it("treats history from before linking as read when Slack gives no last_read", async () => {
+    const connection = await connect(); // linked 2020-01-01
+    const { fetchImpl } = createSlackFetch({
+      ...baseSlackRoutes,
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "C_ONE", name: "one", is_channel: true }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.history": () =>
+        slackJson({
+          messages: [
+            {
+              ts: `${Math.floor(new Date("2019-06-01").getTime() / 1000)}.000100`,
+              user: "U_OTHER",
+              text: "before linking",
+            },
+            {
+              ts: `${nowSeconds}.000100`,
+              user: "U_OTHER",
+              text: "after linking",
+            },
+          ],
+          has_more: false,
+        }),
+    });
+
+    await syncSlackChatRead(connection, { logger, fetchImpl, sleep: vi.fn() });
+
+    const byText = Object.fromEntries(
+      prisma.__store.chatReadMessage.map((row) => [row.text, row.isRead]),
+    );
+    expect(byText["before linking"]).toBe(true);
+    expect(byText["after linking"]).toBe(false);
+  });
+
+  it("never un-reads a message marked read locally, even when the provider's last_read is older", async () => {
+    const connection = { ...(await connect()), providerUserId: "U_OWNER" };
+    const ts = `${nowSeconds}.000100`;
+    const { fetchImpl: firstFetch } = createSlackFetch({
+      ...baseSlackRoutes,
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "C_ONE", name: "one", is_channel: true }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.info": () => slackJson({ channel: {} }),
+      "conversations.history": () =>
+        slackJson({
+          messages: [{ ts, user: "U_OTHER", text: "msg" }],
+          has_more: false,
+        }),
+    });
+    await syncSlackChatRead(connection, {
+      logger,
+      fetchImpl: firstFetch,
+      sleep: vi.fn(),
+    });
+    expect(prisma.__store.chatReadMessage[0].isRead).toBe(false);
+
+    const conversationId = prisma.__store.chatReadConversation[0].id;
+    await markChatConversationRead({
+      emailAccountId: "account-1",
+      conversationId,
+    });
+    expect(prisma.__store.chatReadMessage[0].isRead).toBe(true);
+
+    // Resync with a `last_read` far older than the message: still read.
+    const { fetchImpl: secondFetch } = createSlackFetch({
+      ...baseSlackRoutes,
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "C_ONE", name: "one", is_channel: true }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.info": () =>
+        slackJson({ channel: { last_read: `${nowSeconds - 3600}.000000` } }),
+      "conversations.history": () =>
+        slackJson({
+          messages: [{ ts, user: "U_OTHER", text: "msg" }],
+          has_more: false,
+        }),
+    });
+    await syncSlackChatRead(connection, {
+      logger,
+      fetchImpl: secondFetch,
+      sleep: vi.fn(),
+    });
+
+    expect(prisma.__store.chatReadMessage[0].isRead).toBe(true);
+    expect(prisma.__store.chatReadConversation[0].unreadCount).toBe(0);
+  });
+
+  it("a busy Slack is not read as 'no marker': one 429 on conversations.info, then an answer, and the marker is used", async () => {
+    const connection = { ...(await connect()), providerUserId: "U_OWNER" };
+    const { fetchImpl } = createSlackFetch({
+      ...baseSlackRoutes,
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "C_ONE", name: "one", is_channel: true }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.history": () =>
+        slackJson({
+          messages: [
+            { ts: `${nowSeconds - 60}.000100`, user: "U_OTHER", text: "old" },
+            { ts: `${nowSeconds}.000100`, user: "U_OTHER", text: "new" },
+          ],
+          has_more: false,
+        }),
+      "conversations.info": (_params, callIndex) =>
+        callIndex === 1
+          ? new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
+              status: 429,
+              headers: {
+                "Content-Type": "application/json",
+                "Retry-After": "3",
+              },
+            })
+          : slackJson({ channel: { last_read: `${nowSeconds - 30}.000000` } }),
+    });
+
+    const sleep = vi.fn(async () => {});
+    await syncSlackChatRead(connection, { logger, fetchImpl, sleep });
+
+    expect(sleep).toHaveBeenCalledWith(3000);
+    const byText = Object.fromEntries(
+      prisma.__store.chatReadMessage.map((row) => [row.text, row.isRead]),
+    );
+    // The marker from the retried call (last_read = now - 30s) was used, not
+    // the "no marker" fallback that an un-retried 429 would have produced.
+    expect(byText.old).toBe(true);
+    expect(byText.new).toBe(false);
+  });
+
+  it("a Slack that is busy on every attempt backs off through retries before giving up, without failing the conversation", async () => {
+    const connection = { ...(await connect()), providerUserId: "U_OWNER" };
+    const readTs = `${nowSeconds - 60}.000100`;
+    const { fetchImpl, calls } = createSlackFetch({
+      ...baseSlackRoutes,
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "C_ONE", name: "one", is_channel: true }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.info": () =>
+        new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
+          status: 429,
+          headers: { "Content-Type": "application/json", "Retry-After": "1" },
+        }),
+      "conversations.history": () =>
+        slackJson({
+          messages: [{ ts: readTs, user: "U_OTHER", text: "msg" }],
+          has_more: false,
+        }),
+    });
+    const sleep = vi.fn(async () => {});
+
+    const result = await syncSlackChatRead(connection, {
+      logger,
+      fetchImpl,
+      sleep,
+    });
+
+    // Retried more than once before giving up on this call specifically — a
+    // plain try/catch around a single request, as before, would have given
+    // up after the very first 429 with no backoff at all.
+    const infoCalls = calls.filter((call) =>
+      call.url.endsWith("/conversations.info"),
+    );
+    expect(infoCalls.length).toBeGreaterThan(1);
+    expect(sleep).toHaveBeenCalledWith(1000);
+    // The backoff running out on this one call is not a sync failure: the
+    // message is still stored, just with no marker to judge it by.
+    expect(result.failedConversations).toEqual([]);
+    expect(prisma.__store.chatReadMessage).toHaveLength(1);
+  });
 });
 
 describe("syncTeamsChatRead", () => {
@@ -379,6 +671,7 @@ describe("syncTeamsChatRead", () => {
         scopes: "Chat.Read",
         accessToken: "graph-token",
         isConnected: true,
+        createdAt: new Date("2020-01-01T00:00:00Z"),
       },
     });
 
@@ -433,9 +726,15 @@ describe("syncTeamsChatRead", () => {
       fetchImpl,
     });
 
-    const result = await syncTeamsChatRead({ id: connection.id }, client, {
-      logger,
-    });
+    const result = await syncTeamsChatRead(
+      {
+        id: connection.id,
+        providerUserId: connection.providerUserId,
+        createdAt: connection.createdAt,
+      },
+      client,
+      { logger },
+    );
 
     expect(result.conversations).toBe(1);
     expect(prisma.__store.chatReadConversation[0]).toMatchObject({
@@ -456,6 +755,155 @@ describe("syncTeamsChatRead", () => {
       expect(call.method).toBe("GET");
       expect(call.url).toMatch(/\/me(\/chats|\/chats\/[^/]+\/messages)/);
     }
+  });
+
+  it("reads viewpoint.lastMessageReadDateTime: at-or-before is read, newer is unread, the owner's own message is always read", async () => {
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-1",
+        scopes: "Chat.Read",
+        accessToken: "graph-token",
+        providerUserId: "owner-id",
+        isConnected: true,
+        createdAt: new Date("2020-01-01T00:00:00Z"),
+      },
+    });
+    const lastRead = new Date(Date.now() - 60_000).toISOString();
+    const older = new Date(Date.now() - 120_000).toISOString();
+    const newer = new Date(Date.now() - 1000).toISOString();
+
+    const { fetchImpl } = graphFetch({
+      "/me/chats": () =>
+        json({
+          value: [
+            {
+              id: "19:chat-one@thread.v2",
+              chatType: "oneOnOne",
+              topic: null,
+              viewpoint: { lastMessageReadDateTime: lastRead },
+            },
+          ],
+        }),
+      [`/me/chats/${encodeURIComponent("19:chat-one@thread.v2")}/messages`]:
+        () =>
+          json({
+            value: [
+              {
+                id: "msg-older",
+                createdDateTime: older,
+                from: { user: { id: "other-id", displayName: "Other" } },
+                body: { content: "older", contentType: "text" },
+              },
+              {
+                id: "msg-newer",
+                createdDateTime: newer,
+                from: { user: { id: "other-id", displayName: "Other" } },
+                body: { content: "newer", contentType: "text" },
+              },
+              {
+                id: "msg-own",
+                createdDateTime: newer,
+                from: { user: { id: "owner-id", displayName: "Owner" } },
+                body: { content: "my own message", contentType: "text" },
+              },
+            ],
+          }),
+    });
+
+    const client = createTeamsChatReadClient({
+      getAccessToken: async () => "graph-token",
+      fetchImpl,
+    });
+
+    await syncTeamsChatRead(
+      {
+        id: connection.id,
+        providerUserId: connection.providerUserId,
+        createdAt: connection.createdAt,
+      },
+      client,
+      { logger },
+    );
+
+    const byText = Object.fromEntries(
+      prisma.__store.chatReadMessage.map((row) => [row.text, row.isRead]),
+    );
+    expect(byText.older).toBe(true);
+    expect(byText.newer).toBe(false);
+    expect(byText["my own message"]).toBe(true);
+  });
+
+  it("treats the never-read sentinel as no viewpoint, falling back to read-before-linking", async () => {
+    const linkedAt = new Date();
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-1",
+        scopes: "Chat.Read",
+        accessToken: "graph-token",
+        providerUserId: "owner-id",
+        isConnected: true,
+        createdAt: linkedAt,
+      },
+    });
+    const beforeLinking = new Date(linkedAt.getTime() - 60_000).toISOString();
+    const afterLinking = new Date(linkedAt.getTime() + 60_000).toISOString();
+
+    const { fetchImpl } = graphFetch({
+      "/me/chats": () =>
+        json({
+          value: [
+            {
+              id: "19:chat-never-read@thread.v2",
+              chatType: "oneOnOne",
+              topic: null,
+              viewpoint: { lastMessageReadDateTime: "0001-01-01T00:00:00Z" },
+            },
+          ],
+        }),
+      [`/me/chats/${encodeURIComponent("19:chat-never-read@thread.v2")}/messages`]:
+        () =>
+          json({
+            value: [
+              {
+                id: "msg-before",
+                createdDateTime: beforeLinking,
+                from: { user: { id: "other-id", displayName: "Other" } },
+                body: { content: "before linking", contentType: "text" },
+              },
+              {
+                id: "msg-after",
+                createdDateTime: afterLinking,
+                from: { user: { id: "other-id", displayName: "Other" } },
+                body: { content: "after linking", contentType: "text" },
+              },
+            ],
+          }),
+    });
+
+    const client = createTeamsChatReadClient({
+      getAccessToken: async () => "graph-token",
+      fetchImpl,
+    });
+
+    await syncTeamsChatRead(
+      {
+        id: connection.id,
+        providerUserId: connection.providerUserId,
+        createdAt: connection.createdAt,
+      },
+      client,
+      { logger },
+    );
+
+    const byText = Object.fromEntries(
+      prisma.__store.chatReadMessage.map((row) => [row.text, row.isRead]),
+    );
+    expect(byText["before linking"]).toBe(true);
+    expect(byText["after linking"]).toBe(false);
   });
 });
 
@@ -497,5 +945,186 @@ describe("ingestLiveChatMessage", () => {
 
     expect(prisma.__store.chatReadMessage).toHaveLength(2);
     expect(prisma.__store.chatReadConversation[0].unreadCount).toBe(2);
+  });
+
+  it("never moves lastMessageAt backward when an old message arrives late", async () => {
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "SLACK",
+        workspaceId: "T_FIXTURE",
+        emailAccountId: "account-1",
+        scopes: "channels:history",
+        accessToken: "xoxp-fixture",
+        isConnected: true,
+      },
+    });
+
+    await ingestLiveChatMessage({
+      connectionId: connection.id as string,
+      providerConversationId: "C_ONE",
+      message: {
+        providerMessageId: "1700000100.000100",
+        senderId: "U_OTHER",
+        senderName: "Other",
+        sentAt: new Date("2026-12-20T09:05:00Z"),
+        text: "already newest",
+        permalink: null,
+        threadId: null,
+      },
+      logger,
+    });
+    const afterFirst = prisma.__store.chatReadConversation[0].lastMessageAt;
+
+    // A message timestamped earlier than what is already stored, delivered late.
+    await ingestLiveChatMessage({
+      connectionId: connection.id as string,
+      providerConversationId: "C_ONE",
+      message: {
+        providerMessageId: "1700000000.000100",
+        senderId: "U_OTHER",
+        senderName: "Other",
+        sentAt: new Date("2026-12-20T09:00:00Z"),
+        text: "arrived late",
+        permalink: null,
+        threadId: null,
+      },
+      logger,
+    });
+
+    expect(prisma.__store.chatReadConversation[0].lastMessageAt).toEqual(
+      afterFirst,
+    );
+  });
+});
+
+describe("no message text or sender name in logs", () => {
+  const TEXT_MARKER = "SECRET_MESSAGE_TEXT_MARKER";
+  const NAME_MARKER = "Secret Sender Name Marker";
+
+  function captureConsole() {
+    return {
+      info: vi.spyOn(console, "log").mockImplementation(() => undefined),
+      warn: vi.spyOn(console, "warn").mockImplementation(() => undefined),
+      error: vi.spyOn(console, "error").mockImplementation(() => undefined),
+    };
+  }
+
+  function allLoggedText(spies: ReturnType<typeof captureConsole>): string {
+    return [
+      ...spies.info.mock.calls,
+      ...spies.warn.mock.calls,
+      ...spies.error.mock.calls,
+    ]
+      .flat()
+      .map(String)
+      .join("\n");
+  }
+
+  it("never logs a message's text or sender name while syncing Slack", async () => {
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "SLACK",
+        workspaceId: "T_FIXTURE",
+        emailAccountId: "account-1",
+        scopes: "channels:history",
+        accessToken: "xoxp-fixture",
+        providerUserId: "U_OWNER",
+        isConnected: true,
+      },
+    });
+    const { fetchImpl } = createSlackFetch({
+      ...baseSlackRoutes,
+      "users.list": () =>
+        slackJson({
+          members: [{ id: "U_OTHER", real_name: NAME_MARKER }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.list": () =>
+        slackJson({
+          channels: [{ id: "C_ONE", name: "one", is_channel: true }],
+          response_metadata: { next_cursor: "" },
+        }),
+      "conversations.history": () =>
+        slackJson({
+          messages: [
+            { ts: `${nowSeconds}.000100`, user: "U_OTHER", text: TEXT_MARKER },
+          ],
+          has_more: false,
+        }),
+    });
+    const spies = captureConsole();
+
+    await syncSlackChatRead(
+      { ...connection, createdAt: new Date("2020-01-01") },
+      { logger, fetchImpl, sleep: vi.fn() },
+    );
+
+    const logged = allLoggedText(spies);
+    expect(logged).not.toContain(TEXT_MARKER);
+    expect(logged).not.toContain(NAME_MARKER);
+    spies.info.mockRestore();
+    spies.warn.mockRestore();
+    spies.error.mockRestore();
+  });
+
+  it("never logs a message's text or sender name while syncing Teams, even on a conversation sync failure", async () => {
+    const prisma = createMemoryChatReadPrisma();
+    prismaMock.current = prisma;
+    const connection = await prisma.chatReadConnection.create({
+      data: {
+        provider: "TEAMS",
+        workspaceId: "tenant-1",
+        emailAccountId: "account-1",
+        scopes: "Chat.Read",
+        accessToken: "graph-token",
+        isConnected: true,
+      },
+    });
+    const fetchImpl = vi.fn(async (input: string) => {
+      const url = String(input);
+      if (url.includes("/messages")) {
+        // Force the per-conversation failure path, which logs a warning.
+        return new Response("", { status: 500 });
+      }
+      return new Response(
+        JSON.stringify({
+          value: [
+            {
+              id: "19:chat@thread.v2",
+              chatType: "oneOnOne",
+              topic: null,
+              members: [{ "teams:userId": "user-a", displayName: NAME_MARKER }],
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+    const client = createTeamsChatReadClient({
+      getAccessToken: async () => "graph-token",
+      fetchImpl,
+    });
+    const spies = captureConsole();
+
+    await syncTeamsChatRead(
+      {
+        id: connection.id,
+        providerUserId: connection.providerUserId,
+        createdAt: connection.createdAt,
+      },
+      client,
+      { logger, sleep: vi.fn() },
+    );
+
+    const logged = allLoggedText(spies);
+    expect(logged).not.toContain(TEXT_MARKER);
+    expect(logged).not.toContain(NAME_MARKER);
+    spies.info.mockRestore();
+    spies.warn.mockRestore();
+    spies.error.mockRestore();
   });
 });

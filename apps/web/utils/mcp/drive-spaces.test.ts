@@ -9,8 +9,13 @@ vi.mock("@/utils/mcp/account-selection", () => ({
 }));
 vi.mock("@/utils/mcp/email-tools", () => ({ mcpAccountSelectorShape: {} }));
 vi.mock("@/utils/prisma");
+vi.mock("@/utils/mcp/drive-link", () => ({
+  assertDriveLinkActive: vi.fn(async () => undefined),
+  checkDriveAccountMatch: vi.fn(async () => ({ ok: true })),
+}));
 
 import prisma from "@/utils/prisma";
+import { assertDriveLinkActive } from "@/utils/mcp/drive-link";
 import {
   createDriveFolderForMcp,
   deleteDriveItemForMcp,
@@ -33,15 +38,89 @@ const teamRow = {
 describe("team spaces", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(assertDriveLinkActive).mockResolvedValue(undefined);
     // A person on their own personal space: no shared key, admin AccessKey only.
     vi.stubEnv("PDS_DOMAIN_ID", "gfm");
     vi.stubEnv("PDS_API_KEY", "");
     vi.stubEnv("PDS_ACCESS_KEY_ID", "id");
     vi.stubEnv("PDS_ACCESS_KEY_SECRET", "secret");
     vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "");
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: "pu1",
+      ravenDriveEnabled: true,
+    } as never);
     vi.mocked(prisma.orgTeamMember.findMany).mockResolvedValue([
       teamRow,
     ] as never);
+  });
+
+  it("lists nothing and makes no create calls before a drive is provisioned", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
+    const { calls, fetchFn } = drive();
+    await expect(
+      listDriveFilesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({
+      items: [],
+      message: "Raven Drive is being set up. Try again in a minute.",
+    });
+    await expect(
+      listDriveSpacesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({
+      spaces: [{ id: "1090", kind: "team" }],
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("an opted-out person gets empty lists and can opt in later", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: false,
+    } as never);
+    const { calls, fetchFn } = drive();
+    await expect(
+      listDriveFilesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({
+      items: [],
+      message: "Raven Drive can be added in settings.",
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("turning Raven Drive off hides an existing space and deletes nothing", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: "pu1",
+      ravenDriveEnabled: false,
+    } as never);
+    const { calls, fetchFn } = drive();
+    await expect(
+      listDriveSpacesForMcp({ ...base, fetchFn }),
+    ).resolves.toMatchObject({ spaces: [] });
+    expect(
+      calls.some(
+        (call) => call.url.includes("delete") || call.url.includes("trash"),
+      ),
+    ).toBe(false);
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses every drive tool once the person's drive link has ended", async () => {
+    vi.mocked(assertDriveLinkActive).mockRejectedValue(
+      new Error("Raven Drive is not available for this person."),
+    );
+    const { calls, fetchFn } = drive();
+    await expect(listDriveFilesForMcp({ ...base, fetchFn })).rejects.toThrow(
+      "not available",
+    );
+    await expect(
+      listDriveFilesForMcp({ ...base, fetchFn, spaceId: "1090" }),
+    ).rejects.toThrow("not available");
+    await expect(listMyTeamsForMcp({ ...base })).rejects.toThrow(
+      "not available",
+    );
+    expect(calls).toHaveLength(0);
   });
 
   it("refuses a space that is not one of the caller's teams", async () => {
@@ -69,7 +148,11 @@ describe("team spaces", () => {
     vi.stubEnv("PDS_ACCESS_KEY_ID", "");
     vi.stubEnv("PDS_ACCESS_KEY_SECRET", "");
     await expect(
-      resolveTeamSpaceConfig({ emailAccountId: "ea1", spaceId: "1090" }),
+      resolveTeamSpaceConfig({
+        userId: "u",
+        emailAccountId: "ea1",
+        spaceId: "1090",
+      }),
     ).rejects.toThrow("admin key is not set up");
   });
 

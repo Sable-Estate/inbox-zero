@@ -1,3 +1,4 @@
+import { assertDriveLinkActive } from "@/utils/mcp/drive-link";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import type { Logger } from "@/utils/logger";
@@ -35,12 +36,15 @@ export async function listTeamSpaces(emailAccountId: string) {
  * with the admin AccessKey and an explicit drive id, never the shared user key.
  */
 export async function resolveTeamSpaceConfig({
+  userId,
   emailAccountId,
   spaceId,
 }: {
+  userId: string;
   emailAccountId: string;
   spaceId: string;
 }): Promise<PdsConfig | null> {
+  await assertDriveLinkActive(userId);
   const team = (await listTeamSpaces(emailAccountId)).find(
     (space) => space.id === spaceId,
   );
@@ -64,6 +68,7 @@ export async function listMyTeamsForMcp({
   emailAddress?: string;
   logger: Logger;
 }) {
+  await assertDriveLinkActive(userId);
   const emailAccount = await resolveMcpEmailAccount({
     userId,
     emailAccountId,

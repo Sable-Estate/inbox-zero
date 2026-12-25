@@ -11,11 +11,11 @@ import {
   trackUserDeletionRequested,
 } from "@/utils/posthog";
 import { captureException, SafeError } from "@/utils/error";
-import { stopWatchingEmailAccount } from "@/utils/email/watch-manager";
+import { releaseMailbox } from "@/utils/user/release-mailbox";
+import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 import type { Logger } from "@/utils/logger";
 import { prepareMemberRemovalNotifications } from "@/utils/team-comments/member-removal";
 import { clearCachedResearchForUser } from "@/utils/redis/research-cache";
-import { releaseAccountRecordings } from "@/utils/meeting-recorder/delete-media";
 import {
   DELETE_ACCOUNT_REQUIRES_OWNER_TRANSFER_ERROR,
   getDeletableOrganizationIdsOrThrow,
@@ -102,14 +102,10 @@ export async function deleteUser({
       // user, so every mailbox is released before the user is deleted.
       const releases = await Promise.allSettled(
         emailAccounts.map(async (emailAccount) => {
-          await stopWatchingEmailAccount({
+          await releaseMailbox({
             emailAccountId: emailAccount.id,
             provider: emailAccount.provider,
             subscriptionId: emailAccount.watchEmailsSubscriptionId,
-            logger,
-          });
-          await releaseAccountRecordings({
-            emailAccountId: emailAccount.id,
             logger,
           });
         }),
@@ -122,6 +118,12 @@ export async function deleteUser({
       if (failedRelease) throw failedRelease.reason;
 
       await deleteUserRows({ userId, emailAccountIds, logger });
+
+      await Promise.all(
+        emailAccounts.map(({ id, email }) =>
+          clearMailboxCache({ userId, emailAccountId: id, email }),
+        ),
+      );
 
       await Promise.allSettled(
         emailAccounts.flatMap(({ email }) => [

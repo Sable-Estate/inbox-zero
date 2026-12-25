@@ -62,13 +62,18 @@ export type ChatReadOAuthError =
   | "not_configured";
 
 export class ChatReadOAuthFailure extends Error {
+  readonly reason: ChatReadOAuthError;
+  readonly emailAccountId?: string;
+
   constructor(
-    readonly reason: ChatReadOAuthError,
+    reason: ChatReadOAuthError,
     message: string,
-    readonly emailAccountId?: string,
+    emailAccountId?: string,
   ) {
     super(message);
     this.name = "ChatReadOAuthFailure";
+    this.reason = reason;
+    this.emailAccountId = emailAccountId;
   }
 }
 
@@ -113,7 +118,8 @@ export function createTeamsPkcePair(): {
   codeVerifier: string;
   codeChallenge: string;
 } {
-  const codeVerifier = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
+  const codeVerifier =
+    randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
   const codeChallenge = createHash("sha256")
     .update(codeVerifier)
     .digest("base64url");
@@ -289,7 +295,7 @@ export function assertWorkOrSchoolAccount({
       "Teams chats need a work or school account",
     );
   }
-  if (!me || !me.id) {
+  if (!me?.id) {
     throw new ChatReadOAuthFailure(
       "personal_account_unsupported",
       "Microsoft did not return a work or school profile",
@@ -359,7 +365,9 @@ export async function completeTeamsChatReadOAuth({
     scopes: tokens.scope ?? TEAMS_CHAT_READ_SCOPE_STRING,
   });
 
-  logger.info("Teams chat read connection created", { tenantId: graphTenantId });
+  logger.info("Teams chat read connection created", {
+    tenantId: graphTenantId,
+  });
 
   return { connectionId: connection.id, workspaceId: graphTenantId };
 }
@@ -406,11 +414,12 @@ async function exchangeGraphCode(input: {
   redirectUri: string;
   tenantId?: string;
   emailAccountId: string | null;
-  fetchImpl: typeof fetch;
+  fetchImpl?: typeof fetch;
 }): Promise<z.infer<typeof graphTokenResponseSchema>> {
   const tenant = input.tenantId ?? TEAMS_CHAT_READ_TENANT;
   const grantType =
-    input.grantType ?? (input.refresh_token ? "refresh_token" : "authorization_code");
+    input.grantType ??
+    (input.refresh_token ? "refresh_token" : "authorization_code");
 
   const body = new URLSearchParams({
     client_id: input.clientId,
@@ -423,7 +432,7 @@ async function exchangeGraphCode(input: {
   if (input.codeVerifier) body.set("code_verifier", input.codeVerifier);
   if (input.refresh_token) body.set("refresh_token", input.refresh_token);
 
-  const response = await input.fetchImpl(
+  const response = await (input.fetchImpl ?? fetch)(
     `${GRAPH_AUTHORIZE_URL}/${encodeURIComponent(tenant)}/${GRAPH_TOKEN_PATH}`,
     {
       method: "POST",

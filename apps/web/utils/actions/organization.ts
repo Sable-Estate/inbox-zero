@@ -27,6 +27,11 @@ import {
   removeUserFromPremium,
 } from "@/utils/premium/seats";
 import { env } from "@/env";
+import {
+  endPersonAccess,
+  syncDriveLinkToMemberships,
+} from "@/utils/mcp/drive-link";
+import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import { slugify } from "@/utils/string";
 import { posthogCaptureEvent } from "@/utils/posthog";
 import { createScopedLogger } from "@/utils/logger";
@@ -208,6 +213,12 @@ export const handleInvitationAction = actionClientUser
       emailAccountId,
       invitation,
     });
+    after(() =>
+      provisionDriveForUser({
+        userId,
+        logger: createScopedLogger("drive-provisioning"),
+      }).then(() => undefined),
+    );
     if (created) await syncNewMember(emailAccountId, invitation.organizationId);
 
     after(() =>
@@ -307,7 +318,18 @@ export const removeMemberAction = actionClientUser
       { id: memberId },
       logger,
     );
-    await prisma.member.delete({ where: { id: memberId } });
+    const removedEmailAccount = await getUserFromEmailAccount(
+      targetMember.emailAccountId,
+    );
+    const deleteMember = prisma.member.delete({ where: { id: memberId } });
+    if (removedEmailAccount?.user) {
+      // The mark is written in the same transaction, once the removal is
+      // saved, so it fits the memberships that are left.
+      await endPersonAccess(removedEmailAccount.user.id, [
+        deleteMember,
+        ...syncDriveLinkToMemberships(removedEmailAccount.user.id),
+      ]);
+    } else await deleteMember;
     await notifyConversations();
   });
 

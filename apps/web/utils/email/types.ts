@@ -140,6 +140,11 @@ export interface SentMessagePage {
   nextPageToken?: string;
 }
 
+export type MessageIdPage = {
+  messages: { id: string; threadId?: string }[];
+  nextPageToken?: string;
+};
+
 export type BulkArchiveThread = {
   threadId: string;
   messageIds: string[];
@@ -163,6 +168,9 @@ export type GetThreadOptions = {
 
 export type ProviderMailboxSearch = {
   text?: Extract<MailPredicate, { kind: "text" }>;
+  person?: string;
+  after?: Date;
+  before?: Date;
   mailbox:
     | "all"
     | "inbox"
@@ -335,6 +343,13 @@ export interface EmailProvider {
   getMessageByRfc822MessageId(
     rfc822MessageId: string,
   ): Promise<ParsedMessage | null>;
+  /** Received at or after `after`. Reads no message; fails if a page can't be followed. */
+  getMessageIdsInFolder(options: {
+    folder: "inbox" | "sent";
+    after: Date;
+    maxResults: number;
+    pageToken?: string;
+  }): Promise<MessageIdPage>;
   /** The raw RFC 822 source of a message. */
   getMessageSource(messageId: string): Promise<Buffer>;
   getMessagesBatch(messageIds: string[]): Promise<ParsedMessage[]>;
@@ -491,6 +506,11 @@ export interface EmailProvider {
     includeSpamTrash?: boolean;
     folder?: "spam" | "trash";
     mailboxSearch?: ProviderMailboxSearch;
+    /** Metadata skips message bodies; headers and snippets stay. Defaults to full. */
+    format?: "full" | "metadata";
+    retryRateLimits?: boolean;
+    signal?: AbortSignal;
+    onFolderError?: (folder: string, error: unknown) => void;
   }): Promise<{
     messages: ParsedMessage[];
     nextPageToken?: string;

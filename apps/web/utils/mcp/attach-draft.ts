@@ -1,7 +1,7 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
-import { createEmailProvider } from "@/utils/email/provider";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { resolveMimeType } from "@/utils/mcp/attachment-type";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
@@ -158,6 +158,80 @@ async function downloadFromUrl(
     );
     return {
       content,
+      filename:
+        cleanFilename(
+          filenameFromDisposition(response.headers.get("content-disposition")),
+        ) ||
+        fromPath ||
+        "attachment",
+      mimeType: normalizeMimeType(response.headers.get("content-type")),
+    };
+  }
+  throw new Error("The link redirected too many times.");
+}
+
+/**
+ * Downloads a public link one chunk at a time instead of buffering the whole
+ * file, so a large save to Raven Drive (outcome 7) never holds a 100 MB file
+ * whole in memory. Hashing the full file first would defeat that saving, so
+ * the identity used for the upload ledger's dedup key is a stand-in: the
+ * link plus its declared size, not the file's bytes. Email attachments are
+ * unaffected — `loadAttachmentSource` above still buffers those, since the
+ * mail provider already hands them over as a whole buffer.
+ */
+export async function openUrlPartSource(
+  url: string,
+  maxBytes: number,
+): Promise<{
+  filename: string;
+  mimeType: string;
+  size: number;
+  contentHash: string;
+  read(): Promise<Uint8Array | null>;
+}> {
+  let current = url;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const response = await safePublicFetch(current, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location || hop === MAX_REDIRECTS)
+        throw new Error("The link redirected too many times.");
+      current = new URL(location, current).toString();
+      continue;
+    }
+    if (!response.ok)
+      throw new Error(`The link could not be downloaded (${response.status}).`);
+    const size = Number(response.headers.get("content-length") ?? "");
+    if (!Number.isFinite(size) || size <= 0)
+      throw new Error(
+        "The link did not declare a file size, so it cannot be saved to Raven Drive.",
+      );
+    if (size > maxBytes) tooLarge(maxBytes);
+    const body = response.body;
+    if (!body) throw new Error("The link returned no content.");
+    const reader = body.getReader();
+    let total = 0;
+    const read = async (): Promise<Uint8Array | null> => {
+      const { done, value } = await reader.read();
+      if (done) return null;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        tooLarge(maxBytes);
+      }
+      return value;
+    };
+    const fromPath = cleanFilename(
+      decodeURIComponent(new URL(current).pathname.split("/").pop() ?? ""),
+    );
+    return {
+      size,
+      contentHash: createHash("sha256")
+        .update(`${current}\0${size}`)
+        .digest("hex"),
+      read,
       filename:
         cleanFilename(
           filenameFromDisposition(response.headers.get("content-disposition")),
@@ -342,7 +416,7 @@ export async function attachToDraftForMcp({
     emailAccountId,
     emailAddress,
   });
-  const provider = await createEmailProvider({
+  const provider = await createMcpEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
