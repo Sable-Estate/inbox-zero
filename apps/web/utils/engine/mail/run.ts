@@ -40,7 +40,7 @@ export async function runEngineMail(
 }
 
 // Mailboxes without a reader first, then the longest waiting, before the limit.
-async function findDue(now: Date) {
+export async function findDue(now: Date) {
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT c.id FROM "EngineConnection" c
     LEFT JOIN "EngineMailReader" r ON r."connectionId" = c.id
