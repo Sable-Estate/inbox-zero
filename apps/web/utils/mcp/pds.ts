@@ -91,6 +91,33 @@ export function signPdsRequest({
 
 type FetchLike = typeof fetch;
 
+const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
+const RETRY_BACKOFF_MS = [1000, 2000, 4000];
+const MAX_RETRIES = 3;
+
+function defaultSleep(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+/** Retry-After as seconds or an HTTP date; null when absent or unparsable. */
+function retryAfterMs(header: string | null): number | null {
+  if (!header) return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const at = Date.parse(header);
+  return Number.isFinite(at) ? Math.max(0, at - Date.now()) : null;
+}
+
+/** A refused call whose body names a specific, recognizable reason (e.g. a name clash on move). */
+export class PdsKnownRefusal extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "PdsKnownRefusal";
+    this.code = code;
+  }
+}
+
 function authHeader(
   config: PdsConfig,
   path: string,
@@ -129,38 +156,81 @@ export async function resolvePdsDriveId(
   return personal.drive_id;
 }
 
+/**
+ * Posts one PDS call. On 429 or 5xx it waits as `Retry-After` says, or
+ * 1/2/4 seconds, and tries again up to 3 times. Pass `retryable: false` for a
+ * call whose side effect must never run twice without an explicit check first
+ * (file create, file complete) — those throw on the first refusal instead.
+ */
 export async function pdsCall<T>(
   config: PdsConfig,
   path: string,
   body: Record<string, unknown>,
   fetchFn: FetchLike,
+  {
+    retryable = true,
+    sleepFn = defaultSleep,
+  }: { retryable?: boolean; sleepFn?: (ms: number) => Promise<void> } = {},
 ): Promise<T> {
   const payload = JSON.stringify({ domain_id: config.domainId, ...body });
   const bodyMd5 = createHash("md5").update(payload, "utf8").digest("base64");
-  const date = new Date().toUTCString();
-  const response = await fetchFn(`${config.endpoint}${path}`, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json; charset=UTF-8",
-      "Content-MD5": bodyMd5,
-      Date: date,
-      Authorization: authHeader(config, path, bodyMd5, date),
-    },
-    body: payload,
-    redirect: "error",
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!response.ok) {
+
+  for (let attempt = 0; ; attempt++) {
+    const date = new Date().toUTCString();
+    const response = await fetchFn(`${config.endpoint}${path}`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json; charset=UTF-8",
+        "Content-MD5": bodyMd5,
+        Date: date,
+        Authorization: authHeader(config, path, bodyMd5, date),
+      },
+      body: payload,
+      redirect: "error",
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (response.ok) {
+      // Some calls (restore, trash) succeed with an empty body.
+      const raw = await response.text();
+      return (raw.trim() ? JSON.parse(raw) : {}) as T;
+    }
     // The response can echo the string to sign; keep only a short summary.
     const text = (await response.text().catch(() => "")).slice(0, 200);
-    throw new Error(
-      `Raven Drive refused the request (${response.status} on ${path}): ${text}`,
-    );
+    const code = parseErrorCode(text);
+    if (code)
+      throw new PdsKnownRefusal(
+        code,
+        `Raven Drive refused the request (${response.status} on ${path}): ${text}`,
+      );
+    const canRetry =
+      retryable &&
+      RETRYABLE_STATUS.has(response.status) &&
+      attempt < MAX_RETRIES;
+    if (!canRetry)
+      throw new Error(
+        `Raven Drive refused the request (${response.status} on ${path}): ${text}`,
+      );
+    const wait =
+      retryAfterMs(response.headers.get("retry-after")) ??
+      RETRY_BACKOFF_MS[attempt] ??
+      RETRY_BACKOFF_MS.at(-1)!;
+    await sleepFn(wait);
   }
-  // Some calls (restore, trash) succeed with an empty body.
-  const raw = await response.text();
-  return (raw.trim() ? JSON.parse(raw) : {}) as T;
+}
+
+// Codes a caller may want to react to instead of treating as a generic failure.
+const KNOWN_REFUSAL_CODES = new Set(["AlreadyExist"]);
+
+/** A recognizable refusal reason (e.g. `{"code":"AlreadyExist"}`), if the body names one we handle. */
+function parseErrorCode(text: string): string | undefined {
+  try {
+    const parsed = JSON.parse(text) as { code?: string; Code?: string };
+    const code = parsed.code || parsed.Code;
+    return code && KNOWN_REFUSAL_CODES.has(code) ? code : undefined;
+  } catch {
+    return;
+  }
 }
 
 type CreateFileResponse = {

@@ -1,12 +1,14 @@
 import { createHash, createHmac } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   PDS_MAX_FILE_BYTES,
+  PdsKnownRefusal,
   createPdsShareLink,
   driveEmailFor,
   ensureUserSpace,
   getPdsConfig,
   getUserQuotaBytes,
+  pdsCall,
   signPdsRequest,
   uploadToPds,
 } from "@/utils/mcp/pds";
@@ -178,6 +180,67 @@ describe("pds", () => {
     await expect(
       createPdsShareLink({ config, fileId: "f", expiresInDays: 1, fetchFn }),
     ).rejects.toThrow(/403/);
+  });
+});
+
+describe("pdsCall retries", () => {
+  const sleepFn = vi.fn(async () => undefined);
+
+  beforeEach(() => {
+    sleepFn.mockClear();
+  });
+
+  it("waits as Retry-After says on 429, then succeeds", async () => {
+    let calls = 0;
+    const fetchFn = vi.fn(async () => {
+      calls++;
+      if (calls === 1)
+        return new Response("", {
+          status: 429,
+          headers: { "Retry-After": "2" },
+        });
+      return json({ ok: true });
+    }) as unknown as typeof fetch;
+    const result = await pdsCall(config, "/v2/file/list", {}, fetchFn, {
+      sleepFn,
+    });
+    expect(result).toEqual({ ok: true });
+    expect(sleepFn).toHaveBeenCalledWith(2000);
+    expect(calls).toBe(2);
+  });
+
+  it("backs off 1s/2s/4s on repeated 5xx, then gives up after 3 retries", async () => {
+    const fetchFn = vi.fn(
+      async () => new Response("server error", { status: 503 }),
+    ) as unknown as typeof fetch;
+    await expect(
+      pdsCall(config, "/v2/file/list", {}, fetchFn, { sleepFn }),
+    ).rejects.toThrow(/503/);
+    expect(fetchFn).toHaveBeenCalledTimes(4); // first try + 3 retries
+    expect(sleepFn.mock.calls.map((c) => c[0])).toEqual([1000, 2000, 4000]);
+  });
+
+  it("never retries a call marked retryable: false", async () => {
+    const fetchFn = vi.fn(
+      async () => new Response("", { status: 503 }),
+    ) as unknown as typeof fetch;
+    await expect(
+      pdsCall(config, "/v2/file/create", {}, fetchFn, {
+        retryable: false,
+        sleepFn,
+      }),
+    ).rejects.toThrow(/503/);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws a PdsKnownRefusal for a recognized error code instead of retrying", async () => {
+    const fetchFn = vi.fn(async () =>
+      json({ code: "AlreadyExist", message: "name taken" }, 409),
+    ) as unknown as typeof fetch;
+    await expect(
+      pdsCall(config, "/v2/file/move", {}, fetchFn, { sleepFn }),
+    ).rejects.toThrow(PdsKnownRefusal);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 });
 
