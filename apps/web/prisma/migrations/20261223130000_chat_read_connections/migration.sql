@@ -43,7 +43,7 @@ CREATE TABLE "ChatReadConversation" (
     "syncError" TEXT,
     "connectionId" TEXT NOT NULL,
 
-    CONSTRAINT "ChatReadConversation_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "ChatConversation_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -61,7 +61,7 @@ CREATE TABLE "ChatReadMessage" (
     "connectionId" TEXT NOT NULL,
     "conversationId" TEXT NOT NULL,
 
-    CONSTRAINT "ChatReadMessage_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "ChatMessage_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateIndex
@@ -77,34 +77,34 @@ CREATE INDEX "ChatReadConnection_isConnected_subscriptionExpiresAt_idx" ON "Chat
 CREATE UNIQUE INDEX "ChatReadConnection_emailAccountId_provider_key" ON "ChatReadConnection"("emailAccountId", "provider");
 
 -- CreateIndex
-CREATE INDEX "ChatReadConversation_connectionId_lastMessageAt_idx" ON "ChatReadConversation"("connectionId", "lastMessageAt");
+CREATE INDEX "ChatConversation_connectionId_lastMessageAt_idx" ON "ChatReadConversation"("connectionId", "lastMessageAt");
 
 -- CreateIndex
-CREATE INDEX "ChatReadConversation_connectionId_kind_idx" ON "ChatReadConversation"("connectionId", "kind");
+CREATE INDEX "ChatConversation_connectionId_kind_idx" ON "ChatReadConversation"("connectionId", "kind");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "ChatReadConversation_connectionId_providerConversationId_key" ON "ChatReadConversation"("connectionId", "providerConversationId");
+CREATE UNIQUE INDEX "ChatConversation_connectionId_providerConversationId_key" ON "ChatReadConversation"("connectionId", "providerConversationId");
 
 -- CreateIndex
-CREATE INDEX "ChatReadMessage_conversationId_sentAt_idx" ON "ChatReadMessage"("conversationId", "sentAt");
+CREATE INDEX "ChatMessage_conversationId_sentAt_idx" ON "ChatReadMessage"("conversationId", "sentAt");
 
 -- CreateIndex
-CREATE INDEX "ChatReadMessage_conversationId_isRead_idx" ON "ChatReadMessage"("conversationId", "isRead");
+CREATE INDEX "ChatMessage_conversationId_isRead_idx" ON "ChatReadMessage"("conversationId", "isRead");
 
 -- CreateIndex
-CREATE INDEX "ChatReadMessage_connectionId_sentAt_idx" ON "ChatReadMessage"("connectionId", "sentAt");
+CREATE INDEX "ChatMessage_connectionId_sentAt_idx" ON "ChatReadMessage"("connectionId", "sentAt");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "ChatReadMessage_connectionId_providerMessageId_key" ON "ChatReadMessage"("connectionId", "providerMessageId");
+CREATE UNIQUE INDEX "ChatMessage_connectionId_providerMessageId_key" ON "ChatReadMessage"("connectionId", "providerMessageId");
 
 -- AddForeignKey
 ALTER TABLE "ChatReadConnection" ADD CONSTRAINT "ChatReadConnection_emailAccountId_fkey" FOREIGN KEY ("emailAccountId") REFERENCES "EmailAccount"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "ChatReadConversation" ADD CONSTRAINT "ChatReadConversation_connectionId_fkey" FOREIGN KEY ("connectionId") REFERENCES "ChatReadConnection"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ChatReadConversation" ADD CONSTRAINT "ChatConversation_connectionId_fkey" FOREIGN KEY ("connectionId") REFERENCES "ChatReadConnection"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "ChatReadMessage" ADD CONSTRAINT "ChatReadMessage_connectionId_fkey" FOREIGN KEY ("connectionId") REFERENCES "ChatReadConnection"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ChatReadMessage" ADD CONSTRAINT "ChatMessage_connectionId_fkey" FOREIGN KEY ("connectionId") REFERENCES "ChatReadConnection"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "ChatReadMessage" ADD CONSTRAINT "ChatReadMessage_conversationId_fkey" FOREIGN KEY ("conversationId") REFERENCES "ChatReadConversation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ChatReadMessage" ADD CONSTRAINT "ChatMessage_conversationId_fkey" FOREIGN KEY ("conversationId") REFERENCES "ChatReadConversation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
