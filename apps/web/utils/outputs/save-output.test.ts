@@ -72,7 +72,7 @@ describe("saveOutput", () => {
     });
 
     const call = prisma.savedOutput.upsert.mock.calls[0][0];
-    expect(call.create.sources.create).toEqual([
+    expect(call.create.sources?.create).toEqual([
       { ...source, order: 0 },
       { ...source, threadId: "t2", order: 1 },
     ]);

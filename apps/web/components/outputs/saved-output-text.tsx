@@ -1,7 +1,7 @@
 "use client";
 
-import { memo } from "react";
-import { Streamdown } from "streamdown";
+import { memo, type JSX } from "react";
+import { Streamdown, type ExtraProps } from "streamdown";
 import { cn } from "@/utils/index";
 
 const SAFE_URL_SCHEMES = new Set(["http:", "https:", "mailto:"]);
@@ -27,9 +27,13 @@ export const SavedOutputText = memo(({ text }: { text: string }) => (
   <Streamdown
     className={cn("size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0")}
     skipHtml
-    urlTransform={(url) => safeUrl(url)}
+    urlTransform={(url: string) => safeUrl(url)}
     components={{
-      a: ({ href, children, ...props }) => {
+      a: ({
+        href,
+        children,
+        ...props
+      }: JSX.IntrinsicElements["a"] & ExtraProps) => {
         const safe = typeof href === "string" ? safeUrl(href) : undefined;
         if (!safe) return <span>{children}</span>;
         return (
@@ -38,7 +42,9 @@ export const SavedOutputText = memo(({ text }: { text: string }) => (
           </a>
         );
       },
-      img: ({ alt }) => <span className="text-muted-foreground">{alt}</span>,
+      img: ({ alt }: JSX.IntrinsicElements["img"] & ExtraProps) => (
+        <span className="text-muted-foreground">{alt}</span>
+      ),
     }}
   >
     {text}
