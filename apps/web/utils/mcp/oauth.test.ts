@@ -28,14 +28,18 @@ describe("OAuth registration recovery", () => {
       name: "notion",
     };
     prisma.mcpIntegration.findUnique.mockImplementation(
-      async () => integration as never,
+      (async () => integration) as never,
     );
-    prisma.mcpIntegration.upsert.mockImplementation(async ({ update }) => {
+    prisma.mcpIntegration.upsert.mockImplementation((async ({
+      update,
+    }: {
+      update: Record<string, unknown>;
+    }) => {
       integration = { ...integration, ...update };
-      return integration as never;
-    });
+      return integration;
+    }) as never);
     vi.mocked(discoverOAuthProtectedResourceMetadata).mockResolvedValue(
-      undefined,
+      undefined as never,
     );
     vi.mocked(discoverAuthorizationServerMetadata).mockResolvedValue({
       issuer: "https://mcp.notion.com",
@@ -46,13 +50,13 @@ describe("OAuth registration recovery", () => {
     });
     vi.mocked(registerClient).mockResolvedValue({
       client_id: "registered-client",
-    });
+    } as never);
     vi.mocked(startAuthorization).mockResolvedValue({
       authorizationUrl: new URL(
         "https://mcp.notion.com/authorize?client_id=registered-client",
       ),
       codeVerifier: "verifier",
-    });
+    } as never);
   });
 
   it("retries registration after transient failure despite cached discovery", async () => {
