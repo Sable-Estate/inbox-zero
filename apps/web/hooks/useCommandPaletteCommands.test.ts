@@ -19,7 +19,7 @@ vi.mock("@/hooks/useFeatureFlags", () => ({
   useIntegrationsEnabled: () => false,
   useMeetingBriefsEnabled: () => false,
 }));
-vi.mock("@/app/(app)/[emailAccountId]/mail/MailSidebar", () => ({
+vi.mock("@/app/(app)/[emailAccountId]/mail/mail-nav", () => ({
   MAILBOX_ITEMS: [],
   getMailNavPath: () => "/mail",
 }));

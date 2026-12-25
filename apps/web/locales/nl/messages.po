@@ -1989,7 +1989,7 @@ msgstr "Archiveer, verwijder of markeer e-mails in bulk per categorie als geleze
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
@@ -5163,8 +5163,8 @@ msgid "Drafted replies"
 msgstr "Opgestelde antwoorden"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Drafts"
@@ -6603,7 +6603,7 @@ msgstr "Oplossen"
 msgid "Flagged"
 msgstr "Gemarkeerd"
 
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Focused"
 msgstr "Gericht"
 
@@ -6669,7 +6669,7 @@ msgid "For example:"
 msgstr "Bijvoorbeeld:"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Forums"
 msgstr "Forums"
 
@@ -10453,8 +10453,8 @@ msgid "Original message"
 msgstr "Oorspronkelijk bericht"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 #: app/(app)/[emailAccountId]/storage/page.tsx
@@ -10627,7 +10627,7 @@ msgid "Person to add"
 msgstr "Toe te voegen persoon"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Personal"
 msgstr "Persoonlijk"
 
@@ -10949,7 +10949,7 @@ msgid "Promotional emails about sales and offers"
 msgstr "Reclame-e-mails over uitverkoop en aanbiedingen"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Promotions"
 msgstr "Promoties"
 
@@ -11946,7 +11946,7 @@ msgid "Schedule"
 msgstr "Planning"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Scheduled"
 msgstr "Gepland"
@@ -12492,7 +12492,7 @@ msgid "Sensitive data protection"
 msgstr "Bescherming van gevoelige gegevens"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
@@ -13023,7 +13023,7 @@ msgid "so far"
 msgstr "tot nu toe"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Social"
 msgstr "Social"
 
@@ -13060,8 +13060,8 @@ msgid "Source"
 msgstr "Bron"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Spam"
 msgstr "Spam"
 
@@ -13120,8 +13120,8 @@ msgid "Star / unstar"
 msgstr "Ster geven / weghalen"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Starred"
@@ -14207,8 +14207,8 @@ msgstr "Vertalen"
 msgid "Translate / show original"
 msgstr "Vertalen / origineel tonen"
 
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Trash"
 msgstr "Prullenbak"
 
@@ -14618,7 +14618,7 @@ msgstr "Tabblad “{name}” bijgewerkt"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SettingsTab.tsx
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 msgid "Updates"
 msgstr "Updates"

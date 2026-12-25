@@ -1989,7 +1989,7 @@ msgstr "Gelen kutunuzu hızla temizlemek için e-postaları kategoriye göre top
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
@@ -5163,8 +5163,8 @@ msgid "Drafted replies"
 msgstr "Hazırlanan yanıtlar"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Drafts"
@@ -6603,7 +6603,7 @@ msgstr "Bunu düzelt"
 msgid "Flagged"
 msgstr "İşaretli"
 
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Focused"
 msgstr "Öncelikli"
 
@@ -6669,7 +6669,7 @@ msgid "For example:"
 msgstr "Örneğin:"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Forums"
 msgstr "Forumlar"
 
@@ -10453,8 +10453,8 @@ msgid "Original message"
 msgstr "Özgün mesaj"
 
 #: app/(app)/[emailAccountId]/assistant/examples.ts
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 #: app/(app)/[emailAccountId]/storage/page.tsx
@@ -10627,7 +10627,7 @@ msgid "Person to add"
 msgstr "Eklenecek kişi"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Personal"
 msgstr "Kişisel"
 
@@ -10949,7 +10949,7 @@ msgid "Promotional emails about sales and offers"
 msgstr "Satışlar ve tekliflerle ilgili tanıtım e-postaları"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Promotions"
 msgstr "Promosyonlar"
 
@@ -11946,7 +11946,7 @@ msgid "Schedule"
 msgstr "Zamanlama"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Scheduled"
 msgstr "Zamanlanmış"
@@ -12492,7 +12492,7 @@ msgid "Sensitive data protection"
 msgstr "Hassas veri koruması"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 #: app/(app)/[emailAccountId]/stats/EmailAnalytics.tsx
@@ -13023,7 +13023,7 @@ msgid "so far"
 msgstr "şu ana kadar"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Social"
 msgstr "Sosyal"
 
@@ -13060,8 +13060,8 @@ msgid "Source"
 msgstr "Kaynak"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Spam"
 msgstr "Spam"
 
@@ -13120,8 +13120,8 @@ msgid "Star / unstar"
 msgstr "Yıldızla / yıldızı kaldır"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Starred"
@@ -14207,8 +14207,8 @@ msgstr "Çevir"
 msgid "Translate / show original"
 msgstr "Çevir / orijinali göster"
 
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "Trash"
 msgstr "Çöp kutusu"
 
@@ -14618,7 +14618,7 @@ msgstr "“{name}” sekmesi güncellendi"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SettingsTab.tsx
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
-#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 msgid "Updates"
 msgstr "Güncellemeler"

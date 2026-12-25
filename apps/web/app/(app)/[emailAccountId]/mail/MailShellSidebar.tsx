@@ -13,13 +13,13 @@ import { toast } from "sonner";
 import type { KeyedMutator } from "swr";
 import { MailAccountSwitcher } from "@/app/(app)/[emailAccountId]/mail/MailAccountSwitcher";
 import { SidebarCards } from "@/components/sidebar-cards/SidebarCards";
+import { MailSidebar } from "@/app/(app)/[emailAccountId]/mail/MailSidebar";
 import {
   getMailCategories,
   getMailNavPath,
   type MailCategory,
-  MailSidebar,
   type MailNavTarget,
-} from "@/app/(app)/[emailAccountId]/mail/MailSidebar";
+} from "@/app/(app)/[emailAccountId]/mail/mail-nav";
 import type {
   MailboxItem,
   MailboxItemEdit,
