@@ -208,6 +208,9 @@ export async function searchEverything(
       const mailboxSearch: ProviderMailboxSearch = {
         mailbox: "all",
         ...(textPredicate ? { text: textPredicate } : {}),
+        ...(person ? { person } : {}),
+        ...(from ? { after: from } : {}),
+        ...(to ? { before: to } : {}),
         excludedRoles: ["draft", "spam", "trash"],
       };
       for (const account of accounts) {

@@ -2520,6 +2520,10 @@ function searchLabelIds(options: {
   return [];
 }
 
+function quoteGmailLiteral(value: string): string {
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
 function gmailMailboxQuery(search: ProviderMailboxSearch): string {
   const parts: string[] = [];
   if (search.text) {
@@ -2528,13 +2532,24 @@ function gmailMailboxQuery(search: ProviderMailboxSearch): string {
         ? [search.text.value.trim()].filter(Boolean)
         : search.text.value.trim().split(/\s+/).filter(Boolean);
     for (const term of terms) {
-      const literal = `"${term.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+      const literal = quoteGmailLiteral(term);
       parts.push(
         search.text.field === "any"
           ? literal
           : `${search.text.field}:${literal}`,
       );
     }
+  }
+  const person = search.person?.trim();
+  if (person) {
+    const literal = quoteGmailLiteral(person);
+    parts.push(`{from:${literal} to:${literal} cc:${literal}}`);
+  }
+  if (search.after && !Number.isNaN(search.after.getTime())) {
+    parts.push(`after:${Math.floor(search.after.getTime() / 1000)}`);
+  }
+  if (search.before && !Number.isNaN(search.before.getTime())) {
+    parts.push(`before:${Math.floor(search.before.getTime() / 1000)}`);
   }
   const mailboxQueries = {
     all: "",

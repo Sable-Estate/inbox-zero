@@ -637,6 +637,15 @@ export async function queryBatchMessages(
       ) {
         return false;
       }
+      if (
+        !matchesOutlookDateRange(
+          message,
+          options.mailboxSearch?.after,
+          options.mailboxSearch?.before,
+        )
+      ) {
+        return false;
+      }
       return matchesOutlookMetadataFilters(message, metadataSearch.filters);
     });
     const isSearchPage = new URL(
@@ -713,6 +722,15 @@ export async function queryBatchMessages(
       if (
         normalizedFromEmail &&
         !matchesOutlookSender(message, normalizedFromEmail)
+      ) {
+        return false;
+      }
+      if (
+        !matchesOutlookDateRange(
+          message,
+          options.mailboxSearch?.after,
+          options.mailboxSearch?.before,
+        )
       ) {
         return false;
       }
@@ -1370,21 +1388,68 @@ function resolveFolderId(
 }
 
 function outlookMailboxText(search: ProviderMailboxSearch): string {
-  if (!search.text) return "";
-  const terms =
-    search.text.match === "phrase"
-      ? [search.text.value]
-      : search.text.value.trim().split(/\s+/).filter(Boolean);
-  if (!terms.some((term) => term.trim())) return "";
-  const expression = terms
-    .map((term) => {
+  const clauses: string[] = [];
+  if (search.text) {
+    const terms =
+      search.text.match === "phrase"
+        ? search.text.value.trim()
+          ? [search.text.value]
+          : []
+        : search.text.value.trim().split(/\s+/).filter(Boolean);
+    for (const term of terms) {
       const literal = `"${escapeSearchValue(term)}"`;
-      return search.text?.field === "any"
-        ? literal
-        : `${search.text?.field}:${literal}`;
-    })
-    .join(" AND ");
-  return JSON.stringify(expression);
+      clauses.push(
+        search.text.field === "any"
+          ? literal
+          : `${search.text.field}:${literal}`,
+      );
+    }
+  }
+  const person = search.person?.trim();
+  if (person) {
+    clauses.push(`participants:"${escapeSearchValue(person)}"`);
+  }
+  if (search.after && !Number.isNaN(search.after.getTime())) {
+    clauses.push(`received>=${formatUtcDate(search.after)}`);
+  }
+  if (search.before && !Number.isNaN(search.before.getTime())) {
+    // KQL only accepts day granularity; extend to the next UTC day so exact
+    // timestamp filtering never drops messages on the boundary date.
+    clauses.push(`received<${formatUtcDate(nextUtcDay(search.before))}`);
+  }
+  if (clauses.length === 0) return "";
+  return JSON.stringify(clauses.join(" AND "));
+}
+
+function matchesOutlookDateRange(
+  message: Message,
+  after?: Date,
+  before?: Date,
+): boolean {
+  if (!after && !before) return true;
+  const rawDate = message.receivedDateTime ?? message.createdDateTime;
+  if (!rawDate) return true;
+  const timestamp = Date.parse(rawDate);
+  if (Number.isNaN(timestamp)) return true;
+  if (after && !Number.isNaN(after.getTime()) && timestamp < after.getTime()) {
+    return false;
+  }
+  if (
+    before &&
+    !Number.isNaN(before.getTime()) &&
+    timestamp > before.getTime()
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function formatUtcDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function nextUtcDay(date: Date): Date {
+  return new Date(date.getTime() + 24 * 60 * 60 * 1000);
 }
 
 async function normalizeOutlookSearchIds(

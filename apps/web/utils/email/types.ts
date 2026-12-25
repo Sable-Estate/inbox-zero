@@ -163,6 +163,9 @@ export type GetThreadOptions = {
 
 export type ProviderMailboxSearch = {
   text?: Extract<MailPredicate, { kind: "text" }>;
+  person?: string;
+  after?: Date;
+  before?: Date;
   mailbox:
     | "all"
     | "inbox"
