@@ -260,6 +260,7 @@ class Pass implements PassTools {
           files: 0,
           due: DUE.none,
           tries: 0,
+          nextTryAt: null,
         },
       this.versionNow(),
     );

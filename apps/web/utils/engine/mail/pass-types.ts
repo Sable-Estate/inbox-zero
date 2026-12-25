@@ -67,8 +67,13 @@ export type Commit = {
 
 // One message read alone: it is gone, it failed on its own, or it is here.
 export type MailRead<M> =
-  | { id: string; gone: true }
-  | { id: string; gone: false; failed: { status?: number; error: unknown } }
+  | { id: string; gone: true; failed?: undefined; message?: undefined }
+  | {
+      id: string;
+      gone: false;
+      failed: { status?: number; error: unknown };
+      message?: undefined;
+    }
   | { id: string; gone: false; failed?: undefined; message: M };
 
 // What a source of mail adds to the shared pass: how its lists go, how a
