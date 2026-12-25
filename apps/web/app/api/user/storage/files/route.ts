@@ -20,6 +20,7 @@ export const GET = withEmailAccount("user/storage/files", async (request) => {
     ...(allAccounts ? {} : { emailAccountId }),
     filters,
     withSources: true,
+    withSenders: true,
   });
   return NextResponse.json(result);
 });

@@ -2,6 +2,15 @@ import type { GetStorageFilesResponse } from "@/app/api/user/storage/files/route
 
 export type StorageFileItem = GetStorageFilesResponse["files"][number];
 
+/** Drive display names for the picker; brand names are not translated. */
+export const STORAGE_SOURCE_LABELS: Record<string, string> = {
+  raven_drive: "Raven Drive",
+  google: "Google Drive",
+  microsoft: "OneDrive",
+  dropbox: "Dropbox",
+  box: "Box",
+};
+
 /**
  * A file is identified by its drive source and provider file id, not by the
  * ledger row id: the same file reached through two mailboxes has two rows.
@@ -39,4 +48,20 @@ export function formatFileSize(bytes: number | null): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** A time for today, otherwise the day (and year when it differs). */
+export function formatWhen(value: Date | string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return date.toLocaleDateString([], {
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+  });
 }

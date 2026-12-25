@@ -25,6 +25,7 @@ function file(
     sourceMessageId: null,
     fileId,
     owner: null,
+    sourceSenderName: null,
     ...overrides,
   };
 }

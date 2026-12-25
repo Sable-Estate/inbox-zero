@@ -254,4 +254,44 @@ describe("searchStorageFiles", () => {
     expect(result.sources).toEqual([]);
     expect(prisma.storageFile.groupBy).not.toHaveBeenCalled();
   });
+
+  it("returns the sender name of the email a file came with when asked", async () => {
+    prisma.storageFile.findMany.mockResolvedValue([
+      makeFileRow("acc1-1", "acc_1", "2026-03-15T10:00:00.000Z", {
+        sourceMessageId: "msg-1",
+      }),
+    ] as never);
+    prisma.emailMessage.findMany.mockResolvedValue([
+      {
+        emailAccountId: "acc_1",
+        messageId: "msg-1",
+        fromName: "Tom Reyes",
+        from: "tom@example.com",
+      },
+    ] as never);
+
+    const result = await searchStorageFiles({
+      userId: "user_1",
+      emailAccountId: "acc_1",
+      filters: { limit: 10 },
+      withSenders: true,
+    });
+
+    expect(result.files[0].sourceSenderName).toBe("Tom Reyes");
+  });
+
+  it("filters to one folder when a folder is given", async () => {
+    await searchStorageFiles({
+      userId: "user_1",
+      emailAccountId: "acc_1",
+      filters: { folder: "/Contracts", limit: 10 },
+    });
+    expect(prisma.storageFile.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          AND: expect.arrayContaining([{ folderPath: "/Contracts" }]),
+        }),
+      }),
+    );
+  });
 });

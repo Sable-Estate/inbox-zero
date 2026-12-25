@@ -21,6 +21,7 @@ export const storageSearchSchema = z.object({
   modifiedFrom: z.coerce.date().optional(),
   modifiedTo: z.coerce.date().optional(),
   senderEmail: z.string().trim().max(320).optional(),
+  folder: z.string().trim().max(500).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().max(128).optional(),
 });
@@ -46,6 +47,7 @@ export async function searchStorageFiles({
   filters,
   signal,
   withSources = false,
+  withSenders = false,
 }: {
   userId: string;
   emailAccountId?: string;
@@ -54,6 +56,8 @@ export async function searchStorageFiles({
   signal?: AbortSignal;
   /** Also return the drives that have files, for the Files screen picker. */
   withSources?: boolean;
+  /** Also return the sender name of the email each file came with. */
+  withSenders?: boolean;
 }) {
   signal?.throwIfAborted();
   const senderMessageIds = filters.senderEmail
@@ -80,6 +84,9 @@ export async function searchStorageFiles({
   });
   const hasMore = rows.length > filters.limit;
   const page = hasMore ? rows.slice(0, filters.limit) : rows;
+  const senders = withSenders
+    ? await findSenderNames({ userId, rows: page })
+    : undefined;
   return {
     files: page.map((row) => ({
       id: row.id,
@@ -97,12 +104,52 @@ export async function searchStorageFiles({
       sourceMessageId: row.sourceMessageId,
       fileId: row.fileId,
       owner: row.ownerEmail,
+      sourceSenderName:
+        senders && row.sourceMessageId
+          ? (senders.get(`${row.emailAccountId}:${row.sourceMessageId}`) ??
+            null)
+          : null,
     })),
     nextCursor: hasMore ? page[page.length - 1]?.id : undefined,
     sources: withSources
       ? await listSourcesWithFiles({ userId, emailAccountId, emailAccountIds })
       : [],
   };
+}
+
+/** Sender display names for the page's email-sourced files, in one query. */
+async function findSenderNames({
+  userId,
+  rows,
+}: {
+  userId: string;
+  rows: { emailAccountId: string; sourceMessageId: string | null }[];
+}) {
+  const sourced = rows.filter((row) => row.sourceMessageId);
+  const names = new Map<string, string>();
+  if (!sourced.length) return names;
+  const messages = await prisma.emailMessage.findMany({
+    where: {
+      emailAccount: { userId },
+      OR: sourced.map((row) => ({
+        emailAccountId: row.emailAccountId,
+        messageId: row.sourceMessageId as string,
+      })),
+    },
+    select: {
+      emailAccountId: true,
+      messageId: true,
+      fromName: true,
+      from: true,
+    },
+  });
+  for (const message of messages) {
+    names.set(
+      `${message.emailAccountId}:${message.messageId}`,
+      message.fromName || message.from,
+    );
+  }
+  return names;
 }
 
 /** The drives that have at least one file in the mailbox scope, in label order. */
@@ -154,6 +201,7 @@ function buildWhere({
   if (filters.modifiedTo)
     and.push({ providerModifiedAt: { lte: filters.modifiedTo } });
   if (filters.type) and.push(typeFilter(filters.type));
+  if (filters.folder) and.push({ folderPath: filters.folder });
   if (senderMessageIds) and.push({ sourceMessageId: { in: senderMessageIds } });
   return {
     deletedAt: null,
