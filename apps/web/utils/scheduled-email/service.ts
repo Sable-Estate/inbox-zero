@@ -429,26 +429,23 @@ export async function processScheduledEmail(
     } else {
       // A displaced worker from a stale PROCESSING lease may still send, so
       // never downgrade a reclaimed lease to cancellable/retryable states.
-      const checkSent = await checkSentLine(input.email.sendFrom);
       const nextStatus =
         reclaimedStaleLease || outcome.status === "uncertain"
           ? "UNCERTAIN"
           : outcome.status === "blocked_auth"
             ? "BLOCKED_AUTH"
             : "FAILED";
+      const error =
+        nextStatus === "BLOCKED_AUTH"
+          ? "Reconnect your email account to send this reply."
+          : nextStatus === "UNCERTAIN"
+            ? await checkSentLine(input.email.sendFrom)
+            : outcome.status === "rejected"
+              ? outcome.error
+              : SENT_LINE;
       await prisma.scheduledEmail.updateMany({
         where: claimedWhere,
-        data: {
-          status: nextStatus,
-          error:
-            nextStatus === "BLOCKED_AUTH"
-              ? "Reconnect your email account to send this reply."
-              : nextStatus === "UNCERTAIN"
-                ? checkSent
-                : outcome.status === "rejected"
-                  ? outcome.error
-                  : checkSent,
-        },
+        data: { status: nextStatus, error },
       });
     }
   } catch (error) {
@@ -511,7 +508,9 @@ async function processReminder(row: ScheduledEmail, logger: Logger, now: Date) {
     const stored = reminderPayload.safeParse(row.payload);
     if (
       !stored.success ||
-      (stored.data.email?.sendFrom && !stored.data.sentFrom)
+      (stored.data.email?.sendFrom &&
+        stored.data.email.sendFrom.emailAccountId !== row.emailAccountId &&
+        !stored.data.sentFrom)
     ) {
       logger.error("Reminder skipped: the stored letter cannot be read", {
         scheduledEmailId: row.id,
@@ -615,16 +614,22 @@ const reminderPayload = z.object({
 });
 
 async function checkSentLine(sendFrom: { emailAccountId: string } | undefined) {
-  const mailbox = sendFrom
-    ? await prisma.emailAccount.findUnique({
-        where: { id: sendFrom.emailAccountId },
-        select: { email: true },
-      })
-    : null;
-  return mailbox
-    ? `This email may have been sent. Check Sent in ${mailbox.email} before sending again.`
-    : "This email may have been sent. Check Sent before sending again.";
+  if (!sendFrom) return SENT_LINE;
+  try {
+    const mailbox = await prisma.emailAccount.findUnique({
+      where: { id: sendFrom.emailAccountId },
+      select: { email: true },
+    });
+    return mailbox
+      ? `This email may have been sent. Check Sent in ${mailbox.email} before sending again.`
+      : SENT_LINE;
+  } catch {
+    return SENT_LINE;
+  }
 }
+
+const SENT_LINE =
+  "This email may have been sent. Check Sent before sending again.";
 
 async function assertSendFromAllowed(
   emailAccountId: string,

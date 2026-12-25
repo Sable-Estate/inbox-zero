@@ -322,6 +322,82 @@ describe("scheduled replies", () => {
       );
     });
 
+    it("treats a send-from equal to home as absent for the reminder", async () => {
+      prisma.emailAccount.findUnique.mockResolvedValue({
+        id: "account",
+        email: "home@example.com",
+        userId: "user",
+        account: { provider: "google" },
+      } as never);
+      dueReminder({
+        payload: {
+          ...input,
+          email: { ...input.email, sendFrom: { emailAccountId: "account" } },
+        } as never,
+      });
+      const provider = createMockEmailProvider({
+        getThreadMessages: vi.fn().mockResolvedValue([]),
+      });
+      vi.mocked(createEmailProvider).mockResolvedValue(provider);
+      await processDueScheduledEmails(logger, now);
+      expect(provider.getThreadMessages).toHaveBeenCalledWith("thread");
+      expect(provider.unarchiveThread).toHaveBeenCalledWith("thread");
+      expectReminderFinished();
+    });
+
+    it("does not look up the mailbox for a plain rejection", async () => {
+      mailboxes("user");
+      prisma.scheduledEmail.findUnique.mockResolvedValue(
+        row({ payload: fromOther }),
+      );
+      prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });
+      vi.mocked(executeDurableEmailSend).mockResolvedValue({
+        status: "rejected",
+        error: "Recipient refused",
+      } as never);
+      prisma.emailAccount.findUniqueOrThrow.mockResolvedValue({
+        id: "account",
+        account: { provider: "google" },
+      } as never);
+      prisma.emailAccount.findUnique.mockRejectedValue(new Error("db down"));
+
+      await processScheduledEmail("id", logger, now);
+
+      expect(prisma.scheduledEmail.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: { status: "FAILED", error: "Recipient refused" },
+        }),
+      );
+    });
+
+    it("falls back to the general line when the mailbox lookup throws for an uncertain send", async () => {
+      mailboxes("user");
+      prisma.scheduledEmail.findUnique.mockResolvedValue(
+        row({ payload: fromOther }),
+      );
+      prisma.scheduledEmail.updateMany.mockResolvedValue({ count: 1 });
+      vi.mocked(executeDurableEmailSend).mockResolvedValue({
+        status: "uncertain",
+      });
+      prisma.emailAccount.findUniqueOrThrow.mockResolvedValue({
+        id: "account",
+        account: { provider: "google" },
+      } as never);
+      prisma.emailAccount.findUnique.mockRejectedValue(new Error("db down"));
+
+      await processScheduledEmail("id", logger, now);
+
+      expect(prisma.scheduledEmail.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: {
+            status: "UNCERTAIN",
+            error:
+              "This email may have been sent. Check Sent before sending again.",
+          },
+        }),
+      );
+    });
+
     it("hold, then cancel, makes no provider call", async () => {
       mailboxes("user");
       prisma.scheduledEmail.findUnique.mockResolvedValue(null);
