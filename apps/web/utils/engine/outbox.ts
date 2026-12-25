@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import pick from "lodash/pick";
-import type { Prisma, EngineOutbox } from "@/generated/prisma/client";
+import { Prisma, type EngineOutbox } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
 import { getEngineConfig } from "@/utils/engine/config";
@@ -417,7 +417,15 @@ async function parkItems({
   });
   const replaced: number[] = [];
   const tries = new Map<string, number>();
-  const kept: Prisma.EngineOutboxCreateManyInput[] = [];
+  const kept: {
+    personId: string;
+    connectionId: string | null;
+    kind: string;
+    batchId: string;
+    parkedCode: string | null;
+    parkedItems: [string, number][];
+    tries: number;
+  }[] = [];
   for (const old of earlier) {
     const items = (old.parkedItems ?? []) as [string, number][];
     if (!items.some(([id]) => ids.has(id))) continue;
@@ -433,34 +441,44 @@ async function parkItems({
           parkedCode: old.parkedCode,
           parkedItems: [[id, version]],
           tries: old.tries,
-          createdAt: now,
         });
     }
   }
-  const parked = part.map(
-    (item): Prisma.EngineOutboxCreateManyInput => ({
-      personId: row.personId,
-      connectionId: row.connectionId,
-      kind: row.kind,
-      batchId: randomUUID(),
-      parkedCode: code,
-      parkedItems: [[item.item_id, item.version]],
-      tries: (tries.get(item.item_id) ?? 0) + 1,
-      createdAt: now,
-    }),
-  );
-  await prisma.$transaction([
-    prisma.engineOutbox.deleteMany({ where: { seq: { in: replaced } } }),
-    prisma.engineOutbox.createMany({ data: [...kept, ...parked] }),
-    rest.length === 0
-      ? prisma.engineOutbox.deleteMany({ where: sentRow })
-      : prisma.engineOutbox.updateMany({
-          where: sentRow,
-          data: {
-            body: { items: rest },
-            batchId: randomUUID(),
-            tries: 0,
-          },
-        }),
-  ]);
+  const parked = part.map((item) => ({
+    personId: row.personId,
+    connectionId: row.connectionId,
+    kind: row.kind,
+    batchId: randomUUID(),
+    parkedCode: code,
+    parkedItems: [[item.item_id, item.version]],
+    tries: (tries.get(item.item_id) ?? 0) + 1,
+  }));
+  const rows = JSON.stringify([...kept, ...parked]);
+  const at = now.toISOString();
+  // One statement, so a stop leaves the refused batch whole or parked.
+  if (rest.length === 0) {
+    await prisma.$executeRaw`
+      WITH replaced AS (DELETE FROM "EngineOutbox" WHERE seq = ANY(${replaced}::int[])),
+        added AS (${insertParked(rows, at)}),
+        sent AS (DELETE FROM "EngineOutbox" WHERE seq = ${sentRow.seq} AND "batchId" = ${sentRow.batchId})
+      SELECT 1`;
+    return;
+  }
+  await prisma.$executeRaw`
+    WITH replaced AS (DELETE FROM "EngineOutbox" WHERE seq = ANY(${replaced}::int[])),
+      added AS (${insertParked(rows, at)})
+    UPDATE "EngineOutbox"
+    SET body = ${JSON.stringify({ items: rest })}::jsonb,
+      "batchId" = ${randomUUID()}, tries = 0
+    WHERE seq = ${sentRow.seq} AND "batchId" = ${sentRow.batchId}`;
+}
+
+function insertParked(rows: string, at: string) {
+  return Prisma.sql`
+    INSERT INTO "EngineOutbox"
+      ("personId", "connectionId", kind, "batchId", "parkedCode", "parkedItems", tries, "createdAt")
+    SELECT x."personId", x."connectionId", x.kind, x."batchId", x."parkedCode", x."parkedItems", x.tries, ${at}::timestamp
+    FROM jsonb_to_recordset(${rows}::jsonb) AS x(
+      "personId" text, "connectionId" text, kind text, "batchId" text,
+      "parkedCode" text, "parkedItems" jsonb, tries int)`;
 }

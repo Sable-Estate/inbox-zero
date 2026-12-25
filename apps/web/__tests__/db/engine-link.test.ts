@@ -788,12 +788,12 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
     expect(errors[0]).toContain(connectionId);
   });
 
-  it("a parked item is tried again by each daily list, not twice in a day; a newer version is tried at once", async () => {
+  it("a refused item leaves one parked row and is sent on days 0, 1, 3, 7, 15, 31; a newer version at once", async () => {
     await queue("engine-a", makeItems(4));
     await run();
     const { connectionId } = await link("engine-a");
     const parkedRows = () =>
-      prisma.engineOutbox.count({
+      prisma.engineOutbox.findMany({
         where: { connectionId, parkedCode: { not: null } },
       });
     const feed = fakeFeed([...makeItems(4), ...makeItems(1, "bad")]);
@@ -812,14 +812,19 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
         .flatMap((r) => r.body.items as EngineItem[])
         .filter((i) => i.item_id === "bad-0")
         .map((i) => i.version);
-    for (let day = 0; day < 3; day++) await run(1000 + day * 25 * HOUR);
-    expect(await parkedRows()).toBe(3);
-    expect(badSent()).toEqual([1, 1, 1]);
+    // A daily list every 25 hours; the item is sent on days 0, 1, 3, 7, 15, 31.
+    for (let day = 0; day <= 32; day++) await run(1000 + day * 25 * HOUR);
+    expect(badSent()).toHaveLength(6);
+    const rows = await parkedRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.tries).toBe(6);
 
     feed.items = [...makeItems(4), ...makeItems(1, "bad", 2)];
-    for (let day = 3; day < 6; day++) await run(1000 + day * 25 * HOUR);
-    expect(badSent()).toEqual([1, 1, 1, 2, 2, 2]);
-    expect(await parkedRows()).toBe(6);
+    await run(1000 + 33 * 25 * HOUR);
+    expect(badSent().at(-1)).toBe(2);
+    const after = await parkedRows();
+    expect(after).toHaveLength(1);
+    expect(after[0]!.tries).toBe(7);
   });
 
   it("a list paused for 11 minutes with a due batch sends the batch first, and ends complete with new mail in every run", async () => {

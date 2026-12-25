@@ -88,6 +88,8 @@ export type PassTools = {
   commit(change: Commit): Promise<void>;
   keepLease(): Promise<void>;
   versionNow(): number;
+  // 20 batches or more wait to be sent.
+  outboxFull(): Promise<boolean>;
   // A page of whole messages: decided like rows read alone, saved with the cursor.
   applyMessages<M>(
     adapter: MailAdapter<M>,

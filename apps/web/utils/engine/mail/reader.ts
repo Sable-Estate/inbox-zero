@@ -157,18 +157,19 @@ class Pass implements PassTools {
   async run(): Promise<Outcome> {
     const { clock } = this.c;
     const adapter = await openAdapter(this.c.source, this);
-    if (!(await this.outboxFull())) await adapter.changes();
+    await adapter.changes();
     for (;;) {
       if (clock.expired()) return "more";
       await this.keepLease();
-      if (await this.outboxFull()) return "waiting";
       const changed = await this.take(DUE.changed);
       if (changed.length > 0) {
+        if (await this.outboxFull()) return "waiting";
         await this.readRows(adapter, changed, "current");
         continue;
       }
       const catchup = await this.take(DUE.catchup);
       if (catchup.length > 0) {
+        if (await this.outboxFull()) return "waiting";
         await this.readRows(adapter, catchup, "backfill");
         continue;
       }
@@ -178,6 +179,7 @@ class Pass implements PassTools {
       }
       const again = await this.take(DUE.again);
       if (again.length > 0) {
+        if (await this.outboxFull()) return "waiting";
         await this.readRows(adapter, again, "backfill");
         continue;
       }
@@ -501,7 +503,7 @@ class Pass implements PassTools {
     });
   }
 
-  private async outboxFull() {
+  async outboxFull() {
     const waiting = await prisma.engineOutbox.count({
       where: {
         connectionId: this.c.connectionId,
