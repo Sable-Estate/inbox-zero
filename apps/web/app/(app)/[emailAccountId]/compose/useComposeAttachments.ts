@@ -8,6 +8,7 @@ import { useLingui } from "@lingui/react/macro";
 import {
   type ChangeEvent,
   type RefObject,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -63,9 +64,21 @@ export function useComposeAttachments({
     ? []
     : (replyingToEmail?.forwardedAttachments ?? []);
   const isMountedRef = useRef(true);
-  const inFlightDriveIdsRef = useRef(new Set<string>());
-  const driveFetchControllersRef = useRef(new Set<AbortController>());
-  const [isAttachingFromDrive, setIsAttachingFromDrive] = useState(false);
+  const isSubmittingRef = useRef(isSubmitting);
+  isSubmittingRef.current = isSubmitting;
+  const isDiscardingRef = useRef(Boolean(draft.isDiscarding));
+  isDiscardingRef.current = Boolean(draft.isDiscarding);
+  const driveDownloadControllersRef = useRef(
+    new Map<string, AbortController>(),
+  );
+
+  const cancelDriveDownloads = useCallback(() => {
+    if (driveDownloadControllersRef.current.size === 0) return;
+    for (const controller of driveDownloadControllersRef.current.values()) {
+      controller.abort();
+    }
+    driveDownloadControllersRef.current.clear();
+  }, []);
 
   // After each change the mailbox's list is the truth for files on the draft.
   // This keeps running after the composer closes, so the local draft still
@@ -131,6 +144,11 @@ export function useComposeAttachments({
     );
 
   const detachAttachment = (attachment: ComposeAttachment) => {
+    const controller = driveDownloadControllersRef.current.get(attachment.id);
+    if (controller) {
+      driveDownloadControllersRef.current.delete(attachment.id);
+      controller.abort();
+    }
     revokePreview(attachment);
     updateAttachments(
       attachmentsRef.current.filter(
@@ -186,34 +204,17 @@ export function useComposeAttachments({
   const addFiles = async (
     files: File[],
     disposition: ComposeAttachment["disposition"],
-    driveFileIds?: WeakMap<File, string>,
   ) => {
-    if (isSubmitting) return;
-    const attachedDriveIds = new Set(
-      attachmentsRef.current
-        .filter((item) => item.status !== "failed" && item.ravenDriveFileId)
-        .map((item) => item.ravenDriveFileId!),
+    if (isSubmittingRef.current || isDiscardingRef.current) return;
+    const created: { file: File; attachment: ComposeAttachment }[] = files.map(
+      (file) => ({
+        file,
+        attachment: {
+          ...createComposeAttachmentMetadata(file, disposition),
+          status: "uploading",
+        },
+      }),
     );
-    const seenDriveIds = new Set<string>();
-    const created: { file: File; attachment: ComposeAttachment }[] = [];
-    for (const file of files) {
-      const ravenDriveFileId = driveFileIds?.get(file);
-      if (ravenDriveFileId) {
-        if (
-          attachedDriveIds.has(ravenDriveFileId) ||
-          seenDriveIds.has(ravenDriveFileId)
-        ) {
-          continue;
-        }
-        seenDriveIds.add(ravenDriveFileId);
-      }
-      const attachment: ComposeAttachment = {
-        ...createComposeAttachmentMetadata(file, disposition),
-        ...(ravenDriveFileId ? { ravenDriveFileId } : {}),
-        status: "uploading",
-      };
-      created.push({ file, attachment });
-    }
     if (!created.length) return;
     const validation = validateEmailAttachmentMetadata([
       ...attachmentsRef.current.filter((item) => item.status !== "failed"),
@@ -232,7 +233,13 @@ export function useComposeAttachments({
           return;
         }
       }
-      if (!isMountedRef.current) return;
+      if (
+        !isMountedRef.current ||
+        isSubmittingRef.current ||
+        isDiscardingRef.current
+      ) {
+        return;
+      }
     }
 
     const accepted = created.filter(({ file, attachment }) => {
@@ -286,11 +293,14 @@ export function useComposeAttachments({
       }
     };
 
-  const attachRavenDriveFiles = async (
-    items: RavenDriveFileItem[],
-    { onDownloadsComplete }: { onDownloadsComplete?: () => void } = {},
-  ) => {
-    if (isSubmitting || items.length === 0) return;
+  const attachRavenDriveFiles = async (items: RavenDriveFileItem[]) => {
+    if (
+      isSubmittingRef.current ||
+      isDiscardingRef.current ||
+      items.length === 0
+    ) {
+      return;
+    }
 
     const attachedDriveIds = new Set(
       attachmentsRef.current
@@ -299,90 +309,131 @@ export function useComposeAttachments({
     );
     const seen = new Set<string>();
     const uniqueItems = items.filter((item) => {
-      if (
-        attachedDriveIds.has(item.id) ||
-        inFlightDriveIdsRef.current.has(item.id) ||
-        seen.has(item.id)
-      ) {
+      if (attachedDriveIds.has(item.id) || seen.has(item.id)) {
         return false;
       }
       seen.add(item.id);
       return true;
     });
 
-    if (!uniqueItems.length) {
-      onDownloadsComplete?.();
-      return;
-    }
+    if (!uniqueItems.length) return;
 
-    for (const item of uniqueItems) inFlightDriveIdsRef.current.add(item.id);
-    const controller = new AbortController();
-    driveFetchControllersRef.current.add(controller);
-    setIsAttachingFromDrive(true);
+    const pending = uniqueItems.map((item) => {
+      const attachment: ComposeAttachment = {
+        id: randomUuid(),
+        filename: item.name,
+        mimeType: "application/octet-stream",
+        size: item.size ?? 0,
+        disposition: "attachment",
+        ravenDriveFileId: item.id,
+        status: "uploading",
+      };
+      const controller = new AbortController();
+      driveDownloadControllersRef.current.set(attachment.id, controller);
+      return { item, attachment, controller };
+    });
 
-    let fetchedFiles: File[] = [];
-    const driveFileIds = new WeakMap<File, string>();
-    try {
-      const results = await Promise.allSettled(
-        uniqueItems.map(async (item) => ({
-          item,
-          file: await downloadRavenDriveFile({
+    updateAttachments([
+      ...attachmentsRef.current,
+      ...pending.map(({ attachment }) => attachment),
+    ]);
+
+    const isStillActive = (attachmentId: string, signal: AbortSignal) =>
+      isMountedRef.current &&
+      !signal.aborted &&
+      !isSubmittingRef.current &&
+      !isDiscardingRef.current &&
+      attachmentsRef.current.some((item) => item.id === attachmentId);
+
+    const dropPlaceholder = (attachmentId: string) => {
+      updateAttachments(
+        attachmentsRef.current.filter((item) => item.id !== attachmentId),
+      );
+    };
+
+    await Promise.allSettled(
+      pending.map(async ({ item, attachment, controller }) => {
+        let file: File;
+        try {
+          file = await downloadRavenDriveFile({
             emailAccountId,
             item,
             signal: controller.signal,
-          }),
-        })),
-      );
-
-      if (!isMountedRef.current || controller.signal.aborted) return;
-
-      fetchedFiles = [];
-      for (let index = 0; index < results.length; index++) {
-        const result = results[index]!;
-        const item = uniqueItems[index]!;
-        if (result.status === "fulfilled") {
-          fetchedFiles.push(result.value.file);
-          driveFileIds.set(result.value.file, item.id);
-        } else {
+            onProgress: (percent) => {
+              if (!isStillActive(attachment.id, controller.signal)) return;
+              updateAttachments(
+                attachmentsRef.current.map((candidate) =>
+                  candidate.id === attachment.id
+                    ? { ...candidate, progress: percent }
+                    : candidate,
+                ),
+              );
+            },
+          });
+        } catch {
+          driveDownloadControllersRef.current.delete(attachment.id);
+          if (!isStillActive(attachment.id, controller.signal)) return;
+          dropPlaceholder(attachment.id);
           toastError({ description: t`Could not attach ${item.name}.` });
+          return;
         }
-      }
-    } finally {
-      for (const item of uniqueItems)
-        inFlightDriveIdsRef.current.delete(item.id);
-      driveFetchControllersRef.current.delete(controller);
-      if (isMountedRef.current) {
-        setIsAttachingFromDrive(inFlightDriveIdsRef.current.size > 0);
-      }
-    }
 
-    onDownloadsComplete?.();
-    if (!fetchedFiles.length) return;
-    await addFiles(fetchedFiles, "attachment", driveFileIds);
+        driveDownloadControllersRef.current.delete(attachment.id);
+        if (!isStillActive(attachment.id, controller.signal)) return;
+
+        const updatedAttachment: ComposeAttachment = {
+          ...attachment,
+          mimeType: file.type || "application/octet-stream",
+          size: file.size,
+          progress: undefined,
+        };
+        const otherActive = attachmentsRef.current.filter(
+          (candidate) =>
+            candidate.status !== "failed" && candidate.id !== attachment.id,
+        );
+        const validation = validateEmailAttachmentMetadata([
+          ...otherActive,
+          updatedAttachment,
+        ]);
+        if (!validation.valid) {
+          dropPlaceholder(attachment.id);
+          toastError({ description: validation.error });
+          return;
+        }
+
+        updateAttachments(
+          attachmentsRef.current.map((candidate) =>
+            candidate.id === attachment.id ? updatedAttachment : candidate,
+          ),
+        );
+        await uploadComposeAttachment(file, updatedAttachment);
+      }),
+    );
   };
+
+  useEffect(() => {
+    if (draft.isDiscarding) cancelDriveDownloads();
+  }, [draft.isDiscarding, cancelDriveDownloads]);
 
   useEffect(() => {
     isMountedRef.current = true;
 
     return () => {
       isMountedRef.current = false;
-      for (const controller of driveFetchControllersRef.current) {
-        controller.abort();
-      }
-      driveFetchControllersRef.current.clear();
+      cancelDriveDownloads();
       const previews = [...attachmentsRef.current];
       setTimeout(() => {
         if (!isMountedRef.current)
           for (const attachment of previews) revokePreview(attachment);
       }, 0);
     };
-  }, [attachmentsRef]);
+  }, [attachmentsRef, cancelDriveDownloads]);
 
   return {
     forwardedAttachments,
     addFiles,
     attachRavenDriveFiles,
-    isAttachingFromDrive,
+    cancelDriveDownloads,
     removeAttachment,
     removeUnusedInlineAttachments,
     handleFileInput,

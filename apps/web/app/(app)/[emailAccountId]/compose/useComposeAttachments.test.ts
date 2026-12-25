@@ -138,7 +138,6 @@ describe("useComposeAttachments Raven Drive integration", () => {
       });
     });
 
-    const onDownloadsComplete = vi.fn();
     const { result } = renderHook(() =>
       useComposeAttachments({
         draft,
@@ -149,17 +148,13 @@ describe("useComposeAttachments Raven Drive integration", () => {
     );
 
     await act(async () => {
-      await result.current.attachRavenDriveFiles(
-        [
-          driveItem("file-a1", "Contract.pdf"),
-          driveItem("file-bad", "Missing.pdf"),
-          driveItem("file-b1", "Receipt.png"),
-        ],
-        { onDownloadsComplete },
-      );
+      await result.current.attachRavenDriveFiles([
+        driveItem("file-a1", "Contract.pdf"),
+        driveItem("file-bad", "Missing.pdf"),
+        driveItem("file-b1", "Receipt.png"),
+      ]);
     });
 
-    expect(onDownloadsComplete).toHaveBeenCalledTimes(1);
     expect(toastErrorMock).toHaveBeenCalledWith({
       description: "Could not attach Missing.pdf.",
     });
@@ -319,5 +314,322 @@ describe("useComposeAttachments Raven Drive integration", () => {
     });
     expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();
     expect(getAttachments()).toHaveLength(0);
+  });
+
+  it("places chosen files in the attachment list as uploading immediately with name, size, progress, and ravenDriveFileId", async () => {
+    const { draft, getAttachments } = createDraftHarness();
+    let enqueueChunk!: (chunk: Uint8Array) => void;
+    let closeStream!: () => void;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        enqueueChunk = (chunk) => controller.enqueue(chunk);
+        closeStream = () => controller.close();
+      },
+    });
+    fetchMock.mockResolvedValueOnce(
+      new Response(stream, {
+        status: 200,
+        headers: { "Content-Type": "application/pdf" },
+      }),
+    );
+
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    let attachPromise!: Promise<void>;
+    act(() => {
+      attachPromise = result.current.attachRavenDriveFiles([
+        driveItem("drive-1", "Plan.pdf", 1000),
+      ]);
+    });
+
+    // Immediately present as uploading (which blocks Send) before any bytes arrive.
+    expect(getAttachments()).toEqual([
+      expect.objectContaining({
+        filename: "Plan.pdf",
+        size: 1000,
+        status: "uploading",
+        ravenDriveFileId: "drive-1",
+      }),
+    ]);
+
+    // First half arrives -> progress updates while still uploading.
+    await act(async () => {
+      enqueueChunk(new Uint8Array(500));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(getAttachments()[0]).toMatchObject({
+      filename: "Plan.pdf",
+      size: 1000,
+      status: "uploading",
+      progress: 50,
+      ravenDriveFileId: "drive-1",
+    });
+
+    await act(async () => {
+      enqueueChunk(new Uint8Array(500));
+      closeStream();
+      await attachPromise;
+    });
+
+    expect(getAttachments()[0]).toMatchObject({
+      filename: "Plan.pdf",
+      size: 1000,
+      status: "uploaded",
+      ravenDriveFileId: "drive-1",
+    });
+    expect(getAttachments()[0]?.progress).toBeUndefined();
+  });
+
+  it("cancels only the removed file's download while letting the other finish and upload", async () => {
+    const { draft, getAttachments } = createDraftHarness();
+    const pending = new Map<
+      string,
+      { signal?: AbortSignal; resolve: (response: Response) => void }
+    >();
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      const id = url.split("/").pop()!;
+      return new Promise<Response>((resolve, reject) => {
+        const signal = init?.signal ?? undefined;
+        pending.set(id, { signal, resolve });
+        signal?.addEventListener("abort", () => {
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      });
+    });
+
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    let attachPromise!: Promise<void>;
+    act(() => {
+      attachPromise = result.current.attachRavenDriveFiles([
+        driveItem("f-cancel", "CancelMe.pdf", 2000),
+        driveItem("f-keep", "KeepMe.pdf", 3000),
+      ]);
+    });
+
+    expect(getAttachments().map((a) => a.filename)).toEqual([
+      "CancelMe.pdf",
+      "KeepMe.pdf",
+    ]);
+
+    act(() => {
+      result.current.removeAttachment(getAttachments()[0]!);
+    });
+
+    expect(pending.get("f-cancel")?.signal?.aborted).toBe(true);
+    expect(pending.get("f-keep")?.signal?.aborted).toBe(false);
+    expect(getAttachments().map((a) => a.filename)).toEqual(["KeepMe.pdf"]);
+
+    await act(async () => {
+      pending.get("f-keep")?.resolve(
+        new Response("keep bytes", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+      await attachPromise;
+    });
+
+    expect(toastErrorMock).not.toHaveBeenCalled();
+    expect(uploadDraftAttachmentMock).toHaveBeenCalledTimes(1);
+    expect(getAttachments()).toEqual([
+      expect.objectContaining({
+        filename: "KeepMe.pdf",
+        status: "uploaded",
+        ravenDriveFileId: "f-keep",
+      }),
+    ]);
+  });
+
+  it("cancels open downloads on unmount and never uploads or creates a draft afterwards", async () => {
+    const { draft } = createDraftHarness();
+    draft.providerDraftId.current = undefined;
+    let capturedSignal: AbortSignal | undefined;
+    let resolveFetch!: (response: Response) => void;
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      capturedSignal = init?.signal ?? undefined;
+      return new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      });
+    });
+
+    const { result, unmount } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    let attachPromise!: Promise<void>;
+    act(() => {
+      attachPromise = result.current.attachRavenDriveFiles([
+        driveItem("f-unmount", "Late.pdf", 1024),
+      ]);
+    });
+
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
+
+    // Even if the fetch settles after unmount instead of rejecting, nothing uploads.
+    await act(async () => {
+      resolveFetch(
+        new Response("late bytes", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+      await attachPromise;
+    });
+
+    expect(draft.ensureProviderDraft).not.toHaveBeenCalled();
+    expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();
+    expect(toastErrorMock).not.toHaveBeenCalled();
+  });
+
+  it("reads isSubmitting from a ref after download and never uploads or creates a draft when sending", async () => {
+    const { draft } = createDraftHarness();
+    draft.providerDraftId.current = undefined;
+    let resolveFetch!: (response: Response) => void;
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+
+    const { result, rerender } = renderHook(
+      ({ isSubmitting }: { isSubmitting: boolean }) =>
+        useComposeAttachments({
+          draft,
+          emailAccountId: "account-1",
+          editorRef: { current: null },
+          isSubmitting,
+        }),
+      { initialProps: { isSubmitting: false } },
+    );
+
+    let attachPromise!: Promise<void>;
+    act(() => {
+      attachPromise = result.current.attachRavenDriveFiles([
+        driveItem("f-send", "AfterSend.pdf", 1024),
+      ]);
+    });
+
+    rerender({ isSubmitting: true });
+
+    await act(async () => {
+      resolveFetch(
+        new Response("late bytes", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+      await attachPromise;
+    });
+
+    expect(draft.ensureProviderDraft).not.toHaveBeenCalled();
+    expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();
+  });
+
+  it("cancels open downloads when the draft is discarded or delivery starts and uploads nothing afterwards", async () => {
+    const { draft } = createDraftHarness();
+    draft.providerDraftId.current = undefined;
+    let capturedSignal: AbortSignal | undefined;
+    let resolveFetch!: (response: Response) => void;
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      capturedSignal = init?.signal ?? undefined;
+      return new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      });
+    });
+
+    const { result, rerender } = renderHook(
+      ({ isDiscarding }: { isDiscarding: boolean }) =>
+        useComposeAttachments({
+          draft: { ...draft, isDiscarding },
+          emailAccountId: "account-1",
+          editorRef: { current: null },
+          isSubmitting: false,
+        }),
+      { initialProps: { isDiscarding: false } },
+    );
+
+    let attachPromise!: Promise<void>;
+    act(() => {
+      attachPromise = result.current.attachRavenDriveFiles([
+        driveItem("f-discard", "Discarded.pdf", 1024),
+      ]);
+    });
+
+    rerender({ isDiscarding: true });
+    expect(capturedSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      resolveFetch(
+        new Response("late bytes", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+      await attachPromise;
+    });
+
+    expect(draft.ensureProviderDraft).not.toHaveBeenCalled();
+    expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();
+    expect(toastErrorMock).not.toHaveBeenCalled();
+
+    // Direct cancellation (used when send delivery begins) also aborts open downloads.
+    rerender({ isDiscarding: false });
+    let sendSignal: AbortSignal | undefined;
+    let resolveSendFetch!: (response: Response) => void;
+    fetchMock.mockImplementationOnce((_url: string, init?: RequestInit) => {
+      sendSignal = init?.signal ?? undefined;
+      return new Promise<Response>((resolve) => {
+        resolveSendFetch = resolve;
+      });
+    });
+
+    let sendAttachPromise!: Promise<void>;
+    act(() => {
+      sendAttachPromise = result.current.attachRavenDriveFiles([
+        driveItem("f-sent", "Sent.pdf", 1024),
+      ]);
+    });
+
+    act(() => {
+      result.current.cancelDriveDownloads();
+    });
+    expect(sendSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      resolveSendFetch(
+        new Response("late bytes", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+      await sendAttachPromise;
+    });
+
+    expect(draft.ensureProviderDraft).not.toHaveBeenCalled();
+    expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();
+    expect(toastErrorMock).not.toHaveBeenCalled();
   });
 });

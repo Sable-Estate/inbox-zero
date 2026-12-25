@@ -48,14 +48,12 @@ export function RavenDrivePickerDialog({
   onOpenChange,
   emailAccountId,
   attachedDriveFileIds,
-  isAttaching = false,
   onAttach,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   emailAccountId: string;
   attachedDriveFileIds?: ReadonlySet<string>;
-  isAttaching?: boolean;
   onAttach: (files: RavenDriveFileItem[]) => void | Promise<void>;
 }) {
   const { t, i18n } = useLingui();
@@ -215,9 +213,11 @@ export function RavenDrivePickerDialog({
     controls[nextIndex]?.focus();
   };
 
-  const handleConfirm = async () => {
-    if (selected.size === 0 || isAttaching) return;
-    await onAttach(Array.from(selected.values()));
+  const handleConfirm = () => {
+    if (selected.size === 0) return;
+    const chosen = Array.from(selected.values());
+    onOpenChange(false);
+    onAttach(chosen);
   };
 
   return (
@@ -490,7 +490,6 @@ export function RavenDrivePickerDialog({
         <DialogFooter className="shrink-0 flex-row items-center justify-between gap-2 sm:justify-between">
           {selected.size > 0 ? (
             <Button
-              disabled={isAttaching}
               onClick={() => setSelected(new Map())}
               size="sm"
               type="button"
@@ -511,12 +510,11 @@ export function RavenDrivePickerDialog({
               <Trans>Cancel</Trans>
             </Button>
             <Button
-              disabled={selected.size === 0 || isAttaching}
+              disabled={selected.size === 0}
               onClick={handleConfirm}
               size="sm"
               type="button"
             >
-              {isAttaching && <ButtonLoader />}
               {selected.size === 0 ? (
                 <Trans>Attach</Trans>
               ) : (

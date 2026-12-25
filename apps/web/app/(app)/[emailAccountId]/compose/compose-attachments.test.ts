@@ -120,20 +120,22 @@ describe("mergeDraftAttachments", () => {
     ]);
   });
 
-  it("keeps ravenDriveFileId across draft merges without leaking it into stored references", () => {
+  it("keeps ravenDriveFileId across draft merges without leaking it or progress into stored references", () => {
     const merged = mergeDraftAttachments(
       [
         attachment({
           id: "local-drive-1",
           draftAttachmentId: "graph-drive-1",
           ravenDriveFileId: "drive-file-9",
+          progress: 50,
         }),
       ],
       [listed({ id: "graph-drive-1", filename: "deck.pdf" })],
     );
 
     expect(merged[0]?.ravenDriveFileId).toBe("drive-file-9");
-    expect(toAttachmentReference(merged[0]!)).toEqual([
+    expect(merged[0]?.progress).toBeUndefined();
+    expect(toAttachmentReference({ ...merged[0]!, progress: 50 })).toEqual([
       {
         id: "local-drive-1",
         filename: "deck.pdf",

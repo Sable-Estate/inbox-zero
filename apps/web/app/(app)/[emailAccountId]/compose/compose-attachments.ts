@@ -7,6 +7,8 @@ export type ComposeAttachment = EmailAttachmentMetadata & {
   draftAttachmentId?: string;
   /** Set for files attached from Raven Drive so the same file is attached once. */
   ravenDriveFileId?: string;
+  /** Download progress percentage (0–99) while fetching from Raven Drive. */
+  progress?: number;
   status: "uploading" | "uploaded" | "failed";
   error?: string;
   preview?: { url: string; blob: Blob };
@@ -67,6 +69,7 @@ export function toAttachmentReference({
   error: _error,
   managed: _managed,
   ravenDriveFileId: _ravenDriveFileId,
+  progress: _progress,
   draftAttachmentId,
   ...attachment
 }: ComposeAttachment): ComposeAttachmentReference[] {

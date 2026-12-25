@@ -7,7 +7,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { GetRavenDriveFilesResponse } from "@/app/api/user/raven-drive/files/route";
+import type {
+  GetRavenDriveFilesResponse,
+  RavenDriveFileItem,
+} from "@/app/api/user/raven-drive/files/route";
 import { RavenDrivePickerDialog } from "./RavenDrivePickerDialog";
 
 const fetchMock = vi.fn();
@@ -176,8 +179,15 @@ describe("RavenDrivePickerDialog", () => {
     expect(screen.getByText("No matching files in this folder.")).toBeTruthy();
   });
 
-  it("lets a user pick three files across two folders, navigate back, and click Attach 3 files", async () => {
-    const onAttach = vi.fn();
+  it("lets a user pick three files across two folders, navigate back, and closes immediately on Attach 3 files", async () => {
+    let resolveAttach!: () => void;
+    const onAttach = vi.fn(
+      (_files: RavenDriveFileItem[]) =>
+        new Promise<void>((resolve) => {
+          resolveAttach = resolve;
+        }),
+    );
+    const onOpenChange = vi.fn();
     fetchMock.mockImplementation(async (url: string) => {
       if (url === "/api/user/raven-drive/files") {
         return jsonPage({
@@ -213,7 +223,7 @@ describe("RavenDrivePickerDialog", () => {
       <RavenDrivePickerDialog
         emailAccountId="acc-1"
         onAttach={onAttach}
-        onOpenChange={vi.fn()}
+        onOpenChange={onOpenChange}
         open
       />,
     );
@@ -236,10 +246,15 @@ describe("RavenDrivePickerDialog", () => {
     });
     fireEvent.click(attachButton);
 
+    // Picker closes immediately without waiting for onAttach downloads to finish.
+    expect(onOpenChange).toHaveBeenCalledWith(false);
     await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(1));
-    expect(
-      onAttach.mock.calls[0]![0].map((item: { id: string }) => item.id),
-    ).toEqual(["f-a1", "f-a2", "f-b1"]);
+    expect(onAttach.mock.calls[0]?.[0].map((item) => item.id)).toEqual([
+      "f-a1",
+      "f-a2",
+      "f-b1",
+    ]);
+    resolveAttach();
   });
 
   it("supports keyboard ArrowDown/ArrowUp focus navigation and marks already-attached files", async () => {

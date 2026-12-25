@@ -82,6 +82,7 @@ export function useComposeSend({
   refetch,
   onSuccess,
   onMarkDone,
+  onDeliveryStart,
   onSubmitting,
   onClose,
   onRestore,
@@ -107,6 +108,8 @@ export function useComposeSend({
   refetch?: () => void;
   onSuccess?: (messageId: string, threadId: string) => void;
   onMarkDone?: () => void;
+  /** Called once send validation passes and delivery starts. */
+  onDeliveryStart?: () => void;
   onSubmitting?: (operationId: string) => () => void;
   /** Given the send's operation id when the email was queued to the outbox. */
   onClose?: (queuedOperationId?: string) => void;
@@ -243,6 +246,7 @@ export function useComposeSend({
         !sendAt &&
         !remindAt &&
         deliveryPath.current !== "scheduled";
+      onDeliveryStart?.();
       const draftSaveSettled = stopProviderAutosave().then(() =>
         waitForDraftOperations(draftQueueKey),
       );
@@ -646,6 +650,7 @@ export function useComposeSend({
       getViewSentEmail,
       mutate,
       onClose,
+      onDeliveryStart,
       onRestore,
       onMarkDone,
       onSubmitting,

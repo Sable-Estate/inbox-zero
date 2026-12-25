@@ -157,10 +157,12 @@ export async function downloadRavenDriveFile({
   emailAccountId,
   item,
   signal,
+  onProgress,
 }: {
   emailAccountId: string;
   item: RavenDriveFileItem;
   signal?: AbortSignal;
+  onProgress?: (percent: number) => void;
 }): Promise<File> {
   const response = await fetchWithAccount({
     url: `/api/user/raven-drive/files/${encodeURIComponent(item.id)}`,
@@ -170,10 +172,75 @@ export async function downloadRavenDriveFile({
   if (!response.ok) {
     throw new Error(`Could not attach ${item.name}.`);
   }
-  const blob = await response.blob();
-  const contentType =
-    response.headers.get("content-type")?.split(";")[0]?.trim() ||
-    blob.type ||
-    "application/octet-stream";
-  return new File([blob], item.name, { type: contentType });
+  const headerContentType = response.headers
+    .get("content-type")
+    ?.split(";")[0]
+    ?.trim();
+
+  if (!response.body) {
+    const blob = await response.blob();
+    const contentType =
+      headerContentType || blob.type || "application/octet-stream";
+    return new File([blob], item.name, { type: contentType });
+  }
+
+  const contentType = headerContentType || "application/octet-stream";
+  const contentLength = parseContentLength(
+    response.headers.get("content-length"),
+  );
+  const expectedBytes =
+    contentLength ??
+    (typeof item.size === "number" && item.size > 0 ? item.size : null);
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let totalBytes = 0;
+  let lastPercent = -1;
+  const onAbort = () => {
+    reader.cancel().catch(() => undefined);
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
+
+  try {
+    for (;;) {
+      if (signal?.aborted) {
+        await reader.cancel().catch(() => undefined);
+        throw createAbortError();
+      }
+      const { done, value } = await reader.read();
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
+      if (done) break;
+      totalBytes += value.byteLength;
+      chunks.push(new Uint8Array(value));
+      if (expectedBytes && onProgress) {
+        const percent = Math.min(
+          99,
+          Math.round((totalBytes / expectedBytes) * 100),
+        );
+        if (percent !== lastPercent) {
+          lastPercent = percent;
+          onProgress(percent);
+        }
+      }
+    }
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+    reader.releaseLock();
+  }
+
+  return new File(chunks, item.name, { type: contentType });
+}
+
+function parseContentLength(header: string | null) {
+  if (!header) return null;
+  const trimmed = header.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function createAbortError() {
+  return new DOMException("The operation was aborted.", "AbortError");
 }

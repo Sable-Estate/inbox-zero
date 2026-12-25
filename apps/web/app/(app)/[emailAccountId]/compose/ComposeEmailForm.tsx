@@ -446,7 +446,7 @@ function ComposeEmailFormContent({
     forwardedAttachments,
     addFiles,
     attachRavenDriveFiles,
-    isAttachingFromDrive,
+    cancelDriveDownloads,
     removeAttachment,
     removeUnusedInlineAttachments,
     handleFileInput,
@@ -519,6 +519,7 @@ function ComposeEmailFormContent({
       refetch,
       onSuccess,
       onMarkDone,
+      onDeliveryStart: cancelDriveDownloads,
       onSubmitting,
       onClose,
       onRestore,
@@ -571,8 +572,9 @@ function ComposeEmailFormContent({
   };
   const handleDiscard = useCallback(async () => {
     if (!onDiscard || isSubmitting) return;
+    cancelDriveDownloads();
     await discard(onDiscard);
-  }, [discard, isSubmitting, onDiscard]);
+  }, [cancelDriveDownloads, discard, isSubmitting, onDiscard]);
 
   // The popped-out composer reopens from the local draft, so keep writing
   // here if the latest edits could not be saved.
@@ -707,12 +709,9 @@ function ComposeEmailFormContent({
         <RavenDrivePickerDialog
           attachedDriveFileIds={attachedDriveFileIds}
           emailAccountId={selectedEmailAccountId}
-          isAttaching={isAttachingFromDrive}
-          onAttach={(items) =>
-            attachRavenDriveFiles(items, {
-              onDownloadsComplete: () => setDrivePickerOpen(false),
-            })
-          }
+          onAttach={(items) => {
+            attachRavenDriveFiles(items);
+          }}
           onOpenChange={setDrivePickerOpen}
           open={drivePickerOpen}
         />
