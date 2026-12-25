@@ -1,6 +1,7 @@
 import { mcpOAuthPlugins } from "@/utils/mcp/oauth-provider";
 import { INITIAL_MAIL_SPLITS } from "@/utils/split-inbox/initial-splits";
 import { adminSso } from "@/utils/auth/sso";
+import { aiAppSignInPlugin } from "@/utils/auth/ai-app-sign-in";
 import { scim } from "@better-auth/scim";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import type { GenericOAuthConfig } from "better-auth/plugins/generic-oauth";
@@ -276,6 +277,7 @@ export const betterAuthConfig = betterAuth({
     transaction: true,
   }),
   plugins: [
+    aiAppSignInPlugin(),
     emailOtpPlugin,
     adminSso({
       disableImplicitSignUp: false,
