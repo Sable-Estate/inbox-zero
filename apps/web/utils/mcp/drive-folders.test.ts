@@ -277,3 +277,153 @@ describe("drive availability", () => {
     );
   });
 });
+
+describe("moving, trashing and restoring truthfully (outcome 4)", () => {
+  beforeEach(() => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: "u9",
+      ravenDriveEnabled: true,
+    } as never);
+    vi.stubEnv("PDS_DOMAIN_ID", "gfm");
+    vi.stubEnv("PDS_ACCESS_KEY_ID", "kid");
+    vi.stubEnv("PDS_ACCESS_KEY_SECRET", "secret");
+    vi.stubEnv("PDS_API_KEY", "");
+    vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "sam@gashley.com");
+  });
+
+  function driveWith(handlers: Record<string, () => Response>) {
+    const calls: Call[] = [];
+    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      calls.push({ url, body });
+      for (const [suffix, handler] of Object.entries(handlers))
+        if (url.endsWith(suffix)) return handler();
+      return drive().fetchFn(url, init);
+    }) as unknown as typeof fetch;
+    return { calls, fetchFn };
+  }
+
+  it("a name clash on move answers 'not moved', and the item stays", async () => {
+    const { fetchFn } = driveWith({
+      "/v2/file/move": () =>
+        new Response(JSON.stringify({ code: "AlreadyExist" }), {
+          status: 409,
+        }),
+    });
+    const result = await moveDriveItemForMcp({
+      ...base,
+      fetchFn,
+      itemId: "f2",
+      toFolderId: "f1",
+    });
+    expect(result.item).toMatchObject({ id: "f2", moved: false });
+    expect(result.note).toMatch(/already exists/i);
+  });
+
+  it("a move that finishes later is followed, and answered as moved", async () => {
+    let polls = 0;
+    const { fetchFn } = driveWith({
+      "/v2/file/move": () => json({ file_id: "f2", async_task_id: "task-1" }),
+      "/v2/task/get_async_task": () => {
+        polls++;
+        return json({ status: polls < 2 ? "Running" : "Succeed" });
+      },
+    });
+    const result = await moveDriveItemForMcp({
+      ...base,
+      fetchFn,
+      itemId: "f2",
+      toFolderId: "f1",
+      sleepFn: async () => undefined,
+    });
+    expect(result.item).toMatchObject({ id: "f2", moved: true, movedTo: "f1" });
+    expect(polls).toBeGreaterThan(1);
+  });
+
+  it("a move still running past 30s answers 'still moving' with a taskId to check again", async () => {
+    const { fetchFn } = driveWith({
+      "/v2/file/move": () => json({ file_id: "f2", async_task_id: "task-1" }),
+      "/v2/task/get_async_task": () => json({ status: "Running" }),
+    });
+    const result = await moveDriveItemForMcp({
+      ...base,
+      fetchFn,
+      itemId: "f2",
+      toFolderId: "f1",
+      sleepFn: async () => undefined,
+    });
+    expect(result.item).toMatchObject({
+      id: "f2",
+      moved: false,
+      taskId: "task-1",
+    });
+    expect(result.note).toMatch(/still moving/i);
+  });
+
+  it("resuming a move with taskId polls the task instead of moving again", async () => {
+    const { calls, fetchFn } = driveWith({
+      "/v2/task/get_async_task": () => json({ status: "Succeed" }),
+    });
+    const result = await moveDriveItemForMcp({
+      ...base,
+      fetchFn,
+      itemId: "f2",
+      toFolderId: "f1",
+      taskId: "task-1",
+      sleepFn: async () => undefined,
+    });
+    expect(result.item).toMatchObject({ id: "f2", moved: true });
+    expect(calls.some((c) => c.url.endsWith("/v2/file/move"))).toBe(false);
+  });
+
+  it("a move the drive fails to finish is reported as not moved", async () => {
+    const { fetchFn } = driveWith({
+      "/v2/file/move": () => json({ file_id: "f2", async_task_id: "task-1" }),
+      "/v2/task/get_async_task": () => json({ status: "Failed" }),
+    });
+    const result = await moveDriveItemForMcp({
+      ...base,
+      fetchFn,
+      itemId: "f2",
+      toFolderId: "f1",
+      sleepFn: async () => undefined,
+    });
+    expect(result.item).toMatchObject({ id: "f2", moved: false });
+    expect(result.note).toMatch(/could not finish/i);
+  });
+
+  it("a trash that finishes later is followed, same as a move", async () => {
+    let polls = 0;
+    const { fetchFn } = driveWith({
+      "/v2/recyclebin/trash": () => json({ async_task_id: "task-2" }),
+      "/v2/task/get_async_task": () => {
+        polls++;
+        return json({ status: polls < 2 ? "Running" : "Succeed" });
+      },
+    });
+    const result = await deleteDriveItemForMcp({
+      ...base,
+      fetchFn,
+      itemId: "f2",
+      sleepFn: async () => undefined,
+    });
+    expect(result.completed).toBe(true);
+    expect(result.item.status).toBe("in recycle bin");
+  });
+
+  it("a restore still running past 30s answers with a taskId to check again", async () => {
+    const { fetchFn } = driveWith({
+      "/v2/recyclebin/restore": () => json({ async_task_id: "task-3" }),
+      "/v2/task/get_async_task": () => json({ status: "Running" }),
+    });
+    const result = await restoreDriveItemForMcp({
+      ...base,
+      fetchFn,
+      itemId: "f9",
+      sleepFn: async () => undefined,
+    });
+    expect(result.completed).toBe(false);
+    expect(result.item).toMatchObject({ id: "f9", taskId: "task-3" });
+    expect(result.note).toMatch(/restore_drive_item again/i);
+  });
+});

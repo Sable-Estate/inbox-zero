@@ -2,8 +2,10 @@ import { z } from "zod";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import {
+  PdsKnownRefusal,
   getPdsConfig,
   pdsCall,
+  pollAsyncTask,
   resolvePdsDriveId,
   type PdsConfig,
 } from "@/utils/mcp/pds";
@@ -49,6 +51,15 @@ const nameShape = z
   .refine((value) => !/[\\/\p{Cc}]/u.test(value), {
     message: "Names cannot contain slashes or control characters.",
   });
+const taskIdShape = z
+  .string()
+  .trim()
+  .min(1)
+  .max(128)
+  .optional()
+  .describe(
+    "taskId from a previous call that answered 'still moving'. Checks that move instead of starting a new one.",
+  );
 
 export const listDriveFilesInputShape = {
   ...mcpAccountSelectorShape,
@@ -93,6 +104,7 @@ export const moveDriveItemInputShape = {
     .describe(
       "Destination team space or enterprise space ID from list_drive_spaces. Leave out to stay in the same space; pass your own space ID to move back into it.",
     ),
+  taskId: taskIdShape,
 };
 
 export const listDriveSpacesInputShape = {
@@ -105,6 +117,7 @@ export const deleteDriveItemInputShape = {
   itemId: idShape.describe(
     "File or folder ID (from list_drive_files). It goes to the recycle bin and can be restored there.",
   ),
+  taskId: taskIdShape,
 };
 
 type DriveItem = {
@@ -379,6 +392,8 @@ export async function moveDriveItemForMcp({
   toFolderId,
   spaceId,
   toSpaceId,
+  taskId,
+  sleepFn,
   logger,
   ...rest
 }: Base & {
@@ -386,6 +401,9 @@ export async function moveDriveItemForMcp({
   toFolderId: string;
   spaceId?: string;
   toSpaceId?: string;
+  taskId?: string;
+  /** Overrides the 30s-follow wait between polls; for tests. */
+  sleepFn?: (ms: number) => Promise<void>;
 }) {
   assertNotRoot(itemId);
   const from = await resolveDriveSpace({ ...rest, spaceId });
@@ -395,52 +413,114 @@ export async function moveDriveItemForMcp({
     toSpaceId && toSpaceId !== from.driveId
       ? await resolveDriveSpace({ ...rest, spaceId: toSpaceId })
       : from;
-  const moved = await pdsCall<DriveItem>(
-    from.driveConfig,
-    "/v2/file/move",
-    {
-      drive_id: from.driveId,
-      file_id: itemId,
-      to_drive_id: to.driveId,
-      to_parent_file_id: toFolderId,
-      check_name_mode: "refuse",
+
+  let refusedByNameClash = false;
+  const outcome = await followMaybeAsync({
+    config: from.driveConfig,
+    fetchFn: from.fetchFn,
+    logger,
+    taskId,
+    sleepFn,
+    start: async () => {
+      try {
+        return await pdsCall<DriveItem & { async_task_id?: string }>(
+          from.driveConfig,
+          "/v2/file/move",
+          {
+            drive_id: from.driveId,
+            file_id: itemId,
+            to_drive_id: to.driveId,
+            to_parent_file_id: toFolderId,
+            check_name_mode: "refuse",
+          },
+          from.fetchFn,
+          { logger },
+        );
+      } catch (err) {
+        if (err instanceof PdsKnownRefusal && err.code === "AlreadyExist") {
+          refusedByNameClash = true;
+          return {};
+        }
+        throw err;
+      }
     },
-    from.fetchFn,
-  );
-  logger.info("Moved drive item", { acrossSpaces: to !== from });
+  });
+
+  logger.info("Move drive item", {
+    acrossSpaces: to !== from,
+    outcome: refusedByNameClash ? "name-clash" : outcome.status,
+  });
+
+  if (refusedByNameClash)
+    return {
+      emailAccount: from.emailAccount,
+      item: { id: itemId, moved: false, spaceId: to.driveId },
+      note: "An item with that name already exists in the destination folder, so nothing was moved.",
+    };
+  if (outcome.status === "failed")
+    return {
+      emailAccount: from.emailAccount,
+      item: { id: itemId, moved: false, spaceId: to.driveId },
+      note: "Raven Drive could not finish this move.",
+    };
+  if (outcome.status === "running")
+    return {
+      emailAccount: from.emailAccount,
+      item: {
+        id: itemId,
+        moved: false,
+        spaceId: to.driveId,
+        taskId: outcome.taskId,
+      },
+      note: "Raven Drive is still moving this item. Call move_drive_item again with the same itemId, toFolderId and this taskId to check progress.",
+    };
   return {
     emailAccount: from.emailAccount,
-    item: {
-      id: moved.file_id ?? itemId,
-      movedTo: toFolderId,
-      spaceId: to.driveId,
-    },
+    item: { id: itemId, moved: true, movedTo: toFolderId, spaceId: to.driveId },
   };
 }
 
 export async function deleteDriveItemForMcp({
   itemId,
   spaceId,
+  taskId,
+  sleepFn,
   logger,
   ...rest
-}: Base & { itemId: string; spaceId?: string }) {
+}: Base & {
+  itemId: string;
+  spaceId?: string;
+  taskId?: string;
+  sleepFn?: (ms: number) => Promise<void>;
+}) {
   assertNotRoot(itemId);
   const { emailAccount, driveConfig, driveId, fetchFn } =
     await resolveDriveSpace({ ...rest, spaceId });
   // Recycle bin only: restorable, never a permanent erase.
-  const result = await pdsCall<{ async_task_id?: string }>(
-    driveConfig,
-    "/v2/recyclebin/trash",
-    { drive_id: driveId, file_id: itemId },
+  const outcome = await followMaybeAsync({
+    config: driveConfig,
     fetchFn,
-  );
-  logger.info("Moved drive item to the recycle bin");
-  return {
+    logger,
+    taskId,
+    sleepFn,
+    start: () =>
+      pdsCall<{ async_task_id?: string }>(
+        driveConfig,
+        "/v2/recyclebin/trash",
+        { drive_id: driveId, file_id: itemId },
+        fetchFn,
+        { logger },
+      ),
+  });
+  logger.info("Move drive item to the recycle bin", {
+    outcome: outcome.status,
+  });
+  return recycleBinResult(
     emailAccount,
-    item: { id: itemId, status: "in recycle bin" },
-    note: "The item is in the recycle bin for up to 180 days and can be restored with restore_drive_item. It is not erased permanently.",
-    completed: !result.async_task_id,
-  };
+    itemId,
+    outcome,
+    "moved to the recycle bin",
+  );
 }
 
 export const listRecycleBinInputShape = {
@@ -461,6 +541,7 @@ export const restoreDriveItemInputShape = {
   itemId: idShape.describe(
     "File or folder ID from list_recycle_bin (or from the delete result).",
   ),
+  taskId: taskIdShape,
 };
 
 export async function listRecycleBinForMcp({
@@ -491,23 +572,116 @@ export async function listRecycleBinForMcp({
 export async function restoreDriveItemForMcp({
   itemId,
   spaceId,
+  taskId,
+  sleepFn,
   logger,
   ...rest
-}: Base & { itemId: string; spaceId?: string }) {
+}: Base & {
+  itemId: string;
+  spaceId?: string;
+  taskId?: string;
+  sleepFn?: (ms: number) => Promise<void>;
+}) {
   assertNotRoot(itemId);
   const { emailAccount, driveConfig, driveId, fetchFn } =
     await resolveDriveSpace({ ...rest, spaceId });
   // Same drive as the space it was deleted from: nothing else can be restored.
-  const result = await pdsCall<{ async_task_id?: string }>(
-    driveConfig,
-    "/v2/recyclebin/restore",
-    { drive_id: driveId, file_id: itemId },
+  const outcome = await followMaybeAsync({
+    config: driveConfig,
     fetchFn,
-  );
-  logger.info("Restored drive item from the recycle bin");
+    logger,
+    taskId,
+    sleepFn,
+    start: () =>
+      pdsCall<{ async_task_id?: string }>(
+        driveConfig,
+        "/v2/recyclebin/restore",
+        { drive_id: driveId, file_id: itemId },
+        fetchFn,
+        { logger },
+      ),
+  });
+  logger.info("Restore drive item from the recycle bin", {
+    outcome: outcome.status,
+  });
+  return recycleBinResult(emailAccount, itemId, outcome, "restored");
+}
+
+// --- helpers below (AGENTS.md: helper functions go at the bottom) ---
+
+type AsyncOutcome =
+  | { status: "succeeded" }
+  | { status: "failed" }
+  | { status: "running"; taskId: string };
+
+/**
+ * Starts (or resumes, given `taskId`) an operation the drive may finish
+ * later, and follows it for up to 30 seconds (outcome 4) so a caller gets a
+ * true answer instead of an optimistic one.
+ */
+async function followMaybeAsync({
+  config,
+  fetchFn,
+  logger,
+  taskId,
+  sleepFn,
+  start,
+}: {
+  config: PdsConfig;
+  fetchFn: typeof fetch;
+  logger: Logger;
+  /** A taskId from an earlier "still running" answer: resumes following it instead of starting over. */
+  taskId?: string;
+  sleepFn?: (ms: number) => Promise<void>;
+  start: () => Promise<{ async_task_id?: string }>;
+}): Promise<AsyncOutcome> {
+  const asyncTaskId = taskId ?? (await start()).async_task_id;
+  if (!asyncTaskId) return { status: "succeeded" };
+  const status = await pollAsyncTask({
+    config,
+    asyncTaskId,
+    sleepFn,
+    fetchFn,
+    logger,
+  });
+  if (status === "succeeded") return { status: "succeeded" };
+  if (status === "failed") return { status: "failed" };
+  return { status: "running", taskId: asyncTaskId };
+}
+
+function recycleBinResult(
+  emailAccount: Awaited<ReturnType<typeof resolveMcpEmailAccount>>,
+  itemId: string,
+  outcome: AsyncOutcome,
+  verb: "moved to the recycle bin" | "restored",
+) {
+  if (outcome.status === "failed")
+    return {
+      emailAccount,
+      item: { id: itemId, status: "unknown" },
+      note: `Raven Drive could not finish this ${verb === "restored" ? "restore" : "delete"}.`,
+      completed: false,
+    };
+  if (outcome.status === "running") {
+    const tool =
+      verb === "restored" ? "restore_drive_item" : "delete_drive_item";
+    return {
+      emailAccount,
+      item: { id: itemId, status: "still moving", taskId: outcome.taskId },
+      note: `Raven Drive is still working on this. Call ${tool} again with the same itemId and this taskId to check progress.`,
+      completed: false,
+    };
+  }
   return {
     emailAccount,
-    item: { id: itemId, status: "restored" },
-    completed: !result.async_task_id,
+    item: {
+      id: itemId,
+      status: verb === "restored" ? "restored" : "in recycle bin",
+    },
+    note:
+      verb === "restored"
+        ? undefined
+        : "The item is in the recycle bin for up to 180 days and can be restored with restore_drive_item. It is not erased permanently.",
+    completed: true,
   };
 }

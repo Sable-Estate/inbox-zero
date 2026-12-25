@@ -137,17 +137,30 @@ describe("Raven Drive provisioning", () => {
   });
 
   it("retries a failed job without making sign-up fail", async () => {
-    const drive = fakeDrive();
-    drive.failNext();
-    await expect(
-      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
-    ).resolves.toMatchObject({ status: "failed" });
-    drive.recover();
-    await expect(
-      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
-    ).resolves.toMatchObject({ status: "ready" });
-    expect(drive.users).toHaveLength(1);
-    expect(drive.drives).toHaveLength(1);
+    vi.useFakeTimers();
+    try {
+      const drive = fakeDrive();
+      drive.failNext();
+      const failing = provisionDriveForUser({
+        userId: "u1",
+        fetchFn: drive.fetchFn,
+        logger,
+      });
+      const failingAssertion = expect(failing).resolves.toMatchObject({
+        status: "failed",
+      });
+      // pdsCall backs off 1s/2s/4s on 503 before giving up.
+      await vi.advanceTimersByTimeAsync(8000);
+      await failingAssertion;
+      drive.recover();
+      await expect(
+        provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+      ).resolves.toMatchObject({ status: "ready" });
+      expect(drive.users).toHaveLength(1);
+      expect(drive.drives).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("makes nothing for someone who opted out or has no organization", async () => {

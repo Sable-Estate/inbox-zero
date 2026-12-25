@@ -1,0 +1,85 @@
+import { createHash } from "node:crypto";
+import { redis } from "@/utils/redis";
+
+/**
+ * One small Redis record per in-progress (or recently finished) Raven Drive
+ * upload, keyed by who is saving what where. Lets a repeated save pick up
+ * where an earlier attempt stopped instead of starting over or making a
+ * second copy. Kept for 24 hours; after that a repeat just uploads again.
+ *
+ * Signed part-upload URLs are bearer credentials for writing into the drive,
+ * so they are never part of this record — a part always fetches a fresh one.
+ */
+const TTL_SECONDS = 24 * 60 * 60;
+
+/** How long a `{status: "creating"}` placeholder holds the key for one caller. */
+const RESERVATION_TTL_SECONDS = 60;
+
+export type UploadLedgerEntry = {
+  fileId: string;
+  uploadId: string;
+  size: number;
+  completedParts: number[];
+  status: "uploading" | "uploaded";
+};
+
+/** A placeholder that reserves the key while `/v2/file/create` is in flight. */
+export type ReservingLedgerEntry = { status: "creating" };
+
+export function uploadLedgerKey({
+  personKey,
+  driveId,
+  parentFileId,
+  name,
+  contentHash,
+}: {
+  personKey: string;
+  driveId: string;
+  parentFileId: string;
+  name: string;
+  contentHash: string;
+}): string {
+  const hash = createHash("sha256")
+    .update([personKey, driveId, parentFileId, name, contentHash].join("\0"))
+    .digest("hex");
+  return `pds-upload:${hash}`;
+}
+
+export function contentHashOf(content: Buffer): string {
+  return createHash("sha256").update(content).digest("hex");
+}
+
+export async function getUploadLedgerEntry(
+  key: string,
+): Promise<UploadLedgerEntry | ReservingLedgerEntry | null> {
+  return redis.get<UploadLedgerEntry | ReservingLedgerEntry>(key);
+}
+
+export async function saveUploadLedgerEntry(
+  key: string,
+  entry: UploadLedgerEntry,
+): Promise<void> {
+  await redis.set(key, entry, { ex: TTL_SECONDS });
+}
+
+/** Reserves the key for a fresh create; false when someone else already holds it. */
+export async function reserveUploadSlot(key: string): Promise<boolean> {
+  const result = await redis.set(
+    key,
+    { status: "creating" } satisfies ReservingLedgerEntry,
+    { nx: true, ex: RESERVATION_TTL_SECONDS },
+  );
+  return result !== null;
+}
+
+/** Resets the key to "creating" when the caller already owns this upload (e.g. the stored file is gone). */
+export async function markCreating(key: string): Promise<void> {
+  await redis.set(key, { status: "creating" } satisfies ReservingLedgerEntry, {
+    ex: RESERVATION_TTL_SECONDS,
+  });
+}
+
+/** Frees a reservation that never became a real entry (e.g. `/v2/file/create`'s reply was lost), so a retry is not stuck waiting on it. */
+export async function clearUploadLedgerEntry(key: string): Promise<void> {
+  await redis.del(key);
+}

@@ -1139,7 +1139,7 @@ export async function handleMcpServerRequest(
       {
         title: "Move drive item",
         description:
-          "Move a file or folder to another folder. Works inside the signed-in person's own Raven Drive space, inside one of their Raven Drive team spaces (spaceId), or between those spaces (toSpaceId), using space IDs from list_drive_spaces. To put a new file in a team space, save it with save_to_drive first, then move it here.",
+          "Move a file or folder to another folder. Works inside the signed-in person's own Raven Drive space, inside one of their Raven Drive team spaces (spaceId), or between those spaces (toSpaceId), using space IDs from list_drive_spaces. To put a new file in a team space, save it with save_to_drive first, then move it here. The result's item.moved is the truth: false with a note when a same-named item already exists at the destination (nothing moved) or the drive is still working on it (pass back item.taskId as taskId to check progress).",
         inputSchema: moveDriveItemInputShape,
         annotations: { ...mailboxWriteAnnotations, title: "Move drive item" },
       },
@@ -1150,6 +1150,7 @@ export async function handleMcpServerRequest(
           toSpaceId: str(args.toSpaceId),
           itemId: String(args.itemId),
           toFolderId: String(args.toFolderId),
+          taskId: str(args.taskId),
           ...accountSelector(args),
           logger: toolLogger,
         }),
@@ -1160,7 +1161,7 @@ export async function handleMcpServerRequest(
       {
         title: "Delete drive item",
         description:
-          "Move a file or folder in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given, to that space's recycle bin. It stays there for up to 180 days and can be restored with restore_drive_item; it is not erased permanently. Confirm with the person before deleting.",
+          "Move a file or folder in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given, to that space's recycle bin. It stays there for up to 180 days and can be restored with restore_drive_item; it is not erased permanently. Confirm with the person before deleting. completed is false while the drive is still working on it; pass back item.taskId as taskId to check progress.",
         inputSchema: deleteDriveItemInputShape,
         annotations: {
           readOnlyHint: false,
@@ -1174,6 +1175,7 @@ export async function handleMcpServerRequest(
           userId,
           spaceId: str(args.spaceId),
           itemId: String(args.itemId),
+          taskId: str(args.taskId),
           ...accountSelector(args),
           logger: toolLogger,
         }),
@@ -1226,7 +1228,7 @@ export async function handleMcpServerRequest(
       {
         title: "Restore drive item",
         description:
-          "Restore a file or folder from a Raven Drive recycle bin back into the space it was deleted from: the signed-in person's own Raven Drive space, or one of their Raven Drive team spaces when spaceId is given. Get itemId from list_recycle_bin with the same spaceId.",
+          "Restore a file or folder from a Raven Drive recycle bin back into the space it was deleted from: the signed-in person's own Raven Drive space, or one of their Raven Drive team spaces when spaceId is given. Get itemId from list_recycle_bin with the same spaceId. completed is false while the drive is still working on it; pass back item.taskId as taskId to check progress.",
         inputSchema: restoreDriveItemInputShape,
         annotations: {
           ...mailboxWriteAnnotations,
@@ -1238,6 +1240,7 @@ export async function handleMcpServerRequest(
           userId,
           spaceId: str(args.spaceId),
           itemId: String(args.itemId),
+          taskId: str(args.taskId),
           ...accountSelector(args),
           logger: toolLogger,
         }),
