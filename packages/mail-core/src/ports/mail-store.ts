@@ -425,8 +425,10 @@ export interface MailStore {
     revision: LocalRevision;
     view: MailboxView;
   }>;
-  /** Newest received timestamp among synced messages, or null when none exist. */
-  readNewestMessageAtMs(): Promise<number | null>;
+  /** Newest received timestamp among synced messages, optionally capped at `notAfterMs`, or null when none exist. */
+  readNewestMessageAtMs(options?: {
+    notAfterMs?: number;
+  }): Promise<number | null>;
   readOperation(key: OperationKey): Promise<{
     revision: LocalRevision;
     operation: OperationState | null;

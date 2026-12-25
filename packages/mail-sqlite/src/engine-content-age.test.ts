@@ -1370,6 +1370,104 @@ describe("engine expired content scheduling", () => {
       await engine.close();
     }
   });
+
+  it("keeps a six-month-old mail when the clock is one year ahead even with a mail dated 2037", async () => {
+    const today = BASE_NOW;
+    const wrongClockNow = Date.UTC(2027, 11, 25, 12, 0, 0);
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver, {
+      bodyCodec: nodeBodyCodec,
+    });
+    await seedSyncedMessages(store, "acc-1", [
+      { id: "m-ancient", receivedAtMs: Date.UTC(2024, 0, 1), body: "ancient" },
+      {
+        id: "m-six-months",
+        receivedAtMs: Date.UTC(2026, 5, 25, 12, 0, 0),
+        body: "six months old",
+      },
+      { id: "m-today", receivedAtMs: today, body: "today" },
+      {
+        id: "m-future-stored",
+        receivedAtMs: Date.UTC(2037, 0, 1, 12, 0, 0),
+        body: "stored future date",
+      },
+    ]);
+
+    let synced = false;
+    const engine = createMailEngine({
+      store,
+      source: syncSource({
+        onReadChanges: async ({ position, requestId, session }) => {
+          if (synced) {
+            return {
+              status: "page",
+              page: {
+                session,
+                requestId,
+                from: position,
+                to: position,
+                changes: [],
+                requiredHydration: [],
+                roundComplete: true,
+              },
+            };
+          }
+          synced = true;
+          const futureIncoming = messagePatch("acc-1", {
+            id: "m-future-incoming",
+            receivedAtMs: Date.UTC(2037, 5, 1, 12, 0, 0),
+            body: "incoming future date",
+          });
+          const sixMonthsIncoming = messagePatch("acc-1", {
+            id: "m-six-months-incoming",
+            receivedAtMs: Date.UTC(2026, 5, 26, 12, 0, 0),
+            body: "six months old incoming",
+          });
+          return {
+            status: "page",
+            page: {
+              session,
+              requestId,
+              from: position,
+              to: { ...position, checkpoint: "cp-future" },
+              changes: [futureIncoming, sixMonthsIncoming],
+              bodies: [
+                {
+                  key: futureIncoming.key,
+                  version: "1",
+                  html: "<p>incoming future date</p>",
+                  text: "incoming future date",
+                },
+                {
+                  key: sixMonthsIncoming.key,
+                  version: "1",
+                  html: "<p>six months old incoming</p>",
+                  text: "six months old incoming",
+                },
+              ],
+              requiredHydration: [],
+              roundComplete: true,
+            },
+          };
+        },
+      }),
+      executor: idleExecutor(),
+      runtime: createHostRuntime({ nowMs: () => wrongClockNow }),
+    });
+
+    try {
+      await engine.runUntil(wrongClockNow + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).toEqual([
+        "m-future-incoming",
+        "m-future-stored",
+        "m-six-months",
+        "m-six-months-incoming",
+        "m-today",
+      ]);
+    } finally {
+      await engine.close();
+    }
+  });
 });
 
 type SeedMessage = {

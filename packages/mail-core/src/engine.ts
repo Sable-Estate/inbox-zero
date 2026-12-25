@@ -2180,15 +2180,17 @@ export function createMailEngine(input: {
   async function resolveContentRetentionNowMs(
     incomingChanges?: readonly ProviderChange[],
   ): Promise<number | null> {
+    const clockNowMs = runtime.nowMs();
     let newestReceivedAtMs =
       typeof store.readNewestMessageAtMs === "function"
-        ? await store.readNewestMessageAtMs()
+        ? await store.readNewestMessageAtMs({ notAfterMs: clockNowMs })
         : null;
     if (incomingChanges) {
       for (const change of incomingChanges) {
         if (
           change.kind !== "message_patch" ||
-          typeof change.fields.receivedAtMs !== "number"
+          typeof change.fields.receivedAtMs !== "number" ||
+          change.fields.receivedAtMs > clockNowMs
         ) {
           continue;
         }
@@ -2200,7 +2202,7 @@ export function createMailEngine(input: {
         }
       }
     }
-    return effectiveContentRetentionNowMs(runtime.nowMs(), newestReceivedAtMs);
+    return effectiveContentRetentionNowMs(clockNowMs, newestReceivedAtMs);
   }
 
   async function currentContentRetention(

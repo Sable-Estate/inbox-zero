@@ -1535,11 +1535,17 @@ export async function createSqliteMailStore(
         );
       });
     },
-    async readNewestMessageAtMs() {
+    async readNewestMessageAtMs(options) {
       return driver.read(async (tx) => {
-        const rows = await tx.query(
-          "SELECT MAX(received_at_ms) AS newest FROM messages WHERE deleted = 0",
-        );
+        const rows =
+          options?.notAfterMs === undefined
+            ? await tx.query(
+                "SELECT MAX(received_at_ms) AS newest FROM messages WHERE deleted = 0",
+              )
+            : await tx.query(
+                "SELECT MAX(received_at_ms) AS newest FROM messages WHERE deleted = 0 AND received_at_ms <= ?",
+                [options.notAfterMs],
+              );
         return rows[0]?.newest == null ? null : Number(rows[0].newest);
       });
     },

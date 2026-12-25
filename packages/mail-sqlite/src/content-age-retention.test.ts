@@ -885,6 +885,42 @@ describe("expired message content eviction", () => {
     }
   });
 
+  it("ignores messages dated after notAfterMs when reading the newest timestamp", async () => {
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver);
+    try {
+      const plan = await driver.read((tx) =>
+        tx.query(
+          "EXPLAIN QUERY PLAN SELECT MAX(received_at_ms) AS newest FROM messages WHERE deleted = 0 AND received_at_ms <= ?",
+          [NOW],
+        ),
+      );
+      expect(plan.map((row) => String(row.detail)).join(" ")).toContain(
+        "messages_received_at",
+      );
+
+      const past = Date.UTC(2026, 5, 1);
+      const future = Date.UTC(2037, 0, 1);
+      await seedMessages(store, "acc-1", [
+        { id: "m-past", receivedAtMs: past, body: "past" },
+        { id: "m-now", receivedAtMs: NOW, body: "now" },
+        { id: "m-future", receivedAtMs: future, body: "future" },
+      ]);
+
+      expect(await store.readNewestMessageAtMs({ notAfterMs: NOW })).toBe(NOW);
+      expect(await store.readNewestMessageAtMs({ notAfterMs: NOW - 1 })).toBe(
+        past,
+      );
+      expect(
+        await store.readNewestMessageAtMs({
+          notAfterMs: Date.UTC(2020, 0, 1),
+        }),
+      ).toBeNull();
+    } finally {
+      await store.close();
+    }
+  });
+
   it("still finds an old mail with a stored text by a word from its body after a header change", async () => {
     const driver = createNodeSqliteDriver();
     const store = await createSqliteMailStore(driver);
