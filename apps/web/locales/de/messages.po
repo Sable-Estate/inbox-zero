@@ -124,6 +124,11 @@ msgstr "{0, plural, one {# Gast} other {# Gäste}}"
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# Zeile} other {# Zeilen}}"
 
+#. placeholder {0}: pickerIds.length
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0, plural, one {# mailbox} other {# mailboxes}}"
+msgstr "{0, plural, one {# Postfach} other {# Postfächer}}"
+
 #. placeholder {0}: stats.done
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "{0, plural, one {# marked read.} other {# marked read.}}"
@@ -280,6 +285,11 @@ msgstr "{0, plural, one {Zurückgestellt bis {snoozedUntilLabel}} other {# Unter
 msgid "{0, plural, one {Transfer # rule} other {Transfer # rules}}"
 msgstr "{0, plural, one {# Regel übertragen} other {# Regeln übertragen}}"
 
+#. placeholder {0}: notice.retryAfterSeconds
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0, plural, one {Try again in # second} other {Try again in # seconds}}"
+msgstr "{0, plural, one {In # Sekunde erneut versuchen} other {In # Sekunden erneut versuchen}}"
+
 #. placeholder {0}: suggestions.length
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
 msgid "{0, plural, one {We found # sender you rarely read} other {We found # senders you rarely read}}"
@@ -304,6 +314,16 @@ msgstr "{0} getrennt"
 #: app/(app)/organization/[organizationId]/stats/OrgStats.tsx
 msgid "{0} emails"
 msgstr "{0} E-Mails"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} had an error."
+msgstr "{0} hatte einen Fehler."
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} is busy."
+msgstr "{0} ist ausgelastet."
 
 #. placeholder {0}: failedAttachment.filename
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
@@ -330,6 +350,16 @@ msgstr "{0} fortgesetzt"
 #: app/(app)/organization/[organizationId]/stats/OrgStats.tsx
 msgid "{0} rules"
 msgstr "{0} Regeln"
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0} was too slow."
+msgstr "{0} war zu langsam."
+
+#. placeholder {0}: source.label
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{0}: sign-in expired."
+msgstr "{0}: Anmeldung abgelaufen."
 
 #. placeholder {0}: data.completed
 #. placeholder {1}: data.total
@@ -831,6 +861,10 @@ msgstr "{unhandledCount, plural, one {Du hast # ungelesene E-Mail in deinem Post
 msgid "{userEmail} connected"
 msgstr "{userEmail} verbunden"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# Ergebnis} other {# Ergebnisse}}"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
 msgstr "{yearlyEmails, plural, one {E-Mail weniger pro Jahr} other {E-Mails weniger pro Jahr}}"
@@ -888,10 +922,6 @@ msgstr "<0>createdAt</0> - Wann die Regel ausgeführt wurde (ISO 8601)"
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "<0>Email</0><1> — Draft appears in your inbox</1>"
 msgstr "<0>E-Mail</0><1> — Der Entwurf erscheint in deinem Posteingang</1>"
-
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "<0>Esc</0> to close"
-msgstr "<0>Esc</0> zum Schließen"
 
 #: components/WebhookDocumentation.tsx
 msgid "<0>from</0> - Sender's email address"
@@ -1256,6 +1286,10 @@ msgstr "Füge deinem Posteingang einen gefilterten Tab hinzu."
 msgid "Add a reusable snippet."
 msgstr "Füge einen wiederverwendbaren Textbaustein hinzu."
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Add a word to search for."
+msgstr "Füge ein Wort hinzu, nach dem gesucht werden soll."
+
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Add Account"
 msgstr "Konto hinzufügen"
@@ -1562,6 +1596,7 @@ msgstr "alle"
 #: app/(app)/[emailAccountId]/mail/MailAccountTabs.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/DatePickerWithRange.tsx
 msgid "All"
 msgstr "Alle"
@@ -1604,8 +1639,9 @@ msgid "All Mail"
 msgstr "Alle Nachrichten"
 
 #: app/(app)/[emailAccountId]/mail/MailboxPicker.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "All mailboxes"
-msgstr ""
+msgstr "Alle Postfächer"
 
 #: components/assistant-chat/inline-email-card.tsx
 msgid "All marked read"
@@ -3378,7 +3414,7 @@ msgstr "Leeren"
 msgid "Clear folder selection"
 msgstr "Ordnerauswahl aufheben"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Clear search"
 msgstr "Suche leeren"
 
@@ -3623,6 +3659,10 @@ msgstr "{providerList} verbinden"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Connect {providerName}"
 msgstr "{providerName} verbinden"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Connect again"
+msgstr "Erneut verbinden"
 
 #: utils/messaging/platforms.ts
 msgid "Connect app"
@@ -4049,6 +4089,10 @@ msgstr "Diese Antwort konnte nicht geplant werden"
 #: components/voice/VoiceInput.tsx
 msgid "Could not start a live conversation."
 msgstr "Live-Unterhaltung konnte nicht gestartet werden."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Could not start reconnecting"
+msgstr "Erneute Verbindung konnte nicht gestartet werden"
 
 #: app/(app)/[emailAccountId]/storage/ConnectStorage.tsx
 msgid "Could not start the connection"
@@ -4939,6 +4983,10 @@ msgstr "Fehlgeschlagene Antwort ausblenden"
 msgid "Do nothing"
 msgstr "Nichts tun"
 
+#: components/SearchEverythingBox.tsx
+msgid "Do something"
+msgstr "Etwas tun"
+
 #: app/(app)/accounts/page.tsx
 msgid "Docs and OneDrive"
 msgstr "Docs und OneDrive"
@@ -5483,6 +5531,7 @@ msgstr "Verteilung des E-Mail-Volumens"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSkeleton.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "Emails"
 msgstr "E-Mails"
@@ -5559,6 +5608,10 @@ msgstr "Ende der Woche"
 #: components/EndTrialButton.tsx
 msgid "End your free trial and pay now?"
 msgstr "Kostenlose Testphase beenden und jetzt bezahlen?"
+
+#: components/SearchEverythingBox.tsx
+msgid "Enter"
+msgstr "Eingabe"
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Enter a valid recipient email address."
@@ -6469,6 +6522,10 @@ msgstr "{filedCount, plural, one {# Anhang abgelegt} other {# Anhänge abgelegt}
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "{filedCount, plural, one {# Anhang abgelegt} other {# Anhänge abgelegt}}:"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Files"
+msgstr "Dateien"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing failed"
 msgstr "Ablage fehlgeschlagen"
@@ -6547,6 +6604,11 @@ msgstr "Ordner erstellt!"
 msgid "Folder name"
 msgstr "Ordnername"
 
+#. placeholder {0}: target.folder
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Folder: {0}"
+msgstr "Ordner: {0}"
+
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -6569,6 +6631,11 @@ msgstr "Nachfass-Entwurf für dich erstellt"
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Follow-up reminders"
 msgstr "Nachfass-Erinnerungen"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "für „{0}“"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
@@ -7026,6 +7093,10 @@ msgstr "Hat Label"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Has the words"
 msgstr "Enthält die Wörter"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "has:file is applied to the results shown."
+msgstr "has:file wird auf die angezeigten Ergebnisse angewendet."
 
 #: components/PermissionsConsent.tsx
 msgid "Having trouble? <0>Sign out</0> and sign back in again."
@@ -8998,6 +9069,10 @@ msgstr "Nachricht kopiert"
 msgid "Message copied to clipboard"
 msgstr "Nachricht in die Zwischenablage kopiert"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Messages"
+msgstr "Nachrichten"
+
 #: providers/ChatProvider.tsx
 msgid "Messages can be up to {maxLength} characters."
 msgstr "Nachrichten dürfen bis zu {maxLength} Zeichen lang sein."
@@ -9331,6 +9406,10 @@ msgstr "Neue Bereinigung"
 msgid "New comment"
 msgstr "Neuer Kommentar"
 
+#: hooks/useSearchBoxCommands.ts
+msgid "New email"
+msgstr "Neue E-Mail"
+
 #: lib/shortcuts/registry.ts
 msgid "New message"
 msgstr "Neue Nachricht"
@@ -9363,6 +9442,10 @@ msgstr "Neuer geteilter Posteingang"
 #: components/SideNavMenu.tsx
 msgid "New!"
 msgstr "Neu!"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Newest first"
+msgstr "Neueste zuerst"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 msgid "Newsletter"
@@ -9656,6 +9739,10 @@ msgstr "Noch keine gelernten Muster gefunden."
 msgid "No learned patterns yet"
 msgstr "Noch keine gelernten Muster"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No mailbox matches “{value}”."
+msgstr "Kein Postfach passt zu „{value}“."
+
 #: app/(app)/[emailAccountId]/assistant/BulkProcessActivityLog.tsx
 #: app/(app)/[emailAccountId]/assistant/RulesSelect.tsx
 msgid "No match"
@@ -9771,6 +9858,11 @@ msgstr "Kein Empfänger"
 msgid "No response time data available for this period."
 msgstr "Keine Antwortzeitdaten für diesen Zeitraum verfügbar."
 
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No results for “{0}”."
+msgstr "Keine Ergebnisse für „{0}“."
+
 #: components/CommandK.tsx
 msgid "No results found."
 msgstr "Keine Ergebnisse gefunden."
@@ -9872,6 +9964,10 @@ msgstr "Noch keine Tabs"
 #: app/(app)/[emailAccountId]/calendars/CalendarSettings.tsx
 msgid "No timezone found."
 msgstr "Keine Zeitzone gefunden."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "No title"
+msgstr "Kein Titel"
 
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
 msgid "No unprocessed emails found in your inbox in the selected date range."
@@ -11219,6 +11315,7 @@ msgstr "Entfernen"
 #. placeholder {0}: participant.name
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Remove {0}"
 msgstr "{0} entfernen"
@@ -11856,9 +11953,14 @@ msgstr "Suchen"
 msgid "Search accounts..."
 msgstr "Konten suchen..."
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
-msgid "Search by sender, subject, or any words in the email"
-msgstr "Suche nach Absender, Betreff oder beliebigen Wörtern in der E-Mail"
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Search again"
+msgstr "Erneut suchen"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: components/SearchEverythingBox.tsx
+msgid "Search everything"
+msgstr "Alles durchsuchen"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Search folders"
@@ -11867,6 +11969,11 @@ msgstr "Ordner suchen"
 #: components/FolderSelector.tsx
 msgid "Search folders..."
 msgstr "Ordner durchsuchen..."
+
+#. placeholder {0}: draft.trim()
+#: components/SearchEverythingBox.tsx
+msgid "Search for “{0}”"
+msgstr "Nach „{0}“ suchen"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search Inbox"
@@ -11880,9 +11987,9 @@ msgstr "Posteingang durchsuchen ×{outputCount}"
 msgid "Search labels"
 msgstr "Labels suchen"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
-msgid "Search mail"
-msgstr "E-Mails durchsuchen"
+#: components/SearchEverythingBox.tsx
+msgid "Search only in Emails"
+msgstr "Nur in E-Mails suchen"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Search options"
@@ -11900,9 +12007,13 @@ msgstr "Textbausteine durchsuchen"
 msgid "Search splits"
 msgstr "Tabs suchen"
 
-#: app/(app)/[emailAccountId]/mail/MailSearchSuggestions.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Search suggestions"
 msgstr "Suchvorschläge"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Search your mail, messages and files. Try words like from:dana, in:work or has:file."
+msgstr "Durchsuche deine E-Mails, Nachrichten und Dateien. Probiere Wörter wie from:dana, in:work oder has:file."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SearchBar.tsx
 msgid "Search..."
@@ -11923,6 +12034,10 @@ msgstr "E-Mails werden gesucht…"
 #: components/assistant-chat/message-part.tsx
 msgid "Searching memories..."
 msgstr "Erinnerungen werden durchsucht..."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Searching…"
+msgstr "Suche läuft…"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "See examples"
@@ -12410,15 +12525,15 @@ msgstr "Startdatum festlegen"
 msgid "Set the hours your assistant can suggest when scheduling meetings over email."
 msgstr "Lege die Zeiten fest, die dein Assistent bei der Terminplanung per E-Mail vorschlagen darf."
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: Dark"
 msgstr "Design: Dunkel"
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: Light"
 msgstr "Design: Hell"
 
-#: components/CommandK.tsx
+#: lib/commands/theme-commands.ts
 msgid "Set Theme: System"
 msgstr "Design: System"
 
@@ -12644,7 +12759,7 @@ msgstr "Original anzeigen"
 msgid "Show quoted content"
 msgstr "Zitierten Inhalt anzeigen"
 
-#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: components/SearchEverythingBox.tsx
 msgid "Show search options"
 msgstr "Suchoptionen anzeigen"
 
@@ -12678,6 +12793,10 @@ msgstr "Zeigt jede Datei auf der Speicherseite. Liest nur Dateidetails, nie Inha
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Shows what was snoozed here, with the time it comes back."
 msgstr ""
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Sign in again"
+msgstr "Erneut anmelden"
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -12855,6 +12974,10 @@ msgstr "Zurückstellen bis {0}"
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Snoozed"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "so far"
+msgstr "bisher"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
@@ -13358,6 +13481,10 @@ msgstr "Das sind {emailCount, plural, one {# E-Mail} other {# E-Mails}}, die du 
 msgid "The account was deleted. Sign out to finish removing its mail from this device."
 msgstr "Das Konto wurde gelöscht. Melde dich ab, um seine E-Mails vollständig von diesem Gerät zu entfernen."
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "The answer broke off."
+msgstr "Die Antwort wurde abgebrochen."
+
 #: app/(app)/accounts/page.tsx
 msgid "The authentication request was invalid. Please try again."
 msgstr "Die Authentifizierungsanfrage war ungültig. Bitte versuche es erneut."
@@ -13459,6 +13586,11 @@ msgstr "Die Absenderbenachrichtigung konnte nicht gesendet werden, weil die E-Ma
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be sent."
 msgstr "Die Absenderbenachrichtigung konnte nicht gesendet werden."
+
+#. placeholder {0}: outcome.failedAttachments.join(", ")
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "The sender was not changed. This file could not be moved: {0}"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 msgid "The service returned an authorization error. Please try again."
@@ -13576,11 +13708,6 @@ msgstr "Es ist ein Fehler aufgetreten: {0}"
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
 msgstr "Es gibt einen nicht ausgefüllten Platzhalter: {0}"
-
-#. placeholder {0}: moved.data.failedAttachments.join(", ")
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
-msgid "These files could not be moved: {0}"
-msgstr "Diese Dateien konnten nicht verschoben werden: {0}"
 
 #: app/(app)/[emailAccountId]/assistant/rule/[ruleId]/page.tsx
 msgid "These rules were AI generated, feel free to adjust them to your needs."
@@ -14070,9 +14197,21 @@ msgstr "Probier einen anderen Filter oder Zeitraum."
 msgid "Try again"
 msgstr "Erneut versuchen"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try again soon"
+msgstr "Bald erneut versuchen"
+
 #: app/(app)/[emailAccountId]/mail/MailPanelErrorBoundary.tsx
 msgid "Try again, or select another folder or conversation. If the problem continues, contact support with the reference below."
 msgstr "Versuche es erneut oder wähle einen anderen Ordner oder eine andere Unterhaltung. Wenn das Problem weiterhin besteht, kontaktiere den Support mit der unten stehenden Referenz."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try another mailbox, or remove the in: word."
+msgstr "Versuche ein anderes Postfach oder entferne das in:-Wort."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Try fewer words, a name, or another mailbox."
+msgstr "Versuche weniger Wörter, einen Namen oder ein anderes Postfach."
 
 #: app/(app)/premium/Pricing.tsx
 msgid "Try for free, affordable paid plans"
@@ -15517,6 +15656,10 @@ msgstr "Deine Antwort"
 #: components/email-list/CalendarInvitation.tsx
 msgid "Your response will update your calendar and notify the organizer."
 msgstr "Deine Antwort aktualisiert deinen Kalender und benachrichtigt den Organisator."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Your sign-in expired."
+msgstr "Deine Anmeldung ist abgelaufen."
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Your signature preview will appear here..."
