@@ -31,7 +31,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { RailTooltip } from "@/app/(app)/[emailAccountId]/mail/MailSidebar";
+import { RailTooltip } from "./RailTooltip";
 import {
   Tooltip,
   TooltipContent,

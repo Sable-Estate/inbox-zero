@@ -33,11 +33,7 @@ import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { AppNavigation } from "@/components/AppNavigation";
 import { AppSidebarHeader } from "@/components/AppSidebarHeader";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { RailTooltip } from "./RailTooltip";
 import type { EmailLabel } from "@/providers/email-label-types";
 import { GmailLabel } from "@/utils/gmail/label";
 import { cn } from "@/utils";
@@ -865,24 +861,6 @@ function NavRow({
     <RailTooltip label={count === null ? name : `${name} (${count})`}>
       {row}
     </RailTooltip>
-  );
-}
-
-/** Names a rail control that has room for its icon only. `null` when expanded. */
-export function RailTooltip({
-  label,
-  children,
-}: {
-  label: string | null;
-  children: ReactNode;
-}) {
-  if (!label) return children;
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
-    </Tooltip>
   );
 }
 
