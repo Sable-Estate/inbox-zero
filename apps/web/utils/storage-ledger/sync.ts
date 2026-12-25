@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
 import type {
@@ -8,6 +9,7 @@ import type {
 } from "@/utils/storage-ledger/types";
 
 const UPSERT_BATCH = 50;
+const LEASE_DURATION_MS = 15 * 60 * 1000;
 
 export type StorageSyncTarget = {
   /** Null for Raven Drive, which has no DriveConnection row. */
@@ -20,6 +22,7 @@ export type StorageSyncTarget = {
 
 export type StorageSyncOutcome =
   | { files: number; status: "synced" }
+  | { status: "skipped" }
   | { status: "disconnected" }
   | { status: "error" };
 
@@ -41,7 +44,12 @@ export async function syncStorageConnection({
 }): Promise<StorageSyncOutcome> {
   const connectionKey = getConnectionKey(target);
   const startedAt = new Date();
+  const leaseToken = randomUUID();
   let files = 0;
+
+  if (!(await claimLease({ target, connectionKey, startedAt, leaseToken }))) {
+    return { status: "skipped" };
+  }
 
   try {
     const state = await prisma.storageSyncState.findUnique({
@@ -51,12 +59,14 @@ export async function syncStorageConnection({
 
     const result = await run(state?.cursor ?? null, async (page) => {
       await assertStillConnected(target);
+      await assertLease(connectionKey, leaseToken);
       files += page.upserts.length;
       await writePage({ target, connectionKey, page, now: startedAt });
     });
 
     if (result.full) {
       await assertStillConnected(target);
+      await assertLease(connectionKey, leaseToken);
       await prisma.storageFile.updateMany({
         where: {
           connectionKey,
@@ -68,8 +78,8 @@ export async function syncStorageConnection({
     }
 
     await saveState({
-      target,
       connectionKey,
+      leaseToken,
       data: {
         cursor: result.cursor,
         lastSyncAt: new Date(),
@@ -79,6 +89,7 @@ export async function syncStorageConnection({
     });
     return { status: "synced", files };
   } catch (error) {
+    if (error instanceof SyncLeaseLostError) return { status: "skipped" };
     if (error instanceof ConnectionGoneError || isForeignKeyError(error)) {
       logger.info("Drive connection went away during storage sync", {
         connectionKey,
@@ -88,15 +99,68 @@ export async function syncStorageConnection({
     logger.error("Storage sync failed", { connectionKey, error });
     // Keep the cursor so the next run resumes where this one stopped.
     await saveState({
-      target,
       connectionKey,
+      leaseToken,
       data: { lastError: describeError(error) },
     }).catch(() => undefined);
     return { status: "error" };
+  } finally {
+    await prisma.storageSyncState.updateMany({
+      where: { connectionKey, leaseToken },
+      data: { leaseToken: null, leaseExpiresAt: null },
+    });
   }
 }
 
 class ConnectionGoneError extends Error {}
+class SyncLeaseLostError extends Error {}
+
+async function claimLease({
+  target,
+  connectionKey,
+  startedAt,
+  leaseToken,
+}: {
+  target: StorageSyncTarget;
+  connectionKey: string;
+  startedAt: Date;
+  leaseToken: string;
+}) {
+  await prisma.storageSyncState.upsert({
+    where: { connectionKey },
+    create: {
+      connectionKey,
+      source: target.source,
+      driveConnectionId: target.driveConnectionId,
+      storageConnectionId: target.storageConnectionId ?? null,
+      emailAccountId: target.emailAccountId,
+    },
+    update: {},
+  });
+  const claim = await prisma.storageSyncState.updateMany({
+    where: {
+      connectionKey,
+      OR: [
+        { leaseToken },
+        { leaseToken: null },
+        { leaseExpiresAt: { lt: startedAt } },
+      ],
+    },
+    data: {
+      leaseToken,
+      leaseExpiresAt: new Date(startedAt.getTime() + LEASE_DURATION_MS),
+    },
+  });
+  return claim.count === 1;
+}
+
+async function assertLease(connectionKey: string, leaseToken: string) {
+  const lease = await prisma.storageSyncState.findFirst({
+    where: { connectionKey, leaseToken },
+    select: { id: true },
+  });
+  if (!lease) throw new SyncLeaseLostError();
+}
 
 async function assertStillConnected(target: StorageSyncTarget) {
   if (target.storageConnectionId) {
@@ -208,12 +272,12 @@ function toRow(entry: LedgerEntry, now: Date) {
 }
 
 async function saveState({
-  target,
   connectionKey,
+  leaseToken,
   data,
 }: {
-  target: StorageSyncTarget;
   connectionKey: string;
+  leaseToken: string;
   data: {
     cursor?: string | null;
     lastError: string | null;
@@ -221,17 +285,9 @@ async function saveState({
     lastSyncAt?: Date;
   };
 }) {
-  await prisma.storageSyncState.upsert({
-    where: { connectionKey },
-    create: {
-      ...data,
-      connectionKey,
-      source: target.source,
-      driveConnectionId: target.driveConnectionId,
-      storageConnectionId: target.storageConnectionId ?? null,
-      emailAccountId: target.emailAccountId,
-    },
-    update: data,
+  await prisma.storageSyncState.updateMany({
+    where: { connectionKey, leaseToken },
+    data,
   });
 }
 

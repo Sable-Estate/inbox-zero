@@ -2279,6 +2279,8 @@ model StorageSyncState {
   lastFullSyncAt DateTime?
   lastSyncAt     DateTime?
   lastError      String?
+  leaseToken     String?
+  leaseExpiresAt DateTime?
 
   driveConnectionId String?
   driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
