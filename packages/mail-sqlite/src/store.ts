@@ -196,8 +196,10 @@ export async function createSqliteMailStore(
         return bumpRevision(tx);
       });
     },
-    evictExpiredContent(input) {
-      return evictExpiredMessageContent(driver, input);
+    async evictExpiredContent(input) {
+      const result = await evictExpiredMessageContent(driver, input);
+      if (result.evictedBodies > 0) openedStampAt.clear();
+      return result;
     },
     evictReplaceableContent() {
       openedStampAt.clear();

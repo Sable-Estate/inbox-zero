@@ -738,6 +738,96 @@ describe("expired message content eviction", () => {
     }
   });
 
+  it("records an opening date when an evicted text is fetched again on the same day", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "mail-age-refetch-"));
+    const path = join(directory, "mailbox.sqlite");
+    const baseDriver = createNodeSqliteDriver(path);
+    let writeCalls = 0;
+    const driver: SqliteDriver = {
+      read: (work) => baseDriver.read(work),
+      write: (work) => {
+        writeCalls += 1;
+        return baseDriver.write(work);
+      },
+      close: () => baseDriver.close(),
+    };
+    const store = await createSqliteMailStore(driver);
+    try {
+      await seedMessages(store, "acc-1", [
+        {
+          id: "m-refetch",
+          conversationId: "c-refetch",
+          receivedAtMs: Date.UTC(2024, 0, 1),
+          body: "old text",
+        },
+      ]);
+      writeCalls = 0;
+
+      // Open the old mail today; its stamp is recorded and cached.
+      await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-refetch" },
+        { after: null, pageSize: 10 },
+        { nowMs: NOW },
+      );
+      await baseDriver.write(async () => {});
+      expect(writeCalls).toBe(1);
+      expect(await readLastOpenedAt(baseDriver, "acc-1", "m-refetch")).toBe(
+        NOW,
+      );
+
+      // A clean-up that removes nothing keeps the cache intact.
+      const noop = await store.evictExpiredContent({ nowMs: NOW });
+      expect(noop.evictedBodies).toBe(0);
+      const writesAfterNoop = writeCalls;
+      await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-refetch" },
+        { after: null, pageSize: 10 },
+        { nowMs: NOW + 60_000 },
+      );
+      await baseDriver.write(async () => {});
+      expect(writeCalls).toBe(writesAfterNoop);
+
+      // Once clean-up actually removes the text, the cache is cleared.
+      const evicted = await store.evictExpiredContent({
+        nowMs: NOW + 8 * ONE_DAY_MS,
+      });
+      expect(evicted.evictedBodies).toBe(1);
+      expect(await storedBodyIds(baseDriver, "acc-1")).toEqual([]);
+
+      // Fetching the text again on the same day and opening it records its opening date.
+      await store.applyHydration({
+        session: { accountId: "acc-1", generation: "g1" },
+        requestId: "refetch-m",
+        changes: [],
+        bodies: [
+          {
+            key: { accountId: "acc-1", messageId: "m-refetch" },
+            version: "1",
+            html: "<p>old text</p>",
+            text: "old text",
+          },
+        ],
+      });
+      expect(
+        await readLastOpenedAt(baseDriver, "acc-1", "m-refetch"),
+      ).toBeNull();
+
+      const reopenedAt = NOW + 2 * 60_000;
+      await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-refetch" },
+        { after: null, pageSize: 10 },
+        { nowMs: reopenedAt },
+      );
+      await baseDriver.write(async () => {});
+      expect(await readLastOpenedAt(baseDriver, "acc-1", "m-refetch")).toBe(
+        reopenedAt,
+      );
+    } finally {
+      await store.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("rewrites an opening date in the future to the present so it no longer protects a text after 7 days", async () => {
     const driver = createNodeSqliteDriver();
     const store = await createSqliteMailStore(driver);
