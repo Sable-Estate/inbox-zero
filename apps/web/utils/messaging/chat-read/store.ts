@@ -303,6 +303,31 @@ export async function recordConversationSync(input: {
   });
 }
 
+/**
+ * Marks that every message from `from` to `until` is stored. Both ends only
+ * widen, so a later read can never shrink what an earlier one proved.
+ */
+export async function recordCompleteRead(input: {
+  conversationId: string;
+  from: Date;
+  until: Date;
+}): Promise<void> {
+  await prisma.chatReadConversation.updateMany({
+    where: {
+      id: input.conversationId,
+      OR: [{ readUntil: null }, { readUntil: { lt: input.until } }],
+    },
+    data: { readUntil: input.until },
+  });
+  await prisma.chatReadConversation.updateMany({
+    where: {
+      id: input.conversationId,
+      OR: [{ readFrom: null }, { readFrom: { gt: input.from } }],
+    },
+    data: { readFrom: input.from },
+  });
+}
+
 export async function listChatConversations(input: {
   emailAccountId: string;
   source?: ChatReadSourceFilter;

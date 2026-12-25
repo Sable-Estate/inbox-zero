@@ -36,6 +36,11 @@ export async function runChatReadFirstSync(input: {
   connectionId: string;
   provider: ChatReadProvider;
   logger: Logger;
+  clock?: {
+    now: () => number;
+    sleep: (ms: number) => Promise<void>;
+    fetchImpl?: typeof fetch;
+  };
 }): Promise<ChatReadSyncResult | null> {
   const connection = await prisma.chatReadConnection.findUnique({
     where: { id: input.connectionId },
@@ -44,10 +49,13 @@ export async function runChatReadFirstSync(input: {
 
   if (connection.provider === ChatReadProvider.SLACK) {
     const owner = randomUUID();
+    const now = input.clock?.now ?? Date.now;
+    const wait = input.clock?.sleep ?? ((ms: number) => sleep(ms));
     const gotLease = await waitForChatReadLease({
       connectionId: connection.id,
       owner,
-      sleep: (ms) => sleep(ms),
+      now,
+      sleep: wait,
     });
     if (!gotLease) {
       input.logger.warn("Slack chat read first sync skipped, lease busy", {
@@ -58,8 +66,12 @@ export async function runChatReadFirstSync(input: {
     try {
       const result = await syncSlackChatRead(slackConnection(connection), {
         logger: input.logger,
+        priority: true,
+        now,
+        sleep: wait,
+        fetchImpl: input.clock?.fetchImpl,
         keepLease: () =>
-          takeChatReadLease({ connectionId: connection.id, owner }),
+          takeChatReadLease({ connectionId: connection.id, owner, now: now() }),
       });
       input.logger.info("Slack chat read first sync finished", {
         connectionId: connection.id,
@@ -252,7 +264,8 @@ export async function maintainSlackChatRead(input: {
   });
   connections.sort(
     (a, b) =>
-      (a.lastSlackRunAt?.getTime() ?? 0) - (b.lastSlackRunAt?.getTime() ?? 0),
+      (a.lastSlackRunAt?.getTime() ?? 0) - (b.lastSlackRunAt?.getTime() ?? 0) ||
+      (a.lastSyncedAt?.getTime() ?? 0) - (b.lastSyncedAt?.getTime() ?? 0),
   );
 
   const summary = { started: 0, stopped: 0, failed: 0 };
@@ -268,6 +281,7 @@ export async function maintainSlackChatRead(input: {
     });
     if (!claimed) continue;
     summary.started += 1;
+    let restoreLastRunAt: Date | null | undefined;
     try {
       const result = await syncSlackChatRead(slackConnection(connection), {
         logger: input.logger,
@@ -278,7 +292,10 @@ export async function maintainSlackChatRead(input: {
         keepLease: () =>
           takeChatReadLease({ connectionId: connection.id, owner, now: now() }),
       });
-      if (result.stopped) summary.stopped += 1;
+      if (result.stopped) {
+        summary.stopped += 1;
+        restoreLastRunAt = connection.lastSlackRunAt;
+      }
     } catch (error) {
       summary.failed += 1;
       input.logger.warn("Slack chat read failed", {
@@ -286,7 +303,11 @@ export async function maintainSlackChatRead(input: {
         error: error instanceof Error ? error.message : String(error),
       });
     } finally {
-      await releaseChatReadLease({ connectionId: connection.id, owner });
+      await releaseChatReadLease({
+        connectionId: connection.id,
+        owner,
+        restoreLastRunAt,
+      });
     }
   }
   return summary;

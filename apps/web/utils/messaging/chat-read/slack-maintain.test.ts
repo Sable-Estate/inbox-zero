@@ -8,6 +8,10 @@ vi.mock("@/utils/prisma", () => ({
   },
 }));
 
+vi.mock("@/utils/redis", () => ({
+  redis: { eval: vi.fn().mockRejectedValue(new Error("no redis in tests")) },
+}));
+
 import { createTestLogger } from "@/__tests__/helpers";
 import {
   createMemoryChatReadPrisma,
@@ -20,6 +24,7 @@ import {
   type SlackWorld,
 } from "@/__tests__/helpers/slack-chat-read-world";
 import { maintainSlackChatRead } from "./connect";
+import { resetSlackHistoryBudgetMemory } from "./slack-history-budget";
 
 const T0 = Date.now();
 const MINUTE = 60_000;
@@ -32,6 +37,7 @@ describe("maintainSlackChatRead", () => {
     db = createMemoryChatReadPrisma();
     prismaMock.current = db;
     clock.advance(T0 - clock.now());
+    resetSlackHistoryBudgetMemory();
   });
 
   async function connect(token: string, workspaceId = "T1") {

@@ -50,13 +50,25 @@ export async function takeChatReadLease(input: {
   return count === 1;
 }
 
+/**
+ * Frees the lease. A scheduled run that stopped before the last conversation
+ * passes `restoreLastRunAt`, so the next run goes on with this connection
+ * instead of waiting out the 15 minutes.
+ */
 export async function releaseChatReadLease(input: {
   connectionId: string;
   owner: string;
+  restoreLastRunAt?: Date | null;
 }): Promise<void> {
   await prisma.chatReadConnection.updateMany({
     where: { id: input.connectionId, leaseOwner: input.owner },
-    data: { leaseOwner: null, leaseUntil: null },
+    data: {
+      leaseOwner: null,
+      leaseUntil: null,
+      ...(input.restoreLastRunAt === undefined
+        ? {}
+        : { lastSlackRunAt: input.restoreLastRunAt }),
+    },
   });
 }
 

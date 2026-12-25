@@ -65,6 +65,12 @@ export function createMemoryChatReadPrisma(seed: Partial<Store> = {}) {
       if (key === "OR") {
         return (condition as Row[]).some((clause) => matches(row, clause));
       }
+      if (key.includes("_") && isPlainObject(condition)) {
+        // A compound unique key such as connectionId_providerMessageId.
+        return Object.entries(condition).every(
+          ([field, value]) => row[field] === value,
+        );
+      }
       if (key in RELATION_TARGET) {
         const related = relatedRow(row, key, store);
         return matches(related ?? {}, condition as Row);
@@ -410,4 +416,13 @@ function sortRows(rows: Row[], orderBy: Row | Row[]): Row[] {
 function normalize(value: unknown): unknown {
   if (value === null || value === undefined) return 0;
   return value;
+}
+
+function isPlainObject(value: unknown): value is Row {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !(value instanceof Date) &&
+    !Array.isArray(value)
+  );
 }

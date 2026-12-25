@@ -2,7 +2,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { ChatReadConversationKind } from "@/generated/prisma/enums";
 import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
-import { CHAT_READ_HISTORY_DAYS, TEAMS_PAGE_SIZE } from "./constants";
+import {
+  CHAT_READ_ACTIVE_DAYS,
+  CHAT_READ_HISTORY_DAYS,
+  CHAT_READ_IDLE_REREAD_MS,
+  CHAT_READ_OVERLAP_MS,
+  TEAMS_PAGE_SIZE,
+} from "./constants";
+import { takeSlackHistoryCall } from "./slack-history-budget";
 import {
   callWithBackoff,
   ChatReadDeadline,
@@ -22,6 +29,7 @@ import type {
 } from "./teams-client";
 import {
   recomputeUnreadCount,
+  recordCompleteRead,
   recordConversationSync,
   upsertChatConversations,
   upsertChatMessages,
@@ -49,6 +57,8 @@ export type SyncDeps = {
   deadlineAt?: number;
   /** Renews the connection's lease; `false` means another run took it, so this one stops. */
   keepLease?: () => Promise<boolean>;
+  /** The Sync button and the first read after linking: they read every conversation and go first in the history budget. */
+  priority?: boolean;
 };
 
 const emptyResult = (): ChatReadSyncResult => ({
@@ -58,12 +68,6 @@ const emptyResult = (): ChatReadSyncResult => ({
   failedConversations: [],
   stopped: null,
 });
-
-function historyWindowStart(now = Date.now()): number {
-  return Math.floor(
-    (now - CHAT_READ_HISTORY_DAYS * 24 * 60 * 60 * 1000) / 1000,
-  );
-}
 
 /**
  * The person's own message is always read; otherwise read iff it is no newer
@@ -81,6 +85,46 @@ function computeMessageIsRead(input: {
   if (input.ownerId && input.senderId === input.ownerId) return true;
   if (input.lastReadAt) return input.sentAt <= input.lastReadAt;
   return input.sentAt < input.linkedAt;
+}
+
+/** A read starts 24 hours before the last complete one, or 30 days back when there was none. */
+function readSince(readUntil: Date | null, now: number): number {
+  const windowStart = now - CHAT_READ_HISTORY_DAYS * 86_400_000;
+  if (!readUntil) return windowStart;
+  return Math.max(readUntil.getTime() - CHAT_READ_OVERLAP_MS, windowStart);
+}
+
+/**
+ * Never read ones first, then those with a message in the last 7 days, then
+ * the others once a day; each group with the longest-unread first. A run that
+ * stopped early leaves the rest at the front for the next one.
+ */
+function orderConversationsToRead<
+  T extends {
+    state:
+      | {
+          readUntil: Date | null;
+          lastMessageAt: Date | null;
+          syncedAt: Date | null;
+        }
+      | undefined;
+  },
+>(input: { items: T[]; now: number; includeAll: boolean }): T[] {
+  const activeSince = input.now - CHAT_READ_ACTIVE_DAYS * 86_400_000;
+  const syncedAt = (item: T) => item.state?.syncedAt?.getTime() ?? 0;
+  const group = (item: T) => {
+    if (!item.state?.readUntil) return 0;
+    const lastMessageAt = item.state.lastMessageAt?.getTime() ?? 0;
+    return lastMessageAt >= activeSince ? 1 : 2;
+  };
+  return input.items
+    .filter(
+      (item) =>
+        group(item) < 2 ||
+        input.includeAll ||
+        syncedAt(item) < input.now - CHAT_READ_IDLE_REREAD_MS,
+    )
+    .sort((a, b) => group(a) - group(b) || syncedAt(a) - syncedAt(b));
 }
 
 /** Graph's "never read" sentinel for `viewpoint.lastMessageReadDateTime`. */
@@ -154,6 +198,7 @@ export async function syncSlackChatRead(
       ...backoff,
       label: "slack-users.list",
     }).catch((error) => {
+      if (error instanceof ChatReadDeadline) throw error;
       deps.logger.warn("Slack chat read user list failed", {
         error: error instanceof Error ? error.message : String(error),
       });
@@ -188,13 +233,29 @@ export async function syncSlackChatRead(
     );
     result.conversations = ids.length;
 
-    const oldest = historyWindowStart(now());
+    const states = await prisma.chatReadConversation.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        readUntil: true,
+        lastMessageAt: true,
+        syncedAt: true,
+      },
+    });
+    const queue = orderConversationsToRead({
+      items: conversations.map((conversation, index) => ({
+        conversation,
+        conversationId: ids[index],
+        state: states.find((state) => state.id === ids[index]),
+      })),
+      now: now(),
+      includeAll: deps.priority === true,
+    });
     // Slack's `ts` is unique per channel, and a message is stored once per
     // connection, so the same id seen in two conversations is one stored row.
     const storedIds = new Set<string>();
 
-    for (const [index, conversation] of conversations.entries()) {
-      const conversationId = ids[index];
+    for (const { conversation, conversationId, state } of queue) {
       if (deps.deadlineAt !== undefined && now() >= deps.deadlineAt) {
         result.stopped = "deadline";
         break;
@@ -203,13 +264,18 @@ export async function syncSlackChatRead(
         result.stopped = "lease_lost";
         break;
       }
+      const readStartedAt = now();
+      const since = readSince(state?.readUntil ?? null, readStartedAt);
       try {
         const stored = await syncOneSlackConversation({
           client,
           connectionId: connection.id,
           conversationId,
           providerConversationId: conversation.id,
-          oldest,
+          since,
+          readStartedAt,
+          workspaceId: connection.workspaceId,
+          deps,
           nameById,
           ownerId: connection.providerUserId,
           linkedAt: connection.createdAt,
@@ -254,26 +320,44 @@ async function syncOneSlackConversation(input: {
   connectionId: string;
   conversationId: string;
   providerConversationId: string;
-  oldest: number;
+  /** Start of this read, in ms: the last complete read minus 24 hours, or 30 days back. */
+  since: number;
+  readStartedAt: number;
+  workspaceId: string;
+  deps: SyncDeps & { priority?: boolean };
   nameById: Map<string, string>;
   ownerId: string | null | undefined;
   linkedAt: Date;
   backoff: BackoffOptions;
   result: ChatReadSyncResult;
 }): Promise<string[]> {
-  const { client, providerConversationId } = input;
+  const { client, providerConversationId, deps } = input;
 
   const history = await drainPages(
-    (cursor) =>
-      client.readHistory({
+    async (cursor) => {
+      await takeSlackHistoryCall({
+        workspaceId: input.workspaceId,
+        background: deps.priority !== true,
+        now: input.backoff.now ?? Date.now,
+        sleep: deps.sleep ?? ((ms) => sleep(ms)),
+        deadlineAt: deps.deadlineAt,
+      });
+      return client.readHistory({
         channel: providerConversationId,
-        oldest: input.oldest,
+        oldest: Math.floor(input.since / 1000),
         cursor,
-      }),
+      });
+    },
     { ...input.backoff, label: "slack-conversations.history" },
   );
 
-  const threaded = history.filter((message) => (message.reply_count ?? 0) > 0);
+  // A thread is read again only when it has a reply newer than this read's start.
+  const threaded = history.filter(
+    (message) =>
+      (message.reply_count ?? 0) > 0 &&
+      (!message.latest_reply ||
+        Number.parseFloat(message.latest_reply) * 1000 > input.since),
+  );
   const replies: SlackMessage[] = [];
   for (const root of threaded) {
     const thread = await drainPages(
@@ -292,17 +376,13 @@ async function syncOneSlackConversation(input: {
     replies.push(...thread.filter((message) => message.ts !== root.ts));
   }
 
-  // One extra call beyond listing and history/replies: the person's own read
-  // marker for this conversation. A 429 is retried with the same backoff as
-  // every other Slack call here, so a busy Slack waits rather than being
-  // mistaken for "no marker" and making read messages look unread. Any other
-  // failure (or a conversation type the Slack docs don't show `last_read`
-  // on), including the backoff finally giving up, resolves to `null`, which
-  // the "read before linking" fallback below handles.
   const lastReadTs = await callWithBackoff(
     () => client.getLastRead(providerConversationId),
     { ...input.backoff, label: "slack-conversations.info" },
-  ).catch(() => null);
+  ).catch((error) => {
+    if (error instanceof ChatReadDeadline) throw error;
+    return null;
+  });
   const lastReadAt = lastReadTs ? slackTimestamp(lastReadTs) : null;
 
   const all = [...history, ...replies];
@@ -329,6 +409,11 @@ async function syncOneSlackConversation(input: {
     conversationId: input.conversationId,
     syncCursor: all.length > 0 ? all[0].ts : null,
     lastMessageAt: newest,
+  });
+  await recordCompleteRead({
+    conversationId: input.conversationId,
+    from: new Date(input.since),
+    until: new Date(input.readStartedAt),
   });
 
   return all.map((message) => message.ts);
