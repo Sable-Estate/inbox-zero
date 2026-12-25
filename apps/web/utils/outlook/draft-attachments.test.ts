@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createScopedLogger } from "@/utils/logger";
+import { uploadResumableChunks } from "@/utils/outlook/upload-session";
 import { DRAFT_ATTACHMENT_DIRECT_UPLOAD_LIMIT_BYTES } from "@/utils/email/draft-attachment-upload";
 import type { OutlookClient } from "@/utils/outlook/client";
 import {
@@ -8,6 +9,10 @@ import {
   listOutlookDraftAttachments,
   removeOutlookDraftAttachment,
 } from "./draft-attachments";
+
+vi.mock("@/utils/outlook/upload-session", () => ({
+  uploadResumableChunks: vi.fn(),
+}));
 
 const logger = createScopedLogger("outlook-draft-attachments-test");
 const api = vi.fn();
@@ -30,6 +35,8 @@ const smallFile = {
 describe("Outlook draft attachments", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    request.get.mockReset();
+    request.post.mockReset();
     api.mockReturnValue(request);
     request.select.mockReturnValue(request);
   });
@@ -99,6 +106,91 @@ describe("Outlook draft attachments", () => {
         size,
       },
     });
+  });
+
+  it("10 MB file to Outlook uses the upload session, not one post", async () => {
+    const content = Buffer.alloc(10 * 1024 * 1024);
+    request.get.mockResolvedValueOnce({ value: [] }).mockResolvedValueOnce({
+      value: [
+        {
+          id: "graph-att-big",
+          name: "notes.txt",
+          contentType: "text/plain",
+          size: content.length,
+        },
+      ],
+    });
+    request.post.mockResolvedValue({
+      uploadUrl: "https://outlook.office.com/upload/session-1",
+    });
+
+    const id = await addOutlookDraftAttachment({
+      client,
+      draftId: "draft-1",
+      attachment: { ...smallFile, size: content.length, content },
+      logger,
+    });
+
+    expect(id).toBe("graph-att-big");
+    expect(api).toHaveBeenCalledWith(
+      "/me/messages/draft-1/attachments/createUploadSession",
+    );
+    expect(api).not.toHaveBeenCalledWith(
+      "/me/messages/draft-1/attachments",
+      undefined,
+    );
+    expect(request.post).toHaveBeenCalledTimes(1);
+    const upload = vi.mocked(uploadResumableChunks).mock.calls[0][0];
+    expect(upload.uploadUrl).toBe(
+      "https://outlook.office.com/upload/session-1",
+    );
+    expect(upload.content === content).toBe(true);
+  });
+
+  it("an uploaded file is not reported as failed because the listing after it failed", async () => {
+    const content = Buffer.alloc(10 * 1024 * 1024);
+    request.get
+      .mockResolvedValueOnce({ value: [] })
+      .mockRejectedValueOnce(new Error("listing failed"));
+    request.post.mockResolvedValue({
+      uploadUrl: "https://outlook.office.com/upload/session-1",
+    });
+    vi.mocked(uploadResumableChunks).mockResolvedValue({
+      kind: "complete",
+      response: Response.json({ id: "graph-att-big" }),
+    });
+
+    await expect(
+      addOutlookDraftAttachment({
+        client,
+        draftId: "draft-1",
+        attachment: { ...smallFile, size: content.length, content },
+        logger,
+      }),
+    ).resolves.toBe("graph-att-big");
+  });
+
+  it("reports each uploaded part to the caller", async () => {
+    const content = Buffer.alloc(10 * 1024 * 1024);
+    request.get.mockResolvedValue({ value: [] });
+    request.post.mockResolvedValue({
+      uploadUrl: "https://outlook.office.com/upload/session-1",
+    });
+    vi.mocked(uploadResumableChunks).mockResolvedValue({
+      kind: "complete",
+      response: Response.json({ id: "graph-att-big" }),
+    });
+    const onProgress = vi.fn();
+    await addOutlookDraftAttachment({
+      client,
+      draftId: "draft-1",
+      attachment: { ...smallFile, size: content.length, content },
+      logger,
+      onProgress,
+    });
+    expect(vi.mocked(uploadResumableChunks).mock.calls[0][0].onProgress).toBe(
+      onProgress,
+    );
   });
 
   it("treats removing an attachment that is already gone as done", async () => {

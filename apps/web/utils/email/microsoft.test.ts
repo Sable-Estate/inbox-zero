@@ -2709,6 +2709,29 @@ describe("OutlookProvider.createDraft", () => {
     expect(api).toHaveBeenCalledWith("/me/messages/local-1/createReply");
   });
 
+  it("deletes a reply draft whose set-up failed instead of leaving it behind", async () => {
+    const post = vi.fn().mockResolvedValue({ id: "draft-1", body: {} });
+    const patch = vi.fn().mockRejectedValue(new Error("set-up failed"));
+    const del = vi.fn().mockResolvedValue(undefined);
+    const api = vi.fn(() => ({ post, patch, delete: del }));
+    const provider = new OutlookProvider(
+      { getClient: () => ({ api }) } as never,
+      createTestLogger(),
+    );
+
+    await expect(
+      provider.createDraft({
+        to: "alice@example.com",
+        subject: "Re: Notes",
+        messageHtml: "<p>Thanks</p>",
+        replyToMessageId: "m1",
+      }),
+    ).rejects.toThrow("set-up failed");
+
+    expect(api).toHaveBeenCalledWith("/me/messages/draft-1");
+    expect(del).toHaveBeenCalledTimes(1);
+  });
+
   it("addresses every recipient in a comma-separated list", async () => {
     const post = vi.fn().mockResolvedValue({ id: "draft-1" });
     const provider = new OutlookProvider(

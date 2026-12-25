@@ -7,6 +7,7 @@ import {
   ArrowBigUpIcon,
   ArchiveRestoreIcon,
   ExternalLinkIcon,
+  ForwardIcon,
   FolderInputIcon,
   LanguagesIcon,
   MailXIcon,
@@ -40,6 +41,7 @@ import {
   type ShortcutId,
 } from "@/lib/shortcuts/registry";
 import { useAccount } from "@/providers/EmailAccountProvider";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { ConditionType } from "@/utils/config";
 import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 import { getOpenInMailboxLabel } from "@/utils/url";
@@ -60,6 +62,8 @@ export type ThreadActionsMenuProps = {
   onComment?: () => void;
   onPrint?: () => void;
   onCopy?: () => void;
+  /** On phone, the reply bar drops Forward here instead of showing it. */
+  onForward?: () => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
@@ -81,11 +85,13 @@ export function ThreadActionsMenu({
   onComment,
   onPrint,
   onCopy,
+  onForward,
   open,
   onOpenChange,
 }: ThreadActionsMenuProps) {
   const { t } = useLingui();
   const { provider, userEmail } = useAccount();
+  const isMobile = useIsMobile();
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const senderFrom = receivedMessage?.headers.from ?? "";
   const senderEmail = extractEmailAddress(senderFrom);
@@ -139,6 +145,14 @@ export function ThreadActionsMenu({
           className="w-80 max-w-[calc(100vw-1rem)]"
           onEscapeKeyDown={(event) => event.stopPropagation()}
         >
+          {isMobile && onForward && (
+            <DropdownMenuItem onSelect={onForward}>
+              <ForwardIcon className="mr-2 size-4" />
+              <Trans>Forward</Trans>
+              {showActionShortcuts && <MenuShortcut id="forward" />}
+            </DropdownMenuItem>
+          )}
+
           {onLabel && (
             <DropdownMenuItem onSelect={onLabel}>
               <TagIcon className="mr-2 size-4" />

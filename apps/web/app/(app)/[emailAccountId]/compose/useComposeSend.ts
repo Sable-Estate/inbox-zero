@@ -70,6 +70,7 @@ export function useComposeSend({
   formRef,
   sendAndMarkDoneButtonRef,
   pendingRecipientsRef,
+  focusIncompleteRecipientFieldRef,
   forwardedAttachmentCount,
   sendAt,
   remindAt,
@@ -95,6 +96,9 @@ export function useComposeSend({
   formRef: RefObject<HTMLFormElement | null>;
   sendAndMarkDoneButtonRef: RefObject<HTMLButtonElement | null>;
   pendingRecipientsRef: RefObject<Record<ComposeRecipientField, string>>;
+  focusIncompleteRecipientFieldRef: RefObject<
+    (field: ComposeRecipientField) => void
+  >;
   forwardedAttachmentCount: number;
   sendAt: string;
   remindAt: string;
@@ -162,6 +166,21 @@ export function useComposeSend({
         },
         pendingRecipients: pendingRecipientsRef.current,
       });
+      if (recipients.incompleteField === "to") {
+        toastError({ description: t`Finish or remove the address in To.` });
+        focusIncompleteRecipientFieldRef.current?.("to");
+        return;
+      }
+      if (recipients.incompleteField === "cc") {
+        toastError({ description: t`Finish or remove the address in Cc.` });
+        focusIncompleteRecipientFieldRef.current?.("cc");
+        return;
+      }
+      if (recipients.incompleteField === "bcc") {
+        toastError({ description: t`Finish or remove the address in Bcc.` });
+        focusIncompleteRecipientFieldRef.current?.("bcc");
+        return;
+      }
       if (!recipients.to) {
         toastError({ description: t`Enter a valid recipient email address.` });
         return;
@@ -220,6 +239,7 @@ export function useComposeSend({
           text: getEditableText(editableHtml),
           hasAttachments:
             attachmentsRef.current.length > 0 || forwardedAttachmentCount > 0,
+          subject: enrichedData.subject,
         });
         if (warnings.length) {
           warnedSubmitterRef.current = submitter ?? null;
@@ -670,6 +690,7 @@ export function useComposeSend({
       selectedEmailAccountId,
       editorRef,
       pendingRecipientsRef,
+      focusIncompleteRecipientFieldRef,
       sendAndMarkDoneButtonRef,
       setSubmissionError,
       t,

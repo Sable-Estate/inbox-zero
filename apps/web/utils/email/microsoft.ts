@@ -843,19 +843,34 @@ export class OutlookProvider implements EmailProvider {
         ? `${params.messageHtml}<br>${sourceHtml}`
         : params.messageHtml;
 
-      // Update the draft with our content
-      await withMicrosoftGraphWriteRetry(
-        () =>
-          this.client
-            .getClient()
-            .api(`/me/messages/${draft.id}`)
-            .patch({
-              body: { contentType: "html", content: messageHtml },
-              subject: params.subject,
-              ...recipients,
+      // Update the draft with our content. If that fails the caller never
+      // learns this draft's id, so it is removed here instead of left behind.
+      try {
+        await withMicrosoftGraphWriteRetry(
+          () =>
+            this.client
+              .getClient()
+              .api(`/me/messages/${draft.id}`)
+              .patch({
+                body: { contentType: "html", content: messageHtml },
+                subject: params.subject,
+                ...recipients,
+              }),
+          this.logger,
+        );
+      } catch (error) {
+        await this.client
+          .getClient()
+          .api(`/me/messages/${draft.id}`)
+          .delete()
+          .catch((deleteError: unknown) =>
+            this.logger.warn("Could not delete a draft that failed to set up", {
+              draftId: draft.id,
+              error: deleteError,
             }),
-        this.logger,
-      );
+          );
+        throw error;
+      }
 
       this.logger.info("Created threaded draft", { draftId: draft.id });
       return { id: draft.id };
@@ -936,6 +951,7 @@ export class OutlookProvider implements EmailProvider {
   async addDraftAttachment(
     draftId: string,
     attachment: DraftAttachmentMetadata & { content: Buffer },
+    options?: { onProgress?: () => Promise<void> },
   ) {
     const { attachments } = await this.getEditableDraftAttachments(draftId);
     assertDraftAttachmentLimits(attachments, attachment.size);
@@ -944,6 +960,7 @@ export class OutlookProvider implements EmailProvider {
       draftId,
       attachment,
       logger: this.logger,
+      onProgress: options?.onProgress,
     });
     return { ...(await this.listDraftAttachments(draftId)), attachmentId };
   }

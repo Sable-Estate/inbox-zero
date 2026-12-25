@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sendFromSchema } from "@inboxzero/mail-core/drafts";
 import type { Attachment as MailAttachment } from "nodemailer/lib/mailer";
 import {
   EMAIL_ATTACHMENT_LIMITS,
@@ -51,6 +52,13 @@ export const sendEmailBody = z
         forwardedMessageId: z.string().optional(),
       })
       .optional(),
+    /**
+     * Sends the letter from another mailbox of the same user. The draft,
+     * session and send record stay with the mailbox that holds the email; only
+     * the server's send step uses this one. Absent for the mailbox that
+     * received the email. Only durable sends honor it.
+     */
+    sendFrom: sendFromSchema.optional(),
     to: z.string(),
     from: z.string().optional(),
     cc: z.string().optional(),
