@@ -7,6 +7,9 @@ import { fetchWithAccount } from "@/utils/fetch";
 
 export const MAX_CONCURRENT_DRIVE_DOWNLOADS = 2;
 
+/** A download that receives no new byte for this long is stopped. */
+export const DRIVE_DOWNLOAD_STALL_MS = 30_000;
+
 export type RavenDriveFolderCrumb = {
   id: string;
   name: string;
@@ -172,6 +175,7 @@ export type RavenDriveErrorCode =
   | "too_large"
   | "unavailable"
   | "not_found"
+  | "stalled"
   | "failed";
 
 export class RavenDriveError extends Error {
@@ -242,17 +246,62 @@ export function createConcurrencyLimiter(limit: number) {
 }
 
 export async function downloadRavenDriveFile({
-  emailAccountId,
-  item,
   signal,
-  maxBytes = EMAIL_ATTACHMENT_LIMITS.maxFileBytes,
-  onProgress,
+  ...args
 }: {
   emailAccountId: string;
   item: RavenDriveFileItem;
   signal?: AbortSignal;
   maxBytes?: number;
   onProgress?: (percent: number) => void;
+}): Promise<File> {
+  const stall = new AbortController();
+  let stalled = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const restartTimer = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      stalled = true;
+      stall.abort();
+    }, DRIVE_DOWNLOAD_STALL_MS);
+  };
+  const onCallerAbort = () => stall.abort();
+  if (signal?.aborted) stall.abort();
+  signal?.addEventListener("abort", onCallerAbort, { once: true });
+  restartTimer();
+  try {
+    return await readRavenDriveFile({
+      ...args,
+      signal: stall.signal,
+      onBytes: restartTimer,
+    });
+  } catch (error) {
+    if (stalled && !signal?.aborted)
+      throw new RavenDriveError(
+        "stalled",
+        `${args.item.name} stopped downloading.`,
+      );
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onCallerAbort);
+  }
+}
+
+async function readRavenDriveFile({
+  emailAccountId,
+  item,
+  signal,
+  maxBytes = EMAIL_ATTACHMENT_LIMITS.maxFileBytes,
+  onProgress,
+  onBytes,
+}: {
+  emailAccountId: string;
+  item: RavenDriveFileItem;
+  signal: AbortSignal;
+  maxBytes?: number;
+  onProgress?: (percent: number) => void;
+  onBytes: () => void;
 }): Promise<File> {
   if (typeof item.size === "number" && item.size > maxBytes) {
     throw new RavenDriveError(
@@ -266,6 +315,7 @@ export async function downloadRavenDriveFile({
     emailAccountId,
     init: { cache: "no-store", signal },
   });
+  onBytes();
   if (!response.ok) {
     throw await toRavenDriveResponseError(
       response,
@@ -312,19 +362,20 @@ export async function downloadRavenDriveFile({
   const onAbort = () => {
     reader.cancel().catch(() => undefined);
   };
-  signal?.addEventListener("abort", onAbort, { once: true });
+  signal.addEventListener("abort", onAbort, { once: true });
 
   try {
     for (;;) {
-      if (signal?.aborted) {
+      if (signal.aborted) {
         await reader.cancel().catch(() => undefined);
         throw createAbortError();
       }
       const { done, value } = await reader.read();
-      if (signal?.aborted) {
+      if (signal.aborted) {
         throw createAbortError();
       }
       if (done) break;
+      onBytes();
       totalBytes += value.byteLength;
       if (totalBytes > maxBytes) {
         await reader.cancel().catch(() => undefined);
@@ -346,7 +397,7 @@ export async function downloadRavenDriveFile({
       }
     }
   } finally {
-    signal?.removeEventListener("abort", onAbort);
+    signal.removeEventListener("abort", onAbort);
     reader.releaseLock();
   }
 

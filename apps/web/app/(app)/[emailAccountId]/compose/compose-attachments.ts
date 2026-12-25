@@ -32,12 +32,25 @@ export function mergeDraftAttachments(
   current: ComposeAttachment[],
   listed: DraftAttachment[],
 ): ComposeAttachment[] {
+  const claimed = new Set<ComposeAttachment>();
   const uploaded = listed.map((item): ComposeAttachment => {
-    const known = current.find(
-      (attachment) =>
-        attachment.draftAttachmentId === item.id ||
-        (item.contentId && attachment.contentId === item.contentId),
-    );
+    // A draft moved to another mailbox lists its files under new ids, so a file
+    // is also recognised by its name and size and keeps its Raven Drive id.
+    const known =
+      current.find(
+        (attachment) =>
+          attachment.draftAttachmentId === item.id ||
+          (item.contentId && attachment.contentId === item.contentId),
+      ) ??
+      current.find(
+        (attachment) =>
+          !claimed.has(attachment) &&
+          attachment.status === "uploaded" &&
+          attachment.disposition === item.disposition &&
+          attachment.filename === item.filename &&
+          attachment.size === item.size,
+      );
+    if (known) claimed.add(known);
     return {
       id: known?.id ?? item.id,
       filename: item.filename,

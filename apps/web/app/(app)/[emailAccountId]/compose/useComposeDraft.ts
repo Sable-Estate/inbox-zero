@@ -39,6 +39,7 @@ import {
 import { randomUuid } from "@/utils/uuid";
 import { discardMailboxDraft } from "@/utils/mail-engine/discard-mailbox-draft";
 import type { ComposeFormValues } from "./ComposeEmailForm";
+import { useComposeActivity } from "./compose-activity";
 import {
   disposeComposeAttachmentSession,
   getSessionProviderDraftId,
@@ -94,6 +95,7 @@ export function useComposeDraft({
   remindAt: string;
 }) {
   const { t, i18n } = useLingui();
+  const activity = useComposeActivity();
   const [requestId] = useState(
     () => storedDraft?.content?.requestId ?? randomUuid(),
   );
@@ -419,6 +421,8 @@ export function useComposeDraft({
   );
 
   return {
+    activity,
+    initialDraftMissing,
     requestId,
     deliveryPath,
     providerDraftId,

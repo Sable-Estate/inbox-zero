@@ -72,6 +72,7 @@ export function useComposeAttachments({
   onDriveUnavailable?: () => void;
 }) {
   const { t, i18n } = useLingui();
+  const draftMissing = draft.initialDraftMissing;
   const {
     attachmentsRef,
     draftQueueKey,
@@ -94,6 +95,11 @@ export function useComposeAttachments({
   isSubmittingRef.current = isSubmitting;
   const isDiscardingRef = useRef(Boolean(draft.isDiscarding));
   isDiscardingRef.current = Boolean(draft.isDiscarding);
+  const { activityRef } = draft.activity;
+  const cannotAttach = () =>
+    isSubmittingRef.current ||
+    isDiscardingRef.current ||
+    activityRef.current.status !== "idle";
   const onDriveUnavailableRef = useRef(onDriveUnavailable);
   onDriveUnavailableRef.current = onDriveUnavailable;
 
@@ -133,7 +139,11 @@ export function useComposeAttachments({
   }));
 
   useLayoutEffect(() => {
+    // A draft deleted elsewhere has no files and no id any more, so whatever
+    // an earlier session of it remembers is dropped, not merged back in.
+    if (draftMissing) disposeComposeAttachmentSession(draftQueueKey);
     const detach = attachComposeAttachmentSessionBridge(draftQueueKey, bridge);
+    if (draftMissing) return detach;
     const merged = mergeSessionAttachments(
       attachmentsRef.current,
       draftQueueKey,
@@ -150,6 +160,7 @@ export function useComposeAttachments({
   }, [
     attachmentsRef,
     bridge,
+    draftMissing,
     draftQueueKey,
     providerDraftId,
     updateAttachments,
@@ -278,7 +289,7 @@ export function useComposeAttachments({
     files: File[],
     disposition: ComposeAttachment["disposition"],
   ) => {
-    if (isSubmittingRef.current || isDiscardingRef.current) return;
+    if (cannotAttach()) return;
     const created: { file: File; attachment: ComposeAttachment }[] = files.map(
       (file) => ({
         file,
@@ -306,13 +317,7 @@ export function useComposeAttachments({
           return;
         }
       }
-      if (
-        !isMountedRef.current ||
-        isSubmittingRef.current ||
-        isDiscardingRef.current
-      ) {
-        return;
-      }
+      if (!isMountedRef.current || cannotAttach()) return;
     }
 
     const accepted = created.filter(({ file, attachment }) => {
@@ -393,6 +398,8 @@ export function useComposeAttachments({
           return t`${filename} wasn't attached because Raven Drive is not available.`;
         case "not_found":
           return t`${filename} wasn't attached because the file is no longer in Raven Drive.`;
+        case "stalled":
+          return t`${filename} wasn't attached because the download stopped. Try again.`;
         case "failed":
           return t`Could not attach ${filename}.`;
       }
@@ -401,13 +408,7 @@ export function useComposeAttachments({
   };
 
   const attachRavenDriveFiles = async (items: RavenDriveFileItem[]) => {
-    if (
-      isSubmittingRef.current ||
-      isDiscardingRef.current ||
-      items.length === 0
-    ) {
-      return;
-    }
+    if (cannotAttach() || items.length === 0) return;
 
     const seen = new Set<string>();
     const uniqueItems = items.filter((item) => {

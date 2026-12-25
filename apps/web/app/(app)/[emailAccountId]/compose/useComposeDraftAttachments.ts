@@ -16,6 +16,8 @@ type LoadedDraftAttachments = {
   draftId?: string;
   /** Set when the mailbox draft no longer exists. */
   draftMissing?: boolean;
+  /** The draft holds files that could not be listed, so the list may be short. */
+  listFailed?: boolean;
   attachments: ComposeAttachment[];
 };
 
@@ -61,8 +63,14 @@ export function useComposeDraftAttachments({
     emailAccountId,
     storedDraft,
     providerDraftMessageId,
+    expectFiles: hasFiles,
   });
-  inputs.current = { emailAccountId, storedDraft, providerDraftMessageId };
+  inputs.current = {
+    emailAccountId,
+    storedDraft,
+    providerDraftMessageId,
+    expectFiles: hasFiles,
+  };
   const [loaded, setLoaded] = useState<{
     key: string;
     value: LoadedDraftAttachments;
@@ -87,6 +95,7 @@ export function useComposeDraftAttachments({
     isLoading: Boolean(key && !value),
     draftId: value?.draftId,
     draftMissing: value?.draftMissing ?? false,
+    listFailed: value?.listFailed ?? false,
     attachments: value?.attachments ?? [],
   };
 }
@@ -95,10 +104,12 @@ async function loadDraftAttachments({
   emailAccountId,
   storedDraft,
   providerDraftMessageId,
+  expectFiles,
 }: {
   emailAccountId: string;
   storedDraft?: StoredReplyDraft;
   providerDraftMessageId?: string;
+  expectFiles: boolean;
 }): Promise<LoadedDraftAttachments> {
   const stored: ComposeAttachment[] = (
     storedDraft?.content?.attachments ?? []
@@ -142,6 +153,6 @@ async function loadDraftAttachments({
     }
     return { draftId, attachments };
   } catch {
-    return { draftId, attachments: stored };
+    return { draftId, attachments: stored, listFailed: expectFiles };
   }
 }

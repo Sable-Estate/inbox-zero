@@ -10,6 +10,7 @@ import {
 } from "./compose-attachments";
 import type { ComposeFormValues } from "./ComposeEmailForm";
 import type { createInitialComposeContent } from "./initial-compose-content";
+import { createTestActivity } from "./compose-activity.test-helper";
 import { useComposeAttachments } from "./useComposeAttachments";
 import type { useComposeDraft } from "./useComposeDraft";
 import { useComposeSend } from "./useComposeSend";
@@ -187,6 +188,8 @@ function createComposeSendHarness() {
     ensureProviderDraft: vi.fn(async () => "draft-1"),
     followDraftMessage: vi.fn(async () => undefined),
     forgetAttachedComposeFiles: vi.fn(),
+    activity: createTestActivity(),
+    initialDraftMissing: false,
     isDiscarding: false,
   } as unknown as ReturnType<typeof useComposeDraft>;
 

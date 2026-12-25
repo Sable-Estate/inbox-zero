@@ -8,6 +8,7 @@ import {
   mergeDraftAttachments,
   toAttachmentReference,
 } from "./compose-attachments";
+import { createTestActivity } from "./compose-activity.test-helper";
 import { useComposeAttachments } from "./useComposeAttachments";
 import type { useComposeDraft } from "./useComposeDraft";
 
@@ -118,6 +119,8 @@ function createDraftHarness(initialUploaded: ComposeAttachment[] = []) {
     draftQueueKey: `test-queue-${Math.random()}`,
     ensureProviderDraft: vi.fn(async () => "draft-1"),
     followDraftMessage: vi.fn(async () => undefined),
+    activity: createTestActivity(),
+    initialDraftMissing: false,
     providerDraftId: { current: "draft-1" },
     updateAttachments: vi.fn((next: ComposeAttachment[]) => {
       attachments = next;
