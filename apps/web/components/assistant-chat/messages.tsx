@@ -4,6 +4,7 @@ import { Overview } from "./overview";
 import { MessagePart } from "./message-part";
 import { ActivityGroup } from "./activity-group";
 import { MessagingChannelHint } from "./messaging-channel-hint";
+import { SaveReplyButton } from "./save-reply-button";
 import type { UseChatHelpers } from "@ai-sdk/react";
 import type { ChatMessage } from "@/components/assistant-chat/types";
 import {
@@ -62,45 +63,52 @@ export function Messages({
             <div className="flex flex-1 flex-col gap-4">
               {messages.length === 0 && <Overview setInput={setInput} />}
 
-              {messages.map((message, index) => (
-                <Fragment key={message.id}>
-                  <Message from={message.role}>
-                    <MessageContent variant="flat">
-                      {groupActivity(message.parts ?? []).map((segment) => {
-                        const renderPart = (partIndex: number) =>
-                          renderMessagePart({
-                            message,
-                            partIndex,
-                            status,
-                            disableConfirm,
-                            isPersistedMessage: persistedMessageIds.has(
-                              message.id,
-                            ),
-                            emailLookup,
-                          });
-                        if (segment.type === "part") {
-                          return renderPart(segment.partIndex);
-                        }
-                        const isLastMessage = index === messages.length - 1;
-                        return (
-                          <ActivityGroup
-                            key={`${message.id}-activity-${segment.partIndexes[0]}`}
-                            stepCount={segment.stepCount}
-                            isActive={
-                              isLastMessage &&
-                              status === "streaming" &&
-                              segment.isTrailing
-                            }
-                          >
-                            {segment.partIndexes.map(renderPart)}
-                          </ActivityGroup>
-                        );
-                      })}
-                    </MessageContent>
-                  </Message>
-                  {index === firstAssistantIndex && <MessagingChannelHint />}
-                </Fragment>
-              ))}
+              {messages.map((message, index) => {
+                const isLastMessage = index === messages.length - 1;
+                const isPersistedMessage = persistedMessageIds.has(message.id);
+                const canSave =
+                  message.role === "assistant" &&
+                  isPersistedMessage &&
+                  !(isLastMessage && status === "streaming") &&
+                  hasVisibleText(message);
+                return (
+                  <Fragment key={message.id}>
+                    <Message from={message.role}>
+                      <MessageContent variant="flat">
+                        {groupActivity(message.parts ?? []).map((segment) => {
+                          const renderPart = (partIndex: number) =>
+                            renderMessagePart({
+                              message,
+                              partIndex,
+                              status,
+                              disableConfirm,
+                              isPersistedMessage,
+                              emailLookup,
+                            });
+                          if (segment.type === "part") {
+                            return renderPart(segment.partIndex);
+                          }
+                          return (
+                            <ActivityGroup
+                              key={`${message.id}-activity-${segment.partIndexes[0]}`}
+                              stepCount={segment.stepCount}
+                              isActive={
+                                isLastMessage &&
+                                status === "streaming" &&
+                                segment.isTrailing
+                              }
+                            >
+                              {segment.partIndexes.map(renderPart)}
+                            </ActivityGroup>
+                          );
+                        })}
+                      </MessageContent>
+                    </Message>
+                    {canSave && <SaveReplyButton messageId={message.id} />}
+                    {index === firstAssistantIndex && <MessagingChannelHint />}
+                  </Fragment>
+                );
+              })}
 
               {status === "submitted" &&
                 messages.length > 0 &&
@@ -368,4 +376,13 @@ function isSuccessfulToolPart(part: ChatMessage["parts"][number]) {
   if (!isFinishedToolPart(part)) return false;
   const output = "output" in part ? part.output : undefined;
   return !(output && typeof output === "object" && "error" in output);
+}
+
+function hasVisibleText(message: ChatMessage): boolean {
+  return (message.parts ?? []).some(
+    (part) =>
+      part.type === "text" &&
+      typeof part.text === "string" &&
+      part.text.trim().length > 0,
+  );
 }
