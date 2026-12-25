@@ -3,6 +3,7 @@ import { createScopedLogger } from "@/utils/logger";
 import { getEngineConfig } from "@/utils/engine/config";
 import { liveSourcesSql } from "@/utils/engine/identity";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
+import { CHAT_SOURCES } from "@/utils/engine/store-feeds/chats";
 import { runStoreFeed } from "@/utils/engine/store-feeds/compare";
 import { FILE_SOURCES } from "@/utils/engine/store-feeds/files";
 import type { EngineSource } from "@/utils/engine/types";
@@ -21,7 +22,7 @@ export async function runStoreFeeds(
     { source: EngineSource; row_id: string }[]
   >`
     SELECT source, row_id FROM (${liveSourcesSql()}) live
-    WHERE source = ANY(${FILE_SOURCES}::text[])
+    WHERE source = ANY(${[...FILE_SOURCES, ...CHAT_SOURCES]}::text[])
     ORDER BY random()
     LIMIT ${FIND_LIMIT}`;
 
