@@ -34,6 +34,7 @@ type NavItem = {
   active?: boolean;
   beta?: boolean;
   new?: boolean;
+  showUnreadIndicator?: boolean;
 };
 
 export function SideNavMenu({
@@ -91,6 +92,12 @@ export function SideNavMenu({
                   <span className="ml-auto text-xs tabular-nums">
                     {item.count}
                   </span>
+                ) : null}
+                {item.showUnreadIndicator ? (
+                  <span
+                    aria-hidden="true"
+                    className="ml-auto size-2 shrink-0 rounded-full bg-blue-600"
+                  />
                 ) : null}
                 {item.new && (
                   <Badge variant="green" className="ml-auto text-[10px]">

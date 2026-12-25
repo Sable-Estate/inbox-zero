@@ -53,12 +53,13 @@ export type AppNavigationItem = {
   count?: number;
   action?: "settings" | "feedback" | "referrals";
   external?: boolean;
+  showUnreadIndicator?: boolean;
 };
 
 export function getAppNavigation(
   accountId: string,
   flags: NavigationFlags,
-  counts: { emails?: number; messages?: number } = {},
+  counts: { emails?: number; messages?: number; discussions?: number } = {},
 ) {
   return APP_NAVIGATION.map((item) => ({
     ...item,
@@ -69,6 +70,8 @@ export function getAppNavigation(
         : item.name === "Messages"
           ? counts.messages
           : undefined,
+    showUnreadIndicator:
+      item.name === "More" ? Boolean(counts.discussions) : undefined,
   })).filter(
     (item) =>
       item.built &&
@@ -77,12 +80,20 @@ export function getAppNavigation(
   );
 }
 
-export function getMoreItems(accountId: string, flags: NavigationFlags) {
-  return withNavigationFlags(MORE_ITEMS, flags)
+export function getMoreItems(
+  accountId: string,
+  flags: NavigationFlags,
+  team: { hasTeam: boolean; unreadCount: number | null } = {
+    hasTeam: false,
+    unreadCount: null,
+  },
+) {
+  return withNavigationFlags(MORE_ITEMS, flags, team)
     .filter((item) => item.condition)
     .map((item) => ({
       ...item,
       href: item.path ? prefixPath(accountId, item.path) : item.href,
+      count: item.name === "Discussions" ? (team.unreadCount ?? 0) : undefined,
     }));
 }
 
@@ -283,6 +294,14 @@ const MORE_ITEMS = [
     condition: false,
   }),
   moreItem({
+    name: "Discussions",
+    label: msg`Discussions`,
+    description: msg`Talk with your team`,
+    path: "/shared",
+    icon: MessagesSquareIcon,
+    condition: false,
+  }),
+  moreItem({
     name: "Create organization",
     label: msg`Create organization`,
     description: msg`Set up a team workspace`,
@@ -367,9 +386,11 @@ const MORE_ITEMS = [
 export function withNavigationFlags(
   items: typeof MORE_ITEMS,
   flags: NavigationFlags,
+  team: { hasTeam: boolean; unreadCount: number | null },
 ) {
   return items.map((item) => {
     let condition = true;
+    if (item.name === "Discussions") condition = team.hasTeam;
     if (item.name === "Meetings") condition = flags.meetingRecorder;
     if (item.name === "Meeting briefs") condition = flags.meetingBriefs;
     if (item.name === "Integrations") condition = flags.integrations;

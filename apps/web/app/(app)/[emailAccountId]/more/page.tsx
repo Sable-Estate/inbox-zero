@@ -34,7 +34,12 @@ export default function MorePage() {
           const content = (
             <CardHeader>
               <item.icon className="mb-2 size-5 text-muted-foreground" />
-              <CardTitle>{i18n._(item.label)}</CardTitle>
+              <CardTitle className="flex items-center justify-between gap-2">
+                {i18n._(item.label)}
+                {item.count ? (
+                  <span className="text-sm tabular-nums">{item.count}</span>
+                ) : null}
+              </CardTitle>
               {item.description && (
                 <CardDescription>{i18n._(item.description)}</CardDescription>
               )}

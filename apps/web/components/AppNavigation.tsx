@@ -30,6 +30,7 @@ import { useAccount } from "@/providers/EmailAccountProvider";
 import { useComposeModal } from "@/providers/ComposeModalProvider";
 import { isGoogleProvider } from "@/utils/email/provider-types";
 import { getShortcutHint } from "@/lib/shortcuts/registry";
+import { useTeamNav } from "@/components/team-comments/use-team-nav";
 import {
   getAppNavigation,
   getMoreItems,
@@ -52,6 +53,7 @@ export function useAppNavigation() {
   const { data } = useSWR<GetChatReadConversationsResponse>(
     chatRead ? "/api/chat-read/conversations?source=ALL" : null,
   );
+  const team = useTeamNav();
   const messages = data?.conversations.reduce(
     (sum, conversation) => sum + conversation.unreadCount,
     0,
@@ -62,8 +64,9 @@ export function useAppNavigation() {
     items: getAppNavigation(accountId, flags, {
       emails: countsById.get("INBOX")?.unread,
       messages,
+      discussions: team.unreadCount ?? undefined,
     }),
-    moreItems: getMoreItems(accountId, flags),
+    moreItems: getMoreItems(accountId, flags, team),
   };
 }
 

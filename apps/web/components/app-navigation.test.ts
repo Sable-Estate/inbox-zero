@@ -41,7 +41,6 @@ describe("shared app navigation", () => {
         "Outputs",
         "Workflows",
         "Iris",
-        "Discussions",
       ]),
     );
   });
@@ -91,6 +90,44 @@ describe("shared app navigation", () => {
         (item) => item.name,
       ),
     ).not.toContain("Filing rules");
+  });
+
+  it("shows Discussions only for team members and carries its unread count", () => {
+    expect(
+      getMoreItems("account-1", flags).map((item) => item.name),
+    ).not.toContain("Discussions");
+
+    const withoutUnread = getMoreItems("account-1", flags, {
+      hasTeam: true,
+      unreadCount: 0,
+    });
+    expect(
+      withoutUnread.find((item) => item.name === "Discussions"),
+    ).toMatchObject({
+      href: "/account-1/shared",
+      count: 0,
+    });
+    expect(
+      getAppNavigation("account-1", flags, { discussions: 0 }).find(
+        (item) => item.name === "More",
+      )?.showUnreadIndicator,
+    ).toBe(false);
+
+    const withUnread = getMoreItems("account-1", flags, {
+      hasTeam: true,
+      unreadCount: 3,
+    });
+    expect(
+      withUnread.find((item) => item.name === "Discussions"),
+    ).toMatchObject({
+      href: "/account-1/shared",
+      count: 3,
+    });
+    expect(
+      getAppNavigation("account-1", flags, { discussions: 3 }).find(
+        (item) => item.name === "More",
+      )?.showUnreadIndicator,
+    ).toBe(true);
   });
 
   it.each([
