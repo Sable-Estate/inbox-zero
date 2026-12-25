@@ -271,13 +271,12 @@ async function callGraph<S extends z.ZodTypeAny>(
     );
   }
   if (response.status >= 500) {
-    throw Object.assign(
-      new Error(`Graph ${method} ${path} returned ${response.status}`),
-      { name: "ChatReadTransient" },
-    );
+    throw Object.assign(new GraphRequestError(method, path, response.status), {
+      name: "ChatReadTransient",
+    });
   }
   if (!response.ok) {
-    throw new Error(`Graph ${method} ${path} returned ${response.status}`);
+    throw new GraphRequestError(method, path, response.status);
   }
   if (method === "DELETE" || response.status === 204) {
     return shape.parse(undefined) as z.infer<S>;
@@ -310,4 +309,15 @@ function assertAllowedGraphRequest(
 function retryAfterFrom(header: string | null): number {
   const seconds = Number.parseFloat(header ?? "");
   return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60;
+}
+
+/** A Graph answer that was not a success; `status` is the HTTP status as a number. */
+export class GraphRequestError extends Error {
+  readonly status: number;
+
+  constructor(method: string, path: string, status: number) {
+    super(`Graph ${method} ${path} returned ${status}`);
+    this.name = "GraphRequestError";
+    this.status = status;
+  }
 }

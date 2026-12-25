@@ -22,6 +22,7 @@ import {
   type SlackConversation,
   type SlackMessage,
 } from "./slack-client";
+import { GraphRequestError } from "./teams-client";
 import type {
   GraphChat,
   GraphChatMessage,
@@ -30,6 +31,7 @@ import type {
 import {
   recomputeUnreadCount,
   recordCompleteRead,
+  clearPendingFetch,
   removeLeftConversation,
   removeMessagesByProviderId,
   removeUnlistedConversations,
@@ -736,14 +738,20 @@ async function getMarkedChats(input: {
       );
     } catch (error) {
       const reason = error instanceof Error ? error.message : "unknown";
-      // A chat the person has left is gone for them, so its mark would stay for ever.
-      if (/returned (403|404)\b/.test(reason)) {
+      // Only a 404 says the chat is gone; a 403 also comes from a missing
+      // consent or a sign-in policy, so it is a failed read and nothing is
+      // deleted. A complete chat list decides later whether the person left.
+      if (error instanceof GraphRequestError && error.status === 404) {
         await removeLeftConversation({
           connectionId: input.connectionId,
           providerConversationId: id,
         });
         continue;
       }
+      await clearPendingFetch({
+        connectionId: input.connectionId,
+        providerConversationId: id,
+      });
       input.result.failedConversations.push({
         providerConversationId: id,
         reason,

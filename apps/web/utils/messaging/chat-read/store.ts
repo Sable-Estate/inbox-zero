@@ -393,6 +393,20 @@ export async function removeUnlistedConversations(input: {
   return goneIds.length;
 }
 
+/** Clears the "read this chat again" mark of a chat whose read failed, keeping its messages. */
+export async function clearPendingFetch(input: {
+  connectionId: string;
+  providerConversationId: string;
+}): Promise<void> {
+  await prisma.chatReadConversation.updateMany({
+    where: {
+      connectionId: input.connectionId,
+      providerConversationId: input.providerConversationId,
+    },
+    data: { pendingFetch: false },
+  });
+}
+
 /** Removes one conversation the provider no longer lets the person read. */
 export async function removeLeftConversation(input: {
   connectionId: string;

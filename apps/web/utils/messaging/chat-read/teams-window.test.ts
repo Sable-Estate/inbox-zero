@@ -229,4 +229,55 @@ describe("Teams reads only its window", () => {
       "m1",
     ]);
   });
+
+  describe("a marked chat that can no longer be read", () => {
+    async function seedMarkedChat(status: number) {
+      const connection = await connect();
+      const row = await db.chatReadConversation.create({
+        data: {
+          connectionId: connection.id,
+          providerConversationId: "19:a@thread.v2",
+          kind: "DM",
+          participantIds: [],
+          pendingFetch: true,
+        },
+      });
+      await db.chatReadMessage.create({
+        data: {
+          connectionId: connection.id,
+          conversationId: row.id,
+          providerMessageId: "m1",
+          sentAt: new Date(),
+          text: "synthetic",
+        },
+      });
+      const fetchImpl = vi.fn(
+        async () => new Response("{}", { status }),
+      ) as unknown as typeof fetch;
+      const client = createTeamsChatReadClient({
+        getAccessToken: async () => "token",
+        fetchImpl,
+      });
+      const result = await syncTeamsChatRead(
+        { id: connection.id, createdAt: connection.createdAt },
+        client,
+        { logger, onlyProviderConversationIds: ["19:a@thread.v2"] },
+      );
+      return result;
+    }
+
+    it("403 for one chat keeps its messages and clears its mark", async () => {
+      const result = await seedMarkedChat(403);
+      expect(db.__store.chatReadMessage).toHaveLength(1);
+      expect(db.__store.chatReadConversation).toHaveLength(1);
+      expect(db.__store.chatReadConversation[0].pendingFetch).toBe(false);
+      expect(result.failedConversations).toHaveLength(1);
+    });
+
+    it("404 for one chat removes it with its messages", async () => {
+      await seedMarkedChat(404);
+      expect(db.__store.chatReadMessage).toHaveLength(0);
+      expect(db.__store.chatReadConversation).toHaveLength(0);
+    });
+  });
 });
