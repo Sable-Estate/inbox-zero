@@ -44,8 +44,8 @@ add_worktree() {
   git worktree add --detach "$path" "$ref" >/dev/null || return 1
   ln -s "$ROOT/node_modules" "$path/node_modules"
   ln -s "$ROOT/apps/web/node_modules" "$path/apps/web/node_modules"
-  if [[ -d "$ROOT/apps/web/generated" ]]; then
-    ln -s "$ROOT/apps/web/generated" "$path/apps/web/generated"
+  if [[ -f "$path/apps/web/prisma/schema.prisma" ]]; then
+    (cd "$path/apps/web" && "$ROOT/apps/web/node_modules/.bin/prisma" generate >/dev/null) || return 1
   fi
 }
 
