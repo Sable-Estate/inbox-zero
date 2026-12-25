@@ -11,6 +11,11 @@ import {
   withMicrosoftGraphRetry,
   withMicrosoftGraphWriteRetry,
 } from "@/utils/outlook/retry";
+import {
+  GRAPH_UPLOAD_CHUNK_SIZE_BYTES,
+  MAX_GRAPH_ATTACHMENT_SIZE_BYTES,
+} from "@/utils/outlook/mail";
+import { uploadResumableChunks } from "@/utils/outlook/upload-session";
 
 const ATTACHMENT_FIELDS =
   "id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId";
@@ -51,12 +56,23 @@ export async function addOutlookDraftAttachment({
   draftId,
   attachment,
   logger,
+  onProgress,
 }: {
   client: OutlookClient;
   draftId: string;
   attachment: DraftAttachmentMetadata & { content: Buffer };
   logger: Logger;
+  onProgress?: () => Promise<void>;
 }) {
+  // One request carries at most 3 MB; larger files need an upload session.
+  if (attachment.content.length > MAX_GRAPH_ATTACHMENT_SIZE_BYTES)
+    return addLargeOutlookDraftAttachment({
+      client,
+      draftId,
+      attachment,
+      logger,
+      onProgress,
+    });
   const created: FileAttachment = await withMicrosoftGraphWriteRetry(
     () =>
       client
@@ -73,6 +89,50 @@ export async function addOutlookDraftAttachment({
   );
   if (!created.id) throw new Error("Outlook did not confirm the attachment.");
   return created.id;
+}
+
+async function addLargeOutlookDraftAttachment({
+  client,
+  draftId,
+  attachment,
+  logger,
+  onProgress,
+}: {
+  client: OutlookClient;
+  draftId: string;
+  attachment: DraftAttachmentMetadata & { content: Buffer };
+  logger: Logger;
+  onProgress?: () => Promise<void>;
+}) {
+  const before = new Set(
+    (
+      (await listOutlookDraftAttachments({ client, draftId, logger })) ?? []
+    ).map((existing) => existing.id),
+  );
+  const uploadUrl = await createOutlookDraftAttachmentUploadSession({
+    client,
+    draftId,
+    attachment: { ...attachment, size: attachment.content.length },
+    logger,
+  });
+  const uploaded = await uploadResumableChunks({
+    uploadUrl,
+    content: attachment.content,
+    chunkSizeBytes: GRAPH_UPLOAD_CHUNK_SIZE_BYTES,
+    logger,
+    action: "upload Outlook attachment chunk",
+    statusAction: "fetch Outlook upload session status",
+    onProgress,
+  });
+  // The file is attached once the upload completes; a failed listing after it
+  // must not be reported as a failed upload, or a retry adds the file twice.
+  const createdId = await readCreatedAttachmentId(uploaded);
+  if (createdId) return createdId;
+  const added = (
+    (await listOutlookDraftAttachments({ client, draftId, logger })) ?? []
+  ).find((current) => !before.has(current.id));
+  if (!added?.id) throw new Error("Outlook did not confirm the attachment.");
+  return added.id;
 }
 
 /**
@@ -138,6 +198,18 @@ export async function removeOutlookDraftAttachment({
   } catch (error) {
     // Already gone is what the user asked for.
     if (!isOutlookItemNotFoundError(error)) throw error;
+  }
+}
+
+async function readCreatedAttachmentId(
+  uploaded: Awaited<ReturnType<typeof uploadResumableChunks>> | undefined,
+) {
+  if (uploaded?.kind !== "complete") return;
+  try {
+    const body = (await uploaded.response.json()) as { id?: unknown };
+    return typeof body?.id === "string" && body.id ? body.id : undefined;
+  } catch {
+    return;
   }
 }
 

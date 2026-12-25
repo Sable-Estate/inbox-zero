@@ -1,0 +1,165 @@
+"use client";
+
+import Link from "next/link";
+import useSWR from "swr";
+import { Trans, useLingui } from "@lingui/react/macro";
+import {
+  ChevronLeftIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  FolderOpenIcon,
+  MoreHorizontalIcon,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { toastSuccess } from "@/components/Toast";
+import { prefixPath } from "@/utils/path";
+import type { GetStorageSourceMessageResponse } from "@/app/api/user/storage/source-message/route";
+import { formatFileSize, formatWhen, type StorageFileItem } from "./file-list";
+
+export function FileDetail({
+  file,
+  isPhone,
+  onBack,
+  onShowFolder,
+}: {
+  file: StorageFileItem;
+  isPhone: boolean;
+  onBack: () => void;
+  onShowFolder: (folder: string) => void;
+}) {
+  const { t } = useLingui();
+  const folder = file.folder;
+
+  const copyLink = async () => {
+    if (!file.link) return;
+    await navigator.clipboard.writeText(file.link);
+    toastSuccess({ description: t`Link copied` });
+  };
+
+  const meta = [
+    file.sourceLabel,
+    folder,
+    formatFileSize(file.sizeBytes),
+    file.modifiedAt ? formatWhen(file.modifiedAt) : null,
+    file.owner,
+  ].filter(Boolean);
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+        {isPhone && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onBack}
+            aria-label={t`Back`}
+            className="min-h-[44px] min-w-[44px]"
+          >
+            <ChevronLeftIcon className="size-5" />
+          </Button>
+        )}
+        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">
+          {file.name}
+        </h2>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t`More actions`}
+              className="min-h-[44px] min-w-[44px]"
+            >
+              <MoreHorizontalIcon className="size-5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {file.link && (
+              <DropdownMenuItem onSelect={() => copyLink()}>
+                <CopyIcon className="size-4" />
+                <Trans>Copy link</Trans>
+              </DropdownMenuItem>
+            )}
+            {folder && (
+              <DropdownMenuItem onSelect={() => onShowFolder(folder)}>
+                <FolderOpenIcon className="size-4" />
+                <Trans>Show the folder&apos;s files</Trans>
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <p className="text-sm text-muted-foreground">{meta.join(" · ")}</p>
+
+        <div className="mt-4">
+          {file.link ? (
+            <Button asChild className="min-h-[44px]">
+              <a href={file.link} target="_blank" rel="noreferrer">
+                <ExternalLinkIcon className="mr-2 size-4" />
+                <Trans>Open</Trans>
+              </a>
+            </Button>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              <Trans>This file has no link to open.</Trans>
+            </p>
+          )}
+        </div>
+
+        {file.sourceMessageId && (
+          <CameWith
+            messageId={file.sourceMessageId}
+            emailAccountId={file.emailAccountId}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CameWith({
+  messageId,
+  emailAccountId,
+}: {
+  messageId: string;
+  emailAccountId: string;
+}) {
+  const { data } = useSWR<GetStorageSourceMessageResponse>(
+    `/api/user/storage/source-message?messageId=${encodeURIComponent(
+      messageId,
+    )}&emailAccountId=${encodeURIComponent(emailAccountId)}`,
+  );
+  const message = data?.message;
+  if (!message) return null;
+
+  const href = prefixPath(
+    message.emailAccountId,
+    `/mail?thread-id=${encodeURIComponent(message.threadId)}`,
+  );
+
+  return (
+    <div className="mt-6">
+      <h3 className="text-sm font-semibold">
+        <Trans>Came with</Trans>
+      </h3>
+      <Link
+        href={href}
+        className="mt-2 block rounded-md border border-border px-3 py-3 hover:bg-accent"
+      >
+        <span className="block truncate text-sm font-medium">
+          {message.sender}
+        </span>
+        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+          {formatWhen(message.date)} · {message.mailbox}
+        </span>
+      </Link>
+    </div>
+  );
+}

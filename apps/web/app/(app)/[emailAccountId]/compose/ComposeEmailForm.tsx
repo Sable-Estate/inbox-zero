@@ -426,6 +426,9 @@ function ComposeEmailFormContent({
     cc: "",
     bcc: "",
   });
+  const focusIncompleteRecipientFieldRef = useRef<
+    (field: ComposeRecipientField) => void
+  >(() => {});
   // Forwards start without a recipient, so focus To. Replies already have one.
   const focusRecipientField = draftMode === "forward" || !replyingToEmail;
   const isMountedRef = useRef(true);
@@ -440,7 +443,7 @@ function ComposeEmailFormContent({
     register,
     getValues,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
     watch,
     setValue,
   } = useForm<ComposeFormValues>({
@@ -548,6 +551,7 @@ function ComposeEmailFormContent({
       formRef,
       sendAndMarkDoneButtonRef,
       pendingRecipientsRef,
+      focusIncompleteRecipientFieldRef,
       forwardedAttachmentCount: forwardedAttachments.length,
       sendAt,
       remindAt,
@@ -822,12 +826,12 @@ function ComposeEmailFormContent({
         recipients={{ to: watch("to"), cc: watch("cc"), bcc: watch("bcc") }}
         onRecipientsChange={(field, recipients) => setValue(field, recipients)}
         pendingRecipientsRef={pendingRecipientsRef}
+        focusIncompleteRecipientFieldRef={focusIncompleteRecipientFieldRef}
         onPendingRecipientChange={updatePendingRecipient}
         focusRecipientField={focusRecipientField}
-        // Inline replies hide the subject, so a required one would block send
-        // with no visible error when the thread or draft has none.
-        subjectRegisterProps={register("subject", { required: !isInlineReply })}
-        subjectError={errors.subject}
+        // No subject is a dismissible send warning (see send-warnings.ts),
+        // not a blocking field error.
+        subjectRegisterProps={register("subject")}
         popOutButton={popOutButton}
       />
 

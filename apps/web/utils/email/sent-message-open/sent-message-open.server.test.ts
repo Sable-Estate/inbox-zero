@@ -276,6 +276,23 @@ describe("sendHtmlEmailWithOpenTracking", () => {
       data: { messageId: "msg-1", threadId: "thread-1" },
     });
   });
+  it("rejects sendFrom: only a durable send can leave from another mailbox", async () => {
+    const sendEmailWithHtml = vi.fn();
+    await expect(
+      sendHtmlEmailWithOpenTracking({
+        emailAccountId: "account-1",
+        email: {
+          to: "a@example.com",
+          subject: "Hi",
+          messageHtml: "<p>Hi</p>",
+          sendFrom: { emailAccountId: "other" },
+        },
+        emailProvider: { sendEmailWithHtml } as never,
+        logger: createTestLogger(),
+      }),
+    ).rejects.toThrow("Nothing was sent");
+    expect(sendEmailWithHtml).not.toHaveBeenCalled();
+  });
   it("sends a reply by its stable draft reference even when autosave replaced its message", async () => {
     const updateDraft = vi.fn().mockResolvedValue(undefined);
     const sendDraft = vi

@@ -10,9 +10,13 @@ const EXPORT_MAX_PAGES = 50;
 
 export const GET = withEmailAccount("user/storage/export", async (request) => {
   const { userId, emailAccountId } = request.auth;
-  const { cursor: _ignored, ...base } = Object.fromEntries(
-    new URL(request.url).searchParams,
-  );
+  const params = new URL(request.url).searchParams;
+  const {
+    cursor: _ignored,
+    scope: _scope,
+    ...base
+  } = Object.fromEntries(params);
+  const allAccounts = params.get("scope") === "all";
 
   const files = [];
   let cursor: string | undefined;
@@ -24,7 +28,7 @@ export const GET = withEmailAccount("user/storage/export", async (request) => {
     });
     const result = await searchStorageFiles({
       userId,
-      emailAccountId,
+      ...(allAccounts ? {} : { emailAccountId }),
       filters,
     });
     files.push(...result.files);

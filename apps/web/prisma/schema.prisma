@@ -3432,8 +3432,11 @@ model EngineMailReader {
   @@index([nextReadAt])
 }
 
-// One message or event of a connection. due: 0 nothing, 1 check again, 2 catch-up,
-// 3 changed. For an event, messageId is the item id and files is 0.
+// One sent store item, Gmail message, or event of a connection.
+// Store marks are MD5 hashes of the sent
+// metadata, files = 0 and due = 0. Gmail marks are historyIds.
+// due: 0 nothing, 1 check again, 2 catch-up, 3 changed.
+// For an event, messageId is the item id and files is 0.
 model EngineMailItem {
   connectionId String
   messageId    String
