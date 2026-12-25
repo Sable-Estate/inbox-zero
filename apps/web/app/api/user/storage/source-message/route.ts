@@ -3,9 +3,9 @@ import { z } from "zod";
 import { withAuth } from "@/utils/middleware";
 import prisma from "@/utils/prisma";
 
-export type GetStorageSourceMessageResponse = Awaited<
-  ReturnType<typeof getData>
->;
+export type GetStorageSourceMessageResponse = {
+  message: Awaited<ReturnType<typeof getData>>;
+};
 
 const querySchema = z.object({
   messageId: z.string().trim().min(1),
