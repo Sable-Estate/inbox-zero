@@ -83,16 +83,6 @@ export async function claimFilingReplyAnswer({
   return token;
 }
 
-export function getFilingReplyAnswerKey({
-  emailAccountId,
-  messageId,
-}: {
-  emailAccountId: string;
-  messageId: string;
-}) {
-  return `filing-reply-answer:${emailAccountId}:${messageId}`;
-}
-
 async function markMessageDone(message: MessageKey) {
   try {
     await redis.set(getMessageDoneKey(message), "1", { ex: DONE_TTL_SECONDS });
