@@ -305,6 +305,11 @@ msgstr "{0} (비활성화됨)"
 msgid "{0} (Primary)"
 msgstr "{0} (기본)"
 
+#. placeholder {0}: failedSources .map((source) => STORAGE_SOURCE_LABELS[source] ?? source) .join(", ")
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "{0} couldn't be updated."
+msgstr "{0}을(를) 업데이트할 수 없습니다."
+
 #. placeholder {0}: config.name
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "{0} disconnected"
@@ -1629,6 +1634,10 @@ msgstr "모든 이메일"
 msgid "All emails removed from category"
 msgstr "카테고리에서 모든 이메일을 제거했어요"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "All files"
+msgstr "모든 파일"
+
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "All inboxes"
 msgstr "모든 받은편지함"
@@ -1663,10 +1672,6 @@ msgstr "모든 규칙 비활성화됨"
 msgid "All senders"
 msgstr "모든 보낸 사람"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "All sources"
-msgstr "모든 소스"
-
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "오래된 초안이 모두 직접 수정한 것이라 삭제된 항목이 없어요."
@@ -1675,7 +1680,7 @@ msgstr "오래된 초안이 모두 직접 수정한 것이라 삭제된 항목�
 msgid "All time"
 msgstr "전체 기간"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "All types"
 msgstr "모든 유형"
 
@@ -2343,6 +2348,7 @@ msgstr "평균 응답"
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/SideNav.tsx
 msgid "Back"
 msgstr "뒤로"
@@ -2661,6 +2667,10 @@ msgstr "웹훅 호출"
 #: app/(app)/[emailAccountId]/usage/usage.tsx
 msgid "calls"
 msgstr "통화"
+
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Came with"
+msgstr "함께 받은 이메일"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Can we move Thursday's call?"
@@ -3414,6 +3424,10 @@ msgstr "{BRAND_NAME}으로 정리됨"
 msgid "Clear"
 msgstr "지우기"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear folder filter"
+msgstr "폴더 필터 지우기"
+
 #: components/FolderSelector.tsx
 msgid "Clear folder selection"
 msgstr "폴더 선택 지우기"
@@ -3670,6 +3684,10 @@ msgstr "다시 연결"
 #: components/app-navigation.ts
 msgid "Connect and manage calendars"
 msgstr "Connect and manage calendars"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Connect another drive"
+msgstr "다른 드라이브 연결"
 
 #: utils/messaging/platforms.ts
 msgid "Connect app"
@@ -3934,6 +3952,7 @@ msgid "Copy email with details"
 msgstr "세부 정보와 함께 이메일 복사"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Copy link"
 msgstr "링크 복사"
 
@@ -4057,6 +4076,10 @@ msgstr "이메일 내용을 불러오지 못했어요: {0}"
 msgid "Could not load the draft's attachments."
 msgstr "초안의 첨부 파일을 불러오지 못했어요."
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Could not look for new files"
+msgstr "새 파일을 찾을 수 없습니다"
+
 #: components/assistant-chat/tools.tsx
 msgid "Could not move these emails to trash."
 msgstr "이 이메일들을 휴지통으로 옮기지 못했어요."
@@ -4122,10 +4145,6 @@ msgstr "{0} 구독을 취소하지 못했어요"
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Could not update delivery."
 msgstr "전달을 업데이트하지 못했어요."
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Could not update the storage list"
-msgstr "저장소 목록을 업데이트할 수 없습니다"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not upload the attachment. Try again."
@@ -5007,7 +5026,7 @@ msgstr "작업 실행"
 msgid "Docs and OneDrive"
 msgstr "문서 및 OneDrive"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Document"
 msgstr "문서"
 
@@ -5970,10 +5989,6 @@ msgstr "모든 이메일에 \"To Reply\", \"Newsletter\", \"Cold Email\" 같은 
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "답장이 필요한 모든 이메일에 내 말투로 쓴 초안이 만들어져요."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Raven Drive, Google Drive, OneDrive, Dropbox, Box의 모든 파일입니다. 파일 정보만 저장되며 내용은 저장되지 않습니다. 제한된 권한으로 연결된 Google Drive에는 Elite가 만들었거나 연 파일만 표시됩니다."
-
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "여기 있는 모든 기능은 마우스 없이도 사용할 수 있어요."
@@ -6065,7 +6080,7 @@ msgstr "만료"
 msgid "Export"
 msgstr "내보내기"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Export CSV"
 msgstr "CSV 내보내기"
 
@@ -6531,10 +6546,6 @@ msgstr "이메일을 가져오는 중..."
 msgid "File"
 msgstr "파일"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "File name"
-msgstr "파일 이름"
-
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "{filedCount, plural, other {첨부 파일 #개 분류됨}}, {skippedCount, plural, other {#개 건너뜀}}:"
@@ -6544,9 +6555,14 @@ msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "{filedCount, plural, other {첨부 파일 #개 분류됨}}:"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: components/app-navigation.ts
 msgid "Files"
 msgstr "Files"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Files updated"
+msgstr "파일 업데이트됨"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing failed"
@@ -6573,6 +6589,10 @@ msgstr "최근 첨부 파일 {0, plural, other {#개}} 분류 중..."
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Filter"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Find a file"
+msgstr "파일 찾기"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
@@ -6613,7 +6633,6 @@ msgstr "폴더"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Folder"
 msgstr "폴더"
 
@@ -6631,6 +6650,10 @@ msgstr "폴더 이름"
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Folder: {0}"
 msgstr "폴더: {0}"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Folder: {folder}"
+msgstr "폴더: {folder}"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
@@ -6814,6 +6837,11 @@ msgstr "보낸 사람"
 msgid "from {0}"
 msgstr "{0}에서"
 
+#. placeholder {0}: file.sourceSenderName
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From {0}"
+msgstr "{0} 님에게서"
+
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat"
 msgstr "채팅에서"
@@ -6823,6 +6851,14 @@ msgstr "채팅에서"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat · {0} of {1}"
 msgstr "채팅에서 · {1}개 중 {0}번째"
+
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From email"
+msgstr "이메일에서"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "From sender"
+msgstr "보낸 사람"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -7551,7 +7587,7 @@ msgstr "결과가 마음에 드시면 나머지 받은편지함도 계속 처리
 msgid "If your organization restricts user consent, ask your Microsoft 365 admin to approve {BRAND_NAME} and then reconnect your account."
 msgstr "조직에서 사용자 동의를 제한한다면 Microsoft 365 관리자에게 {BRAND_NAME} 승인을 요청한 다음 계정을 다시 연결해 주세요."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Image"
 msgstr "이미지"
 
@@ -8518,6 +8554,10 @@ msgstr "라이선스가 활성화됐어요!"
 msgid "License Key"
 msgstr "라이선스 키"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Link copied"
+msgstr "링크 복사됨"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "링크를 클립보드에 복사했어요!"
@@ -8550,6 +8590,10 @@ msgstr "모든 파일 나열"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "List and inspect automation rules for this inbox."
 msgstr "이 받은편지함의 자동화 규칙을 조회하고 확인해요."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "List options"
+msgstr "목록 옵션"
 
 #: lib/shortcuts/registry.ts
 msgid "List view / split view"
@@ -8687,6 +8731,10 @@ msgstr "불러오는 중…"
 #: app/(app)/accounts/page.tsx
 msgid "Local mailbox still on this device"
 msgstr "이 기기에 아직 남아 있는 로컬 메일함"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Look for new files"
+msgstr "새 파일 찾기"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Look for the \"{FOLLOW_UP_LABEL}\" category in Outlook."
@@ -9177,15 +9225,11 @@ msgstr "규칙 업데이트 정보가 없어요"
 msgid "Model"
 msgstr "모델"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Modified"
-msgstr "수정일"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified from"
 msgstr "수정일 시작"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified to"
 msgstr "수정일 종료"
 
@@ -9223,6 +9267,7 @@ msgstr "더 보기"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: lib/shortcuts/registry.ts
 msgid "More actions"
@@ -9360,7 +9405,6 @@ msgstr "내 조직"
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
@@ -9520,10 +9564,6 @@ msgstr "다음 메시지"
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 msgid "Next messages"
 msgstr "다음 메시지"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Next page"
-msgstr "다음 페이지"
 
 #: lib/shortcuts/registry.ts
 msgid "Next split"
@@ -9718,9 +9758,13 @@ msgstr "이 기간에 실행된 규칙이 없어요."
 msgid "No expiry"
 msgstr "만료 없음"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "No files yet. Connect a drive, then choose Update list."
-msgstr "아직 파일이 없습니다. 드라이브를 연결한 다음 목록 업데이트를 선택하세요."
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files match."
+msgstr "일치하는 파일이 없습니다."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files yet. Connect a drive, then look for new files."
+msgstr "아직 파일이 없습니다. 드라이브를 연결한 후 새 파일을 찾으세요."
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -10303,7 +10347,7 @@ msgid "Only the ones I turn on myself"
 msgstr "내가 직접 켜는 것만"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Open"
 msgstr "열기"
@@ -10457,7 +10501,7 @@ msgstr "원본 메시지"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Other"
 msgstr "기타"
 
@@ -10564,6 +10608,10 @@ msgstr "결제 영수증"
 #: components/PremiumCard.tsx
 msgid "Payment Required"
 msgstr "결제 필요"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "PDF"
+msgstr "PDF"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
@@ -10804,7 +10852,7 @@ msgstr "규칙 \"{ruleName}\" 삭제를 준비하는 중..."
 msgid "Preparing to move emails to trash..."
 msgstr "이메일을 휴지통으로 옮길 준비 중..."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Presentation"
 msgstr "프레젠테이션"
 
@@ -12128,6 +12176,10 @@ msgstr "앱 알림을 켜려면 <0>채널</0>에서 대상을 선택하세요."
 msgid "Select a different time period to view statistics"
 msgstr "통계를 보려면 다른 기간을 선택하세요"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Select a file to open it"
+msgstr "파일을 선택하여 열기"
+
 #: components/FolderSelector.tsx
 msgid "Select a folder..."
 msgstr "폴더 선택..."
@@ -12422,7 +12474,7 @@ msgstr "발신자 분류가 이미 진행 중이에요"
 msgid "Sender categorization needs AI access"
 msgstr "발신자 분류에는 AI 액세스가 필요해요"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Sender email"
 msgstr "보낸 사람 이메일"
 
@@ -12807,6 +12859,10 @@ msgstr "인용된 내용 표시"
 msgid "Show search options"
 msgstr "검색 옵션 표시"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Show the folder's files"
+msgstr "폴더의 파일 보기"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Show them"
 msgstr "표시하기"
@@ -12885,7 +12941,6 @@ msgid "Single tenant"
 msgstr "단일 테넌트"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Size"
 msgstr "크기"
 
@@ -13055,10 +13110,6 @@ msgstr "Sort email in plain words"
 msgid "Sorted automatically"
 msgstr "자동으로 분류됨"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Source"
-msgstr "소스"
-
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
@@ -13093,7 +13144,7 @@ msgstr "분할 보기"
 msgid "Splits you build yourself land here."
 msgstr "직접 만든 분할이 여기에 표시돼요."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Spreadsheet"
 msgstr "스프레드시트"
 
@@ -13217,14 +13268,6 @@ msgstr "공유 중지"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Stopped labeling {0} as {1}"
 msgstr "{0}에 {1} 라벨 지정을 중단했어요"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage"
-msgstr "저장소"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage list updated"
-msgstr "저장소 목록이 업데이트되었습니다"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
@@ -13835,6 +13878,10 @@ msgstr "이 기능은 제한적으로 제공되고 있어요. 얼리 액세스�
 msgid "This feature is not available during the free trial. Start your paid plan to use it."
 msgstr "이 기능은 무료 체험 중에는 사용할 수 없어요. 유료 요금제를 시작하여 사용하세요."
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "This file has no link to open."
+msgstr "이 파일에는 열 수 있는 링크가 없습니다."
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "This file is empty."
 msgstr "이 파일은 비어 있습니다."
@@ -14240,6 +14287,7 @@ msgstr "다른 필터나 기간을 시도해 보세요."
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Try again"
 msgstr "다시 시도"
 
@@ -14311,10 +14359,6 @@ msgstr "이 기능을 끄면 AI가 하나의 이메일에 여러 사용자 지�
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
 msgstr "하루 두 번"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Type"
-msgstr "유형"
 
 #: components/CommandK.tsx
 msgid "Type a command or search..."
@@ -14574,10 +14618,6 @@ msgstr "업데이트"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Update inbox settings for this inbox."
 msgstr "이 받은편지함의 설정을 업데이트해요."
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Update list"
-msgstr "목록 업데이트"
 
 #: components/PremiumCard.tsx
 msgid "Update payment to continue AI features"
