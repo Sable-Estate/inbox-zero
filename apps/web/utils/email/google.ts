@@ -2571,7 +2571,9 @@ function gmailMailboxQuery(search: ProviderMailboxSearch): string {
     parts.push(`after:${Math.floor(search.after.getTime() / 1000)}`);
   }
   if (search.before && !Number.isNaN(search.before.getTime())) {
-    parts.push(`before:${Math.floor(search.before.getTime() / 1000)}`);
+    // Gmail's `before:` is exclusive with whole-second precision; ceiling rounds
+    // end-of-day `.999Z` timestamps up to the next UTC second so the whole day matches.
+    parts.push(`before:${Math.ceil(search.before.getTime() / 1000)}`);
   }
   const mailboxQueries = {
     all: "",

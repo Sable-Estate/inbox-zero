@@ -23,11 +23,15 @@ export const searchEverythingInputShape = {
   from: z
     .string()
     .optional()
-    .describe("Only items on or after this ISO 8601 date."),
+    .describe(
+      "Only items on or after this ISO 8601 date (date-only values start at 00:00 UTC).",
+    ),
   to: z
     .string()
     .optional()
-    .describe("Only items on or before this ISO 8601 date."),
+    .describe(
+      "Only items on or before this ISO 8601 date; a date without a time includes the whole UTC day, and a value with a time is used as given.",
+    ),
   sources: z
     .array(z.enum(["mail", "chats", "files"]))
     .optional()

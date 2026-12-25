@@ -710,6 +710,8 @@ function buildTextPredicate(rawText?: string): ProviderMailboxSearch["text"] {
   return { kind: "text", field: "any", value: cleaned, match: "term" };
 }
 
+const DATE_ONLY_ISO_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
 function parseSearchDate(
   value: Date | string | undefined,
   field: "from" | "to",
@@ -723,7 +725,12 @@ function parseSearchDate(
   }
   const trimmed = value.trim();
   if (!trimmed) return;
-  const parsed = new Date(trimmed);
+  let normalized = trimmed;
+  if (DATE_ONLY_ISO_PATTERN.test(trimmed)) {
+    normalized =
+      field === "to" ? `${trimmed}T23:59:59.999Z` : `${trimmed}T00:00:00.000Z`;
+  }
+  const parsed = new Date(normalized);
   if (Number.isNaN(parsed.getTime())) {
     throw new Error(`"${value}" is not a valid ISO 8601 date for ${field}.`);
   }

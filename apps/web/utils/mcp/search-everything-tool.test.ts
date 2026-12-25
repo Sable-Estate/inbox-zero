@@ -11,7 +11,10 @@ vi.mock("@/utils/search/search-everything", async (importActual) => {
 });
 
 import { searchEverything } from "@/utils/search/search-everything";
-import { searchEverythingForMcp } from "./search-everything-tool";
+import {
+  searchEverythingForMcp,
+  searchEverythingInputShape,
+} from "./search-everything-tool";
 
 const logger = createTestLogger();
 
@@ -107,5 +110,12 @@ describe("searchEverythingForMcp", () => {
       logger,
     });
     expect(result).toEqual(searchResult);
+  });
+
+  it("explains date-only UTC day bounds vs explicit timestamps in one sentence", () => {
+    const toDescription = searchEverythingInputShape.to.description ?? "";
+    expect(toDescription).toMatch(/UTC/i);
+    expect(toDescription).toMatch(/whole|entire|full/i);
+    expect(toDescription).toMatch(/time/i);
   });
 });
