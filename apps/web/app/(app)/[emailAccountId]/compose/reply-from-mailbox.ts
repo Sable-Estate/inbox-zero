@@ -56,7 +56,8 @@ export function getRecipientsAfterSenderChange({
   return { to, cc, bcc };
 }
 
-// Off until the new design for changing the mailbox of a reply replaces the move of the draft.
+// Off on purpose until RC2RRRC replaces the move of the draft: changing the mailbox
+// of a reply can lose changes made during Send. See SWITCH_ON.md.
 export const replyFromOtherMailbox = { enabled: false };
 
 export function canReplyFromOtherMailbox(replyingToEmail: {

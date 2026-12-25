@@ -1,3 +1,4 @@
+import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withEmailAccount } from "@/utils/middleware";
@@ -40,6 +41,7 @@ export const GET = withEmailAccount(
         emailAccountId,
         itemId: fileId,
         excludeTrashed: true,
+        maxBytes: EMAIL_ATTACHMENT_LIMITS.maxFileBytes,
         signal: request.signal,
       });
 

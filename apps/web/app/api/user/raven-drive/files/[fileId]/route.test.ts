@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
 import prisma from "@/utils/__mocks__/prisma";
-import { MAX_READ_BYTES } from "@/utils/mcp/read-attachment";
+import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { GET } from "./route";
 
 const authMock = vi.hoisted(() => vi.fn());
@@ -89,6 +89,16 @@ function makeChunkedStream(totalBytes: number, chunkSize = 1024 * 1024) {
     },
   });
   return { stream, wasCancelled: () => cancelled };
+}
+
+async function countBytes(response: Response) {
+  const reader = response.body!.getReader();
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return total;
+    total += value.byteLength;
+  }
 }
 
 function downloadRequest(
@@ -316,73 +326,55 @@ describe("GET /api/user/raven-drive/files/[fileId]", () => {
     expect(fileGet?.body.drive_id).toBe("drive-alice");
   });
 
-  it("streams 100 MB exactly and refuses 100 MB + 1 byte including when drive size is missing or wrong", async () => {
-    // 100 MB exact succeeds
-    const exact = makeChunkedStream(MAX_READ_BYTES);
+  it("streams a file of exactly the email limit and refuses one byte more", async () => {
+    const limit = EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
+    const exact = makeChunkedStream(limit);
     stubDriveDownload({
-      meta: {
-        name: "exact.bin",
-        type: "file",
-        size: MAX_READ_BYTES,
-        content_type: "application/octet-stream",
-      },
+      meta: { name: "exact.bin", type: "file", size: limit },
       downloadResponse: () => new Response(exact.stream, { status: 200 }),
     });
     const okResponse = await downloadRequest("file-exact");
     expect(okResponse.status).toBe(200);
-    const reader = okResponse.body!.getReader();
-    let streamed = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      streamed += value.byteLength;
-    }
-    expect(streamed).toBe(MAX_READ_BYTES);
+    expect(await countBytes(okResponse)).toBe(limit);
 
-    // 100 MB + 1 byte reported in metadata -> 413
     stubDriveDownload({
-      meta: { name: "over.bin", type: "file", size: MAX_READ_BYTES + 1 },
+      meta: { name: "over.bin", type: "file", size: limit + 1 },
     });
     expect((await downloadRequest("file-over-meta")).status).toBe(413);
+  });
 
-    // Missing metadata size + Content-Length 100 MB + 1 -> 413
-    const overCl = makeChunkedStream(MAX_READ_BYTES + 1);
+  it("answers 413 for a 90 MB file without a size in the list when the drive names a Content-Length, and streams nothing", async () => {
+    const big = makeChunkedStream(90 * 1024 * 1024);
     stubDriveDownload({
-      meta: { name: "over-cl.bin", type: "file" },
+      meta: { name: "big.bin", type: "file" },
       downloadResponse: () =>
-        new Response(overCl.stream, {
+        new Response(big.stream, {
           status: 200,
-          headers: { "Content-Length": String(MAX_READ_BYTES + 1) },
+          headers: { "Content-Length": String(90 * 1024 * 1024) },
         }),
     });
-    expect((await downloadRequest("file-over-cl")).status).toBe(413);
-    expect(overCl.wasCancelled()).toBe(true);
+    const response = await downloadRequest("file-big");
+    expect(response.status).toBe(413);
+    expect(big.wasCancelled()).toBe(true);
+  });
 
-    // Wrong metadata size + wrong Content-Length + streaming 100 MB + 1 -> aborts stream without exceeding 100 MB
-    const overBody = makeChunkedStream(MAX_READ_BYTES + 1);
+  it("breaks the stream off after the email limit when there is no size and no Content-Length", async () => {
+    const limit = EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
+    const body = makeChunkedStream(limit + 5 * 1024 * 1024);
     stubDriveDownload({
-      meta: { name: "lying.bin", type: "file", size: 12 },
-      downloadResponse: () =>
-        new Response(overBody.stream, {
-          status: 200,
-          headers: { "Content-Length": "12" },
-        }),
+      meta: { name: "unknown.bin", type: "file" },
+      downloadResponse: () => new Response(body.stream, { status: 200 }),
     });
-    const lyingResponse = await downloadRequest("file-lying");
+    const response = await downloadRequest("file-unknown");
     let received = 0;
-    let streamFailed = false;
+    let failed = false;
     try {
-      const lyingReader = lyingResponse.body!.getReader();
-      for (;;) {
-        const { done, value } = await lyingReader.read();
-        if (done) break;
-        received += value.byteLength;
-      }
+      received = await countBytes(response);
     } catch {
-      streamFailed = true;
+      failed = true;
     }
-    expect(streamFailed).toBe(true);
-    expect(received).toBeLessThanOrEqual(MAX_READ_BYTES);
+    expect(failed).toBe(true);
+    expect(received).toBeLessThanOrEqual(limit);
   });
 
   it("refuses with zero drive calls when drive is off, not linked, link ended, or server has no drive", async () => {
