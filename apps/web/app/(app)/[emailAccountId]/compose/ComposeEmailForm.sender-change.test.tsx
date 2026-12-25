@@ -22,6 +22,7 @@ import {
   setReplySender,
 } from "./reply-sender-store";
 import { ComposeEmailForm } from "./ComposeEmailForm";
+import { replyFromOtherMailbox } from "./reply-from-mailbox";
 
 type Listed = {
   id: string;
@@ -451,6 +452,7 @@ function Harness({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  replyFromOtherMailbox.enabled = true;
   mocks.resolveDraftId.mockResolvedValue(undefined);
   backend.drafts.clear();
   backend.local.clear();
@@ -513,6 +515,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  replyFromOtherMailbox.enabled = false;
   vi.useRealTimers();
   cleanup();
 });
