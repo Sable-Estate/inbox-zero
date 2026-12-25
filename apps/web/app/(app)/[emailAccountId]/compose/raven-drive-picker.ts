@@ -1,8 +1,11 @@
+import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import type {
   GetRavenDriveFilesResponse,
   RavenDriveFileItem,
 } from "@/app/api/user/raven-drive/files/route";
 import { fetchWithAccount } from "@/utils/fetch";
+
+export const MAX_CONCURRENT_DRIVE_DOWNLOADS = 2;
 
 export type RavenDriveFolderCrumb = {
   id: string;
@@ -177,17 +180,75 @@ export class RavenDriveError extends Error {
   }
 }
 
+export function createConcurrencyLimiter(limit: number) {
+  let active = 0;
+  const queue: (() => void)[] = [];
+
+  const next = () => {
+    while (active < limit && queue.length > 0) {
+      const run = queue.shift()!;
+      run();
+    }
+  };
+
+  return function schedule<T>(
+    task: () => Promise<T>,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    if (signal?.aborted) {
+      return Promise.reject(createAbortError());
+    }
+    return new Promise<T>((resolve, reject) => {
+      let started = false;
+      const onAbort = () => {
+        if (started) return;
+        const index = queue.indexOf(run);
+        if (index >= 0) queue.splice(index, 1);
+        reject(createAbortError());
+      };
+      const run = () => {
+        started = true;
+        signal?.removeEventListener("abort", onAbort);
+        if (signal?.aborted) {
+          reject(createAbortError());
+          next();
+          return;
+        }
+        active += 1;
+        task()
+          .then(resolve, reject)
+          .finally(() => {
+            active -= 1;
+            next();
+          });
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      queue.push(run);
+      next();
+    });
+  };
+}
+
 export async function downloadRavenDriveFile({
   emailAccountId,
   item,
   signal,
+  maxBytes = EMAIL_ATTACHMENT_LIMITS.maxFileBytes,
   onProgress,
 }: {
   emailAccountId: string;
   item: RavenDriveFileItem;
   signal?: AbortSignal;
+  maxBytes?: number;
   onProgress?: (percent: number) => void;
 }): Promise<File> {
+  if (typeof item.size === "number" && item.size > maxBytes) {
+    throw new RavenDriveError(
+      "too_large",
+      `${item.name} is larger than 18 MB and wasn't attached.`,
+    );
+  }
+
   const response = await fetchWithAccount({
     url: `/api/user/raven-drive/files/${encodeURIComponent(item.id)}`,
     emailAccountId,
@@ -203,18 +264,31 @@ export async function downloadRavenDriveFile({
     .get("content-type")
     ?.split(";")[0]
     ?.trim();
+  const contentLength = parseContentLength(
+    response.headers.get("content-length"),
+  );
+  if (contentLength !== null && contentLength > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new RavenDriveError(
+      "too_large",
+      `${item.name} is larger than 18 MB and wasn't attached.`,
+    );
+  }
 
   if (!response.body) {
     const blob = await response.blob();
+    if (blob.size > maxBytes) {
+      throw new RavenDriveError(
+        "too_large",
+        `${item.name} is larger than 18 MB and wasn't attached.`,
+      );
+    }
     const contentType =
       headerContentType || blob.type || "application/octet-stream";
     return new File([blob], item.name, { type: contentType });
   }
 
   const contentType = headerContentType || "application/octet-stream";
-  const contentLength = parseContentLength(
-    response.headers.get("content-length"),
-  );
   const expectedBytes =
     contentLength ??
     (typeof item.size === "number" && item.size > 0 ? item.size : null);
@@ -240,6 +314,13 @@ export async function downloadRavenDriveFile({
       }
       if (done) break;
       totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new RavenDriveError(
+          "too_large",
+          `${item.name} is larger than 18 MB and wasn't attached.`,
+        );
+      }
       chunks.push(new Uint8Array(value));
       if (expectedBytes && onProgress) {
         const percent = Math.min(

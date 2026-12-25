@@ -28,7 +28,12 @@ import {
   toAttachmentMetadata,
 } from "./compose-attachments";
 import { enqueueDraftOperation } from "./draft-operation-queue";
-import { downloadRavenDriveFile, RavenDriveError } from "./raven-drive-picker";
+import {
+  createConcurrencyLimiter,
+  downloadRavenDriveFile,
+  MAX_CONCURRENT_DRIVE_DOWNLOADS,
+  RavenDriveError,
+} from "./raven-drive-picker";
 import {
   forgetAttachedFiles,
   removeDraftAttachment,
@@ -73,6 +78,9 @@ export function useComposeAttachments({
   isDiscardingRef.current = Boolean(draft.isDiscarding);
   const driveDownloadControllersRef = useRef(
     new Map<string, AbortController>(),
+  );
+  const [scheduleDriveDownload] = useState(() =>
+    createConcurrencyLimiter(MAX_CONCURRENT_DRIVE_DOWNLOADS),
   );
 
   const cancelDriveDownloads = useCallback(() => {
@@ -413,21 +421,26 @@ export function useComposeAttachments({
       pending.map(async ({ item, attachment, controller }) => {
         let file: File;
         try {
-          file = await downloadRavenDriveFile({
-            emailAccountId,
-            item,
-            signal: controller.signal,
-            onProgress: (percent) => {
-              if (!isStillActive(attachment.id, controller.signal)) return;
-              updateAttachments(
-                attachmentsRef.current.map((candidate) =>
-                  candidate.id === attachment.id
-                    ? { ...candidate, progress: percent }
-                    : candidate,
-                ),
-              );
-            },
-          });
+          file = await scheduleDriveDownload(
+            () =>
+              downloadRavenDriveFile({
+                emailAccountId,
+                item,
+                signal: controller.signal,
+                maxBytes: EMAIL_ATTACHMENT_LIMITS.maxFileBytes,
+                onProgress: (percent) => {
+                  if (!isStillActive(attachment.id, controller.signal)) return;
+                  updateAttachments(
+                    attachmentsRef.current.map((candidate) =>
+                      candidate.id === attachment.id
+                        ? { ...candidate, progress: percent }
+                        : candidate,
+                    ),
+                  );
+                },
+              }),
+            controller.signal,
+          );
         } catch (error) {
           driveDownloadControllersRef.current.delete(attachment.id);
           if (!isStillActive(attachment.id, controller.signal)) return;

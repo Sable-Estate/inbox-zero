@@ -883,4 +883,149 @@ describe("useComposeAttachments Raven Drive integration", () => {
     expect(uploadDraftAttachmentMock).not.toHaveBeenCalled();
     expect(toastErrorMock).not.toHaveBeenCalled();
   });
+
+  it("downloads at most two Raven Drive files at a time and skips fetching a queued file that is removed", async () => {
+    const { draft, getAttachments } = createDraftHarness();
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const resolvers = new Map<string, () => void>();
+    const fetchedIds: string[] = [];
+
+    fetchMock.mockImplementation((url: string) => {
+      const id = url.split("/").pop()!;
+      fetchedIds.push(id);
+      inFlight += 1;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      return new Promise<Response>((resolve) => {
+        resolvers.set(id, () => {
+          inFlight -= 1;
+          resolve(
+            new Response(`bytes-${id}`, {
+              status: 200,
+              headers: { "Content-Type": "text/plain" },
+            }),
+          );
+        });
+      });
+    });
+
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    let attachPromise!: Promise<void>;
+    act(() => {
+      attachPromise = result.current.attachRavenDriveFiles([
+        driveItem("f-1", "One.txt", 10),
+        driveItem("f-2", "Two.txt", 10),
+        driveItem("f-3", "Three.txt", 10),
+        driveItem("f-4", "Four.txt", 10),
+        driveItem("f-5", "Five.txt", 10),
+      ]);
+    });
+
+    expect(inFlight).toBe(2);
+    expect(peakInFlight).toBe(2);
+    expect(fetchedIds).toEqual(["f-1", "f-2"]);
+
+    // Remove queued f-4 before it starts downloading.
+    const fourth = getAttachments().find((a) => a.ravenDriveFileId === "f-4")!;
+    act(() => {
+      result.current.removeAttachment(fourth);
+    });
+
+    // Resolve downloads one by one as slots open.
+    for (const id of ["f-1", "f-2", "f-3", "f-5"]) {
+      await act(async () => {
+        resolvers.get(id)?.();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+    }
+    await act(async () => {
+      await attachPromise;
+    });
+
+    expect(peakInFlight).toBe(2);
+    expect(fetchedIds).toEqual(["f-1", "f-2", "f-3", "f-5"]);
+    expect(getAttachments().map((a) => a.filename)).toEqual([
+      "One.txt",
+      "Two.txt",
+      "Three.txt",
+      "Five.txt",
+    ]);
+  });
+
+  it("never downloads ten 90 MB files and stops reading a streaming file that lies about its size", async () => {
+    const { draft, getAttachments } = createDraftHarness();
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: { current: null },
+        isSubmitting: false,
+      }),
+    );
+
+    const tenHuge = Array.from({ length: 10 }, (_, index) =>
+      driveItem(`huge-${index}`, `Big-${index}.zip`, 90 * 1024 * 1024),
+    );
+    await act(async () => {
+      await result.current.attachRavenDriveFiles(tenHuge);
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(toastErrorMock).toHaveBeenCalledTimes(10);
+    expect(getAttachments()).toHaveLength(0);
+
+    toastErrorMock.mockClear();
+
+    // Now pick a file whose listing omits size and whose stream exceeds 18 MB alongside a small file.
+    const chunkSize = 1024 * 1024;
+    let chunksPulled = 0;
+    let streamCancelled = false;
+    const hugeStream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunksPulled += 1;
+        if (chunksPulled > 40) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(new Uint8Array(chunkSize));
+      },
+      cancel() {
+        streamCancelled = true;
+      },
+    });
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith("/lying-1")) {
+        return new Response(hugeStream, {
+          status: 200,
+          headers: { "Content-Type": "application/octet-stream" },
+        });
+      }
+      return new Response("small", {
+        status: 200,
+        headers: { "Content-Type": "text/plain" },
+      });
+    });
+
+    await act(async () => {
+      await result.current.attachRavenDriveFiles([
+        { id: "lying-1", name: "Lying.bin", kind: "file" },
+        { id: "small-1", name: "Small.txt", kind: "file", size: 5 },
+      ]);
+    });
+
+    expect(streamCancelled).toBe(true);
+    expect(chunksPulled).toBeLessThanOrEqual(20);
+    expect(toastErrorMock).toHaveBeenCalledWith({
+      description: "Lying.bin is larger than 18 MB and wasn't attached.",
+    });
+    expect(getAttachments().map((a) => a.filename)).toEqual(["Small.txt"]);
+  });
 });

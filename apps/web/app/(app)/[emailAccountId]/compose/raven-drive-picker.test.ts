@@ -1,3 +1,4 @@
+import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
 import type { RavenDriveFileItem } from "@/app/api/user/raven-drive/files/route";
@@ -245,5 +246,94 @@ describe("downloadRavenDriveFile", () => {
     });
 
     expect(new RavenDriveError("failed", "err")).toBeInstanceOf(Error);
+  });
+
+  it("refuses a file known to exceed the limit without calling fetch", async () => {
+    await expect(
+      downloadRavenDriveFile({
+        emailAccountId: "acc-1",
+        item: {
+          id: "huge-1",
+          name: "Movie.mp4",
+          kind: "file",
+          size: EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1,
+        },
+      }),
+    ).rejects.toMatchObject({ name: "RavenDriveError", code: "too_large" });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("cancels the response stream without reading when Content-Length exceeds the limit", async () => {
+    let pulled = 0;
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        if (pulled > 10) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(new Uint8Array(1024));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    fetchMock.mockResolvedValueOnce(
+      new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "Content-Length": String(EMAIL_ATTACHMENT_LIMITS.maxFileBytes + 1),
+        },
+      }),
+    );
+
+    await expect(
+      downloadRavenDriveFile({
+        emailAccountId: "acc-1",
+        item: { id: "cl-1", name: "Big.bin", kind: "file" },
+      }),
+    ).rejects.toMatchObject({ name: "RavenDriveError", code: "too_large" });
+
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThanOrEqual(1);
+  });
+
+  it("stops reading and cancels the stream as soon as the body passes the limit", async () => {
+    const chunkSize = 1024 * 1024;
+    let chunksEmitted = 0;
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunksEmitted += 1;
+        if (chunksEmitted > 30) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(new Uint8Array(chunkSize));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    fetchMock.mockResolvedValueOnce(
+      new Response(stream, {
+        status: 200,
+        headers: { "Content-Type": "application/octet-stream" },
+      }),
+    );
+
+    await expect(
+      downloadRavenDriveFile({
+        emailAccountId: "acc-1",
+        item: { id: "stream-1", name: "Lying.bin", kind: "file", size: 512 },
+        maxBytes: 4 * chunkSize,
+      }),
+    ).rejects.toMatchObject({ name: "RavenDriveError", code: "too_large" });
+
+    expect(cancelled).toBe(true);
+    expect(chunksEmitted).toBeLessThanOrEqual(6);
   });
 });
