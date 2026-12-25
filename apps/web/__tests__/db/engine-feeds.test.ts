@@ -304,10 +304,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
 
     const original = prisma.$queryRaw.bind(prisma);
     const raw = vi.spyOn(prisma, "$queryRaw");
-    raw.mockImplementation(async (query, ...values) => {
+    raw.mockImplementation((query, ...values) => {
       if (JSON.stringify([query, ...values]).includes(a.id))
         throw new Error("made-up stop");
-      return await original(query, ...values);
+      return original(query, ...values);
     });
     await file("drive-b", "after-failure", "after failure");
     await runStoreFeeds(clock, frozenClock());
