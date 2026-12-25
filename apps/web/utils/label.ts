@@ -13,6 +13,21 @@ export const PARENT_LABEL_NAMES = [
   ...new Set([PARENT_LABEL, LEGACY_PARENT_LABEL]),
 ];
 
+/**
+ * Parent label to file under: the one a mailbox already has when it has one, so
+ * nothing is renamed and no second label tree is created. A mailbox with
+ * neither gets the brand label.
+ */
+export function resolveParentLabelName(
+  existingNames: (string | null | undefined)[],
+) {
+  return (
+    existingNames.find(
+      (name): name is string => !!name && PARENT_LABEL_NAMES.includes(name),
+    ) ?? PARENT_LABEL
+  );
+}
+
 const labelColors = {
   blue: "#b6cff5",
   cyan: "#98d7e4",

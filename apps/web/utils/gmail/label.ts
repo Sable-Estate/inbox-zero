@@ -3,8 +3,7 @@ import { publishArchive, type TinybirdEmailAction } from "@inboxzero/tinybird";
 import {
   getLabelColor,
   inboxZeroLabels,
-  PARENT_LABEL,
-  PARENT_LABEL_NAMES,
+  resolveParentLabelName,
   systemLabelName,
   type InboxZeroLabel,
 } from "@/utils/label";
@@ -392,9 +391,7 @@ export async function getOrCreateInboxZeroLabel({
 
   // A mailbox labelled before the rename keeps the parent it already has; only
   // a mailbox without one gets a label created, and nothing is renamed.
-  const parentName =
-    existingNames.find((existing) => PARENT_LABEL_NAMES.includes(existing)) ??
-    PARENT_LABEL;
+  const parentName = resolveParentLabelName(existingNames);
   if (!existingNames.includes(parentName)) {
     try {
       await createLabel({ gmail, name: parentName });
