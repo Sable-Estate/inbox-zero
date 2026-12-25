@@ -169,6 +169,12 @@ services:
         ) &
         (
           while true; do
+            curl -fsS -X GET 'http://web:3000/api/cron/mail-work' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: mail-work request failed\"
+            sleep 60
+          done
+        ) &
+        (
+          while true; do
             echo \"[cron] Renewing email watches...\"
             curl -s -X GET 'http://web:3000/api/watch/all' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: watch request failed\"
             sleep 21600

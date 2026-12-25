@@ -72,14 +72,17 @@ type WebhookEmailAccount = Prisma.EmailAccountGetPayload<{
 }>;
 
 export async function getWebhookEmailAccount(
-  where: { email: string } | { watchEmailsSubscriptionId: string },
+  where:
+    | { id: string }
+    | { email: string }
+    | { watchEmailsSubscriptionId: string },
   logger: Logger,
 ) {
   let emailAccount: WebhookEmailAccount | null = null;
 
-  if ("email" in where) {
+  if (!("watchEmailsSubscriptionId" in where)) {
     emailAccount = await prisma.emailAccount.findUnique({
-      where: { email: where.email },
+      where,
       select: webhookEmailAccountSelect,
     });
   } else {
@@ -126,12 +129,17 @@ export async function getWebhookEmailAccount(
       dedupeKeyParts: {
         scope: "webhook/account-validation",
         email: "email" in where ? where.email : null,
+        emailAccountId: "id" in where ? where.id : null,
         watchEmailsSubscriptionId:
           "watchEmailsSubscriptionId" in where
             ? where.watchEmailsSubscriptionId
             : null,
         lookupType:
-          "watchEmailsSubscriptionId" in where ? "subscription" : "email",
+          "watchEmailsSubscriptionId" in where
+            ? "subscription"
+            : "id" in where
+              ? "id"
+              : "email",
       },
       ttlSeconds: 10 * 60,
       summaryIntervalSeconds: 2 * 60,
