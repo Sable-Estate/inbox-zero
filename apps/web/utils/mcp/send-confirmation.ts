@@ -36,6 +36,10 @@ type StoredConfirmation = {
   createdAt: number;
 };
 type UsedConfirmation = { mutationId: string; usedAt: number };
+/** Which confirmed call of one content stands as its earlier send. */
+type SentMarker = UsedConfirmation & { claimId: string };
+/** The marker a call replaced, with the life in seconds it had left. */
+type ReplacedMarker = { value: string; ttlSeconds: number };
 
 /** The states of an earlier send that mean it went out or is still going out. */
 const EARLIER_SEND_STANDS = ["sent", "sending", "held", "scheduled"];
@@ -116,9 +120,13 @@ export async function confirmOrPreview<T extends object>({
         ex: SEND_CONFIRMATION_TTL_SECONDS,
       });
       if (claimed) {
-        await redis.set(sentMarkerKey(userId, bindingHash), used, {
-          ex: SEND_CONFIRMATION_TTL_SECONDS,
-        });
+        const markerKey = sentMarkerKey(userId, bindingHash);
+        const marker: SentMarker = {
+          claimId: randomUUID(),
+          mutationId: used.mutationId,
+          usedAt: used.usedAt,
+        };
+        const replaced = await claimSentMarker(markerKey, marker);
         try {
           return {
             sent: true,
@@ -127,9 +135,11 @@ export async function confirmOrPreview<T extends object>({
             result: await send(used.mutationId),
           };
         } catch (error) {
-          // The send did not happen, so it must not be reported as earlier.
+          // The send did not happen, so it must not be reported as earlier:
+          // this call's marker gives way to the one it replaced, and a marker
+          // another call wrote in the meantime is left as it is.
           await redis.del(usedKey(userId, confirmationId));
-          await redis.del(sentMarkerKey(userId, bindingHash));
+          await revertSentMarker(markerKey, marker, replaced);
           throw error;
         }
       }
@@ -175,8 +185,8 @@ export async function confirmOrPreview<T extends object>({
             message: `This exact email was already sent at ${at}. Tell the user, and send it again only if they ask for that.`,
           },
   };
-  const marker = await redis.get<UsedConfirmation>(
-    sentMarkerKey(userId, bindingHash),
+  const marker = readSentMarker(
+    await redis.get(sentMarkerKey(userId, bindingHash)),
   );
   const state = marker ? await standing(marker.mutationId) : null;
   const note =
@@ -215,6 +225,61 @@ function usedKey(userId: string, id: string) {
 function sentMarkerKey(userId: string, bindingHash: string) {
   return `mcp-send-marker:${userId}:${bindingHash}`;
 }
+
+/** Only this module writes a marker, as one JSON string of its own. */
+function readSentMarker(stored: unknown) {
+  return typeof stored === "string" ? (JSON.parse(stored) as SentMarker) : null;
+}
+
+/** Writes this call's marker and returns the one it replaced, in one step. */
+async function claimSentMarker(key: string, marker: SentMarker) {
+  const [value, seconds] = await redis.eval<string[], string[]>(
+    CLAIM_SENT_MARKER_SCRIPT,
+    [key],
+    [JSON.stringify(marker), SEND_CONFIRMATION_TTL_SECONDS.toString()],
+  );
+  return value ? { value, ttlSeconds: Number(seconds) } : null;
+}
+
+/** Takes this call's marker back, and only while the marker is still its own. */
+async function revertSentMarker(
+  key: string,
+  marker: SentMarker,
+  replaced: ReplacedMarker | null,
+) {
+  await redis.eval<string[], number>(
+    REVERT_SENT_MARKER_SCRIPT,
+    [key],
+    [
+      JSON.stringify(marker),
+      replaced?.value ?? "",
+      (replaced?.ttlSeconds ?? 0).toString(),
+    ],
+  );
+}
+
+// The marker is one key per content, so both of its writes have to be one step:
+// a revert must not touch a marker another call wrote in between, and it must
+// not leave an earlier send's marker living longer than it would have.
+const CLAIM_SENT_MARKER_SCRIPT = `
+-- op: claim-sent-marker
+local previous = redis.call("GET", KEYS[1])
+local seconds = redis.call("TTL", KEYS[1])
+redis.call("SET", KEYS[1], ARGV[1], "EX", tonumber(ARGV[2]))
+if previous == false then return { "", "0" } end
+return { previous, tostring(seconds) }
+`.trim();
+
+const REVERT_SENT_MARKER_SCRIPT = `
+-- op: revert-sent-marker
+if redis.call("GET", KEYS[1]) ~= ARGV[1] then return 0 end
+if ARGV[2] == "" or tonumber(ARGV[3]) <= 0 then
+  redis.call("DEL", KEYS[1])
+else
+  redis.call("SET", KEYS[1], ARGV[2], "EX", tonumber(ARGV[3]))
+end
+return 1
+`.trim();
 
 /**
  * Holds an AI send for the short undo window, keyed by account and mutation id
