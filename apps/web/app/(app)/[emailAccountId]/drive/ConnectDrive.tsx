@@ -24,9 +24,7 @@ export function ConnectDrive() {
   const [isConnectingMicrosoft, setIsConnectingMicrosoft] = useState(false);
   const [googleDialogOpen, setGoogleDialogOpen] = useState(false);
 
-  const handleConnectGoogle = async (
-    access: "limited" | "full" | "metadata",
-  ) => {
+  const handleConnectGoogle = async (access: "limited" | "full" | "metadata") => {
     setIsConnectingGoogle(true);
     try {
       const accessParam = access === "limited" ? "" : `?access=${access}`;
