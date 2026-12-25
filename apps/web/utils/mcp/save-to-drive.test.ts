@@ -7,6 +7,7 @@ import {
 } from "@/utils/mcp/save-to-drive";
 import { createPdsShareLink, getPdsConfig, uploadToPds } from "@/utils/mcp/pds";
 import { loadAttachmentSource } from "@/utils/mcp/attach-draft";
+import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import {
   assertDriveLinkActive,
   checkDriveAccountMatch,
@@ -34,6 +35,9 @@ vi.mock("@/utils/mcp/account-selection", () => ({
 vi.mock("@/utils/mcp/attach-draft", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/mcp/attach-draft")>()),
   loadAttachmentSource: vi.fn(),
+}));
+vi.mock("@/utils/mcp/drive-provisioning", () => ({
+  provisionDriveForUser: vi.fn(),
 }));
 vi.mock("@/utils/mcp/drive-link", () => ({
   assertDriveLinkActive: vi.fn(async () => undefined),
@@ -76,67 +80,29 @@ beforeEach(() => {
 });
 
 describe("resolveUserDriveConfig", () => {
-  it("stores the drive user id the first time the address is confirmed", async () => {
-    prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
-    prisma.user.findFirst.mockResolvedValue(null);
-    const { fetchFn } = drive();
-    const result = await resolveUserDriveConfig({
-      config: adminConfig,
-      userId: "u1",
-      email: "ana@x.com",
-      fetchFn,
-    });
-    expect(result.userId).toBe("pu1");
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "u1" },
-      data: { pdsUserId: "pu1" },
-    });
-  });
-
-  it("does not hand a colleague's drive to a second person", async () => {
-    prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
-    vi.mocked(checkDriveAccountMatch).mockResolvedValue({
-      ok: false,
-      reason: "drive account held by someone else",
-    });
+  it("never creates an account or space while resolving a personal drive", async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
     const { calls, fetchFn } = drive();
     await expect(
       resolveUserDriveConfig({
         config: adminConfig,
-        userId: "u2",
+        userId: "u1",
         email: "ana@x.com",
         fetchFn,
       }),
-    ).rejects.toThrow("Ask an admin to add this person");
-    expect(checkDriveAccountMatch).toHaveBeenCalledWith({
-      userId: "u2",
-      email: "ana@x.com",
-      pdsUserId: "pu1",
-    });
-    expect(calls.filter((url) => !url.endsWith("/v2/user/search"))).toEqual([]);
+    ).rejects.toThrow("Raven Drive is being set up");
+    expect(calls).toHaveLength(0);
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
-  it("asks an admin when the address cannot be verified", async () => {
-    prisma.user.findUnique.mockResolvedValue({ pdsUserId: null } as never);
-    vi.mocked(checkDriveAccountMatch).mockResolvedValue({
-      ok: false,
-      reason: "address not verified for this person",
-    });
-    const { calls, fetchFn } = drive();
-    await expect(
-      resolveUserDriveConfig({
-        config: adminConfig,
-        userId: "u2",
-        email: "ana@x.com",
-        fetchFn,
-      }),
-    ).rejects.toThrow("Ask an admin to add this person");
-    expect(calls.filter((url) => !url.endsWith("/v2/user/search"))).toEqual([]);
-  });
-
   it("keeps using the stored id after the address changes, without a search", async () => {
-    prisma.user.findUnique.mockResolvedValue({ pdsUserId: "pu1" } as never);
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: "pu1",
+      ravenDriveEnabled: true,
+    } as never);
     const { calls, fetchFn } = drive();
     const result = await resolveUserDriveConfig({
       config: adminConfig,
@@ -146,6 +112,28 @@ describe("resolveUserDriveConfig", () => {
     });
     expect(result.userId).toBe("pu1");
     expect(calls.some((url) => url.endsWith("/v2/user/search"))).toBe(false);
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    true,
+    false,
+  ])("refuses and never creates a space when the person turned Raven Drive off (createSpace %s)", async (createSpace) => {
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: false,
+    } as never);
+    const { calls, fetchFn } = drive();
+    await expect(
+      resolveUserDriveConfig({
+        config: adminConfig,
+        userId: "u1",
+        email: "ana@x.com",
+        fetchFn,
+        createSpace,
+      }),
+    ).rejects.toThrow("Raven Drive can be added in settings.");
+    expect(calls).toHaveLength(0);
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
@@ -166,7 +154,10 @@ describe("resolveUserDriveConfig", () => {
 
 describe("saveToDriveForMcp links", () => {
   beforeEach(() => {
-    prisma.user.findUnique.mockResolvedValue({ pdsUserId: "pu1" } as never);
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: "pu1",
+      ravenDriveEnabled: true,
+    } as never);
   });
 
   it("returns no link by default", async () => {
@@ -227,3 +218,57 @@ function drive() {
 function json(data: unknown) {
   return new Response(JSON.stringify(data), { status: 200 });
 }
+
+describe("save drive availability", () => {
+  it("waits for provisioning and then saves", async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
+    vi.mocked(provisionDriveForUser).mockImplementation(async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        pdsUserId: "pu1",
+        ravenDriveEnabled: true,
+      } as never);
+      return { status: "ready", userId: "pu1", driveId: "d1" };
+    });
+    mockSource(10);
+    await save({});
+    expect(provisionDriveForUser).toHaveBeenCalledTimes(1);
+    expect(uploadToPds).toHaveBeenCalledTimes(1);
+  });
+
+  it("polls another process's claim and stops after 20 seconds", async () => {
+    vi.useFakeTimers();
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
+    vi.mocked(provisionDriveForUser).mockResolvedValue({
+      status: "already-provisioning",
+    });
+    mockSource(10);
+    const saving = save({});
+    const assertion = expect(saving).rejects.toThrow("being set up");
+    await vi.advanceTimersByTimeAsync(20_000);
+    await assertion;
+    expect(uploadToPds).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("saves through the shared key without a personal account", async () => {
+    vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "ana@x.com");
+    vi.mocked(getPdsConfig).mockReturnValue({
+      ...adminConfig,
+      apiKey: "shared",
+    });
+    prisma.user.findUnique.mockResolvedValue({
+      pdsUserId: null,
+      ravenDriveEnabled: true,
+    } as never);
+    mockSource(10);
+    await save({});
+    expect(provisionDriveForUser).not.toHaveBeenCalled();
+    expect(uploadToPds).toHaveBeenCalledTimes(1);
+  });
+});

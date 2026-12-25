@@ -22,6 +22,8 @@ export async function withProviderRetry<T>(
     maxRetries,
     providerName,
     retryPolicy,
+    retryRateLimits = true,
+    signal,
   }: {
     classify: (attempt: RetryContext) => ProviderRetryDecision;
     logger: Logger;
@@ -29,48 +31,70 @@ export async function withProviderRetry<T>(
     maxRetries: number;
     providerName: string;
     retryPolicy: ProviderRetryPolicy;
+    retryRateLimits?: boolean;
+    signal?: AbortSignal;
   },
 ): Promise<T> {
-  return pRetry(operation, {
-    retries: maxRetries,
-    onFailedAttempt: async (attempt) => {
-      const { retryable, isRateLimit, delayMs, logFields } = classify(attempt);
+  signal?.throwIfAborted();
+  return pRetry(
+    signal
+      ? () => {
+          signal.throwIfAborted();
+          return operation();
+        }
+      : operation,
+    {
+      retries: maxRetries,
+      ...(signal ? { signal } : {}),
+      onFailedAttempt: async (attempt) => {
+        signal?.throwIfAborted();
+        const { retryable, isRateLimit, delayMs, logFields } =
+          classify(attempt);
 
-      if (!retryable || (retryPolicy === "rate-limit-only" && !isRateLimit)) {
-        logger.warn("Non-retryable error encountered", {
-          error: attempt.error,
+        if (
+          !retryable ||
+          (retryPolicy === "rate-limit-only" && !isRateLimit) ||
+          (!retryRateLimits && isRateLimit)
+        ) {
+          logger.warn("Non-retryable error encountered", {
+            error: attempt.error,
+            ...logFields,
+            retryPolicy,
+          });
+          // Throwing the attempt context would hand callers p-retry's wrapper
+          // instead of the provider error, so error classifiers would never match.
+          throw attempt.error;
+        }
+
+        const retryLogFields = {
+          delaySeconds: Math.ceil(delayMs / 1000),
+          maxBlockingDelaySeconds: Math.ceil(maxBlockingDelayMs / 1000),
+          attemptNumber: attempt.attemptNumber,
+          maxRetries,
           ...logFields,
           retryPolicy,
-        });
-        // Throwing the attempt context would hand callers p-retry's wrapper
-        // instead of the provider error, so error classifiers would never match.
-        throw attempt.error;
-      }
+        };
 
-      const retryLogFields = {
-        delaySeconds: Math.ceil(delayMs / 1000),
-        maxBlockingDelaySeconds: Math.ceil(maxBlockingDelayMs / 1000),
-        attemptNumber: attempt.attemptNumber,
-        maxRetries,
-        ...logFields,
-        retryPolicy,
-      };
+        logger.warn(`${providerName} error. Will retry`, retryLogFields);
 
-      logger.warn(`${providerName} error. Will retry`, retryLogFields);
+        if (delayMs > maxBlockingDelayMs) {
+          logger.warn(
+            "Aborting retry due to long backoff in serverless",
+            retryLogFields,
+          );
+          throw attempt.error;
+        }
 
-      if (delayMs > maxBlockingDelayMs) {
-        logger.warn(
-          "Aborting retry due to long backoff in serverless",
-          retryLogFields,
-        );
-        throw attempt.error;
-      }
-
-      if (delayMs > 0) {
-        await sleep(delayMs);
-      }
+        if (delayMs > 0) {
+          if (signal) {
+            await sleep(delayMs, signal);
+          } else {
+            await sleep(delayMs);
+          }
+        }
+      },
     },
-  });
+  );
 }
 
 /**

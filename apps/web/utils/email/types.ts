@@ -163,6 +163,9 @@ export type GetThreadOptions = {
 
 export type ProviderMailboxSearch = {
   text?: Extract<MailPredicate, { kind: "text" }>;
+  person?: string;
+  after?: Date;
+  before?: Date;
   mailbox:
     | "all"
     | "inbox"
@@ -493,6 +496,9 @@ export interface EmailProvider {
     mailboxSearch?: ProviderMailboxSearch;
     /** Metadata skips message bodies; headers and snippets stay. Defaults to full. */
     format?: "full" | "metadata";
+    retryRateLimits?: boolean;
+    signal?: AbortSignal;
+    onFolderError?: (folder: string, error: unknown) => void;
   }): Promise<{
     messages: ParsedMessage[];
     nextPageToken?: string;

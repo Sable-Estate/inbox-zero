@@ -21,7 +21,9 @@ export async function getBatchWithRetry<TRaw, TParsed>({
   queryString,
   batchUrl,
   retryCount = 0,
+  retryRateLimits = true,
   retryError,
+  signal,
 }: {
   ids: string[];
   endpoint: string; // e.g. /gmail/v1/users/me/messages
@@ -31,12 +33,16 @@ export async function getBatchWithRetry<TRaw, TParsed>({
   queryString?: string;
   batchUrl?: string;
   retryCount?: number;
+  retryRateLimits?: boolean;
   retryError?: BatchError["error"];
+  signal?: AbortSignal;
 }): Promise<TParsed[]> {
+  signal?.throwIfAborted();
   if (!accessToken) throw new Error("No access token");
 
   const results: TParsed[] = [];
   for (const idsChunk of chunk(ids, GMAIL_BATCH_SIZE)) {
+    signal?.throwIfAborted();
     const chunkResults = await getBatchChunkWithRetry<TRaw, TParsed>({
       ids: idsChunk,
       endpoint,
@@ -46,7 +52,9 @@ export async function getBatchWithRetry<TRaw, TParsed>({
       queryString,
       batchUrl,
       retryCount,
+      retryRateLimits,
       retryError,
+      signal,
     });
     results.push(...chunkResults);
   }
@@ -63,7 +71,9 @@ async function getBatchChunkWithRetry<TRaw, TParsed>({
   queryString,
   batchUrl,
   retryCount,
+  retryRateLimits,
   retryError,
+  signal,
 }: {
   ids: string[];
   endpoint: string;
@@ -73,8 +83,11 @@ async function getBatchChunkWithRetry<TRaw, TParsed>({
   queryString?: string;
   batchUrl?: string;
   retryCount: number;
+  retryRateLimits: boolean;
   retryError?: BatchError["error"];
+  signal?: AbortSignal;
 }): Promise<TParsed[]> {
+  signal?.throwIfAborted();
   if (retryCount > MAX_BATCH_RETRIES)
     throwBatchRetryLimit({
       batchSize: ids.length,
@@ -83,9 +96,13 @@ async function getBatchChunkWithRetry<TRaw, TParsed>({
       logger,
     });
 
-  const batch: (TRaw | BatchError)[] = batchUrl
-    ? await getBatch(ids, endpoint, accessToken, queryString, batchUrl)
-    : await getBatch(ids, endpoint, accessToken, queryString);
+  const batch: (TRaw | BatchError)[] = signal
+    ? await getBatch(ids, endpoint, accessToken, queryString, batchUrl, signal)
+    : batchUrl
+      ? await getBatch(ids, endpoint, accessToken, queryString, batchUrl)
+      : await getBatch(ids, endpoint, accessToken, queryString);
+
+  signal?.throwIfAborted();
 
   if (batch.some((item) => isBatchError(item) && item.error.code === 401)) {
     logger.error("Error fetching batch", { firstBatchItem: batch?.[0] });
@@ -136,6 +153,13 @@ async function getBatchChunkWithRetry<TRaw, TParsed>({
     .filter(isDefined);
 
   if (missingIds.size > 0) {
+    signal?.throwIfAborted();
+    if (!retryRateLimits && rateLimitedIds.size > 0 && lastRetryableError) {
+      throw new Error(lastRetryableError.message, {
+        cause: lastRetryableError,
+      });
+    }
+
     const remainingIds = Array.from(missingIds);
     const nextRetryCount = retryCount + 1;
 
@@ -158,7 +182,13 @@ async function getBatchChunkWithRetry<TRaw, TParsed>({
       10_000,
     );
     const jitterMs = Math.floor(Math.random() * (MAX_RETRY_JITTER_MS + 1));
-    await sleep(exponentialDelayMs + jitterMs);
+    const delayMs = exponentialDelayMs + jitterMs;
+    if (signal) {
+      await sleep(delayMs, signal);
+    } else {
+      await sleep(delayMs);
+    }
+    signal?.throwIfAborted();
     const nonRateLimitedIds = remainingIds.filter(
       (id) => !rateLimitedIds.has(id),
     );
@@ -168,16 +198,19 @@ async function getBatchChunkWithRetry<TRaw, TParsed>({
     ];
     const refetched: TParsed[] = [];
     for (const idsChunk of retryChunks) {
+      signal?.throwIfAborted();
       const chunkResults = await getBatchChunkWithRetry({
         ids: idsChunk,
         endpoint,
         accessToken,
         parse,
         retryCount: nextRetryCount,
+        retryRateLimits,
         retryError: lastRetryableError,
         logger,
         queryString,
         batchUrl,
+        signal,
       });
       refetched.push(...chunkResults);
     }

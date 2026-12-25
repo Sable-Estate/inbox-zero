@@ -121,6 +121,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/mail-work",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/watch/all",
       "schedule": "0 * * * *"
     },
