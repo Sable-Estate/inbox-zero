@@ -2,6 +2,7 @@
 
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
+import { useQueryState } from "nuqs";
 import useSWR from "swr";
 import { MessageCircleIcon, MessagesSquareIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,9 @@ type Source = "ALL" | "SLACK" | "TEAMS";
 export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
   const { t } = useLingui();
   const [source, setSource] = useState<Source>("ALL");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The open conversation lives in the address so a search result can link to
+  // it and Back returns to the list.
+  const [selectedId, setSelectedId] = useQueryState("conversationId");
 
   const connectionsKey = ["chat-read-connections", emailAccountId];
   const { data: connections } = useSWR(connectionsKey, async () => {
@@ -56,7 +59,7 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
         .catch(() => {})
         .then(() => mutate());
     },
-    [emailAccountId, mutate],
+    [emailAccountId, mutate, setSelectedId],
   );
 
   return (

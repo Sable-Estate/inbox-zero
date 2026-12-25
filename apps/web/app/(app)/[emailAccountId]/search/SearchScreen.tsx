@@ -1,0 +1,551 @@
+"use client";
+
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useQueryState } from "nuqs";
+import { ChevronDownIcon, Loader2Icon, XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Avatar,
+  AvatarFallbackColor,
+  AvatarImage,
+} from "@/components/ui/avatar";
+import { toastError } from "@/components/Toast";
+import { useAccounts } from "@/hooks/useAccounts";
+import { getAccountLinkingUrl } from "@/utils/account-linking";
+import { redirectToSafeUrl } from "@/utils/redirect";
+import type {
+  SearchItem,
+  SearchSourceStatus,
+} from "@/utils/search/search-everything";
+import { searchItemOpenTarget } from "@/utils/search/search-open";
+import {
+  createSearchStreamRunner,
+  groupSearchItems,
+  initialSearchStreamState,
+  searchSourceNotice,
+  sortSearchItemsNewestFirst,
+  type SearchGroupKind,
+  type SearchStreamState,
+} from "@/utils/search/search-stream";
+import {
+  hasServerCriteria,
+  parseSearchQuery,
+  removeSearchWord,
+  searchWordToken,
+} from "@/utils/search/search-words";
+import {
+  buildSearchApiQuery,
+  buildSearchApiUrl,
+  readSearchPageState,
+  resolveInWordAccountIds,
+  writeSearchPageState,
+  type SearchKindFilter,
+  type SearchPageState,
+} from "@/utils/search/search-url";
+import { cn } from "@/utils";
+
+export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
+  const { t } = useLingui();
+  const [qParam, setQParam] = useQueryState("q");
+  const [kindParam, setKindParam] = useQueryState("kind");
+  const [accountsParam, setAccountsParam] = useQueryState("accounts");
+  const pageState = useMemo(
+    () =>
+      readSearchPageState(
+        new URLSearchParams({
+          ...(qParam ? { q: qParam } : {}),
+          ...(kindParam ? { kind: kindParam } : {}),
+          ...(accountsParam ? { accounts: accountsParam } : {}),
+        }),
+      ),
+    [qParam, kindParam, accountsParam],
+  );
+  const updatePageState = (next: SearchPageState) => {
+    const params = writeSearchPageState(next);
+    setQParam(params.get("q"));
+    setKindParam(params.get("kind"));
+    setAccountsParam(params.get("accounts"));
+  };
+
+  const { data: accountsData } = useAccounts();
+  const mailboxes = useMemo(
+    () =>
+      (accountsData?.emailAccounts ?? [])
+        .filter((account) => account.account.disconnectedAt === null)
+        .map(({ id, email, name, image }) => ({ id, email, name, image })),
+    [accountsData],
+  );
+
+  const parsed = useMemo(() => parseSearchQuery(pageState.q), [pageState.q]);
+  const inResolution = useMemo(
+    () => resolveInWordAccountIds(parsed, mailboxes),
+    [parsed, mailboxes],
+  );
+  const hasFile = parsed.words.some((word) => word.key === "has");
+
+  const pickerIds = pageState.accountIds;
+  const inIds = inResolution.ids;
+  const effectiveAccountIds =
+    pickerIds.length > 0 && inIds.length > 0
+      ? pickerIds.filter((id) => inIds.includes(id))
+      : pickerIds.length > 0
+        ? pickerIds
+        : inIds.length > 0
+          ? inIds
+          : undefined;
+  const noMailboxMatch =
+    inResolution.unmatched.length > 0 ||
+    (effectiveAccountIds !== undefined && effectiveAccountIds.length === 0);
+
+  const apiUrl =
+    pageState.q.trim() && hasServerCriteria(parsed) && !noMailboxMatch
+      ? buildSearchApiUrl(
+          buildSearchApiQuery(parsed, pageState.kind, effectiveAccountIds),
+        )
+      : null;
+
+  const [state, setState] = useState<SearchStreamState>(
+    initialSearchStreamState,
+  );
+  const [sorted, setSorted] = useState(false);
+  const runnerRef = useRef<ReturnType<typeof createSearchStreamRunner> | null>(
+    null,
+  );
+  if (!runnerRef.current) runnerRef.current = createSearchStreamRunner();
+
+  useEffect(() => {
+    const runner = runnerRef.current;
+    if (!runner) return;
+    if (!apiUrl) return;
+    setSorted(false);
+    runner.start(apiUrl, setState);
+    return () => runner.stop();
+  }, [apiUrl]);
+
+  const searchAgain = () => {
+    if (!apiUrl) return;
+    setSorted(false);
+    runnerRef.current?.start(apiUrl, setState);
+  };
+
+  const arrivedItems = hasFile
+    ? state.items.filter((item) => item.kind === "file")
+    : state.items;
+  const items = sorted
+    ? sortSearchItemsNewestFirst(arrivedItems)
+    : arrivedItems;
+  const groups = groupSearchItems(items).filter(
+    (group) => pageState.kind === "all" || group.kind === pageState.kind,
+  );
+  const visibleCount = items.length;
+  const running = state.phase === "running" && Boolean(apiUrl);
+  const broken = state.phase === "broken";
+  const signedOut = broken && state.httpStatus === 401;
+  const done = state.phase === "done";
+
+  const kindCount = (kind: SearchKindFilter) =>
+    kind === "all"
+      ? arrivedItems.length
+      : arrivedItems.filter((item) => item.kind === kind).length;
+
+  const reconnect = async (source: SearchSourceStatus) => {
+    if (!source.emailAccountId) return;
+    try {
+      const url = await getAccountLinkingUrl(
+        source.provider === "microsoft" ? "microsoft" : "google",
+        { reconnectEmailAccountId: source.emailAccountId },
+      );
+      redirectToSafeUrl(url, { allowExternal: true });
+    } catch {
+      toastError({ description: t`Could not start reconnecting` });
+    }
+  };
+
+  const selectedMailboxIds =
+    pickerIds.length > 0 ? pickerIds : mailboxes.map((mailbox) => mailbox.id);
+  const toggleMailbox = (id: string) => {
+    const next = selectedMailboxIds.includes(id)
+      ? selectedMailboxIds.filter((candidate) => candidate !== id)
+      : [...selectedMailboxIds, id];
+    updatePageState({
+      ...pageState,
+      accountIds: next.length === mailboxes.length ? [] : next,
+    });
+  };
+
+  const groupLabel = (kind: SearchGroupKind) =>
+    kind === "email" ? t`Emails` : kind === "chat" ? t`Messages` : t`Files`;
+
+  return (
+    <div className="mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6">
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            ["all", t`All`],
+            ["email", t`Emails`],
+            ["chat", t`Messages`],
+            ["file", t`Files`],
+          ] as [SearchKindFilter, string][]
+        ).map(([kind, label]) => (
+          <button
+            key={kind}
+            type="button"
+            aria-pressed={pageState.kind === kind}
+            onClick={() => updatePageState({ ...pageState, kind })}
+            className={cn(
+              "rounded-lg border px-3 py-1 text-sm transition-colors",
+              pageState.kind === kind
+                ? "border-foreground bg-foreground text-background"
+                : "border-border text-muted-foreground hover:bg-muted",
+            )}
+          >
+            {label}
+            <span className="ml-1.5 text-xs opacity-75">{kindCount(kind)}</span>
+          </button>
+        ))}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="ml-auto">
+              {pickerIds.length === 0 ? (
+                t`All mailboxes`
+              ) : (
+                <Plural
+                  value={pickerIds.length}
+                  one="# mailbox"
+                  other="# mailboxes"
+                />
+              )}
+              <ChevronDownIcon className="size-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
+            {mailboxes.map((mailbox) => (
+              <DropdownMenuCheckboxItem
+                key={mailbox.id}
+                checked={selectedMailboxIds.includes(mailbox.id)}
+                onCheckedChange={() => toggleMailbox(mailbox.id)}
+                onSelect={(event) => event.preventDefault()}
+              >
+                <Avatar className="size-5">
+                  <AvatarImage alt="" src={mailbox.image || undefined} />
+                  <AvatarFallbackColor
+                    className="text-[10px]"
+                    content={
+                      (mailbox.name || mailbox.email)
+                        .trim()
+                        .at(0)
+                        ?.toUpperCase() || "A"
+                    }
+                  />
+                </Avatar>
+                <span className="truncate">
+                  {mailbox.name || mailbox.email}
+                </span>
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      {parsed.words.length > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {parsed.words.map((word, index) => (
+            <span
+              key={`${searchWordToken(word)}-${index}`}
+              className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs"
+            >
+              {searchWordToken(word)}
+              <button
+                type="button"
+                aria-label={t`Remove ${searchWordToken(word)}`}
+                onClick={() =>
+                  updatePageState({
+                    ...pageState,
+                    q: removeSearchWord(pageState.q, index),
+                  })
+                }
+                className="rounded p-0.5 hover:bg-accent"
+              >
+                <XIcon className="size-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {!pageState.q.trim() ? (
+        <div className="py-16 text-center">
+          <h1 className="text-lg font-semibold">
+            <Trans>Search everything</Trans>
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            <Trans>
+              Search your mail, messages and files. Try words like from:dana,
+              in:work or has:file.
+            </Trans>
+          </p>
+        </div>
+      ) : (
+        <>
+          <h1 className="mt-4 text-lg font-semibold" aria-live="polite">
+            <Plural value={visibleCount} one="# result" other="# results" />{" "}
+            <Trans>for “{pageState.q}”</Trans>
+          </h1>
+
+          {hasFile ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              <Trans>has:file is applied to the results shown.</Trans>
+            </p>
+          ) : null}
+          {inResolution.unmatched.map((value) => (
+            <p key={value} className="mt-1 text-xs text-muted-foreground">
+              <Trans>No mailbox matches “{value}”.</Trans>
+            </p>
+          ))}
+
+          {state.sources.map((source) => {
+            const notice = searchSourceNotice(source);
+            if (!notice) return null;
+            return (
+              <p
+                key={source.id}
+                className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+              >
+                {notice.kind === "slow" ? (
+                  <Trans>{source.label} was too slow.</Trans>
+                ) : notice.kind === "link_expired" ? (
+                  <>
+                    <Trans>{source.label}: sign-in expired.</Trans>
+                    {source.emailAccountId ? (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="h-auto p-0 text-xs"
+                        onClick={() => reconnect(source)}
+                      >
+                        <Trans>Connect again</Trans>
+                      </Button>
+                    ) : null}
+                  </>
+                ) : notice.kind === "busy" ? (
+                  <>
+                    <Trans>{source.label} is busy.</Trans>
+                    {notice.retryAfterSeconds ? (
+                      <Plural
+                        value={notice.retryAfterSeconds}
+                        one="Try again in # second"
+                        other="Try again in # seconds"
+                      />
+                    ) : (
+                      <Trans>Try again soon</Trans>
+                    )}
+                  </>
+                ) : (
+                  <Trans>{source.label} had an error.</Trans>
+                )}
+              </p>
+            );
+          })}
+
+          {signedOut ? (
+            <div className="py-10 text-center" role="alert">
+              <p className="text-sm">
+                <Trans>Your sign-in expired.</Trans>
+              </p>
+              <Link
+                href="/login"
+                className="mt-2 inline-block text-sm underline underline-offset-4"
+              >
+                <Trans>Sign in again</Trans>
+              </Link>
+            </div>
+          ) : (
+            <>
+              {broken ? (
+                <div
+                  className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2"
+                  role="alert"
+                >
+                  <p className="text-sm">
+                    <Trans>The answer broke off.</Trans>
+                  </p>
+                  <Button variant="outline" size="sm" onClick={searchAgain}>
+                    <Trans>Search again</Trans>
+                  </Button>
+                </div>
+              ) : null}
+              {!apiUrl ? (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  {noMailboxMatch ? (
+                    <Trans>Try another mailbox, or remove the in: word.</Trans>
+                  ) : (
+                    <Trans>Add a word to search for.</Trans>
+                  )}
+                </p>
+              ) : running && visibleCount === 0 ? (
+                <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2Icon className="size-4 animate-spin" />
+                  <Trans>Searching…</Trans>
+                </p>
+              ) : visibleCount === 0 && done ? (
+                <div className="py-10 text-center">
+                  <p className="text-sm">
+                    <Trans>No results for “{pageState.q}”.</Trans>
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    <Trans>Try fewer words, a name, or another mailbox.</Trans>
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {done && !sorted && visibleCount > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => setSorted(true)}
+                      className="mt-2 text-xs text-muted-foreground underline-offset-4 hover:underline"
+                    >
+                      <Trans>Newest first</Trans>
+                    </button>
+                  ) : null}
+                  {groups.map((group) =>
+                    group.items.length === 0 && !running ? null : (
+                      <section key={group.kind} className="mt-6">
+                        <h2 className="flex items-baseline gap-2 text-sm font-semibold">
+                          {groupLabel(group.kind)} ({group.items.length})
+                          {running ? (
+                            <span className="text-xs font-normal text-muted-foreground">
+                              <Trans>so far</Trans>
+                            </span>
+                          ) : null}
+                        </h2>
+                        <ul className="mt-2 overflow-hidden rounded-lg border">
+                          {group.items.map((item) => (
+                            <li key={`${item.kind}:${item.id}`}>
+                              <ResultRow
+                                item={item}
+                                activeEmailAccountId={emailAccountId}
+                                mailboxes={mailboxes}
+                              />
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    ),
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function ResultRow({
+  item,
+  activeEmailAccountId,
+  mailboxes,
+}: {
+  item: SearchItem;
+  activeEmailAccountId: string;
+  mailboxes: {
+    id: string;
+    email: string;
+    name: string | null;
+    image: string | null;
+  }[];
+}) {
+  const { t } = useLingui();
+  const target = searchItemOpenTarget(item, activeEmailAccountId);
+  const mailbox =
+    item.kind === "email"
+      ? mailboxes.find((candidate) => item.accounts.includes(candidate.email))
+      : undefined;
+  const meta = [
+    item.people.join(", "),
+    formatResultDate(item.date),
+    item.accounts.join(", "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const content = (
+    <span className="flex min-w-0 flex-1 items-start gap-3">
+      {mailbox ? (
+        <Avatar className="mt-0.5 size-5 shrink-0">
+          <AvatarImage alt="" src={mailbox.image || undefined} />
+          <AvatarFallbackColor
+            className="text-[10px]"
+            content={
+              (mailbox.name || mailbox.email).trim().at(0)?.toUpperCase() || "A"
+            }
+          />
+        </Avatar>
+      ) : null}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">
+          {item.title || t`No title`}
+        </span>
+        {meta ? (
+          <span className="block truncate text-xs text-muted-foreground">
+            {meta}
+          </span>
+        ) : null}
+        {item.snippet ? (
+          <span className="block truncate text-xs text-muted-foreground">
+            {item.snippet}
+          </span>
+        ) : null}
+        {target.type === "none" && target.folder ? (
+          <span className="block truncate text-xs text-muted-foreground">
+            <Trans>Folder: {target.folder}</Trans>
+          </span>
+        ) : null}
+      </span>
+    </span>
+  );
+
+  const rowClassName =
+    "flex w-full min-w-0 items-start px-3 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none";
+
+  if (target.type === "internal") {
+    return (
+      <Link href={target.href} className={rowClassName}>
+        {content}
+      </Link>
+    );
+  }
+  if (target.type === "external") {
+    return (
+      <a
+        href={target.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={rowClassName}
+      >
+        {content}
+      </a>
+    );
+  }
+  return <div className={rowClassName}>{content}</div>;
+}
+
+function formatResultDate(date: string | null): string {
+  if (!date) return "";
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(parsed);
+}
