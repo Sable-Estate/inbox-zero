@@ -1,6 +1,6 @@
 import { chatCompletionStream } from "@/utils/llms";
 import type { EmailAccountWithAI } from "@/utils/llms/types";
-import { expire } from "@/utils/redis";
+import type { Logger } from "@/utils/logger";
 import { saveSummary } from "@/utils/redis/summary";
 import { LlmUseCase } from "@/utils/llms/use-cases";
 
@@ -8,10 +8,12 @@ export async function summarise({
   text,
   userEmail,
   userAi,
+  logger,
 }: {
   text: string;
   userEmail: string;
   userAi: EmailAccountWithAI;
+  logger?: Logger;
 }) {
   const system = `You are an email assistant. You summarise emails.
   Summarise each email in a short ~5 word sentence.
@@ -39,8 +41,12 @@ export async function summarise({
     usageLabel: "Summarise",
     sensitiveDataPolicy: userAi.sensitiveDataPolicy,
     onEnd: async (result) => {
-      await saveSummary(prompt, result.text);
-      await expire(prompt, 60 * 60 * 24);
+      await saveSummary({
+        emailAccountId: userAi.id,
+        text,
+        summary: result.text,
+        logger,
+      });
     },
   });
 
