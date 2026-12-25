@@ -232,6 +232,8 @@ const socialProviders = {
   ...(appleSocialProvider ? { apple: appleSocialProvider } : {}),
 };
 
+const isHttps = env.NEXT_PUBLIC_BASE_URL?.startsWith("https://") ?? false;
+
 const OAUTH_RESOURCE_SEED_RETRY_MESSAGE =
   "oauth-provider: could not seed `resources` at startup";
 
@@ -239,6 +241,15 @@ export const betterAuthConfig = betterAuth({
   advanced: {
     database: {
       generateId: false,
+    },
+    cookies: {
+      relay_state: {
+        // A SAML provider answers with a cross-site POST, which only carries
+        // SameSite=None cookies, and browsers accept those only when secure.
+        attributes: isHttps
+          ? { sameSite: "none", secure: true }
+          : { sameSite: "lax" },
+      },
     },
   },
   logger: {

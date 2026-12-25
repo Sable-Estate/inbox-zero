@@ -18,25 +18,19 @@ const client = createAuthClient({
 
 export function McpConsent({
   clientName,
-  scopes,
+  permissions,
   enabled,
-  mailboxTools,
-  chatTools,
-  driveChangeTools,
   defaultSelectAllScopes = false,
 }: {
   clientName: string;
-  scopes: string[];
+  permissions: { scope: string; label: string }[];
   enabled: boolean;
-  mailboxTools: boolean;
-  chatTools: boolean;
-  driveChangeTools: boolean;
   defaultSelectAllScopes?: boolean;
 }) {
   const [selected, setSelected] = useState(() =>
-    defaultSelectAllScopes
-      ? [...scopes]
-      : scopes.filter((scope) => scope !== "mcp:send"),
+    permissions
+      .map(({ scope }) => scope)
+      .filter((scope) => defaultSelectAllScopes || scope !== "mcp:send"),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -71,15 +65,6 @@ export function McpConsent({
       setBusy(false);
     }
   }
-
-  const permissions = scopes.map((scope) => ({
-    scope,
-    label: permissionLabel(scope, {
-      mailboxTools,
-      chatTools,
-      driveChangeTools,
-    }),
-  }));
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md items-center px-4 py-12">
@@ -138,39 +123,4 @@ export function McpConsent({
       </Card>
     </main>
   );
-}
-
-// Each text names everything the scope opens in utils/mcp/server.ts.
-function permissionLabel(
-  scope: string,
-  {
-    mailboxTools,
-    chatTools,
-    driveChangeTools,
-  }: { mailboxTools: boolean; chatTools: boolean; driveChangeTools: boolean },
-) {
-  switch (scope) {
-    case "mcp:read":
-      if (mailboxTools) {
-        return chatTools
-          ? "Read and search your mail, messages and files (required)"
-          : "Read and search your mail and files (required)";
-      }
-      return chatTools
-        ? "Read and search your messages, and view rules and statistics (required)"
-        : "View rules and statistics (required)";
-    case "mcp:write":
-      if (!mailboxTools) {
-        return "Manage rules, including rules that act on your mail";
-      }
-      return driveChangeTools
-        ? "Create drafts, organize mail and files, and manage rules"
-        : "Create drafts, organize mail, and manage rules";
-    case "mcp:send":
-      return "Send email";
-    case "offline_access":
-      return "Stay connected when you are away";
-    default:
-      return scope;
-  }
 }
