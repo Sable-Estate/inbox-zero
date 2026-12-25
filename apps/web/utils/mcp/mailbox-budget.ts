@@ -46,6 +46,9 @@ export class MailboxBusyError extends Error {
 /** createEmailProvider for connector tools, gated by a per-mailbox AI budget. */
 export async function createMcpEmailProvider(
   input: Parameters<typeof createEmailProvider>[0],
+  // search_everything answers busy at once rather than waiting inside its
+  // overall search deadline; every other tool keeps the short default wait.
+  options?: { maxBusyWaitMs?: number },
 ): Promise<EmailProvider> {
   const providerName = toRateLimitProvider(input.provider);
   if (providerName)
@@ -53,12 +56,14 @@ export async function createMcpEmailProvider(
       emailAccountId: input.emailAccountId,
       provider: providerName,
       logger: input.logger,
+      maxBusyWaitMs: options?.maxBusyWaitMs,
     });
   const provider = await createEmailProvider(input);
   return withMailboxBudget(provider, {
     emailAccountId: input.emailAccountId,
     provider: provider.name,
     logger: input.logger,
+    maxBusyWaitMs: options?.maxBusyWaitMs,
   });
 }
 
@@ -205,10 +210,12 @@ function withMailboxBudget(
     emailAccountId,
     provider: providerName,
     logger,
+    maxBusyWaitMs = MAX_BUSY_WAIT_MS,
   }: {
     emailAccountId: string;
     provider: "google" | "microsoft";
     logger: Logger;
+    maxBusyWaitMs?: number;
   },
 ): EmailProvider {
   return new Proxy(provider, {
@@ -227,8 +234,7 @@ function withMailboxBudget(
           logger,
         };
         let waitMs = await mailboxWaitMs(admission);
-        if (waitMs > MAX_BUSY_WAIT_MS)
-          throw new MailboxBusyError(waitMs / 1000);
+        if (waitMs > maxBusyWaitMs) throw new MailboxBusyError(waitMs / 1000);
         if (waitMs > 0) {
           await sleep(waitMs);
           waitMs = await mailboxWaitMs(admission);
@@ -268,17 +274,19 @@ async function waitOutMailboxPause({
   emailAccountId,
   provider,
   logger,
+  maxBusyWaitMs = MAX_BUSY_WAIT_MS,
 }: {
   emailAccountId: string;
   provider: "google" | "microsoft";
   logger: Logger;
+  maxBusyWaitMs?: number;
 }) {
   const remainingMs = await pauseRemainingMs({
     emailAccountId,
     provider,
     logger,
   });
-  if (remainingMs > MAX_BUSY_WAIT_MS)
+  if (remainingMs > maxBusyWaitMs)
     throw new MailboxBusyError(remainingMs / 1000);
   if (remainingMs > 0) await sleep(remainingMs);
 }

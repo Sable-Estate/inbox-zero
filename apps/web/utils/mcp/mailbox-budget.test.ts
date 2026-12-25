@@ -377,6 +377,43 @@ describe("mailbox busy waits and answers", () => {
   });
 });
 
+describe("mailbox budget busy wait option", () => {
+  it("answers a 3-second budget wait busy at once when maxBusyWaitMs is 0", async () => {
+    vi.mocked(redis.eval).mockResolvedValueOnce(3000).mockResolvedValue(0);
+    const stub = stubProvider("google");
+    vi.mocked(createEmailProvider).mockResolvedValueOnce(stub as never);
+    const budgeted = await createMcpEmailProvider(
+      { emailAccountId: "account-1", provider: "google", logger },
+      { maxBusyWaitMs: 0 },
+    );
+
+    const error = await budgeted
+      .searchMessages({ query: "q", maxResults: 20 })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(MailboxBusyError);
+    expect((error as MailboxBusyError).retryAfterSeconds).toBe(3);
+    expect(stub.searchMessages).not.toHaveBeenCalled();
+  });
+
+  it("answers a short provider pause at once when maxBusyWaitMs is 0", async () => {
+    vi.mocked(getEmailProviderRateLimitStateFromRedis).mockResolvedValue({
+      provider: "google",
+      retryAt: new Date(Date.now() + 3000),
+      source: "test",
+    });
+
+    const error = await createMcpEmailProvider(
+      { emailAccountId: "account-1", provider: "google", logger },
+      { maxBusyWaitMs: 0 },
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(MailboxBusyError);
+    expect((error as MailboxBusyError).retryAfterSeconds).toBe(3);
+    expect(createEmailProvider).not.toHaveBeenCalled();
+  });
+});
+
 describe("mailbox budget provider throttling", () => {
   it("answers a Gmail 429 with the provider's retry time", async () => {
     const { budgeted, stub } = await createProvider();

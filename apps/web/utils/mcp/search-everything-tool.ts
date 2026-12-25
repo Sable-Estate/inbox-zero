@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Logger } from "@/utils/logger";
+import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import {
   type SearchSourceKind,
   SearchValidationError,
@@ -77,6 +78,8 @@ export async function searchEverythingForMcp({
       sources,
       limit,
       logger,
+      createProvider: (input) =>
+        createMcpEmailProvider(input, { maxBusyWaitMs: 0 }),
     });
 
     return {
