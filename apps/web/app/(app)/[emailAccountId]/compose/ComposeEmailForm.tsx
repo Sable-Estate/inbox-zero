@@ -726,6 +726,7 @@ function ComposeEmailFormContent({
   };
   // The new sender's signature replaces the old one unless it was edited, as
   // soon as it is known; typing is never held for it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the sender's identity arrives
   useEffect(() => {
     if (pendingSignatureSwap.current !== senderAccountId || !sender.loaded)
       return;
@@ -738,8 +739,6 @@ function ComposeEmailFormContent({
         getSendAsSignatureHtml(next, sender.sendAs, sender.signatureHtml),
       ),
     );
-    // Runs when the sender's identity arrives.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   }, [senderAccountId, sender.loaded]);
   const handleSendAtChange = (value: string) => {
     const nextRemindAt = getReminderAfterSendTimeChange(value, remindAt);
