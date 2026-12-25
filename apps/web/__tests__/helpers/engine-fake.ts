@@ -45,6 +45,8 @@ export class FakeEngine {
     match: (r: FakeRequest) => boolean;
   }[] = [];
   slowMs = 0;
+  // Called with every request before it is answered.
+  onRequest: ((r: FakeRequest) => Promise<void> | void) | null = null;
 
   constructor(
     serviceKey = "made-up-service-key",
@@ -67,6 +69,7 @@ export class FakeEngine {
       : null;
     const request: FakeRequest = { method, path, body, person: claim?.sub };
     this.requests.push(request);
+    await this.onRequest?.(request);
     if (this.slowMs) await new Promise((r) => setTimeout(r, this.slowMs));
 
     if (this.down !== null)
@@ -231,8 +234,17 @@ export class FakeEngine {
         }
       }
     }
+    const counts = new Map<string, number>();
+    for (const i of items as { source: string; kind: string }[]) {
+      const key = `${i.source}|${i.kind}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const groups = [...counts].map(([key, count]) => {
+      const [source, kind] = key.split("|");
+      return { source, kind, count };
+    });
     return reply(200, {
-      groups: [],
+      groups,
       items,
       next_cursor: null,
       indexed_through: {},

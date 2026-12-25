@@ -28,7 +28,8 @@ vi.mock("@/env", async (importOriginal) => {
 
 import prisma from "@/utils/prisma";
 import { FakeEngine, makeItems } from "@/__tests__/helpers/engine-fake";
-import { enqueueEngineItems } from "@/utils/engine/outbox";
+import { enqueueEngineItems, runLane } from "@/utils/engine/outbox";
+import { createRunClock } from "@/utils/engine/run-clock";
 import { runEngineSync } from "@/utils/engine/run";
 import { searchEngine } from "@/utils/engine/search";
 import {
@@ -159,6 +160,65 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
     expect((await link("engine-a")).items).toBe(150);
     expect(logged.some((l) => l.includes("invalid_ingest"))).toBe(true);
     expect(logged.join("\n")).not.toContain("Made-up title");
+  });
+
+  it("a parked batch keeps no title or address, only ids and versions", async () => {
+    await queue("engine-a", [
+      {
+        ...makeItems(1)[0],
+        title: "Secret Title",
+        people: [{ address: "boss@example.invalid" }],
+      },
+    ]);
+    engine.forced.push({
+      status: 400,
+      code: "invalid_ingest",
+      match: () => true,
+    });
+    await run();
+    const [row] = await prisma.engineOutbox.findMany();
+    expect(row.parkedCode).toBe("invalid_ingest");
+    expect(row.body).toBeNull();
+    expect(row.parkedItems).toEqual([["item-0", 1]]);
+    const text = JSON.stringify(row);
+    expect(text).not.toContain("Secret Title");
+    expect(text).not.toContain("boss@example.invalid");
+  });
+
+  it("an unknown field in an item is not sent, nested ones either", async () => {
+    await queue("engine-a", [
+      {
+        ...makeItems(1)[0],
+        snippet: "text",
+        reader_note: "x",
+        people: [{ address: "a@example.invalid", token: "t" }],
+        dates: { sent_at: "2026-01-01T00:00:00Z", extra: "e" },
+      } as EngineItem,
+    ]);
+    await run();
+    const [sent] = engine.ingestRequests()[0].body.items;
+    expect(sent).toEqual({
+      item_id: "item-0",
+      kind: "email",
+      version: 1,
+      op: "upsert",
+      title: "Made-up title item 0",
+      people: [{ address: "a@example.invalid" }],
+      dates: { sent_at: "2026-01-01T00:00:00Z" },
+    });
+  });
+
+  it("parked rows go after 30 days and the run answer counts them", async () => {
+    await queue("engine-a", makeItems(1));
+    engine.forced.push({
+      status: 400,
+      code: "invalid_ingest",
+      match: () => true,
+    });
+    expect(await run()).toMatchObject({ parked: 0 });
+    expect(await run(1000)).toMatchObject({ parked: 1 });
+    expect(await run(31 * 24 * HOUR)).toMatchObject({ parked: 0 });
+    expect(await prisma.engineOutbox.count()).toBe(0);
   });
 
   it("a reused batch id with other data is parked", async () => {
@@ -419,7 +479,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
       }
     };
     await run(1000);
-    await run(2000);
+    await run(HOUR + 2000); // a new list starts at most once an hour
     const ids = new Set(
       engine.requests
         .filter(
@@ -454,6 +514,270 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
     expect(logged.join("\n")).not.toContain("Secret Title");
   });
 
+  it("a run slower than the lease is not overtaken, and one that lost the lane sends nothing more", async () => {
+    await queue("engine-a", makeItems(250));
+    const { connectionId } = await link("engine-a");
+    let elapsed = 0;
+    let other: { skipped: boolean } | null = null;
+    engine.onRequest = async (r) => {
+      if (r.path !== "/v1/ingest" || other) return;
+      elapsed += 3 * 60 * 1000;
+      if (engine.ingestRequests().length === 2) {
+        const later = new Date(clock.getTime() + elapsed);
+        other = await runLane(
+          connectionId,
+          createRunClock(later, () => 0),
+        );
+      }
+    };
+    await runEngineSync(
+      clock,
+      createRunClock(clock, () => elapsed, Number.POSITIVE_INFINITY),
+    );
+    expect(other).toMatchObject({ skipped: true });
+    expect(engine.ingestRequests()).toHaveLength(3);
+
+    await queue("engine-a", makeItems(250, "second"));
+    engine.requests = [];
+    engine.onRequest = async () => {
+      await prisma.engineConnection.update({
+        where: { id: connectionId },
+        data: { leaseUntil: new Date(clock.getTime() + 999 * HOUR) },
+      });
+    };
+    await run(HOUR);
+    expect(engine.ingestRequests()).toHaveLength(1);
+  });
+
+  it("a run stops by itself when its time is used and the next one goes on", async () => {
+    await queue("engine-a", makeItems(350));
+    let elapsed = 0;
+    engine.onRequest = () => {
+      elapsed += 100 * 1000;
+    };
+    await runEngineSync(
+      clock,
+      createRunClock(clock, () => elapsed, 240_000),
+    );
+    expect(engine.ingestRequests()).toHaveLength(3);
+    expect(await prisma.engineOutbox.count()).toBe(1);
+  });
+
+  it("a list of 40 pages stopped after page 15 goes on at page 16 with the same id and ends complete", async () => {
+    await queue("engine-a", makeItems(4));
+    await run();
+    const feed = fakeFeed(makeItems(4000));
+    registerEngineFeed("gmail", feed);
+    let elapsed = 0;
+    feed.beforePage = () => {
+      elapsed += 10_000;
+    };
+    await runEngineSync(
+      new Date(clock.getTime() + 1000),
+      createRunClock(clock, () => elapsed, 160_000),
+    );
+    const { connectionId } = await link("engine-a");
+    const paused = await prisma.engineConnection.findUniqueOrThrow({
+      where: { id: connectionId },
+    });
+    expect(paused).toMatchObject({ listPage: 16, listCursor: "16" });
+    expect(paused.listId).toBeTruthy();
+    expect(paused.holdUntil!.getTime()).toBeGreaterThan(clock.getTime());
+
+    await run(5 * 60 * 1000);
+    const pages = reconciles(connectionId).map((r) => [
+      r.body.reconcile_id,
+      r.body.page,
+    ]);
+    expect(new Set(pages.map(([id]) => id)).size).toBe(1);
+    expect(pages.map(([, page]) => page)).toEqual(
+      Array.from({ length: 40 }, (_, i) => i),
+    );
+    expect(reconciles(connectionId).filter((r) => r.body.final)).toHaveLength(
+      1,
+    );
+    expect((await link("engine-a")).items).toBe(4000);
+    const done = await prisma.engineConnection.findUniqueOrThrow({
+      where: { id: connectionId },
+    });
+    expect(done).toMatchObject({
+      listId: null,
+      holdUntil: null,
+      listFailed: 0,
+    });
+  });
+
+  it("a regular send between two pages makes the next page restart, and the list starts over with a new id", async () => {
+    await queue("engine-a", makeItems(4));
+    await run();
+    const feed = fakeFeed([...makeItems(250), ...makeItems(1, "new")]);
+    registerEngineFeed("gmail", feed);
+    let elapsed = 0;
+    feed.beforePage = () => {
+      elapsed += 10_000;
+    };
+    await runEngineSync(
+      new Date(clock.getTime() + 1000),
+      createRunClock(clock, () => elapsed, 10_000),
+    );
+    const { connectionId } = await link("engine-a");
+    await queue("engine-a", makeItems(1, "new"));
+    // the hold is over, and another run sends it
+    await runLane(
+      connectionId,
+      createRunClock(new Date(clock.getTime() + 11 * 60 * 1000), () => 0),
+    );
+    await run(12 * 60 * 1000);
+    const afterRestart = await prisma.engineConnection.findUniqueOrThrow({
+      where: { id: connectionId },
+    });
+    expect(afterRestart).toMatchObject({ listId: null, listFailed: 1 });
+    expect(reconciles(connectionId).filter((r) => r.body.final)).toHaveLength(
+      0,
+    );
+
+    await run(HOUR + 13 * 60 * 1000);
+    const ids = new Set(
+      reconciles(connectionId).map((r) => r.body.reconcile_id),
+    );
+    expect(ids.size).toBe(2);
+    expect((await link("engine-a")).items).toBe(251);
+  });
+
+  it("new items wait 10 minutes at most behind a paused list", async () => {
+    await queue("engine-a", makeItems(4));
+    await run();
+    const feed = fakeFeed(makeItems(250));
+    registerEngineFeed("gmail", feed);
+    let elapsed = 0;
+    feed.beforePage = () => {
+      elapsed += 10_000;
+    };
+    await runEngineSync(
+      new Date(clock.getTime() + 1000),
+      createRunClock(clock, () => elapsed, 10_000),
+    );
+    await queue("engine-a", makeItems(1, "new"));
+    feed.beforePage = () => {
+      throw new Error("reader failed");
+    };
+    engine.requests = [];
+    await run(5 * 60 * 1000);
+    expect(engine.ingestRequests()).toHaveLength(0);
+    await run(11 * 60 * 1000);
+    expect(engine.ingestRequests()).toHaveLength(1);
+  });
+
+  it("three lists that could not end hold the lane for an hour and log the connection id only", async () => {
+    await queue("engine-a", makeItems(4));
+    await run();
+    const feed = fakeFeed(makeItems(250));
+    registerEngineFeed("gmail", feed);
+    const { connectionId } = await link("engine-a");
+    let at = 1000;
+    for (let i = 0; i < 3; i++) {
+      engine.connections.get(connectionId)!.generation = 0;
+      let bumped = false;
+      feed.beforePage = (page) => {
+        if (page === 1 && !bumped) {
+          bumped = true;
+          engine.connections.get(connectionId)!.generation++;
+        }
+      };
+      await run(at);
+      at += HOUR + 1000;
+    }
+    const held = await prisma.engineConnection.findUniqueOrThrow({
+      where: { id: connectionId },
+    });
+    expect(held.listFailed).toBe(3);
+    expect(held.holdUntil!.getTime()).toBeGreaterThan(
+      clock.getTime() + at - HOUR,
+    );
+    const errors = logged.filter((l) => l.includes("could not end"));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain(connectionId);
+  });
+
+  it("the same bad item over three daily lists gives one parked row, and a newer version is tried once", async () => {
+    await queue("engine-a", makeItems(4));
+    await run();
+    const { connectionId } = await link("engine-a");
+    const parkedRows = () =>
+      prisma.engineOutbox.count({
+        where: { connectionId, parkedCode: { not: null } },
+      });
+    const feed = fakeFeed([...makeItems(4), ...makeItems(1, "bad")]);
+    registerEngineFeed("gmail", feed);
+    engine.forced.push({
+      status: 400,
+      code: "invalid_ingest",
+      match: (r) =>
+        r.path === "/v1/ingest" &&
+        r.body.items.some((i: EngineItem) => i.item_id === "bad-0"),
+    });
+    const badSent = () =>
+      engine
+        .ingestRequests()
+        .filter((r) => r.body.connection_id === connectionId)
+        .flatMap((r) => r.body.items as EngineItem[])
+        .filter((i) => i.item_id === "bad-0")
+        .map((i) => i.version);
+    for (let day = 0; day < 3; day++) await run(1000 + day * 25 * HOUR);
+    expect(await parkedRows()).toBe(1);
+    expect(badSent()).toEqual([1]);
+
+    feed.items = [...makeItems(4), ...makeItems(1, "bad", 2)];
+    for (let day = 3; day < 6; day++) await run(1000 + day * 25 * HOUR);
+    expect(badSent()).toEqual([1, 2]);
+    expect(await parkedRows()).toBe(2);
+  });
+
+  it("a search with a waiting removal sends it first, and the counts are right", async () => {
+    await prisma.driveConnection.create({
+      data: {
+        id: "drv",
+        provider: "google",
+        email: "a@example.invalid",
+        emailAccountId: "engine-a",
+      },
+    });
+    await queue("engine-a", makeItems(2));
+    await queue("engine-a", makeItems(3, "drive"), "google_drive", "drv");
+    await run();
+    expect(
+      (await searchEngine("engine-a", {})).groups?.map((g) => g.count).sort(),
+    ).toEqual([2, 3]);
+
+    await prisma.driveConnection.update({
+      where: { id: "drv" },
+      data: { isConnected: false },
+    });
+    engine.forced.push({
+      status: 503,
+      code: "storage_unavailable",
+      match: (r) => r.method === "DELETE",
+    });
+    await run(1000);
+    expect(
+      await prisma.engineOutbox.count({ where: { kind: "remove_connection" } }),
+    ).toBe(1);
+
+    const unavailable = await searchEngine("engine-a", {});
+    expect(unavailable.groups).toBeNull();
+    expect(unavailable.items).toHaveLength(2);
+
+    engine.forced = [];
+    await prisma.engineOutbox.updateMany({ data: { nextTryAt: new Date(0) } });
+    engine.requests = [];
+    const result = await searchEngine("engine-a", {});
+    expect(engine.requests[0].method).toBe("DELETE");
+    expect(result.groups).toEqual([
+      { source: "gmail", kind: "email", count: 2 },
+    ]);
+    expect(result.items).toHaveLength(2);
+  });
+
   it("logs carry no title, address or key", async () => {
     await queue("engine-a", [
       {
@@ -486,6 +810,12 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
     }
   });
 });
+
+function reconciles(connectionId: string) {
+  return engine.requests.filter(
+    (r) => r.path === "/v1/reconcile" && r.body.connection_id === connectionId,
+  );
+}
 
 async function run(afterMs = 0) {
   return runEngineSync(new Date(clock.getTime() + afterMs));

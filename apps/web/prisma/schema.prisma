@@ -3348,6 +3348,15 @@ model EngineConnection {
   leaseUntil     DateTime?
   nextFullListAt DateTime
   lastFullListAt DateTime?
+  // A daily list paused between runs: where to go on.
+  listId         String? // reconcile id
+  listPage       Int       @default(0)
+  listCursor     String? // the feed's own page marker
+  listWanted     Json? // [item id, listed version] answered missing or stale so far
+  listReading    Boolean   @default(false) // the engine has the last page; the wanted items are being read
+  listStartedAt  DateTime?
+  listFailed     Int       @default(0) // lists that could not end
+  holdUntil      DateTime? // regular batches wait until then
   createdAt      DateTime  @default(now())
 
   @@index([personId])
@@ -3364,6 +3373,7 @@ model EngineOutbox {
   tries        Int       @default(0)
   nextTryAt    DateTime  @default(now())
   parkedCode   String?
+  parkedItems  Json? // [item id, version] of a parked batch; its body is gone
   createdAt    DateTime  @default(now())
 
   @@index([connectionId, seq])

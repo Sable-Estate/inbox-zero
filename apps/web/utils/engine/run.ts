@@ -13,6 +13,7 @@ import {
   retirePerson,
 } from "@/utils/engine/identity";
 import { claimLane, releaseLane, runLane } from "@/utils/engine/outbox";
+import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import type { EngineSource } from "@/utils/engine/types";
 
 const logger = createScopedLogger("engine-sync");
@@ -20,15 +21,21 @@ const logger = createScopedLogger("engine-sync");
 const HEALTH_INTERVAL_MS = 60 * 60 * 1000;
 const WORK_LIMIT = 100;
 const FULL_LISTS_PER_RUN = 5;
+const PARKED_KEPT_DAYS = 30;
 
 type Work = { action: string; id: string };
 
 // One pass of the link: compare our identities with what still exists, send
 // what is due, then start the full lists that are due. A pass with nothing to
 // do makes one database query.
-export async function runEngineSync(now = new Date()) {
+// A run stops by itself after its time budget and leaves the rest for the next.
+export async function runEngineSync(
+  start = new Date(),
+  clock: RunClock = createRunClock(start),
+) {
   if (!getEngineConfig()) return { engine: "off" as const };
 
+  const now = clock.now();
   let work = await findWork(now);
   const summary = {
     engine: "on" as const,
@@ -36,7 +43,9 @@ export async function runEngineSync(now = new Date()) {
     lanes: 0,
     fullLists: 0,
     sent: 0,
+    parked: Number(work.find((w) => w.action === "parked")?.id ?? 0),
   };
+  work = work.filter((w) => w.action !== "parked");
   if (work.length === 0) return summary;
   const ids = (action: string) =>
     work.filter((w) => w.action === action).map((w) => w.id);
@@ -67,28 +76,44 @@ export async function runEngineSync(now = new Date()) {
     await ensureEngineConnection({ source, sourceRowId, now });
   }
   for (const id of ids("health")) await checkHealth(id, now);
+  if (ids("purge").length > 0) {
+    const { count } = await prisma.engineOutbox.deleteMany({
+      where: { parkedCode: { not: null }, createdAt: { lt: keptSince(now) } },
+    });
+    summary.parked -= count;
+  }
 
   // The sweep may have queued removals and started new links: look again.
-  const changed = work.some((w) => !["lane", "full_list"].includes(w.action));
-  if (changed) work = await findWork(now);
+  const changed = work.some(
+    (w) => !["lane", "full_list", "purge"].includes(w.action),
+  );
+  if (changed) work = await findWork(clock.now());
 
   for (const id of ids("full_list").slice(0, FULL_LISTS_PER_RUN)) {
-    if (!(await claimLane(id, now))) continue;
+    if (clock.expired()) break;
+    const lease = await claimLane(id, clock.now());
+    if (!lease) continue;
     try {
-      const result = await runFullList(id, now);
+      const result = await runFullList(id, lease, clock);
       if (result.done) summary.fullLists++;
     } finally {
-      await releaseLane(id);
+      await releaseLane(lease);
     }
   }
 
-  const lanes = summary.fullLists > 0 ? await findLanes(now) : ids("lane");
+  const lanes =
+    summary.fullLists > 0 ? await findLanes(clock.now()) : ids("lane");
   for (const id of lanes) {
-    const result = await runLane(id, now);
+    if (clock.expired()) break;
+    const result = await runLane(id, clock);
     summary.lanes++;
     summary.sent += result.sent;
   }
   return summary;
+}
+
+function keptSince(now: Date) {
+  return new Date(now.getTime() - PARKED_KEPT_DAYS * 24 * 60 * 60 * 1000);
 }
 
 async function findLanes(now: Date) {
@@ -99,6 +124,7 @@ async function findLanes(now: Date) {
 // Everything that needs doing, in one query.
 async function findWork(now: Date): Promise<Work[]> {
   const at = Prisma.sql`${now.toISOString()}::timestamp`;
+  const keptAt = Prisma.sql`${keptSince(now).toISOString()}::timestamp`;
   const feedSources = registeredFeedSources();
   const feeds = Prisma.sql`ARRAY[${Prisma.join(
     feedSources.length ? feedSources : [""],
@@ -139,18 +165,20 @@ async function findWork(now: Date): Promise<Work[]> {
       LIMIT ${WORK_LIMIT})
     UNION ALL
     (SELECT 'lane', h.lane FROM (
-        SELECT DISTINCT ON (lane) COALESCE(o."connectionId", o."personId") AS lane, o."nextTryAt"
+        SELECT DISTINCT ON (lane) COALESCE(o."connectionId", o."personId") AS lane, o."nextTryAt", o.kind
         FROM "EngineOutbox" o WHERE o."parkedCode" IS NULL
         ORDER BY lane, o.seq) h
+      LEFT JOIN "EngineConnection" c ON c.id = h.lane
       WHERE h."nextTryAt" <= ${at}
+        AND NOT (h.kind = 'batch' AND COALESCE(c."holdUntil" > ${at}, false))
       LIMIT ${WORK_LIMIT})
     UNION ALL
     (SELECT 'full_list', c.id
       FROM "EngineConnection" c
       WHERE c."retiredAt" IS NULL AND NOT c."signedOut"
         AND c."nextFullListAt" <= ${at} AND c.source = ANY(${feeds})
-        AND NOT EXISTS (SELECT 1 FROM "EngineOutbox" o
-          WHERE o."connectionId" = c.id AND o."parkedCode" IS NULL)
+        AND (c."listId" IS NOT NULL OR NOT EXISTS (SELECT 1 FROM "EngineOutbox" o
+          WHERE o."connectionId" = c.id AND o."parkedCode" IS NULL))
       ORDER BY c."nextFullListAt"
       LIMIT ${WORK_LIMIT})
     UNION ALL
@@ -159,7 +187,12 @@ async function findWork(now: Date): Promise<Work[]> {
       WHERE p."retiredAt" IS NULL AND p."nextHealthAt" <= ${at}
         AND EXISTS (SELECT 1 FROM "EngineConnection" c
           WHERE c."personId" = p.id AND c."retiredAt" IS NULL AND c.source = ANY(${feeds}))
-      LIMIT ${WORK_LIMIT})`;
+      LIMIT ${WORK_LIMIT})
+    UNION ALL
+    (SELECT 'purge', '' WHERE EXISTS (SELECT 1 FROM "EngineOutbox" o
+      WHERE o."parkedCode" IS NOT NULL AND o."createdAt" < ${keptAt}))
+    UNION ALL
+    (SELECT 'parked', COUNT(*)::text FROM "EngineOutbox" o WHERE o."parkedCode" IS NOT NULL)`;
 }
 
 // The engine counts what it is missing; a connection with a gap gets its full

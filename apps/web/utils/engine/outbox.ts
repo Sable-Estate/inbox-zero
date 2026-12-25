@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { EngineOutbox } from "@/generated/prisma/client";
+import pick from "lodash/pick";
+import { Prisma, type EngineOutbox } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
 import { getEngineConfig } from "@/utils/engine/config";
@@ -10,6 +11,7 @@ import {
   removePerson,
 } from "@/utils/engine/client";
 import { ensureEngineConnection } from "@/utils/engine/identity";
+import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import type { EngineItem, EngineSource } from "@/utils/engine/types";
 
 const logger = createScopedLogger("engine-outbox");
@@ -46,14 +48,16 @@ export async function enqueueEngineItems({
   if (!link) return { queued: false, reason: "no such link" };
   if (items.length === 0) return { queued: true, batches: 0 };
 
-  const rows = chunk(items.map(withoutBodies), BATCH_SIZE).map((batch) => ({
-    personId: link.personId,
-    connectionId: link.connectionId,
-    kind: "batch",
-    body: { items: batch },
-    batchId: randomUUID(),
-    nextTryAt: now,
-  }));
+  const rows = chunk(items.map(onlyContractFields), BATCH_SIZE).map(
+    (batch) => ({
+      personId: link.personId,
+      connectionId: link.connectionId,
+      kind: "batch",
+      body: { items: batch },
+      batchId: randomUUID(),
+      nextTryAt: now,
+    }),
+  );
   await prisma.engineOutbox.createMany({ data: rows });
   return { queued: true, batches: rows.length };
 }
@@ -91,12 +95,22 @@ export function retryDelayMs(tries: number) {
 }
 
 // Sends what is due for one lane (a connection, or a person for a person
-// removal), oldest first. Only one run holds a lane at a time.
-export async function runLane(lane: string, now = new Date()) {
-  if (!(await claimLane(lane, now))) return { sent: 0, skipped: true };
+// removal), oldest first. Only one run holds a lane at a time; the lease is
+// renewed before each row, and a run whose lease was taken over stops.
+export async function runLane(
+  lane: string,
+  clock: RunClock = createRunClock(new Date()),
+) {
+  const lease = await claimLane(lane, clock.now());
+  if (!lease) return { sent: 0, skipped: true };
   let sent = 0;
   try {
+    const connection = await prisma.engineConnection.findUnique({
+      where: { id: lane },
+      select: { holdUntil: true },
+    });
     for (let i = 0; i < MAX_ROWS_PER_LANE_RUN; i++) {
+      if (clock.expired()) break;
       const head = await prisma.engineOutbox.findFirst({
         where: {
           parkedCode: null,
@@ -104,12 +118,19 @@ export async function runLane(lane: string, now = new Date()) {
         },
         orderBy: { seq: "asc" },
       });
-      if (!head || head.nextTryAt > now) break;
-      if (!(await sendRow(head, now))) break;
+      if (!head || head.nextTryAt > clock.now()) break;
+      // Removals never wait behind a paused list.
+      const held =
+        head.kind === "batch" &&
+        connection?.holdUntil &&
+        connection.holdUntil > clock.now();
+      if (held) break;
+      if (!(await renewLane(lease, clock.now()))) break;
+      if (!(await sendRow(head, clock.now()))) break;
       sent++;
     }
   } finally {
-    await releaseLane(lane);
+    await releaseLane(lease);
   }
   return { sent, skipped: false };
 }
@@ -132,9 +153,15 @@ async function sendRow(row: EngineOutbox, now: Date) {
         status: error?.status,
         kind: row.kind,
       });
+      // Titles and addresses go at once; ids and versions stay so a later
+      // list does not queue the same version again.
       await prisma.engineOutbox.updateMany({
         where: { seq: row.seq },
-        data: { parkedCode: answer.code },
+        data: {
+          parkedCode: answer.code,
+          body: Prisma.DbNull,
+          parkedItems: itemVersions(row),
+        },
       });
       return true;
     case "pause":
@@ -221,7 +248,12 @@ async function finishRow(row: EngineOutbox) {
   }
 }
 
-export async function claimLane(lane: string, now: Date) {
+export type Lease = { lane: string; until: Date };
+
+export async function claimLane(
+  lane: string,
+  now: Date,
+): Promise<Lease | null> {
   const until = new Date(now.getTime() + LEASE_MS);
   const where = {
     id: lane,
@@ -231,30 +263,83 @@ export async function claimLane(lane: string, now: Date) {
     where,
     data: { leaseUntil: until },
   });
-  if (connection.count > 0) return true;
+  if (connection.count > 0) return { lane, until };
   const person = await prisma.enginePerson.updateMany({
     where,
     data: { leaseUntil: until },
   });
-  return person.count > 0;
+  return person.count > 0 ? { lane, until } : null;
 }
 
-export async function releaseLane(lane: string) {
-  await prisma.engineConnection.updateMany({
-    where: { id: lane },
-    data: { leaseUntil: null },
-  });
-  await prisma.enginePerson.updateMany({
-    where: { id: lane },
-    data: { leaseUntil: null },
-  });
+// Extends the lease only while it still holds the value this run set last;
+// false means another run took the lane over.
+export async function renewLane(lease: Lease, now: Date) {
+  const until = new Date(now.getTime() + LEASE_MS);
+  const where = { id: lease.lane, leaseUntil: lease.until };
+  const data = { leaseUntil: until };
+  const renewed =
+    (await prisma.engineConnection.updateMany({ where, data })).count +
+    (await prisma.enginePerson.updateMany({ where, data })).count;
+  if (renewed === 0) return false;
+  lease.until = until;
+  return true;
 }
 
-// The engine rejects a whole batch carrying any body text.
-function withoutBodies(item: EngineItem): EngineItem {
-  const { snippet, body, message_body, ...rest } = item as EngineItem &
-    Record<string, unknown>;
-  return rest as EngineItem;
+export async function releaseLane(lease: Lease) {
+  const where = { id: lease.lane, leaseUntil: lease.until };
+  const data = { leaseUntil: null };
+  await prisma.engineConnection.updateMany({ where, data });
+  await prisma.enginePerson.updateMany({ where, data });
+}
+
+const ITEM_FIELDS = [
+  "item_id",
+  "kind",
+  "version",
+  "op",
+  "title",
+  "people",
+  "dates",
+  "container",
+  "links",
+  "size",
+  "mime",
+  "labels",
+  "url",
+  "last_verified_at",
+] as const satisfies readonly (keyof EngineItem)[];
+const PERSON_FIELDS = ["address", "handle", "name", "role"];
+const DATE_FIELDS = [
+  "created_at",
+  "updated_at",
+  "sent_at",
+  "start_at",
+  "end_at",
+];
+const CONTAINER_FIELDS = ["thread", "channel", "folder"];
+const LINK_FIELDS = [
+  "message_id",
+  "in_reply_to",
+  "references",
+  "provider_thread_id",
+];
+
+// The engine rejects a whole batch carrying any field it does not know (body
+// text included), so only the contract's fields go out.
+function onlyContractFields(item: EngineItem): EngineItem {
+  const out: Record<string, unknown> = pick(item, ITEM_FIELDS);
+  if (Array.isArray(out.people)) {
+    out.people = out.people.map((p) => pick(p, PERSON_FIELDS));
+  }
+  if (out.dates) out.dates = pick(out.dates, DATE_FIELDS);
+  if (out.container) out.container = pick(out.container, CONTAINER_FIELDS);
+  if (out.links) out.links = pick(out.links, LINK_FIELDS);
+  return out as EngineItem;
+}
+
+function itemVersions(row: EngineOutbox) {
+  const body = row.body as { items?: EngineItem[] } | null;
+  return (body?.items ?? []).map((i) => [i.item_id, i.version]);
 }
 
 function chunk<T>(list: T[], size: number) {

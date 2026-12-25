@@ -111,6 +111,12 @@ export type SearchResponse = {
   live_sources?: string[];
 };
 
+// What a search gives back: `groups` is null when the counts cannot be trusted
+// yet (a removal is still waiting), and the results stand alone.
+export type SearchResult = Omit<SearchResponse, "groups"> & {
+  groups: SearchResponse["groups"] | null;
+};
+
 export type FeedHealthResponse = {
   connections: { connection_id: string; missing: number }[];
   failed_deletions: {
