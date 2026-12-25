@@ -409,6 +409,9 @@ describe("handleChatReadSlackEvent", () => {
     expect(prisma.__store.chatReadMessage).toHaveLength(1);
     expect(prisma.__store.chatReadMessage[0].text).toBe("new");
     expect(prisma.__store.chatReadMessage[0].connectionId).toBe(a);
+    expect(
+      prisma.__store.chatReadMessage.some((row) => row.connectionId === c),
+    ).toBe(false);
   });
 
   it("after an edit C has no row", async () => {

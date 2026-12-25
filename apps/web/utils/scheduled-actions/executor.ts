@@ -134,7 +134,9 @@ export async function executeScheduledAction(
 }
 
 async function isBlockedTeamRuleAction(scheduledAction: ScheduledAction) {
-  if (!ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(scheduledAction.actionType))
+  if (
+    !ORGANIZATION_RULE_BLOCKED_ACTION_TYPES.includes(scheduledAction.actionType)
+  )
     return false;
   const executedRule = await prisma.executedRule.findUnique({
     where: { id: scheduledAction.executedRuleId },
