@@ -105,6 +105,15 @@ export async function syncStorageConnection({
     return { status: "synced", files };
   } catch (error) {
     if (error instanceof SyncLeaseLostError) return { status: "skipped" };
+    // The lease guard update raises P2025 when another scan took the lease
+    // between the check and the write; the transaction rolled back, so skip.
+    // A P2025 while we still hold the lease came from another statement.
+    if (
+      isRecordNotFoundError(error) &&
+      !(await hasLease(connectionKey, leaseToken))
+    ) {
+      return { status: "skipped" };
+    }
     if (error instanceof ConnectionGoneError || isForeignKeyError(error)) {
       logger.info("Drive connection went away during storage sync", {
         connectionKey,
@@ -178,6 +187,11 @@ async function renewLease(connectionKey: string, leaseToken: string) {
 }
 
 async function assertLease(connectionKey: string, leaseToken: string) {
+  if (!(await hasLease(connectionKey, leaseToken)))
+    throw new SyncLeaseLostError();
+}
+
+async function hasLease(connectionKey: string, leaseToken: string) {
   const lease = await prisma.storageSyncState.findFirst({
     where: {
       connectionKey,
@@ -186,7 +200,7 @@ async function assertLease(connectionKey: string, leaseToken: string) {
     },
     select: { id: true },
   });
-  if (!lease) throw new SyncLeaseLostError();
+  return Boolean(lease);
 }
 
 async function assertStillConnected(target: StorageSyncTarget) {
@@ -348,6 +362,14 @@ function isForeignKeyError(error: unknown) {
     typeof error === "object" &&
     error !== null &&
     (error as { code?: string }).code === "P2003"
+  );
+}
+
+function isRecordNotFoundError(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: string }).code === "P2025"
   );
 }
 

@@ -109,6 +109,7 @@ export async function replyToEmail(
     options?.from,
     replyDraft.from?.emailAddress?.address,
   );
+  const sinkEnabled = Boolean(process.env.EMAIL_TEST_SINK?.trim());
   const redirected = redirectToEmailTestSink({
     to: message.headers.from,
     cc: options?.cc,
@@ -131,8 +132,8 @@ export async function replyToEmail(
             contentType: "html",
             content: html,
           },
-          subject: redirected.subject,
-          ...(toRecipients ? { toRecipients } : {}),
+          ...(sinkEnabled && { subject: redirected.subject }),
+          ...(sinkEnabled && toRecipients ? { toRecipients } : {}),
           ...(fromField ? { from: fromField } : {}),
           ...(ccRecipients ? { ccRecipients } : {}),
           ...(bccRecipients ? { bccRecipients } : {}),

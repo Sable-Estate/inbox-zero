@@ -167,13 +167,27 @@ export async function sendEmailWithHtml(
         );
       }
 
-      // Sending the existing draft consumes it and applies edits in one request.
+      // Sending the existing draft consumes it. Under the test sink the
+      // redirected content is stored first so drafts.send sends the stored
+      // draft (specs/compose-send.qnt SendDraft); otherwise edits ride along.
+      const sinkEnabled = Boolean(process.env.EMAIL_TEST_SINK?.trim());
+      if (sinkEnabled) {
+        await gmail.users.drafts.update({
+          userId: "me",
+          id: draftId,
+          requestBody: {
+            message: { threadId: replyToEmail.threadId, raw },
+          },
+        });
+      }
       return trackGmailSend("drafts.send", sendLogger, () =>
         gmail.users.drafts.send({
           userId: "me",
           requestBody: {
             id: draftId,
-            message: { threadId: replyToEmail.threadId, raw },
+            ...(!sinkEnabled && {
+              message: { threadId: replyToEmail.threadId, raw },
+            }),
           },
         }),
       );

@@ -59,7 +59,7 @@ run_tsc() {
   status=$?
   grep -E 'error TS[0-9]+:' "$output.raw" |
     sed "s|$directory|.|g" |
-    sed -E 's/^([^()]+)\([0-9]+,[0-9]+\): (error TS[0-9]+:.*)$/\1: \2/' >"$output"
+    sed -E 's/\([0-9]+,[0-9]+\)(: error TS[0-9]+:)/\1/' >"$output"
   return "$status"
 }
 

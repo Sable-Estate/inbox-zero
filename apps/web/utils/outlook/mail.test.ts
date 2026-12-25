@@ -753,6 +753,10 @@ describe("sendEmailWithHtml", () => {
 });
 
 describe("replyToEmail", () => {
+  afterEach(() => {
+    delete process.env.EMAIL_TEST_SINK;
+  });
+
   it("returns the immutable draft ID after sending", async () => {
     const createReplyDraft = vi.fn(async () => ({ id: "draft-1" }) as Message);
     const updateDraft = vi.fn(async () => ({}));
@@ -844,6 +848,61 @@ describe("replyToEmail", () => {
           },
         ],
         bccRecipients: [{ emailAddress: { address: "archive@example.com" } }],
+      }),
+    );
+  });
+
+  it("keeps the createReply subject and recipients when the test sink is off", async () => {
+    delete process.env.EMAIL_TEST_SINK;
+    const updateDraft = vi.fn(async () => ({}));
+    const client = createMockOutlookClient((path) => {
+      if (path === "/me/messages/message-1/createReply") {
+        return { post: vi.fn(async () => ({ id: "draft-1" }) as Message) };
+      }
+      if (path === "/me/messages/draft-1") return { patch: updateDraft };
+      if (path === "/me/messages/draft-1/send") {
+        return { post: vi.fn(async () => ({})) };
+      }
+      throw new Error(`Unexpected API path: ${path}`);
+    });
+
+    await replyToEmail(
+      client,
+      getMockMessage({ id: "message-1" }) as unknown as EmailForAction,
+      "Reply content",
+      createTestLogger(),
+    );
+
+    const patch = updateDraft.mock.calls[0][0];
+    expect(patch).not.toHaveProperty("subject");
+    expect(patch).not.toHaveProperty("toRecipients");
+  });
+
+  it("redirects the reply subject and recipients to the test sink", async () => {
+    process.env.EMAIL_TEST_SINK = "catch-all@example.test";
+    const updateDraft = vi.fn(async () => ({}));
+    const client = createMockOutlookClient((path) => {
+      if (path === "/me/messages/message-1/createReply") {
+        return { post: vi.fn(async () => ({ id: "draft-1" }) as Message) };
+      }
+      if (path === "/me/messages/draft-1") return { patch: updateDraft };
+      if (path === "/me/messages/draft-1/send") {
+        return { post: vi.fn(async () => ({})) };
+      }
+      throw new Error(`Unexpected API path: ${path}`);
+    });
+
+    await replyToEmail(
+      client,
+      getMockMessage({ id: "message-1" }) as unknown as EmailForAction,
+      "Reply content",
+      createTestLogger(),
+    );
+
+    expect(updateDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: "[Test recipients: to test@example.com] Test",
+        toRecipients: [{ emailAddress: { address: "catch-all@example.test" } }],
       }),
     );
   });

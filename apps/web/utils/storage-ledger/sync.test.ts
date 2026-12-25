@@ -125,6 +125,51 @@ describe("syncStorageConnection", () => {
     });
   });
 
+  it("ends skipped when the lease is taken over between the check and the write", async () => {
+    prisma.storageSyncState.findFirst
+      .mockResolvedValueOnce({ id: "state-1" } as never)
+      .mockResolvedValueOnce(null);
+    prisma.$transaction.mockRejectedValueOnce(
+      Object.assign(new Error("Record not found"), { code: "P2025" }),
+    );
+    const run = vi.fn(async (_cursor, writePage) => {
+      await writePage({ upserts: [ledgerEntry], deletedIds: [] });
+      return { full: false, cursor: null };
+    });
+
+    await expect(
+      syncStorageConnection({
+        target,
+        run,
+        logger: createScopedLogger("test"),
+      }),
+    ).resolves.toEqual({ status: "skipped" });
+    expect(prisma.storageSyncState.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { lastError: expect.any(String) } }),
+    );
+  });
+
+  it("keeps a record-not-found error from another statement as an error", async () => {
+    prisma.$transaction.mockRejectedValueOnce(
+      Object.assign(new Error("Record not found"), { code: "P2025" }),
+    );
+    const run = vi.fn(async (_cursor, writePage) => {
+      await writePage({ upserts: [ledgerEntry], deletedIds: [] });
+      return { full: false, cursor: null };
+    });
+
+    await expect(
+      syncStorageConnection({
+        target,
+        run,
+        logger: createScopedLogger("test"),
+      }),
+    ).resolves.toEqual({ status: "error" });
+    expect(prisma.storageSyncState.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { lastError: expect.any(String) } }),
+    );
+  });
+
   it("takes over a scan whose lease has expired", async () => {
     await expect(
       syncStorageConnection({
