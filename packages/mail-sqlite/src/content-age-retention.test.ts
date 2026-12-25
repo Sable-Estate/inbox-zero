@@ -789,6 +789,54 @@ describe("expired message content eviction", () => {
     }
   });
 
+  it("rewrites only opening dates after clockNowMs when nowMs is clamped earlier", async () => {
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver);
+    try {
+      await seedMessages(store, "acc-1", [
+        {
+          id: "m-opened-today",
+          conversationId: "c-opened-today",
+          receivedAtMs: Date.UTC(2024, 0, 1),
+          body: "opened today",
+        },
+        {
+          id: "m-opened-future",
+          conversationId: "c-opened-future",
+          receivedAtMs: Date.UTC(2024, 0, 2),
+          body: "opened with ahead clock",
+        },
+      ]);
+
+      await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-opened-today" },
+        { after: null, pageSize: 10 },
+        { nowMs: NOW },
+      );
+      await store.readConversation(
+        { accountId: "acc-1", conversationId: "c-opened-future" },
+        { after: null, pageSize: 10 },
+        { nowMs: NOW + 30 * ONE_DAY_MS },
+      );
+      await driver.write(async () => {});
+
+      const clampedNow = NOW - 23 * ONE_DAY_MS;
+      const result = await store.evictExpiredContent({
+        nowMs: clampedNow,
+        clockNowMs: NOW,
+      });
+      expect(result.evictedBodies).toBe(0);
+      expect(await readLastOpenedAt(driver, "acc-1", "m-opened-today")).toBe(
+        NOW,
+      );
+      expect(await readLastOpenedAt(driver, "acc-1", "m-opened-future")).toBe(
+        NOW,
+      );
+    } finally {
+      await store.close();
+    }
+  });
+
   it("reads the newest synced message timestamp using the received_at index", async () => {
     const driver = createNodeSqliteDriver();
     const store = await createSqliteMailStore(driver);

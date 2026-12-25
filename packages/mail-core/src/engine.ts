@@ -2226,6 +2226,7 @@ export function createMailEngine(input: {
       }
       const result = await store.evictExpiredContent({
         nowMs,
+        clockNowMs: runtime.nowMs(),
         openConversations: activeOpenConversations(),
       });
       noteExpiredContentEvent({

@@ -212,6 +212,7 @@ export type ContentRetentionPolicy = {
 
 export type EvictExpiredContentInput = {
   nowMs: number;
+  clockNowMs?: number;
   batchSize?: number;
   openConversations?: readonly ConversationKey[];
 };

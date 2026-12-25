@@ -46,12 +46,13 @@ export async function evictExpiredMessageContent(
   const batchSize = clampBatchSize(input.batchSize);
   const receivedCutoffMs = messageContentRetentionCutoffMs(input.nowMs);
   const openedCutoffMs = recentlyOpenedRetentionCutoffMs(input.nowMs);
+  const clockNowMs = input.clockNowMs ?? input.nowMs;
   return driver.write(async (tx) => {
     await tx.execute(
       `UPDATE message_content
        SET last_opened_at_ms = ?
        WHERE last_opened_at_ms > ?`,
-      [input.nowMs, input.nowMs],
+      [clockNowMs, clockNowMs],
     );
     const protection = await loadEvictionProtection(
       tx,

@@ -1261,6 +1261,115 @@ describe("engine expired content scheduling", () => {
       await engine.close();
     }
   });
+
+  it("keeps an old mail opened today for 7 days in a quiet mailbox when new mail arrives tomorrow", async () => {
+    const today = BASE_NOW;
+    let nowMs = today;
+    const driver = createNodeSqliteDriver();
+    const store = await createSqliteMailStore(driver, {
+      bodyCodec: nodeBodyCodec,
+    });
+    await seedSyncedMessages(store, "acc-1", [
+      {
+        id: "m-old-opened",
+        conversationId: "c-old-opened",
+        receivedAtMs: Date.UTC(2024, 0, 1),
+        body: "opened in a quiet mailbox",
+      },
+      {
+        id: "m-quiet-newest",
+        conversationId: "c-quiet-newest",
+        receivedAtMs: today - 30 * ONE_DAY_MS,
+        body: "newest mail 30 days old",
+      },
+    ]);
+
+    let deliveredTomorrow = false;
+    const engine = createMailEngine({
+      store,
+      source: syncSource({
+        onReadChanges: async ({ position, requestId, session }) => {
+          if (!deliveredTomorrow && nowMs >= today + ONE_DAY_MS) {
+            deliveredTomorrow = true;
+            const tomorrowMail = messagePatch("acc-1", {
+              id: "m-tomorrow",
+              receivedAtMs: nowMs,
+              body: "arrived tomorrow",
+            });
+            return {
+              status: "page",
+              page: {
+                session,
+                requestId,
+                from: position,
+                to: { ...position, checkpoint: "cp-tomorrow" },
+                changes: [tomorrowMail],
+                bodies: [
+                  {
+                    key: tomorrowMail.key,
+                    version: "1",
+                    html: "<p>arrived tomorrow</p>",
+                    text: "arrived tomorrow",
+                  },
+                ],
+                requiredHydration: [],
+                roundComplete: true,
+              },
+            };
+          }
+          return {
+            status: "page",
+            page: {
+              session,
+              requestId,
+              from: position,
+              to: position,
+              changes: [],
+              requiredHydration: [],
+              roundComplete: true,
+            },
+          };
+        },
+      }),
+      executor: idleExecutor(),
+      runtime: createHostRuntime({ nowMs: () => nowMs }),
+    });
+
+    try {
+      // Open the old mail today while the newest mail is 30 days old.
+      const handle = engine.observeConversation(
+        { accountId: "acc-1", conversationId: "c-old-opened" },
+        { after: null, pageSize: 10 },
+      );
+      await waitForReady(handle);
+      handle.close();
+      await driver.write(async () => {});
+
+      // Day 0 clean-up must not pull today's opening date back to the clamped time.
+      await engine.runUntil(nowMs + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).toContain("m-old-opened");
+
+      // Day 1: new mail arrives and clean-up runs.
+      nowMs = today + ONE_DAY_MS;
+      await engine.runUntil(nowMs + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).toContain("m-tomorrow");
+      expect(await storedBodyIds(driver, "acc-1")).toContain("m-old-opened");
+
+      // Day 6: still kept.
+      nowMs = today + 6 * ONE_DAY_MS;
+      await engine.runUntil(nowMs + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).toContain("m-old-opened");
+
+      // Day 8: evicted.
+      nowMs = today + 8 * ONE_DAY_MS;
+      await engine.runUntil(nowMs + 2000);
+      expect(await storedBodyIds(driver, "acc-1")).not.toContain(
+        "m-old-opened",
+      );
+    } finally {
+      await engine.close();
+    }
+  });
 });
 
 type SeedMessage = {
