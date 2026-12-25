@@ -1,5 +1,5 @@
 import prisma from "@/utils/prisma";
-import { search } from "@/utils/engine/client";
+import { EngineHttpError, search } from "@/utils/engine/client";
 import { requireEngineConfig } from "@/utils/engine/config";
 import { LIVE_SOURCES_SQL } from "@/utils/engine/identity";
 import type { SearchRequest, SearchResponse } from "@/utils/engine/types";
@@ -19,7 +19,14 @@ export async function searchEngine(
   const response = await search(
     { personId: person.id, orgId: person.orgId },
     request,
-  );
+  ).catch((error) => {
+    // Nothing was sent for this person yet, so the engine does not know them.
+    if (error instanceof EngineHttpError && error.code === "person_forbidden") {
+      return null;
+    }
+    throw error;
+  });
+  if (!response) return emptyResult();
   const existing = await prisma.$queryRaw<{ id: string; source: string }[]>`
     SELECT c.id, c.source FROM "EngineConnection" c
     WHERE c."personId" = ${person.id} AND c."retiredAt" IS NULL

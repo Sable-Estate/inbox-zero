@@ -30,11 +30,7 @@ export class EngineHttpError extends Error {
   }
 }
 
-// status 0: no answer (network failure or time limit).
-export function isNoAnswer(error: unknown) {
-  return error instanceof EngineHttpError && error.status === 0;
-}
-
+// status 0 means no answer at all: a network failure or the time limit.
 export function ingest(request: IngestRequest) {
   return call<IngestResponse>({
     method: "POST",

@@ -73,6 +73,10 @@ export function classifyAnswer(
   if (!error) return { action: "done" };
   const isRemoval = kind !== "batch";
   const { status, code } = error;
+  // The engine only knows a person once something was sent for them.
+  if (isRemoval && status === 403 && code === "person_forbidden") {
+    return { action: "done" };
+  }
   if (status === 401 || status === 403) return { action: "pause" };
   if (isRemoval && (status === 404 || status === 409))
     return { action: "done" };
