@@ -3882,6 +3882,10 @@ msgstr "内容：{content}"
 msgid "Continue"
 msgstr "続ける"
 
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Continue draft"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Contracts go to Transactions by property address.\n"
 "Receipts go to Receipts by month."
@@ -6613,6 +6617,18 @@ msgstr "送信済みメールから探す"
 msgid "Finding recent attachments..."
 msgstr "最近の添付ファイルを探しています..."
 
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "Bccのアドレスを完成させるか削除してください。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "Ccのアドレスを完成させるか削除してください。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "宛先のアドレスを完成させるか削除してください。"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
 msgstr "今週、真似したい5つのアイデア"
@@ -6705,6 +6721,8 @@ msgstr "フォーラム"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
@@ -11533,6 +11551,7 @@ msgstr "{recipient} に返信しました"
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "送信者のプラン、チケット、履歴を把握した状態で返信が届きます。"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: providers/ComposeModalProvider.tsx
@@ -11541,6 +11560,7 @@ msgstr "送信者のプラン、チケット、履歴を把握した状態で返
 msgid "Reply"
 msgstr "返信"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "全員に返信"
@@ -11734,6 +11754,10 @@ msgstr "questions@pr.com からのメールを確認し、経理に関するも�
 #: components/assistant-chat/tools.tsx
 msgid "Review before enabling"
 msgstr "有効にする前に確認"
+
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Review draft reply"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Review Recommended"
@@ -13896,6 +13920,10 @@ msgstr "この下書きはまだ保存できる状態ではありません。"
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "この下書きは別の場所で送信、削除、または変更されたため、ここでの編集はメールボックスに保存されなくなりました。"
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "このメールには件名がありません。"
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."

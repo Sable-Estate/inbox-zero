@@ -3882,6 +3882,10 @@ msgstr "내용: {content}"
 msgid "Continue"
 msgstr "계속"
 
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Continue draft"
+msgstr ""
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Contracts go to Transactions by property address.\n"
 "Receipts go to Receipts by month."
@@ -6613,6 +6617,18 @@ msgstr "보낸 메일에서 찾기"
 msgid "Finding recent attachments..."
 msgstr "최근 첨부 파일을 찾는 중..."
 
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "숨은참조의 주소를 완성하거나 삭제하세요."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "참조의 주소를 완성하거나 삭제하세요."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "받는사람의 주소를 완성하거나 삭제하세요."
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
 msgstr "이번 주에 참고할 만한 아이디어 5가지"
@@ -6705,6 +6721,8 @@ msgstr "포럼"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
@@ -11533,6 +11551,7 @@ msgstr "{recipient}에게 답장함"
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "답장은 발신자의 요금제, 티켓, 이력을 파악한 상태로 작성돼요."
 
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: providers/ComposeModalProvider.tsx
@@ -11541,6 +11560,7 @@ msgstr "답장은 발신자의 요금제, 티켓, 이력을 파악한 상태로 
 msgid "Reply"
 msgstr "답장"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "전체 답장"
@@ -11734,6 +11754,10 @@ msgstr "questions@pr.com에서 온 이메일을 검토하고 재무 관련 내�
 #: components/assistant-chat/tools.tsx
 msgid "Review before enabling"
 msgstr "활성화 전에 검토"
+
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Review draft reply"
+msgstr ""
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Review Recommended"
@@ -13896,6 +13920,10 @@ msgstr "이 초안은 아직 저장할 준비가 되지 않았어요."
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "이 초안은 다른 곳에서 전송, 삭제 또는 변경되어 여기서 수정한 내용이 더 이상 메일함에 저장되지 않아요."
+
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "이 이메일에는 제목이 없습니다."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."

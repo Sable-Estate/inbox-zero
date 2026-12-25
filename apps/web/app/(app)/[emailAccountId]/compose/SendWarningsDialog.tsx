@@ -61,5 +61,8 @@ function getSendWarningMessage(warning: SendWarning) {
   if (warning.type === "missing-attachment") {
     return msg`You mention an attachment, but nothing is attached.`;
   }
+  if (warning.type === "no-subject") {
+    return msg`This email has no subject.`;
+  }
   return msg`There's an unfilled placeholder: ${warning.placeholder}`;
 }
