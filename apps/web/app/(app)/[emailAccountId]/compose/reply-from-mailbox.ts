@@ -56,21 +56,30 @@ export function getRecipientsAfterSenderChange({
   return { to, cc, bcc };
 }
 
+// Off on purpose until RC2RRRC replaces the move of the draft: changing the mailbox
+// of a reply can lose changes made during Send. See SWITCH_ON.md.
+export const replyFromOtherMailbox = { enabled: false };
+
 export function canReplyFromOtherMailbox(replyingToEmail: {
   forwardedMessageId?: string;
 }) {
-  return !replyingToEmail.forwardedMessageId;
+  return replyFromOtherMailbox.enabled && !replyingToEmail.forwardedMessageId;
 }
 
 /**
  * The mailboxes a reply can be sent from. A person with one mailbox is not
  * shown a picker; a forward keeps none.
  */
-export function getReplyFromAccounts<Account>(
+export function getReplyFromAccounts<Account extends { id: string }>(
   replyingToEmail: { forwardedMessageId?: string } | undefined,
   accounts: Account[] | undefined,
+  selectedAccountId: string,
 ) {
   if (!replyingToEmail) return accounts;
-  if (!canReplyFromOtherMailbox(replyingToEmail)) return;
+  if (replyingToEmail.forwardedMessageId) return;
+  if (!canReplyFromOtherMailbox(replyingToEmail))
+    return accounts && accounts.length > 1
+      ? accounts.filter((account) => account.id === selectedAccountId)
+      : undefined;
   return accounts && accounts.length > 1 ? accounts : undefined;
 }
