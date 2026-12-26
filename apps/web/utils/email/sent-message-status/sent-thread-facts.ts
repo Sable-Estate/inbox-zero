@@ -21,11 +21,18 @@ export type SentThreadFacts = {
 export function sentThreadFacts({
   messages,
   userEmail,
+  ownAddresses = [],
 }: {
   messages: ParsedMessage[];
   userEmail: string;
+  /** Other addresses of the person that the account knows, such as send-as aliases. */
+  ownAddresses?: string[];
 }): Map<string, SentThreadFacts> {
-  const ordered = messages
+  const own = new Set([userEmail, ...ownAddresses].map(normalizeAddress));
+  const fromUser = (message: ParsedMessage) =>
+    message.labelIds?.includes(GmailLabel.SENT) ||
+    own.has(senderAddress(message));
+  const candidates = messages
     .filter((message) => !message.labelIds?.includes(GmailLabel.DRAFT))
     .map((message) => ({ message, at: messageTime(message) }))
     .filter(
@@ -33,10 +40,24 @@ export function sentThreadFacts({
         item.at !== null,
     )
     .sort((a, b) => a.at - b.at);
-  const user = normalizeAddress(userEmail);
-  const fromUser = (message: ParsedMessage) =>
-    message.labelIds?.includes(GmailLabel.SENT) ||
-    senderAddress(message) === user;
+  // Mail sent to oneself comes back as a second copy with the same Message-ID.
+  const keptCopy = new Map<string, ParsedMessage>();
+  for (const { message } of candidates) {
+    const id = normalizeMessageId(message.headers["message-id"]);
+    if (!id || !fromUser(message)) continue;
+    const kept = keptCopy.get(id);
+    if (
+      !kept ||
+      (!kept.labelIds?.includes(GmailLabel.SENT) &&
+        message.labelIds?.includes(GmailLabel.SENT))
+    )
+      keptCopy.set(id, message);
+  }
+  const ordered = candidates.filter(({ message }) => {
+    const id = normalizeMessageId(message.headers["message-id"]);
+    const kept = id ? keptCopy.get(id) : undefined;
+    return !kept || kept === message;
+  });
 
   const sent = ordered
     .filter(({ message }) => fromUser(message))

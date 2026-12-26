@@ -315,3 +315,63 @@ describe("sentThreadFacts: not delivered", () => {
     ).not.toHaveProperty("notDeliveredToSome");
   });
 });
+
+describe("sentThreadFacts: mail sent to oneself", () => {
+  it("does not count the copy in the inbox as a second sent email", () => {
+    const result = facts([
+      sent("s1", 0, me),
+      message({
+        id: "copy",
+        minute: 0,
+        from: me,
+        to: me,
+        messageId: "<s1@example.com>",
+        labelIds: ["INBOX"],
+        automatic: false,
+      }),
+      message({
+        id: "n1",
+        minute: 2,
+        from: "mailer-daemon@googlemail.com",
+        deliveryFailed: true,
+        automatic: true,
+      }),
+    ]);
+    expect(result.get("s1")?.notDeliveredAt).toBeDefined();
+    expect(result.has("copy")).toBe(false);
+  });
+
+  it("does not count the copy as an answer, even from another own address", () => {
+    const result = facts([
+      sent("s1", 0, "ann@example.com, alias@example.com"),
+      message({
+        id: "copy",
+        minute: 1,
+        from: "alias@example.com",
+        automatic: false,
+        messageId: "<s1@example.com>",
+      }),
+    ]);
+    expect(result.has("s1")).toBe(false);
+  });
+
+  it("does not count an address of the person's own as an answer", () => {
+    const input = [
+      sent("s1", 0, "ann@example.com, alias@example.com"),
+      message({
+        id: "r1",
+        minute: 5,
+        from: "alias@example.com",
+        automatic: false,
+      }),
+    ];
+    expect(facts(input).get("s1")?.repliedAt).toBeDefined();
+    expect(
+      sentThreadFacts({
+        messages: input,
+        userEmail: me,
+        ownAddresses: ["Alias@Example.com"],
+      }).has("s1"),
+    ).toBe(false);
+  });
+});

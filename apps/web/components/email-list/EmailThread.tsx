@@ -34,6 +34,9 @@ import { internalDateToDate } from "@/utils/date";
 import { GmailLabel } from "@/utils/gmail/label";
 import { canReplyAllTo } from "@/utils/email/reply-all";
 import { useSentMessageOpens } from "@/hooks/useSentMessageOpens";
+import type { GetSendAsResponse } from "@/app/api/user/send-as/route";
+import useSWR from "swr";
+import { getAccountScopedKey } from "@/utils/swr";
 import { sentThreadFacts } from "@/utils/email/sent-message-status/sent-thread-facts";
 import { useAssistantDraftStatus } from "@/hooks/useAssistantDraftStatus";
 import type { AssistantDraftReview } from "@/components/email-list/ThreadReplyBar";
@@ -142,9 +145,17 @@ export function EmailThread({
       : messages;
     return heldDrafts ? withHeldDrafts(shown, heldDrafts) : shown;
   }, [messages, draftsBeforeSave, heldDrafts]);
+  const { data: sendAs } = useSWR<GetSendAsResponse>(
+    getAccountScopedKey("/api/user/send-as", emailAccountId),
+  );
   const sentFacts = useMemo(
-    () => sentThreadFacts({ messages, userEmail }),
-    [messages, userEmail],
+    () =>
+      sentThreadFacts({
+        messages,
+        userEmail,
+        ownAddresses: sendAs?.addresses.map((address) => address.email),
+      }),
+    [messages, userEmail, sendAs],
   );
   const shownHiddenDraftMessageIds = useMemo(
     () =>
