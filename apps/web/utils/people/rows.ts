@@ -53,10 +53,9 @@ const CHAT_SOURCES: EngineSource[] = ["slack", "teams"];
 // name instead, on whichever page the original comes. The original counts only
 // when it is really there: on this page, or found by originalsOf, one look-up
 // for all copies of the page together. Otherwise the copy stands alone, and
-// copyPlaces is asked by keys, and only these copies need to be found. When their place
-// can't be found after an incomplete scan, the copy shows with its own title
-// and no project when the engine named it for this person, else it is left out
-// and counted in omitted.
+// copyPlaces is asked by keys, and only these copies need to be found. A copy
+// without a place is never shown; after an incomplete scan it is counted in
+// omitted. A deleted copy is gone and not counted.
 export async function activityRows({
   userId,
   emailAccountId,
@@ -112,7 +111,7 @@ export async function activityRows({
     keptItems.filter((i) => CHAT_SOURCES.includes(i.source)).map(withRow),
   );
   const standing = items.filter(
-    (i) => i.shared && !copiesWithOriginKeys.has(keyOf(i)),
+    (i) => i.shared && i.op !== "delete" && !copiesWithOriginKeys.has(keyOf(i)),
   );
   const { places, complete } = await placesOf(
     { standing: standing.map(keyOf), originals: [...keptKeys] },
@@ -132,12 +131,11 @@ export async function activityRows({
       direction: item.direction ?? null,
     };
     if (item.shared) {
-      if (copiesWithOriginKeys.has(keyOf(item))) return [];
+      if (item.op === "delete" || copiesWithOriginKeys.has(keyOf(item)))
+        return [];
       const place = places.get(keyOf(item));
       if (!place) {
-        // A deleted copy is gone; any other without a place is never shown,
-        // and after an incomplete scan the page says some could not be loaded.
-        if (item.op !== "delete" && !complete) omitted++;
+        if (!complete) omitted++;
         return [];
       }
       return [
@@ -215,7 +213,7 @@ async function copiesWithOrigin(
 }
 
 // A failed or unfinished look-up never fails the page: the copies that stand
-// alone are then shown without a project name or left out by the caller.
+// alone are then left out, and counted in omitted by the caller.
 async function placesOf(
   keys: PlaceKeys,
   copyPlaces: (keys: PlaceKeys) => Promise<CopyPlaces>,

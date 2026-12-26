@@ -109,7 +109,7 @@ export async function refuseSuggestedProject({
     id: projectId,
   });
   if (!found) throw new SafeError(NOT_FOUND);
-  const answers = await Promise.all(
+  const answers = await Promise.allSettled(
     found.items.map((item) =>
       refuseProjectSuggestion(
         found.subject,
@@ -118,7 +118,18 @@ export async function refuseSuggestedProject({
       ),
     ),
   );
-  return { decisionIds: answers.map((a) => a.decision.id) };
+  // A refusal that was saved can be undone, so its id is kept even when
+  // another item's call failed; only when none was saved does it fail.
+  const decisionIds = answers.flatMap((a) =>
+    a.status === "fulfilled" ? [a.value.decision.id] : [],
+  );
+  if (!decisionIds.length) {
+    const failure = answers.find((a) => a.status === "rejected");
+    throw failure?.status === "rejected"
+      ? failure.reason
+      : new SafeError(NOT_FOUND);
+  }
+  return { decisionIds };
 }
 
 // The engine's suggestion for this tag or project, worked out again with the

@@ -97,7 +97,8 @@ export function PlaceSuggestions({
       ),
     );
     const undone = results.find(failed);
-    if (undone) return toastFailure(undone);
+    if (undone) toastFailure(undone);
+    if (results.every(failed)) return;
     showAgain(s);
     await refreshAllTags(ctx.mutate, [place]);
   };

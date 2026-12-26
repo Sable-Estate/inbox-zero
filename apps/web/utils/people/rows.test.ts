@@ -238,6 +238,22 @@ describe("places for copies that stand alone", () => {
     }
   });
 
+  it("does not look for the place of a deleted copy, and leaves it out even when a place is known", async () => {
+    const copyPlaces = vi.fn(async () => ({
+      places: new Map([["mine|c1", place]]),
+      complete: true,
+    }));
+    const { rows, omitted } = await askFull(
+      [mail("c1", "mine", { shared: true, op: "delete" })],
+      copyPlaces,
+      async () => new Set(),
+    );
+    for (const [keys] of copyPlaces.mock.calls as unknown as [PlaceKeys][])
+      expect(keys.standing).toEqual([]);
+    expect(rows).toEqual([]);
+    expect(omitted).toBe(0);
+  });
+
   it("treats a failed place look-up like an incomplete one: the page opens, the copy counts, no title", async () => {
     const { rows, omitted } = await askFull(
       [mail("c1", "mine", { shared: true })],

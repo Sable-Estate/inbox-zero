@@ -167,4 +167,23 @@ describe("refusing a suggested project for a place", () => {
       });
     expect(answer.decisionIds.sort()).toEqual(["r1", "r2"]);
   });
+
+  it("keeps the ids of the refusals that were saved when another item's call fails", async () => {
+    mocks.refuseProject
+      .mockResolvedValueOnce({ decision: { id: "r1" } })
+      .mockRejectedValueOnce(new Error("down"));
+    const answer = await refuseSuggestedProject({
+      userId: "u1",
+      place,
+      projectId: "proj-1",
+    });
+    expect(answer.decisionIds).toEqual(["r1"]);
+  });
+
+  it("fails when no refusal was saved", async () => {
+    mocks.refuseProject.mockRejectedValue(new Error("down"));
+    await expect(
+      refuseSuggestedProject({ userId: "u1", place, projectId: "proj-1" }),
+    ).rejects.toThrow("down");
+  });
 });
