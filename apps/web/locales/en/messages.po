@@ -6156,6 +6156,10 @@ msgstr "Error: {error}"
 msgid "Evening"
 msgstr "Evening"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Events"
+msgstr "Events"
+
 #: app/(app)/[emailAccountId]/onboarding/category-messages.ts
 msgid "Events, appointments, and reminders"
 msgstr "Events, appointments, and reminders"

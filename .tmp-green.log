@@ -1,0 +1,10 @@
+
+ RUN  v4.1.12 /data/cx/jobs/r4j261225050/apps/web
+
+
+ Test Files  119 passed | 1 skipped (120)
+      Tests  1573 passed | 1 skipped (1574)
+   Start at  05:44:18
+   Duration  32.98s (transform 6.39s, setup 1.73s, import 92.26s, tests 19.00s, environment 526ms)
+
+EXIT=0

@@ -4366,6 +4366,18 @@ msgstr "Não foi possível carregar os arquivos."
 msgid "Couldn't load the files. Try again before sending."
 msgstr "Não foi possível carregar os arquivos. Tente novamente antes de enviar."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr ""
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "Não foi possível carregar este anexo."
@@ -6156,6 +6168,10 @@ msgstr "Erro: {error}"
 #: utils/automation-jobs/defaults.ts
 msgid "Evening"
 msgstr "Noite"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Events"
+msgstr "Eventos"
 
 #: app/(app)/[emailAccountId]/onboarding/category-messages.ts
 msgid "Events, appointments, and reminders"

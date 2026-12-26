@@ -1,0 +1,809 @@
+Scope: 14 of 22 workspace projects
+Error: ERR_PNPM_UNEXPECTED_STORE
+
+  × installing dependencies
+  ╰─▶ Unexpected store location
+  help: The dependencies at "/data/cx/jobs/r4j261225050/node_modules" are
+        currently linked from the store at "/tmp/.pnpm-store/v11".
+        
+        pnpm now wants to use the store at "/data/.pnpm-store/v11" to link
+        dependencies.
+        
+        If you want to use the new store location, reinstall your dependencies
+        with "pnpm install".
+        
+        You may change the global store location by running "pnpm config set
+        store-dir <dir> --global".
+        (This error may happen if the node_modules was installed with a
+        different major version of pnpm)
+
+[WARN] The install that runs before scripts failed, so your node_modules may be out of sync with your lockfile. Set "verifyDepsBeforeRun: false" to skip this install.
+$ node scripts/build-mcp-app.mjs && lingui extract-template && cross-env NODE_OPTIONS=--max_old_space_size=16384 next build && serwist build serwist.config.mjs
+Catalog statistics for locales/messages.pot: 288 messages
+
+▲ Next.js 16.5.2 (Turbopack)
+✓ Running next.config.ts took 772ms
+- Experiments (use with caution):
+  · optimizePackageImports
+  · serverActions
+  · staticGenerationMaxConcurrency: 4
+  · staticGenerationMinPagesPerWorker: 100
+  · swcPlugins
+  ⨯ useTypeScriptCli
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 46s
+  Running TypeScript ...
+✓ Finished writing to filesystem cache in 13.6s
+  Finished TypeScript in 106s ...
+  Collecting page data using 15 workers ...
+[QueueClient] Region not detected — defaulting to "iad1". On Vercel this is set automatically via VERCEL_REGION. To silence this warning, pass region explicitly: new QueueClient({ region: "iad1" })
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[QueueClient] Region not detected — defaulting to "iad1". On Vercel this is set automatically via VERCEL_REGION. To silence this warning, pass region explicitly: new QueueClient({ region: "iad1" })
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[QueueClient] Region not detected — defaulting to "iad1". On Vercel this is set automatically via VERCEL_REGION. To silence this warning, pass region explicitly: new QueueClient({ region: "iad1" })
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[QueueClient] Region not detected — defaulting to "iad1". On Vercel this is set automatically via VERCEL_REGION. To silence this warning, pass region explicitly: new QueueClient({ region: "iad1" })
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[QueueClient] Region not detected — defaulting to "iad1". On Vercel this is set automatically via VERCEL_REGION. To silence this warning, pass region explicitly: new QueueClient({ region: "iad1" })
+[QueueClient] Region not detected — defaulting to "iad1". On Vercel this is set automatically via VERCEL_REGION. To silence this warning, pass region explicitly: new QueueClient({ region: "iad1" })
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[QueueClient] Region not detected — defaulting to "iad1". On Vercel this is set automatically via VERCEL_REGION. To silence this warning, pass region explicitly: new QueueClient({ region: "iad1" })
+[QueueClient] Region not detected — defaulting to "iad1". On Vercel this is set automatically via VERCEL_REGION. To silence this warning, pass region explicitly: new QueueClient({ region: "iad1" })
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with `npx auth secret` or `openssl rand -base64 32`. {
+  "args": []
+}
+[auth]: [better-auth] Warning: your BETTER_AUTH_SECRET appears low-entropy. Use a randomly generated secret for production. {
+  "args": []
+}
+  Generating static pages using 15 workers (0/351) ...
+[QueueClient] Region not detected — defaulting to "iad1". On Vercel this is set automatically via VERCEL_REGION. To silence this warning, pass region explicitly: new QueueClient({ region: "iad1" })
+  Generating static pages using 15 workers (87/351) 
+  Generating static pages using 15 workers (175/351) 
+  Generating static pages using 15 workers (263/351) 
+✓ Generating static pages using 15 workers (351/351) in 1938ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /.well-known/apple-app-site-association
+├ ƒ /.well-known/assetlinks.json
+├ ƒ /.well-known/oauth-authorization-server
+├ ƒ /.well-known/oauth-authorization-server/api/auth
+├ ƒ /.well-known/oauth-protected-resource
+├ ƒ /.well-known/oauth-protected-resource/mcp
+├ ƒ /.well-known/openapi.json
+├ ƒ /[emailAccountId]/assistant
+├ ƒ /[emailAccountId]/assistant/rule/[ruleId]
+├ ƒ /[emailAccountId]/assistant/rule/create
+├ ƒ /[emailAccountId]/automation
+├ ƒ /[emailAccountId]/briefs
+├ ƒ /[emailAccountId]/bulk-archive
+├ ƒ /[emailAccountId]/bulk-unsubscribe
+├ ƒ /[emailAccountId]/calendars
+├ ƒ /[emailAccountId]/channels
+├ ƒ /[emailAccountId]/clean
+├ ƒ /[emailAccountId]/clean/history
+├ ƒ /[emailAccountId]/clean/onboarding
+├ ƒ /[emailAccountId]/clean/run
+├ ƒ /[emailAccountId]/cold-email-blocker
+├ ƒ /[emailAccountId]/debug
+├ ƒ /[emailAccountId]/debug/drafts
+├ ƒ /[emailAccountId]/debug/follow-up
+├ ƒ /[emailAccountId]/debug/mail-queue
+├ ƒ /[emailAccountId]/debug/memories
+├ ƒ /[emailAccountId]/debug/report
+├ ƒ /[emailAccountId]/debug/rule-history
+├ ƒ /[emailAccountId]/debug/rule-history/[ruleId]
+├ ƒ /[emailAccountId]/debug/rules
+├ ƒ /[emailAccountId]/drive
+├ ƒ /[emailAccountId]/integrations
+├ ƒ /[emailAccountId]/mail
+├ ƒ /[emailAccountId]/mail/chats
+├ ƒ /[emailAccountId]/meetings
+├ ƒ /[emailAccountId]/more
+├ ƒ /[emailAccountId]/onboarding
+├ ƒ /[emailAccountId]/onboarding-brief
+├ ƒ /[emailAccountId]/organization
+├ ƒ /[emailAccountId]/organization/create
+├ ƒ /[emailAccountId]/outputs
+├ ƒ /[emailAccountId]/outputs/[outputId]
+├ ƒ /[emailAccountId]/permissions/consent
+├ ƒ /[emailAccountId]/quick-bulk-archive
+├ ƒ /[emailAccountId]/search
+├ ƒ /[emailAccountId]/settings
+├ ƒ /[emailAccountId]/setup
+├ ƒ /[emailAccountId]/smart-categories
+├ ƒ /[emailAccountId]/smart-categories/setup
+├ ƒ /[emailAccountId]/stats
+├ ƒ /[emailAccountId]/storage
+├ ƒ /[emailAccountId]/usage
+├ ƒ /accounts
+├ ƒ /admin
+├ ƒ /api/admin/top-spenders
+├ ƒ /api/ai/analyze-sender-pattern
+├ ƒ /api/ai/compose-autocomplete
+├ ƒ /api/ai/digest
+├ ƒ /api/ai/digest/queue
+├ ƒ /api/ai/models
+├ ƒ /api/ai/summarise
+├ ƒ /api/ai/translate
+├ ƒ /api/apple/subscription/sync
+├ ƒ /api/apple/webhook
+├ ƒ /api/auth/[...all]
+├ ƒ /api/automation-jobs/execute
+├ ƒ /api/automation-jobs/execute/queue
+├ ƒ /api/bulk-inbox-action/process
+├ ƒ /api/bulk-inbox-action/process/queue
+├ ƒ /api/chat
+├ ƒ /api/chat-read/connections
+├ ƒ /api/chat-read/conversations
+├ ƒ /api/chat-read/conversations/[conversationId]
+├ ƒ /api/chat-read/slack/auth-url
+├ ƒ /api/chat-read/slack/callback
+├ ƒ /api/chat-read/slack/events
+├ ƒ /api/chat-read/teams/auth-url
+├ ƒ /api/chat-read/teams/callback
+├ ƒ /api/chat-read/teams/notifications
+├ ƒ /api/chat/[id]/stop
+├ ƒ /api/chat/[id]/stream
+├ ƒ /api/chat/confirm-email-action
+├ ƒ /api/chats
+├ ƒ /api/chats/[chatId]
+├ ƒ /api/clean
+├ ƒ /api/clean/gmail
+├ ƒ /api/clean/history
+├ ƒ /api/cron/automation-jobs
+├ ƒ /api/cron/bulk-inbox-action-recovery
+├ ƒ /api/cron/chat-read-teams
+├ ƒ /api/cron/draft-cleanup
+├ ƒ /api/cron/draft-cleanup/account
+├ ƒ /api/cron/draft-cleanup/account/queue
+├ ƒ /api/cron/email-send-operation-retention
+├ ƒ /api/cron/engine-calendar
+├ ƒ /api/cron/engine-mail
+├ ƒ /api/cron/engine-sync
+├ ƒ /api/cron/indexnow
+├ ƒ /api/cron/mail-work
+├ ƒ /api/cron/mobile-push-retention
+├ ƒ /api/cron/reasoning-retention
+├ ƒ /api/cron/scheduled-actions
+├ ƒ /api/cron/storage-sync
+├ ƒ /api/deployment
+├ ƒ /api/digest-preview
+├ ƒ /api/email-send-operations/[mutationId]
+├ ƒ /api/email-stream
+├ ƒ /api/email/render-html
+├ ƒ /api/follow-up-reminders
+├ ƒ /api/follow-up-reminders/account
+├ ƒ /api/follow-up-reminders/account/queue
+├ ƒ /api/google/calendar/auth-url
+├ ƒ /api/google/calendar/callback
+├ ƒ /api/google/drive/auth-url
+├ ƒ /api/google/drive/callback
+├ ƒ /api/google/linking/auth-url
+├ ƒ /api/google/linking/callback
+├ ƒ /api/google/webhook
+├ ƒ /api/health
+├ ƒ /api/image-proxy
+├ ƒ /api/knowledge
+├ ƒ /api/labels
+├ ƒ /api/labels/counts
+├ ƒ /api/labels/create
+├ ƒ /api/lemon-squeezy/webhook
+├ ƒ /api/loops/webhook
+├ ƒ /api/mail-stream
+├ ƒ /api/mail/settings
+├ ƒ /api/mail/v1/accounts/[accountId]/assistant-state
+├ ƒ /api/mail/v1/accounts/[accountId]/attachment-content
+├ ƒ /api/mail/v1/accounts/[accountId]/bootstrap
+├ ƒ /api/mail/v1/accounts/[accountId]/capabilities
+├ ƒ /api/mail/v1/accounts/[accountId]/changes
+├ ƒ /api/mail/v1/accounts/[accountId]/changes/batch
+├ ƒ /api/mail/v1/accounts/[accountId]/conversation-membership
+├ ƒ /api/mail/v1/accounts/[accountId]/enumeration
+├ ƒ /api/mail/v1/accounts/[accountId]/hydration
+├ ƒ /api/mail/v1/accounts/[accountId]/operations/[commandId]
+├ ƒ /api/mail/v1/accounts/[accountId]/scopes
+├ ƒ /api/mail/v1/accounts/[accountId]/search
+├ ƒ /api/mail/v1/accounts/[accountId]/splits
+├ ƒ /api/mail/v1/accounts/[accountId]/splits/[splitId]
+├ ƒ /api/mail/v1/accounts/[accountId]/splits/presets
+├ ƒ /api/mail/v1/accounts/[accountId]/splits/reorder
+├ ƒ /api/mail/v1/devices
+├ ƒ /api/mcp-server
+├ ƒ /api/mcp/[integration]/arg-options
+├ ƒ /api/mcp/[integration]/auth-url
+├ ƒ /api/mcp/[integration]/callback
+├ ƒ /api/mcp/[integration]/provider-callback
+├ ƒ /api/mcp/integrations
+├ ƒ /api/meeting-briefs
+├ ƒ /api/meeting-recorder/process
+├ ƒ /api/meeting-recorder/process/queue
+├ ƒ /api/meeting-recorder/schedule
+├ ƒ /api/meeting-recorder/transcript
+├ ƒ /api/meeting-recorder/transcript/queue
+├ ƒ /api/messages
+├ ƒ /api/messages/attachment
+├ ƒ /api/messages/batch
+├ ƒ /api/messages/calendar-invitation
+├ ƒ /api/messages/forward
+├ ƒ /api/messages/send
+├ ƒ /api/messages/source
+├ ƒ /api/mobile-auth/browser-start
+├ ƒ /api/mobile-auth/callback
+├ ƒ /api/mobile-auth/exchange-code
+├ ƒ /api/mobile-auth/handoff
+├ ƒ /api/mobile-auth/start
+├ ƒ /api/mobile-review/sign-in
+├ ƒ /api/mobile-review/status
+├ ƒ /api/mobile/all-inboxes
+├ ƒ /api/mobile/all-inboxes/archive
+├ ƒ /api/mobile/mailbox-sync
+├ ƒ /api/mobile/otps
+├ ƒ /api/mobile/push-token
+├ ƒ /api/mobile/push/test
+├ ƒ /api/mobile/push/test/trigger
+├ ƒ /api/mobile/rules
+├ ƒ /api/mobile/rules/[id]
+├ ƒ /api/mobile/rules/[id]/toggle
+├ ƒ /api/mobile/threads/batch
+├ ƒ /api/oauth/linking/browser-start
+├ ƒ /api/organizations/[organizationId]
+├ ƒ /api/organizations/[organizationId]/executed-rules-count
+├ ƒ /api/organizations/[organizationId]/members
+├ ƒ /api/organizations/[organizationId]/rules
+├ ƒ /api/organizations/[organizationId]/stats/email-buckets
+├ ƒ /api/organizations/[organizationId]/stats/rules-buckets
+├ ƒ /api/organizations/[organizationId]/stats/totals
+├ ƒ /api/organizations/[organizationId]/teams
+├ ƒ /api/organizations/[organizationId]/teams/[teamId]
+├ ƒ /api/outlook/admin-consent
+├ ƒ /api/outlook/admin-consent/callback
+├ ƒ /api/outlook/calendar/auth-url
+├ ƒ /api/outlook/calendar/callback
+├ ƒ /api/outlook/drive/auth-url
+├ ƒ /api/outlook/drive/callback
+├ ƒ /api/outlook/linking/auth-url
+├ ƒ /api/outlook/linking/callback
+├ ƒ /api/outlook/watch
+├ ƒ /api/outlook/watch/all
+├ ƒ /api/outlook/webhook
+├ ƒ /api/public/booking-links/[slug]
+├ ƒ /api/public/booking-links/[slug]/availability
+├ ƒ /api/public/bookings
+├ ƒ /api/public/bookings/[id]/cancel
+├ ƒ /api/public/bookings/[id]/reschedule
+├ ƒ /api/raven/assertion
+├ ƒ /api/raven/session-check
+├ ƒ /api/recall/webhook
+├ ƒ /api/referrals/code
+├ ƒ /api/referrals/stats
+├ ƒ /api/reply-tracker/disable-unused-auto-draft
+├ ƒ /api/resend/digest
+├ ƒ /api/resend/digest/all
+├ ƒ /api/resend/digest/queue
+├ ƒ /api/resend/inbox-health
+├ ƒ /api/resend/inbox-health/all
+├ ƒ /api/resend/inbox-health/queue
+├ ƒ /api/resend/summary
+├ ƒ /api/resend/summary/all
+├ ƒ /api/resend/summary/queue
+├ ƒ /api/scheduled-actions/execute
+├ ƒ /api/scheduled-emails/execute
+├ ƒ /api/search
+├ ƒ /api/slack/auth-url
+├ ƒ /api/slack/callback
+├ ƒ /api/slack/commands
+├ ƒ /api/slack/events
+├ ƒ /api/snoozed-threads/execute
+├ ƒ /api/sso/signin
+├ ƒ /api/storage/box/auth-url
+├ ƒ /api/storage/box/callback
+├ ƒ /api/storage/dropbox/auth-url
+├ ƒ /api/storage/dropbox/callback
+├ ƒ /api/stripe/invoice-email
+├ ƒ /api/stripe/invoice-email/queue
+├ ƒ /api/stripe/success
+├ ƒ /api/stripe/webhook
+├ ƒ /api/team-comments/activity
+├ ƒ /api/team-comments/conversations
+├ ƒ /api/team-comments/conversations/[conversationId]
+├ ƒ /api/team-comments/conversations/[conversationId]/attachments/[attachmentRef]
+├ ƒ /api/team-comments/conversations/[conversationId]/comments
+├ ƒ /api/team-comments/conversations/[conversationId]/comments/[commentId]
+├ ƒ /api/team-comments/conversations/[conversationId]/messages
+├ ƒ /api/team-comments/conversations/[conversationId]/mute
+├ ƒ /api/team-comments/conversations/[conversationId]/participants
+├ ƒ /api/team-comments/conversations/[conversationId]/read
+├ ƒ /api/team-comments/stream
+├ ƒ /api/team-comments/unread-count
+├ ƒ /api/teams/events
+├ ƒ /api/telegram/events
+├ ƒ /api/threads
+├ ƒ /api/threads/[id]
+├ ƒ /api/threads/[id]/archive
+├ ƒ /api/threads/[id]/trash
+├ ƒ /api/threads/[id]/unarchive
+├ ƒ /api/threads/[id]/untrash
+├ ƒ /api/threads/all
+├ ƒ /api/threads/basic
+├ ƒ /api/threads/batch
+├ ƒ /api/unsubscribe
+├ ƒ /api/user/account
+├ ƒ /api/user/ai-automation-status
+├ ƒ /api/user/api-keys
+├ ƒ /api/user/assistant-draft
+├ ƒ /api/user/automation-jobs
+├ ƒ /api/user/availability
+├ ƒ /api/user/booking-links
+├ ƒ /api/user/bulk-inbox-action/[jobId]
+├ ƒ /api/user/calendar/upcoming-events
+├ ƒ /api/user/calendars
+├ ƒ /api/user/categories
+├ ƒ /api/user/categorize/senders/batch
+├ ƒ /api/user/categorize/senders/batch/simple
+├ ƒ /api/user/categorize/senders/categorized
+├ ƒ /api/user/categorize/senders/progress
+├ ƒ /api/user/categorize/senders/uncategorized
+├ ƒ /api/user/cold-email
+├ ƒ /api/user/cold-email/not-cold
+├ ƒ /api/user/complete-registration
+├ ƒ /api/user/contacts
+├ ƒ /api/user/contacts/photos
+├ ƒ /api/user/debug/follow-up
+├ ƒ /api/user/debug/memories
+├ ƒ /api/user/debug/rules
+├ ƒ /api/user/digest-schedule
+├ ƒ /api/user/digest-status
+├ ƒ /api/user/draft-actions
+├ ƒ /api/user/draft-cleanup-settings
+├ ƒ /api/user/drafts
+├ ƒ /api/user/drafts/[draftId]
+├ ƒ /api/user/drafts/[draftId]/attachments
+├ ƒ /api/user/drafts/[draftId]/attachments/[attachmentId]
+├ ƒ /api/user/drafts/[draftId]/attachments/uploads
+├ ƒ /api/user/drafts/[draftId]/attachments/uploads/[uploadId]
+├ ƒ /api/user/drive/connections
+├ ƒ /api/user/drive/filings
+├ ƒ /api/user/drive/folders
+├ ƒ /api/user/drive/folders/[folderId]
+├ ƒ /api/user/drive/preview
+├ ƒ /api/user/drive/preview/attachments
+├ ƒ /api/user/drive/source-items
+├ ƒ /api/user/drive/source-items/[folderId]
+├ ƒ /api/user/email-account
+├ ƒ /api/user/email-accounts
+├ ƒ /api/user/email-accounts/[emailAccountId]
+├ ƒ /api/user/email-otp
+├ ƒ /api/user/error-messages
+├ ƒ /api/user/executed-rules/batch
+├ ƒ /api/user/executed-rules/history
+├ ƒ /api/user/folders
+├ ƒ /api/user/group
+├ ƒ /api/user/group/[groupId]/items
+├ ƒ /api/user/group/[groupId]/rules
+├ ƒ /api/user/labels
+├ ƒ /api/user/mail-splits
+├ ƒ /api/user/me
+├ ƒ /api/user/meeting-briefs
+├ ƒ /api/user/meeting-briefs/history
+├ ƒ /api/user/meeting-recorder
+├ ƒ /api/user/meeting-recorder/meetings
+├ ƒ /api/user/meeting-recorder/meetings/[meetingId]
+├ ƒ /api/user/meeting-recorder/meetings/[meetingId]/draft
+├ ƒ /api/user/meeting-recorder/upcoming
+├ ƒ /api/user/messaging-channels
+├ ƒ /api/user/messaging-channels/[channelId]/targets
+├ ƒ /api/user/onboarding/processed-emails
+├ ƒ /api/user/organization-membership
+├ ƒ /api/user/outputs
+├ ƒ /api/user/outputs/[outputId]
+├ ƒ /api/user/persona
+├ ƒ /api/user/public-contact-context/[messageId]
+├ ƒ /api/user/raven-drive/files
+├ ƒ /api/user/raven-drive/files/[fileId]
+├ ƒ /api/user/rules
+├ ƒ /api/user/rules/[id]
+├ ƒ /api/user/schedule/[id]
+├ ƒ /api/user/scheduled-emails
+├ ƒ /api/user/scheduled-emails/[id]
+├ ƒ /api/user/scheduled-emails/[id]/reminder
+├ ƒ /api/user/scheduled-emails/[id]/retry
+├ ƒ /api/user/send-as
+├ ƒ /api/user/senders/bulk
+├ ƒ /api/user/senders/status
+├ ƒ /api/user/senders/unsubscribe
+├ ƒ /api/user/sent-message-opens
+├ ƒ /api/user/settings/multi-account
+├ ƒ /api/user/setup-progress
+├ ƒ /api/user/signature
+├ ƒ /api/user/signature-suggestions
+├ ƒ /api/user/snippets
+├ ƒ /api/user/snoozed-threads
+├ ƒ /api/user/stats/by-period
+├ ƒ /api/user/stats/email-actions
+├ ƒ /api/user/stats/load
+├ ƒ /api/user/stats/newsletters
+├ ƒ /api/user/stats/newsletters/summary
+├ ƒ /api/user/stats/recipients
+├ ƒ /api/user/stats/response-time
+├ ƒ /api/user/stats/rule-stats
+├ ƒ /api/user/stats/sender-emails
+├ ƒ /api/user/stats/senders
+├ ƒ /api/user/storage/connections
+├ ƒ /api/user/storage/export
+├ ƒ /api/user/storage/files
+├ ƒ /api/user/storage/open
+├ ƒ /api/user/storage/source-message
+├ ƒ /api/user/thread-plans
+├ ƒ /api/user/trial-preview
+├ ƒ /api/v1
+├ ƒ /api/v1/[...path]
+├ ƒ /api/v1/openapi
+├ ƒ /api/v1/openapi.json
+├ ƒ /api/v1/rules
+├ ƒ /api/v1/rules/[id]
+├ ƒ /api/v1/senders/unsubscribe
+├ ƒ /api/v1/stats/by-period
+├ ƒ /api/v1/stats/response-time
+├ ƒ /api/voice/live/session
+├ ƒ /api/voice/speak
+├ ƒ /api/voice/status
+├ ƒ /api/voice/transcribe
+├ ƒ /api/watch
+├ ƒ /api/watch/all
+├ ƒ /api/watch/unwatch
+├ ○ /app
+├ ƒ /app-review/sign-in
+├ ƒ /assistant
+├ ƒ /auth-callback
+├ ƒ /automation
+├ ƒ /book/[slug]
+├ ƒ /book/[slug]/opengraph-image
+├ ƒ /book/[slug]/twitter-image
+├ ƒ /book/cancel/[id]
+├ ƒ /book/reschedule/[id]
+├ ○ /brand
+├ ƒ /briefs
+├ ƒ /bulk-archive
+├ ƒ /bulk-unsubscribe
+├ ƒ /calendars
+├ ƒ /channels
+├ ƒ /checkout-complete
+├ ƒ /clean
+├ ƒ /cold-email-blocker
+├ ƒ /components
+├ ƒ /components/chat
+├ ƒ /components/onboarding
+├ ƒ /components/slack
+├ ƒ /components/tools
+├ ƒ /config
+├ ƒ /connect-mailbox
+├ ƒ /debug
+├ ƒ /drive
+├ ƒ /early-access
+├ ○ /home
+├ ○ /icon.png
+├ ƒ /indexnow-key.txt
+├ ƒ /integrations
+├ ƒ /l/[locale]
+├ ƒ /l/[locale]/pricing
+├ ƒ /license
+├ ƒ /llms.txt
+├ ƒ /login
+├ ○ /login/app-sign-in-error
+├ ○ /login/desktop-update-required
+├ ƒ /login/email
+├ ƒ /login/error
+├ ƒ /login/microsoft-admin-consent
+├ ƒ /login/options
+├ ƒ /login/sso
+├ ƒ /logout
+├ ƒ /mail
+├ ○ /manifest.webmanifest
+├ ƒ /mcp
+├ ƒ /mcp/consent
+├ ƒ /mcp/login
+├ ƒ /meetings
+├ ƒ /no-access
+├ ƒ /onboarding
+├ ƒ /onboarding-brief
+├ ƒ /openapi.json
+├ ○ /opengraph-image.jpg
+├ ƒ /organization/[organizationId]
+├ ƒ /organization/[organizationId]/rules
+├ ƒ /organization/[organizationId]/stats
+├ ƒ /organization/[organizationId]/teams
+├ ƒ /organization/[organizationId]/teams/[teamId]
+├ ƒ /organizations/invitations/[invitationId]/accept
+├ ○ /oss-friends
+├ ƒ /premium
+├ ○ /pricing
+├ ƒ /quick-bulk-archive
+├ ƒ /refer
+├ ○ /robots.txt
+├ ƒ /settings
+├ ƒ /setup
+├ ƒ /shared
+├ ƒ /shared/[conversationId]
+├ ƒ /shared/activity
+├ ƒ /smart-categories
+├ ƒ /stats
+├ ƒ /t/[token]
+├ ○ /thank-you
+├ ƒ /welcome
+├ ƒ /welcome-redirect
+└ ƒ /welcome-upgrade
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+✓ Running next.config.ts took 518ms
+Using configuration from /data/cx/jobs/r4j261225050/apps/web/serwist.config.mjs.
+The service worker file was written to public/sw.js.
+The service worker will precache 393 URLs, totaling 31.9 MB.
+EXIT=0

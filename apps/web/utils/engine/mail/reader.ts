@@ -14,7 +14,6 @@ import { deleteItems } from "@/utils/engine/mail/gmail-map";
 import {
   BEFORE_MARGIN_MS,
   DUE,
-  HOUR_MS,
   GIVE_UP_TRIES,
   MessageError,
   MINUTE_MS,
@@ -26,17 +25,23 @@ import {
   type Priority,
   type ReaderState,
 } from "@/utils/engine/mail/pass-types";
+import {
+  claimReader,
+  failureWaitMs,
+  isLeaseGuardFailure,
+  LEASE_MS,
+  leaseGuard,
+  LeaseLost,
+  nextVersion,
+  type Lease,
+} from "@/utils/engine/mail/lease";
 import { MESSAGES_PER_RESERVATION } from "@/utils/engine/mail/gmail-read";
 
 const logger = createScopedLogger("engine-mail");
 
 const QUIET_MS = 2 * MINUTE_MS;
-const LEASE_MS = 5 * MINUTE_MS;
 const WAITING_BATCHES_LIMIT = 20;
 
-class LeaseLost extends Error {}
-
-type Lease = { connectionId: string; until: Date };
 type Outcome = "idle" | "more" | "waiting";
 
 export function startingBounds(start: Date) {
@@ -113,10 +118,6 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
     data: { ...next, leaseUntil: null },
   });
   return { ran: true };
-}
-
-export function failureWaitMs(tries: number) {
-  return Math.min(30_000 * 2 ** Math.max(tries - 1, 0), HOUR_MS);
 }
 
 type PassContext = {
@@ -306,7 +307,7 @@ class Pass implements PassTools {
     };
     for (const read of reads) {
       const row = rowOf(read.id);
-      const version = Math.max(readAt, Number(row.version ?? 0) + 1);
+      const version = nextVersion(row, readAt);
       if (read.failed) {
         out.failed.push(this.failure(row));
         continue;
@@ -565,33 +566,6 @@ class Pass implements PassTools {
     if (count === 0) throw new LeaseLost();
     lease.until = until;
   }
-}
-
-async function claimReader(connectionId: string, now: Date) {
-  const until = new Date(now.getTime() + LEASE_MS);
-  const { count } = await prisma.engineMailReader.updateMany({
-    where: {
-      connectionId,
-      OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }],
-    },
-    data: { leaseUntil: until },
-  });
-  return count > 0 ? { connectionId, until } : null;
-}
-
-// Fails (and so rolls back the whole transaction) unless this run still holds
-// the lease; the row stays locked until the transaction ends.
-function leaseGuard(lease: Lease) {
-  return prisma.$queryRaw`
-    SELECT 1 / count(*)::int AS held FROM (
-      SELECT 1 FROM "EngineMailReader"
-      WHERE "connectionId" = ${lease.connectionId}
-        AND "leaseUntil" = ${lease.until.toISOString()}::timestamp
-      FOR UPDATE) locked`;
-}
-
-function isLeaseGuardFailure(error: unknown) {
-  return error instanceof Error && /division by zero/i.test(error.message);
 }
 
 // A 5xx or a missing answer says little about the message until another one

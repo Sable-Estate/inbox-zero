@@ -172,6 +172,75 @@ describe("getCalendarClientWithRefresh", () => {
     expect(prisma.calendarConnection.findMany).not.toHaveBeenCalled();
     expect(prisma.calendarConnection.updateMany).not.toHaveBeenCalled();
   });
+
+  it("two Microsoft calendars on one mailbox keep their own tokens", async () => {
+    prisma.calendarConnection.findFirst.mockResolvedValue(
+      calendarConnection({ id: "conn-2" }),
+    );
+    vi.mocked(requestMicrosoftToken).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          access_token: "new-access",
+          refresh_token: "new-refresh",
+          expires_in: 3600,
+        }),
+        { status: 200 },
+      ),
+    );
+
+    await getCalendarClientWithRefresh({
+      accessToken: "old-access",
+      refreshToken: "refresh-2",
+      expiresAt: null,
+      emailAccountId: "email-account-id",
+      connectionId: "conn-2",
+      logger,
+    });
+
+    // The row is found by its id, not by mailbox and provider alone, so the
+    // second calendar's new tokens are not offered to the first.
+    expect(prisma.calendarConnection.findFirst).toHaveBeenCalledWith({
+      where: { id: "conn-2" },
+      select: { id: true },
+    });
+    expect(prisma.calendarConnection.updateMany).toHaveBeenCalledWith({
+      where: { id: "conn-2", expiresAt: null },
+      data: {
+        accessToken: "new-access",
+        refreshToken: "new-refresh",
+        expiresAt: expect.any(Date),
+      },
+    });
+  });
+
+  it("without a connection id it falls back to mailbox and provider", async () => {
+    prisma.calendarConnection.findFirst.mockResolvedValue(
+      calendarConnection({ id: "conn-1" }),
+    );
+    vi.mocked(requestMicrosoftToken).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          access_token: "new-access",
+          refresh_token: "new-refresh",
+          expires_in: 3600,
+        }),
+        { status: 200 },
+      ),
+    );
+
+    await getCalendarClientWithRefresh({
+      accessToken: "old-access",
+      refreshToken: "refresh-1",
+      expiresAt: null,
+      emailAccountId: "email-account-id",
+      logger,
+    });
+
+    expect(prisma.calendarConnection.findFirst).toHaveBeenCalledWith({
+      where: { emailAccountId: "email-account-id", provider: "microsoft" },
+      select: { id: true },
+    });
+  });
 });
 
 function refreshExpiredCalendarClient() {

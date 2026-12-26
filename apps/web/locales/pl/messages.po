@@ -4366,6 +4366,18 @@ msgstr "Nie udało się wczytać plików."
 msgid "Couldn't load the files. Try again before sending."
 msgstr "Nie udało się wczytać plików. Spróbuj ponownie przed wysłaniem."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr ""
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "Nie udało się wczytać tego załącznika."
@@ -6156,6 +6168,10 @@ msgstr "Błąd: {error}"
 #: utils/automation-jobs/defaults.ts
 msgid "Evening"
 msgstr "Wieczór"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Events"
+msgstr "Wydarzenia"
 
 #: app/(app)/[emailAccountId]/onboarding/category-messages.ts
 msgid "Events, appointments, and reminders"

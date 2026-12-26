@@ -1,0 +1,41 @@
+$ lingui extract --clean
+[32m✔[39m Done in 6s
+Catalog statistics for locales/{locale}/landing: 
+┌─────────────┬─────────────┬─────────┐
+│[32m Language    [39m│[32m Total count [39m│[32m Missing [39m│
+├─────────────┼─────────────┼─────────┤
+│ en (source) │     288     │    -    │
+│ de          │     288     │    0    │
+│ es          │     288     │    0    │
+│ fr          │     288     │    0    │
+│ it          │     288     │    0    │
+│ ja          │     288     │    0    │
+│ ko          │     288     │    0    │
+│ nl          │     288     │    0    │
+│ pl          │     288     │    0    │
+│ pt-BR       │     288     │    0    │
+│ tr          │     288     │    0    │
+│ zh-CN       │     288     │    0    │
+└─────────────┴─────────────┴─────────┘
+
+Catalog statistics for locales/{locale}/messages: 
+┌─────────────┬─────────────┬─────────┐
+│[32m Language    [39m│[32m Total count [39m│[32m Missing [39m│
+├─────────────┼─────────────┼─────────┤
+│ en (source) │    3743     │    -    │
+│ de          │    3743     │   29    │
+│ es          │    3743     │   29    │
+│ fr          │    3743     │   29    │
+│ it          │    3743     │   29    │
+│ ja          │    3743     │   29    │
+│ ko          │    3743     │   29    │
+│ nl          │    3743     │   29    │
+│ pl          │    3743     │   29    │
+│ pt-BR       │    3743     │   29    │
+│ tr          │    3743     │   29    │
+│ zh-CN       │    3743     │   29    │
+└─────────────┴─────────────┴─────────┘
+
+(Use "pnpm run build" to update catalogs with new messages.)
+(Use "pnpm run compile" to compile catalogs for production. Alternatively, use bundler plugins: https://lingui.dev/ref/cli#compiling-catalogs-in-ci)
+EXIT=0

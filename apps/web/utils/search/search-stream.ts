@@ -249,7 +249,7 @@ export function createSearchStreamRunner(
   return { start, stop };
 }
 
-export const SEARCH_GROUP_KINDS = ["email", "chat", "file"] as const;
+export const SEARCH_GROUP_KINDS = ["email", "chat", "file", "event"] as const;
 export type SearchGroupKind = (typeof SEARCH_GROUP_KINDS)[number];
 
 export function groupSearchItems(

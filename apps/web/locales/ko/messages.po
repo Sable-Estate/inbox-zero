@@ -4366,6 +4366,18 @@ msgstr "파일을 불러오지 못했습니다."
 msgid "Couldn't load the files. Try again before sending."
 msgstr "파일을 불러오지 못했습니다. 보내기 전에 다시 시도하세요."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr ""
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "이 첨부 파일을 불러오지 못했어요."
@@ -6156,6 +6168,10 @@ msgstr "오류: {error}"
 #: utils/automation-jobs/defaults.ts
 msgid "Evening"
 msgstr "저녁"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Events"
+msgstr "일정"
 
 #: app/(app)/[emailAccountId]/onboarding/category-messages.ts
 msgid "Events, appointments, and reminders"

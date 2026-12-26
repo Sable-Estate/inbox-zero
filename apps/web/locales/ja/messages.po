@@ -4366,6 +4366,18 @@ msgstr "ファイルを読み込めませんでした。"
 msgid "Couldn't load the files. Try again before sending."
 msgstr "ファイルを読み込めませんでした。送信する前にもう一度お試しください。"
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr ""
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "この添付ファイルを読み込めませんでした。"
@@ -6156,6 +6168,10 @@ msgstr "エラー:{error}"
 #: utils/automation-jobs/defaults.ts
 msgid "Evening"
 msgstr "夕方"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Events"
+msgstr "予定"
 
 #: app/(app)/[emailAccountId]/onboarding/category-messages.ts
 msgid "Events, appointments, and reminders"

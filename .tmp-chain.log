@@ -1,0 +1,10 @@
++ cd /data/cx/jobs/r4j261225050/apps/web
++ pnpm exec vitest run --maxWorkers=4 utils/engine utils/calendar utils/outlook utils/ai/calendar app/api/cron/engine-calendar app/api/cron/engine-mail app/api/cron/engine-sync utils/search utils/mcp 'app/(app)/[emailAccountId]/search' vercel-crons.test.ts
++ echo EXIT=0
++ export DATABASE_URL=postgresql://postgres@127.0.0.1:55416/r4j261225050_test
++ DATABASE_URL=postgresql://postgres@127.0.0.1:55416/r4j261225050_test
++ pnpm exec prisma migrate deploy --config prisma.test-db.config.ts
++ echo MIGRATE_EXIT=0
++ pnpm test-db --no-file-parallelism --maxWorkers=4 __tests__/db/engine-calendar.test.ts __tests__/db/engine-mail.test.ts __tests__/db/engine-mail-outlook.test.ts __tests__/db/engine-feeds.test.ts __tests__/db/engine-link.test.ts
++ echo EXIT=1
+CHAIN_EXIT=0

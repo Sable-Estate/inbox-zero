@@ -32,6 +32,7 @@ const MICROSOFT_TEAMS_PROVIDER = "teamsForBusiness";
 
 export interface MicrosoftCalendarConnectionParams {
   accessToken: string | null;
+  connectionId?: string | null;
   emailAccountId: string;
   expiresAt: number | null;
   refreshToken: string | null;
@@ -87,6 +88,7 @@ export class MicrosoftCalendarEventProvider implements CalendarEventProvider {
       refreshToken: this.connection.refreshToken,
       expiresAt: this.connection.expiresAt,
       emailAccountId: this.connection.emailAccountId,
+      connectionId: this.connection.connectionId,
       logger: this.logger,
     });
   }

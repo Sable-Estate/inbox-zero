@@ -145,6 +145,7 @@ The Docker Compose setup includes a `cron` container that handles these schedule
 | **Meeting recorder scheduling** | Every 5 minutes | `/api/meeting-recorder/schedule` | Schedules Recall.ai meeting bots when Meeting Recorder is configured |
 | **Engine link** | Every minute | `/api/cron/engine-sync` | Sends queued changes to the Raven engine, removes what no longer exists, and checks each linked source against the engine once a day. Does nothing unless `ENGINE_URL`, `ENGINE_SERVICE_KEY` and `ENGINE_CLAIM_KEY` are all set |
 | **Engine mail reader** | Every minute | `/api/cron/engine-mail` | Reads the Gmail metadata of the last 12 months (subject, people, dates, attachment names, never the text) and later changes, and queues it for the Raven engine. Needs Redis, and does nothing unless the same `ENGINE_` settings are set |
+| **Engine calendar reader** | Every minute | `/api/cron/engine-calendar` | Reads the events of linked Google and Microsoft calendars (title, people, place, dates, never the description) and queues them for the Raven engine. Does nothing unless the same `ENGINE_` settings are set |
 | **New mail retry** | Every minute | `/api/cron/mail-work` | Runs rules, filing and alerts for new mail that the webhook could not finish, for up to 24 hours |
 | **Follow-up reminders** | Every hour | `/api/follow-up-reminders` | Processes follow-up reminder notifications |
 | **Retention cleanup** | Daily | `/api/cron/reasoning-retention`, `/api/cron/mobile-push-retention`, `/api/cron/email-send-operation-retention`, `/api/cron/draft-cleanup` | Redacts or deletes expired AI reasoning, sent-draft text, push records, send operations, and unused AI drafts |
@@ -179,6 +180,9 @@ If you previously scheduled `/api/cron/reasoning-retention` or `/api/cron/draft-
 
 # Engine mail reader - every minute (only when the ENGINE_ settings are set; needs Redis)
 * * * * * curl -s -X GET "https://yourdomain.com/api/cron/engine-mail" -H "Authorization: Bearer YOUR_CRON_SECRET"
+
+# Engine calendar reader - every minute (only when the ENGINE_ settings are set)
+* * * * * curl -s -X GET "https://yourdomain.com/api/cron/engine-calendar" -H "Authorization: Bearer YOUR_CRON_SECRET"
 
 # New mail retry - every minute
 * * * * * curl -s -X GET "https://yourdomain.com/api/cron/mail-work" -H "Authorization: Bearer YOUR_CRON_SECRET"

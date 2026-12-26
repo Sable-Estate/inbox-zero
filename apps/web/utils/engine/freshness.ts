@@ -1,5 +1,5 @@
 import prisma from "@/utils/prisma";
-import { failureWaitMs } from "@/utils/engine/mail/reader";
+import { failureWaitMs } from "@/utils/engine/mail/lease";
 
 const BEHIND_MS = 15 * 60 * 1000;
 

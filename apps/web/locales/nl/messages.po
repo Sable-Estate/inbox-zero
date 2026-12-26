@@ -4366,6 +4366,18 @@ msgstr "De bestanden konden niet worden geladen."
 msgid "Couldn't load the files. Try again before sending."
 msgstr "De bestanden konden niet worden geladen. Probeer het opnieuw voordat je verzendt."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr ""
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "Deze bijlage kon niet worden geladen."
@@ -6156,6 +6168,10 @@ msgstr "Fout: {error}"
 #: utils/automation-jobs/defaults.ts
 msgid "Evening"
 msgstr "Avond"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Events"
+msgstr "Afspraken"
 
 #: app/(app)/[emailAccountId]/onboarding/category-messages.ts
 msgid "Events, appointments, and reminders"
