@@ -247,6 +247,10 @@ describe("sweep scheduling and cleanup", () => {
     await expect(
       provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
     ).resolves.toEqual({ status: "shared-key" });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { driveProvisioningAttemptedAt: expect.any(Date) },
+    });
     expect(drive.calls).toHaveLength(0);
   });
 
@@ -289,7 +293,9 @@ describe("sweep scheduling and cleanup", () => {
     expect(drive.drives).toHaveLength(10);
     expect(prisma.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        orderBy: { driveProvisioningAttemptedAt: "asc" },
+        orderBy: {
+          driveProvisioningAttemptedAt: { sort: "asc", nulls: "first" },
+        },
       }),
     );
   });

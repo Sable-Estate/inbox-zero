@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWRInfinite from "swr/infinite";
+import useSWR from "swr";
+import Link from "next/link";
 import { useAction } from "next-safe-action/hooks";
 import { parseAsString, useQueryStates } from "nuqs";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -30,6 +32,7 @@ import { useAccount } from "@/providers/EmailAccountProvider";
 import { syncStorageAction } from "@/utils/actions/storage";
 import { getActionErrorMessage } from "@/utils/error";
 import type { GetStorageFilesResponse } from "@/app/api/user/storage/files/route";
+import type { GetRavenDriveSpacesResponse } from "@/app/api/user/raven-drive/spaces/route";
 import { ConnectStorage } from "./ConnectStorage";
 import { FileRow } from "./FileRow";
 import { FileDetail } from "./FileDetail";
@@ -46,6 +49,9 @@ export function FilesScreen() {
   const { t } = useLingui();
   const { emailAccountId } = useAccount();
   const isPhone = useIsPhone();
+  const { data: ravenDriveSpaces } = useSWR<GetRavenDriveSpacesResponse>(
+    "/api/user/raven-drive/spaces",
+  );
 
   const [params, setParams] = useQueryStates({
     drive: parseAsString.withDefault("all"),
@@ -327,6 +333,11 @@ export function FilesScreen() {
                 drive={drive}
                 sources={sources}
                 onChange={(value) => setParams({ drive: value, file: null })}
+                hasRavenDrive={Boolean(
+                  ravenDriveSpaces?.spaces?.length ||
+                    ravenDriveSpaces?.availability === "not_linked",
+                )}
+                ravenDriveHref={`/${emailAccountId}/storage/raven-drive`}
               />
               <TypePicker
                 type={type}
@@ -424,10 +435,14 @@ function DrivePicker({
   drive,
   sources,
   onChange,
+  hasRavenDrive,
+  ravenDriveHref,
 }: {
   drive: string;
   sources: string[];
   onChange: (value: string) => void;
+  hasRavenDrive: boolean;
+  ravenDriveHref: string;
 }) {
   const { t } = useLingui();
   const label =
@@ -447,14 +462,23 @@ function DrivePicker({
           </span>
           {drive === "all" && <CheckIcon className="size-3.5" />}
         </DropdownMenuItem>
-        {sources.map((source) => (
-          <DropdownMenuItem key={source} onSelect={() => onChange(source)}>
-            <span className="flex-1">
-              {STORAGE_SOURCE_LABELS[source] ?? source}
-            </span>
-            {drive === source && <CheckIcon className="size-3.5" />}
+        {hasRavenDrive && (
+          <DropdownMenuItem asChild>
+            <Link href={ravenDriveHref}>
+              <Trans>Raven Drive</Trans>
+            </Link>
           </DropdownMenuItem>
-        ))}
+        )}
+        {sources
+          .filter((source) => source !== "raven_drive")
+          .map((source) => (
+            <DropdownMenuItem key={source} onSelect={() => onChange(source)}>
+              <span className="flex-1">
+                {STORAGE_SOURCE_LABELS[source] ?? source}
+              </span>
+              {drive === source && <CheckIcon className="size-3.5" />}
+            </DropdownMenuItem>
+          ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

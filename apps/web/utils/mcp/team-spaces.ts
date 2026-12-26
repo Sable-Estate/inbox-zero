@@ -13,7 +13,15 @@ export async function listTeamSpaces(emailAccountId: string) {
       team: { spaceStatus: "READY", pdsDriveId: { not: null } },
     },
     select: {
-      team: { select: { name: true, pdsDriveId: true, quotaBytes: true } },
+      team: {
+        select: {
+          id: true,
+          organizationId: true,
+          name: true,
+          pdsDriveId: true,
+          quotaBytes: true,
+        },
+      },
     },
   });
   return memberships.flatMap(({ team }) =>
@@ -21,6 +29,8 @@ export async function listTeamSpaces(emailAccountId: string) {
       ? [
           {
             id: team.pdsDriveId,
+            teamId: team.id,
+            organizationId: team.organizationId,
             name: `${team.name} team space`,
             kind: "team" as const,
             totalBytes: Number(team.quotaBytes),
@@ -52,7 +62,16 @@ export async function resolveTeamSpaceConfig({
   const config = getPdsConfig();
   if (!config?.accessKeyId || !config.accessKeySecret)
     throw new Error("The Raven Drive admin key is not set up.");
-  return { ...config, apiKey: undefined, userId: undefined, driveId: team.id };
+  const person = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { pdsUserId: true },
+  });
+  return {
+    ...config,
+    apiKey: undefined,
+    userId: person?.pdsUserId ?? undefined,
+    driveId: team.id,
+  };
 }
 
 export const listMyTeamsInputShape = { ...mcpAccountSelectorShape };

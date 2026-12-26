@@ -292,6 +292,8 @@ export async function saveToDriveForMcp({
   let linkError: string | undefined;
   if (needsLink) {
     try {
+      if (spaceId && !driveConfig.userId)
+        throw new Error("Sharing needs your Raven Drive user to be set up.");
       link = await createPdsShareLink({
         config: driveConfig,
         fileId: file.fileId,
@@ -299,6 +301,15 @@ export async function saveToDriveForMcp({
         expiresInDays: getShareExpiry(expiresInDays),
         password: linkPassword,
         fetchFn,
+      });
+      await prisma.ravenDriveLink.create({
+        data: {
+          userId,
+          spaceId: file.driveId,
+          itemId: file.fileId,
+          shareId: link.shareId,
+          expiresAt: new Date(link.expiresAt),
+        },
       });
     } catch (err) {
       logger.warn("Could not create a share link for a saved file", {

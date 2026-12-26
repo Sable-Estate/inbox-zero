@@ -249,6 +249,7 @@ describe("search_everything mailbox budget", () => {
       },
     ]);
     vi.mocked(searchStorageFiles).mockResolvedValue({
+      sources: [],
       files: [
         {
           id: "file-1",

@@ -345,6 +345,12 @@ msgstr "{0} jest zajęty."
 msgid "{0} isn't attached. Remove it or attach it again before sending."
 msgstr "Nie dołączono pliku {0}. Usuń go albo dołącz ponownie przed wysłaniem."
 
+#. placeholder {0}: job.completedFiles
+#. placeholder {1}: job.totalFiles
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "{0} of {1} files"
+msgstr "{0} z {1} plików"
+
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "{0} paused"
@@ -614,6 +620,10 @@ msgstr "Plik {filename} nie został dołączony, ponieważ łączny rozmiar zał
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "{filename} wasn't attached because Raven Drive is not available."
 msgstr "Plik {filename} nie został dołączony, ponieważ Raven Drive jest niedostępny."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the download stopped. Try again."
+msgstr "Nie załączono {filename}, ponieważ pobieranie zostało przerwane. Spróbuj ponownie."
 
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
@@ -1471,6 +1481,10 @@ msgstr "Dodaj fragment"
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Add split"
 msgstr "Dodaj zakładkę"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Add star"
+msgstr "Dodaj gwiazdkę"
 
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Add teammate"
@@ -2413,6 +2427,7 @@ msgstr "Średnia odpowiedź"
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/SideNav.tsx
 msgid "Back"
 msgstr "Wstecz"
@@ -2762,6 +2777,7 @@ msgstr "Możemy przełożyć czwartkową rozmowę?"
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/[emailAccountId]/settings/ToggleAllRulesSection.tsx
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: components/assistant-chat/DeleteChatDialog.tsx
@@ -4015,6 +4031,7 @@ msgstr "Skopiowano do schowka"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copy"
 msgstr "Kopiuj"
@@ -4038,6 +4055,7 @@ msgstr "Kopiuj e-mail ze szczegółami"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Copy link"
 msgstr "Kopiuj link"
 
@@ -4166,6 +4184,10 @@ msgstr "Nie udało się wczytać plików z Raven Drive."
 msgid "Could not load more files."
 msgstr "Nie udało się wczytać więcej plików."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Could not load Raven Drive."
+msgstr "Nie udało się wczytać Raven Drive."
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not load the draft's attachments."
 msgstr "Nie udało się wczytać załączników wersji roboczej."
@@ -4287,6 +4309,18 @@ msgstr "Nie udało się wczytać kontekstu publicznego"
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr "Nie udało się wczytać plików"
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr "Nie udało się wczytać plików."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr "Nie udało się wczytać plików. Spróbuj ponownie przed wysłaniem."
 
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
@@ -4457,14 +4491,6 @@ msgstr "Utwórz kategorie"
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 msgid "Create Category"
 msgstr "Utwórz kategorię"
-
-#: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail and files, and manage rules"
-#~ msgstr "Tworzenie wersji roboczych, porządkowanie poczty i plików oraz zarządzanie regułami"
-
-#: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail, and manage rules"
-#~ msgstr "Tworzenie wersji roboczych, porządkowanie poczty i zarządzanie regułami"
 
 #: utils/mcp/permission-label.ts
 msgid "Create drafts, save answers, organize mail and files, and manage rules"
@@ -4696,6 +4722,7 @@ msgstr "Definicja"
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/accounts/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
@@ -5178,10 +5205,12 @@ msgstr "gotowe"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Done"
 msgstr "Gotowe"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
 msgstr "Pobierz"
@@ -5753,6 +5782,10 @@ msgstr "Włączanie reguły „{ruleName}”..."
 msgid "End conversation"
 msgstr "Zakończ rozmowę"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "End date"
+msgstr "Data zakończenia"
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "End of week"
 msgstr "Koniec tygodnia"
@@ -5760,6 +5793,11 @@ msgstr "Koniec tygodnia"
 #: components/EndTrialButton.tsx
 msgid "End your free trial and pay now?"
 msgstr "Zakończyć bezpłatny okres próbny i zapłacić teraz?"
+
+#. placeholder {0}: formatWhen(link.expiresAt)
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Ends {0}"
+msgstr "Kończy się {0}"
 
 #: components/SearchEverythingBox.tsx
 msgid "Enter"
@@ -6780,6 +6818,7 @@ msgid "Folder name"
 msgstr "Nazwa folderu"
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Folder path"
 msgstr "Ścieżka folderu"
 
@@ -6994,17 +7033,13 @@ msgstr "Z czatu"
 msgid "From chat · {0} of {1}"
 msgstr "Z czatu · {0} z {1}"
 
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From Raven Drive"
-msgstr "Z Raven Drive"
-
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From this device"
-msgstr "Z tego urządzenia"
-
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From email"
 msgstr "Z e-maila"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "Z Raven Drive"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
@@ -7014,6 +7049,10 @@ msgstr "Od nadawcy"
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "From the assistant"
 msgstr "Od asystenta"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "Z tego urządzenia"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -8716,6 +8755,7 @@ msgid "License Key"
 msgstr "Klucz licencyjny"
 
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Link copied"
 msgstr "Link skopiowany"
 
@@ -9002,6 +9042,10 @@ msgstr "Zarządzaj subskrypcją Stripe"
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Manage subscription"
 msgstr "Zarządzaj subskrypcją"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Manage teams"
+msgstr "Zarządzaj zespołami"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Manage what gets delivered to your chat apps."
@@ -9462,6 +9506,7 @@ msgstr "Więcej"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: lib/shortcuts/registry.ts
 msgid "More actions"
@@ -9494,6 +9539,7 @@ msgstr "Rano"
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: lib/shortcuts/registry.ts
 msgid "Move"
 msgstr "Przenieś"
@@ -9533,6 +9579,11 @@ msgstr "Przenieś do skrzynki odbiorczej"
 msgid "Move to review"
 msgstr "Przenieś do przeglądu"
 
+#. placeholder {0}: current.name
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Move to the top of {0}, or enter a folder ID."
+msgstr "Przenieś do katalogu głównego {0} lub wpisz identyfikator folderu."
+
 #: components/assistant-chat/tools.tsx
 msgid "Move to trash"
 msgstr "Przenieś do kosza"
@@ -9558,6 +9609,10 @@ msgstr "Przenoszenie do przeglądu {count, plural, one {# nadawcy} few {# nadawc
 #: components/assistant-chat/tools.tsx
 msgid "Moving to trash..."
 msgstr "Przenoszenie do kosza..."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Moving..."
+msgstr ""
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
@@ -9678,6 +9733,10 @@ msgstr "Nowy komentarz"
 #: hooks/useSearchBoxCommands.ts
 msgid "New email"
 msgstr "New email"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "New folder"
+msgstr "Nowy folder"
 
 #: lib/shortcuts/registry.ts
 msgid "New message"
@@ -10562,6 +10621,7 @@ msgstr "Tylko te, które sam włączę"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/settings/SettingsContent.tsx
 #: components/assistant-chat/save-reply-button.tsx
 msgid "Open"
@@ -11284,6 +11344,15 @@ msgstr "Krótkie wprowadzenie"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "Szybko uporządkuj skrzynkę, archiwizując stare e-maile"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Raven Drive"
+msgstr "Raven Drive"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Raven Drive is being set up. This page will check again."
+msgstr "Raven Drive jest konfigurowany. Strona sprawdzi ponownie."
+
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is being set up. Try again in a minute."
 msgstr "Trwa konfigurowanie Raven Drive. Spróbuj ponownie za minutę."
@@ -11293,12 +11362,17 @@ msgid "Raven Drive is not available for this account."
 msgstr "Raven Drive nie jest dostępny dla tego konta."
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Raven Drive is not available."
 msgstr "Raven Drive jest niedostępny."
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is not set up on this server."
 msgstr "Raven Drive nie jest skonfigurowany na tym serwerze."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Raven Drive is still working on this. Try again shortly."
+msgstr "Raven Drive nadal pracuje. Spróbuj ponownie wkrótce."
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is turned off. You can turn it on in settings."
@@ -11555,6 +11629,10 @@ msgstr "Rekruter"
 msgid "Recurring invitation"
 msgstr "Zaproszenie cykliczne"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Recycle bin"
+msgstr "Kosz"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 msgid "Redact"
 msgstr "Zasłoń"
@@ -11697,6 +11775,10 @@ msgstr "Usuń wiadomość z kolejki"
 msgid "Remove range"
 msgstr "Usuń zakres"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Remove star"
+msgstr "Usuń gwiazdkę"
+
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
 msgstr "Usuwaj niezmienione wersje robocze utworzone przez {BRAND_NAME}, starsze niż {savedCleanupDays, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}."
@@ -11735,6 +11817,7 @@ msgstr "Usuwanie etykiet"
 msgid "Removing..."
 msgstr "Usuwanie..."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
 msgid "Rename"
@@ -11898,6 +11981,7 @@ msgid "Restart to update"
 msgstr "Uruchom ponownie, aby zaktualizować"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Restore"
 msgstr "Przywróć"
 
@@ -12145,6 +12229,7 @@ msgstr "Sobota"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 #: app/(app)/[emailAccountId]/settings/ModelSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -12402,8 +12487,10 @@ msgstr "Zobacz, których e-maili nigdy nie czytasz. Zrezygnuj z subskrypcji jedn
 msgid "Select"
 msgstr "Wybierz"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: rule.name
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Select {0}"
 msgstr "Wybierz {0}"
 
@@ -12430,6 +12517,7 @@ msgid "Select a different time period to view statistics"
 msgstr "Wybierz inny okres, aby zobaczyć statystyki"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Select a file to open it"
 msgstr "Wybierz plik, aby go otworzyć"
 
@@ -12987,6 +13075,7 @@ msgstr "Konfiguracja"
 msgid "Setup incomplete"
 msgstr "Konfiguracja niekompletna"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/ReferralDialog.tsx
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Share"
@@ -13517,6 +13606,7 @@ msgstr "Zatrzymaj nagrywanie"
 msgid "Stop response"
 msgstr "Zatrzymaj odpowiedź"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Stop sharing"
 msgstr "Zatrzymaj udostępnianie"
@@ -14166,6 +14256,7 @@ msgid "This file is too large to preview."
 msgstr "Ten plik jest zbyt duży, aby wyświetlić podgląd."
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "This folder is empty."
 msgstr "Ten folder jest pusty."
 
@@ -14567,11 +14658,13 @@ msgstr "Spróbuj wpisać datę, na przykład jutro o 15:00."
 msgid "Try a different filter or date range."
 msgstr "Spróbuj innego filtra lub zakresu dat."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
 msgid "Try again"
 msgstr "Spróbuj ponownie"
 
@@ -14734,6 +14827,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Undo"
 msgstr "Cofnij"
 
@@ -15058,9 +15152,25 @@ msgstr "Ulepsz plan, aby uwzględniać przeczytane e-maile"
 msgid "Upgrade to use rerun rules on already processed emails"
 msgstr "Ulepsz plan, aby ponownie uruchamiać reguły na już przetworzonych e-mailach"
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Upload"
+msgstr "Prześlij"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Upload a folder"
+msgstr "Prześlij folder"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Upload options"
+msgstr "Opcje przesyłania"
+
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Uploading…"
 msgstr "Przesyłanie…"
+
+#: app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel.tsx
+msgid "Uploads"
+msgstr "Przesyłanie"
 
 #: app/(app)/[emailAccountId]/organization/create/page.tsx
 msgid "URL Slug"

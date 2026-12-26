@@ -128,6 +128,10 @@ type DriveItem = {
   size?: number;
   parent_file_id?: string;
   updated_at?: string;
+  trashed_at?: string;
+  starred?: boolean;
+  id_path?: string;
+  name_path?: string;
 };
 
 function present(item: DriveItem) {
@@ -138,6 +142,10 @@ function present(item: DriveItem) {
     size: item.size,
     parentId: item.parent_file_id,
     updatedAt: item.updated_at,
+    trashedAt: item.trashed_at,
+    starred: item.starred,
+    idPath: item.id_path,
+    namePath: item.name_path,
   };
 }
 
@@ -353,6 +361,29 @@ export async function listDriveFilesForMcp({
   };
 }
 
+export async function getDriveFolderPath({
+  folderId,
+  spaceId,
+  ...rest
+}: Omit<Base, "logger"> & { folderId?: string; spaceId?: string }) {
+  if (!folderId || folderId === "root") return [];
+  const { driveConfig, driveId, fetchFn } = await resolveDriveSpace({
+    ...rest,
+    spaceId,
+  });
+  const folder = await pdsCall<DriveItem>(
+    driveConfig,
+    "/v2/file/get",
+    { drive_id: driveId, file_id: folderId, fields: "*" },
+    fetchFn,
+  );
+  const ids = folder.id_path?.split("/").filter(Boolean) ?? [];
+  const names = folder.name_path?.split("/").filter(Boolean) ?? [];
+  if (ids.at(-1) !== folderId) ids.push(folderId);
+  if (names.at(-1) !== folder.name) names.push(folder.name);
+  return ids.map((id, index) => ({ id, name: names[index] ?? "Folder" }));
+}
+
 async function driveListUnavailable(
   rest: Omit<Base, "logger">,
   spaceId?: string,
@@ -376,24 +407,57 @@ export async function createDriveFolderForMcp({
   name,
   parentFolderId,
   spaceId,
+  reuseExisting = false,
   logger,
   ...rest
-}: Base & { name: string; parentFolderId?: string; spaceId?: string }) {
+}: Base & {
+  name: string;
+  parentFolderId?: string;
+  spaceId?: string;
+  reuseExisting?: boolean;
+}) {
   const { emailAccount, driveConfig, driveId, fetchFn } =
     await resolveDriveSpace({ ...rest, spaceId });
-  const created = await pdsCall<DriveItem>(
-    driveConfig,
-    "/v2/file/create",
-    {
-      drive_id: driveId,
-      parent_file_id: parentFolderId || "root",
-      name,
-      type: "folder",
-      // Never silently merge into or replace an existing folder.
-      check_name_mode: "auto_rename",
-    },
-    fetchFn,
-  );
+  let created: DriveItem;
+  try {
+    created = await pdsCall<DriveItem>(
+      driveConfig,
+      "/v2/file/create",
+      {
+        drive_id: driveId,
+        parent_file_id: parentFolderId || "root",
+        name,
+        type: "folder",
+        check_name_mode: reuseExisting ? "refuse" : "auto_rename",
+      },
+      fetchFn,
+    );
+  } catch (error) {
+    if (
+      !(
+        reuseExisting &&
+        error instanceof PdsKnownRefusal &&
+        error.code === "AlreadyExist"
+      )
+    )
+      throw error;
+    const existing = await pdsCall<{ items?: DriveItem[] }>(
+      driveConfig,
+      "/v2/file/list",
+      {
+        drive_id: driveId,
+        parent_file_id: parentFolderId || "root",
+        limit: 100,
+      },
+      fetchFn,
+    );
+    const match = existing.items?.find(
+      (item) => item.type === "folder" && item.name === name,
+    );
+    if (!match)
+      throw new Error("Raven Drive could not open the existing folder.");
+    created = match;
+  }
   if (!created.file_id)
     throw new Error("Raven Drive did not create the folder.");
   logger.info("Created drive folder");

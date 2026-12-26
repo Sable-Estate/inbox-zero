@@ -1,0 +1,152 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import prisma from "@/utils/prisma";
+import { createPdsShareLink, pdsCall } from "@/utils/mcp/pds";
+import { resolveDriveSpace } from "@/utils/mcp/drive-folders";
+
+vi.mock("@/utils/prisma");
+vi.mock("@/utils/mcp/pds", () => ({
+  createPdsShareLink: vi.fn(),
+  pdsCall: vi.fn(),
+}));
+vi.mock("@/utils/mcp/drive-folders", () => ({ resolveDriveSpace: vi.fn() }));
+
+import {
+  createDriveShare,
+  listDriveShares,
+  shareExpiryOptions,
+  stopDriveShare,
+} from "./drive-shares";
+
+const logger = { info: vi.fn() } as never;
+const base = { userId: "person-one", emailAccountId: "mailbox-one", logger };
+const ownSpace = {
+  driveId: "own-space",
+  spaceKind: "own",
+  driveConfig: { shareBaseUrl: "https://links.invalid/" },
+  fetchFn: vi.fn(),
+};
+const teamSpace = {
+  ...ownSpace,
+  driveId: "team-space",
+  spaceKind: "team",
+  driveConfig: {
+    shareBaseUrl: "https://links.invalid/",
+    userId: "drive-person",
+  },
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-26T12:00:00Z"));
+  vi.mocked(resolveDriveSpace).mockResolvedValue(ownSpace as never);
+  vi.mocked(createPdsShareLink).mockResolvedValue({
+    shareId: "share-one",
+    url: "https://links.invalid/share-one",
+    password: undefined,
+    expiresAt: "2027-01-02T12:00:00.000Z",
+  });
+  vi.mocked(prisma.ravenDriveLink.create).mockResolvedValue({} as never);
+});
+
+describe("Raven Drive sharing", () => {
+  it("fills the default and longest dates", () => {
+    expect(shareExpiryOptions()).toEqual({
+      defaultDate: "2027-01-02",
+      maxDate: "2027-01-25",
+    });
+  });
+
+  it("creates a creator-owned record and lists only that person's working links", async () => {
+    await createDriveShare({
+      ...base,
+      itemId: "item-one",
+      expiresAt: "2027-01-02",
+    });
+    expect(prisma.ravenDriveLink.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: "person-one",
+        spaceId: "own-space",
+        itemId: "item-one",
+        shareId: "share-one",
+      }),
+    });
+    vi.mocked(prisma.ravenDriveLink.findMany).mockResolvedValue([
+      { shareId: "share-one", expiresAt: new Date("2027-01-02T12:00:00Z") },
+    ] as never);
+    expect(await listDriveShares({ ...base, itemId: "item-one" })).toEqual([
+      {
+        shareId: "share-one",
+        expiresAt: "2027-01-02T12:00:00.000Z",
+        url: "https://links.invalid/share-one",
+      },
+    ]);
+    expect(prisma.ravenDriveLink.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userId: "person-one",
+          itemId: "item-one",
+        }),
+      }),
+    );
+  });
+
+  it("uses the maker's drive user id in a team space and hides sharing without one", async () => {
+    vi.mocked(resolveDriveSpace).mockResolvedValue(teamSpace as never);
+    await createDriveShare({
+      ...base,
+      spaceId: "team-space",
+      itemId: "item-one",
+      expiresAt: "2027-01-02",
+    });
+    expect(createPdsShareLink).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: expect.objectContaining({ userId: "drive-person" }),
+      }),
+    );
+    vi.mocked(resolveDriveSpace).mockResolvedValue({
+      ...teamSpace,
+      driveConfig: { shareBaseUrl: "https://links.invalid/" },
+    } as never);
+    await expect(
+      createDriveShare({
+        ...base,
+        spaceId: "team-space",
+        itemId: "item-one",
+        expiresAt: "2027-01-02",
+      }),
+    ).rejects.toThrow("needs your Raven Drive user");
+  });
+
+  it("rejects dates beyond the maximum", async () => {
+    await expect(
+      createDriveShare({
+        ...base,
+        itemId: "item-one",
+        expiresAt: "2027-02-01",
+      }),
+    ).rejects.toThrow("within the allowed");
+    expect(createPdsShareLink).not.toHaveBeenCalled();
+  });
+
+  it("stops only a share id belonging to the caller", async () => {
+    vi.mocked(prisma.ravenDriveLink.findFirst).mockResolvedValue(null);
+    await expect(
+      stopDriveShare({ ...base, shareId: "other-share" }),
+    ).rejects.toThrow("not found");
+    expect(pdsCall).not.toHaveBeenCalled();
+    vi.mocked(prisma.ravenDriveLink.findFirst).mockResolvedValue({
+      userId: "person-one",
+      shareId: "share-one",
+      spaceId: "own-space",
+    } as never);
+    await stopDriveShare({ ...base, shareId: "share-one" });
+    expect(pdsCall).toHaveBeenCalledWith(
+      expect.anything(),
+      "/v2/share_link/cancel",
+      { drive_id: "own-space", share_id: "share-one" },
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+});

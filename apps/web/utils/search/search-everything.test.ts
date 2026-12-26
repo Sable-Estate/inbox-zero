@@ -924,6 +924,7 @@ describe("searchEverything — chats and files", () => {
       },
     ]);
     vi.mocked(searchStorageFiles).mockResolvedValue({
+      sources: [],
       files: [
         {
           id: "file-1",
@@ -1500,6 +1501,7 @@ describe("searchEverything — timeouts and source states", () => {
     );
 
     vi.mocked(searchStorageFiles).mockResolvedValue({
+      sources: [],
       files: [
         {
           id: "fast-file",
@@ -1737,6 +1739,7 @@ describe("searchEverything — timeouts and source states", () => {
       },
     ]);
     vi.mocked(searchStorageFiles).mockResolvedValue({
+      sources: [],
       files: [
         {
           id: "file-early",

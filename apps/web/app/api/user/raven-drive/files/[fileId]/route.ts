@@ -1,16 +1,13 @@
-import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { withEmailAccount } from "@/utils/middleware";
+import { withAuth } from "@/utils/middleware";
+import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
+import { DRIVE_SETUP_MESSAGE } from "@/utils/mcp/drive-access";
 import {
-  DRIVE_OFF_MESSAGE,
-  DRIVE_SETUP_MESSAGE,
-} from "@/utils/mcp/drive-access";
-import {
-  getPersonalRavenDriveAvailability,
-  type PersonalRavenDriveAvailability,
-} from "@/utils/mcp/drive-folders";
-import { DriveFileError, openDriveFile } from "@/utils/mcp/drive-read";
+  DriveFileError,
+  getDriveFileMetadata,
+  openDriveFile,
+} from "@/utils/mcp/drive-read";
 
 export const maxDuration = 300;
 
@@ -21,27 +18,38 @@ const fileParamsSchema = z.object({
   fileId: z.string().trim().min(1).max(128),
 });
 
-export const GET = withEmailAccount(
+export const GET = withAuth(
   "user/raven-drive/files/download",
   async (request, context) => {
-    const { userId, emailAccountId, email } = request.auth;
+    const { userId } = request.auth;
     const { fileId } = fileParamsSchema.parse(await context.params);
-
-    const availability = await getPersonalRavenDriveAvailability({
-      userId,
-      email,
-    });
-    if (!availability.ready) {
-      return unavailableResponse(availability);
-    }
+    const emailAccountId =
+      request.headers.get(EMAIL_ACCOUNT_HEADER) ??
+      request.nextUrl.searchParams.get("emailAccountId");
+    if (!emailAccountId)
+      return NextResponse.json(
+        { error: "Mailbox is required." },
+        { status: 400 },
+      );
+    const spaceId = request.nextUrl.searchParams.get("spaceId") || undefined;
 
     try {
+      if (request.nextUrl.searchParams.get("metadata") === "1") {
+        const item = await getDriveFileMetadata({
+          userId,
+          emailAccountId,
+          itemId: fileId,
+          spaceId,
+        });
+        return NextResponse.json({ item }, { headers: NO_STORE_HEADERS });
+      }
       const { file, stream } = await openDriveFile({
         userId,
         emailAccountId,
         itemId: fileId,
+        spaceId,
         excludeTrashed: true,
-        maxBytes: EMAIL_ATTACHMENT_LIMITS.maxFileBytes,
+        maxBytes: Number.MAX_SAFE_INTEGER,
         signal: request.signal,
       });
 
@@ -110,33 +118,6 @@ export const GET = withEmailAccount(
     }
   },
 );
-
-function unavailableResponse(
-  availability: Extract<PersonalRavenDriveAvailability, { ready: false }>,
-) {
-  switch (availability.reason) {
-    case "off":
-      return NextResponse.json(
-        { error: DRIVE_OFF_MESSAGE },
-        { status: 403, headers: NO_STORE_HEADERS },
-      );
-    case "link_ended":
-      return NextResponse.json(
-        { error: "Raven Drive is not available for this account." },
-        { status: 403, headers: NO_STORE_HEADERS },
-      );
-    case "not_linked":
-      return NextResponse.json(
-        { error: DRIVE_SETUP_MESSAGE },
-        { status: 503, headers: NO_STORE_HEADERS },
-      );
-    case "unconfigured":
-      return NextResponse.json(
-        { error: "Raven Drive is not set up on this server." },
-        { status: 503, headers: NO_STORE_HEADERS },
-      );
-  }
-}
 
 function buildAttachmentContentDisposition(rawName: string) {
   const cleaned =

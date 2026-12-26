@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
-import { searchStorageFiles } from "./search";
+import { searchStorageFiles, storageFilesToCsv } from "./search";
 
 vi.mock("@/utils/prisma");
 
@@ -293,5 +293,30 @@ describe("searchStorageFiles", () => {
         }),
       }),
     );
+  });
+});
+
+describe("CSV export", () => {
+  it("neutralizes spreadsheet formulas in text cells", () => {
+    const csv = storageFilesToCsv([
+      {
+        id: "row-one",
+        fileId: "file-one",
+        emailAccountId: "mailbox-one",
+        name: "=1+1",
+        source: "raven_drive",
+        sourceLabel: "Raven Drive",
+        mimeType: "text/csv",
+        folder: "+folder",
+        sizeBytes: 1,
+        modifiedAt: new Date("2026-12-26T00:00:00Z"),
+        link: "https://files.invalid/one",
+        sourceMessageId: null,
+        owner: null,
+        sourceSenderName: "@sender",
+      },
+    ]);
+    expect(csv).toContain("'=1+1");
+    expect(csv).toContain("'+folder");
   });
 });

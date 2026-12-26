@@ -391,6 +391,7 @@ describe("GET /api/search", () => {
       },
     ]);
     vi.mocked(searchStorageFiles).mockResolvedValue({
+      sources: [],
       files: [
         {
           id: "file-1",

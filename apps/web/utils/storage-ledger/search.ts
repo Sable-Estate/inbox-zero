@@ -1,6 +1,7 @@
 import { z } from "zod";
 import prisma from "@/utils/prisma";
 import type { Prisma, StorageFile } from "@/generated/prisma/client";
+import { STORAGE_SOURCE_LABELS } from "@/app/(app)/[emailAccountId]/storage/file-list";
 
 export const storageSourceLabels = {
   raven_drive: "Raven Drive",
@@ -180,7 +181,7 @@ async function listSourcesWithFiles({
       }),
     },
   });
-  const order = Object.keys(storageSourceLabels);
+  const order = Object.keys(STORAGE_SOURCE_LABELS);
   return groups
     .map((group) => group.source)
     .sort((a, b) => order.indexOf(a) - order.indexOf(b));

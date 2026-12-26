@@ -738,7 +738,7 @@ function isNotFound(err: unknown): boolean {
 }
 
 /** A fresh signed PUT url for one part, when the one from create has expired or run out. */
-async function renewPartUploadUrl({
+export async function renewPartUploadUrl({
   config,
   driveId,
   fileId,
@@ -774,7 +774,7 @@ async function renewPartUploadUrl({
 }
 
 /** PUTs one part, waiting on 429/5xx the same way as `pdsCall`. Returns the final response either way. */
-async function putPart({
+export async function putPart({
   url,
   chunk,
   fetchFn,

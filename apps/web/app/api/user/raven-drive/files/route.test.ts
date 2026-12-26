@@ -196,21 +196,27 @@ describe("GET /api/user/raven-drive/files", () => {
     });
   });
 
-  it("ignores spaceId and userId in the query string and always lists the caller's own drive", async () => {
+  it("lists an authorized team space and ignores attempted user or drive overrides", async () => {
+    prisma.orgTeamMember.findMany.mockResolvedValue([
+      {
+        team: {
+          id: "team-row",
+          organizationId: "org-one",
+          name: "Team",
+          pdsDriveId: "team-space-99",
+          quotaBytes: BigInt(100),
+        },
+      },
+    ] as never);
     const { calls } = stubDriveFetch();
-
     const response = await listRequest(
       "spaceId=team-space-99&userId=user-bob&driveId=drive-bob&emailAddress=bob@example.com",
     );
     expect(response.status).toBe(200);
-
-    const driveList = calls.find((c) => c.url.endsWith("/v2/drive/list"));
-    const fileList = calls.find((c) => c.url.endsWith("/v2/file/list"));
-    expect(driveList?.body.owner).toBe("pds-alice");
-    expect(fileList?.body).toMatchObject({
-      drive_id: "drive-alice",
-      parent_file_id: "root",
-    });
+    expect(
+      calls.find((c) => c.url.endsWith("/v2/file/list"))?.body,
+    ).toMatchObject({ drive_id: "team-space-99", parent_file_id: "root" });
+    expect(calls.some((c) => c.url.endsWith("/v2/drive/list"))).toBe(false);
   });
 
   it("returns 404 with no name when the requested folder belongs to someone else's drive", async () => {
