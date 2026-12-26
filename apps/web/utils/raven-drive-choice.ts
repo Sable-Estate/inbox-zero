@@ -23,3 +23,9 @@ export function buildRavenDriveChoiceCookie(
         `Max-Age=${RAVEN_DRIVE_CHOICE_MAX_AGE_SECONDS}`,
       ].join("; ");
 }
+
+export function writeRavenDriveChoiceCookie(enabled: boolean) {
+  document.cookie = buildRavenDriveChoiceCookie(enabled, {
+    secure: window.location.protocol === "https:",
+  });
+}

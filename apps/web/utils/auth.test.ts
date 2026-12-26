@@ -170,7 +170,19 @@ describe("betterAuthConfig", () => {
       await expect(result).resolves.toEqual({
         data: { ravenDriveEnabled: false },
       });
-      expect(ctx.setCookie).toHaveBeenCalled();
+      expect(ctx.setCookie).not.toHaveBeenCalled();
+    });
+
+    it("the cookie is gone after use: removed once the row is written", async () => {
+      const ctx = signUpContext("off");
+      await (betterAuthConfig as any).options.databaseHooks.user.create.after(
+        { id: "u1", email: "new@example.invalid", name: "New" },
+        ctx,
+      );
+      expect(ctx.setCookie).toHaveBeenCalledWith("raven_drive_choice", "", {
+        maxAge: 0,
+        path: "/",
+      });
     });
 
     it("new person, switch untouched: drive", async () => {

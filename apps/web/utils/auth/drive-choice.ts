@@ -4,18 +4,23 @@ import {
   RAVEN_DRIVE_CHOICE_COOKIE,
 } from "@/utils/raven-drive-choice";
 
-/**
- * Read once when a user is created: returns the fields the new row must be
- * written with, and removes the cookie so a later sign-up on the same browser
- * starts from "on".
- */
+/** The fields the new user row must be written with, read before the insert. */
 export function takeRavenDriveChoice(
   ctx: GenericEndpointContext | null | undefined,
 ): { ravenDriveEnabled: false } | null {
   if (!ctx?.getCookie) return null;
-  const off = isRavenDriveChoiceOff(ctx.getCookie(RAVEN_DRIVE_CHOICE_COOKIE));
-  if (ctx.getCookie(RAVEN_DRIVE_CHOICE_COOKIE) !== undefined) {
-    ctx.setCookie(RAVEN_DRIVE_CHOICE_COOKIE, "", { maxAge: 0, path: "/" });
-  }
-  return off ? { ravenDriveEnabled: false } : null;
+  return isRavenDriveChoiceOff(ctx.getCookie(RAVEN_DRIVE_CHOICE_COOKIE))
+    ? { ravenDriveEnabled: false }
+    : null;
+}
+
+/**
+ * Removed once the row is written, not before: a failed insert then keeps the
+ * choice for the retry, and a later sign-up on the same browser starts from on.
+ */
+export function clearRavenDriveChoice(
+  ctx: GenericEndpointContext | null | undefined,
+) {
+  if (ctx?.getCookie?.(RAVEN_DRIVE_CHOICE_COOKIE) === undefined) return;
+  ctx.setCookie(RAVEN_DRIVE_CHOICE_COOKIE, "", { maxAge: 0, path: "/" });
 }

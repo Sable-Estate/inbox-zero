@@ -1,7 +1,10 @@
 import { mcpOAuthPlugins } from "@/utils/mcp/oauth-provider";
 import { INITIAL_MAIL_SPLITS } from "@/utils/split-inbox/initial-splits";
 import { adminSso } from "@/utils/auth/sso";
-import { takeRavenDriveChoice } from "@/utils/auth/drive-choice";
+import {
+  clearRavenDriveChoice,
+  takeRavenDriveChoice,
+} from "@/utils/auth/drive-choice";
 import {
   aiAppSignInPlugin,
   assertAccountNotCreatedByAiApp,
@@ -406,6 +409,7 @@ export const betterAuthConfig = betterAuth({
           return { data: { ...cleaned?.data, ...driveChoice } };
         },
         after: async (user, context) => {
+          clearRavenDriveChoice(context);
           markAuthContextAsNewUser(context?.context);
           await postSignUp({
             id: user.id,

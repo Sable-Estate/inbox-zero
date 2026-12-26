@@ -339,6 +339,23 @@ describe("LoginForm", () => {
       expect(readCookie()).toBeUndefined();
     });
 
+    it("a switch left off for over 15 minutes still sends off at the click", async () => {
+      mockSignInSocial.mockImplementation(async () => {
+        expect(readCookie()).toBe("raven_drive_choice=off");
+      });
+      render(
+        <LoginForm
+          enabledProviders={["google"]}
+          useGoogleOauthEmulator={false}
+          showRavenDrive
+        />,
+      );
+      fireEvent.click(screen.getByRole("switch", { name: "Raven Drive" }));
+      document.cookie = "raven_drive_choice=; Max-Age=0; Path=/"; // expired
+      fireEvent.click(screen.getByRole("button", { name: /google/i }));
+      await waitFor(() => expect(mockSignInSocial).toHaveBeenCalled());
+    });
+
     it("an old off cookie never hides behind a switch that shows on", () => {
       document.cookie = "raven_drive_choice=off; Path=/";
       render(

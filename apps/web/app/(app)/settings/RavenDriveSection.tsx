@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import useSWR from "swr";
 import { useAction } from "next-safe-action/hooks";
@@ -27,6 +27,16 @@ const TOUCH_TARGET =
 export function RavenDriveSection() {
   const { t } = useLingui();
   const [pollUntil, setPollUntil] = useState(() => Date.now() + POLL_FOR_MS);
+  // Re-renders when the two minutes are over, so the text doesn't stay stuck.
+  const [pollOver, setPollOver] = useState(false);
+  useEffect(() => {
+    setPollOver(false);
+    const timer = setTimeout(
+      () => setPollOver(true),
+      Math.max(0, pollUntil - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [pollUntil]);
   const { data, mutate } = useSWR<RavenDrivePreferenceResponse>(
     "/api/user/raven-drive/preference",
     {
@@ -61,7 +71,7 @@ export function RavenDriveSection() {
           id="raven-drive-setting-description"
           className="line-clamp-none"
         >
-          <Description data={data} pollUntil={pollUntil} />
+          <Description data={data} pollOver={pollOver} />
         </ItemDescription>
       </ItemContent>
       {data.linkEnded ? null : (
@@ -82,14 +92,14 @@ export function RavenDriveSection() {
 
 function Description({
   data,
-  pollUntil,
+  pollOver,
 }: {
   data: Extract<RavenDrivePreferenceResponse, { configured: true }>;
-  pollUntil: number;
+  pollOver: boolean;
 }) {
   if (data.linkEnded) return <Trans>Ask your administrator</Trans>;
   if (!data.enabled) return <Trans>Your files are kept.</Trans>;
   if (data.ready) return <Trans>Your own space for files.</Trans>;
-  if (Date.now() < pollUntil) return <Trans>Raven Drive is being set up</Trans>;
+  if (!pollOver) return <Trans>Raven Drive is being set up</Trans>;
   return <Trans>Setting up is taking longer. It will finish on its own.</Trans>;
 }

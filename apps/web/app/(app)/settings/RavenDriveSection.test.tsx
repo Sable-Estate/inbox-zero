@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -73,8 +79,16 @@ describe("settings: Raven Drive", () => {
     expect(state.options.refreshInterval(state.data)).toBe(3000);
     expect(state.options.refreshInterval({ ...ready })).toBe(0);
 
-    vi.advanceTimersByTime(2 * 60 * 1000 + 1);
+    act(() => {
+      vi.advanceTimersByTime(2 * 60 * 1000 + 1);
+    });
     expect(state.options.refreshInterval(state.data)).toBe(0);
+    expect(screen.queryByText("Raven Drive is being set up")).toBeNull();
+    expect(
+      screen.getByText(
+        "Setting up is taking longer. It will finish on its own.",
+      ),
+    ).toBeTruthy();
   });
 
   it("switching on starts a fresh two minutes", () => {

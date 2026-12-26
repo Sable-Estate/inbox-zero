@@ -17,7 +17,7 @@ import { WELCOME_PATH } from "@/utils/config";
 import { toastError } from "@/components/Toast";
 import { normalizeInternalPath } from "@/utils/path";
 import { buildRedirectUrl, redirectToSafeUrl } from "@/utils/redirect";
-import { buildRavenDriveChoiceCookie } from "@/utils/raven-drive-choice";
+import { writeRavenDriveChoiceCookie } from "@/utils/raven-drive-choice";
 import { createClientLogger } from "@/utils/logger-client";
 import type { LoginProvider } from "@/utils/oauth/login-providers";
 import {
@@ -65,7 +65,7 @@ export function LoginForm({
   // The cookie always matches what the switch shows, so an old cookie from an
   // abandoned sign-in can't turn the drive off behind a switch that says on.
   useEffect(() => {
-    if (showRavenDrive) writeDriveChoiceCookie(driveEnabled);
+    if (showRavenDrive) writeRavenDriveChoiceCookie(driveEnabled);
   }, [showRavenDrive, driveEnabled]);
 
   const [loadingApple, setLoadingApple] = useState(false);
@@ -74,6 +74,8 @@ export function LoginForm({
 
   const handleGoogleSignIn = async () => {
     setLoadingGoogle(true);
+    // Written again at the click: the cookie lasts 15 minutes, a tab can wait longer.
+    if (showRavenDrive) writeRavenDriveChoiceCookie(driveEnabled);
     trackAuthStarted(posthog, "google");
     try {
       if (
@@ -124,6 +126,9 @@ export function LoginForm({
       setLoading: setLoadingMicrosoft,
       posthog,
       ravenDrive: driveParam,
+      writeChoice: showRavenDrive
+        ? () => writeRavenDriveChoiceCookie(driveEnabled)
+        : undefined,
     });
   };
 
@@ -180,6 +185,9 @@ export function LoginForm({
               setLoading: setLoadingApple,
               posthog,
               ravenDrive: driveParam,
+              writeChoice: showRavenDrive
+                ? () => writeRavenDriveChoiceCookie(driveEnabled)
+                : undefined,
             })
           }
         >
@@ -211,7 +219,10 @@ export function LoginForm({
           {showSsoLogin && (
             <UIButton variant="outline" size="lg" asChild>
               <Link
-                href={buildRedirectUrl("/login/sso", { next: callbackURL })}
+                href={buildRedirectUrl("/login/sso", {
+                  next: callbackURL,
+                  drive: driveParam,
+                })}
               >
                 Continue with SSO
               </Link>
@@ -273,6 +284,7 @@ async function handleSocialSignIn({
   setLoading,
   posthog,
   ravenDrive,
+  writeChoice,
 }: {
   provider: "apple" | "google" | "microsoft";
   providerName: "Apple" | "Google" | "Microsoft";
@@ -281,8 +293,10 @@ async function handleSocialSignIn({
   setLoading: (loading: boolean) => void;
   posthog: ReturnType<typeof usePostHog>;
   ravenDrive?: "off";
+  writeChoice?: () => void;
 }) {
   setLoading(true);
+  writeChoice?.();
   trackAuthStarted(posthog, provider);
   try {
     if (await startDesktopAuthIfAvailable(provider, callbackURL, ravenDrive)) {
@@ -352,10 +366,4 @@ async function startDesktopAuthIfAvailable(
     ...(ravenDrive ? { ravenDrive: false } : {}),
   });
   return true;
-}
-
-function writeDriveChoiceCookie(enabled: boolean) {
-  document.cookie = buildRavenDriveChoiceCookie(enabled, {
-    secure: window.location.protocol === "https:",
-  });
 }

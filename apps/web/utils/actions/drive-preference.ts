@@ -5,11 +5,14 @@ import { actionClientUser } from "@/utils/actions/safe-action";
 import { updateRavenDrivePreferenceBody } from "@/utils/actions/drive-preference.validation";
 import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import prisma from "@/utils/prisma";
+import { getPdsConfig } from "@/utils/mcp/pds";
+import { SafeError } from "@/utils/error";
 
 export const updateRavenDrivePreferenceAction = actionClientUser
   .metadata({ name: "updateRavenDrivePreference" })
   .inputSchema(updateRavenDrivePreferenceBody)
   .action(async ({ ctx: { userId, logger }, parsedInput: { enabled } }) => {
+    if (enabled) await assertDriveCanBeEnabled(userId);
     await prisma.user.update({
       where: { id: userId },
       data: { ravenDriveEnabled: enabled },
@@ -21,3 +24,13 @@ export const updateRavenDrivePreferenceAction = actionClientUser
     }
     return { enabled };
   });
+
+async function assertDriveCanBeEnabled(userId: string) {
+  if (!getPdsConfig()) throw new SafeError("Raven Drive is not available.");
+  const person = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { driveLinkEndedAt: true },
+  });
+  if (person?.driveLinkEndedAt)
+    throw new SafeError("Ask your administrator to turn on Raven Drive.");
+}

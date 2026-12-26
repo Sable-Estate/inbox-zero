@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { takeRavenDriveChoice } from "@/utils/auth/drive-choice";
+import {
+  clearRavenDriveChoice,
+  takeRavenDriveChoice,
+} from "@/utils/auth/drive-choice";
 
 function ctxWith(cookie: string | undefined) {
   return {
@@ -9,28 +12,38 @@ function ctxWith(cookie: string | undefined) {
 }
 
 describe("takeRavenDriveChoice", () => {
-  it("off turns the drive off and the cookie is gone after use", () => {
+  it("off turns the drive off and leaves the cookie for a retry", () => {
     const ctx = ctxWith("off");
     expect(takeRavenDriveChoice(ctx)).toEqual({ ravenDriveEnabled: false });
-    expect(ctx.setCookie).toHaveBeenCalledWith("raven_drive_choice", "", {
-      maxAge: 0,
-      path: "/",
-    });
-  });
-
-  it("a strange value means on, and is removed", () => {
-    const ctx = ctxWith("banana");
-    expect(takeRavenDriveChoice(ctx)).toBeNull();
-    expect(ctx.setCookie).toHaveBeenCalled();
-  });
-
-  it("no cookie means on and sets nothing", () => {
-    const ctx = ctxWith(undefined);
-    expect(takeRavenDriveChoice(ctx)).toBeNull();
     expect(ctx.setCookie).not.toHaveBeenCalled();
+  });
+
+  it("a strange value means on", () => {
+    expect(takeRavenDriveChoice(ctxWith("banana"))).toBeNull();
+    expect(takeRavenDriveChoice(ctxWith(undefined))).toBeNull();
   });
 
   it("works without a request context", () => {
     expect(takeRavenDriveChoice(null)).toBeNull();
+  });
+});
+
+describe("clearRavenDriveChoice", () => {
+  it("the cookie is gone after use, also a strange one", () => {
+    for (const value of ["off", "banana"]) {
+      const ctx = ctxWith(value);
+      clearRavenDriveChoice(ctx);
+      expect(ctx.setCookie).toHaveBeenCalledWith("raven_drive_choice", "", {
+        maxAge: 0,
+        path: "/",
+      });
+    }
+  });
+
+  it("sets nothing when there is no cookie", () => {
+    const ctx = ctxWith(undefined);
+    clearRavenDriveChoice(ctx);
+    clearRavenDriveChoice(null);
+    expect(ctx.setCookie).not.toHaveBeenCalled();
   });
 });
