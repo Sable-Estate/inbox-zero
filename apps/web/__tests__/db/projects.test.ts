@@ -123,6 +123,7 @@ import {
 } from "@/utils/projects/actions";
 import { listProjectsFor, openCopy, readProject } from "@/utils/projects/read";
 import {
+  dropGoneShare,
   finishRemovalsOfLeaver,
   runProjectWorker,
 } from "@/utils/projects/worker";
@@ -792,7 +793,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
         return made;
       }
 
-      it("is tried for a day, then the row lets go of it and says so", async () => {
+      const deleteShare = (r: { method: string; path: string }) =>
+        r.method === "DELETE" && r.path.startsWith("/v1/shares/");
+
+      it("is tried for a day, then the row says so and keeps the share, tried once a day until the engine lets go", async () => {
         const { id, shareId } = await failedAfterMerge();
         await finish();
         let row = await prisma.projectItem.findFirstOrThrow();
@@ -806,9 +810,131 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
         });
         await finish();
         row = await prisma.projectItem.findFirstOrThrow();
-        expect(row.shareId).toBeNull();
+        expect(row.shareId).toBe(shareId);
         expect(row.failReason).toBe("withdraw_failed");
         expect(row.state).toBe("failed");
+        expect(await prisma.projectCopy.count()).toBe(0);
+        expect(engine.projects.copiesOf(id)).toHaveLength(1);
+        expect(row.nextTryAt.getTime()).toBeGreaterThan(
+          Date.now() + 23 * 3_600_000,
+        );
+
+        // Not before the day is over.
+        const tried = engine.requests.filter(deleteShare).length;
+        await runProjectWorker({ budgetMs: 20_000 });
+        expect(engine.requests.filter(deleteShare).length).toBe(tried);
+
+        // A day later the engine lets go.
+        engine.forced.length = 0;
+        await prisma.projectItem.update({
+          where: { id: row.id },
+          data: { nextTryAt: new Date(Date.now() - 1000) },
+        });
+        await runProjectWorker({ budgetMs: 20_000 });
+        row = await prisma.projectItem.findFirstOrThrow();
+        expect(row.shareId).toBeNull();
+        expect(row.standingSince).toBeNull();
+        expect(row.failReason).toBe("removed");
+        expect(engine.projects.copiesOf(id)).toHaveLength(0);
+      });
+
+      it("a refusal that is tried again each time also ends after a day", async () => {
+        const { id, shareId } = await mergedWithOneItem();
+        await prisma.projectItem.updateMany({
+          data: { state: "failed", failReason: "unlinked" },
+        });
+        engine.forced.push({
+          status: 503,
+          code: "unavailable",
+          match: deleteShare,
+        });
+        await finish();
+        let row = await prisma.projectItem.findFirstOrThrow();
+        expect(row.standingSince).not.toBeNull();
+        expect(row.failReason).toBe("unlinked");
+        await prisma.projectItem.update({
+          where: { id: row.id },
+          data: { standingSince: new Date(Date.now() - 25 * 3_600_000) },
+        });
+        await finish();
+        row = await prisma.projectItem.findFirstOrThrow();
+        expect(row.failReason).toBe("withdraw_failed");
+        expect(row.shareId).toBe(shareId);
+        expect(engine.projects.copiesOf(id)).toHaveLength(1);
+      });
+
+      it("Try again before the day, after it and once the engine lets go", async () => {
+        const { id, shareId } = await failedAfterMerge();
+        const [row] = await prisma.projectItem.findMany();
+        await expect(retryItem("pj-dana", id, row.id)).rejects.toThrow(
+          ProjectRefusedError,
+        );
+        await prisma.projectItem.update({
+          where: { id: row.id },
+          data: { standingSince: new Date(Date.now() - 25 * 3_600_000) },
+        });
+        await finish();
+        await expect(retryItem("pj-dana", id, row.id)).rejects.toThrow(
+          ProjectRefusedError,
+        );
+        const kept = await prisma.projectItem.findUniqueOrThrow({
+          where: { id: row.id },
+        });
+        expect(kept.shareId).toBe(shareId);
+        expect(kept.state).toBe("failed");
+        engine.forced.length = 0;
+        await retryItem("pj-dana", id, row.id);
+        const again = await prisma.projectItem.findUniqueOrThrow({
+          where: { id: row.id },
+        });
+        expect(again.state).toBe("waiting");
+        expect(again.shareId).toBeNull();
+        expect(again.standingSince).toBeNull();
+        expect(engine.projects.copiesOf(id)).toHaveLength(0);
+      });
+
+      it("joining two sign-ins is not held up by such a row", async () => {
+        await indexMail("pj-ben", ["m1"]);
+        await getProjectPerson("pj-dana");
+        const { id } = await createProject("pj-ana", {
+          name: "Harbor",
+          kind: "project",
+        });
+        await addPerson("pj-ana", id, "pj-ben");
+        await addThread("pj-ben", id, "m1");
+        await finish();
+        await prisma.projectItem.updateMany({
+          data: {
+            state: "failed",
+            failReason: "withdraw_failed",
+            standingSince: new Date(Date.now() - 25 * 3_600_000),
+          },
+        });
+        const before = await prisma.projectItem.findFirstOrThrow();
+        await merge("pj-ben", "pj-dana");
+        const after = await prisma.projectItem.findFirstOrThrow();
+        expect(after.personId).not.toBe(before.personId);
+        expect(after.shareId).toBe(before.shareId);
+      });
+
+      it("a row that changed meanwhile keeps its copy", async () => {
+        await mergedWithOneItem();
+        const row = await prisma.projectItem.findFirstOrThrow();
+        await prisma.projectItem.update({
+          where: { id: row.id },
+          data: { state: "ready" },
+        });
+        expect(
+          await dropGoneShare({
+            ...row,
+            state: "failed",
+            failReason: "unlinked",
+          }),
+        ).toBe(true);
+        expect(await prisma.projectCopy.count()).toBe(1);
+        expect((await prisma.projectItem.findFirstOrThrow()).shareId).toBe(
+          row.shareId,
+        );
       });
 
       it("Try again says why it cannot while the share still stands", async () => {

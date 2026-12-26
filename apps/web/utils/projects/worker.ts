@@ -97,7 +97,7 @@ async function advanceItems(clock: RunClock, deps: WorkerDeps) {
               {
                 state: "failed",
                 shareId: { not: null },
-                failReason: { in: [...GONE_REASONS] },
+                failReason: { in: [...GONE_REASONS, "withdraw_failed"] },
               },
             ],
           },
@@ -400,49 +400,51 @@ async function shareStillExists(
   return mine.copies.some((c) => c.id === shareId);
 }
 
-// A share whose content cannot be had is withdrawn; the adder is told why.
+// A share whose content cannot be had is withdrawn; the adder is told why. An
+// engine that keeps refusing for a day is asked once a day from then on: the
+// row says the copy could not be taken back, but keeps the share's id so that
+// nobody makes a second one.
 export async function dropGoneShare(row: ProjectItem) {
   if (!row.shareId) return false;
   // As the person who made the share, not whoever holds the row now (two
   // sign-ins that became one): a refusal is not proof that it is gone.
   const result = await withdraw(row);
-  if (result !== "done" && result !== "gone") {
-    const now = Date.now();
-    // A refusal that lasts a day is not tried for ever: the row lets go of
-    // the share and tells its adder.
-    if (
-      result === "standing" &&
-      row.standingSince &&
-      now - row.standingSince.getTime() > GIVE_UP_MS
-    ) {
-      await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
-      await prisma.projectItem.updateMany({
-        where: { id: row.id, state: "failed" },
-        data: {
-          shareId: null,
-          standingSince: null,
-          failReason: "withdraw_failed",
-        },
-      });
-      return true;
-    }
-    await prisma.projectItem.updateMany({
-      where: { id: row.id },
+  const now = Date.now();
+  if (result === "done" || result === "gone") {
+    const { count } = await prisma.projectItem.updateMany({
+      where: { id: row.id, state: "failed" },
       data: {
-        nextTryAt: new Date(now + 30_000),
-        ...(result === "standing" && !row.standingSince
-          ? { standingSince: new Date(now) }
+        shareId: null,
+        standingSince: null,
+        ...(row.failReason === "withdraw_failed"
+          ? { failReason: "removed" }
           : {}),
       },
     });
+    if (count > 0)
+      await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
+    return true;
+  }
+  if (row.standingSince && now - row.standingSince.getTime() > GIVE_UP_MS) {
+    const { count } = await prisma.projectItem.updateMany({
+      where: { id: row.id, state: "failed" },
+      data: {
+        failReason: "withdraw_failed",
+        nextTryAt: new Date(now + GIVE_UP_MS),
+      },
+    });
+    if (count > 0)
+      await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
     return false;
   }
-  await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
   await prisma.projectItem.updateMany({
-    where: { id: row.id, state: "failed" },
-    data: { shareId: null, standingSince: null },
+    where: { id: row.id },
+    data: {
+      nextTryAt: new Date(now + 30_000),
+      ...(row.standingSince ? {} : { standingSince: new Date(now) }),
+    },
   });
-  return true;
+  return false;
 }
 
 // Writes the copy and returns the size of a file. A file is written one part
