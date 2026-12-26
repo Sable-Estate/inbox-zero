@@ -1,6 +1,7 @@
 import type { EmailProvider } from "@/utils/email/types";
 import { buildDraftReplyBody } from "@/utils/email/reply-body";
 import type { Logger } from "@/utils/logger";
+import type { ParsedMessage } from "@/utils/types";
 import type { EmailAccountWithAI } from "@/utils/llms/types";
 import { aiDraftFollowUp } from "@/utils/ai/reply/draft-follow-up";
 import { getWritingStyle } from "@/utils/user/get";
@@ -71,31 +72,10 @@ export async function generateFollowUpDraft({
 
     const recipientOverride = trackedMessage.headers.to || undefined;
 
-    // Convert messages to LLM format
-    const messages = threadMessages.map((msg, index) => ({
-      date: internalDateToDate(msg.internalDate),
-      ...getEmailForLLM(msg, {
-        maxLength: index === threadMessages.length - 1 ? 2000 : 500,
-        extractReply: true,
-        removeForwarded: false,
-        includeLinkUrls: true,
-        includeImageAltText: true,
-      }),
-    }));
-
-    const writingStyle = await getWritingStyle({
-      emailAccountId: emailAccount.id,
-    });
-
-    const result = await aiDraftFollowUp({
-      messages,
+    const result = await writeFollowUpText({
+      threadMessages,
       emailAccount,
-      writingStyle,
     });
-
-    if (typeof result !== "string") {
-      throw new Error("Follow-up draft result is not a string");
-    }
 
     const draftContent = await buildDraftReplyBody({
       text: result,
@@ -163,6 +143,42 @@ export async function generateFollowUpDraft({
     logger.error("Failed to generate follow-up draft", { threadId, error });
     throw error;
   }
+}
+
+/** The text of a follow-up: 1-3 sentences in the language of the conversation. */
+export async function writeFollowUpText({
+  threadMessages,
+  emailAccount,
+}: {
+  /** Oldest first. */
+  threadMessages: ParsedMessage[];
+  emailAccount: EmailAccountWithAI;
+}): Promise<string> {
+  const messages = threadMessages.map((msg, index) => ({
+    date: internalDateToDate(msg.internalDate),
+    ...getEmailForLLM(msg, {
+      maxLength: index === threadMessages.length - 1 ? 2000 : 500,
+      extractReply: true,
+      removeForwarded: false,
+      includeLinkUrls: true,
+      includeImageAltText: true,
+    }),
+  }));
+
+  const writingStyle = await getWritingStyle({
+    emailAccountId: emailAccount.id,
+  });
+
+  const result = await aiDraftFollowUp({
+    messages,
+    emailAccount,
+    writingStyle,
+  });
+
+  if (typeof result !== "string") {
+    throw new Error("Follow-up draft result is not a string");
+  }
+  return result;
 }
 
 function isMessageFromUser(
