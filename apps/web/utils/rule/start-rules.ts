@@ -1,3 +1,4 @@
+import { ActionType } from "@/generated/prisma/enums";
 import prisma from "@/utils/prisma";
 import { createEmailProvider } from "@/utils/email/provider";
 import type { Logger } from "@/utils/logger";
@@ -77,6 +78,11 @@ export async function startRulesForMailbox({
       logger,
       systemType: config.systemType,
     });
+
+    // Label lookup swallows provider errors; a rule without its label id
+    // would be marked as done and never repaired.
+    if (actions.some((a) => a.type === ActionType.LABEL && !a.labelId))
+      throw new Error(`Label for ${config.name} could not be created`);
 
     await upsertSystemRule({
       name: config.name,

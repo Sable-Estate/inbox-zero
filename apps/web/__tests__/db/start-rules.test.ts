@@ -1,0 +1,268 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import prisma from "@/utils/prisma";
+import { createTestLogger } from "@/__tests__/helpers";
+import { createEmailProvider } from "@/utils/email/provider";
+import { bulkProcessInboxEmails } from "@/utils/ai/choose-rule/bulk-process-emails";
+import { ensureEmailAccountsWatched } from "@/utils/email/watch-manager";
+import { startRulesForMailbox } from "@/utils/rule/start-rules";
+import { SystemType } from "@/generated/prisma/enums";
+
+vi.mock("@/utils/email/provider", () => ({ createEmailProvider: vi.fn() }));
+vi.mock("@/utils/ai/choose-rule/bulk-process-emails", () => ({
+  bulkProcessInboxEmails: vi.fn(),
+}));
+vi.mock("@/utils/premium", () => ({
+  getPremiumUserFilter: vi.fn(() => ({})),
+  getUserTier: vi.fn(() => "PRO"),
+  hasAiAccess: vi.fn(() => true),
+  premiumEntitlementSelect: { id: true },
+}));
+
+const logger = createTestLogger();
+const userId = "start-rules-user";
+const FOUR = ["TO_REPLY", "AWAITING_REPLY", "FYI", "ACTIONED"];
+
+describe.skipIf(!process.env.RUN_DB_TESTS)(
+  "start rules (real database)",
+  { timeout: 60_000 },
+  () => {
+    let failLabels = false;
+    const watchEmails = vi.fn();
+
+    beforeEach(async () => {
+      await cleanup();
+      failLabels = false;
+      vi.mocked(bulkProcessInboxEmails).mockReset();
+      watchEmails.mockReset();
+      watchEmails.mockResolvedValue({
+        expirationDate: new Date(Date.now() + 7 * 86_400_000),
+      });
+      vi.mocked(createEmailProvider).mockImplementation(
+        async () =>
+          ({
+            name: "google",
+            getAccessToken: () => "token",
+            watchEmails,
+            getLabelByName: async () => null,
+            createLabel: async (name: string) => {
+              if (failLabels) throw new Error("provider is down");
+              return { id: `label-${name}`, name };
+            },
+          }) as never,
+      );
+      await prisma.user.create({
+        data: { id: userId, email: "start-rules@example.com" },
+      });
+    });
+
+    afterAll(async () => {
+      await cleanup();
+      await prisma.$disconnect();
+    });
+
+    it("gives a new mailbox four labelled rules without a draft action", async () => {
+      const id = await createMailbox("a", null);
+      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+
+      const rules = await getRules(id);
+      expect(rules.map((r) => r.systemType).sort()).toEqual([...FOUR].sort());
+      for (const rule of rules) {
+        expect(rule.enabled).toBe(true);
+        const types = rule.actions.map((a) => a.type);
+        expect(types).toContain("LABEL");
+        expect(types).not.toContain("DRAFT_EMAIL");
+        expect(
+          rule.actions.find((a) => a.type === "LABEL")?.labelId,
+        ).toBeTruthy();
+      }
+      expect((await getMailbox(id)).startRulesAt).not.toBeNull();
+      expect(bulkProcessInboxEmails).toHaveBeenCalledTimes(1);
+      expect(bulkProcessInboxEmails).toHaveBeenCalledWith(
+        expect.objectContaining({ maxEmails: 20, skipArchive: true }),
+      );
+    });
+
+    it("leaves a rule that exists as it is, on or off", async () => {
+      const id = await createMailbox("b", null);
+      await prisma.rule.create({
+        data: {
+          emailAccountId: id,
+          name: "To Reply",
+          systemType: SystemType.TO_REPLY,
+          instructions: "my own words",
+          enabled: false,
+          actions: { create: [{ type: "DRAFT_EMAIL" }] },
+        },
+      });
+      await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+
+      const rules = await getRules(id);
+      expect(rules).toHaveLength(4);
+      const toReply = rules.find((r) => r.systemType === "TO_REPLY");
+      expect(toReply?.enabled).toBe(false);
+      expect(toReply?.instructions).toBe("my own words");
+      expect(toReply?.actions.map((a) => a.type)).toEqual(["DRAFT_EMAIL"]);
+    });
+
+    it("does not bring back rules that were deleted or switched off", async () => {
+      const id = await createMailbox("c", null);
+      await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+      await prisma.rule.deleteMany({
+        where: { emailAccountId: id, systemType: "FYI" },
+      });
+      await prisma.rule.updateMany({
+        where: { emailAccountId: id },
+        data: { enabled: false },
+      });
+
+      await ensureEmailAccountsWatched({ userIds: null, logger });
+      await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+
+      const rules = await getRules(id);
+      expect(rules).toHaveLength(3);
+      expect(rules.every((r) => !r.enabled)).toBe(true);
+    });
+
+    it("makes the rules once when two runs start at once", async () => {
+      const id = await createMailbox("d", null);
+      const results = await Promise.allSettled([
+        startRulesForMailbox({
+          emailAccountId: id,
+          provider: "google",
+          logger,
+        }),
+        startRulesForMailbox({
+          emailAccountId: id,
+          provider: "google",
+          logger,
+        }),
+        ensureEmailAccountsWatched({ userIds: [userId], logger }),
+      ]);
+
+      expect(results.every((r) => r.status === "fulfilled")).toBe(true);
+      expect(await getRules(id)).toHaveLength(4);
+      expect(bulkProcessInboxEmails).toHaveBeenCalledTimes(1);
+    });
+
+    it("marks nothing on a provider error and goes on at the next run", async () => {
+      const id = await createMailbox("e", null);
+      failLabels = true;
+      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+
+      expect(await getRules(id)).toHaveLength(0);
+      expect((await getMailbox(id)).startRulesAt).toBeNull();
+      expect(bulkProcessInboxEmails).not.toHaveBeenCalled();
+
+      failLabels = false;
+      await ensureEmailAccountsWatched({ userIds: null, logger });
+
+      expect(await getRules(id)).toHaveLength(4);
+      expect((await getMailbox(id)).startRulesAt).not.toBeNull();
+    });
+
+    it("keeps the rules made before a failure and makes only the rest", async () => {
+      const id = await createMailbox("f", null);
+      await prisma.rule.create({
+        data: {
+          emailAccountId: id,
+          name: "FYI",
+          systemType: SystemType.FYI,
+          instructions: "kept",
+          enabled: true,
+        },
+      });
+      await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+
+      const rules = await getRules(id);
+      expect(rules).toHaveLength(4);
+      expect(rules.find((r) => r.systemType === "FYI")?.instructions).toBe(
+        "kept",
+      );
+    });
+
+    it("leaves a mailbox that existed before the migration alone", async () => {
+      const id = await createMailbox("g", new Date("2026-01-01"));
+      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+
+      expect(await getRules(id)).toHaveLength(0);
+      expect(bulkProcessInboxEmails).not.toHaveBeenCalled();
+    });
+
+    it("does nothing for a disconnected mailbox", async () => {
+      const id = await createMailbox("h", null, { disconnected: true });
+      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+
+      expect(await getRules(id)).toHaveLength(0);
+      expect((await getMailbox(id)).startRulesAt).toBeNull();
+    });
+
+    it("gives the second mailbox of the same person its own rules", async () => {
+      const first = await createMailbox("i", null);
+      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      const second = await createMailbox("j", null);
+      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+
+      expect(await getRules(first)).toHaveLength(4);
+      expect(await getRules(second)).toHaveLength(4);
+      expect(bulkProcessInboxEmails).toHaveBeenCalledTimes(2);
+    });
+
+    async function createMailbox(
+      key: string,
+      startRulesAt: Date | null,
+      options: { disconnected?: boolean } = {},
+    ) {
+      const account = await prisma.account.create({
+        data: {
+          userId,
+          provider: "google",
+          providerAccountId: `start-rules-provider-${key}`,
+          access_token: "made-up-access",
+          refresh_token: "made-up-refresh",
+          disconnectedAt: options.disconnected ? new Date() : null,
+        },
+      });
+      const mailbox = await prisma.emailAccount.create({
+        data: {
+          accountId: account.id,
+          userId,
+          email: `start-rules-${key}@example.com`,
+          startRulesAt,
+          watchEmailsExpirationDate: new Date(Date.now() + 7 * 86_400_000),
+        },
+      });
+      return mailbox.id;
+    }
+  },
+);
+
+function getRules(emailAccountId: string) {
+  return prisma.rule.findMany({
+    where: { emailAccountId },
+    include: { actions: true },
+  });
+}
+
+function getMailbox(id: string) {
+  return prisma.emailAccount.findUniqueOrThrow({ where: { id } });
+}
+
+async function cleanup() {
+  await prisma.user.deleteMany({ where: { id: userId } });
+}
