@@ -152,3 +152,124 @@ describe("picturesAsAltText", () => {
     expect(performance.now() - start).toBeLessThan(1000);
   });
 });
+
+describe("picturesAsAltText in formatted answers", () => {
+  const pictures = (count: number, cell: (n: number) => string) =>
+    Array.from({ length: count }, (_, n) => cell(n));
+
+  it("takes every picture out of a table, a quote and a list of 50,000 characters", () => {
+    const filler = (size: number) => "word ".repeat(Math.floor(size / 5));
+    const tableRows = pictures(
+      50,
+      (n) => `| **b${n}** ${filler(900)} | ![t${n}](${PIC}) |`,
+    ).join("\n");
+    const table = `| a | b |\n|---|---|\n${tableRows}\n`;
+    const quote = `${pictures(50, (n) => `> **b${n}** ${filler(900)} ![q${n}](${PIC})\n>\n`).join("")}`;
+    const list = pictures(
+      50,
+      (n) => `- **b${n}** ${filler(900)} ![l${n}](${PIC})\n`,
+    ).join("");
+
+    for (const [prefix, input] of [
+      ["t", table],
+      ["q", quote],
+      ["l", list],
+    ]) {
+      const output = picturesAsAltText(input);
+      expect(input.length).toBeGreaterThan(45_000);
+      expect(output).not.toContain("![");
+      expect(output).toBe(
+        input.replace(
+          new RegExp(
+            `!\\[(${prefix}\\d+)\\]\\(${PIC.replace(/[.]/g, "\\.")}\\)`,
+            "g",
+          ),
+          "$1",
+        ),
+      );
+    }
+  });
+
+  it("keeps code after a quote mark or a list mark", () => {
+    const input = `> \`\`\`\n> ![a](${PIC})\n> \`\`\`\n\n- ~~~\n  ![b](${PIC})\n  ~~~\n\n![c](${PIC})`;
+
+    expect(picturesAsAltText(input)).toBe(input.replace(`![c](${PIC})`, "c"));
+  });
+
+  it("takes a data address of 150,000 characters", () => {
+    const data = `data:image/png;base64,${"A".repeat(150_000)}`;
+
+    expect(picturesAsAltText(`x ![d](${data}) y`)).toBe("x d y");
+  });
+
+  it("keeps a picture with an alt text over 1,000 characters as written", () => {
+    const input = `![${"a".repeat(1100)}](${PIC})`;
+
+    expect(picturesAsAltText(input)).toBe(input);
+  });
+});
+
+describe("picturesAsAltText on made-up answers", () => {
+  it("changes nothing outside pictures and their definitions", () => {
+    const random = seeded(20_261_226);
+    const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
+    const words = [
+      "alpha",
+      "beta",
+      "**bold**",
+      "_it_",
+      "[link](https://site.example)",
+      "x",
+    ];
+    const sentence = () =>
+      Array.from({ length: 1 + Math.floor(random() * 8) }, () =>
+        pick(words),
+      ).join(" ");
+    const marker = (n: number) => `PICTURE${n}END`;
+
+    for (let text = 0; text < 300; text++) {
+      let counter = 0;
+      const picture = () => {
+        const n = counter++;
+        return pick([
+          `![${marker(n)}](${PIC})`,
+          `![${marker(n)}](<${PIC}> "t")`,
+          `![${marker(n)}](${PIC} 'x')`,
+        ]);
+      };
+      const blocks = Array.from(
+        { length: 2 + Math.floor(random() * 8) },
+        () => {
+          const kind = Math.floor(random() * 7);
+          if (kind === 0) return `${sentence()} ${picture()} ${sentence()}`;
+          if (kind === 1)
+            return `- ${sentence()}\n- ${picture()} ${sentence()}`;
+          if (kind === 2) return `> ${sentence()} ${picture()}`;
+          if (kind === 3)
+            return `| a | b |\n|---|---|\n| ${sentence()} | ${picture()} |`;
+          if (kind === 4)
+            return `\`\`\`\n![code](${PIC})\n${sentence()}\n\`\`\``;
+          if (kind === 5)
+            return `${sentence()} \`![inline](${PIC})\` ${sentence()}`;
+          return sentence();
+        },
+      );
+      const eol = pick(["\n", "\r\n"]);
+      const input = blocks.join(`${eol}${eol}`);
+
+      const expected = input.replace(
+        /!\[(PICTURE\d+END)\]\((?:<[^>]*>|[^\s)]*)(?: (?:"t"|'x'))?\)/g,
+        "$1",
+      );
+      expect(picturesAsAltText(input), input).toBe(expected);
+    }
+  });
+});
+
+function seeded(seed: number) {
+  let state = seed;
+  return () => {
+    state = (state * 1_664_525 + 1_013_904_223) % 4_294_967_296;
+    return state / 4_294_967_296;
+  };
+}

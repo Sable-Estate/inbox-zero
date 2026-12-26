@@ -27,7 +27,7 @@ const UNITS = [
   "[a]: u\n",
   '![a](u "',
 ];
-const LENGTHS = [30_000, 120_000, 249_000];
+const LENGTHS = [30_000, 249_000, 1_000_000];
 
 describe("picturesAsAltText time", () => {
   const cases = UNITS.flatMap((unit) =>
@@ -44,10 +44,14 @@ describe("picturesAsAltText time", () => {
       .repeat(Math.ceil(length / piece.length))
       .slice(0, length);
 
+    picturesAsAltText(input.slice(0, 2000));
     const start = performance.now();
     picturesAsAltText(input);
 
-    expect(performance.now() - start).toBeLessThan(1000);
+    // Targets are 100 ms to 249,000 and 400 ms to 1 MB; five times that.
+    expect(performance.now() - start).toBeLessThan(
+      length > 500_000 ? 2000 : 500,
+    );
   });
 
   it("still replaces 50 pictures in a 50,000 character answer", () => {

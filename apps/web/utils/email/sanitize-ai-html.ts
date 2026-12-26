@@ -121,12 +121,15 @@ export function sanitizeAiHtml(html: string): string {
   if (!root) return "";
 
   // Nesting can be as deep as the input is long, so this is not recursive.
-  let output = "";
+  // Pieces of output, so a link without text is dropped by shortening the list.
+  const output: string[] = [];
+  // Counts the pieces of text written so far that show something.
+  let visibleTexts = 0;
   const closers: {
     text: string;
     ends?: "table" | "list";
-    // Where a link starts in the output; it is dropped when it holds no text.
-    linkStart?: number;
+    // Where a link starts in the output and how much text was visible then.
+    link?: { start: number; visibleTexts: number };
   }[] = [];
   const open = { table: 0, list: 0 };
   const stack: { nodes: AnyNode[]; index: number }[] = [
@@ -141,20 +144,19 @@ export function sanitizeAiHtml(html: string): string {
       stack.pop();
       const closer = closers.pop();
       if (closer?.ends) open[closer.ends]--;
-      if (closer?.linkStart !== undefined) {
-        const link = output.slice(closer.linkStart);
-        if (hasText(link)) output += closer.text;
-        else output = output.slice(0, closer.linkStart);
+      if (closer?.link) {
+        if (visibleTexts > closer.link.visibleTexts) output.push(closer.text);
+        else output.length = closer.link.start;
       } else if (closer?.text === BREAK) {
-        if (output && !BLOCK_END.test(output)) output += BREAK;
-      } else {
-        output += closer?.text ?? "";
+        if (needsBreak(output)) output.push(BREAK);
+      } else if (closer?.text) {
+        output.push(closer.text);
       }
       continue;
     }
 
     if (node.type === "text") {
-      output += escapeText(node.data);
+      writeText(node.data);
       continue;
     }
 
@@ -163,14 +165,14 @@ export function sanitizeAiHtml(html: string): string {
     const tag = node.name.toLowerCase();
 
     if (PICTURE_TAGS.has(tag) || isImageInput(tag, node.attribs)) {
-      output += escapeText(node.attribs.alt ?? "");
+      writeText(node.attribs.alt ?? "");
       continue;
     }
 
     if (DROPPED_WITH_CONTENT.has(tag)) continue;
 
     if (tag === "hr") {
-      if (output && !BLOCK_END.test(output)) output += BREAK;
+      if (needsBreak(output)) output.push(BREAK);
       continue;
     }
 
@@ -182,12 +184,12 @@ export function sanitizeAiHtml(html: string): string {
       if (tag === "a" && attributes === null) {
         // A link without a usable address is its text.
       } else if (VOID_TAGS.has(tag)) {
-        output += `<${tag}>`;
+        output.push(`<${tag}>`);
         continue;
       } else {
         closer = { text: `</${tag}>` };
-        if (tag === "a") closer.linkStart = output.length;
-        output += `<${tag}${attributes}>`;
+        if (tag === "a") closer.link = { start: output.length, visibleTexts };
+        output.push(`<${tag}${attributes}>`);
         if (tag === "table") closer.ends = "table";
         if (tag === "ul" || tag === "ol") closer.ends = "list";
         if (closer.ends) open[closer.ends]++;
@@ -198,7 +200,17 @@ export function sanitizeAiHtml(html: string): string {
     stack.push({ nodes: node.children, index: 0 });
   }
 
-  return output;
+  return output.join("");
+
+  function writeText(text: string) {
+    if (!text) return;
+    if (text.trim() !== "") visibleTexts++;
+    output.push(escapeText(text));
+  }
+}
+
+function needsBreak(output: string[]) {
+  return output.length > 0 && !BLOCK_END.test(output[output.length - 1]);
 }
 
 // Parts of a table or a list only mean something inside one, and next to
@@ -208,10 +220,6 @@ function isKept(tag: string, open: { table: number; list: number }) {
   if (TABLE_PART_TAGS.has(tag)) return open.table > 0;
   if (tag === "li") return open.list > 0;
   return true;
-}
-
-function hasText(html: string) {
-  return html.replace(/<[^>]*>/g, "").trim() !== "";
 }
 
 function isImageInput(tag: string, attribs: Record<string, string>) {

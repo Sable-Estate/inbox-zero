@@ -197,4 +197,19 @@ describe("sanitizeAiHtml", () => {
 
     expect(performance.now() - start).toBeLessThan(1000);
   });
+
+  it.each([
+    ["side by side", `<a href="https://a.example"></a>`.repeat(19_000)],
+    [
+      "inside each other",
+      `${'<a href="https://a.example">'.repeat(19_000)}${"</a>".repeat(19_000)}`,
+    ],
+    ["with text", `<a href="https://a.example">x</a>`.repeat(9000)],
+  ])("reads 19,000 links %s in under 1.5 seconds", (_kind, html) => {
+    sanitizeAiHtml("<p>warm up</p>");
+    const start = performance.now();
+    sanitizeAiHtml(html);
+
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
 });
