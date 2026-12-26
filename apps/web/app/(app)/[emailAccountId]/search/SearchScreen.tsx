@@ -166,8 +166,12 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   // Rows stay where they arrived while the index and the apps still answer, so
   // nothing moves under a reader; once both are in, each group goes by date.
   const items = done ? sortSearchItemsNewestFirst(arrivedItems) : arrivedItems;
+  // Events come only from the index, so its group and chip wait for the index.
+  const indexOn = state.sources.some((source) => source.id === "index");
   const groups = groupSearchItems(items).filter(
-    (group) => pageState.kind === "all" || group.kind === pageState.kind,
+    (group) =>
+      (pageState.kind === "all" || group.kind === pageState.kind) &&
+      (group.kind !== "event" || indexOn),
   );
   const visibleCount = items.length;
   const running = state.phase === "running" && Boolean(apiUrl);
@@ -204,8 +208,12 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     });
   };
 
-  const groupLabel = (kind: SearchGroupKind) =>
-    kind === "email" ? t`Emails` : kind === "chat" ? t`Messages` : t`Files`;
+  const groupLabels: Record<SearchGroupKind, string> = {
+    email: t`Emails`,
+    chat: t`Messages`,
+    file: t`Files`,
+    event: t`Events`,
+  };
 
   const indexGroups =
     state.sources.find((source) => source.id === "index")?.indexGroups ?? [];
@@ -259,9 +267,10 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
         {(
           [
             ["all", t`All`],
-            ["email", t`Emails`],
-            ["chat", t`Messages`],
-            ["file", t`Files`],
+            ["email", groupLabels.email],
+            ["chat", groupLabels.chat],
+            ["file", groupLabels.file],
+            ...(indexOn ? [["event", groupLabels.event]] : []),
           ] as [SearchKindFilter, string][]
         ).map(([kind, label]) => (
           <button
@@ -512,7 +521,7 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                     group.items.length === 0 && !running ? null : (
                       <section key={group.kind} className="mt-6">
                         <h2 className="flex items-baseline gap-2 text-sm font-semibold">
-                          {groupLabel(group.kind)} (
+                          {groupLabels[group.kind]} (
                           {groupCountLabel(group.kind, group.items.length)})
                           {running ? (
                             <span className="text-xs font-normal text-muted-foreground">
@@ -572,7 +581,8 @@ function ResultRow({
   const meta = [
     // A live row carries "Name <address>"; the address only stands where there is no name.
     [...new Set(item.people.map(extractNameFromEmail))].join(", "),
-    formatResultDate(item.date),
+    item.event ? formatEventWhen(item.event) : formatResultDate(item.date),
+    item.event?.place ?? "",
     item.accounts.join(", "),
   ]
     .filter(Boolean)
@@ -718,4 +728,28 @@ function formatResultDate(date: string | null): string {
     day: "numeric",
     year: "numeric",
   }).format(parsed);
+}
+
+// An event's day and time in the browser's zone. An all-day event fills whole
+// UTC days, so its day is read in UTC and is the same day in every zone.
+function formatEventWhen(event: NonNullable<SearchItem["event"]>): string {
+  if (!event.start) return "";
+  const start = new Date(event.start);
+  if (Number.isNaN(start.getTime())) return "";
+  if (event.allDay) {
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone: "UTC",
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(start);
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(start);
 }

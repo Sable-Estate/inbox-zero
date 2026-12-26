@@ -6684,6 +6684,10 @@ msgstr "Hata: {error}"
 msgid "Evening"
 msgstr "Akşam"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Events"
+msgstr "Etkinlikler"
+
 #: app/(app)/[emailAccountId]/onboarding/category-messages.ts
 msgid "Events, appointments, and reminders"
 msgstr "Etkinlikler, randevular ve hatırlatmalar"

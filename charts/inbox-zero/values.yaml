@@ -241,6 +241,9 @@ cron:
     engine-mail:
       schedule: "* * * * *"
       path: /api/cron/engine-mail
+    engine-calendar:
+      schedule: "* * * * *"
+      path: /api/cron/engine-calendar
     automation-jobs:
       schedule: "*/15 * * * *"
       path: /api/cron/automation-jobs

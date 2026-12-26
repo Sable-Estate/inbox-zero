@@ -120,6 +120,7 @@ eval-results/
 .context/
 .deepsec/
 .tmp/
+.tmp-*
 
 /.private-build-install.json
 
