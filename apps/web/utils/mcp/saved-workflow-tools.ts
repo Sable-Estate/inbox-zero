@@ -87,59 +87,60 @@ export const readWorkflowInputShape = {
     .describe("The id from list_workflows or save_workflow."),
 };
 
+// What the AI sees. It carries no limits, so the AI's client lets every call
+// through and the checks below answer in a sentence naming the field.
 export const saveWorkflowInputShape = {
   workflowId: z
     .string()
-    .trim()
-    .min(1)
-    .max(200)
     .optional()
     .describe(
       "Only to change one of the person's own workflows: its id. Leave out to make a new one.",
     ),
   version: z
     .number()
-    .int()
-    .min(1)
     .optional()
     .describe(
       "Only with workflowId: the version you read with read_workflow. If it has changed since, nothing is saved.",
     ),
-  name: z.string().trim().min(1).max(200).describe("A short name."),
+  name: z.string().describe("A short name."),
   trigger: z
     .object({
       type: z
-        .enum(["hand", "schedule", "new_item"])
+        .string()
         .describe(
           "hand: runs when the person asks. schedule: needs days, time and timeZone. new_item: when a new mail or file arrives that matches the filters.",
         ),
       days: z
-        .array(z.number().int().min(0).max(6))
-        .max(7)
+        .array(z.number())
         .optional()
         .describe("schedule only: days of the week, 0 is Sunday."),
-      time: z
-        .string()
-        .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-        .optional()
-        .describe("schedule only: HH:mm, 24 hours."),
+      time: z.string().optional().describe("schedule only: HH:mm, 24 hours."),
       timeZone: z
         .string()
-        .max(100)
         .optional()
         .describe("schedule only: an IANA time zone, like Europe/Berlin."),
-      sources: filterList.describe(
-        "new_item only: places it must come from, any of them (for example gmail, microsoft_mail).",
-      ),
-      people: filterList.describe(
-        "new_item only: senders or people, any of them.",
-      ),
-      words: filterList.describe(
-        "new_item only: words that must all appear in the title, names or labels.",
-      ),
-      tags: filterList.describe(
-        "new_item only: names of the person's existing tags; all must be on the item.",
-      ),
+      sources: z
+        .array(z.string())
+        .optional()
+        .describe(
+          "new_item only: places it must come from, any of them (for example gmail, microsoft_mail).",
+        ),
+      people: z
+        .array(z.string())
+        .optional()
+        .describe("new_item only: senders or people, any of them."),
+      words: z
+        .array(z.string())
+        .optional()
+        .describe(
+          "new_item only: words that must all appear in the title, names or labels.",
+        ),
+      tags: z
+        .array(z.string())
+        .optional()
+        .describe(
+          "new_item only: names of the person's existing tags; all must be on the item.",
+        ),
     })
     .describe("When the workflow starts."),
   steps: z
@@ -147,35 +148,52 @@ export const saveWorkflowInputShape = {
       z.object({
         id: z
           .string()
-          .trim()
-          .min(1)
-          .max(100)
           .optional()
           .describe(
             "Keep the id of a step you read; leave out for a new step.",
           ),
         do: z.string().describe(`One of: ${ALLOWED_ACTIONS.join(", ")}.`),
-        instruction: z
-          .string()
-          .trim()
-          .min(1)
-          .max(MAX_TEXT)
-          .describe("What to do, in the person's words."),
+        instruction: z.string().describe("What to do, in the person's words."),
         to: z
-          .array(z.string().trim().min(1).max(MAX_TEXT))
-          .max(200)
+          .array(z.string())
           .optional()
           .describe(
             "Only for send, reply and forward: email addresses, or me, sender or thread (sender and thread only with a new_item trigger).",
           ),
       }),
     )
-    .min(1)
-    .max(100)
     .describe("The steps, in order."),
 };
 
-const saveInputSchema = z.object(saveWorkflowInputShape);
+const saveInputSchema = z.object({
+  workflowId: z.string().trim().min(1).max(200).optional(),
+  version: z.number().int().min(1).optional(),
+  name: z.string().trim().min(1).max(200),
+  trigger: z.object({
+    type: z.enum(["hand", "schedule", "new_item"]),
+    days: z.array(z.number().int().min(0).max(6)).optional(),
+    time: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .optional(),
+    timeZone: z.string().max(100).optional(),
+    sources: filterList,
+    people: filterList,
+    words: filterList,
+    tags: filterList,
+  }),
+  steps: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(100).optional(),
+        do: z.string(),
+        instruction: z.string().trim().min(1).max(MAX_TEXT),
+        to: z.array(z.string().trim().min(1).max(MAX_TEXT)).max(200).optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
 type SaveInput = z.infer<typeof saveInputSchema>;
 
 export async function listWorkflowsForMcp({

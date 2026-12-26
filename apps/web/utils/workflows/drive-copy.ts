@@ -326,8 +326,8 @@ async function trashWhileLocked(
 
 async function stillHolds(key: string, lockToken: string | undefined) {
   if (!lockToken) return true;
-  // Without Redis the job goes on, as it did when it took the lock.
-  return holdsOwnedLock({ key, lockToken }).catch(() => true);
+  // A lock that can't be read can't be shown to be its own: the job stops.
+  return holdsOwnedLock({ key, lockToken }).catch(() => false);
 }
 
 async function trash(input: CopyInput, itemId: string, logger: Logger) {

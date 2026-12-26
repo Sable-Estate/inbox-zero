@@ -577,13 +577,13 @@ describe("what the input gets wrong", () => {
       ...base,
       trigger: {
         type: "schedule",
-        days: [1, 1],
+        days: [1, 1, 2, 3, 4, 5, 6, 0],
         time: "08:30",
         timeZone: "Europe/Berlin",
       },
     });
     expect(engine.saveRequests()[0].body).toMatchObject({
-      trigger: { days: [1] },
+      trigger: { days: [1, 2, 3, 4, 5, 6, 0] },
     });
   });
 
