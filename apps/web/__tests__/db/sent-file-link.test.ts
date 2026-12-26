@@ -116,6 +116,23 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(await readLink("shareA4")).toMatchObject({ openCount: 0 });
     });
 
+    it("starts a link without the opening of an email that is gone", async () => {
+      const first = await tiedLink(a, "shareA6", "thread-1");
+      await open(first.token, after(60));
+      expect(await readLink("shareA6")).toMatchObject({ openCount: 1 });
+
+      await prisma.sentMessageOpen.delete({ where: { id: first.row.id } });
+      const second = await sentRow(a, "thread-1");
+      await tie(second.token, first.token);
+
+      expect(await readLink("shareA6")).toMatchObject({
+        sentMessageOpenId: second.row.id,
+        openCount: 0,
+        firstOpenedAt: null,
+        lastOpenedAt: null,
+      });
+    });
+
     it("never ties or counts another user's link", async () => {
       const mine = await tiedLink(a, "shareA5", "thread-1");
       const theirs = await sentRow(b, "thread-9");
