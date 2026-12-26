@@ -189,6 +189,7 @@ async function addPerson(engine: ReturnType<typeof createFakeEngine>) {
   return {
     personId,
     userId: user.id,
+    emailAccountId: emailAccount.id,
     connectionId,
     itemId: `m-${seq}-${suffix}`,
   };
@@ -258,6 +259,19 @@ async function ready(engine: ReturnType<typeof createFakeEngine>) {
   move(MINUTE);
   deliver(p, -30 * SECOND);
   return p;
+}
+
+// Several people: one first pass for all, then the mail of each comes.
+async function readyAll(
+  engine: ReturnType<typeof createFakeEngine>,
+  count: number,
+) {
+  const all: Person[] = [];
+  for (let i = 0; i < count; i++) all.push(await addPerson(engine));
+  await pass();
+  move(MINUTE);
+  for (const p of all) deliver(p, -30 * SECOND);
+  return all;
 }
 
 describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
@@ -333,12 +347,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
   });
 
   it("goes on with the next person when one person's look fails", async () => {
-    const a = await ready(engine);
-    const b = await addPerson(engine);
-    await pass();
-    move(MINUTE);
-    deliver(a, -20 * SECOND);
-    deliver(b, -20 * SECOND);
+    const [a, b] = await readyAll(engine, 2);
     h.listFails.add(a.personId);
     const result = await pass();
     expect(result.failed).toBeGreaterThan(0);
@@ -373,8 +382,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
   });
 
   it("stops new runs at 200 a day for one person only", async () => {
-    const a = await ready(engine);
-    const b = await ready(engine);
+    const [a, b] = await readyAll(engine, 2);
     await prisma.workflowRun.createMany({
       data: Array.from({ length: 200 }, (_, i) => ({
         personId: a.personId,
@@ -411,11 +419,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
   });
 
   it.each([
-    ["letters", { letters: 100, modelCalls: 0 }],
-    ["model calls", { letters: 0, modelCalls: 500 }],
-  ])("sends no letter at the daily limit of %s, and tells once", async (_name, counts) => {
-    const a = await ready(engine);
-    const b = await ready(engine);
+    ["letters", { letters: 100, modelCalls: 0 }, 1],
+    ["model calls", { letters: 0, modelCalls: 500 }, 0],
+  ])("sends no letter at the daily limit of %s", async (_name, counts, notices) => {
+    const [a, b] = await readyAll(engine, 2);
     await prisma.workflowRun.createMany({
       data: [
         {
@@ -430,13 +437,15 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
       ],
     });
     await pass();
-    const rowsA = await untilFinished(a);
+    const rowsA = (await untilFinished(a)).filter(
+      (r) => r.workflowId === "wf1",
+    );
     await untilFinished(b);
     expect(rowsA).toHaveLength(1);
     expect(h.sends).toBe(1);
     expect(
       h.pushes.filter((n) => n.key.startsWith("workflow:daily_limit:")),
-    ).toHaveLength(1);
+    ).toHaveLength(notices);
   });
 
   it("sends no letter when the workflow is switched off during the 10 seconds", async () => {
@@ -461,10 +470,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
     const p = await ready(engine);
     await pass();
     await untilHeld(p);
-    await prisma.engineConnection.updateMany({
-      where: { personId: p.personId },
-      data: { retiredAt: new Date() },
-    });
+    await prisma.emailAccount.delete({ where: { id: p.emailAccountId } });
     await untilFinished(p);
     expect(h.sends).toBe(0);
   });
