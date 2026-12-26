@@ -1,4 +1,5 @@
 import type { storageFileToSearchFile } from "@/utils/storage-ledger/search";
+import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
 import type { SearchItem } from "@/utils/search/search-everything";
 
 const MAX_SNIPPET_LENGTH = 200;
@@ -8,8 +9,8 @@ export function toFileEntry(file: ReturnType<typeof storageFileToSearchFile>) {
   const item: SearchItem = {
     kind: "file",
     id: file.id,
-    account: file.sourceLabel,
-    accounts: [file.sourceLabel],
+    account: sourceWithSpace(file),
+    accounts: [sourceWithSpace(file)],
     title: file.name,
     people: [],
     date:
@@ -23,14 +24,15 @@ export function toFileEntry(file: ReturnType<typeof storageFileToSearchFile>) {
       emailAccountId: file.emailAccountId,
       fileId: file.id,
       source: file.source,
-      url: file.link,
+      url: file.openUrl,
       folder: file.folder,
       sourceMessageId: file.sourceMessageId,
     },
   };
 
   return {
-    dedupeKey: `file:${file.id}`,
+    // One file reached through two mailboxes has two rows but one key.
+    dedupeKey: `file:${file.source}:${file.fileId}`,
     item,
     timestampMs: Number.isNaN(timestampMs)
       ? Number.NEGATIVE_INFINITY

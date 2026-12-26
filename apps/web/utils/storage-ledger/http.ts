@@ -2,6 +2,11 @@ import { StorageSyncHttpError } from "@/utils/storage-ledger/types";
 
 const MAX_TRIES = 4;
 const MAX_WAIT_MS = 60_000;
+const RATE_LIMIT_REASONS = new Set([
+  "rateLimitExceeded",
+  "userRateLimitExceeded",
+  "sharingRateLimitExceeded",
+]);
 
 export async function getJsonWithBackoff<T>({
   url,
@@ -28,7 +33,13 @@ export async function getJsonWithBackoff<T>({
     });
     if (response.ok) return (await response.json()) as T;
 
-    const retryable = response.status === 429 || response.status === 503;
+    const text = await response.text().catch(() => "");
+    const reason = readErrorReason(text);
+    // Google also sends its rate limits as 403.
+    const retryable =
+      response.status === 429 ||
+      response.status === 503 ||
+      (response.status === 403 && RATE_LIMIT_REASONS.has(reason));
     if (retryable && attempt < MAX_TRIES) {
       await sleep(retryDelayMs(response.headers.get("retry-after"), attempt));
       continue;
@@ -36,7 +47,8 @@ export async function getJsonWithBackoff<T>({
     throw new StorageSyncHttpError(
       response.status,
       `Storage sync request failed (${response.status})`,
-      (await response.text().catch(() => "")).slice(0, 300),
+      text.slice(0, 300),
+      reason,
     );
   }
 }
@@ -52,4 +64,17 @@ function retryDelayMs(header: string | null, attempt: number) {
 
 function defaultSleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+// Read from the whole body: the stored detail is cut at 300 characters.
+function readErrorReason(text: string) {
+  try {
+    const parsed = JSON.parse(text) as {
+      error?: { errors?: { reason?: unknown }[]; status?: unknown };
+    };
+    const reason = parsed.error?.errors?.[0]?.reason;
+    return typeof reason === "string" ? reason : "";
+  } catch {
+    return "";
+  }
 }

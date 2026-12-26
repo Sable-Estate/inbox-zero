@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
   enabled: vi.fn(),
   getToken: vi.fn(),
   syncConnection: vi.fn(),
+  listTeamSpaces: vi.fn(),
+  resolveDriveSpace: vi.fn(),
+  ownDrive: vi.fn(),
 }));
 
 vi.mock("@/utils/prisma", () => ({
@@ -16,6 +19,13 @@ vi.mock("@/utils/prisma", () => ({
     emailAccount: { findUnique: vi.fn(async () => ({ userId: "u1" })) },
     driveConnection: { findMany: vi.fn(async () => []) },
     storageConnection: { findMany: mocks.findStorage },
+    storageSyncState: {
+      findUnique: vi.fn(async () => null),
+      findMany: vi.fn(async () => []),
+      deleteMany: vi.fn(),
+    },
+    storageFile: { deleteMany: vi.fn() },
+    $transaction: vi.fn(async (ops: unknown[]) => ops),
   },
 }));
 vi.mock("@/utils/storage/oauth", () => ({
@@ -31,12 +41,18 @@ vi.mock("@/utils/mcp/pds", () => ({
 vi.mock("@/utils/mcp/drive-access", () => ({
   getRavenDriveStatus: vi.fn(async () => "off"),
 }));
-vi.mock("@/utils/mcp/drive-folders", () => ({ ownDrive: vi.fn() }));
+vi.mock("@/utils/mcp/drive-folders", () => ({
+  ownDrive: mocks.ownDrive,
+  resolveDriveSpace: mocks.resolveDriveSpace,
+}));
+vi.mock("@/utils/mcp/team-spaces", () => ({
+  listTeamSpaces: mocks.listTeamSpaces,
+}));
 vi.mock("@/utils/drive/provider", () => ({
   createDriveProviderWithRefresh: vi.fn(),
 }));
 vi.mock("@/utils/storage-ledger/sync", () => ({
-  getConnectionKey: vi.fn(),
+  getConnectionKey: vi.fn(() => "raven:e1"),
   syncStorageConnection: mocks.syncConnection,
 }));
 
