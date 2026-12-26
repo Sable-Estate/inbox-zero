@@ -401,7 +401,7 @@ async function shareStillExists(
 }
 
 // A share whose content cannot be had is withdrawn; the adder is told why.
-async function dropGoneShare(row: ProjectItem) {
+export async function dropGoneShare(row: ProjectItem) {
   if (!row.shareId) return false;
   // As the person who made the share, not whoever holds the row now (two
   // sign-ins that became one): a refusal is not proof that it is gone.
@@ -824,21 +824,55 @@ export async function finishAddsOf(
   // it ends as an item that could not be added, with its reason, and can be
   // added again. Only a copy that waits for its content can be in this state;
   // anything the engine has not answered stays and the merge waits.
+  const now = clock.now();
   const stuck = await prisma.projectItem.findMany({
     where: {
-      ...unfinished,
+      AND: [
+        unfinished,
+        // Not one that another worker is busy with.
+        { OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }] },
+      ],
       id: { in: [...seen] },
-      state: "shared",
+      state: { in: ["waiting", "shared"] },
       tries: { gte: STUCK_TRIES },
     },
   });
+  const answering = new Map<string, boolean>();
   for (const row of stuck) {
+    // A copy that has no share yet is stuck for good only when the engine
+    // answers: an engine that is down is no reason to fail anyone's item.
+    if (row.state === "waiting" && !(await engineAnswers(row, answering)))
+      continue;
     if ((await moveTo(row, "failed", { failReason: "unlinked" })) === 0)
       continue;
     await dropGoneShare({ ...row, state: "failed", failReason: "unlinked" });
   }
   const left = await prisma.projectItem.count({ where: unfinished });
   return left > 0 ? "later" : "finished";
+}
+
+async function engineAnswers(row: ProjectItem, known: Map<string, boolean>) {
+  const key = `${row.personId}|${row.projectId}`;
+  const cached = known.get(key);
+  if (cached !== undefined) return cached;
+  const person = await prisma.enginePerson.findFirst({
+    where: { id: row.personId, retiredAt: null },
+  });
+  let answers = false;
+  if (person) {
+    try {
+      await getSubject(
+        { personId: person.id, orgId: person.orgId },
+        row.projectId,
+      );
+      answers = true;
+    } catch (error) {
+      // The engine's own "no" is an answer too; no answer at all is not.
+      answers = error instanceof EngineHttpError && error.status < 500;
+    }
+  }
+  known.set(key, answers);
+  return answers;
 }
 
 // The item is there again; when it was added again meanwhile, that newer row

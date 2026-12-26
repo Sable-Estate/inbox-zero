@@ -23,6 +23,7 @@ import {
   viaEngine,
 } from "@/utils/projects/access";
 import { addableSources } from "@/utils/projects/sources";
+import { dropGoneShare } from "@/utils/projects/worker";
 import {
   getGmailClientForEmail,
   getOutlookClientForEmail,
@@ -325,6 +326,14 @@ export async function retryItem(
     where: { id: rowId, projectId, personId: person.personId, state: "failed" },
   });
   if (!row) throw new ProjectUnavailableError();
+  // A share that is still to be withdrawn is withdrawn first: nothing names it
+  // once the row asks for a new one.
+  if (
+    row.shareId &&
+    row.failReason !== "timeout" &&
+    !(await dropGoneShare(row))
+  )
+    return;
   await prisma.projectItem.updateMany({
     where: { id: row.id, state: "failed" },
     data: {

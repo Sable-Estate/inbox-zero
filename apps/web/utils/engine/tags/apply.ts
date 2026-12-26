@@ -248,11 +248,6 @@ async function decideSuggestions(
     id = decided?.decision?.id;
   }
   if (!id) return null;
-  await dropWaitingChanges({
-    personId: resolved.subject.personId,
-    targets: all,
-    tagId,
-  });
   return new Map(handled.map((h) => [h.key, id]));
 }
 

@@ -115,6 +115,7 @@ import {
   listLeftShares,
   removeItem,
   removeLeftShare,
+  retryItem,
   removePerson,
   takeOverProject,
   undoDeleteProject,
@@ -737,6 +738,28 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       expect(await prisma.projectCopy.count()).toBe(1);
     });
 
+    it("Try again on a failed item does not give up its share before it is withdrawn", async () => {
+      const { id, shareId } = await mergedWithOneItem();
+      const [row] = await prisma.projectItem.findMany();
+      await prisma.projectItem.update({
+        where: { id: row.id },
+        data: { state: "failed", failReason: "unlinked" },
+      });
+      engine.forced.push({
+        status: 429,
+        code: "rate_limited",
+        match: (r) => r.method === "DELETE" && r.path.startsWith("/v1/shares/"),
+      });
+      await retryItem("pj-dana", id, row.id);
+      expect(
+        (await prisma.projectItem.findUniqueOrThrow({ where: { id: row.id } }))
+          .shareId,
+      ).toBe(shareId);
+      engine.forced.length = 0;
+      await retryItem("pj-dana", id, row.id);
+      expect(engine.projects.copiesOf(id)).toHaveLength(0);
+    });
+
     it("an item that failed after the merge withdraws its share as the person who made it", async () => {
       const { id, shareId } = await mergedWithOneItem();
       await prisma.projectItem.updateMany({
@@ -801,6 +824,26 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     );
     engine.down = null;
     expect((await prisma.projectItem.findFirstOrThrow()).state).toBe("stored");
+  });
+
+  it("merging two sign-ins: an item the engine never gets to know ends, with the engine answering", async () => {
+    await indexMail("pj-ben", ["m1"]);
+    await getProjectPerson("pj-dana");
+    const { id } = await createProject("pj-ben", {
+      name: "Mine",
+      kind: "project",
+    });
+    await addThread("pj-ben", id, "m1");
+    engine.forced.push({
+      status: 404,
+      code: "not_found",
+      match: (r) => r.method === "POST" && r.path.endsWith("/shares"),
+    });
+    await prisma.projectItem.updateMany({ data: { tries: 3 } });
+    await merge("pj-ben", "pj-dana");
+    expect((await prisma.projectItem.findFirstOrThrow()).failReason).toBe(
+      "unlinked",
+    );
   });
 
   it("merging two sign-ins finishes a removal that waited for its Undo", async () => {
