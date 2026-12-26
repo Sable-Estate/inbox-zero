@@ -167,6 +167,9 @@ export async function getPersonalRavenDriveAvailability({
   userId: string;
   email: string;
 }): Promise<PersonalRavenDriveAvailability> {
+  const status = await getRavenDriveStatus(userId);
+  if (status === "off") return { ready: false, reason: "off" };
+
   const config = getPdsConfig();
   if (!config) return { ready: false, reason: "unconfigured" };
 
@@ -175,9 +178,6 @@ export async function getPersonalRavenDriveAvailability({
   } catch {
     return { ready: false, reason: "link_ended" };
   }
-
-  const status = await getRavenDriveStatus(userId);
-  if (status === "off") return { ready: false, reason: "off" };
 
   if (config.apiKey && canUseSharedDriveKey(email)) {
     return { ready: true };
