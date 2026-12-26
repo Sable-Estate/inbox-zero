@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { FakeProjects } from "@/__tests__/helpers/engine-fake-projects";
 
 type Item = {
   item_id: string;
@@ -45,6 +46,12 @@ export class FakeEngine {
     match: (r: FakeRequest) => boolean;
   }[] = [];
   slowMs = 0;
+  projects = new FakeProjects((connectionId, itemId) => {
+    const c = this.connections.get(connectionId);
+    const item = c?.items.get(itemId);
+    if (!c || c.hidden || !item || item.op !== "upsert") return null;
+    return { personId: c.personId, source: c.source, item };
+  });
   // Called with every request before it is answered.
   onRequest: ((r: FakeRequest) => Promise<void> | void) | null = null;
 
@@ -81,7 +88,11 @@ export class FakeEngine {
     const forced = this.forced.find((f) => f.match(request));
     if (forced) return error(forced.status, forced.code);
 
-    const needsClaim = !(path === "/v1/ingest");
+    const serviceOnly =
+      path === "/v1/ingest" ||
+      path.startsWith("/v1/copies/") ||
+      /^\/v1\/people\/[^/]+\/left$/.test(path);
+    const needsClaim = !serviceOnly;
     if (needsClaim && !claim) return error(401, "invalid_claim");
 
     if (path === "/v1/ingest") {
@@ -92,6 +103,8 @@ export class FakeEngine {
       }
       return response;
     }
+    const projectAnswer = this.projects.handle(method, path, claim, body);
+    if (projectAnswer) return reply(projectAnswer.status, projectAnswer.body);
     if (path === "/v1/reconcile") return this.reconcile(claim!, body);
     if (path === "/v1/search") return this.search(claim!, body);
     const conn = path.match(/^\/v1\/connections\/(.+)$/);
@@ -106,6 +119,7 @@ export class FakeEngine {
       if (decodeURIComponent(person[1]) !== claim!.sub)
         return error(403, "forbidden");
       this.removedPeople.add(claim!.sub);
+      this.projects.personErased(claim!.sub);
       for (const c of this.connections.values())
         if (c.personId === claim!.sub) c.hidden = true;
       return reply(202, { hidden: true });

@@ -117,7 +117,7 @@ export async function ensureEngineConnection({
   };
 }
 
-async function ensurePerson(userId: string, now: Date) {
+export async function ensurePerson(userId: string, now: Date) {
   const existing = await prisma.enginePerson.findFirst({
     where: { userId, retiredAt: null },
   });

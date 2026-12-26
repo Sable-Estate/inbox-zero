@@ -1,0 +1,388 @@
+import prisma from "@/utils/prisma";
+import {
+  addSubjectMember,
+  createSubject,
+  getSubject,
+  removeShare,
+  removeSubjectMember,
+  sharesMine,
+  listSubjects,
+  updateSubject,
+} from "@/utils/engine/client";
+import { registeredFeedSources } from "@/utils/engine/feed";
+import {
+  ensureEngineConnection,
+  ensurePerson,
+  PERSON_ORG_SQL,
+} from "@/utils/engine/identity";
+import type { EngineSource, ProjectKind } from "@/utils/engine/types";
+import {
+  ProjectRefusedError,
+  ProjectUnavailableError,
+  requireProjectPerson,
+  viaEngine,
+} from "@/utils/projects/access";
+import { CONTENT_SOURCES } from "@/utils/projects/content";
+import { getGmailClientForEmail } from "@/utils/email-account-client";
+import { createScopedLogger } from "@/utils/logger";
+
+const logger = createScopedLogger("projects-actions");
+
+export const UNDO_MS = 60 * 1000;
+
+export async function createProject(
+  userId: string,
+  input: { name: string; kind: ProjectKind },
+) {
+  const person = await requireProjectPerson(userId);
+  const name = input.name.trim();
+  if (!name) throw new ProjectRefusedError("invalid_request");
+  const created = await viaEngine(() =>
+    createSubject(person.claim, { name, type: input.kind }),
+  );
+  return { id: created.id };
+}
+
+export async function changeProject(
+  userId: string,
+  projectId: string,
+  change: { name?: string; archived?: boolean },
+) {
+  const person = await requireProjectPerson(userId);
+  await viaEngine(() => updateSubject(person.claim, projectId, change));
+}
+
+export async function takeOverProject(userId: string, projectId: string) {
+  const person = await requireProjectPerson(userId);
+  await viaEngine(() =>
+    updateSubject(person.claim, projectId, { owner_id: person.personId }),
+  );
+}
+
+// Colleagues of the project's organization who are not members yet.
+export async function listColleagues(userId: string, projectId: string) {
+  const person = await requireProjectPerson(userId);
+  const detail = await viaEngine(() => getSubject(person.claim, projectId));
+  const memberUserIds = await prisma.enginePerson.findMany({
+    where: { id: { in: detail.members.map((m) => m.person_id) } },
+    select: { userId: true },
+  });
+  const rows = await prisma.$queryRaw<
+    { user_id: string; name: string | null; email: string }[]
+  >`
+    SELECT o.user_id, u.name, u.email FROM (${PERSON_ORG_SQL}) o
+    JOIN "User" u ON u.id = o.user_id
+    WHERE o.org_id = ${detail.org_id}
+      AND o.user_id <> ${userId}
+      AND o.user_id <> ALL(${memberUserIds.map((m) => m.userId)}::text[])
+    ORDER BY u.name NULLS LAST, u.email
+    LIMIT 200`;
+  return rows.map((r) => ({
+    userId: r.user_id,
+    name: r.name ?? r.email,
+    email: r.email,
+  }));
+}
+
+// The server checks the colleague's organization again; it works for one who
+// never linked anything.
+export async function addPerson(
+  userId: string,
+  projectId: string,
+  colleagueUserId: string,
+) {
+  const person = await requireProjectPerson(userId);
+  const detail = await viaEngine(() => getSubject(person.claim, projectId));
+  const [org] = await prisma.$queryRaw<{ org_id: string }[]>`
+    SELECT org_id FROM (${PERSON_ORG_SQL}) o WHERE user_id = ${colleagueUserId}`;
+  if (!org || org.org_id !== detail.org_id)
+    throw new ProjectRefusedError("other_organization");
+  const colleague = await ensurePerson(colleagueUserId, new Date());
+  if (colleague.orgId !== detail.org_id)
+    throw new ProjectRefusedError("other_organization");
+  await viaEngine(() =>
+    addSubjectMember(person.claim, projectId, colleague.id),
+  );
+  return { personId: colleague.id };
+}
+
+// At once; Undo adds the person again.
+export async function removePerson(
+  userId: string,
+  projectId: string,
+  personId: string,
+) {
+  const person = await requireProjectPerson(userId);
+  await viaEngine(() => removeSubjectMember(person.claim, projectId, personId));
+}
+
+// What the person added stays, unless they take it out too.
+export async function leaveProject(
+  userId: string,
+  projectId: string,
+  { takeOut }: { takeOut: boolean },
+) {
+  const person = await requireProjectPerson(userId);
+  await viaEngine(() => getSubject(person.claim, projectId));
+  if (takeOut) {
+    await prisma.projectItem.updateMany({
+      where: { projectId, personId: person.personId, hiddenAt: null },
+      data: {
+        hiddenAt: new Date(),
+        removeAt: new Date(),
+        removedBy: person.personId,
+      },
+    });
+  }
+  await viaEngine(() =>
+    removeSubjectMember(person.claim, projectId, person.personId),
+  );
+}
+
+// Hidden for everybody now; the engine is told when the minute is over.
+export async function removeItem(
+  userId: string,
+  projectId: string,
+  itemId: string,
+  now = new Date(),
+) {
+  const person = await requireProjectPerson(userId);
+  const detail = await viaEngine(() => getSubject(person.claim, projectId));
+  const row = await prisma.projectItem.findFirst({
+    where: {
+      projectId,
+      hiddenAt: null,
+      OR: [{ shareId: itemId }, { id: itemId }],
+    },
+  });
+  const mayRemove =
+    row &&
+    (row.personId === person.personId || detail.owner_id === person.personId);
+  if (!row || !mayRemove) throw new ProjectUnavailableError();
+  if (!row.shareId) {
+    await prisma.projectItem.deleteMany({ where: { id: row.id } });
+    return { undoId: null };
+  }
+  await prisma.projectItem.updateMany({
+    where: { id: row.id },
+    data: {
+      hiddenAt: now,
+      removeAt: new Date(now.getTime() + UNDO_MS),
+      removedBy: person.personId,
+    },
+  });
+  return { undoId: row.id };
+}
+
+export async function undoRemoveItem(
+  userId: string,
+  projectId: string,
+  rowId: string,
+  now = new Date(),
+) {
+  const person = await requireProjectPerson(userId);
+  await viaEngine(() => getSubject(person.claim, projectId));
+  const { count } = await prisma.projectItem.updateMany({
+    where: {
+      id: rowId,
+      projectId,
+      removedBy: person.personId,
+      removeAt: { gt: now },
+    },
+    data: { hiddenAt: null, removeAt: null, removedBy: null },
+  });
+  return { restored: count > 0 };
+}
+
+export async function deleteProject(
+  userId: string,
+  projectId: string,
+  now = new Date(),
+) {
+  const person = await requireProjectPerson(userId);
+  const detail = await viaEngine(() => getSubject(person.claim, projectId));
+  if (detail.owner_id !== person.personId) throw new ProjectUnavailableError();
+  await prisma.projectHidden.upsert({
+    where: { projectId },
+    create: {
+      projectId,
+      personId: person.personId,
+      removeAt: new Date(now.getTime() + UNDO_MS),
+    },
+    update: {},
+  });
+}
+
+export async function undoDeleteProject(
+  userId: string,
+  projectId: string,
+  now = new Date(),
+) {
+  const person = await requireProjectPerson(userId);
+  const { count } = await prisma.projectHidden.deleteMany({
+    where: { projectId, personId: person.personId, removeAt: { gt: now } },
+  });
+  return { restored: count > 0 };
+}
+
+export async function retryItem(
+  userId: string,
+  projectId: string,
+  rowId: string,
+) {
+  const person = await requireProjectPerson(userId);
+  const row = await prisma.projectItem.findFirst({
+    where: { id: rowId, projectId, personId: person.personId, state: "failed" },
+  });
+  if (!row) throw new ProjectUnavailableError();
+  await prisma.projectItem.updateMany({
+    where: { id: row.id, state: "failed" },
+    data: {
+      state: row.shareId ? "shared" : "waiting",
+      failReason: null,
+      tries: 0,
+      createdAt: new Date(),
+      nextTryAt: new Date(),
+    },
+  });
+}
+
+// Items this person still shares in projects they have left.
+export async function listLeftShares(userId: string) {
+  const person = await requireProjectPerson(userId);
+  const [mine, projects] = await Promise.all([
+    viaEngine(() => sharesMine(person.claim)),
+    viaEngine(() => listSubjects(person.claim)),
+  ]);
+  const member = new Set(projects.subjects.map((p) => p.id));
+  const left = mine.copies.filter((c) => !member.has(c.subject_id));
+  const rows = await prisma.projectItem.findMany({
+    where: { shareId: { in: left.map((c) => c.id) }, hiddenAt: null },
+    select: { shareId: true, title: true },
+  });
+  const titles = new Map(rows.map((r) => [r.shareId, r.title]));
+  return left.map((c) => ({
+    shareId: c.id,
+    projectId: c.subject_id,
+    title: titles.get(c.id) ?? "",
+  }));
+}
+
+export async function removeLeftShare(userId: string, shareId: string) {
+  const person = await requireProjectPerson(userId);
+  const mine = await viaEngine(() => sharesMine(person.claim));
+  if (!mine.copies.some((c) => c.id === shareId))
+    throw new ProjectUnavailableError();
+  await viaEngine(() => removeShare(person.claim, shareId));
+}
+
+export type AddTarget =
+  | { kind: "thread" | "message"; emailAccountId: string; id: string }
+  | { kind: "file"; storageFileId: string };
+
+// Puts the rows of one adding in place. Nothing is read or sent here: the
+// worker does that, in order, right after.
+export async function addItems(
+  userId: string,
+  projectId: string,
+  target: AddTarget,
+) {
+  const person = await requireProjectPerson(userId);
+  await viaEngine(() => getSubject(person.claim, projectId));
+  const resolved = await resolveTarget(userId, target);
+  const link = await ensureEngineConnection({
+    source: resolved.source,
+    sourceRowId: resolved.sourceRowId,
+  });
+  if (!link || link.userId !== userId) throw new ProjectUnavailableError();
+  const data = resolved.itemIds.map((itemId) => ({
+    personId: person.personId,
+    projectId,
+    connectionId: link.connectionId,
+    itemId,
+    source: resolved.source,
+    kind: resolved.kind,
+  }));
+  const { count } = await prisma.projectItem.createMany({
+    data,
+    skipDuplicates: true,
+  });
+  return { added: count, known: data.length - count };
+}
+
+async function resolveTarget(userId: string, target: AddTarget) {
+  const feeds = registeredFeedSources();
+  if (target.kind === "file") {
+    const file = await prisma.storageFile.findFirst({
+      where: {
+        id: target.storageFileId,
+        deletedAt: null,
+        emailAccount: { userId },
+      },
+    });
+    if (!file) throw new ProjectUnavailableError();
+    const source = fileSource(file.source);
+    const sourceRowId =
+      source === "raven_drive" ? file.emailAccountId : file.driveConnectionId;
+    if (!source || !sourceRowId || !isReadable(source, feeds))
+      throw new ProjectRefusedError("not_supported");
+    return {
+      source,
+      sourceRowId,
+      kind: "file" as const,
+      itemIds: [file.fileId],
+    };
+  }
+  const account = await prisma.emailAccount.findFirst({
+    where: {
+      id: target.emailAccountId,
+      userId,
+      account: { provider: "google" },
+    },
+    select: { id: true },
+  });
+  if (!account || !isReadable("gmail", feeds))
+    throw new ProjectRefusedError("not_supported");
+  const itemIds =
+    target.kind === "thread"
+      ? await keptMessagesOfThread(account.id, target.id)
+      : [target.id];
+  return {
+    source: "gmail" as const,
+    sourceRowId: account.id,
+    kind: "email" as const,
+    itemIds,
+  };
+}
+
+// All the emails of a conversation, without drafts, spam or trash.
+async function keptMessagesOfThread(emailAccountId: string, threadId: string) {
+  const gmail = await getGmailClientForEmail({ emailAccountId, logger });
+  const { data } = await gmail.users.threads.get({
+    userId: "me",
+    id: threadId,
+    format: "minimal",
+  });
+  return (data.messages ?? [])
+    .filter(
+      (m) =>
+        m.id &&
+        !(m.labelIds ?? []).some((l) => ["DRAFT", "SPAM", "TRASH"].includes(l)),
+    )
+    .map((m) => m.id as string);
+}
+
+function fileSource(source: string): EngineSource | null {
+  if (source === "raven_drive") return "raven_drive";
+  if (source === "google") return "google_drive";
+  if (source === "microsoft") return "onedrive";
+  return null;
+}
+
+function isReadable(source: EngineSource, feeds: EngineSource[]) {
+  return CONTENT_SOURCES.includes(source) && feeds.includes(source);
+}
+
+export function canAddFrom(source: EngineSource) {
+  return isReadable(source, registeredFeedSources());
+}

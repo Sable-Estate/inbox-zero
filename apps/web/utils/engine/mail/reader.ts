@@ -16,6 +16,7 @@ import {
   type EngineLink,
 } from "@/utils/engine/identity";
 import { batchRows } from "@/utils/engine/outbox";
+import { messagesWantedByProjects } from "@/utils/projects/wanted";
 import type { RunClock } from "@/utils/engine/run-clock";
 import type { EngineItem } from "@/utils/engine/types";
 import {
@@ -309,6 +310,10 @@ class Pass {
       ? await this.labelNames(priority)
       : new Map<string, string>();
     const byId = new Map(rows.map((r) => [r.messageId, r]));
+    const wanted = await messagesWantedByProjects(
+      c.connectionId,
+      rows.map((r) => r.messageId),
+    );
     const out: Required<
       Pick<Commit, "sent" | "unchanged" | "removed" | "items">
     > = {
@@ -329,7 +334,8 @@ class Pass {
         out.unchanged.push(read.id);
       } else if (
         row.version === null &&
-        sentAtMs(read.message) < c.state.after.getTime()
+        sentAtMs(read.message) < c.state.after.getTime() &&
+        !wanted.has(read.id)
       ) {
         out.removed.push(read.id);
       } else {

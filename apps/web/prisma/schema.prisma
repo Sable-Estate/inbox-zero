@@ -3555,6 +3555,7 @@ model ProjectItem {
   leaseUntil   DateTime?
   hiddenAt     DateTime? // hidden for everybody; Undo clears it before removeAt
   removeAt     DateTime? // the engine is told then
+  removedBy    String? // engine person id who removed it
 
   @@unique([personId, projectId, connectionId, itemId])
   @@index([projectId])

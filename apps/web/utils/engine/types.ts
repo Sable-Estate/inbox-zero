@@ -126,3 +126,43 @@ export type FeedHealthResponse = {
   }[];
   oldest_waiting: string | null;
 };
+
+export type ProjectKind = "project" | "legal";
+
+export type EngineSubject = {
+  id: string;
+  org_id: string;
+  owner_id: string | null;
+  name: string;
+  type: ProjectKind;
+  archived: boolean;
+  needs_owner: boolean;
+};
+
+export type EngineSharedItem = {
+  id: string;
+  person_id: string;
+  org_id: string;
+  subject_id: string;
+  shared_by: string;
+  connection_id: string;
+  item_id: string;
+  source: EngineSource;
+  shared_at: string;
+  live_only: boolean;
+  container_ids: string[];
+  item: EngineItem | Record<string, never>;
+  sharer_left: boolean;
+};
+
+export type EngineSubjectDetail = EngineSubject & {
+  members: {
+    subject_id: string;
+    person_id: string;
+    role: string;
+    org_id: string;
+  }[];
+  copies: EngineSharedItem[];
+  live_refs: EngineSharedItem[];
+  count: number;
+};

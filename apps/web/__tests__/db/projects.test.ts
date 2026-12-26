@@ -1,0 +1,614 @@
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+const settings = vi.hoisted(() => ({
+  ENGINE_URL: "http://engine.invalid" as string | undefined,
+  ENGINE_SERVICE_KEY: "made-up-service-key" as string | undefined,
+  ENGINE_CLAIM_KEY: "made-up-claim-key-of-32-characters!!" as
+    | string
+    | undefined,
+}));
+vi.mock("@/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/env")>();
+  const env = new Proxy(original.env, {
+    get: (target, key) =>
+      key in settings
+        ? settings[key as keyof typeof settings]
+        : Reflect.get(target, key),
+  });
+  return { ...original, env };
+});
+
+const world = vi.hoisted(() => ({
+  boxes: new Map<string, { gmail: unknown }>(),
+  files: new Map<string, Buffer | "gone" | "too_large">(),
+}));
+vi.mock("@/utils/email/local-mail-sync-budget", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("@/utils/email/local-mail-sync-budget")
+    >();
+  return {
+    ...actual,
+    withLocalMailSyncBudget: async (
+      _input: unknown,
+      operation: (signal: AbortSignal) => Promise<unknown>,
+    ) => await operation(new AbortController().signal),
+  };
+});
+vi.mock("@/utils/email-account-client", () => ({
+  getGmailClientForEmail: async ({
+    emailAccountId,
+  }: {
+    emailAccountId: string;
+  }) => {
+    const box = world.boxes.get(emailAccountId);
+    if (!box) throw new Error("token failure");
+    return box.gmail;
+  },
+}));
+vi.mock("@/utils/mcp/drive-read", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/utils/mcp/drive-read")>();
+  return {
+    ...actual,
+    downloadDriveFile: async ({ itemId }: { itemId: string }) => {
+      const found = world.files.get(itemId);
+      if (found === "gone")
+        throw new actual.DriveFileError("not_found", "Not found.", 404);
+      if (found === "too_large")
+        throw new actual.DriveFileError("too_large", "too large", 413);
+      if (!found) throw new actual.DriveFileError("upstream", "down");
+      return {
+        emailAccount: {},
+        content: found,
+        file: {
+          id: itemId,
+          name: `${itemId}.pdf`,
+          mimeType: "application/pdf",
+          size: found.length,
+        },
+      };
+    },
+  };
+});
+
+import prisma from "@/utils/prisma";
+import { FakeEngine } from "@/__tests__/helpers/engine-fake";
+import { FakeMailbox } from "@/__tests__/helpers/gmail-fake";
+import { ensureEngineConnection } from "@/utils/engine/identity";
+import { enqueueEngineItems } from "@/utils/engine/outbox";
+import { runLane } from "@/utils/engine/outbox";
+import { registerEngineFeed, unregisterEngineFeed } from "@/utils/engine/feed";
+import { gmailMailFeed } from "@/utils/engine/mail/mail-feed";
+import { createRunClock } from "@/utils/engine/run-clock";
+import {
+  ProjectUnavailableError,
+  ProjectRefusedError,
+} from "@/utils/projects/access";
+import {
+  addItems,
+  addPerson,
+  changeProject,
+  createProject,
+  deleteProject,
+  leaveProject,
+  removeItem,
+  removePerson,
+  takeOverProject,
+  undoDeleteProject,
+  undoRemoveItem,
+} from "@/utils/projects/actions";
+import { listProjectsFor, openCopy, readProject } from "@/utils/projects/read";
+import { runProjectWorker } from "@/utils/projects/worker";
+
+vi.setConfig({ testTimeout: 120_000 });
+
+const users = ["pj-ana", "pj-ben", "pj-dana", "pj-eli"];
+let engine: FakeEngine;
+let logged: string[];
+let ana: FakeMailbox;
+
+describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
+  beforeEach(async () => {
+    await cleanup();
+    settings.ENGINE_URL = "http://engine.invalid";
+    settings.ENGINE_SERVICE_KEY = "made-up-service-key";
+    settings.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    engine = new FakeEngine();
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+      engine.fetch(url, init),
+    );
+    logged = [];
+    for (const level of ["log", "error", "warn", "info"] as const) {
+      vi.spyOn(console, level).mockImplementation((...args) => {
+        logged.push(args.join(" "));
+      });
+    }
+    registerEngineFeed("gmail", gmailMailFeed);
+    registerEngineFeed("raven_drive", {
+      listItems: async () => ({ items: [], nextCursor: null }),
+      readItems: async () => [],
+    });
+    ana = new FakeMailbox();
+    world.boxes = new Map([["pj-ana", ana]]);
+    world.files.clear();
+    // Ana and Ben work for one organization, Dana for it too, Eli for another.
+    await seedUser("pj-ana", "org-one");
+    await seedUser("pj-ben", "org-one");
+    await seedUser("pj-dana", "org-one");
+    await seedUser("pj-eli", "org-two");
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    unregisterEngineFeed("gmail");
+    unregisterEngineFeed("raven_drive");
+  });
+  afterAll(cleanup);
+
+  it("two people: neither sees the other's project, item, file bytes or output, by list, link or id", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addThread("pj-ana", id, "m1");
+    await finish();
+    const shown = await readProject("pj-ana", id);
+    const shareId = shown.items[0].id;
+
+    const { id: benId } = await createProject("pj-ben", {
+      name: "Other",
+      kind: "project",
+    });
+    expect((await listProjectsFor("pj-ben")).map((p) => p.id)).toEqual([benId]);
+    await expect(readProject("pj-ben", id)).rejects.toThrow(
+      ProjectUnavailableError,
+    );
+    await expect(openCopy("pj-ben", id, shareId)).rejects.toThrow(
+      ProjectUnavailableError,
+    );
+    await expect(openCopy("pj-ben", benId, shareId)).rejects.toThrow(
+      ProjectUnavailableError,
+    );
+    // Same message for an id that does not exist at all.
+    await expect(readProject("pj-ben", "no-such")).rejects.toThrow(
+      new ProjectUnavailableError().message,
+    );
+    // Outsider of another organization.
+    await expect(readProject("pj-eli", id)).rejects.toThrow(
+      ProjectUnavailableError,
+    );
+  });
+
+  it("after Dana is added the same link works; after she is removed the next request fails, file bytes too", async () => {
+    await indexFile("pj-ana", "f1");
+    world.files.set("f1", Buffer.from("FILEBYTES"));
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "legal",
+    });
+    await addFile("pj-ana", id, "f1");
+    await finish();
+    const shareId = (await readProject("pj-ana", id)).items[0].id;
+    await expect(openCopy("pj-dana", id, shareId)).rejects.toThrow(
+      ProjectUnavailableError,
+    );
+
+    const { personId } = await addPerson("pj-ana", id, "pj-dana");
+    expect((await openCopy("pj-dana", id, shareId)).copy.kind).toBe("file");
+    expect((await readProject("pj-dana", id)).items).toHaveLength(1);
+
+    await removePerson("pj-ana", id, personId);
+    await expect(openCopy("pj-dana", id, shareId)).rejects.toThrow(
+      ProjectUnavailableError,
+    );
+    await expect(readProject("pj-dana", id)).rejects.toThrow(
+      ProjectUnavailableError,
+    );
+  });
+
+  it("a colleague of another organization can't be added", async () => {
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await expect(addPerson("pj-ana", id, "pj-eli")).rejects.toThrow(
+      ProjectRefusedError,
+    );
+    expect((await readProject("pj-ana", id)).members).toHaveLength(1);
+  });
+
+  it("a stop after each step ends in one copy or none", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    for (let stopAt = 1; stopAt <= 5; stopAt++) {
+      await prisma.projectItem.deleteMany();
+      await prisma.projectCopy.deleteMany();
+      engine.projects.shares.clear();
+      engine.requests = [];
+      const { id } = await createProject("pj-ana", {
+        name: `P${stopAt}`,
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      const before = engine.requests.length;
+      engine.onRequest = (r) => {
+        if (engine.requests.length - before === stopAt) {
+          engine.onRequest = null;
+          throw new Error("crash");
+        }
+        return;
+      };
+      await runProjectWorker({ budgetMs: 20_000 });
+      engine.onRequest = null;
+      await prisma.projectItem.updateMany({
+        data: { leaseUntil: null, nextTryAt: new Date(0) },
+      });
+      await finish();
+      expect(
+        await prisma.projectItem.count({ where: { state: "ready" } }),
+      ).toBe(1);
+      expect(await prisma.projectCopy.count()).toBe(1);
+      expect(engine.projects.copiesOf(id)).toHaveLength(1);
+    }
+  });
+
+  it("share removed and confirmed while the copy is being written: no copy stays", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addThread("pj-ana", id, "m1");
+    let once = true;
+    await runProjectWorker({
+      budgetMs: 20_000,
+      readContent: async (row) => {
+        // The owner takes the share out and the engine's queue is confirmed
+        // while the content is being read.
+        if (once && row.shareId) {
+          once = false;
+          engine.projects.shares.get(row.shareId)!.removed = true;
+          engine.projects.queue.add(row.shareId);
+        }
+        return {
+          kind: "email",
+          meta: {
+            subject: "s",
+            from: [],
+            to: [],
+            cc: [],
+            date: new Date().toISOString(),
+            people: [],
+          },
+          threadId: "t",
+          attachments: [],
+          html: null,
+          text: "x",
+          inline: [],
+        };
+      },
+    });
+    await finish();
+    expect(await prisma.projectCopy.count()).toBe(0);
+    expect(await prisma.projectItem.count()).toBe(0);
+    expect(engine.projects.queue.size).toBe(0);
+  });
+
+  it("copy fails: share gone, nobody was told it is shared", async () => {
+    await indexFile("pj-ana", "f1");
+    world.files.set("f1", "too_large");
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addFile("pj-ana", id, "f1");
+    await finish();
+    const row = await prisma.projectItem.findFirstOrThrow();
+    expect(row.state).toBe("failed");
+    expect(row.failReason).toBe("too_large");
+    expect(row.shareId).toBeNull();
+    expect(engine.projects.copiesOf(id)).toHaveLength(0);
+    expect(await prisma.projectCopy.count()).toBe(0);
+    const shown = await readProject("pj-ana", id);
+    expect(shown.items.map((i) => i.state)).toEqual(["failed"]);
+  });
+
+  it("two clicks at once: one copy", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await Promise.all([
+      addThread("pj-ana", id, "m1"),
+      addThread("pj-ana", id, "m1"),
+    ]);
+    await Promise.all([
+      runProjectWorker({ budgetMs: 20_000 }),
+      runProjectWorker({ budgetMs: 20_000 }),
+    ]);
+    await finish();
+    expect(await prisma.projectItem.count({ where: { kind: "email" } })).toBe(
+      1,
+    );
+    expect(await prisma.projectCopy.count({ where: { kind: "email" } })).toBe(
+      1,
+    );
+    expect(
+      engine.projects.copiesOf(id).filter((s) => s.itemId === "m1"),
+    ).toHaveLength(1);
+  });
+
+  it("not indexed yet: Adding for the adder, nothing for others, then ready", async () => {
+    ana.add({ id: "fresh", threadId: "t-fresh" });
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addPerson("pj-ana", id, "pj-dana");
+    await addThread("pj-ana", id, "fresh");
+    // Engine does not know the mail and the worker cannot reach it yet.
+    engine.forced.push({
+      status: 404,
+      code: "not_found",
+      match: (r) => r.path.endsWith("/shares"),
+    });
+    await runProjectWorker({ budgetMs: 10_000 });
+    expect((await readProject("pj-ana", id)).items.map((i) => i.state)).toEqual(
+      ["adding"],
+    );
+    expect((await readProject("pj-dana", id)).items).toEqual([]);
+    engine.forced.length = 0;
+    await finish();
+    expect(
+      (await readProject("pj-dana", id)).items.map((i) => i.state),
+    ).toEqual(["ready"]);
+  });
+
+  it("an email from 14 months ago", async () => {
+    ana.add({
+      id: "old",
+      threadId: "t-old",
+      internalDate: Date.now() - 14 * 30 * 24 * 3600 * 1000,
+    });
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addThread("pj-ana", id, "old");
+    await finish();
+    expect((await readProject("pj-ana", id)).items.map((i) => i.state)).toEqual(
+      ["ready"],
+    );
+    expect(engine.projects.copiesOf(id)).toHaveLength(1);
+  });
+
+  it("Bcc is never stored", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addThread("pj-ana", id, "m1");
+    await finish();
+    const copy = await prisma.projectCopy.findFirstOrThrow({
+      where: { kind: "email" },
+    });
+    expect(JSON.stringify(copy)).not.toContain("hidden@example.invalid");
+    expect(copy.text).toContain("BODYWORD");
+  });
+
+  it("Undo of item and project within the minute; after it the bytes are gone, then confirmed", async () => {
+    await indexMail("pj-ana", ["m1", "m2"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addThread("pj-ana", id, "m1");
+    await addThread("pj-ana", id, "m2");
+    await finish();
+    const [a, b] = (await readProject("pj-ana", id)).items;
+    const t0 = new Date();
+    const removedA = await removeItem("pj-ana", id, a.id, t0);
+    expect((await readProject("pj-ana", id)).items).toHaveLength(1);
+    expect(
+      (await undoRemoveItem("pj-ana", id, removedA.undoId!, t0)).restored,
+    ).toBe(true);
+    expect((await readProject("pj-ana", id)).items).toHaveLength(2);
+
+    await removeItem("pj-ana", id, b.id, new Date(Date.now() - 61_000));
+    await finish();
+    expect(engine.projects.copiesOf(id)).toHaveLength(1);
+    expect(await prisma.projectCopy.count({ where: { shareId: b.id } })).toBe(
+      0,
+    );
+    expect(engine.projects.confirmed.has(b.id)).toBe(true);
+    expect(engine.projects.queue.size).toBe(0);
+
+    await deleteProject("pj-ana", id, t0);
+    await expect(readProject("pj-ana", id)).rejects.toThrow(
+      ProjectUnavailableError,
+    );
+    expect((await undoDeleteProject("pj-ana", id, t0)).restored).toBe(true);
+    expect((await readProject("pj-ana", id)).items).toHaveLength(1);
+    await deleteProject("pj-ana", id, new Date(Date.now() - 61_000));
+    await finish();
+    expect(engine.projects.subjects.size).toBe(0);
+    expect(await prisma.projectCopy.count()).toBe(0);
+  });
+
+  it("owner leaving: another member takes over; what was added stays unless taken out", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addPerson("pj-ana", id, "pj-ben");
+    await addThread("pj-ana", id, "m1");
+    await finish();
+    await leaveProject("pj-ana", id, { takeOut: false });
+    const afterLeave = await readProject("pj-ben", id);
+    expect(afterLeave.needsOwner).toBe(true);
+    expect(afterLeave.items).toHaveLength(1);
+    await takeOverProject("pj-ben", id);
+    await changeProject("pj-ben", id, { archived: true });
+    expect((await readProject("pj-ben", id)).archived).toBe(true);
+  });
+
+  it("no title, name or address in logs", async () => {
+    ana.add({
+      id: "secret",
+      threadId: "t-secret",
+      subject: "PLANTED-SUBJECT",
+      from: "Planted Name <planted@example.invalid>",
+    });
+    const { id } = await createProject("pj-ana", {
+      name: "PLANTED-PROJECT",
+      kind: "project",
+    });
+    await addThread("pj-ana", id, "secret");
+    await finish();
+    const all = logged.join("\n");
+    for (const word of [
+      "PLANTED-SUBJECT",
+      "Planted Name",
+      "planted@example.invalid",
+      "PLANTED-PROJECT",
+    ])
+      expect(all).not.toContain(word);
+  });
+});
+
+async function finish() {
+  for (let i = 0; i < 6; i++) {
+    await prisma.projectItem.updateMany({
+      data: { nextTryAt: new Date(0), leaseUntil: null },
+    });
+    await runProjectWorker({ budgetMs: 20_000 });
+  }
+}
+
+function addThread(userId: string, projectId: string, messageId: string) {
+  return addItems(userId, projectId, {
+    kind: "thread",
+    emailAccountId: userId,
+    id: `t-${messageId}`,
+  });
+}
+
+async function addFile(userId: string, projectId: string, fileId: string) {
+  const file = await prisma.storageFile.findFirstOrThrow({
+    where: { fileId, emailAccountId: userId },
+  });
+  return addItems(userId, projectId, { kind: "file", storageFileId: file.id });
+}
+
+async function indexMail(userId: string, ids: string[]) {
+  for (const id of ids)
+    ana.add({ id, threadId: `t-${id}`, html: `<p>HTMLBODY ${id}</p>` });
+  const items = ids.map((id) => ({
+    item_id: id,
+    kind: "email" as const,
+    version: 1,
+    op: "upsert" as const,
+    title: `Made-up title ${id}`,
+  }));
+  await enqueueEngineItems({ source: "gmail", sourceRowId: userId, items });
+  await sendAll(userId, "gmail");
+}
+
+async function indexFile(userId: string, fileId: string) {
+  await prisma.storageSyncState.upsert({
+    where: { connectionKey: `raven:${userId}` },
+    create: {
+      source: "raven_drive",
+      connectionKey: `raven:${userId}`,
+      emailAccountId: userId,
+    },
+    update: {},
+  });
+  await prisma.storageFile.create({
+    data: {
+      source: "raven_drive",
+      connectionKey: `raven:${userId}`,
+      fileId,
+      name: `${fileId}.pdf`,
+      emailAccountId: userId,
+    },
+  });
+  await enqueueEngineItems({
+    source: "raven_drive",
+    sourceRowId: userId,
+    items: [
+      {
+        item_id: fileId,
+        kind: "file",
+        version: 1,
+        op: "upsert",
+        title: `${fileId}.pdf`,
+      },
+    ],
+  });
+  await sendAll(userId, "raven_drive");
+}
+
+async function sendAll(userId: string, source: "gmail" | "raven_drive") {
+  const link = await ensureEngineConnection({ source, sourceRowId: userId });
+  await runLane(link!.connectionId, createRunClock(new Date()));
+}
+
+async function seedUser(id: string, orgId: string) {
+  await prisma.user.create({
+    data: { id, email: `${id}@example.invalid`, name: id },
+  });
+  const account = await prisma.account.create({
+    data: { userId: id, provider: "google", providerAccountId: `${id}-google` },
+  });
+  await prisma.emailAccount.create({
+    data: {
+      id,
+      email: `${id}@example.invalid`,
+      userId: id,
+      accountId: account.id,
+    },
+  });
+  await prisma.organization.upsert({
+    where: { id: orgId },
+    create: { id: orgId, name: orgId, slug: orgId },
+    update: {},
+  });
+  await prisma.member.create({
+    data: { organizationId: orgId, emailAccountId: id },
+  });
+}
+
+async function cleanup() {
+  await prisma.projectItem.deleteMany();
+  await prisma.projectCopy.deleteMany();
+  await prisma.projectHidden.deleteMany();
+  await prisma.engineOutbox.deleteMany();
+  await prisma.engineConnection.deleteMany();
+  await prisma.enginePerson.deleteMany();
+  await prisma.storageFile.deleteMany({
+    where: { emailAccountId: { startsWith: "pj-" } },
+  });
+  await prisma.storageSyncState.deleteMany({
+    where: { emailAccountId: { startsWith: "pj-" } },
+  });
+  await prisma.member.deleteMany({
+    where: { emailAccountId: { startsWith: "pj-" } },
+  });
+  await prisma.organization.deleteMany({
+    where: { id: { in: ["org-one", "org-two"] } },
+  });
+  await prisma.user.deleteMany({ where: { id: { startsWith: "pj-" } } });
+}

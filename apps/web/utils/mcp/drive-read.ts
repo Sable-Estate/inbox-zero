@@ -177,6 +177,29 @@ export async function openDriveFile({
   };
 }
 
+/** Downloads a whole file of a drive space, at most maxBytes; the same read the MCP tool and project copies use. */
+export async function downloadDriveFile({
+  maxBytes,
+  ...rest
+}: Parameters<typeof openDriveFile>[0] & { maxBytes: number }) {
+  const {
+    emailAccount,
+    file: opened,
+    stream,
+  } = await openDriveFile({ ...rest, maxBytes });
+  const content = await readStreamToBuffer(stream, maxBytes);
+  return {
+    emailAccount,
+    content,
+    file: {
+      id: opened.id,
+      name: opened.name,
+      mimeType: opened.mimeType,
+      size: content.length,
+    },
+  };
+}
+
 /** Opens a file in the caller's own drive space, or a team space they may use, and reads it. */
 export async function readDriveFileForMcp({
   itemId,
@@ -191,23 +214,12 @@ export async function readDriveFileForMcp({
   maxChars?: number;
   spaceId?: string;
 }) {
-  const {
-    emailAccount,
-    file: opened,
-    stream,
-  } = await openDriveFile({
+  const { emailAccount, file, content } = await downloadDriveFile({
     ...rest,
     itemId,
     spaceId,
     maxBytes: MAX_READ_BYTES,
   });
-  const content = await readStreamToBuffer(stream, MAX_READ_BYTES);
-  const file = {
-    id: opened.id,
-    name: opened.name,
-    mimeType: opened.mimeType,
-    size: content.length,
-  };
   const result = await readContent({
     content,
     filename: file.name,

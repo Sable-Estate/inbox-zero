@@ -4,9 +4,13 @@ import {
 } from "@/utils/engine/claim";
 import { requireEngineConfig, type EngineConfig } from "@/utils/engine/config";
 import type {
+  EngineSharedItem,
+  EngineSubject,
+  EngineSubjectDetail,
   FeedHealthResponse,
   IngestRequest,
   IngestResponse,
+  ProjectKind,
   ReconcileRequest,
   ReconcileResponse,
   SearchRequest,
@@ -85,6 +89,136 @@ export function feedHealth(subject: EngineClaimSubject) {
     method: "GET",
     path: "/v1/health/feeds",
     subject,
+  });
+}
+
+const subjectPath = (id: string) => `/v1/subjects/${encodeURIComponent(id)}`;
+
+export function createSubject(
+  subject: EngineClaimSubject,
+  body: { name: string; type: ProjectKind },
+) {
+  return call<EngineSubject>({
+    method: "POST",
+    path: "/v1/subjects",
+    body,
+    subject,
+  });
+}
+
+export function listSubjects(subject: EngineClaimSubject) {
+  return call<{ subjects: EngineSubject[] }>({
+    method: "GET",
+    path: "/v1/subjects",
+    subject,
+  });
+}
+
+export function getSubject(subject: EngineClaimSubject, id: string) {
+  return call<EngineSubjectDetail>({
+    method: "GET",
+    path: subjectPath(id),
+    subject,
+  });
+}
+
+export function updateSubject(
+  subject: EngineClaimSubject,
+  id: string,
+  body: { name?: string; archived?: boolean; owner_id?: string },
+) {
+  return call<EngineSubject>({
+    method: "POST",
+    path: subjectPath(id),
+    body,
+    subject,
+  });
+}
+
+export function deleteSubject(subject: EngineClaimSubject, id: string) {
+  return call<{ removed: true }>({
+    method: "DELETE",
+    path: subjectPath(id),
+    subject,
+  });
+}
+
+export function addSubjectMember(
+  subject: EngineClaimSubject,
+  id: string,
+  personId: string,
+) {
+  return call<{ added: true }>({
+    method: "POST",
+    path: `${subjectPath(id)}/members`,
+    body: { person_id: personId },
+    subject,
+  });
+}
+
+export function removeSubjectMember(
+  subject: EngineClaimSubject,
+  id: string,
+  personId: string,
+) {
+  return call<{ removed: true }>({
+    method: "DELETE",
+    path: `${subjectPath(id)}/members/${encodeURIComponent(personId)}`,
+    subject,
+  });
+}
+
+// Repeating the same share gives back the same share id.
+export function createShare(
+  subject: EngineClaimSubject,
+  id: string,
+  body: { connection_id: string; item_id: string },
+) {
+  return call<EngineSharedItem>({
+    method: "POST",
+    path: `${subjectPath(id)}/shares`,
+    body,
+    subject,
+  });
+}
+
+export function sharesMine(subject: EngineClaimSubject) {
+  return call<{ copies: EngineSharedItem[]; live_refs: EngineSharedItem[] }>({
+    method: "GET",
+    path: "/v1/shares/mine",
+    subject,
+  });
+}
+
+export function removeShare(subject: EngineClaimSubject, shareId: string) {
+  return call<{ removed: true }>({
+    method: "DELETE",
+    path: `/v1/shares/${encodeURIComponent(shareId)}`,
+    subject,
+  });
+}
+
+// Service only: no claim is sent.
+export function personLeft(personId: string, orgId: string) {
+  return call<{ hidden: true }>({
+    method: "POST",
+    path: `/v1/people/${encodeURIComponent(personId)}/left`,
+    body: { org_id: orgId },
+  });
+}
+
+export function removedCopies() {
+  return call<{ share_ids: string[]; output_ids?: string[] }>({
+    method: "GET",
+    path: "/v1/copies/removed",
+  });
+}
+
+export function confirmRemovedCopies(shareIds: string[]) {
+  return call<{ confirmed: true }>({
+    method: "POST",
+    path: "/v1/copies/removed/confirm",
+    body: { share_ids: shareIds },
   });
 }
 

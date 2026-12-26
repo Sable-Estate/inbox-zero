@@ -21,6 +21,7 @@ CREATE TABLE "ProjectItem" (
     "leaseUntil" TIMESTAMP(3),
     "hiddenAt" TIMESTAMP(3),
     "removeAt" TIMESTAMP(3),
+    "removedBy" TEXT,
 
     CONSTRAINT "ProjectItem_pkey" PRIMARY KEY ("id")
 );
