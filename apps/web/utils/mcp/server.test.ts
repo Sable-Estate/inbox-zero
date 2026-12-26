@@ -92,7 +92,20 @@ vi.mock("@/utils/rule/rule", () => ({
   deleteRule: vi.fn(),
   updateRule: vi.fn(),
 }));
+vi.mock("@/utils/mcp/search-everything-tool", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/utils/mcp/search-everything-tool")>();
+  return {
+    ...actual,
+    searchEverythingForMcp: vi.fn(async () => ({
+      items: [],
+      sources: [],
+      totals: {},
+    })),
+  };
+});
 
+import { searchEverythingForMcp } from "@/utils/mcp/search-everything-tool";
 import { assertCanUseDigestsIfNeeded } from "@/utils/premium/server";
 import { toRuleWriteInput } from "@/app/api/v1/rules/request";
 import { createRule, updateRule, deleteRule } from "@/utils/rule/rule";
@@ -369,6 +382,25 @@ describe("MCP tool permissions and rule writes", () => {
     await expect(tool({ id: "rule_1" })).rejects.toThrow(
       "Missing required permission",
     );
+  });
+
+  it("search_everything keeps the events source and names it in the description", async () => {
+    const tool = await getTool("search_everything", ["mcp:read"]);
+    await tool({ text: "harbor", sources: ["events"] });
+    expect(vi.mocked(searchEverythingForMcp).mock.calls[0][0].sources).toEqual([
+      "events",
+    ]);
+
+    await tool({ text: "harbor", sources: ["mail", "events"] });
+    expect(vi.mocked(searchEverythingForMcp).mock.calls[1][0].sources).toEqual([
+      "mail",
+      "events",
+    ]);
+
+    const registration = registerTool.mock.calls.find(
+      ([name]) => name === "search_everything",
+    );
+    expect(registration?.[1].description).toContain("events");
   });
 
   it("rejects creating a paid digest rule before persistence", async () => {

@@ -299,7 +299,7 @@ export async function handleMcpServerRequest(
       {
         title: "Search everything",
         description:
-          "Search across all of the signed-in person's linked mailboxes, synced Slack and Teams chats, and stored files at once. Accepts text (wrap the whole string in double quotes for an exact phrase; otherwise each word is matched literally in any order), optional person, from/to ISO 8601 dates, sources (mail, chats, files; all by default) and per-source limit. Returns short deduplicated results newest first (never full message bodies) plus per-source states (ok, slow, link_expired, switched_off, busy with retryAt) so you can report any mailbox or app that did not answer. Read-only: does not send or modify anything.",
+          "Search across all of the signed-in person's linked mailboxes, synced Slack and Teams chats, stored files and calendar events at once. Accepts text (wrap the whole string in double quotes for an exact phrase; otherwise each word is matched literally in any order), optional person, from/to ISO 8601 dates, sources (mail, chats, files, events; all by default) and per-source limit. Events come only from the index, so with the index off they are not searched. Returns short deduplicated results newest first (never full message bodies) plus per-source states (ok, slow, link_expired, switched_off, busy with retryAt) so you can report any mailbox or app that did not answer. Read-only: does not send or modify anything.",
         inputSchema: searchEverythingInputShape,
         annotations: {
           ...mailboxReadAnnotations,
@@ -316,7 +316,10 @@ export async function handleMcpServerRequest(
           sources: Array.isArray(args.sources)
             ? args.sources.filter(
                 (source): source is SearchSourceKind =>
-                  source === "mail" || source === "chats" || source === "files",
+                  source === "mail" ||
+                  source === "chats" ||
+                  source === "files" ||
+                  source === "events",
               )
             : undefined,
           limit: typeof args.limit === "number" ? args.limit : undefined,
