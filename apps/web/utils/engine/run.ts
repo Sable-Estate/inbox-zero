@@ -23,6 +23,7 @@ const HEALTH_INTERVAL_MS = 60 * 60 * 1000;
 const WORK_LIMIT = 100;
 const FULL_LISTS_PER_RUN = 5;
 const PARKED_KEPT_DAYS = 30;
+const LEAVING_BUDGET_MS = 60 * 1000;
 
 type Work = { action: string; id: string };
 
@@ -51,18 +52,25 @@ export async function runEngineSync(
   const ids = (action: string) =>
     work.filter((w) => w.action === action).map((w) => w.id);
 
-  // Removals first, then the changes that start something new.
+  // Removals first, then the changes that start something new. Finishing what
+  // leaving people asked to delete shares one budget, so a stuck engine does
+  // not use up the whole run.
+  const leaving = createRunClock(clock.now(), undefined, LEAVING_BUDGET_MS);
+  const leavingClock = {
+    now: () => clock.now(),
+    expired: () => clock.expired() || leaving.expired(),
+  };
   for (const id of ids("retire_person")) {
     if (clock.expired()) break;
     // What the person asked to delete is finished while the engine knows them.
-    if ((await finishRemovalsOfLeaver(id, clock)) === "later") continue;
+    if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") continue;
     await retirePerson(id, now);
     summary.retired++;
   }
   // Leaving or changing the company keeps what the person shared.
   for (const id of ids("leave_person")) {
     if (clock.expired()) break;
-    if ((await finishRemovalsOfLeaver(id, clock)) === "later") continue;
+    if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") continue;
     await retirePerson(id, now, "person_left");
     summary.retired++;
   }

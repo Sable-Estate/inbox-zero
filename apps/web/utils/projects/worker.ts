@@ -116,6 +116,10 @@ async function advanceItems(clock: RunClock, deps: WorkerDeps) {
 
 class LeaseLost extends Error {}
 
+async function shareIsUnnamed(shareId: string) {
+  return (await prisma.projectItem.count({ where: { shareId } })) === 0;
+}
+
 const GONE_REASONS = ["deleted", "too_large", "unlinked", "timeout"] as const;
 
 async function advance(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
@@ -163,8 +167,15 @@ async function advance(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
     }
     return false;
   } catch (error) {
-    // Another worker has the row now and is doing it.
-    if (error instanceof LeaseLost) return false;
+    // Another worker has the row now and is doing it. A copy that no row names
+    // any more (removed and confirmed meanwhile) is nobody's to keep.
+    if (error instanceof LeaseLost) {
+      if (row.shareId && (await shareIsUnnamed(row.shareId)))
+        await prisma.projectCopy.deleteMany({
+          where: { shareId: row.shareId },
+        });
+      return false;
+    }
     // One row that cannot be done must never hold up the others.
     logger.warn("Adding stopped; it will be tried again", {
       error: error instanceof Error ? error.name : "error",
@@ -283,6 +294,14 @@ async function stepStore(
     return false;
   }
   await extend();
+  const now = await prisma.projectItem.findUnique({ where: { id: row.id } });
+  if (!now) {
+    await prisma.projectCopy.deleteMany({ where: { shareId } });
+    return false;
+  }
+  // Removed while it was written: removing finishes it; after an Undo it is
+  // stored again.
+  if (now.hiddenAt) return false;
   // A mail stored once before has had its attachments listed; one the person
   // took out meanwhile stays out.
   if (content.kind === "email" && row.title === null)
@@ -322,7 +341,7 @@ async function stepCheck(row: ProjectItem, claim: Claim, clock: RunClock) {
     return false;
   }
   await prisma.projectCopy.deleteMany({ where: { shareId } });
-  await leaveReason(row);
+  if ((await leaveReason(row)) === "unknown") await later(row, clock);
   return false;
 }
 
@@ -401,6 +420,7 @@ async function dropGoneShare(row: ProjectItem) {
       return false;
     }
   }
+  await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
   await prisma.projectItem.updateMany({
     where: { id: row.id, state: "failed" },
     data: { shareId: null },
@@ -485,13 +505,7 @@ async function writeCopy(
       },
     });
   } catch (error) {
-    if (error instanceof LeaseLost) {
-      // The copy is the new owner's to keep or replace; only one that no row
-      // names any more (removed and confirmed meanwhile) is ours to clear.
-      if ((await prisma.projectItem.count({ where: { shareId } })) === 0)
-        await prisma.projectCopy.deleteMany({ where: { shareId } });
-      throw error;
-    }
+    if (error instanceof LeaseLost) throw error;
     // Still ours? Otherwise this error is not ours to act on either.
     await extend();
     await prisma.projectCopy.deleteMany({ where: { shareId } });
@@ -574,6 +588,7 @@ async function addAttachmentRows(row: ProjectItem, content: Content) {
       projectId: row.projectId,
       connectionId: row.connectionId,
       itemId: { startsWith: `${row.itemId}/file/` },
+      hiddenAt: null,
     },
   });
   if (listed > 0) return;
@@ -895,8 +910,14 @@ export async function sweepRemovedCopies(clock: RunClock) {
     await prisma.projectItem.deleteMany({
       where: { shareId: { in: ids }, id: { notIn: undecided } },
     });
-    await confirmRemovedCopies(ids);
-    confirmed += ids.length;
+    // An id whose row is undecided is not confirmed yet: its bytes may be
+    // written again before the row is settled, and the next sweep clears them.
+    const held = new Set(
+      pending.filter((r) => undecided.includes(r.id)).map((r) => r.shareId),
+    );
+    const settled = ids.filter((id) => !held.has(id));
+    if (settled.length > 0) await confirmRemovedCopies(settled);
+    confirmed += settled.length;
   }
   return confirmed;
 }

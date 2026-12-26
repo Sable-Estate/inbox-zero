@@ -1829,6 +1829,142 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       const items = (await readProject("pj-ana", id)).items;
       expect(items.map((i) => i.kind)).toEqual(["email"]);
     });
+    it("a removed share that cannot be judged yet is not confirmed, and no bytes of it stay", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      const [row] = await prisma.projectItem.findMany();
+      await prisma.projectItem.updateMany({ data: { state: "shared" } });
+      const share = engine.projects.shares.get(row.shareId as string)!;
+      share.removed = true;
+      engine.projects.queue.add(share.id);
+      engine.forced.push({
+        status: 503,
+        code: "unavailable",
+        match: (r) => r.method === "GET" && r.path.startsWith("/v1/subjects/"),
+      });
+      await runProjectWorker({ budgetMs: 20_000 });
+      expect(engine.projects.queue.has(share.id)).toBe(true);
+      engine.forced.length = 0;
+      await finish();
+      expect(engine.projects.queue.size).toBe(0);
+      expect(await prisma.projectCopy.count()).toBe(0);
+    });
+
+    it("a mail added again while its old removal is still waiting comes with its attachments", async () => {
+      ana.add({
+        id: "att8",
+        threadId: "t-att8",
+        attachments: [{ name: "y.pdf" }],
+      });
+      await enqueueEngineItems({
+        source: "gmail",
+        sourceRowId: "pj-ana",
+        items: [
+          {
+            item_id: "att8",
+            kind: "email",
+            version: 1,
+            op: "upsert",
+            title: "t",
+          },
+          {
+            item_id: "att8/file/1",
+            kind: "file",
+            version: 1,
+            op: "upsert",
+            title: "y.pdf",
+          },
+        ],
+      });
+      await sendAll("pj-ana", "gmail");
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "att8");
+      await finish();
+      const mail = (await readProject("pj-ana", id)).items.find(
+        (i) => i.kind === "email",
+      )!;
+      await removeItem("pj-ana", id, mail.id, new Date(Date.now() - 61_000));
+      // The engine does not take the removal yet: the hidden rows wait.
+      engine.forced.push({
+        status: 503,
+        code: "unavailable",
+        match: (r) => r.method === "DELETE" && r.path.startsWith("/v1/shares/"),
+      });
+      await runProjectWorker({ budgetMs: 20_000 });
+      await addThread("pj-ana", id, "att8");
+      engine.forced.length = 0;
+      await finish();
+      const items = (await readProject("pj-ana", id)).items;
+      expect(items.map((i) => i.kind).sort()).toEqual(["email", "file"]);
+    });
+
+    it("a row that goes while its copy is written leaves no copy even when the download then fails", async () => {
+      await indexFile("pj-ana", "orphan");
+      let once = true;
+      world.files.set("orphan", () => {
+        let sent = 0;
+        return new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            if (sent === 2 && once) {
+              once = false;
+              await prisma.projectItem.deleteMany();
+              throw new Error("connection reset");
+            }
+            controller.enqueue(new Uint8Array(MB));
+            sent++;
+          },
+        });
+      });
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addFile("pj-ana", id, "orphan");
+      await runProjectWorker({ budgetMs: 20_000 });
+      expect(await prisma.projectCopy.count()).toBe(0);
+      expect(await prisma.projectCopyPart.count()).toBe(0);
+    });
+
+    it("an item removed while its copy is written is not marked stored", async () => {
+      await indexFile("pj-ana", "hid");
+      let once = true;
+      world.files.set("hid", () => {
+        let sent = 0;
+        return new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            if (sent === 2 && once) {
+              once = false;
+              await prisma.projectItem.updateMany({
+                data: {
+                  hiddenAt: new Date(),
+                  removeAt: new Date(Date.now() + 60_000),
+                },
+              });
+            }
+            if (sent === 4) return controller.close();
+            controller.enqueue(new Uint8Array(MB));
+            sent++;
+          },
+        });
+      });
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addFile("pj-ana", id, "hid");
+      await runProjectWorker({ budgetMs: 20_000 });
+      const [row] = await prisma.projectItem.findMany();
+      expect(row.state).toBe("shared");
+      expect(row.title).toBeNull();
+    });
   });
 
   describe("large files", () => {
