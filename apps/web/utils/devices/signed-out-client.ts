@@ -1,4 +1,4 @@
-import { SIGNED_OUT_ELSEWHERE_HEADER } from "@/utils/config";
+import { SIGNED_OUT_ELSEWHERE_HEADER } from "@/utils/http-headers";
 import { redirectToSafeUrl } from "@/utils/redirect";
 
 // A refused request from a device that was signed out from the Devices page:

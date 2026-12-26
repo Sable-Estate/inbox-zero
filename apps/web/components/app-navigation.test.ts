@@ -187,7 +187,7 @@ describe("shared app navigation", () => {
     expect(
       withoutUnread.find((item) => item.name === "Discussions"),
     ).toMatchObject({
-      href: "/account-1/shared",
+      href: "/shared",
       count: 0,
     });
     expect(
@@ -203,7 +203,7 @@ describe("shared app navigation", () => {
     expect(
       withUnread.find((item) => item.name === "Discussions"),
     ).toMatchObject({
-      href: "/account-1/shared",
+      href: "/shared",
       count: 3,
     });
     expect(
