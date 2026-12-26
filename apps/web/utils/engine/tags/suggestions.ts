@@ -48,9 +48,10 @@ export async function readPlaceSuggestions(
   return (found?.good ?? []).slice(0, MAX_SHOWN).map((g) => g.shown);
 }
 
-// Yes for the whole place (the conversation, or the file); No for the one
-// item that was suggested, so the rest of a conversation is left alone. Both
-// answer with the decision's id, which is what Undo uses.
+// Yes and No both act on the whole place (the conversation, or the file): the
+// same items and threads, so a refused suggestion can't come back through
+// another item of the place. Both answer with the decision's id, which is what
+// Undo uses; Undo takes back exactly this decision.
 export async function decideSuggestedTag({
   userId,
   place,
@@ -70,14 +71,6 @@ export async function decideSuggestedTag({
       id: tagId,
     });
     if (!found) throw new SafeError(NOT_FOUND);
-    const answer = await decideTagSuggestion(
-      found.subject,
-      tagId,
-      "refuse",
-      { items: [found.item] },
-      DECISION_MS,
-    );
-    return { decisionId: answer.decision.id };
   }
   const resolved = await resolvePlaces(userId, [place]);
   const targets = resolved?.targets.get(placeKey(place)) ?? [];
@@ -91,7 +84,7 @@ export async function decideSuggestedTag({
   const answer = await decideTagSuggestion(
     resolved.subject,
     tagId,
-    "accept",
+    action,
     { ...(items.length && { items }), ...(threads.length && { threads }) },
     DECISION_MS,
   );
