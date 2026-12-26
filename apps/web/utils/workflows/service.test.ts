@@ -445,6 +445,50 @@ describe("restore, delete, mailboxes and runs", () => {
     });
   });
 
+  it("tries a failed final delete once more, and the second try works", async () => {
+    const w = await saved("ann", content());
+    failDeletes(1);
+    expect(await remove("ann", w.id)).toEqual({ ok: true, value: true });
+    expect(deletes()).toBe(2);
+    expect(await loadWorkflow("ann", w.id)).toMatchObject({ ok: false });
+  });
+
+  it("says it failed when the final delete fails twice, and keeps the workflow", async () => {
+    const w = await saved("ann", content());
+    failDeletes(2);
+    expect(await remove("ann", w.id)).toEqual({
+      ok: false,
+      problem: "unreachable",
+    });
+    expect(deletes()).toBe(2);
+    expect(await loadWorkflow("ann", w.id)).toMatchObject({ ok: true });
+  });
+
+  it("takes a 404 on the final delete as gone, with no second try", async () => {
+    const w = await saved("ann", content());
+    expect(await remove("ann", w.id)).toEqual({ ok: true, value: true });
+    expect(await remove("ann", w.id)).toEqual({ ok: false, problem: "gone" });
+    expect(deletes()).toBe(2);
+  });
+
+  it("deletes after a first save only while it still has the version that was saved", async () => {
+    const w = await saved("ann", content());
+    await save({
+      userId: "ann",
+      id: w.id,
+      from: 1,
+      content: content({ name: "Two" }),
+      requestId: "e2",
+    });
+    expect(await remove("ann", w.id, w.version)).toEqual({
+      ok: false,
+      problem: "changed",
+    });
+    expect(await loadWorkflow("ann", w.id)).toMatchObject({ ok: true });
+    expect(await remove("ann", w.id, 2)).toEqual({ ok: true, value: true });
+    expect(await loadWorkflow("ann", w.id)).toMatchObject({ ok: false });
+  });
+
   it("says the mailbox is missing when it is not linked any more", async () => {
     const w = await saved("ann", sending());
     engine.workflows.unlinked.add("conn-ann");
@@ -647,3 +691,22 @@ describe("what a colleague never gets, and the copy that must not match more", (
     expect(r).toEqual({ ok: false, problem: "unreachable" });
   });
 });
+
+function failDeletes(times: number) {
+  let left = times;
+  engine.forced.push({
+    status: 503,
+    code: "storage_unavailable",
+    match: (r) => {
+      if (r.method !== "DELETE" || left === 0) return false;
+      left -= 1;
+      return true;
+    },
+  });
+}
+
+function deletes() {
+  return engine.requests.filter(
+    (r) => r.method === "DELETE" && r.path.startsWith("/v1/workflows/"),
+  ).length;
+}

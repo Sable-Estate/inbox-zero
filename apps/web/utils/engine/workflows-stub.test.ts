@@ -15,6 +15,7 @@ import {
   confirmWorkflow,
   deleteWorkflow,
   EngineHttpError,
+  ingest,
   listWorkflowRuns,
   listWorkflows,
   listWorkflowVersions,
@@ -88,6 +89,28 @@ describe.skipIf(!stub.url)("workflows against the engine stand-in", () => {
     expect((await readWorkflowFile(owner, made.id)).type).toBe("text/markdown");
     expect(await listWorkflowRuns(owner, made.id)).toMatchObject({
       runs: expect.any(Array),
+    });
+
+    // The engine knows a person only after a first item, so the colleague gets
+    // a made-up one first; without it every answer would be 404 or 403.
+    await ingest({
+      person_id: colleague.personId,
+      org_id: colleague.orgId,
+      connection_id: `wc-conn-${run}`,
+      source: "gmail",
+      epoch: `e-${run}`,
+      batch_id: `b-wc-${run}`,
+      items: [
+        {
+          item_id: "email-1",
+          kind: "email",
+          version: 1,
+          op: "upsert",
+          title: `Made-up email ${run}`,
+          container: { thread: "thread-1" },
+          links: { provider_thread_id: "thread-1" },
+        },
+      ],
     });
 
     // The colleague sees nothing until it is shared, then can read and switch

@@ -25,6 +25,10 @@ export const confirmWorkflowBody = z.object({
 });
 export const shareWorkflowBody = z.object({ id, shared: z.boolean() });
 export const workflowIdBody = z.object({ id });
+export const removeWorkflowBody = z.object({
+  id,
+  ifVersion: z.number().int().positive().optional(),
+});
 export const copyWorkflowBody = z.object({
   id,
   requestId,

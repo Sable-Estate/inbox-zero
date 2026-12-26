@@ -278,10 +278,26 @@ export async function share({
   });
 }
 
-export async function remove(userId: string, id: string) {
+// A delete that fails is tried once more; a 404 means it is gone already.
+// With `ifVersion` it only deletes the version that was saved, so Undo of a
+// first save never removes later changes.
+export async function remove(userId: string, id: string, ifVersion?: number) {
   return guard(async () => {
     const subject = await requireSubject(userId);
-    await deleteWorkflow(subject, id);
+    if (ifVersion !== undefined) {
+      const current = await readWorkflow(subject, id);
+      if (current.version !== ifVersion) throw new WorkflowProblem("changed");
+    }
+    try {
+      await deleteWorkflow(subject, id);
+    } catch (first) {
+      if (isNotFound(first)) throw first;
+      try {
+        await deleteWorkflow(subject, id);
+      } catch (second) {
+        if (!isNotFound(second)) throw second;
+      }
+    }
     logger.info("Deleted workflow");
     return true as const;
   });
@@ -393,6 +409,10 @@ async function guard<T>(run: () => Promise<T>): Promise<Outcome<T>> {
     });
     return { ok: false, problem };
   }
+}
+
+function isNotFound(error: unknown) {
+  return error instanceof EngineHttpError && error.status === 404;
 }
 
 async function isOwner(subject: EngineClaimSubject, id: string) {

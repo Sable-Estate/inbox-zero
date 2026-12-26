@@ -14,6 +14,7 @@ import {
   startRunBody,
   switchWorkflowBody,
   undoSendBody,
+  removeWorkflowBody,
   workflowIdBody,
 } from "@/utils/actions/workflows.validation";
 import { isEngineOn, type Outcome } from "@/utils/workflows/service";
@@ -119,14 +120,14 @@ export const hideWorkflowAction = actionClient
 
 export const removeWorkflowAction = actionClient
   .metadata({ name: "removeWorkflow" })
-  .inputSchema(workflowIdBody)
+  .inputSchema(removeWorkflowBody)
   .action(
     async ({
       ctx: { userId, emailAccountId, logger },
-      parsedInput: { id },
+      parsedInput: { id, ifVersion },
     }) => {
       await takeBackWaitingMail({ userId, workflowId: id, logger });
-      const result = await service.remove(userId, id);
+      const result = await service.remove(userId, id, ifVersion);
       if (result.ok) {
         after(async () => {
           try {
