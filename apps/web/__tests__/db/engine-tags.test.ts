@@ -1,0 +1,566 @@
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+const settings = vi.hoisted(() => ({
+  ENGINE_URL: "http://engine.invalid" as string | undefined,
+  ENGINE_SERVICE_KEY: "made-up-service-key" as string | undefined,
+  ENGINE_CLAIM_KEY: "made-up-claim-key-of-32-characters!!" as
+    | string
+    | undefined,
+}));
+vi.mock("@/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/env")>();
+  const env = new Proxy(original.env, {
+    get: (target, key) =>
+      key in settings
+        ? settings[key as keyof typeof settings]
+        : Reflect.get(target, key),
+  });
+  return { ...original, env };
+});
+
+import prisma from "@/utils/prisma";
+import { FakeEngine } from "@/__tests__/helpers/engine-fake";
+import { ingest } from "@/utils/engine/client";
+import { ensureEngineConnection } from "@/utils/engine/identity";
+import {
+  applyTagStates,
+  createTagOnPlaces,
+  deletePersonTag,
+  deleteTagIfUnused,
+  listPersonTags,
+  renamePersonTag,
+  restoreDeletedTag,
+  setTagOnPlaces,
+} from "@/utils/engine/tags/apply";
+import { sendDueTagChanges } from "@/utils/engine/tags/changes";
+import { readPlaceTags } from "@/utils/engine/tags/read";
+import { placeKey, type TagPlace } from "@/utils/engine/tags/places";
+import { searchEngine } from "@/utils/engine/search";
+
+const users = ["tags-a", "tags-b"];
+const mailboxes = ["tags-a", "tags-a2", "tags-b"];
+let engine: FakeEngine;
+let logged: string[];
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const thread = (box: string, n: number): TagPlace => ({
+  kind: "email",
+  emailAccountId: box,
+  threadId: `thread-${n}`,
+});
+
+describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
+  beforeEach(async () => {
+    await cleanup();
+    settings.ENGINE_URL = "http://engine.invalid";
+    engine = new FakeEngine();
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+      engine.fetch(url, init),
+    );
+    logged = [];
+    for (const level of ["log", "error", "warn", "info"] as const) {
+      vi.spyOn(console, level).mockImplementation((...args) => {
+        logged.push(args.join(" "));
+      });
+    }
+    await seed();
+    for (const box of mailboxes) await index(box, 10);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  afterAll(cleanup);
+
+  it("two people: neither sees, puts on, filters by or deletes the other's tag, also with the other's mailbox, file, conversation or tag id", async () => {
+    const mine = await tag("tags-a", "Secret plan", "project");
+    // B points at A's tag id and A's mailbox with B's own session.
+    await expect(
+      setTagOnPlaces({
+        userId: "tags-b",
+        places: [thread("tags-b", 0)],
+        tagId: mine.id,
+        state: "on",
+      }),
+    ).resolves.toBeDefined();
+    expect(await rows()).toBe(0);
+    // B's change row for a tag of A is dropped when the engine answers 404.
+    await sendDueTagChanges(new Date(Date.now() + 1000));
+    expect(await rows()).toBe(0);
+    expect(await listPersonTags("tags-b")).toEqual([]);
+
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [thread("tags-a", 1)],
+      tagId: mine.id,
+      state: "on",
+    });
+    // B names A's mailbox and file: nothing is read, nothing is changed.
+    const read = await readPlaceTags("tags-b", [thread("tags-a", 1)]);
+    expect(read.tags[placeKey(thread("tags-a", 1))] ?? []).toEqual([]);
+    await setTagOnPlaces({
+      userId: "tags-b",
+      places: [thread("tags-a", 1)],
+      tagId: mine.id,
+      state: "off",
+    });
+    expect(
+      (await readPlaceTags("tags-a", [thread("tags-a", 1)])).tags[
+        placeKey(thread("tags-a", 1))
+      ],
+    ).toHaveLength(1);
+    await expect(deletePersonTag("tags-b", mine.id)).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(
+      searchEngine("tags-b", { filters: { item_tags: [mine.id] } }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect((await listPersonTags("tags-a")).map((t) => t.id)).toEqual([
+      mine.id,
+    ]);
+  });
+
+  it("same tag name, two people, kept apart", async () => {
+    const a = await tag("tags-a", "Legal case", "legal");
+    const b = await tag("tags-b", "Legal case", "legal");
+    expect(a.id).not.toBe(b.id);
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [thread("tags-a", 1)],
+      tagId: a.id,
+      state: "on",
+    });
+    const readB = await readPlaceTags("tags-b", [thread("tags-b", 1)]);
+    expect(readB.tags[placeKey(thread("tags-b", 1))]).toEqual([]);
+  });
+
+  it("engine off: lists as today, nothing asked", async () => {
+    settings.ENGINE_URL = undefined;
+    const before = engine.requests.length;
+    const read = await readPlaceTags("tags-a", [thread("tags-a", 1)]);
+    expect(read).toEqual({ enabled: false, tags: {}, unavailable: [] });
+    await expect(
+      setTagOnPlaces({
+        userId: "tags-a",
+        places: [thread("tags-a", 1)],
+        tagId: "x",
+        state: "on",
+      }),
+    ).rejects.toThrow();
+    expect(engine.requests.length).toBe(before);
+    expect(await rows()).toBe(0);
+  });
+
+  it("engine down: the chip stays, the change arrives later, once", async () => {
+    const t = await tag("tags-a", "Topic", "topic");
+    engine.down = 503;
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [thread("tags-a", 2)],
+      tagId: t.id,
+      state: "on",
+    });
+    expect(await rows()).toBe(1);
+    // The reads lay the waiting row over the engine's answer.
+    engine.down = null;
+    const chips = (await readPlaceTags("tags-a", [thread("tags-a", 2)])).tags[
+      placeKey(thread("tags-a", 2))
+    ];
+    expect(chips.map((c) => c.name)).toEqual(["Topic"]);
+    const later = new Date(Date.now() + 2 * 60 * 60_000);
+    await sendDueTagChanges(later);
+    await sendDueTagChanges(later);
+    expect(await rows()).toBe(0);
+    const puts = engine.requests.filter(
+      (r) => r.path === `/v1/tags/${t.id}/items` && r.person,
+    );
+    // one failed try, one that worked; the second pass finds nothing
+    expect(puts).toHaveLength(2);
+    expect(engine.tagUses.size).toBe(1);
+  });
+
+  it("an email of the last minute gets its tag when indexed", async () => {
+    const t = await tag("tags-a", "Fresh", "topic");
+    const place = thread("tags-a", 99);
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    expect(await rows()).toBe(1);
+    expect(engine.tagUses.size).toBe(0);
+    // chip stays meanwhile
+    expect(
+      (await readPlaceTags("tags-a", [place])).tags[placeKey(place)],
+    ).toHaveLength(1);
+    await index("tags-a", 1, 99);
+    await sendDueTagChanges(new Date(Date.now() + 2 * 60 * 60_000));
+    expect(await rows()).toBe(0);
+    expect(engine.tagUses.size).toBe(1);
+  });
+
+  it("on, off, on ends on, also when the first answer comes last", async () => {
+    const t = await tag("tags-a", "Flip", "topic");
+    const place = thread("tags-a", 3);
+    let held = true;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    engine.onRequest = async (r) => {
+      if (held && r.path === `/v1/tags/${t.id}/items`) {
+        held = false;
+        await gate;
+      }
+    };
+    const first = setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    release();
+    await first;
+    await sendDueTagChanges(new Date(Date.now() + 2 * 60 * 60_000));
+    expect(await rows()).toBe(0);
+    const uses = [...engine.tagUses.values()];
+    expect(uses).toHaveLength(1);
+    expect(uses[0].suggested).toBe(false);
+    expect(
+      (await readPlaceTags("tags-a", [place])).tags[placeKey(place)],
+    ).toHaveLength(1);
+  });
+
+  it("Undo restores the mixed state of ten emails in two mailboxes", async () => {
+    const t = await tag("tags-a", "Mixed", "project");
+    const places = [
+      ...Array.from({ length: 5 }, (_, n) => thread("tags-a", n)),
+      ...Array.from({ length: 5 }, (_, n) => thread("tags-a2", n)),
+    ];
+    // Some have it, some a suggestion, some nothing.
+    await applyTagStates({
+      userId: "tags-a",
+      entries: places.map((place, n) => ({
+        place,
+        tagId: t.id,
+        state: n % 3 === 0 ? "on" : n % 3 === 1 ? "suggested" : "off",
+      })),
+    });
+    const state = async () =>
+      Object.fromEntries(
+        Object.entries((await readPlaceTags("tags-a", places)).tags).map(
+          ([k, v]) => [k, v.map((u) => (u.suggested ? "s" : "on"))],
+        ),
+      );
+    const start = await state();
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places,
+      tagId: t.id,
+      state: "on",
+    });
+    expect(Object.values(await state()).every((v) => v[0] === "on")).toBe(true);
+    await applyTagStates({ userId: "tags-a", entries: before });
+    expect(await state()).toEqual(start);
+  });
+
+  it("a refused suggestion comes back", async () => {
+    const t = await tag("tags-a", "Refuse", "topic");
+    const place: TagPlace = { kind: "file", fileId: "sf-a-0" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    expect(before[0]).toMatchObject({ state: "suggested", prelude: "on" });
+    const read = async () =>
+      (await readPlaceTags("tags-a", [place])).tags[placeKey(place)];
+    expect(await read()).toEqual([]);
+    await applyTagStates({ userId: "tags-a", entries: before });
+    expect((await read()).map((u) => !!u.suggested)).toEqual([true]);
+  });
+
+  it("Undo of a deleted tag", async () => {
+    const t = await tag("tags-a", "Doomed", "company");
+    const places: TagPlace[] = [
+      thread("tags-a", 1),
+      { kind: "file", fileId: "sf-a-0" },
+    ];
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places,
+      tagId: t.id,
+      state: "on",
+    });
+    const deleted = await deletePersonTag("tags-a", t.id);
+    expect(await listPersonTags("tags-a")).toEqual([]);
+    expect(deleted?.uses.length).toBeGreaterThan(0);
+    const back = await restoreDeletedTag({
+      userId: "tags-a",
+      name: deleted!.tag.name,
+      kind: deleted!.tag.kind,
+      uses: deleted!.uses,
+    });
+    const names = (await readPlaceTags("tags-a", places)).tags;
+    expect(
+      Object.values(names)
+        .flat()
+        .map((u) => u.id),
+    ).toEqual([back!.id, back!.id]);
+  });
+
+  it("Undo of a new tag also deletes it if nothing else has it", async () => {
+    const made = await createTagOnPlaces({
+      userId: "tags-a",
+      name: "Brand new",
+      kind: "topic",
+      places: [thread("tags-a", 1)],
+    });
+    expect(made?.created).toBe(true);
+    expect((await deleteTagIfUnused("tags-a", made!.tag.id)).deleted).toBe(
+      false,
+    );
+    await applyTagStates({ userId: "tags-a", entries: made!.before });
+    expect((await deleteTagIfUnused("tags-a", made!.tag.id)).deleted).toBe(
+      true,
+    );
+    expect(await listPersonTags("tags-a")).toEqual([]);
+  });
+
+  it("a taken name on rename is refused", async () => {
+    await tag("tags-a", "One", "topic");
+    const two = await tag("tags-a", "Two", "topic");
+    await expect(
+      renamePersonTag("tags-a", two.id, "one"),
+    ).rejects.toMatchObject({
+      status: 409,
+    });
+    expect((await renamePersonTag("tags-a", two.id, "Three"))?.name).toBe(
+      "Three",
+    );
+  });
+
+  it("a conversation keeps its tag after 31 days", async () => {
+    const t = await tag("tags-a", "Old", "topic");
+    const place = thread("tags-a", 4);
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    // Our mail rows may be gone after 31 days; the tag is by thread id.
+    await prisma.engineMailItem.deleteMany({});
+    const later = new Date(Date.now() + 31 * 24 * 60 * 60_000);
+    vi.setSystemTime(later);
+    try {
+      expect(
+        (await readPlaceTags("tags-a", [place])).tags[placeKey(place)],
+      ).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a file in two mailboxes is one row with one set of tags", async () => {
+    const t = await tag("tags-a", "Shared file", "project");
+    const place: TagPlace = { kind: "file", fileId: "sf-a-0" };
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    // both copies carry it in the engine
+    expect(engine.tagUses.size).toBe(2);
+    const read = await readPlaceTags("tags-a", [place]);
+    expect(read.tags[placeKey(place)]).toHaveLength(1);
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    expect(engine.tagUses.size).toBe(0);
+  });
+
+  it("no tag name, title or address in a log line", async () => {
+    const t = await tag("tags-a", "Very Secret Name", "legal");
+    engine.down = 503;
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [thread("tags-a", 1)],
+      tagId: t.id,
+      state: "on",
+    });
+    await sendDueTagChanges(new Date(Date.now() + 2 * 60 * 60_000));
+    const text = logged.join("\n");
+    expect(text).not.toContain("Very Secret Name");
+    expect(text).not.toContain("Made-up title");
+    expect(text).not.toContain("example.invalid");
+  });
+});
+
+async function tag(
+  userId: string,
+  name: string,
+  kind: "project" | "legal" | "company" | "topic",
+) {
+  await seedPerson(userId);
+  const created = await createTagOnPlaces({ userId, name, kind, places: [] });
+  return created!.tag;
+}
+
+async function seedPerson(userId: string) {
+  const connection = await ensureEngineConnection({
+    source: "gmail",
+    sourceRowId: userId,
+  });
+  return connection;
+}
+
+function rows() {
+  return prisma.engineTagChange.count();
+}
+
+// Made-up emails, threads thread-0..n, in the engine of the fake.
+async function index(box: string, count: number, start = 0) {
+  const link = await ensureEngineConnection({
+    source: "gmail",
+    sourceRowId: box,
+  });
+  if (!link) throw new Error("no link");
+  await ingest({
+    person_id: link.personId,
+    org_id: link.orgId,
+    connection_id: link.connectionId,
+    source: "gmail",
+    epoch: link.epoch,
+    batch_id: `batch-${box}-${start}-${count}`,
+    items: Array.from({ length: count }, (_, i) => ({
+      item_id: `${box}-m-${start + i}`,
+      kind: "email" as const,
+      version: 1,
+      op: "upsert" as const,
+      title: `Made-up title ${start + i}`,
+      container: { thread: `thread-${start + i}` },
+      links: { provider_thread_id: `thread-${start + i}` },
+    })),
+  });
+  if (box === "tags-a") {
+    for (const drive of ["drive-a1", "drive-a2"]) {
+      const f = await ensureEngineConnection({
+        source: "google_drive",
+        sourceRowId: drive,
+      });
+      if (!f) continue;
+      await ingest({
+        person_id: f.personId,
+        org_id: f.orgId,
+        connection_id: f.connectionId,
+        source: "google_drive",
+        epoch: f.epoch,
+        batch_id: `files-${drive}-${start}`,
+        items: [
+          {
+            item_id: "shared-file",
+            kind: "file",
+            version: 1,
+            op: "upsert",
+            title: "Made-up file",
+          },
+        ],
+      });
+    }
+  }
+}
+
+async function seed() {
+  for (const id of users) {
+    await prisma.user.create({ data: { id, email: `${id}@example.invalid` } });
+  }
+  for (const box of mailboxes) {
+    const userId = box === "tags-b" ? "tags-b" : "tags-a";
+    const account = await prisma.account.create({
+      data: { userId, provider: "google", providerAccountId: `${box}-google` },
+    });
+    await prisma.emailAccount.create({
+      data: {
+        id: box,
+        email: `${box}@example.invalid`,
+        userId,
+        accountId: account.id,
+      },
+    });
+  }
+  for (const [drive, box] of [
+    ["drive-a1", "tags-a"],
+    ["drive-a2", "tags-a2"],
+  ]) {
+    await prisma.driveConnection.create({
+      data: {
+        id: drive,
+        provider: "google",
+        email: `${drive}@example.invalid`,
+        emailAccountId: box,
+      },
+    });
+    await prisma.storageFile.create({
+      data: {
+        id: drive === "drive-a1" ? "sf-a-0" : "sf-a-1",
+        connectionKey: drive,
+        fileId: "shared-file",
+        name: "Made-up file",
+        source: "google",
+        emailAccountId: box,
+        driveConnectionId: drive,
+      },
+    });
+  }
+}
+
+async function cleanup() {
+  await prisma.engineTagChange.deleteMany({});
+  await prisma.engineConnection
+    .deleteMany({ where: { person: undefined } as never })
+    .catch(() => null);
+  await prisma.engineMailItem.deleteMany({});
+  await prisma.engineOutbox.deleteMany({});
+  await prisma.engineConnection.deleteMany({});
+  await prisma.enginePerson.deleteMany({ where: { userId: { in: users } } });
+  await prisma.storageFile.deleteMany({
+    where: { emailAccountId: { in: mailboxes } },
+  });
+  await prisma.driveConnection.deleteMany({
+    where: { emailAccountId: { in: mailboxes } },
+  });
+  await prisma.emailAccount.deleteMany({ where: { id: { in: mailboxes } } });
+  await prisma.account.deleteMany({ where: { userId: { in: users } } });
+  await prisma.user.deleteMany({ where: { id: { in: users } } });
+}

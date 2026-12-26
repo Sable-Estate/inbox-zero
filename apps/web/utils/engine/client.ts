@@ -11,6 +11,11 @@ import type {
   ReconcileResponse,
   SearchRequest,
   SearchResponse,
+  EngineTag,
+  TagItemsResponse,
+  TagKind,
+  TagReadResponse,
+  TagTargets,
 } from "@/utils/engine/types";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -84,6 +89,77 @@ export function feedHealth(subject: EngineClaimSubject) {
   return call<FeedHealthResponse>({
     method: "GET",
     path: "/v1/health/feeds",
+    subject,
+  });
+}
+
+export function listTags(subject: EngineClaimSubject) {
+  return call<{ tags: EngineTag[] }>({
+    method: "GET",
+    path: "/v1/tags",
+    subject,
+  });
+}
+
+export function createTag(
+  subject: EngineClaimSubject,
+  body: { name: string; kind: TagKind },
+) {
+  return call<EngineTag>({ method: "POST", path: "/v1/tags", body, subject });
+}
+
+export function renameTag(
+  subject: EngineClaimSubject,
+  tagId: string,
+  name: string,
+) {
+  return call<EngineTag>({
+    method: "POST",
+    path: `/v1/tags/${encodeURIComponent(tagId)}`,
+    body: { name },
+    subject,
+  });
+}
+
+export function deleteTag(subject: EngineClaimSubject, tagId: string) {
+  return call<{ removed: true }>({
+    method: "DELETE",
+    path: `/v1/tags/${encodeURIComponent(tagId)}`,
+    subject,
+  });
+}
+
+export function readTags(subject: EngineClaimSubject, body: TagTargets) {
+  return call<TagReadResponse>({
+    method: "POST",
+    path: "/v1/tags/read",
+    body,
+    subject,
+  });
+}
+
+export function putTagOn(
+  subject: EngineClaimSubject,
+  tagId: string,
+  body: TagTargets & { suggested?: boolean },
+) {
+  return call<TagItemsResponse>({
+    method: "POST",
+    path: `/v1/tags/${encodeURIComponent(tagId)}/items`,
+    body,
+    subject,
+  });
+}
+
+export function takeTagOff(
+  subject: EngineClaimSubject,
+  tagId: string,
+  body: TagTargets,
+) {
+  return call<TagItemsResponse>({
+    method: "POST",
+    path: `/v1/tags/${encodeURIComponent(tagId)}/items/remove`,
+    body,
     subject,
   });
 }

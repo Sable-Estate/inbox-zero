@@ -4,6 +4,7 @@ import { hasCronSecret, hasPostCronSecret } from "@/utils/cron";
 import { captureException } from "@/utils/error";
 import "@/utils/engine/mail/register";
 import { runEngineSync } from "@/utils/engine/run";
+import { sendDueTagChanges } from "@/utils/engine/tags/changes";
 import { runStoreFeeds } from "@/utils/engine/store-feeds/run";
 import { createScopedLogger } from "@/utils/logger";
 
@@ -37,5 +38,15 @@ async function run() {
       error: error instanceof Error ? error.name : "error",
     });
   }
-  return await runEngineSync();
+  const summary = await runEngineSync();
+  if (summary.engine === "off") return summary;
+  // After the batches, so that an item of the last minutes is indexed first.
+  try {
+    await sendDueTagChanges();
+  } catch (error) {
+    logger.error("Tag changes crashed", {
+      error: error instanceof Error ? error.name : "error",
+    });
+  }
+  return summary;
 }
