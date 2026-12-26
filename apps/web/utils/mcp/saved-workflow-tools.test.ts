@@ -644,31 +644,103 @@ describe("what the input gets wrong", () => {
     ).not.toHaveProperty("subject_id");
   });
 
-  it("gives a new sending step the mailbox the other steps use, else the first", async () => {
-    prisma.engineConnection.findFirst.mockResolvedValue({
-      id: "conn-first",
-      source: "gmail",
-    } as never);
-    const first = (await save("anna", {
-      ...base,
-      steps: [findStep, { ...sendStep, id: "b", to: ["me"] }],
-    })) as { id: string };
-    const stored = engine.latest(first.id)!;
-    stored.steps[1].connection_id = "conn-second";
-    stored.steps[1].source = "microsoft_mail";
-    await save("anna", {
-      workflowId: first.id,
-      version: 1,
-      ...base,
-      steps: [
-        findStep,
-        { ...sendStep, id: "b", to: ["me"] },
-        { do: "forward", instruction: "Pass on.", to: ["me"] },
-      ],
+  describe("the mailbox of a new sending step", () => {
+    type Where = {
+      id?: string;
+      personId: string;
+      retiredAt: null;
+      signedOut: boolean;
+      source: { in: string[] };
+    };
+    let linked: Record<string, { id: string; source: string }>;
+
+    beforeEach(() => {
+      linked = {
+        "conn-first": { id: "conn-first", source: "gmail" },
+        "conn-second": { id: "conn-second", source: "microsoft_mail" },
+      };
+      prisma.engineConnection.findFirst.mockImplementation((async ({
+        where,
+      }: {
+        where: Where;
+      }) =>
+        where.id ? (linked[where.id] ?? null) : linked["conn-first"]) as never);
     });
-    expect(
-      (engine.saveRequests()[1].body as { steps: object[] }).steps[2],
-    ).toMatchObject({ connection_id: "conn-second", source: "microsoft_mail" });
+
+    const twoSteps = [findStep, { ...sendStep, id: "b", to: ["me"] }];
+    const withForward = [
+      ...twoSteps,
+      { do: "forward", instruction: "Pass on.", to: ["me"] },
+    ];
+
+    async function saveOldThenNew(oldMailbox: string | null) {
+      const first = (await save("anna", { ...base, steps: twoSteps })) as {
+        id: string;
+      };
+      const stored = engine.latest(first.id)!;
+      if (oldMailbox) {
+        stored.steps[1].connection_id = oldMailbox;
+        stored.steps[1].source = linked[oldMailbox]?.source ?? "gmail";
+      } else {
+        stored.steps[1].connection_id = undefined;
+        stored.steps[1].source = undefined;
+      }
+      prisma.engineConnection.findFirst.mockClear();
+      await save("anna", {
+        workflowId: first.id,
+        version: 1,
+        ...base,
+        steps: withForward,
+      });
+      return (engine.saveRequests()[1].body as { steps: object[] }).steps[2];
+    }
+
+    it("takes the mailbox of the other steps while it is still linked", async () => {
+      expect(await saveOldThenNew("conn-second")).toMatchObject({
+        connection_id: "conn-second",
+        source: "microsoft_mail",
+      });
+    });
+
+    it("asks only for a mailbox of the person that is linked, not retired and not signed out", async () => {
+      await saveOldThenNew("conn-second");
+      expect(prisma.engineConnection.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: "conn-second",
+            personId: "p-anna",
+            retiredAt: null,
+            signedOut: false,
+            source: { in: ["gmail", "microsoft_mail"] },
+          },
+        }),
+      );
+    });
+
+    it("takes the first linked mailbox when the mailbox of the old step is not linked any more", async () => {
+      linked["conn-second"] = undefined as never;
+      expect(await saveOldThenNew("conn-second")).toMatchObject({
+        connection_id: "conn-first",
+        source: "gmail",
+      });
+      expect(prisma.engineConnection.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            personId: "p-anna",
+            retiredAt: null,
+            signedOut: false,
+            source: { in: ["gmail", "microsoft_mail"] },
+          },
+        }),
+      );
+    });
+
+    it("takes the first linked mailbox when no step has one", async () => {
+      expect(await saveOldThenNew(null)).toMatchObject({
+        connection_id: "conn-first",
+        source: "gmail",
+      });
+    });
   });
 });
 

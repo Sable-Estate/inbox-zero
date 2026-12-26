@@ -76,17 +76,24 @@ export async function copyWorkflowToDrive(input: CopyInput) {
   );
 }
 
+// After a delete nothing else will clean up, so a removal that lost its lock
+// is tried once more.
 export async function trashWorkflowCopy(input: CopyInput) {
   const logger = input.logger ?? defaultLogger;
-  await guarded(logger, () =>
-    withDrive(input, logger, async (_drive, holdsLock) => {
-      const folderId = await findFolder(input, logger);
-      if (!folderId) return;
-      const copies = await listCopies(input, folderId, logger);
-      const trashed = await trashWhileLocked(input, copies, holdsLock, logger);
-      logger.info("Workflow copy trashed", { count: trashed });
-    }),
-  );
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let complete = true;
+    await guarded(logger, () =>
+      withDrive(input, logger, async (_drive, holdsLock) => {
+        const folderId = await findFolder(input, logger);
+        if (!folderId) return;
+        const copies = await listCopies(input, folderId, logger);
+        const done = await trashWhileLocked(input, copies, holdsLock, logger);
+        complete = done.complete;
+        logger.info("Workflow copy trashed", { count: done.trashed });
+      }),
+    );
+    if (complete) return;
+  }
 }
 
 export function describeWorkflowStart(trigger: WorkflowTrigger) {
@@ -139,8 +146,23 @@ async function writeCopy(
   const folderId =
     (await findFolder(input, logger)) ?? (await makeFolder(input, logger));
   const copies = await listCopies(input, folderId, logger);
-  // The highest version wins: an older job never replaces a newer copy.
-  if (copies.some((copy) => copy.version >= file.version)) return "up_to_date";
+  // The highest version wins: an older job never replaces a newer copy, and
+  // older copies still go.
+  const newest = Math.max(0, ...copies.map((copy) => copy.version));
+  if (newest >= file.version) {
+    await trashWhileLocked(
+      input,
+      copies.filter((copy) => copy.version < newest),
+      holdsLock,
+      logger,
+    );
+    return "up_to_date";
+  }
+
+  if (!(await holdsLock())) {
+    logger.warn("Workflow copy left for the next save", { code: "lock_lost" });
+    return "lock_lost";
+  }
 
   await uploadToPds({
     config: drive.driveConfig,
@@ -276,6 +298,8 @@ async function* eachItem(input: CopyInput, folderId: string, logger: Logger) {
   do {
     const page = await listPage(input, folderId, marker, logger);
     yield* page.items;
+    // An empty page is the end, whatever next marker it names.
+    if (!page.items.length) return;
     marker = page.nextMarker || undefined;
     if (marker && seen.has(marker))
       throw Object.assign(new Error("marker"), { code: MARKER_REPEATED });
@@ -316,12 +340,12 @@ async function trashWhileLocked(
       logger.warn("Workflow copy left for the next save", {
         code: "lock_lost",
       });
-      break;
+      return { trashed, complete: false };
     }
     await trash(input, copy.id, logger);
     trashed++;
   }
-  return trashed;
+  return { trashed, complete: true };
 }
 
 async function stillHolds(key: string, lockToken: string | undefined) {

@@ -360,6 +360,80 @@ describe("copy of a workflow in Raven Drive", () => {
     expect(lines.join("\n")).toContain("lock_lost");
   });
 
+  it("tries the removal after a delete once more when it loses its lock", async () => {
+    const id = await makeWorkflow();
+    await run(id);
+    const folder = drive.folderId("Workflows")!;
+    drive.add(`Old, version 0 (${code(id)}).md`, folder);
+    drive.add(`Older, version 0 (${code(id)}).md`, folder);
+    engine.remove(id);
+    let first = true;
+    drive.onTrash = () => {
+      if (!first) return;
+      first = false;
+      memory.store.delete("workflow-drive-copy:u1");
+    };
+    await trashWorkflowCopy({
+      userId: "u1",
+      emailAccountId: "ea1",
+      workflowId: id,
+      fetchFn: drive.fetchFn,
+      sleepFn: noSleep,
+      logger,
+    });
+    expect(files()).toEqual([]);
+    expect(lines.join("\n")).toContain("lock_lost");
+  });
+
+  it("gives up the removal after a delete when the lock is lost twice", async () => {
+    const id = await makeWorkflow();
+    await run(id);
+    const folder = drive.folderId("Workflows")!;
+    drive.add(`Old, version 0 (${code(id)}).md`, folder);
+    drive.add(`Older, version 0 (${code(id)}).md`, folder);
+    drive.add(`Oldest, version 0 (${code(id)}).md`, folder);
+    engine.remove(id);
+    drive.onTrash = () => memory.store.delete("workflow-drive-copy:u1");
+    await trashWorkflowCopy({
+      userId: "u1",
+      emailAccountId: "ea1",
+      workflowId: id,
+      fetchFn: drive.fetchFn,
+      sleepFn: noSleep,
+      logger,
+    });
+    expect(drive.trashedFiles()).toHaveLength(2);
+    expect(files()).toHaveLength(2);
+  });
+
+  it("checks the lock before the upload", async () => {
+    const id = await makeWorkflow();
+    drive.onList = () => memory.store.delete("workflow-drive-copy:u1");
+    await run(id);
+    expect(drive.fileCreates).toBe(0);
+    expect(lines.join("\n")).toContain("lock_lost");
+  });
+
+  it("still removes older versions when the newest copy is already there", async () => {
+    const id = await makeWorkflow();
+    await run(id);
+    const folder = drive.folderId("Workflows")!;
+    drive.add(`Invoices, version 0 (${code(id)}).md`, folder);
+    const uploads = drive.fileCreates;
+    await run(id);
+    expect(drive.fileCreates).toBe(uploads);
+    expect(files()).toEqual([`Invoices, version 1 (${code(id)}).md`]);
+    expect(drive.trashedFiles()).toHaveLength(1);
+  });
+
+  it("ends the reading at an empty page that names a next one", async () => {
+    const id = await makeWorkflow();
+    drive.emptyPageWithNext = true;
+    await run(id);
+    expect(lines.join("\n")).not.toContain("marker_repeated");
+    expect(drive.fileCreates).toBe(1);
+  });
+
   it("stops with a code when the drive repeats a marker", async () => {
     const id = await makeWorkflow();
     await run(id);
@@ -469,6 +543,8 @@ class FakeDrive {
   down: number | null = null;
   onTrash: (() => void) | null = null;
   repeatMarker = false;
+  emptyPageWithNext = false;
+  onList: (() => void) | null = null;
   private seq = 0;
   private readonly pending = new Map<string, Item>();
 
@@ -538,8 +614,17 @@ class FakeDrive {
           !i.trashed &&
           !this.pending.has(i.file_id),
       );
+      this.onList?.();
+      if (this.emptyPageWithNext) return { items: [], next_marker: "next" };
       if (this.repeatMarker)
-        return { items: [], next_marker: String(body.marker ?? "1") };
+        return {
+          items: all.slice(0, 1).map((i) => ({
+            file_id: i.file_id,
+            name: i.name,
+            type: i.type,
+          })),
+          next_marker: "1",
+        };
       const start = Number(body.marker ?? 0);
       const page = all.slice(start, start + body.limit);
       return {

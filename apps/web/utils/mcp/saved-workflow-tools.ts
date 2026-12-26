@@ -466,9 +466,13 @@ async function buildSteps(
       s.source &&
       MAIL_SOURCES.includes(s.source),
   );
-  let mailbox: { id: string; source: string } | null | undefined = inUse
-    ? { id: inUse.connection_id!, source: inUse.source! }
-    : undefined;
+  // The mailbox of the other steps counts only while it is still linked.
+  let picked: Promise<{ id: string; source: string } | null> | undefined;
+  const pickMailbox = () =>
+    (picked ??= (async () =>
+      (inUse
+        ? await linkedMailbox(subject.personId, inUse.connection_id!)
+        : null) ?? (await firstMailbox(subject.personId)))());
 
   const result: WorkflowStep[] = [];
   for (const [index, step] of input.steps.entries()) {
@@ -517,7 +521,7 @@ async function buildSteps(
         : {}),
     };
     if ((action === "send" || action === "forward") && !out.connection_id) {
-      mailbox ??= await firstMailbox(subject.personId);
+      const mailbox = await pickMailbox();
       if (!mailbox)
         throw new WorkflowToolError(
           "No mailbox is linked yet, so a step that sends can't be saved. Link a mailbox in Raven Elite first.",
@@ -582,9 +586,22 @@ function firstMailbox(personId: string) {
       personId,
       retiredAt: null,
       signedOut: false,
-      source: { in: ["gmail", "microsoft_mail"] },
+      source: { in: MAIL_SOURCES },
     },
     orderBy: { createdAt: "asc" },
+    select: { id: true, source: true },
+  });
+}
+
+function linkedMailbox(personId: string, id: string) {
+  return prisma.engineConnection.findFirst({
+    where: {
+      id,
+      personId,
+      retiredAt: null,
+      signedOut: false,
+      source: { in: MAIL_SOURCES },
+    },
     select: { id: true, source: true },
   });
 }
