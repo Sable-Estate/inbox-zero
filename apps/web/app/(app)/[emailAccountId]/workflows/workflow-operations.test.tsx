@@ -416,7 +416,7 @@ describe("the notice after a first save", () => {
       fireEvent.click(await screen.findByText("Undo"));
       await waitFor(() => expect(server.remove).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(fetch).toHaveBeenCalled());
-      await act(async () => {});
+      await waitFor(() => expect(server.cleanUp).toHaveBeenCalled());
       expect(
         screen.queryByText("Couldn't undo. Look at the workflow."),
       ).toBeNull();

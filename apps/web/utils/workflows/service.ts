@@ -278,9 +278,6 @@ export async function share({
   });
 }
 
-// A delete that fails is tried once more; a 404 means it is gone already.
-// With `ifVersion` it only deletes the version that was saved, so Undo of a
-// first save never removes later changes.
 // Only an answer of "not found" counts, so a refusal never reads as deleted.
 export async function isDeleted(userId: string, id: string) {
   try {
@@ -290,6 +287,9 @@ export async function isDeleted(userId: string, id: string) {
   }
 }
 
+// A delete that fails is tried once more; a 404 means it is gone already.
+// With `ifVersion` it only deletes the version that was saved, so Undo of a
+// first save never removes later changes.
 export async function remove(userId: string, id: string, ifVersion?: number) {
   return guard(async () => {
     const subject = await requireSubject(userId);

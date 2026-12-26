@@ -819,6 +819,13 @@ describe("what the input gets wrong", () => {
         });
       });
 
+      it("refuses when no mailbox is linked at all, and saves nothing", async () => {
+        own.length = 0;
+        const message = await refusal(saveAgain());
+        expect(message).toMatch(/mailbox/i);
+        expect(engine.saveRequests()).toHaveLength(1);
+      });
+
       it("asks which mailbox, naming them, when several are linked", async () => {
         own.push({
           id: "conn-second",
