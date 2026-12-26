@@ -259,9 +259,10 @@ export function MailShell() {
     threadKeys: string[];
     targets: ThreadSelection[];
   } | null>(null);
-  const [tagPickerPlaces, setTagPickerPlaces] = useState<TagPlace[] | null>(
-    null,
-  );
+  const [tagPicker, setTagPicker] = useState<{
+    places: TagPlace[];
+    selectedCount: number;
+  } | null>(null);
   const [splitPickerThreads, setSplitPickerThreads] = useState<
     SenderThread[] | null
   >(null);
@@ -1691,7 +1692,11 @@ export function MailShell() {
         }
       : null;
   const openTagPicker = useStableCallback(() => {
-    if (canTag) setTagPickerPlaces(tagPlaces);
+    if (canTag)
+      setTagPicker({
+        places: tagPlaces,
+        selectedCount: actionTargets.length,
+      });
   });
   const openMovePicker = useStableCallback(() => {
     if (canLabel)
@@ -2015,7 +2020,7 @@ export function MailShell() {
       sidePanelThreadId ||
       previewThreadId ||
       labelPicker ||
-      tagPickerPlaces ||
+      tagPicker ||
       splitPickerThreads
     )
       return {};
@@ -2606,10 +2611,11 @@ export function MailShell() {
       dialogs={
         <>
           {labelPickerDialog}
-          {tagPickerPlaces ? (
+          {tagPicker ? (
             <TagPicker
-              onClose={() => setTagPickerPlaces(null)}
-              places={tagPickerPlaces}
+              onClose={() => setTagPicker(null)}
+              places={tagPicker.places}
+              selectedCount={tagPicker.selectedCount}
             />
           ) : null}
           {splitPickerDialog}
@@ -2946,7 +2952,11 @@ export function MailShell() {
                 onLabel={readerActions.label}
                 onTags={
                   openTagPlace
-                    ? () => setTagPickerPlaces([openTagPlace])
+                    ? () =>
+                        setTagPicker({
+                          places: [openTagPlace],
+                          selectedCount: 1,
+                        })
                     : undefined
                 }
                 tagPlace={openTagPlace}

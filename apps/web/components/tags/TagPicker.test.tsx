@@ -89,6 +89,18 @@ describe("TagPicker", () => {
   });
   afterEach(cleanup);
 
+  it("says how many of the selected emails it covers when some can't take a tag", () => {
+    render(<TagPicker onClose={vi.fn()} places={places} selectedCount={10} />);
+    expect(
+      screen.getByText("Tags 2 of 10: older emails can't have tags yet"),
+    ).toBeTruthy();
+  });
+
+  it("says nothing extra when the picker covers the whole selection", () => {
+    render(<TagPicker onClose={vi.fn()} places={places} selectedCount={2} />);
+    expect(screen.queryByText(/older emails can't have tags/)).toBeNull();
+  });
+
   it("a check when all selected have the tag, a dash when only some do", () => {
     render(<TagPicker onClose={vi.fn()} places={places} />);
     const acme = screen.getByRole("option", { name: /Acme/ });

@@ -51,14 +51,23 @@ const MAX_READ = 500;
 // puts a tag on or off and the picker stays open.
 export function TagPicker({
   places,
+  selectedCount,
   onClose,
 }: {
   places: TagPlace[];
+  // How many were selected; more than `places` when some cannot take a tag.
+  selectedCount?: number;
   onClose: () => void;
 }) {
   const { t } = useLingui();
   const isMobile = useIsMobile();
-  const body = <TagPickerBody onClose={onClose} places={places} />;
+  const body = (
+    <TagPickerBody
+      onClose={onClose}
+      places={places}
+      selectedCount={selectedCount}
+    />
+  );
   if (isMobile) {
     return (
       <Sheet onOpenChange={(open) => !open && onClose()} open>
@@ -81,9 +90,11 @@ export function TagPicker({
 
 function TagPickerBody({
   places,
+  selectedCount,
   onClose,
 }: {
   places: TagPlace[];
+  selectedCount?: number;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -140,6 +151,11 @@ function TagPickerBody({
         placeholder={t`Search or make a tag`}
         value={search}
       />
+      {selectedCount !== undefined && selectedCount > places.length ? (
+        <p className="px-3 py-1.5 text-xs text-muted-foreground">
+          {t`Tags ${places.length} of ${selectedCount}: older emails can't have tags yet`}
+        </p>
+      ) : null}
       <CommandList className="max-h-[60dvh]">
         <CommandGroup>
           {shown.map((tag) => {
