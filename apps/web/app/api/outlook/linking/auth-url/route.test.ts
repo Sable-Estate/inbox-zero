@@ -7,6 +7,7 @@ const {
   mockGetLinkingOAuth2Url,
   mockHasActiveAccountLinkingUser,
   mockFindReconnectTarget,
+  mockFindAccount,
 } = vi.hoisted(() => ({
   mockAuthState: { userId: "user-1" } as { userId: string; emailOtp?: boolean },
   mockGetLinkingOAuth2Url: vi.fn(
@@ -14,6 +15,10 @@ const {
   ),
   mockHasActiveAccountLinkingUser: vi.fn(),
   mockFindReconnectTarget: vi.fn(),
+  mockFindAccount: vi.fn(),
+}));
+vi.mock("@/utils/prisma", () => ({
+  default: { emailAccount: { findUnique: mockFindAccount } },
 }));
 
 vi.mock("@/env", () => ({
@@ -100,5 +105,30 @@ describe("outlook linking auth-url route", () => {
     expect(
       (retry as NextResponse).cookies.get("outlook_consent_error")?.value ?? "",
     ).toBe("");
+  });
+
+  it("a reconnect that holds the contacts permission keeps asking for it", async () => {
+    mockFindReconnectTarget.mockResolvedValue({
+      id: "ea-1",
+      email: "a@example.invalid",
+    });
+    const request = () =>
+      new NextRequest(
+        "http://localhost:3000/api/outlook/linking/auth-url?emailAccountId=ea-1",
+        { headers: { cookie: "outlook_consent_error=1" } },
+      );
+    mockFindAccount.mockResolvedValue({
+      account: { scope: "Mail.ReadWrite Contacts.Read" },
+    });
+    await GET(request(), {} as never);
+    expect(mockGetLinkingOAuth2Url).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requiredOnly: false }),
+    );
+    // nothing to lose: the required ones only
+    mockFindAccount.mockResolvedValue({ account: { scope: "Mail.ReadWrite" } });
+    await GET(request(), {} as never);
+    expect(mockGetLinkingOAuth2Url).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requiredOnly: true }),
+    );
   });
 });

@@ -115,4 +115,17 @@ describe("linkedinFromSignature", () => {
       "https://www.linkedin.com/in/mia-made-up",
     );
   });
+
+  it("signature: forwarded in html without a wrapper the program knows", () => {
+    const other = "https://www.linkedin.com/in/other-person";
+    // the forwarded part is only text and loose lines after a marker
+    const loose = `<div>FYI</div><div>---------- Forwarded message ---------</div><div>From: Other</div><div>Best, <a href="${other}">in</a></div>`;
+    expect(linkedinFromSignature({ html: loose })).toBeNull();
+    // a signature that sits inside the forwarded part is not theirs
+    const inside = `<div>FYI</div><div>Begin forwarded message:</div><div class="gmail_signature"><a href="${other}">in</a></div>`;
+    expect(linkedinFromSignature({ html: inside })).toBeNull();
+    // theirs above the marker still counts
+    const own = `<div>FYI</div><div class="gmail_signature"><a href="${mia}">in</a></div><div>---------- Forwarded message ---------</div><div><a href="${other}">in</a></div>`;
+    expect(linkedinFromSignature({ html: own })).toBe(mia);
+  });
 });

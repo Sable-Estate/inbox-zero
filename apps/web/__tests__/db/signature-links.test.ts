@@ -205,6 +205,35 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("LinkedIn from signatures", () => {
     expect(engine.books.links).toEqual([]);
   });
 
+  it("contacts without any email of theirs do not keep the others waiting", async () => {
+    const silent = Array.from({ length: 12 }, (_, i) =>
+      contact(`silent${i}`, { written_to: true }),
+    );
+    engine.people.contacts.set(personId, [
+      ...silent,
+      contact("mia", { written_to: true }),
+    ]);
+    for (const c of silent) engine.people.timeline.set(c.id, []);
+    await run();
+    await run();
+    await run();
+    expect(reads).toContain("from-2");
+    expect(engine.books.links).toHaveLength(1);
+  });
+
+  it("a link the engine did not take is sent again with the next run", async () => {
+    engine.forced.push({
+      status: 503,
+      code: "storage_unavailable",
+      match: (r) => r.path === "/v1/contact-links",
+    });
+    await run();
+    expect(engine.books.links).toEqual([]);
+    engine.forced.length = 0;
+    await run();
+    expect(engine.books.links).toHaveLength(1);
+  });
+
   it("a body that cannot be read now is tried again with the next run", async () => {
     bodies.set("from-2", new Error("made-up outage"));
     await run();

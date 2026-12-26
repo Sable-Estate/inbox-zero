@@ -107,14 +107,29 @@ async function linkPerson(
   });
   const lastRead = new Map(seen.map((r) => [r.contactKey, r]));
   const now = clock.now().getTime();
+  // Those never looked at first, then the longest ago.
+  const readAt = (id: string) =>
+    lastRead.get(keys.get(id) as string)?.readAt.getTime() ?? 0;
   const due = candidates
     .filter((c) => {
       const read = lastRead.get(keys.get(c.id) as string);
       return !read || now - read.readAt.getTime() >= REREAD_AFTER_MS;
     })
+    .sort((a, b) => readAt(a.id) - readAt(b.id))
     .slice(0, CONTACTS_PER_PERSON);
+  // A contact with no email of theirs still has to be marked as looked at.
+  const anchor = await prisma.engineConnection.findFirst({
+    where: {
+      personId: subject.personId,
+      retiredAt: null,
+      source: { in: ["gmail", "microsoft_mail"] },
+    },
+    select: { id: true },
+  });
 
   const wanted: ContactLinkRequest["links"] = [];
+  // Marked as read only once the engine has taken what was found.
+  const afterSend: (() => Promise<void>)[] = [];
   for (const contact of due) {
     if (clock.expired()) break;
     const key = keys.get(contact.id) as string;
@@ -135,7 +150,7 @@ async function linkPerson(
     // No email of theirs, or no newer one than the one read last: nothing.
     if (!newest || !connection || previous?.itemId === newest.item_id) {
       await rememberRead(
-        previous?.connectionId ?? connection?.id,
+        previous?.connectionId ?? connection?.id ?? anchor?.id,
         key,
         previous?.itemId ?? null,
         clock,
@@ -153,17 +168,23 @@ async function linkPerson(
       });
       continue;
     }
-    await rememberRead(connection.id, key, newest.item_id, clock, previous);
-    if (linkedin)
-      wanted.push({
-        connection_id: connection.id,
-        item_id: newest.item_id,
-        address: contact.address,
-        linkedin,
-      });
+    const remember = () =>
+      rememberRead(connection.id, key, newest.item_id, clock, previous);
+    if (!linkedin) {
+      await remember();
+      continue;
+    }
+    afterSend.push(remember);
+    wanted.push({
+      connection_id: connection.id,
+      item_id: newest.item_id,
+      address: contact.address,
+      linkedin,
+    });
   }
   if (wanted.length === 0) return 0;
   const answer = await sendContactLinks(subject, { links: wanted });
+  for (const remember of afterSend) await remember();
   return answer.saved;
 }
 

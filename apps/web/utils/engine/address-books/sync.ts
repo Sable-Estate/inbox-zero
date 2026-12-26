@@ -370,19 +370,8 @@ async function runBook(initial: EngineAddressBook, c: Context) {
           book = await restartFull(book);
           continue;
         }
-        if (error instanceof BookReadError && error.failure.kind === "gone") {
-          // The folder is gone: a full run without entries, then the book goes.
-          await startEmptying(book, false, c);
-          book = await prisma.engineAddressBook.findUniqueOrThrow({
-            where: {
-              connectionId_book: {
-                connectionId: book.connectionId,
-                book: book.book,
-              },
-            },
-          });
-          continue;
-        }
+        // A 404 alone does not say a folder is gone: only the list of books
+        // does, and the run is tried again.
         if (error instanceof BookReadError && error.failure.kind === "denied") {
           await startEmptying(book, true, c);
           book = await prisma.engineAddressBook.findUniqueOrThrow({

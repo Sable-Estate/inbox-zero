@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { env } from "@/env";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
@@ -19,10 +20,14 @@ export const openBookSource: OpenBookSource = async (connection) => {
   const account = await prisma.emailAccount.findUniqueOrThrow({
     where: { id: connection.sourceRowId },
     select: {
-      account: { select: { scope: true } },
+      account: { select: { scope: true, refresh_token: true } },
     },
   });
   const grantedScope = account.account.scope;
+  // Google keeps one refresh token until the person consents again.
+  const grantSecret = createHash("sha256")
+    .update(account.account.refresh_token ?? "")
+    .digest("hex");
 
   if (connection.source === "gmail") {
     const gmail = await getGmailClientForEmail({
@@ -34,7 +39,8 @@ export const openBookSource: OpenBookSource = async (connection) => {
     });
     return googleBookSource({
       people,
-      grantedScope: env.NEXT_PUBLIC_CONTACTS_ENABLED ? grantedScope : null,
+      grantedScope,
+      grantSecret,
       otherEnabled: env.NEXT_PUBLIC_GMAIL_OTHER_CONTACTS_ENABLED,
     });
   }
@@ -45,6 +51,6 @@ export const openBookSource: OpenBookSource = async (connection) => {
   return microsoftBookSource({
     client,
     emailAccountId: connection.sourceRowId,
-    grantedScope: env.NEXT_PUBLIC_CONTACTS_ENABLED ? grantedScope : null,
+    grantedScope,
   });
 };

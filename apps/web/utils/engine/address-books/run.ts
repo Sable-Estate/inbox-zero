@@ -1,3 +1,4 @@
+import { env } from "@/env";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
 import { getEngineConfig } from "@/utils/engine/config";
@@ -20,6 +21,10 @@ export async function runAddressBooks(
   openSource: OpenBookSource = openBookSource,
 ) {
   if (!getEngineConfig()) return { engine: "off" as const };
+  // The setting that asks for the address book on the consent screen also
+  // decides whether it is read.
+  if (!env.NEXT_PUBLIC_CONTACTS_ENABLED)
+    return { engine: "on" as const, mailboxes: 0 };
   const queue = await findDue(clock.now());
   let mailboxes = 0;
   await Promise.all(

@@ -17,10 +17,13 @@ const PAGE_SIZE = 1000;
 export function googleBookSource({
   people,
   grantedScope,
+  grantSecret = "",
   otherEnabled,
 }: {
   people: people_v1.People;
   grantedScope: string | null;
+  // Changes when the person links again: Google gives a new refresh token.
+  grantSecret?: string;
   otherEnabled: boolean;
 }): BookSource {
   // A mailbox whose grant was never recorded is tried; Google then says.
@@ -39,7 +42,7 @@ export function googleBookSource({
       return { books, denied };
     },
     // Changes when the person links again with another choice.
-    grantKey: (kind) => `${kind}:${grantedScope ?? ""}`,
+    grantKey: (kind) => `${kind}:${grantedScope ?? ""}:${grantSecret}`,
 
     async readPage({ book, mode, syncToken, cursor }) {
       try {

@@ -9,6 +9,7 @@ import {
 } from "vitest";
 
 const settings = vi.hoisted(() => ({
+  NEXT_PUBLIC_CONTACTS_ENABLED: true,
   ENGINE_URL: "http://engine.invalid" as string | undefined,
   ENGINE_SERVICE_KEY: "made-up-service-key" as string | undefined,
   ENGINE_CLAIM_KEY: "made-up-claim-key-of-32-characters!!" as
@@ -435,6 +436,39 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Address books", () => {
     expect(posts()).toHaveLength(1);
     expect(await prisma.engineAddressBook.count()).toBe(0);
     expect(await prisma.engineBookSync.count()).toBe(0);
+  });
+
+  it("a folder that only fails to read once is not dropped; one that is not listed any more is", async () => {
+    const p = new FakeProvider();
+    p.set("saved", "people/c0", "p0@example.invalid");
+    const c = await connect(users[0]);
+    await syncOnce(c, p);
+    p.failWith = new BookReadError({ kind: "gone" });
+    time += 7 * HOUR;
+    await syncOnce(c, p);
+    expect(entriesOf(c, "saved")).toHaveLength(1);
+    expect(await prisma.engineAddressBook.count()).toBe(1);
+
+    // not in the complete list of books any more: emptied once, then dropped
+    p.failWith = null;
+    p.kinds = [];
+    time += 7 * HOUR;
+    await syncOnce(c, p);
+    expect(entriesOf(c, "saved")).toHaveLength(0);
+    expect(await prisma.engineAddressBook.count()).toBe(0);
+  });
+
+  it("with the contacts setting off nothing is read", async () => {
+    const p = new FakeProvider();
+    p.set("saved", "people/c0", "p0@example.invalid");
+    const c = await connect(users[0]);
+    settings.NEXT_PUBLIC_CONTACTS_ENABLED = false;
+    await runAddressBooks(clockAt(), async () => p);
+    settings.NEXT_PUBLIC_CONTACTS_ENABLED = true;
+    expect(p.reads).toHaveLength(0);
+    expect(posts()).toHaveLength(0);
+    expect(await prisma.engineAddressBook.count()).toBe(0);
+    expect(c).toBeTruthy();
   });
 
   it("a list of books that is cut short does not drop the books it leaves out", async () => {

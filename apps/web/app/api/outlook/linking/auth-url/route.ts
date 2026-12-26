@@ -10,6 +10,7 @@ import {
   REQUIRED_SCOPES as OUTLOOK_REQUIRED_SCOPES,
   SCOPES as OUTLOOK_SCOPES,
 } from "@/utils/outlook/scopes";
+import prisma from "@/utils/prisma";
 import { hasActiveAccountLinkingUser } from "@/utils/oauth/account-linking";
 import { findReconnectTarget } from "@/utils/oauth/reconnect-target";
 import { createOAuthLinkingAuditLogger } from "@/utils/oauth/linking-audit";
@@ -83,7 +84,11 @@ export const GET = withAuth("outlook/linking/auth-url", async (request) => {
   }
 
   // After a consent error an extra permission must never keep a mailbox out.
-  const requiredOnly = request.cookies.has(OUTLOOK_CONSENT_ERROR_COOKIE_NAME);
+  // Except when a reconnect already holds the contacts permission: asking for
+  // less would take it away.
+  const requiredOnly =
+    request.cookies.has(OUTLOOK_CONSENT_ERROR_COOKIE_NAME) &&
+    !(await holdsContactsPermission(reconnectTarget?.id));
   const {
     url: authUrl,
     state,
@@ -117,3 +122,15 @@ export const GET = withAuth("outlook/linking/auth-url", async (request) => {
 
   return response;
 });
+
+async function holdsContactsPermission(emailAccountId: string | undefined) {
+  if (!emailAccountId) return false;
+  const found = await prisma.emailAccount.findUnique({
+    where: { id: emailAccountId },
+    select: { account: { select: { scope: true } } },
+  });
+  return (found?.account.scope ?? "")
+    .toLowerCase()
+    .split(/[,\s]+/)
+    .includes("contacts.read");
+}

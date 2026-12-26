@@ -203,4 +203,16 @@ describe("Google book source", () => {
       failure: { kind: "denied" },
     });
   });
+
+  it("the rest of a book ends when the person links again: the grant key follows the refresh token", () => {
+    const make = (secret: string) =>
+      googleBookSource({
+        people: people(vi.fn()),
+        grantedScope: "https://www.googleapis.com/auth/contacts.readonly",
+        grantSecret: secret,
+        otherEnabled: true,
+      });
+    expect(make("a").grantKey("saved")).toBe(make("a").grantKey("saved"));
+    expect(make("a").grantKey("saved")).not.toBe(make("b").grantKey("saved"));
+  });
 });

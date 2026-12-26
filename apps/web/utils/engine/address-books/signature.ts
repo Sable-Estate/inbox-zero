@@ -60,9 +60,11 @@ export function linkedinFromSignature(mail: MailText): string | null {
 // before the quote.
 function ownArea({ html, text, reply }: MailText): string {
   if (html?.trim()) {
-    const signature = getOwnSignatureHtml(html);
-    if (signature) return linkedText(signature);
+    // First without what others wrote, so that a signature in a quote or in a
+    // forwarded part is never taken for theirs.
     const own = withoutQuotes(html);
+    const signature = getOwnSignatureHtml(own.html);
+    if (signature) return linkedText(signature);
     // The last lines of a reply are the quote's if no quote could be found.
     if (reply && !own.quoted) return "";
     return lastLines(linkedText(own.html));
@@ -74,21 +76,33 @@ function ownArea({ html, text, reply }: MailText): string {
 
 function withoutQuotes(html: string) {
   const $ = load(html, null, false);
-  const quoted = $(`${QUOTE_SELECTORS}, ${QUOTE_STARTS}`).length > 0;
-  $(QUOTE_SELECTORS).remove();
-  $(QUOTE_STARTS)
+  // A line that only says "forwarded message" starts the forwarded part, in
+  // any program.
+  const forwardLines = $("*")
     .toArray()
-    .forEach((start) => {
-      // Everything after it, at every level, belongs to the quote.
-      for (
-        let node: (typeof start)["parent"] | typeof start = start;
-        node;
-        node = node.parent
-      ) {
-        $(node).nextAll().remove();
-      }
-      $(start).remove();
+    .filter((el) => {
+      const own = $(el)
+        .contents()
+        .toArray()
+        .map((n) => (n.type === "text" ? n.data : ""))
+        .join("")
+        .trim();
+      return own !== "" && FORWARD_MARKERS.slice(0, 2).some((m) => m.test(own));
     });
+  const starts = [...$(QUOTE_STARTS).toArray(), ...forwardLines];
+  const quoted = starts.length > 0 || $(QUOTE_SELECTORS).length > 0;
+  $(QUOTE_SELECTORS).remove();
+  for (const start of starts) {
+    // Everything after it, at every level, belongs to the quote.
+    for (
+      let node: (typeof start)["parent"] | typeof start = start;
+      node;
+      node = node.parent
+    ) {
+      $(node).nextAll().remove();
+    }
+    $(start).remove();
+  }
   return { html: $.root().html() ?? "", quoted };
 }
 
