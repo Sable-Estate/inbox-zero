@@ -75,6 +75,11 @@ msgstr "（あなた）"
 msgid "{0, plural, =0 {Send Invitation} one {Send Invitation} other {Send Invitations}}"
 msgstr "{0, plural, =0 {招待を送信} other {招待を送信}}"
 
+#. placeholder {0}: count.count
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "{0, plural, =2 {Two things need you today.} =3 {Three things need you today.} =4 {Four things need you today.} =5 {Five things need you today.} one {One thing needs you today.} other {# things need you today.} =0 {Nothing needs you right now.}}"
+msgstr "{0, plural, =0 {今、対応が必要なことはありません。} one {今日、対応が必要なことが1件あります。} =2 {今日、対応が必要なことが2件あります。} =3 {今日、対応が必要なことが3件あります。} =4 {今日、対応が必要なことが4件あります。} =5 {今日、対応が必要なことが5件あります。} other {今日、対応が必要なことが#件あります。}}"
+
 #. placeholder {0}: calendars.length
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "{0, plural, one {{enabledCount} of # calendars selected for availability} other {{enabledCount} of # calendars selected for availability}}"
@@ -144,6 +149,11 @@ msgstr "{0, plural, other {#人のメンバー}}"
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 msgid "{0, plural, one {# of {ruleCount} selected} other {# of {ruleCount} selected}}"
 msgstr "{0, plural, other {{ruleCount} 件中 # 件を選択中}}"
+
+#. placeholder {0}: newPick.canWait
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "{0, plural, one {# other email can wait. See it} other {# other emails can wait. See them}}"
+msgstr "{0, plural, one {他のメール#件は後で大丈夫です。見る} other {他のメール#件は後で大丈夫です。見る}}"
 
 #. placeholder {0}: groupedByConfidence.medium.length
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
@@ -1899,6 +1909,11 @@ msgstr "および"
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "AND"
 msgstr "AND"
+
+#. placeholder {0}: meetings.length - shown.length
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "and {0} more"
+msgstr "ほか{0}件"
 
 #: app/(app)/premium/PricingFrequencyToggle.tsx
 msgid "Annually"
@@ -3662,6 +3677,10 @@ msgstr "スレッドを折りたたむ"
 msgid "Coming soon"
 msgstr "近日公開"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Coming up"
+msgstr "今後の予定"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Command"
@@ -4440,6 +4459,10 @@ msgstr "受信トレイへの移動をキューに追加できませんでした
 #: app/(app)/[emailAccountId]/compose/undo-send.ts
 msgid "Couldn't reach the server to undo. Try again."
 msgstr "サーバーに接続できず、元に戻せませんでした。もう一度お試しください。"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Couldn't read {list}. The others are shown."
+msgstr "{list}を読み込めませんでした。ほかは表示されています。"
 
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
@@ -7324,6 +7347,10 @@ msgstr "メールに移動"
 msgid "Go to Meeting Briefs"
 msgstr "会議ブリーフに移動"
 
+#: hooks/useCommandPaletteCommands.ts
+msgid "Go to Today"
+msgstr "「今日」へ移動"
+
 #: components/assistant-chat/chat.tsx
 msgid "Good afternoon"
 msgstr "こんにちは"
@@ -8176,6 +8203,10 @@ msgstr "下書きに保存されており、他の参加者宛てになってい
 msgid "Job not found"
 msgstr "ジョブが見つかりません"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "Join"
+msgstr "参加"
+
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Join Early Access"
 msgstr "早期アクセスに参加"
@@ -8820,6 +8851,10 @@ msgstr "ライセンスが有効になりました!"
 #: app/(app)/license/page.tsx
 msgid "License Key"
 msgstr "ライセンスキー"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Link a calendar to see your meetings"
+msgstr "カレンダーを連携すると予定が表示されます"
 
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Link copied"
@@ -9613,6 +9648,15 @@ msgstr "その他の署名"
 msgid "more tags"
 msgstr "他のタグ"
 
+#. placeholder {0}: newPick.canWait
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "More than {0} other emails can wait. See them"
+msgstr "他のメール{0}件以上は後で大丈夫です。見る"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "More than five things need you today."
+msgstr "今日、対応が必要なことが5件を超えています。"
+
 #: utils/automation-jobs/defaults.ts
 msgid "Morning"
 msgstr "朝"
@@ -9763,6 +9807,10 @@ msgstr "移動"
 msgid "Navigation"
 msgstr "ナビゲーション"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Needs an answer"
+msgstr "返信が必要"
+
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
 msgid "Needs attention"
 msgstr "要対応"
@@ -9804,6 +9852,10 @@ msgstr "新しいコメント"
 #: hooks/useSearchBoxCommands.ts
 msgid "New email"
 msgstr "New email"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "New emails"
+msgstr "新着メール"
 
 #: lib/shortcuts/registry.ts
 msgid "New message"
@@ -10187,6 +10239,10 @@ msgstr "一致する分割がありません。"
 msgid "No meetings recorded yet"
 msgstr "まだ録画された会議はありません"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "No meetings today."
+msgstr "今日の予定はありません。"
+
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "No members found in your organization."
 msgstr "組織内にメンバーが見つかりません。"
@@ -10215,6 +10271,10 @@ msgstr "今は分類する送信者がこれ以上ありません。"
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "No name"
 msgstr "名前なし"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "No new emails."
+msgstr "新着メールはありません。"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "No new senders to archive"
@@ -10488,6 +10548,14 @@ msgstr "ノートテイカーの設定"
 msgid "Nothing here yet — these splits need labels this account doesn't have."
 msgstr "まだ何もありません。これらの分割には、このアカウントにないラベルが必要です。"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Nothing in the next week."
+msgstr "来週の予定はありません。"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Nothing is waiting for your answer."
+msgstr "返信を待っているものはありません。"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "確認するものはもうありません"
@@ -10571,6 +10639,10 @@ msgstr "送信者に通知"
 msgid "Notify Sender"
 msgstr "送信者に通知"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "Now"
+msgstr "進行中"
+
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 msgid "Now that you have some categories, our AI can categorize senders."
 msgstr "カテゴリができたので、AIが送信者を分類できます。"
@@ -10651,6 +10723,10 @@ msgstr "オンボーディング"
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Once our AI categorizes your senders, you'll see archive suggestions here."
 msgstr "AIが送信者を分類すると、ここにアーカイブの提案が表示されます。"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "One calendar couldn't be read."
+msgstr "カレンダー1件を読み込めませんでした。"
 
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "One of the files could not be read."
@@ -10779,6 +10855,10 @@ msgstr "ページを開く"
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Open questions"
 msgstr "未解決の質問"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Open Rules and assistant"
+msgstr "ルールとアシスタントを開く"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Open settings"
@@ -11467,6 +11547,10 @@ msgstr "Raven Drive はオフになっています。設定からオンにでき
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Raven Drive team space"
 msgstr "Raven Drive チームスペース"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Raven Elite can find emails that wait for you."
+msgstr "Raven Elite は、あなたの返信を待っているメールを見つけられます。"
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
@@ -12562,6 +12646,10 @@ msgstr "メモリを検索中..."
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Searching…"
 msgstr "検索中…"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "See all"
+msgstr "すべて見る"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "See examples"
@@ -14373,6 +14461,10 @@ msgstr "このカテゴリは空です"
 msgid "This conversation is shared with:"
 msgstr "この会話の共有先:"
 
+#: app/(app)/[emailAccountId]/today/TodayBlock.tsx
+msgid "This couldn't be loaded."
+msgstr "読み込めませんでした。"
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This device does not have enough storage for that mail action."
 msgstr "このデバイスには、そのメール操作に必要な空き容量がありません。"
@@ -14678,6 +14770,7 @@ msgstr "宛先: {to}"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
 #: components/app-navigation.ts
 #: utils/date.ts
 #: utils/mcp/tool-specs-messages.ts
@@ -14855,6 +14948,7 @@ msgstr "別のフィルターまたは期間をお試しください。"
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/today/TodayBlock.tsx
 msgid "Try again"
 msgstr "もう一度試す"
 
@@ -15575,6 +15669,10 @@ msgstr "接続を待機中"
 msgid "Waiting in your drafts, never sent"
 msgstr "下書きに保存されたまま、送信されていません"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Waiting on others"
+msgstr "相手の返事待ち"
+
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Waiting to be let in"
 msgstr "入室の承認待ち"
@@ -16071,6 +16169,10 @@ msgstr "すでにこのプランをご利用中です"
 #: app/(app)/organization/[organizationId]/teams/Teams.tsx
 msgid "You are not on any team yet."
 msgstr "まだどのチームにも参加していません。"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "You aren't waiting on anyone."
+msgstr "返事を待っている相手はいません。"
 
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "You can also chat with your assistant on Slack."

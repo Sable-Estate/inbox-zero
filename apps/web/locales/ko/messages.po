@@ -75,6 +75,11 @@ msgstr "(나)"
 msgid "{0, plural, =0 {Send Invitation} one {Send Invitation} other {Send Invitations}}"
 msgstr "{0, plural, =0 {초대장 보내기} one {초대장 보내기} other {초대장 보내기}}"
 
+#. placeholder {0}: count.count
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "{0, plural, =2 {Two things need you today.} =3 {Three things need you today.} =4 {Four things need you today.} =5 {Five things need you today.} one {One thing needs you today.} other {# things need you today.} =0 {Nothing needs you right now.}}"
+msgstr "{0, plural, =0 {지금 필요한 일은 없습니다.} one {오늘 확인이 필요한 일이 1건 있습니다.} =2 {오늘 확인이 필요한 일이 2건 있습니다.} =3 {오늘 확인이 필요한 일이 3건 있습니다.} =4 {오늘 확인이 필요한 일이 4건 있습니다.} =5 {오늘 확인이 필요한 일이 5건 있습니다.} other {오늘 확인이 필요한 일이 #건 있습니다.}}"
+
 #. placeholder {0}: calendars.length
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "{0, plural, one {{enabledCount} of # calendars selected for availability} other {{enabledCount} of # calendars selected for availability}}"
@@ -144,6 +149,11 @@ msgstr "{0, plural, other {멤버 #명}}"
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 msgid "{0, plural, one {# of {ruleCount} selected} other {# of {ruleCount} selected}}"
 msgstr "{0, plural, one {{ruleCount}개 중 #개 선택됨} other {{ruleCount}개 중 #개 선택됨}}"
+
+#. placeholder {0}: newPick.canWait
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "{0, plural, one {# other email can wait. See it} other {# other emails can wait. See them}}"
+msgstr "{0, plural, one {다른 이메일 #건은 나중에 봐도 됩니다. 보기} other {다른 이메일 #건은 나중에 봐도 됩니다. 보기}}"
 
 #. placeholder {0}: groupedByConfidence.medium.length
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
@@ -1899,6 +1909,11 @@ msgstr "및"
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "AND"
 msgstr "AND"
+
+#. placeholder {0}: meetings.length - shown.length
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "and {0} more"
+msgstr "외 {0}건"
 
 #: app/(app)/premium/PricingFrequencyToggle.tsx
 msgid "Annually"
@@ -3662,6 +3677,10 @@ msgstr "대화 접기"
 msgid "Coming soon"
 msgstr "곧 출시"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Coming up"
+msgstr "다가오는 일정"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Command"
@@ -4440,6 +4459,10 @@ msgstr "받은편지함 이동을 대기열에 추가하지 못했어요"
 #: app/(app)/[emailAccountId]/compose/undo-send.ts
 msgid "Couldn't reach the server to undo. Try again."
 msgstr "서버에 연결하지 못해 되돌릴 수 없었어요. 다시 시도해 주세요."
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Couldn't read {list}. The others are shown."
+msgstr "{list}을(를) 읽지 못했습니다. 나머지는 표시됩니다."
 
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
@@ -7324,6 +7347,10 @@ msgstr "메일로 이동"
 msgid "Go to Meeting Briefs"
 msgstr "회의 브리핑으로 이동"
 
+#: hooks/useCommandPaletteCommands.ts
+msgid "Go to Today"
+msgstr "오늘로 이동"
+
 #: components/assistant-chat/chat.tsx
 msgid "Good afternoon"
 msgstr "좋은 오후예요"
@@ -8176,6 +8203,10 @@ msgstr "다른 참석자 앞으로 작성된 초안이 임시 보관함에 있�
 msgid "Job not found"
 msgstr "작업을 찾을 수 없어요"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "Join"
+msgstr "참여"
+
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Join Early Access"
 msgstr "얼리 액세스 신청하기"
@@ -8820,6 +8851,10 @@ msgstr "라이선스가 활성화됐어요!"
 #: app/(app)/license/page.tsx
 msgid "License Key"
 msgstr "라이선스 키"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Link a calendar to see your meetings"
+msgstr "캘린더를 연결하면 회의를 볼 수 있습니다"
 
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Link copied"
@@ -9613,6 +9648,15 @@ msgstr "서명 더 보기"
 msgid "more tags"
 msgstr "태그 더 있음"
 
+#. placeholder {0}: newPick.canWait
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "More than {0} other emails can wait. See them"
+msgstr "다른 이메일 {0}건 넘게 나중에 봐도 됩니다. 보기"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "More than five things need you today."
+msgstr "오늘 확인이 필요한 일이 5건을 넘습니다."
+
 #: utils/automation-jobs/defaults.ts
 msgid "Morning"
 msgstr "아침"
@@ -9763,6 +9807,10 @@ msgstr "이동"
 msgid "Navigation"
 msgstr "탐색"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Needs an answer"
+msgstr "답변 필요"
+
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
 msgid "Needs attention"
 msgstr "확인 필요"
@@ -9804,6 +9852,10 @@ msgstr "새 댓글"
 #: hooks/useSearchBoxCommands.ts
 msgid "New email"
 msgstr "New email"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "New emails"
+msgstr "새 이메일"
 
 #: lib/shortcuts/registry.ts
 msgid "New message"
@@ -10187,6 +10239,10 @@ msgstr "일치하는 탭이 없어요."
 msgid "No meetings recorded yet"
 msgstr "아직 녹화된 회의가 없어요"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "No meetings today."
+msgstr "오늘 회의가 없습니다."
+
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "No members found in your organization."
 msgstr "조직에서 멤버를 찾을 수 없어요."
@@ -10215,6 +10271,10 @@ msgstr "지금은 분류할 발신자가 더 없어요."
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "No name"
 msgstr "이름 없음"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "No new emails."
+msgstr "새 이메일이 없습니다."
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "No new senders to archive"
@@ -10488,6 +10548,14 @@ msgstr "노트테이커 설정"
 msgid "Nothing here yet — these splits need labels this account doesn't have."
 msgstr "아직 아무것도 없어요. 이 탭에는 이 계정에 없는 라벨이 필요해요."
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Nothing in the next week."
+msgstr "다음 주 일정이 없습니다."
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Nothing is waiting for your answer."
+msgstr "답변을 기다리는 항목이 없습니다."
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "검토할 항목이 없어요"
@@ -10571,6 +10639,10 @@ msgstr "발신자에게 알림"
 msgid "Notify Sender"
 msgstr "발신자에게 알림"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "Now"
+msgstr "지금"
+
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 msgid "Now that you have some categories, our AI can categorize senders."
 msgstr "이제 카테고리가 생겼으니 AI가 발신자를 분류할 수 있어요."
@@ -10651,6 +10723,10 @@ msgstr "초기 설정"
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Once our AI categorizes your senders, you'll see archive suggestions here."
 msgstr "AI가 발신자를 분류하면 여기에 보관 제안이 표시돼요."
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "One calendar couldn't be read."
+msgstr "캘린더 하나를 읽지 못했습니다."
 
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "One of the files could not be read."
@@ -10779,6 +10855,10 @@ msgstr "페이지 열기"
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Open questions"
 msgstr "미해결 질문"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Open Rules and assistant"
+msgstr "규칙 및 어시스턴트 열기"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Open settings"
@@ -11467,6 +11547,10 @@ msgstr "Raven Drive가 꺼져 있습니다. 설정에서 켤 수 있습니다."
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Raven Drive team space"
 msgstr "Raven Drive 팀 공간"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Raven Elite can find emails that wait for you."
+msgstr "Raven Elite가 답장을 기다리는 이메일을 찾아드릴 수 있습니다."
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
@@ -12562,6 +12646,10 @@ msgstr "메모리 검색 중..."
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Searching…"
 msgstr "검색 중…"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "See all"
+msgstr "모두 보기"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "See examples"
@@ -14373,6 +14461,10 @@ msgstr "이 카테고리는 비어 있어요"
 msgid "This conversation is shared with:"
 msgstr "이 대화가 공유된 대상:"
 
+#: app/(app)/[emailAccountId]/today/TodayBlock.tsx
+msgid "This couldn't be loaded."
+msgstr "불러오지 못했습니다."
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This device does not have enough storage for that mail action."
 msgstr "이 기기에 해당 메일 작업을 처리할 저장 공간이 부족해요."
@@ -14678,6 +14770,7 @@ msgstr "받는 사람: {to}"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
 #: components/app-navigation.ts
 #: utils/date.ts
 #: utils/mcp/tool-specs-messages.ts
@@ -14855,6 +14948,7 @@ msgstr "다른 필터나 기간을 시도해 보세요."
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/today/TodayBlock.tsx
 msgid "Try again"
 msgstr "다시 시도"
 
@@ -15575,6 +15669,10 @@ msgstr "연결 대기 중"
 msgid "Waiting in your drafts, never sent"
 msgstr "임시보관함에서 대기 중이며 전송되지 않아요"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Waiting on others"
+msgstr "상대 답변 대기"
+
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Waiting to be let in"
 msgstr "입장 대기 중"
@@ -16071,6 +16169,10 @@ msgstr "이미 이 요금제를 사용 중이에요"
 #: app/(app)/organization/[organizationId]/teams/Teams.tsx
 msgid "You are not on any team yet."
 msgstr "아직 소속된 팀이 없습니다."
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "You aren't waiting on anyone."
+msgstr "기다리는 상대가 없습니다."
 
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "You can also chat with your assistant on Slack."

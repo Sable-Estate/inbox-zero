@@ -75,6 +75,11 @@ msgstr "(tú)"
 msgid "{0, plural, =0 {Send Invitation} one {Send Invitation} other {Send Invitations}}"
 msgstr "{0, plural, =0 {Enviar invitación} one {Enviar invitación} other {Enviar invitaciones}}"
 
+#. placeholder {0}: count.count
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "{0, plural, =2 {Two things need you today.} =3 {Three things need you today.} =4 {Four things need you today.} =5 {Five things need you today.} one {One thing needs you today.} other {# things need you today.} =0 {Nothing needs you right now.}}"
+msgstr "{0, plural, =0 {Nada le necesita ahora mismo.} one {Una cosa le necesita hoy.} =2 {Dos cosas le necesitan hoy.} =3 {Tres cosas le necesitan hoy.} =4 {Cuatro cosas le necesitan hoy.} =5 {Cinco cosas le necesitan hoy.} many {# cosas le necesitan hoy.} other {# cosas le necesitan hoy.}}"
+
 #. placeholder {0}: calendars.length
 #: app/(app)/[emailAccountId]/calendars/CalendarConnectionCard.tsx
 msgid "{0, plural, one {{enabledCount} of # calendars selected for availability} other {{enabledCount} of # calendars selected for availability}}"
@@ -144,6 +149,11 @@ msgstr "{0, plural, one {# miembro} other {# miembros}}"
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 msgid "{0, plural, one {# of {ruleCount} selected} other {# of {ruleCount} selected}}"
 msgstr "{0, plural, one {# de {ruleCount} seleccionada} other {# de {ruleCount} seleccionadas}}"
+
+#. placeholder {0}: newPick.canWait
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "{0, plural, one {# other email can wait. See it} other {# other emails can wait. See them}}"
+msgstr "{0, plural, one {# correo más puede esperar. Verlo} many {# correos más pueden esperar. Verlos} other {# correos más pueden esperar. Verlos}}"
 
 #. placeholder {0}: groupedByConfidence.medium.length
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
@@ -1899,6 +1909,11 @@ msgstr "y"
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "AND"
 msgstr "Y"
+
+#. placeholder {0}: meetings.length - shown.length
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "and {0} more"
+msgstr "y {0} más"
 
 #: app/(app)/premium/PricingFrequencyToggle.tsx
 msgid "Annually"
@@ -3662,6 +3677,10 @@ msgstr "Contraer conversación"
 msgid "Coming soon"
 msgstr "Próximamente"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Coming up"
+msgstr "Próximamente"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Command"
@@ -4440,6 +4459,10 @@ msgstr "No se pudo poner en cola el movimiento a Recibidos"
 #: app/(app)/[emailAccountId]/compose/undo-send.ts
 msgid "Couldn't reach the server to undo. Try again."
 msgstr "No se pudo contactar con el servidor para deshacer. Inténtalo de nuevo."
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Couldn't read {list}. The others are shown."
+msgstr "No se pudo leer {list}. Se muestran los demás."
 
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
@@ -7324,6 +7347,10 @@ msgstr "Ir a Correo"
 msgid "Go to Meeting Briefs"
 msgstr "Ir a Informes de reunión"
 
+#: hooks/useCommandPaletteCommands.ts
+msgid "Go to Today"
+msgstr "Ir a Hoy"
+
 #: components/assistant-chat/chat.tsx
 msgid "Good afternoon"
 msgstr "Buenas tardes"
@@ -8176,6 +8203,10 @@ msgstr "Está en tus borradores, dirigido a los demás invitados. No se ha envia
 msgid "Job not found"
 msgstr "No se encontró el trabajo"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "Join"
+msgstr "Unirse"
+
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Join Early Access"
 msgstr "Unirse al acceso anticipado"
@@ -8820,6 +8851,10 @@ msgstr "¡Licencia activada!"
 #: app/(app)/license/page.tsx
 msgid "License Key"
 msgstr "Clave de licencia"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Link a calendar to see your meetings"
+msgstr "Vincule un calendario para ver sus reuniones"
 
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Link copied"
@@ -9613,6 +9648,15 @@ msgstr "Más firmas"
 msgid "more tags"
 msgstr "más etiquetas"
 
+#. placeholder {0}: newPick.canWait
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "More than {0} other emails can wait. See them"
+msgstr "Más de {0} correos más pueden esperar. Verlos"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "More than five things need you today."
+msgstr "Más de cinco cosas le necesitan hoy."
+
 #: utils/automation-jobs/defaults.ts
 msgid "Morning"
 msgstr "Mañana"
@@ -9763,6 +9807,10 @@ msgstr "Navegar"
 msgid "Navigation"
 msgstr "Navegación"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Needs an answer"
+msgstr "Necesita respuesta"
+
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
 msgid "Needs attention"
 msgstr "Requiere atención"
@@ -9804,6 +9852,10 @@ msgstr "Nuevo comentario"
 #: hooks/useSearchBoxCommands.ts
 msgid "New email"
 msgstr "New email"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "New emails"
+msgstr "Correos nuevos"
 
 #: lib/shortcuts/registry.ts
 msgid "New message"
@@ -10187,6 +10239,10 @@ msgstr "No hay pestañas que coincidan."
 msgid "No meetings recorded yet"
 msgstr "Aún no se ha grabado ninguna reunión"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "No meetings today."
+msgstr "Hoy no hay reuniones."
+
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "No members found in your organization."
 msgstr "No se encontraron miembros en tu organización."
@@ -10215,6 +10271,10 @@ msgstr "No hay más remitentes que categorizar por ahora."
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "No name"
 msgstr "Sin nombre"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "No new emails."
+msgstr "No hay correos nuevos."
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "No new senders to archive"
@@ -10488,6 +10548,14 @@ msgstr "Configuración del asistente de notas"
 msgid "Nothing here yet — these splits need labels this account doesn't have."
 msgstr "Aún no hay nada aquí: estas pestañas necesitan etiquetas que esta cuenta no tiene."
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Nothing in the next week."
+msgstr "Nada en la próxima semana."
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Nothing is waiting for your answer."
+msgstr "Nada espera su respuesta."
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "No queda nada por revisar"
@@ -10571,6 +10639,10 @@ msgstr "Notificar al remitente"
 msgid "Notify Sender"
 msgstr "Notificar al remitente"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "Now"
+msgstr "Ahora"
+
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 msgid "Now that you have some categories, our AI can categorize senders."
 msgstr "Ahora que tienes algunas categorías, nuestra IA puede categorizar a los remitentes."
@@ -10651,6 +10723,10 @@ msgstr "Configuración inicial"
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Once our AI categorizes your senders, you'll see archive suggestions here."
 msgstr "Cuando nuestra IA categorice a tus remitentes, verás sugerencias de archivado aquí."
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "One calendar couldn't be read."
+msgstr "No se pudo leer un calendario."
 
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "One of the files could not be read."
@@ -10779,6 +10855,10 @@ msgstr "Abrir página"
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Open questions"
 msgstr "Preguntas abiertas"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Open Rules and assistant"
+msgstr "Abrir Reglas y asistente"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Open settings"
@@ -11467,6 +11547,10 @@ msgstr "Raven Drive está desactivado. Puedes activarlo en la configuración."
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Raven Drive team space"
 msgstr "Espacio de equipo de Raven Drive"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Raven Elite can find emails that wait for you."
+msgstr "Raven Elite puede encontrar los correos que le esperan."
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
@@ -12562,6 +12646,10 @@ msgstr "Buscando recuerdos..."
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Searching…"
 msgstr "Buscando…"
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "See all"
+msgstr "Ver todo"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "See examples"
@@ -14373,6 +14461,10 @@ msgstr "Esta categoría está vacía"
 msgid "This conversation is shared with:"
 msgstr "Esta conversación se comparte con:"
 
+#: app/(app)/[emailAccountId]/today/TodayBlock.tsx
+msgid "This couldn't be loaded."
+msgstr "No se pudo cargar esto."
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This device does not have enough storage for that mail action."
 msgstr "Este dispositivo no tiene suficiente almacenamiento para esa acción de correo."
@@ -14678,6 +14770,7 @@ msgstr "Para: {to}"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
 #: components/app-navigation.ts
 #: utils/date.ts
 #: utils/mcp/tool-specs-messages.ts
@@ -14855,6 +14948,7 @@ msgstr "Prueba con otro filtro o rango de fechas."
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: app/(app)/[emailAccountId]/today/TodayBlock.tsx
 msgid "Try again"
 msgstr "Intentar de nuevo"
 
@@ -15575,6 +15669,10 @@ msgstr "Esperando conexión"
 msgid "Waiting in your drafts, never sent"
 msgstr "Esperando en tus borradores, nunca enviado"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Waiting on others"
+msgstr "A la espera de otros"
+
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Waiting to be let in"
 msgstr "Esperando a que lo admitan"
@@ -16071,6 +16169,10 @@ msgstr "Ya estás en este plan"
 #: app/(app)/organization/[organizationId]/teams/Teams.tsx
 msgid "You are not on any team yet."
 msgstr "Todavía no estás en ningún equipo."
+
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "You aren't waiting on anyone."
+msgstr "No espera a nadie."
 
 #: components/assistant-chat/messaging-channel-hint.tsx
 msgid "You can also chat with your assistant on Slack."
