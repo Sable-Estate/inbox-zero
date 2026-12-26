@@ -31,7 +31,9 @@ export async function readEverything(
     emailAccountId,
     personId: subject.personId,
     items: answer.items,
-    copyPlaces: () => copyPlacesOf(userId, signal),
+    // Its own limit: what is left of the page's time may be none, and the
+    // colleagues' rows would be gone for good.
+    copyPlaces: () => copyPlacesOf(userId),
   });
   return { rows, nextCursor: answer.next_cursor };
 }

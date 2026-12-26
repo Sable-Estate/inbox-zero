@@ -7,10 +7,15 @@ const mocks = vi.hoisted(() => ({
   search: vi.fn(),
   listProjectsFor: vi.fn(),
   listSubjects: vi.fn(),
+  getSubject: vi.fn(),
   rows: vi.fn(),
 }));
 vi.mock("@/utils/prisma", () => ({
-  default: { engineConnection: { findMany: async () => [] } },
+  default: {
+    engineConnection: { findMany: async () => [] },
+    projectHidden: { findMany: async () => [] },
+    projectItem: { findMany: async () => [{ shareId: "s1" }] },
+  },
 }));
 vi.mock("@/utils/engine/contacts", () => ({
   engineSubjectOfUser: async () => ({ personId: "p1", orgId: "o1" }),
@@ -22,6 +27,7 @@ vi.mock("@/utils/engine/client", async (importOriginal) => ({
   listOpenItems: (...args: unknown[]) => mocks.listOpenItems(...args),
   search: (...args: unknown[]) => mocks.search(...args),
   listSubjects: (...args: unknown[]) => mocks.listSubjects(...args),
+  getSubject: (...args: unknown[]) => mocks.getSubject(...args),
 }));
 vi.mock("@/utils/engine/search", () => ({
   liveConnections: async () => [{ id: "conn" }],
@@ -278,6 +284,34 @@ describe("what counts as an answer", () => {
     await expect(
       readOpenItems("u1", "c1", AbortSignal.abort()),
     ).rejects.toBeInstanceOf(ProjectsUnreachableError);
+  });
+});
+
+describe("colleagues' rows after the page's time is over", () => {
+  it("keeps the colleague's row when the timeline used up the page's time", async () => {
+    mocks.readTimeline.mockResolvedValue({
+      items: [{ item_id: "i1", connection_id: "other" }],
+      next_cursor: null,
+    });
+    mocks.listSubjects.mockImplementation(async (_c, options) => {
+      if (options?.signal?.aborted) throw new EngineHttpError(0, "timeout");
+      return { subjects: [{ id: "pr1", name: "Harbor" }] };
+    });
+    mocks.getSubject.mockResolvedValue({
+      copies: [{ id: "s1", connection_id: "other", item_id: "i1" }],
+    });
+    mocks.rows.mockImplementation(
+      async ({
+        copyPlaces,
+      }: {
+        copyPlaces: () => Promise<Map<string, unknown>>;
+      }) => [{ places: (await copyPlaces()).size }],
+    );
+    const page = AbortSignal.timeout(1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(page.aborted).toBe(true);
+    const result = await readEverything("u1", "acc", "c1", undefined, page);
+    expect(result.rows).toEqual([{ places: 1 }]);
   });
 });
 
