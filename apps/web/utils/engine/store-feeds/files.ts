@@ -83,5 +83,5 @@ export function differencesQuery(connectionId: string, liveRows: Prisma.Sql) {
 }
 
 export function dateSql(column: Prisma.Sql) {
-  return Prisma.sql`to_char(timezone('UTC', ${column}), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+  return Prisma.sql`to_char(${column}, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 }

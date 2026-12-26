@@ -379,11 +379,19 @@ function isSuccessfulToolPart(part: ChatMessage["parts"][number]) {
   return !(output && typeof output === "object" && "error" in output);
 }
 
+const textToSaveByMessage = new WeakMap<ChatMessage, boolean>();
+
+// A finished reply keeps its message object across renders, so its text is checked once.
 function hasTextToSave(message: ChatMessage): boolean {
-  return (message.parts ?? []).some(
+  const cached = textToSaveByMessage.get(message);
+  if (cached !== undefined) return cached;
+
+  const hasText = (message.parts ?? []).some(
     (part) =>
       part.type === "text" &&
       typeof part.text === "string" &&
       stripAssistantMarkup(part.text).length > 0,
   );
+  textToSaveByMessage.set(message, hasText);
+  return hasText;
 }

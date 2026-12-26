@@ -6,6 +6,7 @@ export type SearchPageState = {
   q: string;
   kind: SearchKindFilter;
   accountIds: string[];
+  thread?: string;
 };
 
 const KIND_FILTERS: readonly SearchKindFilter[] = [
@@ -25,6 +26,7 @@ export function readSearchPageState(params: URLSearchParams): SearchPageState {
       .split(",")
       .map((id) => id.trim())
       .filter(Boolean),
+    thread: params.get("thread") ?? undefined,
   };
 }
 
@@ -35,6 +37,7 @@ export function writeSearchPageState(state: SearchPageState): URLSearchParams {
   if (state.accountIds.length > 0) {
     params.set("accounts", state.accountIds.join(","));
   }
+  if (state.thread) params.set("thread", state.thread);
   return params;
 }
 
@@ -45,6 +48,7 @@ export type SearchApiQuery = {
   to?: string;
   sources?: string[];
   emailAccountIds?: string[];
+  thread?: string;
 };
 
 export function buildSearchApiQuery(
@@ -71,6 +75,10 @@ export function buildSearchApiQuery(
 
 export function buildSearchApiUrl(query: SearchApiQuery): string {
   const params = new URLSearchParams();
+  if (query.thread) {
+    params.set("thread", query.thread);
+    return `/api/search?${params.toString()}`;
+  }
   if (query.text) params.set("text", query.text);
   if (query.person) params.set("person", query.person);
   if (query.from) params.set("from", query.from);

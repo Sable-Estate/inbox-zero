@@ -11,13 +11,24 @@ export type ParsedSearchQuery = {
 };
 
 const WORD_PATTERN = /^(from|in|has|before|after):(.+)$/i;
-const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const FULL_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const FULL_TIME_PATTERN =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?$/;
+
+/** A date is a full day or a full time; a bare year or year-month is not one. */
+export function isFullSearchDate(value: string): boolean {
+  const trimmed = value.trim();
+  if (!FULL_DAY_PATTERN.test(trimmed) && !FULL_TIME_PATTERN.test(trimmed)) {
+    return false;
+  }
+  const normalized = FULL_DAY_PATTERN.test(trimmed)
+    ? `${trimmed}T00:00:00.000Z`
+    : trimmed;
+  return !Number.isNaN(new Date(normalized).getTime());
+}
 
 function isSearchDate(value: string): boolean {
-  const normalized = DATE_ONLY_PATTERN.test(value)
-    ? `${value}T00:00:00.000Z`
-    : value;
-  return !Number.isNaN(new Date(normalized).getTime());
+  return isFullSearchDate(value);
 }
 
 /**

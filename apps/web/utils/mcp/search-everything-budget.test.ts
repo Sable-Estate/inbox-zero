@@ -271,6 +271,7 @@ describe("search_everything mailbox budget", () => {
         },
       ],
       nextCursor: undefined,
+      sources: [],
     });
 
     const result = await searchEverythingForMcp({

@@ -89,11 +89,14 @@ export type SearchRequest = {
   query?: string;
   filters?: {
     kinds?: EngineItemKind[];
-    people?: string[];
+    // Each entry is one person: an address/handle or a nonempty array of
+    // alternatives for them. Separate entries are ANDed.
+    people?: (string | string[])[];
     tags?: string[];
     subject?: string;
     dates?: { from?: string; to?: string };
     source?: EngineSource[];
+    thread?: string;
   };
   cursor?: string;
   limit?: number;
@@ -112,9 +115,11 @@ export type SearchResponse = {
 };
 
 // What a search gives back: `groups` is null when the counts cannot be trusted
-// yet (a removal is still waiting), and the results stand alone.
+// yet (a removal is still waiting), and the results stand alone. `connections`
+// names the mailbox row each connection opens in, so a row opens like a live one.
 export type SearchResult = Omit<SearchResponse, "groups"> & {
   groups: SearchResponse["groups"] | null;
+  connections: { id: string; source: EngineSource; sourceRowId: string }[];
 };
 
 export type FeedHealthResponse = {

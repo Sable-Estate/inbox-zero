@@ -103,6 +103,20 @@ describe("searchEverything — mail, item shape, and deduplication", () => {
     );
   });
 
+  it("a person of only quotes or backslashes is no criterion", async () => {
+    const result = await searchEverything({
+      userId: "user_1",
+      person: ' "" \\\\ " ',
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items).toEqual([]);
+    expect(result.sources).toEqual([]);
+    expect(listMcpEmailAccounts).not.toHaveBeenCalled();
+    expect(createEmailProvider).not.toHaveBeenCalled();
+  });
+
   it("returns no items and asks no source when text, person, and dates are all empty", async () => {
     const result = await searchEverything({
       userId: "user_1",
@@ -932,6 +946,7 @@ describe("searchEverything — chats and files", () => {
         },
       ],
       nextCursor: "cursor-next",
+      sources: [],
     });
 
     const result = await searchEverything({
@@ -1251,6 +1266,15 @@ describe("searchEverything — chats and files", () => {
   });
 
   it("never reads chats or files for another user's account id", async () => {
+    // Chats and files start without the mailbox list but are scoped by userId,
+    // so another user's account id reads nothing of theirs.
+    prisma.chatReadConnection.findMany.mockResolvedValue([]);
+    vi.mocked(searchStorageFiles).mockResolvedValue({
+      files: [],
+      nextCursor: undefined,
+      sources: [],
+    });
+
     const result = await searchEverything({
       userId: "user_1",
       text: "lease",
@@ -1260,9 +1284,21 @@ describe("searchEverything — chats and files", () => {
     });
 
     expect(result.items).toEqual([]);
-    expect(prisma.chatReadConnection.findMany).not.toHaveBeenCalled();
+    expect(prisma.chatReadConnection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          emailAccountId: { in: ["acc_other_user"] },
+          emailAccount: { userId: "user_1" },
+        },
+      }),
+    );
+    expect(searchStorageFiles).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_1",
+        emailAccountId: "acc_other_user",
+      }),
+    );
     expect(searchChatMessages).not.toHaveBeenCalled();
-    expect(searchStorageFiles).not.toHaveBeenCalled();
     expect(createEmailProvider).not.toHaveBeenCalled();
   });
 
@@ -1372,6 +1408,7 @@ describe("searchEverything — chats and files", () => {
         return {
           files: page,
           nextCursor: hasMore ? page.at(-1)?.id : undefined,
+          sources: [],
         };
       },
     );
@@ -1500,6 +1537,7 @@ describe("searchEverything — timeouts and source states", () => {
         },
       ],
       nextCursor: undefined,
+      sources: [],
     });
 
     const settled: string[] = [];
@@ -1739,6 +1777,7 @@ describe("searchEverything — timeouts and source states", () => {
         },
       ],
       nextCursor: undefined,
+      sources: [],
     });
 
     const arrivedSources: string[] = [];

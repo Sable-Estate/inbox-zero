@@ -9,6 +9,12 @@ import {
   toRateLimitProvider,
 } from "@/utils/email/rate-limit-mode-error";
 import type { ProviderMailboxSearch } from "@/utils/email/types";
+import type { StorageFile } from "@/generated/prisma/client";
+import {
+  FILE_SOURCES,
+  fileConnectionKey,
+} from "@/utils/engine/store-feeds/files";
+import { toFileEntry, truncateSnippet } from "@/utils/search/file-entry";
 import {
   getErrorMessage,
   isGmailQuotaExceededError,
@@ -38,19 +44,44 @@ import {
   isRetryableError as isOutlookRetryableError,
 } from "@/utils/outlook/retry";
 import prisma from "@/utils/prisma";
+import { getEngineConfig } from "@/utils/engine/config";
+import { EngineHttpError } from "@/utils/engine/client";
+import { type IndexFreshness, indexFreshness } from "@/utils/engine/freshness";
+import { searchEngine } from "@/utils/engine/search";
+import type {
+  EngineItem,
+  EngineItemKind,
+  SearchRequest,
+} from "@/utils/engine/types";
+import {
+  type EngineRowContext,
+  type EngineSearchRow,
+  fileLedgerKey,
+  isFullAddress,
+  lineForSource,
+  personWordsOf,
+  searchFold,
+  sourcesForKind,
+  whyForLiveRow,
+} from "@/utils/search/engine-sources";
+import { isFullSearchDate } from "@/utils/search/search-words";
 import { searchStorageFiles } from "@/utils/storage-ledger/search";
-import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
 import type { ParsedMessage } from "@/utils/types";
 
 const DEFAULT_SEARCH_LIMIT = 10;
 const SOURCE_TIMEOUT_MS = 8000;
+const INDEX_TIMEOUT_MS = 3000;
+const INDEX_PAGE_LIMIT = 500;
+const CONVERSATION_MAX_PAGES = 5;
+const CONVERSATION_BUDGET_MS = 8000;
+const FRESHNESS_WAIT_MS = 500;
+const INDEX_MAX_ROWS = 200;
 const DEFAULT_BUSY_RETRY_SECONDS = 30;
-const MAX_SNIPPET_LENGTH = 200;
 const ALL_SOURCES: readonly SearchSourceKind[] = ["mail", "chats", "files"];
 const EXCLUDED_MAIL_ROLES = new Set(["draft", "spam", "trash"]);
 const EXCLUDED_MAIL_LABELS = new Set(["DRAFT", "SPAM", "TRASH"]);
 
-export type SearchSourceKind = "mail" | "chats" | "files";
+export type SearchSourceKind = "mail" | "chats" | "files" | "index";
 
 export type SearchSourceState =
   | "ok"
@@ -71,6 +102,16 @@ export type SearchSourceStatus = {
   hasMore: boolean;
   retryAt?: string;
   retryAfterSeconds?: number;
+  // Only the index source sets this: per screen group, how many rows are shown
+  // and what the engine counts in total (null when it cannot be trusted).
+  indexGroups?: {
+    kind: "email" | "chat" | "file";
+    shown: number;
+    total: number | null;
+    more: boolean;
+  }[];
+  // Only the index source sets this: how far behind indexing is.
+  freshness?: IndexFreshness;
 };
 
 export type SearchEmailLocation = {
@@ -109,6 +150,13 @@ export type SearchItemOpen =
       sourceMessageId?: string | null;
     };
 
+export type SearchItemWhy =
+  | { kind: "title" }
+  | { kind: "label"; name: string }
+  | { kind: "person"; name: string }
+  | { kind: "fileName" }
+  | { kind: "inside" };
+
 export type SearchItem = {
   kind: "email" | "chat" | "file";
   id: string;
@@ -120,12 +168,20 @@ export type SearchItem = {
   snippet: string;
   threadId: string | null;
   open: SearchItemOpen;
+  // Why the row matched, shown only while the engine is on.
+  why?: SearchItemWhy;
+  // The conversation key for the whole-conversation button, exactly as written.
+  conversation?: string;
 };
 
 export type SearchItemMerge = {
   id: string;
+  kind?: SearchItem["kind"];
   accounts: string[];
   open: SearchItemOpen;
+  why?: SearchItemWhy;
+  conversation?: string;
+  snippet?: string;
 };
 
 export type SearchSourceEvent = {
@@ -170,6 +226,8 @@ export type SearchEverythingInput = {
   sources?: SearchSourceKind[];
   limit?: number;
   emailAccountIds?: string[];
+  // Whole conversation: the engine alone is asked, by thread key.
+  thread?: string;
   signal?: AbortSignal;
   logger: Logger;
   // AI tools pass a budgeted factory; the person's own screen keeps the
@@ -203,14 +261,38 @@ export async function searchEverything(
   input: SearchEverythingInput,
 ): Promise<SearchEverythingResult> {
   input.signal?.throwIfAborted();
+  if (
+    input.thread &&
+    !getEngineConfig() &&
+    !input.text?.trim() &&
+    !input.person?.trim() &&
+    !input.from &&
+    !input.to
+  ) {
+    // Nothing else to search by and no index to ask: say so, never "no results".
+    throw new SearchValidationError("The index is not available.");
+  }
+  if (input.thread && getEngineConfig()) {
+    return searchConversation(
+      input.userId,
+      input.thread,
+      input.signal,
+      input.logger,
+      input.createProvider
+        ? Math.max(1, Math.trunc(input.limit ?? DEFAULT_SEARCH_LIMIT))
+        : undefined,
+    );
+  }
   const textPredicate = buildTextPredicate(input.text);
   const person = input.person?.trim() || undefined;
   const from = parseSearchDate(input.from, "from");
   const to = parseSearchDate(input.to, "to");
   const requestedSources = normalizeSources(input.sources);
 
+  // A person of only quotes or backslashes is no criterion at all.
+  const personGiven = Boolean(person?.replace(/["\\]/g, "").trim());
   if (
-    (!textPredicate && !person && !from && !to) ||
+    (!textPredicate && !personGiven && !from && !to) ||
     requestedSources.length === 0
   ) {
     return emptyResult();
@@ -219,6 +301,19 @@ export async function searchEverything(
   const limit = Math.max(1, Math.trunc(input.limit ?? DEFAULT_SEARCH_LIMIT));
   const requestedAccountIds = normalizeAccountIds(input.emailAccountIds);
   const deadlineAt = Date.now() + SOURCE_TIMEOUT_MS;
+
+  const engineOn = Boolean(getEngineConfig());
+  const whyCtx: EngineRowContext = {
+    accounts: new Map(),
+    person,
+    queryWords: (textPredicate?.value ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(searchFold),
+    personWords: personWordsOf(person),
+  };
+  // The AI tool passes a budgeted provider factory; the screen keeps 200 rows.
+  const indexCap = input.createProvider ? limit : INDEX_MAX_ROWS;
 
   const searchAbort = new AbortController();
   const onParentAbort = () => {
@@ -243,6 +338,7 @@ export async function searchEverything(
   let mailStatuses: SearchSourceStatus[] = [];
   let chatStatuses: SearchSourceStatus[] = [];
   let fileStatuses: SearchSourceStatus[] = [];
+  let indexStatuses: SearchSourceStatus[] = [];
   let resolvedAccounts: LinkedAccount[] | undefined;
 
   const recordSourceResult = (result: SourceExecutionResult) => {
@@ -254,6 +350,8 @@ export async function searchEverything(
       mergedByKey,
       result.entries,
       arrivalOrder,
+      engineOn,
+      whyCtx,
     );
     itemsSoFar += added.length;
 
@@ -333,7 +431,10 @@ export async function searchEverything(
       const outcome = await awaitWithBudget(
         prisma.chatReadConnection.findMany({
           where: accountIds
-            ? { emailAccountId: { in: accountIds } }
+            ? {
+                emailAccountId: { in: accountIds },
+                emailAccount: { userId: input.userId },
+              }
             : { emailAccount: { userId: input.userId } },
           select: {
             id: true,
@@ -412,7 +513,7 @@ export async function searchEverything(
         const result = await searchChatConnection({
           connection,
           text: textPredicate?.value,
-          person,
+          person: personGiven ? person : undefined,
           from,
           to,
           limit,
@@ -426,21 +527,15 @@ export async function searchEverything(
     );
   };
 
-  const runFiles = async (accounts?: LinkedAccount[]) => {
-    const emailAccountId =
-      requestedAccountIds && accounts?.length === 1
-        ? accounts[0]?.id
-        : undefined;
-    const emailAccountIds =
-      requestedAccountIds && accounts && accounts.length > 1
-        ? accounts.map((account) => account.id)
-        : undefined;
+  const runFiles = async (
+    scope: { emailAccountId?: string; emailAccountIds?: string[] } = {},
+  ) => {
     const result = await searchFilesSource({
       userId: input.userId,
-      emailAccountId,
-      emailAccountIds,
+      emailAccountId: scope.emailAccountId,
+      emailAccountIds: scope.emailAccountIds,
       text: textPredicate?.value,
-      person,
+      person: personGiven ? person : undefined,
       from,
       to,
       limit,
@@ -449,6 +544,25 @@ export async function searchEverything(
       logger: input.logger,
     });
     fileStatuses = [result.status];
+    recordSourceResult(result);
+  };
+
+  const runIndex = async () => {
+    if (!engineOn) return;
+    sourcesTotal += 1;
+    const result = await searchIndexSource({
+      userId: input.userId,
+      requestedSources,
+      requestedAccountIds,
+      textPredicate,
+      person: personGiven ? person : undefined,
+      from,
+      to,
+      cap: indexCap,
+      signal: searchAbort.signal,
+      logger: input.logger,
+    });
+    indexStatuses = [result.status];
     recordSourceResult(result);
   };
 
@@ -466,50 +580,56 @@ export async function searchEverything(
 
   try {
     if (requestedAccountIds) {
-      const accountsOutcome = await listAccountsWithBudget();
-      if (accountsOutcome.kind === "timeout") {
-        for (const kind of requestedSources) {
-          input.logger.warn("Search source timed out", {
-            sourceId: kind,
-            kind,
-          });
-          const result: SourceExecutionResult = {
-            status: {
-              id: kind,
-              kind,
-              label: sourceKindLabel(kind),
-              state: "slow",
-              count: 0,
-              hasMore: false,
-            },
-            entries: [],
-          };
-          if (kind === "mail") mailStatuses = [result.status];
-          else if (kind === "chats") chatStatuses = [result.status];
-          else fileStatuses = [result.status];
-          recordSourceResult(result);
-        }
-      } else {
-        const accounts = accountsOutcome.value.filter((account) =>
-          requestedAccountIds.has(account.id),
-        );
-        if (accounts.length === 0) {
-          return emptyResult();
-        }
-        resolvedAccounts = accounts;
-        const accountIds = accounts.map((account) => account.id);
-        const branches: Array<Promise<void>> = [];
-        if (requestedSources.includes("mail")) {
-          branches.push(runMailForAccounts(accounts));
-        }
-        if (requestedSources.includes("chats")) {
-          branches.push(runChats(accountIds));
-        }
-        if (requestedSources.includes("files")) {
-          branches.push(runFiles(accounts));
-        }
-        await Promise.all(branches);
+      // Chats and files start at once, scoped by userId, without waiting for
+      // the mailbox list; only mail needs the resolved accounts.
+      const ids = [...requestedAccountIds];
+      const branches: Array<Promise<void>> = [];
+      if (requestedSources.includes("chats")) {
+        branches.push(runChats(ids));
       }
+      if (requestedSources.includes("files")) {
+        branches.push(
+          runFiles(
+            ids.length === 1
+              ? { emailAccountId: ids[0] }
+              : { emailAccountIds: ids },
+          ),
+        );
+      }
+      if (requestedSources.includes("mail")) {
+        branches.push(
+          (async () => {
+            const accountsOutcome = await listAccountsWithBudget();
+            if (accountsOutcome.kind === "timeout") {
+              input.logger.warn("Search source timed out", {
+                sourceId: "mail",
+                kind: "mail",
+              });
+              const result: SourceExecutionResult = {
+                status: {
+                  id: "mail",
+                  kind: "mail",
+                  label: "Mail",
+                  state: "slow",
+                  count: 0,
+                  hasMore: false,
+                },
+                entries: [],
+              };
+              mailStatuses = [result.status];
+              recordSourceResult(result);
+              return;
+            }
+            const accounts = accountsOutcome.value.filter((account) =>
+              requestedAccountIds.has(account.id),
+            );
+            resolvedAccounts = accounts;
+            await runMailForAccounts(accounts);
+          })(),
+        );
+      }
+      branches.push(runIndex());
+      await Promise.all(branches);
     } else {
       const branches: Array<Promise<void>> = [];
       if (requestedSources.includes("mail")) {
@@ -547,6 +667,7 @@ export async function searchEverything(
       if (requestedSources.includes("files")) {
         branches.push(runFiles());
       }
+      branches.push(runIndex());
       await Promise.all(branches);
     }
 
@@ -557,7 +678,12 @@ export async function searchEverything(
 
   const orderedChatStatuses = sortChatStatuses(chatStatuses, resolvedAccounts);
   const items = finalizeMergedEntries(mergedByKey);
-  const sources = [...mailStatuses, ...orderedChatStatuses, ...fileStatuses];
+  const sources = [
+    ...mailStatuses,
+    ...orderedChatStatuses,
+    ...fileStatuses,
+    ...indexStatuses,
+  ];
 
   return {
     items,
@@ -882,6 +1008,446 @@ async function searchFilesSource({
   );
 }
 
+// The index is one more source, started with the live ones. It gets 3 seconds
+// in all (removals and further pages included); then its request stops and the
+// pages already read are used. A failure leaves the live results standing and
+// logs only the engine's code.
+async function searchIndexSource({
+  userId,
+  requestedSources,
+  requestedAccountIds,
+  textPredicate,
+  person: rawPerson,
+  from,
+  to,
+  cap,
+  signal: parentSignal,
+  logger,
+}: {
+  userId: string;
+  requestedSources: SearchSourceKind[];
+  requestedAccountIds?: Set<string>;
+  textPredicate?: ProviderMailboxSearch["text"];
+  person?: string;
+  from?: Date;
+  to?: Date;
+  cap: number;
+  signal?: AbortSignal;
+  logger: Logger;
+}): Promise<SourceExecutionResult> {
+  // The engine compares words, so quotes and backslashes are not part of them.
+  const person =
+    rawPerson?.replace(/["\\]/g, " ").replace(/\s+/g, " ").trim() || undefined;
+  const baseStatus = { id: "index", kind: "index" as const, label: "Index" };
+  const off: SourceExecutionResult = {
+    status: { ...baseStatus, state: "switched_off", count: 0, hasMore: false },
+    entries: [],
+  };
+
+  const groups: { kind: EngineItemKind; group: "email" | "chat" | "file" }[] =
+    [];
+  if (requestedSources.includes("mail"))
+    groups.push({ kind: "email", group: "email" });
+  if (requestedSources.includes("files"))
+    groups.push({ kind: "file", group: "file" });
+  if (requestedSources.includes("chats"))
+    groups.push({ kind: "message", group: "chat" });
+  const active = groups.filter((g) => sourcesForKind(g.kind).length > 0);
+  if (active.length === 0) return off;
+
+  const phrase =
+    textPredicate?.match === "phrase" ? textPredicate.value : undefined;
+  const terms = textPredicate?.match === "term" ? textPredicate.value : "";
+  const fullAddress = person ? isFullAddress(person) : false;
+  const personInQuery = person && !fullAddress ? person : "";
+  const queryText = [terms, personInQuery].filter(Boolean).join(" ");
+  const queryWords = queryText.split(/\s+/).filter(Boolean).map(searchFold);
+  const personWords = person && !fullAddress ? personWordsOf(person) : [];
+  const dates =
+    from || to
+      ? {
+          ...(from ? { from: from.toISOString() } : {}),
+          ...(to ? { to: to.toISOString() } : {}),
+        }
+      : undefined;
+
+  const controller = new AbortController();
+  const deadlineAt = Date.now() + INDEX_TIMEOUT_MS;
+  const timer = setTimeout(
+    () => controller.abort(new DOMException("Index timed out", "TimeoutError")),
+    INDEX_TIMEOUT_MS,
+  );
+  const onParentAbort = () => controller.abort(parentSignal?.reason);
+  parentSignal?.addEventListener("abort", onParentAbort, { once: true });
+
+  const accounts = new Map<string, string>();
+  const indexGroups: NonNullable<SearchSourceStatus["indexGroups"]> = [];
+  const entries: SourceExecutionResult["entries"] = [];
+  let failed = false;
+  const logCode = (error: unknown) => {
+    if (parentSignal?.aborted) return;
+    const code =
+      error instanceof EngineHttpError
+        ? error.code
+        : error instanceof Error &&
+            (error.name === "TimeoutError" || error.name === "AbortError")
+          ? "timeout"
+          : "unreachable";
+    logger.warn("Search index failed", { code });
+  };
+
+  try {
+    const accountRows = await raceIndexDeadline(
+      prisma.emailAccount.findMany({
+        where: { userId },
+        select: { id: true, email: true },
+      }),
+      deadlineAt,
+      controller.signal,
+    );
+    for (const row of accountRows) accounts.set(row.id, row.email);
+
+    await Promise.all(
+      active.map(async ({ kind, group }) => {
+        const request: SearchRequest = {
+          ...(queryText ? { query: queryText } : {}),
+          filters: {
+            kinds: [kind],
+            source: sourcesForKind(kind),
+            ...(phrase ? { subject: phrase } : {}),
+            ...(fullAddress && person
+              ? { people: [person.toLowerCase()] }
+              : {}),
+            ...(dates ? { dates } : {}),
+          },
+          limit: INDEX_PAGE_LIMIT,
+        };
+        const kept: EngineSearchRow[] = [];
+        const files = new Map<string, StorageFile>();
+        let cursor: string | undefined;
+        let engineTotal: number | null = 0;
+        let dropped = false;
+        try {
+          do {
+            const result = await raceIndexDeadline(
+              searchEngine(
+                userId,
+                { ...request, ...(cursor ? { cursor } : {}) },
+                { signal: controller.signal },
+              ),
+              deadlineAt,
+              controller.signal,
+            );
+            const connMap = new Map(
+              result.connections.map((c) => [c.id, c.sourceRowId]),
+            );
+            if (result.groups === null) {
+              engineTotal = null;
+            } else if (engineTotal !== null) {
+              engineTotal = result.groups
+                .filter((g) => g.kind === kind)
+                .reduce((sum, g) => sum + g.count, 0);
+            }
+            const pageRows: EngineSearchRow[] = [];
+            for (const item of result.items) {
+              const sourceRowId = connMap.get(item.connection_id);
+              if (!sourceRowId) {
+                dropped = true;
+                continue;
+              }
+              if (
+                requestedAccountIds &&
+                !isDriveRow(item) &&
+                !requestedAccountIds.has(sourceRowId)
+              ) {
+                dropped = true;
+                continue;
+              }
+              if (
+                personWords.length > 0 &&
+                !(
+                  personWords.every((w) =>
+                    item.matched.includes(`query:${w}:person`),
+                  ) && oneEntryHasWords(item, personWords)
+                )
+              ) {
+                dropped = true;
+                continue;
+              }
+              pageRows.push({ ...item, source_row_id: sourceRowId });
+            }
+            // Drive files open through the person's own ledger rows, so rows
+            // without one, or outside the chosen mailboxes, do not count.
+            const pageFiles = await raceIndexDeadline(
+              loadLedgerFiles(userId, pageRows),
+              deadlineAt,
+              controller.signal,
+            );
+            for (const [key, file] of pageFiles) files.set(key, file);
+            for (const row of pageRows) {
+              if (isDriveRow(row)) {
+                const file = files.get(fileLedgerKey(row));
+                const modified = file?.providerModifiedAt?.getTime();
+                if (
+                  !file ||
+                  (requestedAccountIds &&
+                    !requestedAccountIds.has(file.emailAccountId)) ||
+                  (modified !== undefined &&
+                    ((from && modified < from.getTime()) ||
+                      (to && modified > to.getTime())))
+                ) {
+                  dropped = true;
+                  continue;
+                }
+              }
+              kept.push(row);
+            }
+            cursor = result.next_cursor ?? undefined;
+          } while (
+            cursor &&
+            kept.length < INDEX_MAX_ROWS &&
+            Date.now() < deadlineAt &&
+            !controller.signal.aborted
+          );
+        } catch (error) {
+          failed = true;
+          logCode(error);
+        }
+
+        const page = kept.slice(0, cap);
+        const ctx: EngineRowContext = {
+          accounts,
+          files,
+          person,
+          phrase,
+          queryWords,
+          personWords,
+        };
+        const groupEntries = page.flatMap((row) => {
+          const line = lineForSource(row.source);
+          return line ? line.toEntries([row], ctx) : [];
+        });
+        entries.push(...groupEntries);
+        // Every page was read: the count is exactly what is shown and kept.
+        const exhausted = !cursor && !failed;
+        const capped = kept.length > page.length;
+        indexGroups.push({
+          kind: group,
+          shown: groupEntries.length,
+          total: exhausted
+            ? kept.length
+            : dropped ||
+                engineTotal === null ||
+                requestedAccountIds ||
+                personWords.length > 0
+              ? null
+              : engineTotal,
+          more: exhausted
+            ? capped
+            : Boolean(cursor) ||
+              dropped ||
+              (engineTotal !== null && engineTotal > page.length),
+        });
+      }),
+    );
+  } catch (error) {
+    failed = true;
+    logCode(error);
+  } finally {
+    clearTimeout(timer);
+    parentSignal?.removeEventListener("abort", onParentAbort);
+  }
+
+  if (parentSignal?.aborted) throw parentSignal.reason;
+  if (failed && entries.length === 0) return off;
+  // The notice never holds the answer back for more than a moment.
+  const freshness = await Promise.race([
+    indexFreshness(userId).catch(() => undefined),
+    new Promise<undefined>((resolve) =>
+      setTimeout(resolve, FRESHNESS_WAIT_MS, undefined),
+    ),
+  ]);
+  return {
+    status: {
+      ...baseStatus,
+      state: "ok",
+      count: entries.length,
+      hasMore: indexGroups.some((g) => g.more),
+      indexGroups,
+      freshness,
+    },
+    entries,
+  };
+}
+
+// Each word may match a different entry in the engine's answer; a person is
+// one entry that has all the words.
+function oneEntryHasWords(row: Pick<EngineItem, "people">, words: string[]) {
+  return (row.people ?? []).some((entry) => {
+    const text = searchFold(
+      [entry.name, entry.address, entry.handle].filter(Boolean).join(" "),
+    );
+    return words.every((w) => text.includes(w));
+  });
+}
+
+function isDriveRow(row: { kind: string; source: string }) {
+  return (
+    row.kind === "file" &&
+    (FILE_SOURCES as readonly string[]).includes(row.source)
+  );
+}
+
+// The person's own ledger rows for drive files the index found, scoped by user.
+async function loadLedgerFiles(userId: string, rows: EngineSearchRow[]) {
+  const wanted = rows.filter(isDriveRow);
+  const files = new Map<string, StorageFile>();
+  if (wanted.length === 0) return files;
+  const found = await prisma.storageFile.findMany({
+    where: {
+      deletedAt: null,
+      emailAccount: { userId },
+      OR: wanted.map((row) => ({
+        connectionKey: fileConnectionKey(row.source, row.source_row_id),
+        fileId: row.item_id,
+      })),
+    },
+  });
+  for (const file of found)
+    files.set(`${file.connectionKey}:${file.fileId}`, file);
+  return files;
+}
+
+// Bounds one engine call by the index deadline even if the call ignores the
+// signal, so a silent engine cannot hold the search past 3 seconds.
+function raceIndexDeadline<T>(
+  promise: Promise<T>,
+  deadlineAt: number,
+  signal: AbortSignal,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new DOMException("Index timed out", "TimeoutError")),
+      Math.max(0, deadlineAt - Date.now()),
+    );
+    const onAbort = () =>
+      reject(signal.reason ?? new DOMException("Index aborted", "AbortError"));
+    const settle = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        settle();
+        resolve(value);
+      },
+      (error) => {
+        settle();
+        reject(error);
+      },
+    );
+  });
+}
+
+// Whole conversation: the engine alone is asked by thread key, across the
+// person's own mailboxes. A failure propagates so the screen shows the existing
+// "The answer broke off. Search again".
+async function searchConversation(
+  userId: string,
+  thread: string,
+  signal: AbortSignal | undefined,
+  logger: Logger,
+  limit?: number,
+): Promise<SearchEverythingResult> {
+  const rows: EngineSearchRow[] = [];
+  let cursor: string | undefined;
+  let hasMore = false;
+  const connMap = new Map<string, string>();
+  const controller = new AbortController();
+  const deadlineAt = Date.now() + CONVERSATION_BUDGET_MS;
+  const onParentAbort = () => controller.abort(signal?.reason);
+  signal?.addEventListener("abort", onParentAbort, { once: true });
+  const timer = setTimeout(
+    () => controller.abort(new DOMException("Timed out", "TimeoutError")),
+    CONVERSATION_BUDGET_MS,
+  );
+  for (let page = 0; page < CONVERSATION_MAX_PAGES; page++) {
+    let result: Awaited<ReturnType<typeof searchEngine>>;
+    try {
+      result = await raceIndexDeadline(
+        searchEngine(
+          userId,
+          {
+            filters: {
+              thread,
+              kinds: ["email"],
+              source: sourcesForKind("email"),
+            },
+            limit: INDEX_PAGE_LIMIT,
+            ...(cursor ? { cursor } : {}),
+          },
+          { signal: controller.signal },
+        ),
+        deadlineAt,
+        controller.signal,
+      );
+    } catch (error) {
+      // Pages already read are shown; only a silent first page is a failure.
+      if (page === 0 || signal?.aborted) throw error;
+      hasMore = true;
+      break;
+    }
+    for (const c of result.connections) connMap.set(c.id, c.sourceRowId);
+    for (const item of result.items) {
+      const sourceRowId = connMap.get(item.connection_id);
+      if (sourceRowId) rows.push({ ...item, source_row_id: sourceRowId });
+    }
+    cursor = result.next_cursor ?? undefined;
+    hasMore = Boolean(cursor);
+    if (!cursor) break;
+  }
+  clearTimeout(timer);
+  signal?.removeEventListener("abort", onParentAbort);
+  const accountRows = await prisma.emailAccount.findMany({
+    where: { userId },
+    select: { id: true, email: true },
+  });
+  const accounts = new Map(accountRows.map((row) => [row.id, row.email]));
+  const ctx: EngineRowContext = { accounts, queryWords: [], personWords: [] };
+  const arrived = rows.flatMap((row) => {
+    const line = lineForSource(row.source);
+    return line ? line.toEntries([row], ctx) : [];
+  });
+  const byKey = new Map<string, IndexedSearchEntry[]>();
+  recordArrivedEntries(byKey, arrived, 0, false, ctx);
+  const entries = [...byKey.values()].flat();
+  const sorted = sortEntriesNewestFirst(entries).map((entry) => entry.item);
+  const items = limit ? sorted.slice(0, limit) : sorted;
+  if (items.length < sorted.length) hasMore = true;
+  logger.trace("Conversation search", { count: items.length });
+  return {
+    items,
+    sources: [
+      {
+        id: "index",
+        kind: "index",
+        label: "Index",
+        state: "ok",
+        count: items.length,
+        hasMore,
+      },
+    ],
+    totals: {
+      totalItems: items.length,
+      sourcesTotal: 1,
+      sourcesDone: 1,
+      sourcesOk: 1,
+      hasMore,
+    },
+  };
+}
+
 function buildTextPredicate(rawText?: string): ProviderMailboxSearch["text"] {
   const trimmed = rawText?.trim() ?? "";
   if (!trimmed) return;
@@ -917,6 +1483,11 @@ function parseSearchDate(
   }
   const trimmed = value.trim();
   if (!trimmed) return;
+  if (!isFullSearchDate(trimmed)) {
+    throw new SearchValidationError(
+      `"${value}" is not a full day or full time for ${field}.`,
+    );
+  }
   let normalized = trimmed;
   if (DATE_ONLY_ISO_PATTERN.test(trimmed)) {
     normalized =
@@ -933,7 +1504,8 @@ function parseSearchDate(
 
 function normalizeSources(sources?: SearchSourceKind[]): SearchSourceKind[] {
   if (sources === undefined) return [...ALL_SOURCES];
-  return [...new Set(sources)];
+  // The index is never a caller-requested source; it joins on its own.
+  return [...new Set(sources)].filter((source) => source !== "index");
 }
 
 function normalizeAccountIds(
@@ -1085,44 +1657,6 @@ function toChatEntry({
   };
 }
 
-function toFileEntry(
-  file: Awaited<ReturnType<typeof searchStorageFiles>>["files"][number],
-) {
-  const timestampMs = file.modifiedAt?.getTime() ?? Number.NaN;
-  const item: SearchItem = {
-    kind: "file",
-    id: file.id,
-    account: sourceWithSpace(file),
-    accounts: [sourceWithSpace(file)],
-    title: file.name,
-    people: [],
-    date:
-      file.modifiedAt && !Number.isNaN(timestampMs)
-        ? file.modifiedAt.toISOString()
-        : null,
-    snippet: truncateSnippet(file.folder ?? ""),
-    threadId: null,
-    open: {
-      kind: "file",
-      emailAccountId: file.emailAccountId,
-      fileId: file.id,
-      source: file.source,
-      url: file.openUrl,
-      folder: file.folder,
-      sourceMessageId: file.sourceMessageId,
-    },
-  };
-
-  return {
-    // One file reached through two mailboxes has two rows but one key.
-    dedupeKey: `file:${file.source}:${file.fileId}`,
-    item,
-    timestampMs: Number.isNaN(timestampMs)
-      ? Number.NEGATIVE_INFINITY
-      : timestampMs,
-  };
-}
-
 function collectEmailPeople(message: ParsedMessage): string[] {
   const seen = new Set<string>();
   const people: string[] = [];
@@ -1140,12 +1674,6 @@ function collectEmailPeople(message: ParsedMessage): string[] {
     }
   }
   return people;
-}
-
-function truncateSnippet(value: string): string {
-  const collapsed = value.replace(/\s+/g, " ").trim();
-  if (collapsed.length <= MAX_SNIPPET_LENGTH) return collapsed;
-  return `${collapsed.slice(0, MAX_SNIPPET_LENGTH - 1)}…`;
 }
 
 function sortEntriesNewestFirst<T extends { timestampMs: number }>(
@@ -1177,19 +1705,34 @@ function mergeDuplicateItem(
     open = { ...existing.open, locations };
   }
 
+  // A later copy only replaces "Found inside" with the engine's reason, and
+  // adds the conversation button when the first row had none.
+  const why =
+    existing.why && existing.why.kind !== "inside"
+      ? existing.why
+      : (duplicate.why ?? existing.why);
+  const conversation = existing.conversation ?? duplicate.conversation;
+
   return {
     ...existing,
     accounts,
     open,
+    why,
+    conversation,
+    // An index row has no snippet; keep the live one for the answer's text.
+    snippet: existing.snippet || duplicate.snippet,
   };
 }
 
 function canMergeItems(existing: SearchItem, incoming: SearchItem): boolean {
   if (existing.open.kind === "email" && incoming.open.kind === "email") {
     const incomingAccountId = incoming.open.emailAccountId;
-    return !existing.open.locations.some(
+    const inMailbox = existing.open.locations.find(
       (loc) => loc.emailAccountId === incomingAccountId,
     );
+    // Different mailboxes merge as today; one mailbox merges only when the
+    // provider's own message id there is the same — one mail found twice.
+    return !inMailbox || inMailbox.messageId === incoming.open.messageId;
   }
   return true;
 }
@@ -1198,6 +1741,8 @@ function recordArrivedEntries(
   mergedByKey: Map<string, IndexedSearchEntry[]>,
   entries: SourceExecutionResult["entries"],
   arrivalOrder: number,
+  engineOn: boolean,
+  whyCtx: EngineRowContext,
 ): { added: SearchItem[]; merged: SearchItemMerge[] } {
   const added: SearchItem[] = [];
   const merged: SearchItemMerge[] = [];
@@ -1208,9 +1753,13 @@ function recordArrivedEntries(
       canMergeItems(candidate.item, entry.item),
     );
     if (!existing) {
+      const item =
+        engineOn && !entry.item.why
+          ? { ...entry.item, why: whyForLiveRow(entry.item, whyCtx) }
+          : entry.item;
       const nextEntry: IndexedSearchEntry = {
         dedupeKey: entry.dedupeKey,
-        item: entry.item,
+        item,
         timestampMs: entry.timestampMs,
         arrivalOrder,
         itemOrder,
@@ -1220,13 +1769,16 @@ function recordArrivedEntries(
       } else {
         mergedByKey.set(entry.dedupeKey, [nextEntry]);
       }
-      added.push(entry.item);
+      added.push(item);
       return;
     }
 
     const updated = mergeDuplicateItem(existing.item, entry.item);
     const changed =
       updated.accounts.length !== existing.item.accounts.length ||
+      updated.why !== existing.item.why ||
+      updated.conversation !== existing.item.conversation ||
+      updated.snippet !== existing.item.snippet ||
       (updated.open.kind === "email" &&
         existing.item.open.kind === "email" &&
         updated.open.locations.length !== existing.item.open.locations.length);
@@ -1234,8 +1786,12 @@ function recordArrivedEntries(
     if (changed) {
       merged.push({
         id: updated.id,
+        kind: updated.kind,
         accounts: updated.accounts,
         open: updated.open,
+        why: updated.why,
+        conversation: updated.conversation,
+        snippet: updated.snippet,
       });
     }
   });
@@ -1265,12 +1821,6 @@ type SourceBaseStatus = Omit<
 
 function remainingTimeoutMs(deadlineAt: number): number {
   return Math.max(0, deadlineAt - Date.now());
-}
-
-function sourceKindLabel(kind: SearchSourceKind): string {
-  if (kind === "mail") return "Mail";
-  if (kind === "chats") return "Chats";
-  return "Files";
 }
 
 function sortChatStatuses(
