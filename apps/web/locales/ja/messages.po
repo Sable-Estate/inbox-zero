@@ -4820,6 +4820,10 @@ msgstr "移動をキューに追加できませんでした"
 msgid "Couldn't queue moving to inbox"
 msgstr "受信トレイへの移動をキューに追加できませんでした"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't reach Raven Elite, so nothing was started. Try again."
+msgstr "Raven Elite に接続できなかったため、何も開始されませんでした。もう一度お試しください。"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Couldn't reach Raven Elite. Try again."
 msgstr "Raven Eliteに接続できませんでした。もう一度お試しください。"
@@ -4891,10 +4895,6 @@ msgstr "他のデバイスをサインアウトできませんでした。もう
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
 msgstr "もう一度スヌーズできませんでした"
-
-#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
-msgid "Couldn't start it. Try again."
-msgstr "開始できませんでした。もう一度お試しください。"
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -12510,6 +12510,10 @@ msgstr "Raven Elite は、あなたの返信を待っているメールを見つ
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Raven Elite is still setting up. Try again in a few minutes."
 msgstr "Raven Eliteはまだ準備中です。数分後にもう一度お試しください。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Raven Elite is switched off, so nothing was started."
+msgstr "Raven Elite がオフのため、何も開始されませんでした。"
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."

@@ -4820,6 +4820,10 @@ msgstr "无法将移动加入队列"
 msgid "Couldn't queue moving to inbox"
 msgstr "无法将移至收件箱加入队列"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't reach Raven Elite, so nothing was started. Try again."
+msgstr "无法连接到 Raven Elite，因此没有启动任何内容。请重试。"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Couldn't reach Raven Elite. Try again."
 msgstr "无法连接到 Raven Elite。请重试。"
@@ -4891,10 +4895,6 @@ msgstr "无法让其他设备退出登录。请重试。"
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
 msgstr "无法再次稍后提醒"
-
-#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
-msgid "Couldn't start it. Try again."
-msgstr "无法启动。请重试。"
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -12510,6 +12510,10 @@ msgstr "Raven Elite 可以找出等待您回复的邮件。"
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Raven Elite is still setting up. Try again in a few minutes."
 msgstr "Raven Elite 仍在设置中。请几分钟后重试。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Raven Elite is switched off, so nothing was started."
+msgstr "Raven Elite 已关闭，因此没有启动任何内容。"
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."

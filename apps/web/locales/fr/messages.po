@@ -4820,6 +4820,10 @@ msgstr "Impossible de mettre le déplacement en file d’attente"
 msgid "Couldn't queue moving to inbox"
 msgstr "Impossible de mettre le déplacement vers la boîte de réception en file d’attente"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't reach Raven Elite, so nothing was started. Try again."
+msgstr "Raven Elite est injoignable, donc rien n'a été lancé. Réessaie."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Couldn't reach Raven Elite. Try again."
 msgstr "Impossible de joindre Raven Elite. Réessaie."
@@ -4891,10 +4895,6 @@ msgstr "Impossible de déconnecter les autres appareils. Réessayez."
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
 msgstr "Impossible de le reporter à nouveau"
-
-#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
-msgid "Couldn't start it. Try again."
-msgstr "Impossible de le démarrer. Réessaie."
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -12510,6 +12510,10 @@ msgstr "Raven Elite peut trouver les e-mails qui vous attendent."
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Raven Elite is still setting up. Try again in a few minutes."
 msgstr "Raven Elite est encore en cours de configuration. Réessaie dans quelques minutes."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Raven Elite is switched off, so nothing was started."
+msgstr "Raven Elite est désactivé, donc rien n'a été lancé."
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."

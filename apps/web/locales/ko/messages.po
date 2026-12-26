@@ -4820,6 +4820,10 @@ msgstr "이동을 대기열에 추가하지 못했어요"
 msgid "Couldn't queue moving to inbox"
 msgstr "받은편지함 이동을 대기열에 추가하지 못했어요"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't reach Raven Elite, so nothing was started. Try again."
+msgstr "Raven Elite에 연결할 수 없어 아무것도 시작되지 않았습니다. 다시 시도해 주세요."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Couldn't reach Raven Elite. Try again."
 msgstr "Raven Elite에 연결하지 못했습니다. 다시 시도해 주세요."
@@ -4891,10 +4895,6 @@ msgstr "다른 기기를 로그아웃하지 못했습니다. 다시 시도해 �
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
 msgstr "다시 알림을 설정하지 못했습니다"
-
-#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
-msgid "Couldn't start it. Try again."
-msgstr "시작하지 못했습니다. 다시 시도해 주세요."
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -12510,6 +12510,10 @@ msgstr "Raven Elite가 답장을 기다리는 이메일을 찾아드릴 수 있�
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Raven Elite is still setting up. Try again in a few minutes."
 msgstr "Raven Elite를 아직 설정하는 중입니다. 몇 분 후에 다시 시도해 주세요."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Raven Elite is switched off, so nothing was started."
+msgstr "Raven Elite가 꺼져 있어 아무것도 시작되지 않았습니다."
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
