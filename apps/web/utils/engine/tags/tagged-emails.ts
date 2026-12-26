@@ -18,5 +18,8 @@ export async function taggedEmailIds(userId: string, tagId: string) {
     for (const item of page.items) ids.push(item.item_id);
     cursor = page.next_cursor ?? undefined;
   } while (cursor && ids.length < MAX_IDS);
-  return { ids: ids.slice(0, MAX_IDS), truncated: !!cursor };
+  return {
+    ids: ids.slice(0, MAX_IDS),
+    truncated: !!cursor || ids.length > MAX_IDS,
+  };
 }

@@ -1,5 +1,6 @@
 import prisma from "@/utils/prisma";
 import { searchEngine } from "@/utils/engine/search";
+import { waitingItemsOfTag } from "@/utils/engine/tags/waiting-for-tag";
 
 const MAX_CONVERSATIONS = 10_000;
 const PAGE = 500;
@@ -28,13 +29,28 @@ export async function taggedConversations(userId: string, tagId: string) {
     cursor = page.next_cursor ?? undefined;
   } while (cursor && found.length < MAX_CONVERSATIONS);
 
+  // What waits to be sent counts, as in the chips.
+  const waiting = await waitingItemsOfTag(userId, tagId);
+  const accepted = found.filter(
+    (f) =>
+      !waiting.notOn.has(
+        `${f.connectionId}|${CONVERSATION_PREFIX}${f.providerConversationId}`,
+      ),
+  );
+  for (const w of waiting.on)
+    if (w.ref.startsWith(CONVERSATION_PREFIX))
+      accepted.push({
+        connectionId: w.connectionId,
+        providerConversationId: w.ref.slice(CONVERSATION_PREFIX.length),
+      });
+
   const person = await prisma.enginePerson.findFirst({
     where: { userId, retiredAt: null },
     select: { id: true },
   });
   const connections = await prisma.engineConnection.findMany({
     where: {
-      id: { in: [...new Set(found.map((f) => f.connectionId))] },
+      id: { in: [...new Set(accepted.map((f) => f.connectionId))] },
       personId: person?.id ?? "none",
       source: { in: ["slack", "teams"] },
     },
@@ -42,7 +58,7 @@ export async function taggedConversations(userId: string, tagId: string) {
   });
   const chatLinkOf = new Map(connections.map((c) => [c.id, c.sourceRowId]));
   const byLink = new Map<string, string[]>();
-  for (const f of found) {
+  for (const f of accepted) {
     const link = chatLinkOf.get(f.connectionId);
     if (link)
       byLink.set(link, [...(byLink.get(link) ?? []), f.providerConversationId]);

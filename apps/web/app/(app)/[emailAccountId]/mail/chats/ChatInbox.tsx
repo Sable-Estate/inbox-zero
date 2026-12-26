@@ -109,7 +109,8 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
     (connection) => connection.isConnected,
   );
   const providers = new Set(connected.map((connection) => connection.provider));
-  const conversations = data?.conversations ?? [];
+  // While the filter is loading or failed, rows kept from before are not shown.
+  const conversations = tagWaiting ? [] : (data?.conversations ?? []);
 
   // The rows hold their tags: a change made anywhere reads them again.
   useEffect(() => {
@@ -160,6 +161,7 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (tagsFor || event.defaultPrevented) return;
       if (
         event.target instanceof HTMLElement &&
         (event.target.isContentEditable ||
@@ -220,6 +222,7 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
     setSelectedId,
     showDone,
     tagMenu.enabled,
+    tagsFor,
   ]);
 
   return (
@@ -307,7 +310,10 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
             </Button>
           </div>
         ) : (
-          <LoadingContent loading={isLoading} error={error}>
+          <LoadingContent
+            loading={isLoading || tagStatus === "loading"}
+            error={error}
+          >
             {connected.length === 0 ? (
               <p className="px-4 py-6 text-sm text-muted-foreground">
                 <Trans>

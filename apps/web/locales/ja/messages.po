@@ -14391,6 +14391,10 @@ msgstr "このサブスクリプションは Apple 経由で請求されてい�
 msgid "This subscription is managed through the App Store. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "このサブスクリプションは App Store で管理されています。変更またはキャンセルするには、iPhone または iPad のサブスクリプション設定をご利用ください。"
 
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
+msgstr "このタグは、絞り込める件数を超えるメールに付いています。最初の10,000件を表示しています。"
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "今週末"

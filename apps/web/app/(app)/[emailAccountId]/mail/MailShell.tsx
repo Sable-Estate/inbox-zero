@@ -2814,6 +2814,17 @@ export function MailShell() {
                     <ScheduledEmailList />
                   ) : (
                     <>
+                      {tagMessageIds && taggedEmails.data?.truncated ? (
+                        <div
+                          role="status"
+                          className="px-6 py-2 text-muted-foreground text-sm"
+                        >
+                          <Trans>
+                            This tag is on more emails than can be filtered.
+                            Showing the first 10,000.
+                          </Trans>
+                        </div>
+                      ) : null}
                       {searchQuery && error && threads.length > 0 ? (
                         <div
                           role="alert"

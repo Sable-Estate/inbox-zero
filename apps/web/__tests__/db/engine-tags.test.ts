@@ -55,6 +55,7 @@ import {
 } from "@/utils/storage-ledger/search";
 import { getTagMenu } from "@/utils/engine/tags/list";
 import { taggedEmailIds } from "@/utils/engine/tags/tagged-emails";
+import { taggedFileKeys } from "@/utils/engine/tags/tagged-files";
 
 const users = ["tags-a", "tags-b"];
 const mailboxes = ["tags-a", "tags-a2", "tags-b"];
@@ -888,6 +889,29 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     });
     const menu = await getTagMenu("tags-a");
     expect(Object.keys(menu.mailAfter)).toEqual(["tags-a"]);
+  });
+
+  it("the files filter agrees with the chips while a press waits", async () => {
+    const t = await tag("tags-a", "Waiting filter", "topic");
+    const a: TagPlace = { kind: "file", fileId: "sf-a-0" };
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [a],
+      tagId: t.id,
+      state: "on",
+    });
+    expect(
+      (await taggedFileKeys("tags-a", t.id)).flatMap((k) => k.fileIds),
+    ).toEqual(["shared-file", "shared-file"]);
+    engine.down = 503;
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [a],
+      tagId: t.id,
+      state: "off",
+    });
+    engine.down = null;
+    expect(await taggedFileKeys("tags-a", t.id)).toEqual([]);
   });
 
   it("filter fails: no unfiltered list", async () => {

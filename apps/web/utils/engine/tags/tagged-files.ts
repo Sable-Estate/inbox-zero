@@ -1,5 +1,6 @@
 import prisma from "@/utils/prisma";
 import { searchEngine } from "@/utils/engine/search";
+import { waitingItemsOfTag } from "@/utils/engine/tags/waiting-for-tag";
 import { fileConnectionKey } from "@/utils/engine/store-feeds/files";
 import type { EngineSource } from "@/utils/engine/types";
 
@@ -23,13 +24,21 @@ export async function taggedFileKeys(userId: string, tagId: string) {
     cursor = page.next_cursor ?? undefined;
   } while (cursor && found.length < MAX_FILES);
 
+  // What waits to be sent counts, as in the chips.
+  const waiting = await waitingItemsOfTag(userId, tagId);
+  const accepted = found.filter(
+    (f) => !waiting.notOn.has(`${f.connectionId}|${f.fileId}`),
+  );
+  for (const w of waiting.on)
+    accepted.push({ connectionId: w.connectionId, fileId: w.ref });
+
   const person = await prisma.enginePerson.findFirst({
     where: { userId, retiredAt: null },
     select: { id: true },
   });
   const connections = await prisma.engineConnection.findMany({
     where: {
-      id: { in: [...new Set(found.map((f) => f.connectionId))] },
+      id: { in: [...new Set(accepted.map((f) => f.connectionId))] },
       personId: person?.id ?? "none",
     },
     select: { id: true, source: true, sourceRowId: true },
@@ -41,7 +50,7 @@ export async function taggedFileKeys(userId: string, tagId: string) {
     ]),
   );
   const byKey = new Map<string, string[]>();
-  for (const f of found) {
+  for (const f of accepted) {
     const key = keyOf.get(f.connectionId);
     if (key) byKey.set(key, [...(byKey.get(key) ?? []), f.fileId]);
   }

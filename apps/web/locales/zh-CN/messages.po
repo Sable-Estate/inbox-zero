@@ -14391,6 +14391,10 @@ msgstr "此订阅通过 Apple 计费。请在你的 iPhone 或 iPad 订阅设置
 msgid "This subscription is managed through the App Store. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "此订阅通过 App Store 管理。如需更改或取消，请使用你的 iPhone 或 iPad 订阅设置。"
 
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
+msgstr "此标签所在的邮件数量超过可筛选的上限。显示前 10,000 封。"
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "本周末"

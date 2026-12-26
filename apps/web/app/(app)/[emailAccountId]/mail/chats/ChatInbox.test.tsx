@@ -289,4 +289,15 @@ describe("ChatInbox", () => {
       "tag-1",
     ]);
   });
+
+  it("other keys do nothing while the tag picker is open", () => {
+    mocks.menu = { enabled: true };
+    renderChatInbox("?conversationId=conversation-1");
+    fireEvent.keyDown(document, { key: "t" });
+    expect(screen.getByTestId("tag-picker")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "e" });
+    fireEvent.keyDown(document, { key: "u" });
+    expect(mocks.setChatDoneAction).not.toHaveBeenCalled();
+    expect(mocks.markChatUnreadAction).not.toHaveBeenCalled();
+  });
 });

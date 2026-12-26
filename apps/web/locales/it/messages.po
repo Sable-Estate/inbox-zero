@@ -14391,6 +14391,10 @@ msgstr "Questo abbonamento è fatturato tramite Apple. Gestiscilo o annullalo da
 msgid "This subscription is managed through the App Store. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "Questo abbonamento è gestito tramite l'App Store. Per modificarlo o annullarlo, usa le impostazioni degli abbonamenti del tuo iPhone o iPad."
 
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
+msgstr "Questa etichetta è su più email di quante se ne possano filtrare. Vengono mostrate le prime 10.000."
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "Questo weekend"

@@ -191,21 +191,36 @@ export async function deleteTag(ctx: TagContext, tagId: string) {
   const result = await attempt(() => deleteTagAction({ tagId }));
   if (!result?.data) return await failed(ctx, result);
   const { tag, uses, truncated } = result.data;
+  offerDeleteUndo(ctx, { tag, uses, truncated });
+  await refreshAllTags(ctx.mutate);
+}
+
+type DeletedTag = {
+  tag: { name: string; kind: TagKind };
+  uses: Parameters<typeof restoreDeletedTagAction>[0]["uses"];
+  truncated: boolean;
+};
+
+// A failed Undo offers itself again with the same uses: they are held nowhere
+// else.
+function offerDeleteUndo(ctx: TagContext, deleted: DeletedTag) {
   toastUndo({
-    message: truncated ? ctx.text.deletedPartly : ctx.text.deleted,
+    message: deleted.truncated ? ctx.text.deletedPartly : ctx.text.deleted,
     onUndo: async () => {
       const undone = await attempt(() =>
         restoreDeletedTagAction({
-          name: tag.name,
-          kind: tag.kind,
-          uses,
+          name: deleted.tag.name,
+          kind: deleted.tag.kind,
+          uses: deleted.uses,
         }),
       );
-      if (!undone?.data) await failed(ctx, undone);
+      if (!undone?.data) {
+        await failed(ctx, undone);
+        offerDeleteUndo(ctx, deleted);
+      }
       await refreshAllTags(ctx.mutate);
     },
   });
-  await refreshAllTags(ctx.mutate);
 }
 
 function offerNewTagUndo(
