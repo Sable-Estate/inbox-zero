@@ -58,7 +58,7 @@ import {
   type SearchPageState,
 } from "@/utils/search/search-url";
 import { cn } from "@/utils";
-import { extractNameFromEmail } from "@/utils/email";
+import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 
 export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   const { t } = useLingui();
@@ -164,8 +164,19 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     : state.items;
   const done = state.phase === "done";
   // Rows stay where they arrived while the index and the apps still answer, so
-  // nothing moves under a reader; once both are in, each group goes by date.
-  const items = done ? sortSearchItemsNewestFirst(arrivedItems) : arrivedItems;
+  // nothing moves under a reader; once both are in, each group goes by date,
+  // unless the reader has scrolled, has the focus in the list or is touching it:
+  // then they stay for this answer. A new search sorts again.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const touching = useRef(false);
+  const orderKept = useRef<boolean | null>(null);
+  if (!done) orderKept.current = null;
+  else if (orderKept.current === null)
+    orderKept.current = readerIsInList(rootRef.current, touching.current);
+  const sorted = done && !orderKept.current;
+  const items = sorted
+    ? sortSearchItemsNewestFirst(arrivedItems)
+    : arrivedItems;
   const groups = groupSearchItems(items).filter(
     (group) => pageState.kind === "all" || group.kind === pageState.kind,
   );
@@ -254,7 +265,19 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
       : `${visibleCount}`;
 
   return (
-    <div className="mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6">
+    <div
+      ref={rootRef}
+      className="mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6"
+      onTouchStart={() => {
+        touching.current = true;
+      }}
+      onTouchEnd={() => {
+        touching.current = false;
+      }}
+      onTouchCancel={() => {
+        touching.current = false;
+      }}
+    >
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
@@ -503,7 +526,7 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                 </div>
               ) : (
                 <>
-                  {done && visibleCount > 1 ? (
+                  {sorted && visibleCount > 1 ? (
                     <p className="mt-2 text-xs text-muted-foreground">
                       <Trans>Newest first</Trans>
                     </p>
@@ -571,7 +594,7 @@ function ResultRow({
       : undefined;
   const meta = [
     // A live row carries "Name <address>"; the address only stands where there is no name.
-    [...new Set(item.people.map(extractNameFromEmail))].join(", "),
+    peopleNames(item.people),
     formatResultDate(item.date),
     item.accounts.join(", "),
   ]
@@ -718,4 +741,22 @@ function formatResultDate(date: string | null): string {
     day: "numeric",
     year: "numeric",
   }).format(parsed);
+}
+
+// The same person once, by address; two people with one name both show.
+function peopleNames(people: string[]) {
+  const byPerson = new Map<string, string>();
+  for (const person of people) {
+    const key = (extractEmailAddress(person) || person).toLowerCase();
+    if (!byPerson.has(key)) byPerson.set(key, extractNameFromEmail(person));
+  }
+  return [...byPerson.values()].join(", ");
+}
+
+function readerIsInList(root: HTMLElement | null, touching: boolean) {
+  if (touching) return true;
+  if (root?.contains(document.activeElement)) return true;
+  for (let el: HTMLElement | null = root; el; el = el.parentElement)
+    if (el.scrollTop > 0) return true;
+  return window.scrollY > 0;
 }
