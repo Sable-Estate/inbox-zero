@@ -49,6 +49,7 @@ beforeEach(() => {
   vi.mocked(after).mockImplementation(((work: () => Promise<void>) =>
     work()) as never);
   joinedMock.joined.runner = true;
+  joinedMock.stopWorkflow.mockResolvedValue(undefined);
   joinedMock.hasWorkflowCopy.mockResolvedValue(true);
   joinedMock.hasWaitingMail.mockResolvedValue(false);
   prisma.emailAccount.findUnique.mockResolvedValue({
@@ -245,10 +246,11 @@ describe("workflow actions and the other jobs", () => {
     await removeWorkflowAction("acc-1", { id: w.id });
     joinedMock.trashWorkflowCopy.mockClear();
     joinedMock.hasWaitingMail.mockResolvedValue(true);
-    joinedMock.stopWorkflow.mockRejectedValueOnce(new Error("down"));
+    joinedMock.stopWorkflow.mockRejectedValue(new Error("down"));
     const first = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
     expect(first?.data).toEqual({ ok: false, problem: "unreachable" });
     expect(joinedMock.trashWorkflowCopy).not.toHaveBeenCalled();
+    joinedMock.stopWorkflow.mockResolvedValue(undefined);
 
     const second = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
     expect(second?.data).toEqual({ ok: true, value: true });
@@ -304,6 +306,45 @@ describe("workflow actions and the other jobs", () => {
     const w = await created();
     const r = await switchWorkflowAction("acc-1", { id: w.id, on: false });
     expect(r?.data).toMatchObject({ ok: true, value: { state: "off" } });
+  });
+
+  describe("taking waiting mail back after a change", () => {
+    it("tries again at once, and says nothing, when the first try fails and the second works", async () => {
+      const w = await created();
+      joinedMock.stopWorkflow.mockClear();
+      joinedMock.stopWorkflow.mockRejectedValueOnce(new Error("down"));
+      const r = await switchWorkflowAction("acc-1", { id: w.id, on: false });
+      expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(2);
+      expect(r?.data).toMatchObject({ ok: true, value: { state: "off" } });
+      expect(r?.data).not.toHaveProperty("mailMayStillGo");
+    });
+
+    it("keeps the change, tries three times and says one letter may still be sent, for off, save, restore and hide", async () => {
+      const w = await created();
+      joinedMock.stopWorkflow.mockRejectedValue(new Error("down"));
+
+      const calls = async (
+        run: () => Promise<{ data?: unknown } | undefined>,
+      ) => {
+        joinedMock.stopWorkflow.mockClear();
+        const r = await run();
+        expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(3);
+        expect(r?.data).toMatchObject({ ok: true, mailMayStillGo: true });
+      };
+      await calls(() => switchWorkflowAction("acc-1", { id: w.id, on: false }));
+      await calls(() => hideWorkflowAction("acc-1", { id: w.id }));
+      await calls(() =>
+        saveWorkflowAction("acc-1", {
+          id: w.id,
+          from: 1,
+          content: content("Two"),
+          requestId: "r2",
+        }),
+      );
+      await calls(() =>
+        restoreWorkflowAction("acc-1", { id: w.id, version: 1, from: 2 }),
+      );
+    }, 20_000);
   });
 
   it("starts a run by hand only when the runner is there", async () => {

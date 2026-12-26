@@ -38,6 +38,8 @@ import {
 import { getEmailAccountWithAi } from "@/utils/user/get";
 import type { Logger } from "@/utils/logger";
 
+const TAKE_BACK_WAITS_MS = [300, 700];
+
 export const saveWorkflowAction = actionClient
   .metadata({ name: "saveWorkflow" })
   .inputSchema(saveWorkflowBody)
@@ -55,15 +57,16 @@ export const saveWorkflowAction = actionClient
         confirm,
         openEmailAccountId: emailAccountId,
       });
-      if (result.ok) {
-        if (id) await takeBackWaitingMail({ userId, workflowId: id, logger });
-        copyToDriveLater({
-          userId,
-          emailAccountId,
-          workflowId: result.value.id,
-        });
-      }
-      return result;
+      if (!result.ok) return result;
+      const tookBack = id
+        ? await takeBackWaitingMail({ userId, workflowId: id, logger })
+        : true;
+      copyToDriveLater({
+        userId,
+        emailAccountId,
+        workflowId: result.value.id,
+      });
+      return withMailNote(result, tookBack);
     },
   );
 
@@ -76,11 +79,14 @@ export const restoreWorkflowAction = actionClient
       parsedInput: { id, version, from },
     }) => {
       const result = await service.restore({ userId, id, version, from });
-      if (result.ok) {
-        await takeBackWaitingMail({ userId, workflowId: id, logger });
-        copyToDriveLater({ userId, emailAccountId, workflowId: id });
-      }
-      return result;
+      if (!result.ok) return result;
+      const tookBack = await takeBackWaitingMail({
+        userId,
+        workflowId: id,
+        logger,
+      });
+      copyToDriveLater({ userId, emailAccountId, workflowId: id });
+      return withMailNote(result, tookBack);
     },
   );
 
@@ -89,9 +95,13 @@ export const switchWorkflowAction = actionClient
   .inputSchema(switchWorkflowBody)
   .action(async ({ ctx: { userId, logger }, parsedInput: { id, on } }) => {
     const result = await service.switchOnOff({ userId, id, on });
-    if (result.ok && !on)
-      await takeBackWaitingMail({ userId, workflowId: id, logger });
-    return result;
+    if (!result.ok || on) return result;
+    const tookBack = await takeBackWaitingMail({
+      userId,
+      workflowId: id,
+      logger,
+    });
+    return withMailNote(result, tookBack);
   });
 
 export const confirmWorkflowAction = actionClient
@@ -115,9 +125,13 @@ export const hideWorkflowAction = actionClient
   .inputSchema(workflowIdBody)
   .action(async ({ ctx: { userId, logger }, parsedInput: { id } }) => {
     const result = await service.switchOnOff({ userId, id, on: false });
-    if (result.ok)
-      await takeBackWaitingMail({ userId, workflowId: id, logger });
-    return result;
+    if (!result.ok) return result;
+    const tookBack = await takeBackWaitingMail({
+      userId,
+      workflowId: id,
+      logger,
+    });
+    return withMailNote(result, tookBack);
   });
 
 export const removeWorkflowAction = actionClient
@@ -272,7 +286,8 @@ async function drafting(
 }
 
 // Mail waiting for a workflow that was switched off, changed or deleted is
-// taken back. When that fails the change stays.
+// taken back, at most three times within a few seconds. When that fails the
+// change stays, and the answer tells the person one letter may still go.
 async function takeBackWaitingMail({
   userId,
   workflowId,
@@ -282,14 +297,23 @@ async function takeBackWaitingMail({
   workflowId: string;
   logger: Logger;
 }) {
-  try {
-    await stopWorkflow({ userId, workflowId });
-    return true;
-  } catch {
-    logger.warn("Waiting mail could not be taken back");
-    return false;
+  for (let attempt = 0; attempt <= TAKE_BACK_WAITS_MS.length; attempt++) {
+    if (attempt > 0) await sleep(TAKE_BACK_WAITS_MS[attempt - 1]);
+    try {
+      await stopWorkflow({ userId, workflowId });
+      return true;
+    } catch {
+      logger.warn("Waiting mail could not be taken back", { attempt });
+    }
   }
+  return false;
 }
+
+function withMailNote<T extends { ok: true }>(result: T, tookBack: boolean) {
+  return tookBack ? result : { ...result, mailMayStillGo: true as const };
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function readCopy(input: {
   userId: string;

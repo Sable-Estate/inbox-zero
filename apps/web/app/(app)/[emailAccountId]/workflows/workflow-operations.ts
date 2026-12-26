@@ -90,6 +90,14 @@ export function useWorkflowOperations() {
     }
   };
 
+  // The change is kept; only the person can still take a waiting letter back.
+  const warnIfMailMayGo = (result: Outcome<unknown>) => {
+    if (result.ok && result.mailMayStillGo)
+      toastError({
+        description: t`Done, but one letter may still be sent. To take it back, open the last run of this workflow and press Undo.`,
+      });
+  };
+
   // The switch shows the new state at once and is set back if it fails.
   const switchOne = async (workflow: WorkflowView, on: boolean) => {
     const shown = on
@@ -119,6 +127,7 @@ export function useWorkflowOperations() {
       await refresh(workflow.id);
       return;
     }
+    warnIfMailMayGo(result);
     await refresh(workflow.id);
     toastUndo({
       message: on ? t`Switched on` : t`Switched off`,
@@ -185,6 +194,7 @@ export function useWorkflowOperations() {
       return null;
     }
     const done = restored;
+    warnIfMailMayGo(result);
     toastUndo({
       message: t`Went back to version ${version}`,
       onUndo: async () => {
@@ -218,6 +228,7 @@ export function useWorkflowOperations() {
       return;
     }
     onHidden?.();
+    warnIfMailMayGo(hidden);
     let sent = false;
     toastUndo({
       message: t`Workflow deleted`,
