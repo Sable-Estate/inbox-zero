@@ -228,6 +228,29 @@ function deliver(p: Person, afterMs: number) {
   });
 }
 
+function foundItem(p: Person, itemId: string, sentAt: string) {
+  h.mails.set(itemId, {
+    id: itemId,
+    threadId: `t-${itemId}`,
+    headers: {
+      from: "Anna <anna@example.com>",
+      to: "me@example.com",
+      subject: "Invoice",
+      "message-id": `<${itemId}@example.com>`,
+    },
+  });
+  return {
+    connection_id: p.connectionId,
+    item_id: itemId,
+    kind: "email",
+    source: "gmail",
+    title: "Invoice",
+    dates: { sent_at: sentAt },
+    container: { thread: `t-${itemId}` },
+    people: [{ role: "from", address: "anna@example.com", name: "Anna" }],
+  };
+}
+
 const pass = () => runWorkflowPass({ now: new Date(), logger });
 const move = (ms: number) => vi.setSystemTime(new Date(Date.now() + ms));
 const runsOf = (p: Person) =>
@@ -403,6 +426,44 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
       budgetMs: 60 * SECOND,
     });
     expect(result.advanced).toBeGreaterThan(0);
+  });
+
+  it("gives no daily limit notice when one look finds more than 20 items", async () => {
+    const p = await ready(engine);
+    const sentAt = new Date(Date.now() - 30 * SECOND).toISOString();
+    h.found.set(
+      p.userId,
+      Array.from({ length: 25 }, (_, i) => foundItem(p, `many-${i}`, sentAt)),
+    );
+    const result = await pass();
+    expect(result.started).toBe(20);
+    expect(
+      h.pushes.filter((n) => n.key.startsWith("workflow:daily_limit:")),
+    ).toHaveLength(0);
+  });
+
+  it("names the workflow in the daily limit notice", async () => {
+    const [a] = await readyAll(engine, 1);
+    await prisma.workflowRun.createMany({
+      data: Array.from({ length: 200 }, (_, i) => ({
+        personId: a.personId,
+        userId: a.userId,
+        workflowId: "old",
+        runKey: `old-${i}`,
+        state: {
+          phase: "done",
+          counts: { letters: 0, modelCalls: 0, answered: [] },
+        },
+        nextTryAt: new Date(),
+        finishedAt: new Date(),
+      })),
+    });
+    await pass();
+    const keys = h.pushes
+      .filter((n) => n.key.startsWith("workflow:daily_limit:"))
+      .map((n) => n.key);
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toContain(`:${a.personId}:wf1:`);
   });
 
   it("with 20 passes at once makes one run and one letter", async () => {

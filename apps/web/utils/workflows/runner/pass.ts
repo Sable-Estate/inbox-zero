@@ -229,7 +229,7 @@ async function lookAtPerson({
               userId: person.userId,
               workflowName: workflow.name,
               kind: "daily_limit",
-              key: `${personId}:${now.toISOString().slice(0, 10)}`,
+              key: `${personId}:${workflow.id}:${now.toISOString().slice(0, 10)}`,
               logger,
             });
           }
@@ -328,7 +328,8 @@ async function startDue({
     if (index >= ITEMS_PER_FIND || result.runsLeft <= 0) {
       // Waits for room: looked for again until it is 24 hours old.
       result.holdAt = new Date(hit.at.getTime() - 1);
-      result.limitHit = true;
+      // Only the limit of runs a day is told; more than 20 in one look just waits.
+      result.limitHit = result.runsLeft <= 0;
       break;
     }
     const outcome = await startRun({
