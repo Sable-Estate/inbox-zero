@@ -85,8 +85,11 @@ export async function activityRows({
     copies: sharedCopies,
     originals: keptItems,
   });
+  // Only the reader's own copies can have an original of theirs to find.
+  const liveCopies = new Set(live.keptItems);
   const copiesWithOriginKeys = await copiesWithOrigin(
     sharedCopies,
+    (c) => liveCopies.has(c) || own.originalOf.has(keyOf(c)),
     keptItems,
     own,
     originalsOf,
@@ -220,6 +223,7 @@ export async function activityRows({
 // fails leaves the copies standing alone: a row twice is better than a row gone.
 async function copiesWithOrigin(
   copies: EngineRow[],
+  isOwn: (copy: EngineRow) => boolean,
   keptItems: EngineRow[],
   own: OwnShares,
   originalsOf: (copies: EngineRow[], own: OwnShares) => Promise<Set<string>>,
@@ -233,7 +237,7 @@ async function copiesWithOrigin(
         (k) => keptKeys.has(k) || keptRefs.has(own.originalOf.get(k) ?? ""),
       ),
   );
-  const missing = copies.filter((c) => !withOrigin.has(keyOf(c)));
+  const missing = copies.filter((c) => isOwn(c) && !withOrigin.has(keyOf(c)));
   if (!missing.length) return withOrigin;
   try {
     for (const key of await originalsOf(missing, own)) withOrigin.add(key);

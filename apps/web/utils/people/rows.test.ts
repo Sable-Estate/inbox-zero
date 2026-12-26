@@ -328,13 +328,15 @@ describe("a mail whose mailbox was linked anew", () => {
     expect(rows[0].inProject?.name).toBe("Harbor");
   });
 
-  it("keeps a colleague's copy of the same mail as a row of its own", async () => {
+  it("keeps a colleague's copy of the same mail as a row of its own, and looks for no original of it", async () => {
+    const originalsOf = vi.fn(async (_copies: unknown[]) => new Set<string>());
     const rows = await ask(
       [mail("m1", "mine"), mail("m1", "colleague", { shared: true })],
       new Map([["colleague|m1", place]]),
       undefined,
-      async () => new Set(),
+      originalsOf,
     );
+    expect(originalsOf).not.toHaveBeenCalled();
     expect(rows).toHaveLength(2);
     expect(rows[1].open).toMatchObject({
       type: "internal",

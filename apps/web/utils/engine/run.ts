@@ -221,6 +221,7 @@ async function findWork(now: Date): Promise<Work[]> {
         u.id IS NULL
         OR (po.org_id IS NULL AND p."orgId" NOT LIKE 'private-%')
         OR (po.org_id IS NOT NULL AND po.org_id <> p."orgId"))
+      ORDER BY ${shuffled(Prisma.sql`p.id`)}
       LIMIT ${WORK_LIMIT})
     UNION ALL
     (SELECT 'retire_person', p.id

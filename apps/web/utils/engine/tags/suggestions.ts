@@ -126,7 +126,7 @@ export async function refuseSuggestedProject({
   let complete = read.complete;
   let failure: unknown;
   for (let at = 0; at < read.items.length; at += REFUSE_GROUP) {
-    if (Date.now() > deadline) {
+    if (at > 0 && Date.now() > deadline) {
       complete = false;
       break;
     }
@@ -195,6 +195,7 @@ async function readThread(
     ?.find((t) => t.refKind === "thread");
   if (!target) return { items: [...items.values()], complete: false };
   let cursor: string | undefined;
+  let cut = false;
   try {
     while (items.size < THREAD_EMAILS_MAX && Date.now() < deadline) {
       const page = await searchEngine(userId, {
@@ -204,12 +205,15 @@ async function readThread(
       });
       for (const i of page.items) {
         if (i.connection_id !== target.connectionId) continue;
-        if (items.size >= THREAD_EMAILS_MAX) break;
+        if (items.size >= THREAD_EMAILS_MAX) {
+          cut = true;
+          break;
+        }
         const item = { connection_id: i.connection_id, item_id: i.item_id };
         items.set(itemKey(item), item);
       }
       if (!page.next_cursor)
-        return { items: [...items.values()], complete: true };
+        return { items: [...items.values()], complete: !cut };
       cursor = page.next_cursor;
     }
   } catch {

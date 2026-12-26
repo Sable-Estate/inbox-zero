@@ -243,6 +243,30 @@ describe("refusing a suggested project for a place", () => {
     expect(answer.complete).toBe(false);
   });
 
+  it("says it is not complete when the last page was cut at 500 emails", async () => {
+    mocks.searchEngine.mockImplementation(
+      async (_u: string, request: { cursor?: string }) => {
+        const page = Number(request.cursor ?? 0);
+        return {
+          items: Array.from({ length: page === 5 ? 100 : 90 }, (_, i) => ({
+            connection_id: "conn",
+            item_id: page === 0 && i === 0 ? "m1" : `q${page}-${i}`,
+            source: "gmail",
+          })),
+          next_cursor: page === 5 ? null : String(page + 1),
+        };
+      },
+    );
+    mocks.refuseProject.mockClear();
+    const answer = await refuseSuggestedProject({
+      userId: "u1",
+      place,
+      projectId: "proj-1",
+    });
+    expect(answer.decisionIds).toHaveLength(500);
+    expect(answer.complete).toBe(false);
+  });
+
   it("an Undo where some calls fail keeps going and says it is not complete", async () => {
     mocks.undoDecision
       .mockResolvedValueOnce({ undone: true })
