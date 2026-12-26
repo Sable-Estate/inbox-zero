@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { runEngineSyncMock, runStoreFeedsMock, sendDueTagChangesMock } =
@@ -81,11 +82,11 @@ describe("engine sync cron route", () => {
 
   it("sends waiting tag changes after the batches, and not when the engine is off", async () => {
     const headers = { authorization: "Bearer cron-secret" };
-    await GET(new Request(URL, { headers }));
+    await GET(new NextRequest(URL, { headers }), {} as never);
     expect(sendDueTagChangesMock).not.toHaveBeenCalled();
 
     runEngineSyncMock.mockResolvedValue({ engine: "on" });
-    await GET(new Request(URL, { headers }));
+    await GET(new NextRequest(URL, { headers }), {} as never);
     expect(sendDueTagChangesMock).toHaveBeenCalledTimes(1);
     expect(runEngineSyncMock.mock.invocationCallOrder[1]).toBeLessThan(
       sendDueTagChangesMock.mock.invocationCallOrder[0],
@@ -96,7 +97,10 @@ describe("engine sync cron route", () => {
     runEngineSyncMock.mockResolvedValue({ engine: "on" });
     sendDueTagChangesMock.mockRejectedValue(new Error("made-up crash"));
     const response = await GET(
-      new Request(URL, { headers: { authorization: "Bearer cron-secret" } }),
+      new NextRequest(URL, {
+        headers: { authorization: "Bearer cron-secret" },
+      }),
+      {} as never,
     );
     expect(response.status).toBe(200);
   });

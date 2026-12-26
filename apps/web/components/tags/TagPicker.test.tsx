@@ -48,8 +48,7 @@ class MockResizeObserver {
   unobserve() {}
   disconnect() {}
 }
-(globalThis as { ResizeObserver?: typeof MockResizeObserver }).ResizeObserver =
-  MockResizeObserver;
+vi.stubGlobal("ResizeObserver", MockResizeObserver);
 if (!HTMLElement.prototype.scrollIntoView) {
   HTMLElement.prototype.scrollIntoView = () => {};
 }
