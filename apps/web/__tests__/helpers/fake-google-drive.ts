@@ -24,6 +24,7 @@ export class FakeGoogleDrive {
   mode: "full" | "limited" = "full";
   /** When set, drives.list answers a first page and then fails with this status. */
   driveListBreaksAt: number | null = null;
+  /** The corpora=allDrives listing answers with incompleteSearch. */
   incompleteSearch = false;
   readonly files = new Map<string, FakeFile>();
   readonly driveNames = new Map<string, string>();
@@ -31,6 +32,11 @@ export class FakeGoogleDrive {
   readonly gone = new Set<string>();
   readonly calls: URL[] = [];
   private readonly logs = new Map<string, LogEntry[]>();
+  private readonly gates: {
+    match: (url: URL) => boolean;
+    reached: () => void;
+    open: Promise<void>;
+  }[] = [];
   private readonly failures: {
     match: (url: URL) => boolean;
     respond: () => Response;
@@ -89,6 +95,20 @@ export class FakeGoogleDrive {
     });
   }
 
+  /** Holds the next matching call until `release` is called. */
+  gate(match: (url: URL) => boolean) {
+    let release = () => {};
+    let reach = () => {};
+    const reached = new Promise<void>((resolve) => {
+      reach = resolve;
+    });
+    const open = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.gates.push({ match, reached: reach, open });
+    return { reached, release };
+  }
+
   clearFailures() {
     this.failures.length = 0;
   }
@@ -98,6 +118,12 @@ export class FakeGoogleDrive {
     this.calls.push(url);
     const auth = new Headers(init?.headers).get("authorization") ?? "";
     const person = auth.replace("Bearer tok-", "");
+    const gateIndex = this.gates.findIndex((g) => g.match(url));
+    if (gateIndex >= 0) {
+      const [held] = this.gates.splice(gateIndex, 1);
+      held.reached();
+      await held.open;
+    }
     const failure = this.failures.find((f) => f.times > 0 && f.match(url));
     if (failure) {
       failure.times -= 1;
@@ -157,11 +183,17 @@ export class FakeGoogleDrive {
       )
         return false;
       if (corpora === "drive") return file.driveId === driveId;
-      return this.visible(file, person);
+      if (corpora === "allDrives") return this.visible(file, person);
+      // The default listing holds the person's own files and what was shared
+      // with them, not every file of the drives they are in.
+      return file.driveId
+        ? !!file.viewers?.has(person)
+        : this.visible(file, person);
     });
     return json({
       files: files.map((file) => this.view(file)),
-      ...(this.incompleteSearch && { incompleteSearch: true }),
+      ...(this.incompleteSearch &&
+        corpora === "allDrives" && { incompleteSearch: true }),
     });
   }
 

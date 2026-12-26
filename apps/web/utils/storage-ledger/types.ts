@@ -8,6 +8,8 @@ export type StorageSourceName =
 export type LedgerEntry = {
   checksum?: string;
   createdAt?: Date;
+  /** The Shared Drive the provider says the file is in; the person's own pass uses it to leave rows of a drive pass alone. */
+  driveId?: string;
   fileId: string;
   folderPath?: string;
   mimeType?: string;

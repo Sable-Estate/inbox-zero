@@ -289,30 +289,56 @@ async function writePage({
   for (let i = 0; i < page.upserts.length; i += UPSERT_BATCH) {
     const batch = page.upserts.slice(i, i + UPSERT_BATCH);
     const filings = await findFilings(target, batch);
+    const fields = (entry: LedgerEntry) => ({
+      ...toRow(entry, now),
+      ...filings.get(entry.fileId),
+      spaceId,
+      spaceName,
+    });
+    const create = (entry: LedgerEntry) => ({
+      ...fields(entry),
+      fileId: entry.fileId,
+      connectionKey,
+      source: target.source,
+      driveConnectionId: target.driveConnectionId,
+      storageConnectionId: target.storageConnectionId ?? null,
+      emailAccountId: target.emailAccountId,
+    });
+    // A file the provider puts in a Shared Drive belongs to that drive's pass:
+    // the person's own pass may add it but never takes its space away.
+    const inDrive = (entry: LedgerEntry) => !spaceId && Boolean(entry.driveId);
     operations.push(
-      ...batch.map((entry) => {
-        const data = toRow(entry, now);
-        const filing = filings.get(entry.fileId);
-        return prisma.storageFile.upsert({
-          where: {
-            connectionKey_fileId: { connectionKey, fileId: entry.fileId },
-          },
-          create: {
-            ...data,
-            ...filing,
-            fileId: entry.fileId,
-            connectionKey,
-            source: target.source,
-            driveConnectionId: target.driveConnectionId,
-            storageConnectionId: target.storageConnectionId ?? null,
-            emailAccountId: target.emailAccountId,
-            spaceId,
-            spaceName,
-          },
-          update: { ...data, ...filing, spaceId, spaceName, deletedAt: null },
-        });
-      }),
+      ...batch
+        .filter((entry) => !inDrive(entry))
+        .map((entry) =>
+          prisma.storageFile.upsert({
+            where: {
+              connectionKey_fileId: { connectionKey, fileId: entry.fileId },
+            },
+            create: create(entry),
+            update: { ...fields(entry), deletedAt: null },
+          }),
+        ),
     );
+    const guarded = batch.filter(inDrive);
+    if (guarded.length) {
+      operations.push(
+        prisma.storageFile.createMany({
+          data: guarded.map(create),
+          skipDuplicates: true,
+        }),
+        ...guarded.map((entry) =>
+          prisma.storageFile.updateMany({
+            where: {
+              connectionKey,
+              fileId: entry.fileId,
+              OR: [{ spaceId: null }, { spaceId: { not: entry.driveId } }],
+            },
+            data: { ...fields(entry), deletedAt: null },
+          }),
+        ),
+      );
+    }
   }
 
   if (page.deletedIds.length) {

@@ -78,8 +78,8 @@ function isDriveLost(error: unknown) {
  *
  * With `driveId` it reads that one Shared Drive through its own listing and
  * change list. Without it, files of the drives in `skipDriveIds` are left to
- * those passes; `findDrives` lists with corpora=allDrives so the drives a
- * limited link can see are reported through `onDriveSeen`.
+ * those passes; `findDrives` adds a listing with corpora=allDrives, used only
+ * to report the drives a limited link can see through `onDriveSeen`.
  */
 export async function runGoogleSource({
   token,
@@ -107,6 +107,7 @@ export async function runGoogleSource({
   const folderPaths = new Map<string, string>();
   const toEntry = async (file: GoogleFile): Promise<LedgerEntry> => ({
     fileId: file.id,
+    driveId: file.driveId,
     name: file.name ?? file.id,
     mimeType: file.mimeType,
     sizeBytes: file.size ? Number(file.size) : undefined,
@@ -171,7 +172,6 @@ export async function runGoogleSource({
         `${API}/changes/startPageToken?${startQuery}`,
       ),
     );
-    const discovered = findDrives && !driveId ? await discoverDrives() : true;
     let incomplete = false;
     let pageToken: string | undefined;
     do {
@@ -196,6 +196,10 @@ export async function runGoogleSource({
       pageToken = list.nextPageToken;
     } while (pageToken);
     if (incomplete) return { cursor: null, full: false };
+    // The person's own files are listed first; a failing or unfinished search
+    // for drives never stops them.
+    const discovered =
+      findDrives && !driveId ? await discoverDrives().catch(() => false) : true;
     // Drives that could not all be found are looked for again with the next
     // pass, but the person's own listing was complete.
     return { cursor: discovered ? start.startPageToken : null, full: true };

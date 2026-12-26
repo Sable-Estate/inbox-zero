@@ -130,10 +130,23 @@ export async function syncGoogleConnection({
     run: async (cursor, onPage) => {
       const token = await tokenOf();
       const seen = new Set<string>();
+      // Read once the lease is ours: a drive removed since is not left out, and
+      // a removal from now on ends this pass through the lease.
+      const listed = await prisma.storageSyncState.findMany({
+        where: {
+          driveConnectionId: connection.id,
+          source: "google",
+          spaceId: { not: null },
+          lastFullSyncAt: { not: null },
+        },
+        select: { spaceId: true },
+      });
       const result = await runGoogleSource({
         token,
         cursor,
-        skipDriveIds: listedBefore,
+        skipDriveIds: new Set(
+          listed.flatMap((state) => (state.spaceId ? [state.spaceId] : [])),
+        ),
         findDrives: discover,
         onDriveSeen: (driveId) => seen.add(driveId),
         onPage,

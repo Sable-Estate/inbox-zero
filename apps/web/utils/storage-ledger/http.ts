@@ -5,7 +5,6 @@ const MAX_WAIT_MS = 60_000;
 const RATE_LIMIT_REASONS = new Set([
   "rateLimitExceeded",
   "userRateLimitExceeded",
-  "dailyLimitExceeded",
   "sharingRateLimitExceeded",
 ]);
 
