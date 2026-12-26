@@ -87,6 +87,10 @@ function readStructure(source: string): Scan {
 
   const brackets: number[] = [];
   let fence: Fence | null = null;
+  // Whether the line before is a line of a paragraph, which a definition
+  // can't follow directly.
+  let paragraph = false;
+  let previousQuotes = 0;
   let nextBacktick = -2;
 
   for (let lineStart = 0; lineStart < length; ) {
@@ -105,6 +109,7 @@ function readStructure(source: string): Scan {
       fence = null;
     }
     if (fence) {
+      paragraph = false;
       scan.mask.fill(1, lineStart, lineEnd);
       if (closesFence(source, lineStart, lineEnd, fence)) fence = null;
       lineStart = nextLine;
@@ -113,6 +118,8 @@ function readStructure(source: string): Scan {
 
     if (isBlank(source, lineStart, lineEnd)) {
       brackets.length = 0;
+      paragraph = false;
+      previousQuotes = 0;
       lineStart = nextLine;
       continue;
     }
@@ -122,14 +129,21 @@ function readStructure(source: string): Scan {
     const opening = readFenceStart(source, content, lineEnd, containers);
     if (opening) {
       fence = opening;
+      paragraph = false;
       brackets.length = 0;
       scan.mask.fill(1, lineStart, lineEnd);
       lineStart = nextLine;
       continue;
     }
 
-    const definition = readDefinition(source, content, lineEnd);
+    const startsBlock =
+      !paragraph || containers.quotes > previousQuotes || containers.lists > 0;
+    previousQuotes = containers.quotes;
+    const definition = startsBlock
+      ? readDefinition(source, content, lineEnd)
+      : null;
     if (definition) {
+      paragraph = false;
       brackets.length = 0;
       scan.mask.fill(1, lineStart, lineEnd);
       scan.defined.add(definition.label);
@@ -142,6 +156,7 @@ function readStructure(source: string): Scan {
       continue;
     }
 
+    paragraph = !isHeadingOrRule(source, content, lineEnd);
     if (nextBacktick !== -1 && nextBacktick < lineStart) {
       nextBacktick = source.indexOf("`", lineStart);
     }
@@ -434,6 +449,26 @@ function readDefinition(source: string, content: number, end: number) {
   return { label };
 }
 
+function isHeadingOrRule(source: string, content: number, end: number) {
+  let at = content;
+  while (at < end && at - content < 3 && source.charCodeAt(at) === SPACE) at++;
+  const code = source.charCodeAt(at);
+
+  if (code === 35) {
+    let hashes = at;
+    while (hashes < end && source.charCodeAt(hashes) === 35) hashes++;
+    return hashes - at <= 6 && isSeparator(source, hashes, end);
+  }
+  if (code !== 45 && code !== 42 && code !== 95 && code !== 61) return false;
+  let marks = 0;
+  for (; at < end; at++) {
+    const current = source.charCodeAt(at);
+    if (current === code) marks++;
+    else if (!isHorizontalSpace(current)) return false;
+  }
+  return marks >= 3 || (code === 61 && marks >= 1);
+}
+
 function isHorizontalSpace(code: number) {
   return code === SPACE || code === TAB;
 }
@@ -692,7 +727,10 @@ function render(
 
   const rest = source.slice(position, to);
   if (trimAfterDefinition && lastDefinitionEnd === position && !rest.trim()) {
-    return result.trimEnd();
+    // The line breaks that led to the definition go, the blanks that end the
+    // line before stay.
+    const text = result.trimEnd();
+    return text + /^[ \t]*/.exec(result.slice(text.length))?.[0];
   }
   return result + rest;
 }
