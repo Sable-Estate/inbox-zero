@@ -87,6 +87,18 @@ describe("one time limit for all engine calls of a request", () => {
     expect(new Set(signals).size).toBe(1);
   }, 3000);
 
+  it("counts a project listing that is still running when the limit is over as not reachable", async () => {
+    mocks.listProjectsFor.mockReturnValue(new Promise(() => undefined));
+    await expect(
+      projectsWithPerson(
+        "u1",
+        subject,
+        ["ana@example.test"],
+        AbortSignal.timeout(100),
+      ),
+    ).rejects.toBeInstanceOf(ProjectsUnreachableError);
+  }, 3000);
+
   it("gives the projects found so far, and says nothing is reachable only when nothing came", async () => {
     mocks.listProjectsFor.mockResolvedValue(
       ["a", "b", "c"].map((id) => ({ id, name: id, kind: "project" })),

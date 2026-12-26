@@ -480,6 +480,7 @@ async function call<T>({
   const config = requireEngineConfig();
   const timeout = AbortSignal.timeout(timeoutMs);
   let response: Response;
+  let answer: T | undefined;
   try {
     response = await fetch(`${config.url}${path}`, {
       method,
@@ -487,6 +488,7 @@ async function call<T>({
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     });
+    if (response.ok) answer = (await response.json()) as T;
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";
     throw new EngineHttpError(0, timedOut ? "timeout" : "unreachable");
@@ -495,7 +497,7 @@ async function call<T>({
   if (!response.ok) {
     throw new EngineHttpError(response.status, await readErrorCode(response));
   }
-  return (await response.json()) as T;
+  return answer as T;
 }
 
 function headers(config: EngineConfig, subject?: EngineClaimSubject) {

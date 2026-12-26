@@ -1,5 +1,10 @@
 import prisma from "@/utils/prisma";
-import { getSubject, listSubjects, search } from "@/utils/engine/client";
+import {
+  EngineHttpError,
+  getSubject,
+  listSubjects,
+  search,
+} from "@/utils/engine/client";
 import { keepLiveItems } from "@/utils/engine/search";
 import type { EngineClaimSubject } from "@/utils/engine/claim";
 import type { ProjectKind } from "@/utils/engine/types";
@@ -36,7 +41,9 @@ export async function projectsWithPerson(
   signal: AbortSignal = requestLimit(),
 ): Promise<PersonProject[]> {
   if (!identities.length || !(await getProjectPerson(userId))) return [];
-  const projects = await viaPeople(() => listProjectsFor(userId));
+  const projects = await viaPeople(() =>
+    untilOver(signal, listProjectsFor(userId)),
+  );
   const found: PersonProject[] = [];
   // Every link of the person, retired or not: an item of any other link is a
   // colleague's, and counts while the project is still the person's.
@@ -138,4 +145,17 @@ export async function copyPlacesOf(
     );
   }
   return places;
+}
+
+// The listing has no signal of its own: it counts as an engine call that ran
+// out of time when the request's limit is over first.
+function untilOver<T>(signal: AbortSignal, run: Promise<T>) {
+  return new Promise<T>((resolve, reject) => {
+    const over = () => reject(new EngineHttpError(0, "timeout"));
+    if (signal.aborted) return over();
+    signal.addEventListener("abort", over, { once: true });
+    run
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", over));
+  });
 }
