@@ -736,7 +736,6 @@ msgstr "{name}, {kindLabel} tag"
 msgid "{name}, {kindLabel} tag, suggested"
 msgstr "{name}, {kindLabel} tag, suggested"
 
-
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
 msgstr "{option} min"
@@ -1575,7 +1574,7 @@ msgstr "Added {0} to {1}"
 msgid "Added {added, plural, one {# sender} other {# senders}} to {splitName}"
 msgstr "Added {added, plural, one {# sender} other {# senders}} to {splitName}"
 
-#. placeholder {0}: item.sharedBy.name
+#. placeholder {0}: item.sharedBy.name ?? former
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Added by {0}"
 msgstr "Added by {0}"
@@ -4383,10 +4382,13 @@ msgstr "Couldn't apply label. Please try again."
 msgid "Couldn't be added"
 msgstr "Couldn't be added"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Couldn't be taken out. Try Remove again."
+msgstr "Couldn't be taken out. Try Remove again."
+
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "Couldn't change tags. Try again."
-
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -6997,6 +6999,12 @@ msgstr "For developers: trigger external integrations by sending email data to a
 msgid "For example:"
 msgstr "For example:"
 
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
+msgid "Former colleague"
+msgstr "Former colleague"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Forums"
@@ -8890,15 +8898,6 @@ msgstr "Leave this blank to keep the current API key, or enter a new key to repl
 msgid "Leave this project?"
 msgstr "Leave this project?"
 
-#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
-#: components/NewProjectForm.tsx
-msgid "Legal case"
-msgstr "Legal case"
-
-#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
-msgid "Legal cases"
-msgstr "Legal cases"
-
 #: components/tags/TagChips.tsx
 msgid "legal"
 msgstr "legal"
@@ -8907,6 +8906,14 @@ msgstr "legal"
 msgid "Legal"
 msgstr "Legal"
 
+#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
+#: components/NewProjectForm.tsx
+msgid "Legal case"
+msgstr "Legal case"
+
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Legal cases"
+msgstr "Legal cases"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
@@ -11984,7 +11991,7 @@ msgstr "Remove"
 
 #. placeholder {0}: attachment.filename
 #. placeholder {0}: item.value
-#. placeholder {0}: member.name
+#. placeholder {0}: member.name ?? former
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
@@ -14116,14 +14123,6 @@ msgstr "Syncing your mail…"
 msgid "Syncing..."
 msgstr "Syncing..."
 
-#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
-msgid "Take it out too"
-msgstr "Take it out too"
-
-#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
-msgid "Take over"
-msgstr "Take over"
-
 #: components/tags/TagFilterChip.tsx
 msgid "Tag"
 msgstr "Tag"
@@ -14165,6 +14164,13 @@ msgstr "Tags"
 msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
 msgstr "Tags {covered} of {selectedCount}: older emails can't have tags yet"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Take it out too"
+msgstr "Take it out too"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Take over"
+msgstr "Take over"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"

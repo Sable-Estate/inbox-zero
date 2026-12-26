@@ -725,6 +725,10 @@ msgstr "{name}（カスタム）"
 msgid "{name} couldn't be loaded"
 msgstr "{name} を読み込めませんでした"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "{name} was removed"
+msgstr "{name}を削除しました"
+
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag"
 msgstr "{name}、{kindLabel}タグ"
@@ -732,10 +736,6 @@ msgstr "{name}、{kindLabel}タグ"
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag, suggested"
 msgstr "{name}、{kindLabel}タグ、提案"
-
-#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
-msgid "{name} was removed"
-msgstr "{name}を削除しました"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -1575,7 +1575,7 @@ msgstr "{1} に {0} を追加しました"
 msgid "Added {added, plural, one {# sender} other {# senders}} to {splitName}"
 msgstr "{splitName} に{added, plural, other {# 件の送信者}}を追加しました"
 
-#. placeholder {0}: item.sharedBy.name
+#. placeholder {0}: item.sharedBy.name ?? former
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Added by {0}"
 msgstr "追加者: {0}"
@@ -4383,10 +4383,13 @@ msgstr "ラベルを適用できませんでした。もう一度お試しくだ
 msgid "Couldn't be added"
 msgstr "追加できませんでした"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Couldn't be taken out. Try Remove again."
+msgstr "取り除けませんでした。もう一度「削除」を試してください。"
+
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "タグを変更できませんでした。もう一度お試しください。"
-
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -6997,6 +7000,12 @@ msgstr "開発者向け:メールデータをカスタムURLに送信して、�
 msgid "For example:"
 msgstr "例:"
 
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
+msgid "Former colleague"
+msgstr "元の同僚"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Forums"
@@ -8890,15 +8899,6 @@ msgstr "現在のAPIキーを維持するには空欄のままにするか、新
 msgid "Leave this project?"
 msgstr "このプロジェクトから退出しますか？"
 
-#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
-#: components/NewProjectForm.tsx
-msgid "Legal case"
-msgstr "法務案件"
-
-#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
-msgid "Legal cases"
-msgstr "法務案件"
-
 #: components/tags/TagChips.tsx
 msgid "legal"
 msgstr "法務"
@@ -8907,6 +8907,14 @@ msgstr "法務"
 msgid "Legal"
 msgstr "法務"
 
+#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
+#: components/NewProjectForm.tsx
+msgid "Legal case"
+msgstr "法務案件"
+
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Legal cases"
+msgstr "法務案件"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
@@ -11984,7 +11992,7 @@ msgstr "削除"
 
 #. placeholder {0}: attachment.filename
 #. placeholder {0}: item.value
-#. placeholder {0}: member.name
+#. placeholder {0}: member.name ?? former
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
@@ -14116,14 +14124,6 @@ msgstr "メールを同期中…"
 msgid "Syncing..."
 msgstr "同期中..."
 
-#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
-msgid "Take it out too"
-msgstr "一緒に削除する"
-
-#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
-msgid "Take over"
-msgstr "引き継ぐ"
-
 #: components/tags/TagFilterChip.tsx
 msgid "Tag"
 msgstr "タグ"
@@ -14165,6 +14165,13 @@ msgstr "タグ"
 msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
 msgstr "タグ {covered} / {selectedCount}: 古いメールにはまだタグを付けられません"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Take it out too"
+msgstr "一緒に削除する"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Take over"
+msgstr "引き継ぐ"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"

@@ -640,6 +640,16 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       return { id, shareId: item.id };
     }
 
+    it("a sharer whose sign-in is gone has no name; the page words it", async () => {
+      const { id } = await mergedWithOneItem();
+      await prisma.enginePerson.updateMany({
+        where: { userId: "pj-dana", retiredAt: null },
+        data: { userId: "pj-gone" },
+      });
+      const shown = await readProject("pj-ana", id);
+      expect(shown.items[0].sharedBy.name).toBeNull();
+    });
+
     it("the share is withdrawn by the person who owns it", async () => {
       const { id, shareId } = await mergedWithOneItem();
       await removeItem("pj-dana", id, shareId, new Date(Date.now() - 61_000));

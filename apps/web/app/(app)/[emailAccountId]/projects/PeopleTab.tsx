@@ -15,6 +15,7 @@ export function PeopleTab({
   onRemove: (personId: string, name: string) => void;
 }) {
   const { t } = useLingui();
+  const former = t`Former colleague`;
   return (
     <div>
       <h3 className="px-4 pt-3 pb-1 text-xs font-medium uppercase text-muted-foreground">
@@ -26,7 +27,7 @@ export function PeopleTab({
           className="flex items-center gap-2 border-b border-border px-4 py-2"
         >
           <span className="min-w-0 flex-1 truncate text-sm">
-            {member.name}
+            {member.name ?? former}
             {member.personId === project.meId && (
               <span className="text-muted-foreground"> · {t`You`}</span>
             )}
@@ -40,8 +41,8 @@ export function PeopleTab({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={t`Remove ${member.name}`}
-              onClick={() => onRemove(member.personId, member.name)}
+              aria-label={t`Remove ${member.name ?? former}`}
+              onClick={() => onRemove(member.personId, member.name ?? former)}
               className="min-h-[44px] min-w-[44px]"
             >
               <UserMinusIcon className="size-4" />

@@ -1,7 +1,7 @@
 "use client";
 
 import useSWR from "swr";
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { DownloadIcon, FileIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HtmlEmail, PlainEmail } from "@/components/email-list/EmailContents";
@@ -19,6 +19,7 @@ export function ItemReader({
   shareId: string;
   onOpenItem: (shareId: string) => void;
 }) {
+  const { t } = useLingui();
   const { data, error } = useSWR<GetProjectItemResponse>(
     `/api/user/projects/${projectId}/items/${shareId}`,
     { revalidateOnFocus: false },
@@ -51,7 +52,11 @@ export function ItemReader({
           <span className="min-w-0 truncate">{item.title}</span>
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {[item.mime, formatFileSize(item.size), item.sharedBy]
+          {[
+            item.mime,
+            formatFileSize(item.size),
+            item.sharedBy ?? t`Former colleague`,
+          ]
             .filter(Boolean)
             .join(" · ")}
         </p>

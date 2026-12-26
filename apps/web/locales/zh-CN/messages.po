@@ -725,6 +725,10 @@ msgstr "{name}（自定义）"
 msgid "{name} couldn't be loaded"
 msgstr "无法加载 {name}"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "{name} was removed"
+msgstr "已移除{name}"
+
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag"
 msgstr "{name}，{kindLabel}标签"
@@ -732,10 +736,6 @@ msgstr "{name}，{kindLabel}标签"
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag, suggested"
 msgstr "{name}，{kindLabel}标签，建议"
-
-#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
-msgid "{name} was removed"
-msgstr "已移除{name}"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -1575,7 +1575,7 @@ msgstr "已将 {0} 添加到 {1}"
 msgid "Added {added, plural, one {# sender} other {# senders}} to {splitName}"
 msgstr "已将 {added, plural, other {# 个发件人}}添加到 {splitName}"
 
-#. placeholder {0}: item.sharedBy.name
+#. placeholder {0}: item.sharedBy.name ?? former
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Added by {0}"
 msgstr "由{0}添加"
@@ -4383,10 +4383,13 @@ msgstr "无法应用标签。请重试。"
 msgid "Couldn't be added"
 msgstr "无法添加"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Couldn't be taken out. Try Remove again."
+msgstr "无法移除。请再试一次“移除”。"
+
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "无法更改标签。请重试。"
-
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -6997,6 +7000,12 @@ msgstr "面向开发者：通过将邮件数据发送到自定义 URL 来触发�
 msgid "For example:"
 msgstr "例如："
 
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
+msgid "Former colleague"
+msgstr "前同事"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Forums"
@@ -8890,15 +8899,6 @@ msgstr "留空以保留当前 API 密钥，或输入新密钥进行替换。"
 msgid "Leave this project?"
 msgstr "退出此项目？"
 
-#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
-#: components/NewProjectForm.tsx
-msgid "Legal case"
-msgstr "法律案件"
-
-#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
-msgid "Legal cases"
-msgstr "法律案件"
-
 #: components/tags/TagChips.tsx
 msgid "legal"
 msgstr "法律"
@@ -8907,6 +8907,14 @@ msgstr "法律"
 msgid "Legal"
 msgstr "法律"
 
+#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
+#: components/NewProjectForm.tsx
+msgid "Legal case"
+msgstr "法律案件"
+
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Legal cases"
+msgstr "法律案件"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
@@ -9950,7 +9958,6 @@ msgstr "新建组织规则"
 #: components/tags/TagPicker.tsx
 msgid "New project"
 msgstr "新建项目"
-
 
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "New rule"
@@ -11985,7 +11992,7 @@ msgstr "移除"
 
 #. placeholder {0}: attachment.filename
 #. placeholder {0}: item.value
-#. placeholder {0}: member.name
+#. placeholder {0}: member.name ?? former
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
@@ -14117,14 +14124,6 @@ msgstr "正在同步你的邮件…"
 msgid "Syncing..."
 msgstr "正在同步..."
 
-#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
-msgid "Take it out too"
-msgstr "同时移出"
-
-#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
-msgid "Take over"
-msgstr "接管"
-
 #: components/tags/TagFilterChip.tsx
 msgid "Tag"
 msgstr "标签"
@@ -14166,6 +14165,13 @@ msgstr "标签"
 msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
 msgstr "标签 {covered}/{selectedCount}：较早的邮件暂时不能添加标签"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Take it out too"
+msgstr "同时移出"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Take over"
+msgstr "接管"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"

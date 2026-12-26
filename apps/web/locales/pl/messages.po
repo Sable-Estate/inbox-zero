@@ -725,6 +725,10 @@ msgstr "{name} (własna)"
 msgid "{name} couldn't be loaded"
 msgstr "Nie udało się wczytać: {name}"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "{name} was removed"
+msgstr "Usunięto: {name}"
+
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag"
 msgstr "{name}, tag: {kindLabel}"
@@ -732,10 +736,6 @@ msgstr "{name}, tag: {kindLabel}"
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag, suggested"
 msgstr "{name}, tag: {kindLabel}, sugerowany"
-
-#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
-msgid "{name} was removed"
-msgstr "Usunięto: {name}"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -1575,7 +1575,7 @@ msgstr "Dodano {0} do {1}"
 msgid "Added {added, plural, one {# sender} other {# senders}} to {splitName}"
 msgstr "Dodano {added, plural, one {# nadawcę} few {# nadawców} many {# nadawców} other {# nadawcy}} do {splitName}"
 
-#. placeholder {0}: item.sharedBy.name
+#. placeholder {0}: item.sharedBy.name ?? former
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Added by {0}"
 msgstr "Dodane przez {0}"
@@ -4383,10 +4383,13 @@ msgstr "Nie udało się zastosować etykiety. Spróbuj ponownie."
 msgid "Couldn't be added"
 msgstr "Nie udało się dodać"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Couldn't be taken out. Try Remove again."
+msgstr "Nie udało się usunąć. Spróbuj ponownie użyć Usuń."
+
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "Nie udało się zmienić tagów. Spróbuj ponownie."
-
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -6997,6 +7000,12 @@ msgstr "Dla programistów: uruchamiaj zewnętrzne integracje, wysyłając dane e
 msgid "For example:"
 msgstr "Na przykład:"
 
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
+msgid "Former colleague"
+msgstr "Były współpracownik"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Forums"
@@ -8890,15 +8899,6 @@ msgstr "Zostaw puste, aby zachować bieżący klucz API, lub wpisz nowy, aby go 
 msgid "Leave this project?"
 msgstr "Opuścić ten projekt?"
 
-#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
-#: components/NewProjectForm.tsx
-msgid "Legal case"
-msgstr "Sprawa prawna"
-
-#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
-msgid "Legal cases"
-msgstr "Sprawy prawne"
-
 #: components/tags/TagChips.tsx
 msgid "legal"
 msgstr "prawne"
@@ -8907,6 +8907,14 @@ msgstr "prawne"
 msgid "Legal"
 msgstr "Prawne"
 
+#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
+#: components/NewProjectForm.tsx
+msgid "Legal case"
+msgstr "Sprawa prawna"
+
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Legal cases"
+msgstr "Sprawy prawne"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
@@ -11984,7 +11992,7 @@ msgstr "Usuń"
 
 #. placeholder {0}: attachment.filename
 #. placeholder {0}: item.value
-#. placeholder {0}: member.name
+#. placeholder {0}: member.name ?? former
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
@@ -14116,14 +14124,6 @@ msgstr "Synchronizowanie poczty…"
 msgid "Syncing..."
 msgstr "Synchronizowanie..."
 
-#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
-msgid "Take it out too"
-msgstr "Zabierz też"
-
-#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
-msgid "Take over"
-msgstr "Przejmij"
-
 #: components/tags/TagFilterChip.tsx
 msgid "Tag"
 msgstr "Tag"
@@ -14165,6 +14165,13 @@ msgstr "Tagi"
 msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
 msgstr "Tagi {covered} z {selectedCount}: starsze e-maile nie mogą jeszcze mieć tagów"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Take it out too"
+msgstr "Zabierz też"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Take over"
+msgstr "Przejmij"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"

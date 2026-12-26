@@ -725,6 +725,10 @@ msgstr "{name} (özel)"
 msgid "{name} couldn't be loaded"
 msgstr "{name} yüklenemedi"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "{name} was removed"
+msgstr "{name} çıkarıldı"
+
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag"
 msgstr "{name}, {kindLabel} etiketi"
@@ -732,10 +736,6 @@ msgstr "{name}, {kindLabel} etiketi"
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag, suggested"
 msgstr "{name}, {kindLabel} etiketi, önerilen"
-
-#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
-msgid "{name} was removed"
-msgstr "{name} çıkarıldı"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -1575,7 +1575,7 @@ msgstr "{0}, {1} içine eklendi"
 msgid "Added {added, plural, one {# sender} other {# senders}} to {splitName}"
 msgstr "{added, plural, one {# gönderen} other {# gönderen}} {splitName} bölmesine eklendi"
 
-#. placeholder {0}: item.sharedBy.name
+#. placeholder {0}: item.sharedBy.name ?? former
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Added by {0}"
 msgstr "Ekleyen: {0}"
@@ -4383,10 +4383,13 @@ msgstr "Etiket uygulanamadı. Lütfen tekrar deneyin."
 msgid "Couldn't be added"
 msgstr "Eklenemedi"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Couldn't be taken out. Try Remove again."
+msgstr "Kaldırılamadı. Kaldır'ı yeniden dene."
+
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "Etiketler değiştirilemedi. Tekrar deneyin."
-
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -6997,6 +7000,12 @@ msgstr "Geliştiriciler için: e-posta verilerini özel bir URL'ye göndererek h
 msgid "For example:"
 msgstr "Örneğin:"
 
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
+msgid "Former colleague"
+msgstr "Eski iş arkadaşı"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Forums"
@@ -8890,15 +8899,6 @@ msgstr "Mevcut API anahtarını korumak için boş bırakın veya yerine geçmes
 msgid "Leave this project?"
 msgstr "Bu projeden ayrılınsın mı?"
 
-#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
-#: components/NewProjectForm.tsx
-msgid "Legal case"
-msgstr "Hukuk dosyası"
-
-#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
-msgid "Legal cases"
-msgstr "Hukuk dosyaları"
-
 #: components/tags/TagChips.tsx
 msgid "legal"
 msgstr "hukuki"
@@ -8907,6 +8907,14 @@ msgstr "hukuki"
 msgid "Legal"
 msgstr "Hukuki"
 
+#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
+#: components/NewProjectForm.tsx
+msgid "Legal case"
+msgstr "Hukuk dosyası"
+
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Legal cases"
+msgstr "Hukuk dosyaları"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
@@ -11984,7 +11992,7 @@ msgstr "Kaldır"
 
 #. placeholder {0}: attachment.filename
 #. placeholder {0}: item.value
-#. placeholder {0}: member.name
+#. placeholder {0}: member.name ?? former
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
@@ -14116,14 +14124,6 @@ msgstr "E-postalarınız eşitleniyor…"
 msgid "Syncing..."
 msgstr "Senkronize ediliyor..."
 
-#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
-msgid "Take it out too"
-msgstr "Onu da çıkar"
-
-#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
-msgid "Take over"
-msgstr "Devral"
-
 #: components/tags/TagFilterChip.tsx
 msgid "Tag"
 msgstr "Etiket"
@@ -14165,6 +14165,13 @@ msgstr "Etiketler"
 msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
 msgstr "Etiketler {covered} / {selectedCount}: eski e-postalara henüz etiket eklenemez"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Take it out too"
+msgstr "Onu da çıkar"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Take over"
+msgstr "Devral"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"

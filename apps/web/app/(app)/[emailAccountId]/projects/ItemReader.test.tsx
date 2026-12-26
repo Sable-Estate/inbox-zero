@@ -91,4 +91,27 @@ describe("an item of a project", () => {
     );
     expect(link.hasAttribute("download")).toBe(true);
   });
+
+  it("names a sharer who is gone through the translations", async () => {
+    render(
+      <SWRConfig
+        value={{
+          fetcher: async () => ({
+            status: "ok",
+            data: {
+              kind: "file",
+              title: "plan.pdf",
+              sentAt: null,
+              sharedBy: null,
+              mime: "application/pdf",
+              size: 10,
+            },
+          }),
+        }}
+      >
+        <ItemReader projectId="p1" shareId="s3" onOpenItem={() => undefined} />
+      </SWRConfig>,
+    );
+    expect(await screen.findByText(/Former colleague/)).toBeDefined();
+  });
 });

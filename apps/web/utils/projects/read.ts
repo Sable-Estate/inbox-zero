@@ -26,7 +26,8 @@ export type ProjectItemView = {
   sentAt: string | null;
   mime: string | null;
   size: number | null;
-  sharedBy: { personId: string; name: string };
+  // null: the person is gone; the page says "Former colleague" in its language.
+  sharedBy: { personId: string; name: string | null };
   mine: boolean;
   state: "ready" | "adding" | "failed";
   failReason: string | null;
@@ -44,7 +45,7 @@ export type ProjectView = {
   meId: string;
   ownerId: string | null;
   needsOwner: boolean;
-  members: { personId: string; name: string; role: string }[];
+  members: { personId: string; name: string | null; role: string }[];
   items: ProjectItemView[];
   correspondents: { address: string; name: string | null }[];
 };
@@ -119,7 +120,7 @@ export async function readProject(
     ...detail.members.map((m) => m.person_id),
     ...readyRows.map((r) => r.personId),
   ]);
-  const nameOf = (id: string) => names.get(id) ?? "Former colleague";
+  const nameOf = (id: string) => names.get(id) ?? null;
   const connections = await prisma.engineConnection.findMany({
     where: {
       id: { in: [...new Set(rows.concat(mine).map((r) => r.connectionId))] },
@@ -271,7 +272,5 @@ export async function personNames(personIds: string[]) {
     select: { id: true, name: true, email: true },
   });
   const byUser = new Map(users.map((u) => [u.id, u.name ?? u.email]));
-  return new Map(
-    people.map((p) => [p.id, byUser.get(p.userId) ?? "Former colleague"]),
-  );
+  return new Map(people.map((p) => [p.id, byUser.get(p.userId) ?? null]));
 }

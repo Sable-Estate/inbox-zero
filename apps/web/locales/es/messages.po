@@ -725,6 +725,10 @@ msgstr "{name} (personalizada)"
 msgid "{name} couldn't be loaded"
 msgstr "No se pudo cargar {name}"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "{name} was removed"
+msgstr "{name} se ha quitado"
+
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag"
 msgstr "{name}, etiqueta de {kindLabel}"
@@ -732,10 +736,6 @@ msgstr "{name}, etiqueta de {kindLabel}"
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag, suggested"
 msgstr "{name}, etiqueta de {kindLabel}, sugerida"
-
-#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
-msgid "{name} was removed"
-msgstr "{name} se ha quitado"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -1575,7 +1575,7 @@ msgstr "Se añadió {0} a {1}"
 msgid "Added {added, plural, one {# sender} other {# senders}} to {splitName}"
 msgstr "{added, plural, one {Se añadió # remitente} other {Se añadieron # remitentes}} a {splitName}"
 
-#. placeholder {0}: item.sharedBy.name
+#. placeholder {0}: item.sharedBy.name ?? former
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Added by {0}"
 msgstr "Añadido por {0}"
@@ -4383,10 +4383,13 @@ msgstr "No se pudo aplicar la etiqueta. Inténtalo de nuevo."
 msgid "Couldn't be added"
 msgstr "No se pudo añadir"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Couldn't be taken out. Try Remove again."
+msgstr "No se pudo quitar. Vuelve a intentar con Quitar."
+
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "No se pudieron cambiar las etiquetas. Inténtalo de nuevo."
-
 
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
@@ -6997,6 +7000,12 @@ msgstr "Para desarrolladores: activa integraciones externas enviando los datos d
 msgid "For example:"
 msgstr "Por ejemplo:"
 
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
+msgid "Former colleague"
+msgstr "Excompañero"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Forums"
@@ -8890,15 +8899,6 @@ msgstr "Déjalo en blanco para conservar la clave de API actual o introduce una 
 msgid "Leave this project?"
 msgstr "¿Salir de este proyecto?"
 
-#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
-#: components/NewProjectForm.tsx
-msgid "Legal case"
-msgstr "Caso legal"
-
-#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
-msgid "Legal cases"
-msgstr "Casos legales"
-
 #: components/tags/TagChips.tsx
 msgid "legal"
 msgstr "legal"
@@ -8907,6 +8907,14 @@ msgstr "legal"
 msgid "Legal"
 msgstr "Legal"
 
+#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
+#: components/NewProjectForm.tsx
+msgid "Legal case"
+msgstr "Caso legal"
+
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Legal cases"
+msgstr "Casos legales"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
@@ -11984,7 +11992,7 @@ msgstr "Quitar"
 
 #. placeholder {0}: attachment.filename
 #. placeholder {0}: item.value
-#. placeholder {0}: member.name
+#. placeholder {0}: member.name ?? former
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
@@ -14116,14 +14124,6 @@ msgstr "Sincronizando tu correo…"
 msgid "Syncing..."
 msgstr "Sincronizando..."
 
-#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
-msgid "Take it out too"
-msgstr "Quitarlo también"
-
-#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
-msgid "Take over"
-msgstr "Asumir"
-
 #: components/tags/TagFilterChip.tsx
 msgid "Tag"
 msgstr "Etiqueta"
@@ -14165,6 +14165,13 @@ msgstr "Etiquetas"
 msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
 msgstr "Etiquetas {covered} de {selectedCount}: los correos antiguos aún no pueden tener etiquetas"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Take it out too"
+msgstr "Quitarlo también"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Take over"
+msgstr "Asumir"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"

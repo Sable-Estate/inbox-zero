@@ -11,7 +11,7 @@ export type ProjectItemDetail =
       kind: "email";
       title: string;
       sentAt: string | null;
-      sharedBy: string;
+      sharedBy: string | null;
       from: Person[];
       to: Person[];
       cc: Person[];
@@ -23,7 +23,7 @@ export type ProjectItemDetail =
       kind: "file";
       title: string;
       sentAt: string | null;
-      sharedBy: string;
+      sharedBy: string | null;
       mime: string;
       size: number;
     };
@@ -38,7 +38,7 @@ export async function readItemDetail(
 ): Promise<ProjectItemDetail> {
   const { row, copy, visibleRows } = await openCopy(userId, projectId, shareId);
   const names = await personNames([row.personId]);
-  const sharedBy = names.get(row.personId) ?? "Former colleague";
+  const sharedBy = names.get(row.personId) ?? null;
   const meta = copy.meta as Record<string, unknown>;
   if (copy.kind === "file") {
     return {

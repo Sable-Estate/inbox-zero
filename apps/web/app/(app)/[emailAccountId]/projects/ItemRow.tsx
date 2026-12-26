@@ -44,6 +44,7 @@ export function ItemRow({
 }) {
   const { t, i18n } = useLingui();
   const Icon = item.kind === "email" ? MailIcon : FileIcon;
+  const former = t`Former colleague`;
   const waiting = item.state !== "ready";
   const title = item.title || (waiting ? t`Untitled` : t`No subject`);
   const detail =
@@ -83,7 +84,7 @@ export function ItemRow({
               </>
             )}
             {item.state === "ready" && (
-              <Trans>Added by {item.sharedBy.name}</Trans>
+              <Trans>Added by {item.sharedBy.name ?? former}</Trans>
             )}
             {item.state === "ready" &&
               item.failReason === "removal_failed" &&
