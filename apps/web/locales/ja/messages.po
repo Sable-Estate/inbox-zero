@@ -795,6 +795,11 @@ msgstr "{senderCount, plural, other {# 件の送信者の配信を停止しま�
 msgid "{sendersCount, plural, one {# sender} other {# senders}}"
 msgstr "{sendersCount, plural, other {# 件の送信者}}"
 
+#. placeholder {0}: group.total.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{shown} of about {0}"
+msgstr "{shown} / 約 {0}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{skipped, plural, one {# already existed} other {# already existed}}"
 msgstr "{skipped, plural, other {# 件は既に存在していました}}"
@@ -911,9 +916,10 @@ msgstr "{unhandledCount, plural, other {受信トレイに未読のメールが 
 msgid "{userEmail} connected"
 msgstr "{userEmail} を接続しました"
 
+#. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {# 件の結果} other {# 件の結果}}"
+msgid "{visibleCount} of about {0}"
+msgstr "{visibleCount} / 約 {0}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
@@ -2446,6 +2452,10 @@ msgstr ""
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
 msgstr "ペルソナに戻る"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Back to search"
+msgstr "検索に戻る"
 
 #: lib/shortcuts/registry.ts
 msgid "Back to the app"
@@ -6844,11 +6854,6 @@ msgstr "フォローアップの下書きを作成しました"
 msgid "Follow-up reminders"
 msgstr "フォローアップのリマインダー"
 
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "「{0}」について"
-
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "開発者向け:メールデータをカスタムURLに送信して、外部連携を実行します"
@@ -6953,6 +6958,10 @@ msgstr "先週のニュースレターが12件見つかりました。今から�
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Found in your sent mail"
 msgstr "送信済みメールで見つかりました"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Found inside"
+msgstr "本文内で一致"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
@@ -7935,6 +7944,11 @@ msgstr "分析を組織の統計に含める"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Included from the message you are forwarding"
 msgstr "転送するメッセージから含まれます"
+
+#. placeholder {0}: formatFreshnessTime(freshness.through)
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Indexed up to {0}"
+msgstr "{0} まで索引済み"
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Individual"
@@ -9198,6 +9212,24 @@ msgstr "一致した理由"
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Matched rule:"
 msgstr "一致したルール:"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the file name"
+msgstr "ファイル名が一致"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the label {0}"
+msgstr "ラベル {0} が一致"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the person {0}"
+msgstr "人物 {0} が一致"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the title"
+msgstr "タイトルが一致"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Matched:"
@@ -10478,6 +10510,10 @@ msgstr "オフラインです。コメントを投稿するには再接続して
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Offline. Showing the last known status."
 msgstr "オフラインです。最後に確認できたステータスを表示しています。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Older email is still being indexed."
+msgstr "古いメールはまだ索引中です。"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
@@ -15771,6 +15807,10 @@ msgstr "どのタブが必要ですか?"
 msgid "Who they are, their company, and role"
 msgstr "相手の名前、会社、役職"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Whole conversation"
+msgstr "会話全体"
+
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Why should this rule have been applied? (optional)"
 msgstr "このルールが適用されるべきだった理由は?(任意)"
@@ -16139,3 +16179,16 @@ msgstr "あなたの文体"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "your-name"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# 件の結果} other {# 件の結果}}"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "「{0}」について"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} 件の結果"

@@ -1,7 +1,15 @@
 import { z } from "zod";
 import prisma from "@/utils/prisma";
-import type { Prisma } from "@/generated/prisma/client";
+import type { Prisma, StorageFile } from "@/generated/prisma/client";
 import { STORAGE_SOURCE_LABELS } from "@/app/(app)/[emailAccountId]/storage/file-list";
+
+export const storageSourceLabels = {
+  raven_drive: "Raven Drive",
+  google: "Google Drive",
+  microsoft: "OneDrive",
+  dropbox: "Dropbox",
+  box: "Box",
+} as const;
 
 export const storageSearchSchema = z.object({
   query: z.string().trim().max(200).optional(),
@@ -82,22 +90,7 @@ export async function searchStorageFiles({
     : undefined;
   return {
     files: page.map((row) => ({
-      id: row.id,
-      emailAccountId: row.emailAccountId,
-      name: row.name,
-      source: row.source,
-      sourceLabel:
-        STORAGE_SOURCE_LABELS[
-          row.source as keyof typeof STORAGE_SOURCE_LABELS
-        ] ?? row.source,
-      mimeType: row.mimeType,
-      folder: row.folderPath,
-      sizeBytes: row.sizeBytes === null ? null : Number(row.sizeBytes),
-      modifiedAt: row.providerModifiedAt,
-      link: row.webUrl,
-      sourceMessageId: row.sourceMessageId,
-      fileId: row.fileId,
-      owner: row.ownerEmail,
+      ...storageFileToSearchFile(row),
       sourceSenderName:
         senders && row.sourceMessageId
           ? (senders.get(`${row.emailAccountId}:${row.sourceMessageId}`) ??
@@ -108,6 +101,27 @@ export async function searchStorageFiles({
     sources: withSources
       ? await listSourcesWithFiles({ userId, emailAccountId, emailAccountIds })
       : [],
+  };
+}
+
+/** The ledger row as a search file, shared by live search and the index. */
+export function storageFileToSearchFile(row: StorageFile) {
+  return {
+    id: row.id,
+    emailAccountId: row.emailAccountId,
+    name: row.name,
+    source: row.source,
+    sourceLabel:
+      storageSourceLabels[row.source as keyof typeof storageSourceLabels] ??
+      row.source,
+    mimeType: row.mimeType,
+    folder: row.folderPath,
+    sizeBytes: row.sizeBytes === null ? null : Number(row.sizeBytes),
+    modifiedAt: row.providerModifiedAt,
+    link: row.webUrl,
+    sourceMessageId: row.sourceMessageId,
+    fileId: row.fileId,
+    owner: row.ownerEmail,
   };
 }
 

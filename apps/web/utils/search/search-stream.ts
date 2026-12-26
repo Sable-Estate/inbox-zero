@@ -52,10 +52,19 @@ function upsertSource(
 }
 
 function applyMerge(items: SearchItem[], merge: SearchItemMerge): SearchItem[] {
-  const key = itemKey(merge.open.kind, merge.id);
+  // Find the row by its own kind, not open.kind: an attachment is a file row
+  // whose open is the parent mail.
   return items.map((item) =>
-    itemKey(item.kind, item.id) === key
-      ? { ...item, accounts: merge.accounts, open: merge.open }
+    item.id === merge.id &&
+    (merge.kind === undefined || item.kind === merge.kind)
+      ? {
+          ...item,
+          accounts: merge.accounts,
+          open: merge.open,
+          why: merge.why ?? item.why,
+          conversation: merge.conversation ?? item.conversation,
+          snippet: item.snippet || merge.snippet || "",
+        }
       : item,
   );
 }
@@ -108,7 +117,14 @@ export function applySearchStreamLine(
     let items = state.items.map((item) => {
       const final = finalByKey.get(itemKey(item.kind, item.id));
       return final
-        ? { ...item, accounts: final.accounts, open: final.open }
+        ? {
+            ...item,
+            accounts: final.accounts,
+            open: final.open,
+            why: final.why ?? item.why,
+            conversation: final.conversation ?? item.conversation,
+            snippet: item.snippet || final.snippet,
+          }
         : item;
     });
     const known = new Set(items.map((item) => itemKey(item.kind, item.id)));

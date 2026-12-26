@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Logger } from "@/utils/logger";
 import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
+import { isFullSearchDate } from "@/utils/search/search-words";
 import {
   type SearchSourceKind,
   SearchValidationError,
@@ -24,12 +25,18 @@ export const searchEverythingInputShape = {
     ),
   from: z
     .string()
+    .refine((value) => value === "" || isFullSearchDate(value), {
+      message: "Must be a full day or full time (ISO 8601)",
+    })
     .optional()
     .describe(
       "Only items on or after this ISO 8601 date (date-only values start at 00:00 UTC).",
     ),
   to: z
     .string()
+    .refine((value) => value === "" || isFullSearchDate(value), {
+      message: "Must be a full day or full time (ISO 8601)",
+    })
     .optional()
     .describe(
       "Only items on or before this ISO 8601 date; a date without a time includes the whole UTC day, and a value with a time is used as given.",
@@ -47,6 +54,12 @@ export const searchEverythingInputShape = {
     .max(SEARCH_EVERYTHING_MAX_LIMIT)
     .optional()
     .describe("Maximum results per source (default 10, max 20)."),
+  thread: z
+    .string()
+    .optional()
+    .describe(
+      "Whole conversation: a thread or message id exactly as written (with < >). Asks the index alone across the person's mailboxes; other criteria are ignored.",
+    ),
 };
 
 export async function searchEverythingForMcp({
@@ -57,6 +70,7 @@ export async function searchEverythingForMcp({
   to,
   sources,
   limit,
+  thread,
   logger,
 }: {
   userId: string;
@@ -66,6 +80,7 @@ export async function searchEverythingForMcp({
   to?: string;
   sources?: SearchSourceKind[];
   limit?: number;
+  thread?: string;
   logger: Logger;
 }) {
   try {
@@ -77,6 +92,7 @@ export async function searchEverythingForMcp({
       to,
       sources,
       limit,
+      thread,
       logger,
       createProvider: (input) =>
         createMcpEmailProvider(input, { maxBusyWaitMs: 0 }),
