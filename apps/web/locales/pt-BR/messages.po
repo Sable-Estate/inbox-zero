@@ -2844,6 +2844,10 @@ msgstr "Veio com"
 msgid "Can we move Thursday's call?"
 msgstr "Podemos remarcar a chamada de quinta-feira?"
 
+#: components/tags/use-tag-text.ts
+msgid "Can't undo"
+msgstr "Não é possível desfazer"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
@@ -14371,6 +14375,10 @@ msgstr "O rascunho em que esta carta foi escrita não existe mais. Nada foi envi
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "Os rascunhos vão aparecer na sua caixa de entrada, escritos no seu tom.<0/>Nossa IA aprende com suas conversas anteriores para escrever a melhor resposta."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "The earlier copy couldn't be taken back from the project."
+msgstr "A cópia anterior não pôde ser retirada do projeto."
 
 #: app/(app)/accounts/page.tsx
 msgid "The email account has been deleted successfully."

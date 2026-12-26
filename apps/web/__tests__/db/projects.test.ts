@@ -750,7 +750,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
         code: "rate_limited",
         match: (r) => r.method === "DELETE" && r.path.startsWith("/v1/shares/"),
       });
-      await retryItem("pj-dana", id, row.id);
+      await expect(retryItem("pj-dana", id, row.id)).rejects.toThrow(
+        ProjectRefusedError,
+      );
       expect(
         (await prisma.projectItem.findUniqueOrThrow({ where: { id: row.id } }))
           .shareId,

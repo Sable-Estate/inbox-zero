@@ -2843,6 +2843,10 @@ msgstr "Came with"
 msgid "Can we move Thursday's call?"
 msgstr "Can we move Thursday's call?"
 
+#: components/tags/use-tag-text.ts
+msgid "Can't undo"
+msgstr "Can't undo"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
@@ -14370,6 +14374,10 @@ msgstr "The draft this letter was written in is gone. Nothing was sent."
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "The earlier copy couldn't be taken back from the project."
+msgstr "The earlier copy couldn't be taken back from the project."
 
 #: app/(app)/accounts/page.tsx
 msgid "The email account has been deleted successfully."

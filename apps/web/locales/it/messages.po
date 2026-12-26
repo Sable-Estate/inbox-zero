@@ -2844,6 +2844,10 @@ msgstr "Arrivato con"
 msgid "Can we move Thursday's call?"
 msgstr "Possiamo spostare la chiamata di giovedì?"
 
+#: components/tags/use-tag-text.ts
+msgid "Can't undo"
+msgstr "Impossibile annullare"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
@@ -14371,6 +14375,10 @@ msgstr "La bozza in cui è stata scritta questa lettera non esiste più. Non è 
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "Le bozze compariranno nella tua posta in arrivo, scritte con il tuo tono.<0/>La nostra IA impara dalle tue conversazioni precedenti per preparare la risposta migliore."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "The earlier copy couldn't be taken back from the project."
+msgstr "La copia precedente non è stata ritirata dal progetto."
 
 #: app/(app)/accounts/page.tsx
 msgid "The email account has been deleted successfully."

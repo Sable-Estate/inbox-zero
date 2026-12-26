@@ -185,7 +185,8 @@ export class FakeEngine {
       const r = this.people.readTimeline(body, claim!.sub);
       return reply(r.status, r.body);
     }
-    if (method === "POST" && path === "/v1/decisions") {
+    // A tag decision shares the path with the LinkedIn one; its kind tells them apart.
+    if (method === "POST" && path === "/v1/decisions" && body?.kind !== "tag") {
       const r = this.people.decide(body, claim!.sub);
       return reply(r.status, r.body);
     }

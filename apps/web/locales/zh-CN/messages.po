@@ -2844,6 +2844,10 @@ msgstr "随附邮件"
 msgid "Can we move Thursday's call?"
 msgstr "我们能把周四的电话改期吗？"
 
+#: components/tags/use-tag-text.ts
+msgid "Can't undo"
+msgstr "无法撤销"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
@@ -14371,6 +14375,10 @@ msgstr "撰写这封信的草稿已不存在。未发送任何内容。"
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "草稿将以你的语气风格出现在收件箱中。<0/>我们的 AI 会从你以往的对话中学习，起草最合适的回复。"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "The earlier copy couldn't be taken back from the project."
+msgstr "之前的副本无法从项目中撤回。"
 
 #: app/(app)/accounts/page.tsx
 msgid "The email account has been deleted successfully."

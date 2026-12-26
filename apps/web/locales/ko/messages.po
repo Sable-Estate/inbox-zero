@@ -2844,6 +2844,10 @@ msgstr "함께 받은 이메일"
 msgid "Can we move Thursday's call?"
 msgstr "목요일 통화 일정을 옮길 수 있을까요?"
 
+#: components/tags/use-tag-text.ts
+msgid "Can't undo"
+msgstr "실행 취소할 수 없습니다"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
@@ -14371,6 +14375,10 @@ msgstr "이 편지를 작성한 임시 보관함이 사라졌습니다. 아무�
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "초안은 내 말투로 작성되어 받은편지함에 표시돼요.<0/>AI가 이전 대화를 학습해 가장 알맞은 답장 초안을 작성해요."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "The earlier copy couldn't be taken back from the project."
+msgstr "이전 사본을 프로젝트에서 회수하지 못했습니다."
 
 #: app/(app)/accounts/page.tsx
 msgid "The email account has been deleted successfully."

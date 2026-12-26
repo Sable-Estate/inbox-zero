@@ -2844,6 +2844,10 @@ msgstr "Şununla geldi"
 msgid "Can we move Thursday's call?"
 msgstr "Perşembe günkü görüşmeyi kaydırabilir miyiz?"
 
+#: components/tags/use-tag-text.ts
+msgid "Can't undo"
+msgstr "Geri alınamıyor"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
@@ -14371,6 +14375,10 @@ msgstr "Bu mektubun yazıldığı taslak artık yok. Hiçbir şey gönderilmedi.
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "Taslaklar, sizin üslubunuzla yazılmış olarak gelen kutunuzda görünür.<0/>Yapay zekamız en iyi yanıtı hazırlamak için önceki konuşmalarınızdan öğrenir."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "The earlier copy couldn't be taken back from the project."
+msgstr "Önceki kopya projeden geri alınamadı."
 
 #: app/(app)/accounts/page.tsx
 msgid "The email account has been deleted successfully."

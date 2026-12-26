@@ -2844,6 +2844,10 @@ msgstr "Kwam met"
 msgid "Can we move Thursday's call?"
 msgstr "Kunnen we het gesprek van donderdag verplaatsen?"
 
+#: components/tags/use-tag-text.ts
+msgid "Can't undo"
+msgstr "Ongedaan maken kan niet"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
@@ -14371,6 +14375,10 @@ msgstr "Het concept waarin deze brief is geschreven bestaat niet meer. Er is nie
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "De concepten verschijnen in je inbox, geschreven in jouw toon.<0/>Onze AI leert van je eerdere gesprekken om het beste antwoord op te stellen."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "The earlier copy couldn't be taken back from the project."
+msgstr "De eerdere kopie kon niet uit het project worden teruggehaald."
 
 #: app/(app)/accounts/page.tsx
 msgid "The email account has been deleted successfully."

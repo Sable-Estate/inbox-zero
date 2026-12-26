@@ -2844,6 +2844,10 @@ msgstr "Kam mit"
 msgid "Can we move Thursday's call?"
 msgstr "Können wir den Call am Donnerstag verschieben?"
 
+#: components/tags/use-tag-text.ts
+msgid "Can't undo"
+msgstr "Rückgängig nicht möglich"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
@@ -14371,6 +14375,10 @@ msgstr "Der Entwurf, in dem dieser Brief geschrieben wurde, ist nicht mehr vorha
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "Die Entwürfe erscheinen in deinem Posteingang, in deinem Tonfall geschrieben.<0/>Unsere KI lernt aus deinen bisherigen Unterhaltungen, um die beste Antwort zu entwerfen."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "The earlier copy couldn't be taken back from the project."
+msgstr "Die frühere Kopie konnte nicht aus dem Projekt zurückgenommen werden."
 
 #: app/(app)/accounts/page.tsx
 msgid "The email account has been deleted successfully."

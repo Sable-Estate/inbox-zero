@@ -2844,6 +2844,10 @@ msgstr "Venait avec"
 msgid "Can we move Thursday's call?"
 msgstr "On peut décaler l’appel de jeudi ?"
 
+#: components/tags/use-tag-text.ts
+msgid "Can't undo"
+msgstr "Impossible d'annuler"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
@@ -14371,6 +14375,10 @@ msgstr "Le brouillon dans lequel cette lettre a été écrite n'existe plus. Rie
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "Les brouillons apparaîtront dans ta boîte de réception, rédigés avec ton ton.<0/>Notre IA apprend de tes conversations précédentes pour rédiger la meilleure réponse."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "The earlier copy couldn't be taken back from the project."
+msgstr "L'ancienne copie n'a pas pu être retirée du projet."
 
 #: app/(app)/accounts/page.tsx
 msgid "The email account has been deleted successfully."

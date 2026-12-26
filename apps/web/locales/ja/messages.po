@@ -2844,6 +2844,10 @@ msgstr "添付メール"
 msgid "Can we move Thursday's call?"
 msgstr "木曜日の通話を変更できますか？"
 
+#: components/tags/use-tag-text.ts
+msgid "Can't undo"
+msgstr "元に戻せません"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
@@ -14371,6 +14375,10 @@ msgstr "この手紙を書いた下書きは削除されています。何も送
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "下書きはあなたの口調で書かれ、受信トレイに表示されます。<0/>AI が過去のやり取りから学習し、最適な返信を下書きします。"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "The earlier copy couldn't be taken back from the project."
+msgstr "以前のコピーをプロジェクトから取り下げられませんでした。"
 
 #: app/(app)/accounts/page.tsx
 msgid "The email account has been deleted successfully."
