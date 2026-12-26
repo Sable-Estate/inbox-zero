@@ -1257,6 +1257,10 @@ msgstr "削除されたルール"
 msgid "A fast app for reading and sending your email."
 msgstr "メールの閲覧と送信ができる高速なアプリ。"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "a mailbox that isn't linked any more"
+msgstr "リンクが解除されたメールボックス"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a month"
 msgstr "1か月"
@@ -4554,6 +4558,10 @@ msgstr "配信を確認できませんでした"
 msgid "Couldn't copy to clipboard"
 msgstr "クリップボードにコピーできませんでした"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't delete it. It is still here, switched off."
+msgstr "削除できませんでした。まだ残っていて、オフになっています。"
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "{senderName} の自動アーカイブを無効にできませんでした"
@@ -4784,7 +4792,7 @@ msgstr "元に戻せませんでした。もう一度お試しください。"
 msgid "Couldn't undo this. An answer may have come in, so it stays done."
 msgstr "元に戻せませんでした。返信が届いた可能性があるため、完了のままです。"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Couldn't undo. Look at the workflow."
 msgstr "元に戻せませんでした。Workflowを確認してください。"
 
@@ -6557,6 +6565,10 @@ msgstr "毎週月曜の8時に、未払いの請求書を一覧にして、そ�
 msgid "Everyone"
 msgstr "全員"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "everyone in the conversation"
+msgstr "会話の全員"
+
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "ここにあるすべての操作はマウスなしで行えます。"
@@ -7376,6 +7388,10 @@ msgstr "{to}に転送"
 msgid "Forwarded to {recipient}"
 msgstr "{recipient}に転送しました"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Forwards the message"
+msgstr "メッセージを転送します"
+
 #. placeholder {0}: fetchedSignatures.length
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
@@ -7456,8 +7472,10 @@ msgstr "差出人"
 msgid "From"
 msgstr "差出人"
 
+#. placeholder {0}: match.people.join(", ")
 #. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "from {0}"
 msgstr "{0}から"
 
@@ -7501,7 +7519,7 @@ msgstr "アシスタントより"
 msgid "From this device"
 msgstr "このデバイスから"
 
-#. placeholder {0}: line.from
+#. placeholder {0}: mailboxText()
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
@@ -7519,10 +7537,6 @@ msgstr "差出人:{0} • {1}"
 #: components/assistant-chat/tools.tsx
 msgid "From: {from}"
 msgstr "差出人:{from}"
-
-#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
-msgid "From: your mailbox"
-msgstr "差出人:あなたのメールボックス"
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Full access"
@@ -8298,6 +8312,11 @@ msgstr "{createdCount, plural, other {# 件を新規}}インポート、{updated
 msgid "Improve Rules"
 msgstr "ルールを改善"
 
+#. placeholder {0}: match.sources.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in {0}"
+msgstr "{0}内"
+
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 msgid "In {typeName} list"
 msgstr "{typeName}リスト内"
@@ -8573,6 +8592,10 @@ msgstr "自動送信のメールだったため、誰にも返信していませ
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "It was answered already"
 msgstr "すでに返信済みでした"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "It was changed meanwhile, so it stays."
+msgstr "その間に変更されたため、そのまま残ります。"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "It was not reached"
@@ -11012,6 +11035,7 @@ msgstr "未公開"
 msgid "Not now"
 msgstr "今はしない"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Not possible yet"
@@ -11815,6 +11839,10 @@ msgstr "投稿"
 msgid "Post comment"
 msgstr "コメントを投稿"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Posts a message"
+msgstr "メッセージを投稿します"
+
 #: app/(app)/[emailAccountId]/calendars/page.tsx
 msgid "Powering AI scheduling and meeting briefs."
 msgstr "AIによる日程調整と会議ブリーフを支えています。"
@@ -12597,6 +12625,10 @@ msgstr "返信あり {0}"
 msgid "Replied to {recipient}"
 msgstr "{recipient} に返信しました"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Replies"
+msgstr "返信します"
+
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "送信者のプラン、チケット、履歴を把握した状態で返信が届きます。"
@@ -12972,6 +13004,15 @@ msgstr "実行中"
 #: components/assistant-chat/message-part.tsx
 msgid "Running {toolLabel}..."
 msgstr "{toolLabel} を実行中..."
+
+#. placeholder {0}: filters.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when a new item arrives {0}."
+msgstr "新しい項目が届いたとき{0}に実行されます。"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when any new item arrives."
+msgstr "新しい項目が届いたときに実行されます。"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Safe to Archive"
@@ -13670,9 +13711,17 @@ msgstr "送信中..."
 msgid "Sending…"
 msgstr "送信中…"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends a message"
+msgstr "メッセージを送信します"
+
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Sends an automated notification from {BRAND_NAME} informing the sender their email was filtered as cold outreach."
 msgstr "送信者のメールがコールドアウトリーチとしてフィルタされたことを知らせる自動通知を {BRAND_NAME} から送信します。"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends an invite"
+msgstr "招待を送信します"
 
 #: components/assistant-chat/chat.tsx
 msgid "Sends when the assistant finishes"
@@ -14925,6 +14974,10 @@ msgstr "回答が中断されました。"
 msgid "The authentication request was invalid. Please try again."
 msgstr "認証リクエストが無効でした。もう一度お試しください。"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the channel"
+msgstr "チャンネル"
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "下書き返信アクションを完了できませんでした。"
@@ -14989,12 +15042,20 @@ msgstr "メールは別のメールボックスにあります"
 msgid "The mailbox isn't linked any more"
 msgstr "メールボックスの連携が解除されています"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox it runs in"
+msgstr "実行されるメールボックス"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "The mailbox it uses isn't linked any more"
 msgstr "使用しているメールボックスの連携が解除されています"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox the item arrived in"
+msgstr "項目が届いたメールボックス"
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "The mailbox you chose to send from is no longer linked. Choose another From."
@@ -15041,6 +15102,10 @@ msgstr "このルールは {0} に再び一致する可能性があります"
 #: components/assistant-chat/tools.tsx
 msgid "The rule has been deleted."
 msgstr "ルールを削除しました。"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the sender"
+msgstr "送信者"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "The sender"
@@ -15587,15 +15652,18 @@ msgid "To undo any, hover over the \"Mark as read\" badge and click undo."
 msgstr "元に戻すには、「既読にする」バッジにカーソルを合わせて「元に戻す」をクリックしてください。"
 
 #. placeholder {0}: escapeHtml(to)
-#. placeholder {0}: line.to.length ? line.to.join(", ") : t`nobody yet`
 #. placeholder {0}: rule.to
+#. placeholder {0}: step.to.join(", ")
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/mail/print-messages.ts
-#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "To: {0}"
 msgstr "宛先: {0}"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "To: {recipients}"
+msgstr "宛先: {recipients}"
 
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/copy-messages.ts
@@ -16961,6 +17029,15 @@ msgstr "会話全体"
 msgid "Why should this rule have been applied? (optional)"
 msgstr "このルールが適用されるべきだった理由は?(任意)"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with its tags"
+msgstr "そのタグ付き"
+
+#. placeholder {0}: match.words.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the words {0}"
+msgstr "単語{0}を含む"
+
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "Within 1 Hour"
 msgstr "1 時間以内"
@@ -16973,11 +17050,11 @@ msgstr "言葉(すべて)"
 msgid "Workflow deleted"
 msgstr "Workflowを削除しました"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Workflow saved"
 msgstr "Workflowを保存しました"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Workflow saved and switched on"
 msgstr "Workflowを保存してオンにしました"
 
@@ -17065,6 +17142,10 @@ msgstr "はい、お願いします"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "昨日"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "you"
+msgstr "あなた"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "You"

@@ -1257,6 +1257,10 @@ msgstr "een verwijderde regel"
 msgid "A fast app for reading and sending your email."
 msgstr "Een snelle app om je e-mail te lezen en te versturen."
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "a mailbox that isn't linked any more"
+msgstr "een mailbox die niet meer is gekoppeld"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a month"
 msgstr "een maand"
@@ -4554,6 +4558,10 @@ msgstr "Bezorging kon niet worden bevestigd"
 msgid "Couldn't copy to clipboard"
 msgstr "Kopiëren naar klembord is mislukt"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't delete it. It is still here, switched off."
+msgstr "Verwijderen is niet gelukt. Het staat er nog, uitgeschakeld."
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "Automatisch archiveren kon niet worden uitgeschakeld voor {senderName}"
@@ -4784,7 +4792,7 @@ msgstr "Dat kon niet ongedaan worden gemaakt. Probeer het opnieuw."
 msgid "Couldn't undo this. An answer may have come in, so it stays done."
 msgstr "Ongedaan maken lukte niet. Er is mogelijk een antwoord binnengekomen, dus het blijft gedaan."
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Couldn't undo. Look at the workflow."
 msgstr "Ongedaan maken is mislukt. Bekijk de workflow."
 
@@ -6557,6 +6565,10 @@ msgstr "Elke maandag om 8 uur de openstaande facturen opsommen en de lijst naar 
 msgid "Everyone"
 msgstr "Iedereen"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "everyone in the conversation"
+msgstr "iedereen in het gesprek"
+
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "Alles hier werkt zonder muis."
@@ -7376,6 +7388,10 @@ msgstr "Doorsturen naar {to}"
 msgid "Forwarded to {recipient}"
 msgstr "Doorgestuurd naar {recipient}"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Forwards the message"
+msgstr "Stuurt het bericht door"
+
 #. placeholder {0}: fetchedSignatures.length
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
@@ -7456,8 +7472,10 @@ msgstr "van"
 msgid "From"
 msgstr "Van"
 
+#. placeholder {0}: match.people.join(", ")
 #. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "from {0}"
 msgstr "van {0}"
 
@@ -7501,7 +7519,7 @@ msgstr "Van de assistent"
 msgid "From this device"
 msgstr "Vanaf dit apparaat"
 
-#. placeholder {0}: line.from
+#. placeholder {0}: mailboxText()
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
@@ -7519,10 +7537,6 @@ msgstr "Van: {0} • {1}"
 #: components/assistant-chat/tools.tsx
 msgid "From: {from}"
 msgstr "Van: {from}"
-
-#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
-msgid "From: your mailbox"
-msgstr "Van: je mailbox"
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Full access"
@@ -8298,6 +8312,11 @@ msgstr "{createdCount, plural, one {# nieuwe} other {# nieuwe}} geïmporteerd, {
 msgid "Improve Rules"
 msgstr "Regels verbeteren"
 
+#. placeholder {0}: match.sources.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in {0}"
+msgstr "in {0}"
+
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 msgid "In {typeName} list"
 msgstr "In de lijst {typeName}"
@@ -8573,6 +8592,10 @@ msgstr "Het was een automatische mail, dus er is niemand beantwoord"
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "It was answered already"
 msgstr "Het was al beantwoord"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "It was changed meanwhile, so it stays."
+msgstr "Het is ondertussen gewijzigd en blijft daarom staan."
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "It was not reached"
@@ -11012,6 +11035,7 @@ msgstr "niet live"
 msgid "Not now"
 msgstr "Niet nu"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Not possible yet"
@@ -11815,6 +11839,10 @@ msgstr "Posten"
 msgid "Post comment"
 msgstr "Opmerking plaatsen"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Posts a message"
+msgstr "Plaatst een bericht"
+
 #: app/(app)/[emailAccountId]/calendars/page.tsx
 msgid "Powering AI scheduling and meeting briefs."
 msgstr "Voor AI-planning en vergaderbriefings."
@@ -12597,6 +12625,10 @@ msgstr "Beantwoord {0}"
 msgid "Replied to {recipient}"
 msgstr "Beantwoord aan {recipient}"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Replies"
+msgstr "Beantwoordt"
+
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "Antwoorden komen binnen met kennis van het abonnement, de tickets en de geschiedenis van de afzender."
@@ -12972,6 +13004,15 @@ msgstr "Bezig"
 #: components/assistant-chat/message-part.tsx
 msgid "Running {toolLabel}..."
 msgstr "{toolLabel} uitvoeren..."
+
+#. placeholder {0}: filters.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when a new item arrives {0}."
+msgstr "Draait wanneer een nieuw item binnenkomt {0}."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when any new item arrives."
+msgstr "Draait wanneer er een nieuw item binnenkomt."
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Safe to Archive"
@@ -13670,9 +13711,17 @@ msgstr "Verzenden..."
 msgid "Sending…"
 msgstr "Verzenden…"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends a message"
+msgstr "Verstuurt een bericht"
+
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Sends an automated notification from {BRAND_NAME} informing the sender their email was filtered as cold outreach."
 msgstr "Verstuurt een automatische melding van {BRAND_NAME} om de afzender te laten weten dat zijn e-mail is gefilterd als cold outreach."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends an invite"
+msgstr "Verstuurt een uitnodiging"
 
 #: components/assistant-chat/chat.tsx
 msgid "Sends when the assistant finishes"
@@ -14925,6 +14974,10 @@ msgstr "Het antwoord is afgebroken."
 msgid "The authentication request was invalid. Please try again."
 msgstr "Het authenticatieverzoek was ongeldig. Probeer het opnieuw."
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the channel"
+msgstr "het kanaal"
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "De actie voor conceptantwoord kon niet worden voltooid."
@@ -14989,12 +15042,20 @@ msgstr "De mail staat in een andere mailbox"
 msgid "The mailbox isn't linked any more"
 msgstr "De mailbox is niet meer gekoppeld"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox it runs in"
+msgstr "de mailbox waarin het draait"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "The mailbox it uses isn't linked any more"
 msgstr "De mailbox die het gebruikt is niet meer gekoppeld"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox the item arrived in"
+msgstr "de mailbox waarin het item binnenkwam"
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "The mailbox you chose to send from is no longer linked. Choose another From."
@@ -15041,6 +15102,10 @@ msgstr "De regel kan opnieuw overeenkomen met {0}"
 #: components/assistant-chat/tools.tsx
 msgid "The rule has been deleted."
 msgstr "De regel is verwijderd."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the sender"
+msgstr "de afzender"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "The sender"
@@ -15587,15 +15652,18 @@ msgid "To undo any, hover over the \"Mark as read\" badge and click undo."
 msgstr "Om iets ongedaan te maken, beweeg je over de badge “Als gelezen markeren” en klik je op ongedaan maken."
 
 #. placeholder {0}: escapeHtml(to)
-#. placeholder {0}: line.to.length ? line.to.join(", ") : t`nobody yet`
 #. placeholder {0}: rule.to
+#. placeholder {0}: step.to.join(", ")
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/mail/print-messages.ts
-#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "To: {0}"
 msgstr "Aan: {0}"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "To: {recipients}"
+msgstr "Aan: {recipients}"
 
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/copy-messages.ts
@@ -16961,6 +17029,15 @@ msgstr "Hele gesprek"
 msgid "Why should this rule have been applied? (optional)"
 msgstr "Waarom had deze regel moeten worden toegepast? (optioneel)"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with its tags"
+msgstr "met zijn tags"
+
+#. placeholder {0}: match.words.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the words {0}"
+msgstr "met de woorden {0}"
+
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "Within 1 Hour"
 msgstr "Binnen 1 uur"
@@ -16973,11 +17050,11 @@ msgstr "Woorden (alle)"
 msgid "Workflow deleted"
 msgstr "Workflow verwijderd"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Workflow saved"
 msgstr "Workflow opgeslagen"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Workflow saved and switched on"
 msgstr "Workflow opgeslagen en ingeschakeld"
 
@@ -17065,6 +17142,10 @@ msgstr "Ja, graag"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "Gisteren"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "you"
+msgstr "jij"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "You"

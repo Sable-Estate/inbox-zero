@@ -1257,6 +1257,10 @@ msgstr "已删除的规则"
 msgid "A fast app for reading and sending your email."
 msgstr "一款可快速阅读和发送邮件的应用。"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "a mailbox that isn't linked any more"
+msgstr "已不再关联的邮箱"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a month"
 msgstr "一个月"
@@ -4554,6 +4558,10 @@ msgstr "无法确认是否已送达"
 msgid "Couldn't copy to clipboard"
 msgstr "无法复制到剪贴板"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't delete it. It is still here, switched off."
+msgstr "无法删除。它仍在这里，已关闭。"
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "无法为 {senderName} 关闭自动归档"
@@ -4784,7 +4792,7 @@ msgstr "无法撤销。请重试。"
 msgid "Couldn't undo this. An answer may have come in, so it stays done."
 msgstr "无法撤销。可能已收到回复，因此保持已完成。"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Couldn't undo. Look at the workflow."
 msgstr "无法撤销。请查看 Workflow。"
 
@@ -6557,6 +6565,10 @@ msgstr "每周一 8 点，列出未结发票并把列表邮件发给我"
 msgid "Everyone"
 msgstr "所有人"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "everyone in the conversation"
+msgstr "对话中的所有人"
+
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "这里的一切都无需鼠标即可操作。"
@@ -7376,6 +7388,10 @@ msgstr "转发给 {to}"
 msgid "Forwarded to {recipient}"
 msgstr "已转发给 {recipient}"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Forwards the message"
+msgstr "转发该邮件"
+
 #. placeholder {0}: fetchedSignatures.length
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
@@ -7456,8 +7472,10 @@ msgstr "来自"
 msgid "From"
 msgstr "发件人"
 
+#. placeholder {0}: match.people.join(", ")
 #. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "from {0}"
 msgstr "来自 {0}"
 
@@ -7501,7 +7519,7 @@ msgstr "来自助手"
 msgid "From this device"
 msgstr "从此设备"
 
-#. placeholder {0}: line.from
+#. placeholder {0}: mailboxText()
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
@@ -7519,10 +7537,6 @@ msgstr "发件人：{0} • {1}"
 #: components/assistant-chat/tools.tsx
 msgid "From: {from}"
 msgstr "发件人：{from}"
-
-#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
-msgid "From: your mailbox"
-msgstr "发件人：你的邮箱"
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Full access"
@@ -8298,6 +8312,11 @@ msgstr "已导入 {createdCount, plural, other {# 条新规则}}，更新 {updat
 msgid "Improve Rules"
 msgstr "优化规则"
 
+#. placeholder {0}: match.sources.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in {0}"
+msgstr "在{0}中"
+
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 msgid "In {typeName} list"
 msgstr "在{typeName}列表中"
@@ -8573,6 +8592,10 @@ msgstr "这是一封自动邮件，所以没有回复任何人"
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "It was answered already"
 msgstr "已经回复过了"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "It was changed meanwhile, so it stays."
+msgstr "期间已被更改，因此保留。"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "It was not reached"
@@ -11012,6 +11035,7 @@ msgstr "未上线"
 msgid "Not now"
 msgstr "暂不"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Not possible yet"
@@ -11815,6 +11839,10 @@ msgstr "发布"
 msgid "Post comment"
 msgstr "发表评论"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Posts a message"
+msgstr "发布一条消息"
+
 #: app/(app)/[emailAccountId]/calendars/page.tsx
 msgid "Powering AI scheduling and meeting briefs."
 msgstr "为 AI 日程安排和会议简报提供支持。"
@@ -12597,6 +12625,10 @@ msgstr "已回复 {0}"
 msgid "Replied to {recipient}"
 msgstr "已回复 {recipient}"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Replies"
+msgstr "回复"
+
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "回复时即可了解发件人的套餐、工单和历史记录。"
@@ -12972,6 +13004,15 @@ msgstr "运行中"
 #: components/assistant-chat/message-part.tsx
 msgid "Running {toolLabel}..."
 msgstr "正在运行 {toolLabel}..."
+
+#. placeholder {0}: filters.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when a new item arrives {0}."
+msgstr "当新项目到达时运行{0}。"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when any new item arrives."
+msgstr "当任何新项目到达时运行。"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Safe to Archive"
@@ -13670,9 +13711,17 @@ msgstr "正在发送..."
 msgid "Sending…"
 msgstr "正在发送…"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends a message"
+msgstr "发送一条消息"
+
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Sends an automated notification from {BRAND_NAME} informing the sender their email was filtered as cold outreach."
 msgstr "由 {BRAND_NAME} 自动发送通知，告知发件人其邮件已被过滤为陌生推销邮件。"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends an invite"
+msgstr "发送一份邀请"
 
 #: components/assistant-chat/chat.tsx
 msgid "Sends when the assistant finishes"
@@ -14925,6 +14974,10 @@ msgstr "回答中断。"
 msgid "The authentication request was invalid. Please try again."
 msgstr "身份验证请求无效。请重试。"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the channel"
+msgstr "频道"
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "无法完成草稿回复操作。"
@@ -14989,12 +15042,20 @@ msgstr "邮件在另一个邮箱中"
 msgid "The mailbox isn't linked any more"
 msgstr "邮箱已不再关联"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox it runs in"
+msgstr "它运行所在的邮箱"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "The mailbox it uses isn't linked any more"
 msgstr "它使用的邮箱已不再关联"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox the item arrived in"
+msgstr "项目到达的邮箱"
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "The mailbox you chose to send from is no longer linked. Choose another From."
@@ -15041,6 +15102,10 @@ msgstr "该规则可再次匹配 {0}"
 #: components/assistant-chat/tools.tsx
 msgid "The rule has been deleted."
 msgstr "规则已删除。"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the sender"
+msgstr "发件人"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "The sender"
@@ -15587,15 +15652,18 @@ msgid "To undo any, hover over the \"Mark as read\" badge and click undo."
 msgstr "如需撤销，请将鼠标悬停在“标记为已读”徽章上并点击撤销。"
 
 #. placeholder {0}: escapeHtml(to)
-#. placeholder {0}: line.to.length ? line.to.join(", ") : t`nobody yet`
 #. placeholder {0}: rule.to
+#. placeholder {0}: step.to.join(", ")
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/mail/print-messages.ts
-#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "To: {0}"
 msgstr "收件人：{0}"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "To: {recipients}"
+msgstr "收件人：{recipients}"
 
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/copy-messages.ts
@@ -16961,6 +17029,15 @@ msgstr "整个对话"
 msgid "Why should this rule have been applied? (optional)"
 msgstr "为什么应该应用这条规则？（可选）"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with its tags"
+msgstr "带有其标签"
+
+#. placeholder {0}: match.words.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the words {0}"
+msgstr "包含词语{0}"
+
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "Within 1 Hour"
 msgstr "1 小时内"
@@ -16973,11 +17050,11 @@ msgstr "文字（全部）"
 msgid "Workflow deleted"
 msgstr "Workflow 已删除"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Workflow saved"
 msgstr "Workflow 已保存"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Workflow saved and switched on"
 msgstr "Workflow 已保存并开启"
 
@@ -17065,6 +17142,10 @@ msgstr "好的，请"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "昨天"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "you"
+msgstr "你"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "You"

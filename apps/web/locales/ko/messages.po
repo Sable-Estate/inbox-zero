@@ -1257,6 +1257,10 @@ msgstr "삭제된 규칙"
 msgid "A fast app for reading and sending your email."
 msgstr "이메일을 읽고 보낼 수 있는 빠른 앱이에요."
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "a mailbox that isn't linked any more"
+msgstr "더 이상 연결되지 않은 메일함"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a month"
 msgstr "한 달"
@@ -4554,6 +4558,10 @@ msgstr "전달을 확인하지 못했어요"
 msgid "Couldn't copy to clipboard"
 msgstr "클립보드에 복사하지 못했습니다"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't delete it. It is still here, switched off."
+msgstr "삭제하지 못했습니다. 아직 남아 있으며 꺼져 있습니다."
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "{senderName}의 자동 보관을 끄지 못했어요"
@@ -4784,7 +4792,7 @@ msgstr "실행 취소하지 못했습니다. 다시 시도해 주세요."
 msgid "Couldn't undo this. An answer may have come in, so it stays done."
 msgstr "되돌릴 수 없습니다. 답장이 도착했을 수 있어 완료 상태로 유지됩니다."
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Couldn't undo. Look at the workflow."
 msgstr "실행 취소하지 못했습니다. Workflow를 확인하세요."
 
@@ -6557,6 +6565,10 @@ msgstr "매주 월요일 8시에 미결제 청구서를 목록으로 만들어 �
 msgid "Everyone"
 msgstr "모든 사람"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "everyone in the conversation"
+msgstr "대화의 모든 사람"
+
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "여기 있는 모든 기능은 마우스 없이도 사용할 수 있어요."
@@ -7376,6 +7388,10 @@ msgstr "{to}에게 전달"
 msgid "Forwarded to {recipient}"
 msgstr "{recipient}에게 전달됨"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Forwards the message"
+msgstr "메시지를 전달합니다"
+
 #. placeholder {0}: fetchedSignatures.length
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "Found {0, plural, one {# signature} other {# signatures}}"
@@ -7456,8 +7472,10 @@ msgstr "보낸 사람"
 msgid "From"
 msgstr "보낸 사람"
 
+#. placeholder {0}: match.people.join(", ")
 #. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "from {0}"
 msgstr "{0}에서"
 
@@ -7501,7 +7519,7 @@ msgstr "어시스턴트로부터"
 msgid "From this device"
 msgstr "이 기기에서"
 
-#. placeholder {0}: line.from
+#. placeholder {0}: mailboxText()
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
@@ -7519,10 +7537,6 @@ msgstr "보낸 사람: {0} • {1}"
 #: components/assistant-chat/tools.tsx
 msgid "From: {from}"
 msgstr "보낸 사람: {from}"
-
-#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
-msgid "From: your mailbox"
-msgstr "보낸 사람: 내 메일함"
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Full access"
@@ -8298,6 +8312,11 @@ msgstr "신규 {createdCount, plural, other {#개}} 가져옴, 기존 {updatedCo
 msgid "Improve Rules"
 msgstr "규칙 개선"
 
+#. placeholder {0}: match.sources.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in {0}"
+msgstr "{0}에서"
+
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 msgid "In {typeName} list"
 msgstr "{typeName} 목록에 있음"
@@ -8573,6 +8592,10 @@ msgstr "자동 메일이어서 아무에게도 답장하지 않았습니다"
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "It was answered already"
 msgstr "이미 답장했습니다"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "It was changed meanwhile, so it stays."
+msgstr "그사이 변경되어 그대로 유지됩니다."
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "It was not reached"
@@ -11012,6 +11035,7 @@ msgstr "게시되지 않음"
 msgid "Not now"
 msgstr "나중에"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 msgid "Not possible yet"
@@ -11815,6 +11839,10 @@ msgstr "게시"
 msgid "Post comment"
 msgstr "댓글 게시"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Posts a message"
+msgstr "메시지를 게시합니다"
+
 #: app/(app)/[emailAccountId]/calendars/page.tsx
 msgid "Powering AI scheduling and meeting briefs."
 msgstr "AI 일정 조율과 회의 브리핑을 지원해요."
@@ -12597,6 +12625,10 @@ msgstr "답장함 {0}"
 msgid "Replied to {recipient}"
 msgstr "{recipient}에게 답장함"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Replies"
+msgstr "답장합니다"
+
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "답장은 발신자의 요금제, 티켓, 이력을 파악한 상태로 작성돼요."
@@ -12972,6 +13004,15 @@ msgstr "실행 중"
 #: components/assistant-chat/message-part.tsx
 msgid "Running {toolLabel}..."
 msgstr "{toolLabel} 실행 중..."
+
+#. placeholder {0}: filters.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when a new item arrives {0}."
+msgstr "새 항목이 도착하면 실행됩니다 {0}."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when any new item arrives."
+msgstr "새 항목이 도착하면 실행됩니다."
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Safe to Archive"
@@ -13670,9 +13711,17 @@ msgstr "보내는 중..."
 msgid "Sending…"
 msgstr "보내는 중…"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends a message"
+msgstr "메시지를 보냅니다"
+
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Sends an automated notification from {BRAND_NAME} informing the sender their email was filtered as cold outreach."
 msgstr "발신자의 이메일이 콜드 아웃리치로 분류되었다는 {BRAND_NAME}의 자동 알림을 보내요."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends an invite"
+msgstr "초대를 보냅니다"
 
 #: components/assistant-chat/chat.tsx
 msgid "Sends when the assistant finishes"
@@ -14925,6 +14974,10 @@ msgstr "응답이 중단되었습니다."
 msgid "The authentication request was invalid. Please try again."
 msgstr "인증 요청이 유효하지 않았어요. 다시 시도해 주세요."
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the channel"
+msgstr "채널"
+
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "답장 초안 작업을 완료하지 못했어요."
@@ -14989,12 +15042,20 @@ msgstr "메일이 다른 메일함에 있습니다"
 msgid "The mailbox isn't linked any more"
 msgstr "메일함이 더 이상 연결되어 있지 않습니다"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox it runs in"
+msgstr "실행되는 메일함"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "The mailbox it uses isn't linked any more"
 msgstr "사용 중인 메일함이 더 이상 연결되어 있지 않습니다"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox the item arrived in"
+msgstr "항목이 도착한 메일함"
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "The mailbox you chose to send from is no longer linked. Choose another From."
@@ -15041,6 +15102,10 @@ msgstr "규칙이 {0}에 다시 일치할 수 있어요"
 #: components/assistant-chat/tools.tsx
 msgid "The rule has been deleted."
 msgstr "규칙을 삭제했어요."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the sender"
+msgstr "보낸 사람"
 
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "The sender"
@@ -15587,15 +15652,18 @@ msgid "To undo any, hover over the \"Mark as read\" badge and click undo."
 msgstr "실행 취소하려면 “Mark as read” 배지에 마우스를 올리고 실행 취소를 클릭하세요."
 
 #. placeholder {0}: escapeHtml(to)
-#. placeholder {0}: line.to.length ? line.to.join(", ") : t`nobody yet`
 #. placeholder {0}: rule.to
+#. placeholder {0}: step.to.join(", ")
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/mail/print-messages.ts
-#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "To: {0}"
 msgstr "받는 사람: {0}"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "To: {recipients}"
+msgstr "받는 사람: {recipients}"
 
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/copy-messages.ts
@@ -16961,6 +17029,15 @@ msgstr "전체 대화"
 msgid "Why should this rule have been applied? (optional)"
 msgstr "이 규칙이 적용되었어야 하는 이유는 무엇인가요? (선택)"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with its tags"
+msgstr "해당 태그가 있는"
+
+#. placeholder {0}: match.words.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the words {0}"
+msgstr "단어 {0} 포함"
+
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "Within 1 Hour"
 msgstr "1시간 이내"
@@ -16973,11 +17050,11 @@ msgstr "단어(전체)"
 msgid "Workflow deleted"
 msgstr "Workflow를 삭제했습니다"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Workflow saved"
 msgstr "Workflow를 저장했습니다"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Workflow saved and switched on"
 msgstr "Workflow를 저장하고 켰습니다"
 
@@ -17065,6 +17142,10 @@ msgstr "네, 부탁해요"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "어제"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "you"
+msgstr "나"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "You"
