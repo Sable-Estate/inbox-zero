@@ -38,14 +38,12 @@ import { folderTree } from "@/utils/engine/mail/outlook-folders";
 import { LocalMailSyncPausedError } from "@/utils/email/local-mail-sync-budget";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { createScopedLogger } from "@/utils/logger";
+import { MAILBOX_BUSY, SHARE_STANDING } from "@/utils/projects/messages";
 
 const logger = createScopedLogger("projects-actions");
 
 const MAX_CONVERSATION_PAGES = 10;
 const MAILBOX_BUSY_RETRIES = 2;
-const SHARE_STANDING =
-  "It can't be added again yet: the earlier copy is still being taken back.";
-const MAILBOX_BUSY = "Your mailbox is busy. Try again in a moment.";
 
 export const UNDO_MS = 60 * 1000;
 

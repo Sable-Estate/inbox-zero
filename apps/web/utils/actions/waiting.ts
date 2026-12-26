@@ -130,20 +130,18 @@ export const undoFinishWaitingAction = actionClient
           restored += result.count;
         }
         if (!changes.length || restored === changes.length) return;
-        // A second tab may have put all of them back already.
-        const open =
-          restored === 0
-            ? await tx.threadTracker.count({
-                where: {
-                  emailAccountId,
-                  threadId,
-                  type: ThreadTrackerType.AWAITING,
-                  resolved: false,
-                  id: { in: changes.map((change) => change.id) },
-                },
-              })
-            : 0;
-        if (open !== changes.length)
+        // A second tab may have put some or all of them back already: what is
+        // open now, restored here or before, is done.
+        const open = await tx.threadTracker.count({
+          where: {
+            emailAccountId,
+            threadId,
+            type: ThreadTrackerType.AWAITING,
+            resolved: false,
+            id: { in: changes.map((change) => change.id) },
+          },
+        });
+        if (open < changes.length)
           throw new SafeError("This could not be undone any more.");
       });
     },
