@@ -576,20 +576,19 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
       (await undoAddToProjectAction({ projectId, rowIds }))?.serverError,
     ).toBeUndefined();
 
-    // No on the project, for the one item.
+    // No on the project, for every item of the place.
     const refusal = await refuseProjectSuggestionAction({
       place: place("pp-ana"),
       projectId,
     });
-    expect(refusal?.data?.decisionId).toEqual(expect.any(String));
+    expect(refusal?.data?.decisionIds).toEqual([expect.any(String)]);
     expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([
       expect.objectContaining({ kind: "tag" }),
     ]);
 
     // Archived or hidden projects, and a mailbox unlinked, suggest nothing.
-    await undoContactDecisionAction("pp-ana", {
-      decisionId: refusal?.data?.decisionId as string,
-    });
+    for (const decisionId of refusal?.data?.decisionIds ?? [])
+      await undoContactDecisionAction("pp-ana", { decisionId });
     await changeProject("pp-ana", projectId, { archived: true });
     expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([
       expect.objectContaining({ kind: "tag" }),
@@ -611,7 +610,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
     expect(ben.connectionId).not.toBe(ana.connectionId);
   });
 
-  it("No on a suggested project refuses the item the chip was shown for, not one already in the project", async () => {
+  it("No on a suggested project refuses every item of the place, one decision each", async () => {
     const ana = await setUp("pp-ana", anaContact, "ann@one.example");
     // A second mail of the same conversation.
     (world.boxes.get("pp-ana") as FakeMailbox).add({
@@ -677,8 +676,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
       place: place("pp-ana"),
       projectId,
     });
-    expect(refusal?.data?.decisionId).toEqual(expect.any(String));
-    // The chip that was shown is gone: the refusal was about its item.
+    expect(refusal?.data?.decisionIds).toHaveLength(2);
+    // The chip that was shown is gone: the refusal was about the place.
     expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([]);
   });
 
