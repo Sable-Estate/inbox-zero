@@ -192,9 +192,12 @@ describe("GmailProvider.sendEmail", () => {
   it("does not fail a reply the provider accepted without an id", async () => {
     gmailMailMock.replyToEmail.mockResolvedValueOnce({ data: {} });
     const provider = new GmailProvider({} as any);
-    vi.spyOn(provider, "getReplyFromAddress" as never).mockResolvedValue(
-      "me@example.com" as never,
-    );
+    vi.spyOn(
+      provider as unknown as {
+        getReplyFromAddress: () => Promise<string | undefined>;
+      },
+      "getReplyFromAddress",
+    ).mockResolvedValue("me@example.com");
 
     await expect(
       provider.replyToEmail(
