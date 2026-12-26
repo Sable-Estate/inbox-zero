@@ -37,13 +37,13 @@ import {
 } from "@/components/tags/tag-model";
 import { useTagContext } from "@/components/tags/use-tag-text";
 import {
-  fetchTags,
+  fetchPlaceValues,
   useTagMenu,
   withNames,
   type PlaceTagsValue,
 } from "@/components/tags/use-tags";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
-import type { TagKind, TagUse } from "@/utils/engine/types";
+import type { TagKind } from "@/utils/engine/types";
 
 const MAX_READ = 500;
 
@@ -102,12 +102,9 @@ function TagPickerBody({
       for (let i = 0; i < read.length; i += 20)
         groups.push(read.slice(i, i + 20));
       const answers = await Promise.all(
-        groups.map((group) => fetchTags(group)),
+        groups.map((group) => fetchPlaceValues(group)),
       );
-      return Object.assign({}, ...answers.map((a) => a.tags)) as Record<
-        string,
-        TagUse[]
-      >;
+      return Object.assign({}, ...answers) as Record<string, PlaceTagsValue>;
     },
     { revalidateOnFocus: false },
   );
@@ -117,7 +114,7 @@ function TagPickerBody({
     current.set(
       key,
       data?.[key]
-        ? { tags: withNames(data[key], tags), available: true }
+        ? { ...data[key], tags: withNames(data[key].tags, tags) }
         : undefined,
     );
   }

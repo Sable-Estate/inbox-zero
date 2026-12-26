@@ -21,18 +21,24 @@ const PLACE_PREFIX = "engine-tags:";
 // A list that holds the tags of its rows itself listens for this.
 export const TAGS_CHANGED_EVENT = "raven:tags-changed";
 
+// What was last known to be right: an engine that does not answer must not
+// empty the tags the page already holds.
+let lastMenuTags: GetEngineTagsResponse["tags"] = [];
+const lastPlaceValues = new Map<string, PlaceTagsValue>();
+
 export function useTagMenu() {
   const {
     data,
     error,
     mutate: refresh,
   } = useSWR<GetEngineTagsResponse>(MENU_KEY, { revalidateOnFocus: false });
+  if (data && !data.stale) lastMenuTags = data.tags;
   return {
     // False until the answer has come: nothing is decided before.
     loaded: data !== undefined || error !== undefined,
     enabled: data?.enabled === true,
     stale: data?.stale === true,
-    tags: data?.tags ?? [],
+    tags: data?.stale ? lastMenuTags : (data?.tags ?? []),
     mailAfter: data?.mailAfter ?? {},
     error,
     refresh,
@@ -118,19 +124,40 @@ function flush() {
 
 async function fetchGroup(group: typeof pending) {
   try {
-    const body = await fetchTags(group.map((g) => g.place));
-    for (const g of group) {
-      const key = placeKey(g.place);
-      g.resolve({
-        tags: body.tags[key] ?? [],
-        available: !body.unavailable.includes(key),
-        stale: body.stale,
-        waiting: body.waiting[key],
-      });
-    }
+    const values = await fetchPlaceValues(group.map((g) => g.place));
+    for (const g of group) g.resolve(values[placeKey(g.place)]);
   } catch (error) {
     for (const g of group) g.reject(error);
   }
+}
+
+// The tags of places, as the page shows them. An engine that does not answer
+// gives only what waits to be sent; it is laid over the tags the page already
+// had, so nothing known disappears.
+export async function fetchPlaceValues(places: TagPlace[]) {
+  const body = await fetchTags(places);
+  const values: Record<string, PlaceTagsValue> = {};
+  for (const place of places) {
+    const key = placeKey(place);
+    const value: PlaceTagsValue = {
+      tags: body.tags[key] ?? [],
+      available: !body.unavailable.includes(key),
+      stale: body.stale,
+      waiting: body.waiting[key],
+    };
+    const last = lastPlaceValues.get(key);
+    if (body.stale && last) {
+      const waitingIds = new Set(Object.keys(value.waiting ?? {}));
+      value.tags = [
+        ...last.tags.filter((t) => !t.id || !waitingIds.has(t.id)),
+        ...value.tags.filter((t) => t.id && waitingIds.has(t.id)),
+      ];
+    } else if (!body.stale) {
+      lastPlaceValues.set(key, value);
+    }
+    values[key] = value;
+  }
+  return values;
 }
 
 export async function fetchTags(places: TagPlace[]) {

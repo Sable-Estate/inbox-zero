@@ -134,6 +134,7 @@ export const ThreadRow = memo(function ThreadRow({
               acceptOrRefuse({
                 ctx: tagCtx,
                 place: tagPlace,
+                current: placeTags,
                 tag,
                 state: "on",
               }),
@@ -141,6 +142,7 @@ export const ThreadRow = memo(function ThreadRow({
               acceptOrRefuse({
                 ctx: tagCtx,
                 place: tagPlace,
+                current: placeTags,
                 tag,
                 state: "off",
               }),

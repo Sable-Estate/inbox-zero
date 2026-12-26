@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { Prisma } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
 import { EngineHttpError, putTagOn, takeTagOff } from "@/utils/engine/client";
@@ -33,46 +34,38 @@ export type TagWish = {
 export type TagClock = Date | (() => Date);
 
 // One row per place and tag; the newest press wins and takes a new revision.
-// Nothing here waits for the engine.
+// Nothing here waits for the engine. Written in bulk, a few hundred at a time.
+// `delayMs`: the rows are not due for that long (a moment to Undo a press whose
+// state before could not be read).
 export async function queueTagChanges({
   personId,
   wishes,
   clock = () => new Date(),
+  delayMs = 0,
 }: {
   personId: string;
   wishes: TagWish[];
   clock?: TagClock;
+  delayMs?: number;
 }) {
   const now = readClock(clock);
-  for (const w of wishes) {
-    const key = {
-      connectionId: w.target.connectionId,
-      refKind: w.target.refKind,
-      ref: w.target.ref,
-      tagId: w.tagId,
-    };
-    const revision = randomInt(1, 2_000_000_000);
-    await prisma.engineTagChange.upsert({
-      where: { connectionId_refKind_ref_tagId: key },
-      create: {
-        ...key,
-        personId,
-        state: w.state,
-        prelude: w.prelude ?? null,
-        revision,
-        nextTryAt: now,
-        createdAt: now,
-      },
-      // The lease of a send that is running is left alone; a press is due now.
-      update: {
-        state: w.state,
-        prelude: w.prelude ?? null,
-        revision,
-        tries: 0,
-        nextTryAt: now,
-        createdAt: now,
-      },
-    });
+  const due = new Date(now.getTime() + delayMs);
+  for (let i = 0; i < wishes.length; i += 300) {
+    const rows = wishes
+      .slice(i, i + 300)
+      .map(
+        (w) =>
+          Prisma.sql`(${w.target.connectionId}, ${w.target.refKind}, ${w.target.ref}, ${w.tagId}, ${personId}, ${w.state}, ${w.prelude ?? null}, ${randomInt(1, 2_000_000_000)}, ${due.toISOString()}::timestamp, ${now.toISOString()}::timestamp)`,
+      );
+    // The lease of a send that is running is left alone.
+    await prisma.$executeRaw`
+      INSERT INTO "EngineTagChange"
+        ("connectionId", "refKind", "ref", "tagId", "personId", "state", "prelude", "revision", "nextTryAt", "createdAt")
+      VALUES ${Prisma.join(rows)}
+      ON CONFLICT ("connectionId", "refKind", "ref", "tagId") DO UPDATE SET
+        "state" = EXCLUDED."state", "prelude" = EXCLUDED."prelude",
+        "revision" = EXCLUDED."revision", "tries" = 0,
+        "nextTryAt" = EXCLUDED."nextTryAt", "createdAt" = EXCLUDED."createdAt"`;
   }
 }
 
@@ -125,7 +118,10 @@ export async function sendTagChanges({
       const claimed = await claim(chunk, clock);
       if (claimed.length === 0) continue;
       sent = true;
-      await sendGroup(subject, claimed, clock);
+      // A press may have changed a row between the read and the claim: the
+      // claimed rows are grouped again by what they now say.
+      for (const group of chunksOf(claimed))
+        await sendGroup(subject, group, clock);
     }
     if (!sent) return;
   }

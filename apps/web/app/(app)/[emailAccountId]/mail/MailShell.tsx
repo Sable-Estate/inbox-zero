@@ -778,17 +778,27 @@ export function MailShell() {
         <span role="alert">
           <Trans>Couldn't filter by tag. Try again.</Trans>
         </span>
-        <Button
-          className="min-h-11"
-          onClick={() => {
-            tagMenu.refresh();
-            taggedEmails.mutate();
-          }}
-          size="sm"
-          variant="outline"
-        >
-          <Trans>Try again</Trans>
-        </Button>
+        <span className="inline-flex gap-2">
+          <Button
+            className="min-h-11"
+            onClick={() => {
+              tagMenu.refresh();
+              taggedEmails.mutate();
+            }}
+            size="sm"
+            variant="outline"
+          >
+            <Trans>Try again</Trans>
+          </Button>
+          <Button
+            className="min-h-11"
+            onClick={clearTagFilter}
+            size="sm"
+            variant="outline"
+          >
+            <Trans>Clear filters</Trans>
+          </Button>
+        </span>
       </span>
     );
   } else if (activeTag) {

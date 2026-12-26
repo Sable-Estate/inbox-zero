@@ -24,7 +24,7 @@ import { tagChipElements } from "@/components/tags/TagChips";
 import { acceptOrRefuse } from "@/components/tags/tag-actions";
 import { TagPicker } from "@/components/tags/TagPicker";
 import { useTagContext } from "@/components/tags/use-tag-text";
-import { useTagMenu } from "@/components/tags/use-tags";
+import { useTagMenu, withNames } from "@/components/tags/use-tags";
 import { prefixPath } from "@/utils/path";
 import type { GetStorageSourceMessageResponse } from "@/app/api/user/storage/source-message/route";
 import { formatFileSize, formatWhen, type StorageFileItem } from "./file-list";
@@ -47,6 +47,7 @@ export function FileDetail({
   const place = { kind: "file" as const, fileId: file.id };
   // Offered where an item can come: the engine is on and the file has a feed.
   const canTag = tagMenu.enabled && file.tagsAvailable;
+  const tags = withNames(file.tags ?? [], tagMenu.tags);
   const folder = file.folder;
 
   const copyLink = async () => {
@@ -123,9 +124,9 @@ export function FileDetail({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <p className="text-sm text-muted-foreground">{meta.join(" · ")}</p>
-        {file.tags?.length ? (
+        {tags.length ? (
           <div className="mt-2 flex flex-wrap items-center gap-1">
-            {file.tags.map((tag) => (
+            {tags.map((tag) => (
               <span key={`${tag.kind}-${tag.name}`}>
                 {
                   tagChipElements([tag], {

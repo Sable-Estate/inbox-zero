@@ -32,7 +32,7 @@ vi.mock("@/components/tags/use-tags", async () => {
   >("@/components/tags/use-tags");
   return {
     ...actual,
-    fetchTags: vi.fn(),
+    fetchPlaceValues: vi.fn(),
     useTagMenu: () => ({
       loaded: true,
       enabled: true,
@@ -49,7 +49,14 @@ vi.mock("@/components/tags/use-tag-text", () => ({
   useTagContext: () => ({ text: {}, mutate: vi.fn() }),
 }));
 vi.mock("swr", () => ({
-  default: () => ({ data: mocks.read.tags }),
+  default: () => ({
+    data: Object.fromEntries(
+      Object.entries(mocks.read.tags).map(([key, tags]) => [
+        key,
+        { tags, available: true },
+      ]),
+    ),
+  }),
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 

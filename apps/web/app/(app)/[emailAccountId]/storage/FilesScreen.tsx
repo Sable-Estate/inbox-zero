@@ -38,6 +38,7 @@ import {
   STORAGE_SOURCE_LABELS,
   type StorageFileItem,
 } from "./file-list";
+import { tagFilterStatus } from "@/components/tags/tag-model";
 import { TagFilterChip } from "@/components/tags/TagFilterChip";
 import { TAGS_CHANGED_EVENT, useTagMenu } from "@/components/tags/use-tags";
 import { useIsPhone } from "./use-is-phone";
@@ -62,13 +63,15 @@ export function FilesScreen() {
   const query = params.q;
   const folder = params.folder;
   const tagMenu = useTagMenu();
-  // Engine off: no filter and no request. A tag that is gone is cleared.
-  const tag =
-    !params.tag || !tagMenu.loaded
-      ? params.tag
-      : tagMenu.enabled && tagMenu.tags.some((t) => t.id === params.tag)
-        ? params.tag
-        : "";
+  // Engine off or a tag that is gone: no filter. A menu that does not answer:
+  // no list, never an unfiltered one.
+  const { activeTag, status: tagStatus } = tagFilterStatus({
+    tagParam: params.tag || null,
+    menu: { ...tagMenu, failed: Boolean(tagMenu.error) },
+    ids: { loaded: true, failed: false },
+  });
+  const tag = tagStatus === "ready" ? (activeTag ?? "") : "";
+  const tagWaiting = tagStatus === "loading" || tagStatus === "failed";
 
   const [modifiedFrom, setModifiedFrom] = useState("");
   const [modifiedTo, setModifiedTo] = useState("");
@@ -92,6 +95,7 @@ export function FilesScreen() {
     pageIndex: number,
     previousPageData: GetStorageFilesResponse | null,
   ) => {
+    if (tagWaiting) return null;
     if (previousPageData && !previousPageData.nextCursor) return null;
     const search = new URLSearchParams({
       scope: "all",
@@ -256,9 +260,14 @@ export function FilesScreen() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
-              <DropdownMenuItem asChild>
+              <DropdownMenuItem asChild disabled={tagWaiting}>
                 <a
-                  href={`/api/user/storage/export?${exportSearch.toString()}`}
+                  aria-disabled={tagWaiting || undefined}
+                  href={
+                    tagWaiting
+                      ? undefined
+                      : `/api/user/storage/export?${exportSearch.toString()}`
+                  }
                   download="storage-files.csv"
                 >
                   <DownloadIcon className="size-4" />
@@ -390,18 +399,29 @@ export function FilesScreen() {
               className="min-h-0 flex-1 overflow-y-auto"
               data-testid="files-list"
             >
-              {tag && error ? (
+              {tagStatus === "failed" || (tag && error) ? (
                 <div className="px-4 py-8 text-sm" role="alert">
                   <p>
                     <Trans>Couldn&apos;t filter by tag. Try again.</Trans>
                   </p>
                   <Button
                     className="mt-3 min-h-11"
-                    onClick={() => mutate()}
+                    onClick={() => {
+                      tagMenu.refresh();
+                      mutate();
+                    }}
                     size="sm"
                     variant="outline"
                   >
                     <Trans>Try again</Trans>
+                  </Button>
+                  <Button
+                    className="mt-3 ml-2 min-h-11"
+                    onClick={() => setParams({ tag: null, file: null })}
+                    size="sm"
+                    variant="outline"
+                  >
+                    <Trans>Clear filters</Trans>
                   </Button>
                 </div>
               ) : (

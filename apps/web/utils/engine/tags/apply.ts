@@ -24,6 +24,7 @@ import type { EngineTag, TagKind } from "@/utils/engine/types";
 // is read for a moment at most, and one send is tried for a moment at most.
 const READ_BEFORE_MS = 2000;
 const SEND_NOW_MS = 2500;
+const UNDO_GRACE_MS = 15_000;
 
 // What a place had before a press, and how to get back there. "unknown": the
 // engine did not answer and nothing waited; Undo then only takes back a press
@@ -78,9 +79,12 @@ export async function setTagOnPlaces({
         state !== "suggested" && { prelude: "on,off" as const }),
     };
   });
+  // When the state before is not known, an Undo can only take back a press that
+  // has not gone yet: the send waits a moment for it.
   await applyTagStates({
     userId,
     entries: places.map((place) => ({ place, tagId, state })),
+    delaySend: before.some((b) => b.state === "unknown"),
   });
   return { before };
 }
@@ -89,9 +93,11 @@ export async function setTagOnPlaces({
 export async function applyTagStates({
   userId,
   entries,
+  delaySend = false,
 }: {
   userId: string;
   entries: TagStateEntry[];
+  delaySend?: boolean;
 }) {
   requireEngineConfig();
   const resolved = await resolvePlaces(
@@ -118,15 +124,20 @@ export async function applyTagStates({
         prelude: entry.prelude,
       });
   }
-  await queueTagChanges({ personId: resolved.subject.personId, wishes });
-  await within(
-    SEND_NOW_MS,
-    sendTagChanges({
-      subject: resolved.subject,
-      connectionIds: [...new Set(wishes.map((w) => w.target.connectionId))],
-      refs: [...new Set(wishes.map((w) => w.target.ref))],
-    }),
-  );
+  await queueTagChanges({
+    personId: resolved.subject.personId,
+    wishes,
+    delayMs: delaySend ? UNDO_GRACE_MS : 0,
+  });
+  if (!delaySend)
+    await within(
+      SEND_NOW_MS,
+      sendTagChanges({
+        subject: resolved.subject,
+        connectionIds: [...new Set(wishes.map((w) => w.target.connectionId))],
+        refs: [...new Set(wishes.map((w) => w.target.ref))],
+      }),
+    );
   return { applied: wishes.length };
 }
 
@@ -195,17 +206,24 @@ export async function deletePersonTag(userId: string, tagId: string) {
   if (!subject) return null;
   const tag = (await listTags(subject)).tags.find((t) => t.id === tagId);
   const uses = await taggedItems(userId, tagId);
-  const waiting = await prisma.engineTagChange.findMany({
-    where: { personId: subject.personId, tagId, state: "on" },
-    select: { connectionId: true, refKind: true, ref: true },
+  const pressed = await prisma.engineTagChange.findMany({
+    where: { personId: subject.personId, tagId },
+    select: { connectionId: true, refKind: true, ref: true, state: true },
     take: MAX_USES,
   });
+  const waiting = pressed.filter((w) => w.state === "on");
+  // A removal that has not gone yet: the person no longer had it there.
+  const removed = new Set(
+    pressed
+      .filter((w) => w.state === "off" && w.refKind === "item")
+      .map((w) => `${w.connectionId}|item|${w.ref}`),
+  );
   await deleteTag(subject, tagId);
   await prisma.engineTagChange.deleteMany({
     where: { personId: subject.personId, tagId },
   });
   const all = [
-    ...uses,
+    ...uses.filter((u) => !removed.has(`${u.connectionId}|item|${u.ref}`)),
     ...waiting.map((w) => ({
       connectionId: w.connectionId,
       refKind: w.refKind as TagRef["refKind"],

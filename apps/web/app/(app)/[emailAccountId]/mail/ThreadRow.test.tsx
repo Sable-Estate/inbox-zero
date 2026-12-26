@@ -24,6 +24,7 @@ const tagState = vi.hoisted(() => ({
 }));
 vi.mock("@/components/tags/use-tags", () => ({
   TAGS_CHANGED_EVENT: "raven:tags-changed",
+  withNames: (tags: unknown[]) => tags,
   useTagMenu: () => ({
     loaded: true,
     enabled: tagState.enabled,

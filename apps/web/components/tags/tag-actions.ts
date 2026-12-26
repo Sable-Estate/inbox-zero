@@ -71,13 +71,15 @@ export async function pressTag({
       tagId: tag.id,
       state,
     });
-    if (!result?.data) return await failed(ctx, result);
+    if (!result?.data) {
+      await failed(ctx, result);
+      // What went through can still be undone.
+      if (before.length) offerUndo(ctx, state, before);
+      return;
+    }
     before.push(...result.data.before);
   }
-  toastUndo({
-    message: state === "on" ? ctx.text.added : ctx.text.removed,
-    onUndo: () => undo(ctx, before),
-  });
+  offerUndo(ctx, state, before);
   await refreshAllTags(ctx.mutate);
 }
 
@@ -132,15 +134,28 @@ export async function pressNewTag({
 export async function acceptOrRefuse({
   ctx,
   place,
+  current,
   tag,
   state,
 }: {
   ctx: TagContext;
   place: TagPlace;
+  // What the place shows now, so that the chip changes with the press.
+  current?: PlaceTagsValue;
   tag: TagUse;
   state: "on" | "off";
 }) {
   if (!tag.id) return;
+  if (current)
+    await setPlaceTagsLocally(ctx.mutate, place, {
+      ...current,
+      tags:
+        state === "on"
+          ? current.tags.map((t) =>
+              t.id === tag.id ? { ...t, suggested: undefined } : t,
+            )
+          : current.tags.filter((t) => t.id !== tag.id),
+    });
   const result = await setTagAction({
     places: [place],
     tagId: tag.id,
@@ -182,6 +197,13 @@ export async function deleteTag(ctx: TagContext, tagId: string) {
     },
   });
   await refreshAllTags(ctx.mutate);
+}
+
+function offerUndo(ctx: TagContext, state: "on" | "off", before: Before) {
+  toastUndo({
+    message: state === "on" ? ctx.text.added : ctx.text.removed,
+    onUndo: () => undo(ctx, before),
+  });
 }
 
 async function undo(ctx: TagContext, before: Before) {

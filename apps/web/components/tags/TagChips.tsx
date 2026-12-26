@@ -60,6 +60,7 @@ export function TagChip({
         suggested && "before:border-dashed before:bg-transparent",
         className,
       )}
+      data-tag-chip=""
       data-suggested={suggested || undefined}
       data-tag-kind={tag.kind}
     >

@@ -9,6 +9,7 @@ import {
   PresentationIcon,
 } from "lucide-react";
 import { tagChipElements } from "@/components/tags/TagChips";
+import { useTagMenu, withNames } from "@/components/tags/use-tags";
 import { cn } from "@/utils";
 import { formatWhen, type StorageFileItem } from "./file-list";
 
@@ -28,6 +29,8 @@ export function FileRow({
   rowRef?: (el: HTMLButtonElement | null) => void;
 }) {
   const Icon = iconFor(file.mimeType);
+  const menu = useTagMenu();
+  const tags = withNames(file.tags ?? [], menu.tags);
   const subtitle = file.sourceMessageId ? (
     file.sourceSenderName ? (
       <Trans>From {file.sourceSenderName}</Trans>
@@ -69,10 +72,10 @@ export function FileRow({
           {file.sourceLabel}
         </span>
       </span>
-      {file.tags?.length ? (
+      {tags.length ? (
         // Inert here: a row is one button, so a chip is changed in the open file.
         <span className="mt-1 flex min-w-0 items-center gap-1 pl-6 max-sm:max-w-full max-sm:overflow-hidden">
-          {tagChipElements(file.tags)}
+          {tagChipElements(tags)}
         </span>
       ) : null}
     </button>

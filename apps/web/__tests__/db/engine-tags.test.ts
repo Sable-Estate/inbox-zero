@@ -40,7 +40,12 @@ import {
   restoreDeletedTag,
   setTagOnPlaces,
 } from "@/utils/engine/tags/apply";
-import { sendDueTagChanges } from "@/utils/engine/tags/changes";
+import {
+  queueTagChanges,
+  sendDueTagChanges,
+  sendTagChanges,
+} from "@/utils/engine/tags/changes";
+import { resolvePlaces } from "@/utils/engine/tags/places";
 import { readPlaceTags } from "@/utils/engine/tags/read";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
 import { searchEngine } from "@/utils/engine/search";
@@ -201,8 +206,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     const puts = engine.requests.filter(
       (r) => r.path === `/v1/tags/${t.id}/items` && r.person,
     );
-    // one failed try, one that worked; the second pass finds nothing
-    expect(puts).toHaveLength(2);
+    // the state before could not be read, so the send waited for the cron;
+    // the second pass finds nothing
+    expect(puts).toHaveLength(1);
     expect(engine.tagUses.size).toBe(1);
   });
 
@@ -373,12 +379,79 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
       state: "on",
     });
     expect(before.every((b) => b.state === "unknown")).toBe(true);
+    // a moment to Undo before anything goes out
+    const waitingRows = await prisma.engineTagChange.findMany({});
+    expect(waitingRows).toHaveLength(10);
+    expect(
+      waitingRows.every((r) => r.nextTryAt.getTime() > Date.now() + 10_000),
+    ).toBe(true);
     await applyTagStates({ userId: "tags-a", entries: before });
     expect(await rows()).toBe(0);
     engine.down = null;
     await sendDueTagChanges(new Date(Date.now() + 2 * 60 * 60_000));
     expect(engine.tagUses.size).toBe(5);
     expect([...engine.tagUses.values()].every((u) => !u.suggested)).toBe(true);
+  });
+
+  it("a press that comes between the read and the claim is sent with its new state", async () => {
+    const t = await tag("tags-a", "Between", "topic");
+    const a = thread("tags-a", 1);
+    const b = thread("tags-a", 2);
+    const resolved = await resolvePlaces("tags-a", [a, b]);
+    const targetOf = (p: TagPlace) => resolved!.targets.get(placeKey(p))![0];
+    await queueTagChanges({
+      personId: resolved!.subject.personId,
+      wishes: [a, b].map((p) => ({
+        target: targetOf(p),
+        tagId: t.id,
+        state: "on" as const,
+      })),
+    });
+    const original = prisma.engineTagChange.updateMany.bind(
+      prisma.engineTagChange,
+    );
+    let pressed = false;
+    vi.spyOn(prisma.engineTagChange, "updateMany").mockImplementation((async (
+      args: never,
+    ) => {
+      if (!pressed) {
+        pressed = true;
+        await queueTagChanges({
+          personId: resolved!.subject.personId,
+          wishes: [{ target: targetOf(b), tagId: t.id, state: "off" as const }],
+        });
+      }
+      return original(args);
+    }) as never);
+    await sendTagChanges({ subject: resolved!.subject });
+    vi.restoreAllMocks();
+    const read = (await readPlaceTags("tags-a", [a, b])).tags;
+    expect(read[placeKey(a)]).toHaveLength(1);
+    expect(read[placeKey(b)]).toEqual([]);
+    expect(engine.tagUses.size).toBe(1);
+    expect(await rows()).toBe(0);
+  });
+
+  it("a removal that waits is not brought back by Undo of a deleted tag", async () => {
+    const t = await tag("tags-a", "Removed", "project");
+    const file: TagPlace = { kind: "file", fileId: "sf-a-0" };
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [file],
+      tagId: t.id,
+      state: "on",
+    });
+    engine.down = 503;
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [file],
+      tagId: t.id,
+      state: "off",
+    });
+    engine.down = null;
+    expect(await rows()).toBeGreaterThan(0);
+    const deleted = await deletePersonTag("tags-a", t.id);
+    expect(deleted?.uses).toEqual([]);
   });
 
   it("a send that runs keeps a second sender away; a press that comes meanwhile is sent after it", async () => {

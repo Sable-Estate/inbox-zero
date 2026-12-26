@@ -23,8 +23,12 @@ export function OpenTagChips({
       {value.tags.map((tag) => (
         <TagChip
           key={tag.id ?? `${tag.kind}-${tag.name}`}
-          onAccept={() => acceptOrRefuse({ ctx, place, tag, state: "on" })}
-          onRemove={() => acceptOrRefuse({ ctx, place, tag, state: "off" })}
+          onAccept={() =>
+            acceptOrRefuse({ ctx, place, current: value, tag, state: "on" })
+          }
+          onRemove={() =>
+            acceptOrRefuse({ ctx, place, current: value, tag, state: "off" })
+          }
           tag={tag}
         />
       ))}
