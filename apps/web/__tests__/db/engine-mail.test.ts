@@ -538,11 +538,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     for (let i = 1; i <= 30; i++) a.add({ id: `n${i}` });
     let reads = 0;
     a.beforeCall = (name) => {
-      if (name === "get" && ++reads > 10) throw reset();
+      if (name === "get" && ++reads > 5) throw reset();
     };
     await step();
     await step();
-    expect((await engineIds()).length).toBe(10);
+    expect((await engineIds()).length).toBe(5);
     expect(
       await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
     ).toBe(0);

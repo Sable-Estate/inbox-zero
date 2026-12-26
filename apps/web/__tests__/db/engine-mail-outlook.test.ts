@@ -687,11 +687,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       fill(a, 30);
       let reads = 0;
       a.beforeCall = ({ url }) => {
-        if (isRead(url) && ++reads > 10) throw reset();
+        if (isRead(url) && ++reads > 5) throw reset();
       };
       await step();
       await step();
-      expect((await engineIds()).length).toBeGreaterThanOrEqual(10);
+      expect((await engineIds()).length).toBeGreaterThanOrEqual(5);
       expect(
         await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
       ).toBe(0);
