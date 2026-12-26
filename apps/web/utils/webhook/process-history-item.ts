@@ -11,6 +11,7 @@ import { getFilableAttachments } from "@/utils/drive/filing-engine";
 import { processAttachmentsForFiling } from "@/utils/drive/process-filing-attachments";
 import { handleOutboundMessage } from "@/utils/reply-tracker/handle-outbound";
 import { cleanupThreadAIDrafts } from "@/utils/reply-tracker/draft-tracking";
+import { isAutomaticAnswer } from "@/utils/reply-tracker/automatic-message";
 import { clearFollowUpLabel } from "@/utils/follow-up/labels";
 import { NewsletterStatus } from "@/generated/prisma/enums";
 import type { EmailAccount } from "@/generated/prisma/client";
@@ -302,13 +303,15 @@ export async function processHistoryItem(
     // Remove follow-up label if present (they replied, so follow-up no longer needed)
     // This handles the case where we were awaiting a reply from them
     try {
-      await clearFollowUpLabel({
-        emailAccountId,
-        threadId: actualThreadId,
-        triggerMessageId: parsedMessage.id,
-        provider,
-        logger,
-      });
+      // An out-of-office reply is not their answer: the reminder stays.
+      if (!isAutomaticAnswer(parsedMessage))
+        await clearFollowUpLabel({
+          emailAccountId,
+          threadId: actualThreadId,
+          triggerMessageId: parsedMessage.id,
+          provider,
+          logger,
+        });
     } catch (error) {
       logger.error("Error removing follow-up label on inbound", { error });
       captureException(error, { emailAccountId });

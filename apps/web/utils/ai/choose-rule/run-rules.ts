@@ -44,6 +44,7 @@ import {
   determineConversationStatus,
   updateThreadTrackers,
 } from "@/utils/reply-tracker/handle-conversation-status";
+import { isAutomaticAnswer } from "@/utils/reply-tracker/automatic-message";
 import { removeConflictingThreadStatusLabels } from "@/utils/reply-tracker/label-helpers";
 import { shouldLearnAiSenderPatterns } from "@/utils/rule/ai-sender-pattern-learning";
 import {
@@ -603,13 +604,16 @@ async function executeMatchedRule(
         provider: client,
         logger,
       }),
-      updateThreadTrackers({
-        emailAccountId: emailAccount.id,
-        threadId: message.threadId,
-        messageId: message.id,
-        sentAt: internalDateToDate(message.internalDate),
-        status: rule.systemType,
-      }),
+      // An out-of-office reply is not an answer: the trackers stay as they are.
+      isAutomaticAnswer(message)
+        ? undefined
+        : updateThreadTrackers({
+            emailAccountId: emailAccount.id,
+            threadId: message.threadId,
+            messageId: message.id,
+            sentAt: internalDateToDate(message.internalDate),
+            status: rule.systemType,
+          }),
     ]);
   }
 
