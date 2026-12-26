@@ -1246,6 +1246,19 @@ describe("calendar events in the one search", () => {
     ] as never);
   });
 
+  it("the default search asks the index for events beside mail", async () => {
+    liveMail([]);
+    vi.mocked(searchEngine).mockResolvedValue(eventResult());
+
+    await searchEverything({ userId: "user_1", text: "harbor", logger });
+
+    const asked = vi
+      .mocked(searchEngine)
+      .mock.calls.map((call) => call[1].filters?.kinds);
+    expect(asked).toContainEqual(["email"]);
+    expect(asked).toContainEqual(["event"]);
+  });
+
   it("an event is found with its row, its link and one count", async () => {
     liveMail([]);
     vi.mocked(searchEngine).mockResolvedValue(eventResult());
@@ -1253,12 +1266,13 @@ describe("calendar events in the one search", () => {
     const result = await searchEverything({
       userId: "user_1",
       text: "harbor",
+      sources: ["events"],
       logger,
     });
 
-    expect(vi.mocked(searchEngine).mock.calls[0][1].filters?.kinds).toContain(
+    expect(vi.mocked(searchEngine).mock.calls[0][1].filters?.kinds).toEqual([
       "event",
-    );
+    ]);
     expect(result.items).toHaveLength(1);
     const item = result.items[0];
     expect(item.kind).toBe("event");
@@ -1308,6 +1322,7 @@ describe("calendar events in the one search", () => {
     const result = await searchEverything({
       userId: "user_1",
       text: "harbor",
+      sources: ["events"],
       logger,
     });
 

@@ -390,7 +390,7 @@ describe("searchSourceNotice", () => {
 });
 
 describe("groupSearchItems and sortSearchItemsNewestFirst", () => {
-  it("groups in the order Emails, Messages, Files", () => {
+  it("groups in the order Emails, Messages, Files, Events", () => {
     const groups = groupSearchItems([
       chatItem("b1"),
       emailItem("a1"),
@@ -406,13 +406,23 @@ describe("groupSearchItems and sortSearchItemsNewestFirst", () => {
           folder: "Harbor lease",
         },
       },
+      {
+        ...emailItem("e1"),
+        kind: "event",
+        open: {
+          kind: "event",
+          emailAccountId: "account-work",
+          url: null,
+        },
+      },
     ]);
     expect(groups.map((group) => group.kind)).toEqual([
       "email",
       "chat",
       "file",
+      "event",
     ]);
-    expect(groups.map((group) => group.items.length)).toEqual([1, 1, 1]);
+    expect(groups.map((group) => group.items.length)).toEqual([1, 1, 1, 1]);
   });
 
   it("sorts newest first with undated rows last, stably", () => {
