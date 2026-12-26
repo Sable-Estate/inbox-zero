@@ -149,6 +149,9 @@ function Lists({
     if (status === "paused") return t`Paused`;
     return t`Needs to be linked again`;
   };
+  const mailboxCount = data.connections.filter(
+    (row) => row.kind === "mailbox",
+  ).length;
   const mailboxName = (emailAccountId: string) =>
     data.connections.find((row) => row.emailAccountId === emailAccountId)
       ?.mailboxEmail ?? "";
@@ -352,20 +355,26 @@ function Lists({
                     </Link>
                   )}
                   {row.kind === "mailbox" ? (
-                    <MailboxRemove
-                      row={row}
-                      onRemoved={() => {
-                        moveFocusToNeighbour(rootRef.current, row.key);
-                        hide(row.key);
-                      }}
-                      onFailed={() => {
-                        setMessage(t`Couldn't remove the mailbox. Try again.`);
-                      }}
-                      onDone={async () => {
-                        setMessage(t`Mailbox removed`);
-                        await refresh();
-                      }}
-                    />
+                    // The only mailbox can't be removed; account deletion is
+                    // the way to leave.
+                    mailboxCount > 1 && (
+                      <MailboxRemove
+                        row={row}
+                        onRemoved={() => {
+                          moveFocusToNeighbour(rootRef.current, row.key);
+                          hide(row.key);
+                        }}
+                        onFailed={() => {
+                          setMessage(
+                            t`Couldn't remove the mailbox. Try again.`,
+                          );
+                        }}
+                        onDone={async () => {
+                          setMessage(t`Mailbox removed`);
+                          await refresh();
+                        }}
+                      />
+                    )
                   ) : (
                     <Button
                       variant="outline"

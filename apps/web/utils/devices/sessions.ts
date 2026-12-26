@@ -89,9 +89,6 @@ async function endSessions({
 
   // The history row (with the hash that sends the device to /logout) and the
   // removal go together, so a failure shows instead of half-signing out.
-  const phoneEnded = sessions.some(
-    (session) => describeDevice(session.userAgent).kind === "iphone-app",
-  );
   await prisma.$transaction([
     prisma.signInLog.createMany({
       data: sessions.map((session) => ({
@@ -106,13 +103,8 @@ async function endSessions({
     prisma.session.deleteMany({
       where: { userId, id: { in: sessions.map((session) => session.id) } },
     }),
-    // Phones registered before tokens followed their sign-in have no session.
-    ...(phoneEnded
-      ? [
-          prisma.mobilePushToken.deleteMany({
-            where: { userId, sessionId: null },
-          }),
-        ]
-      : []),
+    // Phones registered before tokens followed their sign-in have no session;
+    // phones still in use register again when opened.
+    prisma.mobilePushToken.deleteMany({ where: { userId, sessionId: null } }),
   ]);
 }

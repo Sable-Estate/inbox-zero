@@ -5,6 +5,12 @@ export const SIGNED_OUT_ELSEWHERE_HEADER = "X-Signed-Out-Elsewhere";
 // Set on the first refused request: the session cookie is cleared by that
 // same response, and later page loads still need to know to wipe the device.
 export const SIGNED_OUT_ELSEWHERE_COOKIE = "signed-out-elsewhere";
+// Not secret, and readable by the page so that finishing /logout can clear it.
+export const SIGNED_OUT_ELSEWHERE_COOKIE_OPTIONS = {
+  maxAge: 60 * 60 * 24 * 30,
+  path: "/",
+  sameSite: "lax",
+} as const;
 export const EMAIL_ACCOUNT_ID_REQUIRED_ERROR = "Email account ID is required";
 
 export const NO_REFRESH_TOKEN_ERROR_CODE = "NO_REFRESH_TOKEN";

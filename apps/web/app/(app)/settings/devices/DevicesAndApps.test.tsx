@@ -264,8 +264,17 @@ describe("Devices and connected apps", () => {
   });
 
   it("a row that needs linking says so; a mailbox says Remove", () => {
+    const second = {
+      ...calendar,
+      kind: "mailbox",
+      id: "mailbox-1",
+      emailAccountId: "mailbox-1",
+      name: "Gmail",
+      address: "first@example.com",
+    } as const;
     mocks.data = overview({
       connections: [
+        second,
         {
           ...calendar,
           kind: "mailbox",
@@ -279,8 +288,17 @@ describe("Devices and connected apps", () => {
     render(<DevicesAndApps />);
 
     expect(screen.getByText(/Needs to be linked again/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
+  });
+
+  it("the only mailbox has no Remove button", () => {
+    mocks.data = overview({
+      connections: [{ ...calendar, kind: "mailbox", id: "mailbox-2" }],
+    });
+    render(<DevicesAndApps />);
+
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 
   it("never shows the words the person should not have to learn", () => {
@@ -327,6 +345,14 @@ describe("Devices and connected apps", () => {
         {
           ...calendar,
           kind: "mailbox",
+          id: "mailbox-1",
+          emailAccountId: "mailbox-1",
+          name: "Other",
+          address: "first@example.com",
+        },
+        {
+          ...calendar,
+          kind: "mailbox",
           id: "mailbox-2",
           name: "Gmail",
           address: "second@example.com",
@@ -335,7 +361,7 @@ describe("Devices and connected apps", () => {
     });
     render(<DevicesAndApps />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[1]);
     fireEvent.click(screen.getAllByRole("button", { name: "Remove" }).at(-1)!);
     expect(mocks.deleteExecute).toHaveBeenCalledWith({
       emailAccountId: "mailbox-2",

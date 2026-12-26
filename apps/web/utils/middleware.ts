@@ -41,6 +41,7 @@ import type { EmailProvider } from "@/utils/email/types";
 import { startRequestTimer } from "@/utils/request-timing";
 import {
   SIGNED_OUT_ELSEWHERE_COOKIE,
+  SIGNED_OUT_ELSEWHERE_COOKIE_OPTIONS,
   SIGNED_OUT_ELSEWHERE_HEADER,
 } from "@/utils/config";
 import { wasSignedOutElsewhere } from "@/utils/devices/signed-out-elsewhere";
@@ -376,12 +377,11 @@ async function authMiddleware(
       },
     );
     if (signedOutElsewhere) {
-      unauthorized.cookies.set(SIGNED_OUT_ELSEWHERE_COOKIE, "1", {
-        maxAge: 60 * 10,
-        path: "/",
-        httpOnly: true,
-        sameSite: "lax",
-      });
+      unauthorized.cookies.set(
+        SIGNED_OUT_ELSEWHERE_COOKIE,
+        "1",
+        SIGNED_OUT_ELSEWHERE_COOKIE_OPTIONS,
+      );
     }
     return unauthorized;
   }

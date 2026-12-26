@@ -10,6 +10,7 @@ import {
   getRequiresReconsentDescription,
 } from "@/app/(landing)/login/messages";
 import { env } from "@/env";
+import { wasSignedOutElsewhere } from "@/utils/devices/signed-out-elsewhere";
 import { auth } from "@/utils/auth";
 import { isGoogleOauthEmulationEnabled } from "@/utils/gmail/oauth";
 import { shouldShowMcpReviewSignIn } from "@/utils/app-review-demo";
@@ -49,6 +50,13 @@ export default async function AuthenticationPage(props: {
     Boolean(cookieStore.get("better-auth.session_token")?.value);
   const session =
     hasSessionCookie && !searchParams?.error ? await auth() : null;
+  if (
+    !session?.user &&
+    !searchParams?.error &&
+    (await wasSignedOutElsewhere(cookieStore.getAll()))
+  ) {
+    redirect("/logout");
+  }
   const nextPath = normalizeInternalPath(searchParams?.next);
   const isSelfHosted = env.NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS;
 

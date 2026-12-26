@@ -1,5 +1,6 @@
 "use client";
 
+import { SIGNED_OUT_ELSEWHERE_COOKIE } from "@/utils/config";
 import { clearOfflineMailCache } from "@/utils/offline/clear-mail-cache";
 import { signOut } from "@/utils/auth-client";
 import { clearLastEmailAccountAction } from "@/utils/actions/email-account-cookie";
@@ -10,6 +11,7 @@ import { clearLocalReplyDrafts } from "@/utils/mail-engine/reply-drafts";
 import { clearPersistedSwrCache } from "@/utils/swr-persistence";
 
 export async function logOut(callbackUrl?: string) {
+  document.cookie = `${SIGNED_OUT_ELSEWHERE_COOKIE}=; Max-Age=0; path=/`;
   await closeActiveMailEngine();
   clearLastEmailAccountAction();
   clearPersistedSwrCache();

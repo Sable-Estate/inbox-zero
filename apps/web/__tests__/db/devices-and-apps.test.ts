@@ -460,7 +460,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
     it("signing out a phone also stops notices of phones that never named their sign-in", async () => {
       const here = await signIn(ana, laptop);
-      const phoneSession = await signIn(ana, phone);
+      const phoneSession = await signIn(ana, "");
       await prisma.mobilePushToken.create({
         data: { token: "devices-db-phone-token", platform: "IOS", userId: ana },
       });
@@ -490,6 +490,45 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
       expect(result?.serverError).toBeTruthy();
       expect(await prisma.session.count({ where: { userId: ana } })).toBe(2);
+    });
+
+    it("the first look-up of a signed-out device leaves the marker, even when it is not an API route", async () => {
+      const here = await signIn(ana, laptop);
+      const other = await signIn(ana, laptop);
+      const cookie = await sessionCookie(other.token);
+      await signOutDevice({
+        userId: ana,
+        sessionId: other.id,
+        currentSessionId: here.id,
+      });
+
+      const { headers, response } = await betterAuthConfig.api.getSession({
+        headers: new Headers({ cookie }),
+        query: { disableCookieCache: true, disableRefresh: true },
+        returnHeaders: true,
+      });
+
+      expect(response).toBeNull();
+      expect(headers.get("set-cookie")).toContain("signed-out-elsewhere=1");
+    });
+
+    it("a session that ran out leaves no marker", async () => {
+      const ranOut = await signIn(ana, laptop);
+      const cookie = await sessionCookie(ranOut.token);
+      await prisma.session.update({
+        where: { id: ranOut.id },
+        data: { expires: new Date(Date.now() - 1000) },
+      });
+
+      const { headers } = await betterAuthConfig.api.getSession({
+        headers: new Headers({ cookie }),
+        query: { disableCookieCache: true, disableRefresh: true },
+        returnHeaders: true,
+      });
+
+      expect(headers.get("set-cookie") ?? "").not.toContain(
+        "signed-out-elsewhere",
+      );
     });
 
     it("a failed history write stops the sign-out instead of half doing it", async () => {
