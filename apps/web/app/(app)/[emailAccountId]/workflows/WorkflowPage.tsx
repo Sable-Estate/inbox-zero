@@ -359,7 +359,13 @@ function RunNowButton({
           clickId.current = crypto.randomUUID();
           onStarted();
           toastSuccess({ description: t`Started` });
-        } else toastError({ description: t`Couldn't start it. Try again.` });
+        } else
+          toastError({
+            description:
+              result.problem === "off"
+                ? t`Raven Elite is switched off, so nothing was started.`
+                : t`Couldn't reach Raven Elite, so nothing was started. Try again.`,
+          });
       }}
     >
       <Trans>Run now</Trans>

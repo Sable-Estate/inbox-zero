@@ -285,6 +285,18 @@ describe("workflow actions and the other jobs", () => {
     });
   });
 
+  it("says unreachable, and starts nothing, when the runner could not start it", async () => {
+    joinedMock.startWorkflowByHand.mockResolvedValue(null);
+    expect(
+      (
+        await startRunAction("acc-1", {
+          id: "w",
+          clickId: "00000000-0000-4000-8000-000000000002",
+        })
+      )?.data,
+    ).toEqual({ ok: false, problem: "unreachable" });
+  });
+
   it("writes no name, instruction or address to any log line", async () => {
     const lines: string[] = [];
     const spies = (["log", "warn", "error", "info"] as const).map((m) =>

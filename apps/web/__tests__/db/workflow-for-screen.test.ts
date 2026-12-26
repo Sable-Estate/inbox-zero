@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
+  off: false,
   engine: null as null | {
     api: Record<string, (...args: never[]) => Promise<unknown>>;
   },
@@ -9,7 +10,8 @@ const h = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/engine/config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/engine/config")>()),
-  getEngineConfig: () => ({ url: "http://engine.test", key: "k" }),
+  getEngineConfig: () =>
+    h.off ? null : { url: "http://engine.test", key: "k" },
 }));
 vi.mock("@/utils/engine/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/engine/client")>()),
@@ -144,6 +146,7 @@ function engineWith(person: Person, workflowId: string) {
 
 beforeEach(() => {
   h.engine = null;
+  h.off = false;
 });
 
 afterAll(async () => {
@@ -223,6 +226,23 @@ describe("startWorkflowByHand", () => {
     });
 
     expect(result).toBeNull();
+    expect(
+      await prisma.workflowRun.count({ where: { userId: a.userId } }),
+    ).toBe(0);
+  });
+
+  it("starts nothing when the engine is switched off", async () => {
+    const a = await seedPerson("a");
+    const engine = engineWith(a, "wf1");
+    h.off = true;
+    expect(
+      await startWorkflowByHand({
+        userId: a.userId,
+        workflowId: "wf1",
+        clickId: "c-off",
+      }),
+    ).toBeNull();
+    expect(engine.runsOf(a.personId)).toHaveLength(0);
     expect(
       await prisma.workflowRun.count({ where: { userId: a.userId } }),
     ).toBe(0);

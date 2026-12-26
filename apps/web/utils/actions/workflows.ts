@@ -225,8 +225,8 @@ export const startRunAction = actionClient
   .metadata({ name: "startWorkflowRun" })
   .inputSchema(startRunBody)
   .action(async ({ ctx: { userId }, parsedInput: { id, clickId } }) => {
-    if (!joined.runner)
-      return { ok: false as const, problem: "unreachable" as const };
+    if (!joined.runner || !service.isEngineOn())
+      return { ok: false as const, problem: "off" as const };
     try {
       const started = await startWorkflowByHand({
         userId,
