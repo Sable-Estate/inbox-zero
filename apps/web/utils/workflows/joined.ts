@@ -3,34 +3,42 @@ import {
   hasWorkflowCopy as hasCopy,
   trashWorkflowCopy as trashCopy,
 } from "@/utils/workflows/drive-copy";
+import {
+  type StartByHand,
+  hasWaitingMail as hasWaiting,
+  startWorkflowByHand as startByHand,
+  stopWorkflow as stop,
+  undoWorkflowSend as undoSend,
+} from "@/utils/workflows/runner/for-screen";
 
-// The only file that touches the runner and the Raven Drive copies. The runner
-// is not here yet and has a stand-in that does nothing; the flags tell the
-// screen what to hide.
+// The only file that touches the runner and the Raven Drive copies; the flags
+// tell the screen what to show.
 export const joined = {
-  runner: false,
+  runner: true,
   driveCopy: true,
 } as const;
 
-export async function startWorkflowByHand(_input: {
+export function startWorkflowByHand(input: {
   userId: string;
   workflowId: string;
   clickId: string;
-}): Promise<{ runId: string } | null> {
-  return null;
+}): Promise<StartByHand> {
+  return startByHand(input);
 }
 
-export async function stopWorkflow(_input: {
+export function stopWorkflow(input: {
   userId: string;
   workflowId: string;
-}): Promise<void> {}
+}): Promise<void> {
+  return stop(input);
+}
 
-export async function undoWorkflowSend(_input: {
+export function undoWorkflowSend(input: {
   userId: string;
   runId: string;
   stepId: string;
 }): Promise<"cancelled" | "too_late"> {
-  return "too_late";
+  return undoSend(input);
 }
 
 type DriveCopyInput = {
@@ -51,10 +59,9 @@ export async function hasWorkflowCopy(input: DriveCopyInput) {
   return hasCopy(input);
 }
 
-// The runner holds the mail that waits; the stand-in has none.
-export async function hasWaitingMail(_input: {
+export function hasWaitingMail(input: {
   userId: string;
   workflowId: string;
 }): Promise<boolean> {
-  return false;
+  return hasWaiting(input);
 }

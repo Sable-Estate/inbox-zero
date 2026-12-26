@@ -36,10 +36,13 @@ export type Problem =
   | "changed"
   | "mailbox_missing"
   | "invalid"
+  | "starting"
+  | "not_started"
   | "unreachable";
 
 export type Outcome<T> =
-  | { ok: true; value: T }
+  // mailMayStillGo: the change is done, but a waiting letter could not be taken back.
+  | { ok: true; value: T; mailMayStillGo?: true }
   | { ok: false; problem: Problem };
 
 const LAST_RUN_CONCURRENCY = 5;

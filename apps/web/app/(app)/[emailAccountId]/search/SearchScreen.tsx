@@ -58,7 +58,7 @@ import {
   type SearchPageState,
 } from "@/utils/search/search-url";
 import { cn } from "@/utils";
-import { extractNameFromEmail } from "@/utils/email";
+import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 
 export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   const { t } = useLingui();
@@ -146,10 +146,14 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   );
   if (!runnerRef.current) runnerRef.current = createSearchStreamRunner();
 
+  const searched = useRef(false);
   useEffect(() => {
     const runner = runnerRef.current;
     if (!runner) return;
     if (!apiUrl) return;
+    // A new search begins at the top, so that its rows sort as they would have.
+    if (searched.current) scrollToTop(rootRef.current);
+    searched.current = true;
     runner.start(apiUrl, setState);
     return () => runner.stop();
   }, [apiUrl]);
@@ -164,10 +168,42 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     : state.items;
   const done = state.phase === "done";
   // Rows stay where they arrived while the index and the apps still answer, so
-  // nothing moves under a reader; once both are in, each group goes by date.
-  const items = done ? sortSearchItemsNewestFirst(arrivedItems) : arrivedItems;
+  // nothing moves under a reader; once both are in, each group goes by date,
+  // unless the reader has scrolled, has the focus in the list or is touching it:
+  // then they stay for this answer. A new search sorts again.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const touching = useRef(false);
+  const orderKept = useRef<boolean | null>(null);
+  // A finger that lifts anywhere, also off the list, is gone.
+  useEffect(() => {
+    const lift = () => {
+      touching.current = false;
+    };
+    window.addEventListener("touchend", lift);
+    window.addEventListener("touchcancel", lift);
+    return () => {
+      window.removeEventListener("touchend", lift);
+      window.removeEventListener("touchcancel", lift);
+    };
+  }, []);
+  if (!done) orderKept.current = null;
+  else if (orderKept.current === null)
+    orderKept.current = readerIsInList(
+      rootRef.current,
+      listRef.current,
+      touching.current,
+    );
+  const sorted = done && !orderKept.current;
+  const items = sorted
+    ? sortSearchItemsNewestFirst(arrivedItems)
+    : arrivedItems;
+  // Events come only from the index, so its group and chip wait for the index.
+  const indexOn = state.sources.some((source) => source.id === "index");
   const groups = groupSearchItems(items).filter(
-    (group) => pageState.kind === "all" || group.kind === pageState.kind,
+    (group) =>
+      (pageState.kind === "all" || group.kind === pageState.kind) &&
+      (group.kind !== "event" || indexOn),
   );
   const visibleCount = items.length;
   const running = state.phase === "running" && Boolean(apiUrl);
@@ -204,8 +240,12 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     });
   };
 
-  const groupLabel = (kind: SearchGroupKind) =>
-    kind === "email" ? t`Emails` : kind === "chat" ? t`Messages` : t`Files`;
+  const groupLabels: Record<SearchGroupKind, string> = {
+    email: t`Emails`,
+    chat: t`Messages`,
+    file: t`Files`,
+    event: t`Events`,
+  };
 
   const indexGroups =
     state.sources.find((source) => source.id === "index")?.indexGroups ?? [];
@@ -254,14 +294,18 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
       : `${visibleCount}`;
 
   return (
-    <div className="mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6">
+    <div
+      ref={rootRef}
+      className="mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6"
+    >
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
             ["all", t`All`],
-            ["email", t`Emails`],
-            ["chat", t`Messages`],
-            ["file", t`Files`],
+            ["email", groupLabels.email],
+            ["chat", groupLabels.chat],
+            ["file", groupLabels.file],
+            ...(indexOn ? [["event", groupLabels.event]] : []),
           ] as [SearchKindFilter, string][]
         ).map(([kind, label]) => (
           <button
@@ -503,40 +547,47 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                 </div>
               ) : (
                 <>
-                  {done && visibleCount > 1 ? (
+                  {sorted && visibleCount > 1 ? (
                     <p className="mt-2 text-xs text-muted-foreground">
                       <Trans>Newest first</Trans>
                     </p>
                   ) : null}
-                  {groups.map((group) =>
-                    group.items.length === 0 && !running ? null : (
-                      <section key={group.kind} className="mt-6">
-                        <h2 className="flex items-baseline gap-2 text-sm font-semibold">
-                          {groupLabel(group.kind)} (
-                          {groupCountLabel(group.kind, group.items.length)})
-                          {running ? (
-                            <span className="text-xs font-normal text-muted-foreground">
-                              <Trans>so far</Trans>
-                            </span>
-                          ) : null}
-                        </h2>
-                        <ul className="mt-2 overflow-hidden rounded-lg border">
-                          {group.items.map((item) => (
-                            <li key={`${item.kind}:${item.id}`}>
-                              <ResultRow
-                                item={item}
-                                activeEmailAccountId={emailAccountId}
-                                mailboxes={mailboxes}
-                                onOpenConversation={(thread) =>
-                                  updatePageState({ ...pageState, thread })
-                                }
-                              />
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    ),
-                  )}
+                  <div
+                    ref={listRef}
+                    onTouchStart={() => {
+                      touching.current = true;
+                    }}
+                  >
+                    {groups.map((group) =>
+                      group.items.length === 0 && !running ? null : (
+                        <section key={group.kind} className="mt-6">
+                          <h2 className="flex items-baseline gap-2 text-sm font-semibold">
+                            {groupLabels[group.kind]} (
+                            {groupCountLabel(group.kind, group.items.length)})
+                            {running ? (
+                              <span className="text-xs font-normal text-muted-foreground">
+                                <Trans>so far</Trans>
+                              </span>
+                            ) : null}
+                          </h2>
+                          <ul className="mt-2 overflow-hidden rounded-lg border">
+                            {group.items.map((item) => (
+                              <li key={`${item.kind}:${item.id}`}>
+                                <ResultRow
+                                  item={item}
+                                  activeEmailAccountId={emailAccountId}
+                                  mailboxes={mailboxes}
+                                  onOpenConversation={(thread) =>
+                                    updatePageState({ ...pageState, thread })
+                                  }
+                                />
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      ),
+                    )}
+                  </div>
                 </>
               )}
             </>
@@ -571,8 +622,9 @@ function ResultRow({
       : undefined;
   const meta = [
     // A live row carries "Name <address>"; the address only stands where there is no name.
-    [...new Set(item.people.map(extractNameFromEmail))].join(", "),
-    formatResultDate(item.date),
+    peopleNames(item.people),
+    item.event ? formatEventWhen(item.event) : formatResultDate(item.date),
+    item.event?.place ?? "",
     item.accounts.join(", "),
   ]
     .filter(Boolean)
@@ -718,4 +770,58 @@ function formatResultDate(date: string | null): string {
     day: "numeric",
     year: "numeric",
   }).format(parsed);
+}
+
+// The same person once, by address; two people with one name both show.
+function peopleNames(people: string[]) {
+  const byPerson = new Map<string, string>();
+  for (const person of people) {
+    const key = (extractEmailAddress(person) || person).toLowerCase();
+    if (!byPerson.has(key)) byPerson.set(key, extractNameFromEmail(person));
+  }
+  return [...byPerson.values()].join(", ");
+}
+
+function scrollToTop(root: HTMLElement | null) {
+  for (let el: HTMLElement | null = root; el; el = el.parentElement)
+    el.scrollTop = 0;
+  window.scrollTo({ top: 0 });
+}
+
+// Focus and finger count only in the results: a filter button that was just
+// pressed holds the focus too, and that is no reader.
+function readerIsInList(
+  root: HTMLElement | null,
+  list: HTMLElement | null,
+  touching: boolean,
+) {
+  if (touching) return true;
+  if (list?.contains(document.activeElement)) return true;
+  for (let el: HTMLElement | null = root; el; el = el.parentElement)
+    if (el.scrollTop > 0) return true;
+  return window.scrollY > 0;
+}
+
+// An event's day and time in the browser's zone. An all-day event fills whole
+// UTC days, so its day is read in UTC and is the same day in every zone.
+function formatEventWhen(event: NonNullable<SearchItem["event"]>): string {
+  if (!event.start) return "";
+  const start = new Date(event.start);
+  if (Number.isNaN(start.getTime())) return "";
+  if (event.allDay) {
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone: "UTC",
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(start);
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(start);
 }

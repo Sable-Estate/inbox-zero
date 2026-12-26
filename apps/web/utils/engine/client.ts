@@ -40,6 +40,11 @@ import type {
   TagTargets,
 } from "@/utils/engine/types";
 import type {
+  ClaimStepResponse,
+  ReportWorkflowRunBody,
+  ReportWorkflowRunResponse,
+  StartWorkflowRunBody,
+  StartWorkflowRunResponse,
   Workflow,
   WorkflowFile,
   WorkflowListResponse,
@@ -646,6 +651,46 @@ export function listWorkflowRuns(
 
 function workflowPath(id: string) {
   return `/v1/workflows/${encodeURIComponent(id)}`;
+}
+
+export function startWorkflowRun(
+  subject: EngineClaimSubject,
+  id: string,
+  body: StartWorkflowRunBody,
+) {
+  return call<StartWorkflowRunResponse>({
+    method: "POST",
+    path: `/v1/workflows/${encodeURIComponent(id)}/runs`,
+    body,
+    subject,
+  });
+}
+
+export function claimWorkflowStep(
+  subject: EngineClaimSubject,
+  runId: string,
+  stepId: string,
+  claimId: string,
+) {
+  return call<ClaimStepResponse>({
+    method: "POST",
+    path: `/v1/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}/claim`,
+    body: { claim_id: claimId },
+    subject,
+  });
+}
+
+export function reportWorkflowRun(
+  subject: EngineClaimSubject,
+  runId: string,
+  body: ReportWorkflowRunBody,
+) {
+  return call<ReportWorkflowRunResponse>({
+    method: "POST",
+    path: `/v1/runs/${encodeURIComponent(runId)}`,
+    body,
+    subject,
+  });
 }
 
 async function call<T>({

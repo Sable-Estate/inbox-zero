@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryStates } from "nuqs";
@@ -27,6 +27,12 @@ export function ContactPage({ contactId }: { contactId: string }) {
   const router = useRouter();
   const isPhone = useIsPhone();
   const { emailAccountId } = useAccount();
+  const shownTab = useRef<string | null>(null);
+  // Another person's page has its own row to scroll.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the person changes
+  useEffect(() => {
+    shownTab.current = null;
+  }, [contactId]);
   const [params, setParams] = useQueryStates({
     tab: parseAsString.withDefault("everything"),
   });
@@ -185,6 +191,13 @@ export function ContactPage({ contactId }: { contactId: string }) {
             type="button"
             role="tab"
             aria-selected={tab === value}
+            ref={(el) => {
+              // On a phone the row scrolls: the chosen tab, also one named in
+              // the address, is brought into view once per change.
+              if (!el || tab !== value || shownTab.current === value) return;
+              shownTab.current = value;
+              el.scrollIntoView?.({ inline: "center", block: "nearest" });
+            }}
             onClick={() => setParams({ tab: value })}
             className={cn(
               "min-h-[44px] shrink-0 border-b-2 border-transparent px-2 text-xs text-muted-foreground min-[430px]:px-3 min-[430px]:text-sm hover:text-foreground",

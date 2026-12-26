@@ -42,17 +42,16 @@ export async function readPlaceSuggestions(
   if (!getEngineConfig() || place.kind === "conversation") return [];
   const signal = AbortSignal.timeout(REQUEST_LIMIT_MS);
   const found = await untilStopped(
-    loadSuggestions(userId, place, signal).then((loaded) =>
-      loaded ? stillGood(userId, place, loaded, signal) : [],
-    ),
+    goodSuggestions(userId, place, signal),
     signal,
   );
-  return found.slice(0, MAX_SHOWN);
+  return (found?.good ?? []).slice(0, MAX_SHOWN).map((g) => g.shown);
 }
 
-// Yes for the whole place (the conversation, or the file); No for the one
-// item that was suggested, so the rest of a conversation is left alone. Both
-// answer with the decision's id, which is what Undo uses.
+// Yes and No both act on the whole place (the conversation, or the file): the
+// same items and threads, so a refused suggestion can't come back through
+// another item of the place. Both answer with the decision's id, which is what
+// Undo uses; Undo takes back exactly this decision.
 export async function decideSuggestedTag({
   userId,
   place,
@@ -72,14 +71,6 @@ export async function decideSuggestedTag({
       id: tagId,
     });
     if (!found) throw new SafeError(NOT_FOUND);
-    const answer = await decideTagSuggestion(
-      found.subject,
-      tagId,
-      "refuse",
-      { items: [found.item] },
-      DECISION_MS,
-    );
-    return { decisionId: answer.decision.id };
   }
   const resolved = await resolvePlaces(userId, [place]);
   const targets = resolved?.targets.get(placeKey(place)) ?? [];
@@ -93,14 +84,16 @@ export async function decideSuggestedTag({
   const answer = await decideTagSuggestion(
     resolved.subject,
     tagId,
-    "accept",
+    action,
     { ...(items.length && { items }), ...(threads.length && { threads }) },
     DECISION_MS,
   );
   return { decisionId: answer.decision.id };
 }
 
-// "No" to a suggested project, for the one item that was suggested.
+// "No" to a suggested project, for every item of the place like "No" to a tag.
+// The engine's call takes one item, so one call per item, side by side. The
+// answer lists the decisions' ids; Undo takes back exactly these.
 export async function refuseSuggestedProject({
   userId,
   place,
@@ -116,21 +109,32 @@ export async function refuseSuggestedProject({
     id: projectId,
   });
   if (!found) throw new SafeError(NOT_FOUND);
-  const answer = await refuseProjectSuggestion(
-    found.subject,
-    {
-      kind: "project",
-      action: "refuse",
-      item: found.item,
-      project_id: projectId,
-    },
-    DECISION_MS,
+  const answers = await Promise.allSettled(
+    found.items.map((item) =>
+      refuseProjectSuggestion(
+        found.subject,
+        { kind: "project", action: "refuse", item, project_id: projectId },
+        DECISION_MS,
+      ),
+    ),
   );
-  return { decisionId: answer.decision.id };
+  // A refusal that was saved can be undone, so its id is kept even when
+  // another item's call failed; only when none was saved does it fail.
+  const decisionIds = answers.flatMap((a) =>
+    a.status === "fulfilled" ? [a.value.decision.id] : [],
+  );
+  if (!decisionIds.length) {
+    const failure = answers.find((a) => a.status === "rejected");
+    throw failure?.status === "rejected"
+      ? failure.reason
+      : new SafeError(NOT_FOUND);
+  }
+  return { decisionIds };
 }
 
-// The engine's suggestion for this tag or project, worked out again: the item
-// it names is the one a "No" is about. Null when it is no longer suggested.
+// The engine's suggestion for this tag or project, worked out again with the
+// same filters as the chips: the item it names is the one a "No" is about, and
+// one left out of the chip does not count. Null when it is not shown.
 export async function findSuggestedItem(
   userId: string,
   place: TagPlace,
@@ -138,16 +142,30 @@ export async function findSuggestedItem(
 ) {
   if (!getEngineConfig() || place.kind === "conversation") return null;
   const signal = AbortSignal.timeout(REQUEST_LIMIT_MS);
-  const loaded = await untilStopped(
-    loadSuggestions(userId, place, signal),
+  const found = await untilStopped(
+    goodSuggestions(userId, place, signal),
     signal,
   );
-  const found = loaded?.own.find(
-    (s) =>
-      s.kind === wanted.kind &&
-      (s.kind === "tag" ? s.tag_id : s.project_id) === wanted.id,
+  const hit = found?.good.find(
+    (g) => g.shown.kind === wanted.kind && g.shown.id === wanted.id,
   );
-  return loaded && found ? { subject: loaded.subject, item: found.item } : null;
+  return found && hit
+    ? { subject: found.subject, item: hit.item, items: found.items }
+    : null;
+}
+
+async function goodSuggestions(
+  userId: string,
+  place: Exclude<TagPlace, { kind: "conversation" }>,
+  signal: AbortSignal,
+) {
+  const loaded = await loadSuggestions(userId, place, signal);
+  if (!loaded) return null;
+  return {
+    subject: loaded.subject,
+    good: await stillGood(userId, place, loaded, signal),
+    items: [...loaded.known.values()].map((c) => c.item),
+  };
 }
 
 // What the engine suggests for the place's items, strongest first.
@@ -194,7 +212,7 @@ async function stillGood(
     known,
   }: NonNullable<Awaited<ReturnType<typeof loadSuggestions>>>,
   signal: AbortSignal,
-): Promise<PlaceSuggestion[]> {
+): Promise<{ shown: PlaceSuggestion; item: ItemSuggestion["item"] }[]> {
   const hasTags = own.some((s) => s.kind === "tag");
   const hasProjects = own.some((s) => s.kind === "project");
   const placeTags = hasTags
@@ -215,7 +233,7 @@ async function stillGood(
   const addable = new Set<EngineSource>(addableSources());
 
   const seen = new Set<string>();
-  const kept: PlaceSuggestion[] = [];
+  const kept: { shown: PlaceSuggestion; item: ItemSuggestion["item"] }[] = [];
   for (const s of own) {
     const id = s.kind === "tag" ? s.tag_id : s.project_id;
     const key = `${s.kind}|${id}`;
@@ -224,7 +242,10 @@ async function stillGood(
       // What the place has is not known when the engine did not answer.
       if (!tagsKnown || taken.has(id)) continue;
       seen.add(key);
-      kept.push({ kind: "tag", id, name: s.name, tagKind: s.tag_kind });
+      kept.push({
+        shown: { kind: "tag", id, name: s.name, tagKind: s.tag_kind },
+        item: s.item,
+      });
       continue;
     }
     const name = projects.get(id);
@@ -248,7 +269,10 @@ async function stillGood(
     });
     if (inside) continue;
     seen.add(key);
-    kept.push({ kind: "project", id, name, people: s.members_count });
+    kept.push({
+      shown: { kind: "project", id, name, people: s.members_count },
+      item: s.item,
+    });
   }
   return kept;
 }

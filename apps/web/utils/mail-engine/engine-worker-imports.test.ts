@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -29,7 +30,7 @@ describe("mail engine worker import tree", () => {
   });
 
   it("names the chain of files when a forbidden module is reached", () => {
-    const fixtureRoot = fs.mkdtempSync(path.join(WEB_ROOT, ".tmp-chain-"));
+    const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "worker-chain-"));
     try {
       fs.writeFileSync(
         path.join(fixtureRoot, "entry.ts"),
@@ -54,6 +55,21 @@ describe("mail engine worker import tree", () => {
       fs.rmSync(fixtureRoot, { recursive: true, force: true });
     }
   });
+
+  it("fails, and does not skip, a relative import that cannot be found", () => {
+    const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "worker-chain-"));
+    try {
+      fs.writeFileSync(
+        path.join(fixtureRoot, "entry.ts"),
+        'import { gone } from "./not-there";\nexport const x = gone;\n',
+      );
+      expect(() =>
+        findForbiddenChain(path.join(fixtureRoot, "entry.ts")),
+      ).toThrow(/"\.\/not-there".*cannot be found/);
+    } finally {
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
+    }
+  });
 });
 
 function findForbiddenChain(entry: string): string[] | null {
@@ -68,6 +84,11 @@ function findForbiddenChain(entry: string): string[] | null {
         return [...chain, file, specifier].map(displayPath);
       }
       const resolved = resolveSpecifier(specifier, file);
+      if (resolved === undefined) {
+        throw new Error(
+          `${displayPath(file)} imports "${specifier}", which cannot be found`,
+        );
+      }
       if (!resolved) continue;
       if (FORBIDDEN_FILES.has(resolved)) {
         return [...chain, file, resolved].map(displayPath);
@@ -123,7 +144,11 @@ function readRuntimeImports(file: string): string[] {
   return specifiers;
 }
 
-function resolveSpecifier(specifier: string, fromFile: string): string | null {
+// A file: the path. null: not code to follow. undefined: it is not there.
+function resolveSpecifier(
+  specifier: string,
+  fromFile: string,
+): string | null | undefined {
   if (specifier.startsWith("@/")) {
     return resolveFile(path.join(WEB_ROOT, specifier.slice(2)));
   }
@@ -165,7 +190,7 @@ function pickExportTarget(entry: unknown): string | null {
   return null;
 }
 
-function resolveFile(base: string): string | null {
+function resolveFile(base: string): string | null | undefined {
   const candidates = [
     base,
     `${base}.ts`,
@@ -178,5 +203,5 @@ function resolveFile(base: string): string | null {
       return /\.(ts|tsx)$/.test(candidate) ? candidate : null;
     }
   }
-  return null;
+  return;
 }

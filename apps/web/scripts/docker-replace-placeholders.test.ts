@@ -220,13 +220,14 @@ function runBare(root: string, command: string[], unprivileged = false) {
   fs.symlinkSync(SH_PATH, path.join(bin, "sh"));
 
   // Root reads every file, so a file only fails to open when the run is not root.
-  const asOtherUser = unprivileged && IS_ROOT ? UNPRIVILEGED : {};
+  const asOtherUser: { uid?: number; gid?: number } =
+    unprivileged && IS_ROOT ? UNPRIVILEGED : {};
   if (asOtherUser.uid !== undefined) giveTo(root, asOtherUser.uid);
 
   const [program, ...args] = command;
   const result = spawnSync(program, args, {
     cwd: root,
-    env: { PATH: bin, ...ENV },
+    env: envWith(bin),
     encoding: "utf8",
     ...asOtherUser,
   });
@@ -239,7 +240,10 @@ function runBare(root: string, command: string[], unprivileged = false) {
 
 function giveTo(root: string, uid: number) {
   fs.chmodSync(root, 0o755);
-  for (const entry of fs.readdirSync(root, { recursive: true })) {
+  for (const entry of fs.readdirSync(root, {
+    recursive: true,
+    encoding: "utf8",
+  })) {
     fs.lchownSync(path.join(root, entry), uid, uid);
   }
   fs.lchownSync(root, uid, uid);
@@ -276,7 +280,12 @@ function runNewWay(root: string) {
 }
 
 function runEnv() {
-  return { PATH: process.env.PATH ?? "", ...ENV };
+  return envWith(process.env.PATH ?? "");
+}
+
+// The settings under test and a PATH; no other variable of this process.
+function envWith(pathValue: string) {
+  return { PATH: pathValue, ...ENV } as unknown as NodeJS.ProcessEnv;
 }
 
 function buildTree() {

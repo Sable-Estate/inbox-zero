@@ -26,9 +26,14 @@ export type EngineSearchRow = EngineItem & {
   source_row_id: string;
 };
 
+// The mailbox a calendar connection belongs to, by CalendarConnection id.
+export type CalendarAccount = { emailAccountId: string; email: string };
+
 export type EngineRowContext = {
   // Mailbox email address by EmailAccount id.
   accounts: Map<string, string>;
+  // The person's own calendar connections, by CalendarConnection id.
+  calendars?: Map<string, CalendarAccount>;
   // The person's own ledger rows of the drive files found, by `fileLedgerKey`.
   files?: Map<string, StorageFile>;
   person?: string;
@@ -47,7 +52,7 @@ export type IndexEntry = {
 export type EngineSourceLine = {
   source: EngineSource;
   kinds: EngineItemKind[];
-  group: "email" | "chat" | "file";
+  group: "email" | "chat" | "file" | "event";
   toEntries: (rows: EngineSearchRow[], ctx: EngineRowContext) => IndexEntry[];
 };
 
@@ -142,7 +147,7 @@ function labelName(row: EngineSearchRow, ctx: EngineRowContext): string {
 export function whyForIndexRow(
   row: EngineSearchRow,
   ctx: EngineRowContext,
-  kind: "email" | "file",
+  kind: "email" | "file" | "event",
 ): SearchItemWhy | undefined {
   // Nothing was searched by words or person (dates only, a conversation).
   if (!ctx.person && !ctx.phrase && ctx.queryWords.length === 0) return;
@@ -307,6 +312,61 @@ function driveFileEntries(
   });
 }
 
+// An event opens its own provider link. Two accounts holding one meeting share
+// the item id, so the key names the meeting alone and the row stands once.
+function eventEntries(
+  rows: EngineSearchRow[],
+  ctx: EngineRowContext,
+): IndexEntry[] {
+  return rows.flatMap((row) => {
+    const calendar = ctx.calendars?.get(row.source_row_id);
+    if (!calendar || row.kind !== "event") return [];
+    const start = row.dates?.start_at ?? null;
+    const end = row.dates?.end_at ?? null;
+    const item: SearchItem = {
+      kind: "event",
+      id: row.item_id,
+      account: calendar.email,
+      accounts: [calendar.email],
+      title: row.title ?? "",
+      people: (row.people ?? [])
+        .map((p) => p.name || p.address || p.handle)
+        .filter((value): value is string => Boolean(value)),
+      date: start,
+      snippet: "",
+      threadId: null,
+      open: {
+        kind: "event",
+        emailAccountId: calendar.emailAccountId,
+        url: row.url ?? null,
+      },
+      event: {
+        start,
+        end,
+        allDay: isAllDay(start, end),
+        place: row.labels?.[0] ?? null,
+      },
+      why: whyForIndexRow(row, ctx, "event"),
+    };
+    return [
+      {
+        dedupeKey: `event:${row.item_id}`,
+        item,
+        timestampMs: timestampOf(row),
+      },
+    ];
+  });
+}
+
+// The calendar reader writes an all-day event as whole UTC days, so both ends
+// at midnight UTC a day or more apart is that shape and no zone may move it.
+function isAllDay(start: string | null, end: string | null): boolean {
+  const midnight = /T00:00:00\.000Z$/;
+  if (!start || !end || !midnight.test(start) || !midnight.test(end))
+    return false;
+  return Date.parse(end) - Date.parse(start) >= 24 * 60 * 60 * 1000;
+}
+
 const MAIL_SOURCES = ["gmail", "microsoft_mail"] as const;
 
 export const ENGINE_SOURCE_LINES: EngineSourceLine[] = [
@@ -336,6 +396,12 @@ export const ENGINE_SOURCE_LINES: EngineSourceLine[] = [
       toEntries: driveFileEntries,
     }),
   ),
+  {
+    source: "calendar",
+    kinds: ["event"],
+    group: "event",
+    toEntries: eventEntries,
+  },
 ];
 
 export function sourcesForKind(kind: EngineItemKind): EngineSource[] {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import useSWR, { type ScopedMutator, useSWRConfig } from "swr";
 import type { GetEngineTagsResponse } from "@/app/api/engine/tags/route";
 import type { GetEngineTagReadResponse } from "@/app/api/engine/tags/read/route";
@@ -110,13 +111,25 @@ export function confirmPlaceChange(
 }
 
 // Everything that shows a tag is read again: rows, the picker, the filter's
-// emails, the menu, and the lists that hold their own rows.
-export async function refreshAllTags(mutate: ScopedMutator) {
-  // The suggestions can be slow: they come when they come, and what shows a
-  // tag does not wait for them.
-  mutate(
-    (key) => typeof key === "string" && key.startsWith(SUGGESTIONS_PREFIX),
-  ).catch(() => undefined);
+// emails, the menu, and the lists that hold their own rows. The suggestions
+// are worked out again only for the places that changed ("all" for a change of
+// a tag itself, such as its name): they are slow and no other place needs them.
+export async function refreshAllTags(
+  mutate: ScopedMutator,
+  suggestionsOf: TagPlace[] | "all",
+) {
+  const changed =
+    suggestionsOf === "all"
+      ? null
+      : new Set(suggestionsOf.map((place) => placeKey(place)));
+  // The suggestions come when they come, and what shows a tag does not wait
+  // for them; the chips of a place that changed stay hidden until they are in.
+  if (changed) setRefreshing(changed, true);
+  mutate((key) => isSuggestionsKey(key, changed))
+    .catch(() => undefined)
+    .finally(() => {
+      if (changed) setRefreshing(changed, false);
+    });
   await mutate(
     (key) =>
       typeof key === "string" &&
@@ -124,6 +137,48 @@ export async function refreshAllTags(mutate: ScopedMutator) {
       (key.startsWith(PLACE_PREFIX) || key.startsWith(MENU_KEY)),
   );
   window.dispatchEvent(new Event(TAGS_CHANGED_EVENT));
+}
+
+const refreshing = new Map<string, number>();
+const refreshingListeners = new Set<() => void>();
+
+function setRefreshing(keys: Set<string>, on: boolean) {
+  for (const key of keys) {
+    const count = (refreshing.get(key) ?? 0) + (on ? 1 : -1);
+    if (count > 0) refreshing.set(key, count);
+    else refreshing.delete(key);
+  }
+  for (const listener of refreshingListeners) listener();
+}
+
+// True while the suggestions of this place, which just changed, are read again.
+export function useSuggestionsRefreshing(place: TagPlace) {
+  const key = placeKey(place);
+  return useSyncExternalStore(
+    (listener) => {
+      refreshingListeners.add(listener);
+      return () => refreshingListeners.delete(listener);
+    },
+    () => refreshing.has(key),
+    () => false,
+  );
+}
+
+export function suggestionsKey(place: TagPlace) {
+  return `${SUGGESTIONS_PREFIX}?place=${encodeURIComponent(JSON.stringify(place))}`;
+}
+
+function isSuggestionsKey(key: unknown, changed: Set<string> | null) {
+  if (typeof key !== "string" || !key.startsWith(SUGGESTIONS_PREFIX))
+    return false;
+  if (!changed) return true;
+  try {
+    const raw = new URL(key, "http://local").searchParams.get("place");
+    return raw === null || changed.has(placeKey(JSON.parse(raw) as TagPlace));
+  } catch {
+    // A key that can't be read may be any place: work it out again.
+    return true;
+  }
 }
 
 export function useTagsMutate() {

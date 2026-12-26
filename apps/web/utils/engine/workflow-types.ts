@@ -116,3 +116,49 @@ export type WorkflowFile = {
   text: string;
   version: number;
 };
+
+export type StepReport = {
+  id: string;
+  status: "done" | "skipped" | "failed";
+  code?: string;
+  item_ids?: string[];
+  output_ids?: string[];
+};
+
+export type WorkflowRunRecord = WorkflowRun & { outgoing_hash: string | null };
+
+export type StartWorkflowRunBody = {
+  run_key: string;
+  app: "raven-elite";
+  by_hand?: boolean;
+};
+
+export type StartWorkflowRunResponse = {
+  go: boolean;
+  repeated: boolean;
+  run_id: string | null;
+  version?: number;
+  steps?: WorkflowStep[];
+  may_send: false;
+  run?: WorkflowRunRecord;
+  status?: string;
+};
+
+export type ClaimStepResponse = {
+  run_id: string;
+  step_id: string;
+  claim_id: string;
+  expires_at: string;
+  status: WorkflowRunStatus;
+  may_send: boolean;
+};
+
+export type ReportWorkflowRunBody = {
+  steps: StepReport[];
+  finished?: boolean;
+};
+
+export type ReportWorkflowRunResponse = {
+  run: WorkflowRunRecord;
+  may_send: false;
+};

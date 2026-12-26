@@ -14,7 +14,7 @@ vi.mock("@/utils/search/search-everything", () => ({
   loadLedgerFiles: async () => new Map(),
 }));
 
-import { activityRows } from "@/utils/people/rows";
+import { activityRows, type PlaceKeys } from "@/utils/people/rows";
 
 const place = {
   projectId: "p1",
@@ -35,10 +35,28 @@ function mail(id: string, connection: string, over = {}) {
   } as never;
 }
 
-function ask(
+async function ask(
   items: unknown[],
   places = new Map([["mine|m1", place]]),
-  copyPlaces = async () => places,
+  copyPlaces: (keys: PlaceKeys) => Promise<{
+    places: typeof places;
+    complete: boolean;
+  }> = async () => ({ places, complete: true }),
+  originalsOf: (copies: unknown[]) => Promise<Set<string>> = async () =>
+    new Set(["mine|m1"]),
+) {
+  const { rows } = await askFull(items, copyPlaces, originalsOf);
+  return rows;
+}
+
+function askFull(
+  items: unknown[],
+  copyPlaces: (keys: PlaceKeys) => Promise<{
+    places: Map<string, typeof place>;
+    complete: boolean;
+  }>,
+  originalsOf: (copies: unknown[]) => Promise<Set<string>> = async () =>
+    new Set(["mine|m1"]),
 ) {
   return activityRows({
     userId: "u1",
@@ -46,6 +64,7 @@ function ask(
     personId: "person-1",
     items: items as never[],
     copyPlaces,
+    originalsOf: originalsOf as never,
   });
 }
 
@@ -97,6 +116,188 @@ describe("Everything on a person's page", () => {
     const rows = await ask([mail("m1", "mine")], undefined, async () => {
       throw new Error("engine down");
     });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].inProject).toBeNull();
+  });
+});
+
+describe("a copy whose original is gone", () => {
+  it("stands alone, in its project, when the original is not in the index", async () => {
+    const rows = await ask(
+      [mail("m1", "mine", { shared: true })],
+      undefined,
+      undefined,
+      async () => new Set(),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].inProject).toEqual({ id: "p1", name: "Harbor" });
+    expect(rows[0].open).toMatchObject({ type: "internal" });
+  });
+
+  it("asks for the originals of all copies of the page in one look-up", async () => {
+    const originalsOf = vi.fn(async () => new Set(["mine|m1"]));
+    const places = new Map([
+      ["mine|m1", place],
+      ["mine|m2", { ...place, shareId: "share-2" }],
+    ]);
+    const rows = await ask(
+      [
+        mail("m1", "mine", { shared: true }),
+        mail("m2", "mine", { shared: true }),
+      ],
+      places,
+      undefined,
+      originalsOf,
+    );
+    expect(originalsOf).toHaveBeenCalledTimes(1);
+    expect(originalsOf.mock.calls[0][0]).toHaveLength(2);
+    expect(rows.map((r) => r.title)).toEqual(["Mail m2"]);
+  });
+
+  it("does not look up an original that is on the page", async () => {
+    const originalsOf = vi.fn(async () => new Set<string>());
+    const rows = await ask(
+      [mail("m1", "mine"), mail("m1", "mine", { shared: true })],
+      undefined,
+      undefined,
+      originalsOf,
+    );
+    expect(originalsOf).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(1);
+  });
+
+  it("keeps the copy alone when the look-up fails", async () => {
+    const rows = await ask(
+      [mail("m1", "mine", { shared: true })],
+      undefined,
+      undefined,
+      async () => {
+        throw new Error("engine down");
+      },
+    );
+    expect(rows).toHaveLength(1);
+  });
+});
+
+describe("places for copies that stand alone", () => {
+  const unfinished = async () => ({
+    places: new Map<string, typeof place>(),
+    complete: false,
+  });
+
+  it("asks only for the keys of copies without an original", async () => {
+    const copyPlaces = vi.fn(unfinished);
+    await askFull(
+      [
+        mail("c1", "mine", { shared: true }),
+        mail("c2", "mine", { shared: true }),
+      ],
+      copyPlaces,
+      async () => new Set(["mine|c1"]),
+    );
+    expect(copyPlaces).toHaveBeenCalledWith({
+      standing: ["mine|c2"],
+      originals: [],
+    });
+  });
+
+  it("needs no place when every copy has its original, and the page opens", async () => {
+    const copyPlaces = vi.fn(unfinished);
+    const { rows } = await askFull(
+      [mail("c1", "mine", { shared: true }), mail("m1", "mine")],
+      copyPlaces,
+      async () => new Set(["mine|c1"]),
+    );
+    expect(copyPlaces.mock.calls[0][0].standing).toEqual([]);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("never shows the title of a copy without a place after an incomplete scan; it counts in the note", async () => {
+    const { rows, omitted } = await askFull(
+      [mail("c1", "mine", { shared: true })],
+      unfinished,
+      async () => new Set(),
+    );
+    expect(JSON.stringify(rows)).not.toContain("Mail c1");
+    expect(rows).toEqual([]);
+    expect(omitted).toBe(1);
+  });
+
+  it("a deleted copy is gone, whatever the scan, and does not count", async () => {
+    for (const copyPlaces of [
+      unfinished,
+      async () => ({ places: new Map(), complete: true }),
+    ]) {
+      const { rows, omitted } = await askFull(
+        [mail("c1", "mine", { shared: true, op: "delete" })],
+        copyPlaces,
+        async () => new Set(),
+      );
+      expect(rows).toEqual([]);
+      expect(omitted).toBe(0);
+    }
+  });
+
+  it("does not look for the place of a deleted copy, and leaves it out even when a place is known", async () => {
+    const copyPlaces = vi.fn(async () => ({
+      places: new Map([["mine|c1", place]]),
+      complete: true,
+    }));
+    const { rows, omitted } = await askFull(
+      [mail("c1", "mine", { shared: true, op: "delete" })],
+      copyPlaces,
+      async () => new Set(),
+    );
+    for (const [keys] of copyPlaces.mock.calls as unknown as [PlaceKeys][])
+      expect(keys.standing).toEqual([]);
+    expect(rows).toEqual([]);
+    expect(omitted).toBe(0);
+  });
+
+  it("treats a failed place look-up like an incomplete one: the page opens, the copy counts, no title", async () => {
+    const { rows, omitted } = await askFull(
+      [mail("c1", "mine", { shared: true })],
+      async () => {
+        throw new Error("down");
+      },
+      async () => new Set(),
+    );
+    expect(rows).toEqual([]);
+    expect(omitted).toBe(1);
+  });
+
+  it("leaves a copy out silently when the scan was complete and it has no place", async () => {
+    const { rows, omitted } = await askFull(
+      [mail("c1", "mine", { shared: true })],
+      async () => ({ places: new Map(), complete: true }),
+      async () => new Set(),
+    );
+    expect(rows).toEqual([]);
+    expect(omitted).toBe(0);
+  });
+});
+
+describe("places that are incomplete", () => {
+  const incomplete = async () => ({
+    places: new Map([["mine|m1", place]]),
+    complete: false,
+  });
+
+  it("never answers 'try again' for a copy that has no place", async () => {
+    const { rows, omitted } = await askFull(
+      [mail("c1", "colleague", { shared: true })],
+      incomplete,
+      async () => new Set(),
+    );
+    expect(rows).toEqual([]);
+    expect(omitted).toBe(1);
+  });
+
+  it("still lists a page without a copy, without the project's name", async () => {
+    const rows = await ask([mail("m2", "mine")], undefined, async () => ({
+      places: new Map(),
+      complete: false,
+    }));
     expect(rows).toHaveLength(1);
     expect(rows[0].inProject).toBeNull();
   });

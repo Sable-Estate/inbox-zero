@@ -175,6 +175,12 @@ services:
         ) &
         (
           while true; do
+            curl -fsS -X GET 'http://web:3000/api/cron/engine-calendar' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: engine-calendar request failed\"
+            sleep 60
+          done
+        ) &
+        (
+          while true; do
             curl -fsS -X GET 'http://web:3000/api/cron/mail-work' -H \"Authorization: Bearer $${CRON_SECRET}\" || echo \"[cron] Warning: mail-work request failed\"
             sleep 60
           done

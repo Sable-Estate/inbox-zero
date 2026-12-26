@@ -3,6 +3,7 @@ import { withError } from "@/utils/middleware";
 import { hasCronSecret, hasPostCronSecret } from "@/utils/cron";
 import { captureException } from "@/utils/error";
 import "@/utils/engine/mail/register";
+import "@/utils/engine/calendar/register";
 import { runEngineSync } from "@/utils/engine/run";
 import { runAddressBooks } from "@/utils/engine/address-books/run";
 import { runSignatureLinks } from "@/utils/engine/address-books/signature-links";

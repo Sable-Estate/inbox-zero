@@ -23,6 +23,7 @@ export default async function MeetingBriefsOnboardingPage(props: {
   params: Promise<{ emailAccountId: string }>;
   searchParams: Promise<{ step?: string }>;
 }) {
+  await initLingui();
   const [searchParams, cookieStore] = await Promise.all([
     props.searchParams,
     cookies(),

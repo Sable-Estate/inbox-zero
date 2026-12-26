@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 const APP_DIR = import.meta.dirname;
 const ROUTE_FILES = new Set(["page.tsx", "layout.tsx", "not-found.tsx"]);
@@ -31,7 +31,56 @@ describe("server routes that use Lingui", () => {
       );
     }
   });
+
+  it("counts the call only inside the page's own function", () => {
+    const withCall =
+      "export default async function Page() { await initLingui(); return null; }";
+    expect(callsInitLingui(source(withCall))).toBe(true);
+    expect(
+      callsInitLingui(
+        source(
+          "export default async function Page() { await initLingui(); }\nexport async function generateMetadata() { await initLingui(); }",
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      callsInitLingui(
+        source(
+          "export default function Page() { return null; }\nexport async function generateMetadata() { await initLingui(); }",
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      callsInitLingui(
+        source("export default function Page() { initLingui(); return null; }"),
+      ),
+    ).toBe(false);
+    expect(
+      callsInitLingui(
+        source(
+          "export default async function Page() { const later = async () => { await initLingui(); }; return later; }",
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      callsInitLingui(
+        source(
+          "const Page = async () => { await initLingui(); return null; };\nexport default Page;",
+        ),
+      ),
+    ).toBe(true);
+  });
 });
+
+function source(code: string) {
+  return ts.createSourceFile(
+    "page.tsx",
+    code,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+}
 
 function findRouteFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -80,18 +129,54 @@ function usesLingui(source: ts.SourceFile) {
   });
 }
 
+// `await initLingui()` has to stand in the body of the default export itself,
+// not in a helper, a nested callback or generateMetadata.
 function callsInitLingui(source: ts.SourceFile) {
+  const page = defaultExportFunction(source);
+  if (!page?.body) return false;
   let found = false;
   const visit = (node: ts.Node) => {
     if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "initLingui"
+      ts.isAwaitExpression(node) &&
+      ts.isCallExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === "initLingui"
     ) {
       found = true;
     }
-    if (!found) ts.forEachChild(node, visit);
+    if (!found && !ts.isFunctionLike(node)) ts.forEachChild(node, visit);
   };
-  visit(source);
+  ts.forEachChild(page.body, visit);
   return found;
+}
+
+function defaultExportFunction(source: ts.SourceFile) {
+  const isDefault = (node: ts.Node) =>
+    ts.canHaveModifiers(node) &&
+    ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+  const asFunction = (node: ts.Node | undefined) =>
+    node && (ts.isFunctionLike(node) && "body" in node ? node : undefined);
+  for (const statement of source.statements) {
+    if (ts.isFunctionDeclaration(statement) && isDefault(statement))
+      return statement;
+    if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
+      const expression = statement.expression;
+      if (!ts.isIdentifier(expression)) return asFunction(expression);
+      for (const other of source.statements) {
+        if (
+          ts.isFunctionDeclaration(other) &&
+          other.name?.text === expression.text
+        )
+          return other;
+        if (ts.isVariableStatement(other))
+          for (const declaration of other.declarationList.declarations)
+            if (
+              ts.isIdentifier(declaration.name) &&
+              declaration.name.text === expression.text
+            )
+              return asFunction(declaration.initializer);
+      }
+    }
+  }
+  return;
 }

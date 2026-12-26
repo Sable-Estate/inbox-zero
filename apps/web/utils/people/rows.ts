@@ -14,12 +14,21 @@ import {
 import { searchItemOpenTarget } from "@/utils/search/search-open";
 import { loadLedgerFiles } from "@/utils/search/search-everything";
 import { prefixPath } from "@/utils/path";
-import type { ProjectCopyPlace } from "@/utils/people/projects";
+import type { CopyPlaces, ProjectCopyPlace } from "@/utils/people/projects";
+import { createScopedLogger } from "@/utils/logger";
 
-type EngineRow = SearchResponse["items"][number] & {
+const logger = createScopedLogger("people");
+
+export type EngineRow = SearchResponse["items"][number] & {
   direction?: TimelineDirection;
   shared?: boolean;
 };
+
+// standing: copies that need a place to show at all. originals: the person's
+// own items on the page, which only get a project name when found.
+export type PlaceKeys = { standing: string[]; originals: string[] };
+
+export type ActivityRows = { rows: ActivityRow[]; omitted: number };
 
 export type ActivityRow = {
   key: string;
@@ -41,27 +50,36 @@ const CHAT_SOURCES: EngineSource[] = ["slack", "teams"];
 // A colleague's copy shows only where it stands in a project the person still
 // has, and opens in that project, never in a mailbox. A copy whose original the
 // person may see is not a row of its own: the original shows the project's
-// name instead, on whichever page the original comes.
+// name instead, on whichever page the original comes. The original counts only
+// when it is really there: on this page, or found by originalsOf, one look-up
+// for all copies of the page together. Otherwise the copy stands alone, and
+// copyPlaces is asked by keys, and only these copies need to be found. A copy
+// without a place is never shown; after an incomplete scan it is counted in
+// omitted. A deleted copy is gone and not counted.
 export async function activityRows({
   userId,
   emailAccountId,
   personId,
   items,
   copyPlaces,
+  originalsOf,
 }: {
   userId: string;
   emailAccountId: string;
   personId: string;
   items: EngineRow[];
-  copyPlaces: () => Promise<Map<string, ProjectCopyPlace>>;
-}): Promise<ActivityRow[]> {
+  copyPlaces: (keys: PlaceKeys) => Promise<CopyPlaces>;
+  originalsOf: (copies: EngineRow[]) => Promise<Set<string>>;
+}): Promise<ActivityRows> {
   const live = await keepLiveItems(userId, personId, items);
   const { existing } = live;
   const keptItems = live.keptItems.filter((i) => !i.shared);
-  const copiesWithOriginKeys = new Set(
-    live.keptItems.filter((i) => i.shared).map(keyOf),
-  );
   const keptKeys = new Set(keptItems.map(keyOf));
+  const copiesWithOriginKeys = await copiesWithOrigin(
+    live.keptItems.filter((i) => i.shared),
+    keptKeys,
+    originalsOf,
+  );
   const rowIdOf = new Map(existing.map((c) => [c.id, c.sourceRowId]));
 
   const withRow = (i: EngineRow): EngineSearchRow => ({
@@ -92,9 +110,16 @@ export async function activityRows({
     userId,
     keptItems.filter((i) => CHAT_SOURCES.includes(i.source)).map(withRow),
   );
-  const places = await placesOf(items, copyPlaces);
+  const standing = items.filter(
+    (i) => i.shared && i.op !== "delete" && !copiesWithOriginKeys.has(keyOf(i)),
+  );
+  const { places, complete } = await placesOf(
+    { standing: standing.map(keyOf), originals: [...keptKeys] },
+    copyPlaces,
+  );
+  let omitted = 0;
 
-  return items.flatMap((item): ActivityRow[] => {
+  const rows = items.flatMap((item): ActivityRow[] => {
     const base = {
       key: opaqueKey(item),
       title: item.title ?? "",
@@ -106,9 +131,13 @@ export async function activityRows({
       direction: item.direction ?? null,
     };
     if (item.shared) {
-      if (copiesWithOriginKeys.has(keyOf(item))) return [];
+      if (item.op === "delete" || copiesWithOriginKeys.has(keyOf(item)))
+        return [];
       const place = places.get(keyOf(item));
-      if (!place) return [];
+      if (!place) {
+        if (!complete) omitted++;
+        return [];
+      }
       return [
         {
           ...base,
@@ -162,19 +191,40 @@ export async function activityRows({
       },
     ];
   });
+  return { rows, omitted };
 }
 
-// A page with no copy loses only the project's name when the lookup fails.
-async function placesOf(
-  items: EngineRow[],
-  copyPlaces: () => Promise<Map<string, ProjectCopyPlace>>,
+// Keys of the copies whose original is really there. A look-up that fails
+// leaves the copies standing alone: a row twice is better than a row gone.
+async function copiesWithOrigin(
+  copies: EngineRow[],
+  keptKeys: Set<string>,
+  originalsOf: (copies: EngineRow[]) => Promise<Set<string>>,
 ) {
-  if (!items.length) return new Map<string, ProjectCopyPlace>();
-  if (items.some((i) => i.shared)) return copyPlaces();
+  const withOrigin = new Set(copies.map(keyOf).filter((k) => keptKeys.has(k)));
+  const missing = copies.filter((c) => !withOrigin.has(keyOf(c)));
+  if (!missing.length) return withOrigin;
   try {
-    return await copyPlaces();
-  } catch {
-    return new Map<string, ProjectCopyPlace>();
+    for (const key of await originalsOf(missing)) withOrigin.add(key);
+  } catch (error) {
+    logger.warn("Look-up of originals failed", { error });
+  }
+  return withOrigin;
+}
+
+// A failed or unfinished look-up never fails the page: the copies that stand
+// alone are then left out, and counted in omitted by the caller.
+async function placesOf(
+  keys: PlaceKeys,
+  copyPlaces: (keys: PlaceKeys) => Promise<CopyPlaces>,
+): Promise<CopyPlaces> {
+  if (!keys.standing.length && !keys.originals.length)
+    return { places: new Map(), complete: true };
+  try {
+    return await copyPlaces(keys);
+  } catch (error) {
+    logger.warn("Look-up of project places failed", { error });
+    return { places: new Map(), complete: false };
   }
 }
 

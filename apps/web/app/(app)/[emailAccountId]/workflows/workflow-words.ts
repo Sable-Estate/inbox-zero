@@ -33,6 +33,7 @@ const RUN_CODE_WORDS: Record<string, MessageDescriptor> = {
   no_such_tag: msg`The tag doesn't exist any more`,
   no_such_folder: msg`The folder doesn't exist any more`,
   check_calendar: msg`Look in your calendar to see what happened`,
+  check_drafts: msg`Look in your drafts to see what happened`,
   not_available_yet: msg`This can't be done yet`,
   choose_mailbox: msg`Choose which mailbox to use`,
   other_mailbox: msg`The mail is in another mailbox`,

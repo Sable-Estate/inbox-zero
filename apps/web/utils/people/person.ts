@@ -25,6 +25,7 @@ export type PersonView = {
 };
 
 const MAX_SUGGESTIONS_READ = 5;
+const SAME_PERSON_LIMIT_MS = 1500;
 
 // The contact as the engine has it now, as the signed-in person. Handles of
 // chats stay on the server.
@@ -59,29 +60,40 @@ export async function readPerson(
   };
 }
 
-// Never fails the page: whatever goes wrong here, there is no question. Shares
-// the request's limit with the read of the person.
+// Never fails the page: whatever goes wrong here, there is no question. The
+// others are read side by side within a limit of their own; the first match in
+// the order of the suggestions wins, and one that comes too late is no question.
 async function readSamePerson(
   subject: EngineClaimSubject,
   contact: EngineContact,
   signal: AbortSignal,
 ): Promise<PersonView["samePerson"]> {
   if (!contact.addresses.length) return null;
-  const suggestions = (contact.suggestions ?? [])
+  const otherIds = (contact.suggestions ?? [])
     .filter((s) => s.kind === "same_person" && s.contacts.length === 2)
-    .slice(0, MAX_SUGGESTIONS_READ);
-  for (const suggestion of suggestions) {
-    const otherId = suggestion.contacts.find((id) => id !== contact.id);
-    if (!otherId) continue;
+    .slice(0, MAX_SUGGESTIONS_READ)
+    .flatMap((s) => s.contacts.filter((id) => id !== contact.id).slice(0, 1));
+  if (!otherIds.length) return null;
+  const limit = AbortSignal.any([
+    signal,
+    AbortSignal.timeout(SAME_PERSON_LIMIT_MS),
+  ]);
+  const reads = otherIds.map(async (otherId) => {
     try {
-      const other = await getContact(subject, otherId, { signal });
+      const other = await getContact(subject, otherId, { signal: limit });
       const address = other.addresses[0];
       // An id that was joined into this person since reads as this person.
-      if (other.me || other.id === contact.id || !address) continue;
+      if (other.me || other.id === contact.id || !address) return null;
       return { contactId: other.id, name: other.name, address };
     } catch {
-      if (signal.aborted) return null;
+      return null;
     }
+  });
+  // All run side by side; the first suggestion that matches wins as soon as it
+  // is known, without waiting for the ones after it.
+  for (const read of reads) {
+    const found = await read;
+    if (found) return found;
   }
   return null;
 }

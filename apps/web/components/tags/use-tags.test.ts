@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   confirmPlaceChange,
   fetchPlaceValues,
+  refreshAllTags,
+  suggestionsKey,
   setPlaceTagsLocally,
   withNames,
 } from "@/components/tags/use-tags";
@@ -148,5 +150,57 @@ describe("tags of places when the engine does not answer", () => {
     expect(withNames(tags, [{ id: "a", name: "Acme" }])).toEqual([
       { id: "a", name: "Acme", kind: "topic" },
     ]);
+  });
+});
+
+describe("suggestions after a change of a tag", () => {
+  const other: TagPlace = {
+    kind: "email",
+    emailAccountId: "stale-a",
+    threadId: "stale-2",
+  };
+
+  async function refreshed(suggestionsOf: TagPlace[] | "all") {
+    vi.stubGlobal("window", { dispatchEvent: () => true });
+    const filters: ((key: unknown) => boolean)[] = [];
+    const mutate = vi.fn(async (filter: (key: unknown) => boolean) => {
+      filters.push(filter);
+    });
+    await refreshAllTags(mutate as never, suggestionsOf);
+    const [suggestions, shown] = filters;
+    return { suggestions, shown };
+  }
+
+  it("works them out again only for the place that changed", async () => {
+    const { suggestions } = await refreshed([place]);
+    expect(suggestions(suggestionsKey(place))).toBe(true);
+    expect(suggestions(suggestionsKey(other))).toBe(false);
+    expect(suggestions("engine-tags:email:stale-a:stale-1")).toBe(false);
+  });
+
+  it("works none out for a failed press, and all after a change of the tag itself", async () => {
+    const none = await refreshed([]);
+    expect(none.suggestions(suggestionsKey(place))).toBe(false);
+    const all = await refreshed("all");
+    expect(all.suggestions(suggestionsKey(place))).toBe(true);
+    expect(all.suggestions(suggestionsKey(other))).toBe(true);
+  });
+
+  it("works out again a key it can't read, and every one after a change of the tag itself", async () => {
+    const unreadable = [
+      "/api/engine/tags/suggestions?place=%7Bnot-json",
+      "/api/engine/tags/suggestions",
+    ];
+    const some = await refreshed([place]);
+    for (const key of unreadable) expect(some.suggestions(key)).toBe(true);
+    const all = await refreshed("all");
+    for (const key of unreadable) expect(all.suggestions(key)).toBe(true);
+  });
+
+  it("still reads the tags of every place and the menu again", async () => {
+    const { shown } = await refreshed([place]);
+    expect(shown("engine-tags:email:stale-a:stale-2")).toBe(true);
+    expect(shown("/api/engine/tags")).toBe(true);
+    expect(shown(suggestionsKey(place))).toBe(false);
   });
 });
