@@ -3,7 +3,8 @@ import { publishArchive, type TinybirdEmailAction } from "@inboxzero/tinybird";
 import {
   getLabelColor,
   inboxZeroLabels,
-  PARENT_LABEL,
+  resolveParentLabelName,
+  systemLabelName,
   type InboxZeroLabel,
 } from "@/utils/label";
 import { findLabelByName } from "@/utils/label/find-label-by-name";
@@ -16,6 +17,7 @@ import {
 } from "@/utils/gmail/constants";
 import { createScopedLogger, type Logger } from "@/utils/logger";
 import { extractErrorInfo, withGmailRetry } from "@/utils/gmail/retry";
+import { isDefined } from "@/utils/types";
 
 const logger = createScopedLogger("gmail/label");
 
@@ -353,6 +355,28 @@ export async function getLabel(options: {
   });
 }
 
+/**
+ * Every label matching one of `names`, read from a single list call. For labels
+ * a mailbox may already hold under an earlier product name.
+ */
+export async function getLabelsByNames(options: {
+  gmail: gmail_v1.Gmail;
+  names: string[];
+}) {
+  const { gmail, names } = options;
+  const labels = await getLabels(gmail);
+  return names
+    .map((name) =>
+      findLabelByName({
+        labels,
+        name,
+        getLabelName: (label) => label.name,
+        normalize: normalizeLabelName,
+      }),
+    )
+    .filter(isDefined);
+}
+
 export async function getLabelById(options: {
   gmail: gmail_v1.Gmail;
   id: string;
@@ -384,18 +408,22 @@ export async function getOrCreateInboxZeroLabel({
   gmail: gmail_v1.Gmail;
   key: InboxZeroLabel;
 }) {
-  const { name, messageListVisibility } = inboxZeroLabels[key];
+  const { messageListVisibility } = inboxZeroLabels[key];
   const labels = await getLabels(gmail);
+  const existingNames = (labels ?? []).map((label) => label.name ?? "");
 
-  // Create parent label if it doesn't exist
-  const parentLabel = labels?.find((label) => PARENT_LABEL === label.name);
-  if (!parentLabel) {
+  // A mailbox labelled before the rename keeps the parent it already has; only
+  // a mailbox without one gets a label created, and nothing is renamed.
+  const parentName = resolveParentLabelName(existingNames);
+  if (!existingNames.includes(parentName)) {
     try {
-      await createLabel({ gmail, name: PARENT_LABEL });
+      await createLabel({ gmail, name: parentName });
     } catch {
-      logger.warn("Parent label already exists", { name: PARENT_LABEL });
+      logger.warn("Parent label already exists", { name: parentName });
     }
   }
+
+  const name = systemLabelName(key, parentName);
 
   // Return child label if it exists
   const label = labels?.find((label) => label.name === name);

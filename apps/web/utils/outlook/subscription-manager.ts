@@ -17,6 +17,7 @@ import {
   cleanupOldHistoryEntries,
   addCurrentSubscriptionToHistory,
 } from "@/utils/outlook/subscription-history";
+import { BRAND_NAME } from "@/utils/branding";
 
 const OUTLOOK_SUBSCRIPTION_RENEWAL_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 const OUTLOOK_MAX_REUSE_AGE_MS = 24 * 60 * 60 * 1000;
@@ -245,7 +246,7 @@ export class OutlookSubscriptionManager {
       await addUserErrorMessage(
         emailAccount.userId,
         mailboxFullErrorKey(this.emailAccountId),
-        `The mailbox for ${emailAccount.email} is full or can't accept changes, so Inbox Zero can't process new emails. Free up space or fix the mailbox in Microsoft 365. This message clears once it's working again.`,
+        `The mailbox for ${emailAccount.email} is full or can't accept changes, so ${BRAND_NAME} can't process new emails. Free up space or fix the mailbox in Microsoft 365. This message clears once it's working again.`,
         this.logger,
       );
     } catch (error) {

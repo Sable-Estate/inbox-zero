@@ -72,6 +72,8 @@ vi.mock("@ai-sdk/cerebras", () => ({
 
 vi.mock("@/env", () => ({
   env: {
+    NEXT_PUBLIC_BRAND_NAME: "Raven Elite",
+    NEXT_PUBLIC_BASE_URL: "https://app.example.com",
     DEFAULT_LLMS: "openrouter:openai/gpt-5.4-mini",
     DEFAULT_OPENROUTER_PROVIDERS: "Google Vertex,Anthropic",
     ECONOMY_LLMS: "openrouter:google/gemini-2.5-flash-preview-05-20",
@@ -528,8 +530,33 @@ describe("Models", () => {
       expect(createGateway).toHaveBeenCalledWith({
         apiKey: "test-ai-gateway-key",
         headers: {
-          "http-referer": "https://www.getinboxzero.com",
-          "x-title": "Inbox Zero",
+          "http-referer": "https://app.example.com",
+          "x-title": "Raven Elite",
+        },
+      });
+    });
+
+    it("names our site and product in the four attribution headers", () => {
+      const userAi = defaultUserAi();
+
+      setDefaultLlms(Provider.OPENROUTER, "openai/gpt-5.4-mini");
+      getModel(userAi);
+      expect(createOpenRouter).toHaveBeenCalledWith(
+        expect.objectContaining({
+          headers: {
+            "HTTP-Referer": "https://app.example.com",
+            "X-Title": "Raven Elite",
+          },
+        }),
+      );
+
+      setDefaultLlms(Provider.AI_GATEWAY, "openai/gpt-5.4-mini");
+      getModel(userAi);
+      expect(createGateway).toHaveBeenCalledWith({
+        apiKey: "test-ai-gateway-key",
+        headers: {
+          "http-referer": "https://app.example.com",
+          "x-title": "Raven Elite",
         },
       });
     });

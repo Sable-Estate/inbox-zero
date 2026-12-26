@@ -3755,8 +3755,8 @@ msgstr "전달 설정"
 
 #. placeholder {0}: getMessagingProviderName(channel.provider)
 #: app/(app)/[emailAccountId]/assistant/settings/ProactiveUpdatesSetting.tsx
-msgid "Configure when Inbox Zero sends scheduled summaries to {0}."
-msgstr "Inbox Zero가 {0}(으)로 예약된 요약을 보내는 시점을 설정하세요."
+msgid "Configure when {BRAND_NAME} sends scheduled summaries to {0}."
+msgstr "{BRAND_NAME}가 {0}(으)로 예약된 요약을 보내는 시점을 설정하세요."
 
 #: app/(app)/[emailAccountId]/assistant/settings/DigestSetting.tsx
 msgid "Configure when your digest emails are sent and which rules are included."
@@ -4920,8 +4920,8 @@ msgid "Delete this team?"
 msgstr "이 팀을 삭제할까요?"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "Delete your Inbox Zero account?"
-msgstr "Inbox Zero 계정을 삭제할까요?"
+msgid "Delete your {BRAND_NAME} account?"
+msgstr "{BRAND_NAME} 계정을 삭제할까요?"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
@@ -5293,8 +5293,8 @@ msgstr "메시지 다운로드"
 
 #. placeholder {0}: status.version
 #: app/(app)/DesktopUpdateToast.tsx
-msgid "Downloading Inbox Zero {0}"
-msgstr "Inbox Zero {0} 다운로드 중"
+msgid "Downloading {BRAND_NAME} {0}"
+msgstr "{BRAND_NAME} {0} 다운로드 중"
 
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
@@ -7497,8 +7497,8 @@ msgid "hours"
 msgstr "시간"
 
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
-msgid "How did you hear about Inbox Zero?"
-msgstr "Inbox Zero를 어떻게 알게 되었나요?"
+msgid "How did you hear about {BRAND_NAME}?"
+msgstr "{BRAND_NAME}를 어떻게 알게 되었나요?"
 
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "How do you want to read email?"
@@ -7537,12 +7537,12 @@ msgid "Hundreds more apps"
 msgstr "수백 개의 앱이 더 있어요"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
-msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with Inbox Zero — that's ~{yearly} fewer emails a year. {link}"
-msgstr "방금 Inbox Zero로 이메일 목록 {senderCount, plural, other {#개}}의 구독을 취소했어요. 1년에 약 {yearly}개 적은 이메일을 받게 돼요. {link}"
+msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with {BRAND_NAME} — that's ~{yearly} fewer emails a year. {link}"
+msgstr "방금 {BRAND_NAME}로 이메일 목록 {senderCount, plural, other {#개}}의 구독을 취소했어요. 1년에 약 {yearly}개 적은 이메일을 받게 돼요. {link}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
-msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with Inbox Zero. {link}"
-msgstr "방금 Inbox Zero로 이메일 목록 {senderCount, plural, other {#개}}의 구독을 취소했어요. {link}"
+msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with {BRAND_NAME}. {link}"
+msgstr "방금 {BRAND_NAME}로 이메일 목록 {senderCount, plural, other {#개}}의 구독을 취소했어요. {link}"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "I put together a first pass at the roadmap and would love your eyes on it"
@@ -7940,28 +7940,28 @@ msgstr "받은편지함"
 
 #. placeholder {0}: status.version
 #: app/(app)/DesktopUpdateToast.tsx
-msgid "Inbox Zero {0} is ready"
-msgstr "Inbox Zero {0} 준비 완료"
+msgid "{BRAND_NAME} {0} is ready"
+msgstr "{BRAND_NAME} {0} 준비 완료"
 
 #: app/(app)/ProviderRateLimitBanner.tsx
-msgid "Inbox Zero actions are temporarily paused until around <0>{retryAtLabel}</0>. This limit is enforced by {providerLabel}, and other apps connected to this mailbox can contribute to the same shared limit."
-msgstr "Inbox Zero 작업이 <0>{retryAtLabel}</0>경까지 일시 중지돼요. 이 제한은 {providerLabel}에서 적용하며, 이 메일함에 연결된 다른 앱도 같은 공유 한도에 영향을 줄 수 있어요."
+msgid "{BRAND_NAME} actions are temporarily paused until around <0>{retryAtLabel}</0>. This limit is enforced by {providerLabel}, and other apps connected to this mailbox can contribute to the same shared limit."
+msgstr "{BRAND_NAME} 작업이 <0>{retryAtLabel}</0>경까지 일시 중지돼요. 이 제한은 {providerLabel}에서 적용하며, 이 메일함에 연결된 다른 앱도 같은 공유 한도에 영향을 줄 수 있어요."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
-msgid "Inbox Zero joins your calls, takes the notes, and drafts the follow-up email."
-msgstr "Inbox Zero가 통화에 참여해 노트를 작성하고 후속 이메일 초안까지 만들어 줘요."
+msgid "{BRAND_NAME} joins your calls, takes the notes, and drafts the follow-up email."
+msgstr "{BRAND_NAME}가 통화에 참여해 노트를 작성하고 후속 이메일 초안까지 만들어 줘요."
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
-msgid "Inbox Zero Tabs extension not found. Install it first."
-msgstr "Inbox Zero Tabs 확장 프로그램을 찾을 수 없어요. 먼저 설치해 주세요."
+msgid "{BRAND_NAME} Tabs extension not found. Install it first."
+msgstr "{BRAND_NAME} Tabs 확장 프로그램을 찾을 수 없어요. 먼저 설치해 주세요."
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
-msgid "Inbox Zero where you work."
-msgstr "일하는 곳 어디서나 Inbox Zero."
+msgid "{BRAND_NAME} where you work."
+msgstr "일하는 곳 어디서나 {BRAND_NAME}."
 
 #: app/(app)/[emailAccountId]/onboarding/StepMailApp.tsx
-msgid "Inbox Zero works in Gmail or Outlook, so you don't need to switch. If you want, use our email app on web, desktop, iPhone, and Android."
-msgstr "Inbox Zero는 Gmail이나 Outlook에서 작동하므로 바꿀 필요가 없어요. 원하면 웹, 데스크톱, iPhone, Android에서 저희 이메일 앱을 사용하세요."
+msgid "{BRAND_NAME} works in Gmail or Outlook, so you don't need to switch. If you want, use our email app on web, desktop, iPhone, and Android."
+msgstr "{BRAND_NAME}는 Gmail이나 Outlook에서 작동하므로 바꿀 필요가 없어요. 원하면 웹, 데스크톱, iPhone, Android에서 저희 이메일 앱을 사용하세요."
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Inbox:"
@@ -8181,8 +8181,8 @@ msgid "Join Early Access"
 msgstr "얼리 액세스 신청하기"
 
 #: components/ReferralDialog.tsx
-msgid "Join Inbox Zero with my referral link"
-msgstr "내 추천 링크로 Inbox Zero에 가입하세요"
+msgid "Join {BRAND_NAME} with my referral link"
+msgstr "내 추천 링크로 {BRAND_NAME}에 가입하세요"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Joined at: {joinedAt}"
@@ -10802,8 +10802,8 @@ msgid "Open this conversation from <0>Discussions</0>."
 msgstr "<0>논의</0>에서 이 대화를 열어 보세요."
 
 #: app/(app)/early-access/page.tsx
-msgid "Open your inbox in the Inbox Zero mail client."
-msgstr "Inbox Zero 메일 클라이언트에서 받은편지함을 열어 보세요."
+msgid "Open your inbox in the {BRAND_NAME} mail client."
+msgstr "{BRAND_NAME} 메일 클라이언트에서 받은편지함을 열어 보세요."
 
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Opened {firstOpened}"
@@ -11900,8 +11900,8 @@ msgid "Removes this tab. Your mail isn't changed."
 msgstr "이 탭을 제거해요. 메일은 변경되지 않아요."
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "Removes your Inbox Zero data. Your emails aren't affected."
-msgstr "Inbox Zero 데이터를 삭제해요. 이메일에는 영향이 없어요."
+msgid "Removes your {BRAND_NAME} data. Your emails aren't affected."
+msgstr "{BRAND_NAME} 데이터를 삭제해요. 이메일에는 영향이 없어요."
 
 #: components/assistant-chat/tools.tsx
 msgid "Removing labels"
@@ -12087,8 +12087,8 @@ msgid "Restore compose"
 msgstr "작성 내용 복원"
 
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
-msgid "Restore the default colors for Inbox Zero labels like To Reply and Newsletter"
-msgstr "To Reply, Newsletter 등 Inbox Zero 라벨의 기본 색상을 복원해요"
+msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
+msgstr "To Reply, Newsletter 등 {BRAND_NAME} 라벨의 기본 색상을 복원해요"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -12854,8 +12854,8 @@ msgstr "요약 이메일 보내기"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
-msgid "Send this command in a direct message with the Inbox Zero bot on {providerName}. The code is one-time use and expires in 10 minutes."
-msgstr "{providerName}에서 Inbox Zero 봇에게 다이렉트 메시지로 이 명령어를 보내세요. 이 코드는 일회용이며 10분 후에 만료돼요."
+msgid "Send this command in a direct message with the {BRAND_NAME} bot on {providerName}. The code is one-time use and expires in 10 minutes."
+msgstr "{providerName}에서 {BRAND_NAME} 봇에게 다이렉트 메시지로 이 명령어를 보내세요. 이 코드는 일회용이며 10분 후에 만료돼요."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Send to"
@@ -13192,8 +13192,8 @@ msgid "Share conversation"
 msgstr "대화 공유"
 
 #: components/ReferralDialog.tsx
-msgid "Share Inbox Zero with friends and get a free month for each friend who completes their trial"
-msgstr "친구에게 Inbox Zero를 공유하고, 체험을 완료한 친구 한 명당 1개월 무료 혜택을 받으세요"
+msgid "Share {BRAND_NAME} with friends and get a free month for each friend who completes their trial"
+msgstr "친구에게 {BRAND_NAME}를 공유하고, 체험을 완료한 친구 한 명당 1개월 무료 혜택을 받으세요"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Share on LinkedIn"
@@ -13332,8 +13332,8 @@ msgstr "화면에 분할 표시 중"
 
 #. placeholder {0}: previewSenders.length
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
-msgid "Showing your top {0}. We'll keep spotting more as you use Inbox Zero."
-msgstr "상위 {0}개를 표시하고 있어요. Inbox Zero를 사용할수록 더 많이 찾아낼 거예요."
+msgid "Showing your top {0}. We'll keep spotting more as you use {BRAND_NAME}."
+msgstr "상위 {0}개를 표시하고 있어요. {BRAND_NAME}를 사용할수록 더 많이 찾아낼 거예요."
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
@@ -13884,8 +13884,8 @@ msgid "Sync to browser extension"
 msgstr "브라우저 확장 프로그램에 동기화"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
-msgid "Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail."
-msgstr "규칙을 Inbox Zero Tabs 브라우저 확장 프로그램에 동기화하세요. 각 라벨 규칙이 Gmail의 탭이 돼요."
+msgid "Sync your rules to the {BRAND_NAME} Tabs browser extension. Each label rule becomes a tab in Gmail."
+msgstr "규칙을 {BRAND_NAME} Tabs 브라우저 확장 프로그램에 동기화하세요. 각 라벨 규칙이 Gmail의 탭이 돼요."
 
 #. placeholder {0}: synced?.conversations ?? 0
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -14212,8 +14212,8 @@ msgid "The split has been deleted."
 msgstr "분할을 삭제했어요."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
-msgid "The summary and transcript will be permanently deleted from Inbox Zero. Recap emails already sent and follow-up drafts in your mailbox will remain."
-msgstr "요약과 녹취록이 Inbox Zero에서 영구적으로 삭제돼요. 이미 보낸 요약 이메일과 메일함의 후속 초안은 그대로 남아요."
+msgid "The summary and transcript will be permanently deleted from {BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
+msgstr "요약과 녹취록이 {BRAND_NAME}에서 영구적으로 삭제돼요. 이미 보낸 요약 이메일과 메일함의 후속 초안은 그대로 남아요."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
@@ -14478,8 +14478,8 @@ msgid "This member has not allowed org admin analytics."
 msgstr "이 구성원은 조직 관리자 분석을 허용하지 않았어요."
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "This permanently deletes your Inbox Zero data and disconnects {connectedEmailList}. Your emails aren't affected."
-msgstr "Inbox Zero 데이터가 영구적으로 삭제되고 {connectedEmailList} 연결이 해제돼요. 이메일에는 영향이 없어요."
+msgid "This permanently deletes your {BRAND_NAME} data and disconnects {connectedEmailList}. Your emails aren't affected."
+msgstr "{BRAND_NAME} 데이터가 영구적으로 삭제되고 {connectedEmailList} 연결이 해제돼요. 이메일에는 영향이 없어요."
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "This person has previously emailed you. This is not a cold email!"
@@ -14920,8 +14920,8 @@ msgid "Turn on the {0} split"
 msgstr "{0} 분할 켜기"
 
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
-msgid "Turning this off stops the AI from intentionally choosing multiple custom rules for one email. Inbox Zero can still apply more than one rule in a few special cases."
-msgstr "이 기능을 끄면 AI가 하나의 이메일에 여러 사용자 지정 규칙을 의도적으로 선택하지 않아요. 일부 특수한 경우에는 Inbox Zero가 두 개 이상의 규칙을 적용할 수 있어요."
+msgid "Turning this off stops the AI from intentionally choosing multiple custom rules for one email. {BRAND_NAME} can still apply more than one rule in a few special cases."
+msgstr "이 기능을 끄면 AI가 하나의 이메일에 여러 사용자 지정 규칙을 의도적으로 선택하지 않아요. 일부 특수한 경우에는 {BRAND_NAME}가 두 개 이상의 규칙을 적용할 수 있어요."
 
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
@@ -15379,8 +15379,8 @@ msgid "Use label"
 msgstr "라벨 사용"
 
 #: components/ReferralDialog.tsx
-msgid "Use my referral link to get started with Inbox Zero!"
-msgstr "제 추천 링크로 Inbox Zero를 시작해 보세요!"
+msgid "Use my referral link to get started with {BRAND_NAME}!"
+msgstr "제 추천 링크로 {BRAND_NAME}를 시작해 보세요!"
 
 #: app/(app)/[emailAccountId]/assistant/RuleStep.tsx
 msgid "Use prompt"
@@ -15416,8 +15416,8 @@ msgid "Used to draft replies in your voice."
 msgstr "내 말투로 답장 초안을 작성하는 데 사용돼요."
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
-msgid "Using Inbox Zero booking link"
-msgstr "Inbox Zero 예약 링크 사용 중"
+msgid "Using {BRAND_NAME} booking link"
+msgstr "{BRAND_NAME} 예약 링크 사용 중"
 
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Usually sent within 5 minutes."
@@ -15727,8 +15727,8 @@ msgid "We'll file attachments from your emails into your {driveName}.<0/>Just te
 msgstr "이메일의 첨부 파일을 {driveName}에 보관해 드려요.<0/>어디에, 어떻게 보관할지만 알려 주세요."
 
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
-msgid "We'll keep spotting more as you use Inbox Zero."
-msgstr "Inbox Zero를 사용할수록 더 많이 찾아낼 거예요."
+msgid "We'll keep spotting more as you use {BRAND_NAME}."
+msgstr "{BRAND_NAME}를 사용할수록 더 많이 찾아낼 거예요."
 
 #: components/InviteMemberModal.tsx
 msgid "We'll send each teammate an email with a link to join your organization. The link expires in two weeks."
@@ -16109,8 +16109,8 @@ msgid "You cancelled the authorization. Connect again whenever you're ready."
 msgstr "인증을 취소했어요. 준비되면 언제든 다시 연결하세요."
 
 #: components/EndTrialButton.tsx
-msgid "You do not need to do this to keep using Inbox Zero. Your trial already includes every paid feature and runs free until {trialEndDate}, when the same charge happens automatically."
-msgstr "Inbox Zero를 계속 사용하기 위해 이렇게 하지 않아도 돼요. 체험 기간에는 모든 유료 기능이 포함되며 {trialEndDate}까지 무료이고, 이후 같은 금액이 자동으로 청구돼요."
+msgid "You do not need to do this to keep using {BRAND_NAME}. Your trial already includes every paid feature and runs free until {trialEndDate}, when the same charge happens automatically."
+msgstr "{BRAND_NAME}를 계속 사용하기 위해 이렇게 하지 않아도 돼요. 체험 기간에는 모든 유료 기능이 포함되며 {trialEndDate}까지 무료이고, 이후 같은 금액이 자동으로 청구돼요."
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "You don't have any AI rules set up. The test won't match anything. Please create AI rules first."

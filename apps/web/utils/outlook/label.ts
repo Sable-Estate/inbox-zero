@@ -18,6 +18,7 @@ import {
 import {
   getDefaultLabelColorName,
   inboxZeroLabels,
+  systemLabelNames,
   type InboxZeroLabel,
 } from "@/utils/label";
 import {
@@ -726,12 +727,15 @@ export async function getOrCreateInboxZeroLabel({
   key: InboxZeroLabel;
   logger: Logger;
 }) {
-  const { name } = inboxZeroLabels[key];
   const labels = await getLabels(client);
 
-  // Return label if it exists
-  const label = labels?.find((label) => label.displayName === name);
-  if (label) return label;
+  // A category created before the rename is reused, not duplicated.
+  const existing = labels?.find((label) =>
+    systemLabelNames(key).includes(label.displayName),
+  );
+  if (existing) return existing;
+
+  const name = inboxZeroLabels[key].name;
 
   // Create label if it doesn't exist
   const createdLabel = await createLabel({ client, name, logger });

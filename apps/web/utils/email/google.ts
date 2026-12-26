@@ -80,6 +80,7 @@ import {
   getAccessTokenFromClient,
   getContactsClient,
 } from "@/utils/gmail/client";
+import { BRAND_NAME } from "@/utils/branding";
 import { listContactPhotos, searchContacts } from "@/utils/gmail/contact";
 import {
   getGmailAttachment,
@@ -1175,7 +1176,7 @@ export class GmailProvider implements EmailProvider {
         headerMessageId,
         references: parentReferences,
       }),
-      headers: { "X-Mailer": "Inbox Zero Web" },
+      headers: { "X-Mailer": `${BRAND_NAME} Web` },
     });
 
     const result = await uploadGmailDraftMessage(

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Progress } from "@/components/ui/progress";
 import { useDesktopUpdateStatus } from "@/hooks/useDesktopUpdateStatus";
 import { getInboxZeroDesktopApp } from "@/utils/desktop-app";
+import { BRAND_NAME } from "@/utils/branding";
 
 const DESKTOP_UPDATE_TOAST_ID = "desktop-app-update";
 const ANNOUNCED_VERSION_KEY = "desktop-update-announced-version";
@@ -39,7 +40,7 @@ export function DesktopUpdateToast() {
       }
       setAnnouncedVersion(status.version);
       shownReadyVersion.current = status.version;
-      toast(t`Inbox Zero ${status.version} is ready`, {
+      toast(t`${BRAND_NAME} ${status.version} is ready`, {
         id: DESKTOP_UPDATE_TOAST_ID,
         description: t`Restart the app to finish updating.`,
         duration: Number.POSITIVE_INFINITY,
@@ -61,7 +62,7 @@ export function DesktopUpdateToast() {
     }
     // Progress keeps arriving after dismissal; don't reopen the same download.
     if (dismissedVersion.current === status.version) return;
-    toast(t`Downloading Inbox Zero ${status.version}`, {
+    toast(t`Downloading ${BRAND_NAME} ${status.version}`, {
       id: DESKTOP_UPDATE_TOAST_ID,
       description: (
         <div className="mt-2 flex items-center gap-2">

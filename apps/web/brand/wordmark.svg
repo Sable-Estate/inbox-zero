@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="556" height="76" viewBox="0 0 556 76">
+  <!--
+    Placeholder wordmark: "Raven Elite" drawn as geometric round-capped strokes.
+    currentColor is the ink colour chosen when the pictures are generated.
+  -->
+  <g
+    fill="none"
+    stroke="currentColor"
+    stroke-width="12"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <!-- R -->
+    <path d="M6 6 L6 70" />
+    <path d="M6 6 L30 6 A20 20 0 0 1 30 46 L6 46" />
+    <path d="M28 46 L54 70" />
+    <!-- a -->
+    <g transform="translate(70,0)">
+      <path d="M48 50 A20 20 0 0 1 8 50 A20 20 0 0 1 48 50" />
+      <path d="M48 30 L48 70" />
+    </g>
+    <!-- v -->
+    <g transform="translate(134,0)">
+      <path d="M8 30 L28 70 L48 30" />
+    </g>
+    <!-- e -->
+    <g transform="translate(198,0)">
+      <path d="M8 50 L48 50" />
+      <path d="M48 50 A20 20 0 1 0 42 64" />
+    </g>
+    <!-- n -->
+    <g transform="translate(262,0)">
+      <path d="M8 30 L8 70" />
+      <path d="M8 50 A20 20 0 0 1 48 50 L48 70" />
+    </g>
+    <!-- E -->
+    <g transform="translate(360,0)">
+      <path d="M46 6 L6 6 L6 70 L46 70" />
+      <path d="M6 38 L38 38" />
+    </g>
+    <!-- l -->
+    <g transform="translate(420,0)">
+      <path d="M6 6 L6 70" />
+    </g>
+    <!-- i -->
+    <g transform="translate(440,0)">
+      <path d="M6 30 L6 70" />
+      <path d="M6 12 L6 12.01" />
+    </g>
+    <!-- t -->
+    <g transform="translate(460,0)">
+      <path d="M14 10 L14 58 A12 12 0 0 0 26 70" />
+      <path d="M4 30 L26 30" />
+    </g>
+    <!-- e -->
+    <g transform="translate(500,0)">
+      <path d="M8 50 L48 50" />
+      <path d="M48 50 A20 20 0 1 0 42 64" />
+    </g>
+  </g>
+</svg>

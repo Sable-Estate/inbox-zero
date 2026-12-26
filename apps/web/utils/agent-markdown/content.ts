@@ -4,9 +4,9 @@ import {
   INCLUDED_EMAIL_ACCOUNTS_PER_PERSON,
   tiers,
 } from "@/app/(app)/premium/config";
+import { SOURCE_REPOSITORY_URL } from "@/utils/branding";
 
-const DOCS_ORIGIN = "https://docs.getinboxzero.com";
-const GITHUB_URL = "https://github.com/elie222/inbox-zero";
+const GITHUB_URL = SOURCE_REPOSITORY_URL;
 
 interface AgentContentBranding {
   brandName: string;
@@ -27,7 +27,7 @@ ${branding.brandName} is an open-source AI email assistant for Gmail and Outlook
 
 - [Website](${base}/): product overview and signup.
 - [Pricing](${base}/pricing): plans, billing, and features.
-- [Documentation](${DOCS_ORIGIN}/): product guides and developer documentation.
+- [Source code](${GITHUB_URL}): product guides and developer documentation.
 - [Agent resources](${base}/llms.txt): setup, authentication, and available interfaces.
 - [Sitemap](${base}/sitemap.xml): public pages for discovery.
 - [GitHub](${GITHUB_URL}): source code and self-hosting.
@@ -39,8 +39,8 @@ Use ${branding.brandName} to automate inbox triage, draft replies, clean up emai
 ## Get started
 
 1. Sign in at ${base}/login with Google or Microsoft and connect your mailbox.
-2. Follow the [getting started guide](${DOCS_ORIGIN}/essentials/getting-started).
-3. For agent connections, follow [Connect MCP](${DOCS_ORIGIN}/essentials/mcp) and check [agent resources](${base}/llms.txt) for this deployment's available interfaces.
+2. Follow the [getting started guide](${base}/support).
+3. For agent connections, follow [Connect MCP](${base}/mcp) and check [agent resources](${base}/llms.txt) for this deployment's available interfaces.
 
 ${getPricingMarkdown(origin, branding)}
 `;
@@ -75,9 +75,8 @@ Contact sales for SSO, SCIM, on-premise deployment, and a dedicated account mana
 
 - [Pricing page](${base}/pricing)
 - [Product home](${base}/)
-- [Talk to sales](https://www.getinboxzero.com/sales)
 - [Agent resources](${base}/llms.txt)
-- [Documentation](${DOCS_ORIGIN}/)
+- [Documentation](${GITHUB_URL})
 ${branding.supportEmail ? `- Support: ${branding.supportEmail}\n` : ""}`;
 }
 
@@ -105,16 +104,16 @@ Prefer the hosted product for most users. Self-host when data residency or priva
 
 - [Product overview](${base}/): features and signup.
 - [Pricing](${base}/pricing): plans, billing periods, and features.
-- [Getting started](${DOCS_ORIGIN}/essentials/getting-started): connect a mailbox and configure email automation.
-- [Documentation](${DOCS_ORIGIN}/): product guides and integration reference.
-- [Self-hosting](${DOCS_ORIGIN}/hosting/self-hosting): deploy on your own infrastructure.
+- [Getting started](${base}/support): connect a mailbox and configure email automation.
+- [Documentation](${GITHUB_URL}): product guides and integration reference.
+- [Self-hosting](${GITHUB_URL}): deploy on your own infrastructure.
 
 ## Agent and developer interfaces
 
-${capabilities.mcpServer ? `- [Mailbox MCP server](${base}/mcp): ${describeMcpServer(capabilities.mcpServer)}\n` : ""}- [Connect MCP](${DOCS_ORIGIN}/essentials/mcp): connect an assistant and authorize mailbox access with Google or Microsoft sign-in.
-- [MCP reference](${DOCS_ORIGIN}/api-reference/mcp): OAuth discovery, S256 PKCE, scopes, and self-hosted configuration.
-${capabilities.externalApiEnabled ? `- [OpenAPI schema](${base}/openapi.json): machine-readable public HTTP API contract for statistics, rules, and sender unsubscribe.\n` : ""}- [API authentication and quickstart](${DOCS_ORIGIN}/api-reference/introduction): create an account-scoped API key in Settings and use the API-Key header with the required scopes.
-- [Documentation index](${DOCS_ORIGIN}/llms.txt): additional documentation pages for agents; documentation search is separate from mailbox access.
+${capabilities.mcpServer ? `- [Mailbox MCP server](${base}/mcp): ${describeMcpServer(capabilities.mcpServer)}\n` : ""}- [Connect MCP](${base}/mcp): connect an assistant and authorize mailbox access with Google or Microsoft sign-in.
+- [MCP reference](${base}/mcp): OAuth discovery, S256 PKCE, scopes, and self-hosted configuration.
+${capabilities.externalApiEnabled ? `- [OpenAPI schema](${base}/openapi.json): machine-readable public HTTP API contract for statistics, rules, and sender unsubscribe.\n` : ""}- [API authentication and quickstart](${base}/openapi.json): create an account-scoped API key in Settings and use the API-Key header with the required scopes.
+- [Documentation index](${base}/llms.txt): additional documentation pages for agents; documentation search is separate from mailbox access.
 - [Homepage](${base}/): also available as Markdown with the Accept: text/markdown request header.
 - [Sitemap](${base}/sitemap.xml): public pages for discovery.
 

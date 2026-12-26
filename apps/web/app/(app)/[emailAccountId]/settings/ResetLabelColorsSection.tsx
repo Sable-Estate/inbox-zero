@@ -17,6 +17,7 @@ import {
 import { isLabelsKey } from "@/hooks/useLabels";
 import { resetLabelColorsAction } from "@/utils/actions/mail";
 import { getActionErrorMessage } from "@/utils/error";
+import { BRAND_NAME } from "@/utils/branding";
 
 export function ResetLabelColorsSection({
   emailAccountId,
@@ -70,8 +71,8 @@ export function ResetLabelColorsSection({
           </ItemTitle>
           <ItemDescription>
             <Trans>
-              Restore the default colors for Inbox Zero labels like To Reply and
-              Newsletter
+              Restore the default colors for {BRAND_NAME} labels like To Reply
+              and Newsletter
             </Trans>
           </ItemDescription>
         </ItemContent>

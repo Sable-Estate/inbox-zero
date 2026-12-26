@@ -1,6 +1,7 @@
 import type { I18n } from "@lingui/core";
 import { msg, plural } from "@lingui/core/macro";
 import { differenceInDays } from "date-fns/differenceInDays";
+import { BRAND_NAME } from "@/utils/branding";
 
 type ShareParams = {
   senderCount: number;
@@ -21,14 +22,14 @@ export function buildShareText({
       msg`I just unsubscribed from ${plural(senderCount, {
         one: "# email list",
         other: "# email lists",
-      })} with Inbox Zero — that's ~${yearly} fewer emails a year. ${link}`,
+      })} with ${BRAND_NAME} — that's ~${yearly} fewer emails a year. ${link}`,
     );
   }
   return i18n._(
     msg`I just unsubscribed from ${plural(senderCount, {
       one: "# email list",
       other: "# email lists",
-    })} with Inbox Zero. ${link}`,
+    })} with ${BRAND_NAME}. ${link}`,
   );
 }
 

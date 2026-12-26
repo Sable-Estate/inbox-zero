@@ -14,6 +14,7 @@ import {
 } from "@react-email/components";
 import type { ReactNode } from "react";
 import { StatsEmailFooter } from "./stats-email-footer";
+import { BRAND_NAME } from "../../src/brand";
 
 export const ACCENT = "#2563EB";
 
@@ -49,7 +50,7 @@ export function StatsEmailLayout({
                   src={`${baseUrl}/logo-wordmark.png`}
                   width="209"
                   height="25"
-                  alt="Inbox Zero"
+                  alt={BRAND_NAME}
                   className="mx-auto my-0"
                 />
               </Link>

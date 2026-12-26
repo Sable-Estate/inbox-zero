@@ -23,6 +23,7 @@ import {
 } from "@/utils/rule/mapRulesToExtensionTabs";
 import { useRules } from "@/hooks/useRules";
 import { SettingCard } from "@/components/SettingCard";
+import { BRAND_NAME } from "@/utils/branding";
 
 interface SyncResponse {
   error?: string;
@@ -145,24 +146,27 @@ export function SyncToExtensionSetting() {
       if (error instanceof Error && error.message === "not_chrome") {
         toast.error(t`Syncing to extension requires a Chromium browser`);
       } else {
-        toast.error(t`Inbox Zero Tabs extension not found. Install it first.`, {
-          action: {
-            label: t`Install`,
-            onClick: () => window.open(EXTENSION_URL, "_blank"),
+        toast.error(
+          t`${BRAND_NAME} Tabs extension not found. Install it first.`,
+          {
+            action: {
+              label: t`Install`,
+              onClick: () => window.open(EXTENSION_URL, "_blank"),
+            },
           },
-        });
+        );
       }
     } finally {
       setIsSyncing(false);
     }
   }
 
-  if (!EXTENSION_ID) return null;
+  if (!EXTENSION_ID || !EXTENSION_URL) return null;
 
   return (
     <SettingCard
       title={t`Sync to browser extension`}
-      description={t`Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail.`}
+      description={t`Sync your rules to the ${BRAND_NAME} Tabs browser extension. Each label rule becomes a tab in Gmail.`}
       right={
         <Dialog open={open} onOpenChange={handleOpenChange}>
           <DialogTrigger asChild>

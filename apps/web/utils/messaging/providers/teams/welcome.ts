@@ -3,6 +3,7 @@ import { Card, CardText } from "chat";
 import { z } from "zod";
 import { env } from "@/env";
 import { getMessagingChatSdkBot } from "@/utils/messaging/chat-sdk/bot";
+import { BRAND_NAME } from "@/utils/branding";
 
 const installationSchema = z.object({
   id: z.string().min(1),
@@ -38,13 +39,13 @@ export async function sendTeamsInstallationWelcome(activity: unknown) {
     await adapter.postMessage(
       encodeThreadId({ conversationId: conversation.id, serviceUrl }),
       Card({
-        title: "Welcome to Inbox Zero",
+        title: `Welcome to ${BRAND_NAME}`,
         children: [
           CardText(
             "Manage email with your AI assistant in Microsoft Teams. Ask for summaries, help organizing your inbox, and draft replies for review.",
           ),
           CardText(
-            `An active Inbox Zero account is required. Sign in or sign up at ${baseUrl}.`,
+            `An active ${BRAND_NAME} account is required. Sign in or sign up at ${baseUrl}.`,
           ),
           CardText(
             `Open ${baseUrl}/channels, select Connect for Microsoft Teams, then send the generated connect <code> command in this chat.`,

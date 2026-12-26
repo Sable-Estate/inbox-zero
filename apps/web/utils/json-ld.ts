@@ -15,6 +15,7 @@ import {
 } from "@/utils/branding";
 import { localizeLandingHref } from "@/utils/i18n/landing";
 import { DEFAULT_LOCALE, type Locale } from "@/utils/i18n/locales";
+import { SOURCE_REPOSITORY_URL } from "@/utils/source-repository";
 
 export const SITE_DESCRIPTION =
   "Your AI executive assistant to reach inbox zero fast. Automate emails, bulk unsubscribe, block cold emails, and analytics. Open-source";
@@ -34,10 +35,7 @@ export function buildSiteJsonLd(locale: Locale): Graph {
       "@type": "ImageObject",
       url: toAbsoluteUrl(BRAND_ICON_URL),
     },
-    sameAs: [
-      "https://x.com/inboxzero_ai",
-      "https://github.com/elie222/inbox-zero",
-    ],
+    sameAs: [SOURCE_REPOSITORY_URL],
     ...(SUPPORT_EMAIL
       ? {
           contactPoint: {
@@ -61,7 +59,7 @@ export function buildSiteJsonLd(locale: Locale): Graph {
     "@type": "WebSite",
     "@id": websiteId,
     name: BRAND_NAME,
-    alternateName: ["InboxZero", "getinboxzero"],
+    alternateName: ["RavenElite", "raven-elite"],
     url: localized
       ? toAbsoluteUrl(localizeLandingHref("/", locale))
       : env.NEXT_PUBLIC_BASE_URL,

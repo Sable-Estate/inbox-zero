@@ -1,15 +1,17 @@
-import { BRAND_NAME } from "@/utils/branding";
+import { BRAND_NAME, LEGACY_BRAND_NAME } from "@/utils/branding";
 
 const REFERRAL_SIGNATURE_PREFIX = "Drafted by";
-const REFERRAL_SIGNATURE_PRODUCT = "Inbox Zero";
+
+/** Names a signature can carry: ours, and the one drafts were written under. */
+const SIGNATURE_PRODUCTS = [...new Set([BRAND_NAME, LEGACY_BRAND_NAME])];
 
 const REFERRAL_SIGNATURE_PATTERN = createSignaturePatterns(
   REFERRAL_SIGNATURE_PREFIX,
-  REFERRAL_SIGNATURE_PRODUCT,
+  SIGNATURE_PRODUCTS,
 );
 const SENT_WITH_SIGNATURE_PATTERN = createSignaturePatterns(
   "Sent with",
-  BRAND_NAME,
+  SIGNATURE_PRODUCTS,
 );
 
 export function stripBrandingSignatures(value: string) {
@@ -19,7 +21,7 @@ export function stripBrandingSignatures(value: string) {
 }
 
 export function renderReferralSignatureHtml(referralLink: string) {
-  return `${REFERRAL_SIGNATURE_PREFIX} <a href="${referralLink}">${REFERRAL_SIGNATURE_PRODUCT}</a>.`;
+  return `${REFERRAL_SIGNATURE_PREFIX} <a href="${referralLink}">${BRAND_NAME}</a>.`;
 }
 
 export function hasReferralSignature(value: string) {
@@ -43,8 +45,9 @@ function getSignaturePattern(
     : patterns.text;
 }
 
-function createSignaturePatterns(prefix: string, product: string) {
-  const signature = `${escapeRegExp(prefix)}\\s+(?:<a\\b[^<>]*>)?${escapeRegExp(product)}(?:</a>)?(?:\\s*\\[https?://[^\\]\\s]+\\])?\\.?`;
+function createSignaturePatterns(prefix: string, products: string[]) {
+  const names = products.map(escapeRegExp).join("|");
+  const signature = `${escapeRegExp(prefix)}\\s+(?:<a\\b[^<>]*>)?(?:${names})(?:</a>)?(?:\\s*\\[https?://[^\\]\\s]+\\])?\\.?`;
   return {
     text: new RegExp(
       `(?<=^|[\\r\\n])[^\\S\\r\\n]*${signature}(?=[^\\S\\r\\n]*(?:$|[\\r\\n]))`,

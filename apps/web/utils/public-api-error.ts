@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { env } from "@/env";
 import { SafeError } from "@/utils/error";
+import { BRAND_URL } from "@/utils/branding";
 
-export const PUBLIC_API_DOCS_URL =
-  "https://docs.getinboxzero.com/api-reference/introduction";
+export const PUBLIC_API_DOCS_URL = `${BRAND_URL}/openapi.json`;
 export const PUBLIC_API_OPENAPI_PATH = "/openapi.json";
 
 export type PublicApiErrorCode =

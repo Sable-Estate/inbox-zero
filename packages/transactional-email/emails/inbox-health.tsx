@@ -3,6 +3,7 @@ import {
   StatsEmailCard,
   StatsEmailLayout,
 } from "./components/stats-email-layout";
+import { BRAND_URL } from "../src/brand";
 
 type SuggestedSender = {
   name: string;
@@ -22,7 +23,7 @@ export interface InboxHealthEmailProps {
 
 export default function InboxHealthEmail(props: InboxHealthEmailProps) {
   const {
-    baseUrl = "https://www.getinboxzero.com",
+    baseUrl = `${BRAND_URL}`,
     emailAccountId,
     unsubscribeToken,
     suggestionCount,
@@ -82,7 +83,7 @@ export default function InboxHealthEmail(props: InboxHealthEmailProps) {
 }
 
 InboxHealthEmail.PreviewProps = {
-  baseUrl: "https://www.getinboxzero.com",
+  baseUrl: `${BRAND_URL}`,
   emailAccountId: "email-account-id",
   unsubscribeToken: "123",
   suggestionCount: 7,

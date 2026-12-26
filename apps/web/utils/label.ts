@@ -1,8 +1,32 @@
+import { BRAND_NAME } from "@/utils/branding";
 import { messageVisibility } from "@/utils/gmail/constants";
 import { getRuleLabel } from "@/utils/rule/consts";
 import { SystemType } from "@/generated/prisma/enums";
 
-export const PARENT_LABEL = "Inbox Zero";
+export const PARENT_LABEL = BRAND_NAME;
+
+/** Parent label mailboxes got before the product was renamed. */
+export const LEGACY_PARENT_LABEL = "Inbox Zero";
+
+/** Parent labels a mailbox may already have, brand name first. */
+export const PARENT_LABEL_NAMES = [
+  ...new Set([PARENT_LABEL, LEGACY_PARENT_LABEL]),
+];
+
+/**
+ * Parent label to file under: the one a mailbox already has when it has one, so
+ * nothing is renamed and no second label tree is created. A mailbox with
+ * neither gets the brand label.
+ */
+export function resolveParentLabelName(
+  existingNames: (string | null | undefined)[],
+) {
+  return (
+    existingNames.find(
+      (name): name is string => !!name && PARENT_LABEL_NAMES.includes(name),
+    ) ?? PARENT_LABEL
+  );
+}
 
 const labelColors = {
   blue: "#b6cff5",
@@ -61,6 +85,24 @@ export type InboxZeroLabel = keyof typeof inboxZeroLabels;
 
 export const FOLLOW_UP_LABEL = "Follow-up";
 
+/**
+ * Name of a system label under `parentName`, which is the parent label a
+ * mailbox already has when it has one, so an existing label is reused instead
+ * of a second tree being created next to it.
+ */
+export function systemLabelName(
+  key: InboxZeroLabel,
+  parentName: string = PARENT_LABEL,
+) {
+  const suffix = inboxZeroLabels[key].name.slice(PARENT_LABEL.length + 1);
+  return `${parentName}/${suffix}`;
+}
+
+/** Every name a system label can have across brand names, brand name first. */
+export function systemLabelNames(key: InboxZeroLabel) {
+  const suffix = inboxZeroLabels[key].name.slice(PARENT_LABEL.length + 1);
+  return PARENT_LABEL_NAMES.map((parent) => `${parent}/${suffix}`);
+}
 export function getLabelColor(name: string) {
   const colorName = getDefaultLabelColorName(name);
   return colorName ? labelColors[colorName] : getRandomLabelColor();

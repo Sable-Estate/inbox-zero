@@ -25,6 +25,7 @@ import {
   getCliProviderDefaultModel,
   isCliProvider,
 } from "./cli-provider";
+import { BRAND_NAME, BRAND_URL } from "@/utils/branding";
 
 const DEFAULT_GOOGLE_THINKING_BUDGET = 128;
 const REASONING_EFFORT_BY_MODEL_TYPE = {
@@ -261,8 +262,8 @@ function selectModel(
       const openrouter = createOpenRouter({
         apiKey: resolveApiKey(aiApiKey, env.OPENROUTER_API_KEY),
         headers: {
-          "HTTP-Referer": "https://www.getinboxzero.com",
-          "X-Title": "Inbox Zero",
+          "HTTP-Referer": BRAND_URL,
+          "X-Title": BRAND_NAME,
         },
       });
       const chatModel = openrouter.chat(modelName, {
@@ -284,8 +285,8 @@ function selectModel(
       const gateway = createGateway({
         apiKey: aiGatewayApiKey,
         headers: {
-          "http-referer": "https://www.getinboxzero.com",
-          "x-title": "Inbox Zero",
+          "http-referer": BRAND_URL,
+          "x-title": BRAND_NAME,
         },
       });
       return {
