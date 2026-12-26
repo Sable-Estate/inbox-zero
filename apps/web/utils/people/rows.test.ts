@@ -137,7 +137,9 @@ describe("a copy whose original is gone", () => {
   });
 
   it("asks for the originals of all copies of the page in one look-up", async () => {
-    const originalsOf = vi.fn(async () => new Set(["mine|m1"]));
+    const originalsOf = vi.fn(
+      async (_copies: unknown[]) => new Set(["mine|m1"]),
+    );
     const places = new Map([
       ["mine|m1", place],
       ["mine|m2", { ...place, shareId: "share-2" }],
@@ -182,7 +184,7 @@ describe("a copy whose original is gone", () => {
 });
 
 describe("places for copies that stand alone", () => {
-  const unfinished = async () => ({
+  const unfinished = async (_keys: PlaceKeys) => ({
     places: new Map<string, typeof place>(),
     complete: false,
   });

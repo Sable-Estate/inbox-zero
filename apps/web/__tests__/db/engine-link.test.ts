@@ -999,9 +999,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
     registerEngineFeed("gmail", fakeFeed([]));
     failPersonCreate((userId) => userId === "engine-a");
 
-    const result = await run();
+    expect(await run()).toMatchObject({ failed: 1 });
 
-    expect(result.failed).toBe(1);
     expect(
       await prisma.enginePerson.count({ where: { userId: "engine-c" } }),
     ).toBe(1);

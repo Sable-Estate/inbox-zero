@@ -184,7 +184,7 @@ export async function undoSuggestionDecisions(
 // page. The email the suggestion names always comes first.
 async function readThread(
   userId: string,
-  place: Exclude<TagPlace, { kind: "conversation" | "file" }>,
+  place: TagPlace,
   found: NonNullable<Awaited<ReturnType<typeof findSuggestedItem>>>,
   deadline: number,
 ) {

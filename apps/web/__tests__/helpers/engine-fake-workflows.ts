@@ -358,10 +358,9 @@ export class FakeWorkflows {
 
   private allow(stored: Stored, person: string) {
     const latest = stored.versions.at(-1)!;
-    stored.allowed.set(person, {
-      hash: outgoingHash(latest),
-      version: latest.version,
-    });
+    const hash = outgoingHash(latest);
+    if (hash === null) return;
+    stored.allowed.set(person, { hash, version: latest.version });
   }
 
   private canRead(stored: Stored, claim: Claim) {
