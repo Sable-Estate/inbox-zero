@@ -30,8 +30,8 @@ export class ProjectsUnreachableError extends Error {
 // The engine refused a change for a reason the person can be told.
 export class ProjectRefusedError extends Error {
   readonly code: string;
-  constructor(code: string) {
-    super("The change was not accepted");
+  constructor(code: string, message = "The change was not accepted") {
+    super(message);
     this.name = "ProjectRefusedError";
     this.code = code;
   }

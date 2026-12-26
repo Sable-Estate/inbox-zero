@@ -184,10 +184,12 @@ export async function removeItem(
   // A row that has no share yet is hidden too, never deleted: a worker may be
   // asking for its share right now, and the removal then finishes it.
   const removeAt = row.shareId ? new Date(now.getTime() + UNDO_MS) : now;
-  await prisma.projectItem.updateMany({
+  const { count: hiddenNow } = await prisma.projectItem.updateMany({
     where: { id: row.id, hiddenAt: null },
     data: { hiddenAt: now, removeAt, removedBy: person.personId },
   });
+  // A second click that came after the first one: nothing more to do.
+  if (hiddenNow === 0) throw new ProjectUnavailableError();
   if (row.kind === "email") {
     await prisma.projectItem.updateMany({
       where: {
@@ -284,7 +286,9 @@ export async function retryItem(
   await prisma.projectItem.updateMany({
     where: { id: row.id, state: "failed" },
     data: {
-      state: row.shareId ? "shared" : "waiting",
+      // A share that is being withdrawn is not used again.
+      state: row.shareId && row.failReason === "timeout" ? "shared" : "waiting",
+      shareId: row.failReason === "timeout" ? row.shareId : null,
       failReason: null,
       tries: 0,
       createdAt: new Date(),
@@ -293,7 +297,9 @@ export async function retryItem(
   });
 }
 
-// Items this person still shares in projects they have left.
+// Items this person still shares in projects they have left: what the engine
+// lists as theirs, and our own rows of projects they are no longer in (for
+// what a merged sign-in shared earlier).
 export async function listLeftShares(userId: string) {
   const person = await requireProjectPerson(userId);
   const [mine, projects] = await Promise.all([
@@ -303,23 +309,64 @@ export async function listLeftShares(userId: string) {
   const member = new Set(projects.subjects.map((p) => p.id));
   const left = mine.copies.filter((c) => !member.has(c.subject_id));
   const rows = await prisma.projectItem.findMany({
-    where: { shareId: { in: left.map((c) => c.id) }, hiddenAt: null },
-    select: { shareId: true, title: true },
+    where: {
+      personId: person.personId,
+      state: "ready",
+      hiddenAt: null,
+      shareId: { not: null },
+      projectId: { notIn: [...member] },
+    },
+    select: {
+      shareId: true,
+      title: true,
+      projectId: true,
+      kind: true,
+      itemId: true,
+    },
   });
   const titles = new Map(rows.map((r) => [r.shareId, r.title]));
-  return left.map((c) => ({
+  const fromEngine = left.map((c) => ({
     shareId: c.id,
     projectId: c.subject_id,
     title: titles.get(c.id) ?? "",
   }));
+  const known = new Set(fromEngine.map((c) => c.shareId));
+  const fromRows = rows
+    .filter(
+      (r) => r.shareId && !known.has(r.shareId) && !r.itemId.includes("/file/"),
+    )
+    .map((r) => ({
+      shareId: r.shareId as string,
+      projectId: r.projectId,
+      title: r.title ?? "",
+    }));
+  return [...fromEngine, ...fromRows];
 }
 
 export async function removeLeftShare(userId: string, shareId: string) {
   const person = await requireProjectPerson(userId);
-  const mine = await viaEngine(() => sharesMine(person.claim));
-  if (!mine.copies.some((c) => c.id === shareId))
-    throw new ProjectUnavailableError();
-  await viaEngine(() => removeShare(person.claim, shareId));
+  const [mine, projects] = await Promise.all([
+    viaEngine(() => sharesMine(person.claim)),
+    viaEngine(() => listSubjects(person.claim)),
+  ]);
+  if (mine.copies.some((c) => c.id === shareId)) {
+    await viaEngine(() => removeShare(person.claim, shareId));
+    return;
+  }
+  // Our own row of a project the person is no longer in: hidden at once; the
+  // worker asks the engine, and the stored bytes go either way.
+  const member = new Set(projects.subjects.map((p) => p.id));
+  const at = new Date();
+  const { count } = await prisma.projectItem.updateMany({
+    where: {
+      shareId,
+      personId: person.personId,
+      hiddenAt: null,
+      projectId: { notIn: [...member] },
+    },
+    data: { hiddenAt: at, removeAt: at, removedBy: person.personId },
+  });
+  if (count === 0) throw new ProjectUnavailableError();
 }
 
 export type AddTarget =
@@ -377,6 +424,7 @@ export async function addItems(
           { id: row.id },
           { itemId: { startsWith: `${row.itemId}/file/` }, kind: "file" },
         ],
+        AND: [{ OR: [{ leaseUntil: null }, { leaseUntil: { lt: at } }] }],
       },
       data: { hiddenAt: null, removeAt: null, removedBy: null },
     });

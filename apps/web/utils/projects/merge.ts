@@ -7,10 +7,7 @@ import {
   updateSubject,
 } from "@/utils/engine/client";
 import { getEngineConfig } from "@/utils/engine/config";
-import {
-  PERSON_ORG_SQL,
-  personRetirementOperations,
-} from "@/utils/engine/identity";
+import { personRetirementOperations } from "@/utils/engine/identity";
 import { ProjectRefusedError, viaEngine } from "@/utils/projects/access";
 
 // Before the old sign-in's user is deleted by a full merge: what the old one
@@ -33,38 +30,45 @@ export async function prepareProjectsForMerge({
   sourceUserId: string;
   targetUserId: string;
 }): Promise<PrismaPromise<unknown>[]> {
-  if (!getEngineConfig()) return [];
   const persons = await prisma.enginePerson.findMany({
     where: { userId: sourceUserId },
   });
-  if (persons.length === 0) return [];
   const handOver = prisma.enginePerson.updateMany({
     where: { userId: sourceUserId },
     data: { userId: targetUserId },
   });
   const source = persons.find((p) => !p.retiredAt);
-  if (!source) return [handOver];
-
   const target = await prisma.enginePerson.findFirst({
     where: { userId: targetUserId, retiredAt: null },
   });
-  // The survivor's organization as the memberships say it, whatever the
-  // person row still says.
-  const [targetOrg] = await prisma.$queryRaw<{ org_id: string }[]>`
-    SELECT org_id FROM (${PERSON_ORG_SQL}) o WHERE user_id = ${targetUserId}`;
-  const now = new Date();
-  const claim = { personId: source.id, orgId: source.orgId };
 
-  if (targetOrg && targetOrg.org_id !== source.orgId) {
-    // Colleagues of two organizations cannot be in one project.
-    const { subjects } = await viaEngine(() => listSubjects(claim));
-    if (subjects.length > 0)
-      throw new ProjectRefusedError("other_organization");
+  // With the engine off nothing can be asked or told: the persons are only
+  // handed over, which two active ones for one user would not allow.
+  if (!getEngineConfig()) {
+    if (persons.length === 0) return [];
+    if (source && target)
+      throw new ProjectRefusedError("merge_blocked", MERGE_ENGINE_OFF);
+    return [handOver];
+  }
+
+  // After the merge the survivor has the memberships of both, and the earliest
+  // one decides the organization.
+  const after = await earliestOrganization({
+    userIds: [sourceUserId, targetUserId],
+  });
+  if (target && !isPrivate(target.orgId) && target.orgId !== after)
+    await refuseWhenProjects(target);
+  if (persons.length === 0) return [];
+  if (!source) return [handOver];
+  if (source.orgId !== after) await refuseWhenProjects(source);
+
+  const now = new Date();
+  // Nothing to keep in a project: the old one only leaves.
+  if (source.orgId !== after)
     return [
       ...personRetirementOperations(source.id, now, "person_left"),
       handOver,
     ];
-  }
 
   // The survivor has no projects of their own to keep: the old person takes
   // their place.
@@ -77,6 +81,7 @@ export async function prepareProjectsForMerge({
     ];
   }
 
+  const claim = { personId: source.id, orgId: source.orgId };
   const { subjects } = await viaEngine(() => listSubjects(claim));
   for (const subject of subjects) {
     await viaEngine(() => addSubjectMember(claim, subject.id, target.id));
@@ -93,6 +98,10 @@ export async function prepareProjectsForMerge({
       where: { personId: source.id },
       data: { personId: target.id },
     }),
+    prisma.projectItem.updateMany({
+      where: { removedBy: source.id },
+      data: { removedBy: target.id },
+    }),
     prisma.projectHidden.updateMany({
       where: { personId: source.id },
       data: { personId: target.id },
@@ -101,3 +110,77 @@ export async function prepareProjectsForMerge({
     handOver,
   ];
 }
+
+// A mailbox that moves to another sign-in takes its organization membership
+// with it. Refused when either sign-in would lose the organization of a
+// person who has projects.
+export async function assertPartialReassignSafe({
+  sourceUserId,
+  targetUserId,
+  emailAccountId,
+}: {
+  sourceUserId: string;
+  targetUserId: string;
+  emailAccountId: string;
+}) {
+  if (!getEngineConfig()) return;
+  const [sourceAccounts, targetAccounts] = await Promise.all([
+    prisma.emailAccount.findMany({
+      where: { userId: sourceUserId, id: { not: emailAccountId } },
+      select: { id: true },
+    }),
+    prisma.emailAccount.findMany({
+      where: { userId: targetUserId },
+      select: { id: true },
+    }),
+  ]);
+  const checks = [
+    { userId: sourceUserId, ids: sourceAccounts.map((a) => a.id) },
+    {
+      userId: targetUserId,
+      ids: [...targetAccounts.map((a) => a.id), emailAccountId],
+    },
+  ];
+  for (const { userId, ids } of checks) {
+    const person = await prisma.enginePerson.findFirst({
+      where: { userId, retiredAt: null },
+    });
+    if (!person || isPrivate(person.orgId)) continue;
+    const after = await earliestOrganization({ emailAccountIds: ids });
+    if (after !== person.orgId) await refuseWhenProjects(person);
+  }
+}
+
+async function refuseWhenProjects(person: { id: string; orgId: string }) {
+  const { subjects } = await viaEngine(() =>
+    listSubjects({ personId: person.id, orgId: person.orgId }),
+  );
+  if (subjects.length > 0)
+    throw new ProjectRefusedError("merge_blocked", MERGE_BLOCKED);
+}
+
+async function earliestOrganization(
+  where: { userIds: string[] } | { emailAccountIds: string[] },
+) {
+  const rows =
+    "userIds" in where
+      ? await prisma.$queryRaw<{ org_id: string }[]>`
+          SELECT m."organizationId" AS org_id FROM "Member" m
+          JOIN "EmailAccount" ea ON ea.id = m."emailAccountId"
+          WHERE ea."userId" = ANY(${where.userIds}::text[])
+          ORDER BY m."createdAt" LIMIT 1`
+      : await prisma.$queryRaw<{ org_id: string }[]>`
+          SELECT m."organizationId" AS org_id FROM "Member" m
+          WHERE m."emailAccountId" = ANY(${where.emailAccountIds}::text[])
+          ORDER BY m."createdAt" LIMIT 1`;
+  return rows[0]?.org_id ?? null;
+}
+
+function isPrivate(orgId: string) {
+  return orgId.startsWith("private-");
+}
+
+const MERGE_BLOCKED =
+  "These sign-ins can't be joined: it would take someone out of the organization they share projects in. Leave or hand over those projects first.";
+const MERGE_ENGINE_OFF =
+  "Projects are switched off, so these two sign-ins can't be joined right now.";

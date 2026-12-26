@@ -100,7 +100,9 @@ import {
   createProject,
   deleteProject,
   leaveProject,
+  listLeftShares,
   removeItem,
+  removeLeftShare,
   removePerson,
   takeOverProject,
   undoDeleteProject,
@@ -114,6 +116,7 @@ import { runEngineSync } from "@/utils/engine/run";
 import { mergeAccount } from "@/utils/user/merge-account";
 import { createScopedLogger } from "@/utils/logger";
 import { getProjectPerson } from "@/utils/projects/access";
+import { assertPartialReassignSafe } from "@/utils/projects/merge";
 import { ensurePerson } from "@/utils/engine/identity";
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -1196,6 +1199,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
         name: "Harbor",
         kind: "project",
       });
+      // The survivor's organization is the earlier one, so the old one's would change.
+      await prisma.member.updateMany({
+        where: { emailAccountId: "pj-eli" },
+        data: { createdAt: new Date("2020-01-01") },
+      });
       await expect(merge("pj-ben", "pj-eli")).rejects.toThrow(
         ProjectRefusedError,
       );
@@ -1341,6 +1349,160 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
         "ab.pdf",
         "subject",
       ]);
+    });
+  });
+
+  describe("repairs after the third review", () => {
+    it("a merge that would change the survivor's organization is refused while the survivor has projects", async () => {
+      const { id } = await createProject("pj-dana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      // The old sign-in joined organization two long before the survivor joined one.
+      await prisma.member.updateMany({
+        where: { emailAccountId: "pj-eli" },
+        data: { createdAt: new Date("2020-01-01") },
+      });
+      await expect(merge("pj-eli", "pj-dana")).rejects.toThrow(
+        ProjectRefusedError,
+      );
+      expect((await readProject("pj-dana", id)).name).toBe("Harbor");
+      expect(await prisma.user.count({ where: { id: "pj-eli" } })).toBe(1);
+    });
+
+    it("a mailbox that moves to another sign-in is refused when it would cost the old one its organization and projects", async () => {
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      const account = await prisma.account.create({
+        data: {
+          userId: "pj-ana",
+          provider: "google",
+          providerAccountId: "pj-ana2-google",
+        },
+      });
+      await prisma.emailAccount.create({
+        data: {
+          id: "pj-ana2",
+          email: "pj-ana2@example.invalid",
+          userId: "pj-ana",
+          accountId: account.id,
+        },
+      });
+      await expect(
+        assertPartialReassignSafe({
+          sourceUserId: "pj-ana",
+          targetUserId: "pj-dana",
+          emailAccountId: "pj-ana",
+        }),
+      ).rejects.toThrow(ProjectRefusedError);
+      // The one without a membership may go.
+      await expect(
+        assertPartialReassignSafe({
+          sourceUserId: "pj-ana",
+          targetUserId: "pj-dana",
+          emailAccountId: "pj-ana2",
+        }),
+      ).resolves.toBeUndefined();
+      expect((await readProject("pj-ana", id)).name).toBe("Harbor");
+      await prisma.emailAccount.deleteMany({ where: { id: "pj-ana2" } });
+    });
+
+    it("a merge while the engine is off still hands the person over, and refuses only a clash", async () => {
+      await createProject("pj-ben", { name: "Harbor", kind: "project" });
+      const ben = await getProjectPerson("pj-ben");
+      settings.ENGINE_URL = undefined;
+      // Both have an active person: the survivor's would clash.
+      await getProjectPerson("pj-dana");
+      await ensurePerson("pj-dana", new Date());
+      await expect(merge("pj-ben", "pj-dana")).rejects.toThrow(
+        ProjectRefusedError,
+      );
+      await prisma.enginePerson.deleteMany({ where: { userId: "pj-dana" } });
+      await merge("pj-ben", "pj-dana");
+      settings.ENGINE_URL = "http://engine.invalid";
+      const moved = await prisma.enginePerson.findUniqueOrThrow({
+        where: { id: ben!.personId },
+      });
+      expect(moved.userId).toBe("pj-dana");
+      await sync();
+      expect(engine.removedPeople.has(ben!.personId)).toBe(false);
+    });
+
+    it("what a merged sign-in still shared in a project it had left can be listed and removed", async () => {
+      await indexMail("pj-ben", ["b1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await addItems("pj-ben", id, {
+        kind: "thread",
+        emailAccountId: "pj-ben",
+        id: "t-b1",
+      });
+      await finish();
+      await leaveProject("pj-ben", id, { takeOut: false });
+      await getProjectPerson("pj-dana");
+      await merge("pj-ben", "pj-dana");
+      await sync();
+      const left = await listLeftShares("pj-dana");
+      expect(left).toHaveLength(1);
+      await removeLeftShare("pj-dana", left[0].shareId);
+      await prisma.projectItem.updateMany({
+        data: { nextTryAt: new Date(0), leaseUntil: null },
+      });
+      await finish();
+      expect(await prisma.projectCopy.count()).toBe(0);
+      expect(await listLeftShares("pj-dana")).toEqual([]);
+    });
+
+    it("pressing Remove twice on an email still lets Undo bring back the email and its attachments", async () => {
+      ana.add({
+        id: "att6",
+        threadId: "t-att6",
+        attachments: [{ name: "x.pdf" }],
+      });
+      await enqueueEngineItems({
+        source: "gmail",
+        sourceRowId: "pj-ana",
+        items: [
+          {
+            item_id: "att6",
+            kind: "email",
+            version: 1,
+            op: "upsert",
+            title: "t",
+          },
+          {
+            item_id: "att6/file/1",
+            kind: "file",
+            version: 1,
+            op: "upsert",
+            title: "x.pdf",
+          },
+        ],
+      });
+      await sendAll("pj-ana", "gmail");
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "att6");
+      await finish();
+      const mailItem = (await readProject("pj-ana", id)).items.find(
+        (i) => i.kind === "email",
+      )!;
+      const t0 = new Date();
+      const first = await removeItem("pj-ana", id, mailItem.id, t0);
+      await expect(
+        removeItem("pj-ana", id, mailItem.id, new Date(t0.getTime() + 5000)),
+      ).rejects.toThrow(ProjectUnavailableError);
+      expect(
+        (await undoRemoveItem("pj-ana", id, first.undoId!, t0)).restored,
+      ).toBe(true);
+      expect((await readProject("pj-ana", id)).items).toHaveLength(2);
     });
   });
 
