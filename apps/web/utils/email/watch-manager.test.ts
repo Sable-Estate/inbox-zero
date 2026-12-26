@@ -10,6 +10,7 @@ import {
 } from "@/utils/error-messages";
 import { fetchGoogleOpenIdProfile } from "@/utils/gmail/oauth";
 import { logErrorWithDedupe } from "@/utils/log-error-with-dedupe";
+import { startRulesForMailbox } from "@/utils/rule/start-rules";
 import {
   ensureEmailAccountsWatched,
   stopWatchingEmailAccount,
@@ -45,6 +46,10 @@ vi.mock("@/utils/redis/account-validation", () => ({
 
 vi.mock("@/utils/log-error-with-dedupe", () => ({
   logErrorWithDedupe: vi.fn(),
+}));
+
+vi.mock("@/utils/rule/start-rules", () => ({
+  startRulesForMailbox: vi.fn(),
 }));
 
 vi.mock("@/utils/premium", () => ({
@@ -122,6 +127,42 @@ describe("ensureEmailAccountsWatched", () => {
         errorDetails: "invalid_grant: token has been expired or revoked",
       },
     ]);
+  });
+
+  it("starts the rules of mailboxes without them and keeps the watch result when that fails", async () => {
+    vi.mocked(prisma.emailAccount.findMany).mockResolvedValue([
+      {
+        id: "email-account-id",
+        email: "account@example.com",
+        watchEmailsExpirationDate: new Date(Date.now() + 3_600_000),
+        account: {
+          provider: "google",
+          access_token: "access-token",
+          refresh_token: "refresh-token",
+        },
+        user: { id: "user-id", aiApiKey: null, premium: null },
+      },
+    ] as any);
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      name: "google",
+      getAccessToken: () => "access-token",
+      watchEmails: vi.fn().mockResolvedValue(null),
+    } as any);
+    vi.mocked(startRulesForMailbox).mockRejectedValue(new Error("down"));
+
+    const results = await ensureEmailAccountsWatched({
+      userIds: ["user-id"],
+      logger,
+    });
+
+    expect(startRulesForMailbox).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailAccountId: "email-account-id",
+        provider: "google",
+      }),
+    );
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ status: "error" });
   });
 
   it.each([

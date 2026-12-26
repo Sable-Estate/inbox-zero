@@ -8,6 +8,10 @@ import { APICallError } from "ai";
 import { DEFAULT_PROVIDER, Provider } from "@/utils/llms/config";
 import { getModel } from "@/utils/llms/model";
 
+vi.mock("@/utils/rule/start-rules", () => ({
+  startRulesForMailbox: vi.fn(),
+}));
+
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/auth", () => ({
   auth: vi.fn(async () => ({
