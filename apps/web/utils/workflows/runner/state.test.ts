@@ -215,6 +215,19 @@ describe("run state", () => {
     expect(JSON.stringify(done)).not.toContain("private text");
   });
 
+  it("marks every report taken, so none is sent twice", () => {
+    const s = transition(
+      transition(running(), {
+        type: "step_done",
+        outcome: { report: { status: "done" } },
+      }),
+      { type: "reports_sent" },
+    );
+    expect(
+      s.phase === "running" && s.ctx.reports.map((r) => r.delivered),
+    ).toEqual([true]);
+  });
+
   it("keeps the counts of letters and model calls in done", () => {
     let s = transition(sending(), {
       type: "send_settled",
@@ -238,6 +251,7 @@ describe("run state", () => {
     { type: "send_settled", report: null, ends: false, notice: null },
     { type: "end", code: null, notice: null },
     { type: "skip_all", code: "x" },
+    { type: "reports_sent" },
     { type: "reports_delivered" },
   ];
   const states: Record<string, RunState> = {
@@ -252,9 +266,16 @@ describe("run state", () => {
   };
   const allowed: Record<string, string[]> = {
     starting: ["started"],
-    running: ["step_started", "step_done", "send_saved", "end", "skip_all"],
-    sending: ["send_stage", "send_settled"],
-    ending: ["reports_delivered"],
+    running: [
+      "step_started",
+      "step_done",
+      "send_saved",
+      "end",
+      "skip_all",
+      "reports_sent",
+    ],
+    sending: ["send_stage", "send_settled", "reports_sent"],
+    ending: ["reports_sent", "reports_delivered"],
     done: [],
   };
 

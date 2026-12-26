@@ -156,6 +156,8 @@ export type RunEvent =
     }
   | { type: "end"; code: string | null; notice: string | null }
   | { type: "skip_all"; code: string }
+  // The engine has taken every report so far; they are not sent again.
+  | { type: "reports_sent" }
   | { type: "reports_delivered" };
 
 // The only place a run changes state. A move that does not fit throws.
@@ -294,6 +296,22 @@ export function transition(state: RunState, event: RunEvent): RunState {
           })),
         },
         notice: null,
+      };
+    }
+    case "reports_sent": {
+      if (
+        state.phase !== "running" &&
+        state.phase !== "sending" &&
+        state.phase !== "ending"
+      ) {
+        break;
+      }
+      return {
+        ...state,
+        ctx: {
+          ...state.ctx,
+          reports: state.ctx.reports.map((r) => ({ ...r, delivered: true })),
+        },
       };
     }
     case "reports_delivered": {

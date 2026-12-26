@@ -2,11 +2,15 @@ import prisma from "@/utils/prisma";
 import { createScopedLogger, type Logger } from "@/utils/logger";
 import { EngineHttpError, reportWorkflowRun } from "@/utils/engine/client";
 import { cancelHeldEmail } from "@/utils/scheduled-email/service";
-import type { Workflow } from "@/utils/engine/workflow-types";
+import type {
+  ReportWorkflowRunBody,
+  Workflow,
+} from "@/utils/engine/workflow-types";
 import type { RunClock } from "@/utils/engine/run-clock";
 import {
   LETTERS_PER_DAY,
   MODEL_CALLS_PER_DAY,
+  LOOK_BACK_MS,
   RETRY_WAITS_MS,
 } from "@/utils/workflows/runner/limits";
 import { runnerHooks } from "@/utils/workflows/runner/hooks";
@@ -199,13 +203,13 @@ export async function advanceRun({
               ends: true,
             }),
           );
-          await deliverSoft({ state, person, engineRunId });
+          await deliverSoft({ state, person, engineRunId, persist });
           continue;
         }
         const prepared = await prepareLetter({ step, ctx: state.ctx, env });
         if (!prepared.ok) {
           await persist(applyStepResult(state, prepared.result));
-          await deliverSoft({ state, person, engineRunId });
+          await deliverSoft({ state, person, engineRunId, persist });
           tries = 0;
           continue;
         }
@@ -235,7 +239,7 @@ export async function advanceRun({
       });
       modelCallsLeft -= result.modelCalls ?? 0;
       await persist(applyStepResult(state, result));
-      await deliverSoft({ state, person, engineRunId });
+      await deliverSoft({ state, person, engineRunId, persist });
       tries = 0;
     }
   } catch (error) {
@@ -459,25 +463,44 @@ async function deliver({
   ) {
     return true;
   }
-  const pending = state.ctx.reports.filter((r) => !r.delivered);
+  const pending = state.ctx.reports
+    .filter((r) => !r.delivered)
+    .map(({ delivered: _delivered, ...report }) => report);
   if (!pending.length && !finished) return true;
+  const send = (body: ReportWorkflowRunBody) =>
+    reportWorkflowRun(person.subject, engineRunId, body);
   try {
-    await reportWorkflowRun(person.subject, engineRunId, {
-      steps: pending.map(({ delivered: _delivered, ...report }) => report),
-      ...(finished && { finished: true }),
-    });
+    await send({ steps: pending, ...(finished && { finished: true }) });
   } catch (error) {
-    if (
-      error instanceof EngineHttpError &&
-      (error.status === 404 || error.status === 409)
-    ) {
-      await runnerHooks.after("report");
-      return true;
+    if (!isNotTaken(error)) return false;
+    // A step the engine already holds cannot be changed and one refusal spoils
+    // the whole body: the reports go one by one, then the end of the run.
+    for (const report of pending) {
+      try {
+        await send({ steps: [report] });
+      } catch (single) {
+        if (!isNotTaken(single)) return false;
+      }
     }
-    return false;
+    if (finished) {
+      try {
+        await send({ steps: [], finished: true });
+      } catch (last) {
+        if (!isNotTaken(last)) return false;
+      }
+    }
   }
   await runnerHooks.after("report");
   return true;
+}
+
+// 404: the workflow and its runs are deleted. 409: the engine holds that
+// already and cannot take it again.
+function isNotTaken(error: unknown) {
+  return (
+    error instanceof EngineHttpError &&
+    (error.status === 404 || error.status === 409)
+  );
 }
 
 // After a step: hand the engine what is new, without ever failing the run.
@@ -485,15 +508,22 @@ async function deliverSoft({
   state,
   person,
   engineRunId,
+  persist,
 }: {
   state: RunState;
   person: PersonContext;
   engineRunId: string;
+  persist: (next: RunState) => Promise<void>;
 }) {
   if (state.phase !== "running") return;
-  await deliver({ state, person, engineRunId, finished: false }).catch(
-    () => false,
-  );
+  if (state.ctx.reports.every((r) => r.delivered)) return;
+  const taken = await deliver({
+    state,
+    person,
+    engineRunId,
+    finished: false,
+  });
+  if (taken) await persist(transition(state, { type: "reports_sent" }));
 }
 
 async function currentEngineRunId(rowId: string) {
@@ -515,7 +545,7 @@ async function settleAfterTrouble({
   log,
   persist,
 }: {
-  row: { id: string; workflowId: string; byHand: boolean };
+  row: { id: string; workflowId: string; byHand: boolean; createdAt: Date };
   state: RunState;
   tries: number;
   lease: RunLease;
@@ -531,6 +561,39 @@ async function settleAfterTrouble({
   const wait = RETRY_WAITS_MS[tries - 1];
   if (wait !== undefined) {
     await writeRun(lease, { tries, nextTryAt: new Date(now.getTime() + wait) });
+    return;
+  }
+  if (state.phase === "starting" || state.phase === "ending") {
+    // Nothing was started yet, or only the last reports are missing: tried
+    // every hour for a day, then closed.
+    if (now.getTime() - row.createdAt.getTime() < LOOK_BACK_MS) {
+      await writeRun(lease, {
+        tries,
+        nextTryAt: new Date(now.getTime() + RETRY_WAITS_MS[2]),
+      });
+      return;
+    }
+    await writeRun(lease, {
+      state: {
+        phase: "done",
+        counts:
+          state.phase === "ending"
+            ? {
+                letters: state.ctx.letters,
+                modelCalls: state.ctx.modelCalls,
+                answered: state.ctx.answered,
+              }
+            : { letters: 0, modelCalls: 0, answered: [] },
+      },
+      finishedAt: now,
+    });
+    await sendNotice({
+      userId: person.userId,
+      workflowName: "Workflow",
+      kind: "gave_up",
+      key: row.id,
+      logger: log,
+    });
     return;
   }
   try {
