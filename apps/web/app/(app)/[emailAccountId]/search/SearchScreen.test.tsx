@@ -236,7 +236,7 @@ describe("SearchScreen", () => {
     renderScreen("?q=lease+from%3Adana&kind=email&accounts=account-work");
     await waitFor(() => {
       expect(mocks.fetch).toHaveBeenCalledWith(
-        "/api/search?text=lease&person=dana&sources=mail&emailAccountId=account-work",
+        "/api/search?text=lease&person=dana&emailAccountId=account-work",
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
     });
@@ -631,6 +631,39 @@ describe("SearchScreen", () => {
     );
   });
 
+  it("the filter counts stay those of the whole answer whichever filter is pressed", async () => {
+    const email = emailItem("a1", "Harbor lease");
+    const file = fileItem("f1");
+    const sources = [status()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [email, file]),
+        doneLine([email, file], sources),
+      ]),
+    );
+    renderScreen("?q=lease&kind=file");
+    await waitFor(() => {
+      expect(screen.getByText("Lease.pdf")).toBeTruthy();
+    });
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      "/api/search?text=lease",
+      expect.anything(),
+    );
+    const count = (name: RegExp) =>
+      screen.getByRole("button", { name }).querySelector("span")?.textContent;
+    expect(count(/^All\d/)).toBe("2");
+    expect(count(/^Emails/)).toBe("1");
+    expect(count(/^Files/)).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: /^Emails/ }));
+    await waitFor(() => {
+      expect(screen.getByText("Harbor lease")).toBeTruthy();
+    });
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(count(/^All\d/)).toBe("2");
+    expect(count(/^Files/)).toBe("1");
+  });
+
   it("shows the empty prompt without a request when q is empty", () => {
     renderScreen("");
     expect(screen.getByText("Search everything")).toBeTruthy();
@@ -718,7 +751,7 @@ describe("SearchScreen", () => {
     expect(row.textContent).toContain("work@example.com");
   });
 
-  it("the Events chip asks the index for events alone", async () => {
+  it("the Events chip filters the answer without asking again", async () => {
     const event = eventItem("ev1");
     const sources = [
       indexStatus([{ kind: "event", shown: 1, total: 1, more: false }]),
@@ -735,11 +768,13 @@ describe("SearchScreen", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Events/ }));
     await waitFor(() => {
-      expect(mocks.fetch).toHaveBeenCalledWith(
-        "/api/search?text=lease&sources=events",
-        expect.anything(),
-      );
+      expect(screen.getByText("Harbor lease review")).toBeTruthy();
     });
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      "/api/search?text=lease",
+      expect.anything(),
+    );
   });
 
   it("index off: no Events chip and no Events group", async () => {

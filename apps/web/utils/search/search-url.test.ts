@@ -37,7 +37,7 @@ describe("buildSearchApiQuery and buildSearchApiUrl", () => {
     const parsed = parseSearchQuery(
       "lease from:dana before:2026-12-01 after:2026-11-01 in:work",
     );
-    const query = buildSearchApiQuery(parsed, "all", ["account-work"]);
+    const query = buildSearchApiQuery(parsed, ["account-work"]);
     expect(query).toEqual({
       text: "lease",
       person: "dana",
@@ -53,17 +53,15 @@ describe("buildSearchApiQuery and buildSearchApiUrl", () => {
     expect(url).toContain("emailAccountId=account-work");
   });
 
-  it("maps the kind chips to sources", () => {
-    const parsed = parseSearchQuery("lease");
-    expect(buildSearchApiQuery(parsed, "all").sources).toBeUndefined();
-    expect(buildSearchApiQuery(parsed, "email").sources).toEqual(["mail"]);
-    expect(buildSearchApiQuery(parsed, "chat").sources).toEqual(["chats"]);
-    expect(buildSearchApiQuery(parsed, "file").sources).toEqual(["files"]);
+  it("never narrows the answer to one kind", () => {
+    expect(
+      buildSearchApiQuery(parseSearchQuery("lease")).sources,
+    ).toBeUndefined();
   });
 
   it("has:file is not sent to the server", () => {
     const parsed = parseSearchQuery("lease has:file");
-    expect(buildSearchApiQuery(parsed, "all")).toEqual({ text: "lease" });
+    expect(buildSearchApiQuery(parsed)).toEqual({ text: "lease" });
   });
 });
 

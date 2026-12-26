@@ -134,7 +134,7 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     !noMailboxMatch
   ) {
     apiUrl = buildSearchApiUrl(
-      buildSearchApiQuery(parsed, pageState.kind, effectiveAccountIds),
+      buildSearchApiQuery(parsed, effectiveAccountIds),
     );
   }
 
