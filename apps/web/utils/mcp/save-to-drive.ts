@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
+import { createSentFileLink } from "@/utils/email/sent-file-link/sent-file-link.server";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import {
@@ -292,7 +293,7 @@ export async function saveToDriveForMcp({
   let linkError: string | undefined;
   if (needsLink) {
     try {
-      link = await createPdsShareLink({
+      const providerLink = await createPdsShareLink({
         config: driveConfig,
         fileId: file.fileId,
         driveId: file.driveId,
@@ -300,6 +301,16 @@ export async function saveToDriveForMcp({
         password: linkPassword,
         fetchFn,
       });
+      link = {
+        ...providerLink,
+        url: await createSentFileLink({
+          userId,
+          emailAccountId: emailAccount.id,
+          shareId: providerLink.shareId,
+          providerUrl: providerLink.url,
+          logger,
+        }),
+      };
     } catch (err) {
       logger.warn("Could not create a share link for a saved file", {
         errorName: err instanceof Error ? err.name : typeof err,

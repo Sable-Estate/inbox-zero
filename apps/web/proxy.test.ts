@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
+import { BRAND_NAME } from "@/utils/branding";
 import { LANDING_LOCALES } from "@/utils/i18n/landing";
 import { config, proxy } from "./proxy";
 
@@ -57,7 +58,7 @@ describe("proxy content negotiation", () => {
       "text/markdown; charset=utf-8",
     );
     expect(response.headers.get("vary")).toBe("Accept");
-    await expect(response.text()).resolves.toContain("# Inbox Zero");
+    await expect(response.text()).resolves.toContain(`# ${BRAND_NAME}`);
   });
 
   it("passes browser requests through and advertises negotiation", () => {
@@ -163,7 +164,7 @@ describe("proxy server action deployment id", () => {
 
     expect(response.headers.get("vary")).toBe("Accept");
     expect(response.headers.get("x-nextjs-deployment-id")).toBeNull();
-    await expect(response.text()).resolves.toContain("# Inbox Zero");
+    await expect(response.text()).resolves.toContain(`# ${BRAND_NAME}`);
   });
 
   it("leaves other requests and unset deployments alone", () => {

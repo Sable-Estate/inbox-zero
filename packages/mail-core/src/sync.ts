@@ -51,6 +51,17 @@ export const MAX_BODY_ATTACHMENTS = 100;
 // changes they emit rather than relying on the provider page size alone.
 export const MAX_SYNC_PAGE_CHANGES = 1000;
 
+// What the reader needs to tell a real answer from an automatic one, and a
+// failed delivery from a normal message. Each part is optional: not known
+// means the provider did not say.
+export const messageSignalsSchema = z.object({
+  deliveryFailed: z.boolean().optional(),
+  automatic: z.boolean().optional(),
+  messageId: z.string().max(998).optional(),
+  inReplyTo: z.string().max(998).optional(),
+});
+export type MessageSignals = z.infer<typeof messageSignalsSchema>;
+
 export const bodyObservationSchema = z.object({
   key: messageKeySchema,
   version: z.string().max(512).nullable(),
@@ -61,6 +72,7 @@ export const bodyObservationSchema = z.object({
     .max(MAX_BODY_ATTACHMENTS)
     .optional(),
   isMeetingInvitation: z.boolean().optional(),
+  signals: messageSignalsSchema.optional(),
 });
 export type BodyObservation = z.infer<typeof bodyObservationSchema>;
 

@@ -108,6 +108,7 @@ import type {
   GetThreadOptions,
   SendEmailOptions,
   DraftAttachmentUploadStart,
+  FinishOutgoingHtml,
 } from "@/utils/email/types";
 import type { SendAsAddress } from "@/utils/email/send-as";
 import type { DraftAttachmentMetadata } from "@/utils/actions/draft-attachments.validation";
@@ -1074,6 +1075,7 @@ export class OutlookProvider implements EmailProvider {
       cc?: string;
       bcc?: string;
       attachments?: MailAttachment[];
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }> {
     const result = await replyToEmail(
@@ -1083,7 +1085,8 @@ export class OutlookProvider implements EmailProvider {
       this.logger,
       { ...options, timeZone: this.timeZone },
     );
-    return { messageId: requireSentMessageId(result.id) };
+    // The email is already sent: a missing id must not read as a failure.
+    return { messageId: result.id || "" };
   }
 
   async sendEmail(args: {
@@ -1122,6 +1125,7 @@ export class OutlookProvider implements EmailProvider {
       bcc?: string;
       content?: string;
       from?: string;
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }> {
     const result = await forwardEmail(
@@ -1129,7 +1133,7 @@ export class OutlookProvider implements EmailProvider {
       { messageId: email.id, ...args, timeZone: this.timeZone },
       this.logger,
     );
-    return { messageId: requireSentMessageId(result.id) };
+    return { messageId: result.id || "" };
   }
 
   async markSpam(threadId: string): Promise<void> {
@@ -1160,12 +1164,16 @@ export class OutlookProvider implements EmailProvider {
     await this.markReadMessage(messageId);
   }
 
-  async getThreadMessages(threadId: string): Promise<ParsedMessage[]> {
+  async getThreadMessages(
+    threadId: string,
+    options?: Pick<GetThreadOptions, "includeMessageClass">,
+  ): Promise<ParsedMessage[]> {
     try {
       const messages = await getThreadMessages(
         threadId,
         this.client,
         this.logger,
+        options,
       );
       return messages;
     } catch (error) {

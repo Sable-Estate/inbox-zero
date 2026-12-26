@@ -31,7 +31,7 @@ function EnterpriseFooter() {
         </p>
       </div>
       <Button variant="outline" asChild>
-        <Link href="https://www.getinboxzero.com/sales">
+        <Link href="/support">
           <Trans>Speak to Sales</Trans>
         </Link>
       </Button>

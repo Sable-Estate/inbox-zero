@@ -9,6 +9,7 @@ import {
   getFolderIds,
   getMessage,
   getMessages,
+  createMessageRequest,
   queryBatchMessages,
   queryMessagesWithAttachments,
   queryMessagesWithFilters,
@@ -76,6 +77,40 @@ it.each(
   }
 });
 
+it.each(
+  [
+    queryBatchMessages,
+    queryMessagesWithFilters,
+    queryMessagesWithAttachments,
+    getMessages,
+  ].map((query) => ({ name: query.name, query })),
+)("asks for the same expanded properties in $name as before message classes", async ({
+  query,
+}) => {
+  const request = createMockMessagesRequest();
+  const api = vi.fn().mockReturnValue(request);
+  await query(
+    createCachedOutlookClient(api),
+    { maxResults: 10 },
+    createTestLogger(),
+  );
+  expect(request.expand).toHaveBeenCalledTimes(1);
+  expect(request.expand).toHaveBeenCalledWith(
+    "attachments($select=id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId)",
+  );
+});
+
+it("a single message request always asks for the message class", () => {
+  const request = createMockMessagesRequest();
+  const api = vi.fn().mockReturnValue(request);
+  createMessageRequest(createCachedOutlookClient(api), "message-1");
+  expect(api).toHaveBeenCalledWith("/me/messages/message-1");
+  expect(request.expand).toHaveBeenCalledWith([
+    "attachments($select=id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId)",
+    "singleValueExtendedProperties($filter=id eq 'String 0x001A')",
+  ]);
+});
+
 describe("convertMessage", () => {
   it("retains BCC on a detail request that respects Graph field selection", async () => {
     let selectedFields = new Set<string>();
@@ -103,6 +138,32 @@ describe("convertMessage", () => {
     } as unknown as OutlookClient;
     const result = await getMessage("message", client, createTestLogger());
     expect(result.headers.bcc).toBe("hidden@example.com");
+  });
+
+  it("asks for the message class together with the message and reads a failed-delivery notice from it", async () => {
+    const request = {
+      select: vi.fn().mockReturnThis(),
+      expand: vi.fn().mockReturnThis(),
+      get: vi.fn(async () => ({
+        id: "notice",
+        internetMessageHeaders: [],
+        singleValueExtendedProperties: [
+          { id: "String 0x001A", value: "REPORT.IPM.Note.NDR" },
+        ],
+      })),
+    };
+    const client = {
+      getFolderIdCache: () => ({ drafts: "drafts" }),
+      getCategoryMapCache: () => new Map(),
+      getClient: () => ({ api: () => request }),
+    } as unknown as OutlookClient;
+    const result = await getMessage("notice", client, createTestLogger());
+    expect(request.expand).toHaveBeenCalledWith([
+      expect.stringContaining("attachments"),
+      "singleValueExtendedProperties($filter=id eq 'String 0x001A')",
+    ]);
+    expect(result.deliveryFailed).toBe(true);
+    expect(result.automatic).toBe(false);
   });
 
   it("maps Reply-To so replies reach the address the sender asked for", () => {
@@ -230,6 +291,31 @@ describe("convertMessage", () => {
     expect(result.headers).toMatchObject({
       "list-unsubscribe": "<https://example.com/unsubscribe>",
       "list-unsubscribe-post": "List-Unsubscribe=One-Click",
+    });
+  });
+
+  it("passes on the marks of automatic answers", () => {
+    const result = convertMessage(
+      {
+        id: "msg-123",
+        conversationId: "thread-456",
+        internetMessageHeaders: [
+          { name: "Auto-Submitted", value: "auto-replied" },
+          { name: "Precedence", value: "auto_reply" },
+          { name: "X-Autoreply", value: "yes" },
+          { name: "X-Autorespond", value: "yes" },
+          { name: "X-Failed-Recipients", value: "pat@example.com" },
+        ],
+      },
+      {},
+    );
+
+    expect(result.headers).toMatchObject({
+      "auto-submitted": "auto-replied",
+      precedence: "auto_reply",
+      "x-autoreply": "yes",
+      "x-autorespond": "yes",
+      "x-failed-recipients": "pat@example.com",
     });
   });
 

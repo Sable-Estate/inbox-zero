@@ -15,6 +15,7 @@ import {
 import { claimLane, releaseLane, runLane } from "@/utils/engine/outbox";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import type { EngineSource } from "@/utils/engine/types";
+import { finishRemovalsOfLeaver } from "@/utils/projects/worker";
 
 const logger = createScopedLogger("engine-sync");
 
@@ -22,6 +23,7 @@ const HEALTH_INTERVAL_MS = 60 * 60 * 1000;
 const WORK_LIMIT = 100;
 const FULL_LISTS_PER_RUN = 5;
 const PARKED_KEPT_DAYS = 30;
+const LEAVING_BUDGET_MS = 60 * 1000;
 
 type Work = { action: string; id: string };
 
@@ -50,10 +52,26 @@ export async function runEngineSync(
   const ids = (action: string) =>
     work.filter((w) => w.action === action).map((w) => w.id);
 
-  // Removals first, then the changes that start something new.
+  // Removals first, then the changes that start something new. Finishing what
+  // leaving people asked to delete shares one budget, so a stuck engine does
+  // not use up the whole run.
+  const leaving = createRunClock(clock.now(), undefined, LEAVING_BUDGET_MS);
+  const leavingClock = {
+    now: () => clock.now(),
+    expired: () => clock.expired() || leaving.expired(),
+  };
   for (const id of ids("retire_person")) {
     if (clock.expired()) break;
+    // What the person asked to delete is finished while the engine knows them.
+    if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") continue;
     await retirePerson(id, now);
+    summary.retired++;
+  }
+  // Leaving or changing the company keeps what the person shared.
+  for (const id of ids("leave_person")) {
+    if (clock.expired()) break;
+    if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") continue;
+    await retirePerson(id, now, "person_left");
     summary.retired++;
   }
   for (const id of ids("retire_connection")) {
@@ -145,7 +163,7 @@ async function findWork(now: Date): Promise<Work[]> {
   return await prisma.$queryRaw<Work[]>`
     WITH live AS (${liveSourcesSql()}),
     person_org AS (${PERSON_ORG_SQL})
-    (SELECT 'retire_person' AS action, p.id AS id
+    (SELECT CASE WHEN u.id IS NULL THEN 'retire_person' ELSE 'leave_person' END AS action, p.id AS id
       FROM "EnginePerson" p
       LEFT JOIN "User" u ON u.id = p."userId"
       LEFT JOIN person_org po ON po.user_id = p."userId"
@@ -153,6 +171,13 @@ async function findWork(now: Date): Promise<Work[]> {
         u.id IS NULL
         OR (po.org_id IS NULL AND p."orgId" NOT LIKE 'private-%')
         OR (po.org_id IS NOT NULL AND po.org_id <> p."orgId"))
+      LIMIT ${WORK_LIMIT})
+    UNION ALL
+    (SELECT 'retire_person', p.id
+      FROM "EnginePerson" p
+      WHERE p."retiredAt" IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM "User" u WHERE u.id = p."userId")
+        AND NOT EXISTS (SELECT 1 FROM "EngineOutbox" o WHERE o."personId" = p.id)
       LIMIT ${WORK_LIMIT})
     UNION ALL
     (SELECT 'retire_connection', c.id

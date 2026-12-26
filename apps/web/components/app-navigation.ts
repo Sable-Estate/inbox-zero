@@ -3,6 +3,7 @@ import { msg } from "@lingui/core/macro";
 import {
   ArchiveIcon,
   BarChartBigIcon,
+  BriefcaseIcon,
   CalendarIcon,
   FileTextIcon,
   FolderIcon,
@@ -21,6 +22,8 @@ import {
   SparklesIcon,
   SunIcon,
   Users2Icon,
+  UsersIcon,
+  WorkflowIcon,
   ZapIcon,
 } from "lucide-react";
 import { prefixPath } from "@/utils/path";
@@ -35,6 +38,9 @@ export type NavigationFlags = {
   google: boolean;
   feedback: boolean;
   hasOrganization: boolean;
+  workflows: boolean;
+  projects: boolean;
+  contacts: boolean;
 };
 
 export type AppNavigationItem = {
@@ -71,7 +77,8 @@ export function getAppNavigation(
     (item) =>
       item.built &&
       (item.name !== "Messages" || flags.chatRead) &&
-      (item.name !== "Files" || flags.smartFiling),
+      (item.name !== "Files" || flags.smartFiling) &&
+      (item.name !== "Projects" || flags.projects),
   );
 }
 
@@ -156,8 +163,8 @@ const APP_NAVIGATION: Array<
     name: "Projects",
     label: msg`Projects`,
     path: "/projects",
-    icon: FolderIcon,
-    built: false,
+    icon: BriefcaseIcon,
+    built: true,
   },
   {
     name: "More",
@@ -165,20 +172,6 @@ const APP_NAVIGATION: Array<
     path: "/more",
     icon: MoreHorizontalIcon,
     built: true,
-  },
-  {
-    name: "Contacts",
-    label: msg`Contacts`,
-    path: "/contacts",
-    icon: Users2Icon,
-    built: false,
-  },
-  {
-    name: "Workflows",
-    label: msg`Workflows`,
-    path: "/workflows",
-    icon: ZapIcon,
-    built: false,
   },
   {
     name: "Iris",
@@ -200,11 +193,33 @@ function moreItem(
 
 const MORE_ITEMS = [
   moreItem({
+    name: "Projects",
+    label: msg`Projects`,
+    description: msg`Share emails and files with colleagues`,
+    path: "/projects",
+    icon: BriefcaseIcon,
+  }),
+  moreItem({
+    name: "Contacts",
+    label: msg`Contacts`,
+    description: msg`People, across all your mailboxes`,
+    path: "/contacts",
+    icon: UsersIcon,
+  }),
+  moreItem({
     name: "Outputs",
     label: msg`Outputs`,
     description: msg`Answers from the assistant that you saved`,
     path: "/outputs",
     icon: FileTextIcon,
+  }),
+  moreItem({
+    name: "Workflows",
+    label: msg`Workflows`,
+    description: msg`Steps that run for you, by hand or on a schedule`,
+    path: "/workflows",
+    icon: WorkflowIcon,
+    condition: false,
   }),
   moreItem({
     name: "Rules and assistant",
@@ -359,8 +374,11 @@ export function withNavigationFlags(
     if (item.name === "Create organization") condition = !flags.hasOrganization;
     if (item.name === "Deep Clean") condition = flags.cleaner && flags.google;
     if (item.name === "Filing rules") condition = flags.smartFiling;
+    if (item.name === "Projects") condition = flags.projects;
+    if (item.name === "Contacts") condition = flags.contacts;
     if (item.name === "Cold Email Blocker") condition = flags.google;
     if (item.name === "Feedback") condition = flags.feedback;
+    if (item.name === "Workflows") condition = flags.workflows;
     return { ...item, condition };
   });
 }

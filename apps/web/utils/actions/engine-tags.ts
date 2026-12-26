@@ -15,10 +15,12 @@ import {
   createTagOnPlaces,
   deletePersonTag,
   deleteTagIfUnused,
+  PartlyChangedError,
   renamePersonTag,
   restoreDeletedTag,
   setTagOnPlaces,
 } from "@/utils/engine/tags/apply";
+import { PARTLY_CHANGED_MESSAGE } from "@/utils/engine/tags/partly-changed";
 import { EngineOffError } from "@/utils/engine/config";
 import { EngineHttpError } from "@/utils/engine/client";
 import { SafeError } from "@/utils/error";
@@ -80,6 +82,8 @@ async function run<T>(work: () => Promise<T>) {
     return await work();
   } catch (error) {
     if (error instanceof EngineOffError) throw new SafeError("Tags are off.");
+    if (error instanceof PartlyChangedError)
+      throw new SafeError(PARTLY_CHANGED_MESSAGE);
     if (error instanceof EngineHttpError) {
       if (error.status === 409)
         throw new SafeError("A tag with that name already exists.");

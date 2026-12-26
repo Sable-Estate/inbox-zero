@@ -27,9 +27,6 @@ export default function NotFound() {
             <Button asChild>
               <Link href="/">Return Home</Link>
             </Button>
-            <Button variant="outline" asChild>
-              <Link href="https://docs.getinboxzero.com">Documentation</Link>
-            </Button>
           </div>
         }
       />

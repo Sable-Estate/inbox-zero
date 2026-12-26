@@ -223,6 +223,7 @@ describe.skipIf(!RUN_INTEGRATION_TESTS)(
           provider: harness.provider,
           rules: [],
           hasAutomationRules: true,
+          matchingOnly: false,
           hasAiAccess: true,
           emailAccount: testEmailAccount,
           logger,

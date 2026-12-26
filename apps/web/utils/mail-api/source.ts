@@ -236,9 +236,10 @@ export function createEmailProviderMailboxSource(input: {
           // Gmail delta sync already fetches full messages in one batch; reuse
           // their bodies up to the response budget instead of queueing a second
           // hydration fetch for the same messages.
-          const body = includeBodies
-            ? parsedMessageBodyObservation(accountId, message)
-            : null;
+          const body =
+            includeBodies && !needsMessageClassRead(provider.name, message)
+              ? parsedMessageBodyObservation(accountId, message)
+              : null;
           const hasBodyContent = Boolean(
             body &&
               (body.html || body.text || (body.attachments?.length ?? 0) > 0),
@@ -391,11 +392,14 @@ export function createEmailProviderMailboxSource(input: {
       try {
         const thread = await provider.getThread(conversation.conversationId, {
           complete: true,
+          includeMessageClass: true,
         });
         const messages =
           thread.messages.length > 0
             ? thread.messages
-            : await provider.getThreadMessages(conversation.conversationId);
+            : await provider.getThreadMessages(conversation.conversationId, {
+                includeMessageClass: true,
+              });
         const start = page ? Number(page) || 0 : 0;
         const changes = messages
           .slice(start, start + pageSize)
@@ -536,11 +540,19 @@ function enumeratedObservations(
     const patch = parsedMessagePatch(accountId, provider, message);
     if (!patch) continue;
     changes.push(patch);
-    const body = parsedMessageBodyObservation(accountId, message);
+    const body = needsMessageClassRead(provider, message)
+      ? null
+      : parsedMessageBodyObservation(accountId, message);
     if (body) bodies.push(body);
     else requiredHydration.push(patch.key);
   }
   return { changes, requiredHydration, bodies };
+}
+
+// Outlook lists do not carry the message class, so an automatic message could
+// be a failed-delivery notice only a single-message read can tell.
+function needsMessageClassRead(provider: Provider, message: ParsedMessage) {
+  return provider === "microsoft" && message.automatic === true;
 }
 
 function hydratedBody(

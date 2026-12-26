@@ -39,6 +39,12 @@ vi.mock("./use-today-data", async (importOriginal) => ({
   useNowOnReturn: () => new Date(),
 }));
 vi.mock("@/hooks/useFeatureFlags", () => ({ useChatReadEnabled: () => false }));
+vi.mock("./use-scheduled-answer-failures", () => ({
+  useScheduledAnswerFailures: () => undefined,
+}));
+vi.mock("./use-waiting-actions", () => ({
+  useWaitingActions: () => ({ finish: vi.fn(), followUp: vi.fn(), busy: [] }),
+}));
 vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.ComponentProps<"a">) => (
     <a {...props}>{children}</a>
@@ -209,7 +215,9 @@ describe("Today page repairs", () => {
       fireEvent.click(button);
     });
     // A second click while the read runs starts no second read.
-    expect(fetched).toEqual(["/api/user/today/waiting?emailAccountId=box-b"]);
+    expect(fetched).toEqual([
+      `/api/user/today/waiting?timeZone=${Intl.DateTimeFormat().resolvedOptions().timeZone}&emailAccountId=box-b`,
+    ]);
     expect(mutate).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
   });

@@ -5,6 +5,8 @@ import { aiSummarizeEmailForDigest } from "@/utils/ai/digest/summarize-email-for
 import { getEmailAccountWithAi } from "@/utils/user/get";
 import { withError } from "@/utils/middleware";
 import { env } from "@/env";
+import { LEGACY_RESEND_FROM_EMAIL } from "@/utils/branding";
+import { isWhitelistedSender } from "@/utils/email/whitelist";
 import { withQstashOrInternal } from "@/utils/qstash";
 import {
   releaseDigestSummarySlot,
@@ -38,8 +40,13 @@ export const POST = withError(
         return new NextResponse("OK", { status: 200 });
       }
 
-      // Don't summarize Digest emails (this will actually block all emails that we send, but that's okay)
-      if (message.from === env.RESEND_FROM_EMAIL) {
+      // Don't summarize Digest emails (this will actually block all emails that we send, but that's okay).
+      // Mail sent under the old default sender is still ours.
+      if (
+        message.from === env.RESEND_FROM_EMAIL ||
+        isWhitelistedSender(message.from, env.RESEND_FROM_EMAIL) ||
+        isWhitelistedSender(message.from, LEGACY_RESEND_FROM_EMAIL)
+      ) {
         logger.info("Skipping digest item because it is from us");
         return new NextResponse("OK", { status: 200 });
       }

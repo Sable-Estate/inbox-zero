@@ -29,7 +29,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { BRAND_ICON_URL, BRAND_NAME } from "@/utils/branding";
+import { BRAND_ICON_URL, BRAND_NAME, BRAND_URL } from "@/utils/branding";
 import { getSupportedTimezonesWithOffsets } from "@/utils/timezone";
 import { cn } from "@/utils";
 import {
@@ -38,7 +38,7 @@ import {
   type Slot,
 } from "./booking-helpers";
 
-const BRAND_HOMEPAGE_URL = "https://www.getinboxzero.com";
+const BRAND_HOMEPAGE_URL = BRAND_URL;
 
 type BookingLink = Omit<GetPublicBookingLinkResponse, "locationValue"> & {
   locationValue: string | null;

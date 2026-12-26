@@ -12,6 +12,7 @@ import { useAccount } from "@/providers/EmailAccountProvider";
 import {
   refuseContactLinkedinAction,
   setContactLinkedinAction,
+  undoContactLinkedinAction,
 } from "@/utils/actions/contact-linkedin";
 import { normalizeLinkedinUrl } from "@/utils/engine/address-books/linkedin";
 import { getActionErrorMessage } from "@/utils/error";
@@ -43,11 +44,15 @@ export function ContactLinkedin({
   name,
   lookup,
   onChanged,
+  onSettled,
 }: {
   address: string;
   name: string;
   lookup: Lookup | undefined;
   onChanged: (next: Lookup["linkedin"]) => void;
+  // After the engine took a change or its undo: the contact is read again, as
+  // it may now offer its next best link.
+  onSettled?: () => void;
 }) {
   const { t } = useLingui();
   const { emailAccountId } = useAccount();
@@ -57,9 +62,14 @@ export function ContactLinkedin({
 
   const set = useAction(setContactLinkedinAction.bind(null, emailAccountId), {
     onSuccess: ({ data }) => {
-      if (data) onChanged({ url: data.url, from: "hand" });
+      if (data) {
+        const before = lookup?.linkedin ?? null;
+        onChanged({ url: data.url, from: "hand" });
+        if (data.decisionId) undoable({ decisionId: data.decisionId, before });
+      }
       setEditing(false);
       setProblem(null);
+      onSettled?.();
     },
     onError: ({ error }) => setProblem(getActionErrorMessage(error)),
   });
@@ -75,6 +85,36 @@ export function ContactLinkedin({
       ? lookup.linkedin
       : null;
 
+  // Undo of all three changes goes by the decision's id: the engine puts back
+  // exactly what it had, so a link it found does not look chosen by hand.
+  const undoable = ({
+    decisionId,
+    before,
+  }: {
+    decisionId: string;
+    before: Lookup["linkedin"];
+  }) =>
+    toastUndo({
+      message: t`LinkedIn profile saved for ${name}`,
+      onUndo: async () => {
+        let result: Awaited<ReturnType<typeof undoContactLinkedinAction>>;
+        try {
+          result = await undoContactLinkedinAction(emailAccountId, {
+            decisionId,
+          });
+        } catch {
+          toastError({ description: getActionErrorMessage({}) });
+          return;
+        }
+        if (isFailure(result)) {
+          toastError({ description: getActionErrorMessage(result ?? {}) });
+          return;
+        }
+        onChanged(before);
+        onSettled?.();
+      },
+    });
+
   const notThisPerson = () => {
     if (!current) return;
     const before = lookup.linkedin;
@@ -83,37 +123,42 @@ export function ContactLinkedin({
     onChanged(null);
     const refused = refuse({ contactId: lookup.contactId, url }).then(
       (result) => {
-        if (!isFailure(result)) return true;
+        const decisionId = result?.data?.decisionId;
+        if (!isFailure(result) && decisionId) {
+          onSettled?.();
+          return decisionId;
+        }
         onChanged(before);
         toastError({ description: getActionErrorMessage(result ?? {}) });
-        return false;
+        return null;
       },
       () => {
         onChanged(before);
         toastError({ description: getActionErrorMessage({}) });
-        return false;
+        return null;
       },
     );
     toastUndo({
       message: t`LinkedIn profile removed from ${name}`,
       onUndo: async () => {
         // A refusal that failed was already put back; there is nothing to lift.
-        if (!(await refused)) return;
-        let result: Awaited<ReturnType<typeof setContactLinkedinAction>>;
+        const decisionId = await refused;
+        if (!decisionId) return;
+        let result: Awaited<ReturnType<typeof undoContactLinkedinAction>>;
         try {
-          result = await setContactLinkedinAction(emailAccountId, {
-            contactId: lookup.contactId,
-            url,
+          result = await undoContactLinkedinAction(emailAccountId, {
+            decisionId,
           });
         } catch {
           toastError({ description: getActionErrorMessage({}) });
           return;
         }
-        if (isFailure(result) || !result?.data) {
+        if (isFailure(result)) {
           toastError({ description: getActionErrorMessage(result ?? {}) });
           return;
         }
-        onChanged({ url: result.data.url, from: "hand" });
+        onChanged(before);
+        onSettled?.();
       },
     });
   };

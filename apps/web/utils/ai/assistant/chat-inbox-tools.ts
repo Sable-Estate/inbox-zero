@@ -68,6 +68,7 @@ import {
 import { validateUserAndAiAccess } from "@/utils/user/validate";
 import { SafeError } from "@/utils/error";
 import { notifyMailboxChanged } from "@/utils/mailbox-push";
+import { BRAND_NAME } from "@/utils/branding";
 import { picturesAsAltText } from "@/utils/email/pictures-as-alt-text";
 import { sanitizeAiHtml } from "@/utils/email/sanitize-ai-html";
 
@@ -1178,8 +1179,8 @@ const buildManageInboxTool = ({
         if (responseSurface === "messaging") {
           return {
             error: isTrash
-              ? "Nothing was trashed. Trashing needs a confirmation that is only available in the Inbox Zero web app."
-              : "No drafts were deleted. Deleting drafts needs a confirmation that is only available in the Inbox Zero web app.",
+              ? `Nothing was trashed. Trashing needs a confirmation that is only available in the ${BRAND_NAME} web app.`
+              : `No drafts were deleted. Deleting drafts needs a confirmation that is only available in the ${BRAND_NAME} web app.`,
           };
         }
         const threadIds = parsedInput.threadIds!;

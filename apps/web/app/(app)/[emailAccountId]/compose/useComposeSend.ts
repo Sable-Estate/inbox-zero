@@ -48,6 +48,7 @@ import type { createInitialComposeContent } from "./initial-compose-content";
 import {
   queueReaderEmail,
   READER_EMAIL_SETTLEMENT_TIMEOUT_MS,
+  unmarkWhenQueuedSendDoesNotSend,
   waitForReaderEmailSettlement,
 } from "./queued-reply";
 import { markThreadAnswered } from "@/store/answered-threads";
@@ -472,7 +473,9 @@ export function useComposeSend({
           }
           if (markDoneAfterSend) onMarkDone?.();
           if (scheduledThreadId)
-            markThreadAnswered(selectedEmailAccountId, scheduledThreadId);
+            markThreadAnswered(selectedEmailAccountId, scheduledThreadId, {
+              scheduledEmailId: result.data.id,
+            });
           // The Scheduled view stops polling once nothing is pending, so it
           // needs the new send pushed to it rather than waiting for a refresh.
           // The email is already scheduled by now, so a refresh that fails must
@@ -709,7 +712,16 @@ export function useComposeSend({
               description: i18n._(getQueuedEmailDescription(outcome.reason)),
             });
           if (markDoneAfterSend) onMarkDone?.();
-          markThreadAnswered(selectedEmailAccountId, outcome.threadId);
+          markThreadAnswered(selectedEmailAccountId, outcome.threadId, {
+            ownerId: outcome.operationId,
+          });
+          // A send that does not end as sent was no answer.
+          unmarkWhenQueuedSendDoesNotSend({
+            client,
+            accountId: selectedEmailAccountId,
+            operationId: outcome.operationId,
+            threadId: outcome.threadId,
+          }).catch(() => undefined);
           onClose?.();
         } else if (outcome.status === "uncertain") {
           if (outcome.ownsNotification) showMaybeSent();

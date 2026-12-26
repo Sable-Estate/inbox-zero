@@ -45,4 +45,28 @@ describe("getBatch", () => {
       "\r\nGET /gmail/v1/users/me/messages/injected",
     );
   });
+
+  it("names itself Raven-Elite and keeps gzip, which Gmail reads", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        '--response_boundary\r\nContent-Type: application/http\r\n\r\nHTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{"id":"18f4c6b280d6f124"}\r\n--response_boundary--',
+        {
+          headers: {
+            "Content-Type": "multipart/mixed; boundary=response_boundary",
+          },
+        },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getBatch(
+      ["18f4c6b280d6f124"],
+      "/gmail/v1/users/me/messages",
+      "token",
+    );
+
+    expect(fetchMock.mock.calls[0]?.[1]?.headers["User-Agent"]).toBe(
+      "Raven-Elite (gzip)",
+    );
+  });
 });

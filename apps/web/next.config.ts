@@ -6,6 +6,11 @@ import path from "node:path";
 import { env } from "./env";
 import { isIndexingAllowed } from "./utils/indexing";
 import { LANDING_LOCALES } from "./utils/i18n/landing";
+import { SOURCE_REPOSITORY_URL } from "./utils/source-repository";
+import {
+  OUTLOOK_ADDIN_PAGE_PATH,
+  OUTLOOK_FRAME_ANCESTORS,
+} from "./utils/mail-add-ins/outlook-frame";
 import type { NextConfig } from "next";
 
 const withMDX = nextMdx({
@@ -106,11 +111,16 @@ const nextConfig: NextConfig = {
         },
   // Security headers: https://nextjs.org/docs/app/building-your-application/configuring/progressive-web-apps#8-securing-your-application
   async headers() {
-    const securityHeaders = [
-      {
-        key: "X-Frame-Options",
-        value: "DENY",
-      },
+    const getSecurityHeaders = (frameAncestors: string | null) => [
+      // The one framed page has no X-Frame-Options: it cannot name several origins.
+      ...(frameAncestors
+        ? []
+        : [
+            {
+              key: "X-Frame-Options",
+              value: "DENY",
+            },
+          ]),
       {
         key: "X-XSS-Protection",
         value: "1; mode=block",
@@ -149,7 +159,7 @@ const nextConfig: NextConfig = {
           // iframes for Mux player and PDF attachment previews
           "frame-src 'self' https: blob:",
           // Prevent embedding in iframes
-          "frame-ancestors 'none'",
+          `frame-ancestors ${frameAncestors ?? "'none'"}`,
         ].join("; "),
       },
       {
@@ -157,6 +167,8 @@ const nextConfig: NextConfig = {
         value: "max-age=31536000",
       },
     ];
+
+    const securityHeaders = getSecurityHeaders(null);
 
     return [
       ...(indexingAllowed
@@ -185,7 +197,18 @@ const nextConfig: NextConfig = {
           },
         ],
         // Apply all security headers + static CORS to non-auth routes
-        source: "/((?!api/auth).*)",
+        source: `/((?!api/auth|${OUTLOOK_ADDIN_PAGE_PATH.slice(1)}$).*)`,
+      },
+      {
+        // Outlook on the web opens the add-in page in a frame.
+        headers: [
+          ...getSecurityHeaders(OUTLOOK_FRAME_ANCESTORS),
+          {
+            key: "Access-Control-Allow-Origin",
+            value: env.NEXT_PUBLIC_BASE_URL,
+          },
+        ],
+        source: OUTLOOK_ADDIN_PAGE_PATH,
       },
       {
         headers: securityHeaders,
@@ -231,10 +254,6 @@ const nextConfig: NextConfig = {
         protocol: "https",
       },
       {
-        hostname: "images.getinboxzero.com",
-        protocol: "https",
-      },
-      {
         hostname: "t1.gstatic.com",
         protocol: "https",
       },
@@ -256,6 +275,7 @@ const nextConfig: NextConfig = {
   output: process.env.DOCKER_BUILD === "true" ? "standalone" : undefined,
   outputFileTracingIncludes: {
     "/mcp": ["./generated/mcp-app/*"],
+    "/outlook-addin/script": ["./outlook-addin/commands.js"],
   },
   pageExtensions: ["js", "jsx", "mdx", "ts", "tsx"],
   reactStrictMode: true,
@@ -284,60 +304,58 @@ const nextConfig: NextConfig = {
         source: "/",
       },
       {
-        destination: "https://go.getinboxzero.com/feature-requests",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/feature-requests",
       },
       {
-        destination: "https://go.getinboxzero.com/feature-requests",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/roadmap",
       },
       {
-        destination: "https://go.getinboxzero.com/feedback",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/feedback",
       },
       {
-        destination: "https://go.getinboxzero.com/changelog",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/changelog",
       },
       {
-        destination: "https://go.getinboxzero.com/x",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/twitter",
       },
       {
-        destination: "https://go.getinboxzero.com/github",
-        permanent: true,
+        destination: SOURCE_REPOSITORY_URL,
+        permanent: false,
         source: "/github",
       },
       {
-        destination:
-          "https://apps.apple.com/app/inbox-zero-ai-email/id6759736561",
+        destination: "/automation",
         permanent: false,
         source: "/ios",
       },
       {
-        destination: "/download",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/desktop",
       },
       {
-        destination:
-          "https://play.google.com/store/apps/details?id=com.getinboxzero.app",
+        destination: "/automation",
         permanent: false,
         source: "/android",
       },
       {
-        destination: "https://go.getinboxzero.com/discord",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/discord",
       },
       {
-        destination: "https://go.getinboxzero.com/linkedin",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/linkedin",
       },
       {
@@ -346,18 +364,18 @@ const nextConfig: NextConfig = {
         source: "/contact",
       },
       {
-        destination: "https://go.getinboxzero.com/waitlist",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/waitlist",
       },
       {
-        destination: "https://go.getinboxzero.com/waitlist-other",
+        destination: "/automation",
         permanent: false,
         source: "/waitlist-other",
       },
       {
-        destination: "https://go.getinboxzero.com/affiliate",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/affiliates",
       },
       {
@@ -366,23 +384,23 @@ const nextConfig: NextConfig = {
         source: "/newsletters",
       },
       {
-        destination: "https://docs.getinboxzero.com",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/docs",
       },
       {
-        destination: "https://docs.getinboxzero.com/:path*",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/docs/:path*",
       },
       {
-        destination: "https://docs.getinboxzero.com",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/api-reference/cli",
       },
       {
-        destination: "/early-access",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/request-access",
       },
       {
@@ -406,26 +424,96 @@ const nextConfig: NextConfig = {
         source: "/new-senders",
       },
       {
-        destination: "https://go.getinboxzero.com/game",
+        destination: "/automation",
         permanent: false,
         source: "/game",
       },
       {
-        destination: "https://go.getinboxzero.com/soc2",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: "/soc2",
       },
-      // The internal route tree for translated landing pages is never the
-      // public URL.
       {
-        destination: "/:locale",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
+        source: "/download",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/early-access",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/referral",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/brand",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/pricing",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/app-review",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/oss-friends",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/thank-you",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/checkout-complete",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/components/:path*",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/app",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/home",
+      },
+      // Translated landing pages, and the internal route tree behind them, are
+      // hidden. Only the language codes match: /<mailbox id>/... stays open.
+      {
+        destination: "/automation",
+        permanent: false,
         source: `/l/:locale(${LANDING_LOCALE_PATTERN})`,
       },
       {
-        destination: "/:locale/:path*",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: `/l/:locale(${LANDING_LOCALE_PATTERN})/:path*`,
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: `/:locale(${LANDING_LOCALE_PATTERN})`,
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: `/:locale(${LANDING_LOCALE_PATTERN})/:path*`,
       },
     ];
   },

@@ -102,11 +102,17 @@ export const reactivateApiKeyAction = apiKeyActionClient
       where: { id, userId, emailAccountId, isActive: false },
       select: { id: true },
     });
-    throw new SafeError(
-      tooLate
-        ? "This access key was turned off more than an hour ago, so it can't be turned back on."
-        : "Access key not found",
-    );
+    if (tooLate) {
+      throw new SafeError(
+        "This access key was turned off more than an hour ago, so it can't be turned back on.",
+      );
+    }
+    // A second press or another tab already turned it back on: that is done.
+    const alreadyOn = await prisma.apiKey.findFirst({
+      where: { id, userId, emailAccountId, isActive: true },
+      select: { id: true },
+    });
+    if (!alreadyOn) throw new SafeError("Access key not found");
   });
 
 export const updateMcpServerAccessAction = actionClientUser

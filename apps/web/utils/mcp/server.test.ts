@@ -57,9 +57,6 @@ vi.mock("@/app/api/v1/rules/validation", async (importActual) => {
     await importActual<typeof import("@/app/api/v1/rules/validation")>();
   return actual;
 });
-vi.mock("@/utils/branding", () => ({
-  BRAND_NAME: "Inbox Zero",
-}));
 vi.mock("@/utils/email/provider", () => ({
   createEmailProvider: vi.fn(),
 }));
@@ -118,6 +115,9 @@ beforeEach(() => {
   testEnv.NEXT_PUBLIC_MAIL_APP_ENABLED = true;
   testEnv.MCP_MAILBOX_TOOLS_ENABLED = true;
   testEnv.NEXT_PUBLIC_CONTACTS_ENABLED = true;
+  testEnv.ENGINE_URL = undefined;
+  testEnv.ENGINE_SERVICE_KEY = undefined;
+  testEnv.ENGINE_CLAIM_KEY = undefined;
 });
 
 describe("mcp-server", () => {
@@ -746,6 +746,73 @@ describe("mailbox busy answers", () => {
 
     expect(result.isError).toBe(true);
     expect(result.structuredContent.retryAfterSeconds).toBe(30);
+  });
+});
+
+describe("workflow tools", () => {
+  const names = ["list_workflows", "read_workflow", "save_workflow"];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(isMcpServerEnabledForUser).mockResolvedValue(true);
+  });
+
+  async function registeredNames() {
+    registerTool.mockClear();
+    await handleMcpServerRequest(
+      new Request("http://localhost/mcp", { method: "POST" }),
+      { userId: "user_1", scopes: ["mcp:read", "mcp:write"] },
+    );
+    return registerTool.mock.calls.map(([name]) => name);
+  }
+
+  it("are hidden while the engine is off", async () => {
+    const registered = await registeredNames();
+    for (const name of names) expect(registered).not.toContain(name);
+  });
+
+  it("are there when the engine is on", async () => {
+    testEnv.ENGINE_URL = "https://engine.example.test";
+    testEnv.ENGINE_SERVICE_KEY = "made-up-service-key";
+    testEnv.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    const registered = await registeredNames();
+    for (const name of names) expect(registered).toContain(name);
+  });
+
+  it("answer a refusal as a sentence the AI can read, not as a failure", async () => {
+    testEnv.ENGINE_URL = "https://engine.example.test";
+    testEnv.ENGINE_SERVICE_KEY = "made-up-service-key";
+    testEnv.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    prisma.enginePerson.findFirst.mockResolvedValue(null);
+    const save = await getTool("save_workflow", ["mcp:write"]);
+    const result = (await save({
+      name: "W",
+      trigger: { type: "hand" },
+      steps: [{ do: "find", instruction: "Find." }],
+    })) as { isError: boolean; content: { text: string }[] };
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("still setting up");
+  });
+
+  it("refuse save_workflow without mcp:write, and read tools without mcp:read", async () => {
+    testEnv.ENGINE_URL = "https://engine.example.test";
+    testEnv.ENGINE_SERVICE_KEY = "made-up-service-key";
+    testEnv.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    const save = await getTool("save_workflow", ["mcp:read"]);
+    await expect(
+      save({
+        name: "W",
+        trigger: { type: "hand" },
+        steps: [{ do: "find", instruction: "Find." }],
+      }),
+    ).rejects.toThrow("Missing required permission: mcp:write");
+    expect(prisma.enginePerson.findFirst).not.toHaveBeenCalled();
+    for (const name of ["list_workflows", "read_workflow"]) {
+      const tool = await getTool(name, ["mcp:write"]);
+      await expect(tool({ workflowId: "w" })).rejects.toThrow(
+        "Missing required permission: mcp:read",
+      );
+    }
   });
 });
 

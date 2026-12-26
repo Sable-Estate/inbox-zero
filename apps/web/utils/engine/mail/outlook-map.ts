@@ -90,7 +90,7 @@ export function mapOutlookMessage({
 }
 
 // Only a picture shown inside the text is left out; an inline PDF is a file.
-function isPictureInText(attachment: {
+export function isPictureInText(attachment: {
   contentType?: string | null;
   isInline?: boolean | null;
 }) {

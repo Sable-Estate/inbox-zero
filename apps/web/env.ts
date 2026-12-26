@@ -37,6 +37,18 @@ const getBaseUrl = (): string | undefined => {
 
 const legacyLlmsEnv = buildLegacyLlmsEnv(process.env);
 
+/** Product name used when a deployment does not set its own. */
+const DEFAULT_BRAND_NAME = "Raven Elite";
+
+/** Host of this deployment, used to derive the default contact addresses. */
+const getBrandHost = (): string => {
+  try {
+    return new URL(getBaseUrl() ?? "http://localhost:3000").hostname;
+  } catch {
+    return "localhost";
+  }
+};
+
 const llmsEnv = (legacyValue: string | undefined) =>
   z.preprocess(
     (value) => optionalEnvValue(value) ?? legacyValue,
@@ -111,6 +123,11 @@ const parsedEnv = createEnv({
     MICROSOFT_TENANT_ID: z.preprocess(
       optionalEnvValue,
       z.string().default("common"),
+    ),
+    // App registration of the Outlook add-in; without it the add-in addresses answer 404.
+    MICROSOFT_ADDIN_CLIENT_ID: z.preprocess(
+      optionalEnvValue,
+      z.string().optional(),
     ),
     APPLE_CLIENT_ID: z.string().optional(),
     APPLE_TEAM_ID: z.string().optional(),
@@ -344,7 +361,7 @@ const parsedEnv = createEnv({
     RESEND_FROM_EMAIL: z
       .string()
       .optional()
-      .default("Inbox Zero <updates@transactional.getinboxzero.com>"),
+      .default(`${DEFAULT_BRAND_NAME} <no-reply@${getBrandHost()}>`),
     CRON_SECRET: z.string().optional(),
     PDS_TEAM_QUOTA_GB: z.coerce.number().positive().optional(),
     INDEXNOW_KEY: z.preprocess(
@@ -493,9 +510,7 @@ const parsedEnv = createEnv({
       optionalEnvValue,
       z.coerce.number().int().nonnegative().default(5),
     ),
-    NEXT_PUBLIC_CALL_LINK: z
-      .string()
-      .default("https://cal.com/team/inbox-zero/feedback"),
+    NEXT_PUBLIC_CALL_LINK: z.string().url().optional(),
     NEXT_PUBLIC_POSTHOG_KEY: z.string().optional(),
     NEXT_PUBLIC_POSTHOG_API_HOST: z.string().optional(),
     NEXT_PUBLIC_POSTHOG_ONBOARDING_SURVEY_ID: z.string().optional(),
@@ -504,10 +519,20 @@ const parsedEnv = createEnv({
     NEXT_PUBLIC_IMAGE_PROXY_USE_APP_ROUTE: booleanString
       .optional()
       .default(false),
-    NEXT_PUBLIC_BRAND_NAME: z.string().trim().min(1).default("Inbox Zero"),
+    NEXT_PUBLIC_BRAND_NAME: z
+      .string()
+      .trim()
+      .min(1)
+      .default(DEFAULT_BRAND_NAME),
     NEXT_PUBLIC_BRAND_LOGO_URL: z.string().optional(),
     NEXT_PUBLIC_BRAND_ICON_URL: z.string().optional().default("/icon.png"),
-    NEXT_PUBLIC_SLACK_BOT_NAME: z.string().trim().min(1).default("Inbox Zero"),
+    NEXT_PUBLIC_SLACK_BOT_NAME: z
+      .string()
+      .trim()
+      .min(1)
+      .default(DEFAULT_BRAND_NAME),
+    NEXT_PUBLIC_EXTENSION_URL: z.string().url().optional(),
+    NEXT_PUBLIC_TELEGRAM_BOT_URL: z.string().url().optional(),
     NEXT_PUBLIC_SELF_HOSTED_LOGIN_FOOTER_TEXT: z.string().optional(),
     NEXT_PUBLIC_CONTACTS_ENABLED: booleanString.optional().default(true),
     NEXT_PUBLIC_COOKIE_CONSENT_ENABLED: booleanString.optional().default(false),
@@ -524,7 +549,7 @@ const parsedEnv = createEnv({
     NEXT_PUBLIC_SUPPORT_EMAIL: z
       .string()
       .optional()
-      .default("support@getinboxzero.com"),
+      .default(`support@${getBrandHost()}`),
     NEXT_PUBLIC_GTM_ID: z.string().optional(),
     NEXT_PUBLIC_CONVERSION_ANALYTICS_SCRIPT_URL: z.string().optional(),
     NEXT_PUBLIC_CRISP_WEBSITE_ID: z.string().optional(),
@@ -624,6 +649,8 @@ const parsedEnv = createEnv({
     NEXT_PUBLIC_BRAND_LOGO_URL: process.env.NEXT_PUBLIC_BRAND_LOGO_URL,
     NEXT_PUBLIC_BRAND_ICON_URL: process.env.NEXT_PUBLIC_BRAND_ICON_URL,
     NEXT_PUBLIC_SLACK_BOT_NAME: process.env.NEXT_PUBLIC_SLACK_BOT_NAME,
+    NEXT_PUBLIC_EXTENSION_URL: process.env.NEXT_PUBLIC_EXTENSION_URL,
+    NEXT_PUBLIC_TELEGRAM_BOT_URL: process.env.NEXT_PUBLIC_TELEGRAM_BOT_URL,
     NEXT_PUBLIC_SELF_HOSTED_LOGIN_FOOTER_TEXT:
       process.env.NEXT_PUBLIC_SELF_HOSTED_LOGIN_FOOTER_TEXT,
     NEXT_PUBLIC_CONTACTS_ENABLED: process.env.NEXT_PUBLIC_CONTACTS_ENABLED,

@@ -1,39 +1,42 @@
+export type WorkflowKind = "rule" | "workflow";
+export type WorkflowState = "ready" | "off" | "needs_confirmation";
+
 export type WorkflowTrigger =
   | { type: "hand" }
-  | {
-      type: "schedule";
-      // 0 is Sunday, as in JavaScript.
-      days: number[];
-      time: string;
-      time_zone: string;
-    }
-  | {
-      type: "new_item";
-      match: {
-        sources?: string[];
-        people?: string[];
-        words?: string[];
-        tags?: string[];
-        subject_id?: string;
-      };
-    };
+  | { type: "schedule"; days: number[]; time: string; time_zone: string }
+  | { type: "new_item"; match: WorkflowMatch };
+
+export type WorkflowMatch = {
+  sources?: string[];
+  people?: string[];
+  words?: string[];
+  tags?: string[];
+  subject_id?: string;
+};
+
+export const INSIDE_STEPS = [
+  "find",
+  "ask",
+  "draft",
+  "save_output",
+  "tag",
+  "move",
+  "archive",
+  "delete",
+  "create_event",
+  "notify_me",
+] as const;
+export const OUTGOING_STEPS = [
+  "send",
+  "reply",
+  "forward",
+  "post",
+  "invite",
+] as const;
 
 export type WorkflowStepKind =
-  | "find"
-  | "ask"
-  | "draft"
-  | "save_output"
-  | "tag"
-  | "move"
-  | "archive"
-  | "delete"
-  | "create_event"
-  | "notify_me"
-  | "send"
-  | "reply"
-  | "forward"
-  | "post"
-  | "invite";
+  | (typeof INSIDE_STEPS)[number]
+  | (typeof OUTGOING_STEPS)[number];
 
 export type WorkflowStep = {
   id: string;
@@ -42,36 +45,77 @@ export type WorkflowStep = {
   source?: string;
   connection_id?: string;
   subject_id?: string;
-  // Only the outgoing steps have it: addresses, or sender, thread, me, channel.
   to?: string[];
 };
-
-export type WorkflowState = "ready" | "off" | "needs_confirmation";
 
 export type Workflow = {
   id: string;
   version: number;
   name: string;
-  kind: "rule" | "workflow";
+  kind: WorkflowKind;
   trigger: WorkflowTrigger;
   steps: WorkflowStep[];
   app: string;
-  request_id?: string;
-  copied_from?: string | null;
-  outgoing: unknown;
+  request_id: string;
+  copied_from: string | null;
+  outgoing: boolean;
   outgoing_hash: string | null;
   confirmed: boolean;
   state: WorkflowState;
   missing_mailboxes: { connection_id: string; source: string }[];
 };
 
-export type StepStatus =
+export type WorkflowBody = {
+  name: string;
+  kind: WorkflowKind;
+  trigger: WorkflowTrigger;
+  steps: WorkflowStep[];
+  app: string;
+  request_id: string;
+  confirm?: boolean;
+};
+
+export type WorkflowSaveBody = WorkflowBody & { from?: number };
+
+export type WorkflowRestoreBody = {
+  version: number;
+  from: number;
+  confirm?: boolean;
+};
+
+export type WorkflowRunStatus =
   | "pending"
   | "claimed"
   | "uncertain"
   | "done"
   | "skipped"
   | "failed";
+
+export type WorkflowRun = {
+  id: string;
+  workflow_id: string;
+  version: number;
+  app: string;
+  by_hand: boolean;
+  created_at: string;
+  steps: WorkflowStep[];
+  reports: { id: string; status: string; code?: string }[];
+  finished: boolean;
+  step_states: { id: string; status: WorkflowRunStatus }[];
+};
+
+export type WorkflowListResponse = { workflows: Workflow[]; count: number };
+export type WorkflowVersionsResponse = { versions: Workflow[]; count: number };
+export type WorkflowRunsResponse = {
+  runs: WorkflowRun[];
+  before: string | null;
+};
+export type WorkflowFile = {
+  name: string;
+  type: "text/markdown";
+  text: string;
+  version: number;
+};
 
 export type StepReport = {
   id: string;
@@ -81,18 +125,7 @@ export type StepReport = {
   output_ids?: string[];
 };
 
-export type WorkflowRunRecord = {
-  id: string;
-  workflow_id: string;
-  version: number;
-  outgoing_hash: string | null;
-  by_hand: boolean;
-  created_at: string;
-  steps: WorkflowStep[];
-  reports: StepReport[];
-  finished: boolean;
-  step_states: { id: string; status: StepStatus }[];
-};
+export type WorkflowRunRecord = WorkflowRun & { outgoing_hash: string | null };
 
 export type StartWorkflowRunBody = {
   run_key: string;
@@ -116,7 +149,7 @@ export type ClaimStepResponse = {
   step_id: string;
   claim_id: string;
   expires_at: string;
-  status: StepStatus;
+  status: WorkflowRunStatus;
   may_send: boolean;
 };
 

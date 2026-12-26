@@ -374,7 +374,7 @@ async function readMeetingBotCameraImage(): Promise<string> {
         "public",
         "images",
         "meetings",
-        "inbox-zero-notetaker.jpg",
+        "raven-elite-notetaker.jpg",
       ),
       "base64",
     );
@@ -391,7 +391,7 @@ async function readMeetingBotCameraImage(): Promise<string> {
         "public",
         "images",
         "meetings",
-        "inbox-zero-notetaker.jpg",
+        "raven-elite-notetaker.jpg",
       ),
       "base64",
     );

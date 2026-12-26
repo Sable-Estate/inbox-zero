@@ -256,6 +256,9 @@ export class FakeBooks {
         .join();
       if (
         keys !== "address,connection_id,item_id,linkedin" ||
+        ["address", "connection_id", "item_id"].some(
+          (k) => typeof l[k] !== "string" || !l[k],
+        ) ||
         !LINKEDIN.test(l.linkedin)
       )
         return fail(400, "invalid_request");
@@ -277,15 +280,18 @@ function fail(status: number, code: string): BookReply {
 
 export type FakeContact = {
   id: string;
-  address: string;
-  name?: string;
+  name: string | null;
+  names: string[];
+  addresses: string[];
+  handles: string[];
   item_count: number;
   newest_date: string | null;
-  written_to: boolean;
+  automatic: boolean;
+  me: boolean;
   saved: boolean;
-  automatic?: boolean;
-  me?: boolean;
+  written_to: boolean;
   linkedin: { url: string; from: string } | null;
+  suggestions: unknown[];
   refused?: string[];
 };
 
@@ -302,61 +308,126 @@ export class FakeContacts {
       direction: string;
       shared?: boolean;
       sent_at?: string;
+      address?: string;
     }[]
   >();
-  decisions: { person: string; body: any }[] = [];
+  decisions: { id: string; person: string; body: any; undone: boolean }[] = [];
+  // contact id -> id of the newest decision made about it: an undo is only
+  // right while its decision is that one.
+  private readonly newest = new Map<string, string>();
+  private readonly before = new Map<
+    string,
+    { refused: string[]; linkedin: FakeContact["linkedin"] }
+  >();
 
   list(body: any, person: string): BookReply {
-    const allowed = new Set([
-      "query",
-      "limit",
-      "address",
-      "written_to",
-      "linkedin",
-    ]);
-    if (!body || Object.keys(body).some((k) => !allowed.has(k)))
-      return fail(400, "invalid_request");
+    if (!body || typeof body !== "object") return fail(400, "invalid_json");
     if (body.linkedin !== undefined && body.linkedin !== "none")
       return fail(400, "invalid_request");
     if (body.written_to !== undefined && body.written_to !== true)
       return fail(400, "invalid_request");
-    const query = String(body.query ?? "").toLowerCase();
+    const words = String(body.words ?? "")
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
     const address =
       body.address === undefined ? null : String(body.address).toLowerCase();
+    const limit = body.limit ?? 50;
+    const start = body.cursor === undefined ? 0 : Number(body.cursor);
+    if (!Number.isInteger(start) || start < 0)
+      return fail(400, "invalid_request");
     const found = (this.contacts.get(person) ?? [])
-      .filter((c) => address === null || c.address.toLowerCase() === address)
       .filter(
         (c) =>
-          !query ||
-          c.address.toLowerCase().includes(query) ||
-          (c.name ?? "").toLowerCase().includes(query),
+          address === null ||
+          c.addresses.some((a) => a.toLowerCase() === address),
       )
+      .filter((c) => {
+        const text = [c.name ?? "", ...c.names, ...c.addresses]
+          .join(" ")
+          .toLowerCase();
+        return words.every((w) => text.includes(w));
+      })
       .filter((c) => !body.written_to || c.written_to)
       .filter((c) => body.linkedin !== "none" || c.linkedin === null)
       .sort(
         (a, b) =>
           Number(b.item_count > 0) - Number(a.item_count > 0) ||
           (b.newest_date ?? "").localeCompare(a.newest_date ?? ""),
-      )
-      .slice(0, body.limit ?? 50)
+      );
+    const page = found
+      .slice(start, start + limit)
       .map(({ refused: _refused, ...c }) => c);
-    return { status: 200, body: { contacts: found } };
+    const next_cursor =
+      start + limit < found.length ? String(start + limit) : null;
+    return { status: 200, body: { contacts: page, next_cursor } };
   }
 
-  readTimeline(body: any, person: string): BookReply {
+  // An old id of a contact joined into another still finds it.
+  joined = new Map<string, string>();
+  // contact id -> open items, as the engine gives them
+  openItemsOf = new Map<string, Record<string, unknown>[]>();
+
+  private find(person: string, id: string) {
+    const real = this.joined.get(id) ?? id;
+    return (this.contacts.get(person) ?? []).find((c) => c.id === real);
+  }
+
+  get(id: string, person: string): BookReply {
+    const contact = this.find(person, id);
+    if (!contact) return fail(404, "not_found");
+    const { refused: _refused, ...rest } = contact;
+    return { status: 200, body: rest };
+  }
+
+  // The id is compared literally, as the real engine does.
+  openItems(body: any, person: string): BookReply {
     if (!body || Object.keys(body).join() !== "contact")
       return fail(400, "invalid_request");
-    const own = (this.contacts.get(person) ?? []).some(
+    const contact = (this.contacts.get(person) ?? []).find(
       (c) => c.id === body.contact,
     );
-    if (!own) return fail(404, "not_found");
-    return {
-      status: 200,
-      body: { items: this.timeline.get(body.contact) ?? [] },
-    };
+    if (!contact) return fail(404, "not_found");
+    const items = (this.openItemsOf.get(contact.id) ?? []).filter(
+      (i) => !this.settled.has(`${person}|${i.thread}`),
+    );
+    return { status: 200, body: { items } };
+  }
+
+  // person|thread of open items that were answered: done or kept.
+  private readonly settled = new Set<string>();
+
+  readTimeline(body: any, person: string): BookReply {
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Object.keys(body).some(
+        (k) => !["contact", "cursor", "limit"].includes(k),
+      ) ||
+      typeof body.contact !== "string"
+    )
+      return fail(400, "invalid_request");
+    const contact = this.find(person, body.contact);
+    if (!contact) return fail(404, "not_found");
+    const limit = body.limit ?? 50;
+    const all =
+      this.timeline.get(contact.id) ?? this.timeline.get(body.contact) ?? [];
+    const fingerprint = `${person}|${contact.id}|${limit}`;
+    let start = 0;
+    if (body.cursor !== undefined) {
+      const [f, o] = String(body.cursor).split("#");
+      start = Number(o);
+      if (f !== fingerprint || !Number.isInteger(start) || start < 0)
+        return fail(400, "invalid_cursor");
+    }
+    const items = all.slice(start, start + limit);
+    const next_cursor =
+      start + limit < all.length ? `${fingerprint}#${start + limit}` : null;
+    return { status: 200, body: { items, next_cursor } };
   }
 
   decide(body: any, person: string): BookReply {
+    if (body?.kind === "open_item") return this.decideOpenItem(body, person);
     if (
       !body ||
       Object.keys(body).sort().join() !== "action,contact,kind,url" ||
@@ -366,12 +437,16 @@ export class FakeContacts {
       !LINKEDIN.test(body.url)
     )
       return fail(400, "invalid_request");
-    const contact = (this.contacts.get(person) ?? []).find(
-      (c) => c.id === body.contact,
-    );
+    const contact = this.find(person, body.contact);
     if (!contact) return fail(404, "not_found");
-    this.decisions.push({ person, body });
+    const id = `linkedin-decision-${this.decisions.length + 1}`;
+    this.decisions.push({ id, person, body, undone: false });
+    this.newest.set(`${person}|${contact.id}`, id);
     contact.refused ??= [];
+    this.before.set(id, {
+      refused: [...contact.refused],
+      linkedin: contact.linkedin,
+    });
     if (body.action === "refuse") {
       contact.refused.push(body.url);
       if (contact.linkedin?.url === body.url) contact.linkedin = null;
@@ -379,6 +454,74 @@ export class FakeContacts {
       contact.refused = contact.refused.filter((u) => u !== body.url);
       contact.linkedin = { url: body.url, from: "hand" };
     }
-    return { status: 200, body: { ok: true } };
+    return { status: 200, body: { decision: { id } } };
   }
+
+  private decideOpenItem(body: any, person: string): BookReply {
+    const keys = Object.keys(body).sort().join();
+    if (
+      !["action,kind,thread", "action,contact,kind,thread"].includes(keys) ||
+      !["done", "keep", "them_waiting"].includes(body.action) ||
+      typeof body.thread !== "string"
+    )
+      return fail(400, "invalid_request");
+    if (body.contact !== undefined && !this.find(person, body.contact))
+      return fail(404, "not_found");
+    const key = `${person}|${body.thread}`;
+    const id = `open-decision-${this.decisions.length + 1}`;
+    this.decisions.push({ id, person, body, undone: false });
+    this.newest.set(key, id);
+    this.openBefore.set(id, this.settled.has(key));
+    if (body.action === "done") this.settled.add(key);
+    return { status: 200, body: { decision: { id } } };
+  }
+
+  private readonly openBefore = new Map<string, boolean>();
+
+  hasDecision(id: string) {
+    return this.decisions.some((d) => d.id === id);
+  }
+
+  undo(id: string, person: string): BookReply {
+    const decision = this.decisions.find((d) => d.id === id);
+    if (!decision || decision.person !== person) return fail(404, "not_found");
+    if (decision.body.kind === "open_item") {
+      const key = `${person}|${decision.body.thread}`;
+      if (decision.undone || this.newest.get(key) !== id)
+        return fail(409, "undo_outdated");
+      if (this.openBefore.get(id)) this.settled.add(key);
+      else this.settled.delete(key);
+      decision.undone = true;
+      return { status: 200, body: { undone: true } };
+    }
+    const contact = this.find(person, decision.body.contact);
+    if (decision.undone || this.newest.get(`${person}|${contact?.id}`) !== id)
+      return fail(409, "undo_outdated");
+    const before = this.before.get(id);
+    if (!contact || !before) return fail(404, "not_found");
+    contact.refused = before.refused;
+    contact.linkedin = before.linkedin;
+    decision.undone = true;
+    return { status: 200, body: { undone: true } };
+  }
+}
+
+export function fakeContact(
+  over: Partial<FakeContact> & { id: string },
+): FakeContact {
+  return {
+    name: null,
+    names: over.name ? [over.name] : [],
+    addresses: [],
+    handles: [],
+    item_count: 0,
+    newest_date: null,
+    automatic: false,
+    me: false,
+    saved: false,
+    written_to: false,
+    linkedin: null,
+    suggestions: [],
+    ...over,
+  };
 }

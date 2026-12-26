@@ -3,6 +3,7 @@ import type { AppUpdater, UpdateInfo } from "electron-updater";
 import { captureDesktopError } from "./sentry";
 import { isTransientNetworkError } from "./network-errors";
 import { getDesktopUpdateFeedUrl } from "./update-feed";
+import { PRODUCT_NAME } from "./product-name";
 
 export const DESKTOP_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 // A mail client is often left open for days, so waiting for a quit means a
@@ -127,7 +128,7 @@ export function checkForDesktopUpdatesManually(
       .showMessageBox({
         type: "info",
         message: "Updates are unavailable in development builds",
-        detail: "Install a released version of Inbox Zero to receive updates.",
+        detail: `Install a released version of ${PRODUCT_NAME} to receive updates.`,
       })
       .then(() => false);
   }
@@ -187,7 +188,7 @@ async function runManualUpdateCheck(
         await dialog.showMessageBox({
           type: "info",
           message: "You're up to date",
-          detail: `Inbox Zero ${app.getVersion()} is the latest version.`,
+          detail: `${PRODUCT_NAME} ${app.getVersion()} is the latest version.`,
         });
       } finally {
         if (getUpdateState().status === "checking_manual") {
@@ -238,9 +239,8 @@ function showDownloadingDialog(version: string): Promise<boolean> {
   const dialogPromise = dialog
     .showMessageBox({
       type: "info",
-      message: `Downloading Inbox Zero ${version}`,
-      detail:
-        "You can keep using Inbox Zero. Restart to Update will appear in the app menu when it's ready.",
+      message: `Downloading ${PRODUCT_NAME} ${version}`,
+      detail: `You can keep using ${PRODUCT_NAME}. Restart to Update will appear in the app menu when it's ready.`,
     })
     .then(() => true)
     .finally(() => {
@@ -279,7 +279,7 @@ async function promptReadyUpdate(
       defaultId: 0,
       cancelId: 1,
       message: "An update is ready to install",
-      detail: `Inbox Zero ${updateState.version} has been downloaded. Restart now to finish updating.`,
+      detail: `${PRODUCT_NAME} ${updateState.version} has been downloaded. Restart now to finish updating.`,
     });
     if (
       response === 0 &&
@@ -406,7 +406,7 @@ function notifyUpdateReady(version: string) {
     if (!Notification.isSupported()) return;
     new Notification({
       title: "Update ready to install",
-      body: `Restart Inbox Zero to finish updating to ${version}.`,
+      body: `Restart ${PRODUCT_NAME} to finish updating to ${version}.`,
     }).show();
   } catch (error) {
     logDesktopUpdateError(error);

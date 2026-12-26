@@ -167,6 +167,46 @@ export type TagItemsResponse = {
   missing?: { items: TagItemRef[]; threads: TagThreadRef[] };
 };
 
+export type ProjectKind = "project" | "legal";
+
+export type EngineSubject = {
+  id: string;
+  org_id: string;
+  owner_id: string | null;
+  name: string;
+  type: ProjectKind;
+  archived: boolean;
+  needs_owner: boolean;
+};
+
+export type EngineSharedItem = {
+  id: string;
+  person_id: string;
+  org_id: string;
+  subject_id: string;
+  shared_by: string;
+  connection_id: string;
+  item_id: string;
+  source: EngineSource;
+  shared_at: string;
+  live_only: boolean;
+  container_ids: string[];
+  item: EngineItem | Record<string, never>;
+  sharer_left: boolean;
+};
+
+export type EngineSubjectDetail = EngineSubject & {
+  members: {
+    subject_id: string;
+    person_id: string;
+    role: string;
+    org_id: string;
+  }[];
+  copies: EngineSharedItem[];
+  live_refs: EngineSharedItem[];
+  count: number;
+};
+
 export type AddressBookKind = "saved" | "other";
 
 export type AddressBookEntry = {
@@ -223,42 +263,86 @@ export type LinkedinSource = "hand" | "address_book" | "signature";
 
 export type EngineContact = {
   id: string;
-  address: string;
-  name?: string;
+  name: string | null;
+  names: string[];
+  addresses: string[];
+  // Chat ids; never shown.
+  handles: string[];
   item_count: number;
   newest_date: string | null;
-  written_to: boolean;
+  automatic: boolean;
+  me: boolean;
   saved: boolean;
-  automatic?: boolean;
-  me?: boolean;
+  written_to: boolean;
   linkedin: { url: string; from: LinkedinSource } | null;
+  suggestions: unknown[];
 };
 
 export type ContactsRequest = {
-  query?: string;
+  words?: string;
+  cursor?: string;
   limit?: number;
   address?: string;
   written_to?: true;
   linkedin?: "none";
 };
 
-export type ContactsResponse = { contacts: EngineContact[] };
+export type ContactsResponse = {
+  contacts: EngineContact[];
+  next_cursor: string | null;
+};
+
+export type DecisionAction = "refuse" | "set";
 
 export type LinkedinDecisionRequest = {
   kind: "linkedin";
-  action: "refuse" | "set";
+  action: DecisionAction;
+  // Left out when the engine gave no id: null is a 400.
   contact: string;
   url: string;
 };
 
-export type TimelineRequest = { contact: string };
+export type OpenItemDecisionRequest = {
+  kind: "open_item";
+  action: "done" | "keep" | "them_waiting";
+  thread: string;
+  contact?: string;
+};
+
+export type DecisionResponse = { decision: { id: string } };
+
+export type TimelineRequest = {
+  contact: string;
+  cursor?: string;
+  limit?: number;
+};
+
+export type TimelineDirection = "from" | "to" | "with";
+
+// The same items a search gives, plus how the person stands to each.
+export type TimelineItem = SearchResponse["items"][number] & {
+  direction: TimelineDirection;
+  // A colleague's copy in a project of the person's.
+  shared?: boolean;
+  // The address of theirs this item came from, when the engine names it.
+  address?: string;
+};
 
 export type TimelineResponse = {
-  items: {
-    connection_id: string;
-    item_id: string;
-    direction: "from" | "to";
-    shared?: boolean;
-    sent_at?: string;
-  }[];
+  items: TimelineItem[];
+  next_cursor: string | null;
 };
+
+export type OpenItemsRequest = { contact: string };
+
+export type EngineOpenItem = {
+  kind: string;
+  thread: string;
+  waiting_on: "me" | "them";
+  contact_id: string | null;
+  item: { connection_id: string; item_id: string };
+  date: string | null;
+  quiet: boolean;
+};
+
+export type OpenItemsResponse = { items: EngineOpenItem[] };

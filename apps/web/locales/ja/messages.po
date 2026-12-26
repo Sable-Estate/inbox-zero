@@ -38,6 +38,10 @@ msgstr "「{label}」はチャット履歴から削除され、メッセージ�
 msgid "\"Receipts go to Expenses by month. Contracts go to Legal.\""
 msgstr "「領収書は月別の『経費』フォルダへ、契約書は『法務』へ振り分ける」"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "\"sender\" and \"thread\" only work when the workflow starts with something new."
+msgstr "「sender」と「thread」は、ワークフローが新しい内容から始まる場合にのみ機能します。"
+
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "(default)"
 msgstr "（デフォルト）"
@@ -124,6 +128,11 @@ msgstr "{0, plural, other {# 件のメール}}"
 #: app/(app)/[emailAccountId]/briefs/UpcomingMeetings.tsx
 msgid "{0, plural, one {# guest} other {# guests}}"
 msgstr "{0, plural, other {# 名のゲスト}}"
+
+#. placeholder {0}: project.items
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "{0, plural, one {# item} other {# items}}"
+msgstr "{0, plural, other {#件}}"
 
 #. placeholder {0}: transcript.length
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
@@ -346,6 +355,14 @@ msgstr "{0} の接続が解除されました"
 msgid "{0} emails"
 msgstr "{0} のメール"
 
+#. placeholder {0}: group.length
+#. placeholder {1}: formatWhen(group[0].date)
+#. placeholder {1}: formatWhen(group[0].sentAt)
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "{0} emails · {1}"
+msgstr "{0}件のメール · {1}"
+
 #. placeholder {0}: source.label
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "{0} had an error."
@@ -382,10 +399,20 @@ msgstr "{0} を再開しました"
 msgid "{0} rules"
 msgstr "{0} のルール"
 
+#. placeholder {0}: chosen?.name ?? ""
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "{0} was added"
+msgstr "{0}を追加しました"
+
 #. placeholder {0}: source.label
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "{0} was too slow."
 msgstr "{0} が遅すぎました。"
+
+#. placeholder {0}: chosen.name
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "{0} will see everything in this project."
+msgstr "{0}さんはこのプロジェクトのすべてを見られるようになります。"
 
 #. placeholder {0}: source.label
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -426,6 +453,31 @@ msgstr "{archivedMessagesCount, plural, other {# 件のメッセージ}}"
 #: components/assistant-chat/chat.tsx
 msgid "{attachmentCount, plural, one {# image} other {# images}}"
 msgstr "{attachmentCount, plural, other {#枚の画像}}"
+
+#. placeholder {0}: status.version
+#: app/(app)/DesktopUpdateToast.tsx
+msgid "{BRAND_NAME} {0} is ready"
+msgstr "{BRAND_NAME} {0} の準備ができました"
+
+#: app/(app)/ProviderRateLimitBanner.tsx
+msgid "{BRAND_NAME} actions are temporarily paused until around <0>{retryAtLabel}</0>. This limit is enforced by {providerLabel}, and other apps connected to this mailbox can contribute to the same shared limit."
+msgstr "{BRAND_NAME}の操作は、<0>{retryAtLabel}</0>頃まで一時的に停止されています。この制限は{providerLabel}によって適用されており、このメールボックスに接続されている他のアプリも同じ共有制限の対象になります。"
+
+#: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
+msgid "{BRAND_NAME} joins your calls, takes the notes, and drafts the follow-up email."
+msgstr "{BRAND_NAME}が通話に参加してメモを取り、フォローアップメールを下書きします。"
+
+#: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
+msgid "{BRAND_NAME} Tabs extension not found. Install it first."
+msgstr "{BRAND_NAME} Tabs拡張機能が見つかりません。先にインストールしてください。"
+
+#: app/(app)/[emailAccountId]/channels/Channels.tsx
+msgid "{BRAND_NAME} where you work."
+msgstr "あなたの仕事場に{BRAND_NAME}を。"
+
+#: app/(app)/[emailAccountId]/onboarding/StepMailApp.tsx
+msgid "{BRAND_NAME} works in Gmail or Outlook, so you don't need to switch. If you want, use our email app on web, desktop, iPhone, and Android."
+msgstr "{BRAND_NAME} は Gmail や Outlook で動作するので、乗り換える必要はありません。必要なら、ウェブ、デスクトップ、iPhone、Android で私たちのメールアプリを使えます。"
 
 #: app/(app)/settings/devices/device-text.ts
 msgid "{browser} on {os}"
@@ -490,6 +542,14 @@ msgstr "{count, plural, one {アーカイブしました} other {# 件のスレ�
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{count, plural, one {Deleted} other {Deleted # conversations}}"
 msgstr "{count, plural, one {削除しました} other {# 件のスレッドを削除しました}}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened # time · Last opened {lastOpened}} other {File opened # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, other {ファイルを # 回開封 · 最終開封 {lastOpened}}}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened by someone # time · Last opened {lastOpened}} other {File opened by someone # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, other {誰かがファイルを # 回開封 · 最終開封 {lastOpened}}}"
 
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{count, plural, one {Label applied} other {Label applied to # conversations}}"
@@ -705,6 +765,10 @@ msgstr "{labelTerm}：「{label}」"
 msgid "{labelText} for {0}"
 msgstr "{0} の{labelText}"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "{lateDays, plural, one {No reply after # day} other {No reply after # days}}"
+msgstr "{lateDays, plural, one {#日経過しても返信なし} other {#日経過しても返信なし}}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/cron-schedule-messages.ts
 msgid "{leadingTimes} and {lastTime}"
 msgstr "{leadingTimes}、{lastTime}"
@@ -726,6 +790,10 @@ msgstr "{name}（カスタム）"
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 msgid "{name} couldn't be loaded"
 msgstr "{name} を読み込めませんでした"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "{name} was removed"
+msgstr "{name}を削除しました"
 
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag"
@@ -1208,6 +1276,10 @@ msgstr "90日"
 msgid "A chat that runs your email"
 msgstr "メールを操作するチャット"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "A conversation"
+msgstr "会話"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "a deleted rule"
 msgstr "削除されたルール"
@@ -1216,17 +1288,41 @@ msgstr "削除されたルール"
 msgid "A fast app for reading and sending your email."
 msgstr "メールの閲覧と送信ができる高速なアプリ。"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "A file"
+msgstr "ファイル"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "a mailbox that isn't linked any more"
+msgstr "リンクが解除されたメールボックス"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "A meeting"
+msgstr "予定"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a month"
 msgstr "1か月"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "A reply needs a workflow that starts with something new."
+msgstr "返信には、新しいものが届いたときに始まるWorkflowが必要です。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "A summary of every call"
 msgstr "すべての通話の要約"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "A text is longer than 2,000 characters"
+msgstr "テキストが2,000文字を超えています"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
 msgstr "1週間"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "A workflow is a list of steps that run for you."
+msgstr "Workflowは、あなたのために実行される手順の一覧です。"
 
 #: components/tags/TagChips.tsx
 msgid "Accept {name}, {kindLabel} tag, suggested"
@@ -1356,6 +1452,7 @@ msgstr "アクティビティは非表示です"
 #: app/(app)/[emailAccountId]/assistant/knowledge/KnowledgeBase.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
@@ -1384,9 +1481,22 @@ msgstr "カレンダーの予定に{videoLabel}を追加します。"
 msgid "Add a filtered tab to your inbox."
 msgstr "受信トレイにフィルタ付きタブを追加します。"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Add a person"
+msgstr "メンバーを追加"
+
 #: components/snippets/SnippetsManager.tsx
 msgid "Add a reusable snippet."
 msgstr "再利用できるスニペットを追加します。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Add a step"
+msgstr "手順を追加"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Add a step…"
+msgstr "手順を追加…"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Add a word to search for."
@@ -1412,6 +1522,10 @@ msgstr "別の時間帯を追加"
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 msgid "Add at least one available time range."
 msgstr "利用可能な時間帯を1つ以上追加してください。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Add at least one step"
+msgstr "手順を1つ以上追加してください"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Add condition"
@@ -1548,6 +1662,10 @@ msgstr "次のルールを追加："
 msgid "Add this URL in ChatGPT, Claude, or Cursor. You'll be asked to allow access."
 msgstr "この URL を ChatGPT、Claude、Cursor に追加してください。アクセスの許可を求められます。"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Add to calendar"
+msgstr "カレンダーに追加"
+
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: utils/action-display.tsx
 msgid "Add to digest"
@@ -1556,6 +1674,10 @@ msgstr "ダイジェストに追加"
 #: utils/mcp/tool-specs-messages.ts
 msgid "Add to integration"
 msgstr "連携に追加"
+
+#: components/AddToProject.tsx
+msgid "Add to project"
+msgstr "プロジェクトに追加"
 
 #: utils/mcp/tool-specs-messages.ts
 msgid "Add Todoist task"
@@ -1579,6 +1701,16 @@ msgstr "{1} に {0} を追加しました"
 msgid "Added {added, plural, one {# sender} other {# senders}} to {splitName}"
 msgstr "{splitName} に{added, plural, other {# 件の送信者}}を追加しました"
 
+#. placeholder {0}: item.sharedBy.name ?? former
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Added by {0}"
+msgstr "追加者: {0}"
+
+#. placeholder {0}: project.name
+#: components/AddToProject.tsx
+msgid "Added to {0}"
+msgstr "{0}に追加しました"
+
 #: components/assistant-chat/tools.tsx
 msgid "Added to Knowledge Base"
 msgstr "ナレッジベースに追加しました"
@@ -1591,6 +1723,11 @@ msgstr "送信者を追加中…"
 msgid "Adding to knowledge base..."
 msgstr "ナレッジベースに追加中..."
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: components/AddToProject.tsx
+msgid "Adding…"
+msgstr "追加中…"
+
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 msgid "Additional information used by the AI to categorize senders"
 msgstr "AI が送信者を分類する際に使う追加情報"
@@ -1598,6 +1735,18 @@ msgstr "AI が送信者を分類する際に使う追加情報"
 #: app/(app)/accounts/page.tsx
 msgid "Additional permissions if you later connect other Microsoft features"
 msgstr "他の Microsoft 機能を後から接続する場合の追加権限"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Addresses or \"me\", separated by commas."
+msgstr "アドレスまたは「me」をカンマで区切って入力します。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Addresses, \"me\", \"sender\" (who wrote the new item) or \"thread\" (everyone on it), separated by commas."
+msgstr "アドレス、「me」、「sender」(新しい項目を書いた人)、「thread」(スレッドの全員)をカンマで区切って入力します。"
+
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+msgid "Addresses, same person"
+msgstr "アドレス(同じ人)"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: components/InviteMemberModal.tsx
@@ -1633,7 +1782,7 @@ msgstr "AI"
 
 #: app/(app)/settings/devices/device-text.ts
 msgid "AI app"
-msgstr ""
+msgstr "AIアプリ"
 
 #: app/(app)/settings/devices/device-text.ts
 msgid "AI app connected"
@@ -1726,6 +1875,7 @@ msgstr "すべて"
 #: app/(app)/[emailAccountId]/mail/MailAccountTabs.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/DatePickerWithRange.tsx
 msgid "All"
@@ -1834,6 +1984,12 @@ msgstr "組織の管理者があなたの分析を閲覧することを許可"
 msgid "Allow organization admins to view your usage"
 msgstr "組織の管理者があなたの使用状況を閲覧することを許可"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Allow sending"
+msgstr "送信を許可"
+
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Allow sign-in with a one-time email code"
 msgstr "メールのワンタイムコードでのサインインを許可"
@@ -1841,6 +1997,10 @@ msgstr "メールのワンタイムコードでのサインインを許可"
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "Allow the AI to select multiple rules for a single email when appropriate."
 msgstr "適切な場合、AI が1通のメールに複数のルールを選べるようにします。"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Allow this workflow to send?"
+msgstr "このWorkflowに送信を許可しますか?"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Allowed folders"
@@ -1894,6 +2054,11 @@ msgstr "アクションを完了できませんでした。"
 msgid "An attachment changed while it was being uploaded."
 msgstr "アップロード中に添付ファイルが変更されました。"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "An email"
+msgstr "メール"
+
 #: app/(app)/[emailAccountId]/assistant/RuleDialog.tsx
 msgid "An error occurred while opening this rule. Please contact support at <0>{SUPPORT_EMAIL}</0> if the problem persists."
 msgstr "このルールを開く際にエラーが発生しました。問題が解決しない場合は <0>{SUPPORT_EMAIL}</0> のサポートまでご連絡ください。"
@@ -1907,6 +2072,10 @@ msgstr "設定の保存中にエラーが発生しました"
 #: app/(app)/accounts/page.tsx
 msgid "An error occurred. Please try again."
 msgstr "エラーが発生しました。もう一度お試しください。"
+
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "An item"
+msgstr "項目"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "An unexpected error occurred while starting auto-filing."
@@ -2016,6 +2185,10 @@ msgstr "API キー"
 msgid "API token connections are not supported yet"
 msgstr "API トークンによる接続はまだサポートされていません"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "App"
+msgstr "アプリ"
+
 #: app/(app)/config/page.tsx
 msgid "App Configuration"
 msgstr "アプリの設定"
@@ -2075,6 +2248,8 @@ msgstr "承認"
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/assistant-chat/inline-email-card.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -2142,6 +2317,8 @@ msgstr "カテゴリごとにメールをまとめてアーカイブ、削除、
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
 #: app/(app)/[emailAccountId]/stats/EmailsToIncludeFilter.tsx
@@ -2289,6 +2466,10 @@ msgstr "この連携の接続を解除してもよろしいですか？関連す
 msgid "Are you sure you want to remove this server? This permanently deletes its connection, credentials, and tools."
 msgstr "このサーバーを削除してもよろしいですか？接続、認証情報、ツールが完全に削除されます。"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Ask"
+msgstr "確認する"
+
 #: components/assistant-chat/chat.tsx
 msgid "Ask me anything"
 msgstr "何でも聞いてください"
@@ -2326,6 +2507,10 @@ msgstr "アシスタントの設定"
 
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "at"
+msgstr "時刻"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "At"
 msgstr "時刻"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
@@ -2462,6 +2647,10 @@ msgstr "自動通知"
 msgid "Automated notifications and updates"
 msgstr "自動通知とお知らせ"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Automatic senders"
+msgstr "自動送信元"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 msgid "Automatically archive all current and future emails from these senders. They will no longer appear in your inbox."
 msgstr "これらの送信者からの現在および今後のメールをすべて自動的にアーカイブします。受信トレイには表示されなくなります。"
@@ -2509,11 +2698,16 @@ msgstr "平均応答時間"
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/SideNav.tsx
 msgid "Back"
 msgstr "戻る"
@@ -2771,6 +2965,11 @@ msgstr "優先度の低いメールをまとめる"
 msgid "Bundle my inbox"
 msgstr "受信トレイをまとめる"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "By hand"
+msgstr "手動"
+
 #: app/(app)/config/page.tsx
 msgid "Bypass Premium"
 msgstr "Premium をバイパス"
@@ -2845,6 +3044,10 @@ msgstr "添付メール"
 msgid "Can we move Thursday's call?"
 msgstr "木曜日の通話を変更できますか？"
 
+#: components/tags/use-tag-text.ts
+msgid "Can't undo"
+msgstr "元に戻せません"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
@@ -2863,6 +3066,7 @@ msgstr "木曜日の通話を変更できますか？"
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/[emailAccountId]/settings/ToggleAllRulesSection.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: components/assistant-chat/DeleteChatDialog.tsx
@@ -2874,6 +3078,7 @@ msgstr "木曜日の通話を変更できますか？"
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: components/FeedbackDialog.tsx
 #: components/InviteMemberModal.tsx
+#: components/NewProjectForm.tsx
 #: components/SlackNotificationTargetSelect.tsx
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Cancel"
@@ -2899,6 +3104,10 @@ msgstr "音声をキャンセル"
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Cancelled"
 msgstr "キャンセル済み"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Cancelled. It was not sent."
+msgstr "キャンセルしました。送信されていません。"
 
 #: components/assistant-chat/tools.tsx
 msgid "Cancelled. Nothing changed."
@@ -3322,6 +3531,7 @@ msgstr "カテゴリを更新しました"
 
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: components/email-list/EmailDetails.tsx
 msgid "Cc"
 msgstr "Cc"
@@ -3359,6 +3569,11 @@ msgstr "{address} の LinkedIn を変更"
 #: app/(app)/[emailAccountId]/settings/BillingSection.tsx
 msgid "Change plan"
 msgstr "プランを変更"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Changed in another window"
+msgstr "別のウィンドウで変更されました"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: components/app-navigation.ts
@@ -3466,13 +3681,25 @@ msgstr "「その他のオプション」から配信先を選んでください
 msgid "Choose a destination"
 msgstr "配信先を選択"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Choose a mailbox"
+msgstr "メールボックスを選択"
+
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Choose a person"
 msgstr "ユーザーを選択"
 
+#: app/(app)/[emailAccountId]/contacts/page.tsx
+msgid "Choose a person to see what you have together."
+msgstr "相手を選ぶと、一緒のやり取りが表示されます。"
+
 #: app/(app)/[emailAccountId]/assistant/PersonaDialog.tsx
 msgid "Choose a persona"
 msgstr "ペルソナを選択"
+
+#: app/(app)/[emailAccountId]/projects/page.tsx
+msgid "Choose a project, or start a new one."
+msgstr "プロジェクトを選ぶか、新しく作成してください。"
 
 #: app/(app)/[emailAccountId]/compose/delivery-times.ts
 msgid "Choose a valid reminder time, or clear the reminder."
@@ -3491,6 +3718,11 @@ msgstr "アカウントを選択"
 #: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
 msgid "Choose accounts"
 msgstr "アカウントを選択"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Choose another"
+msgstr "別のものを選択"
 
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 msgid "Choose categories"
@@ -3562,6 +3794,10 @@ msgstr "「すべてのアカウント」に表示するアカウントを選択
 msgid "Choose which category this sender belongs to"
 msgstr "この送信者が属するカテゴリを選択"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Choose which mailbox to use"
+msgstr "使用するメールボックスを選んでください"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Choose which rules send notifications and where they go."
 msgstr "どのルールが通知を送るか、またその送信先を選択します。"
@@ -3569,6 +3805,11 @@ msgstr "どのルールが通知を送るか、またその送信先を選択し
 #: app/(app)/premium/Pricing.tsx
 msgid "Choose your plan"
 msgstr "プランを選択"
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Choose…"
+msgstr "選択…"
 
 #: app/(app)/[emailAccountId]/clean/history/page.tsx
 msgid "Clean History"
@@ -3719,6 +3960,10 @@ msgstr "すべてのメッセージを折りたたむ"
 msgid "Collapse conversation"
 msgstr "スレッドを折りたたむ"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Colleagues of your organization."
+msgstr "あなたの組織の同僚です。"
+
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Coming soon"
 msgstr "近日公開"
@@ -3824,8 +4069,8 @@ msgstr "配信を設定"
 
 #. placeholder {0}: getMessagingProviderName(channel.provider)
 #: app/(app)/[emailAccountId]/assistant/settings/ProactiveUpdatesSetting.tsx
-msgid "Configure when Inbox Zero sends scheduled summaries to {0}."
-msgstr "Inbox Zero が {0} に定期サマリーを送信するタイミングを設定します。"
+msgid "Configure when {BRAND_NAME} sends scheduled summaries to {0}."
+msgstr "{BRAND_NAME} が {0} に定期サマリーを送信するタイミングを設定します。"
 
 #: app/(app)/[emailAccountId]/assistant/settings/DigestSetting.tsx
 msgid "Configure when your digest emails are sent and which rules are included."
@@ -4057,10 +4302,19 @@ msgstr "接続のオプション"
 msgid "Consultant"
 msgstr "コンサルタント"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/config/page.tsx
 #: components/app-navigation.ts
 msgid "Contacts"
 msgstr "連絡先"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
+msgid "Contacts can't be reached right now"
+msgstr "連絡先に今は接続できません"
 
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: components/assistant-chat/tools.tsx
@@ -4089,6 +4343,7 @@ msgstr "内容：{content}"
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
 msgid "Continue"
 msgstr "続ける"
 
@@ -4175,6 +4430,7 @@ msgid "Copy email with details"
 msgstr "詳細付きでメールをコピー"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/ai-elements/ai-text.tsx
 msgid "Copy link"
@@ -4399,6 +4655,15 @@ msgstr "送信者を追加できませんでした。もう一度お試しくだ
 msgid "Couldn't apply label. Please try again."
 msgstr "ラベルを適用できませんでした。もう一度お試しください。"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: components/AddToProject.tsx
+msgid "Couldn't be added"
+msgstr "追加できませんでした"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Couldn't be taken out. Try Remove again."
+msgstr "取り除けませんでした。もう一度「削除」を試してください。"
+
 #: components/tags/use-tag-text.ts
 msgid "Couldn't change tags. Try again."
 msgstr "タグを変更できませんでした。もう一度お試しください。"
@@ -4416,6 +4681,10 @@ msgstr "配信を確認できませんでした"
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Couldn't copy to clipboard"
 msgstr "クリップボードにコピーできませんでした"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't delete it. It is still here, switched off."
+msgstr "削除できませんでした。まだ残っていて、オフになっています。"
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
@@ -4453,6 +4722,10 @@ msgstr "公開コンテキストを読み込めませんでした"
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr "次の予約メールを読み込めませんでした: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Couldn't load the earlier versions"
+msgstr "以前のバージョンを読み込めませんでした"
+
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files"
 msgstr "ファイルを読み込めませんでした"
@@ -4469,6 +4742,10 @@ msgstr "ファイルを読み込めませんでした。送信する前にもう
 msgid "Couldn't load the history. Try again later."
 msgstr "履歴を読み込めませんでした。後でもう一度お試しください。"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't load the runs"
+msgstr "実行履歴を読み込めませんでした"
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "この添付ファイルを読み込めませんでした。"
@@ -4476,6 +4753,19 @@ msgstr "この添付ファイルを読み込めませんでした。"
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't load this mailbox."
 msgstr "このメールボックスを読み込めませんでした。"
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't load this workflow"
+msgstr "このWorkflowを読み込めませんでした"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Couldn't load your workflows"
+msgstr "Workflowsを読み込めませんでした"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't mark this as done. Try again."
+msgstr "完了にできませんでした。もう一度お試しください。"
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Couldn't move conversations. Please try again."
@@ -4488,6 +4778,10 @@ msgstr "受信トレイに戻せませんでした"
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
 msgstr "このスレッドを開けませんでした"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't open this. Try again."
+msgstr "開けませんでした。もう一度お試しください。"
 
 #: app/(app)/[emailAccountId]/mail/use-optimistic-archive.ts
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
@@ -4525,6 +4819,10 @@ msgstr "移動をキューに追加できませんでした"
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "Couldn't queue moving to inbox"
 msgstr "受信トレイへの移動をキューに追加できませんでした"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't reach Raven Elite. Try again."
+msgstr "Raven Eliteに接続できませんでした。もう一度お試しください。"
 
 #: app/(app)/[emailAccountId]/compose/undo-send.ts
 msgid "Couldn't reach the server to undo. Try again."
@@ -4574,6 +4872,14 @@ msgstr "保存できませんでした"
 msgid "Couldn't save this answer"
 msgstr "この回答を保存できませんでした"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Couldn't save. Everything you typed is still here."
+msgstr "保存できませんでした。入力した内容はそのまま残っています。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Couldn't save. Look at the steps and try again."
+msgstr "保存できませんでした。ステップを確認して、もう一度お試しください。"
+
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't sign out that device. Try again."
 msgstr "そのデバイスをサインアウトできませんでした。もう一度お試しください。"
@@ -4585,6 +4891,10 @@ msgstr "他のデバイスをサインアウトできませんでした。もう
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
 msgstr "もう一度スヌーズできませんでした"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't start it. Try again."
+msgstr "開始できませんでした。もう一度お試しください。"
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -4601,6 +4911,14 @@ msgstr "送信を取り消せませんでした"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't undo that. Try again."
 msgstr "元に戻せませんでした。もう一度お試しください。"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't undo this. An answer may have come in, so it stays done."
+msgstr "元に戻せませんでした。返信が届いた可能性があるため、完了のままです。"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't undo. Look at the workflow."
+msgstr "元に戻せませんでした。Workflowを確認してください。"
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -4623,6 +4941,7 @@ msgstr "このメールのスターを更新できませんでした"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
+#: components/NewProjectForm.tsx
 msgid "Create"
 msgstr "作成"
 
@@ -4762,6 +5081,10 @@ msgstr "{accountName} のクレジットと使用量"
 msgid "Cron expression in UTC"
 msgstr "UTC の cron 式"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Current"
+msgstr "現在"
+
 #: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
 #: components/AccountCommandList.tsx
 msgid "Current account"
@@ -4817,6 +5140,7 @@ msgstr "ダークモード"
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailRejected.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Date"
 msgstr "日付"
@@ -4838,6 +5162,10 @@ msgstr "日付の範囲"
 msgid "Date: {0}"
 msgstr "日付: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "day"
+msgstr "日"
+
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 msgid "Day"
@@ -4847,6 +5175,10 @@ msgstr "日"
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "days"
 msgstr "日"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Days"
+msgstr "曜日"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -4900,7 +5232,10 @@ msgstr "定義"
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/accounts/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
@@ -5033,8 +5368,8 @@ msgid "Delete this team?"
 msgstr "このチームを削除しますか？"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "Delete your Inbox Zero account?"
-msgstr "Inbox Zero アカウントを削除しますか？"
+msgid "Delete your {BRAND_NAME} account?"
+msgstr "{BRAND_NAME} アカウントを削除しますか？"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
@@ -5393,12 +5728,20 @@ msgid "done"
 msgstr "完了"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Done"
 msgstr "完了"
 
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Done with {name}"
+msgstr "{name}の件を完了"
+
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
 msgstr "ダウンロード"
@@ -5417,8 +5760,8 @@ msgstr "メッセージをダウンロード"
 
 #. placeholder {0}: status.version
 #: app/(app)/DesktopUpdateToast.tsx
-msgid "Downloading Inbox Zero {0}"
-msgstr "Inbox Zero {0} をダウンロード中"
+msgid "Downloading {BRAND_NAME} {0}"
+msgstr "{BRAND_NAME} {0} をダウンロード中"
 
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
@@ -5583,6 +5926,11 @@ msgstr "過去のサインインとアプリ"
 msgid "Earlier this month"
 msgstr "今月の前半"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Earlier versions"
+msgstr "以前のバージョン"
+
 #: app/(app)/early-access/page.tsx
 msgid "Early access"
 msgstr "早期アクセス"
@@ -5615,6 +5963,8 @@ msgstr "編集"
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
 #: components/GroupedTable.tsx
@@ -5907,6 +6257,8 @@ msgstr "メール量の分布"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeDesktop.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSkeleton.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 #: components/app-navigation.ts
@@ -6311,6 +6663,11 @@ msgstr "予定、アポイントメント、リマインダー"
 msgid "Every"
 msgstr "毎"
 
+#. placeholder {0}: trigger.time
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Every {days} at {0}"
+msgstr "{days}の{0}"
+
 #: app/(app)/[emailAccountId]/meetings/join-rule-options.ts
 msgid "Every call with a video link"
 msgstr "ビデオリンクのあるすべての通話"
@@ -6330,6 +6687,27 @@ msgstr "すべてのメールに「To Reply」「Newsletter」「Cold Email」�
 #: app/(app)/[emailAccountId]/onboarding/StepDraftReplies.tsx
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "返信が必要なメールすべてに、あなたの口調で書かれた下書きが作成されます。"
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "Every Monday at 8, list the open invoices and mail the list to me"
+msgstr "毎週月曜の8時に、未払いの請求書を一覧にして、そのリストを私にメールする"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Everyone"
+msgstr "全員"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "everyone in the conversation"
+msgstr "会話の全員"
+
+#: components/AddToProject.tsx
+msgid "Everyone in the project will see what you add."
+msgstr "プロジェクトの全員が、あなたが追加した内容を見られます。"
+
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Everything"
+msgstr "すべて"
 
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
@@ -6888,6 +7266,14 @@ msgstr "メールを取得中..."
 msgid "File"
 msgstr "ファイル"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened {firstOpened}"
+msgstr "{firstOpened}にファイルを開封"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened by someone {firstOpened}"
+msgstr "誰かがファイルを開封 {firstOpened}"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "{filedCount, plural, other {# 件の添付ファイル}}を整理しました、{skippedCount, plural, other {# 件スキップ}}:"
@@ -6896,6 +7282,8 @@ msgstr "{filedCount, plural, other {# 件の添付ファイル}}を整理しま�
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "{filedCount, plural, other {# 件の添付ファイル}}を整理しました:"
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: components/app-navigation.ts
@@ -6940,6 +7328,10 @@ msgstr "このフォルダを絞り込む"
 msgid "Filter this folder…"
 msgstr "このフォルダを絞り込む…"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Find"
+msgstr "検索"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Find a file"
 msgstr "ファイルを検索"
@@ -6951,6 +7343,10 @@ msgstr "フォローアップを探す"
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Find in sent mail"
 msgstr "送信済みメールから探す"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Find looks at titles, names and labels. The text inside files isn't read."
+msgstr "検索の対象はタイトル、名前、ラベルです。ファイルの中の文章は読み取りません。"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Finding recent attachments..."
@@ -7031,6 +7427,14 @@ msgstr "フォルダ"
 msgid "Follow the steps below to receive emails from this sender again."
 msgstr "この送信者からのメールを再び受信するには、以下の手順に従ってください。"
 
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up"
+msgstr "フォローアップ"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up with {name}"
+msgstr "{name}にフォローアップ"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Follow-up draft is ready"
 msgstr "フォローアップの下書きが準備できました"
@@ -7057,6 +7461,12 @@ msgstr "開発者向け:メールデータをカスタムURLに送信して、�
 msgid "For example:"
 msgstr "例:"
 
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
+msgid "Former colleague"
+msgstr "元の同僚"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 msgid "Forums"
@@ -7065,6 +7475,7 @@ msgstr "フォーラム"
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -7124,6 +7535,10 @@ msgstr "{to}に転送"
 #: components/assistant-chat/tools.tsx
 msgid "Forwarded to {recipient}"
 msgstr "{recipient}に転送しました"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Forwards the message"
+msgstr "メッセージを転送します"
 
 #. placeholder {0}: fetchedSignatures.length
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
@@ -7199,13 +7614,17 @@ msgstr "差出人"
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: components/assistant-chat/tools.tsx
 #: components/email-list/EmailDetails.tsx
 msgid "From"
 msgstr "差出人"
 
+#. placeholder {0}: match.people.join(", ")
 #. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "from {0}"
 msgstr "{0}から"
 
@@ -7217,6 +7636,10 @@ msgstr "{0}から"
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From {0}"
 msgstr "{0} から"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "From {first}"
+msgstr "{first}から"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat"
@@ -7249,8 +7672,10 @@ msgstr "アシスタントより"
 msgid "From this device"
 msgstr "このデバイスから"
 
+#. placeholder {0}: mailboxText()
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "From: {0}"
 msgstr "差出人:{0}"
 
@@ -7384,6 +7809,10 @@ msgstr "コールドメールブロッカーを始める"
 msgid "Getting started with Slack and Telegram"
 msgstr "SlackとTelegramを始める"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Give it a name"
+msgstr "名前を付けてください"
+
 #: app/(app)/early-access/page.tsx
 msgid "Give us feedback on what features you want to see."
 msgstr "どんな機能がほしいか、ぜひご意見をお聞かせください。"
@@ -7397,6 +7826,10 @@ msgstr "Gmailのその他の連絡先"
 #: lib/shortcuts/registry.ts
 msgid "Go back"
 msgstr "戻る"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Go back to this one"
+msgstr "これに戻す"
 
 #: components/DesktopHistoryNav.tsx
 #: lib/shortcuts/registry.ts
@@ -7637,8 +8070,8 @@ msgid "hours"
 msgstr "時間"
 
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
-msgid "How did you hear about Inbox Zero?"
-msgstr "Inbox Zeroをどこで知りましたか?"
+msgid "How did you hear about {BRAND_NAME}?"
+msgstr "{BRAND_NAME}をどこで知りましたか?"
 
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "How do you want to read email?"
@@ -7677,16 +8110,20 @@ msgid "Hundreds more apps"
 msgstr "さらに数百のアプリ"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
-msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with Inbox Zero — that's ~{yearly} fewer emails a year. {link}"
-msgstr "Inbox Zeroで{senderCount, plural, other {# 件のメーリングリスト}}の配信を停止しました。年間約{yearly}通のメールが減ります。{link}"
+msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with {BRAND_NAME} — that's ~{yearly} fewer emails a year. {link}"
+msgstr "{BRAND_NAME}で{senderCount, plural, other {# 件のメーリングリスト}}の配信を停止しました。年間約{yearly}通のメールが減ります。{link}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
-msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with Inbox Zero. {link}"
-msgstr "Inbox Zeroで{senderCount, plural, other {# 件のメーリングリスト}}の配信を停止しました。{link}"
+msgid "I just unsubscribed from {senderCount, plural, one {# email list} other {# email lists}} with {BRAND_NAME}. {link}"
+msgstr "{BRAND_NAME}で{senderCount, plural, other {# 件のメーリングリスト}}の配信を停止しました。{link}"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "I put together a first pass at the roadmap and would love your eyes on it"
 msgstr "ロードマップの初稿を作成しました。ぜひご確認ください"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "I'm waiting for them"
+msgstr "相手の返事待ち"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "I've already cancelled my subscription"
@@ -8032,6 +8469,11 @@ msgstr "{createdCount, plural, other {# 件を新規}}インポート、{updated
 msgid "Improve Rules"
 msgstr "ルールを改善"
 
+#. placeholder {0}: match.sources.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in {0}"
+msgstr "{0}内"
+
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 msgid "In {typeName} list"
 msgstr "{typeName}リスト内"
@@ -8062,6 +8504,18 @@ msgstr "受信トレイ内"
 msgid "In message list"
 msgstr "メッセージリスト内"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in the project {project}"
+msgstr "プロジェクト {project} の"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "In the title, names and labels"
+msgstr "タイトル、名前、ラベル内"
+
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "In your address book"
+msgstr "アドレス帳にあります"
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "Inactive"
 msgstr "無効"
@@ -8077,31 +8531,6 @@ msgstr "無効"
 #: app/(app)/[emailAccountId]/stats/MainStatChart.tsx
 msgid "Inbox"
 msgstr "受信トレイ"
-
-#. placeholder {0}: status.version
-#: app/(app)/DesktopUpdateToast.tsx
-msgid "Inbox Zero {0} is ready"
-msgstr "Inbox Zero {0} の準備ができました"
-
-#: app/(app)/ProviderRateLimitBanner.tsx
-msgid "Inbox Zero actions are temporarily paused until around <0>{retryAtLabel}</0>. This limit is enforced by {providerLabel}, and other apps connected to this mailbox can contribute to the same shared limit."
-msgstr "Inbox Zeroの操作は、<0>{retryAtLabel}</0>頃まで一時的に停止されています。この制限は{providerLabel}によって適用されており、このメールボックスに接続されている他のアプリも同じ共有制限の対象になります。"
-
-#: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
-msgid "Inbox Zero joins your calls, takes the notes, and drafts the follow-up email."
-msgstr "Inbox Zeroが通話に参加してメモを取り、フォローアップメールを下書きします。"
-
-#: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
-msgid "Inbox Zero Tabs extension not found. Install it first."
-msgstr "Inbox Zero Tabs拡張機能が見つかりません。先にインストールしてください。"
-
-#: app/(app)/[emailAccountId]/channels/Channels.tsx
-msgid "Inbox Zero where you work."
-msgstr "あなたの仕事場にInbox Zeroを。"
-
-#: app/(app)/[emailAccountId]/onboarding/StepMailApp.tsx
-msgid "Inbox Zero works in Gmail or Outlook, so you don't need to switch. If you want, use our email app on web, desktop, iPhone, and Android."
-msgstr "Inbox Zero は Gmail や Outlook で動作するので、乗り換える必要はありません。必要なら、ウェブ、デスクトップ、iPhone、Android で私たちのメールアプリを使えます。"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Inbox:"
@@ -8260,6 +8689,7 @@ msgid "Invitation: Design sync"
 msgstr "招待:デザイン同期"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: app/(app)/settings/TeamSection.tsx
 msgid "Invite"
 msgstr "招待"
@@ -8312,9 +8742,77 @@ msgstr "スター付き"
 msgid "Is unread"
 msgstr "未読"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It can't be shared here."
+msgstr "ここでは共有できません。"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "It is sitting in your drafts, addressed to the other attendees. Nothing was sent for you."
 msgstr "下書きに保存されており、他の参加者宛てになっています。あなたに代わって送信されたものはありません。"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It is too large (over 100 MB)."
+msgstr "大きすぎます（100 MB 超）。"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "It is too late to undo this"
+msgstr "元に戻すには遅すぎます"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It needs your OK to send"
+msgstr "送信にはあなたの確認が必要です"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It took more than a day."
+msgstr "1日以上かかりました。"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was an automatic mail, so nobody was answered"
+msgstr "自動送信のメールだったため、誰にも返信していません"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was answered already"
+msgstr "すでに返信済みでした"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "It was changed meanwhile, so it stays."
+msgstr "その間に変更されたため、そのまま残ります。"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It was deleted or moved to the trash."
+msgstr "削除されたかゴミ箱に移動されました。"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was not reached"
+msgstr "届きませんでした"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was switched off"
+msgstr "オフになっていました"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It was taken out of the project while it was being added."
+msgstr "追加している間にプロジェクトから外されました。"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was too late"
+msgstr "遅すぎました"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "It was too late to undo"
+msgstr "元に戻すには遅すぎました"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was tried several times and given up"
+msgstr "何度か試みましたが、あきらめました"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It wasn't sent"
+msgstr "送信されませんでした"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Its mailbox or drive is no longer linked."
+msgstr "そのメールボックスまたはドライブはリンクされていません。"
 
 #: app/(app)/[emailAccountId]/clean/run/page.tsx
 msgid "Job not found"
@@ -8324,13 +8822,13 @@ msgstr "ジョブが見つかりません"
 msgid "Join"
 msgstr "参加"
 
+#: components/ReferralDialog.tsx
+msgid "Join {BRAND_NAME} with my referral link"
+msgstr "私の紹介リンクから{BRAND_NAME}に参加しよう"
+
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Join Early Access"
 msgstr "早期アクセスに参加"
-
-#: components/ReferralDialog.tsx
-msgid "Join Inbox Zero with my referral link"
-msgstr "私の紹介リンクからInbox Zeroに参加しよう"
 
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Joined at: {joinedAt}"
@@ -8358,6 +8856,10 @@ msgstr "保持"
 msgid "Keep getting these emails"
 msgstr "これらのメールを引き続き受信"
 
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Keep in the list"
+msgstr "リストに残す"
+
 #: components/EndTrialButton.tsx
 msgid "Keep my free trial"
 msgstr "無料トライアルを継続"
@@ -8376,6 +8878,10 @@ msgstr "{count, plural, other {# 件の送信者}}を保持中..."
 msgid "Kept"
 msgstr "保持済み"
 
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Kept in the list"
+msgstr "リストに残しました"
+
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "Key context"
 msgstr "重要な背景情報"
@@ -8392,6 +8898,10 @@ msgstr "ここで作成したキーは、現在の受信トレイのアカウン
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Keywords"
 msgstr "キーワード"
+
+#: components/NewProjectForm.tsx
+msgid "Kind"
+msgstr "種類"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SettingsTab.tsx
 msgid "Knowledge"
@@ -8834,6 +9344,10 @@ msgstr "先月"
 msgid "Last processed email {relativeDate}."
 msgstr "最後に処理したメール:{relativeDate}。"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Last runs"
+msgstr "最近の実行"
+
 #. placeholder {0}: formatDigestDeliveryTime( new Date(delivery.lastDelivery.occurredAt), delivery.timezone, i18n.locale, )
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Last sent {0}"
@@ -8913,6 +9427,10 @@ msgstr "学習済みパターンは、AIがメール履歴から学習したパ�
 msgid "Learned patterns aren't available for this rule type."
 msgstr "このルールタイプでは学習済みパターンは利用できません。"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Leave"
+msgstr "退出"
+
 #: app/(app)/[emailAccountId]/settings/ModelSection.tsx
 msgid "Leave blank to keep the current key"
 msgstr "現在のキーを維持するには空欄のままにしてください"
@@ -8921,6 +9439,10 @@ msgstr "現在のキーを維持するには空欄のままにしてください
 msgid "Leave this blank to keep the current API key, or enter a new key to replace it."
 msgstr "現在のAPIキーを維持するには空欄のままにするか、新しいキーを入力して置き換えてください。"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Leave this project?"
+msgstr "このプロジェクトから退出しますか？"
+
 #: components/tags/TagChips.tsx
 msgid "legal"
 msgstr "法務"
@@ -8928,6 +9450,15 @@ msgstr "法務"
 #: components/tags/TagPicker.tsx
 msgid "Legal"
 msgstr "法務"
+
+#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
+#: components/NewProjectForm.tsx
+msgid "Legal case"
+msgstr "法務案件"
+
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Legal cases"
+msgstr "法務案件"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
@@ -8977,6 +9508,7 @@ msgstr "カレンダーを連携すると予定が表示されます"
 msgid "Link again"
 msgstr "もう一度リンク"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Link copied"
 msgstr "リンクをコピーしました"
@@ -9009,6 +9541,10 @@ msgstr "{name} の LinkedIn プロフィール"
 #: components/email-list/ContactLinkedin.tsx
 msgid "LinkedIn profile removed from {name}"
 msgstr "{name} から LinkedIn プロフィールを削除しました"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile saved for {name}"
+msgstr "{name}のLinkedInプロフィールを保存しました"
 
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Linking..."
@@ -9168,8 +9704,16 @@ msgstr "送信者を読み込み中"
 msgid "Loading..."
 msgstr "読み込み中..."
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/MailReaderPane.tsx
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "Loading…"
 msgstr "読み込み中…"
 
@@ -9185,6 +9729,10 @@ msgstr "新しいファイルを検索"
 msgid "Look for the \"{FOLLOW_UP_LABEL}\" category in Outlook."
 msgstr "Outlookで「{FOLLOW_UP_LABEL}」カテゴリを探してください。"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Look in your calendar to see what happened"
+msgstr "何が起きたかはカレンダーで確認してください"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Looks good, start auto-filing"
 msgstr "問題なければ、自動整理を開始"
@@ -9192,6 +9740,11 @@ msgstr "問題なければ、自動整理を開始"
 #: app/(app)/settings/devices/device-text.ts
 msgid "Mac app"
 msgstr "Macアプリ"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Made from an email rule. The rule itself stays as it is."
+msgstr "メールルールから作成されました。ルール自体は変わりません。"
 
 #: app/(app)/early-access/page.tsx
 msgid "Mail"
@@ -9238,6 +9791,10 @@ msgstr "メールボックス、チャット、カレンダー、ドライブ"
 msgid "Make “{name}” as"
 msgstr "「{name}」を作成："
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Make a workflow"
+msgstr "Workflowを作成"
+
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Make lead"
 msgstr "リーダーにする"
@@ -9246,9 +9803,17 @@ msgstr "リーダーにする"
 msgid "Make member"
 msgstr "メンバーにする"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Make my own copy"
+msgstr "自分用のコピーを作成"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Make sure your Drive connection contains PDF files or folders."
 msgstr "Driveの接続にPDFファイルまたはフォルダが含まれていることを確認してください。"
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+msgid "Make your own copy to change it."
+msgstr "変更するには、自分用のコピーを作成してください。"
 
 #: app/(app)/[emailAccountId]/assistant/settings/DraftKnowledgeSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
@@ -9390,6 +9955,11 @@ msgstr "{0, plural, other {# 件}}を既読にしました"
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Marked {0, plural, one {# of {total} as read} other {# of {total} as read}}"
 msgstr "{0, plural, other {{total}件中#件}}を既読にしました"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Marked as done"
+msgstr "完了にしました"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -9590,6 +10160,7 @@ msgstr "メンバー"
 msgid "Member removed successfully"
 msgstr "メンバーを削除しました"
 
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Members"
@@ -9744,13 +10315,17 @@ msgstr "月額"
 
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/more/page.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: components/app-navigation.ts
 #: components/GroupedTable.tsx
 msgid "More"
 msgstr "その他"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: lib/shortcuts/registry.ts
@@ -9797,6 +10372,7 @@ msgstr "朝"
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: lib/shortcuts/registry.ts
 msgid "Move"
 msgstr "移動"
@@ -9814,6 +10390,16 @@ msgstr "{0}を上に移動"
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Move conversations"
 msgstr "会話を移動"
+
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Move step {0} down"
+msgstr "手順{0}を下へ移動"
+
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Move step {0} up"
+msgstr "手順{0}を上へ移動"
 
 #: utils/action-display-messages.ts
 msgid "Move to {quotedFolderName} folder"
@@ -9900,11 +10486,14 @@ msgstr "自分の組織"
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
+#: components/NewProjectForm.tsx
 msgid "Name"
 msgstr "名前"
 
@@ -9951,6 +10540,11 @@ msgstr "要対応"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Needs to be linked again"
 msgstr "再リンクが必要です"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Needs your OK again"
+msgstr "あらためて確認が必要です"
 
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 msgid "Never"
@@ -10010,6 +10604,8 @@ msgstr "{name} の新しい名前"
 msgid "New organization rule"
 msgstr "新しい組織ルール"
 
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+#: components/AddToProject.tsx
 #: components/tags/TagPicker.tsx
 msgid "New project"
 msgstr "新しいプロジェクト"
@@ -10029,6 +10625,11 @@ msgstr "新しい分割"
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "New split inbox"
 msgstr "新しい分割受信トレイ"
+
+#: app/(app)/[emailAccountId]/workflows/new/page.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "New workflow"
+msgstr "新しいWorkflow"
 
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: components/SideNavMenu.tsx
@@ -10175,6 +10776,10 @@ msgstr "チャンネルが見つかりません。"
 msgid "No cold emails!"
 msgstr "コールドメールはありません!"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "No colleagues to add."
+msgstr "追加できる同僚がいません。"
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "No confident public professional profile was found."
 msgstr "信頼できる公開のプロフェッショナルプロフィールは見つかりませんでした。"
@@ -10267,6 +10872,10 @@ msgstr "「コールドメールではない」とマークしたメールはあ
 msgid "No emails to delete from {name}"
 msgstr "{name}から削除するメールはありません"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "No emails with this person."
+msgstr "この人とのメールはありません。"
+
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "No emails yet"
 msgstr "まだメールはありません"
@@ -10286,6 +10895,10 @@ msgstr "一致するファイルがありません。"
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "No files yet. Connect a drive, then look for new files."
 msgstr "まだファイルがありません。ドライブを接続してから、新しいファイルを検索してください。"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "No files yet. Files here are attachments they sent you and files they own in your drives."
+msgstr "ファイルはまだありません。ここには、相手が送った添付ファイルと、相手がドライブに持つファイルが表示されます。"
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -10453,6 +11066,10 @@ msgstr "プランなし"
 msgid "No previous chats found"
 msgstr "以前のチャットは見つかりません"
 
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "No projects here yet."
+msgstr "まだプロジェクトがありません。"
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "No public context"
 msgstr "公開情報なし"
@@ -10499,6 +11116,10 @@ msgstr "{0}にルールが見つかりません"
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "No rules with label actions found."
 msgstr "ラベルアクションのあるルールが見つかりません。"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "No saved outputs are based on what you added here."
+msgstr "ここで追加したものに基づく保存済みの出力はありません。"
 
 #: components/assistant-chat/message-part.tsx
 msgid "No sender categories yet"
@@ -10561,6 +11182,10 @@ msgstr "古い下書きは見つかりません。"
 msgid "No subfolders"
 msgstr "サブフォルダなし"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "No subject"
+msgstr "件名なし"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "No summary was created"
 msgstr "要約は作成されませんでした"
@@ -10621,6 +11246,14 @@ msgstr "この会議で利用できる文字起こしはありませんでした
 msgid "No, thanks"
 msgstr "いいえ、結構です"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "nobody yet"
+msgstr "まだ誰もいません"
+
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
+msgid "Nobody yet."
+msgstr "まだ誰もいません。"
+
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "None"
 msgstr "なし"
@@ -10628,6 +11261,10 @@ msgstr "なし"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/SenderPanel.tsx
 msgid "None of this sender's emails are in your inbox"
 msgstr "この送信者のメールは受信トレイにありません"
+
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
+msgid "None of your projects has an item with this person."
+msgstr "この人に関する項目があるプロジェクトはありません。"
 
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Not attached"
@@ -10645,6 +11282,23 @@ msgstr "未設定"
 msgid "Not configured"
 msgstr "未設定"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered"
+msgstr "未配信"
+
+#. placeholder {0}: formatRelative(notDeliveredAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered {0}"
+msgstr "未配信 {0}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to {address}"
+msgstr "{address} に配信されませんでした"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to everyone"
+msgstr "全員に配信されませんでした"
+
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Not every email was checked."
 msgstr "すべてのメールを確認できたわけではありません。"
@@ -10653,9 +11307,24 @@ msgstr "すべてのメールを確認できたわけではありません。"
 msgid "not live"
 msgstr "未公開"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Not now"
+msgstr "今はしない"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Not possible yet"
+msgstr "まだできません"
+
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Not recorded"
 msgstr "録画なし"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Not run yet"
+msgstr "まだ実行されていません"
 
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Not set up"
@@ -10664,6 +11333,10 @@ msgstr "未設定"
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "まだ共有されていません"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Not sure if it was sent. Look in Sent."
+msgstr "送信されたかどうか不明です。送信済みを確認してください。"
 
 #: components/email-list/ContactLinkedin.tsx
 msgid "Not this person"
@@ -10689,6 +11362,10 @@ msgstr "ノートテイカーが参加しました"
 msgid "Notetaker settings"
 msgstr "ノートテイカーの設定"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Nothing found"
+msgstr "見つかりませんでした"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Nothing here yet — these splits need labels this account doesn't have."
 msgstr "まだ何もありません。これらの分割には、このアカウントにないラベルが必要です。"
@@ -10697,6 +11374,10 @@ msgstr "まだ何もありません。これらの分割には、このアカウ
 msgid "Nothing here yet."
 msgstr "まだ何もありません。"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Nothing here yet. Open an email or a file and choose Add to project."
+msgstr "まだ何もありません。メールまたはファイルを開き、「プロジェクトに追加」を選んでください。"
+
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Nothing in the next week."
 msgstr "来週の予定はありません。"
@@ -10704,6 +11385,10 @@ msgstr "来週の予定はありません。"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Nothing is connected yet."
 msgstr "まだ何も接続されていません。"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Nothing is waiting between you and {first}."
+msgstr "{first}との間で待っているものはありません。"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Nothing is waiting for your answer."
@@ -10734,6 +11419,10 @@ msgstr "予定はありません。後で送信するメールは、送信され
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Nothing selected"
 msgstr "何も選択されていません"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "Nothing with this person yet."
+msgstr "この人とのやり取りはまだありません。"
 
 #: components/sidebar-cards/SidebarCardStack.tsx
 msgid "Notices"
@@ -10869,6 +11558,14 @@ msgstr "3か月より古い"
 msgid "on"
 msgstr "オン"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "On"
+msgstr "オン"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "On days at a time"
+msgstr "決まった曜日の決まった時刻"
+
 #: app/(app)/[emailAccountId]/onboarding/page.tsx
 msgid "Onboarding"
 msgstr "オンボーディング"
@@ -10937,6 +11634,10 @@ msgstr "配信停止リンクのない送信者のみが残っています"
 msgid "Only the ones I turn on myself"
 msgstr "自分でオンにしたものだけ"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Only you see these"
+msgstr "あなただけに表示されます"
+
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
@@ -10952,6 +11653,10 @@ msgstr "{filename}をドライブで開く"
 msgid "Open booking link"
 msgstr "予約リンクを開く"
 
+#: components/email-list/EmailDetails.tsx
+msgid "Open contact"
+msgstr "連絡先を開く"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Open email"
@@ -10960,6 +11665,10 @@ msgstr "メールを開く"
 #: components/ai-elements/ai-text.tsx
 msgid "Open external link?"
 msgstr "外部リンクを開きますか？"
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "Open file"
+msgstr "ファイルを開く"
 
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
@@ -10976,6 +11685,10 @@ msgstr "メールで開く"
 msgid "Open in email provider"
 msgstr "メールプロバイダーで開く"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Open in Emails"
+msgstr "メールで開く"
+
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "リーダーで開く"
@@ -10987,6 +11700,10 @@ msgstr "Slackで開く"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Teams"
 msgstr "Teamsで開く"
+
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+msgid "Open items"
+msgstr "未対応"
 
 #: components/ai-elements/ai-text.tsx
 msgid "Open link"
@@ -11043,8 +11760,8 @@ msgid "Open this conversation from <0>Discussions</0>."
 msgstr "この会話は<0>ディスカッション</0>から開いてください。"
 
 #: app/(app)/early-access/page.tsx
-msgid "Open your inbox in the Inbox Zero mail client."
-msgstr "Inbox Zeroのメールクライアントで受信トレイを開きます。"
+msgid "Open your inbox in the {BRAND_NAME} mail client."
+msgstr "{BRAND_NAME}のメールクライアントで受信トレイを開きます。"
 
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Opened {firstOpened}"
@@ -11138,6 +11855,7 @@ msgid "Output deleted"
 msgstr "Outputを削除しました"
 
 #: app/(app)/[emailAccountId]/outputs/page.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: components/app-navigation.ts
 msgid "Outputs"
 msgstr "Outputs"
@@ -11146,6 +11864,7 @@ msgstr "Outputs"
 msgid "Outreach"
 msgstr "アウトリーチ"
 
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Owner"
 msgstr "オーナー"
@@ -11263,6 +11982,22 @@ msgstr "保留中の招待({0})"
 msgid "Pending..."
 msgstr "保留中..."
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "People"
+msgstr "メンバー"
+
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "People appear here once your mail has been read"
+msgstr "メールが読み込まれると、ここに人が表示されます"
+
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
+msgid "People on the emails"
+msgstr "メールの相手"
+
+#: components/app-navigation.ts
+msgid "People, across all your mailboxes"
+msgstr "すべてのメールボックスの人"
+
 #: app/(app)/[emailAccountId]/settings/ResetAnalyticsSection.tsx
 msgid "Permanently delete all analytics"
 msgstr "すべての分析を完全に削除"
@@ -11316,6 +12051,10 @@ msgstr "今後の会議を選ぶと、受け取る内容をそのまま確認で
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Pick another view, or head back to the inbox."
 msgstr "別のビューを選ぶか、受信トレイに戻ってください。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Pick at least one day and a time"
+msgstr "曜日を1つ以上と時刻を選んでください"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Pick one of these instead of your default signature when you compose."
@@ -11418,9 +12157,17 @@ msgstr "人気"
 msgid "Possible match"
 msgstr "一致の可能性あり"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Post"
+msgstr "投稿"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Post comment"
 msgstr "コメントを投稿"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Posts a message"
+msgstr "メッセージを投稿します"
 
 #: app/(app)/[emailAccountId]/calendars/page.tsx
 msgid "Powering AI scheduling and meeting briefs."
@@ -11599,17 +12346,33 @@ msgstr "進捗:{total}件中{completed}件のメールが完了"
 msgid "project"
 msgstr "プロジェクト"
 
+#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
+#: components/NewProjectForm.tsx
 #: utils/mcp/tool-specs-messages.ts
 msgid "Project"
 msgstr "プロジェクト"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Project deleted"
+msgstr "プロジェクトを削除しました"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/EmailsSortedIllustration.tsx
 msgid "Project update"
 msgstr "プロジェクトの更新"
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: components/app-navigation.ts
 msgid "Projects"
 msgstr "Projects"
+
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: components/AddToProject.tsx
+msgid "Projects can't be reached right now"
+msgstr "現在プロジェクトに接続できません"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 msgid "Promo Alert"
@@ -11721,6 +12484,15 @@ msgstr "Raven Drive チームスペース"
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Raven Elite can find emails that wait for you."
 msgstr "Raven Elite は、あなたの返信を待っているメールを見つけられます。"
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Raven Elite is still setting up. Try again in a few minutes."
+msgstr "Raven Eliteはまだ準備中です。数分後にもう一度お試しください。"
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
@@ -12049,6 +12821,8 @@ msgstr "{0}までに返信がない場合のリマインダー"
 
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
@@ -12058,9 +12832,10 @@ msgstr "削除"
 
 #. placeholder {0}: attachment.filename
 #. placeholder {0}: item.value
-#. placeholder {0}: participant.name
+#. placeholder {0}: member.name ?? former
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Remove {0}"
@@ -12124,6 +12899,11 @@ msgstr "キューのメッセージを削除"
 msgid "Remove range"
 msgstr "範囲を削除"
 
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Remove step {0}"
+msgstr "手順{0}を削除"
+
 #: components/tags/TagChips.tsx
 msgid "Remove tag {name}"
 msgstr "タグ {name} を外す"
@@ -12136,6 +12916,10 @@ msgstr "このメールボックスを削除しますか？"
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
 msgstr "{BRAND_NAME} が作成した未編集の下書きのうち、{savedCleanupDays, plural, other {# 日}}より古いものを削除します。"
 
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Removed"
+msgstr "削除しました"
+
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Removed {0}"
@@ -12145,6 +12929,10 @@ msgstr "{0} を削除しました"
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Removed {staleFolderCount, plural, one {# deleted folder} other {# deleted folders}} from your saved list."
 msgstr "保存済みリストから、削除された{staleFolderCount, plural, other {# 件のフォルダ}}を取り除きました。"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Removed from this project"
+msgstr "このプロジェクトから削除しました"
 
 #: components/assistant-chat/tools.tsx
 msgid "Removed labels"
@@ -12159,8 +12947,8 @@ msgid "Removes this tab. Your mail isn't changed."
 msgstr "このタブを削除します。メールは変更されません。"
 
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "Removes your Inbox Zero data. Your emails aren't affected."
-msgstr "Inbox Zero のデータを削除します。メールには影響しません。"
+msgid "Removes your {BRAND_NAME} data. Your emails aren't affected."
+msgstr "{BRAND_NAME} のデータを削除します。メールには影響しません。"
 
 #: components/assistant-chat/tools.tsx
 msgid "Removing labels"
@@ -12170,6 +12958,8 @@ msgstr "ラベルを削除中"
 msgid "Removing..."
 msgstr "削除中..."
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
 #: components/tags/TagPicker.tsx
@@ -12184,14 +12974,28 @@ msgstr "チャット名を変更"
 msgid "Renew your subscription to continue"
 msgstr "続けるにはサブスクリプションを更新してください"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Reopen"
+msgstr "再開"
+
+#. placeholder {0}: formatRelative(repliedAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Replied {0}"
+msgstr "返信あり {0}"
+
 #: components/assistant-chat/tools.tsx
 msgid "Replied to {recipient}"
 msgstr "{recipient} に返信しました"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Replies"
+msgstr "返信します"
 
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "送信者のプラン、チケット、履歴を把握した状態で返信が届きます。"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -12346,8 +13150,8 @@ msgid "Restore compose"
 msgstr "作成画面を復元"
 
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
-msgid "Restore the default colors for Inbox Zero labels like To Reply and Newsletter"
-msgstr "To Reply や Newsletter など、Inbox Zero ラベルの色を初期設定に戻します"
+msgid "Restore the default colors for {BRAND_NAME} labels like To Reply and Newsletter"
+msgstr "To Reply や Newsletter など、{BRAND_NAME} ラベルの色を初期設定に戻します"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Resubscribe"
@@ -12521,9 +13325,17 @@ msgstr "ここで作成したルールは、組織のすべてのメンバーに
 msgid "Run"
 msgstr "実行"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Run by hand"
+msgstr "手動で実行"
+
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Run mail setup again"
 msgstr "メールのセットアップをやり直す"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Run now"
+msgstr "今すぐ実行"
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Run on All"
@@ -12546,6 +13358,7 @@ msgstr "すでに受信トレイにあるメールにルールを実行します
 msgid "Run your rules on previous emails"
 msgstr "過去のメールにルールを実行"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/ai-elements/tool.tsx
 msgid "Running"
 msgstr "実行中"
@@ -12553,6 +13366,15 @@ msgstr "実行中"
 #: components/assistant-chat/message-part.tsx
 msgid "Running {toolLabel}..."
 msgstr "{toolLabel} を実行中..."
+
+#. placeholder {0}: filters.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when a new item arrives {0}."
+msgstr "新しい項目が届いたとき{0}に実行されます。"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when any new item arrives."
+msgstr "新しい項目が届いたときに実行されます。"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Safe to Archive"
@@ -12580,11 +13402,13 @@ msgstr "土曜日"
 #: app/(app)/[emailAccountId]/drive/FilingRulesForm.tsx
 #: app/(app)/[emailAccountId]/mail/AllAccountsSelectionDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/settings/AboutSectionForm.tsx
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 #: app/(app)/[emailAccountId]/settings/ModelSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -12601,6 +13425,10 @@ msgstr "{discountPercent}% オフ"
 msgid "Save a reusable snippet."
 msgstr "再利用できるスニペットを保存します。"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Save as output"
+msgstr "Outputとして保存"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Save changes"
@@ -12609,6 +13437,10 @@ msgstr "変更を保存"
 #: components/assistant-chat/tools.tsx
 msgid "Save memory"
 msgstr "メモリを保存"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Save mine as the newest"
+msgstr "自分のものを最新として保存"
 
 #: components/snippets/SnippetsManager.tsx
 msgid "Save replies you reuse often, then type / in a draft to insert them."
@@ -12666,6 +13498,10 @@ msgstr "メモリを保存中..."
 #: components/BulkArchiveCards.tsx
 msgid "Saving..."
 msgstr "保存中..."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Say what this step should do"
+msgstr "この手順で行うことを入力してください"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Scan complete!"
@@ -12736,6 +13572,14 @@ msgstr "アカウントを検索..."
 msgid "Search again"
 msgstr "再検索"
 
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Search by name or address"
+msgstr "名前またはアドレスで検索"
+
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Search colleagues"
+msgstr "同僚を検索"
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/SearchEverythingBox.tsx
 msgid "Search everything"
@@ -12777,6 +13621,10 @@ msgstr "検索オプション"
 #: components/tags/TagPicker.tsx
 msgid "Search or make a tag"
 msgstr "タグを検索または作成"
+
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+msgid "Search people"
+msgstr "人を検索"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search results were unavailable for that request."
@@ -13008,6 +13856,7 @@ msgstr "画面上で{0, plural, other {# 件のメール}}を選択中"
 #: app/(app)/[emailAccountId]/briefs/UpcomingMeetings.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/DraftRepliesIllustration.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/assistant-chat/tools.tsx
 #: components/PlanBadge.tsx
 #: components/voice/VoiceOverlay.tsx
@@ -13117,8 +13966,8 @@ msgstr "ダイジェストメールを送信"
 
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
-msgid "Send this command in a direct message with the Inbox Zero bot on {providerName}. The code is one-time use and expires in 10 minutes."
-msgstr "{providerName} の Inbox Zero ボットへのダイレクトメッセージで、このコマンドを送信してください。コードは 1 回限り有効で、10 分後に期限切れになります。"
+msgid "Send this command in a direct message with the {BRAND_NAME} bot on {providerName}. The code is one-time use and expires in 10 minutes."
+msgstr "{providerName} の {BRAND_NAME} ボットへのダイレクトメッセージで、このコマンドを送信してください。コードは 1 回限り有効で、10 分後に期限切れになります。"
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Send to"
@@ -13214,6 +14063,10 @@ msgstr "大量に届くのにほとんど開かない送信者"
 msgid "Senders you rarely read"
 msgstr "ほとんど読まない送信者"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sending is allowed"
+msgstr "送信は許可されています"
+
 #: components/email-list/CalendarInvitation.tsx
 msgid "Sending response…"
 msgstr "返信を送信中…"
@@ -13233,9 +14086,17 @@ msgstr "送信中..."
 msgid "Sending…"
 msgstr "送信中…"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends a message"
+msgstr "メッセージを送信します"
+
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Sends an automated notification from {BRAND_NAME} informing the sender their email was filtered as cold outreach."
 msgstr "送信者のメールがコールドアウトリーチとしてフィルタされたことを知らせる自動通知を {BRAND_NAME} から送信します。"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends an invite"
+msgstr "招待を送信します"
 
 #: components/assistant-chat/chat.tsx
 msgid "Sends when the assistant finishes"
@@ -13450,13 +14311,17 @@ msgstr "セットアップ未完了"
 msgid "Share"
 msgstr "共有"
 
+#: components/ReferralDialog.tsx
+msgid "Share {BRAND_NAME} with friends and get a free month for each friend who completes their trial"
+msgstr "友だちに {BRAND_NAME} をシェアして、トライアルを完了した友だち 1 人につき 1 か月無料を獲得"
+
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Share conversation"
 msgstr "会話を共有"
 
-#: components/ReferralDialog.tsx
-msgid "Share Inbox Zero with friends and get a free month for each friend who completes their trial"
-msgstr "友だちに Inbox Zero をシェアして、トライアルを完了した友だち 1 人につき 1 か月無料を獲得"
+#: components/app-navigation.ts
+msgid "Share emails and files with colleagues"
+msgstr "メールとファイルを同僚と共有"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Share on LinkedIn"
@@ -13470,6 +14335,10 @@ msgstr "X でシェア"
 msgid "Share this code with friends to earn rewards"
 msgstr "このコードを友だちに共有して特典を獲得"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Share with colleagues"
+msgstr "同僚と共有"
+
 #: app/(app)/settings/TeamSection.tsx
 msgid "Share your plan by inviting teammates to your organization."
 msgstr "チームメイトを組織に招待して、プランを共有しましょう。"
@@ -13477,6 +14346,10 @@ msgstr "チームメイトを組織に招待して、プランを共有しまし
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Shared"
 msgstr "共有済み"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Shared again. Colleagues have to switch it on again."
+msgstr "再び共有しました。同僚は、もう一度オンにする必要があります。"
 
 #. placeholder {0}: publisher.name
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
@@ -13490,6 +14363,15 @@ msgstr "共有された会話"
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Shared participants"
 msgstr "共有の参加者"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Shared with everyone in your organization"
+msgstr "組織内の全員と共有中"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Shared with you"
+msgstr "あなたと共有されています"
 
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Sharing started"
@@ -13547,7 +14429,10 @@ msgid "Show matched emails in your digest summary."
 msgstr "一致したメールをダイジェストの要約に表示します。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
 msgid "Show more"
 msgstr "もっと見る"
@@ -13576,6 +14461,10 @@ msgstr "検索オプションを表示"
 msgid "Show the folder's files"
 msgstr "フォルダーのファイルを表示"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Show the other one"
+msgstr "もう一方を表示"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Show them"
 msgstr "表示する"
@@ -13596,8 +14485,8 @@ msgstr "画面上で分割を表示中"
 
 #. placeholder {0}: previewSenders.length
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
-msgid "Showing your top {0}. We'll keep spotting more as you use Inbox Zero."
-msgstr "上位 {0} 件を表示しています。Inbox Zero を使うほど、さらに見つけていきます。"
+msgid "Showing your top {0}. We'll keep spotting more as you use {BRAND_NAME}."
+msgstr "上位 {0} 件を表示しています。{BRAND_NAME} を使うほど、さらに見つけていきます。"
 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "Shows every file in the Storage page. Reads file details only, never contents."
@@ -13615,6 +14504,10 @@ msgstr "再度サインイン"
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Sign in to {address} again to send from it."
 msgstr "そのメールボックスから送信するには、{address} にもう一度サインインしてください。"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Sign in to the mailbox again"
+msgstr "メールボックスに再度サインイン"
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -13731,6 +14624,7 @@ msgstr "機密データが見つかった場合は AI へのリクエストを�
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/drive/FilingStatusCell.tsx
 msgid "Skipped"
 msgstr "スキップ済み"
@@ -13840,6 +14734,10 @@ msgstr "ソフトウェアエンジニア"
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Some mail apps don't report it"
 msgstr "一部のメールアプリは開封を通知しません"
+
+#: components/tags/use-tag-text.ts
+msgid "Some of them may have been changed"
+msgstr "一部が変更された可能性があります"
 
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
@@ -13970,6 +14868,14 @@ msgstr "クリーンアップを開始"
 msgid "Start Free Trial"
 msgstr "無料トライアルを開始"
 
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "Start from a saved output"
+msgstr "保存したOutputから始める"
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "Start from an email rule"
+msgstr "メールルールから始める"
+
 #: components/voice/VoiceInput.tsx
 msgid "Start live conversation"
 msgstr "ライブ会話を開始"
@@ -13981,6 +14887,10 @@ msgstr "有料プランを今すぐ開始"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "Start recording my meetings"
 msgstr "ミーティングの録画を開始"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Started"
+msgstr "開始"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Starting sender categorization..."
@@ -14000,9 +14910,35 @@ msgstr "ステータス"
 msgid "Step {0} of {1}"
 msgstr "ステップ {0} / {1}"
 
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Step {0}: in words"
+msgstr "手順{0}:言葉で"
+
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Step {0}: what to do"
+msgstr "手順{0}:やること"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Steps"
+msgstr "手順"
+
+#: components/app-navigation.ts
+msgid "Steps that run for you, by hand or on a schedule"
+msgstr "あなたのために、手動またはスケジュールで実行される手順"
+
+#: app/(app)/[emailAccountId]/workflows/page.tsx
+msgid "Steps that run for you, by hand or on a schedule."
+msgstr "あなたのために、手動またはスケジュールで実行される手順。"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Still open"
 msgstr "未完了"
+
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Still shared by you"
+msgstr "まだあなたが共有しているもの"
 
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
@@ -14018,6 +14954,7 @@ msgstr "録画を停止"
 msgid "Stop response"
 msgstr "応答を停止"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Stop sharing"
 msgstr "共有を停止"
@@ -14027,6 +14964,10 @@ msgstr "共有を停止"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Stopped labeling {0} as {1}"
 msgstr "{0} への {1} ラベルの付与を停止しました"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Stopped sharing. Colleagues can't see it any more."
+msgstr "共有を停止しました。同僚はもう見ることができません。"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
@@ -14127,6 +15068,12 @@ msgstr "日曜日"
 msgid "Support"
 msgstr "サポート"
 
+#. placeholder {0}: workflow.name
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Switch {0} on or off"
+msgstr "{0}のオン/オフを切り替え"
+
 #: lib/shortcuts/registry.ts
 msgid "Switch account"
 msgstr "アカウントを切り替え"
@@ -14159,6 +15106,14 @@ msgstr "ナレッジベースのエントリを増やすには、Plus プラン�
 msgid "Switch to this plan"
 msgstr "このプランに切り替え"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched off"
+msgstr "オフにしました"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched on"
+msgstr "オンにしました"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync"
 msgstr "同期"
@@ -14185,8 +15140,8 @@ msgid "Sync to browser extension"
 msgstr "ブラウザ拡張機能に同期"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
-msgid "Sync your rules to the Inbox Zero Tabs browser extension. Each label rule becomes a tab in Gmail."
-msgstr "ルールを Inbox Zero Tabs ブラウザ拡張機能に同期します。各ラベルルールが Gmail のタブになります。"
+msgid "Sync your rules to the {BRAND_NAME} Tabs browser extension. Each label rule becomes a tab in Gmail."
+msgstr "ルールを {BRAND_NAME} Tabs ブラウザ拡張機能に同期します。各ラベルルールが Gmail のタブになります。"
 
 #. placeholder {0}: synced?.conversations ?? 0
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
@@ -14209,6 +15164,8 @@ msgstr "メールを同期中…"
 msgid "Syncing..."
 msgstr "同期中..."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: components/tags/TagFilterChip.tsx
 msgid "Tag"
 msgstr "タグ"
@@ -14250,6 +15207,14 @@ msgstr "タグ"
 msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
 msgstr "タグ {covered} / {selectedCount}: 古いメールにはまだタグを付けられません"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Take it out too"
+msgstr "一緒に削除する"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Take over"
+msgstr "引き継ぐ"
+
 #: components/app-navigation.ts
 msgid "Talk with your team"
 msgstr "チームと話す"
@@ -14288,6 +15253,10 @@ msgstr "Teams"
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Tell guests what to expect."
 msgstr "参加者に内容を案内します。"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Tell me"
+msgstr "教えて"
 
 #: app/(app)/[emailAccountId]/assistant/settings/AboutSetting.tsx
 msgid "Tell the AI about yourself and how you'd like it to handle your emails."
@@ -14390,6 +15359,10 @@ msgstr "今後受け取らないメールは {emailCount, plural, other {# 通}}
 msgid "The account was deleted. Sign out to finish removing its mail from this device."
 msgstr "アカウントが削除されました。ログアウトして、このデバイスからメールを完全に削除してください。"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "The AI couldn't be used, so your words are one \"Write a text\" step. Change it as you like."
+msgstr "AIを利用できなかったため、入力内容は「文章を書く」という1つの手順になりました。自由に変更してください。"
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "The answer broke off."
 msgstr "回答が中断されました。"
@@ -14397,6 +15370,10 @@ msgstr "回答が中断されました。"
 #: app/(app)/accounts/page.tsx
 msgid "The authentication request was invalid. Please try again."
 msgstr "認証リクエストが無効でした。もう一度お試しください。"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the channel"
+msgstr "チャンネル"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
@@ -14418,9 +15395,17 @@ msgstr "この手紙を書いた下書きは削除されています。何も送
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
 msgstr "下書きはあなたの口調で書かれ、受信トレイに表示されます。<0/>AI が過去のやり取りから学習し、最適な返信を下書きします。"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "The earlier copy couldn't be taken back from the project."
+msgstr "以前のコピーをプロジェクトから取り下げられませんでした。"
+
 #: hooks/useDeleteEmailAccount.ts
 msgid "The email account has been deleted successfully."
 msgstr "メールアカウントを削除しました。"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The folder doesn't exist any more"
+msgstr "フォルダが存在しなくなりました"
 
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "The image could not be read."
@@ -14442,9 +15427,36 @@ msgstr "連携が接続されていません。連携ページで接続してく
 msgid "The latest read failed. Showing stored messages."
 msgstr "最新の読み取りに失敗しました。保存済みのメッセージを表示しています。"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The limit for today was reached"
+msgstr "本日の上限に達しました"
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "ローカルの下書きは破棄されます。メールボックスの下書きが残っている場合があります。Gmail または Outlook の下書きを確認してください。"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The mail is in another mailbox"
+msgstr "メールは別のメールボックスにあります"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The mailbox isn't linked any more"
+msgstr "メールボックスの連携が解除されています"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox it runs in"
+msgstr "実行されるメールボックス"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "The mailbox it uses isn't linked any more"
+msgstr "使用しているメールボックスの連携が解除されています"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox the item arrived in"
+msgstr "項目が届いたメールボックス"
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "The mailbox you chose to send from is no longer linked. Choose another From."
@@ -14470,6 +15482,10 @@ msgstr "メッセージングチャンネルへの通知にはチャンネルが
 msgid "The notes could not be written"
 msgstr "ノートを作成できませんでした"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The people to send to changed, so nothing was sent"
+msgstr "送信先が変更されたため、何も送信されませんでした"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The recording is being processed. Notes will appear here when they are ready."
 msgstr "録画を処理中です。準備ができるとここにノートが表示されます。"
@@ -14487,6 +15503,14 @@ msgstr "このルールは {0} に再び一致する可能性があります"
 #: components/assistant-chat/tools.tsx
 msgid "The rule has been deleted."
 msgstr "ルールを削除しました。"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the sender"
+msgstr "送信者"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "The sender"
+msgstr "送信者"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be completed."
@@ -14513,12 +15537,16 @@ msgid "The split has been deleted."
 msgstr "分割を削除しました。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
-msgid "The summary and transcript will be permanently deleted from Inbox Zero. Recap emails already sent and follow-up drafts in your mailbox will remain."
-msgstr "要約と文字起こしは Inbox Zero から完全に削除されます。すでに送信済みの要約メールと、メールボックス内のフォローアップ下書きは残ります。"
+msgid "The summary and transcript will be permanently deleted from {BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
+msgstr "要約と文字起こしは {BRAND_NAME} から完全に削除されます。送信済みの要約メールと、メールボックス内のフォローアップ下書きは残ります。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
 msgstr "要約はまだ作成中です。"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The tag doesn't exist any more"
+msgstr "タグが存在しなくなりました"
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "The team is removed. Its Raven Drive space and files are kept."
@@ -14528,12 +15556,20 @@ msgstr "チームを削除します。Raven Drive のスペースとファイル
 msgid "The transcript is still available below."
 msgstr "文字起こしは下に表示されています。"
 
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+msgid "them"
+msgstr "相手"
+
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: components/assistant-chat/inline-rule-suggestion-card.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Then"
 msgstr "その後"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is no AI access"
+msgstr "AIにアクセスできません"
 
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
@@ -14616,6 +15652,14 @@ msgstr "ルールの更新中にエラーが発生しました。"
 msgid "There was an error: {0}"
 msgstr "エラーが発生しました: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There was no sender to answer"
+msgstr "返信する相手の送信者がいませんでした"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There was nothing to do"
+msgstr "やることがありませんでした"
+
 #. placeholder {0}: warning.placeholder
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
@@ -14624,6 +15668,10 @@ msgstr "未入力のプレースホルダーがあります: {0}"
 #: app/(app)/[emailAccountId]/assistant/rule/[ruleId]/page.tsx
 msgid "These rules were AI generated, feel free to adjust them to your needs."
 msgstr "これらのルールは AI が生成したものです。必要に応じて調整してください。"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "They answered"
+msgstr "返信がありました"
 
 #: components/ai-elements/reasoning.tsx
 #: components/assistant-chat/messages.tsx
@@ -14666,9 +15714,17 @@ msgstr "アプリの更新後、最大 1 分ほどかかることがあります
 msgid "This can't be changed for this rule type."
 msgstr "このルールタイプでは変更できません。"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "This can't be done yet"
+msgstr "まだできません"
+
 #: components/GroupedTable.tsx
 msgid "This category is empty"
 msgstr "このカテゴリは空です"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "This changed meanwhile. Here is what it does now."
+msgstr "その間に変更されました。現在の内容はこちらです。"
 
 #: components/team-comments/ConversationParticipants.tsx
 msgid "This conversation is shared with:"
@@ -14709,6 +15765,10 @@ msgstr "このメールには件名がありません。"
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
 msgstr "このメール履歴は不完全です。"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "This email is no longer waiting for a reply."
+msgstr "このメールはもう返信を待っていません。"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This email may have been sent. Check Sent before sending again."
@@ -14774,6 +15834,10 @@ msgstr "アシスタントが返信の下書きを作成する際に役立てら
 msgid "This key will only work for the selected inbox account."
 msgstr "このキーは、選択した受信トレイのアカウントでのみ動作します。"
 
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "This link doesn't work"
+msgstr "このリンクは使えません"
+
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."
 msgstr "確認が必要なメールの数によっては、数分かかることがあります。"
@@ -14794,9 +15858,19 @@ msgstr "このミーティングは録画されませんでした"
 msgid "This member has not allowed org admin analytics."
 msgstr "このメンバーは組織管理者による分析を許可していません。"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "This page isn't available"
+msgstr "このページは利用できません"
+
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
-msgid "This permanently deletes your Inbox Zero data and disconnects {connectedEmailList}. Your emails aren't affected."
-msgstr "Inbox Zero のデータを完全に削除し、{connectedEmailList} との接続を解除します。メールには影響しません。"
+msgid "This permanently deletes your {BRAND_NAME} data and disconnects {connectedEmailList}. Your emails aren't affected."
+msgstr "{BRAND_NAME} のデータを完全に削除し、{connectedEmailList} との接続を解除します。メールには影響しません。"
 
 #: app/(app)/[emailAccountId]/cold-email-blocker/TestRules.tsx
 msgid "This person has previously emailed you. This is not a cold email!"
@@ -14846,6 +15920,10 @@ msgstr "この署名は長すぎます。"
 msgid "This Slack app is not distributed to every workspace yet. Use the currently supported workspace or contact support."
 msgstr "この Slack アプリは、まだすべてのワークスペースには配布されていません。現在対応しているワークスペースを使用するか、サポートにお問い合わせください。"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "This step didn't work"
+msgstr "この手順は機能しませんでした"
+
 #: app/(app)/premium/Pricing.tsx
 msgid "This subscription is billed by Apple. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "このサブスクリプションは Apple 経由で請求されています。変更またはキャンセルするには、iPhone または iPad のサブスクリプション設定をご利用ください。"
@@ -14894,6 +15972,13 @@ msgstr "このカテゴリのすべてのメールを削除します。後で再
 msgid "This will send you a briefing email for this meeting now. Use this to verify briefs are working correctly."
 msgstr "このミーティングのブリーフィングメールを今すぐ送信します。ブリーフが正しく動作しているか確認するときに使用してください。"
 
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "This workflow is gone"
+msgstr "このWorkflowは存在しません"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "Those senders won't reach your inbox again."
 msgstr "それらの送信者からのメールは、今後受信トレイに届きません。"
@@ -14937,12 +16022,18 @@ msgstr "タイトル"
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: components/assistant-chat/tools.tsx
 #: components/email-list/EmailDetails.tsx
 #: utils/action-item.ts
 msgid "To"
 msgstr "宛先"
+
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "To {first}"
+msgstr "{first}宛"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "To {recipient}"
@@ -14982,10 +16073,17 @@ msgstr "元に戻すには、「既読にする」バッジにカーソルを合
 
 #. placeholder {0}: escapeHtml(to)
 #. placeholder {0}: rule.to
+#. placeholder {0}: step.to.join(", ")
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/mail/print-messages.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "To: {0}"
 msgstr "宛先: {0}"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "To: {recipients}"
+msgstr "宛先: {recipients}"
 
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/copy-messages.ts
@@ -15167,14 +16265,28 @@ msgstr "別のフィルターまたは期間をお試しください。"
 
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+#: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+#: components/AddToProject.tsx
 msgid "Try again"
 msgstr "もう一度試す"
 
@@ -15240,8 +16352,8 @@ msgid "Turn on the {0} split"
 msgstr "{0} の分割をオンにする"
 
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
-msgid "Turning this off stops the AI from intentionally choosing multiple custom rules for one email. Inbox Zero can still apply more than one rule in a few special cases."
-msgstr "これをオフにすると、AI が 1 通のメールに対して複数のカスタムルールを意図的に選ぶことがなくなります。ただし、一部の特殊なケースでは Inbox Zero が複数のルールを適用することがあります。"
+msgid "Turning this off stops the AI from intentionally choosing multiple custom rules for one email. {BRAND_NAME} can still apply more than one rule in a few special cases."
+msgstr "これをオフにすると、AI が 1 通のメールに対して複数のカスタムルールを意図的に選ぶことがなくなります。ただし、一部の特殊なケースでは {BRAND_NAME} が複数のルールを適用することがあります。"
 
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
@@ -15337,6 +16449,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Undo"
 msgstr "元に戻す"
@@ -15364,6 +16477,8 @@ msgstr "不明"
 
 #: app/(app)/[emailAccountId]/assistant/BulkProcessActivityLog.tsx
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactList.tsx
+#: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 msgid "Unknown"
 msgstr "不明"
 
@@ -15490,6 +16605,7 @@ msgid "Until {snoozedUntilLabel}"
 msgstr "{snoozedUntilLabel} まで"
 
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Untitled"
 msgstr "無題"
 
@@ -15700,8 +16816,8 @@ msgid "Use label"
 msgstr "ラベルを使用"
 
 #: components/ReferralDialog.tsx
-msgid "Use my referral link to get started with Inbox Zero!"
-msgstr "私の紹介リンクから Inbox Zero を始めましょう!"
+msgid "Use my referral link to get started with {BRAND_NAME}!"
+msgstr "私の紹介リンクから {BRAND_NAME} を始めましょう!"
 
 #: app/(app)/[emailAccountId]/assistant/RuleStep.tsx
 msgid "Use prompt"
@@ -15737,8 +16853,8 @@ msgid "Used to draft replies in your voice."
 msgstr "あなたの文体で返信の下書きを作成するために使用されます。"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
-msgid "Using Inbox Zero booking link"
-msgstr "Inbox Zero の予約リンクを使用中"
+msgid "Using {BRAND_NAME} booking link"
+msgstr "{BRAND_NAME} の予約リンクを使用中"
 
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Usually sent within 5 minutes."
@@ -15751,6 +16867,12 @@ msgstr "変数の例"
 #: app/(app)/config/page.tsx
 msgid "Version"
 msgstr "バージョン"
+
+#. placeholder {0}: open.version
+#. placeholder {0}: v.version
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Version {0}"
+msgstr "バージョン{0}"
 
 #: app/(app)/[emailAccountId]/calendars/VideoConferencingItem.tsx
 msgid "Video conferencing"
@@ -15888,9 +17010,21 @@ msgstr "データを可視化"
 msgid "vs previous"
 msgstr "前回比"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Waiting"
+msgstr "待機中"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Waiting for {first}"
+msgstr "{first}の返事待ち"
+
 #: utils/mail-engine/engine-delivery.ts
 msgid "Waiting for connection"
 msgstr "接続を待機中"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "Waiting for you"
+msgstr "あなたの対応待ち"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "Waiting in your drafts, never sent"
@@ -16052,8 +17186,8 @@ msgid "We'll file attachments from your emails into your {driveName}.<0/>Just te
 msgstr "メールの添付ファイルを {driveName} に自動で整理します。<0/>場所と方法を教えてください。"
 
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
-msgid "We'll keep spotting more as you use Inbox Zero."
-msgstr "Inbox Zero を使うほど、さらに見つけていきます。"
+msgid "We'll keep spotting more as you use {BRAND_NAME}."
+msgstr "{BRAND_NAME} を使うほど、さらに見つけていきます。"
 
 #: components/InviteMemberModal.tsx
 msgid "We'll send each teammate an email with a link to join your organization. The link expires in two weeks."
@@ -16167,6 +17301,10 @@ msgstr "メール分析へようこそ"
 msgid "Welcome to Sender Categories"
 msgstr "送信者カテゴリへようこそ"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Went back to version {version}"
+msgstr "バージョン{version}に戻しました"
+
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "What do you do?"
 msgstr "お仕事は何ですか?"
@@ -16178,6 +17316,10 @@ msgstr "参加者に表示される内容"
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "What should All show?"
 msgstr "「すべて」に何を表示しますか?"
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "What should happen?"
+msgstr "何を実行しますか?"
 
 #. placeholder {0}: entry.name
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
@@ -16204,6 +17346,10 @@ msgstr "何をしますか?"
 msgid "What would you like to know?"
 msgstr "何を知りたいですか?"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "What you added stays"
+msgstr "追加したものは残す"
+
 #: components/FeedbackDialog.tsx
 msgid "What's on your mind?"
 msgstr "何をお考えですか?"
@@ -16213,6 +17359,7 @@ msgid "What's the size of your company?"
 msgstr "会社の規模を教えてください"
 
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: components/assistant-chat/inline-rule-suggestion-card.tsx
 #: components/assistant-chat/tools.tsx
 msgid "When"
@@ -16238,6 +17385,11 @@ msgstr "メールを受信したとき"
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"
 msgstr "いつ戻りますか?「金曜日の午後 3 時」のように入力してください"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "When something new arrives"
+msgstr "新しいものが届いたとき"
 
 #: app/(app)/[emailAccountId]/assistant/settings/LearnedPatternsSetting.tsx
 msgid "When the AI processes your emails, it learns which senders or email types consistently match the same rules. For example, it might learn that emails from newsletter@example.com always match your \"Newsletter\" rule. These learned patterns help the AI make faster, more accurate decisions over time. You can view, edit, or remove patterns that have been learned."
@@ -16305,6 +17457,10 @@ msgstr "最初にどのタブを開きますか?"
 msgid "Which tabs do you want?"
 msgstr "どのタブが必要ですか?"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Who gets it?"
+msgstr "誰が受け取りますか?"
+
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "Who they are, their company, and role"
 msgstr "相手の名前、会社、役職"
@@ -16317,13 +17473,60 @@ msgstr "会話全体"
 msgid "Why should this rule have been applied? (optional)"
 msgstr "このルールが適用されるべきだった理由は?(任意)"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "With {first}"
+msgstr "{first}と"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with its tags"
+msgstr "そのタグ付き"
+
+#. placeholder {0}: tags.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the tags {0}"
+msgstr "タグ {0} が付いた"
+
+#. placeholder {0}: match.words.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the words {0}"
+msgstr "単語{0}を含む"
+
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "Within 1 Hour"
 msgstr "1 時間以内"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Words (all of them)"
+msgstr "言葉(すべて)"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Workflow deleted"
+msgstr "Workflowを削除しました"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Workflow saved"
+msgstr "Workflowを保存しました"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Workflow saved and switched on"
+msgstr "Workflowを保存してオンにしました"
+
+#: app/(app)/[emailAccountId]/workflows/page.tsx
 #: components/app-navigation.ts
 msgid "Workflows"
 msgstr "Workflows"
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Workflows aren't available here"
+msgstr "ここではWorkflowsは利用できません"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Workflows don't start by themselves yet. A connected AI app can read and follow them."
+msgstr "Workflowsはまだ自動では開始されません。接続されたAIアプリが読み取って実行できます。"
 
 #: components/assistant-chat/activity-group.tsx
 msgid "Working..."
@@ -16340,6 +17543,10 @@ msgstr "メッセージを入力…"
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Write a nudge draft when you haven't heard back."
 msgstr "返信がないときのリマインドメールを下書きします。"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Write a text"
+msgstr "文章を書く"
 
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Write rules"
@@ -16389,13 +17596,23 @@ msgstr "はい、お願いします"
 msgid "Yesterday"
 msgstr "昨日"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "you"
+msgstr "あなた"
+
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 msgid "You"
 msgstr "あなた"
 
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
 msgstr "すでにこのプランをご利用中です"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "You are asked once, until who gets it or what it says changes."
+msgstr "確認は1回だけです。送信先や内容が変わるまで再確認はありません。"
 
 #: app/(app)/organization/[organizationId]/teams/Teams.tsx
 msgid "You are not on any team yet."
@@ -16404,6 +17621,10 @@ msgstr "まだどのチームにも参加していません。"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "You are not signed in anywhere."
 msgstr "どこにもサインインしていません。"
+
+#: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
+msgid "You are waiting for {first}"
+msgstr "{first}の返事を待っています"
 
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "You aren't waiting on anyone."
@@ -16446,8 +17667,8 @@ msgid "You cancelled the authorization. Connect again whenever you're ready."
 msgstr "認可をキャンセルしました。準備ができたら、いつでも再接続できます。"
 
 #: components/EndTrialButton.tsx
-msgid "You do not need to do this to keep using Inbox Zero. Your trial already includes every paid feature and runs free until {trialEndDate}, when the same charge happens automatically."
-msgstr "Inbox Zero を使い続けるために、この操作は必要ありません。トライアルにはすべての有料機能が含まれており、{trialEndDate} まで無料です。その日に同じ請求が自動的に行われます。"
+msgid "You do not need to do this to keep using {BRAND_NAME}. Your trial already includes every paid feature and runs free until {trialEndDate}, when the same charge happens automatically."
+msgstr "{BRAND_NAME} を使い続けるために、この操作は必要ありません。トライアルにはすべての有料機能が含まれており、{trialEndDate} まで無料です。その日に同じ請求が自動的に行われます。"
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "You don't have any AI rules set up. The test won't match anything. Please create AI rules first."
@@ -16483,6 +17704,10 @@ msgstr "有効なライセンスキーがあります。アカウントにユー
 msgid "You haven't created any rules yet!"
 msgstr "ルールはまだ作成されていません!"
 
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "You left these projects, but what you added is still there."
+msgstr "これらのプロジェクトから退出しましたが、追加したものは残っています。"
+
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "You mention an attachment, but nothing is attached."
 msgstr "添付ファイルについて触れていますが、何も添付されていません。"
@@ -16507,9 +17732,17 @@ msgstr "メールコードでサインインしています。AIアプリとア�
 msgid "You stay in control"
 msgstr "主導権はあなたに"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "You undid it"
+msgstr "元に戻しました"
+
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "You were mentioned"
 msgstr "メンションされました"
+
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "You won't see it any more. What you added can stay for the others, or you can take it out too."
+msgstr "今後は表示されません。追加したものは他のメンバーのために残すことも、一緒に削除することもできます。"
 
 #: app/(app)/[emailAccountId]/onboarding-brief/StepReady.tsx
 msgid "You'll get a brief like this before every external meeting, automatically."

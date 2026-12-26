@@ -20,6 +20,11 @@ export const restoreTagStatesBody = z.object({
         tagId: z.string().min(1).max(128),
         state: restoredState,
         prelude: z.literal("on,off").optional(),
+        decisionIds: z
+          .array(z.string().regex(/^[A-Za-z0-9_-]{1,128}$/))
+          .min(1)
+          .max(100)
+          .optional(),
       }),
     )
     .min(1)
