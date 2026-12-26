@@ -1,11 +1,12 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SavedOutputText } from "./saved-output-text";
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 describe("SavedOutputText", () => {
@@ -48,12 +49,23 @@ describe("SavedOutputText", () => {
     expect(container.querySelector("a")).toBeNull();
   });
 
-  it("renders a safe http link as a real, safely-attributed anchor", () => {
-    render(<SavedOutputText text="[Google](https://google.com)" />);
-    const link = screen.getByRole("link", { name: "Google" });
-    expect(link.getAttribute("href")).toBe("https://google.com/");
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  it("shows the full address of a safe http link before it opens", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    render(<SavedOutputText text="[Google](https://google.com/search?q=a)" />);
+
+    fireEvent.click(screen.getByText("Google"));
+
+    expect(
+      await screen.findByText("https://google.com/search?q=a"),
+    ).toBeTruthy();
+    expect(open).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("Open link"));
+    expect(open).toHaveBeenCalledWith(
+      "https://google.com/search?q=a",
+      "_blank",
+      "noreferrer",
+    );
   });
 
   it.each([

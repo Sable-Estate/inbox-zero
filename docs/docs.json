@@ -116,6 +116,7 @@
               "hosting/google-oauth",
               "hosting/google-pubsub",
               "hosting/microsoft-oauth",
+              "hosting/mail-add-ons",
               "hosting/sso",
               "hosting/llm-setup"
             ]

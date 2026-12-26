@@ -14,6 +14,7 @@ import { getUserInfoPrompt } from "@/utils/ai/helpers";
 import type { CalendarEvent } from "@/utils/calendar/event-types";
 import type { MeetingBriefingData } from "@/utils/meeting-briefs/gather-context";
 import { stringifyEmail } from "@/utils/stringify-email";
+import { readableDescription } from "@/utils/ai/content-sanitizer";
 import { getEmailForLLM } from "@/utils/get-email-from-message";
 import type { ParsedMessage } from "@/utils/types";
 import { getMessageTimestamp } from "@/utils/email/message-timestamp";
@@ -428,7 +429,7 @@ ${getUserInfoPrompt({ emailAccount })}
 <upcoming_meeting>
 Title: ${escapeHtml(event.title)}
 Starts: ${formatDateTimeInUserTimezone(event.startTime, emailAccount.timezone)}
-${event.description ? `Description: ${escapeHtml(event.description)}` : ""}
+${event.description ? `Description: ${escapeHtml(readableDescription(event.description))}` : ""}
 </upcoming_meeting>
 
 <internal_attendees>
@@ -504,7 +505,7 @@ export function formatMeetingForContext(
 Title: ${escapeHtml(meeting.title)}
 Date: ${dateStr}
 Attendees: ${meeting.attendees.map((attendee) => `${attendee.name ? `${escapeHtml(attendee.name)} ` : ""}(${escapeHtml(attendee.email.trim().toLowerCase())})`).join(", ")}
-${meeting.description ? `Description: ${escapeHtml(meeting.description.slice(0, MAX_DESCRIPTION_LENGTH))}` : ""}
+${meeting.description ? `Description: ${escapeHtml(readableDescription(meeting.description).slice(0, MAX_DESCRIPTION_LENGTH))}` : ""}
 </meeting>
 `;
 }

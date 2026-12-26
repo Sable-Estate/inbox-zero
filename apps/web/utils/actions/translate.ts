@@ -7,7 +7,7 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { SafeError } from "@/utils/error";
 import { getConversationSubject } from "@/utils/email/subject";
 import { getMessageTimestamp } from "@/utils/email/message-timestamp";
-import { emailToContent } from "@/utils/mail";
+import { emailToContentForAI } from "@/utils/ai/content-sanitizer";
 import { assertHasAiAccess } from "@/utils/premium/limits";
 import { getEmailAccountWithAi } from "@/utils/user/get";
 
@@ -48,7 +48,10 @@ export const translateThreadAction = actionClient
             // Quoted history repeats earlier messages, which get their own
             // translation, so only each message's new text is sent.
             ...messages.map((message) =>
-              emailToContent(message, { maxLength: 0, extractReply: true }),
+              emailToContentForAI(message, {
+                maxLength: 0,
+                extractReply: true,
+              }),
             ),
           ],
           targetLanguage,

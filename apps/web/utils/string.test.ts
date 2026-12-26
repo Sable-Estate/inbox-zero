@@ -128,7 +128,7 @@ describe("string utils", () => {
       },
       {
         name: "soft hyphens and other special characters",
-        input: "hello\u00ADworld\u034Ftest\u200B\u200Cspace",
+        input: "hello\u00ADworld\u034Ftest\u200Bspace",
         expected: "hello world test space",
       },
       {

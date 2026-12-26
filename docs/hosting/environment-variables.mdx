@@ -27,6 +27,7 @@ Reference for environment variables relevant to self-hosting Inbox Zero. Hosted-
 | `MICROSOFT_CLIENT_ID` | No | OAuth client ID from Azure Portal | — |
 | `MICROSOFT_CLIENT_SECRET` | No | OAuth client secret from Azure Portal | — |
 | `MICROSOFT_TENANT_ID` | No | Microsoft tenant used for OAuth (`common` for multi-tenant/personal-account support, or your tenant ID for single tenant) | `common` |
+| `MICROSOFT_ADDIN_CLIENT_ID` | No | Client ID of the app registration for the Outlook add-in. Without it the add-in addresses answer 404. See [Mail add-ons](/hosting/mail-add-ons) | — |
 | `MICROSOFT_WEBHOOK_CLIENT_STATE` | No | Secret for Microsoft webhook verification. Generate with `openssl rand -hex 32` | — |
 | **Slack** ||||
 | `SLACK_CLIENT_ID` | No | Slack OAuth client ID | — |
