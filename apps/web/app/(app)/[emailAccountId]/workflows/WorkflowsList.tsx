@@ -15,7 +15,7 @@ import type { WorkflowView } from "@/utils/workflows/view";
 import { AllowSendingDialog } from "./AllowSendingDialog";
 import { useLastRuns } from "./use-last-runs";
 import {
-  HIDDEN_KEY,
+  useHiddenIds,
   useWorkflowOperations,
   WORKFLOWS_KEY,
 } from "./workflow-operations";
@@ -25,9 +25,7 @@ export function WorkflowsList() {
   const { emailAccountId } = useAccount();
   const { data, error, isLoading, mutate } =
     useSWR<GetWorkflowsResponse>(WORKFLOWS_KEY);
-  const { data: hidden = [] } = useSWR<string[]>(HIDDEN_KEY, null, {
-    fallbackData: [],
-  });
+  const hidden = useHiddenIds();
 
   const workflows =
     data?.ok === true

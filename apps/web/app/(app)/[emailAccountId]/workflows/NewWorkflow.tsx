@@ -13,7 +13,7 @@ import {
   draftFromRuleAction,
   draftFromWordsAction,
 } from "@/utils/actions/workflows";
-import { MAX_WORDS } from "@/utils/workflows/draft/draft";
+import { MAX_WORDS } from "@/utils/workflows/body";
 import type { DraftResult } from "@/utils/workflows/draft/types";
 import { WorkflowEditor } from "./WorkflowEditor";
 import { run, useWorkflowOperations } from "./workflow-operations";

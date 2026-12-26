@@ -1,0 +1,226 @@
+/** @vitest-environment jsdom */
+
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { toast } from "sonner";
+import { SWRConfig } from "swr";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const server = vi.hoisted(() => ({
+  hide: vi.fn(),
+  remove: vi.fn(),
+  sw: vi.fn(),
+  restore: vi.fn(),
+  share: vi.fn(),
+}));
+vi.mock("@/providers/EmailAccountProvider", () => ({
+  useAccount: () => ({ emailAccountId: "account-1" }),
+}));
+vi.mock("@/utils/actions/workflows", () => ({
+  hideWorkflowAction: (_a: string, i: unknown) => server.hide(i),
+  removeWorkflowAction: (_a: string, i: unknown) => server.remove(i),
+  switchWorkflowAction: (_a: string, i: unknown) => server.sw(i),
+  restoreWorkflowAction: (_a: string, i: unknown) => server.restore(i),
+  shareWorkflowAction: (_a: string, i: unknown) => server.share(i),
+  copyWorkflowAction: vi.fn(),
+}));
+vi.mock("@/utils/actions/email-account-cookie", () => ({}));
+
+import { toastUndo, Toaster, undoLatestToast } from "@/components/Toast";
+import type { WorkflowView } from "@/utils/workflows/view";
+import { useWorkflowOperations } from "./workflow-operations";
+
+const view = (state: WorkflowView["state"] = "ready"): WorkflowView =>
+  ({
+    id: "wf-1",
+    version: 3,
+    name: "Plan",
+    state,
+    confirmed: true,
+    steps: [],
+  }) as unknown as WorkflowView;
+
+function Harness({ workflow }: { workflow: WorkflowView }) {
+  const ops = useWorkflowOperations();
+  return (
+    <>
+      <button type="button" onClick={() => ops.deleteOne(workflow)}>
+        delete
+      </button>
+      <button type="button" onClick={() => ops.switchOne(workflow, false)}>
+        off
+      </button>
+      <button type="button" onClick={() => ops.shareOne(workflow, false)}>
+        unshare
+      </button>
+      <button type="button" onClick={() => ops.goBackTo(workflow, 1)}>
+        back
+      </button>
+    </>
+  );
+}
+
+const cache = new Map();
+
+function mountWith(workflow = view()) {
+  render(
+    <SWRConfig value={{ provider: () => cache, fetcher: async () => null }}>
+      <Toaster />
+      <Harness workflow={workflow} />
+    </SWRConfig>,
+  );
+}
+
+const ok = { data: { ok: true, value: { version: 4 } } };
+
+beforeEach(() => {
+  server.hide.mockResolvedValue(ok);
+  server.remove.mockResolvedValue({ data: { ok: true, value: true } });
+  server.sw.mockResolvedValue(ok);
+  server.restore.mockResolvedValue(ok);
+  server.share.mockResolvedValue(ok);
+});
+afterEach(async () => {
+  // While the screen is still there, so the pending Undo has its cache.
+  await act(async () => {
+    await undoLatestToast().catch(() => false);
+  });
+  toast.dismiss();
+  cleanup();
+  vi.clearAllMocks();
+  vi.useRealTimers();
+});
+
+async function deleteIt(workflow = view()) {
+  mountWith(workflow);
+  fireEvent.click(screen.getByText("delete"));
+  await screen.findByText("Workflow deleted");
+  expect(server.hide).toHaveBeenCalledWith({ id: "wf-1" });
+  expect(server.remove).not.toHaveBeenCalled();
+}
+
+describe("delete is final in the engine, so it waits for the notice to go", () => {
+  it("sends DELETE once when the time runs out", async () => {
+    await deleteIt();
+    await waitFor(() => expect(server.remove).toHaveBeenCalledTimes(1), {
+      timeout: 8000,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(server.remove).toHaveBeenCalledTimes(1);
+  }, 15_000);
+
+  it("sends DELETE once when its X is pressed", async () => {
+    await deleteIt();
+    fireEvent.click(screen.getByLabelText("Close toast"));
+    await waitFor(() => expect(server.remove).toHaveBeenCalledTimes(1));
+  });
+
+  it("sends DELETE once when another notice replaces it", async () => {
+    await deleteIt();
+    act(() => {
+      toastUndo({ message: "Something else", onUndo: vi.fn() });
+    });
+    await waitFor(() => expect(server.remove).toHaveBeenCalledTimes(1));
+  });
+
+  it("never sends DELETE after Undo, and switches it on again only if it was on", async () => {
+    await deleteIt(view("ready"));
+    fireEvent.click(await screen.findByText("Undo"));
+    await waitFor(() =>
+      expect(server.sw).toHaveBeenCalledWith({ id: "wf-1", on: true }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    expect(server.remove).not.toHaveBeenCalled();
+  }, 15_000);
+
+  it("does not switch an off workflow on when Undo is pressed", async () => {
+    await deleteIt(view("off"));
+    fireEvent.click(await screen.findByText("Undo"));
+    await waitFor(() =>
+      expect(screen.queryByText("Workflow deleted")).toBeNull(),
+    );
+    expect(server.sw).not.toHaveBeenCalled();
+    expect(server.remove).not.toHaveBeenCalled();
+  });
+
+  it("treats the keyboard undo as an Undo, not a DELETE", async () => {
+    await deleteIt();
+    await act(async () => {
+      await undoLatestToast();
+    });
+    await waitFor(() =>
+      expect(server.sw).toHaveBeenCalledWith({ id: "wf-1", on: true }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(server.remove).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when the tab is closed before the notice goes", async () => {
+    await deleteIt();
+    cleanup();
+    expect(server.remove).not.toHaveBeenCalled();
+  });
+
+  it("brings it back and says nothing was lost when hiding fails", async () => {
+    server.hide.mockResolvedValue({
+      data: { ok: false, problem: "unreachable" },
+    });
+    mountWith();
+    fireEvent.click(screen.getByText("delete"));
+    await screen.findByText("Couldn't reach Raven Elite. Try again.");
+    expect(screen.queryByText("Workflow deleted")).toBeNull();
+    expect(server.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("the other things that happen at once", () => {
+  it("reads again, and does not say it failed, when a switch gets no answer", async () => {
+    server.sw.mockResolvedValue({
+      data: { ok: false, problem: "unreachable" },
+    });
+    mountWith();
+    fireEvent.click(screen.getByText("off"));
+    await waitFor(() => expect(server.sw).toHaveBeenCalled());
+    expect(
+      screen.queryByText("Couldn't reach Raven Elite. Try again."),
+    ).toBeNull();
+  });
+
+  it("stop sharing: Undo shares again and says colleagues must switch it on again", async () => {
+    mountWith();
+    fireEvent.click(screen.getByText("unshare"));
+    await screen.findByText(/Stopped sharing/);
+    fireEvent.click(await screen.findByText("Undo"));
+    expect(
+      await screen.findByText(
+        "Shared again. Colleagues have to switch it on again.",
+      ),
+    ).toBeTruthy();
+    expect(server.share).toHaveBeenLastCalledWith({ id: "wf-1", shared: true });
+  });
+
+  it("going back: Undo restores the version it had", async () => {
+    mountWith();
+    fireEvent.click(screen.getByText("back"));
+    await screen.findByText("Went back to version 1");
+    expect(server.restore).toHaveBeenCalledWith({
+      id: "wf-1",
+      version: 1,
+      from: 3,
+    });
+    fireEvent.click(await screen.findByText("Undo"));
+    await waitFor(() =>
+      expect(server.restore).toHaveBeenLastCalledWith({
+        id: "wf-1",
+        version: 3,
+        from: 4,
+      }),
+    );
+  });
+});

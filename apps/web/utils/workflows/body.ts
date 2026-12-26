@@ -4,6 +4,8 @@ export const WORKFLOW_APP = "raven-elite";
 export const MAX_TEXT = 2000;
 export const MAX_STEPS = 100;
 export const MAX_RECIPIENTS = 200;
+export const MAX_WORDS = 4000;
+export const MAX_OUTPUT_TEXT = 20_000;
 
 const OUTGOING_KINDS = ["send", "reply", "forward", "post", "invite"];
 const ADDRESS = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;

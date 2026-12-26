@@ -1,6 +1,7 @@
 "use client";
 
 import { useLingui } from "@lingui/react/macro";
+import { useSyncExternalStore } from "react";
 import { useSWRConfig } from "swr";
 import type { GetWorkflowsResponse } from "@/app/api/user/workflows/route";
 import { toastError, toastSuccess, toastUndo } from "@/components/Toast";
@@ -17,7 +18,30 @@ import type { Problem, Outcome } from "@/utils/workflows/service";
 import type { WorkflowView } from "@/utils/workflows/view";
 
 export const WORKFLOWS_KEY = "/api/user/workflows";
-export const HIDDEN_KEY = "workflows:hidden";
+
+// Workflows deleted on this screen: hidden at once, and kept hidden through
+// list refreshes until the real delete (or Undo) is done.
+const hidden = new Set<string>();
+const listeners = new Set<() => void>();
+let hiddenSnapshot: string[] = [];
+
+export function useHiddenIds() {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => hiddenSnapshot,
+    () => hiddenSnapshot,
+  );
+}
+
+function setHidden(id: string, isHidden: boolean) {
+  if (isHidden) hidden.add(id);
+  else hidden.delete(id);
+  hiddenSnapshot = [...hidden];
+  for (const listener of listeners) listener();
+}
 
 export function workflowKey(id: string, emailAccountId: string) {
   return `/api/user/workflows/${encodeURIComponent(id)}?emailAccountId=${encodeURIComponent(emailAccountId)}`;
@@ -147,12 +171,12 @@ export function useWorkflowOperations() {
   // Undo. A tab closed before that leaves it in the list, switched off.
   const deleteOne = async (workflow: WorkflowView, onHidden?: () => void) => {
     const wasOn = workflow.state !== "off";
-    await setHidden(mutate, workflow.id, true);
+    setHidden(workflow.id, true);
     const hidden = await run(() =>
       hideWorkflowAction(emailAccountId, { id: workflow.id }),
     );
     if (!hidden.ok) {
-      await setHidden(mutate, workflow.id, false);
+      setHidden(workflow.id, false);
       toastError({ description: problemText(hidden.problem) });
       return;
     }
@@ -165,7 +189,7 @@ export function useWorkflowOperations() {
         await run(() =>
           removeWorkflowAction(emailAccountId, { id: workflow.id }),
         );
-        await setHidden(mutate, workflow.id, false);
+        setHidden(workflow.id, false);
         await mutate(WORKFLOWS_KEY);
       },
       onUndo: async () => {
@@ -182,7 +206,7 @@ export function useWorkflowOperations() {
           );
           if (!back.ok) toastError({ description: problemText(back.problem) });
         }
-        await setHidden(mutate, workflow.id, false);
+        setHidden(workflow.id, false);
         await refresh(workflow.id);
       },
     });
@@ -236,15 +260,6 @@ function patchList(
             },
           }
         : current,
-    { revalidate: false },
-  );
-}
-
-async function setHidden(mutate: Mutate, id: string, hidden: boolean) {
-  await mutate<string[]>(
-    HIDDEN_KEY,
-    (current = []) =>
-      hidden ? [...new Set([...current, id])] : current.filter((x) => x !== id),
     { revalidate: false },
   );
 }

@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import type { DraftWorkflow } from "@/utils/workflows/draft/types";
+import { problemsOf, toContent } from "./editor-state";
+
+const base = (over: Partial<DraftWorkflow> = {}): DraftWorkflow => ({
+  name: "Plan",
+  kind: "workflow",
+  trigger: { type: "hand" },
+  steps: [{ id: "s1", do: "find", instruction: "Open invoices" }],
+  ...over,
+});
+
+describe("editor problems", () => {
+  it("is fine for a plain workflow", () => {
+    expect(problemsOf(base())).toEqual([]);
+  });
+
+  it("asks for a name, words, days and who gets it", () => {
+    const draft = base({
+      name: " ",
+      trigger: { type: "schedule", days: [], time: "08:00", time_zone: "UTC" },
+      steps: [
+        { id: "s1", do: "ask", instruction: "" },
+        { id: "s2", do: "send", instruction: "Mail it", to: [] },
+      ],
+    });
+    expect(problemsOf(draft)).toEqual(
+      expect.arrayContaining([
+        { field: "name" },
+        { field: "days" },
+        { field: "text", stepId: "s1" },
+        { field: "to", stepId: "s2" },
+      ]),
+    );
+  });
+
+  it("allows sender and thread only after a new item", () => {
+    const step = {
+      id: "s1",
+      do: "reply" as const,
+      instruction: "Answer",
+      to: ["sender"],
+    };
+    expect(problemsOf(base({ steps: [step] }))).toContainEqual({
+      field: "from_new_item",
+      stepId: "s1",
+    });
+    expect(
+      problemsOf(
+        base({ steps: [step], trigger: { type: "new_item", match: {} } }),
+      ),
+    ).toEqual([]);
+  });
+
+  it("keeps post and invite as they were, and asks nothing of their words", () => {
+    const draft = base({
+      steps: [{ id: "s1", do: "post", instruction: "", to: ["channel"] }],
+    });
+    expect(problemsOf(draft)).toEqual([]);
+    expect(toContent(draft).steps[0]).toEqual({
+      id: "s1",
+      do: "post",
+      instruction: "",
+      to: ["channel"],
+    });
+  });
+
+  it("leaves empty match lists out and sorts the days", () => {
+    const content = toContent(
+      base({
+        trigger: {
+          type: "new_item",
+          match: { words: [], people: ["a@example.com"] },
+        },
+      }),
+    );
+    expect(content.trigger).toEqual({
+      type: "new_item",
+      match: { people: ["a@example.com"] },
+    });
+    const days = toContent(
+      base({
+        trigger: {
+          type: "schedule",
+          days: [3, 0, 3],
+          time: "08:00",
+          time_zone: "UTC",
+        },
+      }),
+    );
+    expect(days.trigger).toMatchObject({ days: [0, 3] });
+  });
+});

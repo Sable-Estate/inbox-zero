@@ -4,6 +4,7 @@ import type { EmailAccountWithAI } from "@/utils/llms/types";
 import { createScopedLogger } from "@/utils/logger";
 import { getSavedOutput } from "@/utils/outputs/get-output";
 import prisma from "@/utils/prisma";
+import { MAX_OUTPUT_TEXT, MAX_WORDS } from "@/utils/workflows/body";
 import {
   addressesIn,
   buildDraft,
@@ -19,8 +20,6 @@ import { getWorkflowOptions } from "@/utils/workflows/people";
 
 const logger = createScopedLogger("workflow-draft");
 
-export const MAX_WORDS = 4000;
-export const MAX_OUTPUT_TEXT = 20_000;
 const MODEL_TIME_LIMIT_MS = 30_000;
 
 type Source =

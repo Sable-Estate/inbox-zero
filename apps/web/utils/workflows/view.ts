@@ -69,7 +69,7 @@ export function toView({
     ...rest,
     steps,
     mine,
-    outgoingLines: steps
+    outgoingLines: workflow.steps
       .filter((s) => isOutgoing(s.do))
       .map((step) => ({
         stepId: step.id,

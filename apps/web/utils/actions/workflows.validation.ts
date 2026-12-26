@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { workflowContentSchema } from "@/utils/workflows/body";
-import { MAX_WORDS } from "@/utils/workflows/draft/draft";
+import { MAX_WORDS, workflowContentSchema } from "@/utils/workflows/body";
 
 const id = z.string().trim().min(1).max(200);
 const requestId = z.string().trim().min(1).max(100);
