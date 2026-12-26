@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import prisma from "@/utils/prisma";
 import { keepLiveItems } from "@/utils/engine/search";
 import type {
@@ -91,7 +92,7 @@ export async function activityRows({
 
   return items.flatMap((item): ActivityRow[] => {
     const base = {
-      key: keyOf(item),
+      key: opaqueKey(item),
       title: item.title ?? "",
       date:
         item.dates?.sent_at ??
@@ -156,6 +157,11 @@ export async function activityRows({
       },
     ];
   });
+}
+
+// What the browser gets: a chat's item id holds the provider's own chat id.
+function opaqueKey(item: { connection_id: string; item_id: string }) {
+  return createHash("sha256").update(keyOf(item)).digest("hex").slice(0, 24);
 }
 
 function keyOf(item: { connection_id: string; item_id: string }) {

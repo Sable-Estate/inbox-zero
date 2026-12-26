@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { withEmailAccount } from "@/utils/middleware";
 import { peopleOutcome } from "@/utils/people/access";
 import { readEverything } from "@/utils/people/activity";
@@ -9,7 +10,11 @@ export const GET = withEmailAccount(
   "user/people/timeline",
   async (request, context) => {
     const { contactId } = await context.params;
-    const cursor = new URL(request.url).searchParams.get("cursor") ?? undefined;
+    const cursor = z
+      .string()
+      .max(2000)
+      .optional()
+      .parse(new URL(request.url).searchParams.get("cursor") ?? undefined);
     return NextResponse.json(
       await getTimeline(
         request.auth.userId,
@@ -28,6 +33,6 @@ function getTimeline(
   cursor?: string,
 ) {
   return peopleOutcome(() =>
-    readEverything(userId, emailAccountId, contactId, cursor?.slice(0, 500)),
+    readEverything(userId, emailAccountId, contactId, cursor),
   );
 }

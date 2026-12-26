@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import useSWR from "swr";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { MoreHorizontalIcon } from "lucide-react";
@@ -42,18 +42,25 @@ export function OpenItemsTab({
     { revalidateOnFocus: false },
   );
   // What was clicked and is not yet read back: threads gone or moved.
-  const [pending, setPending] = useState<Record<string, Action>>({});
+  const [pending, setPending] = useState<
+    Record<string, { action: Action; click: number }>
+  >({});
+  const clicks = useRef(0);
 
-  const settle = async (thread: string) => {
+  // Only the click that set an entry clears it: a newer click on the same item
+  // keeps its own.
+  const settle = async (thread: string, click: number) => {
     await mutate();
     setPending((now) => {
+      if (now[thread]?.click !== click) return now;
       const { [thread]: _gone, ...rest } = now;
       return rest;
     });
   };
 
   const decide = async (item: OpenItemView, action: Action) => {
-    setPending((now) => ({ ...now, [item.thread]: action }));
+    const click = ++clicks.current;
+    setPending((now) => ({ ...now, [item.thread]: { action, click } }));
     let result: Awaited<ReturnType<typeof decideOpenItemAction>> | undefined;
     try {
       result = await decideOpenItemAction(emailAccountId, {
@@ -71,7 +78,7 @@ export function OpenItemsTab({
           serverError: result?.serverError,
         } as Parameters<typeof getActionErrorMessage>[0]),
       });
-      await settle(item.thread);
+      await settle(item.thread, click);
       return;
     }
     toastUndo({
@@ -102,7 +109,7 @@ export function OpenItemsTab({
         await mutate();
       },
     });
-    await settle(item.thread);
+    await settle(item.thread, click);
   };
 
   if (isLoading || !data)
@@ -138,9 +145,9 @@ export function OpenItemsTab({
     );
 
   const shown = data.data
-    .filter((item) => pending[item.thread] !== "done")
+    .filter((item) => pending[item.thread]?.action !== "done")
     .map((item) =>
-      pending[item.thread] === "them_waiting"
+      pending[item.thread]?.action === "them_waiting"
         ? { ...item, waitingOn: "them" as const }
         : item,
     );

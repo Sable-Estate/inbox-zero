@@ -70,7 +70,8 @@ export function ContactList({
   // Arrows, Enter and Esc work in the list, never while a person is typing.
   const onKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target as HTMLElement;
-    if (target.closest("input, textarea, select, [contenteditable]")) return;
+    if (target.closest("button, input, textarea, select, [contenteditable]"))
+      return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       move(focused + 1);

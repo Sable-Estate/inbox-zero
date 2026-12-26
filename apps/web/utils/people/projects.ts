@@ -1,5 +1,6 @@
 import prisma from "@/utils/prisma";
 import { getSubject, listSubjects, search } from "@/utils/engine/client";
+import { keepLiveItems } from "@/utils/engine/search";
 import type { EngineClaimSubject } from "@/utils/engine/claim";
 import type { ProjectKind } from "@/utils/engine/types";
 import { viaPeople } from "@/utils/people/access";
@@ -33,18 +34,43 @@ export async function projectsWithPerson(
   if (!identities.length || !(await getProjectPerson(userId))) return [];
   const projects = await viaPeople(() => listProjectsFor(userId));
   const found: PersonProject[] = [];
+  // Every link of the person, retired or not: an item of any other link is a
+  // colleague's, and counts while the project is still the person's.
+  const own = new Set(
+    (
+      await prisma.engineConnection.findMany({
+        where: { personId: subject.personId },
+        select: { id: true },
+      })
+    ).map((c) => c.id),
+  );
   for (let at = 0; at < projects.length; at += PARALLEL) {
     const results = await Promise.all(
       projects.slice(at, at + PARALLEL).map(async (project) => {
-        const answer = await viaPeople(() =>
-          search(subject, {
-            filters: { people: [identities], project: project.id },
-            limit: 1,
-          }),
-        );
-        return answer.items.length > 0
-          ? [{ id: project.id, name: project.name, kind: project.kind }]
-          : [];
+        try {
+          const answer = await viaPeople(() =>
+            search(subject, {
+              filters: { people: [identities], project: project.id },
+              limit: 20,
+            }),
+          );
+          const { keptItems } = await keepLiveItems(
+            userId,
+            subject.personId,
+            answer.items,
+          );
+          const live = new Set(keptItems);
+          const yes = answer.items.some(
+            (i) => live.has(i) || !own.has(i.connection_id),
+          );
+          return yes
+            ? [{ id: project.id, name: project.name, kind: project.kind }]
+            : [];
+        } catch (error) {
+          // Left or deleted a moment ago: no row, and the others still show.
+          if (error instanceof ProjectUnavailableError) return [];
+          throw error;
+        }
       }),
     );
     found.push(...results.flat());

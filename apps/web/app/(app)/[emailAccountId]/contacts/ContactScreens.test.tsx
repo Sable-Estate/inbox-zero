@@ -226,6 +226,47 @@ describe("the list of people", () => {
     expect(screen.getByText("Ana Quill")).toBeTruthy();
   });
 
+  it("reads the list again when it is seen again, so what was unlinked meanwhile is gone", async () => {
+    mocks.answers["/api/user/people"] = rows([ana]);
+    const first = renderIn(<ContactsShell>page</ContactsShell>);
+    await screen.findByText("Ana Quill");
+    first.unmount();
+    mocks.answers["/api/user/people"] = rows([]);
+    renderIn(<ContactsShell>page</ContactsShell>);
+    expect(
+      await screen.findByText(
+        "People appear here once your mail has been read",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("asks for the first page only a few times while it starts again after an old cursor", async () => {
+    mocks.answers["/api/user/people"] = rows([ana], "old");
+    mocks.answers["/api/user/people?cursor=old"] = { status: "restart" };
+    renderIn(<ContactsShell>page</ContactsShell>);
+    await screen.findByText("Ana Quill");
+    mocks.requested.length = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(() =>
+      expect(mocks.requested).toContain("/api/user/people?cursor=old"),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(
+      mocks.requested.filter((url) => url === "/api/user/people?cursor=old"),
+    ).toHaveLength(1);
+  });
+
+  it("does not open a person when Enter is pressed on Show more", async () => {
+    mocks.answers["/api/user/people"] = rows([ana], "next-1");
+    mocks.answers["/api/user/people?cursor=next-1"] = rows([]);
+    renderIn(<ContactsShell>page</ContactsShell>);
+    await screen.findByText("Ana Quill");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Show more" }), {
+      key: "Enter",
+    });
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
   it("moves with the arrows, opens with Enter, closes with Esc, and never while typing", async () => {
     mocks.pathname.value = "/acc_1/contacts/c1";
     mocks.answers["/api/user/people"] = rows([
@@ -470,6 +511,28 @@ describe("open items", () => {
       contactId: "c1",
     });
     await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
+  });
+
+  it("a newer click on the same item is not undone by the first one's answer", async () => {
+    let first: (value: unknown) => void = () => undefined;
+    mocks.decide
+      .mockReturnValueOnce(new Promise((resolve) => (first = resolve)))
+      .mockResolvedValueOnce({ data: { decisionId: "d2" } });
+    await openTab();
+    fireEvent.keyDown(
+      screen.getAllByRole("button", { name: "More actions" })[0],
+      { key: "Enter" },
+    );
+    fireEvent.click(await screen.findByText("I'm waiting for them"));
+    fireEvent.click(screen.getAllByRole("button", { name: "Done" })[0]);
+    await waitFor(() => expect(mocks.decide).toHaveBeenCalledTimes(2));
+    // The engine has taken the item off by now.
+    mocks.answers["/api/user/people/c1/open-items"] = ok(
+      items.filter((item) => item.thread !== "t1"),
+    );
+    first({ data: { decisionId: "d1" } });
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Send the plan")).toBeNull();
   });
 
   it("an Undo that comes too late says so", async () => {

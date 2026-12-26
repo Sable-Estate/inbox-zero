@@ -199,6 +199,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
     expect(await readOpenItems("pp-ana", anaContact)).toHaveLength(1);
     const own = await readEverything("pp-ana", "pp-ana", anaContact);
     expect(own.rows).toHaveLength(1);
+    // The row's key says nothing of the provider's ids.
+    expect(own.rows[0].key).not.toContain("pp-ana");
     expect(own.rows[0].open).toMatchObject({
       type: "internal",
       href: expect.stringContaining("/pp-ana/mail?thread-id="),

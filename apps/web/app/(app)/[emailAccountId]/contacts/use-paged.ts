@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import useSWRInfinite from "swr/infinite";
 import type { PeopleOutcome } from "@/utils/people/access";
 
@@ -18,26 +18,46 @@ export function usePaged<Row>(base: string | null) {
         if (previous?.status !== "ok" || !previous.data.nextCursor) return null;
         return `${base}${base.includes("?") ? "&" : "?"}cursor=${encodeURIComponent(previous.data.nextCursor)}`;
       },
-      { revalidateFirstPage: false, revalidateOnFocus: false },
+      // Seen again later, a list is read again: a mailbox unlinked meanwhile must
+      // not keep showing its rows.
+      {
+        revalidateFirstPage: false,
+        revalidateOnMount: true,
+        revalidateOnFocus: false,
+      },
     );
   const pages = data ?? [];
   const restart = pages.some((page) => page.status === "restart");
+  const [restarting, setRestarting] = useState(false);
+  const busy = useRef(false);
   useEffect(() => {
-    if (!restart) return;
+    if (!restart || busy.current) return;
+    busy.current = true;
+    setRestarting(true);
     setSize(1);
-    mutate();
+    mutate().finally(() => {
+      busy.current = false;
+      setRestarting(false);
+    });
   }, [restart, setSize, mutate]);
 
   const last = pages.at(-1);
-  const hasMore = last?.status === "ok" && Boolean(last.data.nextCursor);
-  const loadMore = useCallback(() => setSize((n) => n + 1), [setSize]);
+  const hasMore =
+    !restart &&
+    !restarting &&
+    last?.status === "ok" &&
+    Boolean(last.data.nextCursor);
+  // Nothing more is asked while the list starts again: its cursors are old.
+  const loadMore = useCallback(() => {
+    if (!busy.current) setSize((n) => n + 1);
+  }, [setSize]);
 
   let status: "loading" | "ok" | "unavailable" | "unreachable" = "ok";
   if (pages.some((page) => page.status === "unavailable"))
     status = "unavailable";
   else if (error || pages.some((page) => page.status === "unreachable"))
     status = "unreachable";
-  else if (isLoading || restart || !data) status = "loading";
+  else if (isLoading || restart || restarting || !data) status = "loading";
 
   return {
     rows: pages.flatMap((page) => (page.status === "ok" ? page.data.rows : [])),
