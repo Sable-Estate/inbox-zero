@@ -584,6 +584,104 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     expect(engine.projects.leftPeople.has(ben!.personId)).toBe(true);
   });
 
+  it.each([
+    "waiting",
+    "shared",
+    "stored",
+  ] as const)("merging two sign-ins finishes an item that was %s", async (state) => {
+    await indexMail("pj-ben", ["m1"]);
+    await getProjectPerson("pj-dana");
+    const { id } = await createProject("pj-ben", {
+      name: "Mine",
+      kind: "project",
+    });
+    await addThread("pj-ben", id, "m1");
+    if (state !== "waiting") {
+      await runProjectWorker({
+        budgetMs: 20_000,
+        readContent: async () => {
+          throw new Error("stopped here");
+        },
+      });
+    }
+    if (state === "stored") {
+      await finish();
+      await prisma.projectItem.updateMany({ data: { state: "stored" } });
+    }
+    expect((await prisma.projectItem.findFirstOrThrow()).state).toBe(state);
+
+    await merge("pj-ben", "pj-dana");
+    await sync();
+    await finish();
+
+    const rows = await prisma.projectItem.findMany();
+    expect(rows.map((r) => [r.state, r.failReason])).toEqual([["ready", null]]);
+    const shown = await readProject("pj-dana", id);
+    expect(shown.items).toHaveLength(1);
+    expect(shown.items[0].state).toBe("ready");
+  });
+
+  describe("removal after two sign-ins became one", () => {
+    // Ben added an item to Ana's project; Ben's sign-in is merged into Dana's.
+    // The share is still Ben's old person's, not Dana's.
+    async function mergedWithOneItem() {
+      await indexMail("pj-ben", ["m1"]);
+      await getProjectPerson("pj-dana");
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await addThread("pj-ben", id, "m1");
+      await finish();
+      await merge("pj-ben", "pj-dana");
+      await sync();
+      const [item] = (await readProject("pj-dana", id)).items;
+      return { id, shareId: item.id };
+    }
+
+    it("the share is withdrawn by the person who owns it", async () => {
+      const { id, shareId } = await mergedWithOneItem();
+      await removeItem("pj-dana", id, shareId, new Date(Date.now() - 61_000));
+      await finish();
+      expect(engine.projects.copiesOf(id)).toHaveLength(0);
+      expect(await prisma.projectItem.count()).toBe(0);
+      expect(await prisma.projectCopy.count()).toBe(0);
+    });
+
+    it("a share that still stands keeps the row and the bytes; after the last try the row says so", async () => {
+      const { id, shareId } = await mergedWithOneItem();
+      engine.forced.push({
+        status: 403,
+        code: "forbidden",
+        match: (r) => r.method === "DELETE" && r.path.startsWith("/v1/shares/"),
+      });
+      await removeItem("pj-dana", id, shareId, new Date(Date.now() - 61_000));
+      await runProjectWorker({ budgetMs: 20_000 });
+      const waiting = await prisma.projectItem.findFirstOrThrow();
+      expect(waiting.hiddenAt).not.toBeNull();
+      expect(await prisma.projectCopy.count()).toBe(1);
+      await finish();
+      const shown = await readProject("pj-dana", id);
+      expect(shown.items).toHaveLength(1);
+      expect(shown.items[0].failReason).toBe("removal_failed");
+      expect(await prisma.projectCopy.count()).toBe(1);
+      expect(engine.projects.copiesOf(id)).toHaveLength(1);
+    });
+
+    it("a share the engine no longer has ends the removal", async () => {
+      const { id, shareId } = await mergedWithOneItem();
+      const share = engine.projects.shares.get(shareId);
+      (
+        engine.projects as unknown as { removeShare: (s: unknown) => void }
+      ).removeShare(share);
+      await removeItem("pj-dana", id, shareId, new Date(Date.now() - 61_000));
+      await finish();
+      expect(await prisma.projectItem.count()).toBe(0);
+      expect(await prisma.projectCopy.count()).toBe(0);
+    });
+  });
+
   it("outputs: only the reader's own, with a source among the items they added", async () => {
     await indexMail("pj-ana", ["m1", "m2"]);
     const { id } = await createProject("pj-ana", {
@@ -1311,7 +1409,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       ).toEqual(["email"]);
     });
 
-    it("a removal that nobody may make deletes the stored copy too", async () => {
+    it("a removal the engine refuses while the share stands keeps the copy and says so on the row", async () => {
       await indexMail("pj-ana", ["m1"]);
       const { id } = await createProject("pj-ana", {
         name: "Harbor",
@@ -1327,8 +1425,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       });
       await removeItem("pj-ana", id, item.id, new Date(Date.now() - 61_000));
       await finish();
-      expect(await prisma.projectItem.count()).toBe(0);
-      expect(await prisma.projectCopy.count()).toBe(0);
+      expect((await readProject("pj-ana", id)).items[0]).toMatchObject({
+        failReason: "removal_failed",
+      });
+      expect(await prisma.projectCopy.count()).toBe(1);
     });
 
     it("a NUL character in a subject or an attachment name does not stop an item", async () => {

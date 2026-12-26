@@ -85,6 +85,9 @@ export function ItemRow({
             {item.state === "ready" && (
               <Trans>Added by {item.sharedBy.name}</Trans>
             )}
+            {item.state === "ready" &&
+              item.failReason === "removal_failed" &&
+              ` · ${failReasonText(item.failReason, i18n)}`}
             {detail ? ` · ${detail}` : ""}
           </span>
           {item.mine && item.state === "ready" && (
@@ -147,6 +150,7 @@ const FAIL_REASONS = {
   timeout: msg`It took more than a day.`,
   refused: msg`It can't be shared here.`,
   removed: msg`It was taken out of the project while it was being added.`,
+  removal_failed: msg`Couldn't be taken out. Try Remove again.`,
 };
 
 function failReasonText(

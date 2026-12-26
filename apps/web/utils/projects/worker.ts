@@ -34,6 +34,7 @@ const CONFIRM_CHUNK = 200;
 const WORKER_BUDGET_MS = 40_000;
 const BATCH = 20;
 const LEAVER_BUDGET_MS = 20_000;
+const MAX_REMOVAL_TRIES = 6;
 
 // waiting -> shared -> stored -> ready; failed can be tried again.
 const NEXT: Record<string, string[]> = {
@@ -716,6 +717,26 @@ async function finishRemovals(clock: RunClock, leaver?: string) {
       await liftHide(row);
       continue;
     }
+    if (outcome === "standing") {
+      const tries = row.tries + 1;
+      // The last try is over: the item is shown again, saying that it could
+      // not be taken out.
+      if (tries >= MAX_REMOVAL_TRIES) {
+        await liftHide(row, "removal_failed");
+        continue;
+      }
+      await prisma.projectItem.updateMany({
+        where: { id: row.id },
+        data: {
+          tries,
+          leaseUntil: null,
+          nextTryAt: new Date(
+            now.getTime() + Math.min(30_000 * 2 ** tries, 30 * 60_000),
+          ),
+        },
+      });
+      continue;
+    }
     if (outcome === "retry") {
       await prisma.projectItem.updateMany({
         where: { id: row.id },
@@ -761,13 +782,57 @@ export async function finishRemovalsOfLeaver(
   return items + projects > 0 ? "later" : "finished";
 }
 
+// Called before a person's items move to another person (two sign-ins become
+// one): what is not stored yet is read through the old person's connection,
+// which the merge retires, so it is finished first. "later" means something
+// still waits (the engine or the mailbox is busy), and the merge waits too.
+export async function finishAddsOf(
+  personId: string,
+  deps: WorkerDeps = {},
+  clock: RunClock = createRunClock(new Date(), undefined, LEAVER_BUDGET_MS),
+): Promise<"finished" | "later"> {
+  if (!getEngineConfig()) return "finished";
+  const unfinished = {
+    personId,
+    hiddenAt: null,
+    OR: [
+      { state: { in: ["waiting", "shared", "stored"] } },
+      {
+        state: "failed",
+        shareId: { not: null },
+        failReason: { in: [...GONE_REASONS] },
+      },
+    ],
+  } satisfies Prisma.ProjectItemWhereInput;
+  const seen = new Set<string>();
+  while (!clock.expired()) {
+    const rows = await prisma.projectItem.findMany({
+      where: { ...unfinished, id: { notIn: [...seen] } },
+      take: BATCH,
+    });
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      if (clock.expired()) break;
+      // Now, whatever the wait of an earlier try.
+      await prisma.projectItem.updateMany({
+        where: { id: row.id },
+        data: { nextTryAt: clock.now() },
+      });
+      if (!(await advance(row, clock, deps))) seen.add(row.id);
+    }
+  }
+  const left = await prisma.projectItem.count({ where: unfinished });
+  return left > 0 ? "later" : "finished";
+}
+
 // The item is there again; when it was added again meanwhile, that newer row
 // is the one that counts and this one goes.
-async function liftHide(row: ProjectItem) {
+async function liftHide(row: ProjectItem, failReason?: string) {
   try {
     await prisma.projectItem.updateMany({
       where: { id: row.id },
       data: {
+        ...(failReason && { failReason }),
         hiddenAt: null,
         removeAt: null,
         removedBy: null,
@@ -782,7 +847,7 @@ async function liftHide(row: ProjectItem) {
 
 async function settleRemoval(
   row: ProjectItem,
-): Promise<"done" | "retry" | "unreachable"> {
+): Promise<"done" | "retry" | "unreachable" | "standing"> {
   if (!row.shareId) return "done";
   // The item was added again and has the same share: only this row goes.
   const sameShare = await prisma.projectItem.count({
@@ -790,11 +855,11 @@ async function settleRemoval(
   });
   if (sameShare > 0) return "done";
   const result = await withdraw(row);
-  // Somebody asked and the engine did not take it: it may keep the share, but
-  // our bytes go.
-  if (result === "refused")
+  // Nobody was taken for the owner of a share that is not there any more: our
+  // bytes go. A share that still stands keeps them while it is tried again.
+  if (result === "gone")
     await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
-  return result === "refused" ? "done" : result;
+  return result === "gone" ? "done" : result;
 }
 
 async function finishProjectRemovals(clock: RunClock, leaver?: string) {
@@ -847,26 +912,38 @@ async function finishProjectRemovals(clock: RunClock, leaver?: string) {
 }
 
 // The one who removed it asks first; if the engine does not take that, the
-// adder does. When nobody is left to ask, the row goes and the engine keeps
-// or erases the share itself.
+// adder does, and any other sign-in of the same user (two sign-ins that became
+// one leave the share with the person who made it). "gone": nobody owns a share
+// that is listed any more, so there is nothing left to withdraw. "standing":
+// the engine still lists it for one of them and did not take the removal.
 async function withdraw(
   row: ProjectItem,
-): Promise<"done" | "retry" | "refused" | "unreachable"> {
-  const candidates = [...new Set([row.removedBy, row.personId])].filter(
-    (id): id is string => Boolean(id),
-  );
-  let asked = false;
-  for (const id of candidates) {
-    const person = await prisma.enginePerson.findFirst({
-      where: { id, retiredAt: null },
-    });
-    if (!person) continue;
-    asked = true;
+): Promise<"done" | "retry" | "gone" | "standing" | "unreachable"> {
+  const named = await prisma.enginePerson.findMany({
+    where: {
+      id: {
+        in: [row.removedBy, row.personId].filter((id): id is string =>
+          Boolean(id),
+        ),
+      },
+    },
+  });
+  const ordered = [row.removedBy, row.personId]
+    .map((id) => named.find((p) => p.id === id))
+    .filter((p): p is (typeof named)[number] => Boolean(p));
+  const siblings = await prisma.enginePerson.findMany({
+    where: {
+      userId: { in: named.map((p) => p.userId) },
+      id: { notIn: named.map((p) => p.id) },
+    },
+    orderBy: [{ retiredAt: { sort: "asc", nulls: "first" } }],
+  });
+  const candidates = [...new Set([...ordered, ...siblings])];
+  if (!candidates.some((p) => !p.retiredAt)) return "unreachable";
+  for (const person of candidates) {
+    const claim = { personId: person.id, orgId: person.orgId };
     try {
-      await removeShare(
-        { personId: person.id, orgId: person.orgId },
-        row.shareId as string,
-      );
+      await removeShare(claim, row.shareId as string);
       return "done";
     } catch (error) {
       if (!(error instanceof EngineHttpError)) throw error;
@@ -874,7 +951,21 @@ async function withdraw(
       return "retry";
     }
   }
-  return asked ? "refused" : "unreachable";
+  for (const person of candidates) {
+    try {
+      const mine = await sharesMine({
+        personId: person.id,
+        orgId: person.orgId,
+      });
+      if ([...mine.copies, ...mine.live_refs].some((c) => c.id === row.shareId))
+        return "standing";
+    } catch (error) {
+      if (!(error instanceof EngineHttpError)) throw error;
+      if (error.status === 404 || error.status === 403) continue;
+      return "retry";
+    }
+  }
+  return "gone";
 }
 
 // Step 9: delete the bytes of every removed copy, and only then confirm.

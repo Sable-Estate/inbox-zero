@@ -172,7 +172,12 @@ export async function leaveProject(
     const at = new Date();
     await prisma.projectItem.updateMany({
       where: { projectId, personId: person.personId, hiddenAt: null },
-      data: { hiddenAt: at, removeAt: at, removedBy: person.personId },
+      data: {
+        hiddenAt: at,
+        removeAt: at,
+        removedBy: person.personId,
+        tries: 0,
+      },
     });
   }
 }
@@ -203,10 +208,15 @@ export async function removeItem(
   const removeAt = row.shareId ? new Date(now.getTime() + UNDO_MS) : now;
   const { count: hiddenNow } = await prisma.projectItem.updateMany({
     where: { id: row.id, hiddenAt: null },
-    data: { hiddenAt: now, removeAt, removedBy: person.personId },
+    data: { hiddenAt: now, removeAt, removedBy: person.personId, tries: 0 },
   });
   // A second click that came after the first one: nothing more to do.
   if (hiddenNow === 0) throw new ProjectUnavailableError();
+  // A failed earlier removal is forgotten: this one is a new try.
+  await prisma.projectItem.updateMany({
+    where: { id: row.id, failReason: "removal_failed" },
+    data: { failReason: null },
+  });
   if (row.kind === "email") {
     await prisma.projectItem.updateMany({
       where: {
@@ -216,7 +226,7 @@ export async function removeItem(
         itemId: { startsWith: `${row.itemId}/file/` },
         hiddenAt: null,
       },
-      data: { hiddenAt: now, removeAt, removedBy: person.personId },
+      data: { hiddenAt: now, removeAt, removedBy: person.personId, tries: 0 },
     });
   }
   return { undoId: row.shareId ? row.id : null };
@@ -381,7 +391,7 @@ export async function removeLeftShare(userId: string, shareId: string) {
       hiddenAt: null,
       projectId: { notIn: [...member] },
     },
-    data: { hiddenAt: at, removeAt: at, removedBy: person.personId },
+    data: { hiddenAt: at, removeAt: at, removedBy: person.personId, tries: 0 },
   });
   if (count === 0) throw new ProjectUnavailableError();
 }

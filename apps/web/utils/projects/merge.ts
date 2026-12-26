@@ -9,7 +9,7 @@ import {
 import { getEngineConfig } from "@/utils/engine/config";
 import { personRetirementOperations } from "@/utils/engine/identity";
 import { ProjectRefusedError, viaEngine } from "@/utils/projects/access";
-import { finishRemovalsOfLeaver } from "@/utils/projects/worker";
+import { finishAddsOf, finishRemovalsOfLeaver } from "@/utils/projects/worker";
 
 // Before the old sign-in's user is deleted by a full merge: what the old one
 // was part of must not be lost. The engine is told what can be repeated safely
@@ -85,6 +85,8 @@ export async function prepareProjectsForMerge({
     ];
   }
 
+  if ((await finishAddsOf(source.id)) === "later")
+    throw new ProjectRefusedError("merge_blocked", MERGE_LATER);
   const claim = { personId: source.id, orgId: source.orgId };
   const { subjects } = await viaEngine(() => listSubjects(claim));
   for (const subject of subjects) {
