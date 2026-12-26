@@ -1,0 +1,120 @@
+import type {
+  Workflow,
+  WorkflowRun,
+  WorkflowStep,
+} from "@/utils/engine/workflow-types";
+import { isOutgoing } from "@/utils/workflows/body";
+import type { Mailbox } from "@/utils/workflows/people";
+
+export type OutgoingLine = {
+  stepId: string;
+  do: WorkflowStep["do"];
+  to: string[];
+  // The address of the mailbox it leaves from; null when it isn't known here.
+  from: string | null;
+  text: string;
+};
+
+// What the screen gets: no request id, no id of a person, and nothing of
+// another person's mailboxes.
+export type WorkflowView = Omit<Workflow, "request_id" | "copied_from"> & {
+  mine: boolean | null;
+  outgoingLines: OutgoingLine[];
+};
+
+export type RunSummary =
+  | { state: "none" }
+  | { state: "running" }
+  | { state: "done"; at: string }
+  | { state: "problem"; at: string; code: string | null; uncertain: boolean };
+
+export type RunStepView = {
+  id: string;
+  do: WorkflowStep["do"];
+  instruction: string;
+  status: string;
+  code: string | null;
+};
+
+export type RunView = {
+  id: string;
+  version: number;
+  byHand: boolean;
+  createdAt: string;
+  finished: boolean;
+  steps: RunStepView[];
+};
+
+export function toView({
+  workflow,
+  mine,
+  mailboxes,
+}: {
+  workflow: Workflow;
+  mine: boolean | null;
+  mailboxes: Mailbox[];
+}): WorkflowView {
+  const {
+    request_id: _requestId,
+    copied_from: _copiedFrom,
+    ...rest
+  } = workflow;
+  const own = mine === true;
+  const steps = own
+    ? workflow.steps
+    : workflow.steps.map(
+        ({ connection_id: _c, source: _s, subject_id: _id, ...step }) => step,
+      );
+  return {
+    ...rest,
+    steps,
+    mine,
+    outgoingLines: steps
+      .filter((s) => isOutgoing(s.do))
+      .map((step) => ({
+        stepId: step.id,
+        do: step.do,
+        to: step.to ?? [],
+        from:
+          mailboxes.find((m) => m.connectionId === step.connection_id)?.email ??
+          null,
+        text: step.instruction,
+      })),
+  };
+}
+
+export function summarizeRun(run: WorkflowRun | undefined): RunSummary {
+  if (!run) return { state: "none" };
+  const bad = run.reports.find((r) => r.status === "failed");
+  const uncertain = run.step_states.some((s) => s.status === "uncertain");
+  if (bad || uncertain || run.step_states.some((s) => s.status === "failed"))
+    return {
+      state: "problem",
+      at: run.created_at,
+      code: bad?.code ?? null,
+      uncertain: !bad && uncertain,
+    };
+  if (!run.finished) return { state: "running" };
+  return { state: "done", at: run.created_at };
+}
+
+export function toRunView(run: WorkflowRun): RunView {
+  return {
+    id: run.id,
+    version: run.version,
+    byHand: run.by_hand,
+    createdAt: run.created_at,
+    finished: run.finished,
+    steps: run.steps.map((step) => {
+      const report = run.reports.find((r) => r.id === step.id);
+      const state = run.step_states.find((s) => s.id === step.id);
+      return {
+        id: step.id,
+        do: step.do,
+        instruction: step.instruction,
+        status: state?.status ?? report?.status ?? "pending",
+        code: report?.code ?? null,
+      };
+    }),
+  };
+}

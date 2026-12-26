@@ -1,5 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { FakeBooks, FakeContacts } from "@/__tests__/helpers/engine-fake-books";
+import { FakeWorkflows } from "@/__tests__/helpers/engine-fake-workflows";
 
 type Item = {
   item_id: string;
@@ -54,6 +55,7 @@ export class FakeEngine {
   tagUses = new Map<string, { suggested: boolean; refused: boolean }>();
   private tagSeq = 0;
   books = new FakeBooks();
+  workflows = new FakeWorkflows();
   people = new FakeContacts();
   // Called with every request before it is answered.
   onRequest: ((r: FakeRequest) => Promise<void> | void) | null = null;
@@ -154,7 +156,9 @@ export class FakeEngine {
       const r = this.books.contactLinks(body, claim!.sub, this.connections);
       return reply(r.status, r.body);
     }
-    const tagReply = this.tagRoute(method, path, body, claim!);
+    const tagReply =
+      this.tagRoute(method, path, body, claim!) ??
+      this.workflows.route(method, path, body, claim!);
     if (tagReply) return tagReply;
     if (path === "/v1/health/feeds")
       return reply(200, {
