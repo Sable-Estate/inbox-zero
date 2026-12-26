@@ -80,7 +80,7 @@ export function buildOutlookManifest({
       <Resources>
         <bt:Urls>
           <bt:Url id="PaneUrl" DefaultValue="${o}/outlook-addin/pane"/>
-          <bt:Url id="ScriptUrl" DefaultValue="${o}/outlook-addin/commands.js"/>
+          <bt:Url id="ScriptUrl" DefaultValue="${o}/outlook-addin/script"/>
         </bt:Urls>
       </Resources>
       <WebApplicationInfo>

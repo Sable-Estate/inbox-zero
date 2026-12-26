@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as manifest } from "./manifest.xml/route";
 import { GET as pane } from "./pane/route";
-import { GET as script } from "./commands.js/route";
+import { GET as script } from "./script/route";
 import { GET as allowed } from "../.well-known/microsoft-officeaddins-allowed.json/route";
 
 const settings = vi.hoisted(() => ({
@@ -53,7 +53,7 @@ describe("Outlook add-in addresses", () => {
 
     it("serves a page that loads Office and the script and nothing else", async () => {
       const html = await (await pane()).text();
-      expect(html).toContain("/outlook-addin/commands.js");
+      expect(html).toContain("/outlook-addin/script");
       expect(html.match(/<script /g)).toHaveLength(2);
     });
 

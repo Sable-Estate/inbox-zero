@@ -278,7 +278,7 @@ const nextConfig: NextConfig = {
   output: process.env.DOCKER_BUILD === "true" ? "standalone" : undefined,
   outputFileTracingIncludes: {
     "/mcp": ["./generated/mcp-app/*"],
-    "/outlook-addin/commands.js": ["./outlook-addin/commands.js"],
+    "/outlook-addin/script": ["./outlook-addin/commands.js"],
   },
   pageExtensions: ["js", "jsx", "mdx", "ts", "tsx"],
   reactStrictMode: true,

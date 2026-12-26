@@ -39,9 +39,7 @@ describe("buildOutlookManifest", () => {
       `<Resource>api://app.example.com/${CLIENT}</Resource>`,
     );
     expect(manifest).toContain("https://app.example.com/outlook-addin/pane");
-    expect(manifest).toContain(
-      "https://app.example.com/outlook-addin/commands.js",
-    );
+    expect(manifest).toContain("https://app.example.com/outlook-addin/script");
     const urls = manifest.match(/https?:\/\/[^"<\s]+/g) ?? [];
     for (const url of urls) {
       expect(

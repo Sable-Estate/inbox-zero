@@ -20,7 +20,7 @@ const PAGE = `<!DOCTYPE html>
     <meta charset="utf-8" />
     <title>Read status</title>
     <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-    <script src="/outlook-addin/commands.js"></script>
+    <script src="/outlook-addin/script"></script>
   </head>
   <body></body>
 </html>

@@ -18,7 +18,7 @@ const SAMPLE_PATHS = [
   "/api/user/me",
   "/api/auth/callback/microsoft",
   "/t/abcdefghijklmnopqrstuvwxyz012345",
-  "/outlook-addin/commands.js",
+  "/outlook-addin/script",
   "/outlook-addin/manifest.xml",
   "/outlook-addin/pane/extra",
   "/.well-known/microsoft-officeaddins-allowed.json",
