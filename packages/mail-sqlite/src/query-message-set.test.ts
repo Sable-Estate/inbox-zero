@@ -75,6 +75,34 @@ describe("a conversation with any of a list of messages", () => {
       // a tag nobody has matches nothing
       expect(await list(["nobody"])).toEqual([]);
       expect(await list(["m2"])).toEqual(["c2"]);
+
+      // Archive and All mail are decided on the whole conversation, also with a
+      // tag beside them: c1 still has a message in the inbox, so it is not
+      // archived; c3 is.
+      const inFolder = async (mailbox: "archive" | "all", ids: string[]) => {
+        const result = await store.readMailboxView({
+          accountIds: ["acc"],
+          predicate: {
+            kind: "all",
+            predicates: [{ kind: "mailbox", mailbox }, tagged(ids)],
+          },
+          order: "newest_first",
+          pageSize: 25,
+          after: null,
+        });
+        return {
+          list: result.view.conversations.map((c) => c.key.conversationId),
+          count: result.view.counts.matchingConversations,
+        };
+      };
+      expect(await inFolder("archive", ["m1-old", "m3"])).toEqual({
+        list: ["c3"],
+        count: 1,
+      });
+      expect(await inFolder("all", ["m1-old", "m3"])).toEqual({
+        list: ["c3", "c1"],
+        count: 2,
+      });
     } finally {
       await store.close();
     }

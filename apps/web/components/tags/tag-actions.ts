@@ -1,10 +1,9 @@
 "use client";
 
-import { mutate } from "swr";
+import type { ScopedMutator } from "swr";
 import { toastError, toastUndo } from "@/components/Toast";
 import {
-  refreshPlaceTags,
-  refreshTagMenu,
+  refreshAllTags,
   setPlaceTagsLocally,
   type PlaceTagsValue,
 } from "@/components/tags/use-tags";
@@ -17,11 +16,11 @@ import {
   restoreTagStatesAction,
   setTagAction,
 } from "@/utils/actions/engine-tags";
-import type { TagPlace } from "@/utils/engine/tags/place-types";
+import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
 import { getActionErrorMessage } from "@/utils/error";
 import type { TagKind, TagUse } from "@/utils/engine/types";
 
-// The words of the toasts, in the person's language (see useTagText).
+// The words of the toasts, in the person's language (see useTagContext).
 export type TagText = {
   added: string;
   removed: string;
@@ -32,80 +31,111 @@ export type TagText = {
   failed: string;
 };
 
+export type TagContext = { text: TagText; mutate: ScopedMutator };
+
 type Result =
   | { serverError?: string; validationErrors?: unknown; data?: unknown }
   | undefined;
 
+// One action holds up to this many places; a larger press is made in parts.
+const PLACES_PER_CALL = 500;
+
+type Before = NonNullable<
+  Awaited<ReturnType<typeof setTagAction>>
+>["data"] extends infer D
+  ? D extends { before: infer B }
+    ? B
+    : never
+  : never;
+
 // The chip changes with the press: the cached tags of each place are changed
-// first, the server action follows, and a failure puts the cache right again.
+// first, the server action follows, and a failure reads the places again.
 export async function pressTag({
-  text,
+  ctx,
   places,
   current,
   tag,
   state,
 }: {
-  text: TagText;
+  ctx: TagContext;
   places: TagPlace[];
   current: Map<string, PlaceTagsValue | undefined>;
   tag: { id: string; name: string; kind: TagKind };
   state: "on" | "off";
 }) {
-  await changeLocally(places, current, tag, state);
-  const result = await setTagAction({ places, tagId: tag.id, state });
-  if (!result?.data) return await failed(result, places, text);
-  const before = result.data.before;
+  await changeLocally(ctx, places, current, tag, state);
+  const before: Before = [];
+  for (let i = 0; i < places.length; i += PLACES_PER_CALL) {
+    const result = await setTagAction({
+      places: places.slice(i, i + PLACES_PER_CALL),
+      tagId: tag.id,
+      state,
+    });
+    if (!result?.data) return await failed(ctx, result);
+    before.push(...result.data.before);
+  }
   toastUndo({
-    message: state === "on" ? text.added : text.removed,
-    onUndo: async () => {
-      if (!before) return;
-      const undone = await restoreTagStatesAction({ entries: before });
-      if (!undone?.data) return await failed(undone, places, text);
-      await refreshPlaceTags(places);
-    },
+    message: state === "on" ? ctx.text.added : ctx.text.removed,
+    onUndo: () => undo(ctx, before),
   });
-  await refreshPlaceTags(places);
+  await refreshAllTags(ctx.mutate);
 }
 
 // An unknown name: one press makes the tag and puts it on.
 export async function pressNewTag({
-  text,
+  ctx,
   places,
   current,
   name,
   kind,
 }: {
-  text: TagText;
+  ctx: TagContext;
   places: TagPlace[];
   current: Map<string, PlaceTagsValue | undefined>;
   name: string;
   kind: TagKind;
 }) {
-  await changeLocally(places, current, { id: undefined, name, kind }, "on");
-  const result = await createTagAction({ name, kind, places });
-  if (!result?.data) return await failed(result, places, text);
+  await changeLocally(
+    ctx,
+    places,
+    current,
+    { id: undefined, name, kind },
+    "on",
+  );
+  const first = places.slice(0, PLACES_PER_CALL);
+  const result = await createTagAction({ name, kind, places: first });
+  if (!result?.data) return await failed(ctx, result);
   const { tag, created, before } = result.data;
+  const all: Before = [...before];
+  for (let i = PLACES_PER_CALL; i < places.length; i += PLACES_PER_CALL) {
+    const more = await setTagAction({
+      places: places.slice(i, i + PLACES_PER_CALL),
+      tagId: tag.id,
+      state: "on",
+    });
+    if (!more?.data) return await failed(ctx, more);
+    all.push(...more.data.before);
+  }
   toastUndo({
-    message: text.madeAndAdded,
+    message: ctx.text.madeAndAdded,
     onUndo: async () => {
-      const undone = await restoreTagStatesAction({ entries: before });
-      if (!undone?.data) return await failed(undone, places, text);
+      await undo(ctx, all);
       // Also deleted when nothing else has it.
       if (created) await deleteTagIfUnusedAction({ tagId: tag.id });
-      await Promise.all([refreshPlaceTags(places), refreshTagMenu()]);
+      await refreshAllTags(ctx.mutate);
     },
   });
-  await Promise.all([refreshPlaceTags(places), refreshTagMenu()]);
+  await refreshAllTags(ctx.mutate);
   return tag;
 }
 
 export async function acceptOrRefuse({
-  text,
+  ctx,
   place,
   tag,
   state,
 }: {
-  text: TagText;
+  ctx: TagContext;
   place: TagPlace;
   tag: TagUse;
   state: "on" | "off";
@@ -116,59 +146,58 @@ export async function acceptOrRefuse({
     tagId: tag.id,
     state,
   });
-  if (!result?.data) return await failed(result, [place], text);
+  if (!result?.data) return await failed(ctx, result);
   const before = result.data.before;
   toastUndo({
-    message: state === "on" ? text.accepted : text.refused,
-    onUndo: async () => {
-      if (!before) return;
-      await restoreTagStatesAction({ entries: before });
-      await refreshPlaceTags([place]);
-    },
+    message: state === "on" ? ctx.text.accepted : ctx.text.refused,
+    onUndo: () => undo(ctx, before),
   });
-  await refreshPlaceTags([place]);
+  await refreshAllTags(ctx.mutate);
 }
 
-export async function renameTag(text: TagText, tagId: string, name: string) {
+export async function renameTag(ctx: TagContext, tagId: string, name: string) {
   const result = await renameTagAction({ tagId, name });
   if (!result?.data) {
-    toastError({ description: errorText(result, text) });
+    await failed(ctx, result);
     return false;
   }
-  await refreshEverything();
+  await refreshAllTags(ctx.mutate);
   return true;
 }
 
-export async function deleteTag(text: TagText, tagId: string) {
+export async function deleteTag(ctx: TagContext, tagId: string) {
   const result = await deleteTagAction({ tagId });
-  if (!result?.data) {
-    toastError({ description: errorText(result, text) });
-    return;
-  }
+  if (!result?.data) return await failed(ctx, result);
   const { tag, uses } = result.data;
   toastUndo({
-    message: text.deleted,
+    message: ctx.text.deleted,
     onUndo: async () => {
       const undone = await restoreDeletedTagAction({
         name: tag.name,
         kind: tag.kind,
         uses,
       });
-      if (!undone?.data) toastError({ description: errorText(undone, text) });
-      await refreshEverything();
+      if (!undone?.data) await failed(ctx, undone);
+      await refreshAllTags(ctx.mutate);
     },
   });
-  await refreshEverything();
+  await refreshAllTags(ctx.mutate);
 }
 
-function refreshEverything() {
-  return Promise.all([
-    refreshTagMenu(),
-    mutate((key) => typeof key === "string" && key.startsWith("engine-tags:")),
-  ]);
+async function undo(ctx: TagContext, before: Before) {
+  for (let i = 0; i < before.length; i += PLACES_PER_CALL) {
+    const undone = await restoreTagStatesAction({
+      entries: before.slice(i, i + PLACES_PER_CALL),
+    });
+    if (!undone?.data) return await failed(ctx, undone);
+  }
+  await refreshAllTags(ctx.mutate);
 }
 
+// The place keeps its other tags; a place whose tags are not known yet is
+// left to the read that follows.
 async function changeLocally(
+  ctx: TagContext,
   places: TagPlace[],
   current: Map<string, PlaceTagsValue | undefined>,
   tag: { id?: string; name: string; kind: TagKind },
@@ -176,14 +205,12 @@ async function changeLocally(
 ) {
   await Promise.all(
     places.map((place) => {
-      const value = current.get(keyOf(place)) ?? {
-        tags: [],
-        available: true,
-      };
+      const value = current.get(placeKey(place));
+      if (!value) return null;
       const others = value.tags.filter((t) =>
         tag.id ? t.id !== tag.id : t.name !== tag.name,
       );
-      return setPlaceTagsLocally(place, {
+      return setPlaceTagsLocally(ctx.mutate, place, {
         ...value,
         tags: state === "on" ? [...others, { ...tag }] : others,
       });
@@ -191,23 +218,15 @@ async function changeLocally(
   );
 }
 
-function keyOf(place: TagPlace) {
-  return place.kind === "email"
-    ? `email:${place.emailAccountId}:${place.threadId}`
-    : `file:${place.fileId}`;
-}
-
-async function failed(result: Result, places: TagPlace[], text: TagText) {
-  toastError({ description: errorText(result, text) });
-  await refreshPlaceTags(places);
-}
-
-function errorText(result: Result, text: TagText) {
-  return getActionErrorMessage(
-    {
-      serverError: result?.serverError,
-      validationErrors: result?.validationErrors as never,
-    },
-    text.failed,
-  );
+async function failed(ctx: TagContext, result: Result) {
+  toastError({
+    description: getActionErrorMessage(
+      {
+        serverError: result?.serverError,
+        validationErrors: result?.validationErrors as never,
+      },
+      ctx.text.failed,
+    ),
+  });
+  await refreshAllTags(ctx.mutate);
 }

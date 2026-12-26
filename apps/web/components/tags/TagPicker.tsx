@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import useSWR, { mutate } from "swr";
+import useSWR from "swr";
 import { CheckIcon, MinusIcon, MoreHorizontalIcon } from "lucide-react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
@@ -35,29 +35,30 @@ import {
   pickerCheck,
   TAG_KINDS,
 } from "@/components/tags/tag-model";
-import { useTagText } from "@/components/tags/use-tag-text";
-import { useTagMenu, type PlaceTagsValue } from "@/components/tags/use-tags";
+import { useTagContext } from "@/components/tags/use-tag-text";
+import {
+  fetchTags,
+  useTagMenu,
+  withNames,
+  type PlaceTagsValue,
+} from "@/components/tags/use-tags";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
-import type { TagKind } from "@/utils/engine/types";
-import type { GetEngineTagReadResponse } from "@/app/api/engine/tags/read/route";
+import type { TagKind, TagUse } from "@/utils/engine/types";
+
+const MAX_READ = 500;
 
 // One picker for every list: a menu on a computer, a sheet on a phone. A press
 // puts a tag on or off and the picker stays open.
 export function TagPicker({
   places,
   onClose,
-  onChanged,
 }: {
   places: TagPlace[];
   onClose: () => void;
-  /** For lists that hold the tags of their rows themselves. */
-  onChanged?: () => void;
 }) {
   const { t } = useLingui();
   const isMobile = useIsMobile();
-  const body = (
-    <TagPickerBody onChanged={onChanged} onClose={onClose} places={places} />
-  );
+  const body = <TagPickerBody onClose={onClose} places={places} />;
   if (isMobile) {
     return (
       <Sheet onOpenChange={(open) => !open && onClose()} open>
@@ -81,22 +82,33 @@ export function TagPicker({
 function TagPickerBody({
   places,
   onClose,
-  onChanged,
 }: {
   places: TagPlace[];
   onClose: () => void;
-  onChanged?: () => void;
 }) {
   const { t } = useLingui();
   const kindLabel = useKindLabel();
-  const text = useTagText();
+  const ctx = useTagContext();
   const { tags } = useTagMenu();
   const [search, setSearch] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const { data } = useSWR<GetEngineTagReadResponse>(
-    `/api/engine/tags/read?places=${encodeURIComponent(
-      JSON.stringify(places.slice(0, 100)),
-    )}`,
+  // Read in groups of 20 (the address stays short); `engine-tags:` keys are
+  // read again after every change.
+  const { data } = useSWR(
+    `engine-tags:picker:${places.slice(0, MAX_READ).map(placeKey).join("|")}`,
+    async () => {
+      const read = places.slice(0, MAX_READ);
+      const groups: TagPlace[][] = [];
+      for (let i = 0; i < read.length; i += 20)
+        groups.push(read.slice(i, i + 20));
+      const answers = await Promise.all(
+        groups.map((group) => fetchTags(group)),
+      );
+      return Object.assign({}, ...answers.map((a) => a.tags)) as Record<
+        string,
+        TagUse[]
+      >;
+    },
     { revalidateOnFocus: false },
   );
   const current = new Map<string, PlaceTagsValue | undefined>();
@@ -104,7 +116,9 @@ function TagPickerBody({
     const key = placeKey(place);
     current.set(
       key,
-      data ? { tags: data.tags[key] ?? [], available: true } : undefined,
+      data?.[key]
+        ? { tags: withNames(data[key], tags), available: true }
+        : undefined,
     );
   }
 
@@ -120,8 +134,6 @@ function TagPickerBody({
   const press = async (action: () => Promise<unknown>) => {
     await action();
     // The picker's own read follows the press.
-    await mutateRead(places);
-    onChanged?.();
   };
 
   return (
@@ -154,7 +166,7 @@ function TagPickerBody({
                 onSelect={() =>
                   press(() =>
                     pressTag({
-                      text,
+                      ctx,
                       places,
                       current,
                       tag: { ...tag, kind: tag.kind as TagKind },
@@ -194,7 +206,7 @@ function TagPickerBody({
                 key={kind}
                 onSelect={() =>
                   press(async () => {
-                    await pressNewTag({ text, places, current, name, kind });
+                    await pressNewTag({ ctx, places, current, name, kind });
                     setSearch("");
                   })
                 }
@@ -229,7 +241,7 @@ function TagMenu({
   onRename: () => void;
 }) {
   const { t } = useLingui();
-  const text = useTagText();
+  const ctx = useTagContext();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -239,11 +251,14 @@ function TagMenu({
       >
         <MoreHorizontalIcon className="size-4" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        onClick={(event) => event.stopPropagation()}
+      >
         <DropdownMenuItem onSelect={onRename}>
           <Trans>Rename</Trans>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => deleteTag(text, id)}>
+        <DropdownMenuItem onSelect={() => deleteTag(ctx, id)}>
           <Trans>Delete</Trans>
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -261,14 +276,14 @@ function RenameForm({
   onDone: () => void;
 }) {
   const { t } = useLingui();
-  const text = useTagText();
+  const ctx = useTagContext();
   const [value, setValue] = useState(name);
   return (
     <form
       className="p-1"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (await renameTag(text, id, value.trim())) onDone();
+        if (await renameTag(ctx, id, value.trim())) onDone();
       }}
     >
       <input
@@ -283,13 +298,5 @@ function RenameForm({
         value={value}
       />
     </form>
-  );
-}
-
-async function mutateRead(places: TagPlace[]) {
-  await mutate(
-    `/api/engine/tags/read?places=${encodeURIComponent(
-      JSON.stringify(places.slice(0, 100)),
-    )}`,
   );
 }

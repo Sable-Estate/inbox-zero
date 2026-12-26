@@ -10,6 +10,7 @@ CREATE TABLE "EngineTagChange" (
     "revision" INTEGER NOT NULL DEFAULT 1,
     "tries" INTEGER NOT NULL DEFAULT 0,
     "nextTryAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "leaseUntil" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "EngineTagChange_pkey" PRIMARY KEY ("connectionId","refKind","ref","tagId")

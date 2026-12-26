@@ -46,6 +46,7 @@ import { extractEmailAddress, isSameEmailAddress } from "@/utils/email";
 import { TagPicker } from "@/components/tags/TagPicker";
 import type { GetTaggedEmailsResponse } from "@/app/api/engine/tags/emails/route";
 import { TagFilterChip } from "@/components/tags/TagFilterChip";
+import { tagFilterStatus } from "@/components/tags/tag-model";
 import { useTagMenu } from "@/components/tags/use-tags";
 import type { TagPlace } from "@/utils/engine/tags/place-types";
 import { internalDateToDate } from "@/utils/date";
@@ -557,23 +558,33 @@ export function MailShell() {
     (split) => split.id === displayedActiveSplitId,
   )?.labelNames;
   // Engine off: no filter and no request. A tag that is gone is dropped.
-  const activeTag =
-    tagParam &&
-    (!tagMenu.loaded ||
-      (tagMenu.enabled && tagMenu.tags.some((tag) => tag.id === tagParam)))
-      ? tagParam
-      : null;
   // The list lives in the browser: the server names the tagged emails.
+  const tagIdsWanted =
+    Boolean(tagParam) &&
+    tagMenu.loaded &&
+    tagMenu.enabled &&
+    !tagMenu.stale &&
+    tagMenu.tags.some((tag) => tag.id === tagParam);
   const taggedEmails = useSWR<GetTaggedEmailsResponse>(
-    activeTag && tagMenu.enabled
-      ? `/api/engine/tags/emails?tagId=${encodeURIComponent(activeTag)}`
+    tagIdsWanted
+      ? `/api/engine/tags/emails?tagId=${encodeURIComponent(tagParam ?? "")}`
       : null,
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
-  const tagMessageIds = activeTag ? taggedEmails.data?.ids : undefined;
-  const tagFilterFailed = Boolean(activeTag && taggedEmails.error);
+  const { activeTag, status: tagFilterStatusNow } = tagFilterStatus({
+    tagParam,
+    menu: { ...tagMenu, failed: Boolean(tagMenu.error) },
+    ids: {
+      loaded: taggedEmails.data !== undefined,
+      failed: Boolean(taggedEmails.error),
+    },
+  });
+  const tagMessageIds =
+    tagFilterStatusNow === "ready" ? taggedEmails.data?.ids : undefined;
+  const tagFilterFailed = tagFilterStatusNow === "failed";
   // Until the ids are known the list waits: never an unfiltered list.
-  const tagFilterReady = !activeTag || tagMessageIds !== undefined;
+  const tagFilterReady =
+    tagFilterStatusNow === "none" || tagFilterStatusNow === "ready";
   const query: ThreadsQuery = useMemo(() => {
     // Search overrides split/scope and covers the whole mailbox, matching
     // what Gmail's and Outlook's own search boxes do by default.
@@ -769,7 +780,10 @@ export function MailShell() {
         </span>
         <Button
           className="min-h-11"
-          onClick={() => taggedEmails.mutate()}
+          onClick={() => {
+            tagMenu.refresh();
+            taggedEmails.mutate();
+          }}
           size="sm"
           variant="outline"
         >

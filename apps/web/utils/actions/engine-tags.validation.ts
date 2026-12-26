@@ -3,6 +3,7 @@ import { tagPlaceSchema } from "@/utils/engine/tags/place-types";
 
 const tagKind = z.enum(["project", "legal", "company", "topic"]);
 const tagState = z.enum(["on", "suggested", "off"]);
+const restoredState = z.enum(["on", "suggested", "off", "unknown"]);
 const tagName = z.string().trim().min(1).max(80);
 
 export const setTagBody = z.object({
@@ -17,8 +18,8 @@ export const restoreTagStatesBody = z.object({
       z.object({
         place: tagPlaceSchema,
         tagId: z.string().min(1).max(128),
-        state: tagState,
-        prelude: tagState.optional(),
+        state: restoredState,
+        prelude: z.literal("on,off").optional(),
       }),
     )
     .min(1)
@@ -45,7 +46,8 @@ export const restoreDeletedTagBody = z.object({
     .array(
       z.object({
         connectionId: z.string().min(1).max(128),
-        itemId: z.string().min(1).max(512),
+        refKind: z.enum(["item", "thread"]),
+        ref: z.string().min(1).max(512),
       }),
     )
     .max(10_000),

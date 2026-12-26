@@ -769,7 +769,17 @@ function compileMailboxSearch(
         return null;
     }
   }
-  const filters = children.filter((child) => child.kind !== "text");
+  // A tag's emails are matched against the whole conversation by the reader of
+  // the local store; one message alone could not answer for it.
+  const filters = children.filter(
+    (child) =>
+      child.kind !== "text" &&
+      !(
+        child.kind === "not" &&
+        child.predicate.kind === "no_matching_message" &&
+        child.predicate.predicate.kind === "message"
+      ),
+  );
   if (compiled.mailbox !== "spam" && compiled.mailbox !== "trash")
     filters.push({ kind: "mailbox", mailbox: "all" });
   return { search: compiled, filter: { kind: "all", predicates: filters } };

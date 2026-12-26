@@ -27,6 +27,7 @@ vi.mock("@/components/tags/tag-actions", () => ({
   acceptOrRefuse: vi.fn(),
 }));
 vi.mock("@/components/tags/use-tags", () => ({
+  TAGS_CHANGED_EVENT: "raven:tags-changed",
   useTagMenu: () => ({
     loaded: true,
     enabled: false,

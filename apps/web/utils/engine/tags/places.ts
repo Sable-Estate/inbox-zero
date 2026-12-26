@@ -34,13 +34,7 @@ export async function resolvePlaces(
     where: { userId, retiredAt: null },
   });
   if (!person) return null;
-  const connections = await prisma.$queryRaw<ActiveConnection[]>`
-    SELECT c.id, c.source, c."sourceRowId" FROM "EngineConnection" c
-    WHERE c."personId" = ${person.id} AND c."retiredAt" IS NULL
-      AND EXISTS (
-        SELECT 1 FROM (${LIVE_SOURCES_SQL}) l
-        WHERE l.source = c.source AND l.row_id = c."sourceRowId"
-          AND l.account_hash = c."accountHash" AND l.user_id = ${userId})`;
+  const connections = await activeConnections(userId, person.id);
   const byLink = new Map(
     connections.map((c) => [`${c.source}|${c.sourceRowId}`, c]),
   );
@@ -147,4 +141,16 @@ function fileLink(source: string, connectionKey: string) {
     source: (source === "google" ? "google_drive" : "onedrive") as EngineSource,
     sourceRowId: connectionKey,
   };
+}
+
+// The links of the person that still exist on our side (the same test as the
+// search): a link that is gone is never reached.
+export async function activeConnections(userId: string, personId: string) {
+  return await prisma.$queryRaw<ActiveConnection[]>`
+    SELECT c.id, c.source, c."sourceRowId" FROM "EngineConnection" c
+    WHERE c."personId" = ${personId} AND c."retiredAt" IS NULL
+      AND EXISTS (
+        SELECT 1 FROM (${LIVE_SOURCES_SQL}) l
+        WHERE l.source = c.source AND l.row_id = c."sourceRowId"
+          AND l.account_hash = c."accountHash" AND l.user_id = ${userId})`;
 }

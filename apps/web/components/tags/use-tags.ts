@@ -1,6 +1,6 @@
 "use client";
 
-import useSWR, { mutate } from "swr";
+import useSWR, { type ScopedMutator, useSWRConfig } from "swr";
 import type { GetEngineTagsResponse } from "@/app/api/engine/tags/route";
 import type { GetEngineTagReadResponse } from "@/app/api/engine/tags/read/route";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
@@ -9,9 +9,17 @@ import type { TagUse } from "@/utils/engine/types";
 const GROUP = 20;
 const GROUP_DELAY_MS = 20;
 
-export type PlaceTagsValue = { tags: TagUse[]; available: boolean };
+export type PlaceTagsValue = {
+  tags: TagUse[];
+  available: boolean;
+  stale?: boolean;
+  waiting?: Record<string, "on" | "suggested" | "off">;
+};
 
 const MENU_KEY = "/api/engine/tags";
+const PLACE_PREFIX = "engine-tags:";
+// A list that holds the tags of its rows itself listens for this.
+export const TAGS_CHANGED_EVENT = "raven:tags-changed";
 
 export function useTagMenu() {
   const {
@@ -21,8 +29,9 @@ export function useTagMenu() {
   } = useSWR<GetEngineTagsResponse>(MENU_KEY, { revalidateOnFocus: false });
   return {
     // False until the answer has come: nothing is decided before.
-    loaded: data !== undefined,
+    loaded: data !== undefined || error !== undefined,
     enabled: data?.enabled === true,
+    stale: data?.stale === true,
     tags: data?.tags ?? [],
     mailAfter: data?.mailAfter ?? {},
     error,
@@ -30,30 +39,55 @@ export function useTagMenu() {
   };
 }
 
-export function refreshTagMenu() {
-  return mutate(MENU_KEY);
-}
-
 // Emails ask for their tags in groups of up to 20 rows; the list never waits.
+// The names of tags that wait to be sent come from the tags already held.
 export function usePlaceTags(place: TagPlace | null, enabled: boolean) {
+  const menu = useTagMenu();
   const { data } = useSWR<PlaceTagsValue>(
     enabled && place ? tagKey(place) : null,
     () => (place ? loadPlace(place) : Promise.reject(new Error("no place"))),
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
-  return data;
+  if (!data) return data;
+  return { ...data, tags: withNames(data.tags, menu.tags) };
 }
 
-export function setPlaceTagsLocally(place: TagPlace, value: PlaceTagsValue) {
+export function withNames(
+  tags: TagUse[],
+  menu: { id: string; name: string }[],
+) {
+  return tags.flatMap((tag) => {
+    if (tag.name) return [tag];
+    const name = menu.find((m) => m.id === tag.id)?.name;
+    return name ? [{ ...tag, name }] : [];
+  });
+}
+
+export function setPlaceTagsLocally(
+  mutate: ScopedMutator,
+  place: TagPlace,
+  value: PlaceTagsValue,
+) {
   return mutate(tagKey(place), value, { revalidate: false });
 }
 
-export function refreshPlaceTags(places: TagPlace[]) {
-  return Promise.all(places.map((p) => mutate(tagKey(p))));
+// Everything that shows a tag is read again: rows, the picker, the filter's
+// emails, the menu, and the lists that hold their own rows.
+export async function refreshAllTags(mutate: ScopedMutator) {
+  await mutate(
+    (key) =>
+      typeof key === "string" &&
+      (key.startsWith(PLACE_PREFIX) || key.startsWith(MENU_KEY)),
+  );
+  window.dispatchEvent(new Event(TAGS_CHANGED_EVENT));
+}
+
+export function useTagsMutate() {
+  return useSWRConfig().mutate;
 }
 
 export function tagKey(place: TagPlace) {
-  return `engine-tags:${placeKey(place)}`;
+  return `${PLACE_PREFIX}${placeKey(place)}`;
 }
 
 let pending: {
@@ -84,20 +118,24 @@ function flush() {
 
 async function fetchGroup(group: typeof pending) {
   try {
-    const params = new URLSearchParams({
-      places: JSON.stringify(group.map((g) => g.place)),
-    });
-    const response = await fetch(`/api/engine/tags/read?${params}`);
-    if (!response.ok) throw new Error("tags unavailable");
-    const body = (await response.json()) as GetEngineTagReadResponse;
+    const body = await fetchTags(group.map((g) => g.place));
     for (const g of group) {
       const key = placeKey(g.place);
       g.resolve({
         tags: body.tags[key] ?? [],
         available: !body.unavailable.includes(key),
+        stale: body.stale,
+        waiting: body.waiting[key],
       });
     }
   } catch (error) {
     for (const g of group) g.reject(error);
   }
+}
+
+export async function fetchTags(places: TagPlace[]) {
+  const params = new URLSearchParams({ places: JSON.stringify(places) });
+  const response = await fetch(`/api/engine/tags/read?${params}`);
+  if (!response.ok) throw new Error("tags unavailable");
+  return (await response.json()) as GetEngineTagReadResponse;
 }

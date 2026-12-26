@@ -58,3 +58,33 @@ export function canMakeTag(
   if (!wanted) return false;
   return !tags.some((t) => t.name.toLowerCase() === wanted);
 }
+
+export type TagFilterStatus = "none" | "loading" | "failed" | "ready";
+
+// What the list does with `tag=` in the address. A list is shown only when the
+// ids are known ("ready"); loading and failure never show an unfiltered list.
+export function tagFilterStatus({
+  tagParam,
+  menu,
+  ids,
+}: {
+  tagParam: string | null;
+  menu: {
+    loaded: boolean;
+    enabled: boolean;
+    stale: boolean;
+    failed: boolean;
+    tags: { id: string }[];
+  };
+  ids: { loaded: boolean; failed: boolean };
+}): { activeTag: string | null; status: TagFilterStatus } {
+  if (!tagParam) return { activeTag: null, status: "none" };
+  if (!menu.loaded) return { activeTag: tagParam, status: "loading" };
+  if (menu.failed || (menu.enabled && menu.stale))
+    return { activeTag: tagParam, status: "failed" };
+  // Engine off, or the tag is gone: the filter is dropped.
+  if (!menu.enabled || !menu.tags.some((tag) => tag.id === tagParam))
+    return { activeTag: null, status: "none" };
+  if (ids.failed) return { activeTag: tagParam, status: "failed" };
+  return { activeTag: tagParam, status: ids.loaded ? "ready" : "loading" };
+}

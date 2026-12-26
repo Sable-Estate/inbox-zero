@@ -39,7 +39,7 @@ import {
   type StorageFileItem,
 } from "./file-list";
 import { TagFilterChip } from "@/components/tags/TagFilterChip";
-import { useTagMenu } from "@/components/tags/use-tags";
+import { TAGS_CHANGED_EVENT, useTagMenu } from "@/components/tags/use-tags";
 import { useIsPhone } from "./use-is-phone";
 
 const PAGE_SIZE = 50;
@@ -115,6 +115,15 @@ export function FilesScreen() {
       revalidateFirstPage: false,
       revalidateOnFocus: false,
     });
+
+  // The rows hold their tags: a change made anywhere reads them again.
+  useEffect(() => {
+    const onTagsChanged = () => {
+      mutate();
+    };
+    window.addEventListener(TAGS_CHANGED_EVENT, onTagsChanged);
+    return () => window.removeEventListener(TAGS_CHANGED_EVENT, onTagsChanged);
+  }, [mutate]);
 
   const pages = useMemo(() => data ?? [], [data]);
   const files = useMemo(
@@ -395,68 +404,66 @@ export function FilesScreen() {
                     <Trans>Try again</Trans>
                   </Button>
                 </div>
-              ) : null}
-              <LoadingContent
-                error={tag ? undefined : error}
-                loading={isLoading}
-              >
-                {files.map((file, index) => (
-                  <FileRow
-                    key={file.id}
-                    file={file}
-                    selected={openFile?.id === file.id}
-                    focused={index === focusedIndex}
-                    onOpen={() => open(file)}
-                    onFocus={() => setFocusedIndex(index)}
-                    rowRef={(el) => {
-                      rowRefs.current[index] = el;
-                    }}
-                  />
-                ))}
-                {files.length === 0 && (
-                  <div className="px-4 py-8 text-sm text-muted-foreground">
-                    {noDrives ? (
-                      <>
+              ) : (
+                <LoadingContent error={error} loading={isLoading}>
+                  {files.map((file, index) => (
+                    <FileRow
+                      key={file.id}
+                      file={file}
+                      selected={openFile?.id === file.id}
+                      focused={index === focusedIndex}
+                      onOpen={() => open(file)}
+                      onFocus={() => setFocusedIndex(index)}
+                      rowRef={(el) => {
+                        rowRefs.current[index] = el;
+                      }}
+                    />
+                  ))}
+                  {files.length === 0 && (
+                    <div className="px-4 py-8 text-sm text-muted-foreground">
+                      {noDrives ? (
+                        <>
+                          <p>
+                            <Trans>
+                              No files yet. Connect a drive, then look for new
+                              files.
+                            </Trans>
+                          </p>
+                          <ConnectStorage onChanged={() => mutate()} />
+                        </>
+                      ) : tag ? (
+                        <>
+                          <p>
+                            <Trans>Nothing matches</Trans>
+                          </p>
+                          <Button
+                            className="mt-3 min-h-11"
+                            onClick={() =>
+                              setParams({
+                                drive: null,
+                                type: null,
+                                q: null,
+                                folder: null,
+                                tag: null,
+                                file: null,
+                              })
+                            }
+                            size="sm"
+                            variant="outline"
+                          >
+                            <Trans>Clear filters</Trans>
+                          </Button>
+                        </>
+                      ) : (
                         <p>
-                          <Trans>
-                            No files yet. Connect a drive, then look for new
-                            files.
-                          </Trans>
+                          <Trans>No files match.</Trans>
                         </p>
-                        <ConnectStorage onChanged={() => mutate()} />
-                      </>
-                    ) : tag ? (
-                      <>
-                        <p>
-                          <Trans>Nothing matches</Trans>
-                        </p>
-                        <Button
-                          className="mt-3 min-h-11"
-                          onClick={() =>
-                            setParams({
-                              drive: null,
-                              type: null,
-                              q: null,
-                              folder: null,
-                              tag: null,
-                              file: null,
-                            })
-                          }
-                          size="sm"
-                          variant="outline"
-                        >
-                          <Trans>Clear filters</Trans>
-                        </Button>
-                      </>
-                    ) : (
-                      <p>
-                        <Trans>No files match.</Trans>
-                      </p>
-                    )}
-                  </div>
-                )}
-                <div ref={sentinelRef} />
-              </LoadingContent>
+                      )}
+                    </div>
+                  )}
+                  <div ref={sentinelRef} />
+                </LoadingContent>
+              )}
             </div>
           </div>
         )}
@@ -468,7 +475,6 @@ export function FilesScreen() {
               isPhone={isPhone}
               onBack={close}
               onShowFolder={(value) => setParams({ folder: value, file: null })}
-              onTagsChanged={() => mutate()}
             />
           ) : (
             <div className="hidden flex-1 items-center justify-center text-sm text-muted-foreground md:flex">

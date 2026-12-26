@@ -66,7 +66,8 @@ export function TagChip({
       {suggested && onAccept ? (
         <button
           aria-label={t`Accept ${name}, ${kindLabel} tag, suggested`}
-          className="min-w-0 truncate hover:underline"
+          className="relative min-w-0 truncate hover:underline max-sm:after:absolute max-sm:after:-inset-2 max-sm:after:content-['']"
+          onKeyDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -85,7 +86,8 @@ export function TagChip({
       {canRemove ? (
         <button
           aria-label={suggested ? t`Refuse tag ${name}` : t`Remove tag ${name}`}
-          className="-mr-0.5 shrink-0 rounded-sm max-sm:min-h-6 max-sm:min-w-6"
+          className="relative -mr-0.5 shrink-0 rounded-sm max-sm:after:absolute max-sm:after:-inset-3 max-sm:after:content-['']"
+          onKeyDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();

@@ -26,20 +26,30 @@ vi.mock("@/components/tags/tag-actions", () => ({
   renameTag: vi.fn(),
   deleteTag: vi.fn(),
 }));
-vi.mock("@/components/tags/use-tags", () => ({
-  useTagMenu: () => ({
-    loaded: true,
-    enabled: true,
-    mailAfter: {},
-    tags: [
-      { id: "t1", name: "Acme", kind: "company" },
-      { id: "t2", name: "Case 7", kind: "legal" },
-    ],
-  }),
+vi.mock("@/components/tags/use-tags", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/components/tags/use-tags")
+  >("@/components/tags/use-tags");
+  return {
+    ...actual,
+    fetchTags: vi.fn(),
+    useTagMenu: () => ({
+      loaded: true,
+      enabled: true,
+      stale: false,
+      mailAfter: {},
+      tags: [
+        { id: "t1", name: "Acme", kind: "company" },
+        { id: "t2", name: "Case 7", kind: "legal" },
+      ],
+    }),
+  };
+});
+vi.mock("@/components/tags/use-tag-text", () => ({
+  useTagContext: () => ({ text: {}, mutate: vi.fn() }),
 }));
 vi.mock("swr", () => ({
-  default: () => ({ data: { enabled: true, ...mocks.read } }),
-  mutate: vi.fn(),
+  default: () => ({ data: mocks.read.tags }),
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 
@@ -115,6 +125,16 @@ describe("TagPicker", () => {
       kind: "company",
       places,
     });
+  });
+
+  it("Rename and Delete of a tag do not press it", async () => {
+    render(<TagPicker onClose={vi.fn()} places={places} />);
+    const menu = screen.getByRole("button", { name: "Tag options for Acme" });
+    fireEvent.pointerDown(menu, { button: 0, ctrlKey: false });
+    fireEvent.click(menu);
+    const rename = await screen.findByRole("menuitem", { name: "Rename" });
+    fireEvent.click(rename);
+    expect(mocks.pressTag).not.toHaveBeenCalled();
   });
 
   it("a known name offers no new tag", () => {

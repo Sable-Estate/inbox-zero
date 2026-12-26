@@ -7,7 +7,7 @@ import { MailThreadRow } from "@inboxzero/mail-ui/MailThreadRow";
 import { isThreadStarred } from "@/app/(app)/[emailAccountId]/mail/star-state";
 import { tagChipElements } from "@/components/tags/TagChips";
 import { acceptOrRefuse } from "@/components/tags/tag-actions";
-import { useTagText } from "@/components/tags/use-tag-text";
+import { useTagContext } from "@/components/tags/use-tag-text";
 import { usePlaceTags, useTagMenu } from "@/components/tags/use-tags";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { MailLabelChip } from "@/app/(app)/[emailAccountId]/mail/MailLabelChip";
@@ -106,7 +106,7 @@ export const ThreadRow = memo(function ThreadRow({
   const account = "account" in thread ? thread.account : null;
   const { emailAccountId: currentAccountId } = useAccount();
   const tagMenu = useTagMenu();
-  const tagText = useTagText();
+  const tagCtx = useTagContext();
   const tagAccountId = account?.id ?? currentAccountId;
   // An email conversation older than the reader's start is not in the engine.
   const tagsAfter = tagMenu.mailAfter[tagAccountId];
@@ -132,21 +132,21 @@ export const ThreadRow = memo(function ThreadRow({
         ? tagChipElements(placeTags.tags, {
             onAccept: (tag) =>
               acceptOrRefuse({
-                text: tagText,
+                ctx: tagCtx,
                 place: tagPlace,
                 tag,
                 state: "on",
               }),
             onRemove: (tag) =>
               acceptOrRefuse({
-                text: tagText,
+                ctx: tagCtx,
                 place: tagPlace,
                 tag,
                 state: "off",
               }),
           })
         : [],
-    [placeTags, tagPlace, tagText],
+    [placeTags, tagPlace, tagCtx],
   );
   const mailbox = useMailboxDisplays()[account?.id ?? ""];
   const accountEmail = account?.email ?? userEmail;

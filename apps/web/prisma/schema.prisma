@@ -3498,9 +3498,10 @@ model EngineTagChange {
   personId     String
   state        String // "on" | "suggested" | "off"
   prelude      String? // a call to send first: a refused suggestion comes back as on, then suggested
-  revision     Int      @default(1)
+  revision     Int      @default(1) // a new random number for every press
   tries        Int      @default(0)
-  nextTryAt    DateTime @default(now())
+  nextTryAt    DateTime @default(now()) // when to try again after a failure
+  leaseUntil   DateTime? // a send is in flight until then
   createdAt    DateTime @default(now())
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)

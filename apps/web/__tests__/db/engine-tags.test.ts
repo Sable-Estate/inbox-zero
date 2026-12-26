@@ -48,6 +48,7 @@ import {
   searchStorageFiles,
   storageSearchSchema,
 } from "@/utils/storage-ledger/search";
+import { getTagMenu } from "@/utils/engine/tags/list";
 import { taggedEmailIds } from "@/utils/engine/tags/tagged-emails";
 
 const users = ["tags-a", "tags-b"];
@@ -152,7 +153,13 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     settings.ENGINE_URL = undefined;
     const before = engine.requests.length;
     const read = await readPlaceTags("tags-a", [thread("tags-a", 1)]);
-    expect(read).toEqual({ enabled: false, tags: {}, unavailable: [] });
+    expect(read).toEqual({
+      enabled: false,
+      stale: false,
+      tags: {},
+      waiting: {},
+      unavailable: [],
+    });
     await expect(
       setTagOnPlaces({
         userId: "tags-a",
@@ -175,7 +182,13 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
       state: "on",
     });
     expect(await rows()).toBe(1);
-    // The reads lay the waiting row over the engine's answer.
+    // Still down: the read lays the waiting row over what it has (the chip
+    // stays, its name comes from the tags the page already holds).
+    const downRead = await readPlaceTags("tags-a", [thread("tags-a", 2)]);
+    expect(downRead.stale).toBe(true);
+    expect(
+      downRead.tags[placeKey(thread("tags-a", 2))].map((c) => c.id),
+    ).toEqual([t.id]);
     engine.down = null;
     const chips = (await readPlaceTags("tags-a", [thread("tags-a", 2)])).tags[
       placeKey(thread("tags-a", 2))
@@ -303,12 +316,137 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
       tagId: t.id,
       state: "off",
     });
-    expect(before[0]).toMatchObject({ state: "suggested", prelude: "on" });
+    expect(before[0]).toMatchObject({ state: "suggested", prelude: "on,off" });
     const read = async () =>
       (await readPlaceTags("tags-a", [place])).tags[placeKey(place)];
     expect(await read()).toEqual([]);
     await applyTagStates({ userId: "tags-a", entries: before });
     expect((await read()).map((u) => !!u.suggested)).toEqual([true]);
+  });
+
+  it("a refused suggestion on an email conversation comes back as a suggestion, not accepted", async () => {
+    const t = await tag("tags-a", "Refuse mail", "topic");
+    const place = thread("tags-a", 5);
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    await applyTagStates({ userId: "tags-a", entries: before });
+    const read = (await readPlaceTags("tags-a", [place])).tags[placeKey(place)];
+    expect(read.map((u) => !!u.suggested)).toEqual([true]);
+    // and an accept that is undone is a suggestion again too
+    const accepted = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    await applyTagStates({ userId: "tags-a", entries: accepted.before });
+    expect(
+      (await readPlaceTags("tags-a", [place])).tags[placeKey(place)].map(
+        (u) => !!u.suggested,
+      ),
+    ).toEqual([true]);
+  });
+
+  it("engine down: Undo does not take away the tags that were there before", async () => {
+    const t = await tag("tags-a", "Before", "project");
+    const places = Array.from({ length: 10 }, (_, n) => thread("tags-a", n));
+    await applyTagStates({
+      userId: "tags-a",
+      entries: places
+        .slice(0, 5)
+        .map((place) => ({ place, tagId: t.id, state: "on" as const })),
+    });
+    expect(engine.tagUses.size).toBe(5);
+    engine.down = 503;
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places,
+      tagId: t.id,
+      state: "on",
+    });
+    expect(before.every((b) => b.state === "unknown")).toBe(true);
+    await applyTagStates({ userId: "tags-a", entries: before });
+    expect(await rows()).toBe(0);
+    engine.down = null;
+    await sendDueTagChanges(new Date(Date.now() + 2 * 60 * 60_000));
+    expect(engine.tagUses.size).toBe(5);
+    expect([...engine.tagUses.values()].every((u) => !u.suggested)).toBe(true);
+  });
+
+  it("a send that runs keeps a second sender away; a press that comes meanwhile is sent after it", async () => {
+    const t = await tag("tags-a", "Lease", "topic");
+    const place = thread("tags-a", 6);
+    engine.slowMs = 150;
+    const first = setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    await new Promise((r) => setTimeout(r, 40));
+    // a cron pass at the same moment finds the row leased
+    await sendDueTagChanges(() => new Date());
+    await first;
+    engine.slowMs = 0;
+    const puts = engine.requests.filter(
+      (r) => r.path === `/v1/tags/${t.id}/items` && r.person,
+    );
+    expect(puts).toHaveLength(1);
+    expect(await rows()).toBe(0);
+  });
+
+  it("a new press on a row that is backing off is sent at once", async () => {
+    const t = await tag("tags-a", "Backoff", "topic");
+    const place = thread("tags-a", 7);
+    engine.down = 503;
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    const row = await prisma.engineTagChange.findFirstOrThrow({});
+    expect(row.nextTryAt.getTime()).toBeGreaterThan(Date.now());
+    engine.down = null;
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    expect(await rows()).toBe(0);
+    expect(engine.tagUses.size).toBe(0);
+  });
+
+  it("only the engine's own not found drops waiting presses", async () => {
+    const t = await tag("tags-a", "Gone", "topic");
+    engine.forced.push({
+      status: 404,
+      code: "gateway_unknown",
+      match: (r) => r.path === `/v1/tags/${t.id}/items`,
+    });
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [thread("tags-a", 1)],
+      tagId: t.id,
+      state: "on",
+    });
+    expect(await rows()).toBe(1);
+    engine.forced.length = 0;
+    await prisma.engineTagChange.updateMany({
+      data: { nextTryAt: new Date(0) },
+    });
+    await sendDueTagChanges();
+    expect(await rows()).toBe(0);
+    expect(engine.tagUses.size).toBe(1);
   });
 
   it("Undo of a deleted tag", async () => {
@@ -459,6 +597,41 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     });
   });
 
+  it("the tagged emails come from every page", async () => {
+    await index("tags-a2", 520);
+    const t = await tag("tags-a", "Many", "topic");
+    const places = Array.from({ length: 520 }, (_, n) => thread("tags-a2", n));
+    await applyTagStates({
+      userId: "tags-a",
+      entries: places.map((place) => ({
+        place,
+        tagId: t.id,
+        state: "on" as const,
+      })),
+    });
+    const { ids, truncated } = await taggedEmailIds("tags-a", t.id);
+    expect(ids).toHaveLength(520);
+    expect(truncated).toBe(false);
+    expect(new Set(ids).size).toBe(520);
+  });
+
+  it("the menu: off without the engine or before anything is indexed, on after, and still on when the engine is down", async () => {
+    await tag("tags-a", "Menu", "topic");
+    expect((await getTagMenu("tags-a")).enabled).toBe(false);
+    await prisma.engineConnection.updateMany({
+      data: { lastFullListAt: new Date() },
+    });
+    const on = await getTagMenu("tags-a");
+    expect(on.enabled).toBe(true);
+    expect(on.tags.map((x) => x.name)).toEqual(["Menu"]);
+    engine.down = 503;
+    const down = await getTagMenu("tags-a");
+    expect(down).toMatchObject({ enabled: true, stale: true, tags: [] });
+    engine.down = null;
+    settings.ENGINE_URL = undefined;
+    expect((await getTagMenu("tags-a")).enabled).toBe(false);
+  });
+
   it("filter fails: no unfiltered list", async () => {
     const t = await tag("tags-a", "Fails", "project");
     engine.down = 503;
@@ -484,6 +657,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     });
     await sendDueTagChanges(new Date(Date.now() + 2 * 60 * 60_000));
     const text = logged.join("\n");
+    // something was logged, and none of it names a tag, a title or an address
+    expect(text).toContain("Tag change not sent");
     expect(text).not.toContain("Very Secret Name");
     expect(text).not.toContain("Made-up title");
     expect(text).not.toContain("example.invalid");

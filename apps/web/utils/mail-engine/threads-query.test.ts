@@ -87,6 +87,23 @@ describe("threadsQueryToPredicate", () => {
     ).toBe(false);
   });
 
+  it("tag with Archive: a conversation with a message still in the inbox is not archived", () => {
+    const predicate = threadsQueryToPredicate({
+      type: "archive",
+      tagMessageIds: ["old"],
+    });
+    const old = inboxMessage({ messageId: "old", roles: [], labelIds: [] });
+    const reply = inboxMessage({ messageId: "new" });
+    expect(conversationMatchesPredicate([old], predicate)).toBe(true);
+    expect(conversationMatchesPredicate([old, reply], predicate)).toBe(false);
+    expect(
+      conversationMatchesPredicate(
+        [reply],
+        threadsQueryToPredicate({ type: "archive", tagMessageIds: ["x"] }),
+      ),
+    ).toBe(false);
+  });
+
   it("maps unread inbox queries onto a same-message all-predicate", () => {
     expect(threadsQueryToPredicate({ type: "unread" })).toEqual({
       kind: "all",

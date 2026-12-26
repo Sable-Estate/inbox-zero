@@ -2,35 +2,47 @@ import {
   createTag,
   deleteTag,
   listTags,
-  putTagOn,
   renameTag,
 } from "@/utils/engine/client";
 import { requireEngineConfig } from "@/utils/engine/config";
 import {
+  dropWaitingChanges,
   queueTagChanges,
   sendTagChanges,
+  type TagRef,
   type TagState,
   type TagWish,
 } from "@/utils/engine/tags/changes";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
-import { resolvePlaces } from "@/utils/engine/tags/places";
+import { activeConnections, resolvePlaces } from "@/utils/engine/tags/places";
 import { readPlaceTags } from "@/utils/engine/tags/read";
 import { searchEngine } from "@/utils/engine/search";
 import prisma from "@/utils/prisma";
 import type { EngineTag, TagKind } from "@/utils/engine/types";
 
-// What a place had before a press, and how to get back there.
+// A press answers within seconds even when the engine hangs: the state before
+// is read for a moment at most, and one send is tried for a moment at most.
+const READ_BEFORE_MS = 2000;
+const SEND_NOW_MS = 2500;
+
+// What a place had before a press, and how to get back there. "unknown": the
+// engine did not answer and nothing waited; Undo then only takes back a press
+// that has not gone yet.
 export type TagBefore = {
   place: TagPlace;
   tagId: string;
-  state: TagState;
-  prelude?: TagState;
+  state: TagState | "unknown";
+  prelude?: "on,off";
 };
 
 export type TagStateEntry = TagBefore;
 
-// A press on many places for one tag. Nothing waits for the engine: the wish
-// is stored, one send is tried, and the rest is the cron's.
+// A use of a tag by an engine place: ids only, so an Undo of a delete can put
+// it back.
+export type TagUseRef = TagRef;
+
+// A press on many places for one tag. The wish is stored first, one send is
+// tried, and the rest is the cron's.
 export async function setTagOnPlaces({
   userId,
   places,
@@ -43,21 +55,27 @@ export async function setTagOnPlaces({
   state: TagState;
 }): Promise<{ before: TagBefore[] }> {
   requireEngineConfig();
-  // A press never waits for the engine: when it does not answer, what was
-  // waiting is the best knowledge of what the places had.
-  const current = await readPlaceTags(userId, places).catch(() =>
-    readPlaceTags(userId, places, { offline: true }),
-  );
+  const current = await within(
+    READ_BEFORE_MS,
+    readPlaceTags(userId, places),
+  ).then((read) => read ?? readPlaceTags(userId, places, { offline: true }));
   const before: TagBefore[] = places.map((place) => {
-    const use = current.tags[placeKey(place)]?.find((u) => u.id === tagId);
-    const was: TagState = !use ? "off" : use.suggested ? "suggested" : "on";
+    const key = placeKey(place);
+    let was: TagState | "unknown";
+    if (current.stale) {
+      // Only what waits is known: anything else could be either.
+      was = current.waiting[key]?.[tagId] ?? "unknown";
+    } else {
+      const use = current.tags[key]?.find((u) => u.id === tagId);
+      was = !use ? "off" : use.suggested ? "suggested" : "on";
+    }
     return {
       place,
       tagId,
       state: was,
-      // A refused suggestion comes back as on, then as suggested.
-      ...(was === "suggested" && state === "off" && { prelude: "on" as const }),
-      ...(was === "suggested" && state === "on" && { prelude: "off" as const }),
+      // A suggestion comes back as on, off (clears a refusal), then suggested.
+      ...(was === "suggested" &&
+        state !== "suggested" && { prelude: "on,off" as const }),
     };
   });
   await applyTagStates({
@@ -83,7 +101,16 @@ export async function applyTagStates({
   if (!resolved) return { applied: 0 };
   const wishes: TagWish[] = [];
   for (const entry of entries) {
-    for (const target of resolved.targets.get(placeKey(entry.place)) ?? [])
+    const targets = resolved.targets.get(placeKey(entry.place)) ?? [];
+    if (entry.state === "unknown") {
+      await dropWaitingChanges({
+        personId: resolved.subject.personId,
+        targets,
+        tagId: entry.tagId,
+      });
+      continue;
+    }
+    for (const target of targets)
       wishes.push({
         target,
         tagId: entry.tagId,
@@ -92,11 +119,14 @@ export async function applyTagStates({
       });
   }
   await queueTagChanges({ personId: resolved.subject.personId, wishes });
-  await sendTagChanges({
-    subject: resolved.subject,
-    connectionIds: [...new Set(wishes.map((w) => w.target.connectionId))],
-    refs: [...new Set(wishes.map((w) => w.target.ref))],
-  });
+  await within(
+    SEND_NOW_MS,
+    sendTagChanges({
+      subject: resolved.subject,
+      connectionIds: [...new Set(wishes.map((w) => w.target.connectionId))],
+      refs: [...new Set(wishes.map((w) => w.target.ref))],
+    }),
+  );
   return { applied: wishes.length };
 }
 
@@ -158,19 +188,48 @@ export async function renamePersonTag(
 }
 
 // Returns what had the tag so that an Undo can put it back: accepted uses by
-// engine item (at most 10,000). Suggestions cannot be listed by the engine.
+// engine item and the presses that still wait (at most 10,000 together).
+// Suggestions cannot be listed by the engine and are not given back.
 export async function deletePersonTag(userId: string, tagId: string) {
   const subject = await getSubject(userId);
   if (!subject) return null;
   const tag = (await listTags(subject)).tags.find((t) => t.id === tagId);
   const uses = await taggedItems(userId, tagId);
+  const waiting = await prisma.engineTagChange.findMany({
+    where: { personId: subject.personId, tagId, state: "on" },
+    select: { connectionId: true, refKind: true, ref: true },
+    take: MAX_USES,
+  });
   await deleteTag(subject, tagId);
   await prisma.engineTagChange.deleteMany({
     where: { personId: subject.personId, tagId },
   });
-  return tag ? { tag: { name: tag.name, kind: tag.kind }, uses } : null;
+  const all = [
+    ...uses,
+    ...waiting.map((w) => ({
+      connectionId: w.connectionId,
+      refKind: w.refKind as TagRef["refKind"],
+      ref: w.ref,
+    })),
+  ];
+  const seen = new Set<string>();
+  const unique = all.filter((u) => {
+    const key = `${u.connectionId}|${u.refKind}|${u.ref}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return tag
+    ? {
+        tag: { name: tag.name, kind: tag.kind },
+        uses: unique.slice(0, MAX_USES),
+        truncated: unique.length > MAX_USES,
+      }
+    : null;
 }
 
+// The tag is made again and its uses are stored as presses, so that what the
+// engine cannot take now arrives later from the cron.
 export async function restoreDeletedTag({
   userId,
   name,
@@ -180,29 +239,25 @@ export async function restoreDeletedTag({
   userId: string;
   name: string;
   kind: TagKind;
-  uses: { connectionId: string; itemId: string }[];
+  uses: TagUseRef[];
 }) {
   const subject = await getSubject(userId);
   if (!subject) return null;
-  const mine = await prisma.engineConnection.findMany({
-    where: {
-      personId: subject.personId,
-      retiredAt: null,
-      id: { in: [...new Set(uses.map((u) => u.connectionId))] },
-    },
-    select: { id: true },
-  });
-  const allowed = new Set(mine.map((c) => c.id));
+  const live = new Set(
+    (await activeConnections(userId, subject.personId)).map((c) => c.id),
+  );
   const tag = await createTag(subject, { name, kind });
-  const wanted = uses.filter((u) => allowed.has(u.connectionId));
-  for (let i = 0; i < wanted.length; i += 500) {
-    await putTagOn(subject, tag.id, {
-      items: wanted.slice(i, i + 500).map((u) => ({
-        connection_id: u.connectionId,
-        item_id: u.itemId,
-      })),
-    });
-  }
+  const wishes: TagWish[] = uses
+    .filter((u) => live.has(u.connectionId))
+    .map((target) => ({ target, tagId: tag.id, state: "on" as const }));
+  await queueTagChanges({ personId: subject.personId, wishes });
+  await within(
+    SEND_NOW_MS,
+    sendTagChanges({
+      subject,
+      connectionIds: [...new Set(wishes.map((w) => w.target.connectionId))],
+    }),
+  );
   return { id: tag.id, name: tag.name, kind: tag.kind };
 }
 
@@ -210,16 +265,25 @@ export async function restoreDeletedTag({
 export async function deleteTagIfUnused(userId: string, tagId: string) {
   const subject = await getSubject(userId);
   if (!subject) return { deleted: false };
-  await sendTagChanges({ subject });
+  await within(SEND_NOW_MS, sendTagChanges({ subject }));
   const waiting = await prisma.engineTagChange.count({
     where: { personId: subject.personId, tagId, state: { not: "off" } },
   });
   if (waiting > 0) return { deleted: false };
-  const found = await searchEngine(userId, {
-    filters: { item_tags: [tagId] },
-    limit: 1,
-  });
-  if (found.items.length > 0) return { deleted: false };
+  // A page may come back empty when its items belong to links that are gone,
+  // so the pages are followed to the end.
+  let cursor: string | undefined;
+  for (let page = 0; page < UNUSED_CHECK_PAGES; page++) {
+    const found = await searchEngine(userId, {
+      filters: { item_tags: [tagId] },
+      limit: 100,
+      cursor,
+    });
+    if (found.items.length > 0) return { deleted: false };
+    cursor = found.next_cursor ?? undefined;
+    if (!cursor) break;
+  }
+  if (cursor) return { deleted: false };
   await deleteTag(subject, tagId);
   await prisma.engineTagChange.deleteMany({
     where: { personId: subject.personId, tagId },
@@ -227,8 +291,11 @@ export async function deleteTagIfUnused(userId: string, tagId: string) {
   return { deleted: true };
 }
 
+const MAX_USES = 10_000;
+const UNUSED_CHECK_PAGES = 20;
+
 async function taggedItems(userId: string, tagId: string) {
-  const uses: { connectionId: string; itemId: string }[] = [];
+  const uses: TagUseRef[] = [];
   let cursor: string | undefined;
   do {
     const page = await searchEngine(userId, {
@@ -237,8 +304,25 @@ async function taggedItems(userId: string, tagId: string) {
       cursor,
     });
     for (const i of page.items)
-      uses.push({ connectionId: i.connection_id, itemId: i.item_id });
+      uses.push({
+        connectionId: i.connection_id,
+        refKind: "item",
+        ref: i.item_id,
+      });
     cursor = page.next_cursor ?? undefined;
-  } while (cursor && uses.length < 10_000);
-  return uses.slice(0, 10_000);
+  } while (cursor && uses.length < MAX_USES);
+  return uses.slice(0, MAX_USES);
+}
+
+// Gives up waiting for `work` after a while; the work itself goes on.
+async function within<T>(ms: number, work: Promise<T>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  try {
+    return await Promise.race([work.catch(() => null), late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

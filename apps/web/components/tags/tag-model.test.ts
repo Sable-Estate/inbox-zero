@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  tagFilterStatus,
   canMakeTag,
   matchTags,
   nextState,
@@ -56,5 +57,79 @@ describe("tag model", () => {
     expect(canMakeTag(tags, "alpha")).toBe(false);
     expect(canMakeTag(tags, "Gamma")).toBe(true);
     expect(canMakeTag(tags, "  ")).toBe(false);
+  });
+
+  describe("the filter by tag in the address", () => {
+    const menu = {
+      loaded: true,
+      enabled: true,
+      stale: false,
+      failed: false,
+      tags: [{ id: "t1" }],
+    };
+    const ids = { loaded: false, failed: false };
+
+    it("shows no list before the ids are known, and never an unfiltered one", () => {
+      expect(tagFilterStatus({ tagParam: "t1", menu, ids }).status).toBe(
+        "loading",
+      );
+      expect(
+        tagFilterStatus({
+          tagParam: "t1",
+          menu: { ...menu, loaded: false },
+          ids,
+        }).status,
+      ).toBe("loading");
+      expect(
+        tagFilterStatus({
+          tagParam: "t1",
+          menu,
+          ids: { loaded: true, failed: false },
+        }).status,
+      ).toBe("ready");
+    });
+
+    it("a menu that does not answer, a stale menu or failing ids is a failure, not a spinner", () => {
+      expect(
+        tagFilterStatus({
+          tagParam: "t1",
+          menu: { ...menu, failed: true, loaded: true },
+          ids,
+        }).status,
+      ).toBe("failed");
+      expect(
+        tagFilterStatus({
+          tagParam: "t1",
+          menu: { ...menu, stale: true, tags: [] },
+          ids,
+        }).status,
+      ).toBe("failed");
+      expect(
+        tagFilterStatus({
+          tagParam: "t1",
+          menu,
+          ids: { loaded: false, failed: true },
+        }).status,
+      ).toBe("failed");
+    });
+
+    it("engine off or a tag that is gone drops the filter; no tag is no filter", () => {
+      expect(
+        tagFilterStatus({
+          tagParam: "t1",
+          menu: { ...menu, enabled: false },
+          ids,
+        }),
+      ).toEqual({
+        activeTag: null,
+        status: "none",
+      });
+      expect(tagFilterStatus({ tagParam: "gone", menu, ids }).status).toBe(
+        "none",
+      );
+      expect(tagFilterStatus({ tagParam: null, menu, ids }).status).toBe(
+        "none",
+      );
+    });
   });
 });

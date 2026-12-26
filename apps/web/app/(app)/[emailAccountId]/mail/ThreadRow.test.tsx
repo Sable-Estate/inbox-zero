@@ -23,6 +23,7 @@ const tagState = vi.hoisted(() => ({
   asked: [] as boolean[],
 }));
 vi.mock("@/components/tags/use-tags", () => ({
+  TAGS_CHANGED_EVENT: "raven:tags-changed",
   useTagMenu: () => ({
     loaded: true,
     enabled: tagState.enabled,
