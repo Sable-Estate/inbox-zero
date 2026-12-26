@@ -62,12 +62,9 @@ export async function signOutOtherDevices({
     },
     select: endedSessionSelect,
   });
-  await endSessions({ userId, sessions });
   // Phones registered before tokens followed their sign-in have no session of
   // their own; they go with "Sign out all other devices", not a single sign-out.
-  await prisma.mobilePushToken.deleteMany({
-    where: { userId, sessionId: null },
-  });
+  await endSessions({ userId, sessions, includeOrphanPushTokens: true });
   return { count: sessions.length };
 }
 
@@ -81,8 +78,10 @@ const endedSessionSelect = {
 async function endSessions({
   userId,
   sessions,
+  includeOrphanPushTokens = false,
 }: {
   userId: string;
+  includeOrphanPushTokens?: boolean;
   sessions: {
     id: string;
     sessionToken: string;
@@ -90,7 +89,7 @@ async function endSessions({
     userAgent: string | null;
   }[];
 }) {
-  if (!sessions.length) return;
+  if (!sessions.length && !includeOrphanPushTokens) return;
 
   // The history row (with the hash that sends the device to /logout) and the
   // removal go together, so a failure shows instead of half-signing out.
@@ -108,5 +107,12 @@ async function endSessions({
     prisma.session.deleteMany({
       where: { userId, id: { in: sessions.map((session) => session.id) } },
     }),
+    ...(includeOrphanPushTokens
+      ? [
+          prisma.mobilePushToken.deleteMany({
+            where: { userId, sessionId: null },
+          }),
+        ]
+      : []),
   ]);
 }

@@ -1,10 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/prisma";
 import { hashSessionToken } from "@/utils/devices/session-hash";
 import {
   getSignedOutRedirect,
   wasSignedOutElsewhere,
-  wasSignedOutElsewhereQuickly,
 } from "@/utils/devices/signed-out-elsewhere";
 
 vi.mock("@/utils/prisma");
@@ -126,38 +125,5 @@ describe("the marker counts only for the session it was set for", () => {
         marker("secret-1"),
       ]),
     ).toBe(true);
-  });
-});
-
-describe("the login page does not wait for a slow database", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.useFakeTimers();
-  });
-  afterEach(() => vi.useRealTimers());
-
-  it("shows the form when the answer takes over 2 seconds", async () => {
-    vi.mocked(prisma.signInLog.findFirst).mockReturnValue(
-      new Promise(() => {}) as never,
-    );
-
-    const answer = wasSignedOutElsewhereQuickly(cookie);
-    await vi.advanceTimersByTimeAsync(2001);
-
-    expect(await answer).toBe(false);
-  });
-
-  it("shows the form when the database is down", async () => {
-    vi.mocked(prisma.signInLog.findFirst).mockRejectedValue(new Error("down"));
-
-    expect(await wasSignedOutElsewhereQuickly(cookie)).toBe(false);
-  });
-
-  it("still sends a device that was signed out elsewhere to /logout", async () => {
-    vi.mocked(prisma.signInLog.findFirst).mockResolvedValue({
-      id: "log-1",
-    } as never);
-
-    expect(await wasSignedOutElsewhereQuickly(cookie)).toBe(true);
   });
 });

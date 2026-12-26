@@ -18,9 +18,12 @@ vi.mock("@/env", () => ({
     NEXT_PUBLIC_SELF_HOSTED_LOGIN_FOOTER_TEXT: "none",
   },
 }));
-vi.mock("@/utils/auth", () => ({ auth: vi.fn().mockResolvedValue(null) }));
+const { mockAuth } = vi.hoisted(() => ({ mockAuth: vi.fn() }));
+vi.mock("@/utils/auth", () => ({ auth: mockAuth }));
 vi.mock("next/headers", () => ({
-  cookies: vi.fn().mockResolvedValue({ get: () => undefined }),
+  cookies: vi
+    .fn()
+    .mockResolvedValue({ get: () => ({ value: "token" }), getAll: () => [] }),
 }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
@@ -40,7 +43,10 @@ import LoginPage from "@/app/(landing)/login/page";
 import LoginOptionsPage from "@/app/(landing)/login/options/page";
 
 describe("sign-in pages and the drive row", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAuth.mockResolvedValue(null);
+  });
   afterEach(cleanup);
 
   it.each([
@@ -59,5 +65,19 @@ describe("sign-in pages and the drive row", () => {
     expect(screen.getByTestId("form").getAttribute("data-drive")).toBe(
       expected,
     );
+  });
+
+  it("shows the sign-in form within about 2 seconds when the database hangs", async () => {
+    vi.useFakeTimers();
+    try {
+      mockAuth.mockReturnValue(new Promise(() => {}));
+      const page = LoginPage({ searchParams: Promise.resolve({}) });
+      await vi.advanceTimersByTimeAsync(2001);
+
+      render(await page);
+      expect(screen.getByTestId("form")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

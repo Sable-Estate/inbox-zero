@@ -85,7 +85,7 @@ function Lists({
     run: () => Promise<boolean>;
     failed: string;
     done: string;
-    undo?: { onUndo: () => Promise<boolean> };
+    undo?: { onUndo: () => Promise<UndoOutcome> };
     link?: string;
   }) {
     moveFocusToNeighbour(rootRef.current, key);
@@ -106,13 +106,17 @@ function Lists({
         ? {
             label: t`Undo`,
             onClick: async () => {
-              const restored = await undo.onUndo();
-              if (restored) {
+              const outcome = await undo.onUndo();
+              if (outcome.ok) {
                 show(key);
                 await refresh();
                 setMessage(t`Connected again`);
               } else {
-                toastError({ description: t`Couldn't undo that. Try again.` });
+                // A refusal that can't change on a retry shows its own reason.
+                toastError({
+                  description:
+                    outcome.reason ?? t`Couldn't undo that. Try again.`,
+                });
               }
             },
           }
@@ -301,7 +305,7 @@ function Lists({
                         done: t`Disconnected`,
                         undo: {
                           onUndo: () =>
-                            isDone(
+                            undoOutcome(
                               reactivateApiKeyAction(key.emailAccountId, {
                                 id: key.id,
                               }),
@@ -482,6 +486,24 @@ function EmptyLine({ children }: { children: ReactNode }) {
 
 function Note({ children }: { children: ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
+}
+
+type UndoOutcome = { ok: true } | { ok: false; reason?: string };
+
+async function undoOutcome(
+  result: Promise<ActionResult>,
+): Promise<UndoOutcome> {
+  try {
+    const value = await result;
+    if (!value?.serverError && !value?.validationErrors) return { ok: true };
+    return {
+      ok: false,
+      reason:
+        typeof value.serverError === "string" ? value.serverError : undefined,
+    };
+  } catch {
+    return { ok: false };
+  }
 }
 
 async function isDone(result: Promise<ActionResult>) {

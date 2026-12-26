@@ -3,6 +3,7 @@ import {
   updateMcpServerAccessAction,
   createApiKeyAction,
   deactivateApiKeyAction,
+  reactivateApiKeyAction,
   revokeMcpConnectionAction,
 } from "@/utils/actions/api-key";
 import prisma from "@/utils/__mocks__/prisma";
@@ -165,4 +166,54 @@ it("blocks MCP client disconnect from an email code session", async () => {
   const result = await revokeMcpConnectionAction({ clientId: "client-1" });
   expect(result?.serverError).toContain("connected provider");
   expect(prisma.$transaction).not.toHaveBeenCalled();
+});
+
+describe("turning an access key back on", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentSession.emailOtp = false;
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      email: "owner@example.com",
+      account: { userId: "user-1", provider: "google" },
+    } as never);
+  });
+
+  it("can't turn on a key that belongs to someone else", async () => {
+    prisma.apiKey.updateMany.mockResolvedValue({ count: 0 });
+    prisma.apiKey.findFirst.mockResolvedValue(null);
+
+    const result = await reactivateApiKeyAction("account-1", {
+      id: "someone-elses-key",
+    });
+
+    expect(result?.serverError).toBe("Access key not found");
+    expect(prisma.apiKey.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: "someone-elses-key",
+          userId: "user-1",
+        }),
+      }),
+    );
+  });
+
+  it("says why a key that has run out stays off", async () => {
+    prisma.apiKey.updateMany.mockResolvedValue({ count: 0 });
+    prisma.apiKey.findFirst.mockResolvedValueOnce({ id: "key-1" } as never);
+
+    const result = await reactivateApiKeyAction("account-1", { id: "key-1" });
+
+    expect(result?.serverError).toContain("has run out");
+  });
+
+  it("says why a key turned off over an hour ago stays off", async () => {
+    prisma.apiKey.updateMany.mockResolvedValue({ count: 0 });
+    prisma.apiKey.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "key-1" } as never);
+
+    const result = await reactivateApiKeyAction("account-1", { id: "key-1" });
+
+    expect(result?.serverError).toContain("more than an hour ago");
+  });
 });

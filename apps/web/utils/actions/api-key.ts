@@ -93,9 +93,18 @@ export const reactivateApiKeyAction = apiKeyActionClient
       where: { id, userId, emailAccountId, expiresAt: { lte: new Date() } },
       select: { id: true },
     });
+    if (ranOut) {
+      throw new SafeError(
+        "This access key has run out, so it can't be turned back on.",
+      );
+    }
+    const tooLate = await prisma.apiKey.findFirst({
+      where: { id, userId, emailAccountId, isActive: false },
+      select: { id: true },
+    });
     throw new SafeError(
-      ranOut
-        ? "This access key has run out, so it can't be turned back on."
+      tooLate
+        ? "This access key was turned off more than an hour ago, so it can't be turned back on."
         : "Access key not found",
     );
   });
