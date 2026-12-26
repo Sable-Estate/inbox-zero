@@ -333,7 +333,7 @@ async function readOutlook(
   };
 }
 
-type OutlookBody = GraphMessage & {
+type OutlookBody = Omit<GraphMessage, "attachments"> & {
   body?: { contentType?: string | null; content?: string | null } | null;
   attachments?: (NonNullable<GraphMessage["attachments"]>[number] & {
     contentId?: string | null;

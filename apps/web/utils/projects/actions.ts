@@ -492,7 +492,7 @@ async function resolveTarget(userId: string, target: AddTarget) {
     },
     select: { id: true, account: { select: { provider: true } } },
   });
-  const source =
+  const source: EngineSource =
     account?.account.provider === "google" ? "gmail" : "microsoft_mail";
   if (!account || !addable.includes(source))
     throw new ProjectRefusedError("not_supported");
