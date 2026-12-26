@@ -20,6 +20,7 @@ import {
   StarOffIcon,
   Trash2Icon,
   TagIcon,
+  TagsIcon,
   WandSparklesIcon,
 } from "lucide-react";
 import { RuleDialog } from "@/app/(app)/[emailAccountId]/assistant/RuleDialog";
@@ -57,6 +58,8 @@ export type ThreadActionsMenuProps = {
   onMarkSpam: () => void;
   onDelete: () => void;
   onLabel?: () => void;
+  /** Omitted when tags are off or this conversation cannot carry one. */
+  onTags?: () => void;
   onMove?: () => void;
   onTranslate?: () => void;
   onComment?: () => void;
@@ -80,6 +83,7 @@ export function ThreadActionsMenu({
   onMarkSpam,
   onDelete,
   onLabel,
+  onTags,
   onMove,
   onTranslate,
   onComment,
@@ -158,6 +162,14 @@ export function ThreadActionsMenu({
               <TagIcon className="mr-2 size-4" />
               <Trans>Label</Trans>
               {showActionShortcuts && <MenuShortcut id="label" />}
+            </DropdownMenuItem>
+          )}
+
+          {onTags && (
+            <DropdownMenuItem onSelect={onTags}>
+              <TagsIcon className="mr-2 size-4" />
+              <Trans>Tags</Trans>
+              {showActionShortcuts && <MenuShortcut id="tags" />}
             </DropdownMenuItem>
           )}
 

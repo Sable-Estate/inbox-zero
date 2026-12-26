@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import useSWR from "swr";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
@@ -9,6 +10,7 @@ import {
   ExternalLinkIcon,
   FolderOpenIcon,
   MoreHorizontalIcon,
+  TagsIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +20,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toastSuccess } from "@/components/Toast";
+import { tagChipElements } from "@/components/tags/TagChips";
+import { acceptOrRefuse } from "@/components/tags/tag-actions";
+import { TagPicker } from "@/components/tags/TagPicker";
+import { useTagContext } from "@/components/tags/use-tag-text";
+import {
+  settlePlaceValue,
+  useTagMenu,
+  withNames,
+} from "@/components/tags/use-tags";
 import { prefixPath } from "@/utils/path";
 import type { GetStorageSourceMessageResponse } from "@/app/api/user/storage/source-message/route";
 import { formatFileSize, formatWhen, type StorageFileItem } from "./file-list";
@@ -35,6 +46,27 @@ export function FileDetail({
   onShowFolder: (folder: string, spaceId: string | null) => void;
 }) {
   const { t } = useLingui();
+  const tagMenu = useTagMenu();
+  const tagCtx = useTagContext();
+  const [tagsOpen, setTagsOpen] = useState(false);
+  const place = { kind: "file" as const, fileId: file.id };
+  // Offered where an item can come: the engine is on and the file has a feed.
+  const canTag = tagMenu.enabled && file.tagsAvailable;
+  const tags = withNames(
+    file.tags
+      ? settlePlaceValue(
+          `file:${file.id}`,
+          {
+            tags: file.tags,
+            available: file.tagsAvailable ?? false,
+            stale: file.tagsStale,
+            waiting: file.tagsWaiting,
+          },
+          { remember: false },
+        ).tags
+      : [],
+    tagMenu.tags,
+  );
   const folder = file.folder;
 
   const copyLink = async () => {
@@ -68,6 +100,19 @@ export function FileDetail({
         <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">
           {file.name}
         </h2>
+        {canTag ? (
+          <Button
+            variant="ghost"
+            aria-label={t`Tags`}
+            className="min-h-[44px]"
+            onClick={() => setTagsOpen(true)}
+          >
+            <TagsIcon className="size-4 sm:mr-2" />
+            <span className="max-sm:sr-only">
+              <Trans>Tags</Trans>
+            </span>
+          </Button>
+        ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -100,6 +145,34 @@ export function FileDetail({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <p className="text-sm text-muted-foreground">{meta.join(" · ")}</p>
+        {tags.length ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1">
+            {tags.map((tag) => (
+              <span key={`${tag.kind}-${tag.name}`}>
+                {
+                  tagChipElements([tag], {
+                    onAccept: async () => {
+                      await acceptOrRefuse({
+                        ctx: tagCtx,
+                        place,
+                        tag,
+                        state: "on",
+                      });
+                    },
+                    onRemove: async () => {
+                      await acceptOrRefuse({
+                        ctx: tagCtx,
+                        place,
+                        tag,
+                        state: "off",
+                      });
+                    },
+                  })[0]
+                }
+              </span>
+            ))}
+          </div>
+        ) : null}
 
         <div className="mt-4">
           {file.openUrl ? (
@@ -115,6 +188,10 @@ export function FileDetail({
             </p>
           )}
         </div>
+
+        {tagsOpen ? (
+          <TagPicker onClose={() => setTagsOpen(false)} places={[place]} />
+        ) : null}
 
         {file.sourceMessageId && (
           <CameWith

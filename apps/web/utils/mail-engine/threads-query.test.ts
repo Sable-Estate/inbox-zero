@@ -47,6 +47,63 @@ describe("threadsQueryToPredicate", () => {
     ).toBe(true);
   });
 
+  it("tag, folder and search together; an untagged new reply doesn't hide its conversation", () => {
+    const predicate = threadsQueryToPredicate({
+      type: "inbox",
+      q: "invoice",
+      tagMessageIds: ["tagged-old"],
+    });
+    const tagged = inboxMessage({
+      messageId: "tagged-old",
+      roles: [],
+      labelIds: [],
+      subject: "invoice",
+    });
+    const reply = inboxMessage({ messageId: "reply-new", subject: "invoice" });
+    const other = inboxMessage({
+      messageId: "other",
+      conversationId: "c2",
+      subject: "invoice",
+    });
+    // only the untagged reply is in the inbox, yet the conversation matches
+    expect(conversationMatchesPredicate([tagged, reply], predicate)).toBe(true);
+    expect(conversationMatchesPredicate([other], predicate)).toBe(false);
+    // the folder still counts
+    expect(
+      conversationMatchesPredicate(
+        [{ ...tagged, subject: "invoice" }],
+        threadsQueryToPredicate({
+          type: "inbox",
+          tagMessageIds: ["tagged-old"],
+        }),
+      ),
+    ).toBe(false);
+    // a tag without emails matches nothing
+    expect(
+      conversationMatchesPredicate(
+        [reply],
+        threadsQueryToPredicate({ type: "inbox", tagMessageIds: [] }),
+      ),
+    ).toBe(false);
+  });
+
+  it("tag with Archive: a conversation with a message still in the inbox is not archived", () => {
+    const predicate = threadsQueryToPredicate({
+      type: "archive",
+      tagMessageIds: ["old"],
+    });
+    const old = inboxMessage({ messageId: "old", roles: [], labelIds: [] });
+    const reply = inboxMessage({ messageId: "new" });
+    expect(conversationMatchesPredicate([old], predicate)).toBe(true);
+    expect(conversationMatchesPredicate([old, reply], predicate)).toBe(false);
+    expect(
+      conversationMatchesPredicate(
+        [reply],
+        threadsQueryToPredicate({ type: "archive", tagMessageIds: ["x"] }),
+      ),
+    ).toBe(false);
+  });
+
   it("maps unread inbox queries onto a same-message all-predicate", () => {
     expect(threadsQueryToPredicate({ type: "unread" })).toEqual({
       kind: "all",

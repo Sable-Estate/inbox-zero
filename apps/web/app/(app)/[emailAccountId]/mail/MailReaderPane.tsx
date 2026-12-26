@@ -2,6 +2,8 @@
 
 import { type ComponentProps, memo, useCallback, useState } from "react";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { OpenTagChips } from "@/components/tags/OpenTagChips";
+import type { TagPlace } from "@/utils/engine/tags/place-types";
 import { BufferedThreadReader } from "@/app/(app)/[emailAccountId]/mail/BufferedThreadReader";
 import { MailPanelErrorBoundary } from "@/app/(app)/[emailAccountId]/mail/MailPanelErrorBoundary";
 import { MessageActionsMenu } from "@/app/(app)/[emailAccountId]/mail/MessageActionsMenu";
@@ -40,6 +42,8 @@ export const MailReaderPane = memo(function MailReaderPane({
   onMarkSpam,
   onDelete,
   onLabel,
+  onTags,
+  tagPlace,
   onMove,
   onTranslate,
   onComment,
@@ -67,6 +71,9 @@ export const MailReaderPane = memo(function MailReaderPane({
   onMarkSpam: () => void;
   onDelete: () => void;
   onLabel?: () => void;
+  onTags?: () => void;
+  /** The open conversation, when tags are on and it can carry one. */
+  tagPlace?: TagPlace | null;
   onMove?: () => void;
   onTranslate?: () => void;
   onComment?: () => void;
@@ -139,24 +146,28 @@ export const MailReaderPane = memo(function MailReaderPane({
             onBackToInbox={onClose}
             renderMessageMenu={renderMessageMenu}
             menu={
-              <ThreadActionsMenu
-                showActionShortcuts={readerProps.showActionShortcuts}
-                message={lastMessage}
-                receivedMessage={lastReceivedMessage}
-                isStarred={isStarred}
-                onToggleStar={onToggleStar}
-                onMarkSpam={onMarkSpam}
-                onDelete={onDelete}
-                onLabel={onLabel}
-                onMove={onMove}
-                onTranslate={onTranslate}
-                onComment={onComment}
-                onPrint={onPrint}
-                onCopy={onCopy}
-                onForward={onForward}
-                open={isMenuOpen}
-                onOpenChange={onMenuOpenChange}
-              />
+              <>
+                {tagPlace ? <OpenTagChips enabled place={tagPlace} /> : null}
+                <ThreadActionsMenu
+                  showActionShortcuts={readerProps.showActionShortcuts}
+                  message={lastMessage}
+                  receivedMessage={lastReceivedMessage}
+                  isStarred={isStarred}
+                  onToggleStar={onToggleStar}
+                  onMarkSpam={onMarkSpam}
+                  onDelete={onDelete}
+                  onLabel={onLabel}
+                  onTags={onTags}
+                  onMove={onMove}
+                  onTranslate={onTranslate}
+                  onComment={onComment}
+                  onPrint={onPrint}
+                  onCopy={onCopy}
+                  onForward={onForward}
+                  open={isMenuOpen}
+                  onOpenChange={onMenuOpenChange}
+                />
+              </>
             }
           />
         </BufferedThreadReader>

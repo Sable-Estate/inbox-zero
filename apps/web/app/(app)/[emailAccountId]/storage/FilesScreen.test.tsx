@@ -26,6 +26,20 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock("@/components/tags/tag-actions", () => ({
+  acceptOrRefuse: vi.fn(),
+}));
+vi.mock("@/components/tags/use-tags", () => ({
+  TAGS_CHANGED_EVENT: "raven:tags-changed",
+  withNames: (tags: unknown[]) => tags,
+  useTagMenu: () => ({
+    loaded: true,
+    enabled: false,
+    tags: [],
+    mailAfter: {},
+  }),
+  usePlaceTags: () => undefined,
+}));
 vi.mock("@/providers/EmailAccountProvider", () => ({
   useAccount: () => ({
     emailAccountId: "acc_1",

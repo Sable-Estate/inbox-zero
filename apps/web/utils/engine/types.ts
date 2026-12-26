@@ -93,6 +93,7 @@ export type SearchRequest = {
     // alternatives for them. Separate entries are ANDed.
     people?: (string | string[])[];
     tags?: string[];
+    item_tags?: string[];
     subject?: string;
     dates?: { from?: string; to?: string };
     source?: EngineSource[];
@@ -130,4 +131,37 @@ export type FeedHealthResponse = {
     attempts: number;
   }[];
   oldest_waiting: string | null;
+};
+
+export type TagKind = "project" | "legal" | "company" | "topic";
+
+export type EngineTag = {
+  id: string;
+  name: string;
+  kind: TagKind;
+};
+
+export type TagUse = {
+  id?: string;
+  name: string;
+  kind: TagKind;
+  suggested?: boolean;
+  derived?: boolean;
+};
+
+export type TagItemRef = { connection_id: string; item_id: string };
+export type TagThreadRef = { connection_id: string; thread: string };
+
+export type TagTargets = { items?: TagItemRef[]; threads?: TagThreadRef[] };
+
+export type TagReadResponse = {
+  items: (TagItemRef & { tags: TagUse[] })[];
+  threads: (TagThreadRef & { tags: TagUse[] })[];
+  missing?: { items: TagItemRef[]; threads: TagThreadRef[] };
+};
+
+export type TagItemsResponse = {
+  tagged?: number;
+  removed?: number;
+  missing?: { items: TagItemRef[]; threads: TagThreadRef[] };
 };
