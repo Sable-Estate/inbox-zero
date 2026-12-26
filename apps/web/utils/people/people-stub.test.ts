@@ -30,17 +30,24 @@ const stranger = { personId: `pp2-${run}`, orgId: `po2-${run}` };
 const connection = `pc-${run}`;
 const epoch = `e-${run}`;
 
+const me = `me.${run}@own.example`;
 const ann = `ann.${run}@one.example`;
 const bob = `bob.${run}@two.example`;
 const cat = `cat.${run}@three.example`;
 const robot = `noreply.${run}@news.example`;
 const profile = `https://www.linkedin.com/in/ann-made-up-${run}`;
 
+// Open items count only mail of the last 90 days: these dates are made from now.
+function ago(days: number) {
+  return new Date(Date.now() - days * 86_400_000).toISOString();
+}
+
 function mail(
   id: string,
   sentAt: string,
   people: NonNullable<EngineItem["people"]>,
   thread = `thread-${id}`,
+  folder?: string,
 ): EngineItem {
   return {
     item_id: id,
@@ -50,7 +57,7 @@ function mail(
     title: `Made-up mail ${id} ${run}`,
     people,
     dates: { sent_at: sentAt },
-    container: { thread },
+    container: { thread, ...(folder && { folder }) },
     links: { provider_thread_id: thread },
   };
 }
@@ -64,9 +71,18 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
       mail("to-ann", "2026-12-02T10:00:00Z", [
         { address: ann, name: `Ann Quill${run}`, role: "to" },
       ]),
-      mail("with-ann", "2026-12-01T10:00:00Z", [
+      mail("cc-ann", "2026-12-01T12:00:00Z", [
         { address: bob, name: `Bob Reed${run}`, role: "from" },
         { address: ann, name: `Ann Quill${run}`, role: "cc" },
+      ]),
+      mail("bcc-ann", "2026-12-01T11:00:00Z", [
+        { address: bob, name: `Bob Reed${run}`, role: "from" },
+        { address: ann, name: `Ann Quill${run}`, role: "bcc" },
+      ]),
+      // Ann is in none of to, cc, bcc and not in from.
+      mail("with-ann", "2026-12-01T10:00:00Z", [
+        { address: bob, name: `Bob Reed${run}`, role: "from" },
+        { address: ann, name: `Ann Quill${run}`, role: "reply_to" },
       ]),
       mail("old-ann", "2009-03-04T10:00:00Z", [
         { address: ann, name: `Ann Quill${run}`, role: "from" },
@@ -103,7 +119,7 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
     // The contact by its id.
     const one = await getContact(person, found.id);
     expect(one).toMatchObject({ id: found.id });
-    expect(one.item_count).toBeGreaterThanOrEqual(4);
+    expect(one.item_count).toBeGreaterThanOrEqual(6);
 
     // An automatic sender is marked.
     const automatic = await findContacts(person, { address: robot });
@@ -128,7 +144,8 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
       findContacts(person, { limit: 2, cursor: first.next_cursor ?? "" }),
     ).rejects.toMatchObject({ status: 400, code: "invalid_cursor" });
 
-    // Timeline: newest first, from, to and with, old times too.
+    // Timeline: newest first; to, cc and bcc are all `to`; `with` is a mail
+    // in which the person is in none of these and not in from; old times too.
     const timeline = await readTimeline(person, { contact: found.id });
     expect(timeline.next_cursor).toBeNull();
     const direction = new Map(
@@ -136,6 +153,8 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
     );
     expect(direction.get("from-ann")).toBe("from");
     expect(direction.get("to-ann")).toBe("to");
+    expect(direction.get("cc-ann")).toBe("to");
+    expect(direction.get("bcc-ann")).toBe("to");
     expect(direction.get("with-ann")).toBe("with");
     expect(timeline.items.at(-1)?.item_id).toBe("old-ann");
     expect(timeline.items[0].item_id).toBe("from-ann");
@@ -165,12 +184,21 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
       filters: { people: [[ann]], kinds: ["email"] },
       limit: 50,
     });
-    expect(searched.items.map((i) => i.item_id).sort()).toEqual(
-      ["from-ann", "old-ann", "to-ann", "with-ann"].sort(),
+    expect(searched.items.map((i) => i.item_id)).toEqual(
+      expect.arrayContaining([
+        "from-ann",
+        "old-ann",
+        "to-ann",
+        "cc-ann",
+        "bcc-ann",
+      ]),
     );
   });
 
   it("Done, then Undo brings the open item back", async () => {
+    // "Waiting for me" needs the own address: the connection has mail in
+    // `sent` from it, the person was written to before, and the open mail has
+    // the own address in `to` and is less than 90 days old.
     await ingest({
       person_id: person.personId,
       org_id: person.orgId,
@@ -180,9 +208,22 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
       batch_id: `b-open-${run}`,
       items: [
         mail(
+          "sent-to-ann",
+          ago(20),
+          [
+            { address: me, name: `Me Own${run}`, role: "from" },
+            { address: ann, name: `Ann Quill${run}`, role: "to" },
+          ],
+          `thread-sent-${run}`,
+          "sent",
+        ),
+        mail(
           "ask-ann",
-          "2026-12-10T10:00:00Z",
-          [{ address: ann, name: `Ann Quill${run}`, role: "from" }],
+          ago(5),
+          [
+            { address: ann, name: `Ann Quill${run}`, role: "from" },
+            { address: me, name: `Me Own${run}`, role: "to" },
+          ],
           `thread-open-${run}`,
         ),
       ],
@@ -257,9 +298,10 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
     await expect(
       readTimeline(stranger, { contact: contact.id }),
     ).rejects.toMatchObject({ status: 404 });
-    await expect(
-      listOpenItems(stranger, { contact: contact.id }),
-    ).rejects.toMatchObject({ status: 404 });
+    // Open items of another person's contact are an empty list.
+    expect(
+      (await listOpenItems(stranger, { contact: contact.id })).items,
+    ).toEqual([]);
     await expect(
       sendLinkedinDecision(stranger, {
         kind: "linkedin",

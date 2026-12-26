@@ -387,7 +387,8 @@ export class FakeContacts {
     const contact = (this.contacts.get(person) ?? []).find(
       (c) => c.id === body.contact,
     );
-    if (!contact) return fail(404, "not_found");
+    // As the engine: another person's contact gives an empty list, not 404.
+    if (!contact) return { status: 200, body: { items: [] } };
     const items = (this.openItemsOf.get(contact.id) ?? []).filter(
       (i) => !this.settled.has(`${person}|${i.thread}`),
     );
