@@ -4357,6 +4357,7 @@ msgid "Couldn't research this sender right now."
 msgstr "지금은 이 보낸 사람을 조사할 수 없어요."
 
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Couldn't restore"
 msgstr "복원하지 못했어요"
 
@@ -10931,6 +10932,7 @@ msgid "Please select at least one folder and describe how you organize files."
 msgstr "폴더를 하나 이상 선택하고 파일을 정리하는 방식을 설명해 주세요."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/ReferralDialog.tsx
 msgid "Please try again"
 msgstr "다시 시도해 주세요"

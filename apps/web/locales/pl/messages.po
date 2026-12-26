@@ -4357,6 +4357,7 @@ msgid "Couldn't research this sender right now."
 msgstr "Nie udało się teraz sprawdzić tego nadawcy."
 
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Couldn't restore"
 msgstr "Nie udało się przywrócić"
 
@@ -10931,6 +10932,7 @@ msgid "Please select at least one folder and describe how you organize files."
 msgstr "Wybierz co najmniej jeden folder i opisz, jak porządkujesz pliki."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/ReferralDialog.tsx
 msgid "Please try again"
 msgstr "Spróbuj ponownie"
