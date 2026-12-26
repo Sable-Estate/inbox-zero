@@ -15383,6 +15383,7 @@ msgstr "Die Authentifizierungsanfrage war ungültig. Bitte versuche es erneut."
 #: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "The change was not accepted."
 msgstr "Die Änderung wurde nicht akzeptiert."
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "the channel"
 msgstr "der Kanal"

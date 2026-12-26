@@ -15383,6 +15383,7 @@ msgstr "身份验证请求无效。请重试。"
 #: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "The change was not accepted."
 msgstr "更改未被接受。"
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "the channel"
 msgstr "频道"

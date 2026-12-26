@@ -15383,6 +15383,7 @@ msgstr "La richiesta di autenticazione non era valida. Riprova."
 #: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "The change was not accepted."
 msgstr "La modifica non è stata accettata."
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "the channel"
 msgstr "il canale"
