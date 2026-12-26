@@ -119,6 +119,11 @@ msgstr "{0, plural, one {# e-mail} other {# e-mails}}"
 msgid "{0, plural, one {# guest} other {# guests}}"
 msgstr "{0, plural, one {# invité} other {# invités}}"
 
+#. placeholder {0}: project.items
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "{0, plural, one {# item} other {# items}}"
+msgstr "{0, plural, one {# élément} other {# éléments}}"
+
 #. placeholder {0}: transcript.length
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "{0, plural, one {# line} other {# lines}}"
@@ -330,6 +335,12 @@ msgstr "{0} déconnecté"
 msgid "{0} emails"
 msgstr "{0} e-mails"
 
+#. placeholder {0}: group.length
+#. placeholder {1}: formatWhen(group[0].sentAt)
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "{0} emails · {1}"
+msgstr "{0} e-mails · {1}"
+
 #. placeholder {0}: source.label
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "{0} had an error."
@@ -366,10 +377,20 @@ msgstr "{0} réactivé"
 msgid "{0} rules"
 msgstr "{0} règles"
 
+#. placeholder {0}: chosen?.name ?? ""
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "{0} was added"
+msgstr "{0} a été ajouté"
+
 #. placeholder {0}: source.label
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "{0} was too slow."
 msgstr "{0} a été trop lent."
+
+#. placeholder {0}: chosen.name
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "{0} will see everything in this project."
+msgstr "{0} verra tout ce qui est dans ce projet."
 
 #. placeholder {0}: source.label
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -616,6 +637,10 @@ msgid "{filename} wasn't attached because Raven Drive is not available."
 msgstr "{filename} n'a pas été joint car Raven Drive n'est pas disponible."
 
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the download stopped. Try again."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
 msgstr "{filename} n'a pas été joint car le fichier n'est plus dans Raven Drive."
 
@@ -694,6 +719,10 @@ msgstr "{name} (personnalisé)"
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 msgid "{name} couldn't be loaded"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "{name} was removed"
+msgstr "{name} a été retiré"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -1294,6 +1323,7 @@ msgstr "Activité masquée"
 #: app/(app)/[emailAccountId]/assistant/knowledge/KnowledgeBase.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
@@ -1321,6 +1351,11 @@ msgstr "Ajoute {videoLabel} aux événements du calendrier."
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Add a filtered tab to your inbox."
 msgstr "Ajoute un onglet filtré à ta boîte de réception."
+
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Add a person"
+msgstr "Ajouter une personne"
 
 #: components/snippets/SnippetsManager.tsx
 msgid "Add a reusable snippet."
@@ -1487,6 +1522,10 @@ msgstr "Ajouter au récapitulatif"
 msgid "Add to integration"
 msgstr "Ajouter à l’intégration"
 
+#: components/AddToProject.tsx
+msgid "Add to project"
+msgstr "Ajouter au projet"
+
 #: utils/mcp/tool-specs-messages.ts
 msgid "Add Todoist task"
 msgstr "Ajouter une tâche Todoist"
@@ -1509,6 +1548,16 @@ msgstr "{0} ajouté à {1}"
 msgid "Added {added, plural, one {# sender} other {# senders}} to {splitName}"
 msgstr "{added, plural, one {# expéditeur ajouté} other {# expéditeurs ajoutés}} à {splitName}"
 
+#. placeholder {0}: item.sharedBy.name
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Added by {0}"
+msgstr "Ajouté par {0}"
+
+#. placeholder {0}: project.name
+#: components/AddToProject.tsx
+msgid "Added to {0}"
+msgstr "Ajouté à {0}"
+
 #: components/assistant-chat/tools.tsx
 msgid "Added to Knowledge Base"
 msgstr "Ajouté à la base de connaissances"
@@ -1520,6 +1569,11 @@ msgstr "Ajout des expéditeurs…"
 #: components/assistant-chat/message-part.tsx
 msgid "Adding to knowledge base..."
 msgstr "Ajout à la base de connaissances..."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: components/AddToProject.tsx
+msgid "Adding…"
+msgstr "Ajout en cours…"
 
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 msgid "Additional information used by the AI to categorize senders"
@@ -1636,6 +1690,7 @@ msgstr "toutes"
 #: app/(app)/[emailAccountId]/mail/MailAccountTabs.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/DatePickerWithRange.tsx
 msgid "All"
@@ -1814,6 +1869,10 @@ msgstr "Une erreur s’est produite lors de l’enregistrement de tes paramètre
 msgid "An error occurred. Please try again."
 msgstr "Une erreur s’est produite. Réessaie."
 
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "An item"
+msgstr "Un élément"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "An unexpected error occurred while starting auto-filing."
 msgstr "Une erreur inattendue s’est produite au démarrage du classement automatique."
@@ -1972,6 +2031,7 @@ msgstr "Approuver"
 #: app/(app)/[emailAccountId]/mail/outlook-search-query.ts
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -2039,6 +2099,8 @@ msgstr "Archive, supprime ou marque comme lus tes e-mails en masse par catégori
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
 #: app/(app)/[emailAccountId]/stats/EmailsToIncludeFilter.tsx
@@ -2406,6 +2468,7 @@ msgstr "Réponse moyenne"
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/SideNav.tsx
 msgid "Back"
@@ -2762,6 +2825,7 @@ msgstr "On peut décaler l’appel de jeudi ?"
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: components/FeedbackDialog.tsx
 #: components/InviteMemberModal.tsx
+#: components/NewProjectForm.tsx
 #: components/SlackNotificationTargetSelect.tsx
 #: components/team-comments/ShareConversationDialog.tsx
 msgid "Cancel"
@@ -3210,6 +3274,7 @@ msgstr "Catégorie mise à jour"
 
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: components/email-list/EmailDetails.tsx
 msgid "Cc"
 msgstr "Cc"
@@ -3348,6 +3413,10 @@ msgstr "Choisir une personne"
 #: app/(app)/[emailAccountId]/assistant/PersonaDialog.tsx
 msgid "Choose a persona"
 msgstr "Choisis un persona"
+
+#: app/(app)/[emailAccountId]/projects/page.tsx
+msgid "Choose a project, or start a new one."
+msgstr "Choisissez un projet ou créez-en un nouveau."
 
 #: app/(app)/[emailAccountId]/compose/delivery-times.ts
 msgid "Choose a valid reminder time, or clear the reminder."
@@ -3585,6 +3654,10 @@ msgstr "Réduire tous les messages"
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 msgid "Collapse conversation"
 msgstr "Réduire la conversation"
+
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Colleagues of your organization."
+msgstr "Collègues de votre organisation."
 
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Coming soon"
@@ -4027,6 +4100,7 @@ msgid "Copy email with details"
 msgstr "Copier l’e-mail avec les détails"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Copy link"
 msgstr "Copier le lien"
@@ -4242,6 +4316,11 @@ msgstr "Impossible d’ajouter les expéditeurs. Réessaie."
 msgid "Couldn't apply label. Please try again."
 msgstr "Impossible d’appliquer le libellé. Réessaie."
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: components/AddToProject.tsx
+msgid "Couldn't be added"
+msgstr "Impossible d'ajouter"
+
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
 msgstr "Impossible de terminer cette recherche."
@@ -4276,6 +4355,18 @@ msgstr "Impossible de charger le contexte public"
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Couldn't load scheduled emails of: {0}"
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
 msgstr ""
 
 #: components/email-list/AttachmentPreview.tsx
@@ -4408,6 +4499,7 @@ msgstr "Impossible de mettre à jour le suivi de cet e-mail"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
+#: components/NewProjectForm.tsx
 msgid "Create"
 msgstr "Créer"
 
@@ -4602,6 +4694,7 @@ msgstr "Mode sombre"
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailRejected.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Date"
 msgstr "Date"
@@ -4685,6 +4778,7 @@ msgstr "Définition"
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/accounts/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -5172,6 +5266,7 @@ msgid "Done"
 msgstr "Terminé"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Download"
 msgstr "Télécharger"
@@ -6092,6 +6187,10 @@ msgstr "Chaque e-mail reçoit un libellé comme « To Reply », « Newsletter »
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "Chaque e-mail nécessitant une réponse reçoit un brouillon, rédigé dans ton style."
 
+#: components/AddToProject.tsx
+msgid "Everyone in the project will see what you add."
+msgstr "Tout le monde dans le projet verra ce que vous ajoutez."
+
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "Tout ici fonctionne sans la souris."
@@ -6956,6 +7055,7 @@ msgstr "expéditeur"
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: components/assistant-chat/tools.tsx
 #: components/email-list/EmailDetails.tsx
 msgid "From"
@@ -6985,17 +7085,13 @@ msgstr "Depuis le chat"
 msgid "From chat · {0} of {1}"
 msgstr "Depuis le chat · {0} sur {1}"
 
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From Raven Drive"
-msgstr "Depuis Raven Drive"
-
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From this device"
-msgstr "Depuis cet appareil"
-
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From email"
 msgstr "Par e-mail"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "Depuis Raven Drive"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
@@ -7005,6 +7101,10 @@ msgstr "De l'expéditeur"
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "From the assistant"
 msgstr "De l'assistant"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "Depuis cet appareil"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -8133,6 +8233,10 @@ msgstr "Les clés créées ici sont limitées au compte de messagerie actuel."
 msgid "Keywords"
 msgstr "Mots-clés"
 
+#: components/NewProjectForm.tsx
+msgid "Kind"
+msgstr "Type"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SettingsTab.tsx
 msgid "Knowledge"
 msgstr "Connaissances"
@@ -8653,6 +8757,10 @@ msgstr "Les modèles appris sont des modèles que l'IA a appris de ton historiqu
 msgid "Learned patterns aren't available for this rule type."
 msgstr "Les modèles appris ne sont pas disponibles pour ce type de règle."
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Leave"
+msgstr "Quitter"
+
 #: app/(app)/[emailAccountId]/settings/ModelSection.tsx
 msgid "Leave blank to keep the current key"
 msgstr "Laisse vide pour conserver la clé actuelle"
@@ -8660,6 +8768,19 @@ msgstr "Laisse vide pour conserver la clé actuelle"
 #: app/(app)/[emailAccountId]/settings/ModelSection.tsx
 msgid "Leave this blank to keep the current API key, or enter a new key to replace it."
 msgstr "Laisse ce champ vide pour conserver la clé API actuelle, ou saisis une nouvelle clé pour la remplacer."
+
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Leave this project?"
+msgstr "Quitter ce projet ?"
+
+#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
+#: components/NewProjectForm.tsx
+msgid "Legal case"
+msgstr "Dossier juridique"
+
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Legal cases"
+msgstr "Dossiers juridiques"
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
@@ -8701,6 +8822,7 @@ msgstr "Licence activée !"
 msgid "License Key"
 msgstr "Clé de licence"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Link copied"
 msgstr "Lien copié"
@@ -8882,6 +9004,9 @@ msgstr "Chargement..."
 
 #: app/(app)/[emailAccountId]/mail/MailReaderPane.tsx
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "Loading…"
 msgstr "Chargement…"
 
@@ -9268,6 +9393,7 @@ msgstr "Membre"
 msgid "Member removed successfully"
 msgstr "Membre retiré"
 
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/OrganizationTabs.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Members"
@@ -9429,6 +9555,8 @@ msgstr "Plus"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: lib/shortcuts/registry.ts
@@ -9565,11 +9693,13 @@ msgstr "Mon organisation"
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
+#: components/NewProjectForm.tsx
 msgid "Name"
 msgstr "Nom"
 
@@ -9658,6 +9788,11 @@ msgstr "Nouveau message"
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "New organization rule"
 msgstr "Nouvelle règle de l'organisation"
+
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+#: components/AddToProject.tsx
+msgid "New project"
+msgstr "Nouveau projet"
 
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "New rule"
@@ -9815,6 +9950,10 @@ msgstr "Aucun canal trouvé."
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
 msgid "No cold emails!"
 msgstr "Aucun e-mail de prospection !"
+
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "No colleagues to add."
+msgstr "Aucun collègue à ajouter."
 
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "No confident public professional profile was found."
@@ -10082,6 +10221,10 @@ msgstr "Aucun plan"
 msgid "No previous chats found"
 msgstr "Aucun chat précédent trouvé"
 
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "No projects here yet."
+msgstr "Pas encore de projets."
+
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 msgid "No public context"
 msgstr "Aucun contexte public"
@@ -10128,6 +10271,10 @@ msgstr "Aucune règle trouvée dans {0}"
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "No rules with label actions found."
 msgstr "Aucune règle avec des actions de libellé trouvée."
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "No saved outputs are based on what you added here."
+msgstr "Aucune sortie enregistrée n'est basée sur ce que vous avez ajouté ici."
 
 #: components/assistant-chat/message-part.tsx
 msgid "No sender categories yet"
@@ -10190,6 +10337,10 @@ msgstr "Aucun brouillon obsolète trouvé."
 msgid "No subfolders"
 msgstr "Aucun sous-dossier"
 
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "No subject"
+msgstr "Sans objet"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "No summary was created"
 msgstr "Aucun résumé n'a été créé"
@@ -10245,6 +10396,10 @@ msgstr "Aucune transcription exploitable n'était disponible pour cette réunion
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "No, thanks"
 msgstr "Non merci"
+
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
+msgid "Nobody yet."
+msgstr "Personne pour l'instant."
 
 #: app/(app)/[emailAccountId]/integrations/AddCustomMcpServerDialog.tsx
 msgid "None"
@@ -10313,6 +10468,10 @@ msgstr "Paramètres du preneur de notes"
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Nothing here yet — these splits need labels this account doesn't have."
 msgstr "Rien ici pour l'instant : ces onglets ont besoin de libellés que ce compte n'a pas."
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Nothing here yet. Open an email or a file and choose Add to project."
+msgstr "Rien ici pour l'instant. Ouvrez un e-mail ou un fichier et choisissez Ajouter au projet."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
@@ -10524,6 +10683,10 @@ msgstr "Il ne reste que des expéditeurs sans lien de désabonnement"
 msgid "Only the ones I turn on myself"
 msgstr "Uniquement celles que j'active moi-même"
 
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Only you see these"
+msgstr "Vous seul voyez ceci"
+
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
@@ -10558,6 +10721,10 @@ msgstr "Ouvrir dans la messagerie"
 #: lib/shortcuts/registry.ts
 msgid "Open in email provider"
 msgstr "Ouvrir chez le fournisseur de messagerie"
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "Open in Emails"
+msgstr "Ouvrir dans E-mails"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
@@ -10717,6 +10884,7 @@ msgstr "Outputs"
 msgid "Outreach"
 msgstr "Prospection"
 
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 msgid "Owner"
 msgstr "Propriétaire"
@@ -10832,6 +11000,10 @@ msgstr "Invitations en attente ({0})"
 #: components/BulkArchiveCards.tsx
 msgid "Pending..."
 msgstr "En attente..."
+
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
+msgid "People on the emails"
+msgstr "Personnes dans les e-mails"
 
 #: app/(app)/[emailAccountId]/settings/ResetAnalyticsSection.tsx
 msgid "Permanently delete all analytics"
@@ -11161,17 +11333,32 @@ msgstr "Traitement..."
 msgid "Progress: {completed}/{total} emails completed"
 msgstr "Progression : {completed}/{total} e-mails traités"
 
+#: app/(app)/[emailAccountId]/projects/ProjectTag.tsx
+#: components/NewProjectForm.tsx
 #: utils/mcp/tool-specs-messages.ts
 msgid "Project"
 msgstr "Projet"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Project deleted"
+msgstr "Projet supprimé"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/EmailsSortedIllustration.tsx
 msgid "Project update"
 msgstr "Point sur le projet"
 
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: components/app-navigation.ts
 msgid "Projects"
 msgstr "Projects"
+
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: components/AddToProject.tsx
+msgid "Projects can't be reached right now"
+msgstr "Les projets sont inaccessibles pour le moment"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/BulkUnsubscribeIllustration.tsx
 msgid "Promo Alert"
@@ -11587,6 +11774,8 @@ msgstr "Rappel sans réponse d’ici le {0}"
 
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
@@ -11595,9 +11784,10 @@ msgstr "Retirer"
 
 #. placeholder {0}: attachment.filename
 #. placeholder {0}: item.value
-#. placeholder {0}: participant.name
+#. placeholder {0}: member.name
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Remove {0}"
@@ -11665,6 +11855,10 @@ msgstr "Retirer la plage"
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
 msgstr "Supprime les brouillons non modifiés créés par {BRAND_NAME} datant de plus de {savedCleanupDays, plural, one {# jour} other {# jours}}."
 
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Removed"
+msgstr "Retiré"
+
 #. placeholder {0}: integration.displayName
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Removed {0}"
@@ -11674,6 +11868,10 @@ msgstr "{0} retiré"
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Removed {staleFolderCount, plural, one {# deleted folder} other {# deleted folders}} from your saved list."
 msgstr "{staleFolderCount, plural, one {# dossier supprimé a été retiré} other {# dossiers supprimés ont été retirés}} de ta liste enregistrée."
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Removed from this project"
+msgstr "Retiré de ce projet"
 
 #: components/assistant-chat/tools.tsx
 msgid "Removed labels"
@@ -11699,6 +11897,8 @@ msgstr "Retrait des libellés"
 msgid "Removing..."
 msgstr "Retrait..."
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
 msgid "Rename"
@@ -11711,6 +11911,10 @@ msgstr "Renommer le chat"
 #: components/PremiumCard.tsx
 msgid "Renew your subscription to continue"
 msgstr "Renouvelle ton abonnement pour continuer"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Reopen"
+msgstr "Rouvrir"
 
 #: components/assistant-chat/tools.tsx
 msgid "Replied to {recipient}"
@@ -12104,6 +12308,7 @@ msgstr "Samedi"
 #: app/(app)/[emailAccountId]/drive/FilingRulesForm.tsx
 #: app/(app)/[emailAccountId]/mail/AllAccountsSelectionDialog.tsx
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/settings/AboutSectionForm.tsx
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -12258,6 +12463,10 @@ msgstr "Rechercher des comptes..."
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Search again"
 msgstr "Rechercher à nouveau"
+
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Search colleagues"
+msgstr "Rechercher des collègues"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/SearchEverythingBox.tsx
@@ -12960,6 +13169,10 @@ msgstr "Partager"
 msgid "Share conversation"
 msgstr "Partager la conversation"
 
+#: components/app-navigation.ts
+msgid "Share emails and files with colleagues"
+msgstr "Partagez des e-mails et des fichiers avec vos collègues"
+
 #: components/ReferralDialog.tsx
 msgid "Share Inbox Zero with friends and get a free month for each friend who completes their trial"
 msgstr "Partage Inbox Zero avec tes amis et obtiens un mois gratuit pour chaque ami qui termine son essai"
@@ -13467,6 +13680,10 @@ msgstr "Étape {0} sur {1}"
 msgid "Still open"
 msgstr "Toujours ouvert"
 
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "Still shared by you"
+msgstr "Toujours partagé par vous"
+
 #: app/(app)/[emailAccountId]/assistant/BulkRunRules.tsx
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 #: app/(app)/[emailAccountId]/smart-categories/Uncategorized.tsx
@@ -13663,6 +13880,14 @@ msgstr "Synchronisation de tes e-mails…"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Syncing..."
 msgstr "Synchronisation..."
+
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "Take it out too"
+msgstr "Le retirer aussi"
+
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "Take over"
+msgstr "Prendre en charge"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"
@@ -14181,6 +14406,11 @@ msgstr "Cette réunion n'a pas été enregistrée"
 msgid "This member has not allowed org admin analytics."
 msgstr "Ce membre n'a pas autorisé les statistiques pour les administrateurs de l'organisation."
 
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+msgid "This page isn't available"
+msgstr "Cette page n'est pas disponible"
+
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 msgid "This permanently deletes your Inbox Zero data and disconnects {connectedEmailList}. Your emails aren't affected."
 msgstr "Cela supprime définitivement tes données Inbox Zero et déconnecte {connectedEmailList}. Tes e-mails ne sont pas affectés."
@@ -14312,6 +14542,7 @@ msgstr "Titre"
 #: app/(app)/[emailAccountId]/compose/ComposeContactRecipientField.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
+#: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: components/assistant-chat/tools.tsx
 #: components/email-list/EmailDetails.tsx
@@ -14531,11 +14762,16 @@ msgstr "Essaie une date comme demain à 15 h."
 msgid "Try a different filter or date range."
 msgstr "Essaie un autre filtre ou une autre période."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+#: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+#: components/AddToProject.tsx
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -14850,6 +15086,7 @@ msgid "Until {snoozedUntilLabel}"
 msgstr ""
 
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Untitled"
 msgstr "Sans titre"
 
@@ -15560,6 +15797,10 @@ msgstr "Que veux-tu faire ?"
 msgid "What would you like to know?"
 msgstr "Que veux-tu savoir ?"
 
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "What you added stays"
+msgstr "Ce que vous avez ajouté reste"
+
 #: components/FeedbackDialog.tsx
 msgid "What's on your mind?"
 msgstr "À quoi penses-tu ?"
@@ -15738,6 +15979,8 @@ msgid "Yesterday"
 msgstr "Hier"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+#: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 msgid "You"
 msgstr "Vous"
 
@@ -15823,6 +16066,10 @@ msgstr "Tu as une clé de licence active. Pour ajouter des utilisateurs à ton c
 msgid "You haven't created any rules yet!"
 msgstr "Tu n'as encore créé aucune règle !"
 
+#: app/(app)/[emailAccountId]/projects/ProjectList.tsx
+msgid "You left these projects, but what you added is still there."
+msgstr "Vous avez quitté ces projets, mais ce que vous avez ajouté y est toujours."
+
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "You mention an attachment, but nothing is attached."
 msgstr "Tu mentionnes une pièce jointe, mais rien n'est joint."
@@ -15846,6 +16093,10 @@ msgstr "Tu gardes le contrôle"
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "You were mentioned"
 msgstr "Tu as été mentionné"
+
+#: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
+msgid "You won't see it any more. What you added can stay for the others, or you can take it out too."
+msgstr "Vous ne le verrez plus. Ce que vous avez ajouté peut rester pour les autres, ou vous pouvez aussi le retirer."
 
 #: app/(app)/[emailAccountId]/onboarding-brief/StepReady.tsx
 msgid "You'll get a brief like this before every external meeting, automatically."
