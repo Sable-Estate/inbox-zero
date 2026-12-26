@@ -472,7 +472,7 @@ export function useComposeSend({
           }
           if (markDoneAfterSend) onMarkDone?.();
           if (scheduledThreadId)
-            markThreadAnswered(emailAccountId, scheduledThreadId);
+            markThreadAnswered(selectedEmailAccountId, scheduledThreadId);
           // The Scheduled view stops polling once nothing is pending, so it
           // needs the new send pushed to it rather than waiting for a refresh.
           // The email is already scheduled by now, so a refresh that fails must
@@ -659,7 +659,7 @@ export function useComposeSend({
               await discardLocalDraft(settled.status);
               if (settled.status === "sent") {
                 if (markDoneAfterSend) onMarkDone?.();
-                markThreadAnswered(emailAccountId, settled.threadId);
+                markThreadAnswered(selectedEmailAccountId, settled.threadId);
                 onSuccess?.(settled.messageId, settled.threadId);
                 refetch?.();
                 return;
@@ -700,7 +700,7 @@ export function useComposeSend({
             });
           }
           if (markDoneAfterSend) onMarkDone?.();
-          markThreadAnswered(emailAccountId, outcome.threadId);
+          markThreadAnswered(selectedEmailAccountId, outcome.threadId);
           onSuccess?.(outcome.messageId, outcome.threadId);
           refetch?.();
         } else if (outcome.status === "queued") {
@@ -709,7 +709,7 @@ export function useComposeSend({
               description: i18n._(getQueuedEmailDescription(outcome.reason)),
             });
           if (markDoneAfterSend) onMarkDone?.();
-          markThreadAnswered(emailAccountId, outcome.threadId);
+          markThreadAnswered(selectedEmailAccountId, outcome.threadId);
           onClose?.();
         } else if (outcome.status === "uncertain") {
           if (outcome.ownsNotification) showMaybeSent();
@@ -785,7 +785,6 @@ export function useComposeSend({
       setSubmissionError,
       t,
       i18n,
-      emailAccountId,
     ],
   );
 
@@ -865,6 +864,7 @@ function showScheduledEmail(
   const key = threadScheduledEmailsKey(emailAccountId, threadId);
   const row: ScheduledEmailsResponse["scheduledEmails"][number] = {
     id: pending.id,
+    threadId,
     status: "PENDING",
     sendAt: new Date(pending.sendAt),
     remindAt: pending.remindAt ? new Date(pending.remindAt) : null,

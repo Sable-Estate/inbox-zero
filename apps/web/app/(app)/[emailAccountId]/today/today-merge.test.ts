@@ -80,6 +80,16 @@ describe("reading one mailbox again", () => {
     expect(Object.keys(merged.labelsByAccount).sort()).toEqual(["a", "b"]);
   });
 
+  it("mail lists: the mailbox read again brings its newer continuation mark", () => {
+    const empty = { threads: [], labelsByAccount: {}, failedAccountIds: [] };
+    const merged = mergeThreads(
+      { ...empty, nextPageToken: "old-mark" },
+      { ...empty, nextPageToken: "new-mark" },
+      "b",
+    );
+    expect(merged.nextPageToken).toBe("new-mark");
+  });
+
   it("meetings: swaps the calendar's events and clears its failure", () => {
     const event = (box: string, id: string) => ({
       id,

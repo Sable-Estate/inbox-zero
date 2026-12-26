@@ -1,11 +1,15 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { useAccounts } from "@/hooks/useAccounts";
-import { isAnsweredSince, useAnsweredThreads } from "@/store/answered-threads";
+import {
+  isAnsweredSince,
+  noteThreadsRead,
+  useAnsweredThreads,
+} from "@/store/answered-threads";
 import { Button } from "@/components/ui/button";
 import { getMailboxDisplays } from "@/utils/mailbox/mailbox-display";
 import { prefixPath } from "@/utils/path";
@@ -94,6 +98,20 @@ export function TodayPage() {
   const waiting = useWaiting();
   const meetings = useMeetings(now);
   const newEmails = useNewEmails();
+
+  // What the lists know of each thread's newest incoming time is what an
+  // answer is marked with later; it comes from the provider, not this device.
+  useEffect(() => {
+    for (const data of [needsEmails.data, newEmails.data])
+      if (data)
+        noteThreadsRead(
+          data,
+          data.threads.map((thread) => ({
+            key: threadKey(thread),
+            newestIncomingAt: newestIncomingAt(thread, ownAddresses),
+          })),
+        );
+  }, [needsEmails.data, newEmails.data, ownAddresses]);
 
   const needsRetry = useMailboxRetry({
     mutate: needsEmails.mutate,

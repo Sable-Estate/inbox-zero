@@ -21,7 +21,8 @@ export function mergeThreads(
   return {
     threads,
     labelsByAccount: { ...old.labelsByAccount, ...fresh.labelsByAccount },
-    nextPageToken: old.nextPageToken ?? fresh.nextPageToken,
+    // The mailbox just read again has the newer continuation mark.
+    nextPageToken: fresh.nextPageToken ?? old.nextPageToken,
     failedAccountIds: withoutId(old.failedAccountIds, emailAccountId).concat(
       fresh.failedAccountIds,
     ),

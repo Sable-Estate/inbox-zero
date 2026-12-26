@@ -12,6 +12,8 @@ import { getDayWindow, toLocalDate } from "./today-time";
 // Read again when the person comes back, at most once in five minutes, never on
 // a timer: every read is a call to the mailbox provider.
 const FIVE_MINUTES = 5 * 60_000;
+// "Try again" never waits longer than this, whatever the mailbox does.
+const RETRY_TIMEOUT_MS = 15_000;
 const ONCE_IN_FIVE_MINUTES: SWRConfiguration = {
   revalidateOnFocus: true,
   revalidateOnReconnect: false,
@@ -97,13 +99,24 @@ export function useMailboxRetry<T>({
       if (!url || running.current.has(emailAccountId)) return;
       running.current.add(emailAccountId);
       setBusy([...running.current]);
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const joiner = url.includes("?") ? "&" : "?";
-        const response = await fetch(
-          `${url}${joiner}${new URLSearchParams({ emailAccountId })}`,
-        );
-        if (!response.ok) return;
-        const fresh = (await response.json()) as T;
+        // The page stops waiting even for a read that ignores the abort.
+        const fresh = await Promise.race([
+          readFresh<T>(
+            `${url}${joiner}${new URLSearchParams({ emailAccountId })}`,
+            controller.signal,
+          ),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => {
+              controller.abort();
+              reject(new Error("The read took too long"));
+            }, RETRY_TIMEOUT_MS);
+          }),
+        ]);
+        if (!fresh) return;
         await mutate(
           (current) =>
             current ? merge(current, fresh, emailAccountId) : current,
@@ -112,6 +125,7 @@ export function useMailboxRetry<T>({
       } catch {
         // The note stays, so the person can try again.
       } finally {
+        clearTimeout(timer);
         running.current.delete(emailAccountId);
         setBusy([...running.current]);
       }
@@ -119,6 +133,12 @@ export function useMailboxRetry<T>({
     [mutate, url, merge],
   );
   return { retry, busy };
+}
+
+async function readFresh<T>(url: string, signal: AbortSignal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) return null;
+  return (await response.json()) as T;
 }
 
 /** The clock of the page: renewed every half minute while visible, and on return. */

@@ -87,14 +87,16 @@ export async function loadMeetings({
         failedCalendars.push({ emailAccountId: account.id, provider });
       };
       try {
-        const [connections, expired] = await Promise.all([
-          getConnectedCalendarConnections(account.id),
-          // Access that ran out stops being "connected"; it is a calendar we
-          // cannot read, not one that was never linked.
-          prisma.calendarConnection.count({
-            where: { emailAccountId: account.id, isConnected: false },
-          }),
-        ]);
+        const [connections, expired] = await withTimeout(
+          Promise.all([
+            getConnectedCalendarConnections(account.id),
+            // Access that ran out stops being "connected"; it is a calendar we
+            // cannot read, not one that was never linked.
+            prisma.calendarConnection.count({
+              where: { emailAccountId: account.id, isConnected: false },
+            }),
+          ]),
+        );
         if (expired > 0) {
           hasCalendar = true;
           fail("");

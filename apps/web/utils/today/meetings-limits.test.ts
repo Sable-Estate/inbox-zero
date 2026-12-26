@@ -80,4 +80,22 @@ describe("meetings limits", () => {
       { emailAccountId: "box-a", provider: "google" },
     ]);
   });
+
+  it("gives the look-up of calendar connections 8 seconds too, and names that mailbox", async () => {
+    vi.useFakeTimers();
+    getConnections.mockImplementation((id: string) =>
+      id === "box-b"
+        ? new Promise(() => undefined)
+        : Promise.resolve([{ id: "cal", provider: "google" }]),
+    );
+    fetchWindow.mockResolvedValue({ complete: true, events: [event("a")] });
+    const pending = loadMeetings(input([{ id: "box-a" }, { id: "box-b" }]));
+    await vi.advanceTimersByTimeAsync(8000);
+    const result = await pending;
+    expect(result.events).toHaveLength(1);
+    expect(result.someUnreadable).toBe(true);
+    expect(result.failedCalendars).toEqual([
+      { emailAccountId: "box-b", provider: "" },
+    ]);
+  });
 });

@@ -14,6 +14,12 @@ import { createTestActivity } from "./compose-activity.test-helper";
 import { useComposeAttachments } from "./useComposeAttachments";
 import type { useComposeDraft } from "./useComposeDraft";
 import { useComposeSend } from "./useComposeSend";
+import {
+  clearAnsweredThreads,
+  getAnsweredThreads,
+  isAnsweredSince,
+  noteThreadsRead,
+} from "@/store/answered-threads";
 
 const {
   toastErrorMock,
@@ -112,7 +118,7 @@ function driveItem(id: string, name: string, size = 1024): RavenDriveFileItem {
   return { id, name, kind: "file", size };
 }
 
-function createComposeSendHarness() {
+function createComposeSendHarness(mailboxId = "account-1") {
   let attachments: ComposeAttachment[] = [];
   const attachmentsRef = { current: attachments };
   const uploadedByDraftId = new Map<
@@ -220,7 +226,7 @@ function createComposeSendHarness() {
     const composeSend = useComposeSend({
       draft,
       initialComposer,
-      emailAccountId: "account-1",
+      emailAccountId: mailboxId,
       client: {} as MailClient,
       editorRef: { current: null },
       formRef: { current: null },
@@ -501,5 +507,30 @@ describe("useComposeSend with Raven Drive downloads", () => {
     expect(
       queuedCall.attachments.map((a: { filename: string }) => a.filename),
     ).toEqual(["One.pdf", "Two.pdf", "Three.pdf"]);
+  });
+});
+
+describe("useComposeSend marks the answered thread", () => {
+  it("in the mailbox the answer goes through, not the one the page shows", async () => {
+    clearAnsweredThreads();
+    const incomingAt = 1_766_700_000_000;
+    noteThreadsRead({}, [
+      { key: "account-2:thread-1", newestIncomingAt: incomingAt },
+      { key: "account-1:thread-1", newestIncomingAt: incomingAt },
+    ]);
+    const { result } = createComposeSendHarness("account-2");
+
+    await act(async () => {
+      await result.current.rawOnSubmit();
+    });
+
+    expect(queueReaderEmailMock).toHaveBeenCalledTimes(1);
+    const answered = getAnsweredThreads();
+    expect(isAnsweredSince(answered, "account-2:thread-1", incomingAt)).toBe(
+      true,
+    );
+    expect(isAnsweredSince(answered, "account-1:thread-1", incomingAt)).toBe(
+      false,
+    );
   });
 });

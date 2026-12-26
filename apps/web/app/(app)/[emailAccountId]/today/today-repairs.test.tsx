@@ -17,7 +17,10 @@ import { i18n } from "@lingui/core";
 import { TodayPage } from "./TodayPage";
 import { TodayRow } from "./TodayRow";
 import type * as realData from "./use-today-data";
-import { markThreadAnswered } from "@/store/answered-threads";
+import {
+  clearAnsweredThreads,
+  markThreadAnswered,
+} from "@/store/answered-threads";
 
 const hooks = vi.hoisted(() => ({
   needs: vi.fn(),
@@ -77,6 +80,7 @@ const ok = (data: unknown) => ({
   error: undefined,
   mutate: vi.fn(),
 });
+const INCOMING = 1_766_700_000_000;
 const thread = (id: string) => ({
   id,
   snippet: "first words",
@@ -86,7 +90,7 @@ const thread = (id: string) => ({
       id: `${id}-m`,
       snippet: "first words",
       subject: `Subject ${id}`,
-      internalDate: String(Date.now()),
+      internalDate: String(INCOMING),
       labelIds: [] as string[],
       headers: { from: "Sam <sam@example.com>", to: "", subject: "", date: "" },
     },
@@ -109,6 +113,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  clearAnsweredThreads();
   i18n.loadAndActivate({ locale: "en", messages: {} });
   hooks.needs.mockReturnValue(ok(threads(2)));
   hooks.waiting.mockReturnValue(
@@ -281,28 +286,29 @@ describe("Today page repairs", () => {
   });
 
   it("shows the thread again when the other person writes after the answer", () => {
-    const answeredAt = Date.now();
-    const again = threads(2);
-    again.threads[0].messages[0].internalDate = String(answeredAt + 60_000);
-    hooks.needs.mockReturnValue(ok(again));
     renderPage();
-    act(() => markThreadAnswered("box-a", "t0", answeredAt));
+    act(() => markThreadAnswered("box-a", "t0"));
+    expect(screen.getByText("One thing needs you today.")).toBeTruthy();
+    const again = threads(2);
+    again.threads[0].messages[0].internalDate = String(INCOMING + 60_000);
+    hooks.needs.mockReturnValue(ok(again));
+    cleanup();
+    renderPage();
     expect(screen.getByText("Two things need you today.")).toBeTruthy();
   });
 
   it("does not count your own answer as a new message", () => {
-    const answeredAt = Date.now();
     const mine = threads(2);
     mine.threads[0].messages.push({
       ...mine.threads[0].messages[0],
       id: "own",
-      internalDate: String(answeredAt + 5000),
+      internalDate: String(INCOMING + 5000),
       labelIds: ["SENT"],
       headers: { from: "a@example.com", to: "", subject: "", date: "" },
     });
     hooks.needs.mockReturnValue(ok(mine));
     renderPage();
-    act(() => markThreadAnswered("box-a", "t0", answeredAt));
+    act(() => markThreadAnswered("box-a", "t0"));
     expect(screen.getByText("One thing needs you today.")).toBeTruthy();
   });
 });
