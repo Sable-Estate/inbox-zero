@@ -11664,6 +11664,14 @@ msgstr "Satır içi görsellerden biri eklenemedi."
 msgid "One-time passwords, 2FA codes, and sign-in links"
 msgstr "Tek kullanımlık parolalar, 2FA kodları ve oturum açma bağlantıları"
 
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was saved. It may be suggested again."
+msgstr "Yalnızca bir kısmı kaydedildi. Tekrar önerilebilir."
+
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was undone."
+msgstr "Yalnızca bir kısmı geri alındı."
+
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "Only apply this rule from emails from this address. Supports multiple addresses separated by comma, pipe, or OR. e.g. \"@company.com\", \"hello@example.com OR support@test.com\""
 msgstr "Bu kuralı yalnızca bu adresten gelen e-postalara uygula. Virgül, dikey çizgi veya OR ile ayrılmış birden fazla adresi destekler. Örn. \"@company.com\", \"hello@example.com OR support@test.com\""

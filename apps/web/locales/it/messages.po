@@ -11664,6 +11664,14 @@ msgstr "Non è stato possibile inserire una delle immagini inline."
 msgid "One-time passwords, 2FA codes, and sign-in links"
 msgstr "Password monouso, codici 2FA e link di accesso"
 
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was saved. It may be suggested again."
+msgstr "È stata salvata solo una parte. Potrebbe essere suggerito di nuovo."
+
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was undone."
+msgstr "È stata annullata solo una parte."
+
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "Only apply this rule from emails from this address. Supports multiple addresses separated by comma, pipe, or OR. e.g. \"@company.com\", \"hello@example.com OR support@test.com\""
 msgstr "Applica questa regola solo alle email di questo indirizzo. Supporta più indirizzi separati da virgola, pipe o OR. Es. \"@company.com\", \"hello@example.com OR support@test.com\""
