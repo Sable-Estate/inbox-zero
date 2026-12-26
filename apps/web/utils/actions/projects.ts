@@ -15,6 +15,7 @@ import {
   restorePerson,
   retryItem,
   takeOverProject,
+  undoAddItems,
   undoDeleteProject,
   undoRemoveItem,
 } from "@/utils/projects/actions";
@@ -30,6 +31,7 @@ import {
   projectIdBody,
   removePersonBody,
   shareIdBody,
+  undoAddToProjectBody,
   undoItemBody,
 } from "./projects.validation";
 
@@ -130,6 +132,14 @@ export const addToProjectAction = actionClientUser
     after(() => runProjectWorker({ budgetMs: WORKER_AFTER_CLICK_MS }));
     return result;
   });
+
+// Undo of one adding: takes out only the rows that adding made.
+export const undoAddToProjectAction = actionClientUser
+  .metadata({ name: "undoAddToProject" })
+  .inputSchema(undoAddToProjectBody)
+  .action(async ({ ctx: { userId }, parsedInput: { projectId, rowIds } }) =>
+    plain(() => undoAddItems(userId, projectId, rowIds)),
+  );
 
 export const removeLeftShareAction = actionClientUser
   .metadata({ name: "removeLeftShare" })

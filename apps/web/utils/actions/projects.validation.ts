@@ -31,4 +31,8 @@ export const addToProjectBody = z.object({
     z.object({ kind: z.literal("file"), storageFileId: id }),
   ]),
 });
+export const undoAddToProjectBody = z.object({
+  projectId: id,
+  rowIds: z.array(id).min(1).max(100),
+});
 export const shareIdBody = z.object({ shareId: id });

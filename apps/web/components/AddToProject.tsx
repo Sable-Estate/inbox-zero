@@ -140,13 +140,16 @@ export function AddToProjectDialog() {
 
 // "Added" is said only once every copy of this adding is stored and the engine
 // still has it; the person's other items do not count.
-async function watch(
+export async function watch(
   project: { id: string; name: string },
   itemIds: Set<string>,
   messages: { done: string; failed: string },
+  // An Undo of the adding stops the watching.
+  signal?: AbortSignal,
 ) {
   for (let i = 0; i < WATCH_LIMIT; i++) {
     await new Promise((resolve) => setTimeout(resolve, WATCH_MS));
+    if (signal?.aborted) return;
     try {
       const response = await fetch(`/api/user/projects/${project.id}`);
       const answer = (await response.json()) as GetProjectResponse;

@@ -3,6 +3,8 @@
 import { actionClientUser } from "@/utils/actions/safe-action";
 import {
   createTagBody,
+  decideTagSuggestionBody,
+  refuseProjectSuggestionBody,
   deleteTagBody,
   deleteTagIfUnusedBody,
   renameTagBody,
@@ -20,6 +22,10 @@ import {
   restoreDeletedTag,
   setTagOnPlaces,
 } from "@/utils/engine/tags/apply";
+import {
+  decideSuggestedTag,
+  refuseSuggestedProject,
+} from "@/utils/engine/tags/suggestions";
 import { PARTLY_CHANGED_MESSAGE } from "@/utils/engine/tags/partly-changed";
 import { EngineOffError } from "@/utils/engine/config";
 import { EngineHttpError } from "@/utils/engine/client";
@@ -74,6 +80,23 @@ export const deleteTagIfUnusedAction = actionClientUser
   .inputSchema(deleteTagIfUnusedBody)
   .action(async ({ ctx: { userId }, parsedInput }) =>
     run(() => deleteTagIfUnused(userId, parsedInput.tagId)),
+  );
+
+// Yes or No to a tag the engine suggested for an open email or a file. The
+// answer is the decision's id, which is what Undo uses.
+export const decideTagSuggestionAction = actionClientUser
+  .metadata({ name: "decideTagSuggestion" })
+  .inputSchema(decideTagSuggestionBody)
+  .action(async ({ ctx: { userId }, parsedInput }) =>
+    run(() => decideSuggestedTag({ userId, ...parsedInput })),
+  );
+
+// No to a project the engine suggested for an open email or a file.
+export const refuseProjectSuggestionAction = actionClientUser
+  .metadata({ name: "refuseProjectSuggestion" })
+  .inputSchema(refuseProjectSuggestionBody)
+  .action(async ({ ctx: { userId }, parsedInput }) =>
+    run(() => refuseSuggestedProject({ userId, ...parsedInput })),
   );
 
 // Only short messages reach the person: never a name, a title or an address.

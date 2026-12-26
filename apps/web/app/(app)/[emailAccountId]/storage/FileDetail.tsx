@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toastSuccess } from "@/components/Toast";
+import { PlaceSuggestions } from "@/components/tags/PlaceSuggestions";
 import { tagChipElements } from "@/components/tags/TagChips";
 import { acceptOrRefuse } from "@/components/tags/tag-actions";
 import { TagPicker } from "@/components/tags/TagPicker";
@@ -184,6 +185,11 @@ export function FileDetail({
                 }
               </span>
             ))}
+          </div>
+        ) : null}
+        {canTag ? (
+          <div className="mt-2">
+            <PlaceSuggestions enabled place={place} />
           </div>
         ) : null}
 
