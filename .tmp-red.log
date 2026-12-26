@@ -1,0 +1,1587 @@
+Scope: all 22 workspace projects
+✓ Lockfile at ../../pnpm-lock.yaml passes supply-chain policies (verified 18h ago)
+Agent skills awaiting approval: ai.
+Run "pnpm approve" to review them.
+../.. postinstall$ sh clone-marketing.sh
+. postinstall$ prisma generate
+../.. postinstall: ℹ️  No GITHUB_MARKETING_TOKEN provided – skipping private marketing clone.
+../.. postinstall: Done
+../.. prepare$ husky install
+../.. prepare: husky - install command is DEPRECATED
+../.. prepare: Done
+. postinstall: Loaded Prisma config from prisma.config.ts.
+. postinstall: 
+. postinstall: Prisma schema loaded from prisma/schema.prisma.
+. postinstall: 
+. postinstall: ✔ Generated Prisma Client (7.10.1) to ./generated/prisma in 1.26s
+. postinstall: 
+. postinstall: Done
+
+dependencies:
++ @ai-sdk/amazon-bedrock 5.0.164
++ @ai-sdk/anthropic 4.0.122
++ @ai-sdk/azure 4.0.145
++ @ai-sdk/cerebras 3.0.108
++ @ai-sdk/gateway 4.0.170
++ @ai-sdk/google 4.0.142
++ @ai-sdk/google-vertex 5.0.164
++ @ai-sdk/groq 4.0.97
++ @ai-sdk/mcp 2.0.117
++ @ai-sdk/openai 4.0.137
++ @ai-sdk/openai-compatible 3.0.107
++ @ai-sdk/perplexity 5.0.49
++ @ai-sdk/provider 4.0.42
++ @ai-sdk/react 4.0.204
++ @apple/app-store-server-library 3.1.0
++ @asteasolutions/zod-to-openapi 9.1.0
++ @better-auth/oauth-provider 1.7.30
++ @better-auth/scim 1.7.30
++ @better-auth/sso 1.7.30
++ @chat-adapter/slack 4.28.1
++ @chat-adapter/state-ioredis 4.28.1
++ @chat-adapter/state-memory 4.28.1
++ @chat-adapter/teams 4.28.1
++ @chat-adapter/telegram 4.28.1
++ @date-fns/tz 1.5.0
++ @dub/analytics 0.0.32
++ @googleapis/calendar 20.1.0
++ @googleapis/drive 27.0.0
++ @googleapis/gmail 22.0.2
++ @googleapis/people 12.0.1
++ @headlessui/react 2.2.10
++ @hookform/resolvers 5.2.2
++ @inboxzero/email-editor <- ../../packages/email-editor
++ @inboxzero/image-proxy <- ../../packages/image-proxy
++ @inboxzero/loops <- ../../packages/loops
++ @inboxzero/mail-core <- ../../packages/mail-core
++ @inboxzero/mail-react <- ../../packages/mail-react
++ @inboxzero/mail-sqlite <- ../../packages/mail-sqlite
++ @inboxzero/mail-ui <- ../../packages/mail-ui
++ @inboxzero/network <- ../../packages/network
++ @inboxzero/scheduling <- ../../packages/scheduling
++ @inboxzero/tinybird <- ../../packages/tinybird
++ @inboxzero/tinybird-ai-analytics <- ../../packages/tinybird-ai-analytics
++ @inboxzero/transactional-email <- ../../packages/transactional-email
++ @lemonsqueezy/lemonsqueezy.js 4.0.0
++ @lingui/core 6.12.0
++ @lingui/react 6.12.0
++ @mdx-js/loader 3.1.1
++ @mdx-js/react 3.1.1
++ @microsoft/microsoft-graph-client 3.0.7
++ @modelcontextprotocol/ext-apps 2.0.4
++ @modelcontextprotocol/sdk 1.32.3
++ @mux/mux-player-react 3.14.1
++ @next/mdx 16.5.2
++ @next/third-parties 16.5.2
++ @openrouter/ai-sdk-provider 3.1.0
++ @portabletext/react 8.0.1
++ @posthog/ai 8.18.5
++ @prisma/adapter-pg 7.10.1
++ @prisma/client 7.10.1
++ @radix-ui/react-alert-dialog 1.2.1
++ @radix-ui/react-avatar 1.3.1
++ @radix-ui/react-checkbox 1.4.1
++ @radix-ui/react-collapsible 1.2.1
++ @radix-ui/react-context-menu 2.4.1
++ @radix-ui/react-dialog 1.3.1
++ @radix-ui/react-dropdown-menu 2.2.1
++ @radix-ui/react-hover-card 1.2.1
++ @radix-ui/react-label 2.1.17
++ @radix-ui/react-navigation-menu 1.4.1
++ @radix-ui/react-popover 1.3.1
++ @radix-ui/react-progress 1.2.1
++ @radix-ui/react-scroll-area 1.4.0
++ @radix-ui/react-select 2.4.1
++ @radix-ui/react-separator 1.2.0
++ @radix-ui/react-slot 1.5.0
++ @radix-ui/react-switch 1.4.1
++ @radix-ui/react-tabs 1.2.1
++ @radix-ui/react-toggle 1.2.1
++ @radix-ui/react-tooltip 1.4.1
++ @radix-ui/react-use-controllable-state 1.3.0
++ @react-email/render 2.2.0
++ @sentry/nextjs 10.76.2
++ @serwist/next 9.5.13
++ @slack/types 2.22.0
++ @slack/web-api 7.15.2
++ @sqlite.org/sqlite-wasm 3.54.1-build1
++ @stripe/stripe-js 10.2.1
++ @t3-oss/env-nextjs 0.13.11
++ @tailwindcss/forms 0.5.11
++ @tailwindcss/typography 0.5.19
++ @tanstack/react-table 8.21.3
++ @tanstack/react-virtual 3.14.26
++ @tiptap/core 3.30.6
++ @tiptap/extension-mention 3.30.6
++ @tiptap/extension-placeholder 3.30.6
++ @tiptap/markdown 3.30.6
++ @tiptap/pm 3.30.6
++ @tiptap/react 3.30.6
++ @tiptap/starter-kit 3.30.6
++ @tiptap/suggestion 3.30.6
++ @upstash/qstash 2.12.1
++ @upstash/redis 1.41.0
++ @vercel/analytics 2.0.1
++ @vercel/queue 0.11.0
++ @vercel/speed-insights 2.1.0
++ ai 7.1.8
++ better-auth 1.7.30
++ braintrust 3.43.0
++ bullmq 6.7.2
++ capital-case 2.0.0
++ chat 4.28.1
++ cheerio 1.2.0
++ chrono-node 2.10.3
++ class-variance-authority 0.7.1
++ clsx 2.1.1
++ cmdk 1.1.1
++ crisp-sdk-web 1.2.1
++ cronstrue 3.38.0
++ date-fns 4.4.0
++ dompurify 3.5.1
++ dub 0.71.5
++ easymde 2.21.0
++ email-reply-parser 2.3.9
++ embla-carousel-react 8.6.0
++ encoding 0.1.14
++ fast-xml-parser 5.12.1
++ framer-motion 14.10.1
++ gaxios 8.3.2
++ gmail-api-parse-message 2.1.2
++ he 2.0.0
++ html-to-text 10.0.1
++ ical.js 2.2.1
++ ioredis 6.0.0
++ jose 6.2.15
++ jotai 3.0.1
++ jsdom-cjs <- jsdom 26.1.0
++ jsonrepair 3.15.0
++ lodash 4.18.1
++ lucide-react 1.70.0
++ mammoth 1.13.0
++ motion 14.10.1
++ next 16.5.2
++ next-axiom 1.10.0
++ next-safe-action 8.7.3
++ next-themes 0.4.6
++ nodemailer 10.4.1
++ nuqs 2.10.2
++ ollama-ai-provider-v2 4.1.0
++ openai 6.49.0
++ p-queue 10.0.0
++ p-retry 9.0.0
++ papaparse 5.7.1
++ pg 8.23.1
++ postal-mime 4.2.0
++ posthog-js 1.447.3
++ posthog-node 5.63.1
++ prisma 7.10.1
++ react 19.3.1
++ react-day-picker 8.10.1
++ react-dom 19.3.1
++ react-dom-confetti 0.2.0
++ react-hook-form 7.93.0
++ react-hotkeys-hook 5.3.3
++ react-markdown 10.1.0
++ react-resizable-panels 2.1.7
++ react-syntax-highlighter 16.1.2
++ react-textarea-autosize 8.5.9
++ recharts 2.15.4
++ remark-gfm 4.0.1
++ resumable-stream 2.2.13
++ sanity-plugin-markdown 9.0.18
++ schema-dts 2.1.0
++ serialize-error 13.1.0
++ server-only 0.0.1
++ shiki 4.6.0
++ sonner 2.0.8
++ squire-rte 2.4.10
++ stream-json 3.8.0
++ streamdown 2.7.1
++ string-similarity 4.0.4
++ stripe 23.1.0
++ swr 2.5.1
++ tailwind-merge 2.6.0
++ tailwindcss-animate 1.0.7
++ tldts 7.4.19
++ undici 8.12.4
++ unpdf 2.1.0
++ use-stick-to-bottom 1.1.6
++ usehooks-ts 3.1.1
++ utif2 4.1.0
++ zod 4.6.7
+
+optionalDependencies:
++ @sanity/client 8.15.0
++ @sanity/icons 5.3.0
++ @sanity/image-url 2.1.1
++ @sanity/vision 6.22.0
++ next-sanity 13.4.0
++ sanity 6.22.0
+
+devDependencies:
++ @headlessui/tailwindcss 0.2.2
++ @informalsystems/quint 0.33.1
++ @lingui/cli 6.12.0
++ @lingui/conf 6.12.0
++ @lingui/format-po 6.12.0
++ @lingui/loader 6.12.0
++ @lingui/swc-plugin 6.7.1
++ @lingui/vite-plugin 6.12.0
++ @microsoft/microsoft-graph-types 2.43.1
++ @playwright/test 1.62.1
++ @serwist/cli 9.5.13
++ @testing-library/react 16.3.3
++ @types/he 1.2.3
++ @types/html-to-text 9.0.4
++ @types/jsdom 30.0.0
++ @types/lodash 4.17.27
++ @types/mdx 2.0.14
++ @types/node 24.10.1
++ @types/papaparse 5.5.2
++ @types/pg 8.23.1
++ @types/pngjs 6.0.5
++ @types/react 19.2.18
++ @types/react-dom 19.2.4
++ @types/react-syntax-highlighter 15.5.13
++ @types/string-similarity 4.0.2
++ @vitest/coverage-v8 4.1.12
++ @vitest/ui 4.1.12
++ autoprefixer 10.4.24
++ cross-env 10.1.0
++ dotenv 18.0.9
++ emulate <- @inbox-zero/emulate 0.14.1
++ esbuild 0.28.2
++ jsdom 27.3.0
++ pngjs 7.0.0
++ postcss 8.5.32
++ serwist 9.5.13
++ tailwindcss 3.4.17
++ tsconfig <- ../../packages/tsconfig
++ typescript 6.0.3
++ vite-tsconfig-paths 6.1.1
++ vitest 4.1.12
++ vitest-mock-extended 5.1.1
+
+Done in 5.9s using pnpm v12.18.0
+
+ RUN  v4.1.12 /data/cx/jobs/r4j261225050/apps/web
+
+ ❯ utils/search/search-open.test.ts (21 tests | 10 failed) 22ms
+     × a link that is not https or another site is no link: null 7ms
+     × a link that is not https or another site is no link:  1ms
+     × a link that is not https or another site is no link: http://calendar.google.com/calendar/event?eid=made-up 1ms
+     × a link that is not https or another site is no link: https://evil.example/calendar/event?eid=made-up 1ms
+     × a link that is not https or another site is no link: https://calendar.google.com.evil.example/event 1ms
+     × a link that is not https or another site is no link: https://www.google.com/mail/event?eid=made-up 1ms
+     × a link that is not https or another site is no link: https://outlook.office.com/mail/id/made-up 1ms
+     × a link that is not https or another site is no link: javascript:alert(1) 1ms
+     × a link that is not https or another site is no link: data:text/html,made-up 1ms
+     × a link that is not https or another site is no link: not a url 1ms
+stderr | utils/search/search-index.test.ts
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+
+ ❯ utils/search/search-index.test.ts (47 tests | 6 failed) 3184ms
+     × an event is found with its row, its link and one count 6ms
+     × the same meeting in two accounts stands once, naming both 4ms
+     × an all-day event is whole UTC days 1ms
+     × another person's event never appears 1ms
+     × a chosen mailbox keeps only its own events 2ms
+     × the AI tool gives events with kind, start and end 1ms
+ ❯ app/(app)/[emailAccountId]/search/SearchScreen.test.tsx (14 tests | 4 failed) 4618ms
+     × an Events group after Files, with its count and its chip 1013ms
+     × the Events chip asks the index for events alone 1009ms
+     × an event without a safe link is a row, not a link 1010ms
+     × an all-day event shows the same day in three zones, a timed one its own hour 1018ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 20 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  utils/search/search-index.test.ts > calendar events in the one search > an event is found with its row, its link and one count
+AssertionError: expected [ 'email' ] to include 'event'
+ ❯ utils/search/search-index.test.ts:1263:69
+    1261|     });
+    1262|
+    1263|     expect(vi.mocked(searchEngine).mock.calls[0][1].filters?.kinds).to…
+       |                                                                     ^
+    1264|       "event",
+    1265|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/20]⎯
+
+ FAIL  utils/search/search-index.test.ts > calendar events in the one search > the same meeting in two accounts stands once, naming both
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ utils/search/search-index.test.ts:1317:26
+    1315|     });
+    1316|
+    1317|     expect(result.items).toHaveLength(1);
+       |                          ^
+    1318|     expect(result.items[0].accounts).toEqual([
+    1319|       "work@acme.example",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/20]⎯
+
+ FAIL  utils/search/search-index.test.ts > calendar events in the one search > an all-day event is whole UTC days
+TypeError: Cannot read properties of undefined (reading 'event')
+ ❯ utils/search/search-index.test.ts:1349:28
+    1347|     });
+    1348|
+    1349|     expect(result.items[0].event?.allDay).toBe(true);
+       |                            ^
+    1350|   });
+    1351|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/20]⎯
+
+ FAIL  utils/search/search-index.test.ts > calendar events in the one search > another person's event never appears
+TypeError: Cannot read properties of undefined (reading '0')
+ ❯ utils/search/search-index.test.ts:1406:66
+    1404|
+    1405|     expect(result.items).toEqual([]);
+    1406|     const where = prisma.calendarConnection.findMany.mock.calls[0][0]?…
+       |                                                                  ^
+    1407|     expect(where).toMatchObject({ emailAccount: { userId: "user_1" } }…
+    1408|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/20]⎯
+
+ FAIL  utils/search/search-index.test.ts > calendar events in the one search > a chosen mailbox keeps only its own events
+AssertionError: expected [] to deeply equal [ 'ev1' ]
+
+- Expected
++ Received
+
+- [
+-   "ev1",
+- ]
++ []
+
+ ❯ utils/search/search-index.test.ts:1447:49
+    1445|     });
+    1446|
+    1447|     expect(result.items.map((item) => item.id)).toEqual(["ev1"]);
+       |                                                 ^
+    1448|   });
+    1449|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/20]⎯
+
+ FAIL  utils/search/search-index.test.ts > calendar events in the one search > the AI tool gives events with kind, start and end
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ utils/search/search-index.test.ts:1460:26
+    1458|     });
+    1459|
+    1460|     expect(result.items).toHaveLength(1);
+       |                          ^
+    1461|     expect(result.items[0].kind).toBe("event");
+    1462|     expect(result.items[0].event?.start).toBe("2026-03-10T10:00:00.000…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/20]⎯
+
+ FAIL  utils/search/search-open.test.ts > searchItemOpenTarget > a link that is not https or another site is no link: null
+ FAIL  utils/search/search-open.test.ts > searchItemOpenTarget > a link that is not https or another site is no link: 
+AssertionError: expected { type: 'none', folder: undefined } to deeply equal { type: 'none', folder: null }
+
+- Expected
++ Received
+
+  {
+-   "folder": null,
++   "folder": undefined,
+    "type": "none",
+  }
+
+ ❯ utils/search/search-open.test.ts:201:66
+    199|     "not a url",
+    200|   ])("a link that is not https or another site is no link: %s", (url) …
+    201|     expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqu…
+       |                                                                  ^
+    202|       type: "none",
+    203|       folder: null,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/20]⎯
+
+ FAIL  utils/search/search-open.test.ts > searchItemOpenTarget > a link that is not https or another site is no link: http://calendar.google.com/calendar/event?eid=made-up
+AssertionError: expected { type: 'external', …(1) } to deeply equal { type: 'none', folder: null }
+
+- Expected
++ Received
+
+  {
+-   "folder": null,
+-   "type": "none",
++   "href": "http://calendar.google.com/calendar/event?eid=made-up",
++   "type": "external",
+  }
+
+ ❯ utils/search/search-open.test.ts:201:66
+    199|     "not a url",
+    200|   ])("a link that is not https or another site is no link: %s", (url) …
+    201|     expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqu…
+       |                                                                  ^
+    202|       type: "none",
+    203|       folder: null,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/20]⎯
+
+ FAIL  utils/search/search-open.test.ts > searchItemOpenTarget > a link that is not https or another site is no link: https://evil.example/calendar/event?eid=made-up
+AssertionError: expected { type: 'external', …(1) } to deeply equal { type: 'none', folder: null }
+
+- Expected
++ Received
+
+  {
+-   "folder": null,
+-   "type": "none",
++   "href": "https://evil.example/calendar/event?eid=made-up",
++   "type": "external",
+  }
+
+ ❯ utils/search/search-open.test.ts:201:66
+    199|     "not a url",
+    200|   ])("a link that is not https or another site is no link: %s", (url) …
+    201|     expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqu…
+       |                                                                  ^
+    202|       type: "none",
+    203|       folder: null,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/20]⎯
+
+ FAIL  utils/search/search-open.test.ts > searchItemOpenTarget > a link that is not https or another site is no link: https://calendar.google.com.evil.example/event
+AssertionError: expected { type: 'external', …(1) } to deeply equal { type: 'none', folder: null }
+
+- Expected
++ Received
+
+  {
+-   "folder": null,
+-   "type": "none",
++   "href": "https://calendar.google.com.evil.example/event",
++   "type": "external",
+  }
+
+ ❯ utils/search/search-open.test.ts:201:66
+    199|     "not a url",
+    200|   ])("a link that is not https or another site is no link: %s", (url) …
+    201|     expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqu…
+       |                                                                  ^
+    202|       type: "none",
+    203|       folder: null,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/20]⎯
+
+ FAIL  utils/search/search-open.test.ts > searchItemOpenTarget > a link that is not https or another site is no link: https://www.google.com/mail/event?eid=made-up
+AssertionError: expected { type: 'external', …(1) } to deeply equal { type: 'none', folder: null }
+
+- Expected
++ Received
+
+  {
+-   "folder": null,
+-   "type": "none",
++   "href": "https://www.google.com/mail/event?eid=made-up",
++   "type": "external",
+  }
+
+ ❯ utils/search/search-open.test.ts:201:66
+    199|     "not a url",
+    200|   ])("a link that is not https or another site is no link: %s", (url) …
+    201|     expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqu…
+       |                                                                  ^
+    202|       type: "none",
+    203|       folder: null,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/20]⎯
+
+ FAIL  utils/search/search-open.test.ts > searchItemOpenTarget > a link that is not https or another site is no link: https://outlook.office.com/mail/id/made-up
+AssertionError: expected { type: 'external', …(1) } to deeply equal { type: 'none', folder: null }
+
+- Expected
++ Received
+
+  {
+-   "folder": null,
+-   "type": "none",
++   "href": "https://outlook.office.com/mail/id/made-up",
++   "type": "external",
+  }
+
+ ❯ utils/search/search-open.test.ts:201:66
+    199|     "not a url",
+    200|   ])("a link that is not https or another site is no link: %s", (url) …
+    201|     expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqu…
+       |                                                                  ^
+    202|       type: "none",
+    203|       folder: null,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/20]⎯
+
+ FAIL  utils/search/search-open.test.ts > searchItemOpenTarget > a link that is not https or another site is no link: javascript:alert(1)
+AssertionError: expected { type: 'external', …(1) } to deeply equal { type: 'none', folder: null }
+
+- Expected
++ Received
+
+  {
+-   "folder": null,
+-   "type": "none",
++   "href": "javascript:alert(1)",
++   "type": "external",
+  }
+
+ ❯ utils/search/search-open.test.ts:201:66
+    199|     "not a url",
+    200|   ])("a link that is not https or another site is no link: %s", (url) …
+    201|     expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqu…
+       |                                                                  ^
+    202|       type: "none",
+    203|       folder: null,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/20]⎯
+
+ FAIL  utils/search/search-open.test.ts > searchItemOpenTarget > a link that is not https or another site is no link: data:text/html,made-up
+AssertionError: expected { type: 'external', …(1) } to deeply equal { type: 'none', folder: null }
+
+- Expected
++ Received
+
+  {
+-   "folder": null,
+-   "type": "none",
++   "href": "data:text/html,made-up",
++   "type": "external",
+  }
+
+ ❯ utils/search/search-open.test.ts:201:66
+    199|     "not a url",
+    200|   ])("a link that is not https or another site is no link: %s", (url) …
+    201|     expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqu…
+       |                                                                  ^
+    202|       type: "none",
+    203|       folder: null,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/20]⎯
+
+ FAIL  utils/search/search-open.test.ts > searchItemOpenTarget > a link that is not https or another site is no link: not a url
+AssertionError: expected { type: 'external', href: 'not a url' } to deeply equal { type: 'none', folder: null }
+
+- Expected
++ Received
+
+  {
+-   "folder": null,
+-   "type": "none",
++   "href": "not a url",
++   "type": "external",
+  }
+
+ ❯ utils/search/search-open.test.ts:201:66
+    199|     "not a url",
+    200|   ])("a link that is not https or another site is no link: %s", (url) …
+    201|     expect(searchItemOpenTarget(eventItem(url), "account-work")).toEqu…
+       |                                                                  ^
+    202|       type: "none",
+    203|       folder: null,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/20]⎯
+
+ FAIL  app/(app)/[emailAccountId]/search/SearchScreen.test.tsx > SearchScreen > an Events group after Files, with its count and its chip
+TestingLibraryElementError: Unable to find an element with the text: Harbor lease review. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-foreground bg-foreground text-background"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAll[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m2[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mEmails[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mMessages[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mFiles[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m1[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-expanded[39m=[32m"false"[39m
+          [33maria-haspopup[39m=[32m"menu"[39m
+          [33mclass[39m=[32m"inline-flex items-center justify-center text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-nowrap border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-3 ml-auto"[39m
+          [33mdata-state[39m=[32m"closed"[39m
+          [33mid[39m=[32m"radix-_r_1q_"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAll mailboxes[0m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-chevron-down size-3.5"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"24"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"24"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m6 9 6 6 6-6"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<h1[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mclass[39m=[32m"mt-4 text-lg font-semibold"[39m
+      [36m>[39m
+        [0m2 results[0m
+        [0m [0m
+        [0mfor “lease”[0m
+      [36m</h1>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"mt-2 text-xs text-muted-foreground underline-offset-4 hover:underline"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mNewest first[0m
+      [36m</button>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"mt-6"[39m
+      [36m>[39m
+        [36m<h2[39m
+          [33mclass[39m=[32m"flex items-baseline gap-2 text-sm font-semibold"[39m
+        [36m>[39m
+          [0mFiles[0m
+          [0m ([0m
+          [0m1[0m
+          [0m)[0m
+        [36m</h2>[39m
+        [36m<ul[39m
+          [33mclass[39m=[32m"mt-2 overflow-hidden rounded-lg border"[39m
+        [36m>[39m
+          [36m<li>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"flex w-full min-w-0 items-start"[39m
+            [36m>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"flex min-w-0 flex-1 items-start px-3 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"[39m
+                [33mhref[39m=[32m"https://files.example.com/lease.pdf"[39m
+                [33mrel[39m=[32m"noopener noreferrer"[39m
+                [33mtarget[39m=[32m"_blank"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"flex min-w-0 flex-1 items-start gap-3"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"min-w-0 flex-1"[39m
+                  [36m>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"block truncate text-sm font-medium"[39m
+                    [36m>[39m
+                      [0mLease.pdf[0m
+                    [36m</span>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"block truncate text-xs text-muted-foreground"[39m
+                    [36m>[39m
+                      [0mDrive[0m
+                    [36m</span>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"block truncate text-xs text-muted-foreground"[39m
+                    [36m>[39m
+                      [0mHarbor lease[0m
+                    [36m</span>[39m
+                  [36m</span>[39m
+                [36m</span>[39m
+              [36m</a>[39m
+            [36m</div>[39m
+          [36m</li>[39m
+        [36m</ul>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-foreground bg-foreground text-background"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAll[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m2[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mEmails[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mMessages[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mFiles[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-expanded[39m=[32m"false"[39m
+            [33maria-haspopup[39m=[32m"menu"[39m
+            [33mclass[39m=[32m"inline-flex items-center justify-center text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-nowrap border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-3 ml-auto"[39m
+            [33mdata-state[39m=[32m"closed"[39m
+            [33mid[39m=[32m"radix-_r_1q_"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAll mailboxes[0m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-chevron-down size-3.5"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m6 9 6 6 6-6"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<h1[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mclass[39m=[32m"mt-4 text-lg font-semibold"[39m
+        [36m>[39m
+          [0m2 results[0m
+          [0m [0m
+          [0mfor “lease”[0m
+        [36m</h1>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"mt-2 text-xs text-muted-foreground underline-offset-4 hover:underline"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNewest first[0m
+        [36m</button>[39m
+        [36m<section[39m
+          [33mclass[39m=[32m"mt-6"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"flex items-baseline gap-2 text-sm font-semibold"[39m
+          [36m>[39m
+            [0mFiles[0m
+            [0m ([0m
+            [0m1[0m
+            [0m)[0m
+          [36m</h2>[39m
+          [36m<ul[39m
+            [33mclass[39m=[32m"mt-2 overflow-hidden rounded-lg border"[39m
+          [36m>[39m
+            [36m<li>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex w-full min-w-0 items-start"[39m
+              [36m>[39m
+                [36m<a[39m
+                  [33mclass[39m=[32m"flex min-w-0 flex-1 items-start px-3 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"[39m
+                  [33mhref[39m=[32m"https://files.example.com/lease.pdf"[39m
+                  [33mrel[39m=[32m"noopener noreferrer"[39m
+                  [33mtarget[39m=[32m"_blank"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"flex min-w-0 flex-1 items-start gap-3"[39m
+                  [36m>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"min-w-0 flex-1"[39m
+                    [36m>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"block truncate text-sm font-medium"[39m
+                      [36m>[39m
+                        [0mLease.pdf[0m
+                      [36m</span>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"block truncate text-xs text-muted-foreground"[39m
+                      [36m>[39m
+                        [0mDrive[0m
+                      [36m</span>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"block truncate text-xs text-muted-foreground"[39m
+                      [36m>[39m
+                        [0mHarbor lease[0m
+                      [36m</span>[39m
+                    [36m</span>[39m
+                  [36m</span>[39m
+                [36m</a>[39m
+              [36m</div>[39m
+            [36m</li>[39m
+          [36m</ul>[39m
+        [36m</section>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ Proxy.waitForWrapper ../../../../../.pnpm-store/v11/links/@testing-library/dom/10.4.1/7f12863a7a7289f8e2d7f9365f46270f99fc590b930e03500ffe89d76108e382/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ app/(app)/[emailAccountId]/search/SearchScreen.test.tsx:491:11
+    489|     );
+    490|     renderScreen("?q=lease");
+    491|     await waitFor(() => {
+       |           ^
+    492|       expect(screen.getByText("Harbor lease review")).toBeTruthy();
+    493|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/20]⎯
+
+ FAIL  app/(app)/[emailAccountId]/search/SearchScreen.test.tsx > SearchScreen > the Events chip asks the index for events alone
+TestingLibraryElementError: Unable to find role="button" and name `/Events/`
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-foreground bg-foreground text-background"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAll[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m1[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mEmails[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mMessages[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mFiles[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-expanded[39m=[32m"false"[39m
+          [33maria-haspopup[39m=[32m"menu"[39m
+          [33mclass[39m=[32m"inline-flex items-center justify-center text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-nowrap border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-3 ml-auto"[39m
+          [33mdata-state[39m=[32m"closed"[39m
+          [33mid[39m=[32m"radix-_r_20_"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAll mailboxes[0m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-chevron-down size-3.5"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"24"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"24"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m6 9 6 6 6-6"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<h1[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mclass[39m=[32m"mt-4 text-lg font-semibold"[39m
+      [36m>[39m
+        [0m1 result[0m
+        [0m [0m
+        [0mfor “lease”[0m
+      [36m</h1>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-foreground bg-foreground text-background"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAll[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mEmails[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mMessages[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mFiles[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-expanded[39m=[32m"false"[39m
+            [33maria-haspopup[39m=[32m"menu"[39m
+            [33mclass[39m=[32m"inline-flex items-center justify-center text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-nowrap border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-3 ml-auto"[39m
+            [33mdata-state[39m=[32m"closed"[39m
+            [33mid[39m=[32m"radix-_r_20_"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAll mailboxes[0m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-chevron-down size-3.5"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m6 9 6 6 6-6"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<h1[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mclass[39m=[32m"mt-4 text-lg font-semibold"[39m
+        [36m>[39m
+          [0m1 result[0m
+          [0m [0m
+          [0mfor “lease”[0m
+        [36m</h1>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ Proxy.waitForWrapper ../../../../../.pnpm-store/v11/links/@testing-library/dom/10.4.1/7f12863a7a7289f8e2d7f9365f46270f99fc590b930e03500ffe89d76108e382/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ app/(app)/[emailAccountId]/search/SearchScreen.test.tsx:521:11
+    519|     );
+    520|     renderScreen("?q=lease");
+    521|     await waitFor(() => {
+       |           ^
+    522|       expect(screen.getByRole("button", { name: /Events/ })).toBeTruth…
+    523|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/20]⎯
+
+ FAIL  app/(app)/[emailAccountId]/search/SearchScreen.test.tsx > SearchScreen > an event without a safe link is a row, not a link
+TestingLibraryElementError: Unable to find an element with the text: No link meeting. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-foreground bg-foreground text-background"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAll[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m2[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mEmails[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mMessages[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mFiles[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-expanded[39m=[32m"false"[39m
+          [33maria-haspopup[39m=[32m"menu"[39m
+          [33mclass[39m=[32m"inline-flex items-center justify-center text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-nowrap border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-3 ml-auto"[39m
+          [33mdata-state[39m=[32m"closed"[39m
+          [33mid[39m=[32m"radix-_r_2c_"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAll mailboxes[0m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-chevron-down size-3.5"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"24"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"24"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m6 9 6 6 6-6"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<h1[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mclass[39m=[32m"mt-4 text-lg font-semibold"[39m
+      [36m>[39m
+        [0m2 results[0m
+        [0m [0m
+        [0mfor “lease”[0m
+      [36m</h1>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"mt-2 text-xs text-muted-foreground underline-offset-4 hover:underline"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mNewest first[0m
+      [36m</button>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-foreground bg-foreground text-background"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAll[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m2[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mEmails[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mMessages[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mFiles[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-expanded[39m=[32m"false"[39m
+            [33maria-haspopup[39m=[32m"menu"[39m
+            [33mclass[39m=[32m"inline-flex items-center justify-center text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-nowrap border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-3 ml-auto"[39m
+            [33mdata-state[39m=[32m"closed"[39m
+            [33mid[39m=[32m"radix-_r_2c_"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAll mailboxes[0m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-chevron-down size-3.5"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m6 9 6 6 6-6"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<h1[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mclass[39m=[32m"mt-4 text-lg font-semibold"[39m
+        [36m>[39m
+          [0m2 results[0m
+          [0m [0m
+          [0mfor “lease”[0m
+        [36m</h1>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"mt-2 text-xs text-muted-foreground underline-offset-4 hover:underline"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNewest first[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ Proxy.waitForWrapper ../../../../../.pnpm-store/v11/links/@testing-library/dom/10.4.1/7f12863a7a7289f8e2d7f9365f46270f99fc590b930e03500ffe89d76108e382/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ app/(app)/[emailAccountId]/search/SearchScreen.test.tsx:567:11
+    565|     );
+    566|     renderScreen("?q=lease");
+    567|     await waitFor(() => {
+       |           ^
+    568|       expect(screen.getByText("No link meeting")).toBeTruthy();
+    569|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/20]⎯
+
+ FAIL  app/(app)/[emailAccountId]/search/SearchScreen.test.tsx > SearchScreen > an all-day event shows the same day in three zones, a timed one its own hour
+TestingLibraryElementError: Unable to find an element with the text: All-day standup. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"true"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-foreground bg-foreground text-background"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAll[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m2[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mEmails[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mMessages[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-pressed[39m=[32m"false"[39m
+          [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mFiles[0m
+          [36m<span[39m
+            [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+          [36m>[39m
+            [0m0[0m
+          [36m</span>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33maria-expanded[39m=[32m"false"[39m
+          [33maria-haspopup[39m=[32m"menu"[39m
+          [33mclass[39m=[32m"inline-flex items-center justify-center text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-nowrap border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-3 ml-auto"[39m
+          [33mdata-state[39m=[32m"closed"[39m
+          [33mid[39m=[32m"radix-_r_2i_"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mAll mailboxes[0m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-chevron-down size-3.5"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"24"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"24"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m6 9 6 6 6-6"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<h1[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mclass[39m=[32m"mt-4 text-lg font-semibold"[39m
+      [36m>[39m
+        [0m2 results[0m
+        [0m [0m
+        [0mfor “lease”[0m
+      [36m</h1>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"mt-2 text-xs text-muted-foreground underline-offset-4 hover:underline"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mNewest first[0m
+      [36m</button>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"true"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-foreground bg-foreground text-background"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAll[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m2[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mEmails[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mMessages[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-pressed[39m=[32m"false"[39m
+            [33mclass[39m=[32m"rounded-lg border px-3 py-1 text-sm transition-colors border-border text-muted-foreground hover:bg-muted"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mFiles[0m
+            [36m<span[39m
+              [33mclass[39m=[32m"ml-1.5 text-xs opacity-75"[39m
+            [36m>[39m
+              [0m0[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33maria-expanded[39m=[32m"false"[39m
+            [33maria-haspopup[39m=[32m"menu"[39m
+            [33mclass[39m=[32m"inline-flex items-center justify-center text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 text-nowrap border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-3 ml-auto"[39m
+            [33mdata-state[39m=[32m"closed"[39m
+            [33mid[39m=[32m"radix-_r_2i_"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mAll mailboxes[0m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-chevron-down size-3.5"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"24"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"24"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m6 9 6 6 6-6"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<h1[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mclass[39m=[32m"mt-4 text-lg font-semibold"[39m
+        [36m>[39m
+          [0m2 results[0m
+          [0m [0m
+          [0mfor “lease”[0m
+        [36m</h1>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"mt-2 text-xs text-muted-foreground underline-offset-4 hover:underline"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNewest first[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ Proxy.waitForWrapper ../../../../../.pnpm-store/v11/links/@testing-library/dom/10.4.1/7f12863a7a7289f8e2d7f9365f46270f99fc590b930e03500ffe89d76108e382/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ app/(app)/[emailAccountId]/search/SearchScreen.test.tsx:597:15
+    595|         vi.stubEnv("TZ", zone);
+    596|         const { unmount } = renderScreen("?q=lease");
+    597|         await waitFor(() => {
+       |               ^
+    598|           expect(screen.getByText("All-day standup")).toBeTruthy();
+    599|         });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/20]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  20 failed | 62 passed (82)
+   Start at  04:58:27
+   Duration  5.99s (transform 1.42s, setup 245ms, import 3.01s, tests 7.82s, environment 563ms)
+

@@ -1,0 +1,2436 @@
+Scope: all 22 workspace projects
+✓ Lockfile at ../../pnpm-lock.yaml passes supply-chain policies (verified 18h ago)
+Agent skills awaiting approval: ai.
+Run "pnpm approve" to review them.
+../.. postinstall$ sh clone-marketing.sh
+../.. postinstall: ℹ️  No GITHUB_MARKETING_TOKEN provided – skipping private marketing clone.
+../.. postinstall: Done
+../.. prepare$ husky install
+. postinstall$ prisma generate
+../.. prepare: husky - install command is DEPRECATED
+../.. prepare: Done
+. postinstall: Loaded Prisma config from prisma.config.ts.
+. postinstall: 
+. postinstall: Prisma schema loaded from prisma/schema.prisma.
+. postinstall: 
+. postinstall: ✔ Generated Prisma Client (7.10.1) to ./generated/prisma in 1.36s
+. postinstall: 
+. postinstall: Done
+
+dependencies:
++ @ai-sdk/amazon-bedrock 5.0.164
++ @ai-sdk/anthropic 4.0.122
++ @ai-sdk/azure 4.0.145
++ @ai-sdk/cerebras 3.0.108
++ @ai-sdk/gateway 4.0.170
++ @ai-sdk/google 4.0.142
++ @ai-sdk/google-vertex 5.0.164
++ @ai-sdk/groq 4.0.97
++ @ai-sdk/mcp 2.0.117
++ @ai-sdk/openai 4.0.137
++ @ai-sdk/openai-compatible 3.0.107
++ @ai-sdk/perplexity 5.0.49
++ @ai-sdk/provider 4.0.42
++ @ai-sdk/react 4.0.204
++ @apple/app-store-server-library 3.1.0
++ @asteasolutions/zod-to-openapi 9.1.0
++ @better-auth/oauth-provider 1.7.30
++ @better-auth/scim 1.7.30
++ @better-auth/sso 1.7.30
++ @chat-adapter/slack 4.28.1
++ @chat-adapter/state-ioredis 4.28.1
++ @chat-adapter/state-memory 4.28.1
++ @chat-adapter/teams 4.28.1
++ @chat-adapter/telegram 4.28.1
++ @date-fns/tz 1.5.0
++ @dub/analytics 0.0.32
++ @googleapis/calendar 20.1.0
++ @googleapis/drive 27.0.0
++ @googleapis/gmail 22.0.2
++ @googleapis/people 12.0.1
++ @headlessui/react 2.2.10
++ @hookform/resolvers 5.2.2
++ @inboxzero/email-editor <- ../../packages/email-editor
++ @inboxzero/image-proxy <- ../../packages/image-proxy
++ @inboxzero/loops <- ../../packages/loops
++ @inboxzero/mail-core <- ../../packages/mail-core
++ @inboxzero/mail-react <- ../../packages/mail-react
++ @inboxzero/mail-sqlite <- ../../packages/mail-sqlite
++ @inboxzero/mail-ui <- ../../packages/mail-ui
++ @inboxzero/network <- ../../packages/network
++ @inboxzero/scheduling <- ../../packages/scheduling
++ @inboxzero/tinybird <- ../../packages/tinybird
++ @inboxzero/tinybird-ai-analytics <- ../../packages/tinybird-ai-analytics
++ @inboxzero/transactional-email <- ../../packages/transactional-email
++ @lemonsqueezy/lemonsqueezy.js 4.0.0
++ @lingui/core 6.12.0
++ @lingui/react 6.12.0
++ @mdx-js/loader 3.1.1
++ @mdx-js/react 3.1.1
++ @microsoft/microsoft-graph-client 3.0.7
++ @modelcontextprotocol/ext-apps 2.0.4
++ @modelcontextprotocol/sdk 1.32.3
++ @mux/mux-player-react 3.14.1
++ @next/mdx 16.5.2
++ @next/third-parties 16.5.2
++ @openrouter/ai-sdk-provider 3.1.0
++ @portabletext/react 8.0.1
++ @posthog/ai 8.18.5
++ @prisma/adapter-pg 7.10.1
++ @prisma/client 7.10.1
++ @radix-ui/react-alert-dialog 1.2.1
++ @radix-ui/react-avatar 1.3.1
++ @radix-ui/react-checkbox 1.4.1
++ @radix-ui/react-collapsible 1.2.1
++ @radix-ui/react-context-menu 2.4.1
++ @radix-ui/react-dialog 1.3.1
++ @radix-ui/react-dropdown-menu 2.2.1
++ @radix-ui/react-hover-card 1.2.1
++ @radix-ui/react-label 2.1.17
++ @radix-ui/react-navigation-menu 1.4.1
++ @radix-ui/react-popover 1.3.1
++ @radix-ui/react-progress 1.2.1
++ @radix-ui/react-scroll-area 1.4.0
++ @radix-ui/react-select 2.4.1
++ @radix-ui/react-separator 1.2.0
++ @radix-ui/react-slot 1.5.0
++ @radix-ui/react-switch 1.4.1
++ @radix-ui/react-tabs 1.2.1
++ @radix-ui/react-toggle 1.2.1
++ @radix-ui/react-tooltip 1.4.1
++ @radix-ui/react-use-controllable-state 1.3.0
++ @react-email/render 2.2.0
++ @sentry/nextjs 10.76.2
++ @serwist/next 9.5.13
++ @slack/types 2.22.0
++ @slack/web-api 7.15.2
++ @sqlite.org/sqlite-wasm 3.54.1-build1
++ @stripe/stripe-js 10.2.1
++ @t3-oss/env-nextjs 0.13.11
++ @tailwindcss/forms 0.5.11
++ @tailwindcss/typography 0.5.19
++ @tanstack/react-table 8.21.3
++ @tanstack/react-virtual 3.14.26
++ @tiptap/core 3.30.6
++ @tiptap/extension-mention 3.30.6
++ @tiptap/extension-placeholder 3.30.6
++ @tiptap/markdown 3.30.6
++ @tiptap/pm 3.30.6
++ @tiptap/react 3.30.6
++ @tiptap/starter-kit 3.30.6
++ @tiptap/suggestion 3.30.6
++ @upstash/qstash 2.12.1
++ @upstash/redis 1.41.0
++ @vercel/analytics 2.0.1
++ @vercel/queue 0.11.0
++ @vercel/speed-insights 2.1.0
++ ai 7.1.8
++ better-auth 1.7.30
++ braintrust 3.43.0
++ bullmq 6.7.2
++ capital-case 2.0.0
++ chat 4.28.1
++ cheerio 1.2.0
++ chrono-node 2.10.3
++ class-variance-authority 0.7.1
++ clsx 2.1.1
++ cmdk 1.1.1
++ crisp-sdk-web 1.2.1
++ cronstrue 3.38.0
++ date-fns 4.4.0
++ dompurify 3.5.1
++ dub 0.71.5
++ easymde 2.21.0
++ email-reply-parser 2.3.9
++ embla-carousel-react 8.6.0
++ encoding 0.1.14
++ fast-xml-parser 5.12.1
++ framer-motion 14.10.1
++ gaxios 8.3.2
++ gmail-api-parse-message 2.1.2
++ he 2.0.0
++ html-to-text 10.0.1
++ ical.js 2.2.1
++ ioredis 6.0.0
++ jose 6.2.15
++ jotai 3.0.1
++ jsdom-cjs <- jsdom 26.1.0
++ jsonrepair 3.15.0
++ lodash 4.18.1
++ lucide-react 1.70.0
++ mammoth 1.13.0
++ motion 14.10.1
++ next 16.5.2
++ next-axiom 1.10.0
++ next-safe-action 8.7.3
++ next-themes 0.4.6
++ nodemailer 10.4.1
++ nuqs 2.10.2
++ ollama-ai-provider-v2 4.1.0
++ openai 6.49.0
++ p-queue 10.0.0
++ p-retry 9.0.0
++ papaparse 5.7.1
++ pg 8.23.1
++ postal-mime 4.2.0
++ posthog-js 1.447.3
++ posthog-node 5.63.1
++ prisma 7.10.1
++ react 19.3.1
++ react-day-picker 8.10.1
++ react-dom 19.3.1
++ react-dom-confetti 0.2.0
++ react-hook-form 7.93.0
++ react-hotkeys-hook 5.3.3
++ react-markdown 10.1.0
++ react-resizable-panels 2.1.7
++ react-syntax-highlighter 16.1.2
++ react-textarea-autosize 8.5.9
++ recharts 2.15.4
++ remark-gfm 4.0.1
++ resumable-stream 2.2.13
++ sanity-plugin-markdown 9.0.18
++ schema-dts 2.1.0
++ serialize-error 13.1.0
++ server-only 0.0.1
++ shiki 4.6.0
++ sonner 2.0.8
++ squire-rte 2.4.10
++ stream-json 3.8.0
++ streamdown 2.7.1
++ string-similarity 4.0.4
++ stripe 23.1.0
++ swr 2.5.1
++ tailwind-merge 2.6.0
++ tailwindcss-animate 1.0.7
++ tldts 7.4.19
++ undici 8.12.4
++ unpdf 2.1.0
++ use-stick-to-bottom 1.1.6
++ usehooks-ts 3.1.1
++ utif2 4.1.0
++ zod 4.6.7
+
+optionalDependencies:
++ @sanity/client 8.15.0
++ @sanity/icons 5.3.0
++ @sanity/image-url 2.1.1
++ @sanity/vision 6.22.0
++ next-sanity 13.4.0
++ sanity 6.22.0
+
+devDependencies:
++ @headlessui/tailwindcss 0.2.2
++ @informalsystems/quint 0.33.1
++ @lingui/cli 6.12.0
++ @lingui/conf 6.12.0
++ @lingui/format-po 6.12.0
++ @lingui/loader 6.12.0
++ @lingui/swc-plugin 6.7.1
++ @lingui/vite-plugin 6.12.0
++ @microsoft/microsoft-graph-types 2.43.1
++ @playwright/test 1.62.1
++ @serwist/cli 9.5.13
++ @testing-library/react 16.3.3
++ @types/he 1.2.3
++ @types/html-to-text 9.0.4
++ @types/jsdom 30.0.0
++ @types/lodash 4.17.27
++ @types/mdx 2.0.14
++ @types/node 24.10.1
++ @types/papaparse 5.5.2
++ @types/pg 8.23.1
++ @types/pngjs 6.0.5
++ @types/react 19.2.18
++ @types/react-dom 19.2.4
++ @types/react-syntax-highlighter 15.5.13
++ @types/string-similarity 4.0.2
++ @vitest/coverage-v8 4.1.12
++ @vitest/ui 4.1.12
++ autoprefixer 10.4.24
++ cross-env 10.1.0
++ dotenv 18.0.9
++ emulate <- @inbox-zero/emulate 0.14.1
++ esbuild 0.28.2
++ jsdom 27.3.0
++ pngjs 7.0.0
++ postcss 8.5.32
++ serwist 9.5.13
++ tailwindcss 3.4.17
++ tsconfig <- ../../packages/tsconfig
++ typescript 6.0.3
++ vite-tsconfig-paths 6.1.1
++ vitest 4.1.12
++ vitest-mock-extended 5.1.1
+
+Done in 5.5s using pnpm v12.18.0
+Loaded Prisma config from prisma.test-db.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "r4j261225050_base_test", schema "public" at "127.0.0.1:55416"
+
+360 migrations found in prisma/migrations
+
+Applying migration `20230730073019_init`
+Applying migration `20230804105315_rule_name`
+Applying migration `20230804140051_cascade_delete_executed_rule`
+Applying migration `20230913192346_lemon_squeezy`
+Applying migration `20230919082654_ai_model`
+Applying migration `20231027022923_unique_account`
+Applying migration `20231112182812_onboarding_flag`
+Applying migration `20231207000800_settings`
+Applying migration `20231213064514_newsletter_status`
+Applying migration `20231219225431_unsubscribe_credits`
+Applying migration `20231229221011_remove_summarize_action`
+Applying migration `20240101222135_cold_email_blocker`
+Applying migration `20240116235134_shared_premium`
+Applying migration `20240122015840_remove_old_fields`
+Applying migration `20240131044439_onboarding_answers`
+Applying migration `20240208223501_ai_threads`
+Applying migration `20240317133130_ai_provider`
+Applying migration `20240319131634_executed_actions`
+Applying migration `20240319151146_unique_executed_rule`
+Applying migration `20240319151147_migrate_actions`
+Applying migration `20240319151148_delete_deprecated_fields`
+Applying migration `20240322094912_behaviour_profile`
+Applying migration `20240323230604_last_login`
+Applying migration `20240323230633_utm`
+Applying migration `20240418150351_license_key`
+Applying migration `20240424111051_groups`
+Applying migration `20240426150851_rule_type`
+Applying migration `20240507211259_premium_admin`
+Applying migration `20240509085010_automate_default_off`
+Applying migration `20240513103627_mark_not_cold_email`
+Applying migration `20240516112326_remove_newsletter_cold_email`
+Applying migration `20240516112350_cold_email_model`
+Applying migration `20240528083708_summary_email`
+Applying migration `20240528181840_premium_basic`
+Applying migration `20240624075134_argument_prompt`
+Applying migration `20240728084326_api_key`
+Applying migration `20240730122310_copilot_tier`
+Applying migration `20240820220244_ai_api_key`
+Applying migration `20240917021039_rule_prompt`
+Applying migration `20240917232302_disable_rule`
+Applying migration `20241008234839_error_messages`
+Applying migration `20241020163727_app_onboarding`
+Applying migration `20241023204900_category`
+Applying migration `20241027173153_category_filter`
+Applying migration `20241031212440_auto_categorize_senders`
+Applying migration `20241107151035_applying_execute_status`
+Applying migration `20241107152409_remove_default_executed_status`
+Applying migration `20241119163400_categorize_date_range`
+Applying migration `20241125052523_remove_categorized_time`
+Applying migration `20241128034952_migrate_prompt_fields`
+Applying migration `20241216093030_upgrade_to_v6`
+Applying migration `20241218123405_multi_conditions`
+Applying migration `20241219122254_rename_to_conditional_operator`
+Applying migration `20241219190656_deprecate_rule_type`
+Applying migration `20241219192522_optional_deprecated_rule_type`
+Applying migration `20241230180925_call_webhook_action`
+Applying migration `20241230204311_action_webhook_url`
+Applying migration `20250112081255_pending_invite`
+Applying migration `20250116101856_mark_read_action`
+Applying migration `20250128141602_cascade_delete_group`
+Applying migration `20250130215802_read_cold_emails`
+Applying migration `20250202092329_reply_tracker`
+Applying migration `20250202154501_remove_deprecated_action`
+Applying migration `20250203174037_reply_tracker_sent_at`
+Applying migration `20250204162638_email_token`
+Applying migration `20250204191020_remove_email_token_action`
+Applying migration `20250209113928_non_null_email`
+Applying migration `20250210224905_summary_indexes`
+Applying migration `20250210225300_tracker_indexes`
+Applying migration `20250212125908_signature`
+Applying migration `20250223190244_draft_replies`
+Applying migration `20250227135610_payments`
+Applying migration `20250227135758_processor_type_enum`
+Applying migration `20250227142620_payment_tax`
+Applying migration `20250227144751_remove_default_timestamps_from_payment`
+Applying migration `20250227173229_remove_prompt_history`
+Applying migration `20250309095123_cleaner`
+Applying migration `20250311110807_job_details`
+Applying migration `20250312172635_skips`
+Applying migration `20250316155443_email_message`
+Applying migration `20250316155944_remove_size_estimate`
+Applying migration `20250316201459_remove_to_domain`
+Applying migration `20250324221721_skip_conversations`
+Applying migration `20250324222007_skipconversation`
+Applying migration `20250403104153_unique_knowledge_title`
+Applying migration `20250406111823_track_thread_action`
+Applying migration `20250406111915_migrate_track_replies_to_actions`
+Applying migration `20250408111051_newsletter_learned_patterns`
+Applying migration `20250410110949_remove_deprecated`
+Applying migration `20250410111325_remove_deprecated_onboarding`
+Applying migration `20250410132704_remove_rule_type`
+Applying migration `20250414091625_rule_system_type`
+Applying migration `20250414103126_migrate_system_rule_types`
+Applying migration `20250415162053_draft_score`
+Applying migration `20250417135524_writing_style`
+Applying migration `20250420131728_email_account_settings`
+Applying migration `20250429192105_mutli_email`
+Applying migration `20250430094808_remove_cleanupjob_email`
+Applying migration `20250502155551_lemon_subscription_status`
+Applying migration `20250504061506_drop_old_userids`
+Applying migration `20250506025728_stripe`
+Applying migration `20250509151934_remove_deprecated`
+Applying migration `20250519090915_add_exclude_to_group_item`
+Applying migration `20250521104911_chat`
+Applying migration `20250521132820_message_parts`
+Applying migration `20250606102158_onboarding_answers`
+Applying migration `20250609204102_rule_history`
+Applying migration `20250610100452_add_outlook_subscription_id`
+Applying migration `20250612142528_referrals`
+Applying migration `20250616122919_add_digest`
+Applying migration `20250627111946_update_digest`
+Applying migration `20250722084939_schedule_actions`
+Applying migration `20250804163003_better_auth`
+Applying migration `20250811130806_add_move_folder_action`
+Applying migration `20250812130230_persona_analysis`
+Applying migration `20250812223533_add_folder_id`
+Applying migration `20250813214639_email_account_role`
+Applying migration `20250819125304_add_include_referral_signature`
+Applying migration `20250904131746_add_sso_and_organizations`
+Applying migration `20250912071705_calendar`
+Applying migration `20250916133642_default_signature_enabled`
+Applying migration `20250916180645_company_size`
+Applying migration `20250918194235_update_org_tables_to_email_account`
+Applying migration `20251001142931_mcp`
+Applying migration `20251001203533_convert_automate_false_to_disabled`
+Applying migration `20251003000636_default_rule_automate`
+Applying migration `20251005093547_label_id`
+Applying migration `20251009133100_add_system_type_enum_values`
+Applying migration `20251009133101_migrate_cold_email_to_rules`
+Applying migration `20251009133154_system_type_expansion`
+Applying migration `20251010143722_remove_track_thread_action`
+Applying migration `20251013003655_cascade_delete_digest_item`
+Applying migration `20251016181540_email_message_name`
+Applying migration `20251021123040_drop_executed_rule_unique`
+Applying migration `20251021213524_better_auth_refresh_token_expires_at`
+Applying migration `20251022094717_add_multi_rule_selection_enabled`
+Applying migration `20251024092349_match_metadata`
+Applying migration `20251030010539_indexes`
+Applying migration `20251110013724_add_outlook_subscription_history`
+Applying migration `20251116165134_add_timezone_and_booking_link`
+Applying migration `20251204222441_fromname_index`
+Applying migration `20251207172822_response_time`
+Applying migration `20251209013008_referral_signature_off`
+Applying migration `20251209071346_response_time_mins`
+Applying migration `20251210202624_meeting_briefs`
+Applying migration `20251215004700_brief_status`
+Applying migration `20251219012216_add_notify_sender_action_type`
+Applying migration `20251221132935_drive`
+Applying migration `20251222222738_add_filing_preview_support`
+Applying migration `20251223000001_rename_notification_token_to_message_id`
+Applying migration `20260101221942_account_disconnected_at`
+Applying migration `20260103000000_migrate_cold_emails_to_group_items`
+Applying migration `20260104000000_add_label_removed_to_group_item_source`
+Applying migration `20260107163249_remove_index`
+Applying migration `20260109163518_newsletter_sender_name`
+Applying migration `20260111000000_add_follow_up_reminders`
+Applying migration `20260113000000_update_conversation_rule_defaults`
+Applying migration `20260114000000_follow_up_days_to_float`
+Applying migration `20260115091612_follow_up_index`
+Applying migration `20260121000000_announcement_dismissed_at`
+Applying migration `20260122000000_add_followup_draft_id`
+Applying migration `20260126000000_add_allow_org_admin_analytics`
+Applying migration `20260126000001_enforce_single_org_per_email`
+Applying migration `20260208000000_add_messaging_channels`
+Applying migration `20260209000000_add_send_document_filings`
+Applying migration `20260209111238_add_executed_rule_created_at_index`
+Applying migration `20260210000000_add_bot_user_id_to_messaging_channel`
+Applying migration `20260210100000_add_plus_tier`
+Applying migration `20260214000000_chat_compaction_memory`
+Applying migration `20260217000000_add_dismissed_hints`
+Applying migration `20260219024141_automation_jobs`
+Applying migration `20260225000000_add_label_added_source`
+Applying migration `20260228000000_add_messaging_provider_values`
+Applying migration `20260228000000_draft_confidence_enum`
+Applying migration `20260302120000_add_stripe_ai_overage_checkpoint`
+Applying migration `20260311120000_account_scoped_api_keys`
+Applying migration `20260311130000_add_attachment_sources`
+Applying migration `20260315000000_add_action_static_attachments`
+Applying migration `20260316000000_add_draft_generation_metadata`
+Applying migration `20260316134000_hidden_ai_draft_links`
+Applying migration `20260317113949_add_reply_memories`
+Applying migration `20260318121000_add_executed_action_draft_context_metadata`
+Applying migration `20260319090000_reply_memory_learning_rework`
+Applying migration `20260319120000_add_filing_confirmation_email`
+Applying migration `20260322000000_add_sender_classification`
+Applying migration `20260323170000_chat_add_name`
+Applying migration `20260325043000_add_messaging_rule_actions`
+Applying migration `20260326090000_add_draft_messaging_action_type`
+Applying migration `20260327183000_add_chat_rule_revisions`
+Applying migration `20260404103000_enforce_messaging_channel_ownership`
+Applying migration `20260405123000_add_messaging_routes`
+Applying migration `20260407153000_add_apple_iap`
+Applying migration `20260419104529_add_stripe_trial_converted_at`
+Applying migration `20260419120000_drop_completed_app_onboarding_at`
+Applying migration `20260421000000_add_stripe_cancellation_initiated_at`
+Applying migration `20260421120000_add_digest_followup_messaging_routes`
+Applying migration `20260422220000_add_payment_premiumid_createdat_index`
+Applying migration `20260423120000_add_scheduled_check_ins_route`
+Applying migration `20260423121000_backfill_scheduled_check_ins_routes`
+Applying migration `20260426000000_add_admin_premium_grants`
+Applying migration `20260430120000_add_star_rule_action`
+Applying migration `20260430181500_add_selected_action_attachments`
+Applying migration `20260503110000_add_query_performance_indexes`
+Applying migration `20260505093300_unique_pending_digest_per_account`
+Applying migration `20260505095800_document_filing_attachment_unique`
+Applying migration `20260505120000_add_sensitive_data_policy`
+Applying migration `20260505130000_add_chat_deleted_at`
+Applying migration `20260506120000_add_booking_scheduling`
+Applying migration `20260507120000_add_draft_cleanup_days`
+Applying migration `20260507150000_add_scim_provider`
+Applying migration `20260511120000_add_draft_email_status`
+Applying migration `20260512120000_add_draft_send_log_sent_text`
+Applying migration `20260513120000_backfill_booking_slot_interval`
+Applying migration `20260514120000_add_follow_up_notifications`
+Applying migration `20260526130000_add_draft_send_log_similarity_metadata`
+Applying migration `20260607120000_add_organization_rules`
+Applying migration `20260621140000_booking_availability_schedules`
+Applying migration `20260630000000_enforce_organization_owner`
+Applying migration `20260707120000_rules_revision_ignore_learned_patterns`
+Applying migration `20260711120000_add_delete_action_type`
+Applying migration `20260714120000_add_stripe_invoice_emails`
+Applying migration `20260717211500_add_newsletter_email_lookup_index`
+Applying migration `20260717220000_add_apple_offer_discount_type`
+Applying migration `20260717220000_merge_newsletter_email_duplicates`
+Applying migration `20260728120000_add_executed_action_outcomes`
+Applying migration `20260728130000_meeting_recorder`
+Applying migration `20260728130000_remove_internal_cold_email_patterns`
+Applying migration `20260728170000_normalize_group_item_values`
+Applying migration `20260729020000_meeting_recorder_cancelling`
+Applying migration `20260729120000_meeting_recording_media_deletion_index`
+Applying migration `20260730235900_meeting_recording_no_shows`
+Applying migration `20260731120000_add_mobile_push_notifications`
+Applying migration `20260731180000_add_chat_message_metadata`
+Applying migration `20260802010000_add_last_inbox_health_email_at`
+Applying migration `20260807020000_add_meeting_recording_bot_name`
+Applying migration `20260810000000_add_integration_action`
+Applying migration `20260810090000_default_meeting_recorder_all`
+Applying migration `20260811120000_add_mail_splits_and_prefs`
+Applying migration `20260811160000_make_mail_split_order_unique`
+Applying migration `20260811220000_drop_mail_hint_bar_dismissed`
+Applying migration `20260814190000_add_public_contact_history`
+Applying migration `20260815120000_add_snoozed_threads`
+Applying migration `20260822220000_make_sso_provider_organization_unique`
+Applying migration `20260824110000_add_executed_action_tracking`
+Applying migration `20260824110000_add_mail_mutation_receipts`
+Applying migration `20260824110100_add_snooze_mutation_index`
+Applying migration `20260824111000_index_executed_action_sent_message_ids`
+Applying migration `20260825190000_rename_email_send_operations`
+Applying migration `20260828013000_meeting_recording_account_ownership`
+Applying migration `20260901000000_add_all_accounts_preference`
+Applying migration `20260901010000_seed_default_mail_splits`
+Applying migration `20260902120000_update_default_cold_email_prompt`
+Applying migration `20260903130000_add_document_filing_notification_batch`
+Applying migration `20260905210000_scheduled_email_replies`
+Applying migration `20260906120000_clarify_cold_email_onboarding`
+Applying migration `20260907120000_add_mail_expanded_preview`
+Applying migration `20260907120000_add_sent_with_signature`
+Applying migration `20260907140000_add_hidden_mail_splits`
+Applying migration `20260907190000_mail_split_multi_value`
+Applying migration `20260908120000_clarify_marketing_rule_default`
+Applying migration `20260908120000_email_otp_sign_in`
+Applying migration `20260908150000_email_otp_session_version`
+Applying migration `20260908180000_unify_mail_splits`
+Applying migration `20260910000000_split_inbox_filters`
+Applying migration `20260911120000_add_sent_message_open_tracking`
+Applying migration `20260911120000_schedule_new_messages`
+Applying migration `20260911180000_add_mcp_oauth_server`
+Applying migration `20260911190000_upgrade_better_auth_17`
+Applying migration `20260911200000_complete_auth_17_schema`
+Applying migration `20260911210000_validate_sso_provider_owner`
+Applying migration `20260912120000_add_senders_unsubscribe_api_key_scope`
+Applying migration `20260914120000_add_snippets`
+Applying migration `20260915113000_add_stripe_cancel_at`
+Applying migration `20260915223000_compose_drafts`
+Applying migration `20260916040000_remove_compose_drafts`
+Applying migration `20260917120000_add_otp_system_type`
+Applying migration `20260918120000_add_user_classifier_enabled`
+Applying migration `20260919040000_add_onboarding_paywall_variant`
+Applying migration `20260919121000_remove_onboarding_paywall_variant`
+Applying migration `20260919210000_add_email_send_operation_attachment_ids`
+Applying migration `20260919210000_remove_contradicted_ai_patterns_on_custom_rules`
+Applying migration `20260919233000_rename_classifier_to_decision_model`
+Applying migration `20260920100000_clear_inline_user_images`
+Applying migration `20260922120000_add_custom_mcp_servers`
+Applying migration `20260924120000_remove_misfiled_cold_email_patterns`
+Applying migration `20260925120000_add_mcp_auth_type_none`
+Applying migration `20260926120000_add_mobile_push_token_type`
+Applying migration `20260926120000_scheduled_email_held_for_undo`
+Applying migration `20260928150000_add_mailbox_push_to_mobile_token`
+Applying migration `20261002120000_add_pending_premium_grant`
+Applying migration `20261002180000_availability_schedule_uses_account_timezone`
+Applying migration `20261006120000_team_comments`
+Applying migration `20261007120000_add_chat_active_stream_id`
+Applying migration `20261007210000_remember_loops_email_source`
+Applying migration `20261009120000_scheduled_email_draft_message_ids`
+Applying migration `20261010120000_drop_email_send_operation_attachment_ids`
+Applying migration `20261015120000_user_signup_intent`
+Applying migration `20261019120000_add_fcm_mobile_push_token_type`
+Applying migration `20261019120000_email_account_draft_docs_urls`
+Applying migration `20261019130000_index_executed_rule_updated_at`
+Applying migration `20261019150000_index_executed_action_draft_status`
+Applying migration `20261019150100_draft_status_user_edited`
+Applying migration `20261024120000_email_account_sort_order`
+Applying migration `20261030200000_add_email_signatures`
+Applying migration `20261101120000_add_signature_suggestions`
+Applying migration `20261101180000_track_follow_up_draft_content`
+Applying migration `20261101180100_index_follow_up_draft_cleanup`
+Applying migration `20261102120000_index_executed_action_draft_rule`
+Applying migration `20261102130000_add_stripe_cancellation_feedback`
+Applying migration `20261103120000_add_draft_status_cleanup_skipped`
+Applying migration `20261103120100_skip_disconnected_account_draft_cleanup`
+Applying migration `20261104120000_tune_autovacuum_analyze_executed_tables`
+Applying migration `20261105120000_add_mail_inbox_bundles`
+Applying migration `20261108120000_add_mail_setup`
+Applying migration `20261110120000_mail_split_filter_to`
+Applying migration `20261110130000_chat_action_totals`
+Applying migration `20261110150000_add_bulk_inbox_action_job`
+Applying migration `20261113120000_follow_up_auto_draft_default_off`
+Applying migration `20261113180000_clarify_notification_rule_default`
+Applying migration `20261123120000_add_mail_group_by_sender`
+Applying migration `20261126120000_add_macos_push_platform`
+Applying migration `20261126120000_cold_email_prompt_first_contact`
+Applying migration `20261127120000_add_booking_reschedule_claim`
+Applying migration `20261127120100_add_automation_job_run_attempts`
+Applying migration `20261127120200_add_snooze_mutation_payload_hash`
+Applying migration `20261127120300_track_snooze_archive_started`
+Applying migration `20261127120400_track_snooze_rollback_targets`
+Applying migration `20261127120500_claim_snooze_archive`
+Applying migration `20261127120600_persist_snooze_folder_ids`
+Applying migration `20261127120700_fence_snooze_mutations`
+Applying migration `20261127120800_track_pending_snooze_archive`
+Applying migration `20261127120900_track_pending_snooze_rollback`
+Applying migration `20261127121000_bound_snooze_rollback_fence`
+Applying migration `20261127121100_bound_pending_snooze_archive`
+Applying migration `20261217183500_teams_chat_routing`
+Applying migration `20261217183501_index_pending_teams_memory`
+Applying migration `20261222120000_shared_person_link`
+Applying migration `20261223120000_storage_file_ledger`
+Applying migration `20261223130000_chat_read_connections`
+Applying migration `20261223140000_index_sso_provider_domain`
+Applying migration `20261223150000_storage_connections`
+Applying migration `20261223160000_org_teams`
+Applying migration `20261225090000_drive_link_person`
+Applying migration `20261225120000_record_executed_rule_origin`
+Applying migration `20261225121000_raven_drive_preference`
+Applying migration `20261225140000_engine_link`
+Applying migration `20261225140000_storage_sync_leases`
+Applying migration `20261225150000_unique_sso_provider_domain`
+Applying migration `20261225180000_engine_list_progress`
+Applying migration `20261225190000_drive_provisioning_attempts`
+Applying migration `20261225200000_mail_work`
+Applying migration `20261225210000_chat_read_paging_and_live_integrity`
+Applying migration `20261225210000_mail_check`
+Applying migration `20261225220000_mailbox_name_color`
+Applying migration `20261225240000_chat_read_done_and_unread`
+Applying migration `20261226000000_chat_read_lease_and_read_range`
+Applying migration `20261226010000_engine_mail_reader`
+Applying migration `20261226020000_saved_outputs`
+Applying migration `20261226030000_engine_mail_outlook`
+Applying migration `20261226030000_storage_spaces`
+
+┌─────────────────────────────────────────────────────────┐
+│  Update available 7.10.1 -> 8.0.1                       │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20230730073019_init/
+    └─ migration.sql
+  └─ 20230804105315_rule_name/
+    └─ migration.sql
+  └─ 20230804140051_cascade_delete_executed_rule/
+    └─ migration.sql
+  └─ 20230913192346_lemon_squeezy/
+    └─ migration.sql
+  └─ 20230919082654_ai_model/
+    └─ migration.sql
+  └─ 20231027022923_unique_account/
+    └─ migration.sql
+  └─ 20231112182812_onboarding_flag/
+    └─ migration.sql
+  └─ 20231207000800_settings/
+    └─ migration.sql
+  └─ 20231213064514_newsletter_status/
+    └─ migration.sql
+  └─ 20231219225431_unsubscribe_credits/
+    └─ migration.sql
+  └─ 20231229221011_remove_summarize_action/
+    └─ migration.sql
+  └─ 20240101222135_cold_email_blocker/
+    └─ migration.sql
+  └─ 20240116235134_shared_premium/
+    └─ migration.sql
+  └─ 20240122015840_remove_old_fields/
+    └─ migration.sql
+  └─ 20240131044439_onboarding_answers/
+    └─ migration.sql
+  └─ 20240208223501_ai_threads/
+    └─ migration.sql
+  └─ 20240317133130_ai_provider/
+    └─ migration.sql
+  └─ 20240319131634_executed_actions/
+    └─ migration.sql
+  └─ 20240319151146_unique_executed_rule/
+    └─ migration.sql
+  └─ 20240319151147_migrate_actions/
+    └─ migration.sql
+  └─ 20240319151148_delete_deprecated_fields/
+    └─ migration.sql
+  └─ 20240322094912_behaviour_profile/
+    └─ migration.sql
+  └─ 20240323230604_last_login/
+    └─ migration.sql
+  └─ 20240323230633_utm/
+    └─ migration.sql
+  └─ 20240418150351_license_key/
+    └─ migration.sql
+  └─ 20240424111051_groups/
+    └─ migration.sql
+  └─ 20240426150851_rule_type/
+    └─ migration.sql
+  └─ 20240507211259_premium_admin/
+    └─ migration.sql
+  └─ 20240509085010_automate_default_off/
+    └─ migration.sql
+  └─ 20240513103627_mark_not_cold_email/
+    └─ migration.sql
+  └─ 20240516112326_remove_newsletter_cold_email/
+    └─ migration.sql
+  └─ 20240516112350_cold_email_model/
+    └─ migration.sql
+  └─ 20240528083708_summary_email/
+    └─ migration.sql
+  └─ 20240528181840_premium_basic/
+    └─ migration.sql
+  └─ 20240624075134_argument_prompt/
+    └─ migration.sql
+  └─ 20240728084326_api_key/
+    └─ migration.sql
+  └─ 20240730122310_copilot_tier/
+    └─ migration.sql
+  └─ 20240820220244_ai_api_key/
+    └─ migration.sql
+  └─ 20240917021039_rule_prompt/
+    └─ migration.sql
+  └─ 20240917232302_disable_rule/
+    └─ migration.sql
+  └─ 20241008234839_error_messages/
+    └─ migration.sql
+  └─ 20241020163727_app_onboarding/
+    └─ migration.sql
+  └─ 20241023204900_category/
+    └─ migration.sql
+  └─ 20241027173153_category_filter/
+    └─ migration.sql
+  └─ 20241031212440_auto_categorize_senders/
+    └─ migration.sql
+  └─ 20241107151035_applying_execute_status/
+    └─ migration.sql
+  └─ 20241107152409_remove_default_executed_status/
+    └─ migration.sql
+  └─ 20241119163400_categorize_date_range/
+    └─ migration.sql
+  └─ 20241125052523_remove_categorized_time/
+    └─ migration.sql
+  └─ 20241128034952_migrate_prompt_fields/
+    └─ migration.sql
+  └─ 20241216093030_upgrade_to_v6/
+    └─ migration.sql
+  └─ 20241218123405_multi_conditions/
+    └─ migration.sql
+  └─ 20241219122254_rename_to_conditional_operator/
+    └─ migration.sql
+  └─ 20241219190656_deprecate_rule_type/
+    └─ migration.sql
+  └─ 20241219192522_optional_deprecated_rule_type/
+    └─ migration.sql
+  └─ 20241230180925_call_webhook_action/
+    └─ migration.sql
+  └─ 20241230204311_action_webhook_url/
+    └─ migration.sql
+  └─ 20250112081255_pending_invite/
+    └─ migration.sql
+  └─ 20250116101856_mark_read_action/
+    └─ migration.sql
+  └─ 20250128141602_cascade_delete_group/
+    └─ migration.sql
+  └─ 20250130215802_read_cold_emails/
+    └─ migration.sql
+  └─ 20250202092329_reply_tracker/
+    └─ migration.sql
+  └─ 20250202154501_remove_deprecated_action/
+    └─ migration.sql
+  └─ 20250203174037_reply_tracker_sent_at/
+    └─ migration.sql
+  └─ 20250204162638_email_token/
+    └─ migration.sql
+  └─ 20250204191020_remove_email_token_action/
+    └─ migration.sql
+  └─ 20250209113928_non_null_email/
+    └─ migration.sql
+  └─ 20250210224905_summary_indexes/
+    └─ migration.sql
+  └─ 20250210225300_tracker_indexes/
+    └─ migration.sql
+  └─ 20250212125908_signature/
+    └─ migration.sql
+  └─ 20250223190244_draft_replies/
+    └─ migration.sql
+  └─ 20250227135610_payments/
+    └─ migration.sql
+  └─ 20250227135758_processor_type_enum/
+    └─ migration.sql
+  └─ 20250227142620_payment_tax/
+    └─ migration.sql
+  └─ 20250227144751_remove_default_timestamps_from_payment/
+    └─ migration.sql
+  └─ 20250227173229_remove_prompt_history/
+    └─ migration.sql
+  └─ 20250309095123_cleaner/
+    └─ migration.sql
+  └─ 20250311110807_job_details/
+    └─ migration.sql
+  └─ 20250312172635_skips/
+    └─ migration.sql
+  └─ 20250316155443_email_message/
+    └─ migration.sql
+  └─ 20250316155944_remove_size_estimate/
+    └─ migration.sql
+  └─ 20250316201459_remove_to_domain/
+    └─ migration.sql
+  └─ 20250324221721_skip_conversations/
+    └─ migration.sql
+  └─ 20250324222007_skipconversation/
+    └─ migration.sql
+  └─ 20250403104153_unique_knowledge_title/
+    └─ migration.sql
+  └─ 20250406111823_track_thread_action/
+    └─ migration.sql
+  └─ 20250406111915_migrate_track_replies_to_actions/
+    └─ migration.sql
+  └─ 20250408111051_newsletter_learned_patterns/
+    └─ migration.sql
+  └─ 20250410110949_remove_deprecated/
+    └─ migration.sql
+  └─ 20250410111325_remove_deprecated_onboarding/
+    └─ migration.sql
+  └─ 20250410132704_remove_rule_type/
+    └─ migration.sql
+  └─ 20250414091625_rule_system_type/
+    └─ migration.sql
+  └─ 20250414103126_migrate_system_rule_types/
+    └─ migration.sql
+  └─ 20250415162053_draft_score/
+    └─ migration.sql
+  └─ 20250417135524_writing_style/
+    └─ migration.sql
+  └─ 20250420131728_email_account_settings/
+    └─ migration.sql
+  └─ 20250429192105_mutli_email/
+    └─ migration.sql
+  └─ 20250430094808_remove_cleanupjob_email/
+    └─ migration.sql
+  └─ 20250502155551_lemon_subscription_status/
+    └─ migration.sql
+  └─ 20250504061506_drop_old_userids/
+    └─ migration.sql
+  └─ 20250506025728_stripe/
+    └─ migration.sql
+  └─ 20250509151934_remove_deprecated/
+    └─ migration.sql
+  └─ 20250519090915_add_exclude_to_group_item/
+    └─ migration.sql
+  └─ 20250521104911_chat/
+    └─ migration.sql
+  └─ 20250521132820_message_parts/
+    └─ migration.sql
+  └─ 20250606102158_onboarding_answers/
+    └─ migration.sql
+  └─ 20250609204102_rule_history/
+    └─ migration.sql
+  └─ 20250610100452_add_outlook_subscription_id/
+    └─ migration.sql
+  └─ 20250612142528_referrals/
+    └─ migration.sql
+  └─ 20250616122919_add_digest/
+    └─ migration.sql
+  └─ 20250627111946_update_digest/
+    └─ migration.sql
+  └─ 20250722084939_schedule_actions/
+    └─ migration.sql
+  └─ 20250804163003_better_auth/
+    └─ migration.sql
+  └─ 20250811130806_add_move_folder_action/
+    └─ migration.sql
+  └─ 20250812130230_persona_analysis/
+    └─ migration.sql
+  └─ 20250812223533_add_folder_id/
+    └─ migration.sql
+  └─ 20250813214639_email_account_role/
+    └─ migration.sql
+  └─ 20250819125304_add_include_referral_signature/
+    └─ migration.sql
+  └─ 20250904131746_add_sso_and_organizations/
+    └─ migration.sql
+  └─ 20250912071705_calendar/
+    └─ migration.sql
+  └─ 20250916133642_default_signature_enabled/
+    └─ migration.sql
+  └─ 20250916180645_company_size/
+    └─ migration.sql
+  └─ 20250918194235_update_org_tables_to_email_account/
+    └─ migration.sql
+  └─ 20251001142931_mcp/
+    └─ migration.sql
+  └─ 20251001203533_convert_automate_false_to_disabled/
+    └─ migration.sql
+  └─ 20251003000636_default_rule_automate/
+    └─ migration.sql
+  └─ 20251005093547_label_id/
+    └─ migration.sql
+  └─ 20251009133100_add_system_type_enum_values/
+    └─ migration.sql
+  └─ 20251009133101_migrate_cold_email_to_rules/
+    └─ migration.sql
+  └─ 20251009133154_system_type_expansion/
+    └─ migration.sql
+  └─ 20251010143722_remove_track_thread_action/
+    └─ migration.sql
+  └─ 20251013003655_cascade_delete_digest_item/
+    └─ migration.sql
+  └─ 20251016181540_email_message_name/
+    └─ migration.sql
+  └─ 20251021123040_drop_executed_rule_unique/
+    └─ migration.sql
+  └─ 20251021213524_better_auth_refresh_token_expires_at/
+    └─ migration.sql
+  └─ 20251022094717_add_multi_rule_selection_enabled/
+    └─ migration.sql
+  └─ 20251024092349_match_metadata/
+    └─ migration.sql
+  └─ 20251030010539_indexes/
+    └─ migration.sql
+  └─ 20251110013724_add_outlook_subscription_history/
+    └─ migration.sql
+  └─ 20251116165134_add_timezone_and_booking_link/
+    └─ migration.sql
+  └─ 20251204222441_fromname_index/
+    └─ migration.sql
+  └─ 20251207172822_response_time/
+    └─ migration.sql
+  └─ 20251209013008_referral_signature_off/
+    └─ migration.sql
+  └─ 20251209071346_response_time_mins/
+    └─ migration.sql
+  └─ 20251210202624_meeting_briefs/
+    └─ migration.sql
+  └─ 20251215004700_brief_status/
+    └─ migration.sql
+  └─ 20251219012216_add_notify_sender_action_type/
+    └─ migration.sql
+  └─ 20251221132935_drive/
+    └─ migration.sql
+  └─ 20251222222738_add_filing_preview_support/
+    └─ migration.sql
+  └─ 20251223000001_rename_notification_token_to_message_id/
+    └─ migration.sql
+  └─ 20260101221942_account_disconnected_at/
+    └─ migration.sql
+  └─ 20260103000000_migrate_cold_emails_to_group_items/
+    └─ migration.sql
+  └─ 20260104000000_add_label_removed_to_group_item_source/
+    └─ migration.sql
+  └─ 20260107163249_remove_index/
+    └─ migration.sql
+  └─ 20260109163518_newsletter_sender_name/
+    └─ migration.sql
+  └─ 20260111000000_add_follow_up_reminders/
+    └─ migration.sql
+  └─ 20260113000000_update_conversation_rule_defaults/
+    └─ migration.sql
+  └─ 20260114000000_follow_up_days_to_float/
+    └─ migration.sql
+  └─ 20260115091612_follow_up_index/
+    └─ migration.sql
+  └─ 20260121000000_announcement_dismissed_at/
+    └─ migration.sql
+  └─ 20260122000000_add_followup_draft_id/
+    └─ migration.sql
+  └─ 20260126000000_add_allow_org_admin_analytics/
+    └─ migration.sql
+  └─ 20260126000001_enforce_single_org_per_email/
+    └─ migration.sql
+  └─ 20260208000000_add_messaging_channels/
+    └─ migration.sql
+  └─ 20260209000000_add_send_document_filings/
+    └─ migration.sql
+  └─ 20260209111238_add_executed_rule_created_at_index/
+    └─ migration.sql
+  └─ 20260210000000_add_bot_user_id_to_messaging_channel/
+    └─ migration.sql
+  └─ 20260210100000_add_plus_tier/
+    └─ migration.sql
+  └─ 20260214000000_chat_compaction_memory/
+    └─ migration.sql
+  └─ 20260217000000_add_dismissed_hints/
+    └─ migration.sql
+  └─ 20260219024141_automation_jobs/
+    └─ migration.sql
+  └─ 20260225000000_add_label_added_source/
+    └─ migration.sql
+  └─ 20260228000000_add_messaging_provider_values/
+    └─ migration.sql
+  └─ 20260228000000_draft_confidence_enum/
+    └─ migration.sql
+  └─ 20260302120000_add_stripe_ai_overage_checkpoint/
+    └─ migration.sql
+  └─ 20260311120000_account_scoped_api_keys/
+    └─ migration.sql
+  └─ 20260311130000_add_attachment_sources/
+    └─ migration.sql
+  └─ 20260315000000_add_action_static_attachments/
+    └─ migration.sql
+  └─ 20260316000000_add_draft_generation_metadata/
+    └─ migration.sql
+  └─ 20260316134000_hidden_ai_draft_links/
+    └─ migration.sql
+  └─ 20260317113949_add_reply_memories/
+    └─ migration.sql
+  └─ 20260318121000_add_executed_action_draft_context_metadata/
+    └─ migration.sql
+  └─ 20260319090000_reply_memory_learning_rework/
+    └─ migration.sql
+  └─ 20260319120000_add_filing_confirmation_email/
+    └─ migration.sql
+  └─ 20260322000000_add_sender_classification/
+    └─ migration.sql
+  └─ 20260323170000_chat_add_name/
+    └─ migration.sql
+  └─ 20260325043000_add_messaging_rule_actions/
+    └─ migration.sql
+  └─ 20260326090000_add_draft_messaging_action_type/
+    └─ migration.sql
+  └─ 20260327183000_add_chat_rule_revisions/
+    └─ migration.sql
+  └─ 20260404103000_enforce_messaging_channel_ownership/
+    └─ migration.sql
+  └─ 20260405123000_add_messaging_routes/
+    └─ migration.sql
+  └─ 20260407153000_add_apple_iap/
+    └─ migration.sql
+  └─ 20260419104529_add_stripe_trial_converted_at/
+    └─ migration.sql
+  └─ 20260419120000_drop_completed_app_onboarding_at/
+    └─ migration.sql
+  └─ 20260421000000_add_stripe_cancellation_initiated_at/
+    └─ migration.sql
+  └─ 20260421120000_add_digest_followup_messaging_routes/
+    └─ migration.sql
+  └─ 20260422220000_add_payment_premiumid_createdat_index/
+    └─ migration.sql
+  └─ 20260423120000_add_scheduled_check_ins_route/
+    └─ migration.sql
+  └─ 20260423121000_backfill_scheduled_check_ins_routes/
+    └─ migration.sql
+  └─ 20260426000000_add_admin_premium_grants/
+    └─ migration.sql
+  └─ 20260430120000_add_star_rule_action/
+    └─ migration.sql
+  └─ 20260430181500_add_selected_action_attachments/
+    └─ migration.sql
+  └─ 20260503110000_add_query_performance_indexes/
+    └─ migration.sql
+  └─ 20260505093300_unique_pending_digest_per_account/
+    └─ migration.sql
+  └─ 20260505095800_document_filing_attachment_unique/
+    └─ migration.sql
+  └─ 20260505120000_add_sensitive_data_policy/
+    └─ migration.sql
+  └─ 20260505130000_add_chat_deleted_at/
+    └─ migration.sql
+  └─ 20260506120000_add_booking_scheduling/
+    └─ migration.sql
+  └─ 20260507120000_add_draft_cleanup_days/
+    └─ migration.sql
+  └─ 20260507150000_add_scim_provider/
+    └─ migration.sql
+  └─ 20260511120000_add_draft_email_status/
+    └─ migration.sql
+  └─ 20260512120000_add_draft_send_log_sent_text/
+    └─ migration.sql
+  └─ 20260513120000_backfill_booking_slot_interval/
+    └─ migration.sql
+  └─ 20260514120000_add_follow_up_notifications/
+    └─ migration.sql
+  └─ 20260526130000_add_draft_send_log_similarity_metadata/
+    └─ migration.sql
+  └─ 20260607120000_add_organization_rules/
+    └─ migration.sql
+  └─ 20260621140000_booking_availability_schedules/
+    └─ migration.sql
+  └─ 20260630000000_enforce_organization_owner/
+    └─ migration.sql
+  └─ 20260707120000_rules_revision_ignore_learned_patterns/
+    └─ migration.sql
+  └─ 20260711120000_add_delete_action_type/
+    └─ migration.sql
+  └─ 20260714120000_add_stripe_invoice_emails/
+    └─ migration.sql
+  └─ 20260717211500_add_newsletter_email_lookup_index/
+    └─ migration.sql
+  └─ 20260717220000_add_apple_offer_discount_type/
+    └─ migration.sql
+  └─ 20260717220000_merge_newsletter_email_duplicates/
+    └─ migration.sql
+  └─ 20260728120000_add_executed_action_outcomes/
+    └─ migration.sql
+  └─ 20260728130000_meeting_recorder/
+    └─ migration.sql
+  └─ 20260728130000_remove_internal_cold_email_patterns/
+    └─ migration.sql
+  └─ 20260728170000_normalize_group_item_values/
+    └─ migration.sql
+  └─ 20260729020000_meeting_recorder_cancelling/
+    └─ migration.sql
+  └─ 20260729120000_meeting_recording_media_deletion_index/
+    └─ migration.sql
+  └─ 20260730235900_meeting_recording_no_shows/
+    └─ migration.sql
+  └─ 20260731120000_add_mobile_push_notifications/
+    └─ migration.sql
+  └─ 20260731180000_add_chat_message_metadata/
+    └─ migration.sql
+  └─ 20260802010000_add_last_inbox_health_email_at/
+    └─ migration.sql
+  └─ 20260807020000_add_meeting_recording_bot_name/
+    └─ migration.sql
+  └─ 20260810000000_add_integration_action/
+    └─ migration.sql
+  └─ 20260810090000_default_meeting_recorder_all/
+    └─ migration.sql
+  └─ 20260811120000_add_mail_splits_and_prefs/
+    └─ migration.sql
+  └─ 20260811160000_make_mail_split_order_unique/
+    └─ migration.sql
+  └─ 20260811220000_drop_mail_hint_bar_dismissed/
+    └─ migration.sql
+  └─ 20260814190000_add_public_contact_history/
+    └─ migration.sql
+  └─ 20260815120000_add_snoozed_threads/
+    └─ migration.sql
+  └─ 20260822220000_make_sso_provider_organization_unique/
+    └─ migration.sql
+  └─ 20260824110000_add_executed_action_tracking/
+    └─ migration.sql
+  └─ 20260824110000_add_mail_mutation_receipts/
+    └─ migration.sql
+  └─ 20260824110100_add_snooze_mutation_index/
+    └─ migration.sql
+  └─ 20260824111000_index_executed_action_sent_message_ids/
+    └─ migration.sql
+  └─ 20260825190000_rename_email_send_operations/
+    └─ migration.sql
+  └─ 20260828013000_meeting_recording_account_ownership/
+    └─ migration.sql
+  └─ 20260901000000_add_all_accounts_preference/
+    └─ migration.sql
+  └─ 20260901010000_seed_default_mail_splits/
+    └─ migration.sql
+  └─ 20260902120000_update_default_cold_email_prompt/
+    └─ migration.sql
+  └─ 20260903130000_add_document_filing_notification_batch/
+    └─ migration.sql
+  └─ 20260905210000_scheduled_email_replies/
+    └─ migration.sql
+  └─ 20260906120000_clarify_cold_email_onboarding/
+    └─ migration.sql
+  └─ 20260907120000_add_mail_expanded_preview/
+    └─ migration.sql
+  └─ 20260907120000_add_sent_with_signature/
+    └─ migration.sql
+  └─ 20260907140000_add_hidden_mail_splits/
+    └─ migration.sql
+  └─ 20260907190000_mail_split_multi_value/
+    └─ migration.sql
+  └─ 20260908120000_clarify_marketing_rule_default/
+    └─ migration.sql
+  └─ 20260908120000_email_otp_sign_in/
+    └─ migration.sql
+  └─ 20260908150000_email_otp_session_version/
+    └─ migration.sql
+  └─ 20260908180000_unify_mail_splits/
+    └─ migration.sql
+  └─ 20260910000000_split_inbox_filters/
+    └─ migration.sql
+  └─ 20260911120000_add_sent_message_open_tracking/
+    └─ migration.sql
+  └─ 20260911120000_schedule_new_messages/
+    └─ migration.sql
+  └─ 20260911180000_add_mcp_oauth_server/
+    └─ migration.sql
+  └─ 20260911190000_upgrade_better_auth_17/
+    └─ migration.sql
+  └─ 20260911200000_complete_auth_17_schema/
+    └─ migration.sql
+  └─ 20260911210000_validate_sso_provider_owner/
+    └─ migration.sql
+  └─ 20260912120000_add_senders_unsubscribe_api_key_scope/
+    └─ migration.sql
+  └─ 20260914120000_add_snippets/
+    └─ migration.sql
+  └─ 20260915113000_add_stripe_cancel_at/
+    └─ migration.sql
+  └─ 20260915223000_compose_drafts/
+    └─ migration.sql
+  └─ 20260916040000_remove_compose_drafts/
+    └─ migration.sql
+  └─ 20260917120000_add_otp_system_type/
+    └─ migration.sql
+  └─ 20260918120000_add_user_classifier_enabled/
+    └─ migration.sql
+  └─ 20260919040000_add_onboarding_paywall_variant/
+    └─ migration.sql
+  └─ 20260919121000_remove_onboarding_paywall_variant/
+    └─ migration.sql
+  └─ 20260919210000_add_email_send_operation_attachment_ids/
+    └─ migration.sql
+  └─ 20260919210000_remove_contradicted_ai_patterns_on_custom_rules/
+    └─ migration.sql
+  └─ 20260919233000_rename_classifier_to_decision_model/
+    └─ migration.sql
+  └─ 20260920100000_clear_inline_user_images/
+    └─ migration.sql
+  └─ 20260922120000_add_custom_mcp_servers/
+    └─ migration.sql
+  └─ 20260924120000_remove_misfiled_cold_email_patterns/
+    └─ migration.sql
+  └─ 20260925120000_add_mcp_auth_type_none/
+    └─ migration.sql
+  └─ 20260926120000_add_mobile_push_token_type/
+    └─ migration.sql
+  └─ 20260926120000_scheduled_email_held_for_undo/
+    └─ migration.sql
+  └─ 20260928150000_add_mailbox_push_to_mobile_token/
+    └─ migration.sql
+  └─ 20261002120000_add_pending_premium_grant/
+    └─ migration.sql
+  └─ 20261002180000_availability_schedule_uses_account_timezone/
+    └─ migration.sql
+  └─ 20261006120000_team_comments/
+    └─ migration.sql
+  └─ 20261007120000_add_chat_active_stream_id/
+    └─ migration.sql
+  └─ 20261007210000_remember_loops_email_source/
+    └─ migration.sql
+  └─ 20261009120000_scheduled_email_draft_message_ids/
+    └─ migration.sql
+  └─ 20261010120000_drop_email_send_operation_attachment_ids/
+    └─ migration.sql
+  └─ 20261015120000_user_signup_intent/
+    └─ migration.sql
+  └─ 20261019120000_add_fcm_mobile_push_token_type/
+    └─ migration.sql
+  └─ 20261019120000_email_account_draft_docs_urls/
+    └─ migration.sql
+  └─ 20261019130000_index_executed_rule_updated_at/
+    └─ migration.sql
+  └─ 20261019150000_index_executed_action_draft_status/
+    └─ migration.sql
+  └─ 20261019150100_draft_status_user_edited/
+    └─ migration.sql
+  └─ 20261024120000_email_account_sort_order/
+    └─ migration.sql
+  └─ 20261030200000_add_email_signatures/
+    └─ migration.sql
+  └─ 20261101120000_add_signature_suggestions/
+    └─ migration.sql
+  └─ 20261101180000_track_follow_up_draft_content/
+    └─ migration.sql
+  └─ 20261101180100_index_follow_up_draft_cleanup/
+    └─ migration.sql
+  └─ 20261102120000_index_executed_action_draft_rule/
+    └─ migration.sql
+  └─ 20261102130000_add_stripe_cancellation_feedback/
+    └─ migration.sql
+  └─ 20261103120000_add_draft_status_cleanup_skipped/
+    └─ migration.sql
+  └─ 20261103120100_skip_disconnected_account_draft_cleanup/
+    └─ migration.sql
+  └─ 20261104120000_tune_autovacuum_analyze_executed_tables/
+    └─ migration.sql
+  └─ 20261105120000_add_mail_inbox_bundles/
+    └─ migration.sql
+  └─ 20261108120000_add_mail_setup/
+    └─ migration.sql
+  └─ 20261110120000_mail_split_filter_to/
+    └─ migration.sql
+  └─ 20261110130000_chat_action_totals/
+    └─ migration.sql
+  └─ 20261110150000_add_bulk_inbox_action_job/
+    └─ migration.sql
+  └─ 20261113120000_follow_up_auto_draft_default_off/
+    └─ migration.sql
+  └─ 20261113180000_clarify_notification_rule_default/
+    └─ migration.sql
+  └─ 20261123120000_add_mail_group_by_sender/
+    └─ migration.sql
+  └─ 20261126120000_add_macos_push_platform/
+    └─ migration.sql
+  └─ 20261126120000_cold_email_prompt_first_contact/
+    └─ migration.sql
+  └─ 20261127120000_add_booking_reschedule_claim/
+    └─ migration.sql
+  └─ 20261127120100_add_automation_job_run_attempts/
+    └─ migration.sql
+  └─ 20261127120200_add_snooze_mutation_payload_hash/
+    └─ migration.sql
+  └─ 20261127120300_track_snooze_archive_started/
+    └─ migration.sql
+  └─ 20261127120400_track_snooze_rollback_targets/
+    └─ migration.sql
+  └─ 20261127120500_claim_snooze_archive/
+    └─ migration.sql
+  └─ 20261127120600_persist_snooze_folder_ids/
+    └─ migration.sql
+  └─ 20261127120700_fence_snooze_mutations/
+    └─ migration.sql
+  └─ 20261127120800_track_pending_snooze_archive/
+    └─ migration.sql
+  └─ 20261127120900_track_pending_snooze_rollback/
+    └─ migration.sql
+  └─ 20261127121000_bound_snooze_rollback_fence/
+    └─ migration.sql
+  └─ 20261127121100_bound_pending_snooze_archive/
+    └─ migration.sql
+  └─ 20261217183500_teams_chat_routing/
+    └─ migration.sql
+  └─ 20261217183501_index_pending_teams_memory/
+    └─ migration.sql
+  └─ 20261222120000_shared_person_link/
+    └─ migration.sql
+  └─ 20261223120000_storage_file_ledger/
+    └─ migration.sql
+  └─ 20261223130000_chat_read_connections/
+    └─ migration.sql
+  └─ 20261223140000_index_sso_provider_domain/
+    └─ migration.sql
+  └─ 20261223150000_storage_connections/
+    └─ migration.sql
+  └─ 20261223160000_org_teams/
+    └─ migration.sql
+  └─ 20261225090000_drive_link_person/
+    └─ migration.sql
+  └─ 20261225120000_record_executed_rule_origin/
+    └─ migration.sql
+  └─ 20261225121000_raven_drive_preference/
+    └─ migration.sql
+  └─ 20261225140000_engine_link/
+    └─ migration.sql
+  └─ 20261225140000_storage_sync_leases/
+    └─ migration.sql
+  └─ 20261225150000_unique_sso_provider_domain/
+    └─ migration.sql
+  └─ 20261225180000_engine_list_progress/
+    └─ migration.sql
+  └─ 20261225190000_drive_provisioning_attempts/
+    └─ migration.sql
+  └─ 20261225200000_mail_work/
+    └─ migration.sql
+  └─ 20261225210000_chat_read_paging_and_live_integrity/
+    └─ migration.sql
+  └─ 20261225210000_mail_check/
+    └─ migration.sql
+  └─ 20261225220000_mailbox_name_color/
+    └─ migration.sql
+  └─ 20261225240000_chat_read_done_and_unread/
+    └─ migration.sql
+  └─ 20261226000000_chat_read_lease_and_read_range/
+    └─ migration.sql
+  └─ 20261226010000_engine_mail_reader/
+    └─ migration.sql
+  └─ 20261226020000_saved_outputs/
+    └─ migration.sql
+  └─ 20261226030000_engine_mail_outlook/
+    └─ migration.sql
+  └─ 20261226030000_storage_spaces/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+MIGRATE_EXIT=0
+$ cross-env RUN_DB_TESTS=true vitest --run --dir __tests__/db --no-file-parallelism __tests__/db/engine-mail.test.ts __tests__/db/engine-mail-outlook.test.ts __tests__/db/engine-feeds.test.ts __tests__/db/engine-link.test.ts
+
+ RUN  v4.1.12 /tmp/r4j261225050-base/apps/web
+
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+ ❯ __tests__/db/engine-link.test.ts (44 tests | 17 failed) 5836ms
+     × a run stops by itself when its time is used and the next one goes on 62ms
+     × a list of 40 pages stopped after page 15 goes on at page 16 with the same id and ends complete 79ms
+     × a regular send between two pages makes the next page restart, and the list starts over with a new id 91ms
+     × new items wait 10 minutes at most behind a paused list 254ms
+     × three lists that could not end hold the lane for an hour and log the connection id only 23ms
+     × a refused item leaves one parked row and is sent on days 0, 1, 3, 7, 15, 31; a newer version at once 15ms
+     × a list paused for 11 minutes with a due batch sends the batch first, and ends complete with new mail in every run 64ms
+     × a feed read of 6 minutes during which another run takes the lane makes no engine call afterwards 40ms
+     × 100 due health checks of 15 seconds stop within the budget, and the rest come first next time 195ms
+     × a run without time left retires and links nothing, and the next one does 78ms
+     × a removal answered 400 is tried again with a growing wait, and other connections' removals go out 9ms
+     × a list of 20,000 missing items writes each id once and queues nothing before its final page 30ms
+     × a page asked again after a stop, and a restarted list, leave no double or old rows 89ms
+     × a stop while the wanted items are queued neither loses nor doubles one 28ms
+     × with 150 due lanes and 100 per run, every lane is served within two runs 226ms
+     × a search with a waiting removal sends it first, and the counts are right 94ms
+     × logs carry no title, address or key 60ms
+stderr | __tests__/db/engine-mail.test.ts
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+
+ ❯ __tests__/db/engine-mail.test.ts (20 tests | 18 failed) 3583ms
+     × one mailbox of 250 survives a stop, a replay and a deletion: the engine holds exactly the mailbox 217ms
+     × two people: the same message id in both mailboxes, each finds only their own, a failing mailbox holds up no one 39ms
+     × words planted in body, snippet and attachment data are never requested, stored, sent or logged 76ms
+     × file names are found and go with their mail; inline pictures are not files 196ms
+     × no address or subject in logs 28ms
+     × a pause is not a failure 43ms
+     × 20 waiting batches stop reading, changes are still noted 24ms
+     × a lost change cursor heals, deletions included 11ms
+     × the daily list makes no Gmail request, and an item missing in the engine is sent again 247ms
+     × a parked item is tried after a day, not before 86ms
+     × a relinked account starts empty 176ms
+     × two runs at once read once 15ms
+     × every Gmail request goes through the budget, backfill for catch-up and current for changes 148ms
+     × one unreadable message among ten holds up nobody; a long 5xx outage gives up on no message; a 429 is thrown inside the budget 266ms
+     × connection reset in the middle: the messages read before it are sent 127ms
+     × one message that always resets among ten is given up after five tries, the nine are sent 988ms
+     × a repair request that comes while the message is read is not lost 215ms
+     × 250 due mailboxes: those without a reader first, then the longest waiting, before the limit of 200 36ms
+stderr | __tests__/db/engine-feeds.test.ts
+[Upstash Redis] The 'url' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+[Upstash Redis] The 'token' property is missing or undefined in your Redis config. To create a database instantly (no signup needed), run: curl -X POST https://upstash.com/start-redis
+
+ ❯ __tests__/db/engine-feeds.test.ts (11 tests | 6 failed) 2643ms
+     × two people, one shared file: each finds only their own through searchEngine 252ms
+     × a deleted file goes; a file that comes back is found again 288ms
+     × a stop before the commit, a replay and two runs at once: 1,200 rows arrive exactly once 514ms
+     × rename and move give one item with a higher version; one file through two mailboxes: unlinking one keeps the other 204ms
+     × an unlinked account is removed; another account over an old link starts empty (Google Drive, Dropbox); the same account keeps its rows 341ms
+     × maps Google Drive, OneDrive, Raven Drive, Dropbox and Box with only contract file metadata 273ms
+ ❯ __tests__/db/engine-mail-outlook.test.ts (21 tests | 16 failed) 9085ms
+     × one mailbox of 250 survives a stop, a replay, a move, a trash, a restore and a permanent deletion: the engine holds exactly the mailbox 205ms
+     × two people: the same message id in both mailboxes, each finds only their own, a failing mailbox holds up no one 39ms
+     × words planted in body, preview and attachment data are never requested, stored, sent or logged; no address or subject in logs 50ms
+     × every request is in the budget, at cost 1 for Microsoft; engine off asks nothing 225ms
+     × 120 messages changed in one second all arrive; a refused link goes on from the time 71ms
+     × a message the check did not name but that exists stays; a check stopped halfway deletes nothing 39ms
+     × a folder moved into Deleted Items takes its mail out; mail below Junk Email never goes in 43ms
+     × 20 waiting batches: no list is asked; a pause is not a failure; two runs at once; the daily list makes no request 31ms
+     × one message unreadable among ten: the nine are saved; retried after 2, 10, 30, 120 minutes, then given up with one log line; a change starts it afresh 27ms
+     × a long 5xx outage gives up on no message; a 429 is thrown inside the budget; a page failing three times is asked with ids only 888ms
+     × day 45: the check reads no healthy new mail again 129ms
+     × day 400 161ms
+     × mail that arrives during the check stays; a check stopped halfway goes on with its bound 143ms
+     × Graph fails in the middle of a run, five runs long: no message is given up 147ms
+     × one bad message among ten is given up after five tries, the nine are sent 944ms
+     × a message that is always read alone and gets a 5xx loses no try and holds up nobody 697ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 57 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  __tests__/db/engine-feeds.test.ts > Engine store feeds > two people, one shared file: each finds only their own through searchEngine
+PrismaClientKnownRequestError: 
+Invalid `prisma.account.create()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-feeds.test.ts:496:40
+
+  493 
+  494 async function seedUser(id: string) {
+  495   await prisma.user.create({ data: { id, email: `${id}@example.invalid` } });
+→ 496   const account = await prisma.account.create(
+Foreign key constraint violated on the constraint: `Account_userId_fkey`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ seedUser __tests__/db/engine-feeds.test.ts:496:19
+    494| async function seedUser(id: string) {
+    495|   await prisma.user.create({ data: { id, email: `${id}@example.invalid…
+    496|   const account = await prisma.account.create({
+       |                   ^
+    497|     data: { userId: id, provider: "google", providerAccountId: `${id}-…
+    498|   });
+ ❯ __tests__/db/engine-feeds.test.ts:81:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/57]⎯
+
+ FAIL  __tests__/db/engine-feeds.test.ts > Engine store feeds > a deleted file goes; a file that comes back is found again
+AssertionError: expected [] to deeply equal [ 'returning' ]
+
+- Expected
++ Received
+
+- [
+-   "returning",
+- ]
++ []
+
+ ❯ __tests__/db/engine-feeds.test.ts:123:40
+    121|     });
+    122|     await step(MINUTE);
+    123|     expect(await engineIds("drive-a")).toEqual(["returning"]);
+       |                                        ^
+    124|     expect(
+    125|       Number((await sentRow("drive-a", "returning")).version),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/57]⎯
+
+ FAIL  __tests__/db/engine-feeds.test.ts > Engine store feeds > a stop before the commit, a replay and two runs at once: 1,200 rows arrive exactly once
+PrismaClientKnownRequestError: 
+Invalid `prisma.storageFile.createMany()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-feeds.test.ts:556:29
+
+  553 }
+  554 
+  555 function files(connectionKey: string, count: number) {
+→ 556   return prisma.storageFile.createMany(
+Foreign key constraint violated on the constraint: `StorageFile_driveConnectionId_fkey`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ __tests__/db/engine-feeds.test.ts:133:5
+    131|     // whatever order the feed picks them in.
+    132|     await prisma.driveConnection.delete({ where: { id: "drive-b" } });
+    133|     await files("drive-a", 1200);
+       |     ^
+    134|     // The stop hits drive-a's commit only, whatever order the links r…
+    135|     const realTransaction = prisma.$transaction.bind(prisma) as (
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/57]⎯
+
+ FAIL  __tests__/db/engine-feeds.test.ts > Engine store feeds > rename and move give one item with a higher version; one file through two mailboxes: unlinking one keeps the other
+AssertionError: expected [ 'same-file' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "same-file",
++ ]
+
+ ❯ __tests__/db/engine-feeds.test.ts:247:46
+    245|     await prisma.driveConnection.delete({ where: { id: "drive-a" } });
+    246|     await step();
+    247|     expect(await engineIds("drive-a", true)).toEqual([]);
+       |                                              ^
+    248|     expect(
+    249|       (await searchEngine("engine-feed-b", { query: "other" })).items,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/57]⎯
+
+ FAIL  __tests__/db/engine-feeds.test.ts > Engine store feeds > an unlinked account is removed; another account over an old link starts empty (Google Drive, Dropbox); the same account keeps its rows
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected:
+true
+
++ Received:
+undefined
+
+ ❯ __tests__/db/engine-feeds.test.ts:299:59
+    297|     await step();
+    298|     expect(engine.connections.get(oldGoogle.id)?.hidden).toBe(true);
+    299|     expect(engine.connections.get(oldDropbox.id)?.hidden).toBe(true);
+       |                                                           ^
+    300|     const newGoogle = await connection("drive-a");
+    301|     expect(newGoogle.id).not.toBe(oldGoogle.id);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/57]⎯
+
+ FAIL  __tests__/db/engine-feeds.test.ts > Engine store feeds > maps Google Drive, OneDrive, Raven Drive, Dropbox and Box with only contract file metadata
+AssertionError: expected [ { op: 'upsert', …(9) }, …(2) ] to have a length of 5 but got 3
+
+- Expected
++ Received
+
+- 5
++ 3
+
+ ❯ __tests__/db/engine-feeds.test.ts:445:19
+    443|     await step();
+    444|     const items = accepted.filter((i) => i.item_id.endsWith("-file"));
+    445|     expect(items).toHaveLength(5);
+       |                   ^
+    446|     for (const item of items) {
+    447|       expect(item).toMatchObject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a run stops by itself when its time is used and the next one goes on
+AssertionError: expected [ { method: 'POST', …(3) } ] to have a length of 3 but got 1
+
+- Expected
++ Received
+
+- 3
++ 1
+
+ ❯ __tests__/db/engine-link.test.ts:673:37
+    671|       createRunClock(clock, () => elapsed, 240_000),
+    672|     );
+    673|     expect(engine.ingestRequests()).toHaveLength(3);
+       |                                     ^
+    674|     expect(await prisma.engineOutbox.count()).toBe(1);
+    675|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a list of 40 pages stopped after page 15 goes on at page 16 with the same id and ends complete
+PrismaClientKnownRequestError: 
+Invalid `prisma.enginePerson.findFirstOrThrow()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-link.test.ts:1317:44
+
+  1314 }
+  1315 
+  1316 async function link(user: string) {
+→ 1317   const person = await prisma.enginePerson.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ link __tests__/db/engine-link.test.ts:1317:18
+    1315|
+    1316| async function link(user: string) {
+    1317|   const person = await prisma.enginePerson.findFirstOrThrow({
+       |                  ^
+    1318|     where: { userId: user, retiredAt: null },
+    1319|   });
+ ❯ __tests__/db/engine-link.test.ts:690:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a regular send between two pages makes the next page restart, and the list starts over with a new id
+PrismaClientKnownRequestError: 
+Invalid `prisma.enginePerson.findFirstOrThrow()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-link.test.ts:1317:44
+
+  1314 }
+  1315 
+  1316 async function link(user: string) {
+→ 1317   const person = await prisma.enginePerson.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ link __tests__/db/engine-link.test.ts:1317:18
+    1315|
+    1316| async function link(user: string) {
+    1317|   const person = await prisma.enginePerson.findFirstOrThrow({
+       |                  ^
+    1318|     where: { userId: user, retiredAt: null },
+    1319|   });
+ ❯ __tests__/db/engine-link.test.ts:734:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > new items wait 10 minutes at most behind a paused list
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ __tests__/db/engine-link.test.ts:779:37
+    777|     expect(engine.ingestRequests()).toHaveLength(0);
+    778|     await run(11 * 60 * 1000);
+    779|     expect(engine.ingestRequests()).toHaveLength(1);
+       |                                     ^
+    780|   });
+    781|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > three lists that could not end hold the lane for an hour and log the connection id only
+PrismaClientKnownRequestError: 
+Invalid `prisma.enginePerson.findFirstOrThrow()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-link.test.ts:1317:44
+
+  1314 }
+  1315 
+  1316 async function link(user: string) {
+→ 1317   const person = await prisma.enginePerson.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ link __tests__/db/engine-link.test.ts:1317:18
+    1315|
+    1316| async function link(user: string) {
+    1317|   const person = await prisma.enginePerson.findFirstOrThrow({
+       |                  ^
+    1318|     where: { userId: user, retiredAt: null },
+    1319|   });
+ ❯ __tests__/db/engine-link.test.ts:787:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a refused item leaves one parked row and is sent on days 0, 1, 3, 7, 15, 31; a newer version at once
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a removal answered 400 is tried again with a growing wait, and other connections' removals go out
+PrismaClientKnownRequestError: 
+Invalid `prisma.user.create()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-link.test.ts:1375:21
+
+  1372 }
+  1373 
+  1374 async function seedUser(id: string) {
+→ 1375   await prisma.user.create(
+Unique constraint failed on the constraint: `User_pkey`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ seedUser __tests__/db/engine-link.test.ts:1375:3
+    1373|
+    1374| async function seedUser(id: string) {
+    1375|   await prisma.user.create({ data: { id, email: `${id}@example.invalid…
+       |   ^
+    1376|   const account = await prisma.account.create({
+    1377|     data: { userId: id, provider: "google", providerAccountId: `${id}-…
+ ❯ __tests__/db/engine-link.test.ts:76:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a list paused for 11 minutes with a due batch sends the batch first, and ends complete with new mail in every run
+PrismaClientKnownRequestError: 
+Invalid `prisma.engineConnection.findUniqueOrThrow()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-link.test.ts:1248:34
+
+  1245 }
+  1246 
+  1247 function connection(id: string) {
+→ 1248   return prisma.engineConnection.findUniqueOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ __tests__/db/engine-link.test.ts:872:20
+    870|     };
+    871|     await pass(1000);
+    872|     const paused = await connection(connectionId);
+       |                    ^
+    873|     expect(paused.listPage).toBe(3);
+    874|     await pass(5 * MINUTE);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a feed read of 6 minutes during which another run takes the lane makes no engine call afterwards
+PrismaClientKnownRequestError: 
+Invalid `prisma.user.delete()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-link.test.ts:1371:21
+
+  1368 
+  1369 // A registered feed links every mailbox; these tests count one.
+  1370 async function onlyFirstUser() {
+→ 1371   await prisma.user.delete(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a delete.
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ onlyFirstUser __tests__/db/engine-link.test.ts:1371:3
+    1369| // A registered feed links every mailbox; these tests count one.
+    1370| async function onlyFirstUser() {
+    1371|   await prisma.user.delete({ where: { id: "engine-b" } });
+       |   ^
+    1372| }
+    1373|
+ ❯ __tests__/db/engine-link.test.ts:924:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > 100 due health checks of 15 seconds stop within the budget, and the rest come first next time
+AssertionError: expected [ 'p-engine-many-099', …(2) ] to have a length of 16 but got 3
+
+- Expected
++ Received
+
+- 16
++ 3
+
+ ❯ __tests__/db/engine-link.test.ts:975:25
+    973|       );
+    974|       expect(elapsed).toBeLessThanOrEqual(240_000);
+    975|       expect(checked()).toHaveLength(Math.min(i * 16, 100));
+       |                         ^
+    976|       at += 5 * MINUTE;
+    977|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a run without time left retires and links nothing, and the next one does
+AssertionError: expected { people: +0, connections: +0, …(1) } to match object { people: 1, connections: 1 }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "connections": 1,
+-   "people": 1,
++   "connections": 0,
++   "people": 0,
+  }
+
+ ❯ __tests__/db/engine-link.test.ts:987:28
+    985|     const used = createRunClock(clock, () => 240_000, 240_000);
+    986|     expect(await runEngineSync(clock, used)).toMatchObject({ retired: …
+    987|     expect(await counts()).toMatchObject({ people: 1, connections: 1 }…
+       |                            ^
+    988|     expect(await run()).toMatchObject({ retired: 1 });
+    989|     expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a list of 20,000 missing items writes each id once and queues nothing before its final page
+AssertionError: expected [] to have a length of 20000 but got +0
+
+- Expected
++ Received
+
+- 20000
++ 0
+
+ ❯ __tests__/db/engine-link.test.ts:1044:21
+    1042|       (args!.data as { itemId: string }[]).map((i) => i.itemId),
+    1043|     );
+    1044|     expect(written).toHaveLength(20_000);
+       |                     ^
+    1045|     expect(new Set(written).size).toBe(20_000);
+    1046|     expect(queuedEarly.length).toBeGreaterThanOrEqual(200);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a page asked again after a stop, and a restarted list, leave no double or old rows
+AssertionError: expected 100 to be 96 // Object.is equality
+
+- Expected
++ Received
+
+- 96
++ 100
+
+ ❯ __tests__/db/engine-link.test.ts:1068:49
+    1066|     await run(1000);
+    1067|     save.mockRestore();
+    1068|     expect(await prisma.engineListItem.count()).toBe(96);
+       |                                                 ^
+    1069|
+    1070|     feed.beforePage = (page) => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a stop while the wanted items are queued neither loses nor doubles one
+PrismaClientKnownRequestError: 
+Invalid `prisma.account.create()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-link.test.ts:1376:40
+
+  1373 
+  1374 async function seedUser(id: string) {
+  1375   await prisma.user.create({ data: { id, email: `${id}@example.invalid` } });
+→ 1376   const account = await prisma.account.create(
+Foreign key constraint violated on the constraint: `Account_userId_fkey`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ seedUser __tests__/db/engine-link.test.ts:1376:19
+    1374| async function seedUser(id: string) {
+    1375|   await prisma.user.create({ data: { id, email: `${id}@example.invalid…
+    1376|   const account = await prisma.account.create({
+       |                   ^
+    1377|     data: { userId: id, provider: "google", providerAccountId: `${id}-…
+    1378|   });
+ ❯ __tests__/db/engine-link.test.ts:76:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > with 150 due lanes and 100 per run, every lane is served within two runs
+PrismaClientKnownRequestError: 
+Invalid `prisma.emailAccount.createMany()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-link.test.ts:1268:29
+
+  1265     providerAccountId: id,
+  1266   })),
+  1267 });
+→ 1268 await prisma.emailAccount.createMany(
+Foreign key constraint violated on the constraint: `EmailAccount_userId_fkey`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ seedLinks __tests__/db/engine-link.test.ts:1268:3
+    1266|     })),
+    1267|   });
+    1268|   await prisma.emailAccount.createMany({
+       |   ^
+    1269|     data: ids.map((id) => ({
+    1270|       id,
+ ❯ __tests__/db/engine-link.test.ts:1099:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > a search with a waiting removal sends it first, and the counts are right
+AssertionError: expected [ 3 ] to deeply equal [ 2, 3 ]
+
+- Expected
++ Received
+
+  [
+-   2,
+    3,
+  ]
+
+ ❯ __tests__/db/engine-link.test.ts:1134:7
+    1132|     expect(
+    1133|       (await searchEngine("engine-a", {})).groups?.map((g) => g.count)…
+    1134|     ).toEqual([2, 3]);
+       |       ^
+    1135|
+    1136|     await prisma.driveConnection.update({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/57]⎯
+
+ FAIL  __tests__/db/engine-link.test.ts > Engine link > logs carry no title, address or key
+AssertionError: expected 0 to be greater than 0
+ ❯ __tests__/db/engine-link.test.ts:1189:25
+    1187|     await run(1000);
+    1188|     const text = logged.join("\n");
+    1189|     expect(text.length).toBeGreaterThan(0);
+       |                         ^
+    1190|     for (const secret of [
+    1191|       "Secret Title",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/57]⎯
+
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > one mailbox of 250 survives a stop, a replay, a move, a trash, a restore and a permanent deletion: the engine holds exactly the mailbox
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > two people: the same message id in both mailboxes, each finds only their own, a failing mailbox holds up no one
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > words planted in body, preview and attachment data are never requested, stored, sent or logged; no address or subject in logs
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > a folder moved into Deleted Items takes its mail out; mail below Junk Email never goes in
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > 20 waiting batches: no list is asked; a pause is not a failure; two runs at once; the daily list makes no request
+PrismaClientKnownRequestError: 
+Invalid `prisma.user.create()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-mail-outlook.test.ts:926:21
+
+  923 }
+  924 
+  925 async function seedUser(id: string) {
+→ 926   await prisma.user.create(
+Unique constraint failed on the constraint: `User_pkey`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ seedUser __tests__/db/engine-mail-outlook.test.ts:926:3
+    924|
+    925| async function seedUser(id: string) {
+    926|   await prisma.user.create({ data: { id, email: `${id}@example.invalid…
+       |   ^
+    927|   const account = await prisma.account.create({
+    928|     data: {
+ ❯ __tests__/db/engine-mail-outlook.test.ts:154:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/57]⎯
+
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > every request is in the budget, at cost 1 for Microsoft; engine off asks nothing
+PrismaClientKnownRequestError: 
+Invalid `prisma.account.create()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-mail-outlook.test.ts:927:40
+
+  924 
+  925 async function seedUser(id: string) {
+  926   await prisma.user.create({ data: { id, email: `${id}@example.invalid` } });
+→ 927   const account = await prisma.account.create(
+Foreign key constraint violated on the constraint: `Account_userId_fkey`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ seedUser __tests__/db/engine-mail-outlook.test.ts:927:19
+    925| async function seedUser(id: string) {
+    926|   await prisma.user.create({ data: { id, email: `${id}@example.invalid…
+    927|   const account = await prisma.account.create({
+       |                   ^
+    928|     data: {
+    929|       userId: id,
+ ❯ __tests__/db/engine-mail-outlook.test.ts:154:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/57]⎯
+
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > 120 messages changed in one second all arrive; a refused link goes on from the time
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > a message the check did not name but that exists stays; a check stopped halfway deletes nothing
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > one message unreadable among ten: the nine are saved; retried after 2, 10, 30, 120 minutes, then given up with one log line; a change starts it afresh
+PrismaClientKnownRequestError: 
+Invalid `prisma.emailAccount.create()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-mail-outlook.test.ts:934:29
+
+  931     providerAccountId: `${id}-microsoft`,
+  932   },
+  933 });
+→ 934 await prisma.emailAccount.create(
+Foreign key constraint violated on the constraint: `EmailAccount_userId_fkey`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ seedUser __tests__/db/engine-mail-outlook.test.ts:934:3
+    932|     },
+    933|   });
+    934|   await prisma.emailAccount.create({
+       |   ^
+    935|     data: {
+    936|       id,
+ ❯ __tests__/db/engine-mail-outlook.test.ts:154:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/57]⎯
+
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > a long 5xx outage gives up on no message; a 429 is thrown inside the budget; a page failing three times is asked with ids only
+AssertionError: expected [] to deeply equal [ 'm001', 'm002', 'm003', …(30) ]
+
+- Expected
++ Received
+
+- [
+-   "m001",
+-   "m002",
+-   "m003",
+-   "m004",
+-   "m005",
+-   "m006",
+-   "m007",
+-   "m008",
+-   "m009",
+-   "m010",
+-   "m010/file/1",
+-   "m011",
+-   "m012",
+-   "m013",
+-   "m014",
+-   "m015",
+-   "m016",
+-   "m017",
+-   "m018",
+-   "m019",
+-   "m020",
+-   "m020/file/1",
+-   "m021",
+-   "m022",
+-   "m023",
+-   "m024",
+-   "m025",
+-   "m026",
+-   "m027",
+-   "m028",
+-   "m029",
+-   "m030",
+-   "m030/file/1",
+- ]
++ []
+
+ ❯ __tests__/db/engine-mail-outlook.test.ts:503:33
+    501|       await step();
+    502|       for (let i = 0; i < 6; i++) await step(11 * MINUTE);
+    503|       expect(await engineIds()).toEqual(expectedIds(a));
+       |                                 ^
+    504|
+    505|       a.hidden.add("m001");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/57]⎯
+
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > day 45: the check reads no healthy new mail again
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > day 400
+AssertionError: expected [] to deeply equal [ 'm001', 'm002', 'm003', …(30) ]
+
+- Expected
++ Received
+
+- [
+-   "m001",
+-   "m002",
+-   "m003",
+-   "m004",
+-   "m005",
+-   "m006",
+-   "m007",
+-   "m008",
+-   "m009",
+-   "m010",
+-   "m010/file/1",
+-   "m011",
+-   "m012",
+-   "m013",
+-   "m014",
+-   "m015",
+-   "m016",
+-   "m017",
+-   "m018",
+-   "m019",
+-   "m020",
+-   "m020/file/1",
+-   "m021",
+-   "m022",
+-   "m023",
+-   "m024",
+-   "m025",
+-   "m026",
+-   "m027",
+-   "m028",
+-   "m029",
+-   "m030",
+-   "m030/file/1",
+- ]
++ []
+
+ ❯ __tests__/db/engine-mail-outlook.test.ts:540:33
+    538|       await step();
+    539|       await step();
+    540|       expect(await engineIds()).toEqual(expectedIds(a));
+       |                                 ^
+    541|       await step(days * 24 * HOUR());
+    542|       for (let i = 1; i <= 20; i++)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/57]⎯
+
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > mail that arrives during the check stays; a check stopped halfway goes on with its bound
+TypeError: Cannot read properties of null (reading 'startedAt')
+ ❯ __tests__/db/engine-mail-outlook.test.ts:571:22
+    569|         (await readerOf("engine-a")).checkCursor as string,
+    570|       );
+    571|       expect(stopped.startedAt).toBeGreaterThan(0);
+       |                      ^
+    572|       // New mail arrives, is read by the changes, and the check goes …
+    573|       a.now = clock.getTime();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/57]⎯
+
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > Graph fails in the middle of a run, five runs long: no message is given up
+AssertionError: expected +0 to be 20 // Object.is equality
+
+- Expected
++ Received
+
+- 20
++ 0
+
+ ❯ __tests__/db/engine-mail-outlook.test.ts:605:54
+    603|       const rows = await prisma.engineMailItem.findMany();
+    604|       expect(rows.filter((r) => r.tries > 0)).toEqual([]);
+    605|       expect(rows.filter((r) => r.due === 1).length).toBe(20);
+       |                                                      ^
+    606|       a.beforeCall = null;
+    607|       await step(3 * HOUR());
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/57]⎯
+
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > one bad message among ten is given up after five tries, the nine are sent
+AssertionError: expected 4 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 4
+
+ ❯ __tests__/db/engine-mail-outlook.test.ts:637:27
+    635|       }
+    636|       const given = await row();
+    637|       expect(given.tries).toBe(5);
+       |                           ^
+    638|       expect(given.due).toBe(0);
+    639|       expect(await prisma.engineMailItem.count({ where: { due: 1 } }))…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/57]⎯
+
+ FAIL  __tests__/db/engine-mail-outlook.test.ts > Engine mail reader, Outlook > a message that is always read alone and gets a 5xx loses no try and holds up nobody
+PrismaClientKnownRequestError: 
+Invalid `prisma.engineMailItem.findFirstOrThrow()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-mail-outlook.test.ts:666:48
+
+  663   data: { due: 1, tries: 0, nextTryAt: null },
+  664 });
+  665 for (let i = 0; i < 10; i++) await step(3 * HOUR());
+→ 666 const last = await prisma.engineMailItem.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ __tests__/db/engine-mail-outlook.test.ts:666:20
+    664|       });
+    665|       for (let i = 0; i < 10; i++) await step(3 * HOUR());
+    666|       const last = await prisma.engineMailItem.findFirstOrThrow({
+       |                    ^
+    667|         where: { messageId: "zlast" },
+    668|       });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/57]⎯
+
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > one mailbox of 250 survives a stop, a replay and a deletion: the engine holds exactly the mailbox
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > file names are found and go with their mail; inline pictures are not files
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > no address or subject in logs
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > a pause is not a failure
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > 20 waiting batches stop reading, changes are still noted
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > a lost change cursor heals, deletions included
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > a parked item is tried after a day, not before
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > two runs at once read once
+PrismaClientKnownRequestError: 
+Invalid `prisma.user.create()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-mail.test.ts:743:21
+
+  740 }
+  741 
+  742 async function seedUser(id: string) {
+→ 743   await prisma.user.create(
+Unique constraint failed on the constraint: `User_pkey`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ seedUser __tests__/db/engine-mail.test.ts:743:3
+    741|
+    742| async function seedUser(id: string) {
+    743|   await prisma.user.create({ data: { id, email: `${id}@example.invalid…
+       |   ^
+    744|   const account = await prisma.account.create({
+    745|     data: { userId: id, provider: "google", providerAccountId: `${id}-…
+ ❯ __tests__/db/engine-mail.test.ts:142:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/57]⎯
+
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > two people: the same message id in both mailboxes, each finds only their own, a failing mailbox holds up no one
+PrismaClientKnownRequestError: 
+Invalid `prisma.account.create()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-mail.test.ts:744:40
+
+  741 
+  742 async function seedUser(id: string) {
+  743   await prisma.user.create({ data: { id, email: `${id}@example.invalid` } });
+→ 744   const account = await prisma.account.create(
+Unique constraint failed on the constraint: `Account_provider_providerAccountId_key`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ seedUser __tests__/db/engine-mail.test.ts:744:19
+    742| async function seedUser(id: string) {
+    743|   await prisma.user.create({ data: { id, email: `${id}@example.invalid…
+    744|   const account = await prisma.account.create({
+       |                   ^
+    745|     data: { userId: id, provider: "google", providerAccountId: `${id}-…
+    746|   });
+ ❯ __tests__/db/engine-mail.test.ts:142:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/57]⎯
+
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > words planted in body, snippet and attachment data are never requested, stored, sent or logged
+PrismaClientKnownRequestError: 
+Invalid `prisma.account.create()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-mail.test.ts:744:40
+
+  741 
+  742 async function seedUser(id: string) {
+  743   await prisma.user.create({ data: { id, email: `${id}@example.invalid` } });
+→ 744   const account = await prisma.account.create(
+Foreign key constraint violated on the constraint: `Account_userId_fkey`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ seedUser __tests__/db/engine-mail.test.ts:744:19
+    742| async function seedUser(id: string) {
+    743|   await prisma.user.create({ data: { id, email: `${id}@example.invalid…
+    744|   const account = await prisma.account.create({
+       |                   ^
+    745|     data: { userId: id, provider: "google", providerAccountId: `${id}-…
+    746|   });
+ ❯ __tests__/db/engine-mail.test.ts:142:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[34/57]⎯
+
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > the daily list makes no Gmail request, and an item missing in the engine is sent again
+AssertionError: expected [] to include 'm005'
+ ❯ __tests__/db/engine-mail.test.ts:377:45
+    375|     const calls = a.calls.length;
+    376|     const page = await mailFeed.listItems(feedConnection(connection), …
+    377|     expect(page.items.map((i) => i.itemId)).toContain("m005");
+       |                                             ^
+    378|     expect(a.calls.length).toBe(calls);
+    379|     await step(DAY + MINUTE); // the daily list finds it missing
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[35/57]⎯
+
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > a relinked account starts empty
+PrismaClientKnownRequestError: 
+Invalid `prisma.engineConnection.findFirstOrThrow()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-mail.test.ts:425:49
+
+  422 fill(a, 15);
+  423 await step();
+  424 await step();
+→ 425 const first = await prisma.engineConnection.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ __tests__/db/engine-mail.test.ts:425:19
+    423|     await step();
+    424|     await step();
+    425|     const first = await prisma.engineConnection.findFirstOrThrow({
+       |                   ^
+    426|       where: { sourceRowId: "engine-a" },
+    427|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[36/57]⎯
+
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > every Gmail request goes through the budget, backfill for catch-up and current for changes
+AssertionError: expected 0 to be greater than 0
+ ❯ __tests__/db/engine-mail.test.ts:486:38
+    484|     world.budgetCalls = [];
+    485|     await step();
+    486|     expect(world.budgetCalls.length).toBeGreaterThan(0);
+       |                                      ^
+    487|     expect(world.budgetCalls.every((c) => c.cost <= 200)).toBe(true);
+    488|     expect(world.budgetCalls.some((c) => c.priority === "current")).to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[37/57]⎯
+
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > one unreadable message among ten holds up nobody; a long 5xx outage gives up on no message; a 429 is thrown inside the budget
+AssertionError: expected [] to deeply equal [ 't1', 't10', 't2', 't3', 't4', …(4) ]
+
+- Expected
++ Received
+
+- [
+-   "t1",
+-   "t10",
+-   "t2",
+-   "t3",
+-   "t4",
+-   "t6",
+-   "t7",
+-   "t8",
+-   "t9",
+- ]
++ []
+
+ ❯ __tests__/db/engine-mail.test.ts:499:40
+    497|     await step();
+    498|     await step();
+    499|     expect((await engineIds()).sort()).toEqual(
+       |                                        ^
+    500|       ["t1", "t2", "t3", "t4", "t6", "t7", "t8", "t9", "t10"].sort(),
+    501|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[38/57]⎯
+
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > connection reset in the middle: the messages read before it are sent
+AssertionError: expected +0 to be 5 // Object.is equality
+
+- Expected
++ Received
+
+- 5
++ 0
+
+ ❯ __tests__/db/engine-mail.test.ts:545:40
+    543|     await step();
+    544|     await step();
+    545|     expect((await engineIds()).length).toBe(5);
+       |                                        ^
+    546|     expect(
+    547|       await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[39/57]⎯
+
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > one message that always resets among ten is given up after five tries, the nine are sent
+PrismaClientKnownRequestError: 
+Invalid `prisma.engineMailItem.findFirstOrThrow()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-mail.test.ts:582:45
+
+  579   });
+  580   await step(5 * MINUTE);
+  581 }
+→ 582 const bad = await prisma.engineMailItem.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ __tests__/db/engine-mail.test.ts:582:17
+    580|       await step(5 * MINUTE);
+    581|     }
+    582|     const bad = await prisma.engineMailItem.findFirstOrThrow({
+       |                 ^
+    583|       where: { messageId: "bad" },
+    584|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[40/57]⎯
+
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > a repair request that comes while the message is read is not lost
+AssertionError: expected 1 to be greater than 1
+ ❯ __tests__/db/engine-mail.test.ts:611:37
+    609|     await step();
+    610|     // Not saved as unchanged: it is read again and sent again.
+    611|     expect(await outboxItemsSent()).toBeGreaterThan(sentBefore);
+       |                                     ^
+    612|     const row = await prisma.engineMailItem.findFirstOrThrow({
+    613|       where: { messageId: "r1" },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[41/57]⎯
+
+ FAIL  __tests__/db/engine-mail.test.ts > Engine mail reader > 250 due mailboxes: those without a reader first, then the longest waiting, before the limit of 200
+PrismaClientKnownRequestError: 
+Invalid `prisma.enginePerson.create()` invocation in
+/tmp/r4j261225050-base/apps/web/__tests__/db/engine-mail.test.ts:621:31
+
+  618 
+  619 it("250 due mailboxes: those without a reader first, then the longest waiting, before the limit of 200", async () => {
+  620   const now = new Date("2026-12-25T10:00:00Z");
+→ 621   await prisma.enginePerson.create(
+Unique constraint failed on the constraint: `EnginePerson_active_userId_key`
+ ❯ vn.handleRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:238:12
+ ❯ vn.handleAndLogRequestError ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:184:11
+ ❯ vn.request ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/RequestHandler.ts:153:11
+ ❯ a ../../../.pnpm-store/v11/links/@prisma/client/7.10.1/4d089217053640eb418dfa224f44af01fd031b35135631ea61ba01a6b37570a0/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:1012:23
+ ❯ __tests__/db/engine-mail.test.ts:621:5
+    619|   it("250 due mailboxes: those without a reader first, then the longes…
+    620|     const now = new Date("2026-12-25T10:00:00Z");
+    621|     await prisma.enginePerson.create({
+       |     ^
+    622|       data: { id: "p-many", userId: "engine-a", orgId: "o" },
+    623|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[42/57]⎯
+
+
+ Test Files  4 failed (4)
+      Tests  57 failed | 39 passed (96)
+   Start at  05:47:13
+   Duration  15.13s (transform 7.80s, setup 204ms, import 21.93s, tests 21.15s, environment 0ms)
+
+[ELIFECYCLE] Command failed with exit code 1.
+EXIT=1
