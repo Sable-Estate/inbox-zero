@@ -6,6 +6,7 @@ export const SELECTORS = {
   // never matches and plain-text mail gets nothing.
   composeBody:
     'div[role="textbox"][aria-label="Message Body"][contenteditable="true"]',
+  plainTextBody: 'textarea[aria-label="Message Body"], textarea[name="body"]',
   // Send. "More send options" does not start with "Send".
   sendButton: '[role="button"][aria-label^="Send"]',
   // Choosing a time for a scheduled send.
@@ -16,14 +17,21 @@ export const SELECTORS = {
   accountButton: 'a[aria-label^="Google Account"]',
 } as const;
 
-const ADDRESS_PATTERN = /[\w.+'-]+@[\w-]+(?:\.[\w-]+)+/;
+const ADDRESS = String.raw`[\w.+'-]+@[\w-]+(?:\.[\w-]+)+`;
+// "Inbox (2) - person@example.com - Gmail": the mailbox is always right before
+// "Gmail", so an address in a subject in front of it is not taken.
+const TITLE_PATTERN = new RegExp(
+  String.raw`[-–]\s*(${ADDRESS})\s*[-–]\s*Gmail\s*$`,
+  "i",
+);
+const BUTTON_PATTERN = new RegExp(ADDRESS);
 
 /** The address of the open mailbox, and nothing else from the page. */
 export function readMailboxAddress(doc: Document): string | null {
-  const fromTitle = doc.title.match(ADDRESS_PATTERN)?.[0];
+  const fromTitle = doc.title.match(TITLE_PATTERN)?.[1];
   if (fromTitle) return fromTitle.toLowerCase();
   const label = doc
     .querySelector(SELECTORS.accountButton)
     ?.getAttribute("aria-label");
-  return label?.match(ADDRESS_PATTERN)?.[0]?.toLowerCase() ?? null;
+  return label?.match(BUTTON_PATTERN)?.[0]?.toLowerCase() ?? null;
 }

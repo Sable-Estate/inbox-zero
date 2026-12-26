@@ -17,6 +17,7 @@ export function startComposeWatcher({
   const seen = new WeakSet<Element>();
   const addresses = new WeakMap<Element, string>();
   let lastBody: Element | null = null;
+  const anyBody = `${SELECTORS.composeBody}, ${SELECTORS.plainTextBody}`;
 
   const observer = new MutationObserver(scan);
   observer.observe(doc.body, { childList: true, subtree: true });
@@ -35,9 +36,9 @@ export function startComposeWatcher({
   function scan() {
     for (const body of doc.querySelectorAll(SELECTORS.composeBody)) {
       if (seen.has(body)) continue;
-      seen.add(body);
       const mailbox = readMailboxAddress(doc);
       if (!mailbox) continue;
+      seen.add(body);
       requestAddress(mailbox).then(
         (address) => {
           if (address && isOurAddress(address, origin)) {
@@ -52,32 +53,38 @@ export function startComposeWatcher({
   function onClick(event: MouseEvent) {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    const body = findBody(target);
     if (target.closest(SELECTORS.sendButton)) {
-      addPicture(findBody(target));
+      addPicture(body);
     } else if (target.closest(SELECTORS.scheduleSend)) {
-      addPicture(findBody(target) ?? lastBody);
+      addPicture(body ?? lastBody);
     }
+    if (body) lastBody = body;
   }
 
   function onKeydown(event: KeyboardEvent) {
-    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    addPicture(target.closest(SELECTORS.composeBody));
+    const sends =
+      (event.key === "Enter" && (event.ctrlKey || event.metaKey)) ||
+      ((event.key === "Enter" || event.key === " ") &&
+        target.closest(SELECTORS.sendButton));
+    if (sends) addPicture(findBody(target));
   }
 
   function onFocusIn(event: FocusEvent) {
-    const target = event.target;
-    if (target instanceof Element) {
-      lastBody = target.closest(SELECTORS.composeBody) ?? lastBody;
-    }
+    const body = event.target instanceof Element && findBody(event.target);
+    if (body) lastBody = body;
   }
 
-  // The window is the nearest ancestor of the clicked button that holds a body.
-  // A menu outside every window finds none and falls back to the last body used.
+  // The message body of the window that holds this element: the nearest
+  // ancestor with exactly one body, of either kind. With several windows in
+  // reach it is unclear which is meant, so it is none.
   function findBody(from: Element) {
+    const own = from.closest(anyBody);
+    if (own) return own;
     for (let node = from.parentElement; node; node = node.parentElement) {
-      const bodies = node.querySelectorAll(SELECTORS.composeBody);
+      const bodies = node.querySelectorAll(anyBody);
       if (bodies.length === 1) return bodies[0];
       if (bodies.length > 1) return null;
     }
@@ -85,7 +92,7 @@ export function startComposeWatcher({
   }
 
   function addPicture(body: Element | null) {
-    if (!body?.isConnected) return;
+    if (!body?.isConnected || !body.matches(SELECTORS.composeBody)) return;
     const address = addresses.get(body);
     if (!address || hasOwnPicture(body, origin)) return;
 

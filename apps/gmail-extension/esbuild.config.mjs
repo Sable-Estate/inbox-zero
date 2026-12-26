@@ -7,7 +7,16 @@ if (!address) {
     "Set RAVEN_ORIGIN to the address of your server, for example https://mail.example.com",
   );
 }
-const origin = new URL(address).origin;
+const url = new URL(address);
+const isLocalTest =
+  url.protocol === "http:" &&
+  (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+if (url.protocol !== "https:" && !isLocalTest) {
+  throw new Error(
+    `RAVEN_ORIGIN must start with https:// (got "${address}"). The mailbox address is sent to it.`,
+  );
+}
+const origin = url.origin;
 
 const shared = {
   bundle: true,

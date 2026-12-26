@@ -181,6 +181,81 @@ describe("compose watcher", () => {
     expect(page.body.querySelectorAll("img")).toHaveLength(0);
   });
 
+  it("puts the picture only in the window that is sent, also next to a plain-text one", async () => {
+    const plain = buildGmailPage({ richText: false });
+    const rich = addCompose();
+    stop = startComposeWatcher({ document, origin: ORIGIN, requestAddress });
+    await flush();
+
+    plain.send.click();
+    expect(rich.body.querySelectorAll("img")).toHaveLength(0);
+
+    rich.send.click();
+    expect(rich.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("puts a scheduled send into the window last used, also after typing elsewhere in it", async () => {
+    const first = await open();
+    const second = addCompose();
+    await flush();
+    const subject = document.createElement("input");
+    second.root.appendChild(subject);
+
+    first.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    subject.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+
+    expect(first.body.querySelectorAll("img")).toHaveLength(0);
+    expect(second.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("adds nothing for a schedule choice when it is unclear which of two windows is meant", async () => {
+    const first = await open();
+    const second = addCompose();
+    await flush();
+    document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+    expect(first.body.querySelectorAll("img")).toHaveLength(0);
+    expect(second.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("adds it at Ctrl+Enter pressed in another field of the window", async () => {
+    const page = await open();
+    const subject = document.createElement("input");
+    page.root.appendChild(subject);
+    subject.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        ctrlKey: true,
+        bubbles: true,
+      }),
+    );
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it.each([
+    "Enter",
+    " ",
+  ])("adds it at %j on the focused Send button", async (key) => {
+    const page = await open();
+    page.send.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true }),
+    );
+    page.send.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("tries again for a window that opened before the mailbox address was known", async () => {
+    const page = await open({ mailbox: null });
+    expect(requestAddress).not.toHaveBeenCalled();
+
+    document.title = "Inbox - person@example.com - Gmail";
+    document.body.appendChild(document.createElement("span"));
+    await flush();
+    expect(requestAddress).toHaveBeenCalledWith("person@example.com");
+    page.send.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
   it("sends the worker the address of the open mailbox and nothing else", async () => {
     await open();
     expect(requestAddress).toHaveBeenCalledTimes(1);
