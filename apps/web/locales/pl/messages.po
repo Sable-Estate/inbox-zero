@@ -3649,6 +3649,7 @@ msgstr "Kliknij, aby pokazać wszystkich nadawców"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
 msgid "Close"
@@ -4140,6 +4141,7 @@ msgstr "Rozmowa udostępniona przez ciebie"
 msgid "Conversations"
 msgstr "Rozmowy"
 
+#: components/ai-elements/ai-text.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copied"
 msgstr "Skopiowano"
@@ -4174,6 +4176,7 @@ msgstr "Kopiuj e-mail ze szczegółami"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/ai-elements/ai-text.tsx
 msgid "Copy link"
 msgstr "Kopiuj link"
 
@@ -10954,6 +10957,10 @@ msgstr "Otwórz link do rezerwacji"
 msgid "Open email"
 msgstr "Otwórz e-mail"
 
+#: components/ai-elements/ai-text.tsx
+msgid "Open external link?"
+msgstr "Otworzyć link zewnętrzny?"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "Otwórz w {providerName}"
@@ -10980,6 +10987,10 @@ msgstr "Otwórz w Slack"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Teams"
 msgstr "Otwórz w Teams"
+
+#: components/ai-elements/ai-text.tsx
+msgid "Open link"
+msgstr "Otwórz link"
 
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
@@ -16511,6 +16522,10 @@ msgstr "Dostaniesz e-mail za każdym razem, gdy coś zarchiwizujemy. Odpowiedz, 
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "You'll need to create new folders for filing"
 msgstr "Musisz utworzyć nowe foldery do archiwizacji"
+
+#: components/ai-elements/ai-text.tsx
+msgid "You're about to visit an external website."
+msgstr "Za chwilę odwiedzisz zewnętrzną stronę internetową."
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "You're all set! Enable meeting briefs to get started:"
