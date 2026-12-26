@@ -172,7 +172,7 @@ export function ContactList({
           return (
             <Link
               key={row.id}
-              ref={(node) => {
+              ref={(node: HTMLAnchorElement | null) => {
                 rowRefs.current[index] = node;
               }}
               href={hrefOf(row.id)}

@@ -65,7 +65,7 @@ export function ContactLinkedin({
       if (data) {
         const before = lookup?.linkedin ?? null;
         onChanged({ url: data.url, from: "hand" });
-        undoable({ decisionId: data.decisionId, before });
+        if (data.decisionId) undoable({ decisionId: data.decisionId, before });
       }
       setEditing(false);
       setProblem(null);

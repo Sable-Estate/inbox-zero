@@ -1,9 +1,12 @@
-import { useLingui } from "@lingui/react/macro";
+import Link from "next/link";
+import { Trans, useLingui } from "@lingui/react/macro";
 import {
   ContactLinkedin,
   useContactLinkedin,
 } from "@/components/email-list/ContactLinkedin";
 import type { ThreadMessage } from "@/components/email-list/types";
+import { useAccount } from "@/providers/EmailAccountProvider";
+import { prefixPath } from "@/utils/path";
 import {
   extractEmailAddress,
   extractNameFromEmail,
@@ -21,6 +24,7 @@ export function EmailDetails({
   children?: React.ReactNode;
 }) {
   const { t, i18n } = useLingui();
+  const { emailAccountId } = useAccount();
   const headers = message.headers;
   const { data: linkedin, mutate } = useContactLinkedin(
     [headers?.from, headers?.to, headers?.cc, headers?.bcc].flatMap((value) =>
@@ -47,6 +51,24 @@ export function EmailDetails({
                   <span key={`${index}-${recipient}`}>
                     {index > 0 && ", "}
                     <Recipient recipient={recipient} />
+                    {linkedin?.contacts[
+                      extractEmailAddress(recipient).toLowerCase()
+                    ] && (
+                      <Link
+                        className="ml-1 text-xs text-muted-foreground underline hover:text-foreground"
+                        href={prefixPath(
+                          emailAccountId,
+                          `/contacts/${encodeURIComponent(
+                            linkedin.contacts[
+                              extractEmailAddress(recipient).toLowerCase()
+                            ].contactId,
+                          )}`,
+                        )}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <Trans>Open contact</Trans>
+                      </Link>
+                    )}
                     <ContactLinkedin
                       address={extractEmailAddress(recipient)}
                       lookup={

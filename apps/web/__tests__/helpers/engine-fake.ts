@@ -134,7 +134,16 @@ const KNOWN_FIELDS: { route: RegExp; method: string; fields: string[] }[] = [
   {
     route: /^\/v1\/decisions$/,
     method: "POST",
-    fields: ["kind", "action", "contact", "url", "tag_id", "items", "threads"],
+    fields: [
+      "kind",
+      "action",
+      "contact",
+      "url",
+      "tag_id",
+      "items",
+      "threads",
+      "thread",
+    ],
   },
   { route: /^\/v1\/decisions\/[^/]+\/undo$/, method: "POST", fields: [] },
   { route: /^\/v1\/tags$/, method: "POST", fields: ["name", "kind"] },

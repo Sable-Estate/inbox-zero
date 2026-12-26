@@ -102,6 +102,45 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("Open contact in the details of an email", () => {
+  it("is offered beside a person the engine knows, by the id its lookup returned", async () => {
+    show();
+    const links = await screen.findAllByRole("link", { name: "Open contact" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/account-1/contacts/c1",
+      "/account-1/contacts/c2",
+    ]);
+  });
+
+  it("is not offered without a lookup", async () => {
+    lookup.mockResolvedValue({ contacts: {} });
+    show();
+    await screen.findByText("Mia Made-Up");
+    expect(screen.queryByRole("link", { name: "Open contact" })).toBeNull();
+  });
+});
+
+describe("Undo of a hand-set LinkedIn address", () => {
+  it("goes by the decision's id", async () => {
+    set.mockResolvedValue({
+      data: {
+        url: normalizeLinkedinUrl("linkedin.com/in/new-one"),
+        decisionId: "d9",
+      },
+    });
+    show();
+    await screen.findByRole("link", { name: /LinkedIn profile of Mia/ });
+    fireEvent.click(screen.getAllByText("Add LinkedIn")[0]);
+    fireEvent.change(screen.getByLabelText(/LinkedIn profile address of/), {
+      target: { value: "linkedin.com/in/new-one" },
+    });
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(undoToast).toHaveBeenCalled());
+    await undoToast.mock.calls[0][0].onUndo();
+    expect(undo).toHaveBeenCalledWith("account-1", { decisionId: "d9" });
+  });
+});
+
 describe("LinkedIn in the details of an email", () => {
   it("shows the icon as a link that opens a new tab safely", async () => {
     show();
@@ -227,7 +266,7 @@ describe("LinkedIn in the details of an email", () => {
     show();
     await waitFor(() => expect(lookup).toHaveBeenCalled());
     await screen.findByText("Add LinkedIn");
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link", { name: /LinkedIn/ })).toBeNull();
   });
 
   it("people the engine does not know get no controls", async () => {
