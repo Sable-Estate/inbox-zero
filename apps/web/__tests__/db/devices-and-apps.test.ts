@@ -674,6 +674,14 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
     it("a failed history write stops the sign-out instead of half doing it", async () => {
       const here = await signIn(ana, laptop);
       const other = await signIn(ana, laptop);
+      await prisma.mobilePushToken.create({
+        data: {
+          token: "devices-db-other-token",
+          platform: "IOS",
+          userId: ana,
+          sessionId: other.id,
+        },
+      });
       vi.spyOn(prisma.signInLog, "createMany").mockRejectedValueOnce(
         new Error("log table unavailable"),
       );
@@ -685,6 +693,63 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           currentSessionId: here.id,
         }),
       ).rejects.toThrow();
+
+      expect(
+        await prisma.session.findUnique({ where: { id: other.id } }),
+      ).not.toBeNull();
+      expect(
+        await prisma.mobilePushToken.count({
+          where: { token: "devices-db-other-token" },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.signInLog.count({
+          where: { userId: ana, event: "SIGNED_OUT_ELSEWHERE" },
+        }),
+      ).toBe(0);
+    });
+
+    it("a failed history write leaves everything when signing out all other devices", async () => {
+      const here = await signIn(ana, laptop);
+      const other = await signIn(ana, phone);
+      await prisma.mobilePushToken.createMany({
+        data: [
+          {
+            token: "devices-db-other-token",
+            platform: "IOS",
+            userId: ana,
+            sessionId: other.id,
+          },
+          // Registered before tokens followed a sign-in: no session of its own.
+          {
+            token: "devices-db-old-token",
+            platform: "IOS",
+            userId: ana,
+            sessionId: null,
+          },
+        ],
+      });
+      vi.spyOn(prisma.signInLog, "createMany").mockRejectedValueOnce(
+        new Error("log table unavailable"),
+      );
+
+      await expect(
+        signOutOtherDevices({ userId: ana, currentSessionId: here.id }),
+      ).rejects.toThrow();
+
+      expect(await prisma.session.count({ where: { userId: ana } })).toBe(2);
+      expect(
+        await prisma.mobilePushToken.count({
+          where: {
+            token: { in: ["devices-db-other-token", "devices-db-old-token"] },
+          },
+        }),
+      ).toBe(2);
+      expect(
+        await prisma.signInLog.count({
+          where: { userId: ana, event: "SIGNED_OUT_ELSEWHERE" },
+        }),
+      ).toBe(0);
     });
 
     it("an access key turned off long ago cannot be switched on by Undo", async () => {

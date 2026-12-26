@@ -326,7 +326,12 @@ describe("product name scan", () => {
       .map((entry) => entry.name);
     expect(folders.length).toBeGreaterThan(10);
 
-    const redirects = (await config.redirects?.call(config)) ?? [];
+    // next-axiom's handler overload types the export as a function, so narrow
+    // the redirects member at runtime.
+    const resolve = "redirects" in config ? config.redirects : undefined;
+    const redirects = (
+      typeof resolve === "function" ? await resolve.call(config) : []
+    ) as { source: string; destination: string; permanent?: boolean }[];
     const hidden = new Map(
       HIDDEN_LANDING_FOLDERS.map(({ folder, address }) => [folder, address]),
     );

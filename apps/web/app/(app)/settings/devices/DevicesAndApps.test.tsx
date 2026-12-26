@@ -246,6 +246,57 @@ describe("Devices and connected apps", () => {
     });
   });
 
+  describe("when Undo does not work", () => {
+    async function pressUndo() {
+      mocks.data = overview({
+        accessKeys: [
+          { id: "key-1", name: "Report", emailAccountId: "mailbox-2" },
+        ],
+        connections: [{ ...calendar }],
+      });
+      render(<DevicesAndApps />);
+      await act(async () => {
+        fireEvent.click(
+          screen.getAllByRole("button", { name: "Disconnect" })[0],
+        );
+      });
+      const toast = mocks.toastSuccess.mock.calls[0][0];
+      await act(async () => {
+        await toast.action.onClick();
+      });
+    }
+
+    it("shows the reason of a refusal", async () => {
+      mocks.reactivateKey.mockResolvedValue({
+        serverError:
+          "This access key has run out, so it can't be turned back on.",
+      });
+      await pressUndo();
+      expect(mocks.toastError).toHaveBeenCalledWith({
+        description:
+          "This access key has run out, so it can't be turned back on.",
+      });
+    });
+
+    it("shows the short text for a general error", async () => {
+      mocks.reactivateKey.mockResolvedValue({
+        serverError: "An unknown error occurred.",
+      });
+      await pressUndo();
+      expect(mocks.toastError).toHaveBeenCalledWith({
+        description: "Couldn't undo that. Try again.",
+      });
+    });
+
+    it("shows the short text for a rejected call", async () => {
+      mocks.reactivateKey.mockRejectedValue(new Error("network"));
+      await pressUndo();
+      expect(mocks.toastError).toHaveBeenCalledWith({
+        description: "Couldn't undo that. Try again.",
+      });
+    });
+  });
+
   it("a disconnected calendar offers Connect again, not Undo; its row is for its own mailbox", async () => {
     mocks.data = overview({ connections: [{ ...calendar }] });
     render(<DevicesAndApps />);

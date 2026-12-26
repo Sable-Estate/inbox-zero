@@ -170,6 +170,8 @@ export type GetThreadOptions = {
   complete?: boolean;
   signal?: AbortSignal;
   includeDrafts?: boolean;
+  /** Outlook: also read each message's class, for the status line of the open email. */
+  includeMessageClass?: boolean;
 };
 
 export type ProviderMailboxSearch = {
@@ -424,7 +426,10 @@ export interface EmailProvider {
   getSnoozeFolderIds?(): Promise<SnoozeFolderIds | null>;
   // Thread messages are returned in chronological order with drafts excluded unless requested.
   getThread(threadId: string, options?: GetThreadOptions): Promise<EmailThread>;
-  getThreadMessages(threadId: string): Promise<ParsedMessage[]>;
+  getThreadMessages(
+    threadId: string,
+    options?: Pick<GetThreadOptions, "includeMessageClass">,
+  ): Promise<ParsedMessage[]>;
   getThreadMessagesInInbox(threadId: string): Promise<ParsedMessage[]>;
   getThreads(folderId?: string): Promise<EmailThread[]>;
   getThreadsFromSenderWithSubject(

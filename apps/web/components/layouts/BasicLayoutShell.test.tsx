@@ -42,7 +42,7 @@ describe("BasicLayoutShell", () => {
   it("puts the logo on top, linking home, above the page", () => {
     const html = render();
     expect(html).toMatch(
-      /<header[^>]*>.*<a[^>]*href="\/"[^>]*>.*Made-Up Brand/s,
+      /<header[^>]*>[\s\S]*<a[^>]*href="\/"[^>]*>[\s\S]*Made-Up Brand/,
     );
     expect(html.indexOf("Made-Up Brand")).toBeLessThan(
       html.indexOf("Page body"),

@@ -1164,12 +1164,16 @@ export class OutlookProvider implements EmailProvider {
     await this.markReadMessage(messageId);
   }
 
-  async getThreadMessages(threadId: string): Promise<ParsedMessage[]> {
+  async getThreadMessages(
+    threadId: string,
+    options?: Pick<GetThreadOptions, "includeMessageClass">,
+  ): Promise<ParsedMessage[]> {
     try {
       const messages = await getThreadMessages(
         threadId,
         this.client,
         this.logger,
+        options,
       );
       return messages;
     } catch (error) {

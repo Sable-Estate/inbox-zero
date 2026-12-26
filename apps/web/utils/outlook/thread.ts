@@ -46,7 +46,7 @@ export async function getThread(
 
   try {
     const request = createMessagesRequest(client, undefined, {
-      includeMessageClass: true,
+      includeMessageClass: options?.includeMessageClass,
     })
       .filter(encodeODataFilter(filter))
       .top(100);
@@ -58,6 +58,7 @@ export async function getThread(
             client,
             logger,
             options.signal,
+            options.includeMessageClass,
           ),
         }
       : await withMicrosoftGraphRetry(async () => {
@@ -298,6 +299,7 @@ async function getCompleteThreadMessages(
   client: OutlookClient,
   logger: Logger,
   signal?: AbortSignal,
+  includeMessageClass?: boolean,
 ) {
   const budget = createCompleteThreadBudget();
   const pages = new GraphPagination();
@@ -335,7 +337,11 @@ async function getCompleteThreadMessages(
           .getClient()
           .api(next)
           .select(MESSAGE_SELECT_FIELDS)
-          .expand([MESSAGE_EXPAND_ATTACHMENTS, MESSAGE_EXPAND_MESSAGE_CLASS])
+          .expand(
+            includeMessageClass
+              ? [MESSAGE_EXPAND_ATTACHMENTS, MESSAGE_EXPAND_MESSAGE_CLASS]
+              : MESSAGE_EXPAND_ATTACHMENTS,
+          )
       : undefined;
   }
   for (const message of messages) {
