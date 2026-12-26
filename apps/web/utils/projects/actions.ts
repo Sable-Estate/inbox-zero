@@ -106,6 +106,20 @@ export async function addPerson(
   return { personId: colleague.id };
 }
 
+// Undo of a removal: the same person, by their engine id.
+export async function restorePerson(
+  userId: string,
+  projectId: string,
+  personId: string,
+) {
+  const removed = await prisma.enginePerson.findFirst({
+    where: { id: personId, retiredAt: null },
+    select: { userId: true },
+  });
+  if (!removed) throw new ProjectUnavailableError();
+  return await addPerson(userId, projectId, removed.userId);
+}
+
 // At once; Undo adds the person again.
 export async function removePerson(
   userId: string,

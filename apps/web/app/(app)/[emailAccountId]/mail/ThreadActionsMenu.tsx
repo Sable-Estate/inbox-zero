@@ -25,6 +25,7 @@ import {
 import { RuleDialog } from "@/app/(app)/[emailAccountId]/assistant/RuleDialog";
 import { useSenderCommands } from "@/app/(app)/[emailAccountId]/mail/use-sender-commands";
 import { getEmailMessageCellActions } from "@/components/EmailMessageCellActions";
+import { AddToProjectMenuItem } from "@/components/AddToProject";
 import { Kbd } from "@/components/Kbd";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/Tooltip";
@@ -41,6 +42,7 @@ import {
   type ShortcutId,
 } from "@/lib/shortcuts/registry";
 import { useAccount } from "@/providers/EmailAccountProvider";
+import { isGoogleProvider } from "@/utils/email/provider-types";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ConditionType } from "@/utils/config";
 import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
@@ -90,7 +92,7 @@ export function ThreadActionsMenu({
   onOpenChange,
 }: ThreadActionsMenuProps) {
   const { t } = useLingui();
-  const { provider, userEmail } = useAccount();
+  const { provider, userEmail, emailAccountId } = useAccount();
   const isMobile = useIsMobile();
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const senderFrom = receivedMessage?.headers.from ?? "";
@@ -167,6 +169,22 @@ export function ThreadActionsMenu({
               <Trans>Move</Trans>
               {showActionShortcuts && <MenuShortcut id="move" />}
             </DropdownMenuItem>
+          )}
+
+          {message && (
+            <AddToProjectMenuItem
+              target={{
+                kind: "thread",
+                emailAccountId,
+                id: message.threadId,
+              }}
+              canAdd={
+                isGoogleProvider(provider) &&
+                !(message.labelIds ?? []).some((label) =>
+                  ["DRAFT", "SPAM", "TRASH"].includes(label),
+                )
+              }
+            />
           )}
 
           <DropdownMenuItem onSelect={onToggleStar}>

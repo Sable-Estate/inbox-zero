@@ -10,6 +10,7 @@ import {
   FolderOpenIcon,
   MoreHorizontalIcon,
 } from "lucide-react";
+import { AddToProjectMenuItem } from "@/components/AddToProject";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -85,6 +86,12 @@ export function FileDetail({
                 <Trans>Copy link</Trans>
               </DropdownMenuItem>
             )}
+            <AddToProjectMenuItem
+              target={{ kind: "file", storageFileId: file.id }}
+              canAdd={["raven_drive", "google", "microsoft"].includes(
+                file.source,
+              )}
+            />
             {folder && (
               <DropdownMenuItem onSelect={() => onShowFolder(folder)}>
                 <FolderOpenIcon className="size-4" />

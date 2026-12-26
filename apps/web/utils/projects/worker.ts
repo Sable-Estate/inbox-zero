@@ -294,7 +294,7 @@ async function writeCopy(shareId: string, content: Content) {
           name: p.cid,
           seq: 0,
           mime: p.mime,
-          data: p.data,
+          data: new Uint8Array(p.data),
         })),
         skipDuplicates: true,
       });
@@ -312,7 +312,7 @@ async function writeCopy(shareId: string, content: Content) {
           name: "",
           seq,
           mime: content.meta.mime,
-          data: content.data.subarray(at, at + PART_BYTES),
+          data: new Uint8Array(content.data.subarray(at, at + PART_BYTES)),
         },
       });
     }

@@ -16,6 +16,7 @@ import { getEmailAccounts } from "@/utils/email-accounts.server";
 import { PostHogIdentify } from "@/providers/PostHogProvider";
 import { CommandK } from "@/components/CommandK";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
+import { AddToProjectDialog } from "@/components/AddToProject";
 import { AppProviders } from "@/providers/AppProviders";
 import { AppLinguiProvider } from "@/providers/AppLinguiProvider";
 import { AssessUser } from "@/app/(app)/[emailAccountId]/assess";
@@ -134,6 +135,7 @@ export default async function AppLayout({
               <SettingsDialog />
               <AnnouncementDialog />
               {feedbackEnabled && <FeedbackDialog />}
+              <AddToProjectDialog />
               <ErrorBoundary extra={{ component: "AppLayout" }}>
                 <PostHogIdentify />
 

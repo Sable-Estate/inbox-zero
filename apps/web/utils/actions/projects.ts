@@ -13,6 +13,7 @@ import {
   removeItem,
   removeLeftShare,
   removePerson,
+  restorePerson,
   retryItem,
   takeOverProject,
   undoDeleteProject,
@@ -73,6 +74,13 @@ export const removePersonAction = actionClientUser
   .inputSchema(removePersonBody)
   .action(async ({ ctx: { userId }, parsedInput: { projectId, personId } }) =>
     plain(() => removePerson(userId, projectId, personId)),
+  );
+
+export const restorePersonAction = actionClientUser
+  .metadata({ name: "restoreProjectPerson" })
+  .inputSchema(removePersonBody)
+  .action(async ({ ctx: { userId }, parsedInput: { projectId, personId } }) =>
+    plain(() => restorePerson(userId, projectId, personId)),
   );
 
 export const leaveProjectAction = actionClientUser
