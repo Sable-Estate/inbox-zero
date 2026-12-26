@@ -42,12 +42,10 @@ export async function readPlaceSuggestions(
   if (!getEngineConfig() || place.kind === "conversation") return [];
   const signal = AbortSignal.timeout(REQUEST_LIMIT_MS);
   const found = await untilStopped(
-    loadSuggestions(userId, place, signal).then((loaded) =>
-      loaded ? stillGood(userId, place, loaded, signal) : [],
-    ),
+    goodSuggestions(userId, place, signal),
     signal,
   );
-  return found.slice(0, MAX_SHOWN);
+  return (found?.good ?? []).slice(0, MAX_SHOWN).map((g) => g.shown);
 }
 
 // Yes for the whole place (the conversation, or the file); No for the one
@@ -129,8 +127,9 @@ export async function refuseSuggestedProject({
   return { decisionId: answer.decision.id };
 }
 
-// The engine's suggestion for this tag or project, worked out again: the item
-// it names is the one a "No" is about. Null when it is no longer suggested.
+// The engine's suggestion for this tag or project, worked out again with the
+// same filters as the chips: the item it names is the one a "No" is about, and
+// one left out of the chip does not count. Null when it is not shown.
 export async function findSuggestedItem(
   userId: string,
   place: TagPlace,
@@ -138,16 +137,27 @@ export async function findSuggestedItem(
 ) {
   if (!getEngineConfig() || place.kind === "conversation") return null;
   const signal = AbortSignal.timeout(REQUEST_LIMIT_MS);
-  const loaded = await untilStopped(
-    loadSuggestions(userId, place, signal),
+  const found = await untilStopped(
+    goodSuggestions(userId, place, signal),
     signal,
   );
-  const found = loaded?.own.find(
-    (s) =>
-      s.kind === wanted.kind &&
-      (s.kind === "tag" ? s.tag_id : s.project_id) === wanted.id,
+  const hit = found?.good.find(
+    (g) => g.shown.kind === wanted.kind && g.shown.id === wanted.id,
   );
-  return loaded && found ? { subject: loaded.subject, item: found.item } : null;
+  return found && hit ? { subject: found.subject, item: hit.item } : null;
+}
+
+async function goodSuggestions(
+  userId: string,
+  place: Exclude<TagPlace, { kind: "conversation" }>,
+  signal: AbortSignal,
+) {
+  const loaded = await loadSuggestions(userId, place, signal);
+  if (!loaded) return null;
+  return {
+    subject: loaded.subject,
+    good: await stillGood(userId, place, loaded, signal),
+  };
 }
 
 // What the engine suggests for the place's items, strongest first.
@@ -194,7 +204,7 @@ async function stillGood(
     known,
   }: NonNullable<Awaited<ReturnType<typeof loadSuggestions>>>,
   signal: AbortSignal,
-): Promise<PlaceSuggestion[]> {
+): Promise<{ shown: PlaceSuggestion; item: ItemSuggestion["item"] }[]> {
   const hasTags = own.some((s) => s.kind === "tag");
   const hasProjects = own.some((s) => s.kind === "project");
   const placeTags = hasTags
@@ -215,7 +225,7 @@ async function stillGood(
   const addable = new Set<EngineSource>(addableSources());
 
   const seen = new Set<string>();
-  const kept: PlaceSuggestion[] = [];
+  const kept: { shown: PlaceSuggestion; item: ItemSuggestion["item"] }[] = [];
   for (const s of own) {
     const id = s.kind === "tag" ? s.tag_id : s.project_id;
     const key = `${s.kind}|${id}`;
@@ -224,7 +234,10 @@ async function stillGood(
       // What the place has is not known when the engine did not answer.
       if (!tagsKnown || taken.has(id)) continue;
       seen.add(key);
-      kept.push({ kind: "tag", id, name: s.name, tagKind: s.tag_kind });
+      kept.push({
+        shown: { kind: "tag", id, name: s.name, tagKind: s.tag_kind },
+        item: s.item,
+      });
       continue;
     }
     const name = projects.get(id);
@@ -248,7 +261,10 @@ async function stillGood(
     });
     if (inside) continue;
     seen.add(key);
-    kept.push({ kind: "project", id, name, people: s.members_count });
+    kept.push({
+      shown: { kind: "project", id, name, people: s.members_count },
+      item: s.item,
+    });
   }
   return kept;
 }

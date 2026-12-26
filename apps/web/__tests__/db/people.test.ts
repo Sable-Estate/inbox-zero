@@ -611,6 +611,77 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
     expect(ben.connectionId).not.toBe(ana.connectionId);
   });
 
+  it("No on a suggested project refuses the item the chip was shown for, not one already in the project", async () => {
+    const ana = await setUp("pp-ana", anaContact, "ann@one.example");
+    // A second mail of the same conversation.
+    (world.boxes.get("pp-ana") as FakeMailbox).add({
+      id: "pp-ana-m2",
+      threadId: "t-pp-ana-m1",
+      html: "<p>y</p>",
+    });
+    await enqueueEngineItems({
+      source: "gmail",
+      sourceRowId: "pp-ana",
+      items: [
+        {
+          item_id: "pp-ana-m2",
+          kind: "email",
+          version: 1,
+          op: "upsert",
+          title: "Made-up second mail",
+          people: [
+            { address: "ann@one.example", name: "Made Up", role: "from" },
+          ],
+          dates: { sent_at: "2026-12-02T10:00:00Z" },
+          container: { thread: "t-pp-ana-m1" },
+          links: { provider_thread_id: "t-pp-ana-m1" },
+        },
+      ],
+    });
+    await runLane(ana.connectionId, createRunClock(new Date()));
+    const { id: projectId } = await createProject("pp-ana", {
+      name: "Quay",
+      kind: "project",
+    });
+    // The stronger suggestion is for the mail that is in the project already.
+    await prisma.projectItem.create({
+      data: {
+        personId: ana.subject.personId,
+        projectId,
+        connectionId: ana.connectionId,
+        itemId: "pp-ana-m1",
+        source: "gmail",
+        kind: "email",
+        state: "ready",
+      },
+    });
+    for (const [item, strength] of [
+      ["pp-ana-m1", 0.9],
+      ["pp-ana-m2", 0.5],
+    ] as const)
+      engine.suggestForItem(ana.subject.personId, ana.connectionId, item, {
+        kind: "project",
+        project_id: projectId,
+        members_count: 1,
+        name: "Quay",
+        reason: "thread",
+        strength,
+      });
+    engine.decisionsOn = true;
+    world.signedIn = "pp-ana";
+    expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([
+      { kind: "project", id: projectId, name: "Quay", people: 1 },
+    ]);
+
+    const refusal = await refuseProjectSuggestionAction({
+      place: place("pp-ana"),
+      projectId,
+    });
+    expect(refusal?.data?.decisionId).toEqual(expect.any(String));
+    // The chip that was shown is gone: the refusal was about its item.
+    expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([]);
+  });
+
   it("a person who has left the organization is told this page isn't available", async () => {
     await setUp("pp-ana", anaContact, "ann@one.example");
     world.signedIn = "pp-ana";
