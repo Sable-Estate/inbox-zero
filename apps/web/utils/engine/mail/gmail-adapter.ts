@@ -124,7 +124,8 @@ export function gmailAdapter(
       }
     },
 
-    // Sent mail already known is read once more, now with its Bcc.
+    // Sent mail already known is read once more, now with its Bcc; nothing older
+    // than the window is read again.
     async sentPage() {
       await pass.keepLease();
       const { data } = await withLocalMailSyncBudget(
@@ -139,6 +140,7 @@ export function gmailAdapter(
             {
               userId: "me",
               labelIds: ["SENT"],
+              q: `after:${Math.floor(state.after.getTime() / 1000)}`,
               maxResults: PAGE,
               pageToken: state.bccCursor ?? undefined,
               fields: "nextPageToken,messages/id",

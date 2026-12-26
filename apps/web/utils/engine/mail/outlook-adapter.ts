@@ -255,7 +255,8 @@ export function outlookAdapter(
       if (page.end) state.checkNextAt = reader.checkNextAt ?? null;
     },
 
-    // Sent mail already known is read once more, now with its Bcc.
+    // Sent mail already known is read once more, now with its Bcc; nothing older
+    // than the window is read again.
     async sentPage() {
       priority = "backfill";
       await pass.keepLease();
@@ -275,6 +276,7 @@ export function outlookAdapter(
           : {
               path: "/me/mailFolders/sentitems/messages",
               select: "id",
+              filter: `receivedDateTime ge ${state.after.toISOString()}`,
               top: PAGE,
             },
       );
