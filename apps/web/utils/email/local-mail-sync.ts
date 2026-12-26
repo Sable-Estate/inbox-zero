@@ -1,4 +1,4 @@
-import { convert } from "html-to-text";
+import { emailToContentForAI } from "@/utils/ai/content-sanitizer";
 import type { ParsedMessage } from "@/utils/types";
 
 export function toLocalMailMessage(message: ParsedMessage): ParsedMessage {
@@ -22,13 +22,10 @@ export function toLocalMailMessage(message: ParsedMessage): ParsedMessage {
     textPlain:
       message.textPlain ??
       (message.textHtml !== undefined
-        ? convert(message.textHtml, {
-            wordwrap: false,
-            selectors: [
-              { selector: "img", format: "skip" },
-              { selector: "a", options: { ignoreHref: true } },
-            ],
-          })
+        ? emailToContentForAI(
+            { textHtml: message.textHtml, textPlain: "", snippet: "" },
+            { maxLength: 0 },
+          )
         : undefined),
     headers: {
       from: message.headers.from,
