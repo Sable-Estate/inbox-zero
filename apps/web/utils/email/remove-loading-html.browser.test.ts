@@ -93,6 +93,12 @@ const COMMENT_PIECES = [
   "<!-- </style> -->",
 ];
 const STRUCTURE_PIECES = [
+  "</style/>",
+  "<style/>",
+  "</script/>",
+  "<script><!--<script>",
+  "<frameset>",
+  "</a b='>'>",
   "<p>",
   "</p>",
   "<div>",
@@ -172,6 +178,8 @@ const QUIET_PIECES = [
   "<!-- a - b -- c -->",
   "<!--[if mso]><table><tr><td>t</td></tr></table><![endif]-->",
   "<!--[if gte mso 9]><xml><o:OfficeDocumentSettings><o:AllowPNG/></o:OfficeDocumentSettings></xml><![endif]-->",
+  "<!--[if !mso]><!--><p>x</p><!--<![endif]-->",
+  "<!--[if mso]><p>a<!-- b --><![endif]-->",
   "<![if !mso]>",
   "<![endif]>",
   '<div style="color:red;width:1px">x</div>',
@@ -224,6 +232,15 @@ describe("removeLoadingHtml compared with a parser that follows the standard", (
     ],
     ["a style after a select", "<select><xmp><style><input type=image src=u>"],
     ["a closing tag with a quoted >", '</a b=">"><image href=u>">'],
+    ["a style closed with a slash", "<style></style/><img src=u alt=a>"],
+    ["a self-closing style", "<style/><textarea></style><p background=u>"],
+    [
+      "a script that opens a script in a comment",
+      "<script><!--<script></script><style></script><img src=u></style>",
+    ],
+    ["a title in a frameset", "<frameset><title><frame src=u>"],
+    ["a tag glued from text", "<<img src=u>img src=u>"],
+    ["a comment in xmp", "<xmp><!--</xmp><img src=u alt=a>-->"],
     ["a comment in a raw text bogus tag", "</ x><!-- </x> --><img src=u>"],
   ])("leaves nothing that loads for %s", (_name, html) => {
     const output = removeLoadingHtml(html);
@@ -282,13 +299,46 @@ describe("removeLoadingHtml compared with a parser that follows the standard", (
       ["<select><style>", "<select><style>"],
       ["</a b='", "</a b='"],
     ];
-    it.each(cases)("grows with the length of %s", (_name, unit) => {
-      const small = unit.repeat(2000);
-      const large = unit.repeat(20_000);
+    it.each(cases)(
+      "grows with the length of %s",
+      (_name, unit) => {
+        const small = unit.repeat(10_000);
+        const large = unit.repeat(100_000);
 
-      const ratio = measure(large) / Math.max(measure(small), 0.5);
+        // A busy machine can slow one run down; the best of three is the cost.
+        const ratio = Math.min(
+          ...[1, 2, 3].map(
+            () => measure(large) / Math.max(measure(small), 0.5),
+          ),
+        );
 
-      expect(ratio).toBeLessThan(20);
+        expect(ratio).toBeLessThan(20);
+      },
+      60_000,
+    );
+
+    it("reads tags that glue together in one pass", () => {
+      for (const tail of ["img>", "svg/>", "/a b='>'>"]) {
+        const html = `${"<".repeat(5000)}${tail.repeat(5000)}`;
+        const start = performance.now();
+        const output = removeLoadingHtml(html);
+        expect(performance.now() - start).toBeLessThan(2000);
+        expect(findLoading(output)).toBeNull();
+      }
+    });
+
+    it("reads unclosed elements before long text and many attributes", () => {
+      const start = performance.now();
+      removeLoadingHtml(`${"<div>".repeat(20_000)}${"x".repeat(100_000)}`);
+      expect(removeLoadingHtml(`<p${" src".repeat(150_000)}>`)).toBe("<p>");
+      expect(performance.now() - start).toBeLessThan(3000);
+    });
+
+    it("reads nested conditional comments quickly", () => {
+      const start = performance.now();
+      removeLoadingHtml(`${"<![if ".repeat(40)}>`);
+      removeLoadingHtml(`${"<!--[if a]>".repeat(40)}-->`);
+      expect(performance.now() - start).toBeLessThan(1000);
     });
 
     it("reads 100 KB of comment starts quickly", () => {
