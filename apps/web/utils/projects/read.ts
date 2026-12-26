@@ -1,3 +1,4 @@
+import type { ProjectItem } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import { getSubject, listSubjects } from "@/utils/engine/client";
 import type { ProjectKind } from "@/utils/engine/types";
@@ -6,6 +7,8 @@ import {
   requireProjectPerson,
   viaEngine,
 } from "@/utils/projects/access";
+
+const LIST_PARALLEL = 5;
 
 export type ProjectListEntry = {
   id: string;
@@ -55,16 +58,21 @@ export async function listProjectsFor(userId: string) {
   });
   const hiddenIds = new Set(hidden.map((h) => h.projectId));
   const visible = subjects.filter((s) => !hiddenIds.has(s.id));
-  const counts = await prisma.projectItem.groupBy({
-    by: ["projectId"],
-    where: {
-      projectId: { in: visible.map((s) => s.id) },
-      state: "ready",
-      hiddenAt: null,
-    },
-    _count: { _all: true },
-  });
-  const countOf = new Map(counts.map((c) => [c.projectId, c._count._all]));
+  // The count is the size of the set the page shows, so the two never differ.
+  const countOf = new Map<string, number>();
+  for (let at = 0; at < visible.length; at += LIST_PARALLEL) {
+    await Promise.all(
+      visible.slice(at, at + LIST_PARALLEL).map(async (s) => {
+        try {
+          const detail = await viaEngine(() => getSubject(person.claim, s.id));
+          const set = await visibleSet(person.personId, s.id, detail);
+          countOf.set(s.id, set.mine.length + set.shown.length);
+        } catch (error) {
+          if (!(error instanceof ProjectUnavailableError)) throw error;
+        }
+      }),
+    );
+  }
   return visible.map(
     (s): ProjectListEntry => ({
       id: s.id,
@@ -99,33 +107,13 @@ export async function readProject(
 ): Promise<ProjectView> {
   const { person, detail, rows } = await openProject(userId, projectId);
   const shared = new Map(detail.copies.map((c) => [c.id, c]));
-  const readyRows = rows.filter((r) => r.state === "ready");
-  const mine = await prisma.projectItem.findMany({
-    where: {
-      projectId,
-      personId: person.personId,
-      hiddenAt: null,
-      state: { not: "ready" },
-    },
-  });
-  const copies = await prisma.projectCopy.findMany({
-    where: {
-      shareId: { in: readyRows.map((r) => r.shareId as string) },
-      complete: true,
-      kind: "email",
-    },
-    select: { shareId: true, meta: true },
-  });
-  const readyShareIds = new Set(copies.map((c) => c.shareId));
-  const fileShares = await prisma.projectCopy.findMany({
-    where: {
-      shareId: { in: readyRows.map((r) => r.shareId as string) },
-      complete: true,
-      kind: "file",
-    },
-    select: { shareId: true },
-  });
-  for (const f of fileShares) readyShareIds.add(f.shareId);
+  const { mine, shown, copies } = await visibleSet(
+    person.personId,
+    projectId,
+    detail,
+    rows,
+  );
+  const readyRows = shown;
 
   const names = await personNames([
     ...detail.members.map((m) => m.person_id),
@@ -180,9 +168,7 @@ export async function readProject(
 
   const items = [
     ...mine.map((r) => view(r, r.state === "failed" ? "failed" : "adding")),
-    ...readyRows
-      .filter((r) => r.shareId && readyShareIds.has(r.shareId))
-      .map((r) => view(r, "ready")),
+    ...shown.map((r) => view(r, "ready")),
   ].sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""));
 
   const correspondents = new Map<
@@ -216,6 +202,43 @@ export async function readProject(
     })),
     items,
     correspondents: [...correspondents.values()],
+  };
+}
+
+// What the signed-in person sees of a project: the copies the engine names that
+// are ready and complete here, and their own items that are not ready yet.
+async function visibleSet(
+  personId: string,
+  projectId: string,
+  detail: Awaited<ReturnType<typeof getSubject>>,
+  known?: ProjectItem[],
+) {
+  const rows =
+    known ??
+    (await prisma.projectItem.findMany({
+      where: {
+        projectId,
+        hiddenAt: null,
+        shareId: { in: detail.copies.map((c) => c.id) },
+      },
+    }));
+  const readyRows = rows.filter((r) => r.state === "ready" && r.shareId);
+  const mine = await prisma.projectItem.findMany({
+    where: { projectId, personId, hiddenAt: null, state: { not: "ready" } },
+  });
+  const copies = await prisma.projectCopy.findMany({
+    where: {
+      shareId: { in: readyRows.map((r) => r.shareId as string) },
+      complete: true,
+    },
+    select: { shareId: true, kind: true, meta: true },
+  });
+  const complete = new Set(copies.map((c) => c.shareId));
+  return {
+    rows,
+    mine,
+    shown: readyRows.filter((r) => complete.has(r.shareId as string)),
+    copies: copies.filter((c) => c.kind === "email"),
   };
 }
 

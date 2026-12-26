@@ -9,7 +9,7 @@ import {
   isInline,
   realAttachments,
 } from "@/utils/engine/mail/gmail-map";
-import { DriveFileError, downloadDriveFile } from "@/utils/mcp/drive-read";
+import { DriveFileError, openDriveFile } from "@/utils/mcp/drive-read";
 import { PDS_MAX_FILE_BYTES } from "@/utils/mcp/pds";
 import {
   extractEmailAddress,
@@ -51,7 +51,10 @@ export type MailContent = {
 export type FileContent = {
   kind: "file";
   meta: { name: string; mime: string; size: number };
-  data: Buffer;
+  // Raven Drive gives a stream, which is stored part by part as it arrives.
+  // Gmail attachments and the Google Drive and OneDrive readers only give the
+  // whole file at once; those stay whole in memory (at most PDS_MAX_FILE_BYTES).
+  data: Buffer | ReadableStream<Uint8Array>;
 };
 
 export type Content = MailContent | FileContent;
@@ -212,7 +215,7 @@ async function readRavenFile(
   itemId: string,
 ): Promise<Content> {
   try {
-    const { file, content } = await downloadDriveFile({
+    const { file, stream } = await openDriveFile({
       userId,
       emailAccountId,
       itemId,
@@ -221,18 +224,24 @@ async function readRavenFile(
     });
     return {
       kind: "file",
-      meta: { name: file.name, mime: file.mimeType, size: content.length },
-      data: content,
+      meta: { name: file.name, mime: file.mimeType, size: file.size ?? 0 },
+      data: stream,
     };
   } catch (error) {
-    if (error instanceof DriveFileError) {
-      if (error.code === "too_large")
-        throw new ContentUnavailableError("too_large");
-      if (["not_found", "root", "folder"].includes(error.code))
-        throw new ContentUnavailableError("deleted");
-    }
-    throw error;
+    throw contentError(error);
   }
+}
+
+// A drive error that means the content cannot be had becomes the reason told
+// to the adder; any other error is passed on to be tried again.
+export function contentError(error: unknown) {
+  if (error instanceof DriveFileError) {
+    if (error.code === "too_large")
+      return new ContentUnavailableError("too_large");
+    if (["not_found", "root", "folder"].includes(error.code))
+      return new ContentUnavailableError("deleted");
+  }
+  return error;
 }
 
 async function readDriveFile(

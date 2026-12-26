@@ -12,11 +12,11 @@ export const GET = withAuth("user/projects/file", async (request, context) => {
     return new Response("Projects can't be reached right now", { status: 503 });
   if (result.status === "unavailable")
     return new Response("This page isn't available", { status: 404 });
-  const { name, mime, data } = result.data;
-  return new Response(new Uint8Array(data), {
+  const { name, mime, size, stream } = result.data;
+  return new Response(stream, {
     headers: {
       "content-type": mime,
-      "content-length": String(data.length),
+      "content-length": String(size),
       "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; sandbox",

@@ -12,11 +12,13 @@ import {
   sharesMine,
 } from "@/utils/engine/client";
 import { getEngineConfig } from "@/utils/engine/config";
+import { PDS_MAX_FILE_BYTES } from "@/utils/mcp/pds";
 import { runLane } from "@/utils/engine/outbox";
 import { runMailReader } from "@/utils/engine/mail/reader";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import {
   ContentUnavailableError,
+  contentError,
   readItemContent,
   type Content,
 } from "@/utils/projects/content";
@@ -221,15 +223,23 @@ async function stepShare(
 async function stepStore(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
   const shareId = row.shareId as string;
   let content: Content;
+  let size: number | null = null;
   try {
     content = await (deps.readContent ?? readItemContent)(row);
+    const fresh = await prisma.projectItem.findUnique({
+      where: { id: row.id },
+    });
+    // Removed while the content was read: removing finishes it, nothing is stored.
+    if (!fresh || fresh.hiddenAt) return false;
+    size = await writeCopy(shareId, content);
   } catch (error) {
-    if (error instanceof ContentUnavailableError) {
-      await moveTo(row, "failed", { failReason: error.reason });
+    const unavailable = contentError(error);
+    if (unavailable instanceof ContentUnavailableError) {
+      await moveTo(row, "failed", { failReason: unavailable.reason });
       await dropGoneShare({
         ...row,
         state: "failed",
-        failReason: error.reason,
+        failReason: unavailable.reason,
       });
       return false;
     }
@@ -239,14 +249,10 @@ async function stepStore(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
     await later(row, clock);
     return false;
   }
-  const fresh = await prisma.projectItem.findUnique({ where: { id: row.id } });
-  // Removed while the content was read: removing finishes it, nothing is stored.
-  if (!fresh || fresh.hiddenAt) return false;
-  await writeCopy(shareId, content);
   if (content.kind === "email") await addAttachmentRows(row, content);
   // The row is gone when the share was removed and confirmed meanwhile.
   const moved = await moveTo(row, "stored", {
-    ...displayFields(content),
+    ...displayFields(content, size),
     tries: 0,
   });
   if (moved === 0) {
@@ -321,6 +327,9 @@ async function dropGoneShare(row: ProjectItem) {
   return true;
 }
 
+// Writes the copy and returns the size of a file. A file is written one part
+// as it arrives; the copy only counts as complete once the last part is in, so
+// a stop in the middle leaves nothing that could be shown.
 async function writeCopy(shareId: string, content: Content) {
   await prisma.projectCopy.deleteMany({ where: { shareId } });
   await prisma.projectCopy.create({
@@ -332,42 +341,92 @@ async function writeCopy(shareId: string, content: Content) {
       text: content.kind === "email" ? withoutNul(content.text) : null,
     },
   });
-  if (content.kind === "email") {
-    if (content.inline.length > 0) {
-      await prisma.projectCopyPart.createMany({
-        data: content.inline.map((p) => ({
-          shareId,
-          kind: "inline",
-          name: p.cid,
-          seq: 0,
-          mime: p.mime,
-          data: new Uint8Array(p.data),
-        })),
-        skipDuplicates: true,
-      });
+  let size: number | null = null;
+  try {
+    if (content.kind === "email") {
+      if (content.inline.length > 0) {
+        await prisma.projectCopyPart.createMany({
+          data: content.inline.map((p) => ({
+            shareId,
+            kind: "inline",
+            name: p.cid,
+            seq: 0,
+            mime: p.mime,
+            data: new Uint8Array(p.data),
+          })),
+          skipDuplicates: true,
+        });
+      }
+    } else {
+      size = 0;
+      let seq = 0;
+      for await (const part of partsOf(content.data)) {
+        size += part.length;
+        if (size > PDS_MAX_FILE_BYTES)
+          throw new ContentUnavailableError("too_large");
+        await prisma.projectCopyPart.create({
+          data: {
+            shareId,
+            kind: "file",
+            name: "",
+            seq: seq++,
+            mime: content.meta.mime,
+            data: new Uint8Array(part),
+          },
+        });
+      }
     }
-  } else {
-    for (
-      let seq = 0, at = 0;
-      at < content.data.length;
-      seq++, at += PART_BYTES
-    ) {
-      await prisma.projectCopyPart.create({
-        data: {
-          shareId,
-          kind: "file",
-          name: "",
-          seq,
-          mime: content.meta.mime,
-          data: new Uint8Array(content.data.subarray(at, at + PART_BYTES)),
-        },
-      });
-    }
+    await prisma.projectCopy.update({
+      where: { shareId },
+      data: {
+        complete: true,
+        ...(size === null
+          ? {}
+          : {
+              meta: withoutNul({
+                ...content.meta,
+                size,
+              }) as Prisma.InputJsonValue,
+            }),
+      },
+    });
+  } catch (error) {
+    await prisma.projectCopy.deleteMany({ where: { shareId } });
+    throw error;
   }
-  await prisma.projectCopy.update({
-    where: { shareId },
-    data: { complete: true },
-  });
+  return size;
+}
+
+// Cuts a file into rows of PART_BYTES without holding more than one row and
+// the chunk being read.
+async function* partsOf(data: Buffer | ReadableStream<Uint8Array>) {
+  if (data instanceof Uint8Array) {
+    for (let at = 0; at < data.length; at += PART_BYTES)
+      yield Buffer.from(data.subarray(at, at + PART_BYTES));
+    return;
+  }
+  const reader = data.getReader();
+  let pending: Buffer[] = [];
+  let pendingBytes = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      pending.push(Buffer.from(value));
+      pendingBytes += value.byteLength;
+      if (pendingBytes < PART_BYTES) continue;
+      let all = Buffer.concat(pending, pendingBytes);
+      while (all.length >= PART_BYTES) {
+        yield all.subarray(0, PART_BYTES);
+        all = all.subarray(PART_BYTES);
+      }
+      pending = all.length > 0 ? [all] : [];
+      pendingBytes = all.length;
+    }
+    if (pendingBytes > 0) yield Buffer.concat(pending, pendingBytes);
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
 }
 
 // Postgres refuses a NUL character in text; an email may carry one.
@@ -381,7 +440,7 @@ function withoutNul<T>(value: T): T {
   );
 }
 
-function displayFields(content: Content) {
+function displayFields(content: Content, fileSize: number | null) {
   if (content.kind === "email") {
     return {
       title: withoutNul(content.meta.subject),
@@ -392,7 +451,7 @@ function displayFields(content: Content) {
   return {
     title: withoutNul(content.meta.name),
     mime: content.meta.mime,
-    size: BigInt(content.meta.size),
+    size: BigInt(fileSize ?? content.meta.size),
   };
 }
 
@@ -568,7 +627,11 @@ async function settleRemoval(
   });
   if (sameShare > 0) return "done";
   const result = await withdraw(row);
-  return result === "abandoned" ? "unreachable" : result;
+  // Somebody asked and the engine did not take it: it may keep the share, but
+  // our bytes go.
+  if (result === "refused")
+    await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
+  return result === "refused" ? "done" : result;
 }
 
 async function finishProjectRemovals(clock: RunClock, leaver?: string) {
@@ -625,15 +688,17 @@ async function finishProjectRemovals(clock: RunClock, leaver?: string) {
 // or erases the share itself.
 async function withdraw(
   row: ProjectItem,
-): Promise<"done" | "retry" | "abandoned"> {
+): Promise<"done" | "retry" | "refused" | "unreachable"> {
   const candidates = [...new Set([row.removedBy, row.personId])].filter(
     (id): id is string => Boolean(id),
   );
+  let asked = false;
   for (const id of candidates) {
     const person = await prisma.enginePerson.findFirst({
       where: { id, retiredAt: null },
     });
     if (!person) continue;
+    asked = true;
     try {
       await removeShare(
         { personId: person.id, orgId: person.orgId },
@@ -642,13 +707,11 @@ async function withdraw(
       return "done";
     } catch (error) {
       if (!(error instanceof EngineHttpError)) throw error;
-      // The adder always sees their own share: not found means it is gone.
-      if (error.status === 404 && id === row.personId) return "done";
       if (error.status === 404 || error.status === 403) continue;
       return "retry";
     }
   }
-  return "abandoned";
+  return asked ? "refused" : "unreachable";
 }
 
 // Step 9: delete the bytes of every removed copy, and only then confirm.

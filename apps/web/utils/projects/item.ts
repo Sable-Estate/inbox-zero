@@ -76,7 +76,8 @@ export async function readItemDetail(
   };
 }
 
-// The bytes of one stored file, in the rows they were stored in.
+// The bytes of one stored file, streamed in the rows they were stored in: the
+// answer starts with the first row and never holds the whole file.
 export async function readFileBytes(
   userId: string,
   projectId: string,
@@ -84,16 +85,30 @@ export async function readFileBytes(
 ) {
   const { copy } = await openCopy(userId, projectId, shareId);
   if (copy.kind !== "file") throw new ProjectUnavailableError();
-  const meta = copy.meta as { name?: string; mime?: string };
-  const parts = await prisma.projectCopyPart.findMany({
-    where: { shareId, kind: "file" },
-    orderBy: { seq: "asc" },
+  const meta = copy.meta as { name?: string; mime?: string; size?: number };
+  const first = await nextPart(shareId, -1);
+  if (!first && meta.size) throw new ProjectUnavailableError();
+  let current = first;
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (!current) return controller.close();
+      controller.enqueue(new Uint8Array(current.data));
+      current = await nextPart(shareId, current.seq);
+    },
   });
   return {
     name: meta.name ?? "file",
     mime: meta.mime ?? "application/octet-stream",
-    data: Buffer.concat(parts.map((p) => Buffer.from(p.data))),
+    size: Number(meta.size ?? 0),
+    stream,
   };
+}
+
+function nextPart(shareId: string, after: number) {
+  return prisma.projectCopyPart.findFirst({
+    where: { shareId, kind: "file", seq: { gt: after } },
+    orderBy: { seq: "asc" },
+  });
 }
 
 // The pictures of one email together stay under a fixed size, however often

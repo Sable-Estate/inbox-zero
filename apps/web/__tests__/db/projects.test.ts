@@ -28,7 +28,10 @@ vi.mock("@/env", async (importOriginal) => {
 
 const world = vi.hoisted(() => ({
   boxes: new Map<string, { gmail: unknown }>(),
-  files: new Map<string, Buffer | "gone" | "too_large">(),
+  files: new Map<
+    string,
+    Buffer | "gone" | "too_large" | (() => ReadableStream<Uint8Array>)
+  >(),
 }));
 vi.mock("@/utils/email/local-mail-sync-budget", async (importOriginal) => {
   const actual =
@@ -59,21 +62,30 @@ vi.mock("@/utils/mcp/drive-read", async (importOriginal) => {
     await importOriginal<typeof import("@/utils/mcp/drive-read")>();
   return {
     ...actual,
-    downloadDriveFile: async ({ itemId }: { itemId: string }) => {
+    openDriveFile: async ({ itemId }: { itemId: string }) => {
       const found = world.files.get(itemId);
       if (found === "gone")
         throw new actual.DriveFileError("not_found", "Not found.", 404);
       if (found === "too_large")
         throw new actual.DriveFileError("too_large", "too large", 413);
       if (!found) throw new actual.DriveFileError("upstream", "down");
+      const stream =
+        typeof found === "function"
+          ? found()
+          : new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(new Uint8Array(found));
+                controller.close();
+              },
+            });
       return {
         emailAccount: {},
-        content: found,
+        stream,
         file: {
           id: itemId,
           name: `${itemId}.pdf`,
           mimeType: "application/pdf",
-          size: found.length,
+          size: typeof found === "function" ? undefined : found.length,
         },
       };
     },
@@ -695,7 +707,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     expect(detail.kind === "email" && detail.html).toContain("data:image/");
     const file = shown.items.find((i) => i.kind === "file")!;
     const bytes = await readFileBytes("pj-ben", id, file.id);
-    expect(bytes.data.toString()).toContain("ATTACHMENTBYTES");
+    expect((await drain(bytes.stream)).toString()).toContain("ATTACHMENTBYTES");
   });
 
   describe("repairs after the first review", () => {
@@ -823,7 +835,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       expect(await prisma.projectCopy.count()).toBe(1);
     });
 
-    it("a deleted project stays hidden when its owner is gone before the minute is over", async () => {
+    it("a deleted project whose minute is over is finished before its owner leaves", async () => {
       await indexMail("pj-ana", ["m1"]);
       const { id } = await createProject("pj-ana", {
         name: "Harbor",
@@ -839,8 +851,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       await expect(readProject("pj-ben", id)).rejects.toThrow(
         ProjectUnavailableError,
       );
-      expect(await prisma.projectHidden.count()).toBe(1);
-      expect(engine.projects.subjects.has(id)).toBe(true);
+      expect(await prisma.projectHidden.count()).toBe(0);
+      expect(engine.projects.subjects.has(id)).toBe(false);
     });
 
     it("removing an item while its share is being asked for leaves no share behind", async () => {
@@ -1506,6 +1518,148 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     });
   });
 
+  it("the count in the list is the size of the set the page shows", async () => {
+    await indexMail("pj-ana", ["m1", "m2", "m3"]);
+    await indexFile("pj-ana", "f1");
+    world.files.set("f1", Buffer.from("FILEBYTES"));
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addPerson("pj-ana", id, "pj-ben");
+    await addThread("pj-ana", id, "m1");
+    await addThread("pj-ana", id, "m2");
+    await addFile("pj-ana", id, "f1");
+    await finish();
+    // m2's share is removed at the engine while our row still says ready.
+    const m2 = await prisma.projectItem.findFirstOrThrow({
+      where: { itemId: "m2" },
+    });
+    const share = engine.projects.shares.get(m2.shareId as string);
+    if (share) share.removed = true;
+    // m3 is added but its copy is not ready: only the adder sees it.
+    await addThread("pj-ana", id, "m3");
+    await prisma.projectItem.updateMany({
+      where: { itemId: "m3" },
+      data: { nextTryAt: new Date(Date.now() + 3_600_000) },
+    });
+    for (const user of ["pj-ana", "pj-ben"]) {
+      const listed = (await listProjectsFor(user)).find((p) => p.id === id);
+      const page = await readProject(user, id);
+      expect(listed?.items).toBe(page.items.length);
+    }
+    expect((await listProjectsFor("pj-ben"))[0].items).toBe(2);
+    expect((await listProjectsFor("pj-ana"))[0].items).toBe(3);
+  });
+
+  describe("large files", () => {
+    const MB = 1024 * 1024;
+
+    it("a 100 MB file is stored part by part and answered before the last part is read", async () => {
+      await indexFile("pj-ana", "big");
+      const seen = { storedAtLastPull: 0, pulls: 0 };
+      world.files.set("big", () => {
+        let sent = 0;
+        return new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            seen.pulls++;
+            if (sent === 100) {
+              seen.storedAtLastPull = await prisma.projectCopyPart.count({
+                where: { kind: "file" },
+              });
+              return controller.close();
+            }
+            controller.enqueue(new Uint8Array(MB).fill(sent % 251));
+            sent++;
+          },
+        });
+      });
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addFile("pj-ana", id, "big");
+      await finish();
+      // Each part was in the database before the source was asked for more.
+      expect(seen.storedAtLastPull).toBeGreaterThanOrEqual(99);
+      const [item] = (await readProject("pj-ana", id)).items;
+      expect(item.state).toBe("ready");
+
+      const find = vi.spyOn(prisma.projectCopyPart, "findFirst");
+      const answer = await readFileBytes("pj-ana", id, item.id);
+      expect(answer.size).toBe(100 * MB);
+      const reader = answer.stream.getReader();
+      const first = await reader.read();
+      expect(first.value?.length).toBe(MB);
+      expect(find.mock.calls.length).toBeLessThan(5);
+      let total = first.value?.length ?? 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.length;
+      }
+      expect(total).toBe(100 * MB);
+    });
+
+    it("a stop in the middle of a file leaves no copy that counts as ready", async () => {
+      await indexFile("pj-ana", "half");
+      let calls = 0;
+      world.files.set("half", () => {
+        calls++;
+        let sent = 0;
+        return new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (sent === 3 && calls === 1) throw new Error("connection lost");
+            if (sent === 5) return controller.close();
+            controller.enqueue(new Uint8Array(MB));
+            sent++;
+          },
+        });
+      });
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addFile("pj-ana", id, "half");
+      await runProjectWorker({ budgetMs: 20_000 });
+      const [stopped] = await prisma.projectItem.findMany();
+      expect(stopped.state).toBe("shared");
+      expect(await prisma.projectCopy.count()).toBe(0);
+      expect(await prisma.projectCopyPart.count()).toBe(0);
+      await finish();
+      const [item] = (await readProject("pj-ana", id)).items;
+      expect(item.state).toBe("ready");
+      expect(await prisma.projectCopyPart.count()).toBe(5);
+    });
+
+    it("a file that turns out too large while it is read is dropped with its reason", async () => {
+      await indexFile("pj-ana", "grows");
+      world.files.set(
+        "grows",
+        () =>
+          new ReadableStream<Uint8Array>({
+            async pull(controller) {
+              const { DriveFileError } = await import("@/utils/mcp/drive-read");
+              controller.enqueue(new Uint8Array(MB));
+              if (controller.desiredSize !== null)
+                controller.error(new DriveFileError("too_large", "x", 413));
+            },
+          }),
+      );
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addFile("pj-ana", id, "grows");
+      await finish();
+      const [row] = await prisma.projectItem.findMany();
+      expect(row.state).toBe("failed");
+      expect(row.failReason).toBe("too_large");
+      expect(await prisma.projectCopy.count()).toBe(0);
+      expect(engine.projects.copiesOf(id)).toHaveLength(0);
+    });
+  });
+
   describe("a deletion never stays hidden for good", () => {
     it("owner deletes, then leaves the company within the minute: the deletion is finished first", async () => {
       await indexMail("pj-ana", ["m1"]);
@@ -1605,6 +1759,17 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       expect(all).not.toContain(word);
   });
 });
+
+async function drain(stream: ReadableStream<Uint8Array>) {
+  const chunks: Buffer[] = [];
+  const reader = stream.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks);
+}
 
 async function sync() {
   for (let i = 0; i < 3; i++) await runEngineSync(new Date());
