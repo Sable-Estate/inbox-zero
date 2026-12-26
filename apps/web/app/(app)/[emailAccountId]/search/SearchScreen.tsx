@@ -199,7 +199,9 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     ? sortSearchItemsNewestFirst(arrivedItems)
     : arrivedItems;
   // Events come only from the index, so its group and chip wait for the index.
-  const indexOn = state.sources.some((source) => source.id === "index");
+  const indexOn = state.sources.some(
+    (source) => source.id === "index" && source.state === "ok",
+  );
   const groups = groupSearchItems(items).filter(
     (group) =>
       (pageState.kind === "all" || group.kind === pageState.kind) &&
