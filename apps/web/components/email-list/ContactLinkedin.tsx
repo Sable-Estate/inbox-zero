@@ -12,7 +12,7 @@ import { useAccount } from "@/providers/EmailAccountProvider";
 import {
   refuseContactLinkedinAction,
   setContactLinkedinAction,
-  undoContactLinkedinAction,
+  undoContactDecisionAction,
 } from "@/utils/actions/contact-linkedin";
 import { normalizeLinkedinUrl } from "@/utils/engine/address-books/linkedin";
 import { getActionErrorMessage } from "@/utils/error";
@@ -97,9 +97,9 @@ export function ContactLinkedin({
     toastUndo({
       message: t`LinkedIn profile saved for ${name}`,
       onUndo: async () => {
-        let result: Awaited<ReturnType<typeof undoContactLinkedinAction>>;
+        let result: Awaited<ReturnType<typeof undoContactDecisionAction>>;
         try {
-          result = await undoContactLinkedinAction(emailAccountId, {
+          result = await undoContactDecisionAction(emailAccountId, {
             decisionId,
           });
         } catch {
@@ -144,9 +144,9 @@ export function ContactLinkedin({
         // A refusal that failed was already put back; there is nothing to lift.
         const decisionId = await refused;
         if (!decisionId) return;
-        let result: Awaited<ReturnType<typeof undoContactLinkedinAction>>;
+        let result: Awaited<ReturnType<typeof undoContactDecisionAction>>;
         try {
-          result = await undoContactLinkedinAction(emailAccountId, {
+          result = await undoContactDecisionAction(emailAccountId, {
             decisionId,
           });
         } catch {

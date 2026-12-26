@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { withAuth } from "@/utils/middleware";
-import { peopleOutcome } from "@/utils/people/access";
+import { peopleOutcome, requestLimit } from "@/utils/people/access";
 import { readContact, identitiesOf } from "@/utils/people/person";
 import { projectsWithPerson } from "@/utils/people/projects";
 
@@ -20,7 +20,8 @@ export const GET = withAuth(
 
 function getPersonProjects(userId: string, contactId: string) {
   return peopleOutcome(async () => {
-    const { subject, contact } = await readContact(userId, contactId);
-    return projectsWithPerson(userId, subject, identitiesOf(contact));
+    const signal = requestLimit();
+    const { subject, contact } = await readContact(userId, contactId, signal);
+    return projectsWithPerson(userId, subject, identitiesOf(contact), signal);
   });
 }
