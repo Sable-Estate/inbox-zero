@@ -1,0 +1,280 @@
+/** @vitest-environment jsdom */
+
+import type React from "react";
+import type { ReactNode } from "react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { SWRConfig } from "swr";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "@lingui/react";
+import { i18n } from "@lingui/core";
+import { TodayPage } from "./TodayPage";
+import { TodayRow } from "./TodayRow";
+import type * as realData from "./use-today-data";
+import { markThreadAnswered } from "@/store/answered-threads";
+
+const hooks = vi.hoisted(() => ({
+  needs: vi.fn(),
+  waiting: vi.fn(),
+  meetings: vi.fn(),
+  fresh: vi.fn(),
+}));
+
+vi.mock("./use-today-data", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-today-data")>()),
+  useNeedsAnswerEmails: hooks.needs,
+  useUnansweredChats: () => ({ data: undefined, isLoading: false }),
+  useWaiting: hooks.waiting,
+  useMeetings: hooks.meetings,
+  useNewEmails: hooks.fresh,
+  useNowOnReturn: () => new Date(),
+}));
+vi.mock("@/hooks/useFeatureFlags", () => ({ useChatReadEnabled: () => false }));
+vi.mock("next/link", () => ({
+  default: ({ children, ...props }: React.ComponentProps<"a">) => (
+    <a {...props}>{children}</a>
+  ),
+}));
+vi.mock("@/providers/EmailAccountProvider", () => ({
+  useAccount: () => ({ emailAccountId: "box-a" }),
+}));
+vi.mock("@/hooks/useAccounts", () => ({
+  useAccounts: () => ({
+    error: undefined,
+    mutate: vi.fn(),
+    data: {
+      emailAccounts: [
+        {
+          id: "box-a",
+          email: "a@example.com",
+          mailboxName: "Work",
+          mailboxColor: "blue",
+          includeInAllAccounts: true,
+          account: { disconnectedAt: null },
+        },
+        {
+          id: "box-b",
+          email: "b@example.com",
+          mailboxName: "Home",
+          mailboxColor: "green",
+          includeInAllAccounts: true,
+          account: { disconnectedAt: null },
+        },
+      ],
+    },
+  }),
+}));
+
+const ok = (data: unknown) => ({
+  data,
+  isLoading: false,
+  error: undefined,
+  mutate: vi.fn(),
+});
+const thread = (id: string) => ({
+  id,
+  snippet: "first words",
+  account: { id: "box-a", email: "a@example.com", name: null, image: null },
+  messages: [
+    {
+      id: `${id}-m`,
+      snippet: "first words",
+      subject: `Subject ${id}`,
+      internalDate: String(Date.now()),
+      labelIds: [],
+      headers: { from: "Sam <sam@example.com>", to: "", subject: "", date: "" },
+    },
+  ],
+});
+const threads = (n: number) => ({
+  threads: Array.from({ length: n }, (_, i) => thread(`t${i}`)),
+  labelsByAccount: {},
+  nextPageToken: null,
+  failedAccountIds: [],
+});
+const rulesOn = { toReply: true, awaitingReply: true };
+
+function renderPage() {
+  return render(
+    <I18nProvider i18n={i18n}>
+      <TodayPage />
+    </I18nProvider>,
+  );
+}
+
+beforeEach(() => {
+  i18n.loadAndActivate({ locale: "en", messages: {} });
+  hooks.needs.mockReturnValue(ok(threads(2)));
+  hooks.waiting.mockReturnValue(
+    ok({ rows: [], failedAccountIds: [], unchecked: 0, rules: rulesOn }),
+  );
+  hooks.meetings.mockReturnValue(
+    ok({
+      events: [],
+      hasCalendar: true,
+      someUnreadable: false,
+      failedCalendars: [],
+    }),
+  );
+  hooks.fresh.mockReturnValue(ok(threads(0)));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("Today page repairs", () => {
+  it("does not say nobody is waited on when part of the list was not read", () => {
+    hooks.waiting.mockReturnValue(
+      ok({ rows: [], failedAccountIds: [], unchecked: 7, rules: rulesOn }),
+    );
+    renderPage();
+    expect(screen.queryByText("You aren't waiting on anyone.")).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "Try again" }),
+    ).not.toHaveLength(0);
+  });
+
+  it("names the mailbox that was too slow, with Try again", () => {
+    hooks.waiting.mockReturnValue(
+      ok({
+        rows: [],
+        failedAccountIds: ["box-b"],
+        unchecked: 0,
+        rules: rulesOn,
+      }),
+    );
+    renderPage();
+    expect(screen.getByText(/Couldn't read Home/)).toBeTruthy();
+    expect(
+      screen.getAllByRole("button", { name: "Try again" }),
+    ).not.toHaveLength(0);
+  });
+
+  it("names the calendar that failed", () => {
+    hooks.meetings.mockReturnValue(
+      ok({
+        events: [],
+        hasCalendar: true,
+        someUnreadable: true,
+        failedCalendars: [{ emailAccountId: "box-b", provider: "microsoft" }],
+      }),
+    );
+    renderPage();
+    expect(screen.getByText(/calendar of Home/)).toBeTruthy();
+  });
+
+  it("shows the date of a waiting row older than a day", () => {
+    const sent = new Date(Date.now() - 3 * 86_400_000);
+    hooks.waiting.mockReturnValue(
+      ok({
+        rows: [
+          {
+            threadId: "w1",
+            emailAccountId: "box-a",
+            name: "Pat",
+            subject: "Quote",
+            snippet: "hello",
+            date: sent.toISOString(),
+          },
+        ],
+        failedAccountIds: [],
+        unchecked: 0,
+        rules: rulesOn,
+      }),
+    );
+    renderPage();
+    const date = new Intl.DateTimeFormat("en", {
+      day: "numeric",
+      month: "short",
+    }).format(sent);
+    expect(screen.getByText(date)).toBeTruthy();
+  });
+
+  it("reads the line on top out when it is ready", () => {
+    renderPage();
+    const line = screen.getByText("Two things need you today.");
+    expect(line.closest("[aria-live]")?.getAttribute("aria-live")).toBe(
+      "polite",
+    );
+  });
+
+  it("takes a mail answered here away at once", () => {
+    renderPage();
+    expect(screen.getByText("Two things need you today.")).toBeTruthy();
+    act(() => markThreadAnswered("box-a", "t0"));
+    expect(screen.getByText("One thing needs you today.")).toBeTruthy();
+  });
+});
+
+describe("Today row", () => {
+  it("keeps Join out of the row's own link, for pointer and keyboard", () => {
+    render(
+      <I18nProvider i18n={i18n}>
+        <ul>
+          <TodayRow
+            external
+            href="https://example.com/event"
+            join="https://example.com/call"
+            title="Planning"
+          />
+        </ul>
+      </I18nProvider>,
+    );
+    const join = screen.getByRole("link", { name: "Join" });
+    const own = screen.getByRole("link", { name: /Planning/ });
+    expect(own.contains(join)).toBe(false);
+    expect(join.className).not.toContain("absolute");
+    expect(join.parentElement?.className).not.toContain("absolute");
+  });
+});
+
+describe("Today data", () => {
+  const fetcher = vi.fn(async () => ({}));
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <SWRConfig value={{ provider: () => new Map(), fetcher }}>
+      {children}
+    </SWRConfig>
+  );
+
+  it("coming back within 5 minutes asks for nothing; after 5 it does", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    fetcher.mockClear();
+    const { useWaiting } =
+      await vi.importActual<typeof realData>("./use-today-data");
+    renderHook(() => useWaiting(), { wrapper });
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    vi.setSystemTime(Date.now() + 4 * 60_000);
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + 2 * 60_000);
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  });
+
+  it("the clock follows the time while the page stays open", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 26, 9, 0));
+    const { useNowOnReturn } =
+      await vi.importActual<typeof realData>("./use-today-data");
+    const { result } = renderHook(() => useNowOnReturn());
+    const first = result.current.getTime();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+    });
+    expect(result.current.getTime() - first).toBeGreaterThanOrEqual(60_000);
+    fireEvent.focus(window);
+  });
+});
