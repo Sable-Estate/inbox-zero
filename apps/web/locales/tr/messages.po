@@ -1782,7 +1782,7 @@ msgstr "YZ"
 
 #: app/(app)/settings/devices/device-text.ts
 msgid "AI app"
-msgstr "Yapay zekâ uygulaması"
+msgstr "Yapay zeka uygulaması"
 
 #: app/(app)/settings/devices/device-text.ts
 msgid "AI app connected"

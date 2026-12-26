@@ -1782,7 +1782,7 @@ msgstr "IA"
 
 #: app/(app)/settings/devices/device-text.ts
 msgid "AI app"
-msgstr "Appli d'IA"
+msgstr "Application IA"
 
 #: app/(app)/settings/devices/device-text.ts
 msgid "AI app connected"
