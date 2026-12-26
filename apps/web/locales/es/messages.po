@@ -38,6 +38,10 @@ msgstr "“{label}” se eliminará de tu historial de chats y sus mensajes se o
 msgid "\"Receipts go to Expenses by month. Contracts go to Legal.\""
 msgstr "\"Los recibos van a Gastos por mes. Los contratos van a Legal.\""
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "\"sender\" and \"thread\" only work when the workflow starts with something new."
+msgstr "\"sender\" y \"thread\" solo funcionan cuando el workflow empieza con algo nuevo."
+
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "(default)"
 msgstr "(predeterminada)"
@@ -1288,6 +1292,10 @@ msgstr "Una app rápida para leer y enviar tu correo."
 msgid "A file"
 msgstr "Un archivo"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "a mailbox that isn't linked any more"
+msgstr "un buzón que ya no está vinculado"
+
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 msgid "A meeting"
 msgstr "Una reunión"
@@ -1296,13 +1304,25 @@ msgstr "Una reunión"
 msgid "a month"
 msgstr "un mes"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "A reply needs a workflow that starts with something new."
+msgstr "Una respuesta necesita un workflow que empiece con algo nuevo."
+
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "A summary of every call"
 msgstr "Un resumen de cada llamada"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "A text is longer than 2,000 characters"
+msgstr "Un texto tiene más de 2.000 caracteres"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
 msgstr "una semana"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "A workflow is a list of steps that run for you."
+msgstr "Un workflow es una lista de pasos que se ejecutan por ti."
 
 #: components/tags/TagChips.tsx
 msgid "Accept {name}, {kindLabel} tag, suggested"
@@ -1470,6 +1490,14 @@ msgstr "Añadir una persona"
 msgid "Add a reusable snippet."
 msgstr "Añade un fragmento reutilizable."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Add a step"
+msgstr "Añadir un paso"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Add a step…"
+msgstr "Añadir un paso…"
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Add a word to search for."
 msgstr "Añade una palabra para buscar."
@@ -1494,6 +1522,10 @@ msgstr "Añadir otro intervalo"
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 msgid "Add at least one available time range."
 msgstr "Añade al menos un intervalo de tiempo disponible."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Add at least one step"
+msgstr "Añade al menos un paso"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Add condition"
@@ -1630,6 +1662,10 @@ msgstr "Añade las siguientes reglas:"
 msgid "Add this URL in ChatGPT, Claude, or Cursor. You'll be asked to allow access."
 msgstr "Añade esta URL en ChatGPT, Claude o Cursor. Se te pedirá que permitas el acceso."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Add to calendar"
+msgstr "Añadir al calendario"
+
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: utils/action-display.tsx
 msgid "Add to digest"
@@ -1699,6 +1735,14 @@ msgstr "Información adicional que usa la IA para categorizar remitentes"
 #: app/(app)/accounts/page.tsx
 msgid "Additional permissions if you later connect other Microsoft features"
 msgstr "Permisos adicionales si más adelante conectas otras funciones de Microsoft"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Addresses or \"me\", separated by commas."
+msgstr "Direcciones o \"me\", separadas por comas."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Addresses, \"me\", \"sender\" (who wrote the new item) or \"thread\" (everyone on it), separated by commas."
+msgstr "Direcciones, \"me\", \"sender\" (quien escribió el elemento nuevo) o \"thread\" (todos los del hilo), separadas por comas."
 
 #: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 msgid "Addresses, same person"
@@ -1940,6 +1984,12 @@ msgstr "Permitir que los administradores de la organización vean tus analítica
 msgid "Allow organization admins to view your usage"
 msgstr "Permitir que los administradores de la organización vean tu uso"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Allow sending"
+msgstr "Permitir el envío"
+
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Allow sign-in with a one-time email code"
 msgstr "Permitir iniciar sesión con un código de un solo uso por correo"
@@ -1947,6 +1997,10 @@ msgstr "Permitir iniciar sesión con un código de un solo uso por correo"
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "Allow the AI to select multiple rules for a single email when appropriate."
 msgstr "Permite que la IA seleccione varias reglas para un mismo correo cuando corresponda."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Allow this workflow to send?"
+msgstr "¿Permitir que este workflow envíe?"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Allowed folders"
@@ -2131,6 +2185,10 @@ msgstr "Claves de API"
 msgid "API token connections are not supported yet"
 msgstr "Las conexiones con token de API aún no son compatibles"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "App"
+msgstr "App"
+
 #: app/(app)/config/page.tsx
 msgid "App Configuration"
 msgstr "Configuración de la app"
@@ -2191,6 +2249,7 @@ msgstr "Aprobar"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/assistant-chat/inline-email-card.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -2407,6 +2466,10 @@ msgstr "¿Seguro que quieres desconectar esta integración? Se eliminarán todas
 msgid "Are you sure you want to remove this server? This permanently deletes its connection, credentials, and tools."
 msgstr "¿Seguro que quieres eliminar este servidor? Se eliminarán de forma permanente su conexión, sus credenciales y sus herramientas."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Ask"
+msgstr "Preguntar"
+
 #: components/assistant-chat/chat.tsx
 msgid "Ask me anything"
 msgstr "Pregúntame lo que quieras"
@@ -2445,6 +2508,10 @@ msgstr "Configuración del asistente"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "at"
 msgstr "a las"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "At"
+msgstr "A las"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
@@ -2638,6 +2705,9 @@ msgstr "Respuesta promedio"
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/SideNav.tsx
 msgid "Back"
 msgstr "Atrás"
@@ -2895,6 +2965,11 @@ msgstr "Agrupar los correos de baja prioridad"
 msgid "Bundle my inbox"
 msgstr "Agrupar mi bandeja de entrada"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "By hand"
+msgstr "A mano"
+
 #: app/(app)/config/page.tsx
 msgid "Bypass Premium"
 msgstr "Omitir Premium"
@@ -2991,6 +3066,7 @@ msgstr "No se puede deshacer"
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/[emailAccountId]/settings/ToggleAllRulesSection.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: components/assistant-chat/DeleteChatDialog.tsx
@@ -3028,6 +3104,10 @@ msgstr "Cancelar voz"
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Cancelled"
 msgstr "Cancelada"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Cancelled. It was not sent."
+msgstr "Cancelado. No se envió."
 
 #: components/assistant-chat/tools.tsx
 msgid "Cancelled. Nothing changed."
@@ -3490,6 +3570,11 @@ msgstr "Cambiar el LinkedIn de {address}"
 msgid "Change plan"
 msgstr "Cambiar plan"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Changed in another window"
+msgstr "Cambiado en otra ventana"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: components/app-navigation.ts
 msgid "Channels"
@@ -3596,6 +3681,10 @@ msgstr "Elige un destino de entrega en Más opciones."
 msgid "Choose a destination"
 msgstr "Elige un destino"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Choose a mailbox"
+msgstr "Elige un buzón"
+
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Choose a person"
 msgstr "Elige una persona"
@@ -3629,6 +3718,11 @@ msgstr "Elegir cuenta"
 #: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
 msgid "Choose accounts"
 msgstr "Elegir cuentas"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Choose another"
+msgstr "Elegir otro"
 
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 msgid "Choose categories"
@@ -3700,6 +3794,10 @@ msgstr "Elige qué cuentas aparecen en Todas las cuentas."
 msgid "Choose which category this sender belongs to"
 msgstr "Elige a qué categoría pertenece este remitente"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Choose which mailbox to use"
+msgstr "Elige qué buzón usar"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Choose which rules send notifications and where they go."
 msgstr "Elige qué reglas envían notificaciones y adónde van."
@@ -3707,6 +3805,11 @@ msgstr "Elige qué reglas envían notificaciones y adónde van."
 #: app/(app)/premium/Pricing.tsx
 msgid "Choose your plan"
 msgstr "Elige tu plan"
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Choose…"
+msgstr "Elegir…"
 
 #: app/(app)/[emailAccountId]/clean/history/page.tsx
 msgid "Clean History"
@@ -4240,6 +4343,7 @@ msgstr "Contenido: {content}"
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
 msgid "Continue"
 msgstr "Continuar"
 
@@ -4578,6 +4682,10 @@ msgstr "No se pudo confirmar el envío"
 msgid "Couldn't copy to clipboard"
 msgstr "No se pudo copiar al portapapeles"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't delete it. It is still here, switched off."
+msgstr "No se pudo eliminar. Sigue aquí, desactivado."
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "No se pudo desactivar el archivado automático para {senderName}"
@@ -4614,6 +4722,10 @@ msgstr "No se pudo cargar el contexto público"
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr "No se pudieron cargar los correos programados de: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Couldn't load the earlier versions"
+msgstr "No se pudieron cargar las versiones anteriores"
+
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files"
 msgstr "No se pudieron cargar los archivos"
@@ -4630,6 +4742,10 @@ msgstr "No se pudieron cargar los archivos. Inténtalo de nuevo antes de enviar.
 msgid "Couldn't load the history. Try again later."
 msgstr "No se pudo cargar el historial. Inténtalo más tarde."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't load the runs"
+msgstr "No se pudieron cargar las ejecuciones"
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "No se pudo cargar este adjunto."
@@ -4637,6 +4753,15 @@ msgstr "No se pudo cargar este adjunto."
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't load this mailbox."
 msgstr "No se pudo cargar este buzón."
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't load this workflow"
+msgstr "No se pudo cargar este workflow"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Couldn't load your workflows"
+msgstr "No se pudieron cargar tus workflows"
 
 #: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
 msgid "Couldn't mark this as done. Try again."
@@ -4695,6 +4820,10 @@ msgstr "No se pudo poner en cola el movimiento"
 msgid "Couldn't queue moving to inbox"
 msgstr "No se pudo poner en cola el movimiento a Recibidos"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't reach Raven Elite. Try again."
+msgstr "No se pudo conectar con Raven Elite. Inténtalo de nuevo."
+
 #: app/(app)/[emailAccountId]/compose/undo-send.ts
 msgid "Couldn't reach the server to undo. Try again."
 msgstr "No se pudo contactar con el servidor para deshacer. Inténtalo de nuevo."
@@ -4743,6 +4872,14 @@ msgstr "No se pudo guardar"
 msgid "Couldn't save this answer"
 msgstr "No se pudo guardar esta respuesta"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Couldn't save. Everything you typed is still here."
+msgstr "No se pudo guardar. Todo lo que escribiste sigue aquí."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Couldn't save. Look at the steps and try again."
+msgstr "No se pudo guardar. Revisa los pasos e inténtalo de nuevo."
+
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't sign out that device. Try again."
 msgstr "No se pudo cerrar la sesión en ese dispositivo. Inténtalo de nuevo."
@@ -4754,6 +4891,10 @@ msgstr "No se pudo cerrar la sesión en los otros dispositivos. Inténtalo de nu
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
 msgstr "No se pudo posponer de nuevo"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't start it. Try again."
+msgstr "No se pudo iniciar. Inténtalo de nuevo."
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -4774,6 +4915,10 @@ msgstr "No se pudo deshacer. Inténtalo de nuevo."
 #: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
 msgid "Couldn't undo this. An answer may have come in, so it stays done."
 msgstr "No se pudo deshacer. Puede que haya llegado una respuesta, así que sigue como hecho."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't undo. Look at the workflow."
+msgstr "No se pudo deshacer. Mira el workflow."
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -4936,6 +5081,10 @@ msgstr "Créditos y uso de {accountName}"
 msgid "Cron expression in UTC"
 msgstr "Expresión cron en UTC"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Current"
+msgstr "Actual"
+
 #: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
 #: components/AccountCommandList.tsx
 msgid "Current account"
@@ -5013,6 +5162,10 @@ msgstr "Fecha dentro de"
 msgid "Date: {0}"
 msgstr "Fecha: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "day"
+msgstr "día"
+
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 msgid "Day"
@@ -5022,6 +5175,10 @@ msgstr "Día"
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "days"
 msgstr "días"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Days"
+msgstr "Días"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -5077,6 +5234,8 @@ msgstr "Definición"
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/accounts/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
@@ -5573,6 +5732,7 @@ msgstr "listo"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Done"
 msgstr "Listo"
 
@@ -5766,6 +5926,11 @@ msgstr "Inicios de sesión y apps anteriores"
 msgid "Earlier this month"
 msgstr "Este mes"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Earlier versions"
+msgstr "Versiones anteriores"
+
 #: app/(app)/early-access/page.tsx
 msgid "Early access"
 msgstr "Acceso anticipado"
@@ -5798,6 +5963,8 @@ msgstr "editar"
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
 #: components/GroupedTable.tsx
@@ -6496,6 +6663,11 @@ msgstr "Eventos, citas y recordatorios"
 msgid "Every"
 msgstr "Cada"
 
+#. placeholder {0}: trigger.time
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Every {days} at {0}"
+msgstr "Cada {days} a las {0}"
+
 #: app/(app)/[emailAccountId]/meetings/join-rule-options.ts
 msgid "Every call with a video link"
 msgstr "Todas las llamadas con enlace de vídeo"
@@ -6515,6 +6687,18 @@ msgstr "Cada correo recibe una etiqueta como \"To Reply\", \"Newsletter\" o \"Co
 #: app/(app)/[emailAccountId]/onboarding/StepDraftReplies.tsx
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "Cada correo que necesita respuesta recibe un borrador, escrito con tu estilo."
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "Every Monday at 8, list the open invoices and mail the list to me"
+msgstr "Cada lunes a las 8, lista las facturas abiertas y envíame la lista por correo"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Everyone"
+msgstr "Todos"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "everyone in the conversation"
+msgstr "todos en la conversación"
 
 #: components/AddToProject.tsx
 msgid "Everyone in the project will see what you add."
@@ -7144,6 +7328,10 @@ msgstr "Filtrar esta carpeta"
 msgid "Filter this folder…"
 msgstr "Filtrar esta carpeta…"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Find"
+msgstr "Buscar"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Find a file"
 msgstr "Buscar un archivo"
@@ -7155,6 +7343,10 @@ msgstr "Buscar seguimientos"
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Find in sent mail"
 msgstr "Buscar en el correo enviado"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Find looks at titles, names and labels. The text inside files isn't read."
+msgstr "La búsqueda mira títulos, nombres y etiquetas. No se lee el texto dentro de los archivos."
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Finding recent attachments..."
@@ -7283,6 +7475,7 @@ msgstr "Foros"
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -7342,6 +7535,10 @@ msgstr "Reenviar a {to}"
 #: components/assistant-chat/tools.tsx
 msgid "Forwarded to {recipient}"
 msgstr "Reenviado a {recipient}"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Forwards the message"
+msgstr "Reenvía el mensaje"
 
 #. placeholder {0}: fetchedSignatures.length
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
@@ -7418,13 +7615,16 @@ msgstr "remitente"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: components/assistant-chat/tools.tsx
 #: components/email-list/EmailDetails.tsx
 msgid "From"
 msgstr "De"
 
+#. placeholder {0}: match.people.join(", ")
 #. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "from {0}"
 msgstr "de {0}"
 
@@ -7472,8 +7672,10 @@ msgstr "Del asistente"
 msgid "From this device"
 msgstr "Desde este dispositivo"
 
+#. placeholder {0}: mailboxText()
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "From: {0}"
 msgstr "De: {0}"
 
@@ -7607,6 +7809,10 @@ msgstr "Primeros pasos con el Bloqueador de correos en frío"
 msgid "Getting started with Slack and Telegram"
 msgstr "Primeros pasos con Slack y Telegram"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Give it a name"
+msgstr "Ponle un nombre"
+
 #: app/(app)/early-access/page.tsx
 msgid "Give us feedback on what features you want to see."
 msgstr "Cuéntanos qué funciones te gustaría ver."
@@ -7620,6 +7826,10 @@ msgstr "Otros contactos de Gmail"
 #: lib/shortcuts/registry.ts
 msgid "Go back"
 msgstr "Volver"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Go back to this one"
+msgstr "Volver a esta"
 
 #: components/DesktopHistoryNav.tsx
 #: lib/shortcuts/registry.ts
@@ -8259,6 +8469,11 @@ msgstr "{createdCount, plural, one {Se importó # nueva} other {Se importaron # 
 msgid "Improve Rules"
 msgstr "Mejorar reglas"
 
+#. placeholder {0}: match.sources.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in {0}"
+msgstr "en {0}"
+
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 msgid "In {typeName} list"
 msgstr "En la lista de {typeName}"
@@ -8288,6 +8503,14 @@ msgstr "En la bandeja de entrada"
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 msgid "In message list"
 msgstr "En la lista de mensajes"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in the project {project}"
+msgstr "en el proyecto {project}"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "In the title, names and labels"
+msgstr "En el título, los nombres y las etiquetas"
 
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 msgid "In your address book"
@@ -8466,6 +8689,7 @@ msgid "Invitation: Design sync"
 msgstr "Invitación: Reunión de diseño"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: app/(app)/settings/TeamSection.tsx
 msgid "Invite"
 msgstr "Invitar"
@@ -8538,17 +8762,57 @@ msgstr "Es demasiado grande (más de 100 MB)."
 msgid "It is too late to undo this"
 msgstr "Es demasiado tarde para deshacerlo"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It needs your OK to send"
+msgstr "Necesita tu visto bueno para enviar"
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It took more than a day."
 msgstr "Tardó más de un día."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was an automatic mail, so nobody was answered"
+msgstr "Era un correo automático, así que no se respondió a nadie"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was answered already"
+msgstr "Ya estaba respondido"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "It was changed meanwhile, so it stays."
+msgstr "Se cambió mientras tanto, así que se queda."
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It was deleted or moved to the trash."
 msgstr "Se eliminó o se movió a la papelera."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was not reached"
+msgstr "No se pudo contactar"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was switched off"
+msgstr "Estaba desactivado"
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It was taken out of the project while it was being added."
 msgstr "Se quitó del proyecto mientras se añadía."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was too late"
+msgstr "Era demasiado tarde"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "It was too late to undo"
+msgstr "Era demasiado tarde para deshacerlo"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was tried several times and given up"
+msgstr "Se intentó varias veces y se dio por perdido"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It wasn't sent"
+msgstr "No se envió"
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Its mailbox or drive is no longer linked."
@@ -9084,6 +9348,10 @@ msgstr "Último mes"
 msgid "Last processed email {relativeDate}."
 msgstr "Último correo procesado {relativeDate}."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Last runs"
+msgstr "Últimas ejecuciones"
+
 #. placeholder {0}: formatDigestDeliveryTime( new Date(delivery.lastDelivery.occurredAt), delivery.timezone, i18n.locale, )
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Last sent {0}"
@@ -9465,6 +9733,10 @@ msgstr "Buscar archivos nuevos"
 msgid "Look for the \"{FOLLOW_UP_LABEL}\" category in Outlook."
 msgstr "Busca la categoría \"{FOLLOW_UP_LABEL}\" en Outlook."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Look in your calendar to see what happened"
+msgstr "Mira en tu calendario para ver qué pasó"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Looks good, start auto-filing"
 msgstr "Se ve bien, iniciar el archivado automático"
@@ -9472,6 +9744,11 @@ msgstr "Se ve bien, iniciar el archivado automático"
 #: app/(app)/settings/devices/device-text.ts
 msgid "Mac app"
 msgstr "App de Mac"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Made from an email rule. The rule itself stays as it is."
+msgstr "Creado a partir de una regla de correo. La regla en sí no cambia."
 
 #: app/(app)/early-access/page.tsx
 msgid "Mail"
@@ -9518,6 +9795,10 @@ msgstr "Buzones, chats, calendarios y unidades"
 msgid "Make “{name}” as"
 msgstr "Crear «{name}» como"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Make a workflow"
+msgstr "Crear un workflow"
+
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Make lead"
 msgstr "Hacer líder"
@@ -9526,9 +9807,17 @@ msgstr "Hacer líder"
 msgid "Make member"
 msgstr "Hacer miembro"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Make my own copy"
+msgstr "Hacer mi propia copia"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Make sure your Drive connection contains PDF files or folders."
 msgstr "Asegúrate de que tu conexión de Drive contenga archivos o carpetas PDF."
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+msgid "Make your own copy to change it."
+msgstr "Haz tu propia copia para cambiarlo."
 
 #: app/(app)/[emailAccountId]/assistant/settings/DraftKnowledgeSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
@@ -10030,6 +10319,7 @@ msgstr "Mensual"
 
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/more/page.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: components/app-navigation.ts
 #: components/GroupedTable.tsx
 msgid "More"
@@ -10086,6 +10376,7 @@ msgstr "Mañana"
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: lib/shortcuts/registry.ts
 msgid "Move"
 msgstr "Mover"
@@ -10103,6 +10394,16 @@ msgstr "Subir {0}"
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Move conversations"
 msgstr "Mover conversaciones"
+
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Move step {0} down"
+msgstr "Mover el paso {0} hacia abajo"
+
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Move step {0} up"
+msgstr "Mover el paso {0} hacia arriba"
 
 #: utils/action-display-messages.ts
 msgid "Move to {quotedFolderName} folder"
@@ -10192,6 +10493,7 @@ msgstr "Mi organización"
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
@@ -10242,6 +10544,11 @@ msgstr "Requiere atención"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Needs to be linked again"
 msgstr "Hay que vincularlo de nuevo"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Needs your OK again"
+msgstr "Necesita tu visto bueno de nuevo"
 
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 msgid "Never"
@@ -10322,6 +10629,11 @@ msgstr "Nueva pestaña"
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "New split inbox"
 msgstr "Nueva pestaña de la bandeja de entrada"
+
+#: app/(app)/[emailAccountId]/workflows/new/page.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "New workflow"
+msgstr "Nuevo workflow"
 
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: components/SideNavMenu.tsx
@@ -10938,6 +11250,10 @@ msgstr "No había ninguna transcripción utilizable para esta reunión."
 msgid "No, thanks"
 msgstr "No, gracias"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "nobody yet"
+msgstr "nadie todavía"
+
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 msgid "Nobody yet."
 msgstr "Nadie todavía."
@@ -10995,9 +11311,24 @@ msgstr "No se comprobaron todos los correos."
 msgid "not live"
 msgstr "no publicado"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Not now"
+msgstr "Ahora no"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Not possible yet"
+msgstr "Todavía no es posible"
+
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Not recorded"
 msgstr "No grabada"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Not run yet"
+msgstr "Aún no se ha ejecutado"
 
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Not set up"
@@ -11006,6 +11337,10 @@ msgstr "Sin configurar"
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "Aún no compartida"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Not sure if it was sent. Look in Sent."
+msgstr "No se sabe si se envió. Mira en Enviados."
 
 #: components/email-list/ContactLinkedin.tsx
 msgid "Not this person"
@@ -11226,6 +11561,14 @@ msgstr "Más de 3 meses"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "on"
 msgstr "el"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "On"
+msgstr "El"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "On days at a time"
+msgstr "En días concretos a una hora fija"
 
 #: app/(app)/[emailAccountId]/onboarding/page.tsx
 msgid "Onboarding"
@@ -11717,6 +12060,10 @@ msgstr "Elige una próxima reunión y te enviaremos un informe de muestra para q
 msgid "Pick another view, or head back to the inbox."
 msgstr "Elige otra vista o vuelve a la bandeja de entrada."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Pick at least one day and a time"
+msgstr "Elige al menos un día y una hora"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Pick one of these instead of your default signature when you compose."
 msgstr "Elige una de estas en lugar de tu firma predeterminada al redactar."
@@ -11818,9 +12165,17 @@ msgstr "Popular"
 msgid "Possible match"
 msgstr "Posible coincidencia"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Post"
+msgstr "Publicar"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Post comment"
 msgstr "Publicar comentario"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Posts a message"
+msgstr "Publica un mensaje"
 
 #: app/(app)/[emailAccountId]/calendars/page.tsx
 msgid "Powering AI scheduling and meeting briefs."
@@ -12138,6 +12493,15 @@ msgstr "Espacio de equipo de Raven Drive"
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Raven Elite can find emails that wait for you."
 msgstr "Raven Elite puede encontrar los correos que le esperan."
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Raven Elite is still setting up. Try again in a few minutes."
+msgstr "Raven Elite aún se está configurando. Inténtalo de nuevo en unos minutos."
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
@@ -12544,6 +12908,11 @@ msgstr "Quitar mensaje en cola"
 msgid "Remove range"
 msgstr "Quitar intervalo"
 
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Remove step {0}"
+msgstr "Quitar el paso {0}"
+
 #: components/tags/TagChips.tsx
 msgid "Remove tag {name}"
 msgstr "Quitar la etiqueta {name}"
@@ -12627,10 +12996,15 @@ msgstr "Respondido {0}"
 msgid "Replied to {recipient}"
 msgstr "Respondido a {recipient}"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Replies"
+msgstr "Responde"
+
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "Las respuestas llegan conociendo el plan, los tickets y el historial del remitente."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -12960,9 +13334,17 @@ msgstr "Las reglas que crees aquí se aplican a todos los miembros de tu organiz
 msgid "Run"
 msgstr "Ejecutar"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Run by hand"
+msgstr "Ejecutar a mano"
+
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Run mail setup again"
 msgstr "Volver a configurar el correo"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Run now"
+msgstr "Ejecutar ahora"
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Run on All"
@@ -12985,6 +13367,7 @@ msgstr "Ejecuta tus reglas en los correos que ya están en tu bandeja de entrada
 msgid "Run your rules on previous emails"
 msgstr "Ejecuta tus reglas en correos anteriores"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/ai-elements/tool.tsx
 msgid "Running"
 msgstr "En curso"
@@ -12992,6 +13375,15 @@ msgstr "En curso"
 #: components/assistant-chat/message-part.tsx
 msgid "Running {toolLabel}..."
 msgstr "Ejecutando {toolLabel}..."
+
+#. placeholder {0}: filters.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when a new item arrives {0}."
+msgstr "Se ejecuta cuando llega un elemento nuevo {0}."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when any new item arrives."
+msgstr "Se ejecuta cuando llega cualquier elemento nuevo."
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Safe to Archive"
@@ -13025,6 +13417,7 @@ msgstr "Sábado"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 #: app/(app)/[emailAccountId]/settings/ModelSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -13041,6 +13434,10 @@ msgstr "AHORRA UN {discountPercent}%"
 msgid "Save a reusable snippet."
 msgstr "Guarda un fragmento reutilizable."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Save as output"
+msgstr "Guardar como output"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Save changes"
@@ -13049,6 +13446,10 @@ msgstr "Guardar cambios"
 #: components/assistant-chat/tools.tsx
 msgid "Save memory"
 msgstr "Guardar recuerdo"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Save mine as the newest"
+msgstr "Guardar la mía como la más reciente"
 
 #: components/snippets/SnippetsManager.tsx
 msgid "Save replies you reuse often, then type / in a draft to insert them."
@@ -13106,6 +13507,10 @@ msgstr "Guardando recuerdo..."
 #: components/BulkArchiveCards.tsx
 msgid "Saving..."
 msgstr "Guardando..."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Say what this step should do"
+msgstr "Di qué debe hacer este paso"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Scan complete!"
@@ -13460,6 +13865,7 @@ msgstr "Seleccionando {0, plural, one {# correo} other {# correos}} en pantalla"
 #: app/(app)/[emailAccountId]/briefs/UpcomingMeetings.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/DraftRepliesIllustration.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/assistant-chat/tools.tsx
 #: components/PlanBadge.tsx
 #: components/voice/VoiceOverlay.tsx
@@ -13666,6 +14072,10 @@ msgstr "Remitentes de los que recibes muchos correos pero que casi nunca abres"
 msgid "Senders you rarely read"
 msgstr "Remitentes que casi nunca lees"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sending is allowed"
+msgstr "El envío está permitido"
+
 #: components/email-list/CalendarInvitation.tsx
 msgid "Sending response…"
 msgstr "Enviando respuesta…"
@@ -13685,9 +14095,17 @@ msgstr "Enviando..."
 msgid "Sending…"
 msgstr "Enviando…"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends a message"
+msgstr "Envía un mensaje"
+
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Sends an automated notification from {BRAND_NAME} informing the sender their email was filtered as cold outreach."
 msgstr "Envía una notificación automática de {BRAND_NAME} para informar al remitente de que su correo se filtró como contacto en frío."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends an invite"
+msgstr "Envía una invitación"
 
 #: components/assistant-chat/chat.tsx
 msgid "Sends when the assistant finishes"
@@ -13926,6 +14344,10 @@ msgstr "Compartir en X"
 msgid "Share this code with friends to earn rewards"
 msgstr "Comparte este código con tus amigos para ganar recompensas"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Share with colleagues"
+msgstr "Compartir con compañeros"
+
 #: app/(app)/settings/TeamSection.tsx
 msgid "Share your plan by inviting teammates to your organization."
 msgstr "Comparte tu plan invitando a tus compañeros a tu organización."
@@ -13933,6 +14355,10 @@ msgstr "Comparte tu plan invitando a tus compañeros a tu organización."
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Shared"
 msgstr "Compartida"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Shared again. Colleagues have to switch it on again."
+msgstr "Compartido de nuevo. Los compañeros tienen que volver a activarlo."
 
 #. placeholder {0}: publisher.name
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
@@ -13946,6 +14372,15 @@ msgstr "Conversación compartida"
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Shared participants"
 msgstr "Participantes compartidos"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Shared with everyone in your organization"
+msgstr "Compartido con todos en tu organización"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Shared with you"
+msgstr "Compartido contigo"
 
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Sharing started"
@@ -14006,6 +14441,7 @@ msgstr "Muestra los correos coincidentes en el resumen."
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
 msgid "Show more"
 msgstr "Mostrar más"
@@ -14033,6 +14469,10 @@ msgstr "Mostrar opciones de búsqueda"
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Show the folder's files"
 msgstr "Ver los archivos de la carpeta"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Show the other one"
+msgstr "Mostrar la otra"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Show them"
@@ -14073,6 +14513,10 @@ msgstr "Iniciar sesión de nuevo"
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Sign in to {address} again to send from it."
 msgstr "Vuelve a iniciar sesión en {address} para enviar desde ese buzón."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Sign in to the mailbox again"
+msgstr "Vuelve a iniciar sesión en el buzón"
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -14189,6 +14633,7 @@ msgstr "Omite la solicitud a la IA cuando se detectan datos sensibles."
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/drive/FilingStatusCell.tsx
 msgid "Skipped"
 msgstr "Omitida"
@@ -14432,6 +14877,14 @@ msgstr "Empezar a limpiar"
 msgid "Start Free Trial"
 msgstr "Iniciar prueba gratuita"
 
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "Start from a saved output"
+msgstr "Empezar desde un output guardado"
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "Start from an email rule"
+msgstr "Empezar desde una regla de correo"
+
 #: components/voice/VoiceInput.tsx
 msgid "Start live conversation"
 msgstr "Iniciar conversación en directo"
@@ -14443,6 +14896,10 @@ msgstr "Empezar el plan de pago ahora"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "Start recording my meetings"
 msgstr "Empezar a grabar mis reuniones"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Started"
+msgstr "Iniciado"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Starting sender categorization..."
@@ -14461,6 +14918,28 @@ msgstr "Estado"
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Step {0} of {1}"
 msgstr "Paso {0} de {1}"
+
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Step {0}: in words"
+msgstr "Paso {0}: con palabras"
+
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Step {0}: what to do"
+msgstr "Paso {0}: qué hacer"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Steps"
+msgstr "Pasos"
+
+#: components/app-navigation.ts
+msgid "Steps that run for you, by hand or on a schedule"
+msgstr "Pasos que se ejecutan por ti, a mano o con un horario"
+
+#: app/(app)/[emailAccountId]/workflows/page.tsx
+msgid "Steps that run for you, by hand or on a schedule."
+msgstr "Pasos que se ejecutan por ti, a mano o con un horario."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Still open"
@@ -14484,6 +14963,7 @@ msgstr "Detener grabación"
 msgid "Stop response"
 msgstr "Detener respuesta"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Stop sharing"
 msgstr "Dejar de compartir"
@@ -14493,6 +14973,10 @@ msgstr "Dejar de compartir"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Stopped labeling {0} as {1}"
 msgstr "Se dejó de etiquetar {0} como {1}"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Stopped sharing. Colleagues can't see it any more."
+msgstr "Se dejó de compartir. Los compañeros ya no pueden verlo."
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
@@ -14593,6 +15077,12 @@ msgstr "Domingo"
 msgid "Support"
 msgstr "Soporte"
 
+#. placeholder {0}: workflow.name
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Switch {0} on or off"
+msgstr "Activar o desactivar {0}"
+
 #: lib/shortcuts/registry.ts
 msgid "Switch account"
 msgstr "Cambiar de cuenta"
@@ -14624,6 +15114,14 @@ msgstr "Cámbiate al plan Plus para añadir más entradas a la base de conocimie
 #: app/(app)/premium/Pricing.tsx
 msgid "Switch to this plan"
 msgstr "Cambiar a este plan"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched off"
+msgstr "Desactivado"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched on"
+msgstr "Activado"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync"
@@ -14675,6 +15173,8 @@ msgstr "Sincronizando tu correo…"
 msgid "Syncing..."
 msgstr "Sincronizando..."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: components/tags/TagFilterChip.tsx
 msgid "Tag"
 msgstr "Etiqueta"
@@ -14762,6 +15262,10 @@ msgstr "Teams"
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Tell guests what to expect."
 msgstr "Explica a los invitados qué pueden esperar."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Tell me"
+msgstr "Dímelo"
 
 #: app/(app)/[emailAccountId]/assistant/settings/AboutSetting.tsx
 msgid "Tell the AI about yourself and how you'd like it to handle your emails."
@@ -14864,6 +15368,10 @@ msgstr "{emailCount, plural, one {Es # correo que ya no volverás a recibir.} ot
 msgid "The account was deleted. Sign out to finish removing its mail from this device."
 msgstr "La cuenta se eliminó. Cierra sesión para terminar de borrar su correo de este dispositivo."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "The AI couldn't be used, so your words are one \"Write a text\" step. Change it as you like."
+msgstr "No se pudo usar la IA, así que tus palabras son un único paso \"Escribir un texto\". Cámbialo como quieras."
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "The answer broke off."
 msgstr "La respuesta se interrumpió."
@@ -14875,6 +15383,10 @@ msgstr "La solicitud de autenticación no era válida. Inténtalo de nuevo."
 #: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "The change was not accepted."
 msgstr "No se aceptó el cambio."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the channel"
+msgstr "el canal"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
@@ -14904,6 +15416,10 @@ msgstr "La copia anterior no se pudo retirar del proyecto."
 msgid "The email account has been deleted successfully."
 msgstr "La cuenta de correo se ha eliminado correctamente."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The folder doesn't exist any more"
+msgstr "La carpeta ya no existe"
+
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "The image could not be read."
 msgstr "No se pudo leer la imagen."
@@ -14924,9 +15440,36 @@ msgstr "La integración no está conectada. Conéctala en la página de Integrac
 msgid "The latest read failed. Showing stored messages."
 msgstr "Error en la última lectura. Se muestran los mensajes guardados."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The limit for today was reached"
+msgstr "Se alcanzó el límite de hoy"
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "Se descartará el borrador local. Puede que aún exista un borrador en el buzón; revisa Borradores en Gmail u Outlook."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The mail is in another mailbox"
+msgstr "El correo está en otro buzón"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The mailbox isn't linked any more"
+msgstr "El buzón ya no está vinculado"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox it runs in"
+msgstr "el buzón en el que se ejecuta"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "The mailbox it uses isn't linked any more"
+msgstr "El buzón que usa ya no está vinculado"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox the item arrived in"
+msgstr "el buzón en el que llegó el elemento"
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "The mailbox you chose to send from is no longer linked. Choose another From."
@@ -14952,6 +15495,10 @@ msgstr "La notificación al canal de mensajería necesita un canal."
 msgid "The notes could not be written"
 msgstr "No se pudieron escribir las notas"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The people to send to changed, so nothing was sent"
+msgstr "Las personas a las que enviar cambiaron, así que no se envió nada"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The recording is being processed. Notes will appear here when they are ready."
 msgstr "La grabación se está procesando. Las notas aparecerán aquí cuando estén listas."
@@ -14969,6 +15516,14 @@ msgstr "La regla puede volver a aplicarse a {0}"
 #: components/assistant-chat/tools.tsx
 msgid "The rule has been deleted."
 msgstr "La regla se ha eliminado."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the sender"
+msgstr "el remitente"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "The sender"
+msgstr "El remitente"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be completed."
@@ -15002,6 +15557,10 @@ msgstr "El resumen y la transcripción se eliminarán de forma permanente de {BR
 msgid "The summary is still being written."
 msgstr "El resumen aún se está escribiendo."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The tag doesn't exist any more"
+msgstr "La etiqueta ya no existe"
+
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "The team is removed. Its Raven Drive space and files are kept."
 msgstr "Se elimina el equipo. Su espacio de Raven Drive y sus archivos se conservan."
@@ -15020,6 +15579,10 @@ msgstr "la persona"
 #: components/assistant-chat/tools.tsx
 msgid "Then"
 msgstr "Entonces"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is no AI access"
+msgstr "No hay acceso a la IA"
 
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
@@ -15102,6 +15665,14 @@ msgstr "Se produjo un error al actualizar la regla."
 msgid "There was an error: {0}"
 msgstr "Se produjo un error: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There was no sender to answer"
+msgstr "No había remitente al que responder"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There was nothing to do"
+msgstr "No había nada que hacer"
+
 #. placeholder {0}: warning.placeholder
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
@@ -15160,9 +15731,17 @@ msgstr "Esto no se puede añadir a un proyecto."
 msgid "This can't be changed for this rule type."
 msgstr "Esto no se puede cambiar para este tipo de regla."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "This can't be done yet"
+msgstr "Esto todavía no se puede hacer"
+
 #: components/GroupedTable.tsx
 msgid "This category is empty"
 msgstr "Esta categoría está vacía"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "This changed meanwhile. Here is what it does now."
+msgstr "Esto cambió mientras tanto. Esto es lo que hace ahora."
 
 #: components/team-comments/ConversationParticipants.tsx
 msgid "This conversation is shared with:"
@@ -15359,6 +15938,10 @@ msgstr "Esta firma es demasiado larga."
 msgid "This Slack app is not distributed to every workspace yet. Use the currently supported workspace or contact support."
 msgstr "Esta app de Slack aún no está disponible para todos los espacios de trabajo. Usa el espacio de trabajo compatible actualmente o contacta con soporte."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "This step didn't work"
+msgstr "Este paso no funcionó"
+
 #: app/(app)/premium/Pricing.tsx
 msgid "This subscription is billed by Apple. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "Esta suscripción la factura Apple. Para cambiarla o cancelarla, usa la configuración de suscripciones de tu iPhone o iPad."
@@ -15407,6 +15990,13 @@ msgstr "Esto quitará todos los correos de esta categoría. Puedes volver a cate
 msgid "This will send you a briefing email for this meeting now. Use this to verify briefs are working correctly."
 msgstr "Se te enviará ahora un correo con el informe de esta reunión. Úsalo para comprobar que los informes funcionan correctamente."
 
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "This workflow is gone"
+msgstr "Este workflow ya no existe"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "Those senders won't reach your inbox again."
 msgstr "Esos remitentes no volverán a llegar a tu bandeja de entrada."
@@ -15451,6 +16041,7 @@ msgstr "Título"
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: components/assistant-chat/tools.tsx
 #: components/email-list/EmailDetails.tsx
@@ -15500,10 +16091,17 @@ msgstr "Para deshacer alguno, pasa el cursor sobre la insignia \"Marcar como le�
 
 #. placeholder {0}: escapeHtml(to)
 #. placeholder {0}: rule.to
+#. placeholder {0}: step.to.join(", ")
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/mail/print-messages.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "To: {0}"
 msgstr "Para: {0}"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "To: {recipients}"
+msgstr "Para: {recipients}"
 
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/copy-messages.ts
@@ -15701,6 +16299,11 @@ msgstr "Prueba con otro filtro o rango de fechas."
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/AddToProject.tsx
 msgid "Try again"
 msgstr "Intentar de nuevo"
@@ -15864,6 +16467,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Undo"
 msgstr "Deshacer"
@@ -16282,6 +16886,12 @@ msgstr "Ejemplos de variables"
 msgid "Version"
 msgstr "Versión"
 
+#. placeholder {0}: open.version
+#. placeholder {0}: v.version
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Version {0}"
+msgstr "Versión {0}"
+
 #: app/(app)/[emailAccountId]/calendars/VideoConferencingItem.tsx
 msgid "Video conferencing"
 msgstr "Videoconferencia"
@@ -16417,6 +17027,10 @@ msgstr "Visualiza tus datos"
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "vs previous"
 msgstr "vs. anterior"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Waiting"
+msgstr "En espera"
 
 #: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 msgid "Waiting for {first}"
@@ -16705,6 +17319,10 @@ msgstr "Te damos la bienvenida a las estadísticas de correo"
 msgid "Welcome to Sender Categories"
 msgstr "Te damos la bienvenida a Categorías de remitentes"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Went back to version {version}"
+msgstr "Se volvió a la versión {version}"
+
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "What do you do?"
 msgstr "¿A qué te dedicas?"
@@ -16716,6 +17334,10 @@ msgstr "Lo que ven los invitados"
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "What should All show?"
 msgstr "¿Qué debe mostrar Todos?"
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "What should happen?"
+msgstr "¿Qué debe pasar?"
 
 #. placeholder {0}: entry.name
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
@@ -16755,6 +17377,7 @@ msgid "What's the size of your company?"
 msgstr "¿De qué tamaño es tu empresa?"
 
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: components/assistant-chat/inline-rule-suggestion-card.tsx
 #: components/assistant-chat/tools.tsx
 msgid "When"
@@ -16780,6 +17403,11 @@ msgstr "Cuando reciba un correo"
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"
 msgstr "¿Cuándo debe volver? Prueba con el viernes a las 15:00"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "When something new arrives"
+msgstr "Cuando llega algo nuevo"
 
 #: app/(app)/[emailAccountId]/assistant/settings/LearnedPatternsSetting.tsx
 msgid "When the AI processes your emails, it learns which senders or email types consistently match the same rules. For example, it might learn that emails from newsletter@example.com always match your \"Newsletter\" rule. These learned patterns help the AI make faster, more accurate decisions over time. You can view, edit, or remove patterns that have been learned."
@@ -16847,6 +17475,10 @@ msgstr "¿Qué pestaña se debe abrir primero?"
 msgid "Which tabs do you want?"
 msgstr "¿Qué pestañas quieres?"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Who gets it?"
+msgstr "¿Quién lo recibe?"
+
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "Who they are, their company, and role"
 msgstr "Quiénes son, su empresa y su cargo"
@@ -16863,13 +17495,56 @@ msgstr "¿Por qué debería haberse aplicado esta regla? (opcional)"
 msgid "With {first}"
 msgstr "Con {first}"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with its tags"
+msgstr "con sus etiquetas"
+
+#. placeholder {0}: tags.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the tags {0}"
+msgstr "con las etiquetas {0}"
+
+#. placeholder {0}: match.words.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the words {0}"
+msgstr "con las palabras {0}"
+
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "Within 1 Hour"
 msgstr "En menos de 1 hora"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Words (all of them)"
+msgstr "Palabras (todas)"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Workflow deleted"
+msgstr "Workflow eliminado"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Workflow saved"
+msgstr "Workflow guardado"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Workflow saved and switched on"
+msgstr "Workflow guardado y activado"
+
+#: app/(app)/[emailAccountId]/workflows/page.tsx
 #: components/app-navigation.ts
 msgid "Workflows"
 msgstr "Workflows"
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Workflows aren't available here"
+msgstr "Los workflows no están disponibles aquí"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Workflows don't start by themselves yet. A connected AI app can read and follow them."
+msgstr "Los workflows todavía no se inician solos. Una app de IA conectada puede leerlos y seguirlos."
 
 #: components/assistant-chat/activity-group.tsx
 msgid "Working..."
@@ -16886,6 +17561,10 @@ msgstr "Escribe un mensaje…"
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Write a nudge draft when you haven't heard back."
 msgstr "Redacta un borrador de recordatorio cuando no te han respondido."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Write a text"
+msgstr "Escribir un texto"
 
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Write rules"
@@ -16935,6 +17614,10 @@ msgstr "Sí, por favor"
 msgid "Yesterday"
 msgstr "Ayer"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "you"
+msgstr "tú"
+
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
@@ -16944,6 +17627,10 @@ msgstr "Tú"
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
 msgstr "Ya estás en este plan"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "You are asked once, until who gets it or what it says changes."
+msgstr "Se te pregunta una vez, hasta que cambie quién lo recibe o lo que dice."
 
 #: app/(app)/organization/[organizationId]/teams/Teams.tsx
 msgid "You are not on any team yet."
@@ -17062,6 +17749,10 @@ msgstr "Iniciaste sesión con un código por correo. Inicia sesión con Google, 
 #: app/(app)/[emailAccountId]/drive/DriveOnboarding.tsx
 msgid "You stay in control"
 msgstr "Tú tienes el control"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "You undid it"
+msgstr "Lo deshiciste"
 
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "You were mentioned"

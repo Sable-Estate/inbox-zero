@@ -38,6 +38,10 @@ msgstr "“{label}”이(가) 채팅 기록에서 삭제되고 메시지 내용�
 msgid "\"Receipts go to Expenses by month. Contracts go to Legal.\""
 msgstr "\"영수증은 월별 지출 폴더로, 계약서는 법무 폴더로 보내 주세요.\""
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "\"sender\" and \"thread\" only work when the workflow starts with something new."
+msgstr "\"sender\"와 \"thread\"는 워크플로가 새로운 항목으로 시작할 때만 작동해요."
+
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "(default)"
 msgstr "(기본값)"
@@ -1288,6 +1292,10 @@ msgstr "이메일을 읽고 보낼 수 있는 빠른 앱이에요."
 msgid "A file"
 msgstr "파일"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "a mailbox that isn't linked any more"
+msgstr "더 이상 연결되지 않은 메일함"
+
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 msgid "A meeting"
 msgstr "일정"
@@ -1296,13 +1304,25 @@ msgstr "일정"
 msgid "a month"
 msgstr "한 달"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "A reply needs a workflow that starts with something new."
+msgstr "답장에는 새로운 항목으로 시작하는 Workflow가 필요합니다."
+
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "A summary of every call"
 msgstr "모든 통화 요약"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "A text is longer than 2,000 characters"
+msgstr "텍스트가 2,000자를 초과합니다"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
 msgstr "일주일"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "A workflow is a list of steps that run for you."
+msgstr "Workflow는 나를 위해 실행되는 단계의 목록입니다."
 
 #: components/tags/TagChips.tsx
 msgid "Accept {name}, {kindLabel} tag, suggested"
@@ -1470,6 +1490,14 @@ msgstr "사람 추가"
 msgid "Add a reusable snippet."
 msgstr "재사용할 수 있는 스니펫을 추가해요."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Add a step"
+msgstr "단계 추가"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Add a step…"
+msgstr "단계 추가…"
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Add a word to search for."
 msgstr "검색할 단어를 추가하세요."
@@ -1494,6 +1522,10 @@ msgstr "범위 추가"
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 msgid "Add at least one available time range."
 msgstr "사용 가능한 시간 범위를 하나 이상 추가해 주세요."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Add at least one step"
+msgstr "단계를 하나 이상 추가하세요"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Add condition"
@@ -1630,6 +1662,10 @@ msgstr "다음 규칙을 추가하세요:"
 msgid "Add this URL in ChatGPT, Claude, or Cursor. You'll be asked to allow access."
 msgstr "ChatGPT, Claude 또는 Cursor에 이 URL을 추가하세요. 접근을 허용하라는 안내가 나타나요."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Add to calendar"
+msgstr "캘린더에 추가"
+
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: utils/action-display.tsx
 msgid "Add to digest"
@@ -1699,6 +1735,14 @@ msgstr "AI가 보낸 사람을 분류할 때 사용하는 추가 정보"
 #: app/(app)/accounts/page.tsx
 msgid "Additional permissions if you later connect other Microsoft features"
 msgstr "나중에 다른 Microsoft 기능을 연결할 경우 필요한 추가 권한"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Addresses or \"me\", separated by commas."
+msgstr "주소 또는 \"me\"를 쉼표로 구분하세요."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Addresses, \"me\", \"sender\" (who wrote the new item) or \"thread\" (everyone on it), separated by commas."
+msgstr "주소, \"me\", \"sender\"(새 항목을 보낸 사람) 또는 \"thread\"(대화의 모든 사람)를 쉼표로 구분하세요."
 
 #: app/(app)/[emailAccountId]/contacts/ContactPage.tsx
 msgid "Addresses, same person"
@@ -1940,6 +1984,12 @@ msgstr "조직 관리자가 내 분석을 볼 수 있도록 허용"
 msgid "Allow organization admins to view your usage"
 msgstr "조직 관리자가 내 사용량을 볼 수 있도록 허용"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Allow sending"
+msgstr "보내기 허용"
+
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Allow sign-in with a one-time email code"
 msgstr "일회용 이메일 코드로 로그인 허용"
@@ -1947,6 +1997,10 @@ msgstr "일회용 이메일 코드로 로그인 허용"
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "Allow the AI to select multiple rules for a single email when appropriate."
 msgstr "필요한 경우 AI가 이메일 하나에 여러 규칙을 선택할 수 있도록 허용해요."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Allow this workflow to send?"
+msgstr "이 Workflow가 보내도록 허용할까요?"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Allowed folders"
@@ -2131,6 +2185,10 @@ msgstr "API 키"
 msgid "API token connections are not supported yet"
 msgstr "API 토큰 연결은 아직 지원되지 않아요"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "App"
+msgstr "앱"
+
 #: app/(app)/config/page.tsx
 msgid "App Configuration"
 msgstr "앱 구성"
@@ -2191,6 +2249,7 @@ msgstr "승인"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/assistant-chat/inline-email-card.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -2407,6 +2466,10 @@ msgstr "이 연동을 해제할까요? 관련된 모든 도구가 제거돼요."
 msgid "Are you sure you want to remove this server? This permanently deletes its connection, credentials, and tools."
 msgstr "이 서버를 제거할까요? 연결, 자격 증명, 도구가 영구적으로 삭제돼요."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Ask"
+msgstr "물어보기"
+
 #: components/assistant-chat/chat.tsx
 msgid "Ask me anything"
 msgstr "무엇이든 물어보세요"
@@ -2445,6 +2508,10 @@ msgstr "어시스턴트 설정"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "at"
 msgstr "에"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "At"
+msgstr "시각"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
@@ -2638,6 +2705,9 @@ msgstr "평균 응답"
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/SideNav.tsx
 msgid "Back"
 msgstr "뒤로"
@@ -2895,6 +2965,11 @@ msgstr "우선순위가 낮은 이메일 묶기"
 msgid "Bundle my inbox"
 msgstr "내 받은편지함 묶기"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "By hand"
+msgstr "직접"
+
 #: app/(app)/config/page.tsx
 msgid "Bypass Premium"
 msgstr "Premium 우회"
@@ -2991,6 +3066,7 @@ msgstr "실행 취소할 수 없습니다"
 #: app/(app)/[emailAccountId]/settings/CopyRulesDialog.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/[emailAccountId]/settings/ToggleAllRulesSection.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: components/assistant-chat/DeleteChatDialog.tsx
@@ -3028,6 +3104,10 @@ msgstr "음성 취소"
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Cancelled"
 msgstr "취소됨"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Cancelled. It was not sent."
+msgstr "취소했습니다. 보내지 않았습니다."
 
 #: components/assistant-chat/tools.tsx
 msgid "Cancelled. Nothing changed."
@@ -3490,6 +3570,11 @@ msgstr "{address}의 LinkedIn 변경"
 msgid "Change plan"
 msgstr "요금제 변경"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Changed in another window"
+msgstr "다른 창에서 변경됨"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 #: components/app-navigation.ts
 msgid "Channels"
@@ -3596,6 +3681,10 @@ msgstr "추가 옵션에서 전달 대상을 선택하세요."
 msgid "Choose a destination"
 msgstr "전달 대상 선택"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Choose a mailbox"
+msgstr "메일함 선택"
+
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Choose a person"
 msgstr "사람 선택"
@@ -3629,6 +3718,11 @@ msgstr "계정 선택"
 #: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
 msgid "Choose accounts"
 msgstr "계정 선택"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Choose another"
+msgstr "다른 것 선택"
 
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 msgid "Choose categories"
@@ -3700,6 +3794,10 @@ msgstr "“모든 계정”에 표시할 계정을 선택하세요."
 msgid "Choose which category this sender belongs to"
 msgstr "이 보낸 사람이 속할 카테고리를 선택하세요"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Choose which mailbox to use"
+msgstr "사용할 메일함을 선택하세요"
+
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
 msgid "Choose which rules send notifications and where they go."
 msgstr "알림을 보낼 규칙과 알림 전달 위치를 선택하세요."
@@ -3707,6 +3805,11 @@ msgstr "알림을 보낼 규칙과 알림 전달 위치를 선택하세요."
 #: app/(app)/premium/Pricing.tsx
 msgid "Choose your plan"
 msgstr "요금제 선택"
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Choose…"
+msgstr "선택…"
 
 #: app/(app)/[emailAccountId]/clean/history/page.tsx
 msgid "Clean History"
@@ -4240,6 +4343,7 @@ msgstr "내용: {content}"
 #: app/(app)/[emailAccountId]/onboarding/StepBulkUnsubscribe.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
 msgid "Continue"
 msgstr "계속"
 
@@ -4578,6 +4682,10 @@ msgstr "전달을 확인하지 못했어요"
 msgid "Couldn't copy to clipboard"
 msgstr "클립보드에 복사하지 못했습니다"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't delete it. It is still here, switched off."
+msgstr "삭제하지 못했습니다. 아직 남아 있으며 꺼져 있습니다."
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "{senderName}의 자동 보관을 끄지 못했어요"
@@ -4614,6 +4722,10 @@ msgstr "공개 컨텍스트를 불러오지 못했어요"
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr "다음 편지함의 예약 메일을 불러오지 못했습니다: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Couldn't load the earlier versions"
+msgstr "이전 버전을 불러오지 못했어요"
+
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files"
 msgstr "파일을 불러오지 못했습니다"
@@ -4630,6 +4742,10 @@ msgstr "파일을 불러오지 못했습니다. 보내기 전에 다시 시도�
 msgid "Couldn't load the history. Try again later."
 msgstr "기록을 불러오지 못했습니다. 나중에 다시 시도해 주세요."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't load the runs"
+msgstr "실행 기록을 불러오지 못했습니다"
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
 msgstr "이 첨부 파일을 불러오지 못했어요."
@@ -4637,6 +4753,15 @@ msgstr "이 첨부 파일을 불러오지 못했어요."
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't load this mailbox."
 msgstr "이 메일함을 불러오지 못했어요."
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't load this workflow"
+msgstr "이 Workflow를 불러오지 못했습니다"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Couldn't load your workflows"
+msgstr "Workflows를 불러오지 못했습니다"
 
 #: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
 msgid "Couldn't mark this as done. Try again."
@@ -4695,6 +4820,10 @@ msgstr "이동을 대기열에 추가하지 못했어요"
 msgid "Couldn't queue moving to inbox"
 msgstr "받은편지함 이동을 대기열에 추가하지 못했어요"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't reach Raven Elite. Try again."
+msgstr "Raven Elite에 연결하지 못했습니다. 다시 시도해 주세요."
+
 #: app/(app)/[emailAccountId]/compose/undo-send.ts
 msgid "Couldn't reach the server to undo. Try again."
 msgstr "서버에 연결하지 못해 되돌릴 수 없었어요. 다시 시도해 주세요."
@@ -4743,6 +4872,14 @@ msgstr "저장하지 못했어요"
 msgid "Couldn't save this answer"
 msgstr "이 답변을 저장하지 못했습니다"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Couldn't save. Everything you typed is still here."
+msgstr "저장하지 못했습니다. 입력한 내용은 그대로 남아 있습니다."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Couldn't save. Look at the steps and try again."
+msgstr "저장하지 못했어요. 단계를 확인하고 다시 시도하세요."
+
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't sign out that device. Try again."
 msgstr "해당 기기를 로그아웃하지 못했습니다. 다시 시도해 주세요."
@@ -4754,6 +4891,10 @@ msgstr "다른 기기를 로그아웃하지 못했습니다. 다시 시도해 �
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
 msgstr "다시 알림을 설정하지 못했습니다"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't start it. Try again."
+msgstr "시작하지 못했습니다. 다시 시도해 주세요."
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -4774,6 +4915,10 @@ msgstr "실행 취소하지 못했습니다. 다시 시도해 주세요."
 #: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
 msgid "Couldn't undo this. An answer may have come in, so it stays done."
 msgstr "되돌릴 수 없습니다. 답장이 도착했을 수 있어 완료 상태로 유지됩니다."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Couldn't undo. Look at the workflow."
+msgstr "실행 취소하지 못했습니다. Workflow를 확인하세요."
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -4936,6 +5081,10 @@ msgstr "{accountName}의 크레딧 및 사용량"
 msgid "Cron expression in UTC"
 msgstr "UTC 기준 Cron 표현식"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Current"
+msgstr "현재"
+
 #: app/(app)/[emailAccountId]/mail/MailAccountSwitcher.tsx
 #: components/AccountCommandList.tsx
 msgid "Current account"
@@ -5013,6 +5162,10 @@ msgstr "날짜 범위 이내"
 msgid "Date: {0}"
 msgstr "날짜: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "day"
+msgstr "일"
+
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 msgid "Day"
@@ -5022,6 +5175,10 @@ msgstr "일"
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "days"
 msgstr "일"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Days"
+msgstr "요일"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Decisions"
@@ -5077,6 +5234,8 @@ msgstr "정의"
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/accounts/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
@@ -5573,6 +5732,7 @@ msgstr "완료"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Done"
 msgstr "완료"
 
@@ -5766,6 +5926,11 @@ msgstr "이전 로그인 및 앱"
 msgid "Earlier this month"
 msgstr "이번 달 초"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Earlier versions"
+msgstr "이전 버전"
+
 #: app/(app)/early-access/page.tsx
 msgid "Early access"
 msgstr "얼리 액세스"
@@ -5798,6 +5963,8 @@ msgstr "편집"
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
 #: components/GroupedTable.tsx
@@ -6496,6 +6663,11 @@ msgstr "일정, 약속, 알림"
 msgid "Every"
 msgstr "매"
 
+#. placeholder {0}: trigger.time
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Every {days} at {0}"
+msgstr "{days} {0}에"
+
 #: app/(app)/[emailAccountId]/meetings/join-rule-options.ts
 msgid "Every call with a video link"
 msgstr "화상 링크가 있는 모든 통화"
@@ -6515,6 +6687,18 @@ msgstr "모든 이메일에 \"To Reply\", \"Newsletter\", \"Cold Email\" 같은 
 #: app/(app)/[emailAccountId]/onboarding/StepDraftReplies.tsx
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "답장이 필요한 모든 이메일에 내 말투로 쓴 초안이 만들어져요."
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "Every Monday at 8, list the open invoices and mail the list to me"
+msgstr "매주 월요일 8시에 미결제 청구서를 목록으로 만들어 나에게 메일로 보내기"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Everyone"
+msgstr "모든 사람"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "everyone in the conversation"
+msgstr "대화의 모든 사람"
 
 #: components/AddToProject.tsx
 msgid "Everyone in the project will see what you add."
@@ -7144,6 +7328,10 @@ msgstr "이 폴더 필터링"
 msgid "Filter this folder…"
 msgstr "이 폴더 필터링…"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Find"
+msgstr "찾기"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Find a file"
 msgstr "파일 찾기"
@@ -7155,6 +7343,10 @@ msgstr "후속 조치 찾기"
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Find in sent mail"
 msgstr "보낸 메일에서 찾기"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Find looks at titles, names and labels. The text inside files isn't read."
+msgstr "찾기는 제목, 이름, 라벨을 살펴봅니다. 파일 안의 텍스트는 읽지 않습니다."
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Finding recent attachments..."
@@ -7283,6 +7475,7 @@ msgstr "포럼"
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -7342,6 +7535,10 @@ msgstr "{to}에게 전달"
 #: components/assistant-chat/tools.tsx
 msgid "Forwarded to {recipient}"
 msgstr "{recipient}에게 전달됨"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Forwards the message"
+msgstr "메시지를 전달합니다"
 
 #. placeholder {0}: fetchedSignatures.length
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
@@ -7418,13 +7615,16 @@ msgstr "보낸 사람"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: components/assistant-chat/tools.tsx
 #: components/email-list/EmailDetails.tsx
 msgid "From"
 msgstr "보낸 사람"
 
+#. placeholder {0}: match.people.join(", ")
 #. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "from {0}"
 msgstr "{0}에서"
 
@@ -7472,8 +7672,10 @@ msgstr "어시스턴트로부터"
 msgid "From this device"
 msgstr "이 기기에서"
 
+#. placeholder {0}: mailboxText()
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "From: {0}"
 msgstr "보낸 사람: {0}"
 
@@ -7607,6 +7809,10 @@ msgstr "콜드 이메일 차단기 시작하기"
 msgid "Getting started with Slack and Telegram"
 msgstr "Slack과 Telegram 시작하기"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Give it a name"
+msgstr "이름을 지어 주세요"
+
 #: app/(app)/early-access/page.tsx
 msgid "Give us feedback on what features you want to see."
 msgstr "보고 싶은 기능에 대해 의견을 들려주세요."
@@ -7620,6 +7826,10 @@ msgstr "Gmail 기타 연락처"
 #: lib/shortcuts/registry.ts
 msgid "Go back"
 msgstr "뒤로"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Go back to this one"
+msgstr "이 버전으로 돌아가기"
 
 #: components/DesktopHistoryNav.tsx
 #: lib/shortcuts/registry.ts
@@ -8259,6 +8469,11 @@ msgstr "신규 {createdCount, plural, other {#개}} 가져옴, 기존 {updatedCo
 msgid "Improve Rules"
 msgstr "규칙 개선"
 
+#. placeholder {0}: match.sources.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in {0}"
+msgstr "{0}에서"
+
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 msgid "In {typeName} list"
 msgstr "{typeName} 목록에 있음"
@@ -8288,6 +8503,14 @@ msgstr "받은편지함에 있음"
 #: app/(app)/[emailAccountId]/mail/MailboxItemContextMenu.tsx
 msgid "In message list"
 msgstr "메시지 목록에 있음"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in the project {project}"
+msgstr "프로젝트 {project}의"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "In the title, names and labels"
+msgstr "제목, 이름, 라벨에서"
 
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 msgid "In your address book"
@@ -8466,6 +8689,7 @@ msgid "Invitation: Design sync"
 msgstr "초대: 디자인 싱크"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: app/(app)/settings/TeamSection.tsx
 msgid "Invite"
 msgstr "초대"
@@ -8538,17 +8762,57 @@ msgstr "너무 큽니다(100MB 초과)."
 msgid "It is too late to undo this"
 msgstr "실행 취소하기에는 너무 늦었습니다"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It needs your OK to send"
+msgstr "보내려면 확인이 필요합니다"
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It took more than a day."
 msgstr "하루가 넘게 걸렸습니다."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was an automatic mail, so nobody was answered"
+msgstr "자동 메일이어서 아무에게도 답장하지 않았습니다"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was answered already"
+msgstr "이미 답장했습니다"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "It was changed meanwhile, so it stays."
+msgstr "그사이 변경되어 그대로 유지됩니다."
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It was deleted or moved to the trash."
 msgstr "삭제되었거나 휴지통으로 이동되었습니다."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was not reached"
+msgstr "연결되지 않았습니다"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was switched off"
+msgstr "꺼져 있었습니다"
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It was taken out of the project while it was being added."
 msgstr "추가하는 동안 프로젝트에서 제거되었습니다."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was too late"
+msgstr "너무 늦었습니다"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "It was too late to undo"
+msgstr "실행 취소하기에는 너무 늦었습니다"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It was tried several times and given up"
+msgstr "여러 번 시도했지만 포기했습니다"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "It wasn't sent"
+msgstr "보내지 않았습니다"
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Its mailbox or drive is no longer linked."
@@ -9084,6 +9348,10 @@ msgstr "지난달"
 msgid "Last processed email {relativeDate}."
 msgstr "마지막으로 처리한 이메일: {relativeDate}"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Last runs"
+msgstr "최근 실행"
+
 #. placeholder {0}: formatDigestDeliveryTime( new Date(delivery.lastDelivery.occurredAt), delivery.timezone, i18n.locale, )
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "Last sent {0}"
@@ -9465,6 +9733,10 @@ msgstr "새 파일 찾기"
 msgid "Look for the \"{FOLLOW_UP_LABEL}\" category in Outlook."
 msgstr "Outlook에서 \"{FOLLOW_UP_LABEL}\" 카테고리를 찾아보세요."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Look in your calendar to see what happened"
+msgstr "무슨 일이 있었는지 캘린더에서 확인하세요"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Looks good, start auto-filing"
 msgstr "좋아요, 자동 분류 시작하기"
@@ -9472,6 +9744,11 @@ msgstr "좋아요, 자동 분류 시작하기"
 #: app/(app)/settings/devices/device-text.ts
 msgid "Mac app"
 msgstr "Mac 앱"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Made from an email rule. The rule itself stays as it is."
+msgstr "이메일 규칙으로 만들었습니다. 규칙 자체는 그대로 유지됩니다."
 
 #: app/(app)/early-access/page.tsx
 msgid "Mail"
@@ -9518,6 +9795,10 @@ msgstr "메일함, 채팅, 캘린더, 드라이브"
 msgid "Make “{name}” as"
 msgstr "“{name}” 만들기:"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Make a workflow"
+msgstr "Workflow 만들기"
+
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Make lead"
 msgstr "리더로 지정"
@@ -9526,9 +9807,17 @@ msgstr "리더로 지정"
 msgid "Make member"
 msgstr "멤버로 변경"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Make my own copy"
+msgstr "내 사본 만들기"
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Make sure your Drive connection contains PDF files or folders."
 msgstr "Drive 연결에 PDF 파일이나 폴더가 있는지 확인해 주세요."
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+msgid "Make your own copy to change it."
+msgstr "변경하려면 내 사본을 만드세요."
 
 #: app/(app)/[emailAccountId]/assistant/settings/DraftKnowledgeSetting.tsx
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
@@ -10030,6 +10319,7 @@ msgstr "월별"
 
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 #: app/(app)/[emailAccountId]/more/page.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: components/app-navigation.ts
 #: components/GroupedTable.tsx
 msgid "More"
@@ -10086,6 +10376,7 @@ msgstr "아침"
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: lib/shortcuts/registry.ts
 msgid "Move"
 msgstr "이동"
@@ -10103,6 +10394,16 @@ msgstr "{0} 위로 이동"
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Move conversations"
 msgstr "대화 이동"
+
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Move step {0} down"
+msgstr "{0}단계 아래로 이동"
+
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Move step {0} up"
+msgstr "{0}단계 위로 이동"
 
 #: utils/action-display-messages.ts
 msgid "Move to {quotedFolderName} folder"
@@ -10192,6 +10493,7 @@ msgstr "내 조직"
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
@@ -10242,6 +10544,11 @@ msgstr "확인 필요"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Needs to be linked again"
 msgstr "다시 연결해야 합니다"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Needs your OK again"
+msgstr "다시 확인이 필요합니다"
 
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 msgid "Never"
@@ -10322,6 +10629,11 @@ msgstr "새 탭"
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "New split inbox"
 msgstr "새 분할 받은편지함"
+
+#: app/(app)/[emailAccountId]/workflows/new/page.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "New workflow"
+msgstr "새 Workflow"
 
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: components/SideNavMenu.tsx
@@ -10938,6 +11250,10 @@ msgstr "이 회의에 사용할 수 있는 녹취록이 없어요."
 msgid "No, thanks"
 msgstr "괜찮아요"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "nobody yet"
+msgstr "아직 없음"
+
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
 msgid "Nobody yet."
 msgstr "아직 아무도 없습니다."
@@ -10995,9 +11311,24 @@ msgstr "일부 이메일은 확인하지 못했습니다."
 msgid "not live"
 msgstr "게시되지 않음"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Not now"
+msgstr "나중에"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Not possible yet"
+msgstr "아직 불가능합니다"
+
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Not recorded"
 msgstr "녹화되지 않음"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Not run yet"
+msgstr "아직 실행하지 않음"
 
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Not set up"
@@ -11006,6 +11337,10 @@ msgstr "설정되지 않음"
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "아직 공유되지 않음"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Not sure if it was sent. Look in Sent."
+msgstr "보냈는지 확실하지 않습니다. 보낸편지함을 확인하세요."
 
 #: components/email-list/ContactLinkedin.tsx
 msgid "Not this person"
@@ -11226,6 +11561,14 @@ msgstr "3개월보다 오래됨"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "on"
 msgstr "에"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "On"
+msgstr "켜기"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "On days at a time"
+msgstr "정해진 요일, 정해진 시각"
 
 #: app/(app)/[emailAccountId]/onboarding/page.tsx
 msgid "Onboarding"
@@ -11717,6 +12060,10 @@ msgstr "예정된 회의를 하나 선택하면 받게 될 내용을 그대로 �
 msgid "Pick another view, or head back to the inbox."
 msgstr "다른 보기를 선택하거나 받은편지함으로 돌아가세요."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Pick at least one day and a time"
+msgstr "요일을 하나 이상, 그리고 시각을 선택하세요"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Pick one of these instead of your default signature when you compose."
 msgstr "글을 쓸 때 기본 서명 대신 사용할 서명을 선택하세요."
@@ -11818,9 +12165,17 @@ msgstr "인기"
 msgid "Possible match"
 msgstr "일치할 가능성 있음"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Post"
+msgstr "게시"
+
 #: components/team-comments/CommentComposer.tsx
 msgid "Post comment"
 msgstr "댓글 게시"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Posts a message"
+msgstr "메시지를 게시합니다"
 
 #: app/(app)/[emailAccountId]/calendars/page.tsx
 msgid "Powering AI scheduling and meeting briefs."
@@ -12138,6 +12493,15 @@ msgstr "Raven Drive 팀 공간"
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Raven Elite can find emails that wait for you."
 msgstr "Raven Elite가 답장을 기다리는 이메일을 찾아드릴 수 있습니다."
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Raven Elite is still setting up. Try again in a few minutes."
+msgstr "Raven Elite를 아직 설정하는 중입니다. 몇 분 후에 다시 시도해 주세요."
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
@@ -12544,6 +12908,11 @@ msgstr "대기 중인 메시지 삭제"
 msgid "Remove range"
 msgstr "범위 제거"
 
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Remove step {0}"
+msgstr "{0}단계 삭제"
+
 #: components/tags/TagChips.tsx
 msgid "Remove tag {name}"
 msgstr "태그 {name} 제거"
@@ -12627,10 +12996,15 @@ msgstr "답장함 {0}"
 msgid "Replied to {recipient}"
 msgstr "{recipient}에게 답장함"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Replies"
+msgstr "답장합니다"
+
 #: app/(app)/[emailAccountId]/integrations/page.tsx
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "답장은 발신자의 요금제, 티켓, 이력을 파악한 상태로 작성돼요."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
@@ -12960,9 +13334,17 @@ msgstr "여기서 만든 규칙은 조직의 모든 구성원에게 적용돼요
 msgid "Run"
 msgstr "실행"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Run by hand"
+msgstr "직접 실행"
+
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "Run mail setup again"
 msgstr "메일 설정 다시 실행"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Run now"
+msgstr "지금 실행"
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Run on All"
@@ -12985,6 +13367,7 @@ msgstr "이미 받은편지함에 있는 이메일에 규칙을 실행해요."
 msgid "Run your rules on previous emails"
 msgstr "이전 이메일에 규칙 실행"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/ai-elements/tool.tsx
 msgid "Running"
 msgstr "실행 중"
@@ -12992,6 +13375,15 @@ msgstr "실행 중"
 #: components/assistant-chat/message-part.tsx
 msgid "Running {toolLabel}..."
 msgstr "{toolLabel} 실행 중..."
+
+#. placeholder {0}: filters.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when a new item arrives {0}."
+msgstr "새 항목이 도착하면 실행됩니다 {0}."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Runs when any new item arrives."
+msgstr "새 항목이 도착하면 실행됩니다."
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Safe to Archive"
@@ -13025,6 +13417,7 @@ msgstr "토요일"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 #: app/(app)/[emailAccountId]/settings/ModelSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
 #: components/assistant-chat/save-reply-button.tsx
@@ -13041,6 +13434,10 @@ msgstr "{discountPercent}% 할인"
 msgid "Save a reusable snippet."
 msgstr "재사용할 수 있는 스니펫을 저장해요."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Save as output"
+msgstr "Output으로 저장"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Save changes"
@@ -13049,6 +13446,10 @@ msgstr "변경 사항 저장"
 #: components/assistant-chat/tools.tsx
 msgid "Save memory"
 msgstr "메모리 저장"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Save mine as the newest"
+msgstr "내 것을 최신으로 저장"
 
 #: components/snippets/SnippetsManager.tsx
 msgid "Save replies you reuse often, then type / in a draft to insert them."
@@ -13106,6 +13507,10 @@ msgstr "메모리 저장 중..."
 #: components/BulkArchiveCards.tsx
 msgid "Saving..."
 msgstr "저장 중..."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Say what this step should do"
+msgstr "이 단계에서 할 일을 적어 주세요"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Scan complete!"
@@ -13460,6 +13865,7 @@ msgstr "화면에서 이메일 {0, plural, other {#개}} 선택 중"
 #: app/(app)/[emailAccountId]/briefs/UpcomingMeetings.tsx
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/DraftRepliesIllustration.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/assistant-chat/tools.tsx
 #: components/PlanBadge.tsx
 #: components/voice/VoiceOverlay.tsx
@@ -13666,6 +14072,10 @@ msgstr "이메일을 많이 받지만 거의 열어보지 않는 발신자"
 msgid "Senders you rarely read"
 msgstr "거의 읽지 않는 발신자"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sending is allowed"
+msgstr "보내기가 허용됨"
+
 #: components/email-list/CalendarInvitation.tsx
 msgid "Sending response…"
 msgstr "응답 보내는 중…"
@@ -13685,9 +14095,17 @@ msgstr "보내는 중..."
 msgid "Sending…"
 msgstr "보내는 중…"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends a message"
+msgstr "메시지를 보냅니다"
+
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Sends an automated notification from {BRAND_NAME} informing the sender their email was filtered as cold outreach."
 msgstr "발신자의 이메일이 콜드 아웃리치로 분류되었다는 {BRAND_NAME}의 자동 알림을 보내요."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "Sends an invite"
+msgstr "초대를 보냅니다"
 
 #: components/assistant-chat/chat.tsx
 msgid "Sends when the assistant finishes"
@@ -13926,6 +14344,10 @@ msgstr "X에 공유"
 msgid "Share this code with friends to earn rewards"
 msgstr "이 코드를 친구와 공유하고 보상을 받으세요"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Share with colleagues"
+msgstr "동료와 공유"
+
 #: app/(app)/settings/TeamSection.tsx
 msgid "Share your plan by inviting teammates to your organization."
 msgstr "팀원을 조직에 초대하여 요금제를 함께 사용하세요."
@@ -13933,6 +14355,10 @@ msgstr "팀원을 조직에 초대하여 요금제를 함께 사용하세요."
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Shared"
 msgstr "공유됨"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Shared again. Colleagues have to switch it on again."
+msgstr "다시 공유했습니다. 동료가 다시 켜야 합니다."
 
 #. placeholder {0}: publisher.name
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
@@ -13946,6 +14372,15 @@ msgstr "공유된 대화"
 #: components/team-comments/ConversationParticipants.tsx
 msgid "Shared participants"
 msgstr "공유 참여자"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Shared with everyone in your organization"
+msgstr "조직의 모든 사람과 공유됨"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Shared with you"
+msgstr "나와 공유됨"
 
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Sharing started"
@@ -14006,6 +14441,7 @@ msgstr "일치하는 이메일을 요약에 표시해요."
 #: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
 #: app/(app)/[emailAccountId]/contacts/ContactList.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesHistory.tsx
 msgid "Show more"
 msgstr "더 보기"
@@ -14033,6 +14469,10 @@ msgstr "검색 옵션 표시"
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Show the folder's files"
 msgstr "폴더의 파일 보기"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Show the other one"
+msgstr "다른 것 보기"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Show them"
@@ -14073,6 +14513,10 @@ msgstr "다시 로그인"
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Sign in to {address} again to send from it."
 msgstr "해당 메일함에서 보내려면 {address}에 다시 로그인하세요."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Sign in to the mailbox again"
+msgstr "메일함에 다시 로그인"
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -14189,6 +14633,7 @@ msgstr "민감한 데이터가 발견되면 AI 요청을 건너뛰어요."
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 #: components/drive/FilingStatusCell.tsx
 msgid "Skipped"
 msgstr "건너뜀"
@@ -14432,6 +14877,14 @@ msgstr "정리 시작"
 msgid "Start Free Trial"
 msgstr "무료 체험 시작"
 
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "Start from a saved output"
+msgstr "저장된 Output으로 시작"
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "Start from an email rule"
+msgstr "이메일 규칙으로 시작"
+
 #: components/voice/VoiceInput.tsx
 msgid "Start live conversation"
 msgstr "실시간 대화 시작"
@@ -14443,6 +14896,10 @@ msgstr "지금 유료 요금제 시작"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "Start recording my meetings"
 msgstr "내 회의 녹화 시작"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Started"
+msgstr "시작됨"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Starting sender categorization..."
@@ -14461,6 +14918,28 @@ msgstr "상태"
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Step {0} of {1}"
 msgstr "{1}단계 중 {0}단계"
+
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Step {0}: in words"
+msgstr "{0}단계: 말로 설명"
+
+#. placeholder {0}: index + 1
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Step {0}: what to do"
+msgstr "{0}단계: 할 일"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Steps"
+msgstr "단계"
+
+#: components/app-navigation.ts
+msgid "Steps that run for you, by hand or on a schedule"
+msgstr "직접 또는 일정에 따라 나를 위해 실행되는 단계"
+
+#: app/(app)/[emailAccountId]/workflows/page.tsx
+msgid "Steps that run for you, by hand or on a schedule."
+msgstr "직접 또는 일정에 따라 나를 위해 실행되는 단계입니다."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Still open"
@@ -14484,6 +14963,7 @@ msgstr "녹화 중지"
 msgid "Stop response"
 msgstr "응답 중지"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: components/team-comments/ConversationDiscussion.tsx
 msgid "Stop sharing"
 msgstr "공유 중지"
@@ -14493,6 +14973,10 @@ msgstr "공유 중지"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/common.tsx
 msgid "Stopped labeling {0} as {1}"
 msgstr "{0}에 {1} 라벨 지정을 중단했어요"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Stopped sharing. Colleagues can't see it any more."
+msgstr "공유를 중지했습니다. 동료는 더 이상 볼 수 없습니다."
 
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
@@ -14593,6 +15077,12 @@ msgstr "일요일"
 msgid "Support"
 msgstr "지원"
 
+#. placeholder {0}: workflow.name
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "Switch {0} on or off"
+msgstr "{0} 켜기/끄기"
+
 #: lib/shortcuts/registry.ts
 msgid "Switch account"
 msgstr "계정 전환"
@@ -14624,6 +15114,14 @@ msgstr "지식 베이스 항목을 더 추가하려면 Plus 요금제로 전환�
 #: app/(app)/premium/Pricing.tsx
 msgid "Switch to this plan"
 msgstr "이 요금제로 전환"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched off"
+msgstr "꺼짐"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched on"
+msgstr "켜짐"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync"
@@ -14675,6 +15173,8 @@ msgstr "메일 동기화 중…"
 msgid "Syncing..."
 msgstr "동기화 중..."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: components/tags/TagFilterChip.tsx
 msgid "Tag"
 msgstr "태그"
@@ -14762,6 +15262,10 @@ msgstr "Teams"
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "Tell guests what to expect."
 msgstr "게스트에게 안내할 내용을 알려 주세요."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Tell me"
+msgstr "알려 주세요"
 
 #: app/(app)/[emailAccountId]/assistant/settings/AboutSetting.tsx
 msgid "Tell the AI about yourself and how you'd like it to handle your emails."
@@ -14864,6 +15368,10 @@ msgstr "앞으로 이메일 {emailCount, plural, other {#개}}를 더 이상 받
 msgid "The account was deleted. Sign out to finish removing its mail from this device."
 msgstr "계정이 삭제되었어요. 이 기기에서 해당 메일을 완전히 제거하려면 로그아웃하세요."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "The AI couldn't be used, so your words are one \"Write a text\" step. Change it as you like."
+msgstr "AI를 사용할 수 없어서 입력한 내용이 \"텍스트 작성\" 단계 하나로 만들어졌습니다. 원하는 대로 변경하세요."
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "The answer broke off."
 msgstr "응답이 중단되었습니다."
@@ -14875,6 +15383,10 @@ msgstr "인증 요청이 유효하지 않았어요. 다시 시도해 주세요."
 #: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "The change was not accepted."
 msgstr "변경 사항이 수락되지 않았습니다."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the channel"
+msgstr "채널"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
@@ -14904,6 +15416,10 @@ msgstr "이전 사본을 프로젝트에서 회수하지 못했습니다."
 msgid "The email account has been deleted successfully."
 msgstr "이메일 계정을 삭제했어요."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The folder doesn't exist any more"
+msgstr "폴더가 더 이상 존재하지 않습니다"
+
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "The image could not be read."
 msgstr "이미지를 읽을 수 없어요."
@@ -14924,9 +15440,36 @@ msgstr "연동이 연결되어 있지 않아요. 연동 페이지에서 연결�
 msgid "The latest read failed. Showing stored messages."
 msgstr "최신 읽기에 실패했습니다. 저장된 메시지를 표시합니다."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The limit for today was reached"
+msgstr "오늘의 한도에 도달했습니다"
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "로컬 초안은 삭제돼요. 메일함에 초안이 남아 있을 수 있으니 Gmail 또는 Outlook의 임시보관함을 확인하세요."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The mail is in another mailbox"
+msgstr "메일이 다른 메일함에 있습니다"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The mailbox isn't linked any more"
+msgstr "메일함이 더 이상 연결되어 있지 않습니다"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox it runs in"
+msgstr "실행되는 메일함"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+msgid "The mailbox it uses isn't linked any more"
+msgstr "사용 중인 메일함이 더 이상 연결되어 있지 않습니다"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the mailbox the item arrived in"
+msgstr "항목이 도착한 메일함"
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "The mailbox you chose to send from is no longer linked. Choose another From."
@@ -14952,6 +15495,10 @@ msgstr "메시징 채널 알림에는 채널이 필요해요."
 msgid "The notes could not be written"
 msgstr "노트를 작성하지 못했어요"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The people to send to changed, so nothing was sent"
+msgstr "받는 사람이 바뀌어서 아무것도 보내지 않았습니다"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The recording is being processed. Notes will appear here when they are ready."
 msgstr "녹화본을 처리하는 중이에요. 노트가 준비되면 여기에 표시돼요."
@@ -14969,6 +15516,14 @@ msgstr "규칙이 {0}에 다시 일치할 수 있어요"
 #: components/assistant-chat/tools.tsx
 msgid "The rule has been deleted."
 msgstr "규칙을 삭제했어요."
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "the sender"
+msgstr "보낸 사람"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "The sender"
+msgstr "보낸 사람"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be completed."
@@ -15002,6 +15557,10 @@ msgstr "요약과 녹취록이 {BRAND_NAME}에서 영구적으로 삭제됩니�
 msgid "The summary is still being written."
 msgstr "요약을 아직 작성하는 중이에요."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "The tag doesn't exist any more"
+msgstr "태그가 더 이상 존재하지 않습니다"
+
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "The team is removed. Its Raven Drive space and files are kept."
 msgstr "팀이 삭제됩니다. Raven Drive 공간과 파일은 유지됩니다."
@@ -15020,6 +15579,10 @@ msgstr "상대"
 #: components/assistant-chat/tools.tsx
 msgid "Then"
 msgstr "그다음"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There is no AI access"
+msgstr "AI에 접근할 수 없습니다"
 
 #: app/(app)/[emailAccountId]/assistant/settings/MultiRuleSetting.tsx
 msgid "There was an error"
@@ -15102,6 +15665,14 @@ msgstr "규칙을 업데이트하는 중 오류가 발생했어요."
 msgid "There was an error: {0}"
 msgstr "오류가 발생했어요: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There was no sender to answer"
+msgstr "답장할 보낸 사람이 없었습니다"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "There was nothing to do"
+msgstr "할 일이 없었습니다"
+
 #. placeholder {0}: warning.placeholder
 #: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
 msgid "There's an unfilled placeholder: {0}"
@@ -15160,9 +15731,17 @@ msgstr "프로젝트에 추가할 수 없습니다."
 msgid "This can't be changed for this rule type."
 msgstr "이 규칙 유형에서는 변경할 수 없어요."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "This can't be done yet"
+msgstr "아직 할 수 없습니다"
+
 #: components/GroupedTable.tsx
 msgid "This category is empty"
 msgstr "이 카테고리는 비어 있어요"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "This changed meanwhile. Here is what it does now."
+msgstr "그 사이에 변경되었습니다. 지금 하는 일은 다음과 같습니다."
 
 #: components/team-comments/ConversationParticipants.tsx
 msgid "This conversation is shared with:"
@@ -15359,6 +15938,10 @@ msgstr "서명이 너무 길어요."
 msgid "This Slack app is not distributed to every workspace yet. Use the currently supported workspace or contact support."
 msgstr "이 Slack 앱은 아직 모든 워크스페이스에 배포되지 않았어요. 현재 지원되는 워크스페이스를 사용하거나 지원팀에 문의하세요."
 
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "This step didn't work"
+msgstr "이 단계가 작동하지 않았습니다"
+
 #: app/(app)/premium/Pricing.tsx
 msgid "This subscription is billed by Apple. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "이 구독은 Apple에서 결제돼요. 변경하거나 취소하려면 iPhone 또는 iPad의 구독 설정을 이용하세요."
@@ -15407,6 +15990,13 @@ msgstr "이 카테고리의 모든 이메일이 제거돼요. 나중에 다시 �
 msgid "This will send you a briefing email for this meeting now. Use this to verify briefs are working correctly."
 msgstr "지금 이 회의의 브리핑 이메일을 보내드려요. 브리핑이 제대로 작동하는지 확인할 때 사용하세요."
 
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "This workflow is gone"
+msgstr "이 Workflow는 없어졌습니다"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "Those senders won't reach your inbox again."
 msgstr "이 발신자들의 이메일은 더 이상 받은편지함에 도착하지 않아요."
@@ -15451,6 +16041,7 @@ msgstr "제목"
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgActionSteps.tsx
 #: components/assistant-chat/tools.tsx
 #: components/email-list/EmailDetails.tsx
@@ -15500,10 +16091,17 @@ msgstr "실행 취소하려면 “Mark as read” 배지에 마우스를 올리�
 
 #. placeholder {0}: escapeHtml(to)
 #. placeholder {0}: rule.to
+#. placeholder {0}: step.to.join(", ")
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/[emailAccountId]/mail/print-messages.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "To: {0}"
 msgstr "받는 사람: {0}"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "To: {recipients}"
+msgstr "받는 사람: {recipients}"
 
 #: app/(app)/[emailAccountId]/assistant/condition-messages.ts
 #: app/(app)/[emailAccountId]/mail/copy-messages.ts
@@ -15701,6 +16299,11 @@ msgstr "다른 필터나 기간을 시도해 보세요."
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 #: components/AddToProject.tsx
 msgid "Try again"
 msgstr "다시 시도"
@@ -15864,6 +16467,7 @@ msgstr "Understand your email statistics"
 #: app/(app)/[emailAccountId]/assistant/group/ViewLearnedPatterns.tsx
 #: app/(app)/[emailAccountId]/clean/EmailFirehoseItem.tsx
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Undo"
 msgstr "실행 취소"
@@ -16282,6 +16886,12 @@ msgstr "변수 예시"
 msgid "Version"
 msgstr "버전"
 
+#. placeholder {0}: open.version
+#. placeholder {0}: v.version
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Version {0}"
+msgstr "버전 {0}"
+
 #: app/(app)/[emailAccountId]/calendars/VideoConferencingItem.tsx
 msgid "Video conferencing"
 msgstr "화상 회의"
@@ -16417,6 +17027,10 @@ msgstr "데이터를 시각화하세요"
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "vs previous"
 msgstr "이전 대비"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Waiting"
+msgstr "대기 중"
 
 #: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 msgid "Waiting for {first}"
@@ -16705,6 +17319,10 @@ msgstr "이메일 분석에 오신 것을 환영해요"
 msgid "Welcome to Sender Categories"
 msgstr "발신자 카테고리에 오신 것을 환영해요"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Went back to version {version}"
+msgstr "버전 {version}(으)로 돌아갔습니다"
+
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "What do you do?"
 msgstr "어떤 일을 하세요?"
@@ -16716,6 +17334,10 @@ msgstr "게스트에게 보이는 내용"
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "What should All show?"
 msgstr "전체에는 무엇을 표시할까요?"
+
+#: app/(app)/[emailAccountId]/workflows/NewWorkflow.tsx
+msgid "What should happen?"
+msgstr "무엇을 할까요?"
 
 #. placeholder {0}: entry.name
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
@@ -16755,6 +17377,7 @@ msgid "What's the size of your company?"
 msgstr "회사 규모는 어느 정도인가요?"
 
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: components/assistant-chat/inline-rule-suggestion-card.tsx
 #: components/assistant-chat/tools.tsx
 msgid "When"
@@ -16780,6 +17403,11 @@ msgstr "이메일을 받으면"
 #: components/CommandK.tsx
 msgid "When should it return? Try Friday at 3pm"
 msgstr "언제 다시 표시할까요? “금요일 오후 3시”처럼 입력해 보세요"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "When something new arrives"
+msgstr "새로운 것이 도착했을 때"
 
 #: app/(app)/[emailAccountId]/assistant/settings/LearnedPatternsSetting.tsx
 msgid "When the AI processes your emails, it learns which senders or email types consistently match the same rules. For example, it might learn that emails from newsletter@example.com always match your \"Newsletter\" rule. These learned patterns help the AI make faster, more accurate decisions over time. You can view, edit, or remove patterns that have been learned."
@@ -16847,6 +17475,10 @@ msgstr "어떤 탭을 가장 먼저 열까요?"
 msgid "Which tabs do you want?"
 msgstr "어떤 탭을 사용하시겠어요?"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Who gets it?"
+msgstr "누가 받나요?"
+
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "Who they are, their company, and role"
 msgstr "누구인지, 소속 회사와 역할"
@@ -16863,13 +17495,56 @@ msgstr "이 규칙이 적용되었어야 하는 이유는 무엇인가요? (선�
 msgid "With {first}"
 msgstr "{first}님과 함께"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with its tags"
+msgstr "해당 태그가 있는"
+
+#. placeholder {0}: tags.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the tags {0}"
+msgstr "태그 {0}이(가) 있는"
+
+#. placeholder {0}: match.words.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the words {0}"
+msgstr "단어 {0} 포함"
+
 #: app/(app)/[emailAccountId]/stats/ResponseTimeAnalytics.tsx
 msgid "Within 1 Hour"
 msgstr "1시간 이내"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Words (all of them)"
+msgstr "단어(전체)"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Workflow deleted"
+msgstr "Workflow를 삭제했습니다"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Workflow saved"
+msgstr "Workflow를 저장했습니다"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Workflow saved and switched on"
+msgstr "Workflow를 저장하고 켰습니다"
+
+#: app/(app)/[emailAccountId]/workflows/page.tsx
 #: components/app-navigation.ts
 msgid "Workflows"
 msgstr "Workflows"
+
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Workflows aren't available here"
+msgstr "여기서는 Workflows를 사용할 수 없습니다"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Workflows don't start by themselves yet. A connected AI app can read and follow them."
+msgstr "Workflows는 아직 저절로 시작되지 않습니다. 연결된 AI 앱이 읽고 따를 수 있습니다."
 
 #: components/assistant-chat/activity-group.tsx
 msgid "Working..."
@@ -16886,6 +17561,10 @@ msgstr "메시지 작성…"
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Write a nudge draft when you haven't heard back."
 msgstr "답장이 없을 때 재촉하는 초안을 작성해요."
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Write a text"
+msgstr "텍스트 작성"
 
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Write rules"
@@ -16935,6 +17614,10 @@ msgstr "네, 부탁해요"
 msgid "Yesterday"
 msgstr "어제"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "you"
+msgstr "나"
+
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: app/(app)/[emailAccountId]/projects/PeopleTab.tsx
@@ -16944,6 +17627,10 @@ msgstr "나"
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
 msgstr "이미 이 요금제를 사용 중이에요"
+
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "You are asked once, until who gets it or what it says changes."
+msgstr "받는 사람이나 내용이 바뀔 때까지 한 번만 확인합니다."
 
 #: app/(app)/organization/[organizationId]/teams/Teams.tsx
 msgid "You are not on any team yet."
@@ -17062,6 +17749,10 @@ msgstr "이메일 코드로 로그인했습니다. AI 앱과 액세스 키를 �
 #: app/(app)/[emailAccountId]/drive/DriveOnboarding.tsx
 msgid "You stay in control"
 msgstr "모든 것은 내가 직접 통제해요"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "You undid it"
+msgstr "실행을 취소했습니다"
 
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "You were mentioned"

@@ -36,6 +36,15 @@ import type {
   TagReadResponse,
   TagTargets,
 } from "@/utils/engine/types";
+import type {
+  Workflow,
+  WorkflowFile,
+  WorkflowListResponse,
+  WorkflowRestoreBody,
+  WorkflowRunsResponse,
+  WorkflowSaveBody,
+  WorkflowVersionsResponse,
+} from "@/utils/engine/workflow-types";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const INGEST_TIMEOUT_MS = 60_000;
@@ -458,6 +467,129 @@ export function confirmRemovedCopies(shareIds: string[]) {
     path: "/v1/copies/removed/confirm",
     body: { share_ids: shareIds },
   });
+}
+
+export function listWorkflows(subject: EngineClaimSubject) {
+  return call<WorkflowListResponse>({
+    method: "GET",
+    path: "/v1/workflows",
+    subject,
+  });
+}
+
+export function readWorkflow(subject: EngineClaimSubject, id: string) {
+  return call<Workflow>({
+    method: "GET",
+    path: workflowPath(id),
+    subject,
+  });
+}
+
+// With an id the body also says `from`, the version that was edited.
+export function saveWorkflow(
+  subject: EngineClaimSubject,
+  body: WorkflowSaveBody,
+  id?: string,
+) {
+  return call<Workflow>({
+    method: "POST",
+    path: id ? workflowPath(id) : "/v1/workflows",
+    body,
+    subject,
+  });
+}
+
+export function deleteWorkflow(subject: EngineClaimSubject, id: string) {
+  return call<{ removed: true }>({
+    method: "DELETE",
+    path: workflowPath(id),
+    subject,
+  });
+}
+
+export function listWorkflowVersions(subject: EngineClaimSubject, id: string) {
+  return call<WorkflowVersionsResponse>({
+    method: "GET",
+    path: `${workflowPath(id)}/versions`,
+    subject,
+  });
+}
+
+export function restoreWorkflow(
+  subject: EngineClaimSubject,
+  id: string,
+  body: WorkflowRestoreBody,
+) {
+  return call<Workflow>({
+    method: "POST",
+    path: `${workflowPath(id)}/restore`,
+    body,
+    subject,
+  });
+}
+
+export function switchWorkflow(
+  subject: EngineClaimSubject,
+  id: string,
+  on: boolean,
+) {
+  return call<Workflow>({
+    method: "POST",
+    path: `${workflowPath(id)}/${on ? "on" : "off"}`,
+    body: {},
+    subject,
+  });
+}
+
+export function confirmWorkflow(
+  subject: EngineClaimSubject,
+  id: string,
+  outgoingHash: string,
+) {
+  return call<Workflow>({
+    method: "POST",
+    path: `${workflowPath(id)}/confirm`,
+    body: { outgoing_hash: outgoingHash },
+    subject,
+  });
+}
+
+export function shareWorkflow(
+  subject: EngineClaimSubject,
+  id: string,
+  shared: boolean,
+) {
+  return call<Workflow>({
+    method: "POST",
+    path: `${workflowPath(id)}/${shared ? "share" : "unshare"}`,
+    body: {},
+    subject,
+  });
+}
+
+export function readWorkflowFile(subject: EngineClaimSubject, id: string) {
+  return call<WorkflowFile>({
+    method: "GET",
+    path: `${workflowPath(id)}/file`,
+    subject,
+  });
+}
+
+export function listWorkflowRuns(
+  subject: EngineClaimSubject,
+  id: string,
+  before?: string | null,
+) {
+  return call<WorkflowRunsResponse>({
+    method: "POST",
+    path: `${workflowPath(id)}/runs/list`,
+    body: before ? { before } : {},
+    subject,
+  });
+}
+
+function workflowPath(id: string) {
+  return `/v1/workflows/${encodeURIComponent(id)}`;
 }
 
 async function call<T>({
