@@ -403,24 +403,15 @@ async function shareStillExists(
 // A share whose content cannot be had is withdrawn; the adder is told why.
 async function dropGoneShare(row: ProjectItem) {
   if (!row.shareId) return false;
-  const person = await prisma.enginePerson.findFirst({
-    where: { id: row.personId, retiredAt: null },
-  });
-  if (!person) return false;
-  try {
-    await removeShare(
-      { personId: person.id, orgId: person.orgId },
-      row.shareId,
-    );
-  } catch (error) {
-    if (!(error instanceof EngineHttpError)) throw error;
-    if (error.status !== 404) {
-      await prisma.projectItem.updateMany({
-        where: { id: row.id },
-        data: { nextTryAt: new Date(Date.now() + 30_000) },
-      });
-      return false;
-    }
+  // As the person who made the share, not whoever holds the row now (two
+  // sign-ins that became one): a refusal is not proof that it is gone.
+  const result = await withdraw(row);
+  if (result !== "done" && result !== "gone") {
+    await prisma.projectItem.updateMany({
+      where: { id: row.id },
+      data: { nextTryAt: new Date(Date.now() + 30_000) },
+    });
+    return false;
   }
   await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
   await prisma.projectItem.updateMany({
@@ -745,17 +736,9 @@ async function finishRemovals(clock: RunClock, leaver?: string) {
         await liftHide(row, "removal_failed");
         continue;
       }
-      const tries = row.tries + 1;
       await prisma.projectItem.updateMany({
         where: { id: row.id },
-        data: {
-          tries,
-          leaseUntil: null,
-          nextTryAt: new Date(
-            now.getTime() +
-              Math.min(30_000 * 2 ** Math.min(tries, 6), 30 * 60_000),
-          ),
-        },
+        data: { leaseUntil: null, nextTryAt: new Date(now.getTime() + 60_000) },
       });
       continue;
     }
@@ -836,18 +819,23 @@ export async function finishAddsOf(
       if (!(await advance(row, clock, deps))) seen.add(row.id);
     }
   }
-  // What has been tried and cannot be read (an expired sign-in, a mailbox that
-  // does not answer) must not hold the merge for a day: it ends as an item that
-  // could not be added, with its reason, and can be added again.
+  // What has been tried again and again and cannot be read (an expired
+  // sign-in, a mailbox that does not answer) must not hold the merge for a day:
+  // it ends as an item that could not be added, with its reason, and can be
+  // added again. Only a copy that waits for its content can be in this state;
+  // anything the engine has not answered stays and the merge waits.
   const stuck = await prisma.projectItem.findMany({
-    where: { ...unfinished, tries: { gte: STUCK_TRIES } },
+    where: {
+      ...unfinished,
+      id: { in: [...seen] },
+      state: "shared",
+      tries: { gte: STUCK_TRIES },
+    },
   });
   for (const row of stuck) {
-    if (row.state !== "failed") {
-      if ((await moveTo(row, "failed", { failReason: "unlinked" })) === 0)
-        continue;
-      await dropGoneShare({ ...row, state: "failed", failReason: "unlinked" });
-    }
+    if ((await moveTo(row, "failed", { failReason: "unlinked" })) === 0)
+      continue;
+    await dropGoneShare({ ...row, state: "failed", failReason: "unlinked" });
   }
   const left = await prisma.projectItem.count({ where: unfinished });
   return left > 0 ? "later" : "finished";
@@ -1007,10 +995,17 @@ async function withdraw(
   return proven ? "gone" : "standing";
 }
 
-// No answer, or the engine itself failing: asking again later may help. Any
-// other refusal is the engine's answer to this person.
+// No answer, the engine itself failing, a key or clock that is refused for a
+// while, or a rate limit: asking again later may help. Any other refusal is the
+// engine's answer to this person.
 function isTransient(error: EngineHttpError) {
-  return error.status === 0 || error.status >= 500;
+  return (
+    error.status === 0 ||
+    error.status >= 500 ||
+    error.status === 401 ||
+    error.status === 408 ||
+    error.status === 429
+  );
 }
 
 // Step 9: delete the bytes of every removed copy, and only then confirm.

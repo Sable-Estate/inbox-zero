@@ -96,4 +96,30 @@ describe("deleteTag", () => {
     await press();
     expect(mocks.confirmPlaceChange).not.toHaveBeenCalled();
   });
+
+  it("a failed Undo of a press offers itself again with the places not yet put back", async () => {
+    const place = { kind: "file" as const, fileId: "f1" };
+    const tag = { id: "t1", name: "Acme", kind: "company" as const };
+    const before = [{ place, tagId: "t1", state: "suggested" as const }];
+    mocks.setTagAction.mockResolvedValue({
+      data: { before, settled: true },
+    });
+    await pressTag({
+      ctx,
+      places: [place],
+      current: new Map(),
+      tag,
+      state: "off",
+    });
+    mocks.restoreTagStatesAction.mockRejectedValue(new Error("offline"));
+    await mocks.toastUndo.mock.calls[0][0].onUndo();
+    expect(mocks.toastUndo).toHaveBeenCalledTimes(2);
+    mocks.restoreTagStatesAction.mockResolvedValue({
+      data: { settled: true },
+    });
+    await mocks.toastUndo.mock.calls[1][0].onUndo();
+    expect(mocks.restoreTagStatesAction).toHaveBeenLastCalledWith({
+      entries: before,
+    });
+  });
 });

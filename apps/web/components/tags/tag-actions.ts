@@ -265,7 +265,14 @@ async function undo(ctx: TagContext, before: Before) {
         entries: before.slice(i, i + PLACES_PER_CALL),
       }),
     );
-    if (!undone?.data) return await failed(ctx, undone);
+    if (!undone?.data) {
+      // What is not put back yet stays on offer: nothing else holds it.
+      toastUndo({
+        message: ctx.text.failed,
+        onUndo: () => undo(ctx, before.slice(i)),
+      });
+      return await failed(ctx, undone);
+    }
     // What the engine has again is what a stale read falls back to; an entry
     // whose state was not known leaves it alone.
     if (undone.data.settled)

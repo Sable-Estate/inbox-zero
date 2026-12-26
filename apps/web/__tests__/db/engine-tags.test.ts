@@ -555,6 +555,31 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     expect(engine.decisions.size).toBe(1);
   });
 
+  it("a press that waits is not overtaken by a decision: the newest press goes the plain way", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Waiting", "topic");
+    const place: TagPlace = { kind: "file", fileId: "sf-a-0" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    // An Undo that has not gone yet.
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested", prelude: "on,off" }],
+      delaySend: true,
+    });
+    expect(await rows()).toBeGreaterThan(0);
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    expect(before[0].decisionId).toBeUndefined();
+    expect(engine.requests.some((r) => r.path === "/v1/decisions")).toBe(false);
+  });
+
   it("an older engine without the route: the refusal goes the plain way", async () => {
     engine.decisionsOn = false;
     const t = await tag("tags-a", "Older", "topic");

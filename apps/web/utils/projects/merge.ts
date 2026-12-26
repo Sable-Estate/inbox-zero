@@ -85,9 +85,9 @@ export async function prepareProjectsForMerge({
     ];
   }
 
-  await settleBeforeLeaving(source.id);
   if ((await finishAddsOf(source.id)) === "later")
     throw new ProjectRefusedError("merge_blocked", MERGE_ADDING);
+  await settleBeforeLeaving(source.id);
   const claim = { personId: source.id, orgId: source.orgId };
   const { subjects } = await viaEngine(() => listSubjects(claim));
   for (const subject of subjects) {
@@ -101,12 +101,14 @@ export async function prepareProjectsForMerge({
     await viaEngine(() => getSubject(claim, subject.id));
   }
   return [
-    // Added between the finishing above and this commit: read through a
-    // connection that is retired here, so it ends with its reason, not lost.
+    // Added between the finishing above and this commit: its content would be
+    // read through a connection that is retired here, so it ends with its
+    // reason. Its share is withdrawn by the worker as the person who made it.
     prisma.projectItem.updateMany({
       where: {
         personId: source.id,
-        state: { in: ["waiting", "shared", "stored"] },
+        hiddenAt: null,
+        state: { in: ["waiting", "shared"] },
       },
       data: { state: "failed", failReason: "unlinked" },
     }),

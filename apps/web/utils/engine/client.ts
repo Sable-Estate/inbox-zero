@@ -182,12 +182,14 @@ export function decideTagSuggestion(
   tagId: string,
   answer: "refuse" | "accept",
   body: TagTargets,
+  timeoutMs?: number,
 ) {
   return call<{ decision: { id: string } }>({
     method: "POST",
     path: "/v1/decisions",
     body: { kind: "tag", answer, tag_id: tagId, ...body },
     subject,
+    timeoutMs,
   });
 }
 

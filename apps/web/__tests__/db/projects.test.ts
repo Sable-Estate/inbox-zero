@@ -723,6 +723,30 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       expect(await prisma.projectCopy.count()).toBe(1);
     });
 
+    it("a rate limit or a refused key is a wait, not an answer: the item stays hidden", async () => {
+      const { id, shareId } = await mergedWithOneItem();
+      engine.forced.push({
+        status: 429,
+        code: "rate_limited",
+        match: (r) => r.method === "DELETE" && r.path.startsWith("/v1/shares/"),
+      });
+      await removeItem("pj-dana", id, shareId, new Date(Date.now() - 61_000));
+      await finish();
+      const row = await prisma.projectItem.findFirstOrThrow();
+      expect(row.hiddenAt).not.toBeNull();
+      expect(await prisma.projectCopy.count()).toBe(1);
+    });
+
+    it("an item that failed after the merge withdraws its share as the person who made it", async () => {
+      const { id, shareId } = await mergedWithOneItem();
+      await prisma.projectItem.updateMany({
+        data: { state: "failed", failReason: "unlinked" },
+      });
+      await finish();
+      expect(engine.projects.copiesOf(id)).toHaveLength(0);
+      expect(await prisma.projectCopy.count({ where: { shareId } })).toBe(0);
+    });
+
     it("a share the engine no longer has ends the removal", async () => {
       const { id, shareId } = await mergedWithOneItem();
       const share = engine.projects.shares.get(shareId);
@@ -757,6 +781,26 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     expect(rows.map((r) => [r.state, r.failReason])).toEqual([
       ["failed", "unlinked"],
     ]);
+  });
+
+  it("merging two sign-ins while the engine is down fails nothing: a stored item stays stored", async () => {
+    await indexMail("pj-ben", ["m1"]);
+    await getProjectPerson("pj-dana");
+    const { id } = await createProject("pj-ben", {
+      name: "Mine",
+      kind: "project",
+    });
+    await addThread("pj-ben", id, "m1");
+    await finish();
+    await prisma.projectItem.updateMany({
+      data: { state: "stored", tries: 4 },
+    });
+    engine.down = 503;
+    await expect(merge("pj-ben", "pj-dana")).rejects.toThrow(
+      ProjectRefusedError,
+    );
+    engine.down = null;
+    expect((await prisma.projectItem.findFirstOrThrow()).state).toBe("stored");
   });
 
   it("merging two sign-ins finishes a removal that waited for its Undo", async () => {

@@ -217,14 +217,33 @@ async function decideSuggestions(
   const threads = all
     .filter((t) => t.refKind === "thread")
     .map((t) => ({ connection_id: t.connectionId, thread: t.ref }));
+  // A press that still waits would be sent after the decision and overtake it.
+  const waiting = await prisma.engineTagChange.count({
+    where: {
+      personId: resolved.subject.personId,
+      tagId,
+      OR: all.map((t) => ({
+        connectionId: t.connectionId,
+        refKind: t.refKind,
+        ref: t.ref,
+      })),
+    },
+  });
+  if (waiting > 0) return null;
   let id: string | undefined;
   for (let attempt = 0; attempt < 2 && !id; attempt++) {
     const decided = await within(
       SEND_NOW_MS,
-      decideTagSuggestion(resolved.subject, tagId, answer, {
-        ...(items.length && { items }),
-        ...(threads.length && { threads }),
-      }),
+      decideTagSuggestion(
+        resolved.subject,
+        tagId,
+        answer,
+        {
+          ...(items.length && { items }),
+          ...(threads.length && { threads }),
+        },
+        SEND_NOW_MS,
+      ),
     );
     id = decided?.decision?.id;
   }
