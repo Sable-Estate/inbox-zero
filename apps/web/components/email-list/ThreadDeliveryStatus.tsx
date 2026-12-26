@@ -29,6 +29,8 @@ import {
 } from "@/utils/mail-engine/engine-delivery";
 import { restoreUnsentReplyDraft } from "@/utils/mail-engine/reply-drafts";
 import { upcomingScheduledEmailsKey } from "@/hooks/useHiddenDraftMessageIds";
+import { getComposeErrorMessage } from "@/app/(app)/[emailAccountId]/compose/compose-error-messages";
+import { useAccounts } from "@/hooks/useAccounts";
 
 export function ThreadDeliveryStatus({
   emailAccountId,
@@ -54,6 +56,15 @@ export function ThreadDeliveryStatus({
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const [dismissedSendIds, setDismissedSendIds] = useState<string[]>([]);
+  const { data: accountsData } = useAccounts();
+  const getMailbox = (accountId?: string) => {
+    const account = accountsData?.emailAccounts.find(
+      (item) => item.id === accountId,
+    );
+    return account
+      ? { emailAccountId: account.id, email: account.email }
+      : null;
+  };
   const { data: outbox = [], mutate: refreshOutbox } = useSWR(
     client ? ["thread-deliveries", emailAccountId, threadId] : null,
     async () => {
@@ -188,12 +199,10 @@ export function ThreadDeliveryStatus({
               {engineDeliveryLabel(row.status, online, i18n)}
             </p>
             {(row.status === "uncertain" || row.status === "failed") && (
-              <a
-                className="underline underline-offset-4"
-                href={`/${emailAccountId}/mail?type=sent`}
-              >
-                <Trans>Check Sent</Trans>
-              </a>
+              <CheckSentLink
+                emailAccountId={emailAccountId}
+                mailbox={getMailbox(row.sendFromAccountId)}
+              />
             )}
             {row.status === "failed" && (
               <InlineActionButton
@@ -295,15 +304,17 @@ export function ThreadDeliveryStatus({
               </InlineActionButton>
             )}
             {row.status === "UNCERTAIN" && (
-              <a
-                className="underline underline-offset-4"
-                href={`/${emailAccountId}/mail?type=sent`}
-              >
-                <Trans>Check Sent</Trans>
-              </a>
+              <CheckSentLink
+                emailAccountId={emailAccountId}
+                mailbox={row.sentFrom}
+              />
             )}
           </div>
-          {row.error && <p className="pl-5 text-destructive">{row.error}</p>}
+          {row.error && (
+            <p className="pl-5 text-destructive">
+              {getComposeErrorMessage(row.error, i18n)}
+            </p>
+          )}
           {row.remindAt &&
             ["PENDING", "PROCESSING"].includes(row.reminderStatus) && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -446,5 +457,36 @@ function DeliveryIcon({
       aria-hidden
       className="size-3.5 shrink-0 text-muted-foreground"
     />
+  );
+}
+
+/**
+ * Where to look for a letter that may have left: the Sent folder of the
+ * mailbox it was sent from, named when that is not this one.
+ */
+export function CheckSentLink({
+  emailAccountId,
+  mailbox,
+  className = "underline underline-offset-4",
+  href,
+}: {
+  emailAccountId: string;
+  mailbox: { emailAccountId: string; email: string } | null | undefined;
+  className?: string;
+  href?: (accountId: string) => string;
+}) {
+  const accountId = mailbox?.emailAccountId ?? emailAccountId;
+  const address = mailbox?.email;
+  return (
+    <a
+      className={className}
+      href={href?.(accountId) ?? `/${accountId}/mail?type=sent`}
+    >
+      {mailbox ? (
+        <Trans>Check Sent in {address}</Trans>
+      ) : (
+        <Trans>Check Sent</Trans>
+      )}
+    </a>
   );
 }

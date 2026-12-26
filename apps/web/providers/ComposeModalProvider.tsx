@@ -22,12 +22,6 @@ import type { GetSignatureResponse } from "@/app/api/user/signature/route";
 import type { GetSendAsResponse } from "@/app/api/user/send-as/route";
 import { getAccountScopedKey } from "@/utils/swr";
 import type { ReplyingToEmail } from "@/app/(app)/[emailAccountId]/compose/ComposeEmailForm";
-import {
-  clearReplySender,
-  getReplySender,
-  getReplySenderKey,
-  setReplySender,
-} from "@/app/(app)/[emailAccountId]/compose/reply-sender-store";
 import { useSessionStorage } from "usehooks-ts";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { getInboxZeroDesktopApp } from "@/utils/desktop-app";
@@ -193,9 +187,6 @@ export function ComposeModalProvider(props: { children: React.ReactNode }) {
     setComposerKey((key) => key + 1);
     openModal();
   }, [openModal]);
-  const replySenderKey = reply
-    ? getReplySenderKey(reply.emailAccountId, reply.draftSessionId)
-    : undefined;
   const discardReply = useCallback(
     async (draftId?: string) => {
       if (reply?.providerDraftMessageId) {
@@ -225,11 +216,10 @@ export function ComposeModalProvider(props: { children: React.ReactNode }) {
           return false;
         }
       }
-      if (replySenderKey) clearReplySender(replySenderKey);
       closeCompose();
       return true;
     },
-    [reply, replySenderKey, closeCompose, t],
+    [reply, closeCompose, t],
   );
   const contextValue = useMemo(
     () => ({
@@ -340,22 +330,8 @@ export function ComposeModalProvider(props: { children: React.ReactNode }) {
                   layout="window"
                   onClose={closeCompose}
                   onDiscard={discardReply}
-                  defaultFromAccountId={
-                    replySenderKey ? getReplySender(replySenderKey) : undefined
-                  }
-                  onSenderFixed={(accountId: string) => {
-                    if (replySenderKey)
-                      setReplySender(replySenderKey, accountId);
-                  }}
-                  onRestore={(accountId: string) => {
-                    if (replySenderKey)
-                      setReplySender(replySenderKey, accountId);
-                    restoreCompose();
-                  }}
-                  onSuccess={() => {
-                    if (replySenderKey) clearReplySender(replySenderKey);
-                    closeCompose();
-                  }}
+                  onRestore={restoreCompose}
+                  onSuccess={closeCompose}
                   providerDraftMessageId={reply.providerDraftMessageId}
                   replyingToEmail={reply.replyingToEmail}
                 />

@@ -109,6 +109,8 @@ export type MailDiagnostics = {
     status: OperationState["status"];
     kind: string;
     changeKind: string | null;
+    /** The mailbox a held letter leaves from, when not the one holding it. */
+    sendFromAccountId?: string;
     change: Record<string, unknown> | null;
     messageIds: string[];
     conversationIds: string[];
