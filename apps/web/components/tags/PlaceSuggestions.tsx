@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import useSWR from "swr";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { GetEngineTagSuggestionsResponse } from "@/app/api/engine/tags/suggestions/route";
 import { watch } from "@/components/AddToProject";
@@ -164,10 +165,10 @@ export function PlaceSuggestions({
             key={keyOf(place, s)}
             tag={{
               id: s.id,
-              name:
-                s.people > 1
-                  ? t`Add to ${s.name} · ${s.people} people see it`
-                  : t`Add to ${s.name} · only you see it`,
+              name: t`Add to ${s.name} · ${plural(s.people, {
+                one: "only you see it",
+                other: "# people see it",
+              })}`,
               kind: "project",
               suggested: true,
             }}

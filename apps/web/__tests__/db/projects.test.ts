@@ -107,6 +107,7 @@ import {
 } from "@/utils/projects/access";
 import {
   addItems,
+  undoAddItems,
   addPerson,
   changeProject,
   createProject,
@@ -1245,6 +1246,49 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     await expect(
       changeProject("pj-ben", id, { archived: true }),
     ).rejects.toThrow(ProjectUnavailableError);
+  });
+
+  it("Undo of an adding takes out only the rows that adding made or brought back", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    const first = await addThread("pj-ana", id, "m1");
+    expect(first.rowIds).toHaveLength(1);
+    await finish();
+    ana.add({ id: "m1b", threadId: "t-m1" });
+    const again = await addThread("pj-ana", id, "m1");
+    expect(again).toMatchObject({ added: 1, known: 1 });
+    // The mail that was there before is in itemIds, but not in rowIds.
+    expect(again.itemIds).toHaveLength(2);
+    expect(again.rowIds).toHaveLength(1);
+    expect(again.rowIds).not.toContain(first.rowIds[0]);
+    const open = () =>
+      prisma.projectItem.count({ where: { projectId: id, hiddenAt: null } });
+
+    // Another person's Undo changes nothing.
+    await undoAddItems("pj-ben", id, again.rowIds);
+    expect(await open()).toBe(2);
+    await undoAddItems("pj-ana", id, again.rowIds);
+    expect(await open()).toBe(1);
+    expect(
+      await prisma.projectItem.count({
+        where: { id: first.rowIds[0], hiddenAt: null },
+      }),
+    ).toBe(1);
+    // One that is already gone is no error.
+    await undoAddItems("pj-ana", id, again.rowIds);
+    expect(await open()).toBe(1);
+
+    // Added again while its minute lasts, the removed row is brought back and
+    // belongs to this adding; an adding that finds everything there has none.
+    const back = await addThread("pj-ana", id, "m1");
+    expect(back.rowIds).toHaveLength(1);
+    expect(await open()).toBe(2);
+    const repeat = await addThread("pj-ana", id, "m1");
+    expect(repeat.rowIds).toEqual([]);
+    expect(await open()).toBe(2);
   });
 
   it("attachments come along as items of their own; inline pictures stay with the mail", async () => {

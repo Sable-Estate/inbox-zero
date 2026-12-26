@@ -12,10 +12,17 @@ vi.mock("@/env", () => ({
 }));
 
 import {
+  createShare,
+  createSubject,
+  createTag,
+  decideTagSuggestion,
   findContacts,
   getContact,
   ingest,
+  itemSuggestions,
   listOpenItems,
+  putTagOn,
+  refuseProjectSuggestion,
   readTimeline,
   search,
   sendLinkedinDecision,
@@ -349,6 +356,97 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
         action: "accept",
         contacts: [a, b],
       }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("item suggestions: a tag and a project of one mail are suggested for the other mail of the thread, with No and Undo", async () => {
+    const thread = `thread-sug-${run}`;
+    await ingest({
+      person_id: person.personId,
+      org_id: person.orgId,
+      connection_id: connection,
+      source: "gmail",
+      epoch,
+      batch_id: `b-sug-${run}`,
+      items: [
+        mail(
+          "sug-1",
+          ago(4),
+          [{ address: bob, name: `Bob Reed${run}`, role: "from" }],
+          thread,
+        ),
+        mail(
+          "sug-2",
+          ago(3),
+          [{ address: bob, name: `Bob Reed${run}`, role: "from" }],
+          thread,
+        ),
+      ],
+    });
+    const first = { connection_id: connection, item_id: "sug-1" };
+    const second = { connection_id: connection, item_id: "sug-2" };
+    const tag = await createTag(person, {
+      name: `Harbor${run}`,
+      kind: "topic",
+    });
+    await putTagOn(person, tag.id, { items: [first] });
+    const project = await createSubject(person, {
+      name: `Quay${run}`,
+      type: "project",
+    });
+    await createShare(person, project.id, first);
+
+    const suggested = async (kind: "tag" | "project") =>
+      (await itemSuggestions(person, [second])).suggestions.find(
+        (s) =>
+          s.kind === kind &&
+          (s.kind === "tag"
+            ? s.tag_id === tag.id
+            : s.project_id === project.id),
+      );
+    expect(await suggested("tag")).toMatchObject({
+      kind: "tag",
+      tag_id: tag.id,
+      tag_kind: "topic",
+      reason: "thread",
+      item: second,
+    });
+    expect(await suggested("project")).toMatchObject({
+      kind: "project",
+      project_id: project.id,
+      members_count: 1,
+      item: second,
+    });
+
+    const noTag = await decideTagSuggestion(person, tag.id, "refuse", {
+      items: [second],
+    });
+    expect(await suggested("tag")).toBeUndefined();
+    await undoDecision(person, noTag.decision.id);
+    expect(await suggested("tag")).toBeDefined();
+
+    const noProject = await refuseProjectSuggestion(person, {
+      kind: "project",
+      action: "refuse",
+      item: second,
+      project_id: project.id,
+    });
+    expect(await suggested("project")).toBeUndefined();
+    await undoDecision(person, noProject.decision.id);
+    expect(await suggested("project")).toBeDefined();
+
+    // Another person sees none of it and changes none of it.
+    expect((await itemSuggestions(stranger, [second])).suggestions).toEqual([]);
+    await expect(
+      refuseProjectSuggestion(stranger, {
+        kind: "project",
+        action: "refuse",
+        item: second,
+        project_id: project.id,
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      decideTagSuggestion(stranger, tag.id, "refuse", { items: [second] }),
     ).rejects.toMatchObject({ status: 404 });
   });
 

@@ -63,8 +63,7 @@ export function SamePersonCard({
       return;
     }
     toastUndo({
-      message:
-        action === "accept" ? t`Joined as one person` : t`Kept as two people`,
+      message: action === "accept" ? t`Now one person` : t`Kept as two people`,
       onUndo: async () => {
         let undone: Awaited<ReturnType<typeof undoContactDecisionAction>>;
         try {
