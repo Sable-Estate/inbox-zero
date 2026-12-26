@@ -98,6 +98,7 @@ export type SearchRequest = {
     dates?: { from?: string; to?: string };
     source?: EngineSource[];
     thread?: string;
+    project?: string;
   };
   cursor?: string;
   limit?: number;

@@ -27,6 +27,14 @@ import type {
   TagReadResponse,
   TagTargets,
 } from "@/utils/engine/types";
+import type {
+  ClaimStepResponse,
+  ReportWorkflowRunBody,
+  ReportWorkflowRunResponse,
+  StartWorkflowRunBody,
+  StartWorkflowRunResponse,
+  Workflow,
+} from "@/utils/engine/workflow-types";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const INGEST_TIMEOUT_MS = 60_000;
@@ -246,6 +254,62 @@ export function takeTagOff(
   return call<TagItemsResponse>({
     method: "POST",
     path: `/v1/tags/${encodeURIComponent(tagId)}/items/remove`,
+    body,
+    subject,
+  });
+}
+
+export function listWorkflows(subject: EngineClaimSubject) {
+  return call<{ workflows: Workflow[]; count: number }>({
+    method: "GET",
+    path: "/v1/workflows",
+    subject,
+  });
+}
+
+export function readWorkflow(subject: EngineClaimSubject, id: string) {
+  return call<Workflow>({
+    method: "GET",
+    path: `/v1/workflows/${encodeURIComponent(id)}`,
+    subject,
+  });
+}
+
+export function startWorkflowRun(
+  subject: EngineClaimSubject,
+  id: string,
+  body: StartWorkflowRunBody,
+) {
+  return call<StartWorkflowRunResponse>({
+    method: "POST",
+    path: `/v1/workflows/${encodeURIComponent(id)}/runs`,
+    body,
+    subject,
+  });
+}
+
+export function claimWorkflowStep(
+  subject: EngineClaimSubject,
+  runId: string,
+  stepId: string,
+  claimId: string,
+) {
+  return call<ClaimStepResponse>({
+    method: "POST",
+    path: `/v1/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}/claim`,
+    body: { claim_id: claimId },
+    subject,
+  });
+}
+
+export function reportWorkflowRun(
+  subject: EngineClaimSubject,
+  runId: string,
+  body: ReportWorkflowRunBody,
+) {
+  return call<ReportWorkflowRunResponse>({
+    method: "POST",
+    path: `/v1/runs/${encodeURIComponent(runId)}`,
     body,
     subject,
   });
