@@ -36,7 +36,7 @@ test("persists draft cleanup settings and disables all account rules", async ({
   ).toBeVisible({ timeout: 60_000 });
   await expect(
     accountCard.card.getByRole("switch", { name: "Toggle read status" }),
-  ).toBeChecked();
+  ).not.toBeChecked();
 
   const sentWithSwitch = accountCard.card.getByRole("switch", {
     name: "Toggle 'Sent with Inbox Zero'",
