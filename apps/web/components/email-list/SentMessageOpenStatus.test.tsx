@@ -85,4 +85,97 @@ describe("SentMessageOpenStatus", () => {
       screen.getByText("Opened 3 times · Last opened about 2 hours ago"),
     ).toBeTruthy();
   });
+
+  const noOpen = { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 };
+
+  it("says not delivered in the warning colour, with text for screen readers", () => {
+    const { container } = render(
+      <SentMessageOpenStatus
+        notDeliveredAt="2026-09-11T12:00:00.000Z"
+        repliedAt="2026-09-11T13:00:00.000Z"
+        open={noOpen}
+      />,
+    );
+    expect(screen.getAllByText("Not delivered").length).toBeGreaterThan(0);
+    expect(container.querySelector(".text-amber-600")).not.toBeNull();
+    expect(container.querySelector(".sr-only")?.textContent).toContain(
+      "Not delivered",
+    );
+    expect(screen.getByText("Replied about 1 hour ago")).toBeTruthy();
+  });
+
+  it("says at least one recipient missed it when there are several", () => {
+    render(
+      <SentMessageOpenStatus
+        recipientCount={2}
+        notDeliveredAt="2026-09-11T12:00:00.000Z"
+      />,
+    );
+    expect(
+      screen.getByText("At least one recipient didn't get it"),
+    ).toBeTruthy();
+  });
+
+  it("shows replied without any picture row", () => {
+    render(<SentMessageOpenStatus repliedAt="2026-09-11T12:00:00.000Z" />);
+    expect(screen.getByText("Replied about 2 hours ago")).toBeTruthy();
+  });
+
+  it("shows nothing without a row, a notice or an answer", () => {
+    const { container } = render(<SentMessageOpenStatus />);
+    expect(container.textContent).toBe("");
+  });
+
+  it("prefers the file opening to the picture and lists the picture in the hint", () => {
+    render(
+      <SentMessageOpenStatus
+        open={{
+          ...noOpen,
+          firstOpenedAt: "2026-09-11T12:00:00.000Z",
+          lastOpenedAt: "2026-09-11T12:00:00.000Z",
+          openCount: 1,
+          fileFirstOpenedAt: "2026-09-11T13:00:00.000Z",
+          fileLastOpenedAt: "2026-09-11T13:00:00.000Z",
+          fileOpenCount: 1,
+        }}
+      />,
+    );
+    expect(screen.getByText("File opened about 1 hour ago")).toBeTruthy();
+    expect(screen.getByText("Opened about 2 hours ago")).toBeTruthy();
+  });
+
+  it("says file opened by someone with several recipients", () => {
+    render(
+      <SentMessageOpenStatus
+        recipientCount={3}
+        open={{
+          ...noOpen,
+          fileFirstOpenedAt: "2026-09-11T12:00:00.000Z",
+          fileOpenCount: 1,
+        }}
+      />,
+    );
+    expect(
+      screen.getByText("File opened by someone about 2 hours ago"),
+    ).toBeTruthy();
+  });
+
+  it("in the compact list shows only File opened or Opened", () => {
+    const { container, rerender } = render(
+      <SentMessageOpenStatus
+        compact
+        notDeliveredAt="2026-09-11T12:00:00.000Z"
+      />,
+    );
+    expect(container.textContent).toBe("");
+    rerender(<SentMessageOpenStatus compact open={noOpen} />);
+    expect(container.textContent).toBe("");
+    rerender(
+      <SentMessageOpenStatus
+        compact
+        open={{ ...noOpen, fileFirstOpenedAt: "2026-09-11T12:00:00.000Z" }}
+      />,
+    );
+    expect(container.textContent).toContain("File opened");
+  });
 });

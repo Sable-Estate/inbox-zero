@@ -34,6 +34,7 @@ import { internalDateToDate } from "@/utils/date";
 import { GmailLabel } from "@/utils/gmail/label";
 import { canReplyAllTo } from "@/utils/email/reply-all";
 import { useSentMessageOpens } from "@/hooks/useSentMessageOpens";
+import { sentThreadFacts } from "@/utils/email/sent-message-status/sent-thread-facts";
 import { useAssistantDraftStatus } from "@/hooks/useAssistantDraftStatus";
 import type { AssistantDraftReview } from "@/components/email-list/ThreadReplyBar";
 import type { OutgoingThreadMessage } from "@/utils/mail-engine/conversation-thread";
@@ -141,6 +142,10 @@ export function EmailThread({
       : messages;
     return heldDrafts ? withHeldDrafts(shown, heldDrafts) : shown;
   }, [messages, draftsBeforeSave, heldDrafts]);
+  const sentFacts = useMemo(
+    () => sentThreadFacts({ messages, userEmail }),
+    [messages, userEmail],
+  );
   const shownHiddenDraftMessageIds = useMemo(
     () =>
       heldDrafts
@@ -635,6 +640,8 @@ export function EmailThread({
                 }
                 refetch={refetch}
                 sentMessageOpen={sentMessageOpens?.opens[message.id]}
+                notDeliveredAt={sentFacts.get(message.id)?.notDeliveredAt}
+                repliedAt={sentFacts.get(message.id)?.repliedAt}
                 showReplyButton={
                   showReplyButton &&
                   !message.labelIds?.includes(GmailLabel.DRAFT)

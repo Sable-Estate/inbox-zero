@@ -71,6 +71,9 @@ export type ThreadRowProps = {
     lastOpenedAt: string | null;
     openCount: number;
     autoLoadedAt?: string | null;
+    fileFirstOpenedAt?: string | null;
+    fileLastOpenedAt?: string | null;
+    fileOpenCount?: number;
   };
 };
 
