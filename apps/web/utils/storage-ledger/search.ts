@@ -2,6 +2,7 @@ import { z } from "zod";
 import prisma from "@/utils/prisma";
 import { taggedFileKeys } from "@/utils/engine/tags/tagged-files";
 import type { Prisma, StorageFile } from "@/generated/prisma/client";
+import { STORAGE_SOURCE_LABELS } from "@/app/(app)/[emailAccountId]/storage/file-list";
 import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
 import {
   storageSpaceLabel,
@@ -217,7 +218,7 @@ async function listSourcesWithFiles({
       ],
     },
   });
-  const order = Object.keys(storageSourceLabels);
+  const order = Object.keys(STORAGE_SOURCE_LABELS);
   return groups
     .map((group) => group.source)
     .sort((a, b) => order.indexOf(a) - order.indexOf(b));

@@ -39,6 +39,7 @@ import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
 import { booleanString } from "@/utils/zod";
 import { getLocale } from "@/utils/i18n/server";
+import { RavenDriveUploadPanel } from "@/app/(app)/[emailAccountId]/storage/RavenDriveUploadPanel";
 
 const logger = createScopedLogger("AppLayout");
 
@@ -135,6 +136,7 @@ export default async function AppLayout({
                 {children}
               </SideNavWithTopNav>
               <EmailViewer />
+              <RavenDriveUploadPanel />
               <SettingsDialog />
               <AnnouncementDialog />
               {feedbackEnabled && <FeedbackDialog />}

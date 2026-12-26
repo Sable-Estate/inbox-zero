@@ -18,6 +18,7 @@ import prisma from "@/utils/prisma";
 import {
   createDriveFolderForMcp,
   deleteDriveItemForMcp,
+  getPersonalRavenDriveAvailability,
   listDriveFilesForMcp,
   listDriveSpacesForMcp,
   listRecycleBinForMcp,
@@ -83,6 +84,20 @@ describe("own-space drive folders", () => {
     vi.stubEnv("PDS_API_KEY_OWNER_EMAILS", "sam@gashley.com");
   });
 
+  it("reports the switch off before configuration or link availability", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: "u9",
+      ravenDriveEnabled: false,
+    } as never);
+    vi.stubEnv("PDS_DOMAIN_ID", "");
+    await expect(
+      getPersonalRavenDriveAvailability({
+        userId: "u",
+        email: "made-up@example.invalid",
+      }),
+    ).resolves.toEqual({ ready: false, reason: "off" });
+  });
+
   it("lists only the caller's own drive", async () => {
     const { calls, fetchFn } = drive();
     const result = await listDriveFilesForMcp({ ...base, fetchFn });
@@ -123,6 +138,49 @@ describe("own-space drive folders", () => {
       to_drive_id: "mine",
       to_parent_file_id: "f1",
     });
+  });
+
+  it("finds an existing upload folder on a later provider page", async () => {
+    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      if (url.endsWith("/v2/file/create"))
+        return new Response(JSON.stringify({ code: "AlreadyExist" }), {
+          status: 409,
+        });
+      if (url.endsWith("/v2/file/list")) {
+        return json(
+          body.marker === "m2"
+            ? {
+                items: [
+                  { file_id: "existing-folder", name: "Taxes", type: "folder" },
+                ],
+              }
+            : {
+                items: Array.from({ length: 100 }, (_, index) => ({
+                  file_id: `other-${index}`,
+                  name: `Other ${index}`,
+                  type: "folder",
+                })),
+                next_marker: "m2",
+              },
+        );
+      }
+      return json({ items: [{ drive_id: "mine", owner_type: "user" }] });
+    }) as unknown as typeof fetch;
+
+    await expect(
+      createDriveFolderForMcp({
+        ...base,
+        fetchFn,
+        name: "Taxes",
+        reuseExisting: true,
+      }),
+    ).resolves.toMatchObject({ folder: { id: "existing-folder" } });
+    expect(
+      vi
+        .mocked(fetchFn)
+        .mock.calls.filter(([url]) => String(url).endsWith("/v2/file/list")),
+    ).toHaveLength(2);
   });
 
   it("delete only moves to the recycle bin, inside the caller's own drive", async () => {
@@ -195,6 +253,10 @@ describe("own-space drive folders", () => {
 
 describe("drive availability", () => {
   beforeEach(() => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      pdsUserId: "u9",
+      ravenDriveEnabled: true,
+    } as never);
     vi.stubEnv("PDS_DOMAIN_ID", "gfm");
     vi.stubEnv("PDS_ACCESS_KEY_ID", "kid");
     vi.stubEnv("PDS_ACCESS_KEY_SECRET", "secret");
@@ -258,6 +320,52 @@ describe("drive availability", () => {
     expect(
       calls.find((call) => call.url.endsWith("/v2/file/list"))?.body.drive_id,
     ).toBe("team1");
+  });
+
+  it("a person removed from a team loses every space operation at once", async () => {
+    vi.mocked(prisma.orgTeamMember.findMany).mockResolvedValue([]);
+    const { calls, fetchFn } = drive();
+    const operations = [
+      listDriveFilesForMcp({ ...base, fetchFn, spaceId: "team1" }),
+      listRecycleBinForMcp({ ...base, fetchFn, spaceId: "team1" }),
+      createDriveFolderForMcp({
+        ...base,
+        fetchFn,
+        spaceId: "team1",
+        name: "New",
+      }),
+      renameDriveItemForMcp({
+        ...base,
+        fetchFn,
+        spaceId: "team1",
+        itemId: "f1",
+        newName: "New",
+      }),
+      moveDriveItemForMcp({
+        ...base,
+        fetchFn,
+        spaceId: "team1",
+        itemId: "f1",
+        toFolderId: "f2",
+      }),
+      deleteDriveItemForMcp({
+        ...base,
+        fetchFn,
+        spaceId: "team1",
+        itemId: "f1",
+      }),
+      restoreDriveItemForMcp({
+        ...base,
+        fetchFn,
+        spaceId: "team1",
+        itemId: "f1",
+      }),
+    ];
+    for (const operation of operations)
+      await expect(operation).rejects.toThrow("not one of your team spaces");
+    expect(
+      calls.filter((call) => !call.url.endsWith("/v2/drive/list")),
+    ).toHaveLength(0);
   });
 
   it("uses the shared key with an empty personal account id", async () => {

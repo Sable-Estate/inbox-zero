@@ -20,16 +20,13 @@ import {
 } from "@/utils/storage/oauth";
 
 function tokenResponse(scope: string) {
-  return vi.fn(
-    async () =>
-      new Response(
-        JSON.stringify({
-          access_token: "a",
-          refresh_token: "r",
-          expires_in: 14400,
-          scope,
-        }),
-      ),
+  return vi.fn(async () =>
+    Response.json({
+      access_token: "a",
+      refresh_token: "r",
+      expires_in: 14_400,
+      scope,
+    }),
   ) as unknown as typeof fetch;
 }
 

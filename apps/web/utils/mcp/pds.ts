@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
 import {
   clearUploadLedgerEntry,
   contentHashOf,
@@ -43,7 +44,6 @@ export type PdsConfig = {
 };
 
 export const PDS_MAX_FILE_BYTES = 100 * 1024 * 1024;
-export const PDS_PART_BYTES = 8 * 1024 * 1024;
 
 export function getPdsConfig(
   env: Record<string, string | undefined> = process.env,
@@ -405,6 +405,7 @@ export async function createPdsShareLink({
   fileId,
   driveId,
   expiresInDays,
+  expiration,
   password,
   fetchFn = fetch,
   now = new Date(),
@@ -413,12 +414,15 @@ export async function createPdsShareLink({
   fileId: string;
   driveId?: string;
   expiresInDays: number;
+  expiration?: string;
   password?: string;
   fetchFn?: FetchLike;
   now?: Date;
 }) {
   const resolvedDriveId = driveId ?? (await resolvePdsDriveId(config, fetchFn));
-  const expiresAt = new Date(now.getTime() + expiresInDays * 86_400_000);
+  const expiresAt = expiration
+    ? new Date(expiration)
+    : new Date(now.getTime() + expiresInDays * 86_400_000);
   const share = await pdsCall<{ share_id: string; share_pwd?: string }>(
     config,
     "/v2/share_link/create",
@@ -688,7 +692,7 @@ async function claimOrWaitForEntry({
  * complete ends it; a missing status means it already finished), or not yet
  * the full `expectedSize`. Other errors are passed on.
  */
-async function findExistingFile({
+export async function findExistingFile({
   config,
   driveId,
   fileId,
@@ -743,7 +747,7 @@ function isNotFound(err: unknown): boolean {
 }
 
 /** A fresh signed PUT url for one part, when the one from create has expired or run out. */
-async function renewPartUploadUrl({
+export async function renewPartUploadUrl({
   config,
   driveId,
   fileId,
@@ -779,7 +783,7 @@ async function renewPartUploadUrl({
 }
 
 /** PUTs one part, waiting on 429/5xx the same way as `pdsCall`. Returns the final response either way. */
-async function putPart({
+export async function putPart({
   url,
   chunk,
   fetchFn,

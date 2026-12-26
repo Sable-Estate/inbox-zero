@@ -72,6 +72,39 @@ export class DriveFileError extends Error {
   }
 }
 
+export async function getDriveFileMetadata({
+  itemId,
+  spaceId,
+  ...rest
+}: Omit<Base, "logger"> & { itemId: string; spaceId?: string }) {
+  if (itemId === "root") throw new DriveFileError("root", "Not found.", 404);
+  const space = await resolveDriveSpace({ ...rest, spaceId });
+  const meta = await pdsCall<
+    FileMeta & {
+      file_id?: string;
+      parent_file_id?: string;
+      updated_at?: string;
+      starred?: boolean;
+    }
+  >(
+    space.driveConfig,
+    "/v2/file/get",
+    { drive_id: space.driveId, file_id: itemId, fields: "*" },
+    space.fetchFn,
+  );
+  if (meta.trashed || meta.status === "trashed" || meta.status === "recycled")
+    throw new DriveFileError("not_found", "Not found.", 404);
+  return {
+    id: itemId,
+    name: meta.name ?? "file",
+    kind: meta.type === "folder" ? ("folder" as const) : ("file" as const),
+    size: meta.size,
+    parentId: meta.parent_file_id,
+    updatedAt: meta.updated_at,
+    starred: meta.starred,
+  };
+}
+
 /**
  * Resolves a drive file's metadata and opens a bounded download stream without
  * exposing the underlying storage download address to callers or error paths.

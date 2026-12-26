@@ -38,7 +38,12 @@ const file = (id: string, name: string, extra = {}) => ({
 
 function collect() {
   const pages: PassPage[] = [];
-  return { pages, onPage: async (p: PassPage) => void pages.push(p) };
+  return {
+    pages,
+    onPage: async (p: PassPage) => {
+      pages.push(p);
+    },
+  };
 }
 
 describe("runDropboxSource", () => {

@@ -491,7 +491,7 @@ describe("generateCheckoutSessionAction", () => {
   it("uses a new idempotency key when the checkout quantity changes", async () => {
     let emailAccounts = 1;
     prisma.user.findUnique.mockImplementation(
-      async () =>
+      (async () =>
         ({
           email: "user@example.com",
           utms: null,
@@ -505,7 +505,7 @@ describe("generateCheckoutSessionAction", () => {
             users: [{ _count: { emailAccounts } }],
             admins: [{ id: "user-1" }],
           },
-        }) as Awaited<ReturnType<typeof prisma.user.findUnique>>,
+        }) as Awaited<ReturnType<typeof prisma.user.findUnique>>) as never,
     );
     mocks.createCheckoutSession.mockResolvedValue({
       id: "cs_test",

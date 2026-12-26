@@ -79,6 +79,25 @@ export async function markCreating(key: string): Promise<void> {
   });
 }
 
+export async function replaceUploadedWithReservation(
+  key: string,
+): Promise<boolean> {
+  const result = await redis.eval<string[], number>(
+    `local value = redis.call("GET", KEYS[1])
+if not value then return 0 end
+local entry = cjson.decode(value)
+if entry["status"] ~= "uploaded" then return 0 end
+redis.call("SET", KEYS[1], ARGV[1], "EX", ARGV[2])
+return 1`,
+    [key],
+    [
+      JSON.stringify({ status: "creating" } satisfies ReservingLedgerEntry),
+      String(RESERVATION_TTL_SECONDS),
+    ],
+  );
+  return result === 1;
+}
+
 /** Frees a reservation that never became a real entry (e.g. `/v2/file/create`'s reply was lost), so a retry is not stuck waiting on it. */
 export async function clearUploadLedgerEntry(key: string): Promise<void> {
   await redis.del(key);

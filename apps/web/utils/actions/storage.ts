@@ -12,13 +12,23 @@ const REFRESH_BUDGET_MS = 40 * 1000;
 export const syncStorageAction = actionClient
   .metadata({ name: "syncStorage" })
   .inputSchema(z.object({}))
-  .action(async ({ ctx: { emailAccountId, logger } }) => {
-    const outcomes = await syncStorageForEmailAccount({
-      emailAccountId,
-      includeRaven: true,
-      logger,
-      clock: createRunClock(new Date(), undefined, REFRESH_BUDGET_MS),
+  .action(async ({ ctx: { userId, logger } }) => {
+    const accounts = await prisma.emailAccount.findMany({
+      where: { userId },
+      select: { id: true },
     });
+    const outcomes = (
+      await Promise.all(
+        accounts.map((account) =>
+          syncStorageForEmailAccount({
+            emailAccountId: account.id,
+            includeRaven: true,
+            logger,
+            clock: createRunClock(new Date(), undefined, REFRESH_BUDGET_MS),
+          }),
+        ),
+      )
+    ).flat();
     return { outcomes };
   });
 

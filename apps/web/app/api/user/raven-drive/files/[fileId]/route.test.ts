@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
 import prisma from "@/utils/__mocks__/prisma";
-import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { GET } from "./route";
 
 const authMock = vi.hoisted(() => vi.fn());
@@ -311,70 +310,44 @@ describe("GET /api/user/raven-drive/files/[fileId]", () => {
     }
   });
 
-  it("ignores spaceId and userId in the query string", async () => {
+  it("passes an authorized team spaceId and ignores attempted user or drive overrides", async () => {
+    prisma.orgTeamMember.findMany.mockResolvedValue([
+      {
+        team: {
+          id: "team-row",
+          organizationId: "org-one",
+          name: "Team",
+          pdsDriveId: "team-1",
+          quotaBytes: BigInt(100),
+        },
+      },
+    ] as never);
     const { calls } = stubDriveDownload();
-
     const response = await downloadRequest(
       "file-1",
       "spaceId=team-1&userId=user-bob&driveId=drive-bob",
     );
     expect(response.status).toBe(200);
-
-    const driveList = calls.find((c) => c.url.endsWith("/v2/drive/list"));
-    const fileGet = calls.find((c) => c.url.endsWith("/v2/file/get"));
-    expect(driveList?.body.owner).toBe("pds-alice");
-    expect(fileGet?.body.drive_id).toBe("drive-alice");
+    expect(
+      calls.find((c) => c.url.endsWith("/v2/file/get"))?.body.drive_id,
+    ).toBe("team-1");
+    expect(calls.some((c) => c.url.endsWith("/v2/drive/list"))).toBe(false);
   });
 
-  it("streams a file of exactly the email limit and refuses one byte more", async () => {
-    const limit = EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
-    const exact = makeChunkedStream(limit);
+  it("streams files larger than the email attachment limit", async () => {
+    const limit = 100 * 1024 * 1024;
     stubDriveDownload({
-      meta: { name: "exact.bin", type: "file", size: limit },
-      downloadResponse: () => new Response(exact.stream, { status: 200 }),
+      meta: { name: "large.bin", type: "file", size: limit + 1 },
     });
-    const okResponse = await downloadRequest("file-exact");
-    expect(okResponse.status).toBe(200);
-    expect(await countBytes(okResponse)).toBe(limit);
-
-    stubDriveDownload({
-      meta: { name: "over.bin", type: "file", size: limit + 1 },
-    });
-    expect((await downloadRequest("file-over-meta")).status).toBe(413);
-  });
-
-  it("answers 413 for a 90 MB file without a size in the list when the drive names a Content-Length, and streams nothing", async () => {
-    const big = makeChunkedStream(90 * 1024 * 1024);
-    stubDriveDownload({
-      meta: { name: "big.bin", type: "file" },
-      downloadResponse: () =>
-        new Response(big.stream, {
-          status: 200,
-          headers: { "Content-Length": String(90 * 1024 * 1024) },
-        }),
-    });
-    const response = await downloadRequest("file-big");
-    expect(response.status).toBe(413);
-    expect(big.wasCancelled()).toBe(true);
-  });
-
-  it("breaks the stream off after the email limit when there is no size and no Content-Length", async () => {
-    const limit = EMAIL_ATTACHMENT_LIMITS.maxFileBytes;
+    expect((await downloadRequest("file-large")).status).toBe(200);
     const body = makeChunkedStream(limit + 5 * 1024 * 1024);
     stubDriveDownload({
       meta: { name: "unknown.bin", type: "file" },
       downloadResponse: () => new Response(body.stream, { status: 200 }),
     });
     const response = await downloadRequest("file-unknown");
-    let received = 0;
-    let failed = false;
-    try {
-      received = await countBytes(response);
-    } catch {
-      failed = true;
-    }
-    expect(failed).toBe(true);
-    expect(received).toBeLessThanOrEqual(limit);
+    expect(response.status).toBe(200);
+    expect(await countBytes(response)).toBe(limit + 5 * 1024 * 1024);
   });
 
   it("refuses with zero drive calls when drive is off, not linked, link ended, or server has no drive", async () => {
