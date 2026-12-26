@@ -30,7 +30,7 @@ export async function listPeople(
 ) {
   const subject = await requireSubject(userId);
   const query = (text ?? "").trim().slice(0, MAX_QUERY);
-  const people: PersonRow[] = [];
+  const rows: PersonRow[] = [];
   let next: string | null = cursor ?? null;
   let reads = 0;
   do {
@@ -46,9 +46,9 @@ export async function listPeople(
     next = answer.next_cursor;
     for (const contact of answer.contacts)
       if (!contact.me && contact.automatic === automatic)
-        people.push(rowOf(contact));
-  } while (next && people.length < PAGE && reads < MAX_READS);
-  return { people, nextCursor: next };
+        rows.push(rowOf(contact));
+  } while (next && rows.length < PAGE && reads < MAX_READS);
+  return { rows, nextCursor: next };
 }
 
 function rowOf(contact: EngineContact): PersonRow {
