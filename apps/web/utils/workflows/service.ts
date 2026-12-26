@@ -17,6 +17,7 @@ import { getSubject } from "@/utils/engine/tags/apply";
 import type { Workflow } from "@/utils/engine/workflow-types";
 import { createScopedLogger } from "@/utils/logger";
 import { WORKFLOW_APP, type WorkflowContent } from "@/utils/workflows/body";
+import { joined } from "@/utils/workflows/joined";
 import { listMailboxes } from "@/utils/workflows/people";
 import {
   summarizeRun,
@@ -110,7 +111,9 @@ export async function loadWorkflow(
   userId: string,
   id: string,
   openEmailAccountId?: string,
-): Promise<Outcome<{ workflow: WorkflowView; canShare: boolean }>> {
+): Promise<
+  Outcome<{ workflow: WorkflowView; canShare: boolean; canRun: boolean }>
+> {
   return guard(async () => {
     const subject = await requireSubject(userId);
     const [workflow, mine, mailboxes] = await Promise.all([
@@ -121,6 +124,7 @@ export async function loadWorkflow(
     return {
       workflow: toView({ workflow, mine, mailboxes }),
       canShare: !subject.orgId.startsWith("private-"),
+      canRun: joined.runner,
     };
   });
 }

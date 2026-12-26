@@ -1,0 +1,250 @@
+"use client";
+
+import { useLingui } from "@lingui/react/macro";
+import { useSWRConfig } from "swr";
+import type { GetWorkflowsResponse } from "@/app/api/user/workflows/route";
+import { toastError, toastSuccess, toastUndo } from "@/components/Toast";
+import { useAccount } from "@/providers/EmailAccountProvider";
+import {
+  copyWorkflowAction,
+  hideWorkflowAction,
+  removeWorkflowAction,
+  restoreWorkflowAction,
+  shareWorkflowAction,
+  switchWorkflowAction,
+} from "@/utils/actions/workflows";
+import type { Problem, Outcome } from "@/utils/workflows/service";
+import type { WorkflowView } from "@/utils/workflows/view";
+
+export const WORKFLOWS_KEY = "/api/user/workflows";
+export const HIDDEN_KEY = "workflows:hidden";
+
+export function workflowKey(id: string, emailAccountId: string) {
+  return `/api/user/workflows/${encodeURIComponent(id)}?emailAccountId=${encodeURIComponent(emailAccountId)}`;
+}
+
+// A server action that gave no answer reads as "unreachable".
+export async function run<T>(
+  action: () => Promise<{ data?: Outcome<T> } | undefined>,
+): Promise<Outcome<T>> {
+  try {
+    const result = await action();
+    return result?.data ?? { ok: false, problem: "unreachable" };
+  } catch {
+    return { ok: false, problem: "unreachable" };
+  }
+}
+
+export function useWorkflowOperations() {
+  const { t } = useLingui();
+  const { emailAccountId } = useAccount();
+  const { mutate } = useSWRConfig();
+
+  const refresh = (id?: string) =>
+    Promise.all([
+      mutate(WORKFLOWS_KEY),
+      id ? mutate(workflowKey(id, emailAccountId)) : undefined,
+      id ? mutate(`/api/user/workflows/${id}/versions`) : undefined,
+    ]);
+
+  const problemText = (problem: Problem) => {
+    switch (problem) {
+      case "mailbox_missing":
+        return t`The mailbox it uses isn't linked any more`;
+      case "gone":
+        return t`This workflow is gone`;
+      case "changed":
+        return t`Changed in another window`;
+      case "setting_up":
+        return t`Raven Elite is still setting up. Try again in a few minutes.`;
+      default:
+        return t`Couldn't reach Raven Elite. Try again.`;
+    }
+  };
+
+  // The switch shows the new state at once and is set back if it fails.
+  const switchOne = async (workflow: WorkflowView, on: boolean) => {
+    const set = (state: WorkflowView["state"]) =>
+      patchList(mutate, workflow.id, { state });
+    set(on ? (workflow.confirmed ? "ready" : "needs_confirmation") : "off");
+    const result = await run(() =>
+      switchWorkflowAction(emailAccountId, { id: workflow.id, on }),
+    );
+    if (!result.ok && result.problem === "unreachable") {
+      // No answer: look again before saying it failed.
+      await refresh(workflow.id);
+      return;
+    }
+    if (!result.ok) {
+      set(workflow.state);
+      toastError({ description: problemText(result.problem) });
+    }
+    await refresh(workflow.id);
+  };
+
+  const shareOne = async (workflow: WorkflowView, shared: boolean) => {
+    const result = await run(() =>
+      shareWorkflowAction(emailAccountId, { id: workflow.id, shared }),
+    );
+    if (!result.ok) {
+      toastError({ description: problemText(result.problem) });
+      return;
+    }
+    toastUndo({
+      message: shared
+        ? t`Shared with everyone in your organization`
+        : t`Stopped sharing. Colleagues can't see it any more.`,
+      onUndo: async () => {
+        const back = await run(() =>
+          shareWorkflowAction(emailAccountId, {
+            id: workflow.id,
+            shared: !shared,
+          }),
+        );
+        if (!back.ok) toastError({ description: problemText(back.problem) });
+        else if (!shared)
+          toastSuccess({
+            description: t`Shared again. Colleagues have to switch it on again.`,
+          });
+        await refresh(workflow.id);
+      },
+    });
+  };
+
+  const goBackTo = async (workflow: WorkflowView, version: number) => {
+    const result = await run(() =>
+      restoreWorkflowAction(emailAccountId, {
+        id: workflow.id,
+        version,
+        from: workflow.version,
+      }),
+    );
+    if (!result.ok) {
+      toastError({ description: problemText(result.problem) });
+      return null;
+    }
+    const restored = result.value;
+    toastUndo({
+      message: t`Went back to version ${version}`,
+      onUndo: async () => {
+        const back = await run(() =>
+          restoreWorkflowAction(emailAccountId, {
+            id: workflow.id,
+            version: workflow.version,
+            from: restored.version,
+          }),
+        );
+        if (!back.ok) toastError({ description: problemText(back.problem) });
+        await refresh(workflow.id);
+      },
+    });
+    await refresh(workflow.id);
+    return restored;
+  };
+
+  // Delete is final in the engine. It is switched off and hidden at once, and
+  // the real delete goes when the notice is gone, exactly once and never after
+  // Undo. A tab closed before that leaves it in the list, switched off.
+  const deleteOne = async (workflow: WorkflowView, onHidden?: () => void) => {
+    const wasOn = workflow.state !== "off";
+    await setHidden(mutate, workflow.id, true);
+    const hidden = await run(() =>
+      hideWorkflowAction(emailAccountId, { id: workflow.id }),
+    );
+    if (!hidden.ok) {
+      await setHidden(mutate, workflow.id, false);
+      toastError({ description: problemText(hidden.problem) });
+      return;
+    }
+    onHidden?.();
+    let sent = false;
+    toastUndo({
+      message: t`Workflow deleted`,
+      onGone: async () => {
+        sent = true;
+        await run(() =>
+          removeWorkflowAction(emailAccountId, { id: workflow.id }),
+        );
+        await setHidden(mutate, workflow.id, false);
+        await mutate(WORKFLOWS_KEY);
+      },
+      onUndo: async () => {
+        if (sent) {
+          toastError({ description: t`This workflow is gone` });
+          return;
+        }
+        if (wasOn) {
+          const back = await run(() =>
+            switchWorkflowAction(emailAccountId, {
+              id: workflow.id,
+              on: true,
+            }),
+          );
+          if (!back.ok) toastError({ description: problemText(back.problem) });
+        }
+        await setHidden(mutate, workflow.id, false);
+        await refresh(workflow.id);
+      },
+    });
+  };
+
+  const copyOne = async (workflow: WorkflowView, requestId: string) => {
+    const result = await run(() =>
+      copyWorkflowAction(emailAccountId, {
+        id: workflow.id,
+        requestId,
+        name: workflow.name,
+      }),
+    );
+    if (!result.ok) {
+      toastError({ description: problemText(result.problem) });
+      return null;
+    }
+    await mutate(WORKFLOWS_KEY);
+    return result.value;
+  };
+
+  return {
+    switchOne,
+    shareOne,
+    goBackTo,
+    deleteOne,
+    copyOne,
+    refresh,
+    problemText,
+  };
+}
+
+type Mutate = ReturnType<typeof useSWRConfig>["mutate"];
+
+function patchList(
+  mutate: Mutate,
+  id: string,
+  patch: Partial<Pick<WorkflowView, "state">>,
+) {
+  return mutate<GetWorkflowsResponse>(
+    WORKFLOWS_KEY,
+    (current) =>
+      current?.ok
+        ? {
+            ...current,
+            value: {
+              ...current.value,
+              workflows: current.value.workflows.map((w) =>
+                w.id === id ? { ...w, ...patch } : w,
+              ),
+            },
+          }
+        : current,
+    { revalidate: false },
+  );
+}
+
+async function setHidden(mutate: Mutate, id: string, hidden: boolean) {
+  await mutate<string[]>(
+    HIDDEN_KEY,
+    (current = []) =>
+      hidden ? [...new Set([...current, id])] : current.filter((x) => x !== id),
+    { revalidate: false },
+  );
+}
