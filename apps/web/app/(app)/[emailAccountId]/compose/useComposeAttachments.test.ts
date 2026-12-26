@@ -616,6 +616,40 @@ describe("useComposeAttachments Raven Drive integration", () => {
     expect(getAttachments()).toHaveLength(0);
   });
 
+  it("gives a new inline picture an id on the made-up ravenelite.local domain", async () => {
+    const { draft } = createDraftHarness();
+    const insertInlineImage = vi.fn(() => true);
+    const editorRef = { current: { insertInlineImage } };
+    URL.createObjectURL = vi.fn(() => "blob:https://app.example.test/1");
+    const { result } = renderHook(() =>
+      useComposeAttachments({
+        draft,
+        emailAccountId: "account-1",
+        editorRef: editorRef as never,
+        isSubmitting: false,
+      }),
+    );
+
+    const photo = new File(["png"], "Photo.png", { type: "image/png" });
+    const pngHeader = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0,
+    ]);
+    // jsdom's File cannot read its own bytes.
+    photo.slice = (() => ({
+      arrayBuffer: async () => pngHeader.buffer,
+    })) as unknown as File["slice"];
+
+    await act(async () => {
+      await result.current.addFiles([photo], "inline");
+    });
+
+    expect(insertInlineImage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contentId: expect.stringMatching(/^[\w-]+@ravenelite\.local$/),
+      }),
+    );
+  });
+
   it("places chosen files in the attachment list as uploading immediately with name, size, progress, and ravenDriveFileId", async () => {
     const { draft, getAttachments } = createDraftHarness();
     let enqueueChunk!: (chunk: Uint8Array) => void;

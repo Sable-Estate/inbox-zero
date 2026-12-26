@@ -6,10 +6,12 @@ import { PNG } from "pngjs";
 import { describe, expect, it } from "vitest";
 import {
   BRAND_ASSETS,
+  REPOSITORY_ASSETS,
   generateAssets,
 } from "../scripts/generate-brand-assets.mjs";
 
 const WEB_ROOT = path.join(import.meta.dirname, "..");
+const REPOSITORY_ROOT = path.join(WEB_ROOT, "..", "..");
 
 /**
  * sha256 of every brand picture as it shipped at base commit 2676c8eae. The
@@ -107,6 +109,14 @@ const LEGACY_PICTURE_HASHES: Record<string, string> = {
     "6115613e5b36ae0dd8bc9b09c79f7afb27aecc93bfa28bcb7f76f3cd6c8b1d29",
 };
 
+/** sha256 of the two pictures outside apps/web as they shipped before this piece. */
+const LEGACY_REPOSITORY_PICTURE_HASHES: Record<string, string> = {
+  "apps/desktop/build/icon.png":
+    "6626e40ffa7a8bffbdef0d436dcd609e3cbc5375144c677fa5d3aba8266835d8",
+  "apps/gmail-extension/assets/icon-128.png":
+    "0036131e1734579dafb12be36d20beca1c4182db39cd8c82eb4b795e2cc451ea",
+};
+
 function sha256(file: string) {
   return createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 }
@@ -154,7 +164,7 @@ function differingPixels(left: string, right: string) {
 
 describe("brand picture generator", () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "brand-assets-"));
-  generateAssets(outDir);
+  generateAssets(outDir, outDir);
 
   it("makes every expected picture at its expected size", () => {
     expect(BRAND_ASSETS.length).toBe(44);
@@ -176,6 +186,59 @@ describe("brand picture generator", () => {
       ).toBeLessThan(0.01);
     }
   }, 240_000);
+
+  it("makes the desktop and browser extension icons from the same R", () => {
+    expect(REPOSITORY_ASSETS.map((asset) => asset.file)).toEqual(
+      Object.keys(LEGACY_REPOSITORY_PICTURE_HASHES),
+    );
+    for (const asset of REPOSITORY_ASSETS) {
+      const generated = path.join(outDir, asset.file);
+      expect(pngSize(generated), asset.file).toEqual([
+        asset.width,
+        asset.height,
+      ]);
+      const committed = path.join(REPOSITORY_ROOT, asset.file);
+      expect(pngSize(committed), asset.file).toEqual([
+        asset.width,
+        asset.height,
+      ]);
+      expect(differingPixels(generated, committed), asset.file).toBeLessThan(
+        0.01,
+      );
+      expect(Object.values(LEGACY_REPOSITORY_PICTURE_HASHES)).not.toContain(
+        sha256(committed),
+      );
+    }
+  });
+
+  it("ships the meeting recorder picture as a 1920 x 1080 JPEG under the new name", () => {
+    const folder = path.join(WEB_ROOT, "public/images/meetings");
+    expect(fs.existsSync(path.join(folder, "inbox-zero-notetaker.jpg"))).toBe(
+      false,
+    );
+    const bytes = fs.readFileSync(
+      path.join(folder, "raven-elite-notetaker.jpg"),
+    );
+    expect([...bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    let offset = 2;
+    let size: [number, number] | undefined;
+    while (offset < bytes.length) {
+      const marker = bytes[offset + 1];
+      const length = bytes.readUInt16BE(offset + 2);
+      if (marker >= 0xc0 && marker <= 0xc2) {
+        size = [bytes.readUInt16BE(offset + 7), bytes.readUInt16BE(offset + 5)];
+        break;
+      }
+      offset += 2 + length;
+    }
+    expect(size).toEqual([1920, 1080]);
+    const client = fs.readFileSync(
+      path.join(WEB_ROOT, "utils/recall/client.ts"),
+      "utf8",
+    );
+    expect(client).not.toContain("inbox-zero-notetaker");
+    expect(client.match(/raven-elite-notetaker\.jpg/g)).toHaveLength(2);
+  });
 
   it("serves no picture from before the rename", () => {
     expect(fs.existsSync(path.join(WEB_ROOT, "app/opengraph-image.jpg"))).toBe(

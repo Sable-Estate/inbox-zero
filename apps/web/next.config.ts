@@ -481,19 +481,39 @@ const nextConfig: NextConfig = {
       {
         destination: "/automation",
         permanent: false,
-        source: "/components",
+        source: "/components/:path*",
       },
-      // The internal route tree for translated landing pages is never the
-      // public URL.
       {
-        destination: "/:locale",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
+        source: "/app",
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/home",
+      },
+      // Translated landing pages, and the internal route tree behind them, are
+      // hidden. Only the language codes match: /<mailbox id>/... stays open.
+      {
+        destination: "/automation",
+        permanent: false,
         source: `/l/:locale(${LANDING_LOCALE_PATTERN})`,
       },
       {
-        destination: "/:locale/:path*",
-        permanent: true,
+        destination: "/automation",
+        permanent: false,
         source: `/l/:locale(${LANDING_LOCALE_PATTERN})/:path*`,
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: `/:locale(${LANDING_LOCALE_PATTERN})`,
+      },
+      {
+        destination: "/automation",
+        permanent: false,
+        source: `/:locale(${LANDING_LOCALE_PATTERN})/:path*`,
       },
     ];
   },

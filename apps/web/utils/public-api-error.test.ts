@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 import { SafeError } from "@/utils/error";
 import {
+  PUBLIC_API_DOCS_URL,
   createPublicApiErrorBody,
   createPublicApiMethodNotAllowedHandler,
   isPublicApiPath,
@@ -12,7 +13,10 @@ import {
 } from "@/utils/public-api-error";
 
 const { envMock } = vi.hoisted(() => ({
-  envMock: { NEXT_PUBLIC_EXTERNAL_API_ENABLED: true },
+  envMock: {
+    NEXT_PUBLIC_EXTERNAL_API_ENABLED: true,
+    NEXT_PUBLIC_BASE_URL: "https://app.example.test",
+  },
 }));
 
 vi.mock("@/env", () => ({ env: envMock }));
@@ -55,6 +59,15 @@ describe("public-api-error", () => {
       }),
     );
     expect(body.error.hint).toContain("API-Key");
+  });
+
+  it("points to our own guide on how to get a key, not the schema file", () => {
+    expect(PUBLIC_API_DOCS_URL).toBe("https://app.example.test/llms.txt");
+    const body = createPublicApiErrorBody({
+      code: "UNAUTHORIZED",
+      message: "Missing API key",
+    });
+    expect(body.error.hint).toContain("https://app.example.test/llms.txt");
   });
 
   it("converts Zod and SafeError failures into structured public API errors", async () => {

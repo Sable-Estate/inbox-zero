@@ -14855,8 +14855,8 @@ msgid "The split has been deleted."
 msgstr "La pestaña se ha eliminado."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
-msgid "The summary and transcript will be permanently deleted from{BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
-msgstr ""
+msgid "The summary and transcript will be permanently deleted from {BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
+msgstr "El resumen y la transcripción se eliminarán de forma permanente de {BRAND_NAME}. Los correos de resumen ya enviados y los borradores de seguimiento de tu buzón se conservarán."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
