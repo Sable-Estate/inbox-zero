@@ -1,3 +1,4 @@
+import { env } from "@/env";
 import type { Logger } from "@/utils/logger";
 import { listMcpEmailAccounts } from "@/utils/mcp/account-selection";
 import { prefixPath } from "@/utils/path";
@@ -22,7 +23,7 @@ export async function saveOutputFromMcp({
   text: string;
   sources: RawOutputSource[];
   logger: Logger;
-}): Promise<{ outputId: string; href: string }> {
+}): Promise<{ outputId: string; href?: string }> {
   const resolvedSources = await resolveOutputSources({
     userId,
     sources,
@@ -49,9 +50,13 @@ export async function saveOutputFromMcp({
     sources: resolvedSources,
   });
 
-  const href = await buildOutputHref(userId, output.id);
+  const emailAccountId =
+    resolvedSources.find((source) => source.emailAccountId)?.emailAccountId ??
+    (await listMcpEmailAccounts(userId))[0]?.id;
+  if (!emailAccountId) return { outputId: output.id };
 
-  return { outputId: output.id, href };
+  const path = prefixPath(emailAccountId, `/outputs/${output.id}`);
+  return { outputId: output.id, href: `${env.NEXT_PUBLIC_BASE_URL}${path}` };
 }
 
 async function resolveAppName(clientId: string | undefined) {
@@ -61,10 +66,4 @@ async function resolveAppName(clientId: string | undefined) {
     select: { name: true },
   });
   return client?.name || AI_APP_FALLBACK_NAME;
-}
-
-async function buildOutputHref(userId: string, outputId: string) {
-  const [account] = await listMcpEmailAccounts(userId);
-  const path = `/outputs/${outputId}` as const;
-  return account ? prefixPath(account.id, path) : path;
 }
