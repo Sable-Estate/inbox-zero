@@ -205,7 +205,7 @@ export async function deletePersonTag(userId: string, tagId: string) {
   const subject = await getSubject(userId);
   if (!subject) return null;
   const tag = (await listTags(subject)).tags.find((t) => t.id === tagId);
-  const uses = await taggedItems(userId, tagId);
+  const { uses, more } = await taggedItems(userId, tagId);
   const pressed = await prisma.engineTagChange.findMany({
     where: { personId: subject.personId, tagId },
     select: { connectionId: true, refKind: true, ref: true, state: true },
@@ -215,27 +215,20 @@ export async function deletePersonTag(userId: string, tagId: string) {
   // A removal that has not gone yet: the person no longer had it there. An
   // email's removal waits by conversation, so it also hides the single emails
   // of that conversation.
+  // A waiting suggestion is not an accepted use either.
   const removed = new Set(
     pressed
-      .filter((w) => w.state === "off")
+      .filter((w) => w.state !== "on")
       .map((w) => `${w.connectionId}|${w.refKind}|${w.ref}`),
   );
-  await deleteTag(subject, tagId);
+  await deleteTagUnlessGone(subject, tagId);
   await prisma.engineTagChange.deleteMany({
     where: { personId: subject.personId, tagId },
   });
   const all = [
-    ...uses
-      .filter(
-        (u) =>
-          !removed.has(`${u.connectionId}|item|${u.ref}`) &&
-          !(u.thread && removed.has(`${u.connectionId}|thread|${u.thread}`)),
-      )
-      .map(({ connectionId, refKind, ref }) => ({
-        connectionId,
-        refKind,
-        ref,
-      })),
+    ...uses.filter(
+      (u) => !removed.has(`${u.connectionId}|${u.refKind}|${u.ref}`),
+    ),
     ...waiting.map((w) => ({
       connectionId: w.connectionId,
       refKind: w.refKind as TagRef["refKind"],
@@ -253,7 +246,7 @@ export async function deletePersonTag(userId: string, tagId: string) {
     ? {
         tag: { name: tag.name, kind: tag.kind },
         uses: unique.slice(0, MAX_USES),
-        truncated: unique.length > MAX_USES,
+        truncated: more || unique.length > MAX_USES,
       }
     : null;
 }
@@ -325,7 +318,7 @@ const MAX_USES = 10_000;
 const UNUSED_CHECK_PAGES = 20;
 
 async function taggedItems(userId: string, tagId: string) {
-  const uses: (TagUseRef & { thread?: string })[] = [];
+  const uses: TagUseRef[] = [];
   let cursor: string | undefined;
   do {
     const page = await searchEngine(userId, {
@@ -333,16 +326,45 @@ async function taggedItems(userId: string, tagId: string) {
       limit: 500,
       cursor,
     });
-    for (const i of page.items)
-      uses.push({
-        connectionId: i.connection_id,
-        refKind: "item",
-        ref: i.item_id,
-        thread: i.container?.thread ?? i.links?.provider_thread_id,
-      });
+    for (const i of page.items) {
+      // An email is tagged by its conversation, as a press does, so that a
+      // removal that comes later is the same row.
+      const thread = i.container?.thread ?? i.links?.provider_thread_id;
+      if (i.kind === "email" && thread)
+        uses.push({
+          connectionId: i.connection_id,
+          refKind: "thread",
+          ref: thread,
+        });
+      else
+        uses.push({
+          connectionId: i.connection_id,
+          refKind: "item",
+          ref: i.item_id,
+        });
+    }
     cursor = page.next_cursor ?? undefined;
   } while (cursor && uses.length < MAX_USES);
-  return uses.slice(0, MAX_USES);
+  return {
+    uses: uses.slice(0, MAX_USES),
+    more: !!cursor || uses.length > MAX_USES,
+  };
+}
+
+// The engine may have deleted the tag and lost the answer: then it is gone and
+// the person still gets the Undo.
+async function deleteTagUnlessGone(
+  subject: Parameters<typeof deleteTag>[0],
+  tagId: string,
+) {
+  try {
+    await deleteTag(subject, tagId);
+  } catch (error) {
+    const stillThere = await listTags(subject)
+      .then((l) => l.tags.some((t) => t.id === tagId))
+      .catch(() => true);
+    if (stillThere) throw error;
+  }
 }
 
 // Gives up waiting for `work` after a while; the work itself goes on.

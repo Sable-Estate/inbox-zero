@@ -28,7 +28,7 @@ vi.mock("@/env", async (importOriginal) => {
 
 import prisma from "@/utils/prisma";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
-import { ingest } from "@/utils/engine/client";
+import { ingest, putTagOn } from "@/utils/engine/client";
 import { ensureEngineConnection } from "@/utils/engine/identity";
 import {
   applyTagStates,
@@ -499,6 +499,117 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     const read = (await readPlaceTags("tags-a", places)).tags;
     expect(read[placeKey(places[0])] ?? []).toEqual([]);
     expect(read[placeKey(places[1])]?.map((u) => u.id)).toEqual([back!.id]);
+  });
+
+  it("Undo of a delete gives emails back as conversations, so a later removal wins", async () => {
+    const t = await tag("tags-a", "Mail restore", "topic");
+    const p = thread("tags-a", 3);
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [p],
+      tagId: t.id,
+      state: "on",
+    });
+    const deleted = await deletePersonTag("tags-a", t.id);
+    expect(deleted?.uses.map((u) => u.refKind)).toEqual(["thread"]);
+    expect(deleted?.uses[0].ref).toBe("thread-3");
+    // The restored uses cannot go out yet; the creation of the tag can.
+    engine.forced.push({
+      status: 503,
+      code: "storage_unavailable",
+      match: (r) => r.path.endsWith("/items"),
+    });
+    const back = await restoreDeletedTag({
+      userId: "tags-a",
+      name: deleted!.tag.name,
+      kind: deleted!.tag.kind,
+      uses: deleted!.uses,
+    });
+    engine.forced = [];
+    // The person takes it off before the restored use has gone out.
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [p],
+      tagId: back!.id,
+      state: "off",
+    });
+    await sendDueTagChanges(new Date(Date.now() + 3_600_000));
+    expect(
+      (await readPlaceTags("tags-a", [p])).tags[placeKey(p)] ?? [],
+    ).toEqual([]);
+  });
+
+  it("more than 10,000 uses: the delete says so", async () => {
+    const t = await tag("tags-a", "Huge", "topic");
+    const link = await ensureEngineConnection({
+      source: "gmail",
+      sourceRowId: "tags-a2",
+    });
+    await ingest({
+      person_id: link!.personId,
+      org_id: link!.orgId,
+      connection_id: link!.connectionId,
+      source: "gmail",
+      epoch: link!.epoch,
+      batch_id: "huge",
+      items: Array.from({ length: 10_001 }, (_, i) => ({
+        item_id: `huge-${i}`,
+        kind: "email" as const,
+        version: 1,
+        op: "upsert" as const,
+        container: { thread: `huge-thread-${i}` },
+      })),
+    });
+    const subject = { personId: link!.personId, orgId: link!.orgId };
+    for (let i = 0; i < 10_001; i += 500)
+      await putTagOn(subject, t.id, {
+        items: Array.from({ length: Math.min(500, 10_001 - i) }, (_, k) => ({
+          connection_id: link!.connectionId,
+          item_id: `huge-${i + k}`,
+        })),
+      });
+    const deleted = await deletePersonTag("tags-a", t.id);
+    expect(deleted?.uses).toHaveLength(10_000);
+    expect(deleted?.truncated).toBe(true);
+  });
+
+  it("a delete whose answer is lost still gives the Undo", async () => {
+    const t = await tag("tags-a", "Lost answer", "topic");
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [thread("tags-a", 4)],
+      tagId: t.id,
+      state: "on",
+    });
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const response = await engine.fetch(url, init);
+      if (init.method === "DELETE") throw new Error("made-up lost answer");
+      return response;
+    });
+    const deleted = await deletePersonTag("tags-a", t.id);
+    expect(deleted?.uses).toHaveLength(1);
+    expect(await listPersonTags("tags-a")).toEqual([]);
+  });
+
+  it("a suggestion that waits is not brought back as accepted by Undo of a delete", async () => {
+    const t = await tag("tags-a", "Sugg", "topic");
+    const p = thread("tags-a", 5);
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [p],
+      tagId: t.id,
+      state: "on",
+    });
+    engine.down = 503;
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [p],
+      tagId: t.id,
+      state: "suggested",
+    });
+    engine.down = null;
+    const deleted = await deletePersonTag("tags-a", t.id);
+    expect(deleted?.uses).toEqual([]);
   });
 
   it("a send that runs keeps a second sender away; a press that comes meanwhile is sent after it", async () => {

@@ -74,8 +74,8 @@ export function setPlaceTagsLocally(
   place: TagPlace,
   value: PlaceTagsValue,
 ) {
-  // What the person last saw confirmed is what a stale answer is laid over.
-  lastPlaceValues.set(placeKey(place), { ...value, stale: false });
+  // Not kept as "last known": a press nothing has confirmed must not be what a
+  // stale answer falls back to (an Undo drops the waiting press).
   return mutate(tagKey(place), value, { revalidate: false });
 }
 

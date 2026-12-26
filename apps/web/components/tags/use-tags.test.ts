@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchPlaceValues, withNames } from "@/components/tags/use-tags";
+import {
+  fetchPlaceValues,
+  setPlaceTagsLocally,
+  withNames,
+} from "@/components/tags/use-tags";
 import type { TagPlace } from "@/utils/engine/tags/place-types";
 
 const place: TagPlace = {
@@ -46,6 +50,34 @@ describe("tags of places when the engine does not answer", () => {
     const down = await fetchPlaceValues([place]);
     expect(down[key].tags.map((t) => t.id)).toEqual(["b", "c"]);
     expect(down[key].stale).toBe(true);
+  });
+
+  it("a press that nothing has confirmed is not what a stale answer falls back to", async () => {
+    answer({
+      enabled: true,
+      stale: false,
+      unavailable: [],
+      waiting: {},
+      tags: { [key]: [{ id: "a", name: "Acme", kind: "company" }] },
+    });
+    await fetchPlaceValues([place]);
+    // Pressed "b" on while the engine is down, then Undo dropped the waiting row.
+    await setPlaceTagsLocally(vi.fn(), place, {
+      tags: [
+        { id: "a", name: "Acme", kind: "company" },
+        { id: "b", name: "Plan", kind: "project" },
+      ],
+      available: true,
+    });
+    answer({
+      enabled: true,
+      stale: true,
+      unavailable: [],
+      waiting: {},
+      tags: { [key]: [] },
+    });
+    const down = await fetchPlaceValues([place]);
+    expect(down[key].tags.map((t) => t.id)).toEqual(["a"]);
   });
 
   it("a chip whose name is not known yet is left out until the menu gives it", () => {
