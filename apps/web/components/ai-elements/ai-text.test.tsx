@@ -30,6 +30,30 @@ vi.mock("@/components/assistant-chat/inline-rule-suggestion-card", () => ({
 
 const OUTSIDE = "outside.example";
 
+const withAlt: [string, string, string][] = [
+  [
+    "markdown picture",
+    `![markdown alt](https://${OUTSIDE}/a.png)`,
+    "markdown alt",
+  ],
+  [
+    "reference picture",
+    `![reference alt][pic]\n\n[pic]: https://${OUTSIDE}/b.png`,
+    "reference alt",
+  ],
+  ["raw img", `<img src="https://${OUTSIDE}/c.png" alt="raw alt">`, "raw alt"],
+  [
+    "srcset",
+    `<img srcset="https://${OUTSIDE}/d.png 2x" alt="srcset alt">`,
+    "srcset alt",
+  ],
+  [
+    "picture and source",
+    `<picture><source srcset="https://${OUTSIDE}/e.webp"><img src="https://${OUTSIDE}/e.png" alt="picture alt"></picture>`,
+    "picture alt",
+  ],
+];
+
 const callers: [string, (text: string) => ReactNode][] = [
   [
     "chat answer",
@@ -49,7 +73,7 @@ const callers: [string, (text: string) => ReactNode][] = [
   ["saved output", (text) => <SavedOutputText text={text} />],
 ];
 
-const pictures: [string, string][] = [
+const pictures: [string, string, string][] = [
   ["markdown picture", `![markdown alt](https://${OUTSIDE}/a.png)`],
   [
     "reference picture",
@@ -97,13 +121,20 @@ describe("text written by an AI", () => {
     });
   });
 
-  it.each(
-    callers,
-  )("shows a picture's alt text in %s", async (_caller, view) => {
-    render(view(`![shown alt](https://${OUTSIDE}/a.png)`));
-    await settle();
+  describe.each(callers)("alt text in %s", (caller, view) => {
+    it.each(
+      withAlt,
+    )("shows only the alt text for %s", async (_kind, text, alt) => {
+      const { container } = render(view(`Before\n\n${text}\n\nAfter`));
+      await settle();
 
-    expect(screen.getByText("shown alt")).toBeTruthy();
+      const shown = container.textContent?.replace(/\s+/g, "");
+      const isRawHtmlAsText = caller === "saved output" && text.startsWith("<");
+      expect(shown).toBe(
+        isRawHtmlAsText ? shown : `Before${alt}After`.replace(/\s+/g, ""),
+      );
+      expect(screen.queryByText(/blocked/i)).toBeNull();
+    });
   });
 
   it.each(

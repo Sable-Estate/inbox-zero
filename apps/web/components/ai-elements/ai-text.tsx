@@ -5,7 +5,7 @@ import { defaultRehypePlugins, Streamdown } from "streamdown";
 
 type AiTextProps = Omit<
   ComponentProps<typeof Streamdown>,
-  "rehypePlugins" | "linkSafety"
+  "rehypePlugins" | "linkSafety" | "plugins"
 > & {
   /** Raw HTML in the text is read as markup. When false it shows as text. */
   rawHtml?: boolean;
@@ -22,7 +22,6 @@ type HastNode = {
 type SanitizeSchema = {
   tagNames?: string[];
   attributes?: Record<string, unknown>;
-  protocols?: Record<string, string[]>;
 };
 
 const [sanitizePlugin, sanitizeSchema] = defaultRehypePlugins.sanitize as [
@@ -104,16 +103,19 @@ function buildRehypePlugins({
         attributes: { ...sanitizeSchema.attributes, ...allowedTags },
       }
     : sanitizeSchema;
-  const customTags = new Set(Object.keys(allowedTags ?? {}));
-
   return [
     ...(rawHtml ? [defaultRehypePlugins.raw] : []),
     [sanitizePlugin, schema],
+    [picturesAsText, { customTags: Object.keys(allowedTags ?? {}) }],
     defaultRehypePlugins.harden,
-    () => (tree: HastNode) => {
-      showPicturesAsText(tree, customTags);
-    },
   ] as ComponentProps<typeof Streamdown>["rehypePlugins"];
+}
+
+function picturesAsText({ customTags }: { customTags: string[] }) {
+  const custom = new Set(customTags);
+  return (tree: HastNode) => {
+    showPicturesAsText(tree, custom);
+  };
 }
 
 function showPicturesAsText(parent: HastNode, customTags: Set<string>) {
