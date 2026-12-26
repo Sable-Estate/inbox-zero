@@ -430,6 +430,19 @@ describe("a person's page", () => {
     ).toBeTruthy();
   });
 
+  it("says on the page that some shared items couldn't be loaded", async () => {
+    mocks.answers["/api/user/people/c1"] = person();
+    mocks.answers["/api/user/people/c1/timeline"] = ok({
+      rows: [],
+      omitted: 2,
+      nextCursor: null,
+    });
+    renderIn(<ContactPage contactId="c1" />);
+    expect(
+      await screen.findByText("Some shared items couldn't be loaded."),
+    ).toBeTruthy();
+  });
+
   it("links only web addresses and shows anything else as plain text", async () => {
     mocks.answers["/api/user/people/c1"] = person();
     mocks.answers["/api/user/people/c1/timeline"] = ok({
