@@ -59,6 +59,7 @@ const outlookAccount = {
 
 type FixtureFile = {
   id: string;
+  fileId: string;
   emailAccountId: string;
   userId: string;
   name: string;
@@ -85,6 +86,7 @@ describe("searchEverything date bounds across mail, chats, and files", () => {
     const storedFiles: FixtureFile[] = [
       {
         id: "file-prev-day",
+        fileId: "file-prev-day",
         emailAccountId: gmailAccount.id,
         userId: "user_1",
         name: "Lease-prev.pdf",
@@ -99,6 +101,7 @@ describe("searchEverything date bounds across mail, chats, and files", () => {
       },
       {
         id: "file-on-to-day",
+        fileId: "file-on-to-day",
         emailAccountId: gmailAccount.id,
         userId: "user_1",
         name: "Lease-on-day.pdf",
@@ -113,6 +116,7 @@ describe("searchEverything date bounds across mail, chats, and files", () => {
       },
       {
         id: "file-next-midnight",
+        fileId: "file-next-midnight",
         emailAccountId: gmailAccount.id,
         userId: "user_1",
         name: "Lease-next.pdf",
@@ -151,6 +155,7 @@ describe("searchEverything date bounds across mail, chats, and files", () => {
           return chatPrisma.chatReadConnection.findMany(args);
         },
       },
+      orgTeamMember: { findMany: vi.fn(async () => []) },
       storageFile: {
         findMany: vi.fn(
           async ({
@@ -204,6 +209,7 @@ describe("searchEverything date bounds across mail, chats, and files", () => {
       refreshToken: null,
       expiresAt: null,
       scopes: "channels:history",
+      logger: createTestLogger(),
     });
     const [conversationId] = await upsertChatConversations(connectionId, [
       {

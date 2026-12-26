@@ -159,6 +159,11 @@ msgstr "{0, plural, one {# safe to archive} other {# safe to archive}}"
 msgid "{0, plural, one {# sender} other {# senders}}"
 msgstr "{0, plural, one {# sender} other {# senders}}"
 
+#. placeholder {0}: output.sourceCount
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "{0, plural, one {# source} other {# sources}}"
+msgstr "{0, plural, one {# source} other {# sources}}"
+
 #. placeholder {0}: groupedByConfidence.low.length
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "{0, plural, one {# to review} other {# to review}}"
@@ -189,6 +194,11 @@ msgstr "{0, plural, one {Archived #!} other {Archived #!}}"
 #: components/GroupedTable.tsx
 msgid "{0, plural, one {Archived #} other {Archived #}}"
 msgstr "{0, plural, one {Archived #} other {Archived #}}"
+
+#. placeholder {0}: selected.size
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "{0, plural, one {Attach # file} other {Attach # files}}"
+msgstr "{0, plural, one {Attach # file} other {Attach # files}}"
 
 #. placeholder {0}: result.data.totalUncategorizedSenders
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
@@ -304,6 +314,11 @@ msgstr "{0} (disabled)"
 #: app/(app)/[emailAccountId]/calendars/booking-calendar-helpers.ts
 msgid "{0} (Primary)"
 msgstr "{0} (Primary)"
+
+#. placeholder {0}: failedSources .map((source) => STORAGE_SOURCE_LABELS[source] ?? source) .join(", ")
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "{0} couldn't be updated."
+msgstr "{0} couldn't be updated."
 
 #. placeholder {0}: config.name
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
@@ -584,6 +599,35 @@ msgstr "{failedCount, plural, one {Failed on # item.} other {Failed on # items.}
 msgid "{failedCount, plural, one {Failed on # sender.} other {Failed on # senders.}}"
 msgstr "{failedCount, plural, one {Failed on # sender.} other {Failed on # senders.}}"
 
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is larger than 18 MB and wasn't attached."
+msgstr "{filename} is larger than 18 MB and wasn't attached."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is too large and wasn't attached."
+msgstr "{filename} is too large and wasn't attached."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because attachments must total 18 MB or less."
+msgstr "{filename} wasn't attached because attachments must total 18 MB or less."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because Raven Drive is not available."
+msgstr "{filename} wasn't attached because Raven Drive is not available."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the download stopped. Try again."
+msgstr "{filename} wasn't attached because the download stopped. Try again."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
+msgstr "{filename} wasn't attached because the file is no longer in Raven Drive."
+
+#. placeholder {0}: EMAIL_ATTACHMENT_LIMITS.maxFiles
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because you can attach at most {0} files."
+msgstr "{filename} wasn't attached because you can attach at most {0} files."
+
 #: app/(app)/[emailAccountId]/assistant/attachment-source-selection.ts
 msgid "{files, plural, one {# file} other {# files}}"
 msgstr "{files, plural, one {# file} other {# files}}"
@@ -599,6 +643,10 @@ msgstr "{folders, plural, one {# folder} other {# folders}}, {files, plural, one
 #: app/(app)/premium/Pricing.tsx
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/mo"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} results"
 
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
@@ -654,6 +702,14 @@ msgstr "{name} (custom)"
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 msgid "{name} couldn't be loaded"
 msgstr "{name} couldn't be loaded"
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag"
+msgstr "{name}, {kindLabel} tag"
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag, suggested"
+msgstr "{name}, {kindLabel} tag, suggested"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -744,6 +800,11 @@ msgstr "{senderCount, plural, one {You unsubscribed from # sender} other {You un
 #: components/assistant-chat/tools.tsx
 msgid "{sendersCount, plural, one {# sender} other {# senders}}"
 msgstr "{sendersCount, plural, one {# sender} other {# senders}}"
+
+#. placeholder {0}: group.total.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{shown} of about {0}"
+msgstr "{shown} of about {0}"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{skipped, plural, one {# already existed} other {# already existed}}"
@@ -864,6 +925,11 @@ msgstr "{userEmail} connected"
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "{visibleCount, plural, one {# result} other {# results}}"
 msgstr "{visibleCount, plural, one {# result} other {# results}}"
+
+#. placeholder {0}: headingTotal.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount} of about {0}"
+msgstr "{visibleCount} of about {0}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
@@ -1138,6 +1204,10 @@ msgstr "A summary of every call"
 msgid "a week"
 msgstr "a week"
 
+#: components/tags/TagChips.tsx
+msgid "Accept {name}, {kindLabel} tag, suggested"
+msgstr "Accept {name}, {kindLabel} tag, suggested"
+
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "Account"
@@ -1355,6 +1425,14 @@ msgstr "Add information about your work, projects, or preferences. The assistant
 #: app/(app)/[emailAccountId]/assistant/knowledge/KnowledgeBase.tsx
 msgid "Add Knowledge"
 msgstr "Add Knowledge"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Add LinkedIn"
+msgstr "Add LinkedIn"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Add LinkedIn to {address}"
+msgstr "Add LinkedIn to {address}"
 
 #: app/(app)/accounts/AddAccount.tsx
 msgid "Add Microsoft"
@@ -1629,6 +1707,10 @@ msgstr "All emails"
 msgid "All emails removed from category"
 msgstr "All emails removed from category"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "All files"
+msgstr "All files"
+
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "All inboxes"
 msgstr "All inboxes"
@@ -1663,19 +1745,19 @@ msgstr "All rules disabled"
 msgid "All senders"
 msgstr "All senders"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "All sources"
-msgstr "All sources"
-
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "All stale drafts were edited by you, so none were removed."
+
+#: components/tags/TagFilterChip.tsx
+msgid "All tags"
+msgstr "All tags"
 
 #: components/DatePickerWithRange.tsx
 msgid "All time"
 msgstr "All time"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "All types"
 msgstr "All types"
 
@@ -1820,6 +1902,14 @@ msgstr "AND"
 #: app/(app)/premium/PricingFrequencyToggle.tsx
 msgid "Annually"
 msgstr "Annually"
+
+#: components/app-navigation.ts
+msgid "Answers from the assistant that you saved"
+msgstr "Answers from the assistant that you saved"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
+msgid "Answers you saved. Each one keeps its sources."
+msgstr "Answers you saved. Each one keeps its sources."
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "any"
@@ -2142,6 +2232,10 @@ msgstr "Are you sure you want to remove this server? This permanently deletes it
 msgid "Ask me anything"
 msgstr "Ask me anything"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Ask your administrator"
+msgstr "Ask your administrator"
+
 #: app/(app)/accounts/page.tsx
 msgid "Ask your Microsoft 365 admin to approve {BRAND_NAME} for the Microsoft Graph permissions below, then try again."
 msgstr "Ask your Microsoft 365 admin to approve {BRAND_NAME} for the Microsoft Graph permissions below, then try again."
@@ -2177,14 +2271,26 @@ msgstr "at"
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
 msgstr "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
 
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attach"
+msgstr "Attach"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
 #: lib/shortcuts/registry.ts
 msgid "Attach files"
 msgstr "Attach files"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attach from Raven Drive"
+msgstr "Attach from Raven Drive"
+
 #: components/assistant-chat/chat.tsx
 msgid "Attach images"
 msgstr "Attach images"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attached"
+msgstr "Attached"
 
 #: components/assistant-chat/message-part.tsx
 msgid "attachment"
@@ -2341,8 +2447,12 @@ msgstr "Average Response"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/SideNav.tsx
 msgid "Back"
 msgstr "Back"
@@ -2367,6 +2477,10 @@ msgstr "Back to inbox now"
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
 msgstr "Back to personas"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Back to search"
+msgstr "Back to search"
 
 #: lib/shortcuts/registry.ts
 msgid "Back to the app"
@@ -2662,6 +2776,10 @@ msgstr "Call Webhook"
 msgid "calls"
 msgstr "calls"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Came with"
+msgstr "Came with"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Can we move Thursday's call?"
 msgstr "Can we move Thursday's call?"
@@ -2675,6 +2793,7 @@ msgstr "Can we move Thursday's call?"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
 #: app/(app)/[emailAccountId]/mail/AllAccountsSelectionDialog.tsx
@@ -2690,6 +2809,7 @@ msgstr "Can we move Thursday's call?"
 #: components/assistant-chat/tools.tsx
 #: components/BulkArchiveCards.tsx
 #: components/ConfirmDialog.tsx
+#: components/email-list/ContactLinkedin.tsx
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: components/FeedbackDialog.tsx
 #: components/InviteMemberModal.tsx
@@ -3167,8 +3287,13 @@ msgid "CC: {cc}"
 msgstr "CC: {cc}"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
+#: components/email-list/ContactLinkedin.tsx
 msgid "Change"
 msgstr "Change"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Change LinkedIn of {address}"
+msgstr "Change LinkedIn of {address}"
 
 #: app/(app)/[emailAccountId]/settings/BillingSection.tsx
 msgid "Change plan"
@@ -3227,10 +3352,6 @@ msgstr "Chat with your inbox to find information and take actions"
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT, Claude, or other AI"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Chats"
-msgstr "Chats"
-
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
 msgstr "Check how your rules perform against previous emails"
@@ -3239,10 +3360,18 @@ msgstr "Check how your rules perform against previous emails"
 msgid "Check how your the cold email blocker performs against previous emails."
 msgstr "Check how your the cold email blocker performs against previous emails."
 
-#: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Check Sent"
 msgstr "Check Sent"
+
+#: components/email-list/ThreadDeliveryStatus.tsx
+msgid "Check Sent in {address}"
+msgstr "Check Sent in {address}"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Check Sent in {address} before retrying."
+msgstr "Check Sent in {address} before retrying."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
@@ -3313,6 +3442,10 @@ msgstr "Choose date and time"
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Choose examples"
 msgstr "Choose examples"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Choose files from your Raven Drive to attach to this email."
+msgstr "Choose files from your Raven Drive to attach to this email."
 
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Choose files or folders the AI can search after you save."
@@ -3411,8 +3544,19 @@ msgid "Cleaned up with {BRAND_NAME}"
 msgstr "Cleaned up with {BRAND_NAME}"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Clear"
 msgstr "Clear"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear filters"
+msgstr "Clear filters"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear folder filter"
+msgstr "Clear folder filter"
 
 #: components/FolderSelector.tsx
 msgid "Clear folder selection"
@@ -3445,6 +3589,7 @@ msgstr "Click to show all senders"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
+#: components/tags/TagPicker.tsx
 msgid "Close"
 msgstr "Close"
 
@@ -3671,6 +3816,10 @@ msgstr "Connect again"
 msgid "Connect and manage calendars"
 msgstr "Connect and manage calendars"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Connect another drive"
+msgstr "Connect another drive"
+
 #: utils/messaging/platforms.ts
 msgid "Connect app"
 msgstr "Connect app"
@@ -3700,8 +3849,8 @@ msgid "Connect Slack in Settings"
 msgstr "Connect Slack in Settings"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
-msgstr "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
+msgid "Connect Slack or Teams in Settings to see your conversations here."
+msgstr "Connect Slack or Teams in Settings to see your conversations here."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3867,6 +4016,10 @@ msgstr "Content: {content}"
 msgid "Continue"
 msgstr "Continue"
 
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Continue draft"
+msgstr "Continue draft"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Contracts go to Transactions by property address.\n"
 "Receipts go to Receipts by month."
@@ -3877,6 +4030,14 @@ msgstr "Contracts go to Transactions by property address.\n"
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
 msgstr "Conversation"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation done"
+msgstr "Conversation done"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation restored"
+msgstr "Conversation restored"
 
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "Conversation shared"
@@ -3898,6 +4059,7 @@ msgid "Conversation shared by you"
 msgstr "Conversation shared by you"
 
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/shared/SharedTabs.tsx
 msgid "Conversations"
@@ -3908,10 +4070,12 @@ msgid "Copied"
 msgstr "Copied"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Copied to clipboard"
 msgstr "Copied to clipboard"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copy"
 msgstr "Copy"
@@ -3934,6 +4098,7 @@ msgid "Copy email with details"
 msgstr "Copy email with details"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Copy link"
 msgstr "Copy link"
 
@@ -3976,6 +4141,7 @@ msgid "Could not attach {0}."
 msgstr "Could not attach {0}."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "Could not attach {filename}."
 msgstr "Could not attach {filename}."
 
@@ -4053,17 +4219,37 @@ msgstr "Could not load activity."
 msgid "Could not load email content: {0}"
 msgstr "Could not load email content: {0}"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Could not load files from Raven Drive."
+msgstr "Could not load files from Raven Drive."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Could not load more files."
+msgstr "Could not load more files."
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not load the draft's attachments."
 msgstr "Could not load the draft's attachments."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Could not look for new files"
+msgstr "Could not look for new files"
 
 #: components/assistant-chat/tools.tsx
 msgid "Could not move these emails to trash."
 msgstr "Could not move these emails to trash."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Could not prepare the letter in the other mailbox. Nothing was sent."
+msgstr "Could not prepare the letter in the other mailbox. Nothing was sent."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not queue this email. Try again."
 msgstr "Could not queue this email. Try again."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Could not read {filename}. Nothing was sent."
+msgstr "Could not read {filename}. Nothing was sent."
 
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Could not refresh. Showing the last known status."
@@ -4123,10 +4309,6 @@ msgstr "Could not unsubscribe from {0}"
 msgid "Could not update delivery."
 msgstr "Could not update delivery."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Could not update the storage list"
-msgstr "Could not update the storage list"
-
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not upload the attachment. Try again."
 msgstr "Could not upload the attachment. Try again."
@@ -4139,6 +4321,10 @@ msgstr "Couldn't add senders. Please try again."
 msgid "Couldn't apply label. Please try again."
 msgstr "Couldn't apply label. Please try again."
 
+#: components/tags/use-tag-text.ts
+msgid "Couldn't change tags. Try again."
+msgstr "Couldn't change tags. Try again."
+
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
 msgstr "Couldn't complete this search."
@@ -4149,6 +4335,10 @@ msgstr "Couldn't complete this search."
 msgid "Couldn't confirm delivery"
 msgstr "Couldn't confirm delivery"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Couldn't copy to clipboard"
+msgstr "Couldn't copy to clipboard"
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "Couldn't disable auto archive for {senderName}"
@@ -4156,6 +4346,12 @@ msgstr "Couldn't disable auto archive for {senderName}"
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't enable auto archive for {senderName}"
 msgstr "Couldn't enable auto archive for {senderName}"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Couldn't filter by tag. Try again."
+msgstr "Couldn't filter by tag. Try again."
 
 #. placeholder {0}: unreverted.size
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
@@ -4170,6 +4366,18 @@ msgstr "Couldn't load public context"
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr "Couldn't load scheduled emails of: {0}"
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr "Couldn't load the files"
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr "Couldn't load the files."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr "Couldn't load the files. Try again before sending."
 
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
@@ -4250,6 +4458,7 @@ msgid "Couldn't research this sender right now."
 msgstr "Couldn't research this sender right now."
 
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Couldn't restore"
 msgstr "Couldn't restore"
 
@@ -4258,6 +4467,10 @@ msgstr "Couldn't restore"
 #: app/(app)/[emailAccountId]/mail/MailSplitTabs.tsx
 msgid "Couldn't save that"
 msgstr "Couldn't save that"
+
+#: components/assistant-chat/save-reply-button.tsx
+msgid "Couldn't save this answer"
+msgstr "Couldn't save this answer"
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
@@ -4337,12 +4550,12 @@ msgid "Create Category"
 msgstr "Create Category"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail and files, and manage rules"
-msgstr "Create drafts, organize mail and files, and manage rules"
+msgid "Create drafts, save answers, organize mail and files, and manage rules"
+msgstr "Create drafts, save answers, organize mail and files, and manage rules"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail, and manage rules"
-msgstr "Create drafts, organize mail, and manage rules"
+msgid "Create drafts, save answers, organize mail, and manage rules"
+msgstr "Create drafts, save answers, organize mail, and manage rules"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Create folder"
@@ -4459,6 +4672,14 @@ msgstr "Custom"
 msgid "Custom rules"
 msgstr "Custom rules"
 
+#: components/tags/TagChips.tsx
+msgid "customer or supplier"
+msgstr "customer or supplier"
+
+#: components/tags/TagPicker.tsx
+msgid "Customer or supplier"
+msgstr "Customer or supplier"
+
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Customer Support"
 msgstr "Customer Support"
@@ -4564,6 +4785,7 @@ msgstr "Definition"
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/accounts/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -4571,6 +4793,7 @@ msgstr "Definition"
 #: components/assistant-chat/DeleteChatDialog.tsx
 #: components/ConfirmDialog.tsx
 #: components/snippets/SnippetsManager.tsx
+#: components/tags/TagPicker.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
 #: utils/action-display.tsx
@@ -5007,7 +5230,7 @@ msgstr "Do something"
 msgid "Docs and OneDrive"
 msgstr "Docs and OneDrive"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Document"
 msgstr "Document"
 
@@ -5045,6 +5268,7 @@ msgid "done"
 msgstr "done"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Done"
 msgstr "Done"
@@ -5970,10 +6194,6 @@ msgstr "Every email gets a label like \"To Reply\", \"Newsletter\", or \"Cold Em
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "Every email needing a reply gets a draft, written in your tone."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "Everything here works without the mouse."
@@ -6065,7 +6285,7 @@ msgstr "Expiry"
 msgid "Export"
 msgstr "Export"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Export CSV"
 msgstr "Export CSV"
 
@@ -6531,10 +6751,6 @@ msgstr "Fetching emails..."
 msgid "File"
 msgstr "File"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "File name"
-msgstr "File name"
-
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
@@ -6544,9 +6760,14 @@ msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: components/app-navigation.ts
 msgid "Files"
 msgstr "Files"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Files updated"
+msgstr "Files updated"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing failed"
@@ -6574,6 +6795,18 @@ msgstr "Filing your {0, plural, one {# most recent attachment} other {# most rec
 msgid "Filter"
 msgstr "Filter"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Filter this folder"
+msgstr "Filter this folder"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Filter this folder…"
+msgstr "Filter this folder…"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Find a file"
+msgstr "Find a file"
+
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
 msgstr "Find follow-ups"
@@ -6585,6 +6818,18 @@ msgstr "Find in sent mail"
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Finding recent attachments..."
 msgstr "Finding recent attachments..."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "Finish or remove the address in Bcc."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "Finish or remove the address in Cc."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "Finish or remove the address in To."
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
@@ -6613,7 +6858,6 @@ msgstr "folder"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Folder"
 msgstr "Folder"
 
@@ -6627,10 +6871,18 @@ msgstr "Folder created!"
 msgid "Folder name"
 msgstr "Folder name"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Folder path"
+msgstr "Folder path"
+
 #. placeholder {0}: target.folder
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Folder: {0}"
 msgstr "Folder: {0}"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Folder: {folder}"
+msgstr "Folder: {folder}"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
@@ -6675,6 +6927,8 @@ msgstr "Forums"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
@@ -6763,6 +7017,10 @@ msgstr "Found 12 newsletters from last week. Archiving now."
 msgid "Found in your sent mail"
 msgstr "Found in your sent mail"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Found inside"
+msgstr "Found inside"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "Found matching memories"
@@ -6809,10 +7067,19 @@ msgstr "from"
 msgid "From"
 msgstr "From"
 
-#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
+#. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "from {0}"
+
+#. placeholder {0}: data.appName
+#. placeholder {0}: file.sourceSenderName
+#. placeholder {0}: output.appName
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From {0}"
+msgstr "From {0}"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat"
@@ -6823,6 +7090,27 @@ msgstr "From chat"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat · {0} of {1}"
 msgstr "From chat · {0} of {1}"
+
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From email"
+msgstr "From email"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "From Raven Drive"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "From sender"
+msgstr "From sender"
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "From the assistant"
+msgstr "From the assistant"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "From this device"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -7551,7 +7839,7 @@ msgstr "If you're happy with the results, we'll continue to process the rest of 
 msgid "If your organization restricts user consent, ask your Microsoft 365 admin to approve {BRAND_NAME} and then reconnect your account."
 msgstr "If your organization restricts user consent, ask your Microsoft 365 admin to approve {BRAND_NAME} and then reconnect your account."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Image"
 msgstr "Image"
 
@@ -7637,6 +7925,7 @@ msgstr "In message list"
 msgid "Inactive"
 msgstr "Inactive"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
@@ -7713,6 +8002,11 @@ msgstr "Include your analytics in organization stats"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Included from the message you are forwarding"
 msgstr "Included from the message you are forwarding"
+
+#. placeholder {0}: formatFreshnessTime(freshness.through)
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Indexed up to {0}"
+msgstr "Indexed up to {0}"
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Individual"
@@ -8478,6 +8772,14 @@ msgstr "Leave blank to keep the current key"
 msgid "Leave this blank to keep the current API key, or enter a new key to replace it."
 msgstr "Leave this blank to keep the current API key, or enter a new key to replace it."
 
+#: components/tags/TagChips.tsx
+msgid "legal"
+msgstr "legal"
+
+#: components/tags/TagPicker.tsx
+msgid "Legal"
+msgstr "Legal"
+
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
 msgstr "Lemon invoices"
@@ -8518,6 +8820,10 @@ msgstr "License activated!"
 msgid "License Key"
 msgstr "License Key"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Link copied"
+msgstr "Link copied"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "Link copied to clipboard!"
@@ -8535,6 +8841,18 @@ msgstr "Link URL"
 msgid "LinkedIn & web research"
 msgstr "LinkedIn & web research"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile address of {address}"
+msgstr "LinkedIn profile address of {address}"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile of {name}"
+msgstr "LinkedIn profile of {name}"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile removed from {name}"
+msgstr "LinkedIn profile removed from {name}"
+
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Linking..."
 msgstr "Linking..."
@@ -8550,6 +8868,10 @@ msgstr "List all files"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "List and inspect automation rules for this inbox."
 msgstr "List and inspect automation rules for this inbox."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "List options"
+msgstr "List options"
 
 #: lib/shortcuts/registry.ts
 msgid "List view / split view"
@@ -8579,6 +8901,7 @@ msgstr "LLM Tokens Used"
 msgid "Load from {providerName}"
 msgstr "Load from {providerName}"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Load more"
@@ -8597,6 +8920,7 @@ msgstr "Load older activity"
 msgid "Load older comments"
 msgstr "Load older comments"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Load older messages"
 msgstr "Load older messages"
@@ -8645,6 +8969,10 @@ msgstr "Loading email..."
 msgid "Loading email…"
 msgstr "Loading email…"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Loading files…"
+msgstr "Loading files…"
+
 #: components/FolderSelector.tsx
 msgid "Loading folders..."
 msgstr "Loading folders..."
@@ -8664,6 +8992,10 @@ msgstr "Loading more"
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Loading more..."
 msgstr "Loading more..."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Loading older messages…"
+msgstr "Loading older messages…"
 
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 msgid "Loading recently organized emails"
@@ -8687,6 +9019,10 @@ msgstr "Loading…"
 #: app/(app)/accounts/page.tsx
 msgid "Local mailbox still on this device"
 msgstr "Local mailbox still on this device"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Look for new files"
+msgstr "Look for new files"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Look for the \"{FOLLOW_UP_LABEL}\" category in Outlook."
@@ -8728,6 +9064,10 @@ msgstr "Mailbox name"
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox saved"
 msgstr "Mailbox saved"
+
+#: components/tags/TagPicker.tsx
+msgid "Make “{name}” as"
+msgstr "Make “{name}” as"
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Make lead"
@@ -8868,6 +9208,10 @@ msgstr "Mark spam"
 msgid "Mark Spam"
 msgstr "Mark Spam"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Mark unread"
+msgstr "Mark unread"
+
 #. placeholder {0}: remainingReadThreadIds.length
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Marked {0, plural, one {# as read} other {# as read}}"
@@ -8945,6 +9289,24 @@ msgstr "Matched reason"
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Matched rule:"
 msgstr "Matched rule:"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the file name"
+msgstr "Matched the file name"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the label {0}"
+msgstr "Matched the label {0}"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the person {0}"
+msgstr "Matched the person {0}"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the title"
+msgstr "Matched the title"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Matched:"
@@ -9096,6 +9458,7 @@ msgstr "Message copied"
 msgid "Message copied to clipboard"
 msgstr "Message copied to clipboard"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/app-navigation.ts
 msgid "Messages"
@@ -9177,15 +9540,11 @@ msgstr "Missing rule update details"
 msgid "Model"
 msgstr "Model"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Modified"
-msgstr "Modified"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified from"
 msgstr "Modified from"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified to"
 msgstr "Modified to"
 
@@ -9223,6 +9582,7 @@ msgstr "More"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: lib/shortcuts/registry.ts
 msgid "More actions"
@@ -9247,6 +9607,10 @@ msgstr "More selection actions"
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "More signatures"
 msgstr "More signatures"
+
+#: components/tags/TagChips.tsx
+msgid "more tags"
+msgstr "more tags"
 
 #: utils/automation-jobs/defaults.ts
 msgid "Morning"
@@ -9360,7 +9724,6 @@ msgstr "My Organization"
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
@@ -9449,9 +9812,17 @@ msgstr "New message"
 msgid "New Message"
 msgstr "New Message"
 
+#: components/tags/TagPicker.tsx
+msgid "New name for {name}"
+msgstr "New name for {name}"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "New organization rule"
 msgstr "New organization rule"
+
+#: components/tags/TagPicker.tsx
+msgid "New project"
+msgstr "New project"
 
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "New rule"
@@ -9520,10 +9891,6 @@ msgstr "Next message"
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 msgid "Next messages"
 msgstr "Next messages"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Next page"
-msgstr "Next page"
 
 #: lib/shortcuts/registry.ts
 msgid "Next split"
@@ -9718,9 +10085,13 @@ msgstr "No executed rules found for this period."
 msgid "No expiry"
 msgstr "No expiry"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "No files yet. Connect a drive, then choose Update list."
-msgstr "No files yet. Connect a drive, then choose Update list."
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files match."
+msgstr "No files match."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files yet. Connect a drive, then look for new files."
+msgstr "No files yet. Connect a drive, then look for new files."
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -9762,6 +10133,10 @@ msgstr "No learned patterns found yet."
 msgid "No learned patterns yet"
 msgstr "No learned patterns yet"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "No longer available"
+msgstr "No longer available"
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "No mailbox matches “{value}”."
 msgstr "No mailbox matches “{value}”."
@@ -9779,9 +10154,17 @@ msgstr "No match found"
 msgid "No matched rules for this message."
 msgstr "No matched rules for this message."
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "No matches in the files loaded so far."
+msgstr "No matches in the files loaded so far."
+
 #: components/email-list/CalendarInvitation.tsx
 msgid "No matching calendar event was verified. Your response will be emailed to the organizer."
 msgstr "No matching calendar event was verified. Your response will be emailed to the organizer."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "No matching files in this folder."
+msgstr "No matching files in this folder."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "No matching folders."
@@ -9984,6 +10367,10 @@ msgstr "No tabs selected"
 msgid "No tabs yet"
 msgstr "No tabs yet"
 
+#: components/tags/TagPicker.tsx
+msgid "No tags yet. Type a name to make one."
+msgstr "No tags yet. Type a name to make one."
+
 #: app/(app)/[emailAccountId]/calendars/CalendarSettings.tsx
 msgid "No timezone found."
 msgstr "No timezone found."
@@ -10072,6 +10459,10 @@ msgstr "Not set up"
 msgid "Not shared yet"
 msgstr "Not shared yet"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "Not this person"
+msgstr "Not this person"
+
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 msgid "Note: editing a category name/description only impacts future categorization. Existing email addresses in this category will not be affected."
 msgstr "Note: editing a category name/description only impacts future categorization. Existing email addresses in this category will not be affected."
@@ -10099,6 +10490,16 @@ msgstr "Nothing here yet — these splits need labels this account doesn't have.
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "Nothing left to review"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Nothing matches"
+msgstr "Nothing matches"
+
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "Nothing saved yet. Ask the assistant something and press Save."
+msgstr "Nothing saved yet. Ask the assistant something and press Save."
 
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Nothing scheduled."
@@ -10197,6 +10598,10 @@ msgstr "Offline. Reconnect to post your comment."
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Offline. Showing the last known status."
 msgstr "Offline. Showing the last known status."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Older email is still being indexed."
+msgstr "Older email is still being indexed."
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
@@ -10303,8 +10708,9 @@ msgid "Only the ones I turn on myself"
 msgstr "Only the ones I turn on myself"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
+#: components/assistant-chat/save-reply-button.tsx
 msgid "Open"
 msgstr "Open"
 
@@ -10457,7 +10863,7 @@ msgstr "Original message"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Other"
 msgstr "Other"
 
@@ -10481,6 +10887,11 @@ msgstr "Our AI identifies cold outreach from senders you've never communicated w
 msgid "Our email app with the AI assistant built in."
 msgstr "Our email app with the AI assistant built in."
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Output deleted"
+msgstr "Output deleted"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
 #: components/app-navigation.ts
 msgid "Outputs"
 msgstr "Outputs"
@@ -10564,6 +10975,10 @@ msgstr "Payment receipts"
 #: components/PremiumCard.tsx
 msgid "Payment Required"
 msgstr "Payment Required"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "PDF"
+msgstr "PDF"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
@@ -10700,6 +11115,7 @@ msgid "Please select at least one folder and describe how you organize files."
 msgstr "Please select at least one folder and describe how you organize files."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/ReferralDialog.tsx
 msgid "Please try again"
 msgstr "Please try again"
@@ -10804,7 +11220,7 @@ msgstr "Preparing to delete rule \"{ruleName}\"..."
 msgid "Preparing to move emails to trash..."
 msgstr "Preparing to move emails to trash..."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Presentation"
 msgstr "Presentation"
 
@@ -10928,6 +11344,10 @@ msgstr "Processing..."
 msgid "Progress: {completed}/{total} emails completed"
 msgstr "Progress: {completed}/{total} emails completed"
 
+#: components/tags/TagChips.tsx
+msgid "project"
+msgstr "project"
+
 #: utils/mcp/tool-specs-messages.ts
 msgid "Project"
 msgstr "Project"
@@ -11014,6 +11434,34 @@ msgstr "Quick introduction"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "Quickly clean up your inbox by archiving old emails"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive"
+msgstr "Raven Drive"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive is being set up"
+msgstr "Raven Drive is being set up"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is being set up. Try again in a minute."
+msgstr "Raven Drive is being set up. Try again in a minute."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available for this account."
+msgstr "Raven Drive is not available for this account."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available."
+msgstr "Raven Drive is not available."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not set up on this server."
+msgstr "Raven Drive is not set up on this server."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is turned off. You can turn it on in settings."
+msgstr "Raven Drive is turned off. You can turn it on in settings."
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Raven Drive team space"
@@ -11240,6 +11688,10 @@ msgstr "Reconnect your account to send this reply"
 msgid "Reconnect your calendar"
 msgstr "Reconnect your calendar"
 
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Reconnect your email account to send this reply."
+msgstr "Reconnect your email account to send this reply."
+
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
 msgstr "Reconnecting..."
@@ -11298,6 +11750,10 @@ msgstr "Referral signature setting updated!"
 msgid "Refresh email"
 msgstr "Refresh email"
 
+#: components/tags/TagChips.tsx
+msgid "Refuse tag {name}"
+msgstr "Refuse tag {name}"
+
 #: app/(app)/[emailAccountId]/settings/WebhookGenerate.tsx
 msgid "Regenerate secret"
 msgstr "Regenerate secret"
@@ -11305,6 +11761,10 @@ msgstr "Regenerate secret"
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "Rejected"
 msgstr "Rejected"
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Reload your other tabs, then send again."
+msgstr "Reload your other tabs, then send again."
 
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
 #: lib/shortcuts/registry.ts
@@ -11408,6 +11868,10 @@ msgstr "Remove queued message"
 msgid "Remove range"
 msgstr "Remove range"
 
+#: components/tags/TagChips.tsx
+msgid "Remove tag {name}"
+msgstr "Remove tag {name}"
+
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
 msgstr "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
@@ -11448,6 +11912,7 @@ msgstr "Removing..."
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
+#: components/tags/TagPicker.tsx
 msgid "Rename"
 msgstr "Rename"
 
@@ -11467,6 +11932,7 @@ msgstr "Replied to {recipient}"
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "Replies arrive knowing the sender's plan, tickets, and history."
 
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: providers/ComposeModalProvider.tsx
@@ -11475,9 +11941,14 @@ msgstr "Replies arrive knowing the sender's plan, tickets, and history."
 msgid "Reply"
 msgstr "Reply"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "Reply all"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Reply could not be kept on this device. Copy your text before closing it."
+msgstr "Reply could not be kept on this device. Copy your text before closing it."
 
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: utils/mail-engine/engine-delivery.ts
@@ -11606,6 +12077,10 @@ msgstr "Restart the app to finish updating."
 msgid "Restart to update"
 msgstr "Restart to update"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Restore"
+msgstr "Restore"
+
 #: providers/ComposeModalProvider.tsx
 msgid "Restore compose"
 msgstr "Restore compose"
@@ -11664,6 +12139,10 @@ msgstr "Review any emails from questions@pr.com and see if any are about finance
 #: components/assistant-chat/tools.tsx
 msgid "Review before enabling"
 msgstr "Review before enabling"
+
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Review draft reply"
+msgstr "Review draft reply"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Review Recommended"
@@ -11848,7 +12327,9 @@ msgstr "Saturday"
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
+#: components/assistant-chat/save-reply-button.tsx
 #: components/BulkArchiveCards.tsx
+#: components/email-list/ContactLinkedin.tsx
 msgid "Save"
 msgstr "Save"
 
@@ -11894,6 +12375,7 @@ msgstr "Save snippet"
 msgid "Save up to 20%"
 msgstr "Save up to 20%"
 
+#: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
 msgstr "Saved"
@@ -12032,6 +12514,10 @@ msgstr "Search only in Emails"
 msgid "Search options"
 msgstr "Search options"
 
+#: components/tags/TagPicker.tsx
+msgid "Search or make a tag"
+msgstr "Search or make a tag"
+
 #: components/assistant-chat/tools.tsx
 msgid "Search results were unavailable for that request."
 msgstr "Search results were unavailable for that request."
@@ -12127,6 +12613,10 @@ msgstr "Select a destination in <0>Channels</0> to enable app notifications."
 #: app/(app)/[emailAccountId]/stats/BarListCard.tsx
 msgid "Select a different time period to view statistics"
 msgstr "Select a different time period to view statistics"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Select a file to open it"
+msgstr "Select a file to open it"
 
 #: components/FolderSelector.tsx
 msgid "Select a folder..."
@@ -12422,7 +12912,7 @@ msgstr "Sender categorization already in progress"
 msgid "Sender categorization needs AI access"
 msgstr "Sender categorization needs AI access"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Sender email"
 msgstr "Sender email"
 
@@ -12512,6 +13002,11 @@ msgstr "Sent 1-24 hours before (you choose)"
 #: components/assistant-chat/tools.tsx
 msgid "Sent email to {recipient}"
 msgstr "Sent email to {recipient}"
+
+#: app/(app)/[emailAccountId]/compose/undo-send.ts
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Sent from {address}"
+msgstr "Sent from {address}"
 
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 msgid "Sent Mail"
@@ -12636,6 +13131,10 @@ msgstr "Setting auto archive for {count, plural, one {# sender} other {# senders
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Setting up"
 msgstr "Setting up"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Setting up is taking longer. It will finish on its own."
+msgstr "Setting up is taking longer. It will finish on its own."
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -12784,6 +13283,7 @@ msgid "Show matched emails in your digest summary."
 msgstr "Show matched emails in your digest summary."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "Show more"
 msgstr "Show more"
 
@@ -12806,6 +13306,10 @@ msgstr "Show quoted content"
 #: components/SearchEverythingBox.tsx
 msgid "Show search options"
 msgstr "Show search options"
+
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Show the folder's files"
+msgstr "Show the folder's files"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Show them"
@@ -12841,6 +13345,11 @@ msgstr "Shows what was snoozed here, with the time it comes back."
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Sign in again"
 msgstr "Sign in again"
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Sign in to {address} again to send from it."
+msgstr "Sign in to {address} again to send from it."
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -12885,7 +13394,6 @@ msgid "Single tenant"
 msgstr "Single tenant"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Size"
 msgstr "Size"
 
@@ -13055,9 +13563,9 @@ msgstr "Sort email in plain words"
 msgid "Sorted automatically"
 msgstr "Sorted automatically"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Source"
-msgstr "Source"
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Sources"
+msgstr "Sources"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
@@ -13093,7 +13601,7 @@ msgstr "Split view"
 msgid "Splits you build yourself land here."
 msgstr "Splits you build yourself land here."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Spreadsheet"
 msgstr "Spreadsheet"
 
@@ -13218,14 +13726,6 @@ msgstr "Stop sharing"
 msgid "Stopped labeling {0} as {1}"
 msgstr "Stopped labeling {0} as {1}"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage"
-msgstr "Storage"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage list updated"
-msgstr "Storage list updated"
-
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
 msgstr "Stripe invoices"
@@ -13302,6 +13802,14 @@ msgstr "SUGGESTED FOR YOU"
 #: components/assistant-chat/inline-rule-suggestion-card.tsx
 msgid "Suggested rule"
 msgstr "Suggested rule"
+
+#: components/tags/use-tag-text.ts
+msgid "Suggestion accepted"
+msgstr "Suggestion accepted"
+
+#: components/tags/use-tag-text.ts
+msgid "Suggestion refused"
+msgstr "Suggestion refused"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
@@ -13398,6 +13906,47 @@ msgstr "Syncing your mail…"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Syncing..."
 msgstr "Syncing..."
+
+#: components/tags/TagFilterChip.tsx
+msgid "Tag"
+msgstr "Tag"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag added"
+msgstr "Tag added"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag deleted"
+msgstr "Tag deleted"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag deleted. Undo brings back its first 10,000 uses."
+msgstr "Tag deleted. Undo brings back its first 10,000 uses."
+
+#: components/tags/use-tag-text.ts
+msgid "Tag made and added"
+msgstr "Tag made and added"
+
+#: components/tags/TagPicker.tsx
+msgid "Tag options for {name}"
+msgstr "Tag options for {name}"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag removed"
+msgstr "Tag removed"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/tags/TagPicker.tsx
+#: lib/shortcuts/registry.ts
+msgid "Tags"
+msgstr "Tags"
+
+#: components/tags/TagPicker.tsx
+msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
+msgstr "Tags {covered} of {selectedCount}: older emails can't have tags yet"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"
@@ -13523,6 +14072,10 @@ msgstr "Thanks for your payment of $49.00. Your receipt is attached"
 msgid "That chat belongs to another email account, so we started a new one. Send your message again."
 msgstr "That chat belongs to another email account, so we started a new one. Send your message again."
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "That is not a LinkedIn profile address."
+msgstr "That is not a LinkedIn profile address."
+
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "That matches:"
 msgstr "That matches:"
@@ -13543,10 +14096,6 @@ msgstr "The answer broke off."
 msgid "The authentication request was invalid. Please try again."
 msgstr "The authentication request was invalid. Please try again."
 
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
-msgid "The draft could not be moved to that mailbox. It stays where it is."
-msgstr "The draft could not be moved to that mailbox. It stays where it is."
-
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "The draft reply action could not be completed."
@@ -13558,6 +14107,10 @@ msgstr "The draft reply action needs a messaging channel."
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply could not be sent to the messaging channel."
 msgstr "The draft reply could not be sent to the messaging channel."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "The draft this letter was written in is gone. Nothing was sent."
+msgstr "The draft this letter was written in is gone. Nothing was sent."
 
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
@@ -13583,9 +14136,17 @@ msgstr "The integration action could not run because a required field was empty.
 msgid "The integration isn't connected. Connect it on the Integrations page."
 msgstr "The integration isn't connected. Connect it on the Integrations page."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "The latest read failed. Showing stored messages."
+msgstr "The latest read failed. Showing stored messages."
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "The mailbox you chose to send from is no longer linked. Choose another From."
+msgstr "The mailbox you chose to send from is no longer linked. Choose another From."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "The meeting notetaker is turned off on this server. Set NEXT_PUBLIC_MEETING_RECORDER_ENABLED=true and see the self-hosting docs to configure it."
@@ -13640,11 +14201,6 @@ msgstr "The sender notification could not be sent because the sender email could
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be sent."
 msgstr "The sender notification could not be sent."
-
-#. placeholder {0}: outcome.failedAttachments.join(", ")
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
-msgid "The sender was not changed. This file could not be moved: {0}"
-msgstr "The sender was not changed. This file could not be moved: {0}"
 
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 msgid "The service returned an authorization error. Please try again."
@@ -13828,9 +14384,21 @@ msgstr "This draft is not ready to save yet."
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "This email has no subject."
+
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
 msgstr "This email history is incomplete."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "This email may have been sent. Check Sent before sending again."
+msgstr "This email may have been sent. Check Sent before sending again."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "This email may have been sent. Check Sent in {address} before sending again."
+msgstr "This email may have been sent. Check Sent in {address} before sending again."
 
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
 msgid "This feature is disabled. Contact your admin to enable it."
@@ -13844,6 +14412,10 @@ msgstr "This feature is in limited rollout. Join early access to enable integrat
 msgid "This feature is not available during the free trial. Start your paid plan to use it."
 msgstr "This feature is not available during the free trial. Start your paid plan to use it."
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "This file has no link to open."
+msgstr "This file has no link to open."
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "This file is empty."
 msgstr "This file is empty."
@@ -13851,6 +14423,10 @@ msgstr "This file is empty."
 #: components/email-list/AttachmentPreview.tsx
 msgid "This file is too large to preview."
 msgstr "This file is too large to preview."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "This folder is empty."
+msgstr "This folder is empty."
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "This helps us set up your inbox the way you actually need it."
@@ -13913,6 +14489,10 @@ msgid "This reply is already queued with different content. Check the thread del
 msgstr "This reply is already queued with different content. Check the thread delivery status."
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "This reply may have been sent."
+msgstr "This reply may have been sent."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "This reply may have been sent. Check Sent before retrying."
 msgstr "This reply may have been sent. Check Sent before retrying."
 
@@ -13960,6 +14540,14 @@ msgstr "This subscription is billed through Apple. Manage or cancel it from your
 msgid "This subscription is managed through the App Store. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "This subscription is managed through the App Store. To change or cancel it, use your iPhone or iPad subscription settings."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "This tag is on more conversations than can be filtered. Showing the first 10,000."
+msgstr "This tag is on more conversations than can be filtered. Showing the first 10,000."
+
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
+msgstr "This tag is on more emails than can be filtered. Showing the first 10,000."
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "This weekend"
@@ -13999,6 +14587,10 @@ msgstr "Thought for a few seconds"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Thread actions"
 msgstr "Thread actions"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Thread reply"
+msgstr "Thread reply"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -14171,6 +14763,14 @@ msgstr "Tool updated"
 msgid "Tools and settings for your account"
 msgstr "Tools and settings for your account"
 
+#: components/tags/TagChips.tsx
+msgid "topic"
+msgstr "topic"
+
+#: components/tags/TagPicker.tsx
+msgid "Topic"
+msgstr "Topic"
+
 #: components/ReferralDialog.tsx
 msgid "Total referrals"
 msgstr "Total referrals"
@@ -14246,9 +14846,14 @@ msgstr "Try a date like tomorrow at 3pm."
 msgid "Try a different filter or date range."
 msgstr "Try a different filter or date range."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Try again"
 msgstr "Try again"
 
@@ -14320,10 +14925,6 @@ msgstr "Turning this off stops the AI from intentionally choosing multiple custo
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
 msgstr "Twice daily"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Type"
-msgstr "Type"
 
 #: components/CommandK.tsx
 msgid "Type a command or search..."
@@ -14566,6 +15167,10 @@ msgstr "Unsubscribing senders"
 msgid "Until {snoozedUntilLabel}"
 msgstr "Until {snoozedUntilLabel}"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Untitled"
+msgstr "Untitled"
+
 #: app/(app)/[emailAccountId]/meetings/UpcomingMeetingsToggleList.tsx
 msgid "Up next"
 msgstr "Up next"
@@ -14583,10 +15188,6 @@ msgstr "Update"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Update inbox settings for this inbox."
 msgstr "Update inbox settings for this inbox."
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Update list"
-msgstr "Update list"
 
 #: components/PremiumCard.tsx
 msgid "Update payment to continue AI features"
@@ -14899,10 +15500,6 @@ msgstr "View more"
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "View options"
 msgstr "View options"
-
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "View original"
-msgstr "View original"
 
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"
@@ -15382,6 +15979,10 @@ msgstr "Which tabs do you want?"
 msgid "Who they are, their company, and role"
 msgstr "Who they are, their company, and role"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Whole conversation"
+msgstr "Whole conversation"
+
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Why should this rule have been applied? (optional)"
 msgstr "Why should this rule have been applied? (optional)"
@@ -15457,6 +16058,10 @@ msgstr "Yes, please"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "Yesterday"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "You"
+msgstr "You"
 
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
@@ -15629,6 +16234,10 @@ msgstr "Your assistant automatically organizes incoming emails using these rules
 msgid "Your booking link for the AI to share when scheduling meetings"
 msgstr "Your booking link for the AI to share when scheduling meetings"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your drive isn't ready yet. Ask your administrator."
+msgstr "Your drive isn't ready yet. Ask your administrator."
+
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Your email analytics are currently private. Enable access to let organization admins view your inbox statistics and usage data. This helps your team understand productivity and collaborate more effectively."
 msgstr "Your email analytics are currently private. Enable access to let organization admins view your inbox statistics and usage data. This helps your team understand productivity and collaborate more effectively."
@@ -15654,6 +16263,10 @@ msgstr "Your email provider kept limiting requests, so loading stopped. Try agai
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Your feedback helps us learn"
 msgstr "Your feedback helps us learn"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your files are kept."
+msgstr "Your files are kept."
 
 #: app/(app)/[emailAccountId]/onboarding/StepEmailsSorted.tsx
 msgid "Your inbox, automatically sorted"
@@ -15686,6 +16299,10 @@ msgstr "Your Microsoft account is connected, but {BRAND_NAME} is missing one or 
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "Your new account has been linked."
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your own space for files."
+msgstr "Your own space for files."
 
 #: components/EndTrialButton.tsx
 msgid "Your paid plan is active."

@@ -14,8 +14,12 @@ import {
   getMicrosoftOauthAuthorizeUrl,
   requestMicrosoftToken,
 } from "@/utils/outlook/oauth";
-import { SCOPES } from "@/utils/outlook/scopes";
-import { isInvalidGrantError, SafeError } from "@/utils/error";
+import { REQUIRED_SCOPES, SCOPES } from "@/utils/outlook/scopes";
+import {
+  isInvalidGrantError,
+  MicrosoftAuthExpiredError,
+  SafeError,
+} from "@/utils/error";
 import { invalidateCachedOutlookCategoryMap } from "@/utils/redis/outlook-metadata-cache";
 
 // Add buffer time to prevent token expiry during long-running operations
@@ -300,9 +304,7 @@ export const getOutlookClientWithRefresh = async ({
           }),
         );
 
-        throw new SafeError(
-          "Your Microsoft authorization has expired. Please sign out and log in again to reconnect your account.",
-        );
+        throw new MicrosoftAuthExpiredError();
       }
 
       throw new Error(errorMessage);
@@ -337,8 +339,10 @@ export const getAccessTokenFromClient = (client: OutlookClient): string =>
 // Helper function to get the OAuth2 URL for linking accounts
 export function getLinkingOAuth2Url({
   loginHint,
+  requiredOnly,
 }: {
   loginHint?: string;
+  requiredOnly?: boolean;
 } = {}) {
   if (!env.MICROSOFT_CLIENT_ID) {
     throw new Error("Microsoft login not enabled - missing client ID");
@@ -348,7 +352,7 @@ export function getLinkingOAuth2Url({
     client_id: env.MICROSOFT_CLIENT_ID,
     response_type: "code",
     redirect_uri: `${env.NEXT_PUBLIC_BASE_URL}/api/outlook/linking/callback`,
-    scope: SCOPES.join(" "),
+    scope: (requiredOnly ? REQUIRED_SCOPES : SCOPES).join(" "),
     // we can't use select_account because we need a new refresh token if the users is stale
     prompt: "consent",
   });

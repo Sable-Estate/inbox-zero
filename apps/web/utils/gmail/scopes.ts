@@ -1,6 +1,9 @@
 import { env } from "@/env";
 
-const GOOGLE_CONTACTS_SCOPE = "https://www.googleapis.com/auth/contacts";
+const GOOGLE_CONTACTS_SCOPE =
+  "https://www.googleapis.com/auth/contacts.readonly";
+// Granted to mailboxes linked before the address book was read-only.
+const GOOGLE_CONTACTS_WRITE_SCOPE = "https://www.googleapis.com/auth/contacts";
 const GOOGLE_OTHER_CONTACTS_SCOPE =
   "https://www.googleapis.com/auth/contacts.other.readonly";
 
@@ -14,9 +17,8 @@ export const REQUIRED_SCOPES = [
 
 export const SCOPES = [
   ...REQUIRED_SCOPES,
-  // Saved Contacts and Other Contacts are optional and were requested at
-  // different times. Accounts consented before either was requested keep
-  // working with whichever they hold.
+  // Saved Contacts and Other Contacts are optional. They are asked for on the
+  // consent screen only; a refusal never keeps a mailbox out.
   ...(env.NEXT_PUBLIC_CONTACTS_ENABLED ? [GOOGLE_CONTACTS_SCOPE] : []),
   ...(env.NEXT_PUBLIC_CONTACTS_ENABLED &&
   env.NEXT_PUBLIC_GMAIL_OTHER_CONTACTS_ENABLED
@@ -35,3 +37,17 @@ export const CALENDAR_SCOPES = [
   // "https://www.googleapis.com/auth/calendar.calendars.readonly", // For reading calendar metadata
   // "https://www.googleapis.com/auth/calendar.calendars", // For creating/managing calendars
 ];
+
+// Which address books a stored grant allows reading. An older grant of the
+// full contacts scope counts as the saved one.
+export function getGoogleContactsGrant(
+  grantedScope: string | null | undefined,
+) {
+  const granted = new Set((grantedScope ?? "").split(/[,\s]+/).filter(Boolean));
+  return {
+    saved:
+      granted.has(GOOGLE_CONTACTS_SCOPE) ||
+      granted.has(GOOGLE_CONTACTS_WRITE_SCOPE),
+    other: granted.has(GOOGLE_OTHER_CONTACTS_SCOPE),
+  };
+}

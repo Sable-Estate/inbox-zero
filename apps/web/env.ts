@@ -83,6 +83,8 @@ const parsedEnv = createEnv({
       optionalEnvValue,
       z.string().min(32).optional(),
     ),
+    ENGINE_SLACK_WORKSPACES: z.string().optional(),
+    OPEN_TRACKING_DEFAULT_ON_USERS: z.string().optional(),
     SCIM_CREDENTIAL_HASH_SECRET: z.string().min(32).optional(),
     NEXTAUTH_SECRET: z.string().optional(),
     AUTH_ALLOWED_EMAILS: z
@@ -527,14 +529,14 @@ const parsedEnv = createEnv({
     NEXT_PUBLIC_EXTENSION_URL: z.string().url().optional(),
     NEXT_PUBLIC_TELEGRAM_BOT_URL: z.string().url().optional(),
     NEXT_PUBLIC_SELF_HOSTED_LOGIN_FOOTER_TEXT: z.string().optional(),
-    NEXT_PUBLIC_CONTACTS_ENABLED: booleanString.optional().default(false),
+    NEXT_PUBLIC_CONTACTS_ENABLED: booleanString.optional().default(true),
     NEXT_PUBLIC_COOKIE_CONSENT_ENABLED: booleanString.optional().default(false),
     NEXT_PUBLIC_MAIL_ENGINE_TEST_INSPECT: booleanString
       .optional()
       .default(false),
     NEXT_PUBLIC_GMAIL_OTHER_CONTACTS_ENABLED: booleanString
       .optional()
-      .default(false),
+      .default(true),
     NEXT_PUBLIC_EMAIL_SEND_ENABLED: booleanString.default(true),
     NEXT_PUBLIC_MAIL_APP_ENABLED: booleanString.default(true),
     NEXT_PUBLIC_WEBHOOK_ACTION_ENABLED: booleanString.optional().default(true),

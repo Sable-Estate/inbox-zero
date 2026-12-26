@@ -17,6 +17,8 @@ type FixtureFileRow = {
   webUrl: string;
   sourceMessageId: string | null;
   deletedAt: Date | null;
+  fileId: string;
+  ownerEmail: string | null;
 };
 
 function makeFileRow(
@@ -38,6 +40,8 @@ function makeFileRow(
     webUrl: `https://drive.google.com/file/d/${id}/view`,
     sourceMessageId: null,
     deletedAt: null,
+    fileId: `file-${id}`,
+    ownerEmail: null,
     ...overrides,
   };
 }
@@ -62,6 +66,7 @@ describe("searchStorageFiles", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    prisma.orgTeamMember.findMany.mockResolvedValue([]);
     prisma.storageFile.findMany.mockImplementation((async (args?: {
       where?: {
         deletedAt?: null;
@@ -172,6 +177,120 @@ describe("searchStorageFiles", () => {
             userId: "user_1",
             id: { in: ["acc_1", "acc_2"] },
           },
+        }),
+      }),
+    );
+  });
+
+  it("returns the provider fileId and owner for each file", async () => {
+    prisma.storageFile.findMany.mockResolvedValue([
+      makeFileRow("acc1-1", "acc_1", "2026-03-15T10:00:00.000Z", {
+        fileId: "drive-file-9",
+        ownerEmail: "owner@example.com",
+      }),
+    ] as never);
+
+    const result = await searchStorageFiles({
+      userId: "user_1",
+      emailAccountId: "acc_1",
+      filters: { limit: 10 },
+    });
+
+    expect(result.files[0].fileId).toBe("drive-file-9");
+    expect(result.files[0].owner).toBe("owner@example.com");
+  });
+
+  it("lists files of all the user's own mailboxes when no mailbox id is given", async () => {
+    const result = await searchStorageFiles({
+      userId: "user_1",
+      filters: { limit: 50 },
+    });
+
+    const accountIds = new Set(result.files.map((file) => file.emailAccountId));
+    expect(accountIds.has("acc_1")).toBe(true);
+    expect(accountIds.has("acc_2")).toBe(true);
+    expect(accountIds.has("acc_3")).toBe(true);
+    expect(accountIds.has("acc_other_user")).toBe(false);
+  });
+
+  it("returns nothing when the mailbox id belongs to another user", async () => {
+    const result = await searchStorageFiles({
+      userId: "user_1",
+      emailAccountId: "acc_other_user",
+      filters: { limit: 50 },
+    });
+    expect(result.files).toEqual([]);
+  });
+
+  it("returns the drives that have files, in label order, when asked", async () => {
+    vi.mocked(prisma.storageFile.groupBy).mockResolvedValue([
+      { source: "box" },
+      { source: "google" },
+    ] as never);
+
+    const result = await searchStorageFiles({
+      userId: "user_1",
+      filters: { limit: 10 },
+      withSources: true,
+    });
+
+    expect(result.sources).toEqual(["google", "box"]);
+    expect(prisma.storageFile.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        by: ["source"],
+        where: expect.objectContaining({
+          deletedAt: null,
+          emailAccount: { userId: "user_1" },
+        }),
+      }),
+    );
+  });
+
+  it("does not query sources unless asked", async () => {
+    const result = await searchStorageFiles({
+      userId: "user_1",
+      emailAccountId: "acc_1",
+      filters: { limit: 10 },
+    });
+    expect(result.sources).toEqual([]);
+    expect(prisma.storageFile.groupBy).not.toHaveBeenCalled();
+  });
+
+  it("returns the sender name of the email a file came with when asked", async () => {
+    prisma.storageFile.findMany.mockResolvedValue([
+      makeFileRow("acc1-1", "acc_1", "2026-03-15T10:00:00.000Z", {
+        sourceMessageId: "msg-1",
+      }),
+    ] as never);
+    prisma.emailMessage.findMany.mockResolvedValue([
+      {
+        emailAccountId: "acc_1",
+        messageId: "msg-1",
+        fromName: "Tom Reyes",
+        from: "tom@example.com",
+      },
+    ] as never);
+
+    const result = await searchStorageFiles({
+      userId: "user_1",
+      emailAccountId: "acc_1",
+      filters: { limit: 10 },
+      withSenders: true,
+    });
+
+    expect(result.files[0].sourceSenderName).toBe("Tom Reyes");
+  });
+
+  it("filters to one folder when a folder is given", async () => {
+    await searchStorageFiles({
+      userId: "user_1",
+      emailAccountId: "acc_1",
+      filters: { folder: "/Contracts", limit: 10 },
+    });
+    expect(prisma.storageFile.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          AND: expect.arrayContaining([{ folderPath: "/Contracts" }]),
         }),
       }),
     );

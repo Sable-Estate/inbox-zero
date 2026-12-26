@@ -133,24 +133,40 @@ export async function sendComposeDraft({
   draftId,
   provider,
   email,
+  beforeSend,
 }: {
   draftId: string;
   provider: EmailProvider;
   email: SendEmailBody;
+  /** Runs after the draft is up to date, directly before it is sent. */
+  beforeSend?: () => Promise<void>;
 }) {
   ensureEmailSendingEnabled();
-  if (email.confirmedAttachments) {
-    const current = draftAttachmentKeys(
-      (await provider.getDraftAttachments(draftId))?.attachments ?? [],
-    );
-    if (
-      current.join("\n") !==
-      [...new Set(email.confirmedAttachments)].sort().join("\n")
-    )
-      throw new SafeError(ATTACHMENTS_CHANGED_MESSAGE);
-  }
+  if (email.confirmedAttachments)
+    await assertConfirmedAttachments({
+      draftId,
+      provider,
+      confirmed: email.confirmedAttachments,
+    });
   await provider.updateDraft(draftId, composeDraftTextUpdate(email));
+  await beforeSend?.();
   return provider.sendDraft(draftId);
+}
+
+export async function assertConfirmedAttachments({
+  draftId,
+  provider,
+  confirmed,
+}: {
+  draftId: string;
+  provider: EmailProvider;
+  confirmed: string[];
+}) {
+  const current = draftAttachmentKeys(
+    (await provider.getDraftAttachments(draftId))?.attachments ?? [],
+  );
+  if (current.join("\n") !== [...new Set(confirmed)].sort().join("\n"))
+    throw new SafeError(ATTACHMENTS_CHANGED_MESSAGE);
 }
 
 export const ATTACHMENTS_CHANGED_MESSAGE =
@@ -217,7 +233,7 @@ async function recordSessionDraft(
 }
 
 // Provider calls fail now and then; a replaced draft is worth a few tries.
-async function discardWithRetry({
+export async function discardWithRetry({
   draftId,
   provider,
 }: {

@@ -19,6 +19,7 @@ import {
   DRIVE_SETUP_MESSAGE,
   getRavenDriveStatus,
 } from "@/utils/mcp/drive-access";
+import { assertDriveLinkActive } from "@/utils/mcp/drive-link";
 import {
   listTeamSpaces,
   resolveTeamSpaceConfig,
@@ -138,6 +139,58 @@ function present(item: DriveItem) {
     parentId: item.parent_file_id,
     updatedAt: item.updated_at,
   };
+}
+
+export type PersonalRavenDriveAvailability =
+  | { ready: true }
+  | {
+      ready: false;
+      reason: "unconfigured" | "off" | "link_ended" | "not_linked";
+    };
+
+/**
+ * Checks whether the signed-in person's own Raven Drive space is ready to use
+ * without calling PDS or provisioning a drive.
+ */
+export async function getPersonalRavenDriveAvailability({
+  userId,
+  email,
+}: {
+  userId: string;
+  email: string;
+}): Promise<PersonalRavenDriveAvailability> {
+  const config = getPdsConfig();
+  if (!config) return { ready: false, reason: "unconfigured" };
+
+  try {
+    await assertDriveLinkActive(userId);
+  } catch {
+    return { ready: false, reason: "link_ended" };
+  }
+
+  const status = await getRavenDriveStatus(userId);
+  if (status === "off") return { ready: false, reason: "off" };
+
+  if (config.apiKey && canUseSharedDriveKey(email)) {
+    return { ready: true };
+  }
+
+  if (!config.accessKeyId || !config.accessKeySecret) {
+    return { ready: false, reason: "unconfigured" };
+  }
+
+  if (status !== "ready") {
+    return { ready: false, reason: "not_linked" };
+  }
+
+  return { ready: true };
+}
+
+export async function isPersonalRavenDriveReady(input: {
+  userId: string;
+  email: string;
+}) {
+  return (await getPersonalRavenDriveAvailability(input)).ready;
 }
 
 export async function ownDrive({

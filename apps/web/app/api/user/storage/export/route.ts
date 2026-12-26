@@ -1,4 +1,4 @@
-import { withEmailAccount } from "@/utils/middleware";
+import { withAuth } from "@/utils/middleware";
 import {
   searchStorageFiles,
   storageFilesToCsv,
@@ -8,11 +8,19 @@ import {
 const EXPORT_LIMIT = 200;
 const EXPORT_MAX_PAGES = 50;
 
-export const GET = withEmailAccount("user/storage/export", async (request) => {
-  const { userId, emailAccountId } = request.auth;
-  const { cursor: _ignored, ...base } = Object.fromEntries(
-    new URL(request.url).searchParams,
-  );
+// A plain link carries no mailbox header, so this is signed in by cookie only;
+// the mailbox comes from the query and the where clause pins the user.
+export const GET = withAuth("user/storage/export", async (request) => {
+  const { userId } = request.auth;
+  const params = new URL(request.url).searchParams;
+  const {
+    cursor: _ignored,
+    scope: _scope,
+    emailAccountId: _account,
+    ...base
+  } = Object.fromEntries(params);
+  const emailAccountId = params.get("emailAccountId") ?? undefined;
+  const allAccounts = params.get("scope") === "all" || !emailAccountId;
 
   const files = [];
   let cursor: string | undefined;
@@ -24,7 +32,7 @@ export const GET = withEmailAccount("user/storage/export", async (request) => {
     });
     const result = await searchStorageFiles({
       userId,
-      emailAccountId,
+      ...(allAccounts ? {} : { emailAccountId }),
       filters,
     });
     files.push(...result.files);

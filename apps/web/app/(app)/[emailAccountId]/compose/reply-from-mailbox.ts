@@ -56,6 +56,7 @@ export function getRecipientsAfterSenderChange({
   return { to, cc, bcc };
 }
 
+/** A forward keeps the mailbox that received it: only that one can attach its files. */
 export function canReplyFromOtherMailbox(replyingToEmail: {
   forwardedMessageId?: string;
 }) {
@@ -66,7 +67,7 @@ export function canReplyFromOtherMailbox(replyingToEmail: {
  * The mailboxes a reply can be sent from. A person with one mailbox is not
  * shown a picker; a forward keeps none.
  */
-export function getReplyFromAccounts<Account>(
+export function getReplyFromAccounts<Account extends { id: string }>(
   replyingToEmail: { forwardedMessageId?: string } | undefined,
   accounts: Account[] | undefined,
 ) {

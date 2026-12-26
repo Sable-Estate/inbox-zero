@@ -1,11 +1,12 @@
+#
 msgid ""
 msgstr ""
 "POT-Creation-Date: 2026-11-13 04:21+0200\n"
+"Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: @lingui/cli\n"
-"Language: tr\n"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/EmailsSortedIllustration.tsx
 msgid "- Hi! Just wanted to check in on..."
@@ -159,6 +160,11 @@ msgstr "{0, plural, one {# arşivlemek için güvenli} other {# arşivlemek içi
 msgid "{0, plural, one {# sender} other {# senders}}"
 msgstr "{0, plural, one {# gönderen} other {# gönderen}}"
 
+#. placeholder {0}: output.sourceCount
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "{0, plural, one {# source} other {# sources}}"
+msgstr "{0, plural, one {# kaynak} other {# kaynak}}"
+
 #. placeholder {0}: groupedByConfidence.low.length
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "{0, plural, one {# to review} other {# to review}}"
@@ -189,6 +195,11 @@ msgstr "{0, plural, one {# arşivlendi!} other {# arşivlendi!}}"
 #: components/GroupedTable.tsx
 msgid "{0, plural, one {Archived #} other {Archived #}}"
 msgstr "{0, plural, one {# arşivlendi} other {# arşivlendi}}"
+
+#. placeholder {0}: selected.size
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "{0, plural, one {Attach # file} other {Attach # files}}"
+msgstr "{0, plural, one {# dosya ekle} other {# dosya ekle}}"
 
 #. placeholder {0}: result.data.totalUncategorizedSenders
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
@@ -304,6 +315,11 @@ msgstr "{0} (devre dışı)"
 #: app/(app)/[emailAccountId]/calendars/booking-calendar-helpers.ts
 msgid "{0} (Primary)"
 msgstr "{0} (Birincil)"
+
+#. placeholder {0}: failedSources .map((source) => STORAGE_SOURCE_LABELS[source] ?? source) .join(", ")
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "{0} couldn't be updated."
+msgstr "{0} güncellenemedi."
 
 #. placeholder {0}: config.name
 #: app/(app)/[emailAccountId]/channels/Channels.tsx
@@ -478,7 +494,7 @@ msgstr "{created, plural, one {# oluşturuldu} other {# oluşturuldu}}"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "{current} of {total}"
-msgstr ""
+msgstr "{current} / {total}"
 
 #: utils/date.ts
 msgid "{day} at {time}"
@@ -584,6 +600,35 @@ msgstr "{failedCount, plural, one {# öğede başarısız oldu.} other {# öğed
 msgid "{failedCount, plural, one {Failed on # sender.} other {Failed on # senders.}}"
 msgstr "{failedCount, plural, one {# göndericide başarısız oldu.} other {# göndericide başarısız oldu.}}"
 
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is larger than 18 MB and wasn't attached."
+msgstr "{filename} 18 MB'den büyük olduğu için eklenmedi."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} is too large and wasn't attached."
+msgstr "{filename} çok büyük olduğu için eklenmedi."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because attachments must total 18 MB or less."
+msgstr "Eklerin toplamı en fazla 18 MB olabileceğinden {filename} eklenmedi."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because Raven Drive is not available."
+msgstr "Raven Drive kullanılamadığı için {filename} eklenmedi."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the download stopped. Try again."
+msgstr "İndirme durduğu için {filename} eklenmedi. Tekrar deneyin."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
+msgstr "Dosya artık Raven Drive'da bulunmadığı için {filename} eklenmedi."
+
+#. placeholder {0}: EMAIL_ATTACHMENT_LIMITS.maxFiles
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because you can attach at most {0} files."
+msgstr "En fazla {0} dosya ekleyebileceğiniz için {filename} eklenmedi."
+
 #: app/(app)/[emailAccountId]/assistant/attachment-source-selection.ts
 msgid "{files, plural, one {# file} other {# files}}"
 msgstr "{files, plural, one {# dosya} other {# dosya}}"
@@ -599,6 +644,10 @@ msgstr "{folders, plural, one {# klasör} other {# klasör}}, {files, plural, on
 #: app/(app)/premium/Pricing.tsx
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/ay"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} sonuç"
 
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
@@ -653,7 +702,15 @@ msgstr "{name} (özel)"
 
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 msgid "{name} couldn't be loaded"
-msgstr ""
+msgstr "{name} yüklenemedi"
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag"
+msgstr "{name}, {kindLabel} etiketi"
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag, suggested"
+msgstr "{name}, {kindLabel} etiketi, önerilen"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -744,6 +801,11 @@ msgstr "{senderCount, plural, one {# göndericiden abonelikten çıktınız} oth
 #: components/assistant-chat/tools.tsx
 msgid "{sendersCount, plural, one {# sender} other {# senders}}"
 msgstr "{sendersCount, plural, one {# gönderen} other {# gönderen}}"
+
+#. placeholder {0}: group.total.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{shown} of about {0}"
+msgstr "{shown} / yaklaşık {0}"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{skipped, plural, one {# already existed} other {# already existed}}"
@@ -864,6 +926,11 @@ msgstr "{userEmail} bağlandı"
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "{visibleCount, plural, one {# result} other {# results}}"
 msgstr "{visibleCount, plural, one {# sonuç} other {# sonuç}}"
+
+#. placeholder {0}: headingTotal.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount} of about {0}"
+msgstr "{visibleCount} / yaklaşık {0}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
@@ -1138,6 +1205,10 @@ msgstr "Her görüşmenin özeti"
 msgid "a week"
 msgstr "bir hafta"
 
+#: components/tags/TagChips.tsx
+msgid "Accept {name}, {kindLabel} tag, suggested"
+msgstr "{name} önerisini kabul et, {kindLabel} etiketi"
+
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
 msgstr "Hesap"
@@ -1355,6 +1426,14 @@ msgstr "İşiniz, projeleriniz veya tercihleriniz hakkında bilgi ekleyin. Asist
 #: app/(app)/[emailAccountId]/assistant/knowledge/KnowledgeBase.tsx
 msgid "Add Knowledge"
 msgstr "Bilgi ekle"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Add LinkedIn"
+msgstr "LinkedIn ekle"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Add LinkedIn to {address}"
+msgstr "{address} için LinkedIn ekle"
 
 #: app/(app)/accounts/AddAccount.tsx
 msgid "Add Microsoft"
@@ -1629,6 +1708,10 @@ msgstr "Tüm e-postalar"
 msgid "All emails removed from category"
 msgstr "Tüm e-postalar kategoriden kaldırıldı"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "All files"
+msgstr "Tüm dosyalar"
+
 #: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
 msgid "All inboxes"
 msgstr "Tüm gelen kutuları"
@@ -1663,19 +1746,19 @@ msgstr "Tüm kurallar devre dışı bırakıldı"
 msgid "All senders"
 msgstr "Tüm göndericiler"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "All sources"
-msgstr "Tüm kaynaklar"
-
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "Eski taslakların tümünü siz düzenlediğiniz için hiçbiri kaldırılmadı."
+
+#: components/tags/TagFilterChip.tsx
+msgid "All tags"
+msgstr "Tüm etiketler"
 
 #: components/DatePickerWithRange.tsx
 msgid "All time"
 msgstr "Tüm zamanlar"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "All types"
 msgstr "Tüm türler"
 
@@ -1820,6 +1903,14 @@ msgstr "VE"
 #: app/(app)/premium/PricingFrequencyToggle.tsx
 msgid "Annually"
 msgstr "Yıllık"
+
+#: components/app-navigation.ts
+msgid "Answers from the assistant that you saved"
+msgstr "Kaydettiğin asistan yanıtları"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
+msgid "Answers you saved. Each one keeps its sources."
+msgstr "Kaydettiğin yanıtlar. Her biri kaynaklarını korur."
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "any"
@@ -2142,6 +2233,10 @@ msgstr "Bu sunucuyu kaldırmak istediğinizden emin misiniz? Bağlantısı, kiml
 msgid "Ask me anything"
 msgstr "Bana her şeyi sorun"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Ask your administrator"
+msgstr "Yöneticinize danışın"
+
 #: app/(app)/accounts/page.tsx
 msgid "Ask your Microsoft 365 admin to approve {BRAND_NAME} for the Microsoft Graph permissions below, then try again."
 msgstr "Microsoft 365 yöneticinizden {BRAND_NAME} uygulamasını aşağıdaki Microsoft Graph izinleri için onaylamasını isteyin, ardından yeniden deneyin."
@@ -2177,14 +2272,26 @@ msgstr "saat"
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
 msgstr "Mevcut hızlarıyla bu, yılda yaklaşık {yearlyEmails, plural, one {# e-posta} other {# e-posta}} daha az demektir."
 
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attach"
+msgstr "Ekle"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
 #: lib/shortcuts/registry.ts
 msgid "Attach files"
 msgstr "Dosya ekle"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attach from Raven Drive"
+msgstr "Raven Drive'dan ekle"
+
 #: components/assistant-chat/chat.tsx
 msgid "Attach images"
 msgstr "Görsel ekle"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Attached"
+msgstr "Eklendi"
 
 #: components/assistant-chat/message-part.tsx
 msgid "attachment"
@@ -2341,15 +2448,19 @@ msgstr "Ortalama yanıt süresi"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/SideNav.tsx
 msgid "Back"
 msgstr "Geri"
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Back in your inbox"
-msgstr ""
+msgstr "Gelen kutunuza geri döndü"
 
 #: components/AccountCommandList.tsx
 msgid "Back to commands"
@@ -2362,11 +2473,15 @@ msgstr "Gelen kutusuna dön"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 msgid "Back to inbox now"
-msgstr ""
+msgstr "Şimdi gelen kutusuna geri al"
 
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
 msgstr "Personalara dön"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Back to search"
+msgstr "Aramaya dön"
 
 #: lib/shortcuts/registry.ts
 msgid "Back to the app"
@@ -2440,7 +2555,7 @@ msgstr "Faturalandırma erişimi kısıtlı"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Bin"
-msgstr ""
+msgstr "Çöp kutusu"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
@@ -2662,6 +2777,10 @@ msgstr "Web kancasını çağır"
 msgid "calls"
 msgstr "görüşmeler"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Came with"
+msgstr "Şununla geldi"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Can we move Thursday's call?"
 msgstr "Perşembe günkü görüşmeyi kaydırabilir miyiz?"
@@ -2675,6 +2794,7 @@ msgstr "Perşembe günkü görüşmeyi kaydırabilir miyiz?"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/cold-email-blocker/ColdEmailList.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
 #: app/(app)/[emailAccountId]/mail/AllAccountsSelectionDialog.tsx
@@ -2690,6 +2810,7 @@ msgstr "Perşembe günkü görüşmeyi kaydırabilir miyiz?"
 #: components/assistant-chat/tools.tsx
 #: components/BulkArchiveCards.tsx
 #: components/ConfirmDialog.tsx
+#: components/email-list/ContactLinkedin.tsx
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: components/FeedbackDialog.tsx
 #: components/InviteMemberModal.tsx
@@ -3167,8 +3288,13 @@ msgid "CC: {cc}"
 msgstr "CC: {cc}"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
+#: components/email-list/ContactLinkedin.tsx
 msgid "Change"
 msgstr "Değiştir"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Change LinkedIn of {address}"
+msgstr "{address} için LinkedIn'i değiştir"
 
 #: app/(app)/[emailAccountId]/settings/BillingSection.tsx
 msgid "Change plan"
@@ -3227,10 +3353,6 @@ msgstr "Bilgi bulmak ve eylem yapmak için gelen kutunuzla sohbet edin"
 msgid "ChatGPT, Claude, or other AI"
 msgstr "ChatGPT, Claude veya başka bir YZ"
 
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Chats"
-msgstr "Sohbetler"
-
 #: app/(app)/[emailAccountId]/assistant/Process.tsx
 msgid "Check how your rules perform against previous emails"
 msgstr "Kurallarınızın önceki e-postalarda nasıl performans gösterdiğini kontrol edin"
@@ -3239,10 +3361,18 @@ msgstr "Kurallarınızın önceki e-postalarda nasıl performans gösterdiğini 
 msgid "Check how your the cold email blocker performs against previous emails."
 msgstr "Soğuk e-posta engelleyicinin önceki e-postalarda nasıl performans gösterdiğini kontrol edin."
 
-#: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Check Sent"
 msgstr "Gönderilenleri kontrol et"
+
+#: components/email-list/ThreadDeliveryStatus.tsx
+msgid "Check Sent in {address}"
+msgstr "{address} Gönderilenler'i kontrol et"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Check Sent in {address} before retrying."
+msgstr "Tekrar denemeden önce {address} Gönderilenler'i kontrol edin."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
@@ -3314,6 +3444,10 @@ msgstr "Tarih ve saat seçin"
 msgid "Choose examples"
 msgstr "Örnekleri seçin"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Choose files from your Raven Drive to attach to this email."
+msgstr "Bu e-postaya eklemek için Raven Drive'ınızdan dosyalar seçin."
+
 #: app/(app)/[emailAccountId]/assistant/ActionAttachmentsField.tsx
 msgid "Choose files or folders the AI can search after you save."
 msgstr "Kaydettikten sonra YZ'nin arayabileceği dosya veya klasörleri seçin."
@@ -3333,7 +3467,7 @@ msgstr "Dosyalama güncellemelerinin size nasıl ulaşacağını seçin"
 
 #: app/(app)/[emailAccountId]/mail/MailboxPicker.tsx
 msgid "Choose mailboxes"
-msgstr ""
+msgstr "Posta kutularını seç"
 
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Choose persona"
@@ -3411,8 +3545,19 @@ msgid "Cleaned up with {BRAND_NAME}"
 msgstr "{BRAND_NAME} ile temizlendi"
 
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Clear"
 msgstr "Temizle"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear filters"
+msgstr "Filtreleri temizle"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear folder filter"
+msgstr "Klasör filtresini temizle"
 
 #: components/FolderSelector.tsx
 msgid "Clear folder selection"
@@ -3445,6 +3590,7 @@ msgstr "Tüm göndericileri göstermek için tıklayın"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
+#: components/tags/TagPicker.tsx
 msgid "Close"
 msgstr "Kapat"
 
@@ -3671,6 +3817,10 @@ msgstr "Yeniden bağlan"
 msgid "Connect and manage calendars"
 msgstr "Connect and manage calendars"
 
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Connect another drive"
+msgstr "Başka bir sürücü bağla"
+
 #: utils/messaging/platforms.ts
 msgid "Connect app"
 msgstr "Uygulama bağla"
@@ -3700,8 +3850,8 @@ msgid "Connect Slack in Settings"
 msgstr "Slack'i Ayarlar'dan bağlayın"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here. They are read-only, and connecting never changes your notification bot."
-msgstr "Konuşmalarınızı burada görmek için Ayarlar'da Slack veya Teams'i bağlayın. Salt okunurdur ve bağlamak bildirim botunuzu asla değiştirmez."
+msgid "Connect Slack or Teams in Settings to see your conversations here."
+msgstr "Konuşmalarınızı burada görmek için Ayarlar'dan Slack veya Teams'i bağlayın."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -3867,6 +4017,10 @@ msgstr "İçerik: {content}"
 msgid "Continue"
 msgstr "Devam"
 
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Continue draft"
+msgstr "Taslağa devam et"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Contracts go to Transactions by property address.\n"
 "Receipts go to Receipts by month."
@@ -3877,6 +4031,14 @@ msgstr "Sözleşmeler mülk adresine göre İşlemler klasörüne gider.\n"
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Conversation"
 msgstr "Konuşma"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation done"
+msgstr "Konuşma tamamlandı"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Conversation restored"
+msgstr "Konuşma geri yüklendi"
 
 #: app/(app)/shared/activity/ConversationActivity.tsx
 msgid "Conversation shared"
@@ -3898,6 +4060,7 @@ msgid "Conversation shared by you"
 msgstr "Konuşmayı siz paylaştınız"
 
 #: app/(app)/[emailAccountId]/clean/CleanInstructionsStep.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/shared/SharedTabs.tsx
 msgid "Conversations"
@@ -3908,10 +4071,12 @@ msgid "Copied"
 msgstr "Kopyalandı"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Copied to clipboard"
 msgstr "Panoya kopyalandı"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copy"
 msgstr "Kopyala"
@@ -3934,6 +4099,7 @@ msgid "Copy email with details"
 msgstr "E-postayı ayrıntılarıyla kopyala"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 msgid "Copy link"
 msgstr "Bağlantıyı kopyala"
 
@@ -3976,6 +4142,7 @@ msgid "Could not attach {0}."
 msgstr "{0} eklenemedi."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "Could not attach {filename}."
 msgstr "{filename} eklenemedi."
 
@@ -4053,17 +4220,37 @@ msgstr "Etkinlik yüklenemedi."
 msgid "Could not load email content: {0}"
 msgstr "E-posta içeriği yüklenemedi: {0}"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Could not load files from Raven Drive."
+msgstr "Raven Drive'dan dosyalar yüklenemedi."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Could not load more files."
+msgstr "Daha fazla dosya yüklenemedi."
+
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not load the draft's attachments."
 msgstr "Taslağın ekleri yüklenemedi."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Could not look for new files"
+msgstr "Yeni dosyalar aranamadı"
 
 #: components/assistant-chat/tools.tsx
 msgid "Could not move these emails to trash."
 msgstr "Bu e-postalar çöp kutusuna taşınamadı."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Could not prepare the letter in the other mailbox. Nothing was sent."
+msgstr "Mektup diğer posta kutusunda hazırlanamadı. Hiçbir şey gönderilmedi."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not queue this email. Try again."
 msgstr "Bu e-posta sıraya alınamadı. Tekrar deneyin."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Could not read {filename}. Nothing was sent."
+msgstr "{filename} okunamadı. Hiçbir şey gönderilmedi."
 
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Could not refresh. Showing the last known status."
@@ -4123,10 +4310,6 @@ msgstr "{0} aboneliğinden çıkılamadı"
 msgid "Could not update delivery."
 msgstr "Teslimat güncellenemedi."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Could not update the storage list"
-msgstr "Depolama listesi güncellenemedi"
-
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not upload the attachment. Try again."
 msgstr "Ek yüklenemedi. Tekrar deneyin."
@@ -4139,6 +4322,10 @@ msgstr "Göndericiler eklenemedi. Lütfen tekrar deneyin."
 msgid "Couldn't apply label. Please try again."
 msgstr "Etiket uygulanamadı. Lütfen tekrar deneyin."
 
+#: components/tags/use-tag-text.ts
+msgid "Couldn't change tags. Try again."
+msgstr "Etiketler değiştirilemedi. Tekrar deneyin."
+
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
 msgstr "Bu arama tamamlanamadı."
@@ -4149,6 +4336,10 @@ msgstr "Bu arama tamamlanamadı."
 msgid "Couldn't confirm delivery"
 msgstr "Teslimat doğrulanamadı"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Couldn't copy to clipboard"
+msgstr "Panoya kopyalanamadı"
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "{senderName} için otomatik arşivleme devre dışı bırakılamadı"
@@ -4156,6 +4347,12 @@ msgstr "{senderName} için otomatik arşivleme devre dışı bırakılamadı"
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't enable auto archive for {senderName}"
 msgstr "{senderName} için otomatik arşivleme etkinleştirilemedi"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Couldn't filter by tag. Try again."
+msgstr "Etikete göre filtrelenemedi. Tekrar deneyin."
 
 #. placeholder {0}: unreverted.size
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
@@ -4169,7 +4366,19 @@ msgstr "Herkese açık bağlam yüklenemedi"
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Couldn't load scheduled emails of: {0}"
-msgstr ""
+msgstr "Şunların zamanlanmış e-postaları yüklenemedi: {0}"
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr "Dosyalar yüklenemedi"
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr "Dosyalar yüklenemedi."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr "Dosyalar yüklenemedi. Göndermeden önce tekrar deneyin."
 
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
@@ -4185,7 +4394,7 @@ msgstr "Konuşmalar taşınamadı. Lütfen tekrar deneyin."
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't move it back to the inbox"
-msgstr ""
+msgstr "Gelen kutusuna geri taşınamadı"
 
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
@@ -4235,7 +4444,7 @@ msgstr "Geri almak için sunucuya ulaşılamadı. Tekrar deneyin."
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Couldn't read the snooze times of: {0}"
-msgstr ""
+msgstr "Şunların erteleme zamanları okunamadı: {0}"
 
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
@@ -4250,6 +4459,7 @@ msgid "Couldn't research this sender right now."
 msgstr "Bu gönderici şu anda araştırılamadı."
 
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Couldn't restore"
 msgstr "Geri yüklenemedi"
 
@@ -4259,9 +4469,13 @@ msgstr "Geri yüklenemedi"
 msgid "Couldn't save that"
 msgstr "Bu kaydedilemedi"
 
+#: components/assistant-chat/save-reply-button.tsx
+msgid "Couldn't save this answer"
+msgstr "Bu yanıt kaydedilemedi"
+
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
-msgstr ""
+msgstr "Yeniden ertelenemedi"
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -4337,12 +4551,12 @@ msgid "Create Category"
 msgstr "Kategori oluştur"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail and files, and manage rules"
-msgstr "Taslak oluşturun, e-postaları ve dosyaları düzenleyin ve kuralları yönetin"
+msgid "Create drafts, save answers, organize mail and files, and manage rules"
+msgstr "Taslak oluşturma, yanıt kaydetme, e-posta ve dosya düzenleme ve kural yönetimi"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail, and manage rules"
-msgstr "Taslak oluşturun, e-postaları düzenleyin ve kuralları yönetin"
+msgid "Create drafts, save answers, organize mail, and manage rules"
+msgstr "Taslak oluşturma, yanıt kaydetme, e-posta düzenleme ve kural yönetimi"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Create folder"
@@ -4459,6 +4673,14 @@ msgstr "Özel"
 msgid "Custom rules"
 msgstr "Özel kurallar"
 
+#: components/tags/TagChips.tsx
+msgid "customer or supplier"
+msgstr "müşteri veya tedarikçi"
+
+#: components/tags/TagPicker.tsx
+msgid "Customer or supplier"
+msgstr "Müşteri veya tedarikçi"
+
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Customer Support"
 msgstr "Müşteri desteği"
@@ -4564,6 +4786,7 @@ msgstr "Tanım"
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/accounts/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -4571,6 +4794,7 @@ msgstr "Tanım"
 #: components/assistant-chat/DeleteChatDialog.tsx
 #: components/ConfirmDialog.tsx
 #: components/snippets/SnippetsManager.tsx
+#: components/tags/TagPicker.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
 #: utils/action-display.tsx
@@ -5007,7 +5231,7 @@ msgstr "Bir şey yap"
 msgid "Docs and OneDrive"
 msgstr "Docs ve OneDrive"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Document"
 msgstr "Belge"
 
@@ -5045,6 +5269,7 @@ msgid "done"
 msgstr "bitti"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 msgid "Done"
 msgstr "Bitti"
@@ -5970,10 +6195,6 @@ msgstr "Her e-postaya \"To Reply\", \"Newsletter\" veya \"Cold Email\" gibi bir 
 msgid "Every email needing a reply gets a draft, written in your tone."
 msgstr "Yanıt gerektiren her e-posta için sizin üslubunuzla yazılmış bir taslak hazırlanır."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Every file across Raven Drive, Google Drive, OneDrive, Dropbox and Box. Only file details are kept, never contents. Google Drive connected with limited access only shows files Elite made or opened."
-msgstr "Raven Drive, Google Drive, OneDrive, Dropbox ve Box'taki tüm dosyalar. Yalnızca dosya ayrıntıları saklanır, içerik asla. Sınırlı erişimle bağlanan Google Drive yalnızca Elite'in oluşturduğu veya açtığı dosyaları gösterir."
-
 #: app/(app)/[emailAccountId]/mail/ShortcutsDialog.tsx
 msgid "Everything here works without the mouse."
 msgstr "Buradaki her şey fare olmadan çalışır."
@@ -6065,7 +6286,7 @@ msgstr "Son kullanma"
 msgid "Export"
 msgstr "Dışa aktar"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Export CSV"
 msgstr "CSV olarak dışa aktar"
 
@@ -6531,10 +6752,6 @@ msgstr "E-postalar alınıyor..."
 msgid "File"
 msgstr "Dosya"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "File name"
-msgstr "Dosya adı"
-
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "{filedCount, plural, one {# ek dosyalandı} other {# ek dosyalandı}}, {skippedCount, plural, one {# atlandı} other {# atlandı}}:"
@@ -6544,9 +6761,14 @@ msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}:"
 msgstr "{filedCount, plural, one {# ek dosyalandı} other {# ek dosyalandı}}:"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: components/app-navigation.ts
 msgid "Files"
 msgstr "Files"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Files updated"
+msgstr "Dosyalar güncellendi"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filing failed"
@@ -6572,7 +6794,19 @@ msgstr "{0, plural, one {Son # ekiniz} other {Son # ekiniz}} dosyalanıyor..."
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Filter"
-msgstr ""
+msgstr "Filtre"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Filter this folder"
+msgstr "Bu klasörü filtrele"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Filter this folder…"
+msgstr "Bu klasörü filtrele…"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Find a file"
+msgstr "Bir dosya bul"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Find follow-ups"
@@ -6585,6 +6819,18 @@ msgstr "Gönderilen postalarda bul"
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Finding recent attachments..."
 msgstr "Son ekler aranıyor..."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Bcc."
+msgstr "Bcc alanındaki adresi tamamlayın veya kaldırın."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in Cc."
+msgstr "Cc alanındaki adresi tamamlayın veya kaldırın."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Finish or remove the address in To."
+msgstr "Kime alanındaki adresi tamamlayın veya kaldırın."
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Five ideas worth stealing this week"
@@ -6613,7 +6859,6 @@ msgstr "klasör"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 #: app/(app)/[emailAccountId]/drive/FilingActivity.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Folder"
 msgstr "Klasör"
 
@@ -6627,10 +6872,18 @@ msgstr "Klasör oluşturuldu!"
 msgid "Folder name"
 msgstr "Klasör adı"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Folder path"
+msgstr "Klasör yolu"
+
 #. placeholder {0}: target.folder
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Folder: {0}"
 msgstr "Klasör: {0}"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Folder: {folder}"
+msgstr "Klasör: {folder}"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
@@ -6675,6 +6928,8 @@ msgstr "Forumlar"
 
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 #: app/(app)/[emailAccountId]/mail/mail-command-palette.ts
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
@@ -6763,6 +7018,10 @@ msgstr "Geçen haftadan 12 bülten buldum. Şimdi arşivliyorum."
 msgid "Found in your sent mail"
 msgstr "Gönderilen postalarınızda bulundu"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Found inside"
+msgstr "İçerikte bulundu"
+
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
 msgstr "Eşleşen hafıza kayıtları bulundu"
@@ -6809,10 +7068,19 @@ msgstr "gönderen"
 msgid "From"
 msgstr "Kimden"
 
-#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
+#. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "gönderen: {0}"
+
+#. placeholder {0}: data.appName
+#. placeholder {0}: file.sourceSenderName
+#. placeholder {0}: output.appName
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From {0}"
+msgstr "{0} kişisinden"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat"
@@ -6823,6 +7091,27 @@ msgstr "Sohbetten"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "From chat · {0} of {1}"
 msgstr "Sohbetten · {0} / {1}"
+
+#: app/(app)/[emailAccountId]/storage/FileRow.tsx
+msgid "From email"
+msgstr "E-postadan"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "Raven Drive'dan"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "From sender"
+msgstr "Gönderenden"
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "From the assistant"
+msgstr "Asistandan"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "Bu cihazdan"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -7551,7 +7840,7 @@ msgstr "Sonuçlardan memnunsanız gelen kutunuzun geri kalanını işlemeye deva
 msgid "If your organization restricts user consent, ask your Microsoft 365 admin to approve {BRAND_NAME} and then reconnect your account."
 msgstr "Kuruluşunuz kullanıcı iznini kısıtlıyorsa Microsoft 365 yöneticinizden {BRAND_NAME} uygulamasını onaylamasını isteyin, ardından hesabınızı yeniden bağlayın."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Image"
 msgstr "Resim"
 
@@ -7637,6 +7926,7 @@ msgstr "Mesaj listesinde"
 msgid "Inactive"
 msgstr "Pasif"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 #: app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
@@ -7675,7 +7965,7 @@ msgstr "{BRAND_NAME}, Gmail veya Outlook içinde çalışır, bu yüzden geçiş
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Inbox:"
-msgstr ""
+msgstr "Gelen kutusu:"
 
 #: components/assistant-chat/tools.tsx
 msgid "Include"
@@ -7713,6 +8003,11 @@ msgstr "Analizlerinizi kuruluş istatistiklerine dahil edin"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Included from the message you are forwarding"
 msgstr "İlettiğiniz mesajdan eklendi"
+
+#. placeholder {0}: formatFreshnessTime(freshness.through)
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Indexed up to {0}"
+msgstr "{0} tarihine kadar dizinlendi"
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Individual"
@@ -8478,6 +8773,14 @@ msgstr "Mevcut anahtarı korumak için boş bırakın"
 msgid "Leave this blank to keep the current API key, or enter a new key to replace it."
 msgstr "Mevcut API anahtarını korumak için boş bırakın veya yerine geçmesi için yeni bir anahtar girin."
 
+#: components/tags/TagChips.tsx
+msgid "legal"
+msgstr "hukuki"
+
+#: components/tags/TagPicker.tsx
+msgid "Legal"
+msgstr "Hukuki"
+
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
 msgstr "Lemon faturaları"
@@ -8518,6 +8821,10 @@ msgstr "Lisans etkinleştirildi!"
 msgid "License Key"
 msgstr "Lisans anahtarı"
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Link copied"
+msgstr "Bağlantı kopyalandı"
+
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 msgid "Link copied to clipboard!"
 msgstr "Bağlantı panoya kopyalandı!"
@@ -8535,6 +8842,18 @@ msgstr "Bağlantı URL'si"
 msgid "LinkedIn & web research"
 msgstr "LinkedIn ve web araştırması"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile address of {address}"
+msgstr "{address} için LinkedIn profil adresi"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile of {name}"
+msgstr "{name} kişisinin LinkedIn profili"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile removed from {name}"
+msgstr "{name} kişisinden LinkedIn profili kaldırıldı"
+
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Linking..."
 msgstr "Bağlanıyor..."
@@ -8550,6 +8869,10 @@ msgstr "Tüm dosyaları listele"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "List and inspect automation rules for this inbox."
 msgstr "Bu gelen kutusu için otomasyon kurallarını listeleyin ve inceleyin."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "List options"
+msgstr "Liste seçenekleri"
 
 #: lib/shortcuts/registry.ts
 msgid "List view / split view"
@@ -8579,6 +8902,7 @@ msgstr "Kullanılan LLM token sayısı"
 msgid "Load from {providerName}"
 msgstr "Şuradan yükle: {providerName}"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadList.tsx
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Load more"
@@ -8597,6 +8921,7 @@ msgstr "Eski etkinlikleri yükle"
 msgid "Load older comments"
 msgstr "Eski yorumları yükle"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Load older messages"
 msgstr "Eski mesajları yükle"
@@ -8645,6 +8970,10 @@ msgstr "E-posta yükleniyor..."
 msgid "Loading email…"
 msgstr "E-posta yükleniyor…"
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Loading files…"
+msgstr "Dosyalar yükleniyor…"
+
 #: components/FolderSelector.tsx
 msgid "Loading folders..."
 msgstr "Klasörler yükleniyor..."
@@ -8664,6 +8993,10 @@ msgstr "Daha fazlası yükleniyor"
 #: app/(app)/[emailAccountId]/stats/LoadStatsButton.tsx
 msgid "Loading more..."
 msgstr "Daha fazlası yükleniyor..."
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Loading older messages…"
+msgstr "Eski mesajlar yükleniyor…"
 
 #: app/(app)/[emailAccountId]/onboarding/StepInboxProcessed.tsx
 msgid "Loading recently organized emails"
@@ -8687,6 +9020,10 @@ msgstr "Yükleniyor…"
 #: app/(app)/accounts/page.tsx
 msgid "Local mailbox still on this device"
 msgstr "Yerel posta kutusu hâlâ bu cihazda"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Look for new files"
+msgstr "Yeni dosyaları ara"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "Look for the \"{FOLLOW_UP_LABEL}\" category in Outlook."
@@ -8723,11 +9060,15 @@ msgstr "E-posta kurulumu"
 
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox name"
-msgstr ""
+msgstr "Posta kutusu adı"
 
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox saved"
-msgstr ""
+msgstr "Posta kutusu kaydedildi"
+
+#: components/tags/TagPicker.tsx
+msgid "Make “{name}” as"
+msgstr "“{name}” olarak oluştur:"
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Make lead"
@@ -8868,6 +9209,10 @@ msgstr "Spam işaretle"
 msgid "Mark Spam"
 msgstr "Spam işaretle"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Mark unread"
+msgstr "Okunmadı olarak işaretle"
+
 #. placeholder {0}: remainingReadThreadIds.length
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Marked {0, plural, one {# as read} other {# as read}}"
@@ -8945,6 +9290,24 @@ msgstr "Eşleşme nedeni"
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Matched rule:"
 msgstr "Eşleşen kural:"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the file name"
+msgstr "Dosya adı eşleşti"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the label {0}"
+msgstr "{0} etiketi eşleşti"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the person {0}"
+msgstr "{0} kişisi eşleşti"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the title"
+msgstr "Başlık eşleşti"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Matched:"
@@ -9096,6 +9459,7 @@ msgstr "Mesaj kopyalandı"
 msgid "Message copied to clipboard"
 msgstr "Mesaj panoya kopyalandı"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 #: components/app-navigation.ts
 msgid "Messages"
@@ -9177,15 +9541,11 @@ msgstr "Kural güncelleme ayrıntıları eksik"
 msgid "Model"
 msgstr "Model"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Modified"
-msgstr "Değiştirilme"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified from"
 msgstr "Değiştirilme başlangıcı"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Modified to"
 msgstr "Değiştirilme bitişi"
 
@@ -9223,6 +9583,7 @@ msgstr "Daha fazla"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/assistant-chat/inline-email-card.tsx
 #: lib/shortcuts/registry.ts
 msgid "More actions"
@@ -9247,6 +9608,10 @@ msgstr "Diğer seçim eylemleri"
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "More signatures"
 msgstr "Diğer imzalar"
+
+#: components/tags/TagChips.tsx
+msgid "more tags"
+msgstr "daha fazla etiket"
 
 #: utils/automation-jobs/defaults.ts
 msgid "Morning"
@@ -9360,7 +9725,6 @@ msgstr "Kuruluşum"
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 #: app/(app)/[emailAccountId]/settings/ApiKeysSection.tsx
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 #: components/assistant-chat/tools.tsx
@@ -9373,7 +9737,7 @@ msgstr "Ad (isteğe bağlı)"
 
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Name and colour in lists"
-msgstr ""
+msgstr "Listelerde ad ve renk"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Name the signature and set its content."
@@ -9449,9 +9813,17 @@ msgstr "Yeni mesaj"
 msgid "New Message"
 msgstr "Yeni mesaj"
 
+#: components/tags/TagPicker.tsx
+msgid "New name for {name}"
+msgstr "{name} için yeni ad"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "New organization rule"
 msgstr "Yeni kuruluş kuralı"
+
+#: components/tags/TagPicker.tsx
+msgid "New project"
+msgstr "Yeni proje"
 
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "New rule"
@@ -9503,7 +9875,7 @@ msgstr "Sonraki teslimat: yaklaşık {0}."
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Next email"
-msgstr ""
+msgstr "Sonraki e-posta"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Next email from chat"
@@ -9520,10 +9892,6 @@ msgstr "Sonraki mesaj"
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 msgid "Next messages"
 msgstr "Sonraki mesajlar"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Next page"
-msgstr "Sonraki sayfa"
 
 #: lib/shortcuts/registry.ts
 msgid "Next split"
@@ -9718,9 +10086,13 @@ msgstr "Bu dönem için çalıştırılan kural bulunamadı."
 msgid "No expiry"
 msgstr "Süre sınırı yok"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "No files yet. Connect a drive, then choose Update list."
-msgstr "Henüz dosya yok. Bir sürücü bağlayın, ardından Listeyi güncelle'yi seçin."
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files match."
+msgstr "Eşleşen dosya yok."
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files yet. Connect a drive, then look for new files."
+msgstr "Henüz dosya yok. Bir sürücü bağlayın, sonra yeni dosyaları arayın."
 
 #: components/FolderSelector.tsx
 msgid "No folder found."
@@ -9762,6 +10134,10 @@ msgstr "Henüz öğrenilen desen bulunamadı."
 msgid "No learned patterns yet"
 msgstr "Henüz öğrenilen desen yok"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "No longer available"
+msgstr "Artık kullanılamıyor"
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "No mailbox matches “{value}”."
 msgstr "“{value}” ile eşleşen posta kutusu yok."
@@ -9779,9 +10155,17 @@ msgstr "Eşleşme bulunamadı"
 msgid "No matched rules for this message."
 msgstr "Bu mesaj için eşleşen kural yok."
 
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "No matches in the files loaded so far."
+msgstr "Şimdiye kadar yüklenen dosyalarda eşleşme yok."
+
 #: components/email-list/CalendarInvitation.tsx
 msgid "No matching calendar event was verified. Your response will be emailed to the organizer."
 msgstr "Eşleşen bir takvim etkinliği doğrulanmadı. Yanıtınız organizatöre e-postayla gönderilecek."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "No matching files in this folder."
+msgstr "Bu klasörde eşleşen dosya yok."
 
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "No matching folders."
@@ -9984,6 +10368,10 @@ msgstr "Seçili sekme yok"
 msgid "No tabs yet"
 msgstr "Henüz sekme yok"
 
+#: components/tags/TagPicker.tsx
+msgid "No tags yet. Type a name to make one."
+msgstr "Henüz etiket yok. Oluşturmak için bir ad yazın."
+
 #: app/(app)/[emailAccountId]/calendars/CalendarSettings.tsx
 msgid "No timezone found."
 msgstr "Saat dilimi bulunamadı."
@@ -10072,6 +10460,10 @@ msgstr "Kurulmadı"
 msgid "Not shared yet"
 msgstr "Henüz paylaşılmadı"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "Not this person"
+msgstr "Bu kişi değil"
+
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 msgid "Note: editing a category name/description only impacts future categorization. Existing email addresses in this category will not be affected."
 msgstr "Not: Bir kategorinin adını/açıklamasını düzenlemek yalnızca gelecekteki kategorilendirmeyi etkiler. Bu kategorideki mevcut e-posta adresleri etkilenmez."
@@ -10100,9 +10492,19 @@ msgstr "Burada henüz bir şey yok; bu sekmeler için bu hesapta olmayan etiketl
 msgid "Nothing left to review"
 msgstr "İncelenecek bir şey kalmadı"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Nothing matches"
+msgstr "Eşleşen yok"
+
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "Nothing saved yet. Ask the assistant something and press Save."
+msgstr "Henüz bir şey kaydedilmedi. Asistana bir şey sor ve Kaydet'e bas."
+
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Nothing scheduled."
-msgstr ""
+msgstr "Zamanlanmış bir şey yok."
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
 msgid "Nothing scheduled. Emails you send later show up here until they're on their way."
@@ -10197,6 +10599,10 @@ msgstr "Çevrimdışısınız. Yorumunuzu göndermek için yeniden bağlanın."
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Offline. Showing the last known status."
 msgstr "Çevrimdışısınız. Bilinen son durum gösteriliyor."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Older email is still being indexed."
+msgstr "Eski e-postalar hâlâ dizinleniyor."
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
@@ -10303,8 +10709,9 @@ msgid "Only the ones I turn on myself"
 msgstr "Yalnızca kendim açtıklarım"
 
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
+#: components/assistant-chat/save-reply-button.tsx
 msgid "Open"
 msgstr "Aç"
 
@@ -10457,7 +10864,7 @@ msgstr "Özgün mesaj"
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepHowYouHeard.tsx
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Other"
 msgstr "Diğer"
 
@@ -10481,6 +10888,11 @@ msgstr "Yapay zekamız, daha önce hiç iletişim kurmadığınız göndericiler
 msgid "Our email app with the AI assistant built in."
 msgstr "Yapay zeka asistanı yerleşik e-posta uygulamamız."
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Output deleted"
+msgstr "Output silindi"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
 #: components/app-navigation.ts
 msgid "Outputs"
 msgstr "Outputs"
@@ -10564,6 +10976,10 @@ msgstr "Ödeme makbuzları"
 #: components/PremiumCard.tsx
 msgid "Payment Required"
 msgstr "Ödeme gerekli"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "PDF"
+msgstr "PDF"
 
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 #: app/(app)/organization/[organizationId]/Members.tsx
@@ -10700,6 +11116,7 @@ msgid "Please select at least one folder and describe how you organize files."
 msgstr "Lütfen en az bir klasör seçin ve dosyaları nasıl düzenlediğinizi açıklayın."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/ReferralDialog.tsx
 msgid "Please try again"
 msgstr "Lütfen tekrar deneyin"
@@ -10804,7 +11221,7 @@ msgstr "“{ruleName}” kuralı silinmeye hazırlanıyor..."
 msgid "Preparing to move emails to trash..."
 msgstr "E-postalar çöp kutusuna taşınmak için hazırlanıyor..."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Presentation"
 msgstr "Sunum"
 
@@ -10843,7 +11260,7 @@ msgstr "Son e-postalarımla önizle"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Previous email"
-msgstr ""
+msgstr "Önceki e-posta"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Previous email from chat"
@@ -10927,6 +11344,10 @@ msgstr "İşleniyor..."
 #: app/(app)/[emailAccountId]/assistant/bulk-run-rules-reducer.ts
 msgid "Progress: {completed}/{total} emails completed"
 msgstr "İlerleme: {completed}/{total} e-posta tamamlandı"
+
+#: components/tags/TagChips.tsx
+msgid "project"
+msgstr "proje"
 
 #: utils/mcp/tool-specs-messages.ts
 msgid "Project"
@@ -11014,6 +11435,34 @@ msgstr "Kısa tanıtım"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "Eski e-postaları arşivleyerek gelen kutunuzu hızla temizleyin"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive"
+msgstr "Raven Drive"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive is being set up"
+msgstr "Raven Drive kuruluyor"
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is being set up. Try again in a minute."
+msgstr "Raven Drive kuruluyor. Bir dakika sonra tekrar deneyin."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available for this account."
+msgstr "Raven Drive bu hesap için kullanılamıyor."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not available."
+msgstr "Raven Drive kullanılamıyor."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is not set up on this server."
+msgstr "Raven Drive bu sunucuda kurulu değil."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "Raven Drive is turned off. You can turn it on in settings."
+msgstr "Raven Drive kapalı. Ayarlardan açabilirsiniz."
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Raven Drive team space"
@@ -11240,6 +11689,10 @@ msgstr "Bu yanıtı göndermek için hesabınızı yeniden bağlayın"
 msgid "Reconnect your calendar"
 msgstr "Takviminizi yeniden bağlayın"
 
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Reconnect your email account to send this reply."
+msgstr "Bu yanıtı göndermek için e-posta hesabınızı yeniden bağlayın."
+
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
 msgstr "Yeniden bağlanıyor..."
@@ -11298,6 +11751,10 @@ msgstr "Tavsiye imzası ayarı güncellendi!"
 msgid "Refresh email"
 msgstr "E-postayı yenile"
 
+#: components/tags/TagChips.tsx
+msgid "Refuse tag {name}"
+msgstr "{name} etiketini reddet"
+
 #: app/(app)/[emailAccountId]/settings/WebhookGenerate.tsx
 msgid "Regenerate secret"
 msgstr "Gizli anahtarı yeniden oluştur"
@@ -11305,6 +11762,10 @@ msgstr "Gizli anahtarı yeniden oluştur"
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "Rejected"
 msgstr "Reddedildi"
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Reload your other tabs, then send again."
+msgstr "Diğer sekmelerinizi yenileyin, sonra tekrar gönderin."
 
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
 #: lib/shortcuts/registry.ts
@@ -11408,6 +11869,10 @@ msgstr "Sıradaki mesajı kaldır"
 msgid "Remove range"
 msgstr "Aralığı kaldır"
 
+#: components/tags/TagChips.tsx
+msgid "Remove tag {name}"
+msgstr "{name} etiketini kaldır"
+
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
 msgstr "{BRAND_NAME} tarafından oluşturulan ve {savedCleanupDays, plural, one {# günden} other {# günden}} eski olan düzenlenmemiş taslakları kaldırır."
@@ -11448,6 +11913,7 @@ msgstr "Kaldırılıyor..."
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
+#: components/tags/TagPicker.tsx
 msgid "Rename"
 msgstr "Yeniden adlandır"
 
@@ -11467,6 +11933,7 @@ msgstr "Yanıtlanan: {recipient}"
 msgid "Replies arrive knowing the sender's plan, tickets, and history."
 msgstr "Yanıtlar, göndericinin planını, taleplerini ve geçmişini bilerek hazırlanır."
 
+#: components/email-list/ThreadReplyBar.tsx
 #: components/PlanBadge.tsx
 #: lib/shortcuts/registry.ts
 #: providers/ComposeModalProvider.tsx
@@ -11475,9 +11942,14 @@ msgstr "Yanıtlar, göndericinin planını, taleplerini ve geçmişini bilerek h
 msgid "Reply"
 msgstr "Yanıtla"
 
+#: components/email-list/ThreadReplyBar.tsx
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "Tümünü yanıtla"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Reply could not be kept on this device. Copy your text before closing it."
+msgstr "Yanıt bu cihazda saklanamadı. Kapatmadan önce metninizi kopyalayın."
 
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: utils/mail-engine/engine-delivery.ts
@@ -11606,6 +12078,10 @@ msgstr "Güncellemeyi tamamlamak için uygulamayı yeniden başlatın."
 msgid "Restart to update"
 msgstr "Güncellemek için yeniden başlatın"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Restore"
+msgstr "Geri yükle"
+
 #: providers/ComposeModalProvider.tsx
 msgid "Restore compose"
 msgstr "Yazma ekranını geri yükle"
@@ -11664,6 +12140,10 @@ msgstr "questions@pr.com adresinden gelen e-postaları inceleyin ve finansla ilg
 #: components/assistant-chat/tools.tsx
 msgid "Review before enabling"
 msgstr "Etkinleştirmeden önce inceleyin"
+
+#: components/email-list/ThreadReplyBar.tsx
+msgid "Review draft reply"
+msgstr "Yanıt taslağını gözden geçir"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Review Recommended"
@@ -11848,7 +12328,9 @@ msgstr "Cumartesi"
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
+#: components/assistant-chat/save-reply-button.tsx
 #: components/BulkArchiveCards.tsx
+#: components/email-list/ContactLinkedin.tsx
 msgid "Save"
 msgstr "Kaydet"
 
@@ -11894,6 +12376,7 @@ msgstr "Parçayı kaydet"
 msgid "Save up to 20%"
 msgstr "%20'ye varan tasarruf"
 
+#: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
 msgstr "Kaydedildi"
@@ -12032,6 +12515,10 @@ msgstr "Yalnızca e-postalarda ara"
 msgid "Search options"
 msgstr "Arama seçenekleri"
 
+#: components/tags/TagPicker.tsx
+msgid "Search or make a tag"
+msgstr "Etiket ara veya oluştur"
+
 #: components/assistant-chat/tools.tsx
 msgid "Search results were unavailable for that request."
 msgstr "Bu istek için arama sonuçları kullanılamadı."
@@ -12127,6 +12614,10 @@ msgstr "Uygulama bildirimlerini etkinleştirmek için <0>Kanallar</0> bölümün
 #: app/(app)/[emailAccountId]/stats/BarListCard.tsx
 msgid "Select a different time period to view statistics"
 msgstr "İstatistikleri görmek için farklı bir dönem seçin"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Select a file to open it"
+msgstr "Açmak için bir dosya seçin"
 
 #: components/FolderSelector.tsx
 msgid "Select a folder..."
@@ -12422,7 +12913,7 @@ msgstr "Gönderen kategorilendirmesi zaten sürüyor"
 msgid "Sender categorization needs AI access"
 msgstr "Gönderen kategorilendirmesi için yapay zeka erişimi gerekir"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Sender email"
 msgstr "Gönderen e-postası"
 
@@ -12512,6 +13003,11 @@ msgstr "1-24 saat önce gönderilir (siz seçersiniz)"
 #: components/assistant-chat/tools.tsx
 msgid "Sent email to {recipient}"
 msgstr "E-posta gönderildi: {recipient}"
+
+#: app/(app)/[emailAccountId]/compose/undo-send.ts
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Sent from {address}"
+msgstr "{address} adresinden gönderildi"
 
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 msgid "Sent Mail"
@@ -12636,6 +13132,10 @@ msgstr "{count, plural, one {# gönderen} other {# gönderen}} için otomatik ar
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Setting up"
 msgstr "Kuruluyor"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Setting up is taking longer. It will finish on its own."
+msgstr "Kurulum beklenenden uzun sürüyor. Kendiliğinden tamamlanacak."
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -12784,6 +13284,7 @@ msgid "Show matched emails in your digest summary."
 msgstr "Eşleşen e-postaları özet bölümünüzde gösterin."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "Show more"
 msgstr "Daha fazla göster"
 
@@ -12806,6 +13307,10 @@ msgstr "Alıntılanan içeriği göster"
 #: components/SearchEverythingBox.tsx
 msgid "Show search options"
 msgstr "Arama seçeneklerini göster"
+
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "Show the folder's files"
+msgstr "Klasörün dosyalarını göster"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Show them"
@@ -12836,11 +13341,16 @@ msgstr "Depolama sayfasındaki tüm dosyaları gösterir. Yalnızca dosya ayrın
 
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Shows what was snoozed here, with the time it comes back."
-msgstr ""
+msgstr "Burada nelerin ertelendiğini ve ne zaman geri geleceğini gösterir."
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Sign in again"
 msgstr "Tekrar oturum aç"
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Sign in to {address} again to send from it."
+msgstr "O posta kutusundan göndermek için {address} hesabında yeniden oturum açın."
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -12885,7 +13395,6 @@ msgid "Single tenant"
 msgstr "Tek kiracılı"
 
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
-#: app/(app)/[emailAccountId]/storage/page.tsx
 msgid "Size"
 msgstr "Boyut"
 
@@ -13016,7 +13525,7 @@ msgstr "Ertele: {0}"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Snoozed"
-msgstr ""
+msgstr "Ertelenenler"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "so far"
@@ -13055,9 +13564,9 @@ msgstr "Sort email in plain words"
 msgid "Sorted automatically"
 msgstr "Otomatik olarak sıralandı"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Source"
-msgstr "Kaynak"
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Sources"
+msgstr "Kaynaklar"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
@@ -13093,7 +13602,7 @@ msgstr "Bölünmüş görünüm"
 msgid "Splits you build yourself land here."
 msgstr "Kendi oluşturduğunuz sekmeler burada görünür."
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Spreadsheet"
 msgstr "Elektronik tablo"
 
@@ -13218,14 +13727,6 @@ msgstr "Paylaşımı durdur"
 msgid "Stopped labeling {0} as {1}"
 msgstr "{0} öğesini {1} olarak etiketleme durduruldu"
 
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage"
-msgstr "Depolama"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Storage list updated"
-msgstr "Depolama listesi güncellendi"
-
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Stripe invoices"
 msgstr "Stripe faturaları"
@@ -13302,6 +13803,14 @@ msgstr "SİZİN İÇİN ÖNERİLEN"
 #: components/assistant-chat/inline-rule-suggestion-card.tsx
 msgid "Suggested rule"
 msgstr "Önerilen kural"
+
+#: components/tags/use-tag-text.ts
+msgid "Suggestion accepted"
+msgstr "Öneri kabul edildi"
+
+#: components/tags/use-tag-text.ts
+msgid "Suggestion refused"
+msgstr "Öneri reddedildi"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
@@ -13398,6 +13907,47 @@ msgstr "E-postalarınız eşitleniyor…"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Syncing..."
 msgstr "Senkronize ediliyor..."
+
+#: components/tags/TagFilterChip.tsx
+msgid "Tag"
+msgstr "Etiket"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag added"
+msgstr "Etiket eklendi"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag deleted"
+msgstr "Etiket silindi"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag deleted. Undo brings back its first 10,000 uses."
+msgstr "Etiket silindi. Geri almak ilk 10.000 kullanımını geri getirir."
+
+#: components/tags/use-tag-text.ts
+msgid "Tag made and added"
+msgstr "Etiket oluşturuldu ve eklendi"
+
+#: components/tags/TagPicker.tsx
+msgid "Tag options for {name}"
+msgstr "{name} etiket seçenekleri"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag removed"
+msgstr "Etiket kaldırıldı"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/tags/TagPicker.tsx
+#: lib/shortcuts/registry.ts
+msgid "Tags"
+msgstr "Etiketler"
+
+#: components/tags/TagPicker.tsx
+msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
+msgstr "Etiketler {covered} / {selectedCount}: eski e-postalara henüz etiket eklenemez"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"
@@ -13523,6 +14073,10 @@ msgstr "$49.00 tutarındaki ödemeniz için teşekkürler. Makbuzunuz ektedir"
 msgid "That chat belongs to another email account, so we started a new one. Send your message again."
 msgstr "Bu sohbet başka bir e-posta hesabına ait olduğu için yeni bir sohbet başlattık. Mesajınızı yeniden gönderin."
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "That is not a LinkedIn profile address."
+msgstr "Bu bir LinkedIn profil adresi değil."
+
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "That matches:"
 msgstr "Eşleşen:"
@@ -13543,10 +14097,6 @@ msgstr "Yanıt yarıda kesildi."
 msgid "The authentication request was invalid. Please try again."
 msgstr "Kimlik doğrulama isteği geçersizdi. Lütfen tekrar deneyin."
 
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
-msgid "The draft could not be moved to that mailbox. It stays where it is."
-msgstr "Taslak bu posta kutusuna taşınamadı. Olduğu yerde kalıyor."
-
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "Taslak yanıt eylemi tamamlanamadı."
@@ -13558,6 +14108,10 @@ msgstr "Taslak yanıt eylemi için bir mesajlaşma kanalı gerekir."
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply could not be sent to the messaging channel."
 msgstr "Taslak yanıt mesajlaşma kanalına gönderilemedi."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "The draft this letter was written in is gone. Nothing was sent."
+msgstr "Bu mektubun yazıldığı taslak artık yok. Hiçbir şey gönderilmedi."
 
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
@@ -13583,9 +14137,17 @@ msgstr "Zorunlu bir alan boş olduğu için entegrasyon eylemi çalıştırılam
 msgid "The integration isn't connected. Connect it on the Integrations page."
 msgstr "Entegrasyon bağlı değil. Entegrasyonlar sayfasından bağlayın."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "The latest read failed. Showing stored messages."
+msgstr "Son okuma başarısız oldu. Kayıtlı mesajlar gösteriliyor."
+
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "Yerel taslak silinecek. Posta kutusunda bir taslak hâlâ bulunuyor olabilir; Gmail veya Outlook'taki Taslaklar klasörünü kontrol edin."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "The mailbox you chose to send from is no longer linked. Choose another From."
+msgstr "Göndermek için seçtiğiniz posta kutusu artık bağlı değil. Başka bir gönderen seçin."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "The meeting notetaker is turned off on this server. Set NEXT_PUBLIC_MEETING_RECORDER_ENABLED=true and see the self-hosting docs to configure it."
@@ -13640,11 +14202,6 @@ msgstr "Gönderenin e-posta adresi bulunamadığı için gönderen bildirimi gö
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be sent."
 msgstr "Gönderen bildirimi gönderilemedi."
-
-#. placeholder {0}: outcome.failedAttachments.join(", ")
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
-msgid "The sender was not changed. This file could not be moved: {0}"
-msgstr ""
 
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 msgid "The service returned an authorization error. Please try again."
@@ -13828,9 +14385,21 @@ msgstr "Bu taslak henüz kaydedilmeye hazır değil."
 msgid "This draft was sent, deleted, or changed elsewhere, so edits here are no longer saved to your mailbox."
 msgstr "Bu taslak başka bir yerde gönderildi, silindi veya değiştirildi; bu nedenle buradaki düzenlemeler artık posta kutunuza kaydedilmiyor."
 
+#: app/(app)/[emailAccountId]/compose/SendWarningsDialog.tsx
+msgid "This email has no subject."
+msgstr "Bu e-postanın konusu yok."
+
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
 msgstr "Bu e-posta geçmişi eksik."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "This email may have been sent. Check Sent before sending again."
+msgstr "Bu e-posta gönderilmiş olabilir. Tekrar göndermeden önce Gönderilenler'i kontrol edin."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "This email may have been sent. Check Sent in {address} before sending again."
+msgstr "Bu e-posta gönderilmiş olabilir. Tekrar göndermeden önce {address} Gönderilenler'i kontrol edin."
 
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
 msgid "This feature is disabled. Contact your admin to enable it."
@@ -13844,6 +14413,10 @@ msgstr "Bu özellik sınırlı kullanıma sunuldu. Hesabınız için entegrasyon
 msgid "This feature is not available during the free trial. Start your paid plan to use it."
 msgstr "Bu özellik ücretsiz deneme sırasında kullanılamaz. Kullanmak için ücretli planınızı başlatın."
 
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+msgid "This file has no link to open."
+msgstr "Bu dosyanın açılacak bir bağlantısı yok."
+
 #: components/email-list/AttachmentPreview.tsx
 msgid "This file is empty."
 msgstr "Bu dosya boş."
@@ -13851,6 +14424,10 @@ msgstr "Bu dosya boş."
 #: components/email-list/AttachmentPreview.tsx
 msgid "This file is too large to preview."
 msgstr "Bu dosya önizleme için çok büyük."
+
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+msgid "This folder is empty."
+msgstr "Bu klasör boş."
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "This helps us set up your inbox the way you actually need it."
@@ -13913,6 +14490,10 @@ msgid "This reply is already queued with different content. Check the thread del
 msgstr "Bu yanıt zaten farklı bir içerikle sıraya alınmış. Konuşmanın gönderim durumunu kontrol edin."
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "This reply may have been sent."
+msgstr "Bu yanıt gönderilmiş olabilir."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "This reply may have been sent. Check Sent before retrying."
 msgstr "Bu yanıt gönderilmiş olabilir. Tekrar denemeden önce Gönderilenler'i kontrol edin."
 
@@ -13960,6 +14541,14 @@ msgstr "Bu abonelik Apple üzerinden faturalandırılır. iPhone veya iPad abone
 msgid "This subscription is managed through the App Store. To change or cancel it, use your iPhone or iPad subscription settings."
 msgstr "Bu abonelik App Store üzerinden yönetilir. Değiştirmek veya iptal etmek için iPhone ya da iPad abonelik ayarlarınızı kullanın."
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "This tag is on more conversations than can be filtered. Showing the first 10,000."
+msgstr "Bu etiket, filtrelenebilecekten daha fazla konuşmada var. İlk 10.000 gösteriliyor."
+
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+msgid "This tag is on more emails than can be filtered. Showing the first 10,000."
+msgstr "Bu etiket, filtrelenebilecekten daha fazla e-postada var. İlk 10.000 gösteriliyor."
+
 #: app/(app)/[emailAccountId]/mail/snooze-command-palette.ts
 msgid "This weekend"
 msgstr "Bu hafta sonu"
@@ -13999,6 +14588,10 @@ msgstr "Birkaç saniye düşündü"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Thread actions"
 msgstr "Konuşma eylemleri"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "Thread reply"
+msgstr "Konu yanıtı"
 
 #: app/(app)/[emailAccountId]/calendars/availability-schedule.ts
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
@@ -14171,6 +14764,14 @@ msgstr "Araç güncellendi"
 msgid "Tools and settings for your account"
 msgstr "Tools and settings for your account"
 
+#: components/tags/TagChips.tsx
+msgid "topic"
+msgstr "konu"
+
+#: components/tags/TagPicker.tsx
+msgid "Topic"
+msgstr "Konu"
+
 #: components/ReferralDialog.tsx
 msgid "Total referrals"
 msgstr "Toplam yönlendirme"
@@ -14246,9 +14847,14 @@ msgstr "“Yarın saat 15.00” gibi bir tarih deneyin."
 msgid "Try a different filter or date range."
 msgstr "Farklı bir filtre veya tarih aralığı deneyin."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+#: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Try again"
 msgstr "Tekrar dene"
 
@@ -14320,10 +14926,6 @@ msgstr "Bunu kapatmak, yapay zekanın bir e-posta için bilerek birden fazla öz
 #: utils/automation-jobs/defaults.ts
 msgid "Twice daily"
 msgstr "Günde iki kez"
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Type"
-msgstr "Tür"
 
 #: components/CommandK.tsx
 msgid "Type a command or search..."
@@ -14564,7 +15166,11 @@ msgstr "Göndericilerin aboneliğinden çıkılıyor"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Until {snoozedUntilLabel}"
-msgstr ""
+msgstr "{snoozedUntilLabel} tarihine kadar"
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Untitled"
+msgstr "Başlıksız"
 
 #: app/(app)/[emailAccountId]/meetings/UpcomingMeetingsToggleList.tsx
 msgid "Up next"
@@ -14583,10 +15189,6 @@ msgstr "Güncelle"
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "Update inbox settings for this inbox."
 msgstr "Bu gelen kutusunun ayarlarını güncelleyin."
-
-#: app/(app)/[emailAccountId]/storage/page.tsx
-msgid "Update list"
-msgstr "Listeyi güncelle"
 
 #: components/PremiumCard.tsx
 msgid "Update payment to continue AI features"
@@ -14899,10 +15501,6 @@ msgstr "Daha fazlasını görüntüle"
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 msgid "View options"
 msgstr "Görünüm seçenekleri"
-
-#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "View original"
-msgstr "Orijinali görüntüle"
 
 #: components/WebhookDocumentation.tsx
 msgid "View payload structure"
@@ -15382,6 +15980,10 @@ msgstr "Hangi sekmeleri istiyorsunuz?"
 msgid "Who they are, their company, and role"
 msgstr "Kim oldukları, şirketleri ve rolleri"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Whole conversation"
+msgstr "Tüm konuşma"
+
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Why should this rule have been applied? (optional)"
 msgstr "Bu kural neden uygulanmalıydı? (isteğe bağlı)"
@@ -15457,6 +16059,10 @@ msgstr "Evet, lütfen"
 #: utils/date.ts
 msgid "Yesterday"
 msgstr "Dün"
+
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
+msgid "You"
+msgstr "Sen"
 
 #: app/(app)/premium/Pricing.tsx
 msgid "You are already on this plan"
@@ -15629,6 +16235,10 @@ msgstr "Asistanınız gelen e-postaları bu kuralları kullanarak otomatik olara
 msgid "Your booking link for the AI to share when scheduling meetings"
 msgstr "Toplantı planlarken yapay zekanın paylaşacağı rezervasyon bağlantınız"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your drive isn't ready yet. Ask your administrator."
+msgstr "Sürücünüz henüz hazır değil. Yöneticinize danışın."
+
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Your email analytics are currently private. Enable access to let organization admins view your inbox statistics and usage data. This helps your team understand productivity and collaborate more effectively."
 msgstr "E-posta analizleriniz şu anda gizli. Kuruluş yöneticilerinin gelen kutusu istatistiklerinizi ve kullanım verilerinizi görüntülemesine izin vermek için erişimi etkinleştirin. Bu, ekibinizin verimliliği anlamasına ve daha etkili iş birliği yapmasına yardımcı olur."
@@ -15654,6 +16264,10 @@ msgstr "E-posta sağlayıcınız istekleri sınırlamaya devam ettiği için yü
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Your feedback helps us learn"
 msgstr "Geri bildiriminiz öğrenmemize yardımcı olur"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your files are kept."
+msgstr "Dosyalarınız saklanır."
 
 #: app/(app)/[emailAccountId]/onboarding/StepEmailsSorted.tsx
 msgid "Your inbox, automatically sorted"
@@ -15686,6 +16300,10 @@ msgstr "Microsoft hesabınız bağlı ancak {BRAND_NAME} için gerekli Microsoft
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "Yeni hesabınız bağlandı."
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your own space for files."
+msgstr "Dosyalarınız için size özel alan."
 
 #: components/EndTrialButton.tsx
 msgid "Your paid plan is active."

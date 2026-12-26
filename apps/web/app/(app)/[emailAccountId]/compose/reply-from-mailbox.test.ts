@@ -82,24 +82,30 @@ describe("canReplyFromOtherMailbox", () => {
   });
 
   it("is true for a reply", () => {
-    expect(canReplyFromOtherMailbox({ messageId: "m1" })).toBe(true);
+    expect(canReplyFromOtherMailbox({})).toBe(true);
   });
 });
 
 describe("getReplyFromAccounts", () => {
   it("shows no picker to a person with one mailbox", () => {
-    expect(getReplyFromAccounts({ messageId: "m1" } as never, ["a"])).toBe(
-      undefined,
-    );
+    expect(
+      getReplyFromAccounts({ messageId: "m1" } as never, [{ id: "a" }]),
+    ).toBe(undefined);
   });
 
   it("offers every mailbox for a reply when there are several", () => {
-    expect(getReplyFromAccounts({}, ["a", "b"])).toEqual(["a", "b"]);
+    expect(getReplyFromAccounts({}, [{ id: "a" }, { id: "b" }])).toEqual([
+      { id: "a" },
+      { id: "b" },
+    ]);
   });
 
   it("offers none for a forward", () => {
-    expect(getReplyFromAccounts({ forwardedMessageId: "m" }, ["a", "b"])).toBe(
-      undefined,
-    );
+    expect(
+      getReplyFromAccounts({ forwardedMessageId: "m" }, [
+        { id: "a" },
+        { id: "b" },
+      ]),
+    ).toBe(undefined);
   });
 });

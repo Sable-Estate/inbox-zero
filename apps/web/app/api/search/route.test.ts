@@ -124,6 +124,7 @@ describe("GET /api/search", () => {
     vi.mocked(searchStorageFiles).mockResolvedValue({
       files: [],
       nextCursor: undefined,
+      sources: [],
     });
     vi.mocked(isEmailProviderRateLimitRedisConfigured).mockReturnValue(true);
     vi.mocked(redis.eval).mockResolvedValue(0);
@@ -165,6 +166,18 @@ describe("GET /api/search", () => {
       routeContext,
     );
     expect(badLimit.status).toBe(400);
+
+    const bareYear = await GET(
+      new NextRequest("http://localhost/api/search?text=harbor&from=2026"),
+      routeContext,
+    );
+    expect(bareYear.status).toBe(400);
+
+    const yearMonth = await GET(
+      new NextRequest("http://localhost/api/search?text=harbor&to=2026-03"),
+      routeContext,
+    );
+    expect(yearMonth.status).toBe(400);
   });
 
   it("streams one JSON line per source as each becomes ready and a final line with totals", async () => {
@@ -385,15 +398,22 @@ describe("GET /api/search", () => {
           name: "Harbor-Lease.pdf",
           source: "google",
           sourceLabel: "Google Drive",
+          spaceId: null,
+          spaceName: null,
           mimeType: "application/pdf",
           folder: "/Contracts",
           sizeBytes: 1000,
           modifiedAt: new Date("2026-03-11T09:00:00.000Z"),
           link: "https://drive.google.com/file/d/file-1/view",
+          openUrl: "https://drive.google.com/file/d/file-1/view",
+          fileId: "file-1",
+          owner: null,
+          sourceSenderName: null,
           sourceMessageId: null,
         },
       ],
       nextCursor: undefined,
+      sources: [],
     });
 
     const toolResult = await searchEverythingForMcp({
@@ -423,6 +443,7 @@ describe("GET /api/search", () => {
   });
 
   it("never reads another user's account id or userId from query params", async () => {
+    prisma.chatReadConnection.findMany.mockResolvedValue([]);
     const response = await GET(
       new NextRequest(
         "http://localhost/api/search?text=harbor&userId=other_user&emailAccountId=other_user_acc",
@@ -431,25 +452,32 @@ describe("GET /api/search", () => {
     );
     const lines = await readNdjson(response);
 
+    // The query's userId is ignored; chats and files start at once but stay
+    // scoped to the signed-in user, so another user's account reads nothing.
     expect(listMcpEmailAccounts).toHaveBeenCalledWith("user_1");
     expect(resolveMcpEmailAccount).not.toHaveBeenCalled();
     expect(createEmailProvider).not.toHaveBeenCalled();
     expect(searchChatMessages).not.toHaveBeenCalled();
-    expect(searchStorageFiles).not.toHaveBeenCalled();
-    expect(lines).toEqual([
-      {
-        type: "done",
-        items: [],
-        sources: [],
-        totals: {
-          totalItems: 0,
-          sourcesTotal: 0,
-          sourcesDone: 0,
-          sourcesOk: 0,
-          hasMore: false,
+    expect(prisma.chatReadConnection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          emailAccountId: { in: ["other_user_acc"] },
+          emailAccount: { userId: "user_1" },
         },
-      },
-    ]);
+      }),
+    );
+    expect(searchStorageFiles).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_1",
+        emailAccountId: "other_user_acc",
+      }),
+    );
+    const done = lines.at(-1);
+    expect(done?.type).toBe("done");
+    if (done?.type === "done") {
+      expect(done.items).toEqual([]);
+      expect(done.totals.totalItems).toBe(0);
+    }
   });
 
   it("asks no source when no search criteria are provided", async () => {

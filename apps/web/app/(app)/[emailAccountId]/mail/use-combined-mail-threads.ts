@@ -9,6 +9,7 @@ import type { LabelsResponse } from "@/app/api/labels/route";
 import type { EmailLabels } from "@/providers/email-label-types";
 import type { CombinedListThread } from "@/utils/threads/load-combined";
 import { mailTypeToThreadsQuery } from "@/utils/split-inbox/split-query";
+import { tagMessagePredicate } from "@/utils/mail-engine/threads-query";
 import type { ThreadsQuery } from "@/utils/threads/validation";
 
 const EMPTY_LABELS_BY_ACCOUNT: Record<string, EmailLabels> = {};
@@ -22,6 +23,7 @@ export function useCombinedMailThreads({
   isUnread,
   labelNames,
   searchQuery,
+  tagMessageIds,
 }: {
   accounts: CombinedListThread["account"][];
   emailAccountId: string;
@@ -31,6 +33,8 @@ export function useCombinedMailThreads({
   isUnread: boolean;
   labelNames?: string[];
   searchQuery?: string;
+  /** The emails that carry the chosen tag; the list shows their conversations. */
+  tagMessageIds?: string[];
 }) {
   const accountIds = useMemo(
     () => accounts.map((account) => account.id),
@@ -53,20 +57,25 @@ export function useCombinedMailThreads({
     [accountIds, labelNames, labelsByAccount],
   );
   const query = useMemo<ThreadsQuery>(() => {
-    if (searchQuery) return { q: searchQuery };
-    if (folder && folder !== "inbox") return mailTypeToThreadsQuery(folder);
+    const tag = tagMessageIds ? { tagMessageIds } : {};
+    if (searchQuery) return { q: searchQuery, ...tag };
+    if (folder && folder !== "inbox")
+      return { ...mailTypeToThreadsQuery(folder), ...tag };
     if (labelNames?.length) {
-      return { type: "inbox" };
+      return { type: "inbox", ...tag };
     }
-    if (isUnread) return { type: "unread" };
-    return { type: "inbox" };
-  }, [folder, isUnread, labelNames, searchQuery]);
+    if (isUnread) return { type: "unread", ...tag };
+    return { type: "inbox", ...tag };
+  }, [folder, isUnread, labelNames, searchQuery, tagMessageIds]);
   const state = useEngineMailThreads({
     emailAccountId,
     accountIds: accountIds.length ? accountIds : [emailAccountId],
     accounts: accountsById,
     query,
-    predicate: searchQuery || isFolder(folder) ? undefined : predicate,
+    predicate:
+      searchQuery || isFolder(folder)
+        ? undefined
+        : withTagFilter(predicate, tagMessageIds),
     enabled,
   });
   return {
@@ -177,4 +186,15 @@ function anyPredicate(predicates: MailPredicate[]): MailPredicate {
     });
   }
   return { kind: "any", predicates: chunks };
+}
+
+function withTagFilter(
+  predicate: MailPredicate | undefined,
+  tagMessageIds: string[] | undefined,
+): MailPredicate | undefined {
+  if (!predicate || !tagMessageIds) return predicate;
+  return {
+    kind: "all",
+    predicates: [predicate, tagMessagePredicate(tagMessageIds)],
+  };
 }

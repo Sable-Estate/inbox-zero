@@ -25,6 +25,7 @@ type PendingUndoSend = {
   operationId: string;
   emailAccountId: string;
   restoreComposer: () => void;
+  sentFrom?: string;
   undone: boolean;
   release: () => void;
   toastId: string;
@@ -43,11 +44,14 @@ export function beginUndoSend({
   emailAccountId,
   restoreComposer,
   holdUntil,
+  sentFrom,
 }: {
   client: MailClient;
   operationId: string;
   emailAccountId: string;
   restoreComposer: () => void;
+  /** The address of another mailbox the letter leaves from. */
+  sentFrom?: string;
   holdUntil: number;
   i18n: I18n;
 }) {
@@ -66,6 +70,7 @@ export function beginUndoSend({
     operationId,
     emailAccountId,
     restoreComposer,
+    sentFrom,
     undone: false,
     toastId,
     release: () => {
@@ -99,12 +104,23 @@ export function beginUndoSend({
 /** Confirms a send that went out, with View when it can be shown, or closes the toast. */
 export function finishUndoSendToast(
   operationId: string,
-  outcome: { sent: false } | { sent: true; onView: (() => void) | null },
+  outcome:
+    | { sent: false }
+    | { sent: true; onView: (() => void) | null; sentFrom?: string },
   i18n: I18n,
 ) {
   const toastId = undoSendToastId(operationId);
   if (!outcome.sent) {
     toast.dismiss(toastId);
+    return;
+  }
+  if (outcome.sentFrom) {
+    const address = outcome.sentFrom;
+    toastSuccess({
+      id: toastId,
+      description: t(i18n)`Sent from ${address}`,
+      duration: SENT_TOAST_DURATION_MS,
+    });
     return;
   }
   toastSuccess({
@@ -169,9 +185,12 @@ function clearUndoSendOffer(offer: PendingUndoSend) {
   offer.release();
   // Stays up without undo until finishUndoSendToast reports the outcome, so
   // the toast doesn't vanish and reappear when the send goes out.
+  const address = offer.sentFrom;
   toastSuccess({
     id: offer.toastId,
-    description: t(offer.i18n)`Email sent!`,
+    description: address
+      ? t(offer.i18n)`Sent from ${address}`
+      : t(offer.i18n)`Email sent!`,
     duration: Number.POSITIVE_INFINITY,
   });
 }

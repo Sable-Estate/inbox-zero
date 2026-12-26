@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { FakeBooks, FakeContacts } from "@/__tests__/helpers/engine-fake-books";
 
 type Item = {
   item_id: string;
@@ -45,6 +46,15 @@ export class FakeEngine {
     match: (r: FakeRequest) => boolean;
   }[] = [];
   slowMs = 0;
+  tags = new Map<
+    string,
+    { id: string; person: string; name: string; kind: string }
+  >();
+  // key: connection|item|tag
+  tagUses = new Map<string, { suggested: boolean; refused: boolean }>();
+  private tagSeq = 0;
+  books = new FakeBooks();
+  people = new FakeContacts();
   // Called with every request before it is answered.
   onRequest: ((r: FakeRequest) => Promise<void> | void) | null = null;
 
@@ -70,7 +80,14 @@ export class FakeEngine {
     const request: FakeRequest = { method, path, body, person: claim?.sub };
     this.requests.push(request);
     await this.onRequest?.(request);
-    if (this.slowMs) await new Promise((r) => setTimeout(r, this.slowMs));
+    if (this.slowMs)
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, this.slowMs);
+        init.signal?.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(init.signal?.reason);
+        });
+      });
 
     if (this.down !== null)
       return reply(this.down, {
@@ -110,6 +127,35 @@ export class FakeEngine {
         if (c.personId === claim!.sub) c.hidden = true;
       return reply(202, { hidden: true });
     }
+    if (path === "/v1/address-books") {
+      const r =
+        method === "GET"
+          ? this.books.list(claim!.sub, this.connections)
+          : this.books.page(
+              body,
+              claim!.sub,
+              this.connections.get(body?.connection_id),
+            );
+      return reply(r.status, r.body);
+    }
+    if (method === "POST" && path === "/v1/contacts") {
+      const r = this.people.list(body, claim!.sub);
+      return reply(r.status, r.body);
+    }
+    if (method === "POST" && path === "/v1/timeline") {
+      const r = this.people.readTimeline(body, claim!.sub);
+      return reply(r.status, r.body);
+    }
+    if (method === "POST" && path === "/v1/decisions") {
+      const r = this.people.decide(body, claim!.sub);
+      return reply(r.status, r.body);
+    }
+    if (path === "/v1/contact-links" && method === "POST") {
+      const r = this.books.contactLinks(body, claim!.sub, this.connections);
+      return reply(r.status, r.body);
+    }
+    const tagReply = this.tagRoute(method, path, body, claim!);
+    if (tagReply) return tagReply;
     if (path === "/v1/health/feeds")
       return reply(200, {
         connections: [],
@@ -220,27 +266,148 @@ export class FakeEngine {
   }
 
   private search(claim: { sub: string }, b: any) {
+    const fold = (value: unknown) =>
+      String(value ?? "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/ß/g, "ss")
+        .replace(/ø/g, "o")
+        .replace(/ł/g, "l")
+        .replace(/ς/g, "σ");
     const words = String(b.query ?? "")
-      .toLowerCase()
       .split(/\s+/)
-      .filter(Boolean);
-    const items: unknown[] = [];
-    for (const [id, c] of this.connections) {
-      if (c.personId !== claim.sub || c.hidden) continue;
-      for (const item of c.items.values()) {
-        const title = String(item.title ?? "").toLowerCase();
-        if (item.op === "upsert" && words.every((w) => title.includes(w))) {
-          items.push({
-            ...item,
-            connection_id: id,
-            source: c.source,
-            matched: words,
-          });
-        }
+      .filter(Boolean)
+      .map(fold);
+    const filters = b.filters ?? {};
+    const subject =
+      filters.subject === undefined ? null : fold(filters.subject);
+    const thread = filters.thread as string | undefined;
+    const limit = b.limit ?? 50;
+    const fingerprint = JSON.stringify([claim.sub, b.query ?? "", filters]);
+    let offset = 0;
+    if (b.cursor) {
+      const decoded = decodeCursor(b.cursor);
+      if (!decoded || decoded.f !== fingerprint)
+        return error(400, "invalid_cursor");
+      offset = decoded.o;
+    }
+
+    const wantedTags = filters.item_tags as string[] | undefined;
+    if (wantedTags) {
+      for (const t of wantedTags) {
+        const tag = this.tags.get(t);
+        if (!tag || tag.person !== claim.sub) return error(404, "not_found");
       }
     }
+
+    type Hit = Record<string, any> & { _date?: string };
+    const hits: Hit[] = [];
+    for (const [id, c] of this.connections) {
+      if (c.personId !== claim.sub || c.hidden) continue;
+      if (filters.source && !filters.source.includes(c.source)) continue;
+      for (const item of c.items.values()) {
+        if (item.op !== "upsert") continue;
+        if (filters.kinds && !filters.kinds.includes(item.kind)) continue;
+        if (
+          wantedTags &&
+          !wantedTags.every(
+            (t) =>
+              this.tagUses.get(`${id}|${item.item_id}|${t}`)?.suggested ===
+              false,
+          )
+        )
+          continue;
+        const title = fold(item.title);
+        const labels = ((item.labels ?? []) as string[]).map(fold);
+        const people = (item.people ?? []) as {
+          name?: string;
+          address?: string;
+          handle?: string;
+        }[];
+        const personFields = people.flatMap((p) =>
+          [p.name, p.address, p.handle].filter(Boolean).map(fold),
+        );
+        if (thread) {
+          const links = (item.links ?? {}) as {
+            provider_thread_id?: string;
+            message_id?: string;
+            in_reply_to?: string;
+            references?: string[];
+          };
+          const ids = [
+            links.provider_thread_id,
+            links.message_id,
+            links.in_reply_to,
+            ...(links.references ?? []),
+          ];
+          if (!ids.includes(thread)) continue;
+        }
+        if (subject !== null && !title.includes(subject)) continue;
+        if (filters.people) {
+          const ok = (filters.people as (string | string[])[]).every(
+            (entry) => {
+              const alts = Array.isArray(entry) ? entry : [entry];
+              return alts.some((a) => {
+                const fa = fold(a);
+                return people.some(
+                  (p) => fold(p.address) === fa || fold(p.handle) === fa,
+                );
+              });
+            },
+          );
+          if (!ok) continue;
+        }
+        const dates = (item.dates ?? {}) as {
+          sent_at?: string;
+          created_at?: string;
+          start_at?: string;
+        };
+        const dateStr = dates.sent_at ?? dates.created_at ?? dates.start_at;
+        if (filters.dates?.from && (!dateStr || dateStr < filters.dates.from))
+          continue;
+        if (filters.dates?.to && (!dateStr || dateStr > filters.dates.to))
+          continue;
+        const matched: string[] = [];
+        let all = true;
+        for (const w of words) {
+          const inTitle = title.includes(w);
+          const inLabel = labels.some((l) => l.includes(w));
+          const inPerson = personFields.some((p) => p.includes(w));
+          if (!inTitle && !inLabel && !inPerson) {
+            all = false;
+            break;
+          }
+          matched.push(`query:${w}`);
+          if (inTitle) matched.push(`query:${w}:title`);
+          if (inLabel) matched.push(`query:${w}:label`);
+          if (inPerson) matched.push(`query:${w}:person`);
+        }
+        if (!all) continue;
+        if (subject !== null) matched.push("filter:subject");
+        if (filters.people) matched.push("filter:people");
+        if (thread) matched.push("filter:thread");
+        hits.push({
+          ...item,
+          connection_id: id,
+          source: c.source,
+          matched,
+          _date: dateStr,
+        });
+      }
+    }
+
+    hits.sort((a, b) => {
+      const ta = a._date ? Date.parse(a._date) : Number.NEGATIVE_INFINITY;
+      const tb = b._date ? Date.parse(b._date) : Number.NEGATIVE_INFINITY;
+      if (tb !== ta) return tb - ta;
+      const ka = `${a.connection_id}|${a.item_id}`;
+      const kb = `${b.connection_id}|${b.item_id}`;
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+
     const counts = new Map<string, number>();
-    for (const i of items as { source: string; kind: string }[]) {
+    for (const i of hits) {
       const key = `${i.source}|${i.kind}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
@@ -248,13 +415,224 @@ export class FakeEngine {
       const [source, kind] = key.split("|");
       return { source, kind, count };
     });
+    const items = hits
+      .slice(offset, offset + limit)
+      .map(({ _date, ...rest }) => rest);
+    const next_cursor =
+      offset + limit < hits.length
+        ? encodeCursor({ o: offset + limit, f: fingerprint })
+        : null;
     return reply(200, {
       groups,
       items,
-      next_cursor: null,
+      next_cursor,
       indexed_through: {},
       live_sources: [],
     });
+  }
+
+  private visible(person: string, connectionId: string) {
+    const c = this.connections.get(connectionId);
+    return c && !c.hidden && c.personId === person ? c : null;
+  }
+
+  private threadItems(person: string, connectionId: string, thread: string) {
+    const c = this.visible(person, connectionId);
+    if (!c) return [];
+    return [...c.items.values()].filter(
+      (i) =>
+        i.op === "upsert" &&
+        i.kind === "email" &&
+        (i.links as { provider_thread_id?: string } | undefined)
+          ?.provider_thread_id === thread,
+    );
+  }
+
+  // Resolves targets to visible items; the rest is named in `missing`.
+  private resolveTargets(person: string, b: any) {
+    const found = new Map<string, { connection_id: string; item_id: string }>();
+    const missing = { items: [] as unknown[], threads: [] as unknown[] };
+    for (const r of b.items ?? []) {
+      const c = this.visible(person, r.connection_id);
+      const item = c?.items.get(r.item_id);
+      if (item && item.op === "upsert")
+        found.set(`${r.connection_id}|${r.item_id}`, r);
+      else missing.items.push(r);
+    }
+    for (const r of b.threads ?? []) {
+      const list = this.threadItems(person, r.connection_id, r.thread);
+      if (!list.length) missing.threads.push(r);
+      for (const i of list)
+        found.set(`${r.connection_id}|${i.item_id}`, {
+          connection_id: r.connection_id,
+          item_id: i.item_id,
+        });
+    }
+    return { found: [...found.values()], missing };
+  }
+
+  private usesOf(person: string, connectionId: string, itemId: string) {
+    const out: unknown[] = [];
+    for (const [key, use] of this.tagUses) {
+      const [c, i, t] = key.split("|");
+      if (c !== connectionId || i !== itemId || use.refused) continue;
+      const tag = this.tags.get(t);
+      if (!tag || tag.person !== person) continue;
+      out.push({
+        id: tag.id,
+        name: tag.name,
+        kind: tag.kind,
+        ...(use.suggested ? { suggested: true } : {}),
+      });
+    }
+    return out;
+  }
+
+  private tagRoute(
+    method: string,
+    path: string,
+    b: any,
+    claim: { sub: string; org: string },
+  ): Response | null {
+    const own = (id: string) => {
+      const t = this.tags.get(id);
+      return t && t.person === claim.sub ? t : null;
+    };
+    const shape = (t: {
+      id: string;
+      person: string;
+      name: string;
+      kind: string;
+    }) => ({
+      id: t.id,
+      person_id: t.person,
+      org_id: claim.org,
+      name: t.name,
+      kind: t.kind,
+    });
+    if (path === "/v1/tags" && method === "GET")
+      return reply(200, {
+        tags: [...this.tags.values()]
+          .filter((t) => t.person === claim.sub)
+          .map(shape),
+      });
+    if (path === "/v1/tags" && method === "POST") {
+      if (!b?.name || !b?.kind) return error(400, "invalid_request");
+      const same = [...this.tags.values()].find(
+        (t) =>
+          t.person === claim.sub &&
+          t.kind === b.kind &&
+          t.name.toLowerCase() === String(b.name).toLowerCase(),
+      );
+      if (same) return reply(200, shape(same));
+      const tag = {
+        id: `tag-${++this.tagSeq}`,
+        person: claim.sub,
+        name: String(b.name),
+        kind: String(b.kind),
+      };
+      this.tags.set(tag.id, tag);
+      return reply(200, shape(tag));
+    }
+    if (path === "/v1/tags/read") {
+      const { found, missing } = this.resolveTargets(claim.sub, {
+        items: b.items,
+      });
+      const threads = (b.threads ?? []).map(
+        (r: { connection_id: string; thread: string }) => {
+          const merged = new Map<string, any>();
+          for (const i of this.threadItems(
+            claim.sub,
+            r.connection_id,
+            r.thread,
+          ))
+            for (const u of this.usesOf(
+              claim.sub,
+              r.connection_id,
+              i.item_id,
+            ) as any[]) {
+              const prev = merged.get(u.id);
+              if (!prev || (prev.suggested && !u.suggested))
+                merged.set(u.id, u);
+            }
+          return { ...r, tags: [...merged.values()] };
+        },
+      );
+      const missingThreads = (b.threads ?? []).filter(
+        (r: any) =>
+          !this.threadItems(claim.sub, r.connection_id, r.thread).length,
+      );
+      return reply(200, {
+        items: found.map((r) => ({
+          ...r,
+          tags: this.usesOf(claim.sub, r.connection_id, r.item_id),
+        })),
+        threads: threads.filter(
+          (t: any) =>
+            !missingThreads.some(
+              (m: any) =>
+                m.thread === t.thread && m.connection_id === t.connection_id,
+            ),
+        ),
+        missing: { items: missing.items, threads: missingThreads },
+      });
+    }
+    const one = path.match(/^\/v1\/tags\/([^/]+)$/);
+    if (one) {
+      const tag = own(decodeURIComponent(one[1]));
+      if (!tag) return error(404, "not_found");
+      if (method === "DELETE") {
+        this.tags.delete(tag.id);
+        for (const key of [...this.tagUses.keys()])
+          if (key.endsWith(`|${tag.id}`)) this.tagUses.delete(key);
+        return reply(200, { removed: true });
+      }
+      if (!b?.name) return error(400, "invalid_request");
+      const taken = [...this.tags.values()].find(
+        (t) =>
+          t.person === claim.sub &&
+          t.id !== tag.id &&
+          t.kind === tag.kind &&
+          t.name.toLowerCase() === String(b.name).toLowerCase(),
+      );
+      if (taken) return error(409, "tag_exists");
+      tag.name = String(b.name);
+      return reply(200, shape(tag));
+    }
+    const act = path.match(/^\/v1\/tags\/([^/]+)\/items(\/remove)?$/);
+    if (act) {
+      const tag = own(decodeURIComponent(act[1]));
+      if (!tag) return error(404, "not_found");
+      if (!b?.items && !b?.threads) return error(400, "invalid_request");
+      const { found, missing } = this.resolveTargets(claim.sub, b);
+      let n = 0;
+      for (const r of found) {
+        const key = `${r.connection_id}|${r.item_id}|${tag.id}`;
+        const use = this.tagUses.get(key);
+        if (act[2]) {
+          if (!use || use.refused) continue;
+          if (use.suggested) use.refused = true;
+          else this.tagUses.delete(key);
+          n++;
+        } else if (b.suggested) {
+          if (use?.refused) continue;
+          // A suggestion through a thread keeps what was accepted.
+          if (use && !use.suggested && b.threads?.length) continue;
+          this.tagUses.set(key, { suggested: true, refused: false });
+          n++;
+        } else {
+          this.tagUses.set(key, { suggested: false, refused: false });
+          n++;
+        }
+      }
+      const missed =
+        missing.items.length || missing.threads.length ? { missing } : {};
+      return reply(
+        200,
+        act[2] ? { removed: n, ...missed } : { tagged: n, ...missed },
+      );
+    }
+    return null;
   }
 
   private verify(token: string): { sub: string; org: string } | null {
@@ -273,6 +651,21 @@ function reply(status: number, body: unknown) {
     status,
     headers: { "content-type": "application/json" },
   });
+}
+
+function encodeCursor(value: { o: number; f: string }) {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+function decodeCursor(cursor: string): { o: number; f: string } | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString());
+    return typeof parsed?.o === "number" && typeof parsed?.f === "string"
+      ? parsed
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function error(status: number, code: string) {

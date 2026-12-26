@@ -21,6 +21,8 @@ import { randomUuid } from "@/utils/uuid";
  */
 export type ComposeAttachmentReference = EmailAttachmentMetadata & {
   draftAttachmentId: string;
+  /** Set for files attached from Raven Drive so reopened drafts recognize them even when the provider reports a different size. */
+  ravenDriveFileId?: string;
 };
 
 export type ReplyDraftContent = {
@@ -762,6 +764,7 @@ export async function restoreUnsentReplyDraft(input: {
     composeMode: "reply",
     values: {
       ...(stored.content.from ? { from: stored.content.from } : {}),
+      ...(stored.content.sendFrom ? { sendFrom: stored.content.sendFrom } : {}),
       to: stored.content.to.join(", "),
       cc: stored.content.cc.join(", "),
       bcc: stored.content.bcc.join(", "),

@@ -38,7 +38,11 @@ import { EmailAttachments } from "@/components/email-list/EmailAttachments";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { useComposeModal } from "@/providers/ComposeModalProvider";
 import { formatReplySubject } from "@/utils/email/subject";
-import { buildReplyAllRecipients, formatCcList } from "@/utils/email/reply-all";
+import {
+  buildReplyAllRecipients,
+  canReplyAllTo,
+  formatCcList,
+} from "@/utils/email/reply-all";
 import { isTypingTarget } from "@/lib/shortcuts/registry";
 import { useContactPhoto } from "@/hooks/useContactPhoto";
 import { toastError } from "@/components/Toast";
@@ -60,6 +64,10 @@ import {
   useThreadTranslation,
   useTranslateThread,
 } from "@/app/(app)/[emailAccountId]/mail/use-thread-translation";
+import {
+  NO_ASSISTANT_DRAFT,
+  type AssistantDraftStatus,
+} from "@/hooks/useAssistantDraftStatus";
 
 type ComposeSession = { id: number; mode: ReplyDraftMode };
 
@@ -71,6 +79,8 @@ export function EmailMessage({
   refetch,
   showReplyButton,
   defaultComposeMode,
+  autoReplyAll = false,
+  onComposerOpenChange,
   hideComposer,
   onStartCompose,
   draftMessages,
@@ -93,6 +103,7 @@ export function EmailMessage({
   awaitSentReply,
   sendOperationId,
   concealed,
+  assistantDraftStatus = NO_ASSISTANT_DRAFT,
 }: {
   message: ThreadMessage;
   bodyAvailable?: boolean;
@@ -102,6 +113,10 @@ export function EmailMessage({
   refetch: () => void;
   showReplyButton: boolean;
   defaultComposeMode?: ReplyDraftMode;
+  /** Opens the default reply as a reply-all, for the persistent reply bar. */
+  autoReplyAll?: boolean;
+  /** Whether this message currently has an open composer or visible draft. */
+  onComposerOpenChange?: (open: boolean) => void;
   hideComposer?: boolean;
   onStartCompose?: () => void;
   expanded: boolean;
@@ -142,6 +157,14 @@ export function EmailMessage({
   sendOperationId?: string;
   /** Laid out but invisible, so its body loads before it replaces the composer that sent it. */
   concealed?: boolean;
+  /**
+   * Whether the thread's assistant-drafted reply, if any, is known yet.
+   * While unresolved, every mailbox draft on this message stays hidden
+   * instead of guessing which one it is; once resolved, the assistant's
+   * draft (if it is on this message) starts hidden behind "Review draft
+   * reply" instead of opening by itself, same as a draft is never known.
+   */
+  assistantDraftStatus?: AssistantDraftStatus;
 }) {
   const { emailAccountId } = useAccount();
   const { poppedOutDraftSessionId } = useComposeModal();
@@ -171,33 +194,65 @@ export function EmailMessage({
     message: draft,
     sessionMessageId: getDraftSessionMessageId(emailAccountId, draft.id),
   }));
-  const [dismissedDraftIds, setDismissedDraftIds] = useState(
-    () => new Set<string>(),
-  );
-  const setDraftDismissed = useCallback(
-    (sessionMessageId: string, dismissed: boolean) => {
-      setDismissedDraftIds((previous) => {
-        if (previous.has(sessionMessageId) === dismissed) return previous;
-        const next = new Set(previous);
-        if (dismissed) next.add(sessionMessageId);
-        else next.delete(sessionMessageId);
+  // Whether each mailbox draft on this message is open or closed, once the
+  // person has decided it themselves: Reply, Restore/Undo, closing it,
+  // popping it out, or their first real interaction with one that opened by
+  // itself (decideDraft is called from all of those below). A draft with no
+  // entry here is worked out fresh on every render instead: closed while it
+  // isn't yet known whether it's the assistant's, or while it is; open
+  // otherwise. Nothing here is ever "caught up" from a previous render, so
+  // it can't go stale regardless of whether the answer or the draft itself
+  // (for instance on a later refetch) showed up first.
+  const [decidedDraftIds, setDecidedDraftIds] = useState<
+    Map<string, "open" | "closed">
+  >(new Map());
+  const decideDraft = useCallback(
+    (sessionMessageId: string, decision: "open" | "closed") => {
+      setDecidedDraftIds((previous) => {
+        if (previous.get(sessionMessageId) === decision) return previous;
+        const next = new Map(previous);
+        next.set(sessionMessageId, decision);
         return next;
       });
     },
     [],
   );
+  const isDraftOpen = useCallback(
+    (draft: { message: ThreadMessage; sessionMessageId: string }) => {
+      const decision = decidedDraftIds.get(draft.sessionMessageId);
+      if (decision) return decision === "open";
+      // Not decided by the person: open once it's known this isn't the
+      // assistant's draft, closed while that's still unknown or while it is.
+      return (
+        assistantDraftStatus.resolved &&
+        draft.message.id !== assistantDraftStatus.draftMessageId
+      );
+    },
+    [decidedDraftIds, assistantDraftStatus],
+  );
   const visibleDrafts = serverDrafts.filter(
     (draft) =>
-      !dismissedDraftIds.has(draft.sessionMessageId) &&
+      isDraftOpen(draft) &&
       getReplyDraftSessionId(draft.sessionMessageId, "reply") !==
         poppedOutDraftSessionId,
   );
+  // A reply requested from outside (the persistent bar, its shortcut, or
+  // "Review draft reply") must resume a closed mailbox draft rather than
+  // open beside it as a new one. Counted into the same render's isNewReply
+  // below, rather than left for a second render, so a restore can't latch
+  // newReplyOpen true in between.
+  const closedServerDraft = serverDrafts.find((draft) => !isDraftOpen(draft));
+  if (composeMode === "reply" && closedServerDraft) {
+    decideDraft(closedServerDraft.sessionMessageId, "open");
+  }
+  const hasRestorableDraft =
+    visibleDrafts.length > 0 || Boolean(closedServerDraft);
   // A new reply's autosave can sync back as a mailbox draft before the thread
   // knows the open composer saved it. Once open, the new reply keeps the
   // editor instead of being swapped for that copy mid-sentence.
   const [newReplyOpen, setNewReplyOpen] = useState(false);
   const isNewReply =
-    composeMode === "reply" && (newReplyOpen || visibleDrafts.length === 0);
+    composeMode === "reply" && (newReplyOpen || !hasRestorableDraft);
   if (isNewReply !== newReplyOpen) setNewReplyOpen(isNewReply);
   const shownDrafts = isNewReply ? [] : visibleDrafts;
   const composingMailboxReply = composeMode === "reply" && !isNewReply;
@@ -210,6 +265,36 @@ export function EmailMessage({
   const composeSessionRef = useRef(0);
   const messageRef = useRef<HTMLLIElement>(null);
 
+  // A draft that opened by itself (undecided, above) is still the person's
+  // the moment they do anything real in it -- typing, pasting, changing a
+  // recipient or the subject, attaching a file, or placing focus there
+  // themselves -- and that has to be recorded before a later answer tries
+  // to close it. There's no dirty/autosave callback from the composer to
+  // hook into, so this listens on the message row instead, in the capture
+  // phase, and only for events a person causes: a plain `focus` (including
+  // autofocus) never reaches it, and neither does anything the composer
+  // does on its own while first loading a saved draft's body, since this
+  // only attaches once this component's own render has committed, after
+  // any such initial, synchronous setup inside the composer.
+  useEffect(() => {
+    const node = messageRef.current;
+    if (!node) return;
+    const onPersonInteraction = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const wrapper = target.closest<HTMLElement>("[data-draft-wrapper-id]");
+      const sessionMessageId = wrapper?.dataset.draftWrapperId;
+      if (sessionMessageId) decideDraft(sessionMessageId, "open");
+    };
+    const eventTypes = ["input", "paste", "pointerdown", "keydown"] as const;
+    for (const type of eventTypes)
+      node.addEventListener(type, onPersonInteraction, true);
+    return () => {
+      for (const type of eventTypes)
+        node.removeEventListener(type, onPersonInteraction, true);
+    };
+  }, [decideDraft]);
+
   // The selection a reply should quote, and which composer quotes it: a saved
   // draft by its session, or the new reply when unset.
   const [pendingQuote, setPendingQuote] = useState<{
@@ -218,6 +303,20 @@ export function EmailMessage({
   }>();
   const clearPendingQuote = useCallback(() => setPendingQuote(undefined), []);
   const [replyAll, setReplyAll] = useState(false);
+  // The persistent reply bar's "Reply all" opens this message's default
+  // reply, same as the bar's plain Reply, then marks it reply-all too.
+  useEffect(() => {
+    if (autoReplyAll && composeOverride === null && composeMode === "reply") {
+      setReplyAll(true);
+    }
+  }, [autoReplyAll, composeOverride, composeMode]);
+  useEffect(() => {
+    onComposerOpenChange?.(hasOpenComposer);
+    // Unmounting (e.g. the message scrolls out of a virtualized list) must
+    // report closed too, or the bar would stay hidden for a message that is
+    // no longer there to show a composer at all.
+    return () => onComposerOpenChange?.(false);
+  }, [hasOpenComposer, onComposerOpenChange]);
 
   const onReply = useCallback(
     (quote?: string) => {
@@ -231,7 +330,7 @@ export function EmailMessage({
           : undefined,
       );
       if (savedDraft) {
-        setDraftDismissed(savedDraft.sessionMessageId, false);
+        decideDraft(savedDraft.sessionMessageId, "open");
         setComposeOverride("closed");
         requestAnimationFrame(() => {
           messageRef.current
@@ -243,7 +342,7 @@ export function EmailMessage({
       }
       onExpand?.();
     },
-    [onExpand, onStartCompose, serverDrafts, setDraftDismissed],
+    [onExpand, onStartCompose, serverDrafts, decideDraft],
   );
   const onReplyAll = useCallback(() => {
     onReply();
@@ -263,7 +362,7 @@ export function EmailMessage({
   const closeMailboxDraft = (sessionMessageId: string) => {
     setPendingQuote(undefined);
     if (composeMode === "reply") onCloseCompose();
-    setDraftDismissed(sessionMessageId, true);
+    decideDraft(sessionMessageId, "closed");
   };
   const [composerKey, setComposerKey] = useState(0);
   const undoSendSessionRef = useRef<ComposeSession | null>(null);
@@ -430,40 +529,46 @@ export function EmailMessage({
           {message.attachments && <EmailAttachments message={message} />}
 
           {shownDrafts.map(({ message: draft, sessionMessageId }, index) => (
-            <ReplyPanel
+            <div
+              data-draft-wrapper-id={sessionMessageId}
               key={sessionMessageId}
-              autoScroll={!composeMode && index === shownDrafts.length - 1}
-              draftBodyAvailable={!missingBodyIds?.has(draft.id)}
-              draftMessage={draft}
-              draftSessionMessageId={sessionMessageId}
-              message={message}
-              onCloseCompose={() => closeMailboxDraft(sessionMessageId)}
-              onRestoreCompose={() =>
-                setDraftDismissed(sessionMessageId, false)
-              }
-              onRestore={() => setDraftDismissed(sessionMessageId, false)}
-              onSendSuccess={onSendSuccess}
-              onSent={onReplySent}
-              concealSentReply={concealSentReply}
-              awaitSentReply={awaitSentReply}
-              onMarkDone={onMarkDone}
-              onDraftDiscarded={onDraftDiscarded}
-              quote={
-                pendingQuote?.draftSessionMessageId === sessionMessageId
-                  ? pendingQuote.text
-                  : undefined
-              }
-              onQuoteInserted={clearPendingQuote}
-              onStartDiscard={() => {
-                closeMailboxDraft(sessionMessageId);
-                return {
-                  id: composeSessionRef.current,
-                  mode: "reply" as const,
-                };
-              }}
-              refetch={refetch}
-              composeMode="reply"
-            />
+            >
+              <ReplyPanel
+                autoScroll={!composeMode && index === shownDrafts.length - 1}
+                draftBodyAvailable={!missingBodyIds?.has(draft.id)}
+                draftMessage={draft}
+                draftSessionMessageId={sessionMessageId}
+                message={message}
+                onCloseCompose={() => closeMailboxDraft(sessionMessageId)}
+                onRestoreCompose={() => {
+                  decideDraft(sessionMessageId, "open");
+                }}
+                onRestore={() => {
+                  decideDraft(sessionMessageId, "open");
+                }}
+                onSendSuccess={onSendSuccess}
+                onSent={onReplySent}
+                concealSentReply={concealSentReply}
+                awaitSentReply={awaitSentReply}
+                onMarkDone={onMarkDone}
+                onDraftDiscarded={onDraftDiscarded}
+                quote={
+                  pendingQuote?.draftSessionMessageId === sessionMessageId
+                    ? pendingQuote.text
+                    : undefined
+                }
+                onQuoteInserted={clearPendingQuote}
+                onStartDiscard={() => {
+                  closeMailboxDraft(sessionMessageId);
+                  return {
+                    id: composeSessionRef.current,
+                    mode: "reply" as const,
+                  };
+                }}
+                refetch={refetch}
+                composeMode="reply"
+              />
+            </div>
           ))}
           {composeMode && !composingMailboxReply && (
             <ReplyPanel
@@ -561,15 +666,7 @@ function MessageHeader({
     !isSent &&
     Boolean(senderEmail) &&
     !isSameEmailAddress(senderEmail, userEmail);
-  // A reply already keeps the CC list, so reply all only adds the other To
-  // recipients. Replies to the user's own mail already go to everyone.
-  const canReplyAll =
-    !isSent &&
-    splitRecipientList(message.headers.to ?? "").some(
-      (recipient) =>
-        !isSameEmailAddress(recipient, userEmail) &&
-        !isSameEmailAddress(recipient, message.headers.from),
-    );
+  const canReplyAll = canReplyAllTo(message, userEmail);
 
   // Collapsing is the thread's call, so a row is only interactive once it has
   // been handed a toggle.
@@ -1059,6 +1156,10 @@ const prepareReplyingToEmail = ({
     // Keep original BCC if available
     bcc: sentFromUser ? message.headers.bcc : "",
     references: threadOn.headers.references,
+    answered: {
+      headerMessageId: threadOn.headers["message-id"] || undefined,
+      references: threadOn.headers.references || undefined,
+    },
     draftHtml: "",
     quotedContentHtml: html,
   };
@@ -1092,6 +1193,18 @@ const prepareForwardingEmail = (
   quotedContentHtml: "",
 });
 
+// A saved reply carries its own Message-ID; the email it answers is named by
+// In-Reply-To, and References end with it.
+function getAnsweredHeaders(draft: ParsedMessage): ReplyingToEmail["answered"] {
+  const headerMessageId = draft.headers["in-reply-to"]?.trim();
+  if (!headerMessageId) return;
+  const references = (draft.headers.references ?? "")
+    .split(/\s+/)
+    .filter((id) => id && id !== headerMessageId)
+    .join(" ");
+  return { headerMessageId, references: references || undefined };
+}
+
 function prepareDraftReplyEmail(draft: ParsedMessage): ReplyingToEmail {
   const splitHtml = extractDraftComposerContent(
     draft.textHtml,
@@ -1108,6 +1221,7 @@ function prepareDraftReplyEmail(draft: ParsedMessage): ReplyingToEmail {
     cc: draft.headers.cc,
     bcc: draft.headers.bcc,
     references: draft.headers.references,
+    answered: getAnsweredHeaders(draft),
     draftHtml: splitHtml.draftHtml,
     quotedContentHtml: splitHtml.originalHtml,
     draftHasAttachments: Boolean(

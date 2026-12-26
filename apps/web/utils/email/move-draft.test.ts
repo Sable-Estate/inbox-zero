@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { moveDraftToMailbox } from "./move-draft";
+import { copyDraftToMailbox } from "./move-draft";
 
 const content = {
   to: "ann@example.com",
@@ -61,183 +61,172 @@ function setup({
   return { source, target, log };
 }
 
-describe("moveDraftToMailbox", () => {
-  it("deletes the first draft only after the new one holds everything", async () => {
-    const { source, target, log } = setup({ files: ["a.txt"] });
-    const result = await moveDraftToMailbox({
-      source: source as never,
-      target: target as never,
+describe("copying a draft for a send from another mailbox", () => {
+  it("copies the draft and its files and leaves the source alone", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    const id = await copyDraftToMailbox({
+      source,
+      target,
       draftId: "d1",
       content,
     });
-    expect(log).toEqual([
-      "read pa-a.txt",
-      "create target",
-      "put a.txt",
-      "delete source",
-    ]);
-    expect(result).toMatchObject({
-      targetDraftId: "new-draft",
-      sourceDraftDeleted: true,
-      failedAttachments: [],
-    });
-  });
-
-  it("a stop after the read leaves the first draft and writes nothing", async () => {
-    const { source, target } = setup({ files: ["a.txt"], createFails: true });
-    await expect(
-      moveDraftToMailbox({
-        source: source as never,
-        target: target as never,
-        draftId: "d1",
-        content,
-      }),
-    ).rejects.toThrow("save failed");
+    expect(id).toBe("new-draft");
+    expect(target.addDraftAttachment).toHaveBeenCalledTimes(1);
     expect(source.deleteDraft).not.toHaveBeenCalled();
-    expect(target.addDraftAttachment).not.toHaveBeenCalled();
   });
 
-  it("a file list that cannot be read fails the move and touches neither draft", async () => {
-    const { source, target } = setup({ files: ["a.txt"] });
-    source.getDraftAttachments.mockRejectedValueOnce(new Error("unavailable"));
+  it("refuses a draft that is gone instead of reading it as no files", async () => {
+    const { source, target } = setup();
+    source.getDraftAttachments.mockResolvedValue(null as never);
     await expect(
-      moveDraftToMailbox({
-        source: source as never,
-        target: target as never,
-        draftId: "d1",
-        content,
-      }),
-    ).rejects.toThrow("unavailable");
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toThrow("Nothing was sent");
     expect(target.createDraft).not.toHaveBeenCalled();
-    expect(source.deleteDraft).not.toHaveBeenCalled();
   });
 
-  it("a file that fails to arrive removes the new draft and leaves one draft", async () => {
-    const { source, target, log } = setup({
-      files: ["a.txt", "b.txt"],
-      addFails: ["b.txt"],
-    });
-    const result = await moveDraftToMailbox({
-      source: source as never,
-      target: target as never,
-      draftId: "d1",
-      content,
-    });
-    expect(result).toEqual({
-      targetDraftId: null,
-      failedAttachments: ["b.txt"],
-      sourceDraftDeleted: false,
-    });
-    expect(log).toContain("delete target new-draft");
-    expect(source.deleteDraft).not.toHaveBeenCalled();
-  });
-
-  it("moves two files whole to the other mailbox", async () => {
-    const { source, target } = setup({ files: ["a.txt", "b.txt"] });
-    const result = await moveDraftToMailbox({
-      source: source as never,
-      target: target as never,
-      draftId: "d1",
-      content,
-    });
-    expect(target.addDraftAttachment).toHaveBeenCalledTimes(2);
-    expect(result.targetDraftId).toBe("new-draft");
-    expect(source.deleteDraft).toHaveBeenCalledWith("d1");
-  });
-
-  it("a stop after the new draft is created leaves both complete", async () => {
-    const { source, target } = setup({ files: ["a.txt"] });
-    target.addDraftAttachment.mockRejectedValueOnce(new Error("stop"));
-    const result = await moveDraftToMailbox({
-      source: source as never,
-      target: target as never,
-      draftId: "d1",
-      content,
-    });
-    expect(result.sourceDraftDeleted).toBe(false);
-    expect(source.deleteDraft).not.toHaveBeenCalled();
-  });
-
-  it("names an attachment that cannot be read, creates nothing and keeps the first draft", async () => {
+  it("refuses a file that cannot be read", async () => {
     const { source, target } = setup({
-      files: ["a.txt", "b.txt"],
+      files: ["a.txt"],
       unreadable: ["a.txt"],
     });
-    const result = await moveDraftToMailbox({
-      source: source as never,
-      target: target as never,
-      draftId: "d1",
-      content,
-    });
-    expect(result.failedAttachments).toEqual(["a.txt"]);
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toThrow("a.txt");
     expect(target.createDraft).not.toHaveBeenCalled();
-    expect(result.sourceDraftDeleted).toBe(false);
   });
 
-  it("keeps the conversation headers on the draft it creates", async () => {
-    const { source, target } = setup();
-    await moveDraftToMailbox({
-      source: source as never,
-      target: target as never,
-      draftId: "d1",
-      content: {
-        ...content,
-        replyHeaders: { headerMessageId: "<p@x>", references: "<a@x> <p@x>" },
-      },
+  it("tells an expired sign-in as itself, not as an unreadable file", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    source.getAttachment.mockRejectedValue(new Error("invalid_grant"));
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toMatchObject({
+      side: "source",
+      cause: expect.objectContaining({ message: "invalid_grant" }),
     });
-    expect(target.createDraft).toHaveBeenCalledWith(
-      expect.objectContaining({
-        replyHeaders: { headerMessageId: "<p@x>", references: "<a@x> <p@x>" },
-      }),
-    );
+    expect(target.createDraft).not.toHaveBeenCalled();
   });
 
-  it("a source delete that throws still counts the move as done, with the new draft's id and sourceDraftDeleted false", async () => {
-    const { source, target, log } = setup({
-      files: ["a.txt"],
-      sourceDeleteFails: true,
-    });
-    const result = await moveDraftToMailbox({
-      source: source as never,
-      target: target as never,
-      draftId: "d1",
-      content,
-    });
-    expect(result).toEqual({
-      targetDraftId: "new-draft",
-      failedAttachments: [],
-      sourceDraftDeleted: false,
-    });
-    expect(log).toContain("delete source");
-  });
-
-  it("sourceDraftDeleted follows what the provider's deleteDraft returns", async () => {
+  it("removes a partial copy when a file does not arrive", async () => {
     const { source, target } = setup({
       files: ["a.txt"],
-      sourceDeleteReturns: false,
+      addFails: ["a.txt"],
     });
-    const result = await moveDraftToMailbox({
-      source: source as never,
-      target: target as never,
-      draftId: "d1",
-      content,
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toMatchObject({ side: "target" });
+    expect(target.deleteDraft).toHaveBeenCalledWith("new-draft");
+  });
+});
+
+describe("what a copy counts and checks", () => {
+  it("refuses a file that reads as empty although the draft says it has a size", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    source.getAttachment.mockResolvedValue({ data: "", size: 3 });
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toThrow("a.txt");
+    expect(target.createDraft).not.toHaveBeenCalled();
+  });
+
+  it("puts the file's real size on the copy, not the size the provider reported", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    source.getDraftAttachments.mockResolvedValue({
+      messageId: "m1",
+      attachments: [{ ...file("a.txt"), size: 4000 }],
     });
-    expect(result).toEqual({
-      targetDraftId: "new-draft",
-      failedAttachments: [],
-      sourceDraftDeleted: false,
+    await copyDraftToMailbox({ source, target, draftId: "d1", content });
+    expect(target.addDraftAttachment.mock.calls[0][1]).toMatchObject({
+      size: 3,
     });
   });
 
-  it("never sends: the providers offer no send here", async () => {
-    const { source, target } = setup();
-    await moveDraftToMailbox({
-      source: source as never,
-      target: target as never,
+  it("limits the total by the bytes read, so overhead in a reported size cannot refuse it", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    source.getDraftAttachments.mockResolvedValue({
+      messageId: "m1",
+      attachments: [{ ...file("a.txt"), size: 18 * 1024 * 1024 + 500 }],
+    });
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).resolves.toBe("new-draft");
+  });
+
+  it("refuses files that really total more than 18 MB, before creating anything", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    source.getAttachment.mockResolvedValue({
+      data: Buffer.alloc(19 * 1024 * 1024).toString("base64"),
+      size: 1,
+    });
+    await expect(
+      copyDraftToMailbox({ source, target, draftId: "d1", content }),
+    ).rejects.toThrow("18 MB");
+    expect(target.createDraft).not.toHaveBeenCalled();
+  });
+
+  it("reports the copy's id and each file to the caller", async () => {
+    const { source, target } = setup({ files: ["a.txt", "b.txt"] });
+    const onCreated = vi.fn(async () => undefined);
+    const onProgress = vi.fn(async () => undefined);
+    await copyDraftToMailbox({
+      source,
+      target,
       draftId: "d1",
       content,
+      onCreated,
+      onProgress,
     });
-    expect(Object.keys(source)).not.toContain("sendDraft");
-    expect(Object.keys(target)).not.toContain("sendDraft");
+    expect(onCreated).toHaveBeenCalledWith("new-draft");
+    // Each file read, once before the copy is made, and each file put on it.
+    expect(onProgress).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("the lease is renewed while the copy is made", () => {
+  it("renews after each file is read and again directly before the copy is created", async () => {
+    const { source, target } = setup({ files: ["a.txt", "b.txt"] });
+    const log: string[] = [];
+    source.getAttachment.mockImplementation((async () => {
+      log.push("read");
+      return { data: Buffer.from("x").toString("base64") };
+    }) as never);
+    target.createDraft.mockImplementation((async () => {
+      log.push("create");
+      return { id: "new-draft" };
+    }) as never);
+    await copyDraftToMailbox({
+      source,
+      target,
+      draftId: "d1",
+      content,
+      onProgress: async () => {
+        log.push("renew");
+      },
+    });
+    expect(log.slice(0, 6)).toEqual([
+      "read",
+      "renew",
+      "read",
+      "renew",
+      "renew",
+      "create",
+    ]);
+  });
+
+  it("lets a lost lease through as itself, not as an unreadable file", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    const lost = new Error("lease lost");
+    await expect(
+      copyDraftToMailbox({
+        source,
+        target,
+        draftId: "d1",
+        content,
+        onProgress: async () => {
+          throw lost;
+        },
+      }),
+    ).rejects.toMatchObject({ cause: lost });
+    expect(target.createDraft).not.toHaveBeenCalled();
   });
 });

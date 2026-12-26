@@ -28,6 +28,19 @@ describe("shortcut registry", () => {
     expect(findShortcutConflicts(SHORTCUTS)).toEqual([]);
   });
 
+  it("binds Reply all to the A key, same as Reply (R) and Forward (F), and suppresses it while typing", () => {
+    expect(getShortcut("reply")?.keys).toEqual(["r"]);
+    expect(getShortcut("replyAll")?.keys).toEqual(["a"]);
+    expect(getShortcut("forward")?.keys).toEqual(["f"]);
+    expect(getShortcut("replyAll")?.allowWhileTyping).toBeFalsy();
+  });
+
+  it("mail labels keep key L; tags take the free key T", () => {
+    expect(getShortcut("label")?.keys).toEqual(["l"]);
+    expect(getShortcut("tags")?.keys).toEqual(["t"]);
+    expect(getShortcut("tags")?.scope).toBe("mail");
+  });
+
   it("lists every shortcut in exactly one desktop help group", () => {
     const grouped = getShortcutGroups(["global", "mail"], {
       isDesktopApp: true,

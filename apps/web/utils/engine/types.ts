@@ -89,11 +89,15 @@ export type SearchRequest = {
   query?: string;
   filters?: {
     kinds?: EngineItemKind[];
-    people?: string[];
+    // Each entry is one person: an address/handle or a nonempty array of
+    // alternatives for them. Separate entries are ANDed.
+    people?: (string | string[])[];
     tags?: string[];
+    item_tags?: string[];
     subject?: string;
     dates?: { from?: string; to?: string };
     source?: EngineSource[];
+    thread?: string;
   };
   cursor?: string;
   limit?: number;
@@ -112,9 +116,11 @@ export type SearchResponse = {
 };
 
 // What a search gives back: `groups` is null when the counts cannot be trusted
-// yet (a removal is still waiting), and the results stand alone.
+// yet (a removal is still waiting), and the results stand alone. `connections`
+// names the mailbox row each connection opens in, so a row opens like a live one.
 export type SearchResult = Omit<SearchResponse, "groups"> & {
   groups: SearchResponse["groups"] | null;
+  connections: { id: string; source: EngineSource; sourceRowId: string }[];
 };
 
 export type FeedHealthResponse = {
@@ -125,4 +131,133 @@ export type FeedHealthResponse = {
     attempts: number;
   }[];
   oldest_waiting: string | null;
+};
+
+export type TagKind = "project" | "legal" | "company" | "topic";
+
+export type EngineTag = {
+  id: string;
+  name: string;
+  kind: TagKind;
+};
+
+export type TagUse = {
+  id?: string;
+  name: string;
+  kind: TagKind;
+  suggested?: boolean;
+  derived?: boolean;
+};
+
+export type TagItemRef = { connection_id: string; item_id: string };
+export type TagThreadRef = { connection_id: string; thread: string };
+
+export type TagTargets = { items?: TagItemRef[]; threads?: TagThreadRef[] };
+
+export type TagReadResponse = {
+  items: (TagItemRef & { tags: TagUse[] })[];
+  threads: (TagThreadRef & { tags: TagUse[] })[];
+  missing?: { items: TagItemRef[]; threads: TagThreadRef[] };
+};
+
+export type TagItemsResponse = {
+  tagged?: number;
+  removed?: number;
+  missing?: { items: TagItemRef[]; threads: TagThreadRef[] };
+};
+
+export type AddressBookKind = "saved" | "other";
+
+export type AddressBookEntry = {
+  entry_id: string;
+  name?: string;
+  addresses: string[];
+  linkedin?: string;
+};
+
+export type AddressBookPageRequest = {
+  connection_id: string;
+  epoch: string;
+  book: string;
+  kind: AddressBookKind;
+  mode: "full" | "changes";
+  run_id: string;
+  after?: string;
+  page: number;
+  final: boolean;
+  entries: AddressBookEntry[];
+  removed: string[];
+};
+
+export type AddressBookPageResponse = {
+  run_id: string;
+  page: number;
+  complete: boolean;
+  entry_count: number;
+};
+
+export type AddressBookListing = {
+  books: {
+    connection_id: string;
+    book: string;
+    kind: AddressBookKind;
+    last_run: string | null;
+    needs_full: boolean;
+    entry_count: number;
+  }[];
+};
+
+export type ContactLinkRequest = {
+  links: {
+    connection_id: string;
+    item_id: string;
+    address: string;
+    linkedin: string;
+  }[];
+};
+
+export type ContactLinkResponse = { saved: number; skipped: number };
+
+export type LinkedinSource = "hand" | "address_book" | "signature";
+
+export type EngineContact = {
+  id: string;
+  address: string;
+  name?: string;
+  item_count: number;
+  newest_date: string | null;
+  written_to: boolean;
+  saved: boolean;
+  automatic?: boolean;
+  me?: boolean;
+  linkedin: { url: string; from: LinkedinSource } | null;
+};
+
+export type ContactsRequest = {
+  query?: string;
+  limit?: number;
+  address?: string;
+  written_to?: true;
+  linkedin?: "none";
+};
+
+export type ContactsResponse = { contacts: EngineContact[] };
+
+export type LinkedinDecisionRequest = {
+  kind: "linkedin";
+  action: "refuse" | "set";
+  contact: string;
+  url: string;
+};
+
+export type TimelineRequest = { contact: string };
+
+export type TimelineResponse = {
+  items: {
+    connection_id: string;
+    item_id: string;
+    direction: "from" | "to";
+    shared?: boolean;
+    sent_at?: string;
+  }[];
 };

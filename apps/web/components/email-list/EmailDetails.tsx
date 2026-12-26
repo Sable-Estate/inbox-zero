@@ -1,4 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
+import {
+  ContactLinkedin,
+  useContactLinkedin,
+} from "@/components/email-list/ContactLinkedin";
 import type { ThreadMessage } from "@/components/email-list/types";
 import {
   extractEmailAddress,
@@ -18,6 +22,11 @@ export function EmailDetails({
 }) {
   const { t, i18n } = useLingui();
   const headers = message.headers;
+  const { data: linkedin, mutate } = useContactLinkedin(
+    [headers?.from, headers?.to, headers?.cc, headers?.bcc].flatMap((value) =>
+      value ? splitRecipientList(value).map((r) => extractEmailAddress(r)) : [],
+    ),
+  );
 
   const details = [
     { key: "from", label: t`From`, value: headers?.from },
@@ -38,6 +47,37 @@ export function EmailDetails({
                   <span key={`${index}-${recipient}`}>
                     {index > 0 && ", "}
                     <Recipient recipient={recipient} />
+                    <ContactLinkedin
+                      address={extractEmailAddress(recipient)}
+                      lookup={
+                        linkedin?.contacts[
+                          extractEmailAddress(recipient).toLowerCase()
+                        ]
+                      }
+                      name={
+                        extractNameFromEmail(recipient) ||
+                        extractEmailAddress(recipient)
+                      }
+                      onChanged={(next) => {
+                        const address =
+                          extractEmailAddress(recipient).toLowerCase();
+                        mutate(
+                          (current) =>
+                            current?.contacts[address]
+                              ? {
+                                  contacts: {
+                                    ...current.contacts,
+                                    [address]: {
+                                      ...current.contacts[address],
+                                      linkedin: next,
+                                    },
+                                  },
+                                }
+                              : current,
+                          { revalidate: false },
+                        );
+                      }}
+                    />
                   </span>
                 ))}
               </span>

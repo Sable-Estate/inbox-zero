@@ -1,0 +1,384 @@
+// The address-book and contact-link routes of the engine stand-in. It refuses
+// unknown, missing and wrong fields like the real one.
+import { createHash } from "node:crypto";
+
+const LINKEDIN = /^https:\/\/www\.linkedin\.com\/in\/[a-z0-9%_.~-]{1,200}$/;
+const PAGE_KEYS = new Set([
+  "connection_id",
+  "epoch",
+  "book",
+  "kind",
+  "mode",
+  "run_id",
+  "after",
+  "page",
+  "final",
+  "entries",
+  "removed",
+]);
+const ENTRY_KEYS = new Set(["entry_id", "name", "addresses", "linkedin"]);
+
+type Entry = {
+  entry_id: string;
+  name?: string;
+  addresses: string[];
+  linkedin?: string;
+};
+type Run = {
+  mode: string;
+  nextPage: number;
+  answers: Map<number, { hash: string; body: unknown }>;
+  named: Set<string>;
+  complete: boolean;
+};
+export type FakeBook = {
+  kind: string;
+  entries: Map<string, Entry>;
+  lastRun: string | null;
+  needsFull: boolean;
+  latestRun: string | null;
+  runs: Map<string, Run>;
+};
+
+export type BookReply = { status: number; body: unknown };
+
+export class FakeBooks {
+  // key: connection|book
+  books = new Map<string, FakeBook>();
+  // 404 for both routes, like an engine that has none.
+  absent = false;
+  // Answer complete:false to the final page.
+  holdComplete = false;
+  // 409 live_only for every page.
+  liveOnly = false;
+  links: {
+    connection_id: string;
+    item_id: string;
+    address: string;
+    linkedin: string;
+  }[] = [];
+
+  key(connectionId: string, book: string) {
+    return `${connectionId}|${book}`;
+  }
+
+  entriesOf(connectionId: string, book: string) {
+    return [
+      ...(this.books.get(this.key(connectionId, book))?.entries.values() ?? []),
+    ];
+  }
+
+  page(
+    body: any,
+    person: string,
+    connection:
+      | { personId: string; epoch: string; hidden: boolean }
+      | undefined,
+  ): BookReply {
+    if (this.absent) return fail(404, "not_found");
+    if (!body || typeof body !== "object") return fail(400, "invalid_request");
+    for (const k of Object.keys(body))
+      if (!PAGE_KEYS.has(k)) return fail(400, "invalid_request");
+    for (const k of PAGE_KEYS)
+      if (k !== "after" && !(k in body)) return fail(400, "invalid_request");
+    if (
+      typeof body.connection_id !== "string" ||
+      typeof body.epoch !== "string" ||
+      typeof body.book !== "string" ||
+      !body.book ||
+      !["saved", "other"].includes(body.kind) ||
+      !["full", "changes"].includes(body.mode) ||
+      typeof body.run_id !== "string" ||
+      !body.run_id ||
+      !Number.isInteger(body.page) ||
+      body.page < 0 ||
+      typeof body.final !== "boolean" ||
+      !Array.isArray(body.entries) ||
+      !Array.isArray(body.removed) ||
+      ("after" in body && typeof body.after !== "string")
+    )
+      return fail(400, "invalid_request");
+    if (body.entries.length + body.removed.length > 1000)
+      return fail(400, "too_many");
+    for (const e of body.entries) {
+      if (!e || typeof e !== "object") return fail(400, "invalid_request");
+      for (const k of Object.keys(e))
+        if (!ENTRY_KEYS.has(k)) return fail(400, "invalid_request");
+      if (
+        typeof e.entry_id !== "string" ||
+        !e.entry_id ||
+        ("name" in e && typeof e.name !== "string") ||
+        !Array.isArray(e.addresses) ||
+        e.addresses.length === 0 ||
+        e.addresses.some(
+          (a: unknown) => typeof a !== "string" || !a.includes("@"),
+        ) ||
+        ("linkedin" in e &&
+          (typeof e.linkedin !== "string" || !LINKEDIN.test(e.linkedin)))
+      )
+        return fail(400, "invalid_request");
+    }
+    if (body.removed.some((r: unknown) => typeof r !== "string"))
+      return fail(400, "invalid_request");
+    if (body.mode === "full" && (body.removed.length > 0 || "after" in body))
+      return fail(400, "invalid_request");
+    if (body.mode === "changes" && !("after" in body))
+      return fail(400, "invalid_request");
+
+    if (!connection) return fail(403, "connection_forbidden");
+    if (connection.personId !== person) return fail(403, "person_forbidden");
+    if (connection.hidden || connection.epoch !== body.epoch)
+      return fail(409, "connection_unavailable");
+    if (this.liveOnly) return fail(409, "live_only");
+
+    const key = this.key(body.connection_id, body.book);
+    let book = this.books.get(key);
+    if (!book) {
+      book = {
+        kind: body.kind,
+        entries: new Map(),
+        lastRun: null,
+        needsFull: false,
+        latestRun: null,
+        runs: new Map(),
+      };
+      this.books.set(key, book);
+    }
+    const hash = createHash("sha256")
+      .update(
+        JSON.stringify([
+          body.entries,
+          body.removed,
+          body.final,
+          body.mode,
+          body.after ?? null,
+        ]),
+      )
+      .digest("hex");
+
+    let run = book.runs.get(body.run_id);
+    if (run) {
+      const answered = run.answers.get(body.page);
+      if (answered) {
+        if (answered.hash !== hash) return fail(409, "page_reused");
+        return { status: 200, body: answered.body };
+      }
+      if (book.latestRun !== body.run_id) return fail(409, "book_restart");
+      if (body.page !== run.nextPage) return fail(409, "page_out_of_order");
+    } else {
+      if (body.page !== 0) return fail(409, "page_out_of_order");
+      if (
+        body.mode === "changes" &&
+        (book.needsFull || body.after !== book.lastRun)
+      )
+        return fail(409, "book_restart");
+      run = {
+        mode: body.mode,
+        nextPage: 0,
+        answers: new Map(),
+        named: new Set(),
+        complete: false,
+      };
+      book.runs.set(body.run_id, run);
+      book.latestRun = body.run_id;
+    }
+    if (run.mode !== body.mode) return fail(409, "page_reused");
+
+    for (const e of body.entries as Entry[]) {
+      book.entries.set(e.entry_id, e);
+      run.named.add(e.entry_id);
+    }
+    for (const id of body.removed as string[]) book.entries.delete(id);
+    let complete = false;
+    if (body.final) {
+      if (body.mode === "full") {
+        for (const id of [...book.entries.keys()])
+          if (!run.named.has(id)) book.entries.delete(id);
+        book.needsFull = false;
+      }
+      if (!this.holdComplete) {
+        complete = true;
+        book.lastRun = body.run_id;
+        run.complete = true;
+      }
+    }
+    run.nextPage = body.page + 1;
+    const answer = {
+      run_id: body.run_id,
+      page: body.page,
+      complete,
+      entry_count: book.entries.size,
+    };
+    run.answers.set(body.page, { hash, body: answer });
+    return { status: 200, body: answer };
+  }
+
+  list(
+    person: string,
+    connections: Map<string, { personId: string; hidden: boolean }>,
+  ): BookReply {
+    if (this.absent) return fail(404, "not_found");
+    const books = [];
+    for (const [key, b] of this.books) {
+      const [connection_id, ...rest] = key.split("|");
+      const c = connections.get(connection_id);
+      if (!c || c.personId !== person || c.hidden) continue;
+      books.push({
+        connection_id,
+        book: rest.join("|"),
+        kind: b.kind,
+        last_run: b.lastRun,
+        needs_full: b.needsFull,
+        entry_count: b.entries.size,
+      });
+    }
+    return { status: 200, body: { books } };
+  }
+
+  contactLinks(
+    body: any,
+    person: string,
+    connections: Map<string, { personId: string; hidden: boolean }>,
+  ): BookReply {
+    if (this.absent) return fail(404, "not_found");
+    if (
+      !body ||
+      Object.keys(body).some((k) => k !== "links") ||
+      !Array.isArray(body.links) ||
+      body.links.length > 1000
+    )
+      return fail(400, "invalid_request");
+    let saved = 0;
+    let skipped = 0;
+    for (const l of body.links) {
+      const keys = Object.keys(l ?? {})
+        .sort()
+        .join();
+      if (
+        keys !== "address,connection_id,item_id,linkedin" ||
+        !LINKEDIN.test(l.linkedin)
+      )
+        return fail(400, "invalid_request");
+      const c = connections.get(l.connection_id);
+      if (!c || c.personId !== person || c.hidden) {
+        skipped++;
+        continue;
+      }
+      this.links.push(l);
+      saved++;
+    }
+    return { status: 200, body: { saved, skipped } };
+  }
+}
+
+function fail(status: number, code: string): BookReply {
+  return { status, body: { error: { code, message: "made up" } } };
+}
+
+export type FakeContact = {
+  id: string;
+  address: string;
+  name?: string;
+  item_count: number;
+  newest_date: string | null;
+  written_to: boolean;
+  saved: boolean;
+  automatic?: boolean;
+  me?: boolean;
+  linkedin: { url: string; from: string } | null;
+  refused?: string[];
+};
+
+// Contacts, the timeline and the LinkedIn decisions of the engine stand-in.
+export class FakeContacts {
+  // person id -> contacts
+  contacts = new Map<string, FakeContact[]>();
+  // contact id -> mails of the person, newest first
+  timeline = new Map<
+    string,
+    {
+      connection_id: string;
+      item_id: string;
+      direction: string;
+      shared?: boolean;
+      sent_at?: string;
+    }[]
+  >();
+  decisions: { person: string; body: any }[] = [];
+
+  list(body: any, person: string): BookReply {
+    const allowed = new Set([
+      "query",
+      "limit",
+      "address",
+      "written_to",
+      "linkedin",
+    ]);
+    if (!body || Object.keys(body).some((k) => !allowed.has(k)))
+      return fail(400, "invalid_request");
+    if (body.linkedin !== undefined && body.linkedin !== "none")
+      return fail(400, "invalid_request");
+    if (body.written_to !== undefined && body.written_to !== true)
+      return fail(400, "invalid_request");
+    const query = String(body.query ?? "").toLowerCase();
+    const address =
+      body.address === undefined ? null : String(body.address).toLowerCase();
+    const found = (this.contacts.get(person) ?? [])
+      .filter((c) => address === null || c.address.toLowerCase() === address)
+      .filter(
+        (c) =>
+          !query ||
+          c.address.toLowerCase().includes(query) ||
+          (c.name ?? "").toLowerCase().includes(query),
+      )
+      .filter((c) => !body.written_to || c.written_to)
+      .filter((c) => body.linkedin !== "none" || c.linkedin === null)
+      .sort(
+        (a, b) =>
+          Number(b.item_count > 0) - Number(a.item_count > 0) ||
+          (b.newest_date ?? "").localeCompare(a.newest_date ?? ""),
+      )
+      .slice(0, body.limit ?? 50)
+      .map(({ refused: _refused, ...c }) => c);
+    return { status: 200, body: { contacts: found } };
+  }
+
+  readTimeline(body: any, person: string): BookReply {
+    if (!body || Object.keys(body).join() !== "contact")
+      return fail(400, "invalid_request");
+    const own = (this.contacts.get(person) ?? []).some(
+      (c) => c.id === body.contact,
+    );
+    if (!own) return fail(404, "not_found");
+    return {
+      status: 200,
+      body: { items: this.timeline.get(body.contact) ?? [] },
+    };
+  }
+
+  decide(body: any, person: string): BookReply {
+    if (
+      !body ||
+      Object.keys(body).sort().join() !== "action,contact,kind,url" ||
+      body.kind !== "linkedin" ||
+      !["refuse", "set"].includes(body.action) ||
+      typeof body.url !== "string" ||
+      !LINKEDIN.test(body.url)
+    )
+      return fail(400, "invalid_request");
+    const contact = (this.contacts.get(person) ?? []).find(
+      (c) => c.id === body.contact,
+    );
+    if (!contact) return fail(404, "not_found");
+    this.decisions.push({ person, body });
+    contact.refused ??= [];
+    if (body.action === "refuse") {
+      contact.refused.push(body.url);
+      if (contact.linkedin?.url === body.url) contact.linkedin = null;
+    } else {
+      contact.refused = contact.refused.filter((u) => u !== body.url);
+      contact.linkedin = { url: body.url, from: "hand" };
+    }
+    return { status: 200, body: { ok: true } };
+  }
+}

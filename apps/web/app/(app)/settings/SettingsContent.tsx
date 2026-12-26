@@ -21,6 +21,7 @@ import { ApiKeysSection } from "@/app/(app)/[emailAccountId]/settings/ApiKeysSec
 import { McpSection } from "@/app/(app)/[emailAccountId]/settings/McpSection";
 import { MailboxAppearanceSetting } from "@/app/(app)/settings/MailboxAppearanceSetting";
 import { EmailOtpSection } from "@/app/(app)/settings/EmailOtpSection";
+import { RavenDriveSection } from "@/app/(app)/settings/RavenDriveSection";
 import { AppearanceSection } from "@/app/(app)/settings/AppearanceSection";
 import { LanguageSection } from "@/app/(app)/settings/LanguageSection";
 import { TeamSection } from "@/app/(app)/settings/TeamSection";
@@ -180,6 +181,7 @@ export function SettingsContent() {
         <ItemCard>
           <McpSection />
           <EmailOtpSection hasMultipleAccounts={emailAccounts.length > 1} />
+          <RavenDriveSection />
           <ItemSeparator />
           <AppearanceSection />
           <ItemSeparator />

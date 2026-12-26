@@ -75,6 +75,8 @@ export const threadsQuery = z
     after: z.coerce.date().nullish(),
     before: z.coerce.date().nullish(),
     isUnread: z.coerce.boolean().nullish(),
+    /** Ids of the emails that carry the chosen tag; a conversation matches when any of them is in it. */
+    tagMessageIds: z.array(z.string().min(1).max(512)).max(10_000).nullish(),
     /**
      * Match any one of these, ANDed with the rest of the query. Travels over the
      * wire as JSON, since a list of objects has no natural query-string form.

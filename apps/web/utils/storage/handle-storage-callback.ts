@@ -86,10 +86,10 @@ export async function handleStorageCallback(
       expiresAt: tokens.expiresAt,
       isConnected: true,
     };
-    const connection = await prisma.storageConnection.upsert({
-      where: { emailAccountId_provider: { emailAccountId, provider } },
-      update: data,
-      create: { ...data, provider, emailAccountId },
+    const connection = await upsertStorageConnection({
+      provider,
+      emailAccountId,
+      data,
     });
     logger.info("Storage connected", {
       emailAccountId,
@@ -107,4 +107,46 @@ export async function handleStorageCallback(
     logger.error("Error in storage callback", { error });
     return redirectWithError(fallbackUrl, "connection_failed", headers);
   }
+}
+
+export async function upsertStorageConnection({
+  provider,
+  emailAccountId,
+  data,
+}: {
+  provider: StorageProvider;
+  emailAccountId: string;
+  data: {
+    email: string;
+    providerAccountId: string | null;
+    accessToken: string;
+    refreshToken: string;
+    expiresAt: Date | null;
+    isConnected: boolean;
+  };
+}) {
+  const where = { emailAccountId_provider: { emailAccountId, provider } };
+  const existing = await prisma.storageConnection.findUnique({
+    where,
+    select: { id: true, email: true, providerAccountId: true },
+  });
+  const upsert = prisma.storageConnection.upsert({
+    where,
+    update: data,
+    create: { ...data, provider, emailAccountId },
+  });
+  if (
+    existing &&
+    (existing.providerAccountId || existing.email.toLowerCase()) !==
+      (data.providerAccountId || data.email.toLowerCase())
+  ) {
+    // One transaction: a stop between the delete and the create would leave
+    // the mailbox with no link at all.
+    const [, connection] = await prisma.$transaction([
+      prisma.storageConnection.delete({ where: { id: existing.id } }),
+      upsert,
+    ]);
+    return connection;
+  }
+  return await upsert;
 }

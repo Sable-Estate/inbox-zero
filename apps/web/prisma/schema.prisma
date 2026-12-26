@@ -118,6 +118,7 @@ model User {
   apiKeys ApiKey[]
 
   emailAccounts EmailAccount[]
+  savedOutputs  SavedOutput[]
 
   // Referral relationships
   referralsMade    Referral[]        @relation("ReferrerUser")
@@ -176,7 +177,8 @@ model EmailAccount {
   sentSignatureScannedAt         DateTime?
   includeReferralSignature       Boolean   @default(false)
   includeSentWithSignature       Boolean   @default(true) // "Sent with <brand>" footer on emails sent from the mail client
-  sentMessageOpenTrackingEnabled Boolean   @default(true) // show when sent mail-client emails are opened
+  sentMessageOpenTrackingEnabled Boolean   @default(true) // only an older version reads this; the choice is sentMessageOpenTrackingChoice
+  sentMessageOpenTrackingChoice  Boolean? // show when sent mail-client emails are opened; null: never chosen, see utils/email/sent-message-open/sent-message-open-tracking.ts
   watchEmailsExpirationDate      DateTime?
   snoozeMutationLeaseUntil       DateTime?
   watchEmailsSubscriptionId      String? // For Outlook subscription ID
@@ -297,6 +299,7 @@ model EmailAccount {
   classificationFeedback ClassificationFeedback[]
   mailSplits             MailSplit[]
   mailWork               MailWork[]
+  savedOutputSources     SavedOutputSource[]
 
   @@index([mailCheckNextTryAt])
   @@index([userId])
@@ -1660,6 +1663,67 @@ model ChatMessage {
   @@index([chatId])
 }
 
+enum SavedOutputSourceKind {
+  EMAIL
+  CHAT
+  FILE
+}
+
+// An assistant reply (or an AI app's answer, via the save_output MCP tool)
+// that the person chose to keep. Visible to that person only, from any of
+// their mailboxes.
+model SavedOutput {
+  id        String    @id @default(cuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title   String
+  text    String  @db.Text
+  appName String? // null = from the Assistant; otherwise the AI app's name
+
+  /// The chat message id, or (for an AI app) a hash of userId, client, title,
+  /// text and sources — makes saving the same answer twice one row.
+  requestKey String
+  madeAt     DateTime
+
+  sources SavedOutputSource[]
+
+  @@unique([userId, requestKey])
+  @@index([userId, deletedAt, madeAt])
+}
+
+// One source an output is based on. Looked up and resolved at save time —
+// title and link never come from the AI app. emailAccountId is cleared when
+// the mailbox is unlinked, at which point title/link are cleared too.
+model SavedOutputSource {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  order Int
+  kind  SavedOutputSourceKind
+
+  emailAccountId String?
+  emailAccount   EmailAccount? @relation(fields: [emailAccountId], references: [id], onDelete: SetNull)
+
+  messageId      String? // email
+  threadId       String? // email
+  conversationId String? // chat (ChatReadConversation.id)
+  fileId         String? // file (StorageFile.id)
+
+  title String?
+  link  String?
+
+  savedOutputId String
+  savedOutput   SavedOutput @relation(fields: [savedOutputId], references: [id], onDelete: Cascade)
+
+  @@index([savedOutputId, order])
+  @@index([emailAccountId])
+}
+
 model ChatCompaction {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
@@ -2100,6 +2164,8 @@ model ChatReadConversation {
   participantIds         String[]
   lastMessageAt          DateTime?
   unreadCount            Int                      @default(0)
+  doneAt                 DateTime?
+  markedUnreadAt         DateTime?
   isOpen                 Boolean                  @default(false)
   /// Where the next sync continues from: a Slack `ts`, or a Graph timestamp.
   syncCursor             String?
@@ -2250,6 +2316,10 @@ model StorageFile {
   webUrl             String?
   checksum           String?
 
+  // The team space / Shared Drive a file lives in; null for a person's own files.
+  spaceId    String?
+  spaceName  String?
+
   sourceMessageId    String?
   sourceAttachmentId String?
 
@@ -2267,6 +2337,7 @@ model StorageFile {
   @@index([emailAccountId, deletedAt, providerModifiedAt])
   @@index([emailAccountId, name])
   @@index([emailAccountId, sourceMessageId])
+  @@index([connectionKey, spaceId, deletedAt, lastSeenAt])
 }
 
 enum StorageProvider {
@@ -2309,9 +2380,14 @@ model StorageSyncState {
   cursor         String? // Graph deltaLink / Google pageToken / Dropbox list_folder cursor / Box stream_position
   lastFullSyncAt DateTime?
   lastSyncAt     DateTime?
+  lastAttemptAt  DateTime?
   lastError      String?
   leaseToken     String?
   leaseExpiresAt DateTime?
+
+  // The team space / Shared Drive this state reads; null for the link's own pass.
+  spaceId    String?
+  spaceName  String?
 
   driveConnectionId String?
   driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
@@ -3362,6 +3438,7 @@ model EnginePerson {
   retiredAt    DateTime?
   leaseUntil   DateTime?
   nextHealthAt DateTime?
+  nextLinkAt   DateTime? // when the signatures of their contacts are looked at next
   createdAt    DateTime  @default(now())
 
   @@unique([userId], map: "EnginePerson_active_userId_key", where: raw("\"retiredAt\" IS NULL"))
@@ -3390,7 +3467,13 @@ model EngineConnection {
   holdUntil      DateTime? // regular batches wait until then
   createdAt      DateTime  @default(now())
 
-  listItems EngineListItem[]
+  listItems    EngineListItem[]
+  mailReader   EngineMailReader?
+  mailItems    EngineMailItem[]
+  tagChanges   EngineTagChange[]
+  addressBooks EngineAddressBook[]
+  bookSync     EngineBookSync?
+  contactLinks EngineContactLinkRead[]
 
   @@unique([source, sourceRowId], map: "EngineConnection_active_source_row_key", where: raw("\"retiredAt\" IS NULL"))
   @@index([personId])
@@ -3407,6 +3490,50 @@ model EngineListItem {
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 
   @@id([connectionId, listId, itemId])
+}
+
+// Where the mail reader of one connection is. Ids and cursors only.
+model EngineMailReader {
+  connectionId  String    @id
+  after         DateTime // 12 months before the start; fixed
+  before        DateTime
+  changeCursor  String?
+  catchupCursor String?
+  catchupDone   Boolean   @default(false)
+  nextReadAt    DateTime
+  tries         Int       @default(0)
+  leaseUntil    DateTime?
+  checkCursor   String? // Outlook: where the check for permanent deletions is
+  checkNumber   Int       @default(0) // the check now running or last finished
+  checkNextAt   DateTime?
+  bccCursor     String? // sent mail read once more with its Bcc: where the list of it is
+  bccDone       Boolean   @default(false)
+  bccOn         Boolean   @default(false) // the last sure answer: the engine takes the Bcc
+
+  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([nextReadAt])
+}
+
+// One sent store item or Gmail message. Store marks are MD5 hashes of the sent
+// metadata, files = 0 and due = 0. Gmail marks are historyIds.
+// due: 0 nothing, 1 check again, 2 catch-up, 3 changed.
+model EngineMailItem {
+  connectionId String
+  messageId    String
+  seq          Int     @default(autoincrement())
+  version      BigInt? // empty until sent
+  mark         String? // Gmail historyId, Outlook changeKey and folder, or stored-feed payload hash
+  files        Int     @default(0)
+  due          Int     @default(0)
+  checkSeen    Int? // the check for permanent deletions that last named it
+  tries        Int     @default(0) // failed reads of this message in a row
+  nextTryAt    DateTime?
+
+  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, messageId])
+  @@index([connectionId, due, seq])
 }
 
 model EngineOutbox {
@@ -3444,4 +3571,78 @@ model MailWork {
 
   @@id([emailAccountId, messageId])
   @@index([givenUpAt, nextTryAt])
+}
+
+// A tag press that the engine has not confirmed yet. One row per place and
+// tag; the newest press replaces the older one. Ids only: never a tag name,
+// a title or an address. The row goes once the engine has done it, unless a
+// newer press replaced it meanwhile (revision).
+model EngineTagChange {
+  connectionId String
+  refKind      String // "item" | "thread"
+  ref          String // engine item id or provider thread id
+  tagId        String // engine tag id
+  personId     String
+  state        String // "on" | "suggested" | "off"
+  prelude      String? // a call to send first: a refused suggestion comes back as on, then suggested
+  revision     Int      @default(1) // a new random number for every press
+  tries        Int      @default(0)
+  nextTryAt    DateTime @default(now()) // when to try again after a failure
+  leaseUntil   DateTime? // a send is in flight until then
+  createdAt    DateTime @default(now())
+
+  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, refKind, ref, tagId])
+  @@index([personId])
+  @@index([nextTryAt])
+}
+
+// When a mailbox's address books are looked at next, and the limits on it.
+// Times only.
+model EngineBookSync {
+  connectionId String           @id
+  nextAt       DateTime
+  holdUntil    DateTime? // a limit or a daily retry
+  tries        Int              @default(0)
+  leaseUntil   DateTime?
+  connection   EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([nextAt])
+}
+
+// One address book of one mailbox: provider tokens, run ids, times and counts.
+// Never a name or an address.
+model EngineAddressBook {
+  connectionId String
+  book         String // our name for it: "saved", "other" or "folder:<id>"
+  kind         String // "saved" | "other"
+  syncToken    String? // the provider's, kept only after the engine took the run
+  lastRunId    String? // last run the engine completed
+  lastFullAt   DateTime?
+  nextRunAt    DateTime
+  runId        String? // a run that is under way
+  runMode      String? // "full" | "changes" | "empty"
+  runPage      Int       @default(0)
+  runCursor    String? // the provider's page marker
+  runToken     String? // the new sync token, held until the engine says complete
+  entryCount   Int       @default(0)
+  tries        Int       @default(0)
+  restKey      String? // after a permission was taken back: nothing until the grant changes
+  createdAt    DateTime  @default(now())
+
+  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, book])
+}
+
+// What was last read of a signature for one contact: ids and times only.
+model EngineContactLinkRead {
+  connectionId String
+  contactKey   String // hash of the engine's contact id
+  itemId       String? // the email last read
+  readAt       DateTime
+  connection   EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, contactKey])
 }

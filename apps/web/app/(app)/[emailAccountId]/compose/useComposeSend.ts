@@ -11,7 +11,7 @@ import {
   threadScheduledEmailsKey,
   UNCONFIRMED_SCHEDULED_EMAIL_PREFIX,
 } from "@/components/email-list/ThreadDeliveryStatus";
-import { toastError, toastSuccess } from "@/components/Toast";
+import { toastError, toastInfo, toastSuccess } from "@/components/Toast";
 import { useDisplayedEmail } from "@/hooks/useDisplayedEmail";
 import {
   hideSendingDraftMessages,
@@ -22,10 +22,12 @@ import { scheduleEmailAction } from "@/utils/actions/scheduled-email";
 import { publishOutgoingInlineImages } from "@/utils/email/outgoing-inline-images";
 import { getActionErrorMessage } from "@/utils/error";
 import {
+  createReplyDraftWriter,
   getDraftSessionMessageIds,
   getReplyDraft,
   type ReplyDraftIdentity,
 } from "@/utils/mail-engine/reply-drafts";
+import type { GetEmailAccountsResponse } from "@/app/api/user/email-accounts/route";
 import {
   type SendEmailBody,
   validateSendEmailPayloadSize,
@@ -57,7 +59,7 @@ import {
   type SendWarning,
 } from "./send-warnings";
 import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
-import { getReaderRowIds, getScheduledMessageIds } from "./reader-row-ids";
+import { getReaderRowIds } from "./reader-row-ids";
 import { beginUndoSend, finishUndoSendToast } from "./undo-send";
 import type { useComposeDraft } from "./useComposeDraft";
 
@@ -65,12 +67,15 @@ export function useComposeSend({
   draft,
   initialComposer,
   emailAccountId: selectedEmailAccountId,
+  fromAccounts,
   client,
   editorRef,
   formRef,
   sendAndMarkDoneButtonRef,
   pendingRecipientsRef,
+  focusIncompleteRecipientFieldRef,
   forwardedAttachmentCount,
+  filesUnavailable,
   sendAt,
   remindAt,
   setSubmissionError,
@@ -83,19 +88,28 @@ export function useComposeSend({
   refetch,
   onSuccess,
   onMarkDone,
+  onDeliveryStart,
   onSubmitting,
   onClose,
   onRestore,
 }: {
   draft: ReturnType<typeof useComposeDraft>;
   initialComposer: ReturnType<typeof createInitialComposeContent>;
+  /** The mailbox that holds the letter. */
   emailAccountId: string;
+  /** The mailboxes a reply may be sent from. */
+  fromAccounts?: GetEmailAccountsResponse["emailAccounts"];
   client: MailClient | null;
   editorRef: RefObject<EmailEditorHandle | null>;
   formRef: RefObject<HTMLFormElement | null>;
   sendAndMarkDoneButtonRef: RefObject<HTMLButtonElement | null>;
   pendingRecipientsRef: RefObject<Record<ComposeRecipientField, string>>;
+  focusIncompleteRecipientFieldRef: RefObject<
+    (field: ComposeRecipientField) => void
+  >;
   forwardedAttachmentCount: number;
+  /** The files of the draft could not be listed, so a send could leave some out. */
+  filesUnavailable: boolean;
   sendAt: string;
   remindAt: string;
   setSubmissionError: (error: string) => void;
@@ -108,6 +122,8 @@ export function useComposeSend({
   refetch?: () => void;
   onSuccess?: (messageId: string, threadId: string) => void;
   onMarkDone?: () => void;
+  /** Called once send validation passes and delivery starts. */
+  onDeliveryStart?: () => void;
   onSubmitting?: (operationId: string) => () => void;
   /** Given the send's operation id when the email was queued to the outbox. */
   onClose?: (queuedOperationId?: string) => void;
@@ -119,6 +135,7 @@ export function useComposeSend({
   const { mutate } = useSWRConfig();
   const {
     requestId,
+    renewRequest,
     deliveryPath,
     providerDraftId,
     draftQueueKey,
@@ -132,8 +149,8 @@ export function useComposeSend({
   } = draft;
   const { draft: initialDraft, preservedBlocks } = initialComposer;
   const isNewCompose = !replyingToEmail && !providerDraftMessageId;
-  const fromOtherMailbox = selectedEmailAccountId !== emailAccountId;
   const [sendWarnings, setSendWarnings] = useState<SendWarning[]>([]);
+  const runningSubmit = useRef<Promise<void>>(undefined);
   const skipSendWarningsRef = useRef(false);
   const warnedSubmitterRef = useRef<HTMLElement | null>(null);
 
@@ -147,13 +164,19 @@ export function useComposeSend({
     [emailAccountId, isInlineReply, selectedEmailAccountId, showEmail],
   );
 
-  const onSubmit: SubmitHandler<ComposeFormValues> = useCallback(
+  const submit: SubmitHandler<ComposeFormValues, Promise<void>> = useCallback(
     async (data, event) => {
       const submitter = (event?.nativeEvent as SubmitEvent | undefined)
         ?.submitter;
       const markDoneAfterSend = submitter === sendAndMarkDoneButtonRef.current;
       const skipSendWarnings = skipSendWarningsRef.current;
       skipSendWarningsRef.current = false;
+      if (filesUnavailable) {
+        toastError({
+          description: t`Couldn't load the files. Try again before sending.`,
+        });
+        return;
+      }
       const recipients = resolveComposeRecipientFields({
         selectedRecipients: {
           to: data.to,
@@ -162,10 +185,66 @@ export function useComposeSend({
         },
         pendingRecipients: pendingRecipientsRef.current,
       });
-      if (!recipients.to) {
-        toastError({ description: t`Enter a valid recipient email address.` });
+      if (recipients.incompleteField === "to") {
+        toastError({ description: t`Finish or remove the address in To.` });
+        focusIncompleteRecipientFieldRef.current?.("to");
         return;
       }
+      if (recipients.incompleteField === "cc") {
+        toastError({ description: t`Finish or remove the address in Cc.` });
+        focusIncompleteRecipientFieldRef.current?.("cc");
+        return;
+      }
+      if (recipients.incompleteField === "bcc") {
+        toastError({ description: t`Finish or remove the address in Bcc.` });
+        focusIncompleteRecipientFieldRef.current?.("bcc");
+        return;
+      }
+      if (!recipients.to) {
+        toastError({
+          description: t`Enter a valid recipient email address.`,
+        });
+        return;
+      }
+
+      const sendFromAccount = data.sendFrom
+        ? fromAccounts?.find(
+            (account) => account.id === data.sendFrom?.emailAccountId,
+          )
+        : undefined;
+      if (data.sendFrom && !sendFromAccount) {
+        toastError({
+          description: t`The mailbox you chose to send from is no longer linked. Choose another From.`,
+        });
+        return;
+      }
+      if (sendFromAccount?.account.disconnectedAt) {
+        const address = sendFromAccount.email;
+        toastError({
+          description: t`Sign in to ${address} again to send from it.`,
+        });
+        return;
+      }
+      const sentFromAddress = sendFromAccount?.email;
+      // The letter may be in the Sent folder of the mailbox it left from.
+      const showMaybeSent = () => {
+        if (!sendFromAccount) {
+          toastError({
+            description: t`This reply may have been sent. Check Sent before retrying.`,
+          });
+          return;
+        }
+        const sentUrl = `/${sendFromAccount.id}/mail?type=sent`;
+        const address = sendFromAccount.email;
+        toastInfo({
+          title: t`This reply may have been sent.`,
+          description: t`Check Sent in ${address} before retrying.`,
+          action: {
+            label: t`Check Sent`,
+            onClick: () => window.location.assign(sentUrl),
+          },
+        });
+      };
 
       // Files go to the mailbox draft as they are attached, so a send waits
       // for them and never carries their bytes itself.
@@ -220,6 +299,7 @@ export function useComposeSend({
           text: getEditableText(editableHtml),
           hasAttachments:
             attachmentsRef.current.length > 0 || forwardedAttachmentCount > 0,
+          subject: enrichedData.subject,
         });
         if (warnings.length) {
           warnedSubmitterRef.current = submitter ?? null;
@@ -245,6 +325,7 @@ export function useComposeSend({
         !sendAt &&
         !remindAt &&
         deliveryPath.current !== "scheduled";
+      onDeliveryStart?.();
       const draftSaveSettled = stopProviderAutosave().then(() =>
         waitForDraftOperations(draftQueueKey),
       );
@@ -363,10 +444,7 @@ export function useComposeSend({
           const result = await scheduleEmailAction(selectedEmailAccountId, {
             clientMutationId: requestId,
             threadId: scheduledThreadId,
-            messageIds: getScheduledMessageIds({
-              fromOtherMailbox,
-              draftKeyMessageId,
-            }),
+            messageIds: draftKeyMessageId ? [draftKeyMessageId] : [],
             email: enrichedData,
             draftMessageIds: draftMessageIds.slice(-50),
             sendAt: deliveryTimes.sendAt,
@@ -411,7 +489,6 @@ export function useComposeSend({
         }
         const { threadId: readerThreadId, messageIds: readerMessageIds } =
           getReaderRowIds({
-            fromOtherMailbox,
             isInlineReply,
             isNewCompose,
             replyThreadId: replyingToEmail?.threadId,
@@ -482,7 +559,7 @@ export function useComposeSend({
                   })
                   .catch(() => {});
               }
-              if (replyingToEmail?.threadId?.trim() && !fromOtherMailbox) {
+              if (replyingToEmail?.threadId?.trim()) {
                 mutate([
                   "thread-deliveries",
                   selectedEmailAccountId,
@@ -505,7 +582,31 @@ export function useComposeSend({
           toastError({ description });
           return;
         }
-        const discardLocalDraft = async () => {
+        // A failed letter that was to leave from another mailbox stays here
+        // with its text, files and From, and is sent again as a new request.
+        const keepForRetry = async () => {
+          const next = renewRequest();
+          if (!localDraftIdentity) return;
+          try {
+            const saved = await getReplyDraft(localDraftIdentity);
+            if (!saved?.content) return;
+            await createReplyDraftWriter(
+              localDraftIdentity,
+              saved.revision,
+            ).save({
+              ...saved.content,
+              requestId: next,
+              deliveryPath: undefined,
+            });
+          } catch {
+            toastError({
+              description: t`Reply could not be kept on this device. Copy your text before closing it.`,
+            });
+          }
+        };
+        const discardLocalDraft = async (status?: string) => {
+          if (status === "failed" && enrichedData.sendFrom)
+            return keepForRetry();
           forgetAttachedComposeFiles();
           try {
             await clearLocalDraft();
@@ -525,6 +626,7 @@ export function useComposeSend({
             emailAccountId: selectedEmailAccountId,
             holdUntil: outcome.holdUntil,
             restoreComposer: () => onRestore?.(selectedEmailAccountId),
+            sentFrom: sentFromAddress,
           });
           waitForReaderEmailSettlement({
             client,
@@ -540,10 +642,10 @@ export function useComposeSend({
                 settled.status === "sent"
                   ? {
                       sent: true,
-                      onView: getViewSentEmail(
-                        settled.messageId,
-                        settled.threadId,
-                      ),
+                      onView: sentFromAddress
+                        ? null
+                        : getViewSentEmail(settled.messageId, settled.threadId),
+                      sentFrom: sentFromAddress,
                     }
                   : { sent: false },
                 i18n,
@@ -551,7 +653,7 @@ export function useComposeSend({
               if (settled.status === "cancelled" || settled.status === "failed")
                 showDraftAgain();
               if (settled.status === "cancelled") return;
-              await discardLocalDraft();
+              await discardLocalDraft(settled.status);
               if (settled.status === "sent") {
                 if (markDoneAfterSend) onMarkDone?.();
                 onSuccess?.(settled.messageId, settled.threadId);
@@ -566,9 +668,7 @@ export function useComposeSend({
                 settled.status === "uncertain" &&
                 settled.ownsNotification
               ) {
-                toastError({
-                  description: t`This reply may have been sent. Check Sent before retrying.`,
-                });
+                showMaybeSent();
               }
             })
             .catch(() =>
@@ -578,9 +678,12 @@ export function useComposeSend({
         }
         if (outcome.status === "failed" || outcome.status === "cancelled")
           showDraftAgain();
-        await discardLocalDraft();
+        await discardLocalDraft(outcome.status);
         if (outcome.status === "sent") {
-          if (!isInlineReply) {
+          if (sentFromAddress) {
+            const address = sentFromAddress;
+            toastSuccess({ description: t`Sent from ${address}` });
+          } else if (!isInlineReply) {
             const viewSentEmail = getViewSentEmail(
               outcome.messageId,
               outcome.threadId,
@@ -603,11 +706,7 @@ export function useComposeSend({
           if (markDoneAfterSend) onMarkDone?.();
           onClose?.();
         } else if (outcome.status === "uncertain") {
-          if (outcome.ownsNotification) {
-            toastError({
-              description: t`This reply may have been sent. Check Sent before retrying.`,
-            });
-          }
+          if (outcome.ownsNotification) showMaybeSent();
           onClose?.();
         } else if (outcome.status === "failed" && outcome.ownsNotification) {
           toastError({
@@ -626,7 +725,9 @@ export function useComposeSend({
         setSubmissionError(
           t`Could not confirm delivery. Check the thread status before trying again.`,
         );
-        toastError({ description: t`There was an error sending the email :(` });
+        toastError({
+          description: t`There was an error sending the email :(`,
+        });
       } finally {
         if (!deliveryAccepted) resumeProviderAutosave();
       }
@@ -643,7 +744,7 @@ export function useComposeSend({
       initialDraft,
       isInlineReply,
       isNewCompose,
-      fromOtherMailbox,
+      fromAccounts,
       localDraftIdentity,
       sendAt,
       remindAt,
@@ -655,10 +756,13 @@ export function useComposeSend({
       client,
       flushDraft,
       forgetAttachedComposeFiles,
+      renewRequest,
       forwardedAttachmentCount,
+      filesUnavailable,
       getViewSentEmail,
       mutate,
       onClose,
+      onDeliveryStart,
       onRestore,
       onMarkDone,
       onSubmitting,
@@ -670,12 +774,31 @@ export function useComposeSend({
       selectedEmailAccountId,
       editorRef,
       pendingRecipientsRef,
+      focusIncompleteRecipientFieldRef,
       sendAndMarkDoneButtonRef,
       setSubmissionError,
       t,
       i18n,
     ],
   );
+
+  // A second submit gets the running one back, so the form stays submitting
+  // until the first ends. While the sender is being changed nothing is sent.
+  const onSubmit: SubmitHandler<ComposeFormValues, Promise<void> | undefined> =
+    useCallback(
+      (data, event) => {
+        if (runningSubmit.current) return runningSubmit.current;
+        const release = draft.activity.enter("sending");
+        if (!release) return;
+        const running = submit(data, event).finally(() => {
+          release();
+          runningSubmit.current = undefined;
+        });
+        runningSubmit.current = running;
+        return running;
+      },
+      [submit, draft.activity.enter],
+    );
 
   const sendDespiteWarnings = useCallback(() => {
     skipSendWarningsRef.current = true;
@@ -742,6 +865,7 @@ function showScheduledEmail(
     sentAt: null,
     error: null,
     draftMessageIds: [],
+    sentFrom: null,
   };
   mutate<ScheduledEmailsResponse>(
     key,

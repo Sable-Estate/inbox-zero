@@ -230,7 +230,9 @@ export async function runFullList(
       if (clock.expired()) return false;
       await keepLane();
       const ids = rows
-        .filter((r) => !alreadyParked(parked.get(r.itemId), r.version))
+        .filter(
+          (r) => !alreadyParked(parked.get(r.itemId), r.version, clock.now()),
+        )
         .map((r) => r.itemId);
       const items =
         ids.length > 0 ? await feed!.readItems(feedConnection, ids) : [];
@@ -329,21 +331,35 @@ function loadList(connection: EngineConnection): ListState | null {
   };
 }
 
+// Parked ids with the newest version, and the time before which the daily list
+// leaves the item alone: 1, 2, 4, 8, then 16 days after the 1st to 5th refusal.
 async function parkedVersions(connectionId: string) {
   const rows = await prisma.engineOutbox.findMany({
     where: { connectionId, parkedCode: { not: null } },
-    select: { parkedItems: true },
+    select: { parkedItems: true, tries: true, createdAt: true },
   });
-  const versions = new Map<string, number>();
+  const parked = new Map<string, { version: number; waitUntil: number }>();
   for (const row of rows) {
+    const days = 2 ** Math.min(Math.max(row.tries, 1) - 1, 4);
+    const waitUntil = row.createdAt.getTime() + days * DAY_MS;
     for (const [id, version] of (row.parkedItems ?? []) as [string, number][]) {
-      versions.set(id, Math.max(version, versions.get(id) ?? version));
+      const known = parked.get(id);
+      if (!known || version > known.version)
+        parked.set(id, { version, waitUntil });
     }
   }
-  return versions;
+  return parked;
 }
 
-// A parked version is not queued again; a newer one is tried once.
-function alreadyParked(parked: number | undefined, listed: bigint) {
-  return parked !== undefined && parked >= listed;
+// A parked version waits; a newer one is tried at once.
+function alreadyParked(
+  parked: { version: number; waitUntil: number } | undefined,
+  listed: bigint,
+  now: Date,
+) {
+  return (
+    parked !== undefined &&
+    parked.version >= listed &&
+    now.getTime() < parked.waitUntil
+  );
 }

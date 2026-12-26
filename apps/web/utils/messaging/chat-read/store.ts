@@ -19,6 +19,7 @@ import {
 
 export type StoredConversation = {
   id: string;
+  connectionId: string;
   provider: ChatReadProvider;
   workspaceId: string;
   workspaceName: string | null;
@@ -29,6 +30,9 @@ export type StoredConversation = {
   unreadCount: number;
   syncError: string | null;
   webUrl: string | null;
+  providerUserId: string | null;
+  doneAt: Date | null;
+  lastMessage: StoredMessage | null;
 };
 
 /** A message's position, for paging to the page before it. Ties on `sentAt` are broken by `id`, so equal timestamps never lose a message. */
@@ -58,7 +62,25 @@ export async function upsertChatReadConnection(input: {
   refreshToken: string | null;
   expiresAt: Date | null;
   scopes: string;
+  logger: Logger;
 }): Promise<{ id: string }> {
+  const existing = await prisma.chatReadConnection.findUnique({
+    where: {
+      emailAccountId_provider: {
+        emailAccountId: input.emailAccountId,
+        provider: input.provider,
+      },
+    },
+    select: { workspaceId: true, providerUserId: true },
+  });
+  if (
+    existing &&
+    (existing.workspaceId !== input.workspaceId ||
+      existing.providerUserId !== input.providerUserId)
+  ) {
+    await disconnectChatReadConnection(input);
+  }
+
   const connection = await prisma.chatReadConnection.upsert({
     where: {
       emailAccountId_provider: {
@@ -166,6 +188,10 @@ export async function upsertChatMessages(input: {
 }): Promise<{ created: number; unchanged: number }> {
   let created = 0;
   let unchanged = 0;
+  const connection = await prisma.chatReadConnection.findUnique({
+    where: { id: input.connectionId },
+    select: { providerUserId: true },
+  });
 
   for (const message of input.messages) {
     const where = {
@@ -188,7 +214,22 @@ export async function upsertChatMessages(input: {
       select: { id: true },
     });
     if (existing) {
-      await prisma.chatReadMessage.update({ where, data: update });
+      await prisma.chatReadMessage.updateMany({
+        where: {
+          id: existing.id,
+          ...(isRead
+            ? {
+                conversation: {
+                  OR: [
+                    { markedUnreadAt: null },
+                    { markedUnreadAt: { gt: message.sentAt } },
+                  ],
+                },
+              }
+            : {}),
+        },
+        data: update,
+      });
       unchanged++;
       continue;
     }
@@ -202,10 +243,35 @@ export async function upsertChatMessages(input: {
         },
       });
       created++;
+      if (
+        message.isRead !== true &&
+        message.senderId !== connection?.providerUserId
+      ) {
+        await prisma.chatReadConversation.updateMany({
+          where: { id: input.conversationId },
+          data: { doneAt: null },
+        });
+      }
     } catch (error) {
       // A concurrent delivery created the row between the read and the write.
       if (!isUniqueConstraintError(error)) throw error;
-      await prisma.chatReadMessage.update({ where, data: update });
+      await prisma.chatReadMessage.updateMany({
+        where: {
+          connectionId: input.connectionId,
+          providerMessageId: message.providerMessageId,
+          ...(isRead
+            ? {
+                conversation: {
+                  OR: [
+                    { markedUnreadAt: null },
+                    { markedUnreadAt: { gt: message.sentAt } },
+                  ],
+                },
+              }
+            : {}),
+        },
+        data: update,
+      });
       unchanged++;
     }
   }
@@ -258,6 +324,27 @@ export async function findRememberedSenderName(input: {
     (row: { senderName: string | null }) => row.senderName,
   );
   return found?.senderName ?? null;
+}
+
+export async function findRememberedSenderNames(input: {
+  connectionId: string;
+  senderIds: string[];
+}): Promise<Record<string, string>> {
+  if (input.senderIds.length === 0) return {};
+  const rows = await prisma.chatReadMessage.findMany({
+    where: {
+      connectionId: input.connectionId,
+      senderId: { in: input.senderIds },
+      senderName: { not: null },
+    },
+    orderBy: { sentAt: "desc" },
+    select: { senderId: true, senderName: true },
+  });
+  return Object.fromEntries(
+    rows.flatMap((row) =>
+      row.senderId && row.senderName ? [[row.senderId, row.senderName]] : [],
+    ),
+  );
 }
 
 /**
@@ -554,6 +641,9 @@ export async function purgeExpiredChatMessages(input: {
 export async function listChatConversations(input: {
   emailAccountId: string;
   source?: ChatReadSourceFilter;
+  includeDone?: boolean;
+  /** Only these conversations (a tag filter), by chat link. */
+  only?: { chatConnectionId: string; providerConversationIds: string[] }[];
 }): Promise<StoredConversation[]> {
   const connections = await connectionsForAccount(
     input.emailAccountId,
@@ -562,11 +652,29 @@ export async function listChatConversations(input: {
   if (connections.length === 0) return [];
 
   const rows = await prisma.chatReadConversation.findMany({
-    where: { connectionId: { in: connections.map((c) => c.id) } },
+    where: {
+      connectionId: { in: connections.map((c) => c.id) },
+      ...(input.only && {
+        OR: input.only.map((o) => ({
+          connectionId: o.chatConnectionId,
+          providerConversationId: { in: o.providerConversationIds },
+        })),
+      }),
+      ...(input.includeDone ? { doneAt: { not: null } } : { doneAt: null }),
+    },
     orderBy: { lastMessageAt: { sort: "desc", nulls: "last" } },
     include: {
       connection: {
-        select: { provider: true, workspaceId: true, workspaceName: true },
+        select: {
+          provider: true,
+          workspaceId: true,
+          workspaceName: true,
+          providerUserId: true,
+        },
+      },
+      messages: {
+        orderBy: [{ sentAt: "desc" }, { id: "desc" }],
+        take: 1,
       },
     },
   });
@@ -603,7 +711,12 @@ export async function listChatMessages(input: {
     },
     include: {
       connection: {
-        select: { provider: true, workspaceId: true, workspaceName: true },
+        select: {
+          provider: true,
+          workspaceId: true,
+          workspaceName: true,
+          providerUserId: true,
+        },
       },
     },
   });
@@ -676,9 +789,65 @@ export async function markChatConversationRead(input: {
       id: input.conversationId,
       connection: { emailAccountId: input.emailAccountId },
     },
-    data: { unreadCount },
+    data: { unreadCount, markedUnreadAt: null },
   });
   return result.count >= 0;
+}
+
+export async function markChatConversationUnread(input: {
+  emailAccountId: string;
+  conversationId: string;
+}): Promise<void> {
+  const conversation = await prisma.chatReadConversation.findFirst({
+    where: {
+      id: input.conversationId,
+      connection: { emailAccountId: input.emailAccountId },
+    },
+    select: { id: true, connection: { select: { providerUserId: true } } },
+  });
+  if (!conversation) return;
+  const newest = await prisma.chatReadMessage.findFirst({
+    where: {
+      conversationId: conversation.id,
+      OR: [
+        { senderId: { not: conversation.connection.providerUserId } },
+        { senderId: null },
+      ],
+    },
+    orderBy: [{ sentAt: "desc" }, { id: "desc" }],
+    select: { sentAt: true },
+  });
+  if (!newest) return;
+  await prisma.chatReadMessage.updateMany({
+    where: {
+      conversationId: conversation.id,
+      sentAt: { gte: newest.sentAt },
+      OR: [
+        { senderId: { not: conversation.connection.providerUserId } },
+        { senderId: null },
+      ],
+    },
+    data: { isRead: false },
+  });
+  await prisma.chatReadConversation.update({
+    where: { id: conversation.id },
+    data: { markedUnreadAt: newest.sentAt },
+  });
+  await recomputeUnreadCount(conversation.id);
+}
+
+export async function setChatConversationDone(input: {
+  emailAccountId: string;
+  conversationId: string;
+  done: boolean;
+}): Promise<void> {
+  await prisma.chatReadConversation.updateMany({
+    where: {
+      id: input.conversationId,
+      connection: { emailAccountId: input.emailAccountId },
+    },
+    data: { doneAt: input.done ? new Date() : null },
+  });
 }
 
 export type ChatReadSearchFilters = {
@@ -839,6 +1008,7 @@ async function connectionsForAccount(
 
 function toStoredConversation(row: {
   id: string;
+  connectionId: string;
   providerConversationId: string;
   name: string | null;
   kind: ChatReadConversationKind;
@@ -846,14 +1016,18 @@ function toStoredConversation(row: {
   unreadCount: number;
   syncError: string | null;
   webUrl: string | null;
+  doneAt: Date | null;
   connection: {
     provider: ChatReadProvider;
     workspaceId: string;
     workspaceName: string | null;
+    providerUserId: string | null;
   };
+  messages?: Parameters<typeof toStoredMessage>[0][];
 }): StoredConversation {
   return {
     id: row.id,
+    connectionId: row.connectionId,
     provider: row.connection.provider,
     workspaceId: row.connection.workspaceId,
     workspaceName: row.connection.workspaceName,
@@ -864,6 +1038,9 @@ function toStoredConversation(row: {
     unreadCount: row.unreadCount,
     syncError: row.syncError,
     webUrl: row.webUrl,
+    providerUserId: row.connection.providerUserId,
+    doneAt: row.doneAt,
+    lastMessage: row.messages?.[0] ? toStoredMessage(row.messages[0]) : null,
   };
 }
 

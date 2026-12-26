@@ -12,3 +12,19 @@ describe("vercel.json crons", () => {
     );
   });
 });
+
+describe("engine crons", () => {
+  const root = join(import.meta.dirname, "..", "..");
+  const files = [
+    "apps/web/vercel.json",
+    "charts/inbox-zero/values.yaml",
+    "docker-compose.yml",
+    "docs/hosting/self-hosting.mdx",
+  ];
+
+  it.each(files)("%s names engine-mail and engine-sync", (file) => {
+    const text = readFileSync(join(root, file), "utf8");
+    expect(text).toContain("/api/cron/engine-mail");
+    expect(text).toContain("/api/cron/engine-sync");
+  });
+});

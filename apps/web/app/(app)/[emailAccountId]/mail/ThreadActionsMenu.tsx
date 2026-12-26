@@ -7,6 +7,7 @@ import {
   ArrowBigUpIcon,
   ArchiveRestoreIcon,
   ExternalLinkIcon,
+  ForwardIcon,
   FolderInputIcon,
   LanguagesIcon,
   MailXIcon,
@@ -19,6 +20,7 @@ import {
   StarOffIcon,
   Trash2Icon,
   TagIcon,
+  TagsIcon,
   WandSparklesIcon,
 } from "lucide-react";
 import { RuleDialog } from "@/app/(app)/[emailAccountId]/assistant/RuleDialog";
@@ -40,6 +42,7 @@ import {
   type ShortcutId,
 } from "@/lib/shortcuts/registry";
 import { useAccount } from "@/providers/EmailAccountProvider";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { ConditionType } from "@/utils/config";
 import { extractEmailAddress, extractNameFromEmail } from "@/utils/email";
 import { getOpenInMailboxLabel } from "@/utils/url";
@@ -55,11 +58,15 @@ export type ThreadActionsMenuProps = {
   onMarkSpam: () => void;
   onDelete: () => void;
   onLabel?: () => void;
+  /** Omitted when tags are off or this conversation cannot carry one. */
+  onTags?: () => void;
   onMove?: () => void;
   onTranslate?: () => void;
   onComment?: () => void;
   onPrint?: () => void;
   onCopy?: () => void;
+  /** On phone, the reply bar drops Forward here instead of showing it. */
+  onForward?: () => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
@@ -76,16 +83,19 @@ export function ThreadActionsMenu({
   onMarkSpam,
   onDelete,
   onLabel,
+  onTags,
   onMove,
   onTranslate,
   onComment,
   onPrint,
   onCopy,
+  onForward,
   open,
   onOpenChange,
 }: ThreadActionsMenuProps) {
   const { t } = useLingui();
   const { provider, userEmail } = useAccount();
+  const isMobile = useIsMobile();
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const senderFrom = receivedMessage?.headers.from ?? "";
   const senderEmail = extractEmailAddress(senderFrom);
@@ -139,11 +149,27 @@ export function ThreadActionsMenu({
           className="w-80 max-w-[calc(100vw-1rem)]"
           onEscapeKeyDown={(event) => event.stopPropagation()}
         >
+          {isMobile && onForward && (
+            <DropdownMenuItem onSelect={onForward}>
+              <ForwardIcon className="mr-2 size-4" />
+              <Trans>Forward</Trans>
+              {showActionShortcuts && <MenuShortcut id="forward" />}
+            </DropdownMenuItem>
+          )}
+
           {onLabel && (
             <DropdownMenuItem onSelect={onLabel}>
               <TagIcon className="mr-2 size-4" />
               <Trans>Label</Trans>
               {showActionShortcuts && <MenuShortcut id="label" />}
+            </DropdownMenuItem>
+          )}
+
+          {onTags && (
+            <DropdownMenuItem onSelect={onTags}>
+              <TagsIcon className="mr-2 size-4" />
+              <Trans>Tags</Trans>
+              {showActionShortcuts && <MenuShortcut id="tags" />}
             </DropdownMenuItem>
           )}
 

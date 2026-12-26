@@ -410,7 +410,9 @@ function startDesktopApp() {
           .update(verifier)
           .digest("base64url");
         await openExternal(
-          getDesktopBrowserStartUrl(appOrigin, provider, challenge),
+          getDesktopBrowserStartUrl(appOrigin, provider, challenge, {
+            ravenDrive: getStartAuthRavenDrive(options),
+          }),
         );
       } catch (error) {
         pendingAuthProof = null;
@@ -1507,6 +1509,15 @@ function getStartAuthCallbackPath(options: unknown): string | null {
   }
   if (!("callbackPath" in options)) return null;
   return normalizeDesktopCallbackPath(options.callbackPath);
+}
+
+function getStartAuthRavenDrive(options: unknown): boolean | undefined {
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    return;
+  }
+  return "ravenDrive" in options && typeof options.ravenDrive === "boolean"
+    ? options.ravenDrive
+    : undefined;
 }
 
 async function openExternal(url: string) {

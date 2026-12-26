@@ -4,6 +4,16 @@ import {
 } from "@/utils/engine/claim";
 import { requireEngineConfig, type EngineConfig } from "@/utils/engine/config";
 import type {
+  AddressBookListing,
+  AddressBookPageRequest,
+  AddressBookPageResponse,
+  ContactLinkRequest,
+  ContactLinkResponse,
+  ContactsRequest,
+  ContactsResponse,
+  LinkedinDecisionRequest,
+  TimelineRequest,
+  TimelineResponse,
   FeedHealthResponse,
   IngestRequest,
   IngestResponse,
@@ -11,6 +21,11 @@ import type {
   ReconcileResponse,
   SearchRequest,
   SearchResponse,
+  EngineTag,
+  TagItemsResponse,
+  TagKind,
+  TagReadResponse,
+  TagTargets,
 } from "@/utils/engine/types";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -52,12 +67,18 @@ export function reconcile(
   });
 }
 
-export function search(subject: EngineClaimSubject, request: SearchRequest) {
+export function search(
+  subject: EngineClaimSubject,
+  request: SearchRequest,
+  options?: { signal?: AbortSignal; timeoutMs?: number },
+) {
   return call<SearchResponse>({
     method: "POST",
     path: "/v1/search",
     body: request,
     subject,
+    timeoutMs: options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    signal: options?.signal,
   });
 }
 
@@ -88,27 +109,172 @@ export function feedHealth(subject: EngineClaimSubject) {
   });
 }
 
+export function sendAddressBookPage(
+  subject: EngineClaimSubject,
+  request: AddressBookPageRequest,
+) {
+  return call<AddressBookPageResponse>({
+    method: "POST",
+    path: "/v1/address-books",
+    body: request,
+    subject,
+  });
+}
+
+export function listAddressBooks(subject: EngineClaimSubject) {
+  return call<AddressBookListing>({
+    method: "GET",
+    path: "/v1/address-books",
+    subject,
+  });
+}
+
+export function sendContactLinks(
+  subject: EngineClaimSubject,
+  request: ContactLinkRequest,
+) {
+  return call<ContactLinkResponse>({
+    method: "POST",
+    path: "/v1/contact-links",
+    body: request,
+    subject,
+  });
+}
+
+export function findContacts(
+  subject: EngineClaimSubject,
+  request: ContactsRequest,
+  options?: { signal?: AbortSignal; timeoutMs?: number },
+) {
+  return call<ContactsResponse>({
+    method: "POST",
+    path: "/v1/contacts",
+    body: request,
+    subject,
+    timeoutMs: options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    signal: options?.signal,
+  });
+}
+
+export function readTimeline(
+  subject: EngineClaimSubject,
+  request: TimelineRequest,
+) {
+  return call<TimelineResponse>({
+    method: "POST",
+    path: "/v1/timeline",
+    body: request,
+    subject,
+  });
+}
+
+export function sendLinkedinDecision(
+  subject: EngineClaimSubject,
+  request: LinkedinDecisionRequest,
+) {
+  return call<{ ok: true }>({
+    method: "POST",
+    path: "/v1/decisions",
+    body: request,
+    subject,
+  });
+}
+
+export function listTags(subject: EngineClaimSubject) {
+  return call<{ tags: EngineTag[] }>({
+    method: "GET",
+    path: "/v1/tags",
+    subject,
+  });
+}
+
+export function createTag(
+  subject: EngineClaimSubject,
+  body: { name: string; kind: TagKind },
+) {
+  return call<EngineTag>({ method: "POST", path: "/v1/tags", body, subject });
+}
+
+export function renameTag(
+  subject: EngineClaimSubject,
+  tagId: string,
+  name: string,
+) {
+  return call<EngineTag>({
+    method: "POST",
+    path: `/v1/tags/${encodeURIComponent(tagId)}`,
+    body: { name },
+    subject,
+  });
+}
+
+export function deleteTag(subject: EngineClaimSubject, tagId: string) {
+  return call<{ removed: true }>({
+    method: "DELETE",
+    path: `/v1/tags/${encodeURIComponent(tagId)}`,
+    subject,
+  });
+}
+
+export function readTags(subject: EngineClaimSubject, body: TagTargets) {
+  return call<TagReadResponse>({
+    method: "POST",
+    path: "/v1/tags/read",
+    body,
+    subject,
+  });
+}
+
+export function putTagOn(
+  subject: EngineClaimSubject,
+  tagId: string,
+  body: TagTargets & { suggested?: boolean },
+) {
+  return call<TagItemsResponse>({
+    method: "POST",
+    path: `/v1/tags/${encodeURIComponent(tagId)}/items`,
+    body,
+    subject,
+  });
+}
+
+export function takeTagOff(
+  subject: EngineClaimSubject,
+  tagId: string,
+  body: TagTargets,
+) {
+  return call<TagItemsResponse>({
+    method: "POST",
+    path: `/v1/tags/${encodeURIComponent(tagId)}/items/remove`,
+    body,
+    subject,
+  });
+}
+
 async function call<T>({
   method,
   path,
   body,
   subject,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  signal,
 }: {
   method: "GET" | "POST" | "DELETE";
   path: string;
   body?: unknown;
   subject?: EngineClaimSubject;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }): Promise<T> {
   const config = requireEngineConfig();
+  const timeout = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await fetch(`${config.url}${path}`, {
       method,
       headers: headers(config, subject),
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     });
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";

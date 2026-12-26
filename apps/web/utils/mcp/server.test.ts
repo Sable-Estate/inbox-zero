@@ -99,7 +99,10 @@ import { createRule, updateRule, deleteRule } from "@/utils/rule/rule";
 import { createEmailProvider } from "@/utils/email/provider";
 import { ProviderRateLimitModeError } from "@/utils/email/rate-limit-mode-error";
 import { MailboxBusyError } from "@/utils/mcp/mailbox-budget";
-import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
+import {
+  listMcpEmailAccounts,
+  resolveMcpEmailAccount,
+} from "@/utils/mcp/account-selection";
 import prisma from "@/utils/__mocks__/prisma";
 import { handleMcpServerRequest } from "@/utils/mcp/server";
 import { isMcpServerEnabledForUser } from "@/utils/mcp/access";
@@ -579,11 +582,62 @@ describe("MCP tool permissions and rule writes", () => {
     "unsnooze_threads",
     "manage_sender",
     "comment_on_thread",
+    "save_output",
   ])("denies %s without mcp:write", async (name) => {
     const tool = await getTool(name, ["mcp:read"]);
     await expect(tool({})).rejects.toThrow(
       "Missing required permission: mcp:write",
     );
+  });
+
+  it("refuses save_output without mcp:write and saves nothing", async () => {
+    const tool = await getTool("save_output", ["mcp:read"]);
+    await expect(tool({ title: "T", text: "X", sources: [] })).rejects.toThrow(
+      "Missing required permission: mcp:write",
+    );
+    expect(prisma.savedOutput.upsert).not.toHaveBeenCalled();
+  });
+
+  it("save_output stores the title and text as given, and says so", async () => {
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([]);
+    prisma.oauthClient.findUnique.mockResolvedValue(null);
+    prisma.savedOutput.upsert.mockResolvedValue({ id: "out_1" } as never);
+
+    const tool = await getTool("save_output", ["mcp:write"]);
+    await tool({ title: "My own title", text: "My own text", sources: [] });
+
+    expect(prisma.savedOutput.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          title: "My own title",
+          text: "My own text",
+        }),
+      }),
+    );
+    const registration = registerTool.mock.calls.find(
+      ([name]) => name === "save_output",
+    );
+    expect(registration?.[1].description).toContain(
+      "The title and text are stored as given",
+    );
+  });
+
+  it("saves with one call when mcp:write is granted", async () => {
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      { id: "ea_1", email: "a@example.com", name: null, provider: "google" },
+    ] as never);
+    prisma.oauthClient.findUnique.mockResolvedValue(null);
+    prisma.savedOutput.upsert.mockResolvedValue({ id: "out_1" } as never);
+
+    const tool = await getTool("save_output", ["mcp:read", "mcp:write"]);
+    const result = (await tool({
+      title: "Weekly summary",
+      text: "Here is the summary.",
+      sources: [],
+    })) as { structuredContent: { outputId: string; href: string } };
+
+    expect(result.structuredContent.outputId).toBe("out_1");
+    expect(prisma.savedOutput.upsert).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -652,6 +706,28 @@ describe("mailbox busy answers", () => {
       ],
       structuredContent: { retryAfterSeconds: 30 },
     });
+  });
+
+  it("save_output answers busy, not a missing source, and saves nothing", async () => {
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      { id: "ea_1", email: "a@example.com", name: null, provider: "google" },
+    ]);
+    vi.mocked(createEmailProvider).mockRejectedValueOnce(
+      new MailboxBusyError(30),
+    );
+    const tool = await getTool("save_output", ["mcp:write"]);
+
+    await expect(
+      tool({
+        title: "T",
+        text: "X",
+        sources: [{ kind: "email", emailAccountId: "ea_1", messageId: "m1" }],
+      }),
+    ).resolves.toMatchObject({
+      isError: true,
+      structuredContent: { retryAfterSeconds: 30 },
+    });
+    expect(prisma.savedOutput.upsert).not.toHaveBeenCalled();
   });
 
   it("answers a recorded provider pause with the seconds left", async () => {
