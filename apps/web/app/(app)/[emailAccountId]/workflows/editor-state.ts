@@ -77,7 +77,7 @@ export function problemsOf(draft: DraftWorkflow): Problem[] {
 }
 
 // A mailbox that isn't linked any more is dropped from every step. Only a step
-// that sends or forwards needs one: it gets the only linked mailbox, or is
+// that sends or forwards needs one, also when it arrives without: it gets the only linked mailbox, or is
 // listed in `ask` when the person has to choose.
 export function settleMailboxes(
   steps: DraftWorkflow["steps"],
@@ -86,10 +86,13 @@ export function settleMailboxes(
   const ask: string[] = [];
   const settled = steps.map((step) => {
     const sends = step.do === "send" || step.do === "forward";
+    const linked =
+      step.connection_id &&
+      mailboxes.some((m) => m.connectionId === step.connection_id);
     if (
-      !step.connection_id ||
-      (!sends && step.source && !MAIL_SOURCES.includes(step.source)) ||
-      mailboxes.some((m) => m.connectionId === step.connection_id)
+      linked ||
+      (!step.connection_id && !sends) ||
+      (!sends && step.source && !MAIL_SOURCES.includes(step.source))
     )
       return step;
     if (sends && mailboxes.length > 1) ask.push(step.id);

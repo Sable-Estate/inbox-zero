@@ -163,6 +163,22 @@ describe("mailboxes of the steps when saving", () => {
     ]);
   });
 
+  it("gives a sending step that arrives without a mailbox the only one, or asks when there are several", () => {
+    const bare = [
+      { id: "a", do: "send", instruction: "x", to: ["me"] },
+      { id: "b", do: "find", instruction: "y" },
+    ] as DraftWorkflow["steps"];
+    const one = settleMailboxes(bare, [box("one")]);
+    expect(one.ask).toEqual([]);
+    expect(one.steps[0]).toMatchObject({
+      source: "gmail",
+      connection_id: "one",
+    });
+    expect(one.steps[1]).not.toHaveProperty("connection_id");
+    const two = settleMailboxes(bare, [box("one"), box("two")]);
+    expect(two.ask).toEqual(["a"]);
+  });
+
   it("asks nothing when only a find step has an old mailbox", () => {
     const result = settleMailboxes([steps[0]], [box("one"), box("two")]);
     expect(result.ask).toEqual([]);
