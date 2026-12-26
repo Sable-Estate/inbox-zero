@@ -155,6 +155,8 @@ function RavenDriveInner() {
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const backRef = useRef<HTMLButtonElement>(null);
+  const phoneReturn = useRef<string | null>(null);
 
   const nextMarker =
     listKey in markers
@@ -260,6 +262,14 @@ function RavenDriveInner() {
   useEffect(() => {
     if (focused) rowRefs.current[focused]?.focus();
   }, [focused]);
+  useEffect(() => {
+    if (!isPhone) return;
+    if (openItem) backRef.current?.focus();
+    else if (phoneReturn.current) {
+      rowRefs.current[phoneReturn.current]?.focus();
+      phoneReturn.current = null;
+    }
+  }, [isPhone, openItem]);
 
   const run = async (
     action:
@@ -859,11 +869,15 @@ function RavenDriveInner() {
                 <div className="flex items-center gap-2 border-b px-4 py-3">
                   {isPhone && (
                     <Button
+                      ref={backRef}
                       variant="ghost"
                       size="icon"
                       aria-label={t`Back`}
                       className="min-h-[44px] min-w-[44px]"
-                      onClick={() => setParams({ file: null })}
+                      onClick={() => {
+                        phoneReturn.current = openItem.id;
+                        setParams({ file: null });
+                      }}
                     >
                       <ChevronLeftIcon />
                     </Button>

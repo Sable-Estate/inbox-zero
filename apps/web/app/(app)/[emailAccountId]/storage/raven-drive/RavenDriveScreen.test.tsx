@@ -180,10 +180,16 @@ describe("Raven Drive screen", () => {
     mocks.isPhone = true;
     renderScreen();
     fireEvent.click(await screen.findByRole("button", { name: /Zed.html/ }));
-    expect(await screen.findByRole("button", { name: "Back" })).not.toBeNull();
+    const back = await screen.findByRole("button", { name: "Back" });
+    await waitFor(() => expect(document.activeElement).toBe(back));
     expect(screen.queryByTestId("raven-drive-list")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(back);
     expect(screen.getByTestId("raven-drive-list")).not.toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: /Zed.html/ }),
+      ),
+    );
   });
 
   it("supports arrows, Enter, F2 and Delete outside text inputs", async () => {
