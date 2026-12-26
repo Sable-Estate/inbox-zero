@@ -38,6 +38,7 @@ import {
   saveWorkflowAction,
   startRunAction,
   switchWorkflowAction,
+  undoSendAction,
 } from "@/utils/actions/workflows";
 
 let engine: FakeEngine;
@@ -49,6 +50,7 @@ beforeEach(() => {
   vi.mocked(after).mockImplementation(((work: () => Promise<void>) =>
     work()) as never);
   joinedMock.joined.runner = true;
+  joinedMock.stopWorkflow.mockResolvedValue(undefined);
   joinedMock.hasWorkflowCopy.mockResolvedValue(true);
   joinedMock.hasWaitingMail.mockResolvedValue(false);
   prisma.emailAccount.findUnique.mockResolvedValue({
@@ -135,7 +137,8 @@ describe("workflow actions and the other jobs", () => {
     expect(engine.requests.filter((r) => r.method === "DELETE")).toHaveLength(
       1,
     );
-    expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(2);
+    // Once before the delete and once after it, for mail held in between.
+    expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(3);
     expect(joinedMock.trashWorkflowCopy).toHaveBeenCalledWith({
       userId: "ann",
       emailAccountId: "acc-1",
@@ -192,6 +195,7 @@ describe("workflow actions and the other jobs", () => {
     await removeWorkflowAction("acc-1", { id: w.id });
     joinedMock.stopWorkflow.mockClear();
     joinedMock.trashWorkflowCopy.mockClear();
+    joinedMock.hasWaitingMail.mockResolvedValue(true);
     const done = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
     expect(done?.data).toEqual({ ok: true, value: true });
     expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(1);
@@ -238,13 +242,52 @@ describe("workflow actions and the other jobs", () => {
     expect(joinedMock.trashWorkflowCopy).not.toHaveBeenCalled();
   });
 
-  it("answers unreachable when waiting mail could not be taken back, and still removes the copy", async () => {
+  it("keeps the Raven Drive copy when waiting mail could not be taken back, so a second try finds it", async () => {
     const w = await created();
     await removeWorkflowAction("acc-1", { id: w.id });
     joinedMock.trashWorkflowCopy.mockClear();
+    joinedMock.hasWaitingMail.mockResolvedValue(true);
     joinedMock.stopWorkflow.mockRejectedValue(new Error("down"));
+    const first = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
+    expect(first?.data).toEqual({ ok: false, problem: "unreachable" });
+    expect(joinedMock.trashWorkflowCopy).not.toHaveBeenCalled();
+    joinedMock.stopWorkflow.mockResolvedValue(undefined);
+
+    const second = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
+    expect(second?.data).toEqual({ ok: true, value: true });
+    expect(joinedMock.trashWorkflowCopy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the Raven Drive copy when a delete could not take waiting mail back", async () => {
+    const w = await created();
+    joinedMock.stopWorkflow.mockRejectedValue(new Error("down"));
+    const removed = await removeWorkflowAction("acc-1", { id: w.id });
+    expect(removed?.data).toEqual({ ok: false, problem: "unreachable" });
+    expect(joinedMock.trashWorkflowCopy).not.toHaveBeenCalled();
+  });
+
+  it("takes mail back only when it is waiting, never because the drive could not be read", async () => {
+    const w = await created();
+    await removeWorkflowAction("acc-1", { id: w.id });
+    joinedMock.stopWorkflow.mockClear();
+    joinedMock.trashWorkflowCopy.mockClear();
+    joinedMock.hasWorkflowCopy.mockRejectedValue(new Error("drive down"));
+    joinedMock.hasWaitingMail.mockResolvedValue(false);
     const done = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
     expect(done?.data).toEqual({ ok: false, problem: "unreachable" });
+    expect(joinedMock.stopWorkflow).not.toHaveBeenCalled();
+    expect(joinedMock.trashWorkflowCopy).not.toHaveBeenCalled();
+  });
+
+  it("removes only the copy, without stopping anything, when no mail waits", async () => {
+    const w = await created();
+    await removeWorkflowAction("acc-1", { id: w.id });
+    joinedMock.stopWorkflow.mockClear();
+    joinedMock.trashWorkflowCopy.mockClear();
+    joinedMock.hasWaitingMail.mockResolvedValue(false);
+    const done = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
+    expect(done?.data).toEqual({ ok: true, value: true });
+    expect(joinedMock.stopWorkflow).not.toHaveBeenCalled();
     expect(joinedMock.trashWorkflowCopy).toHaveBeenCalledTimes(1);
   });
 
@@ -266,6 +309,53 @@ describe("workflow actions and the other jobs", () => {
     expect(r?.data).toMatchObject({ ok: true, value: { state: "off" } });
   });
 
+  describe("taking waiting mail back after a change", () => {
+    it("tries again at once, and says nothing, when the first try fails and the second works", async () => {
+      const w = await created();
+      joinedMock.stopWorkflow.mockClear();
+      joinedMock.stopWorkflow.mockRejectedValueOnce(new Error("down"));
+      const r = await switchWorkflowAction("acc-1", { id: w.id, on: false });
+      expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(2);
+      expect(r?.data).toMatchObject({ ok: true, value: { state: "off" } });
+      expect(r?.data).not.toHaveProperty("mailMayStillGo");
+    });
+
+    it("keeps the change, tries three times and says one letter may still be sent, for off, save, restore and hide", async () => {
+      const w = await created();
+      joinedMock.stopWorkflow.mockRejectedValue(new Error("down"));
+
+      const calls = async (
+        run: () => Promise<{ data?: unknown } | undefined>,
+      ) => {
+        joinedMock.stopWorkflow.mockClear();
+        const r = await run();
+        expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(3);
+        expect(r?.data).toMatchObject({ ok: true, mailMayStillGo: true });
+      };
+      await calls(() => switchWorkflowAction("acc-1", { id: w.id, on: false }));
+      await calls(() => hideWorkflowAction("acc-1", { id: w.id }));
+      await calls(() =>
+        saveWorkflowAction("acc-1", {
+          id: w.id,
+          from: 1,
+          content: content("Two"),
+          requestId: "r2",
+        }),
+      );
+      await calls(() =>
+        restoreWorkflowAction("acc-1", { id: w.id, version: 1, from: 2 }),
+      );
+    }, 20_000);
+  });
+
+  it("answers failed, not too_late, when taking a letter back threw", async () => {
+    joinedMock.undoWorkflowSend.mockRejectedValueOnce(new Error("down"));
+    const input = { runId: "run-1", stepId: "s1" };
+    expect((await undoSendAction("acc-1", input))?.data).toBe("failed");
+    joinedMock.undoWorkflowSend.mockResolvedValueOnce("too_late");
+    expect((await undoSendAction("acc-1", input))?.data).toBe("too_late");
+  });
+
   it("starts a run by hand only when the runner is there", async () => {
     const id = "00000000-0000-4000-8000-000000000001";
     joinedMock.joined.runner = false;
@@ -283,6 +373,38 @@ describe("workflow actions and the other jobs", () => {
       workflowId: "w",
       clickId: id,
     });
+  });
+
+  it("passes on why the runner started nothing, and says it is starting to a second press", async () => {
+    joinedMock.startWorkflowByHand.mockResolvedValue({ problem: "starting" });
+    const answer = await startRunAction("acc-1", {
+      id: "w",
+      clickId: "00000000-0000-4000-8000-000000000003",
+    });
+    expect(answer?.data).toEqual({ ok: false, problem: "starting" });
+    joinedMock.startWorkflowByHand.mockResolvedValue({ problem: "gone" });
+    expect(
+      (
+        await startRunAction("acc-1", {
+          id: "w",
+          clickId: "00000000-0000-4000-8000-000000000003",
+        })
+      )?.data,
+    ).toEqual({ ok: false, problem: "gone" });
+  });
+
+  it("says unreachable, and starts nothing, when the runner could not start it", async () => {
+    joinedMock.startWorkflowByHand.mockResolvedValue({
+      problem: "unreachable",
+    });
+    expect(
+      (
+        await startRunAction("acc-1", {
+          id: "w",
+          clickId: "00000000-0000-4000-8000-000000000002",
+        })
+      )?.data,
+    ).toEqual({ ok: false, problem: "unreachable" });
   });
 
   it("writes no name, instruction or address to any log line", async () => {

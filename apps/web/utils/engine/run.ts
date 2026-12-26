@@ -7,6 +7,7 @@ import { registeredFeedSources } from "@/utils/engine/feed";
 import { runFullList } from "@/utils/engine/full-list";
 import {
   ensureEngineConnection,
+  isMailLink,
   liveSourcesSql,
   PERSON_ORG_SQL,
   retireConnection,
@@ -16,6 +17,7 @@ import { claimLane, releaseLane, runLane } from "@/utils/engine/outbox";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import type { EngineSource } from "@/utils/engine/types";
 import { finishRemovalsOfLeaver } from "@/utils/projects/worker";
+import { cancelHeldLetters } from "@/utils/workflows/runner/held-letters";
 
 const logger = createScopedLogger("engine-sync");
 
@@ -42,6 +44,7 @@ export async function runEngineSync(
   const summary = {
     engine: "on" as const,
     retired: 0,
+    failed: 0,
     lanes: 0,
     fullLists: 0,
     sent: 0,
@@ -60,24 +63,61 @@ export async function runEngineSync(
     now: () => clock.now(),
     expired: () => clock.expired() || leaving.expired(),
   };
+  // One bad id never stops the others: it is counted and found again by the
+  // next pass.
+  const attempt = async (
+    action: string,
+    id: string,
+    step: () => Promise<void>,
+  ) => {
+    try {
+      await step();
+    } catch (error) {
+      summary.failed++;
+      logger.warn("Engine link step failed", {
+        action,
+        id,
+        error: error instanceof Error ? error.name : "error",
+      });
+    }
+  };
   for (const id of ids("retire_person")) {
     if (clock.expired()) break;
-    // What the person asked to delete is finished while the engine knows them.
-    if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") continue;
-    await retirePerson(id, now);
-    summary.retired++;
+    await attempt("retire_person", id, async () => {
+      // What the person asked to delete is finished while the engine knows them.
+      if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") return;
+      await retirePerson(id, now);
+      summary.retired++;
+    });
   }
   // Leaving or changing the company keeps what the person shared.
   for (const id of ids("leave_person")) {
     if (clock.expired()) break;
-    if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") continue;
-    await retirePerson(id, now, "person_left");
-    summary.retired++;
+    await attempt("leave_person", id, async () => {
+      if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") return;
+      await retirePerson(id, now, "person_left");
+      summary.retired++;
+    });
   }
   for (const id of ids("retire_connection")) {
     if (clock.expired()) break;
-    await retireConnection(id, now);
-    summary.retired++;
+    await attempt("retire_connection", id, async () => {
+      await retireConnection(id, now);
+      summary.retired++;
+    });
+  }
+  const signedOut = await prisma.engineConnection.findMany({
+    where: { id: { in: ids("signed_out") }, retiredAt: null },
+    select: { id: true, personId: true, source: true, sourceRowId: true },
+  });
+  for (const connection of signedOut) {
+    if (!isMailLink(connection.source)) continue;
+    await attempt("signed_out", connection.id, () =>
+      cancelHeldLetters({
+        personId: connection.personId,
+        mailboxIds: [connection.sourceRowId],
+      }),
+    );
   }
   await Promise.all([
     prisma.engineConnection.updateMany({

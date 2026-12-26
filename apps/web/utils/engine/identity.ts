@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { env } from "@/env";
 import prisma from "@/utils/prisma";
 import type { EngineSource } from "@/utils/engine/types";
+import { cancelHeldLetters } from "@/utils/workflows/runner/held-letters";
 
 const HEALTH_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -177,6 +178,12 @@ async function createConnection({
   }
 }
 
+// Only the mail link of a mailbox holds letters; other links (drive, calendar)
+// share the row id of the mailbox.
+export function isMailLink(source: string) {
+  return source === "gmail" || source === "microsoft_mail";
+}
+
 // Marks the identity retired, drops its unsent bodies and queues the removal,
 // together. The rows stay until the engine has confirmed the removal.
 export async function retireConnection(connectionId: string, now = new Date()) {
@@ -184,6 +191,12 @@ export async function retireConnection(connectionId: string, now = new Date()) {
     where: { id: connectionId, retiredAt: null },
   });
   if (!connection) return;
+  if (isMailLink(connection.source)) {
+    await cancelHeldLetters({
+      personId: connection.personId,
+      mailboxIds: [connection.sourceRowId],
+    });
+  }
   await prisma.$transaction([
     prisma.engineConnection.updateMany({
       where: { id: connectionId, retiredAt: null },
@@ -247,6 +260,7 @@ export async function retirePerson(
   now = new Date(),
   kind: "remove_person" | "person_left" = "remove_person",
 ) {
+  await cancelHeldLetters({ personId });
   await prisma.$transaction(personRetirementOperations(personId, now, kind));
 }
 

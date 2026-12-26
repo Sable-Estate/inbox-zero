@@ -4844,6 +4844,10 @@ msgstr "Taşıma sıraya alınamadı"
 msgid "Couldn't queue moving to inbox"
 msgstr "Gelen kutusuna taşıma sıraya alınamadı"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't reach Raven Elite, so nothing was started. Try again."
+msgstr "Raven Elite'a ulaşılamadı, bu yüzden hiçbir şey başlatılmadı. Tekrar dene."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Couldn't reach Raven Elite. Try again."
 msgstr "Raven Elite'a ulaşılamadı. Tekrar deneyin."
@@ -4916,13 +4920,13 @@ msgstr "Diğer cihazların oturumu kapatılamadı. Tekrar deneyin."
 msgid "Couldn't snooze it again"
 msgstr "Yeniden ertelenemedi"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
-msgid "Couldn't start it. Try again."
-msgstr "Başlatılamadı. Tekrar deneyin."
-
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
 msgstr "Bu taslak posta kutunuzla eşitlenemedi. Cihazda kayıtlı ve denemeye devam edeceğiz."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't take it back"
+msgstr "Geri alınamadı"
 
 #: app/(app)/[emailAccountId]/mail/use-thread-translation.ts
 msgid "Couldn't translate this email"
@@ -5768,6 +5772,10 @@ msgstr "Bitti"
 #: app/(app)/[emailAccountId]/today/WaitingActions.tsx
 msgid "Done with {name}"
 msgstr "{name} için tamamlandı"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Done, but one letter may still be sent. To take it back, open the last run of this workflow and press Undo."
+msgstr "Tamamlandı, ancak bir e-posta hâlâ gönderilebilir. Geri almak için bu workflow'un son çalıştırmasını açıp Geri al'a basın."
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
@@ -8851,6 +8859,10 @@ msgstr "Birkaç kez denendi ve vazgeçildi"
 msgid "It wasn't sent"
 msgstr "Gönderilmedi"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "It's starting"
+msgstr "Başlatılıyor"
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Its mailbox or drive is no longer linked."
 msgstr "Posta kutusu veya sürücüsü artık bağlı değil."
@@ -9777,6 +9789,10 @@ msgstr "Outlook'ta \"{FOLLOW_UP_LABEL}\" kategorisine bakın."
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Look in your calendar to see what happened"
 msgstr "Ne olduğunu görmek için takviminize bakın"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Look in your drafts to see what happened"
+msgstr "Ne olduğunu görmek için taslaklarınıza bakın"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Looks good, start auto-filing"
@@ -12548,6 +12564,10 @@ msgstr "Raven Drive ekip alanı"
 msgid "Raven Elite can find emails that wait for you."
 msgstr "Raven Elite sizi bekleyen e-postaları bulabilir."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Raven Elite did not start it, so nothing was started."
+msgstr "Raven Elite başlatmadı, bu yüzden hiçbir şey başlatılmadı."
+
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
@@ -12556,6 +12576,10 @@ msgstr "Raven Elite sizi bekleyen e-postaları bulabilir."
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Raven Elite is still setting up. Try again in a few minutes."
 msgstr "Raven Elite hâlâ kuruluyor. Birkaç dakika sonra tekrar deneyin."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Raven Elite is switched off, so nothing was started."
+msgstr "Raven Elite kapalı, bu yüzden hiçbir şey başlatılmadı."
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
@@ -13542,6 +13566,10 @@ msgstr "Sonraki konuşmalar için kaydedildi"
 #: app/(app)/[emailAccountId]/assistant/settings/SnippetsSetting.tsx
 msgid "Saved replies you can insert from compose with /."
 msgstr "Yazma ekranında / ile ekleyebileceğiniz kayıtlı yanıtlar."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Saved, but one letter may still be sent. To take it back, open the last run of this workflow and press Undo."
+msgstr "Kaydedildi, ancak bir e-posta hâlâ gönderilebilir. Geri almak için bu workflow'un son çalıştırmasını açıp Geri al'a basın."
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "Saved!"
@@ -15474,6 +15502,10 @@ msgstr "Önceki kopya projeden geri alınamadı."
 msgid "The email account has been deleted successfully."
 msgstr "E-posta hesabı başarıyla silindi."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "The first press is still at work. Nothing is started twice."
+msgstr "İlk basış hâlâ sürüyor. Hiçbir şey iki kez başlatılmaz."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The folder doesn't exist any more"
 msgstr "Klasör artık yok"
@@ -15497,6 +15529,10 @@ msgstr "Entegrasyon bağlı değil. Entegrasyonlar sayfasından bağlayın."
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "The latest read failed. Showing stored messages."
 msgstr "Son okuma başarısız oldu. Kayıtlı mesajlar gösteriliyor."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "The letter may still be sent."
+msgstr "E-posta hâlâ gönderilebilir."
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The limit for today was reached"
@@ -16054,6 +16090,10 @@ msgstr "Bu işlem şimdi size bu toplantı için bir bilgilendirme e-postası g�
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "This workflow is gone"
 msgstr "Bu workflow artık yok"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "This workflow is gone, so nothing was started."
+msgstr "Bu workflow artık yok, bu yüzden hiçbir şey başlatılmadı."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "Those senders won't reach your inbox again."

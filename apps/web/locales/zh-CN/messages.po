@@ -4844,6 +4844,10 @@ msgstr "无法将移动加入队列"
 msgid "Couldn't queue moving to inbox"
 msgstr "无法将移至收件箱加入队列"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't reach Raven Elite, so nothing was started. Try again."
+msgstr "无法连接到 Raven Elite，因此没有启动任何内容。请重试。"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 msgid "Couldn't reach Raven Elite. Try again."
 msgstr "无法连接到 Raven Elite。请重试。"
@@ -4916,13 +4920,13 @@ msgstr "无法让其他设备退出登录。请重试。"
 msgid "Couldn't snooze it again"
 msgstr "无法再次稍后提醒"
 
-#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
-msgid "Couldn't start it. Try again."
-msgstr "无法启动。请重试。"
-
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
 msgstr "无法将此草稿同步到你的邮箱。它已保存在此设备上，我们会继续尝试。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't take it back"
+msgstr "无法撤回"
 
 #: app/(app)/[emailAccountId]/mail/use-thread-translation.ts
 msgid "Couldn't translate this email"
@@ -5768,6 +5772,10 @@ msgstr "完成"
 #: app/(app)/[emailAccountId]/today/WaitingActions.tsx
 msgid "Done with {name}"
 msgstr "完成：{name}"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Done, but one letter may still be sent. To take it back, open the last run of this workflow and press Undo."
+msgstr "已完成，但有一封邮件可能仍会发出。要撤回，请打开此 Workflow 的最近一次运行并点击“撤销”。"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
@@ -8851,6 +8859,10 @@ msgstr "已尝试多次，最终放弃"
 msgid "It wasn't sent"
 msgstr "未发送"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "It's starting"
+msgstr "正在启动"
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Its mailbox or drive is no longer linked."
 msgstr "其邮箱或云盘已不再关联。"
@@ -9777,6 +9789,10 @@ msgstr "在 Outlook 中查找“{FOLLOW_UP_LABEL}”类别。"
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Look in your calendar to see what happened"
 msgstr "请在日历中查看发生了什么"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Look in your drafts to see what happened"
+msgstr "请在草稿中查看发生了什么"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Looks good, start auto-filing"
@@ -12548,6 +12564,10 @@ msgstr "Raven Drive 团队空间"
 msgid "Raven Elite can find emails that wait for you."
 msgstr "Raven Elite 可以找出等待您回复的邮件。"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Raven Elite did not start it, so nothing was started."
+msgstr "Raven Elite 未启动它，因此没有启动任何内容。"
+
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
@@ -12556,6 +12576,10 @@ msgstr "Raven Elite 可以找出等待您回复的邮件。"
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Raven Elite is still setting up. Try again in a few minutes."
 msgstr "Raven Elite 仍在设置中。请几分钟后重试。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Raven Elite is switched off, so nothing was started."
+msgstr "Raven Elite 已关闭，因此没有启动任何内容。"
 
 #: app/(app)/[emailAccountId]/assistant/ProcessRules.tsx
 msgid "Re-processing emails you've already handled is available on the Professional plan."
@@ -13542,6 +13566,10 @@ msgstr "已保存，供日后对话使用"
 #: app/(app)/[emailAccountId]/assistant/settings/SnippetsSetting.tsx
 msgid "Saved replies you can insert from compose with /."
 msgstr "已保存的回复，可在撰写时通过 / 插入。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Saved, but one letter may still be sent. To take it back, open the last run of this workflow and press Undo."
+msgstr "已保存，但有一封邮件可能仍会发出。要撤回，请打开此 Workflow 的最近一次运行并点击“撤销”。"
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "Saved!"
@@ -15474,6 +15502,10 @@ msgstr "之前的副本无法从项目中撤回。"
 msgid "The email account has been deleted successfully."
 msgstr "邮箱账号已成功删除。"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "The first press is still at work. Nothing is started twice."
+msgstr "第一次点击仍在处理中。不会重复启动。"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The folder doesn't exist any more"
 msgstr "文件夹已不存在"
@@ -15497,6 +15529,10 @@ msgstr "该集成尚未连接。请在集成页面进行连接。"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "The latest read failed. Showing stored messages."
 msgstr "最新读取失败。正在显示已保存的消息。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "The letter may still be sent."
+msgstr "这封邮件可能仍会发出。"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The limit for today was reached"
@@ -16054,6 +16090,10 @@ msgstr "这将立即向你发送此会议的简报邮件。可用于验证简报
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "This workflow is gone"
 msgstr "此 Workflow 已不存在"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "This workflow is gone, so nothing was started."
+msgstr "此 Workflow 已不存在，因此没有启动任何内容。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "Those senders won't reach your inbox again."

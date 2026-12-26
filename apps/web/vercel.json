@@ -137,6 +137,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/workflows",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/watch/all",
       "schedule": "0 * * * *"
     },

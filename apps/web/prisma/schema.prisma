@@ -111,6 +111,7 @@ model User {
   accounts         Account[]
   sessions         Session[]
   sharedPersonLink SharedPersonLink?
+  workflowRuns     WorkflowRun[]
 
   // additional fields
   completedOnboardingAt   DateTime? // questions about the user. e.g. their role
@@ -3805,4 +3806,42 @@ model EngineContactLinkRead {
   connection   EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 
   @@id([connectionId, contactKey])
+}
+
+// One row per person: when the workflows were last looked at, and since when
+// each one has been ready. No workflow definition is kept here.
+model WorkflowPass {
+  personId   String    @id
+  checkedAt  DateTime
+  since      Json      @default("{}") // workflow id -> ISO time it was first seen ready
+  leaseUntil DateTime?
+  // Set while the workflow list could not be read: where the next look starts,
+  // so checkedAt can still move on and the person is not first every minute.
+  lookFrom   DateTime?
+}
+
+// One run of one workflow for one person. The state holds the steps between
+// calls and any texts between steps; texts are erased when the run finishes.
+model WorkflowRun {
+  id             String    @id @default(cuid())
+  createdAt      DateTime  @default(now())
+  personId       String
+  userId         String
+  workflowId     String
+  runKey         String
+  byHand         Boolean   @default(false)
+  engineRunId    String?
+  triggerItemIds Json      @default("[]")
+  state          Json
+  tries          Int       @default(0)
+  nextTryAt      DateTime
+  leaseUntil     DateTime?
+  finishedAt     DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([personId, workflowId, runKey])
+  @@index([userId])
+  @@index([finishedAt, nextTryAt])
+  @@index([engineRunId])
 }

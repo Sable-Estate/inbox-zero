@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAccount } from "@/providers/EmailAccountProvider";
+import { toastError } from "@/components/Toast";
 import { saveWorkflowAction } from "@/utils/actions/workflows";
 import type {
   WorkflowStepKind,
@@ -147,6 +148,10 @@ export function WorkflowEditor({
       return;
     }
     setBanner("none");
+    if (result.mailMayStillGo)
+      toastError({
+        description: t`Saved, but one letter may still be sent. To take it back, open the last run of this workflow and press Undo.`,
+      });
     const saved = result.value;
     await Promise.all([
       mutate(WORKFLOWS_KEY),
