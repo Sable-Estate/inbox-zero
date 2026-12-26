@@ -1,101 +1,76 @@
+import { findEmailCardThreadIds } from "@/components/assistant-chat/assistant-tag-normalization";
+import {
+  collectToolThreads,
+  isSuccessfulToolOutput,
+  isToolPart,
+  type ToolThread,
+} from "@/components/assistant-chat/tool-threads";
 import { prefixPath } from "@/utils/path";
 import type { ResolvedOutputSource } from "./types";
 
-type MessagePart = { type: string; text?: string; output?: unknown };
-
-type EmailMeta = {
-  messageId?: string;
-  subject?: string;
+type MessagePart = {
+  type: string;
+  text?: string;
+  state?: unknown;
+  output?: unknown;
 };
 
-const EMAIL_TAG_PATTERN = /<(?:email|email-detail)\b([^>]*)>/gi;
-
 /**
- * The emails a reply is based on: every tool-readEmail call, plus every
- * `<email>`/`<email-detail>` card shown in its text, each thread once. A
- * search hit alone (tool-searchInbox) is only used to label a card — it is
- * never a source by itself. Only trusts a thread id a tool in this same
- * message actually returned, the same rule the renderer uses for cards.
+ * The emails the last of these messages is based on: every email it read, plus
+ * every card shown in its text, each thread once. A search hit alone is never
+ * a source by itself. A card counts when any tool in these messages returned
+ * its thread, the same rule the chat uses to show it.
+ *
+ * A reply that neither looked anything up nor shows a card builds on the reply
+ * before it, so it takes that one's sources. Any other reply without a source
+ * of its own has none: an older reply's emails would be the wrong ones.
  */
-export function extractEmailSourcesFromParts(
-  parts: ReadonlyArray<MessagePart>,
+export function extractEmailSources(
+  messages: ReadonlyArray<{ role: string; parts: ReadonlyArray<MessagePart> }>,
   emailAccountId: string,
 ): ResolvedOutputSource[] {
-  const lookup = new Map<string, EmailMeta>();
-  const orderedThreadIds: string[] = [];
-  const seen = new Set<string>();
+  const reply = messages.findLast(
+    ({ role, parts }) =>
+      role === "assistant" &&
+      parts.some((part) => isToolPart(part) || cardThreadIds(part).length > 0),
+  );
+  if (!reply) return [];
 
-  const addSource = (threadId: string) => {
-    if (seen.has(threadId)) return;
-    seen.add(threadId);
-    orderedThreadIds.push(threadId);
-  };
-
-  for (const part of parts) {
-    if (part.type === "tool-readEmail") {
-      const output = part.output as
-        | { threadId?: string; messageId?: string; subject?: string }
-        | undefined;
-      if (output && typeof output.threadId === "string") {
-        lookup.set(output.threadId, {
-          messageId: output.messageId,
-          subject: output.subject,
+  const knownThreads = collectToolThreads(messages);
+  const threads = new Map<string, ToolThread>();
+  for (const part of reply.parts) {
+    if (part.type === "tool-readEmail" && isSuccessfulToolOutput(part)) {
+      const output = part.output as Partial<ToolThread> & { threadId?: string };
+      if (output?.threadId) {
+        threads.set(output.threadId, {
+          messageId: output.messageId ?? null,
+          subject: output.subject ?? null,
         });
-        addSource(output.threadId);
       }
-    } else if (part.type === "tool-searchInbox") {
-      const output = part.output as
-        | {
-            messages?: Array<{
-              threadId?: string;
-              messageId?: string;
-              subject?: string;
-            }>;
-          }
-        | undefined;
-      for (const item of output?.messages ?? []) {
-        if (typeof item.threadId === "string" && !lookup.has(item.threadId)) {
-          lookup.set(item.threadId, {
-            messageId: item.messageId,
-            subject: item.subject,
-          });
-        }
-      }
-    } else if (part.type === "text" && typeof part.text === "string") {
-      for (const match of part.text.matchAll(EMAIL_TAG_PATTERN)) {
-        const attrs = match[1];
-        const threadId =
-          extractTagAttr(attrs, "threadid") ?? extractTagAttr(attrs, "id");
-        if (threadId && lookup.has(threadId)) addSource(threadId);
-      }
+    }
+    for (const threadId of cardThreadIds(part)) {
+      const thread = threadId && knownThreads.get(threadId);
+      if (thread && !threads.has(threadId)) threads.set(threadId, thread);
     }
   }
 
-  return orderedThreadIds.map((threadId) => {
-    const meta = lookup.get(threadId);
-    return {
-      kind: "EMAIL" as const,
+  return Array.from(threads, ([threadId, { messageId, subject }]) => ({
+    kind: "EMAIL" as const,
+    emailAccountId,
+    messageId,
+    threadId,
+    conversationId: null,
+    fileId: null,
+    title: subject,
+    link: prefixPath(
       emailAccountId,
-      messageId: meta?.messageId ?? null,
-      threadId,
-      conversationId: null,
-      fileId: null,
-      title: meta?.subject ?? null,
-      link: prefixPath(
-        emailAccountId,
-        `/mail?${new URLSearchParams({ "thread-id": threadId })}`,
-      ),
-    };
-  });
+      `/mail?${new URLSearchParams({ "thread-id": threadId })}`,
+    ),
+  }));
 }
 
-function extractTagAttr(attrs: string, name: string): string | undefined {
-  const doubleQuoted = attrs.match(
-    new RegExp(`${name}\\s*=\\s*"([^"]*)"`, "i"),
-  );
-  if (doubleQuoted) return doubleQuoted[1];
-  const singleQuoted = attrs.match(
-    new RegExp(`${name}\\s*=\\s*'([^']*)'`, "i"),
-  );
-  return singleQuoted?.[1];
+function cardThreadIds(part: MessagePart) {
+  return part.type === "text" && typeof part.text === "string"
+    ? findEmailCardThreadIds(part.text)
+    : [];
 }

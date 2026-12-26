@@ -29,18 +29,18 @@ export function savedOutputSourceOpenTarget(
 
 function toSearchItemOpen(source: SourceForOpen): SearchItemOpen | null {
   if (source.kind === "EMAIL") {
-    if (!(source.emailAccountId && source.messageId && source.threadId))
-      return null;
+    if (!(source.emailAccountId && source.threadId)) return null;
+    const messageId = source.messageId ?? "";
     return {
       kind: "email",
       emailAccountId: source.emailAccountId,
-      messageId: source.messageId,
+      messageId,
       threadId: source.threadId,
       locations: [
         {
           emailAccountId: source.emailAccountId,
           account: "",
-          messageId: source.messageId,
+          messageId,
           threadId: source.threadId,
         },
       ],

@@ -21,6 +21,25 @@ describe("savedOutputSourceOpenTarget", () => {
     });
   });
 
+  it("opens an email source of which only the thread is known", () => {
+    const target = savedOutputSourceOpenTarget(
+      {
+        kind: "EMAIL",
+        emailAccountId: "ea_1",
+        messageId: null,
+        threadId: "t1",
+        conversationId: null,
+        fileId: null,
+        link: null,
+      },
+      "ea_1",
+    );
+    expect(target).toEqual({
+      type: "internal",
+      href: "/ea_1/mail?thread-id=t1",
+    });
+  });
+
   it("opens a chat source's conversation", () => {
     const target = savedOutputSourceOpenTarget(
       {

@@ -10,9 +10,9 @@ import type { ChatMessage } from "@/components/assistant-chat/types";
 import {
   EmailLookupProvider,
   KnownThreadIdsProvider,
-  collectToolThreadIds,
   type EmailLookup,
 } from "@/components/assistant-chat/email-lookup-context";
+import { collectToolThreads } from "@/components/assistant-chat/tool-threads";
 import {
   Conversation,
   ConversationContent,
@@ -44,7 +44,7 @@ export function Messages({
   const disableConfirm = status === "streaming" || status === "submitted";
   const emailLookup = useMemo(() => buildEmailLookup(messages), [messages]);
   const knownThreadIds = useMemo(
-    () => collectToolThreadIds(messages),
+    () => new Set(collectToolThreads(messages).keys()),
     [messages],
   );
   const firstAssistantIndex = useMemo(

@@ -31,7 +31,9 @@ describe("extractOutputFromChatMessages", () => {
         {
           id: "a1",
           role: "assistant",
-          parts: [{ type: "tool-readEmail", output: {} }],
+          parts: [
+            { type: "tool-readEmail", state: "output-available", output: {} },
+          ],
         },
       ],
       messageId: "a1",
@@ -85,6 +87,7 @@ describe("extractOutputFromChatMessages", () => {
           parts: [
             {
               type: "tool-readEmail",
+              state: "output-available",
               output: { messageId: "m1", threadId: "t1", subject: "Invoice" },
             },
             { type: "text", text: "Found it." },
@@ -108,6 +111,7 @@ describe("extractOutputFromChatMessages", () => {
           parts: [
             {
               type: "tool-readEmail",
+              state: "output-available",
               output: { messageId: "m1", threadId: "t1", subject: "Invoice" },
             },
             { type: "text", text: "Found it." },
@@ -128,6 +132,33 @@ describe("extractOutputFromChatMessages", () => {
       messages: [
         { id: "u1", role: "user", parts: textPart("Hi") },
         { id: "a1", role: "assistant", parts: textPart("Hello!") },
+      ],
+      messageId: "a1",
+      emailAccountId: "ea_1",
+    });
+    expect(result?.sources).toEqual([]);
+  });
+
+  it("ignores threads that only a later message returned", () => {
+    const result = extractOutputFromChatMessages({
+      messages: [
+        { id: "u1", role: "user", parts: textPart("Find the invoice") },
+        {
+          id: "a1",
+          role: "assistant",
+          parts: textPart('Here: <email threadid="t1"></email>'),
+        },
+        {
+          id: "a2",
+          role: "assistant",
+          parts: [
+            {
+              type: "tool-readEmail",
+              state: "output-available",
+              output: { messageId: "m1", threadId: "t1", subject: "Invoice" },
+            },
+          ],
+        },
       ],
       messageId: "a1",
       emailAccountId: "ea_1",

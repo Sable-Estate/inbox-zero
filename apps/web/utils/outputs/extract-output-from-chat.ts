@@ -1,10 +1,10 @@
-import { extractEmailSourcesFromParts } from "./extract-sources-from-parts";
+import { extractEmailSources } from "./extract-sources-from-parts";
 import { stripAssistantMarkup } from "./sanitize-text";
 import type { ResolvedOutputSource } from "./types";
 
 const TITLE_MAX_LENGTH = 120;
 
-type ChatMessagePart = { type: string; text?: string };
+type ChatMessagePart = { type: string; text?: string; state?: unknown };
 type ChatMessageRow = { id: string; role: string; parts: unknown };
 
 export type ExtractedOutput = {
@@ -38,10 +38,12 @@ export function extractOutputFromChatMessages({
 
   const title = findPrecedingQuestionTitle(messages, index) ?? firstLine(text);
 
-  let sources = extractEmailSourcesFromParts(parts, emailAccountId);
-  if (sources.length === 0) {
-    sources = findNearestEarlierSources(messages, index, emailAccountId);
-  }
+  const sources = extractEmailSources(
+    messages
+      .slice(0, index + 1)
+      .map((row) => ({ role: row.role, parts: partsOf(row) })),
+    emailAccountId,
+  );
 
   return { title, text, sources };
 }
@@ -74,20 +76,4 @@ function findPrecedingQuestionTitle(
     if (text) return firstLine(text);
   }
   return null;
-}
-
-function findNearestEarlierSources(
-  messages: ReadonlyArray<ChatMessageRow>,
-  beforeIndex: number,
-  emailAccountId: string,
-): ResolvedOutputSource[] {
-  for (let i = beforeIndex - 1; i >= 0; i--) {
-    if (messages[i].role !== "assistant") continue;
-    const earlierSources = extractEmailSourcesFromParts(
-      partsOf(messages[i]),
-      emailAccountId,
-    );
-    if (earlierSources.length > 0) return earlierSources;
-  }
-  return [];
 }
