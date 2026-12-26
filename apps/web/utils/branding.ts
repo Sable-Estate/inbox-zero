@@ -11,6 +11,11 @@ export const SUPPORT_EMAIL = env.NEXT_PUBLIC_SUPPORT_EMAIL;
 /** The name this product shipped under; existing labels and folders keep it. */
 export const LEGACY_BRAND_NAME = "Inbox Zero";
 
+/** The default notification sender this product shipped under; mail already
+ * sent from it stays recognised as an application sender. */
+export const LEGACY_RESEND_FROM_EMAIL =
+  "Inbox Zero <updates@transactional.getinboxzero.com>";
+
 export const OPEN_SOURCE_NOTICES_URL = `${SOURCE_REPOSITORY_URL}/blob/raven-elite-a/LICENSE`;
 
 // The brand kit only ships the legacy assets, so a deployment under our own

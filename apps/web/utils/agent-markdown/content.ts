@@ -4,7 +4,7 @@ import {
   INCLUDED_EMAIL_ACCOUNTS_PER_PERSON,
   tiers,
 } from "@/app/(app)/premium/config";
-import { SOURCE_REPOSITORY_URL } from "@/utils/branding";
+import { SOURCE_REPOSITORY_URL } from "@/utils/source-repository";
 
 const GITHUB_URL = SOURCE_REPOSITORY_URL;
 

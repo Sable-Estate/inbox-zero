@@ -17,6 +17,7 @@ import {
 import type { CalendarEvent } from "@/utils/calendar/event-types";
 import { createTestLogger } from "@/__tests__/helpers";
 import { FakeBotProvider } from "@/__tests__/db/fake-bot-provider";
+import { BRAND_NAME } from "@/utils/branding";
 
 vi.mock("server-only", () => ({}));
 
@@ -127,8 +128,8 @@ describe.skipIf(!RUN_DB_TESTS)(
 
       expect(fakeProvider.scheduled).toHaveLength(2);
       expect(fakeProvider.scheduled.map(({ botName }) => botName)).toEqual([
-        "Alice's Inbox Zero Notetaker",
-        "Bob's Inbox Zero Notetaker",
+        `Alice's ${BRAND_NAME} Notetaker`,
+        `Bob's ${BRAND_NAME} Notetaker`,
       ]);
 
       const recordings = await prisma.meetingRecording.findMany();
@@ -199,7 +200,7 @@ describe.skipIf(!RUN_DB_TESTS)(
       const emailAccount = account(accountAId, ACCOUNT_A);
       await reconcile.reconcileSingleEvent({ emailAccount, event, logger });
       expect((await prisma.meetingRecording.findFirstOrThrow()).botName).toBe(
-        "Alice's Inbox Zero Notetaker",
+        `Alice's ${BRAND_NAME} Notetaker`,
       );
 
       await reconcile.reconcileSingleEvent({
@@ -210,11 +211,11 @@ describe.skipIf(!RUN_DB_TESTS)(
 
       expect(fakeProvider.updated).toContainEqual({
         botId: fakeProvider.scheduled[0]?.botId,
-        botName: "Alicia's Inbox Zero Notetaker",
+        botName: `Alicia's ${BRAND_NAME} Notetaker`,
       });
       expect(fakeProvider.scheduled).toHaveLength(1);
       expect((await prisma.meetingRecording.findFirstOrThrow()).botName).toBe(
-        "Alicia's Inbox Zero Notetaker",
+        `Alicia's ${BRAND_NAME} Notetaker`,
       );
 
       await reconcile.reconcileSingleEvent({
@@ -941,7 +942,7 @@ describe.skipIf(!RUN_DB_TESTS)(
 
       expect(fakeProvider.updated).toContainEqual({
         botId: fakeProvider.scheduled[0]?.botId,
-        botName: "Alice's Inbox Zero Notetaker",
+        botName: `Alice's ${BRAND_NAME} Notetaker`,
         meetingUrl: "https://acme.zoom.us/j/8123456789?pwd=new",
       });
       expect(fakeProvider.scheduled).toHaveLength(1);
@@ -978,11 +979,11 @@ describe.skipIf(!RUN_DB_TESTS)(
 
       expect(fakeProvider.scheduled).toMatchObject([
         {
-          botName: "Alice's Inbox Zero Notetaker",
+          botName: `Alice's ${BRAND_NAME} Notetaker`,
           meetingUrl: event.videoConferenceLink,
         },
         {
-          botName: "Bob's Inbox Zero Notetaker",
+          botName: `Bob's ${BRAND_NAME} Notetaker`,
           meetingUrl: otherEvent.videoConferenceLink,
         },
       ]);

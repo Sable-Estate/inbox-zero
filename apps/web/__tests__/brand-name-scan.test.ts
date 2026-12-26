@@ -59,6 +59,10 @@ const ALLOW_LIST: [RegExp, string][] = [
     "Android package name is an internal id already published to stores",
   ],
   [
+    /apps\/web\/app\/robots\.ts$/,
+    "the docs sitemap address is already published to crawlers; the docs site keeps its address until the marketing piece",
+  ],
+  [
     /apps\/web\/app\/\(app\)\/premium\/config\.ts$/,
     "Apple billing product ids; plans are a later piece and are off",
   ],

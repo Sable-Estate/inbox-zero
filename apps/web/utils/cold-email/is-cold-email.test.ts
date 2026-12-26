@@ -14,6 +14,7 @@ import { extractEmailAddress } from "@/utils/email";
 import { createGenerateObject } from "@/utils/llms";
 import { decideColdEmail } from "@/utils/decision-model/cold-email";
 import { runDecisionModelOrFallback } from "@/utils/decision-model/decision-model";
+import { LEGACY_RESEND_FROM_EMAIL } from "@/utils/branding";
 
 vi.mock("@/utils/cold-email/has-user-sent-email", () => ({
   hasUserSentEmail: vi.fn(),
@@ -339,6 +340,34 @@ describe("isColdEmail", () => {
       email: {
         id: "msg-application-notification",
         from: env.RESEND_FROM_EMAIL,
+        to: "user@customer.test",
+        subject: "Product update",
+        content: "Here is the latest product update.",
+        date: new Date(),
+      },
+      emailAccount: getEmailAccount({
+        id: "test-account-id",
+        email: "user@customer.test",
+      }),
+      provider: mockProvider as never,
+      coldEmailRule: { instructions: "test instructions", groupId: "group-id" },
+    });
+
+    expect(result.isColdEmail).toBe(false);
+    expect(result.reason).toBe("applicationSender");
+    expect(prisma.groupItem.findFirst).not.toHaveBeenCalled();
+    expect(
+      mockProvider.hasPreviousCommunicationsWithSenderOrDomain,
+    ).not.toHaveBeenCalled();
+    expect(createGenerateObject).not.toHaveBeenCalled();
+  });
+
+  it("should not classify a notification already sent under the old name as cold", async () => {
+    const result = await isColdEmail({
+      logger,
+      email: {
+        id: "msg-legacy-notification",
+        from: LEGACY_RESEND_FROM_EMAIL,
         to: "user@customer.test",
         subject: "Product update",
         content: "Here is the latest product update.",

@@ -20,7 +20,8 @@ import {
   CookieConsentBanner,
   WithCookieConsent,
 } from "@/components/CookieConsent";
-import { BRAND_NAME, SOURCE_REPOSITORY_URL } from "@/utils/branding";
+import { BRAND_NAME } from "@/utils/branding";
+import { SOURCE_REPOSITORY_URL } from "@/utils/source-repository";
 import { isIndexingAllowed } from "@/utils/indexing";
 import { isMcpServerAvailable } from "@/utils/mcp/config";
 import { LANDING_LOCALE_HEADER } from "@/utils/i18n/landing";

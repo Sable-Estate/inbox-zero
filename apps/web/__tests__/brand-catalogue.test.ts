@@ -64,7 +64,10 @@ describe("brand name in the app catalogues", () => {
           .filter((line) => line.startsWith("msgid ")).length,
       ]),
     );
-    expect(new Set(counts.values()).size, [...counts.entries()]).toBe(1);
+    expect(
+      new Set(counts.values()).size,
+      JSON.stringify([...counts.entries()]),
+    ).toBe(1);
     expect(counts.get("en")).toBeGreaterThan(1000);
   });
 

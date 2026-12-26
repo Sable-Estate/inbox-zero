@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BRAND_NAME } from "@/utils/branding";
 import { swrFetcher } from "./swr-fetcher";
 
 afterEach(() => {
@@ -13,7 +14,7 @@ describe("swrFetcher", () => {
     );
 
     await expect(swrFetcher("/api/user/email-account")).rejects.toThrow(
-      "Couldn't connect to Inbox Zero. Check your internet connection and try again.",
+      `Couldn't connect to ${BRAND_NAME}. Check your internet connection and try again.`,
     );
   });
 

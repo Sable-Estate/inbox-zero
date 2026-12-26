@@ -20,7 +20,9 @@ function ourHosts() {
 }
 
 async function redirects(): Promise<Redirect[]> {
-  const resolve = config.redirects;
+  // The export is the config object, but next-axiom's handler overload types
+  // it as a function, so narrow the redirects member at runtime.
+  const resolve = "redirects" in config ? config.redirects : undefined;
   if (typeof resolve !== "function") throw new Error("redirects() is missing");
   return (await resolve.call(config)) as Redirect[];
 }

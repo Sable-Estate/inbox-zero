@@ -730,8 +730,9 @@ export async function getOrCreateInboxZeroLabel({
   const labels = await getLabels(client);
 
   // A category created before the rename is reused, not duplicated.
-  const existing = labels?.find((label) =>
-    systemLabelNames(key).includes(label.displayName),
+  const existing = labels?.find(
+    (label) =>
+      label.displayName && systemLabelNames(key).includes(label.displayName),
   );
   if (existing) return existing;
 
