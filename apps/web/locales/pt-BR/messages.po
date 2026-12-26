@@ -4900,6 +4900,10 @@ msgstr "Não foi possível adiar de novo"
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
 msgstr "Não foi possível sincronizar este rascunho com sua caixa de correio. Ele está salvo neste dispositivo e vamos continuar tentando."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't take it back"
+msgstr "Não foi possível desfazer o envio"
+
 #: app/(app)/[emailAccountId]/mail/use-thread-translation.ts
 msgid "Couldn't translate this email"
 msgstr "Não foi possível traduzir este e-mail"
@@ -5739,6 +5743,10 @@ msgstr "Concluído"
 #: app/(app)/[emailAccountId]/today/WaitingActions.tsx
 msgid "Done with {name}"
 msgstr "Concluído: {name}"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Done, but one letter may still be sent. To take it back, open the last run of this workflow and press Undo."
+msgstr "Pronto, mas um e-mail ainda pode ser enviado. Para recolhê-lo, abra a última execução deste workflow e toque em Desfazer."
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
@@ -8814,6 +8822,10 @@ msgstr "Foi tentado várias vezes e abandonado"
 msgid "It wasn't sent"
 msgstr "Não foi enviado"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "It's starting"
+msgstr "Está iniciando"
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Its mailbox or drive is no longer linked."
 msgstr "A caixa de e-mail ou o drive dele não está mais vinculado."
@@ -9736,6 +9748,10 @@ msgstr "Procure a categoria “{FOLLOW_UP_LABEL}” no Outlook."
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Look in your calendar to see what happened"
 msgstr "Veja no seu calendário o que aconteceu"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Look in your drafts to see what happened"
+msgstr "Veja nos seus rascunhos o que aconteceu"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Looks good, start auto-filing"
@@ -12502,6 +12518,10 @@ msgstr "Espaço de equipe do Raven Drive"
 msgid "Raven Elite can find emails that wait for you."
 msgstr "O Raven Elite pode encontrar e-mails que esperam por você."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Raven Elite did not start it, so nothing was started."
+msgstr "O Raven Elite não o iniciou, então nada foi iniciado."
+
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
@@ -13500,6 +13520,10 @@ msgstr "Salvo para conversas futuras"
 #: app/(app)/[emailAccountId]/assistant/settings/SnippetsSetting.tsx
 msgid "Saved replies you can insert from compose with /."
 msgstr "Respostas salvas que você pode inserir ao escrever com /."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Saved, but one letter may still be sent. To take it back, open the last run of this workflow and press Undo."
+msgstr "Salvo, mas um e-mail ainda pode ser enviado. Para recolhê-lo, abra a última execução deste workflow e toque em Desfazer."
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "Saved!"
@@ -15428,6 +15452,10 @@ msgstr "A cópia anterior não pôde ser retirada do projeto."
 msgid "The email account has been deleted successfully."
 msgstr "A conta de e-mail foi excluída com sucesso."
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "The first press is still at work. Nothing is started twice."
+msgstr "O primeiro toque ainda está em andamento. Nada é iniciado duas vezes."
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The folder doesn't exist any more"
 msgstr "A pasta não existe mais"
@@ -15451,6 +15479,10 @@ msgstr "A integração não está conectada. Conecte-a na página de Integraçõ
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "The latest read failed. Showing stored messages."
 msgstr "Falha na última leitura. Mostrando mensagens armazenadas."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "The letter may still be sent."
+msgstr "O e-mail ainda pode ser enviado."
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The limit for today was reached"
@@ -16008,6 +16040,10 @@ msgstr "Isso vai enviar agora um e-mail de briefing para esta reunião. Use para
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "This workflow is gone"
 msgstr "Este workflow não existe mais"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "This workflow is gone, so nothing was started."
+msgstr "Este workflow não existe mais, então nada foi iniciado."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "Those senders won't reach your inbox again."

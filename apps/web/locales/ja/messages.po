@@ -4900,6 +4900,10 @@ msgstr "もう一度スヌーズできませんでした"
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
 msgstr "この下書きをメールボックスに同期できませんでした。このデバイスに保存されており、同期を試行し続けます。"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Couldn't take it back"
+msgstr "取り消せませんでした"
+
 #: app/(app)/[emailAccountId]/mail/use-thread-translation.ts
 msgid "Couldn't translate this email"
 msgstr "このメールを翻訳できませんでした"
@@ -5739,6 +5743,10 @@ msgstr "完了"
 #: app/(app)/[emailAccountId]/today/WaitingActions.tsx
 msgid "Done with {name}"
 msgstr "{name}の件を完了"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Done, but one letter may still be sent. To take it back, open the last run of this workflow and press Undo."
+msgstr "完了しましたが、メール1通がまだ送信される可能性があります。取り消すには、このWorkflowの最新の実行を開いて「元に戻す」を押してください。"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
@@ -8814,6 +8822,10 @@ msgstr "何度か試みましたが、あきらめました"
 msgid "It wasn't sent"
 msgstr "送信されませんでした"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "It's starting"
+msgstr "開始しています"
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Its mailbox or drive is no longer linked."
 msgstr "そのメールボックスまたはドライブはリンクされていません。"
@@ -9736,6 +9748,10 @@ msgstr "Outlookで「{FOLLOW_UP_LABEL}」カテゴリを探してください。
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Look in your calendar to see what happened"
 msgstr "何が起きたかはカレンダーで確認してください"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-words.ts
+msgid "Look in your drafts to see what happened"
+msgstr "何が起きたかは下書きで確認してください"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Looks good, start auto-filing"
@@ -12502,6 +12518,10 @@ msgstr "Raven Drive チームスペース"
 msgid "Raven Elite can find emails that wait for you."
 msgstr "Raven Elite は、あなたの返信を待っているメールを見つけられます。"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "Raven Elite did not start it, so nothing was started."
+msgstr "Raven Elite が開始しなかったため、何も開始されませんでした。"
+
 #: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
@@ -13500,6 +13520,10 @@ msgstr "今後の会話用に保存しました"
 #: app/(app)/[emailAccountId]/assistant/settings/SnippetsSetting.tsx
 msgid "Saved replies you can insert from compose with /."
 msgstr "作成画面で / を使って挿入できる保存済みの返信です。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Saved, but one letter may still be sent. To take it back, open the last run of this workflow and press Undo."
+msgstr "保存しましたが、メール1通がまだ送信される可能性があります。取り消すには、このWorkflowの最新の実行を開いて「元に戻す」を押してください。"
 
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "Saved!"
@@ -15428,6 +15452,10 @@ msgstr "以前のコピーをプロジェクトから取り下げられません
 msgid "The email account has been deleted successfully."
 msgstr "メールアカウントを削除しました。"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "The first press is still at work. Nothing is started twice."
+msgstr "最初の操作がまだ処理中です。二重に開始されることはありません。"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The folder doesn't exist any more"
 msgstr "フォルダが存在しなくなりました"
@@ -15451,6 +15479,10 @@ msgstr "連携が接続されていません。連携ページで接続してく
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "The latest read failed. Showing stored messages."
 msgstr "最新の読み取りに失敗しました。保存済みのメッセージを表示しています。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "The letter may still be sent."
+msgstr "メールがまだ送信される可能性があります。"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "The limit for today was reached"
@@ -16008,6 +16040,10 @@ msgstr "このミーティングのブリーフィングメールを今すぐ送
 #: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "This workflow is gone"
 msgstr "このWorkflowは存在しません"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
+msgid "This workflow is gone, so nothing was started."
+msgstr "このWorkflowは存在しないため、何も開始されませんでした。"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "Those senders won't reach your inbox again."
