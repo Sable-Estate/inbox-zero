@@ -27,7 +27,9 @@ import {
 } from "@/utils/engine/mail/pass-types";
 import {
   claimReader,
+  failureWaitMs,
   isLeaseGuardFailure,
+  LEASE_MS,
   leaseGuard,
   LeaseLost,
   nextVersion,
