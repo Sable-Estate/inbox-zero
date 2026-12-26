@@ -106,7 +106,9 @@ export function WorkflowEditor({
   const save = async (baseVersion = from) => {
     setShowProblems(true);
     if (problemsOf(draft).length > 0) return;
-    const mailboxes = options?.mailboxes ?? [];
+    // Without the list of mailboxes every one would look unlinked.
+    if (!options) return;
+    const mailboxes = options.mailboxes;
     const settled = settleMailboxes(draft.steps, mailboxes);
     if (settled.ask.length > 0) {
       setNeedMailbox(settled.ask);

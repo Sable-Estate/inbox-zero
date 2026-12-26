@@ -161,6 +161,18 @@ describe("workflow actions and the other jobs", () => {
     expect(joinedMock.trashWorkflowCopy).toHaveBeenCalledTimes(1);
   });
 
+  it("takes waiting mail back when Undo of a first save finds the workflow gone", async () => {
+    const w = await created();
+    await removeWorkflowAction("acc-1", { id: w.id });
+    joinedMock.stopWorkflow.mockClear();
+    const again = await removeWorkflowAction("acc-1", {
+      id: w.id,
+      ifVersion: w.version,
+    });
+    expect(again?.data).toEqual({ ok: false, problem: "gone" });
+    expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(1);
+  });
+
   it("removes the Raven Drive copy also when the engine says it is gone already", async () => {
     const w = await created();
     await removeWorkflowAction("acc-1", { id: w.id });

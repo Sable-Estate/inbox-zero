@@ -130,7 +130,7 @@ export const removeWorkflowAction = actionClient
       if (ifVersion === undefined)
         await takeBackWaitingMail({ userId, workflowId: id, logger });
       const result = await service.remove(userId, id, ifVersion);
-      if (result.ok && ifVersion !== undefined)
+      if ((result.ok || result.problem === "gone") && ifVersion !== undefined)
         await takeBackWaitingMail({ userId, workflowId: id, logger });
       // A workflow that is gone already may have left its copy behind.
       if (result.ok || result.problem === "gone") {
