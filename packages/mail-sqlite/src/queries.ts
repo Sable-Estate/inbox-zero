@@ -35,6 +35,19 @@ export function compilePredicate(
       return { sql: `(NOT ${inner.sql})`, bindings: inner.bindings };
     }
     case "no_matching_message": {
+      // A list of message ids (a tag's emails, up to 10,000) is read once into
+      // a set of conversations rather than tested again for every candidate row.
+      if (
+        predicate.predicate.kind === "message" &&
+        predicate.predicate.ids.length > 0
+      ) {
+        return {
+          sql: `(${alias}.account_id, ${alias}.conversation_id) NOT IN (
+          SELECT account_id, conversation_id FROM effective_messages
+          WHERE message_id IN (${predicate.predicate.ids.map(() => "?").join(",")}))`,
+          bindings: predicate.predicate.ids,
+        };
+      }
       const member = `${alias}_member`;
       const inner = compilePredicate(predicate.predicate, search, member);
       return {
