@@ -1,5 +1,5 @@
 import prisma from "@/utils/prisma";
-import { createPdsShareLink, pdsCall } from "@/utils/mcp/pds";
+import { createPdsShareLink, getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 import { resolveDriveSpace, type Base } from "@/utils/mcp/drive-folders";
 import { getShareExpiry } from "@/utils/mcp/save-to-drive";
 
@@ -61,7 +61,9 @@ export async function createDriveShare(
 export async function listDriveShares(
   input: Base & { spaceId?: string; itemId: string },
 ) {
-  const space = await resolveDriveSpace(input);
+  const space = input.spaceId
+    ? serverDriveSpace(input.spaceId)
+    : await resolveDriveSpace(input);
   const rows = await prisma.ravenDriveLink.findMany({
     where: {
       userId: input.userId,
@@ -86,12 +88,12 @@ export async function stopDriveShare(input: Base & { shareId: string }) {
     where: { userId: input.userId, shareId: input.shareId },
   });
   if (!row) throw new Error("Share link not found.");
-  const space = await resolveDriveSpace({ ...input, spaceId: row.spaceId });
+  const space = serverDriveSpace(row.spaceId);
   await pdsCall(
     space.driveConfig,
     "/v2/share_link/cancel",
     { drive_id: space.driveId, share_id: row.shareId },
-    space.fetchFn,
+    input.fetchFn ?? fetch,
     { retryable: false, logger: input.logger },
   );
   await prisma.ravenDriveLink.deleteMany({
@@ -99,4 +101,14 @@ export async function stopDriveShare(input: Base & { shareId: string }) {
   });
   input.logger.info("Stopped Raven Drive share link");
   return { stopped: true };
+}
+
+function serverDriveSpace(driveId: string) {
+  const config = getPdsConfig();
+  if (!config?.accessKeyId || !config.accessKeySecret)
+    throw new Error("The Raven Drive admin key is not set up.");
+  return {
+    driveId,
+    driveConfig: { ...config, apiKey: undefined },
+  };
 }

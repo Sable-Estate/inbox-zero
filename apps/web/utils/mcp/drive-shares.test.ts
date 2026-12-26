@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/prisma";
-import { createPdsShareLink, pdsCall } from "@/utils/mcp/pds";
+import { createPdsShareLink, getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 import { resolveDriveSpace } from "@/utils/mcp/drive-folders";
 
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/mcp/pds", () => ({
   createPdsShareLink: vi.fn(),
+  getPdsConfig: vi.fn(),
   pdsCall: vi.fn(),
 }));
 vi.mock("@/utils/mcp/drive-folders", () => ({ resolveDriveSpace: vi.fn() }));
@@ -41,6 +42,11 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-26T12:00:00Z"));
   vi.mocked(resolveDriveSpace).mockResolvedValue(ownSpace as never);
   vi.mocked(pdsCall).mockResolvedValue({} as never);
+  vi.mocked(getPdsConfig).mockReturnValue({
+    shareBaseUrl: "https://links.invalid/",
+    accessKeyId: "server-key",
+    accessKeySecret: "server-secret",
+  } as never);
   vi.mocked(createPdsShareLink).mockResolvedValue({
     shareId: "share-one",
     url: "https://links.invalid/share-one",
@@ -159,6 +165,33 @@ describe("Raven Drive sharing", () => {
       }),
     ).rejects.toThrow("within the allowed");
     expect(createPdsShareLink).not.toHaveBeenCalled();
+  });
+
+  it("lets a former team member list and stop only their own links", async () => {
+    vi.mocked(resolveDriveSpace).mockRejectedValue(
+      new Error("membership ended"),
+    );
+    vi.mocked(prisma.ravenDriveLink.findMany).mockResolvedValue([
+      { shareId: "share-one", expiresAt: new Date("2027-01-02T12:00:00Z") },
+    ] as never);
+    await expect(
+      listDriveShares({ ...base, spaceId: "team-space", itemId: "item-one" }),
+    ).resolves.toHaveLength(1);
+    expect(resolveDriveSpace).not.toHaveBeenCalled();
+    vi.mocked(prisma.ravenDriveLink.findFirst).mockResolvedValue({
+      userId: "person-one",
+      shareId: "share-one",
+      spaceId: "team-space",
+    } as never);
+    await stopDriveShare({ ...base, shareId: "share-one" });
+    expect(resolveDriveSpace).not.toHaveBeenCalled();
+    expect(pdsCall).toHaveBeenCalledWith(
+      expect.objectContaining({ accessKeyId: "server-key", apiKey: undefined }),
+      "/v2/share_link/cancel",
+      { drive_id: "team-space", share_id: "share-one" },
+      expect.anything(),
+      expect.anything(),
+    );
   });
 
   it("stops only a share id belonging to the caller", async () => {
