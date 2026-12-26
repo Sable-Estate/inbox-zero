@@ -30,6 +30,9 @@ vi.mock("@/utils/actions/projects", () => ({
   addToProjectAction: {},
   createProjectAction: {},
 }));
+vi.mock("@/components/tags/PlaceSuggestions", () => ({
+  PlaceSuggestions: () => null,
+}));
 vi.mock("@/components/tags/tag-actions", () => ({
   acceptOrRefuse: vi.fn(),
 }));

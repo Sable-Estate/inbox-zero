@@ -131,12 +131,12 @@ export function PlaceSuggestions({
           : t`Adding to ${s.name}`,
       onUndo: async () => {
         stop.abort();
-        const undone = added.rowIds.length
-          ? await attempt(() =>
-              undoAddToProjectAction({ projectId: s.id, rowIds: added.rowIds }),
-            )
-          : undefined;
-        if (failed(undone)) return toastFailure(undone);
+        if (added.rowIds.length) {
+          const undone = await attempt(() =>
+            undoAddToProjectAction({ projectId: s.id, rowIds: added.rowIds }),
+          );
+          if (failed(undone)) return toastFailure(undone);
+        }
         showAgain(s);
         await refreshAllTags(ctx.mutate);
       },

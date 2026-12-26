@@ -33,6 +33,6 @@ export const addToProjectBody = z.object({
 });
 export const undoAddToProjectBody = z.object({
   projectId: id,
-  rowIds: z.array(id).min(1).max(100),
+  rowIds: z.array(id).min(1).max(1000),
 });
 export const shareIdBody = z.object({ shareId: id });

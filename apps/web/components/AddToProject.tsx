@@ -151,8 +151,11 @@ export async function watch(
     await new Promise((resolve) => setTimeout(resolve, WATCH_MS));
     if (signal?.aborted) return;
     try {
-      const response = await fetch(`/api/user/projects/${project.id}`);
+      const response = await fetch(`/api/user/projects/${project.id}`, {
+        signal,
+      });
       const answer = (await response.json()) as GetProjectResponse;
+      if (signal?.aborted) return;
       if (answer.status !== "ok") continue;
       const these = answer.data.items.filter(
         (item) =>

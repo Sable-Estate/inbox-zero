@@ -1268,7 +1268,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       prisma.projectItem.count({ where: { projectId: id, hiddenAt: null } });
 
     // Another person's Undo changes nothing.
-    await undoAddItems("pj-ben", id, again.rowIds);
+    await expect(undoAddItems("pj-ben", id, again.rowIds)).rejects.toThrow(
+      ProjectUnavailableError,
+    );
     expect(await open()).toBe(2);
     await undoAddItems("pj-ana", id, again.rowIds);
     expect(await open()).toBe(1);

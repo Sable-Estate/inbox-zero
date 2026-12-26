@@ -88,7 +88,7 @@ export const decideTagSuggestionAction = actionClientUser
   .metadata({ name: "decideTagSuggestion" })
   .inputSchema(decideTagSuggestionBody)
   .action(async ({ ctx: { userId }, parsedInput }) =>
-    run(() => decideSuggestedTag({ userId, ...parsedInput })),
+    suggestion(() => decideSuggestedTag({ userId, ...parsedInput })),
   );
 
 // No to a project the engine suggested for an open email or a file.
@@ -96,8 +96,23 @@ export const refuseProjectSuggestionAction = actionClientUser
   .metadata({ name: "refuseProjectSuggestion" })
   .inputSchema(refuseProjectSuggestionBody)
   .action(async ({ ctx: { userId }, parsedInput }) =>
-    run(() => refuseSuggestedProject({ userId, ...parsedInput })),
+    suggestion(() => refuseSuggestedProject({ userId, ...parsedInput })),
   );
+
+// The same, in the words of a suggestion: it is a tag or a project.
+async function suggestion<T>(work: () => Promise<T>) {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof EngineHttpError)
+      throw new SafeError(
+        error.status === 404
+          ? "This was not found."
+          : "This could not be saved. Try again in a moment.",
+      );
+    return run(() => Promise.reject(error));
+  }
+}
 
 // Only short messages reach the person: never a name, a title or an address.
 async function run<T>(work: () => Promise<T>) {

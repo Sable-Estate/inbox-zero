@@ -84,13 +84,16 @@ export function SamePersonCard({
         }
         setAnswered(null);
         // The page may have moved to the other person's id (and this card been
-        // built again since): go back only while still on a person's page.
+        // built again since): go back only while still on that page.
         const home = prefixPath(
           emailAccountId,
           `/contacts/${encodeURIComponent(before)}`,
         );
-        const here = window.location.pathname;
-        if (here.includes("/contacts/") && here !== home) router.replace(home);
+        const moved = prefixPath(
+          emailAccountId,
+          `/contacts/${encodeURIComponent(suggestion.contactId)}`,
+        );
+        if (window.location.pathname === moved) router.replace(home);
         await refreshPeople(mutate);
       },
     });

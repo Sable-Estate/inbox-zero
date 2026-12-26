@@ -260,12 +260,14 @@ export function sendSamePersonDecision(
 export function refuseProjectSuggestion(
   subject: EngineClaimSubject,
   request: ProjectRefusalRequest,
+  timeoutMs?: number,
 ) {
   return call<DecisionResponse>({
     method: "POST",
     path: "/v1/decisions",
     body: request,
     subject,
+    timeoutMs,
   });
 }
 

@@ -59,26 +59,29 @@ export async function readPerson(
   };
 }
 
-// Never fails the page: whatever goes wrong here, there is no question.
+// Never fails the page: whatever goes wrong here, there is no question. Shares
+// the request's limit with the read of the person.
 async function readSamePerson(
   subject: EngineClaimSubject,
   contact: EngineContact,
   signal: AbortSignal,
 ): Promise<PersonView["samePerson"]> {
   if (!contact.addresses.length) return null;
-  try {
-    for (const suggestion of (contact.suggestions ?? [])
-      .filter((s) => s.kind === "same_person")
-      .slice(0, MAX_SUGGESTIONS_READ)) {
-      const otherId = suggestion.contacts.find((id) => id !== contact.id);
-      if (!otherId || suggestion.contacts.length !== 2) continue;
+  const suggestions = (contact.suggestions ?? [])
+    .filter((s) => s.kind === "same_person" && s.contacts.length === 2)
+    .slice(0, MAX_SUGGESTIONS_READ);
+  for (const suggestion of suggestions) {
+    const otherId = suggestion.contacts.find((id) => id !== contact.id);
+    if (!otherId) continue;
+    try {
       const other = await getContact(subject, otherId, { signal });
       const address = other.addresses[0];
-      if (other.me || !address) continue;
+      // An id that was joined into this person since reads as this person.
+      if (other.me || other.id === contact.id || !address) continue;
       return { contactId: other.id, name: other.name, address };
+    } catch {
+      if (signal.aborted) return null;
     }
-  } catch {
-    return null;
   }
   return null;
 }

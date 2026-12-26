@@ -511,13 +511,20 @@ export async function undoAddItems(
   projectId: string,
   rowIds: string[],
 ) {
+  // A person who is no longer in the project is told so, not given a silent
+  // "done" for rows that stay shared.
+  const person = await requireProjectPerson(userId);
+  await viaEngine(() => getSubject(person.claim, projectId));
+  let failure: unknown;
   for (const rowId of rowIds) {
     try {
       await removeItem(userId, projectId, rowId);
     } catch (error) {
-      if (!(error instanceof ProjectUnavailableError)) throw error;
+      // One row that fails does not keep the others in.
+      if (!(error instanceof ProjectUnavailableError)) failure ??= error;
     }
   }
+  if (failure) throw failure;
 }
 
 async function resolveTarget(userId: string, target: AddTarget) {

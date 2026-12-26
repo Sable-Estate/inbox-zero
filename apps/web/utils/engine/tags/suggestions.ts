@@ -41,9 +41,12 @@ export async function readPlaceSuggestions(
 ): Promise<PlaceSuggestion[]> {
   if (!getEngineConfig() || place.kind === "conversation") return [];
   const signal = AbortSignal.timeout(REQUEST_LIMIT_MS);
-  const loaded = await loadSuggestions(userId, place, signal);
-  if (!loaded) return [];
-  const found = await stillGood(userId, place, loaded, signal);
+  const found = await untilStopped(
+    loadSuggestions(userId, place, signal).then((loaded) =>
+      loaded ? stillGood(userId, place, loaded, signal) : [],
+    ),
+    signal,
+  );
   return found.slice(0, MAX_SHOWN);
 }
 
@@ -113,12 +116,16 @@ export async function refuseSuggestedProject({
     id: projectId,
   });
   if (!found) throw new SafeError(NOT_FOUND);
-  const answer = await refuseProjectSuggestion(found.subject, {
-    kind: "project",
-    action: "refuse",
-    item: found.item,
-    project_id: projectId,
-  });
+  const answer = await refuseProjectSuggestion(
+    found.subject,
+    {
+      kind: "project",
+      action: "refuse",
+      item: found.item,
+      project_id: projectId,
+    },
+    DECISION_MS,
+  );
   return { decisionId: answer.decision.id };
 }
 
@@ -130,10 +137,10 @@ export async function findSuggestedItem(
   wanted: { kind: "tag" | "project"; id: string },
 ) {
   if (!getEngineConfig() || place.kind === "conversation") return null;
-  const loaded = await loadSuggestions(
-    userId,
-    place,
-    AbortSignal.timeout(REQUEST_LIMIT_MS),
+  const signal = AbortSignal.timeout(REQUEST_LIMIT_MS);
+  const loaded = await untilStopped(
+    loadSuggestions(userId, place, signal),
+    signal,
   );
   const found = loaded?.own.find(
     (s) =>
@@ -193,6 +200,7 @@ async function stillGood(
   const placeTags = hasTags
     ? await untilStopped(readPlaceTags(userId, [place]), signal)
     : null;
+  const tagsKnown = Boolean(placeTags?.enabled && !placeTags.stale);
   const taken = new Set([
     ...(placeTags?.tags[placeKey(place)] ?? []).map((t) => t.id),
     ...Object.keys(placeTags?.waiting[placeKey(place)] ?? {}),
@@ -213,7 +221,8 @@ async function stillGood(
     const key = `${s.kind}|${id}`;
     if (seen.has(key)) continue;
     if (s.kind === "tag") {
-      if (taken.has(id)) continue;
+      // What the place has is not known when the engine did not answer.
+      if (!tagsKnown || taken.has(id)) continue;
       seen.add(key);
       kept.push({ kind: "tag", id, name: s.name, tagKind: s.tag_kind });
       continue;
@@ -223,12 +232,17 @@ async function stillGood(
       `${s.item.connection_id}|${s.item.item_id}`,
     )?.source;
     if (name === undefined || !source || !addable.has(source)) continue;
+    // A file may be reached through several links: any copy in the project counts.
+    const items =
+      place.kind === "file" ? [...known.values()].map((c) => c.item) : [s.item];
     const inside = await prisma.projectItem.findFirst({
       where: {
         projectId: id,
-        connectionId: s.item.connection_id,
-        itemId: s.item.item_id,
         hiddenAt: null,
+        OR: items.map((i) => ({
+          connectionId: i.connection_id,
+          itemId: i.item_id,
+        })),
       },
       select: { id: true },
     });
