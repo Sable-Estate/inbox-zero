@@ -1,9 +1,16 @@
 "use server";
 
 import { actionClient } from "@/utils/actions/safe-action";
-import { contactLinkedinBody } from "@/utils/actions/contact-linkedin.validation";
+import {
+  contactLinkedinBody,
+  undoContactLinkedinBody,
+} from "@/utils/actions/contact-linkedin.validation";
 import { normalizeLinkedinUrl } from "@/utils/engine/address-books/linkedin";
-import { EngineHttpError, sendLinkedinDecision } from "@/utils/engine/client";
+import {
+  EngineHttpError,
+  sendLinkedinDecision,
+  undoDecision,
+} from "@/utils/engine/client";
 import { engineSubjectOfUser } from "@/utils/engine/contacts";
 import { SafeError } from "@/utils/error";
 
@@ -12,7 +19,8 @@ export const refuseContactLinkedinAction = actionClient
   .metadata({ name: "refuseContactLinkedin" })
   .inputSchema(contactLinkedinBody)
   .action(async ({ ctx: { userId }, parsedInput }) => {
-    await decide(userId, "refuse", parsedInput);
+    const { decisionId } = await decide(userId, "refuse", parsedInput);
+    return { decisionId };
   });
 
 // By hand: it wins, and lifts a refusal of the same address (which is how
@@ -21,8 +29,24 @@ export const setContactLinkedinAction = actionClient
   .metadata({ name: "setContactLinkedin" })
   .inputSchema(contactLinkedinBody)
   .action(async ({ ctx: { userId }, parsedInput }) => {
-    const url = await decide(userId, "set", parsedInput);
-    return { url };
+    const { url, decisionId } = await decide(userId, "set", parsedInput);
+    return { url, decisionId };
+  });
+
+// Undo of "Not this person" or of a hand-set address, by the decision's id.
+export const undoContactLinkedinAction = actionClient
+  .metadata({ name: "undoContactLinkedin" })
+  .inputSchema(undoContactLinkedinBody)
+  .action(async ({ ctx: { userId }, parsedInput }) => {
+    const subject = await engineSubjectOfUser(userId);
+    if (!subject) throw new SafeError("Contacts are not available.");
+    try {
+      await undoDecision(subject, parsedInput.decisionId);
+    } catch (error) {
+      if (error instanceof EngineHttpError && error.status === 409)
+        throw new SafeError("This has changed since; it cannot be undone.");
+      throw new SafeError("This could not be undone. Try again in a moment.");
+    }
   });
 
 async function decide(
@@ -35,16 +59,16 @@ async function decide(
   const subject = await engineSubjectOfUser(userId);
   if (!subject) throw new SafeError("Contacts are not available.");
   try {
-    await sendLinkedinDecision(subject, {
+    const answer = await sendLinkedinDecision(subject, {
       kind: "linkedin",
       action,
       contact: input.contactId,
       url,
     });
+    return { url, decisionId: answer.decision.id };
   } catch (error) {
     if (error instanceof EngineHttpError && error.status === 404)
       throw new SafeError("This contact was not found.");
     throw new SafeError("This could not be saved. Try again in a moment.");
   }
-  return url;
 }

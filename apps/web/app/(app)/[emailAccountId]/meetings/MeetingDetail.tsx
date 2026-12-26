@@ -349,7 +349,7 @@ export function MeetingDetail({
               </AlertDialogTitle>
               <AlertDialogDescription>
                 <Trans>
-                  The summary and transcript will be permanently deleted from
+                  The summary and transcript will be permanently deleted from{" "}
                   {BRAND_NAME}. Recap emails already sent and follow-up drafts
                   in your mailbox will remain.
                 </Trans>

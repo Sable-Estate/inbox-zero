@@ -117,7 +117,7 @@ export async function ensureEngineConnection({
   };
 }
 
-async function ensurePerson(userId: string, now: Date) {
+export async function ensurePerson(userId: string, now: Date) {
   const existing = await prisma.enginePerson.findFirst({
     where: { userId, retiredAt: null },
   });
@@ -209,8 +209,14 @@ export async function retireConnection(connectionId: string, now = new Date()) {
   ]);
 }
 
-export async function retirePerson(personId: string, now = new Date()) {
-  await prisma.$transaction([
+// "remove_person" erases the person and all they shared (a deleted user);
+// "person_left" only ends their index and memberships, shared copies stay.
+export function personRetirementOperations(
+  personId: string,
+  now: Date,
+  kind: "remove_person" | "person_left",
+) {
+  return [
     prisma.enginePerson.updateMany({
       where: { id: personId, retiredAt: null },
       data: { retiredAt: now },
@@ -232,12 +238,20 @@ export async function retirePerson(personId: string, now = new Date()) {
     prisma.engineMailItem.deleteMany({ where: { connection: { personId } } }),
     prisma.engineMailReader.deleteMany({ where: { connection: { personId } } }),
     prisma.engineOutbox.create({
-      data: { personId, kind: "remove_person", nextTryAt: now },
+      data: { personId, kind, nextTryAt: now },
     }),
-  ]);
+  ];
 }
 
-function isUniqueViolation(error: unknown) {
+export async function retirePerson(
+  personId: string,
+  now = new Date(),
+  kind: "remove_person" | "person_left" = "remove_person",
+) {
+  await prisma.$transaction(personRetirementOperations(personId, now, kind));
+}
+
+export function isUniqueViolation(error: unknown) {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2002"

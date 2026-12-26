@@ -98,7 +98,9 @@ async function linkPerson(
     linkedin: "none",
     limit: CANDIDATES,
   });
-  const candidates = contacts.filter((c) => !c.automatic && !c.me);
+  const candidates = contacts.filter(
+    (c) => !c.automatic && !c.me && c.addresses.length > 0,
+  );
   if (candidates.length === 0) return 0;
 
   const keys = new Map(candidates.map((c) => [c.id, contactKey(c.id)]));
@@ -195,11 +197,19 @@ async function linkPerson(
       await remember();
       return;
     }
+    const address = addressOfRead(
+      contact.addresses,
+      newest.address ?? body?.from,
+    );
+    if (!address) {
+      await remember();
+      return;
+    }
     afterSend.push({ remember, key, previous });
     wanted.push({
       connection_id: connection.id,
       item_id: newest.item_id,
-      address: contact.address,
+      address,
       linkedin,
     });
   }
@@ -253,4 +263,15 @@ async function rememberRead(
 // What is kept of a contact is a hash, never the address or the engine's id.
 function contactKey(contactId: string) {
   return createHash("sha256").update(contactId).digest("hex");
+}
+
+// The address the read mail came from; with none named, the contact's only
+// address, and never a guess among several.
+function addressOfRead(addresses: string[], named: string | undefined) {
+  if (named) {
+    return addresses.find(
+      (a) => a.toLowerCase() === named.trim().toLowerCase(),
+    );
+  }
+  return addresses.length === 1 ? addresses[0] : undefined;
 }

@@ -208,9 +208,9 @@ jobs:
           echo "Mac output dirs:"
           ls -d release/mac* 2>/dev/null || true
           for app in \
-            "release/mac/Inbox Zero.app" \
-            "release/mac-arm64/Inbox Zero.app" \
-            "release/mac-x64/Inbox Zero.app"
+            "release/mac/Raven Elite.app" \
+            "release/mac-arm64/Raven Elite.app" \
+            "release/mac-x64/Raven Elite.app"
           do
             if [ -d "$app" ]; then
               verify_app "$app"
@@ -229,7 +229,7 @@ jobs:
         shell: pwsh
         run: |
           $installers = @(Get-ChildItem release/*.exe)
-          $apps = @(Get-ChildItem "release/win-*unpacked/Inbox Zero.exe")
+          $apps = @(Get-ChildItem "release/win-*unpacked/Raven Elite.exe")
           if ($installers.Count -eq 0) { throw "No Windows installers found" }
           if ($apps.Count -eq 0) { throw "No unpacked Windows app executables found" }
           foreach ($file in $installers + $apps) {
@@ -287,7 +287,7 @@ jobs:
           else
             TAG="desktop-v$(node -p "require('./apps/desktop/package.json').version")"
           fi
-          TITLE="Inbox Zero Desktop ${TAG#desktop-v}"
+          TITLE="Raven Elite Desktop ${TAG#desktop-v}"
           node --experimental-strip-types apps/desktop/src/update-feed-cli.ts dist "$TAG"
           shopt -s nullglob
           files=(dist/*.dmg dist/*.zip dist/*.exe dist/*.blockmap dist/latest*.yml)
@@ -360,7 +360,7 @@ jobs:
           else
             gh release create desktop-updates "${feed[@]}" \
               --title "Desktop auto-update feed" \
-              --notes "electron-updater metadata for Inbox Zero Desktop. Installers stay on desktop-v* releases." \
+              --notes "electron-updater metadata for Raven Elite Desktop. Installers stay on desktop-v* releases." \
               --prerelease \
               --latest=false
           fi

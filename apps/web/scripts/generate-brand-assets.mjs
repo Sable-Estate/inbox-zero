@@ -156,11 +156,35 @@ export const BRAND_ASSETS = [
   { ...SHARE_PREVIEW, render: renderSharePreview },
 ];
 
-export function generateAssets(root = WEB_ROOT) {
+/** Pictures outside apps/web that carry the same mark, relative to the repository root. */
+export const REPOSITORY_ASSETS = [
+  {
+    file: "apps/desktop/build/icon.png",
+    width: 1024,
+    height: 1024,
+    render: renderIcon,
+  },
+  {
+    file: "apps/gmail-extension/assets/icon-128.png",
+    width: 128,
+    height: 128,
+    render: renderIcon,
+  },
+];
+
+export function generateAssets(
+  root = WEB_ROOT,
+  repositoryRoot = path.join(WEB_ROOT, "..", ".."),
+) {
   const written = [];
   for (const asset of BRAND_ASSETS) {
     const canvas = asset.render(asset.width, asset.height);
     writePng(canvas, path.join(root, asset.file));
+    written.push(asset);
+  }
+  for (const asset of REPOSITORY_ASSETS) {
+    const canvas = asset.render(asset.width, asset.height);
+    writePng(canvas, path.join(repositoryRoot, asset.file));
     written.push(asset);
   }
   return written;
@@ -222,6 +246,6 @@ if (
   const outIndex = process.argv.indexOf("--out");
   const root =
     outIndex === -1 ? WEB_ROOT : path.resolve(process.argv[outIndex + 1]);
-  const written = generateAssets(root);
+  const written = generateAssets(root, outIndex === -1 ? undefined : root);
   console.log(`generated ${written.length} brand pictures into ${root}`);
 }
