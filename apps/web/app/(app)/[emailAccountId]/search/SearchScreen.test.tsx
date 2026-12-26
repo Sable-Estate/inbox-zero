@@ -583,11 +583,14 @@ describe("SearchScreen", () => {
     });
     const timed = eventItem("ev-time", { title: "Timed review" });
     const sources = [indexStatus()];
-    mocks.fetch.mockResolvedValue(
-      streamResponse([
-        sourceLine(sources[0], [allDay, timed]),
-        doneLine([allDay, timed], sources),
-      ]),
+    // A fresh body per render: a Response can only be read once.
+    mocks.fetch.mockImplementation(() =>
+      Promise.resolve(
+        streamResponse([
+          sourceLine(sources[0], [allDay, timed]),
+          doneLine([allDay, timed], sources),
+        ]),
+      ),
     );
 
     const dayTexts: string[] = [];
