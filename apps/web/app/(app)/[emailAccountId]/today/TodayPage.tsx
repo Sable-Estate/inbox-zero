@@ -89,6 +89,19 @@ export function TodayPage() {
     chatTotal: chats.data?.total ?? 0,
   });
 
+  // With no rule finding replies, "nothing needs you" would be a claim we can't back.
+  const nothingButRuleOff =
+    !needsCount.more &&
+    needsCount.count === 0 &&
+    waiting.data?.rules.toReply === false;
+  const topLine =
+    needsEmails.error || chats.error || nothingButRuleOff
+      ? "none"
+      : needsReady &&
+          !(!needsCount.more && needsCount.count === 0 && waiting.isLoading)
+        ? "ready"
+        : "loading";
+
   const shownAbove = new Set([
     ...(needsEmails.data?.threads ?? []).map(threadKey),
     ...(waiting.data?.rows ?? []).map(
@@ -119,14 +132,14 @@ export function TodayPage() {
         {formatTodayTitle(now, i18n.locale)}
       </h1>
       <p className="mt-1 min-h-6 text-muted-foreground">
-        {needsReady ? (
+        {topLine === "ready" ? (
           <NeedsLine count={needsCount} />
-        ) : needsEmails.error || chats.error ? null : (
+        ) : topLine === "loading" ? (
           <span
             aria-hidden="true"
             className="inline-block h-4 w-56 animate-pulse rounded bg-slate-100 align-middle dark:bg-slate-800"
           />
-        )}
+        ) : null}
       </p>
 
       <TodayBlock
