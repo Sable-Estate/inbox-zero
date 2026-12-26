@@ -10,7 +10,7 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from "react";
-import { Streamdown } from "streamdown";
+import { AiText } from "@/components/ai-elements/ai-text";
 import {
   InlineEmailCard,
   InlineEmailDetail,
@@ -25,7 +25,7 @@ import {
   normalizeAssistantTagMarkup,
 } from "@/components/assistant-chat/assistant-tag-normalization";
 
-type AssistantInlineEmailResponseProps = ComponentProps<typeof Streamdown>;
+type AssistantInlineEmailResponseProps = ComponentProps<typeof AiText>;
 
 const assistantBlockTagNames = new Set(Object.keys(assistantAllowedTags));
 const components = {
@@ -41,7 +41,7 @@ const literalTagContent = ["email", "email-detail", "rule-suggestion"];
 export const AssistantInlineEmailResponse = memo(
   ({ className, children, ...props }: AssistantInlineEmailResponseProps) =>
     createElement(
-      Streamdown,
+      AiText,
       {
         className: cn(
           "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
