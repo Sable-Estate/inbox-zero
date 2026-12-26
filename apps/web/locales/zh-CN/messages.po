@@ -785,6 +785,11 @@ msgstr "{senderCount, plural, other {你已取消订阅 # 个发件人}}"
 msgid "{sendersCount, plural, one {# sender} other {# senders}}"
 msgstr "{sendersCount, plural, other {# 个发件人}}"
 
+#. placeholder {0}: group.total.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{shown} of about {0}"
+msgstr "{shown} / 约 {0}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{skipped, plural, one {# already existed} other {# already existed}}"
 msgstr "{skipped, plural, other {# 个已存在}}"
@@ -901,9 +906,10 @@ msgstr "{unhandledCount, plural, other {你的收件箱中有 # 封未读邮件�
 msgid "{userEmail} connected"
 msgstr "{userEmail} 已连接"
 
+#. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {# 条结果} other {# 条结果}}"
+msgid "{visibleCount} of about {0}"
+msgstr "{visibleCount} / 约 {0}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
@@ -2431,6 +2437,10 @@ msgstr ""
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
 msgstr "返回角色列表"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Back to search"
+msgstr "返回搜索"
 
 #: lib/shortcuts/registry.ts
 msgid "Back to the app"
@@ -6805,11 +6815,6 @@ msgstr "已为你起草跟进邮件"
 msgid "Follow-up reminders"
 msgstr "跟进提醒"
 
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "关于“{0}”"
-
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "面向开发者：通过将邮件数据发送到自定义 URL 来触发外部集成"
@@ -6914,6 +6919,10 @@ msgstr "发现上周有 12 份新闻通讯。正在归档。"
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Found in your sent mail"
 msgstr "在你的已发送邮件中找到"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Found inside"
+msgstr "在内容中找到"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
@@ -7896,6 +7905,11 @@ msgstr "将你的分析数据计入组织统计"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Included from the message you are forwarding"
 msgstr "来自你正在转发的邮件"
+
+#. placeholder {0}: formatFreshnessTime(freshness.through)
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Indexed up to {0}"
+msgstr "已索引至 {0}"
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Individual"
@@ -9154,6 +9168,24 @@ msgstr "匹配原因"
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Matched rule:"
 msgstr "匹配的规则："
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the file name"
+msgstr "文件名匹配"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the label {0}"
+msgstr "标签 {0} 匹配"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the person {0}"
+msgstr "人物 {0} 匹配"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the title"
+msgstr "标题匹配"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Matched:"
@@ -10419,6 +10451,10 @@ msgstr "当前离线。请重新连接后再发表评论。"
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Offline. Showing the last known status."
 msgstr "当前离线。显示的是最近一次已知状态。"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Older email is still being indexed."
+msgstr "较早的邮件仍在索引中。"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
@@ -15661,6 +15697,10 @@ msgstr "你想要哪些标签页？"
 msgid "Who they are, their company, and role"
 msgstr "对方是谁、所在公司和职位"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Whole conversation"
+msgstr "整个对话"
+
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Why should this rule have been applied? (optional)"
 msgstr "为什么应该应用这条规则？（可选）"
@@ -16029,3 +16069,16 @@ msgstr "你的口吻"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "your-name"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# 条结果} other {# 条结果}}"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "关于“{0}”"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} 条结果"

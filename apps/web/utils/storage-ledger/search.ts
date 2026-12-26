@@ -1,6 +1,6 @@
 import { z } from "zod";
 import prisma from "@/utils/prisma";
-import type { Prisma } from "@/generated/prisma/client";
+import type { Prisma, StorageFile } from "@/generated/prisma/client";
 
 export const storageSourceLabels = {
   raven_drive: "Raven Drive",
@@ -89,21 +89,7 @@ export async function searchStorageFiles({
     : undefined;
   return {
     files: page.map((row) => ({
-      id: row.id,
-      emailAccountId: row.emailAccountId,
-      name: row.name,
-      source: row.source,
-      sourceLabel:
-        storageSourceLabels[row.source as keyof typeof storageSourceLabels] ??
-        row.source,
-      mimeType: row.mimeType,
-      folder: row.folderPath,
-      sizeBytes: row.sizeBytes === null ? null : Number(row.sizeBytes),
-      modifiedAt: row.providerModifiedAt,
-      link: row.webUrl,
-      sourceMessageId: row.sourceMessageId,
-      fileId: row.fileId,
-      owner: row.ownerEmail,
+      ...storageFileToSearchFile(row),
       sourceSenderName:
         senders && row.sourceMessageId
           ? (senders.get(`${row.emailAccountId}:${row.sourceMessageId}`) ??
@@ -114,6 +100,27 @@ export async function searchStorageFiles({
     sources: withSources
       ? await listSourcesWithFiles({ userId, emailAccountId, emailAccountIds })
       : [],
+  };
+}
+
+/** The ledger row as a search file, shared by live search and the index. */
+export function storageFileToSearchFile(row: StorageFile) {
+  return {
+    id: row.id,
+    emailAccountId: row.emailAccountId,
+    name: row.name,
+    source: row.source,
+    sourceLabel:
+      storageSourceLabels[row.source as keyof typeof storageSourceLabels] ??
+      row.source,
+    mimeType: row.mimeType,
+    folder: row.folderPath,
+    sizeBytes: row.sizeBytes === null ? null : Number(row.sizeBytes),
+    modifiedAt: row.providerModifiedAt,
+    link: row.webUrl,
+    sourceMessageId: row.sourceMessageId,
+    fileId: row.fileId,
+    owner: row.ownerEmail,
   };
 }
 
