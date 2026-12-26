@@ -41,6 +41,9 @@ export function startComposeWatcher({
   let frame: number | null = null;
   // The window whose send options were opened last; one schedule click uses it.
   let optionsBody: Element | null = null;
+  // Whether the menu was open when the arrow beside Send was pressed: Gmail may
+  // change it before the click arrives.
+  let menuOpenAtPress: boolean | null = null;
   const anyBody = `${SELECTORS.composeBody}, ${SELECTORS.plainTextBody}`;
   const sendOrSchedule = `${SELECTORS.sendButton}, ${SELECTORS.sendOptions}, ${SELECTORS.scheduleChoice}, ${SELECTORS.scheduleConfirm}`;
 
@@ -148,10 +151,16 @@ export function startComposeWatcher({
       optionsBody = null;
       addPicture(findBody(target));
     }
+    menuOpenAtPress =
+      target instanceof Element && target.closest(SELECTORS.sendOptions)
+        ? isMenuOpen(target)
+        : null;
   }
 
   function onClick(event: MouseEvent) {
     const target = event.target;
+    const pressedOpen = menuOpenAtPress;
+    menuOpenAtPress = null;
     if (!isTrusted(event) || !(target instanceof Element)) return;
     if (!target.closest(sendOrSchedule)) {
       // The options menu was dismissed: a later menu entry is not a schedule.
@@ -160,7 +169,8 @@ export function startComposeWatcher({
     }
     const body = findBody(target);
     if (target.closest(SELECTORS.sendOptions)) {
-      optionsBody = isMenuOpen(target) ? null : body;
+      const wasOpen = pressedOpen ?? isMenuOpen(target);
+      optionsBody = wasOpen ? null : body;
     } else if (target.closest(SELECTORS.sendButton)) {
       optionsBody = null;
       addPicture(body);

@@ -63,6 +63,30 @@ describe("the rough reading of html", () => {
     expect(text).not.toContain("SECRETWORDS");
   });
 
+  it.each([
+    [
+      "a head without its end",
+      "<html><head><title>T</title><body><p>Shown</p></body></html>",
+    ],
+    [
+      "a ruby parenthesis without its end",
+      "<ruby>x<rp>(<rt>y<rp>)</ruby><p>Shown</p>",
+    ],
+    ["a self-closing title in a picture", "<svg><title/></svg><p>Shown</p>"],
+    [
+      "a dialog whose class says open",
+      `<dialog class="modal open">Gone</dialog><p>Shown</p>`,
+    ],
+  ])("keeps what follows %s", (name, html) => {
+    const text = emailToContentForAI({
+      textHtml: html,
+      textPlain: "",
+      snippet: "",
+    });
+    expect(text).toContain("Shown");
+    if (name.startsWith("a dialog")) expect(text).not.toContain("Gone");
+  });
+
   it("keeps the text of a dialog that is open and of what follows an element with an end", () => {
     const text = emailToContentForAI({
       textHtml:

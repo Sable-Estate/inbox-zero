@@ -893,6 +893,53 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
         expect(engine.projects.copiesOf(id)).toHaveLength(0);
       });
 
+      it("a share the engine lists as removed meanwhile leaves the row saying so", async () => {
+        const { id, shareId } = await failedAfterMerge();
+        await prisma.projectItem.updateMany({
+          data: {
+            failReason: "withdraw_failed",
+            standingSince: new Date(Date.now() - 25 * 3_600_000),
+          },
+        });
+        const share = engine.projects.shares.get(shareId);
+        (
+          engine.projects as unknown as { removeShare: (s: unknown) => void }
+        ).removeShare(share);
+        await finish();
+        const row = await prisma.projectItem.findFirstOrThrow();
+        expect(row.state).toBe("failed");
+        expect(row.shareId).toBeNull();
+        expect(row.failReason).toBe("removed");
+        expect(engine.projects.copiesOf(id)).toHaveLength(0);
+      });
+
+      it("Remove on such a row that the engine still refuses keeps it tried once a day", async () => {
+        const { id } = await failedAfterMerge();
+        const [row] = await prisma.projectItem.findMany();
+        await prisma.projectItem.update({
+          where: { id: row.id },
+          data: {
+            failReason: "withdraw_failed",
+            standingSince: new Date(Date.now() - 25 * 3_600_000),
+          },
+        });
+        await removeItem("pj-dana", id, row.id, new Date(Date.now() - 61_000));
+        await finish();
+        let kept = await prisma.projectItem.findUniqueOrThrow({
+          where: { id: row.id },
+        });
+        expect(kept.hiddenAt).toBeNull();
+        expect(kept.shareId).toBe(row.shareId);
+        // Still looked after: once the engine lets go, the share is withdrawn.
+        engine.forced.length = 0;
+        await finish();
+        kept = await prisma.projectItem.findUniqueOrThrow({
+          where: { id: row.id },
+        });
+        expect(kept.shareId).toBeNull();
+        expect(engine.projects.copiesOf(id)).toHaveLength(0);
+      });
+
       it("joining two sign-ins is not held up by such a row", async () => {
         await indexMail("pj-ben", ["m1"]);
         await getProjectPerson("pj-dana");

@@ -97,7 +97,9 @@ async function advanceItems(clock: RunClock, deps: WorkerDeps) {
               {
                 state: "failed",
                 shareId: { not: null },
-                failReason: { in: [...GONE_REASONS, "withdraw_failed"] },
+                failReason: {
+                  in: [...GONE_REASONS, "withdraw_failed", "removal_failed"],
+                },
               },
             ],
           },
@@ -1082,6 +1084,16 @@ export async function sweepRemovedCopies(clock: RunClock) {
   for (let at = 0; at < removed.length; at += CONFIRM_CHUNK) {
     const ids = removed.slice(at, at + CONFIRM_CHUNK);
     await prisma.projectCopy.deleteMany({ where: { shareId: { in: ids } } });
+    // A row that could not take its share back is told that it is gone.
+    await prisma.projectItem.updateMany({
+      where: {
+        shareId: { in: ids },
+        hiddenAt: null,
+        state: "failed",
+        failReason: "withdraw_failed",
+      },
+      data: { shareId: null, standingSince: null, failReason: "removed" },
+    });
     // What was still being added tells its adder why it did not come to be
     // (nothing is kept of it when the project itself is gone); everything else
     // that had that share goes.

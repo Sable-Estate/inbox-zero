@@ -124,6 +124,8 @@ describe("hidden landing pages", () => {
     "/mcp/consent",
     "/app-review/sign-in",
     "/automation",
+    "/brand/inbox-zero-icon.png",
+    "/brand/inbox-zero-wordmark-dark.svg",
     "/api/user/me",
     "/.well-known/x",
   ];

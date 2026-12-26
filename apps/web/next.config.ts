@@ -451,7 +451,14 @@ const nextConfig: NextConfig = {
       {
         destination: "/automation",
         permanent: false,
-        source: "/brand/:path*",
+        source: "/brand",
+      },
+      // The files in public/brand stay as they are; any other address below
+      // it is hidden.
+      {
+        destination: "/automation",
+        permanent: false,
+        source: "/brand/:path((?!.*\\.[A-Za-z0-9]+$).+)",
       },
       {
         destination: "/automation",

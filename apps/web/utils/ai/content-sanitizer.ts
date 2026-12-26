@@ -399,19 +399,41 @@ function removeInvisibleElements(html: string) {
   let match = open.exec(html);
   while (match) {
     const name = match[1].toLowerCase();
-    if (name === "dialog" && /(?:^|[\s"'/])open(?=[\s=/>]|$)/i.test(match[2])) {
+    const selfClosing = match[2].trimEnd().endsWith("/");
+    if (selfClosing || (name === "dialog" && isOpen(match[2]))) {
       match = open.exec(html);
       continue;
     }
-    const end = RAW_TEXT_TAGS.has(name)
-      ? closeOfRawText(html, name, open.lastIndex)
-      : findClosingTag(html, name, open.lastIndex);
+    const end = endOfElement(html, name, open.lastIndex);
     result += `${html.slice(kept, match.index)} `;
     kept = end;
     open.lastIndex = end;
     match = open.exec(html);
   }
   return result + html.slice(kept);
+}
+
+function isOpen(attributes: string) {
+  for (const match of attributes.matchAll(ATTRIBUTE))
+    if (match[1].toLowerCase() === "open") return true;
+  return false;
+}
+
+// Where an element ends. A head ends where the body starts and a ruby
+// parenthesis at the next part of the ruby, when the end tag is left out.
+function endOfElement(html: string, name: string, from: number) {
+  if (RAW_TEXT_TAGS.has(name)) return closeOfRawText(html, name, from);
+  if (name === "head")
+    return endOfPart(html, /<\/head\s*>|(?=<body\b)/gi, from);
+  if (name === "rp")
+    return endOfPart(html, /<\/rp\s*>|(?=<r[tp]\b|<\/ruby\b)/gi, from);
+  return findClosingTag(html, name, from);
+}
+
+function endOfPart(html: string, pattern: RegExp, from: number) {
+  pattern.lastIndex = from;
+  const match = pattern.exec(html);
+  return match ? match.index + match[0].length : html.length;
 }
 
 function closeOfRawText(html: string, name: string, from: number) {

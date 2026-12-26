@@ -451,6 +451,32 @@ describe("compose watcher", () => {
     expect(page.body.querySelectorAll("img")).toHaveLength(1);
   });
 
+  it("reads the state of the menu from the press when Gmail changes it before the click", async () => {
+    const page = await open();
+    const press = () =>
+      page.moreOptions.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
+      );
+    // Opening: Gmail marks the menu open at the press, before the click.
+    press();
+    page.moreOptions.setAttribute("aria-expanded", "true");
+    page.moreOptions.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+
+    // Closing: Gmail marks it closed at the press.
+    page.body.querySelector("img")?.remove();
+    press();
+    page.moreOptions.setAttribute("aria-expanded", "false");
+    page.moreOptions.click();
+    page.moreOptions.setAttribute("aria-expanded", "true");
+    press();
+    page.moreOptions.setAttribute("aria-expanded", "false");
+    page.moreOptions.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
   it("counts a click in a list or grid of Gmail as outside the send options", async () => {
     const page = await open();
     const grid = document.createElement("div");
