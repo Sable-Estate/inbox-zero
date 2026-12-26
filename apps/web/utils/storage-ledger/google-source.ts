@@ -115,7 +115,7 @@ export async function runGoogleSource({
       file.parents?.[0],
       get,
       folderPaths,
-      driveId,
+      driveId ?? file.driveId,
     ),
     createdAt: file.createdTime ? new Date(file.createdTime) : undefined,
     modifiedAt: file.modifiedTime ? new Date(file.modifiedTime) : undefined,
@@ -257,8 +257,11 @@ async function folderPathOf(
     const parent = await folderPathOf(folder.parents?.[0], get, cache, driveId);
     path = `${parent === "/" ? "" : parent}/${folder.name ?? ""}`;
   } catch (error) {
-    if (!(error instanceof StorageSyncHttpError && error.status === 404))
-      throw error;
+    // A folder this person cannot read (a drive they are not in) has no known path.
+    const unreadable =
+      error instanceof StorageSyncHttpError &&
+      (error.status === 404 || (error.status === 403 && !isRateLimit(error)));
+    if (!unreadable) throw error;
   }
   cache.set(parentId, path);
   return path;

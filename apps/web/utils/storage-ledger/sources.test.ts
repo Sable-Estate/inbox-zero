@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { runGoogleSource } from "@/utils/storage-ledger/google-source";
+import {
+  GoogleDriveLostError,
+  listGoogleDrives,
+  probeGoogleDrive,
+  runGoogleSource,
+} from "@/utils/storage-ledger/google-source";
 import { runMicrosoftSource } from "@/utils/storage-ledger/microsoft-source";
 import { runRavenSource } from "@/utils/storage-ledger/raven-source";
 import type { PassPage } from "@/utils/storage-ledger/types";
@@ -327,5 +332,195 @@ describe("runRavenSource", () => {
       ["i1", "/Invoices"],
     ]);
     expect(all[2].checksum).toBe("h");
+  });
+});
+
+describe("Google Shared Drives", () => {
+  const sharedFile = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    name: `${id}.pdf`,
+    mimeType: "application/pdf",
+    driveId: "d1",
+    parents: ["d1"],
+    ...extra,
+  });
+
+  it("lists one drive with corpora=drive and its own start token, and stops the path at the drive root", async () => {
+    const { calls, fetchFn } = router({
+      "/changes/startPageToken": () => json({ startPageToken: "D1" }),
+      "/drive/v3/files?": () =>
+        json({
+          files: [sharedFile("s1"), sharedFile("s2", { parents: ["dir"] })],
+        }),
+      "/files/dir": () =>
+        json({ id: "dir", name: "Plans", parents: ["d1"], driveId: "d1" }),
+    });
+    const { pages, onPage } = collector();
+    const result = await runGoogleSource({
+      token: "t",
+      cursor: null,
+      driveId: "d1",
+      fetchFn,
+      onPage,
+    });
+    expect(result).toEqual({ cursor: "D1", full: true });
+    expect(pages[0].upserts.map((e) => e.folderPath)).toEqual(["/", "/Plans"]);
+    const list = new URL(
+      calls.find((u) => u.includes("/drive/v3/files?")) as string,
+    );
+    expect(list.searchParams.get("corpora")).toBe("drive");
+    expect(list.searchParams.get("driveId")).toBe("d1");
+    const start = new URL(
+      calls.find((u) => u.includes("startPageToken")) as string,
+    );
+    expect(start.searchParams.get("driveId")).toBe("d1");
+  });
+
+  it("reads the drive's changes with driveId and reports a drive that is gone", async () => {
+    const changes = router({
+      "/changes?": () =>
+        json({
+          changes: [{ fileId: "x", removed: true }],
+          newStartPageToken: "D2",
+        }),
+    });
+    const { pages, onPage } = collector();
+    await runGoogleSource({
+      token: "t",
+      cursor: "D1",
+      driveId: "d1",
+      fetchFn: changes.fetchFn,
+      onPage,
+    });
+    expect(new URL(changes.calls[0]).searchParams.get("driveId")).toBe("d1");
+    expect(pages[0].deletedIds).toEqual(["x"]);
+
+    const gone = router({
+      "/changes/startPageToken": () => json({}, 404),
+      "/changes?": () => json({}, 404),
+    });
+    await expect(
+      runGoogleSource({
+        token: "t",
+        cursor: "D1",
+        driveId: "d1",
+        fetchFn: gone.fetchFn,
+        onPage,
+      }),
+    ).rejects.toBeInstanceOf(GoogleDriveLostError);
+  });
+
+  it("never calls an incompleteSearch listing full", async () => {
+    const { fetchFn } = router({
+      "/changes/startPageToken": () => json({ startPageToken: "P1" }),
+      "/drive/v3/files?": () => json({ files: [], incompleteSearch: true }),
+    });
+    const { onPage } = collector();
+    expect(
+      await runGoogleSource({ token: "t", cursor: null, fetchFn, onPage }),
+    ).toEqual({ cursor: null, full: false });
+  });
+
+  it("leaves files of drives read on their own to those passes, and reports the drives it sees", async () => {
+    const { fetchFn } = router({
+      "/changes/startPageToken": () => json({ startPageToken: "P1" }),
+      "/drive/v3/files?": () =>
+        json({
+          files: [
+            sharedFile("in-drive"),
+            sharedFile("single", { driveId: "other", parents: ["other"] }),
+            { id: "mine", name: "m.pdf", mimeType: "application/pdf" },
+          ],
+        }),
+    });
+    const { pages, onPage } = collector();
+    const seen: string[] = [];
+    await runGoogleSource({
+      token: "t",
+      cursor: null,
+      skipDriveIds: new Set(["d1"]),
+      findDrives: true,
+      onDriveSeen: (id) => seen.push(id),
+      fetchFn,
+      onPage,
+    });
+    expect(pages[0].upserts.map((e) => e.fileId)).toEqual(["single", "mine"]);
+    expect(seen).toEqual(["d1", "other"]);
+  });
+
+  it("lists every page of drives; a refusal that is no rate limit means a limited link", async () => {
+    let page = 0;
+    const full = router({
+      "/drives": () =>
+        json(
+          page++ === 0
+            ? { drives: [{ id: "a", name: "A" }], nextPageToken: "n" }
+            : { drives: [{ id: "b" }] },
+        ),
+    });
+    expect(
+      await listGoogleDrives({ token: "t", fetchFn: full.fetchFn }),
+    ).toEqual({
+      kind: "all",
+      drives: [
+        { id: "a", name: "A" },
+        { id: "b", name: "" },
+      ],
+    });
+
+    const limited = router({
+      "/drives": () =>
+        json(
+          { error: { errors: [{ reason: "insufficientPermissions" }] } },
+          403,
+        ),
+    });
+    expect(
+      await listGoogleDrives({ token: "t", fetchFn: limited.fetchFn }),
+    ).toEqual({ kind: "limited" });
+
+    const rate = router({
+      "/drives": () =>
+        json({ error: { errors: [{ reason: "rateLimitExceeded" }] } }, 403),
+    });
+    await expect(
+      listGoogleDrives({ token: "t", fetchFn: rate.fetchFn }),
+    ).rejects.toMatchObject({ status: 403 });
+    const five = router({ "/drives": () => json({}, 500) });
+    await expect(
+      listGoogleDrives({ token: "t", fetchFn: five.fetchFn }),
+    ).rejects.toMatchObject({ status: 500 });
+  });
+
+  it("reads the error reason before the body is cut at 300 characters", async () => {
+    const body = JSON.stringify({
+      error: {
+        message: "x".repeat(600),
+        errors: [{ reason: "userRateLimitExceeded" }],
+      },
+    });
+    const { fetchFn } = router({
+      "/changes/startPageToken": () => new Response(body, { status: 403 }),
+    });
+    await expect(
+      probeGoogleDrive({ token: "t", driveId: "d1", fetchFn, sleep: noSleep }),
+    ).rejects.toMatchObject({ status: 403, reason: "userRateLimitExceeded" });
+  });
+
+  it("probes a drive: 404 and a plain refusal are lost, a rate limit is not", async () => {
+    const lost = router({ "/changes/startPageToken": () => json({}, 404) });
+    expect(
+      await probeGoogleDrive({
+        token: "t",
+        driveId: "d",
+        fetchFn: lost.fetchFn,
+      }),
+    ).toBe("lost");
+    const ok = router({
+      "/changes/startPageToken": () => json({ startPageToken: "1" }),
+    });
+    expect(
+      await probeGoogleDrive({ token: "t", driveId: "d", fetchFn: ok.fetchFn }),
+    ).toBe("reachable");
   });
 });
