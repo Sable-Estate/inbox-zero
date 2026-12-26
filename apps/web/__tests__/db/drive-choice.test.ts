@@ -101,6 +101,37 @@ describe.skipIf(!RUN_DB_TESTS)(
       expect(user.ravenDriveEnabled).toBe(true);
     });
 
+    test("existing person with a drive, switch off at sign-in: nothing changes", async () => {
+      await existingPersonKeeps(true, "p-1");
+    });
+
+    test("existing person without, switch on: nothing changes", async () => {
+      await existingPersonKeeps(false, null);
+    });
+
+    async function existingPersonKeeps(
+      enabled: boolean,
+      pdsUserId: string | null,
+    ) {
+      await prisma.user.create({
+        data: { email: emails[2], ravenDriveEnabled: enabled, pdsUserId },
+      });
+      const options = (betterAuthConfig as any).options;
+      // Sign-in of an existing person never reaches create.before; update must
+      // not read the cookie either, whatever it says.
+      for (const cookie of ["off", undefined]) {
+        await options.databaseHooks.user.update.before(
+          { name: "x" },
+          { getCookie: () => cookie, setCookie: vi.fn() },
+        );
+      }
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { email: emails[2] },
+      });
+      expect(user.ravenDriveEnabled).toBe(enabled);
+      expect(user.pdsUserId).toBe(pdsUserId);
+    }
+
     test("existing person: the cookie is not read, nothing changes", async () => {
       await prisma.user.create({
         data: { email: emails[2], ravenDriveEnabled: true, pdsUserId: "p-1" },

@@ -312,6 +312,33 @@ describe("LoginForm", () => {
       expect(readCookie()).toBeUndefined();
     });
 
+    it("off, sign-in broken off, a second person signs up on the same browser with it on: gets a drive", () => {
+      render(
+        <LoginForm
+          enabledProviders={["google"]}
+          useGoogleOauthEmulator={false}
+          showRavenDrive
+        />,
+      );
+      fireEvent.click(screen.getByRole("switch", { name: "Raven Drive" }));
+      expect(readCookie()).toBe("raven_drive_choice=off");
+      cleanup(); // sign-in broken off; the cookie is still in the browser
+
+      render(
+        <LoginForm
+          enabledProviders={["google"]}
+          useGoogleOauthEmulator={false}
+          showRavenDrive
+        />,
+      );
+      expect(
+        screen
+          .getByRole("switch", { name: "Raven Drive" })
+          .getAttribute("aria-checked"),
+      ).toBe("true");
+      expect(readCookie()).toBeUndefined();
+    });
+
     it("an old off cookie never hides behind a switch that shows on", () => {
       document.cookie = "raven_drive_choice=off; Path=/";
       render(
