@@ -138,8 +138,7 @@ export async function syncStorageConnection({
     }
     logger.error("Storage sync failed", {
       connectionKey,
-      error:
-        error instanceof StorageSyncHttpError ? describeError(error) : error,
+      error: describeError(error),
     });
     // Keep the cursor so the next run resumes where this one stopped.
     await saveState({
@@ -453,7 +452,17 @@ function isRecordNotFoundError(error: unknown) {
   );
 }
 
+// Only the kind of a failure is kept: a foreign error's message can carry a
+// file name or an address.
 function describeError(error: unknown) {
-  const message = error instanceof Error ? error.message : "Sync failed";
-  return message.slice(0, 200);
+  if (error instanceof StorageSyncHttpError) return error.message;
+  const name = error instanceof Error ? error.name : "";
+  const code = (error as { code?: unknown } | null)?.code;
+  const safe = (value: unknown, max: number) =>
+    (typeof value === "string" || typeof value === "number") &&
+    String(value).length <= max &&
+    /^[\w.-]+$/.test(String(value))
+      ? String(value)
+      : null;
+  return [safe(name, 60) ?? "Error", safe(code, 40)].filter(Boolean).join(" ");
 }
