@@ -9,6 +9,12 @@ import {
   toRateLimitProvider,
 } from "@/utils/email/rate-limit-mode-error";
 import type { ProviderMailboxSearch } from "@/utils/email/types";
+import type { StorageFile } from "@/generated/prisma/client";
+import {
+  FILE_SOURCES,
+  fileConnectionKey,
+} from "@/utils/engine/store-feeds/files";
+import { toFileEntry, truncateSnippet } from "@/utils/search/file-entry";
 import {
   getErrorMessage,
   isGmailQuotaExceededError,
@@ -46,6 +52,7 @@ import type { EngineItemKind, SearchRequest } from "@/utils/engine/types";
 import {
   type EngineRowContext,
   type EngineSearchRow,
+  fileLedgerKey,
   isFullAddress,
   lineForSource,
   personWordsOf,
@@ -63,7 +70,6 @@ const INDEX_TIMEOUT_MS = 3000;
 const INDEX_PAGE_LIMIT = 500;
 const INDEX_MAX_ROWS = 200;
 const DEFAULT_BUSY_RETRY_SECONDS = 30;
-const MAX_SNIPPET_LENGTH = 200;
 const ALL_SOURCES: readonly SearchSourceKind[] = ["mail", "chats", "files"];
 const EXCLUDED_MAIL_ROLES = new Set(["draft", "spam", "trash"]);
 const EXCLUDED_MAIL_LABELS = new Set(["DRAFT", "SPAM", "TRASH"]);
@@ -1122,6 +1128,7 @@ async function searchIndexSource({
               }
               if (
                 requestedAccountIds &&
+                !isDriveRow(item) &&
                 !requestedAccountIds.has(sourceRowId)
               ) {
                 dropped = true;
@@ -1150,9 +1157,21 @@ async function searchIndexSource({
           logCode(error);
         }
 
-        const page = kept.slice(0, cap);
+        const files = await loadLedgerFiles(userId, kept);
+        const usable = kept.filter((row) => {
+          if (!isDriveRow(row)) return true;
+          const file = files.get(fileLedgerKey(row));
+          return (
+            file !== undefined &&
+            (!requestedAccountIds ||
+              requestedAccountIds.has(file.emailAccountId))
+          );
+        });
+        if (usable.length < kept.length) dropped = true;
+        const page = usable.slice(0, cap);
         const ctx: EngineRowContext = {
           accounts,
+          files,
           person,
           queryWords,
           personWords,
@@ -1162,6 +1181,7 @@ async function searchIndexSource({
           return line ? line.toEntries([row], ctx) : [];
         });
         entries.push(...groupEntries);
+        if (groupEntries.length < page.length) dropped = true;
         const more =
           (engineTotal !== null && engineTotal > page.length) ||
           hasNext ||
@@ -1196,6 +1216,33 @@ async function searchIndexSource({
     },
     entries,
   };
+}
+
+function isDriveRow(row: { kind: string; source: string }) {
+  return (
+    row.kind === "file" &&
+    (FILE_SOURCES as readonly string[]).includes(row.source)
+  );
+}
+
+// The person's own ledger rows for drive files the index found, scoped by user.
+async function loadLedgerFiles(userId: string, rows: EngineSearchRow[]) {
+  const wanted = rows.filter(isDriveRow);
+  const files = new Map<string, StorageFile>();
+  if (wanted.length === 0) return files;
+  const found = await prisma.storageFile.findMany({
+    where: {
+      deletedAt: null,
+      emailAccount: { userId },
+      OR: wanted.map((row) => ({
+        connectionKey: fileConnectionKey(row.source, row.source_row_id),
+        fileId: row.item_id,
+      })),
+    },
+  });
+  for (const file of found)
+    files.set(`${file.connectionKey}:${file.fileId}`, file);
+  return files;
 }
 
 // Bounds one engine call by the index deadline even if the call ignores the
@@ -1492,43 +1539,6 @@ function toChatEntry({
   };
 }
 
-function toFileEntry(
-  file: Awaited<ReturnType<typeof searchStorageFiles>>["files"][number],
-) {
-  const timestampMs = file.modifiedAt?.getTime() ?? Number.NaN;
-  const item: SearchItem = {
-    kind: "file",
-    id: file.id,
-    account: file.sourceLabel,
-    accounts: [file.sourceLabel],
-    title: file.name,
-    people: [],
-    date:
-      file.modifiedAt && !Number.isNaN(timestampMs)
-        ? file.modifiedAt.toISOString()
-        : null,
-    snippet: truncateSnippet(file.folder ?? ""),
-    threadId: null,
-    open: {
-      kind: "file",
-      emailAccountId: file.emailAccountId,
-      fileId: file.id,
-      source: file.source,
-      url: file.link,
-      folder: file.folder,
-      sourceMessageId: file.sourceMessageId,
-    },
-  };
-
-  return {
-    dedupeKey: `file:${file.id}`,
-    item,
-    timestampMs: Number.isNaN(timestampMs)
-      ? Number.NEGATIVE_INFINITY
-      : timestampMs,
-  };
-}
-
 function collectEmailPeople(message: ParsedMessage): string[] {
   const seen = new Set<string>();
   const people: string[] = [];
@@ -1546,12 +1556,6 @@ function collectEmailPeople(message: ParsedMessage): string[] {
     }
   }
   return people;
-}
-
-function truncateSnippet(value: string): string {
-  const collapsed = value.replace(/\s+/g, " ").trim();
-  if (collapsed.length <= MAX_SNIPPET_LENGTH) return collapsed;
-  return `${collapsed.slice(0, MAX_SNIPPET_LENGTH - 1)}…`;
 }
 
 function sortEntriesNewestFirst<T extends { timestampMs: number }>(

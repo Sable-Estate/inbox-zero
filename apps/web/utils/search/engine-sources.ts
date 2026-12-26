@@ -1,3 +1,10 @@
+import type { StorageFile } from "@/generated/prisma/client";
+import {
+  FILE_SOURCES,
+  fileConnectionKey,
+} from "@/utils/engine/store-feeds/files";
+import { toFileEntry } from "@/utils/search/file-entry";
+import { storageFileToSearchFile } from "@/utils/storage-ledger/search";
 import type {
   EngineItem,
   EngineItemKind,
@@ -22,6 +29,8 @@ export type EngineSearchRow = EngineItem & {
 export type EngineRowContext = {
   // Mailbox email address by EmailAccount id.
   accounts: Map<string, string>;
+  // The person's own ledger rows of the drive files found, by `fileLedgerKey`.
+  files?: Map<string, StorageFile>;
   person?: string;
   queryWords: string[];
   personWords: string[];
@@ -240,6 +249,25 @@ function gmailAttachmentEntry(
   };
 }
 
+export function fileLedgerKey(row: EngineSearchRow): string {
+  return `${fileConnectionKey(row.source, row.source_row_id)}:${row.item_id}`;
+}
+
+// A drive file opens through the person's own ledger row (link and live key);
+// no ledger row means the file is left out.
+function driveFileEntries(
+  rows: EngineSearchRow[],
+  ctx: EngineRowContext,
+): IndexEntry[] {
+  return rows.flatMap((row) => {
+    const file = ctx.files?.get(fileLedgerKey(row));
+    if (!file || row.kind !== "file") return [];
+    const entry = toFileEntry(storageFileToSearchFile(file));
+    entry.item.why = whyForIndexRow(row, ctx, "file");
+    return [entry];
+  });
+}
+
 export const ENGINE_SOURCE_LINES: EngineSourceLine[] = [
   {
     source: "gmail",
@@ -253,6 +281,14 @@ export const ENGINE_SOURCE_LINES: EngineSourceLine[] = [
         return [];
       }),
   },
+  ...FILE_SOURCES.map(
+    (source): EngineSourceLine => ({
+      source,
+      kinds: ["file"],
+      group: "file",
+      toEntries: driveFileEntries,
+    }),
+  ),
 ];
 
 export function sourcesForKind(kind: EngineItemKind): EngineSource[] {

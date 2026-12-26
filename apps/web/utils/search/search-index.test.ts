@@ -28,7 +28,8 @@ vi.mock("@/utils/messaging/chat-read/config", () => ({
 vi.mock("@/utils/messaging/chat-read/store", () => ({
   searchChatMessages: vi.fn(),
 }));
-vi.mock("@/utils/storage-ledger/search", () => ({
+vi.mock("@/utils/storage-ledger/search", async (importActual) => ({
+  ...(await importActual<typeof import("@/utils/storage-ledger/search")>()),
   searchStorageFiles: vi.fn(),
 }));
 
@@ -222,7 +223,12 @@ describe("searchEverything with the index on", () => {
     });
 
     for (const call of vi.mocked(searchEngine).mock.calls) {
-      expect(call[1].filters?.source).toEqual(["gmail"]);
+      const inTable = ENGINE_SOURCE_LINES.map((line) => line.source);
+      expect(call[1].filters?.source?.every((s) => inTable.includes(s))).toBe(
+        true,
+      );
+      expect(call[1].filters?.source).not.toContain("microsoft_mail");
+      expect(call[1].filters?.source).not.toContain("calendar");
     }
   });
 
@@ -425,6 +431,67 @@ describe("searchEverything with the index on", () => {
     expect(searchEngine).toHaveBeenCalledTimes(2);
     expect(vi.mocked(searchEngine).mock.calls[1][1].cursor).toBe("page-2");
     expect(result.items.map((i) => i.id).sort()).toEqual(["keep1", "keep2"]);
+  });
+
+  it("a drive file opens through the person's ledger row; no row, left out", async () => {
+    liveMail([]);
+    const base = indexResult().items[0];
+    const fileRow = (id: string) => ({
+      ...base,
+      item_id: id,
+      kind: "file" as const,
+      title: "Harbor budget",
+      connection_id: "c2",
+      source: "google_drive" as const,
+      links: undefined,
+      matched: ["query:harbor", "query:harbor:title"],
+    });
+    vi.mocked(searchEngine).mockImplementation(async (_u, request) =>
+      request.filters?.kinds?.[0] === "file"
+        ? indexResult({
+            items: [fileRow("f1"), fileRow("f2")],
+            groups: [{ source: "google_drive", kind: "file", count: 2 }],
+            connections: [
+              { id: "c2", source: "google_drive", sourceRowId: "drive_1" },
+            ],
+          })
+        : indexResult({ items: [], groups: [] }),
+    );
+    prisma.storageFile.findMany.mockResolvedValue([
+      {
+        id: "sf1",
+        emailAccountId: "acc_work",
+        name: "Harbor budget",
+        source: "google_drive",
+        connectionKey: "drive_1",
+        fileId: "f1",
+        mimeType: null,
+        folderPath: null,
+        sizeBytes: null,
+        providerModifiedAt: new Date("2026-03-10T10:00:00.000Z"),
+        webUrl: "https://drive.example/f1",
+        sourceMessageId: null,
+        ownerEmail: null,
+      },
+    ] as never);
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["files"],
+      logger,
+    });
+
+    const files = result.items.filter((i) => i.kind === "file");
+    expect(files).toHaveLength(1);
+    expect(files[0].open).toMatchObject({
+      kind: "file",
+      url: "https://drive.example/f1",
+    });
+    expect(files[0].why).toEqual({ kind: "fileName" });
+    expect(prisma.storageFile.findMany.mock.calls[0][0]?.where).toMatchObject({
+      emailAccount: { userId: "user_1" },
+    });
   });
 
   it("many files don't push mail out", async () => {
