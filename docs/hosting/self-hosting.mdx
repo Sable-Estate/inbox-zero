@@ -146,6 +146,7 @@ The Docker Compose setup includes a `cron` container that handles these schedule
 | **Engine link** | Every minute | `/api/cron/engine-sync` | Sends queued changes to the Raven engine, removes what no longer exists, and checks each linked source against the engine once a day. Does nothing unless `ENGINE_URL`, `ENGINE_SERVICE_KEY` and `ENGINE_CLAIM_KEY` are all set |
 | **Engine mail reader** | Every minute | `/api/cron/engine-mail` | Reads the Gmail metadata of the last 12 months (subject, people, dates, attachment names, never the text) and later changes, and queues it for the Raven engine. Needs Redis, and does nothing unless the same `ENGINE_` settings are set |
 | **New mail retry** | Every minute | `/api/cron/mail-work` | Runs rules, filing and alerts for new mail that the webhook could not finish, for up to 24 hours |
+| **Workflows** | Every minute | `/api/cron/workflows` | Runs saved workflows by themselves. Does nothing unless the same `ENGINE_` settings are set. See [Workflows](#workflows) |
 | **Follow-up reminders** | Every hour | `/api/follow-up-reminders` | Processes follow-up reminder notifications |
 | **Retention cleanup** | Daily | `/api/cron/reasoning-retention`, `/api/cron/mobile-push-retention`, `/api/cron/email-send-operation-retention`, `/api/cron/draft-cleanup` | Redacts or deletes expired AI reasoning, sent-draft text, push records, send operations, and unused AI drafts |
 | **Inbox health emails** | Daily | `/api/resend/inbox-health/all` | Sends inbox health emails when Resend is configured |
@@ -183,6 +184,9 @@ If you previously scheduled `/api/cron/reasoning-retention` or `/api/cron/draft-
 # New mail retry - every minute
 * * * * * curl -s -X GET "https://yourdomain.com/api/cron/mail-work" -H "Authorization: Bearer YOUR_CRON_SECRET"
 
+# Workflows - every minute (only when the ENGINE_ settings are set)
+* * * * * curl -s -X GET "https://yourdomain.com/api/cron/workflows" -H "Authorization: Bearer YOUR_CRON_SECRET"
+
 # Push notification and send operation retention - daily
 30 3 * * * curl -s -X GET "https://yourdomain.com/api/cron/mobile-push-retention" -H "Authorization: Bearer YOUR_CRON_SECRET"
 45 3 * * * curl -s -X GET "https://yourdomain.com/api/cron/email-send-operation-retention" -H "Authorization: Bearer YOUR_CRON_SECRET"
@@ -209,6 +213,24 @@ Replace `YOUR_CRON_SECRET` with the value of `CRON_SECRET` from your `.env` file
 <Info>
   These endpoints accept the secret as a `GET` header (`Authorization: Bearer YOUR_CRON_SECRET`, as above) or in a `POST` JSON body (`{ "CRON_SECRET": "YOUR_CRON_SECRET" }`).
 </Info>
+
+## Workflows
+
+The `/api/cron/workflows` job runs the workflows people have saved. A workflow that sends mail is confirmed once, when it is saved, and then runs by itself. It ignores instructions written inside emails.
+
+It needs the Raven engine: without `ENGINE_URL`, `ENGINE_SERVICE_KEY` and `ENGINE_CLAIM_KEY` the job answers `engine: off` and does nothing.
+
+Each person is limited per day to:
+
+- 200 runs
+- 100 letters sent
+- 500 AI calls
+
+These do not work yet:
+
+- posts to Slack or Teams
+- calendar invitations
+- reading inside files
 
 ## Optional: Background Job Backends
 
