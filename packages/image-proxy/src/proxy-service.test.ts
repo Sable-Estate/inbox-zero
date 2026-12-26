@@ -115,6 +115,26 @@ describe("handleImageProxyRequest", () => {
     expect(response.headers.get("cache-control")).toContain("s-maxage=3600");
   });
 
+  it("introduces itself to the upstream server as Raven Elite Image Proxy", async () => {
+    const upstreamFetch = vi.fn().mockResolvedValue(
+      new Response("image-bytes", {
+        headers: { "content-type": "image/png" },
+      }),
+    );
+
+    await handleImageProxyRequest(
+      new Request(
+        "https://proxy.example.com/proxy?u=https%3A%2F%2Fcdn.example.com%2Fphoto.png",
+      ),
+      {},
+      { fetchImpl: upstreamFetch as typeof fetch },
+    );
+
+    expect(upstreamFetch.mock.calls[0]?.[1]?.headers).toMatchObject({
+      "User-Agent": "Raven Elite Image Proxy",
+    });
+  });
+
   it.each([
     false,
     true,
