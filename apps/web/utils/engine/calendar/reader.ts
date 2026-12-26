@@ -353,8 +353,8 @@ class Pass {
     const items: EngineItem[] = [];
     for (const raw of page) {
       const mapped = isGoogle
-        ? mapGoogleEvent(raw as GoogleEvent, 0)
-        : mapMicrosoftEvent(raw as MicrosoftEvent, 0);
+        ? mapGoogleEvent(raw as GoogleEvent, 0, this.c.connectionId)
+        : mapMicrosoftEvent(raw as MicrosoftEvent, 0, this.c.connectionId);
       if (!mapped) continue;
       const id = mapped.item.item_id;
       // The main calendar's copy wins, then by Calendar row id.

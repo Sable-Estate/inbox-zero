@@ -46,9 +46,8 @@ const sha256 = (value: string) =>
 // A Google repeat keeps the series iCalUID, so the original start tells its
 // instances apart; moving an instance changes its start but not its original
 // start, so the item id stays. Microsoft gives each repeat its own iCalUId.
-// Without an iCalUID the event id stands in.
-export function googleEventItemId(event: GoogleEvent): string {
-  if (!event.iCalUID) return event.id ?? "";
+export function googleEventItemId(event: GoogleEvent, scope: string): string {
+  if (!event.iCalUID) return accountScopedId(scope, event.id);
   if (event.recurringEventId && event.originalStartTime) {
     const original =
       event.originalStartTime.dateTime ?? event.originalStartTime.date ?? "";
@@ -57,8 +56,21 @@ export function googleEventItemId(event: GoogleEvent): string {
   return sha256(event.iCalUID);
 }
 
-export function microsoftEventItemId(event: MicrosoftEvent): string {
-  return event.iCalUId ? sha256(event.iCalUId) : (event.id ?? "");
+export function microsoftEventItemId(
+  event: MicrosoftEvent,
+  scope: string,
+): string {
+  return event.iCalUId
+    ? sha256(event.iCalUId)
+    : accountScopedId(scope, event.id);
+}
+
+// An iCalUID names one meeting everywhere, so two accounts holding it are one
+// item. A provider's own event id is only unique inside its account — Google
+// lets the caller choose it — so without a UID the account joins the identity
+// and two accounts' unrelated events never become one item.
+function accountScopedId(scope: string, id?: string): string {
+  return sha256(`${scope}:${id ?? ""}`);
 }
 
 const GOOGLE_KEPT_OUT = new Set([
@@ -71,6 +83,7 @@ const GOOGLE_KEPT_OUT = new Set([
 export function mapGoogleEvent(
   event: GoogleEvent,
   version: number,
+  scope: string,
 ): MappedEvent | null {
   if (event.status === "cancelled") return null;
   if (event.eventType && GOOGLE_KEPT_OUT.has(event.eventType)) return null;
@@ -80,7 +93,7 @@ export function mapGoogleEvent(
 
   const thread = event.recurringEventId ?? undefined;
   const item: EngineItem = {
-    item_id: googleEventItemId(event),
+    item_id: googleEventItemId(event, scope),
     kind: "event",
     version,
     op: "upsert",
@@ -110,6 +123,7 @@ export function mapGoogleEvent(
 export function mapMicrosoftEvent(
   event: MicrosoftEvent,
   version: number,
+  scope: string,
 ): MappedEvent | null {
   if (event.isCancelled || event.type === "seriesMaster") return null;
   const title = event.subject;
@@ -118,7 +132,7 @@ export function mapMicrosoftEvent(
 
   const thread = event.seriesMasterId ?? undefined;
   const item: EngineItem = {
-    item_id: microsoftEventItemId(event),
+    item_id: microsoftEventItemId(event, scope),
     kind: "event",
     version,
     op: "upsert",

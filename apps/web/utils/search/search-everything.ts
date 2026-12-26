@@ -351,7 +351,11 @@ export async function searchEverything(
   const mergedByKey = new Map<string, IndexedSearchEntry[]>();
   let itemsSoFar = 0;
   let sourcesDone = 0;
-  let sourcesTotal = requestedSources.length;
+  // Events have no live source of their own: the index answers for them, and
+  // runIndex counts that one source below.
+  let sourcesTotal = requestedSources.filter(
+    (source) => source !== "events",
+  ).length;
 
   let mailStatuses: SearchSourceStatus[] = [];
   let chatStatuses: SearchSourceStatus[] = [];
@@ -1280,12 +1284,19 @@ async function searchIndexSource({
         entries.push(...groupEntries);
         // Every page was read: the count is exactly what is shown and kept.
         const exhausted = !cursor && !failed;
-        const capped = kept.length > page.length;
+        // One meeting held in two accounts is one row on screen, so the event
+        // group counts and caps meetings, not the copies each account returned.
+        const meetings = (rows: EngineSearchRow[]) =>
+          new Set(rows.map((row) => row.item_id)).size;
+        const shown = group === "event" ? meetings(page) : groupEntries.length;
+        const keptCount = group === "event" ? meetings(kept) : kept.length;
+        const capped =
+          group === "event" ? keptCount > shown : kept.length > page.length;
         indexGroups.push({
           kind: group,
-          shown: groupEntries.length,
+          shown,
           total: exhausted
-            ? kept.length
+            ? keptCount
             : dropped ||
                 engineTotal === null ||
                 requestedAccountIds ||

@@ -26,10 +26,12 @@ const baseGoogle: GoogleEvent = {
   htmlLink: "https://calendar.google.com/event?eid=abc",
 };
 
+const scope = "conn-1";
+
 describe("googleEventItemId", () => {
   it("is the same for one meeting in two calendars", () => {
-    const a = googleEventItemId({ ...baseGoogle, id: "cal-a-evt" });
-    const b = googleEventItemId({ ...baseGoogle, id: "cal-b-evt" });
+    const a = googleEventItemId({ ...baseGoogle, id: "cal-a-evt" }, scope);
+    const b = googleEventItemId({ ...baseGoogle, id: "cal-b-evt" }, scope);
     expect(a).toBe(b);
   });
 
@@ -49,18 +51,24 @@ describe("googleEventItemId", () => {
       ...instance,
       originalStartTime: { dateTime: "2027-01-01T10:00:00Z" },
     };
-    expect(googleEventItemId(moved)).toBe(googleEventItemId(instance));
-    expect(googleEventItemId(other)).not.toBe(googleEventItemId(instance));
+    expect(googleEventItemId(moved, scope)).toBe(
+      googleEventItemId(instance, scope),
+    );
+    expect(googleEventItemId(other, scope)).not.toBe(
+      googleEventItemId(instance, scope),
+    );
   });
 
-  it("falls back to the event id without an iCalUID", () => {
-    expect(googleEventItemId({ id: "raw-id" })).toBe("raw-id");
+  it("without an iCalUID the event id is only unique inside its account", () => {
+    const here = googleEventItemId({ id: "raw-id" }, "conn-a");
+    expect(here).toBe(googleEventItemId({ id: "raw-id" }, "conn-a"));
+    expect(here).not.toBe(googleEventItemId({ id: "raw-id" }, "conn-b"));
   });
 });
 
 describe("mapGoogleEvent", () => {
   it("maps people lower-case, organizer first, no rooms, nobody twice", () => {
-    const mapped = mapGoogleEvent(baseGoogle, 5)!;
+    const mapped = mapGoogleEvent(baseGoogle, 5, scope)!;
     expect(mapped.item.people).toEqual([
       { address: "boss@example.invalid", name: "Boss", role: "organizer" },
       { address: "me@example.invalid", name: "Me", role: "attendee" },
@@ -68,7 +76,7 @@ describe("mapGoogleEvent", () => {
   });
 
   it("puts the place in the one label and the url in url", () => {
-    const mapped = mapGoogleEvent(baseGoogle, 5)!;
+    const mapped = mapGoogleEvent(baseGoogle, 5, scope)!;
     expect(mapped.item.labels).toEqual(["Room 4"]);
     expect(mapped.item.url).toBe(baseGoogle.htmlLink);
     expect(mapped.item.kind).toBe("event");
@@ -82,16 +90,21 @@ describe("mapGoogleEvent", () => {
     const mapped = mapGoogleEvent(
       { ...baseGoogle, recurringEventId: "series-1" },
       5,
+      scope,
     )!;
     expect(mapped.item.container).toEqual({ thread: "series-1" });
     expect(mapped.item.links).toEqual({ provider_thread_id: "series-1" });
   });
 
   it("keeps the mark stable across versions and changes it with content", () => {
-    const a = mapGoogleEvent(baseGoogle, 5)!;
-    const b = mapGoogleEvent(baseGoogle, 999)!;
+    const a = mapGoogleEvent(baseGoogle, 5, scope)!;
+    const b = mapGoogleEvent(baseGoogle, 999, scope)!;
     expect(a.mark).toBe(b.mark);
-    const changed = mapGoogleEvent({ ...baseGoogle, summary: "Other" }, 5)!;
+    const changed = mapGoogleEvent(
+      { ...baseGoogle, summary: "Other" },
+      5,
+      scope,
+    )!;
     expect(changed.mark).not.toBe(a.mark);
   });
 
@@ -102,10 +115,10 @@ describe("mapGoogleEvent", () => {
       "outOfOffice",
       "birthday",
     ]) {
-      expect(mapGoogleEvent({ ...baseGoogle, eventType }, 1)).toBeNull();
+      expect(mapGoogleEvent({ ...baseGoogle, eventType }, 1, scope)).toBeNull();
     }
     expect(
-      mapGoogleEvent({ ...baseGoogle, status: "cancelled" }, 1),
+      mapGoogleEvent({ ...baseGoogle, status: "cancelled" }, 1, scope),
     ).toBeNull();
   });
 
@@ -114,12 +127,14 @@ describe("mapGoogleEvent", () => {
       mapGoogleEvent(
         { ...baseGoogle, summary: undefined, location: undefined },
         1,
+        scope,
       ),
     ).toBeNull();
     expect(
       mapGoogleEvent(
         { ...baseGoogle, summary: "  ", location: "https://meet.example/x" },
         1,
+        scope,
       ),
     ).toBeNull();
   });
@@ -132,6 +147,7 @@ describe("mapGoogleEvent", () => {
         end: { date: "2026-12-26" },
       },
       1,
+      scope,
     )!;
     expect(mapped.item.dates).toEqual({
       start_at: "2026-12-25T00:00:00.000Z",
@@ -159,7 +175,7 @@ describe("mapMicrosoftEvent", () => {
   };
 
   it("adds Z to the zone-less UTC time and maps people and place", () => {
-    const mapped = mapMicrosoftEvent(base, 5)!;
+    const mapped = mapMicrosoftEvent(base, 5, scope)!;
     expect(mapped.item.dates).toEqual({
       start_at: "2026-12-25T10:00:00.000Z",
       end_at: "2026-12-25T11:00:00.000Z",
@@ -172,21 +188,30 @@ describe("mapMicrosoftEvent", () => {
   });
 
   it("gives each repeat its own item from its own iCalUId", () => {
-    expect(microsoftEventItemId({ ...base, iCalUId: "a" })).not.toBe(
-      microsoftEventItemId({ ...base, iCalUId: "b" }),
+    expect(microsoftEventItemId({ ...base, iCalUId: "a" }, scope)).not.toBe(
+      microsoftEventItemId({ ...base, iCalUId: "b" }, scope),
     );
+  });
+
+  it("without an iCalUId the event id is only unique inside its account", () => {
+    const here = microsoftEventItemId({ id: "raw-id" }, "conn-a");
+    expect(here).toBe(microsoftEventItemId({ id: "raw-id" }, "conn-a"));
+    expect(here).not.toBe(microsoftEventItemId({ id: "raw-id" }, "conn-b"));
   });
 
   it("names the series from seriesMasterId", () => {
     const mapped = mapMicrosoftEvent(
       { ...base, seriesMasterId: "master-1" },
       1,
+      scope,
     )!;
     expect(mapped.item.container).toEqual({ thread: "master-1" });
   });
 
   it("leaves out cancelled events and reads all-day as midnight UTC", () => {
-    expect(mapMicrosoftEvent({ ...base, isCancelled: true }, 1)).toBeNull();
+    expect(
+      mapMicrosoftEvent({ ...base, isCancelled: true }, 1, scope),
+    ).toBeNull();
     const allDay = mapMicrosoftEvent(
       {
         ...base,
@@ -195,6 +220,7 @@ describe("mapMicrosoftEvent", () => {
         end: { dateTime: "2026-12-26T00:00:00.0000000" },
       },
       1,
+      scope,
     )!;
     expect(allDay.item.dates).toEqual({
       start_at: "2026-12-25T00:00:00.000Z",

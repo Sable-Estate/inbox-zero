@@ -1316,10 +1316,12 @@ describe("calendar events in the one search", () => {
       "work@acme.example",
       "home@acme.example",
     ]);
+    // One meeting, so the count is one and exact, not a floor.
     const index = result.sources.find((source) => source.id === "index");
     expect(index?.indexGroups).toEqual([
       { kind: "event", shown: 1, total: 1, more: false },
     ]);
+    expect(index?.count).toBe(2);
   });
 
   it("an all-day event is whole UTC days", async () => {
@@ -1446,6 +1448,22 @@ describe("calendar events in the one search", () => {
     });
 
     expect(result.items.map((item) => item.id)).toEqual(["ev1"]);
+  });
+
+  it("events are answered by the index, so every source completes", async () => {
+    liveMail([]);
+    vi.mocked(searchEngine).mockResolvedValue(eventResult());
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["events"],
+      logger,
+    });
+
+    expect(result.totals.sourcesTotal).toBe(1);
+    expect(result.totals.sourcesDone).toBe(1);
+    expect(result.items).toHaveLength(1);
   });
 
   it("the AI tool gives events with kind, start and end", async () => {
