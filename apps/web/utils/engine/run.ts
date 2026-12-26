@@ -86,7 +86,7 @@ export async function runEngineSync(
     await attempt("retire_person", id, async () => {
       // What the person asked to delete is finished while the engine knows them.
       if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") return;
-      await retirePerson(id, now);
+      summary.failed += await retirePerson(id, now);
       summary.retired++;
     });
   }
@@ -95,14 +95,14 @@ export async function runEngineSync(
     if (clock.expired()) break;
     await attempt("leave_person", id, async () => {
       if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") return;
-      await retirePerson(id, now, "person_left");
+      summary.failed += await retirePerson(id, now, "person_left");
       summary.retired++;
     });
   }
   for (const id of ids("retire_connection")) {
     if (clock.expired()) break;
     await attempt("retire_connection", id, async () => {
-      await retireConnection(id, now);
+      summary.failed += await retireConnection(id, now);
       summary.retired++;
     });
   }
@@ -112,12 +112,12 @@ export async function runEngineSync(
   });
   for (const connection of signedOut) {
     if (!isMailLink(connection.source)) continue;
-    await attempt("signed_out", connection.id, () =>
-      cancelHeldLetters({
+    await attempt("signed_out", connection.id, async () => {
+      summary.failed += await cancelHeldLetters({
         personId: connection.personId,
         mailboxIds: [connection.sourceRowId],
-      }),
-    );
+      });
+    });
   }
   await Promise.all([
     prisma.engineConnection.updateMany({
