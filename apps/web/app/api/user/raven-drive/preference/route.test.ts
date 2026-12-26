@@ -52,7 +52,7 @@ describe("raven drive preference route", () => {
       true,
     ],
   ])("reports %j", async (row, enabled, ready, linkEnded) => {
-    prisma.user.findUnique.mockResolvedValue(row as never);
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(row as never);
     await expect(read()).resolves.toEqual({
       configured: true,
       enabled,
