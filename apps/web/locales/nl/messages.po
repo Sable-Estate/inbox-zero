@@ -8451,6 +8451,10 @@ msgstr "In inbox"
 msgid "In message list"
 msgstr "In berichtenlijst"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in the project {project}"
+msgstr "in het project {project}"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "In the title, names and labels"
 msgstr "In de titel, namen en labels"
@@ -17317,6 +17321,11 @@ msgstr "Waarom had deze regel moeten worden toegepast? (optioneel)"
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "with its tags"
 msgstr "met zijn tags"
+
+#. placeholder {0}: tags.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the tags {0}"
+msgstr "met de tags {0}"
 
 #. placeholder {0}: match.words.join(", ")
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx

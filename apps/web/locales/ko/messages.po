@@ -8451,6 +8451,10 @@ msgstr "받은편지함에 있음"
 msgid "In message list"
 msgstr "메시지 목록에 있음"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in the project {project}"
+msgstr "프로젝트 {project}의"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "In the title, names and labels"
 msgstr "제목, 이름, 라벨에서"
@@ -17317,6 +17321,11 @@ msgstr "이 규칙이 적용되었어야 하는 이유는 무엇인가요? (선�
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "with its tags"
 msgstr "해당 태그가 있는"
+
+#. placeholder {0}: tags.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the tags {0}"
+msgstr "태그 {0}이(가) 있는"
 
 #. placeholder {0}: match.words.join(", ")
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx

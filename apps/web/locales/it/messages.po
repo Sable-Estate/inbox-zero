@@ -8451,6 +8451,10 @@ msgstr "Nella posta in arrivo"
 msgid "In message list"
 msgstr "Nell'elenco dei messaggi"
 
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "in the project {project}"
+msgstr "nel progetto {project}"
+
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "In the title, names and labels"
 msgstr "Nel titolo, nei nomi e nelle etichette"
@@ -17317,6 +17321,11 @@ msgstr "Perché questa regola avrebbe dovuto essere applicata? (facoltativo)"
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "with its tags"
 msgstr "con le sue etichette"
+
+#. placeholder {0}: tags.join(", ")
+#: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
+msgid "with the tags {0}"
+msgstr "con i tag {0}"
 
 #. placeholder {0}: match.words.join(", ")
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx

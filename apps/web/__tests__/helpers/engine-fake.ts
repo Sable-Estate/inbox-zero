@@ -155,40 +155,6 @@ const KNOWN_FIELDS: { route: RegExp; method: string; fields: string[] }[] = [
     method: "POST",
     fields: ["connection_id", "item_id"],
   },
-  {
-    route: /^\/v1\/workflows(\/[^/]+)?$/,
-    method: "POST",
-    fields: [
-      "name",
-      "kind",
-      "trigger",
-      "steps",
-      "app",
-      "request_id",
-      "confirm",
-      "from",
-    ],
-  },
-  {
-    route: /^\/v1\/workflows\/[^/]+\/restore$/,
-    method: "POST",
-    fields: ["version", "from", "confirm"],
-  },
-  {
-    route: /^\/v1\/workflows\/[^/]+\/confirm$/,
-    method: "POST",
-    fields: ["outgoing_hash"],
-  },
-  {
-    route: /^\/v1\/workflows\/[^/]+\/runs\/list$/,
-    method: "POST",
-    fields: ["before"],
-  },
-  {
-    route: /^\/v1\/workflows\/[^/]+\/(on|off|share|unshare)$/,
-    method: "POST",
-    fields: [],
-  },
   { route: /^\/v1\/people\/[^/]+\/left$/, method: "POST", fields: ["org_id"] },
   {
     route: /^\/v1\/copies\/removed\/confirm$/,
@@ -417,6 +383,8 @@ export class FakeEngine {
 
   private checkFields(method: string, path: string, body: any) {
     if (body === undefined || body === null || typeof body !== "object") return;
+    // The workflow routes check their own bodies and answer 400.
+    if (path.startsWith("/v1/workflows")) return;
     const known = KNOWN_FIELDS.find(
       (k) => k.method === method && k.route.test(path),
     );
