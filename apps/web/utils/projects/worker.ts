@@ -12,6 +12,7 @@ import {
   sharesMine,
 } from "@/utils/engine/client";
 import { getEngineConfig } from "@/utils/engine/config";
+import { isUniqueViolation } from "@/utils/engine/identity";
 import { PDS_MAX_FILE_BYTES } from "@/utils/mcp/pds";
 import { runLane } from "@/utils/engine/outbox";
 import { DUE } from "@/utils/engine/mail/pass-types";
@@ -37,7 +38,7 @@ const BATCH = 20;
 const NEXT: Record<string, string[]> = {
   waiting: ["shared", "failed"],
   shared: ["stored", "failed"],
-  stored: ["ready", "failed"],
+  stored: ["ready", "failed", "shared"],
   failed: ["waiting", "shared"],
 };
 
@@ -112,11 +113,24 @@ async function advanceItems(clock: RunClock, deps: WorkerDeps) {
   return advanced;
 }
 
+class LeaseLost extends Error {}
+
 const GONE_REASONS = ["deleted", "too_large", "unlinked", "timeout"] as const;
 
 async function advance(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
   const now = clock.now();
   const leaseUntil = new Date(now.getTime() + LEASE_MS);
+  const lease = { until: leaseUntil };
+  // A long copy keeps its lease; one that lost it must stop writing.
+  const extend = async () => {
+    const next = new Date(clock.now().getTime() + LEASE_MS);
+    const { count } = await prisma.projectItem.updateMany({
+      where: { id: row.id, leaseUntil: lease.until },
+      data: { leaseUntil: next },
+    });
+    if (count === 0) throw new LeaseLost();
+    lease.until = next;
+  };
   const { count } = await prisma.projectItem.updateMany({
     where: {
       id: row.id,
@@ -142,12 +156,14 @@ async function advance(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
       case "waiting":
         return await stepShare(row, claim, clock, deps);
       case "shared":
-        return await stepStore(row, clock, deps);
+        return await stepStore(row, clock, deps, extend);
       case "stored":
         return await stepCheck(row, claim, clock);
     }
     return false;
   } catch (error) {
+    // Another worker has the row now and is doing it.
+    if (error instanceof LeaseLost) return false;
     // One row that cannot be done must never hold up the others.
     logger.warn("Adding stopped; it will be tried again", {
       error: error instanceof Error ? error.name : "error",
@@ -156,7 +172,7 @@ async function advance(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
     return false;
   } finally {
     await prisma.projectItem.updateMany({
-      where: { id: row.id, leaseUntil },
+      where: { id: row.id, leaseUntil: lease.until },
       data: { leaseUntil: null },
     });
   }
@@ -221,9 +237,14 @@ async function stepShare(
 }
 
 // c: read the content as the adder and store it under the share id.
-async function stepStore(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
+async function stepStore(
+  row: ProjectItem,
+  clock: RunClock,
+  deps: WorkerDeps,
+  extend: () => Promise<void>,
+) {
   const shareId = row.shareId as string;
-  let content: Content;
+  let content: Content | undefined;
   let size: number | null = null;
   try {
     content = await (deps.readContent ?? readItemContent)(row);
@@ -231,9 +252,14 @@ async function stepStore(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
       where: { id: row.id },
     });
     // Removed while the content was read: removing finishes it, nothing is stored.
-    if (!fresh || fresh.hiddenAt) return false;
-    size = await writeCopy(shareId, content);
+    if (!fresh || fresh.hiddenAt) {
+      await closeContent(content);
+      return false;
+    }
+    size = await writeCopy(shareId, content, extend);
   } catch (error) {
+    await closeContent(content);
+    if (error instanceof LeaseLost) throw error;
     const unavailable = contentError(error);
     if (unavailable instanceof ContentUnavailableError) {
       await moveTo(row, "failed", { failReason: unavailable.reason });
@@ -268,6 +294,15 @@ async function stepCheck(row: ProjectItem, claim: Claim, clock: RunClock) {
   const shareId = row.shareId as string;
   try {
     if (await shareStillExists(claim, row.projectId, shareId)) {
+      // Only a copy that is complete here may be called ready.
+      const complete = await prisma.projectCopy.findFirst({
+        where: { shareId, complete: true },
+        select: { shareId: true },
+      });
+      if (!complete) {
+        await moveTo(row, "shared", {});
+        return true;
+      }
       await moveTo(row, "ready", {});
       return true;
     }
@@ -357,7 +392,18 @@ async function dropGoneShare(row: ProjectItem) {
 // Writes the copy and returns the size of a file. A file is written one part
 // as it arrives; the copy only counts as complete once the last part is in, so
 // a stop in the middle leaves nothing that could be shown.
-async function writeCopy(shareId: string, content: Content) {
+// A download that is not going to be written is closed, not left open.
+async function closeContent(content: Content | undefined) {
+  if (content?.kind !== "file" || content.data instanceof Uint8Array) return;
+  await content.data.cancel().catch(() => undefined);
+}
+
+async function writeCopy(
+  shareId: string,
+  content: Content,
+  extend: () => Promise<void>,
+) {
+  await extend();
   await prisma.projectCopy.deleteMany({ where: { shareId } });
   await prisma.projectCopy.create({
     data: {
@@ -391,6 +437,7 @@ async function writeCopy(shareId: string, content: Content) {
         size += part.length;
         if (size > PDS_MAX_FILE_BYTES)
           throw new ContentUnavailableError("too_large");
+        await extend();
         await prisma.projectCopyPart.create({
           data: {
             shareId,
@@ -403,6 +450,7 @@ async function writeCopy(shareId: string, content: Content) {
         });
       }
     }
+    await extend();
     await prisma.projectCopy.update({
       where: { shareId },
       data: {
@@ -418,7 +466,9 @@ async function writeCopy(shareId: string, content: Content) {
       },
     });
   } catch (error) {
-    await prisma.projectCopy.deleteMany({ where: { shareId } });
+    // Whoever has the row now owns the copy; it is theirs to keep or replace.
+    if (!(error instanceof LeaseLost))
+      await prisma.projectCopy.deleteMany({ where: { shareId } });
     throw error;
   }
   return size;
@@ -608,15 +658,7 @@ async function finishRemovals(clock: RunClock, leaver?: string) {
     // Nobody is left who could tell the engine: the item is there again for
     // the others, and the engine's answer decides whether it is shown.
     if (outcome === "unreachable") {
-      await prisma.projectItem.updateMany({
-        where: { id: row.id },
-        data: {
-          hiddenAt: null,
-          removeAt: null,
-          removedBy: null,
-          leaseUntil: null,
-        },
-      });
+      await liftHide(row);
       continue;
     }
     if (outcome === "retry") {
@@ -634,14 +676,47 @@ async function finishRemovals(clock: RunClock, leaver?: string) {
   return done + (await finishProjectRemovals(clock, leaver));
 }
 
-// Called before "person_left" is sent: the person's own deletions are finished
-// while the engine still knows them.
+// Called before "person_left" (or an erasure) is sent: the person's own
+// deletions are finished while the engine still knows them. "later" means
+// something is still waiting for the engine, so the leaving must wait too; a
+// deletion that nobody could finish for a day is given up (its hide is lifted).
 export async function finishRemovalsOfLeaver(
   personId: string,
   clock: RunClock = createRunClock(new Date(), undefined, WORKER_BUDGET_MS),
-) {
-  if (!getEngineConfig()) return 0;
-  return await finishRemovals(clock, personId);
+): Promise<"finished" | "later"> {
+  if (!getEngineConfig()) return "finished";
+  while (!clock.expired()) {
+    if ((await finishRemovals(clock, personId)) === 0) break;
+  }
+  const since = new Date(clock.now().getTime() - GIVE_UP_MS);
+  const [items, projects] = await Promise.all([
+    prisma.projectItem.count({
+      where: { removedBy: personId, hiddenAt: { not: null, gt: since } },
+    }),
+    prisma.projectHidden.count({
+      where: { personId, hiddenAt: { gt: since } },
+    }),
+  ]);
+  return items + projects > 0 ? "later" : "finished";
+}
+
+// The item is there again; when it was added again meanwhile, that newer row
+// is the one that counts and this one goes.
+async function liftHide(row: ProjectItem) {
+  try {
+    await prisma.projectItem.updateMany({
+      where: { id: row.id },
+      data: {
+        hiddenAt: null,
+        removeAt: null,
+        removedBy: null,
+        leaseUntil: null,
+      },
+    });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    await prisma.projectItem.deleteMany({ where: { id: row.id } });
+  }
 }
 
 async function settleRemoval(
@@ -755,16 +830,17 @@ export async function sweepRemovedCopies(clock: RunClock) {
   for (let at = 0; at < removed.length; at += CONFIRM_CHUNK) {
     const ids = removed.slice(at, at + CONFIRM_CHUNK);
     await prisma.projectCopy.deleteMany({ where: { shareId: { in: ids } } });
-    // What was still being added tells its adder why it did not come to be;
-    // everything else that had that share goes.
-    await prisma.projectItem.updateMany({
+    // What was still being added tells its adder why it did not come to be
+    // (nothing is kept of it when the project itself is gone); everything else
+    // that had that share goes.
+    const pending = await prisma.projectItem.findMany({
       where: {
         shareId: { in: ids },
         hiddenAt: null,
         state: { in: ["waiting", "shared", "stored"] },
       },
-      data: { state: "failed", failReason: "removed", shareId: null },
     });
+    for (const row of pending) await leaveReason(row);
     await prisma.projectItem.deleteMany({ where: { shareId: { in: ids } } });
     await confirmRemovedCopies(ids);
     confirmed += ids.length;

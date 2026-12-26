@@ -54,13 +54,15 @@ export async function runEngineSync(
   // Removals first, then the changes that start something new.
   for (const id of ids("retire_person")) {
     if (clock.expired()) break;
+    // What the person asked to delete is finished while the engine knows them.
+    if ((await finishRemovalsOfLeaver(id, clock)) === "later") continue;
     await retirePerson(id, now);
     summary.retired++;
   }
   // Leaving or changing the company keeps what the person shared.
   for (const id of ids("leave_person")) {
     if (clock.expired()) break;
-    await finishRemovalsOfLeaver(id, clock);
+    if ((await finishRemovalsOfLeaver(id, clock)) === "later") continue;
     await retirePerson(id, now, "person_left");
     summary.retired++;
   }

@@ -74,7 +74,14 @@ export function ItemRow({
         <span className="mt-0.5 flex items-center gap-2 pl-6 text-xs text-muted-foreground">
           <span className="min-w-0 flex-1 truncate">
             {item.state === "adding" && <Trans>Adding…</Trans>}
-            {item.state === "failed" && <Trans>Couldn&apos;t be added</Trans>}
+            {item.state === "failed" && (
+              <>
+                <Trans>Couldn&apos;t be added</Trans>
+                {failReasonText(item.failReason, i18n)
+                  ? ` · ${failReasonText(item.failReason, i18n)}`
+                  : ""}
+              </>
+            )}
             {item.state === "ready" && (
               <Trans>Added by {item.sharedBy.name}</Trans>
             )}

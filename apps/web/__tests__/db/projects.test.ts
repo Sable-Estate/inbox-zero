@@ -121,7 +121,10 @@ import {
   undoRemoveItem,
 } from "@/utils/projects/actions";
 import { listProjectsFor, openCopy, readProject } from "@/utils/projects/read";
-import { runProjectWorker } from "@/utils/projects/worker";
+import {
+  finishRemovalsOfLeaver,
+  runProjectWorker,
+} from "@/utils/projects/worker";
 import { listProjectOutputs } from "@/utils/projects/outputs";
 import { readFileBytes, readItemDetail } from "@/utils/projects/item";
 import { runEngineSync } from "@/utils/engine/run";
@@ -1588,6 +1591,106 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     expect(results.every((r) => r.added === 0)).toBe(true);
   });
 
+  describe("a copy is only written by the worker that holds the row", () => {
+    const MB = 1024 * 1024;
+
+    it("a worker that lost its lease stops and leaves the new owner's copy alone", async () => {
+      await indexFile("pj-ana", "slow");
+      let stolen = false;
+      world.files.set("slow", () => {
+        let sent = 0;
+        return new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            if (sent === 3 && !stolen) {
+              stolen = true;
+              // Another worker takes the row and starts its own copy.
+              await prisma.projectItem.updateMany({
+                data: { leaseUntil: new Date(Date.now() + 600_000) },
+              });
+              await prisma.projectCopy.deleteMany();
+              const row = await prisma.projectItem.findFirstOrThrow();
+              await prisma.projectCopy.create({
+                data: {
+                  shareId: row.shareId as string,
+                  kind: "file",
+                  meta: {},
+                  complete: false,
+                },
+              });
+            }
+            if (sent === 6) return controller.close();
+            controller.enqueue(new Uint8Array(MB));
+            sent++;
+          },
+        });
+      });
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addFile("pj-ana", id, "slow");
+      await runProjectWorker({ budgetMs: 20_000 });
+      const [row] = await prisma.projectItem.findMany();
+      expect(row.state).toBe("shared");
+      // The other worker's copy was not deleted by the one that lost.
+      expect(await prisma.projectCopy.count()).toBe(1);
+    });
+
+    it("a stored row without a complete copy goes back to storing, never to ready", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      await prisma.projectCopy.deleteMany();
+      await prisma.projectItem.updateMany({
+        data: { state: "stored", nextTryAt: new Date(0), leaseUntil: null },
+      });
+      await runProjectWorker({ budgetMs: 20_000 });
+      const [row] = await prisma.projectItem.findMany();
+      const copy = await prisma.projectCopy.findFirst();
+      expect(row.state === "ready").toBe(copy?.complete === true);
+    });
+
+    it("a file whose parts go while it is sent ends in an error, not in a short file", async () => {
+      await indexFile("pj-ana", "f2");
+      world.files.set("f2", Buffer.alloc(3 * MB, 7));
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addFile("pj-ana", id, "f2");
+      await finish();
+      const [item] = (await readProject("pj-ana", id)).items;
+      const answer = await readFileBytes("pj-ana", id, item.id);
+      const reader = answer.stream.getReader();
+      await reader.read();
+      await prisma.projectCopyPart.deleteMany({ where: { seq: { gt: 0 } } });
+      await expect(
+        (async () => {
+          for (;;) if ((await reader.read()).done) return;
+        })(),
+      ).rejects.toThrow();
+    });
+
+    it("an item still being added when its project is deleted leaves no title behind", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      await prisma.projectItem.updateMany({ data: { state: "stored" } });
+      await deleteProject("pj-ana", id, new Date(Date.now() - 61_000));
+      await finish();
+      expect(await prisma.projectItem.count()).toBe(0);
+      expect(await prisma.projectCopy.count()).toBe(0);
+    });
+  });
+
   describe("large files", () => {
     const MB = 1024 * 1024;
 
@@ -1769,6 +1872,119 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       const seen = await readProject("pj-ben", id);
       expect(seen.items.map((i) => i.state)).toEqual(["ready"]);
       expect(await prisma.projectCopy.count()).toBe(1);
+    });
+
+    it("when the engine cannot be reached, the leaving is held back until the deletion is done", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      const [item] = (await readProject("pj-ana", id)).items;
+      await removeItem("pj-ana", id, item.id, new Date());
+      const ana = await getProjectPerson("pj-ana");
+      engine.forced.push({
+        status: 503,
+        code: "unavailable",
+        match: (r) => r.method === "DELETE" && r.path.startsWith("/v1/shares/"),
+      });
+      await prisma.member.deleteMany({ where: { emailAccountId: "pj-ana" } });
+      await sync();
+      expect(engine.projects.leftPeople.has(ana!.personId)).toBe(false);
+      const held = await prisma.enginePerson.findUniqueOrThrow({
+        where: { id: ana!.personId },
+      });
+      expect(held.retiredAt).toBeNull();
+      engine.forced.length = 0;
+      await sync();
+      expect(engine.projects.copiesOf(id)).toHaveLength(0);
+      expect(engine.projects.leftPeople.has(ana!.personId)).toBe(true);
+      expect((await readProject("pj-ben", id)).items).toHaveLength(0);
+    });
+
+    it("more than a hundred hidden items of a leaver are all finished first", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      const ana = await getProjectPerson("pj-ana");
+      const [mail] = await prisma.projectItem.findMany();
+      await prisma.projectItem.createMany({
+        data: Array.from({ length: 120 }, (_, i) => ({
+          personId: ana!.personId,
+          projectId: id,
+          connectionId: mail.connectionId,
+          itemId: `extra-${i}`,
+          source: "gmail",
+          kind: "email",
+          hiddenAt: new Date(),
+          removeAt: new Date(Date.now() + 60_000),
+          removedBy: ana!.personId,
+        })),
+      });
+      await expect(finishRemovalsOfLeaver(ana!.personId)).resolves.toBe(
+        "finished",
+      );
+      expect(
+        await prisma.projectItem.count({ where: { hiddenAt: { not: null } } }),
+      ).toBe(0);
+    });
+
+    it("a deleted user's project deletion within the minute is finished before they are erased", async () => {
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await deleteProject("pj-ana", id, new Date());
+      await prisma.member.deleteMany({ where: { emailAccountId: "pj-ana" } });
+      await prisma.emailAccount.deleteMany({ where: { id: "pj-ana" } });
+      await prisma.user.delete({ where: { id: "pj-ana" } });
+      await sync();
+      expect(engine.projects.subjects.has(id)).toBe(false);
+      expect(await prisma.projectHidden.count()).toBe(0);
+    });
+
+    it("lifting a hide where the item was added again meanwhile does not stop the worker", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      const [item] = await prisma.projectItem.findMany();
+      await removeItem("pj-ana", id, item.id, new Date(Date.now() - 61_000));
+      const { id: _id, shareId: _share, ...rest } = item;
+      await prisma.projectItem.create({
+        data: {
+          ...rest,
+          state: "waiting",
+          hiddenAt: null,
+          removeAt: null,
+          removedBy: null,
+        },
+      });
+      const ana = await getProjectPerson("pj-ana");
+      await prisma.enginePerson.update({
+        where: { id: ana!.personId },
+        data: { retiredAt: new Date() },
+      });
+      await prisma.projectItem.updateMany({
+        data: { nextTryAt: new Date(0), leaseUntil: null },
+      });
+      await expect(
+        runProjectWorker({ budgetMs: 20_000 }),
+      ).resolves.toMatchObject({ engine: "on" });
+      expect(
+        await prisma.projectItem.count({ where: { hiddenAt: { not: null } } }),
+      ).toBe(0);
     });
   });
 

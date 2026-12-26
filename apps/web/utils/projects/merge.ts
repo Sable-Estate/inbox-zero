@@ -66,7 +66,7 @@ export async function prepareProjectsForMerge({
   const now = new Date();
   // Nothing to keep in a project: the old one only leaves.
   if (source.orgId !== after) {
-    await finishRemovalsOfLeaver(source.id);
+    await settleBeforeLeaving(source.id);
     return [
       ...personRetirementOperations(source.id, now, "person_left"),
       handOver,
@@ -76,7 +76,7 @@ export async function prepareProjectsForMerge({
   // The survivor has no projects of their own to keep: the old person takes
   // their place.
   if (!target || target.orgId !== source.orgId) {
-    if (target) await finishRemovalsOfLeaver(target.id);
+    if (target) await settleBeforeLeaving(target.id);
     return [
       ...(target
         ? personRetirementOperations(target.id, now, "person_left")
@@ -188,3 +188,11 @@ const MERGE_BLOCKED =
   "These sign-ins can't be joined: it would take someone out of the organization they share projects in. Leave or hand over those projects first.";
 const MERGE_ENGINE_OFF =
   "Projects are switched off, so these two sign-ins can't be joined right now.";
+
+async function settleBeforeLeaving(personId: string) {
+  if ((await finishRemovalsOfLeaver(personId)) === "later")
+    throw new ProjectRefusedError("merge_blocked", MERGE_LATER);
+}
+
+const MERGE_LATER =
+  "A deletion in a project is still being finished. Try again in a moment.";

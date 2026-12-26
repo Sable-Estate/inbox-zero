@@ -29,6 +29,8 @@ vi.mock("@/env", async (importOriginal) => {
 const world = vi.hoisted(() => ({
   boxes: new Map<string, { client: unknown }>(),
   store: new Map<string, unknown>(),
+  // How many of the next budgeted requests are refused as "mailbox busy".
+  busy: 0,
 }));
 vi.mock("@/utils/email/local-mail-sync-budget", async (importOriginal) => {
   const actual =
@@ -40,7 +42,13 @@ vi.mock("@/utils/email/local-mail-sync-budget", async (importOriginal) => {
     withLocalMailSyncBudget: async (
       _input: unknown,
       operation: (signal: AbortSignal) => Promise<unknown>,
-    ) => await operation(new AbortController().signal),
+    ) => {
+      if (world.busy > 0) {
+        world.busy--;
+        throw new actual.LocalMailSyncPausedError(10);
+      }
+      return await operation(new AbortController().signal);
+    },
   };
 });
 vi.mock("@/utils/email-account-client", () => ({
@@ -76,6 +84,7 @@ import { ensureEngineConnection } from "@/utils/engine/identity";
 import { enqueueEngineItems, runLane } from "@/utils/engine/outbox";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { addItems, createProject } from "@/utils/projects/actions";
+import { ProjectRefusedError } from "@/utils/projects/access";
 import { readFileBytes, readItemDetail } from "@/utils/projects/item";
 import { readProject } from "@/utils/projects/read";
 import { runProjectWorker } from "@/utils/projects/worker";
@@ -102,6 +111,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages, Outlook", () => {
     box = new ProjectOutlook();
     world.boxes = new Map([["pj-oli", box]]);
     world.store.clear();
+    world.busy = 0;
     await seedUser("pj-oli");
   });
   afterEach(() => {
@@ -187,6 +197,30 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages, Outlook", () => {
     );
     expect(stored).not.toContain("BCCSECRET");
     expect(box.asked.join(" ")).not.toContain("bccRecipients");
+  });
+
+  it("a conversation is added although the mailbox is busy for a moment; if it stays busy the person is told", async () => {
+    box.add({ id: "b1", conversationId: "conv-busy" });
+    await index(["b1"]);
+    const { id } = await createProject("pj-oli", {
+      name: "Harbor",
+      kind: "project",
+    });
+    world.busy = 2;
+    const added = await addItems("pj-oli", id, {
+      kind: "thread",
+      emailAccountId: "pj-oli",
+      id: "conv-busy",
+    });
+    expect(added.itemIds).toEqual(["b1"]);
+    world.busy = 50;
+    await expect(
+      addItems("pj-oli", id, {
+        kind: "thread",
+        emailAccountId: "pj-oli",
+        id: "conv-busy",
+      }),
+    ).rejects.toThrow(ProjectRefusedError);
   });
 
   it("an Outlook email from 14 months ago, named by a waiting row, passes the age check", async () => {

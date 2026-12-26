@@ -18,6 +18,7 @@ import {
   outlookSentAt,
 } from "@/utils/engine/mail/outlook-map";
 import { createRunClock } from "@/utils/engine/run-clock";
+import { MESSAGE_EXPAND_ATTACHMENTS } from "@/utils/outlook/message";
 import {
   getOutlookAttachment,
   getOutlookAttachmentStream,
@@ -248,8 +249,7 @@ async function readOutlook(
     message = await graphGet<OutlookBody>(ctx, {
       path: `/me/messages/${encodeURIComponent(messageId)}`,
       select: `${CHECK_SELECT},conversationId,subject,from,toRecipients,ccRecipients,isDraft,body`,
-      expand:
-        "attachments($select=id,name,contentType,size,isInline,contentId)",
+      expand: MESSAGE_EXPAND_ATTACHMENTS,
     });
   } catch (error) {
     if (isItemNotFound(error)) throw new ContentUnavailableError("deleted");

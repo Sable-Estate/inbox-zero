@@ -89,9 +89,17 @@ export async function readFileBytes(
   const first = await nextPart(shareId, -1);
   if (!first && meta.size) throw new ProjectUnavailableError();
   let current = first;
+  let sent = 0;
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
-      if (!current) return controller.close();
+      if (!current) {
+        // The copy went while it was being sent: a short file is an error,
+        // never an end.
+        if (sent !== Number(meta.size ?? 0))
+          return controller.error(new Error("The copy is no longer there"));
+        return controller.close();
+      }
+      sent += current.data.length;
       controller.enqueue(new Uint8Array(current.data));
       current = await nextPart(shareId, current.seq);
     },

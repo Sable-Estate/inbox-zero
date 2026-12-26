@@ -74,6 +74,18 @@ export class ProjectOutlook extends FakeOutlook {
     }
     const message = /^\/me\/messages\/([^/]+)$/.exec(path);
     if (message && (params.$select ?? "").includes("body")) {
+      // Graph rejects the whole attachment query when contentId is selected
+      // without the type cast, since only file attachments have it.
+      for (const field of (params.$expand ?? "").matchAll(
+        /(?:^|[,(;])((?:[\w.]+\/)?contentId)/g,
+      ))
+        if (!field[1]!.startsWith("microsoft.graph.fileAttachment/"))
+          throw Object.assign(
+            new Error("Could not find a property named contentId"),
+            {
+              statusCode: 400,
+            },
+          );
       const mail = this.mails.get(decodeURIComponent(message[1]!));
       if (!mail)
         throw Object.assign(new Error("not found"), {

@@ -34,12 +34,15 @@ import {
   type GraphPage,
 } from "@/utils/engine/mail/outlook-graph";
 import { folderTree } from "@/utils/engine/mail/outlook-folders";
+import { LocalMailSyncPausedError } from "@/utils/email/local-mail-sync-budget";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { createScopedLogger } from "@/utils/logger";
 
 const logger = createScopedLogger("projects-actions");
 
 const MAX_CONVERSATION_PAGES = 10;
+const MAILBOX_BUSY_RETRIES = 2;
+const MAILBOX_BUSY = "Your mailbox is busy. Try again in a moment.";
 
 export const UNDO_MS = 60 * 1000;
 
@@ -510,6 +513,26 @@ async function resolveTarget(userId: string, target: AddTarget) {
   };
 }
 
+// A mailbox that is busy with its own sync answers "paused" at once: wait a
+// moment and ask again, then say so instead of failing with nothing.
+async function graphWhenFree<T>(
+  ctx: GraphContext,
+  request: Parameters<typeof graphGet>[1],
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await graphGet<T>(ctx, request);
+    } catch (error) {
+      if (!(error instanceof LocalMailSyncPausedError)) throw error;
+      if (attempt >= MAILBOX_BUSY_RETRIES)
+        throw new ProjectRefusedError("mailbox_busy", MAILBOX_BUSY);
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(error.retryAfterMs, 2000)),
+      );
+    }
+  }
+}
+
 // The same for Outlook: the messages of one conversation, without drafts and
 // without what lies in Deleted Items or Junk.
 async function keptMessagesOfConversation(
@@ -524,7 +547,7 @@ async function keptMessagesOfConversation(
     clock: createRunClock(new Date()),
   });
   const kept: string[] = [];
-  let page = await graphGet<GraphPage>(ctx, {
+  let page = await graphWhenFree<GraphPage>(ctx, {
     path: "/me/messages",
     select: "id,isDraft,parentFolderId",
     filter: `conversationId eq '${conversationId.replaceAll("'", "''")}'`,
@@ -539,7 +562,7 @@ async function keptMessagesOfConversation(
     }
     const next = page["@odata.nextLink"];
     if (!isAllowedMessagesLink(next) || pages >= MAX_CONVERSATION_PAGES) break;
-    page = await graphGet<GraphPage>(ctx, {
+    page = await graphWhenFree<GraphPage>(ctx, {
       link: next as string,
       top: 50,
     });

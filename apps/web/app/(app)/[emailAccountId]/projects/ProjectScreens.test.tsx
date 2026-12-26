@@ -244,6 +244,34 @@ describe("project page", () => {
     });
   });
 
+  it("tells the adder why an item could not be added", async () => {
+    mocks.answers["/api/user/projects/p1"] = view({
+      items: [
+        {
+          id: "b",
+          kind: "email",
+          title: "",
+          threadId: null,
+          sentAt: null,
+          mime: null,
+          size: null,
+          sharedBy: { personId: "me", name: "Ana" },
+          mine: true,
+          state: "failed",
+          failReason: "removed",
+          openInEmails: null,
+          parentOf: null,
+        },
+      ],
+    });
+    renderIn(<ProjectPage projectId="p1" />);
+    expect(
+      await screen.findByText(
+        "Couldn't be added · It was taken out of the project while it was being added.",
+      ),
+    ).toBeDefined();
+  });
+
   it("offers Take over only when the project has no owner", async () => {
     renderIn(<ProjectPage projectId="p1" />);
     await screen.findByText("Harbor");
