@@ -1,9 +1,28 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+const settings = vi.hoisted(() => ({
+  ENGINE_URL: "http://engine.invalid" as string | undefined,
+  ENGINE_SERVICE_KEY: "made-up-service-key" as string | undefined,
+  ENGINE_CLAIM_KEY: "made-up-claim-key-of-32-characters!!" as
+    | string
+    | undefined,
+}));
+vi.mock("@/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/env")>();
+  const env = new Proxy(original.env, {
+    get: (target, key) =>
+      key in settings
+        ? settings[key as keyof typeof settings]
+        : Reflect.get(target, key),
+  });
+  return { ...original, env };
+});
 
 import prisma from "@/utils/prisma";
 import { retireConnection, retirePerson } from "@/utils/engine/identity";
+import { runEngineSync } from "@/utils/engine/run";
+import { cancelHeldLetters } from "@/utils/workflows/runner/held-letters";
 import { findScheduledEmail } from "@/utils/scheduled-email/service";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -45,6 +64,49 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
       expect(await statusOf(a)).toBe("CANCELLED");
       expect(await statusOf(b)).toBe("PENDING");
+    });
+
+    it("keeps the letter when the retired connection is not the mail link", async () => {
+      const a = await seed();
+      await prisma.engineConnection.update({
+        where: { id: a.connectionId },
+        data: { source: "raven_drive" },
+      });
+
+      await retireConnection(a.connectionId);
+
+      expect(await statusOf(a)).toBe("PENDING");
+      const row = await prisma.engineConnection.findUnique({
+        where: { id: a.connectionId },
+      });
+      expect(row?.retiredAt).not.toBeNull();
+    });
+
+    it("never throws when a letter's mailbox no longer exists", async () => {
+      const a = await seed();
+      const b = await seed();
+      await prisma.emailAccount.delete({ where: { id: a.emailAccountId } });
+
+      await expect(
+        cancelHeldLetters({ personId: a.personId }),
+      ).resolves.toBeUndefined();
+      await expect(retireConnection(a.connectionId)).resolves.toBeUndefined();
+      expect(await statusOf(b)).toBe("PENDING");
+    });
+
+    it("retires every connection of a pass although letters cannot be taken back", async () => {
+      const gone = [await seed(), await seed(), await seed()];
+      for (const p of gone) {
+        await prisma.emailAccount.delete({ where: { id: p.emailAccountId } });
+      }
+
+      const summary = await runEngineSync(new Date());
+
+      expect(summary).toMatchObject({ engine: "on", retired: 3, failed: 0 });
+      const rows = await prisma.engineConnection.findMany({
+        where: { id: { in: gone.map((p) => p.connectionId) } },
+      });
+      expect(rows.every((r) => r.retiredAt)).toBe(true);
     });
   },
 );
