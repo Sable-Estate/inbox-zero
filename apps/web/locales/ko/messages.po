@@ -1662,6 +1662,17 @@ msgstr "다음 규칙을 추가하세요:"
 msgid "Add this URL in ChatGPT, Claude, or Cursor. You'll be asked to allow access."
 msgstr "ChatGPT, Claude 또는 Cursor에 이 URL을 추가하세요. 접근을 허용하라는 안내가 나타나요."
 
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Add to {0}"
+msgstr "{0}에 추가"
+
+#. placeholder {0}: s.name
+#. placeholder {1}: s.people
+#: components/tags/PlaceSuggestions.tsx
+msgid "Add to {0} · {1, plural, one {only you see it} other {# people see it}}"
+msgstr "{0}에 추가 · {1, plural, =1 {나만 볼 수 있음} other {#명이 볼 수 있음}}"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Add to calendar"
 msgstr "캘린더에 추가"
@@ -1707,7 +1718,9 @@ msgid "Added by {0}"
 msgstr "{0}님이 추가함"
 
 #. placeholder {0}: project.name
+#. placeholder {0}: s.name
 #: components/AddToProject.tsx
+#: components/tags/PlaceSuggestions.tsx
 msgid "Added to {0}"
 msgstr "{0}에 추가됨"
 
@@ -1718,6 +1731,16 @@ msgstr "지식 베이스에 추가됨"
 #: app/(app)/[emailAccountId]/mail/SplitPickerDialog.tsx
 msgid "Adding senders…"
 msgstr "보낸 사람 추가 중…"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Adding this conversation to {0}"
+msgstr "이 대화를 {0}에 추가하는 중"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Adding to {0}"
+msgstr "{0}에 추가하는 중"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Adding to knowledge base..."
@@ -4657,6 +4680,7 @@ msgstr "라벨을 적용하지 못했어요. 다시 시도해 주세요."
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: components/AddToProject.tsx
+#: components/tags/PlaceSuggestions.tsx
 msgid "Couldn't be added"
 msgstr "추가하지 못했습니다"
 
@@ -5722,6 +5746,11 @@ msgstr "채팅 포함 안 함"
 #: components/SlackNotificationTargetSelect.tsx
 msgid "Don't see your channel?"
 msgstr "채널이 보이지 않나요?"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Don't suggest {0}"
+msgstr "{0} 제안하지 않기"
 
 #: app/(app)/[emailAccountId]/assistant/settings/ProactiveUpdatesSetting.tsx
 msgid "done"
@@ -8738,6 +8767,10 @@ msgstr "Iris"
 msgid "Is starred"
 msgstr "별표 표시됨"
 
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Is this the same person?"
+msgstr "같은 사람인가요?"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Is unread"
 msgstr "읽지 않음"
@@ -8881,6 +8914,10 @@ msgstr "발신자 {count, plural, other {#명}} 유지 중..."
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "Kept"
 msgstr "유지됨"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Kept as two people"
+msgstr "두 사람으로 유지했습니다"
 
 #: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 msgid "Kept in the list"
@@ -10703,6 +10740,7 @@ msgstr "다음 주"
 msgid "Next, open Channels to choose where Slack messages go."
 msgstr "다음으로 채널을 열어 Slack 메시지가 전달될 위치를 선택하세요."
 
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
 #: app/(app)/config/page.tsx
 #: components/email-list/CalendarInvitation.tsx
 msgid "No"
@@ -11488,6 +11526,10 @@ msgstr "발신자에게 알림"
 #: app/(app)/[emailAccountId]/today/TodayRow.tsx
 msgid "Now"
 msgstr "지금"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Now one person"
+msgstr "이제 한 사람입니다"
 
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 msgid "Now that you have some categories, our AI can categorize senders."
@@ -17606,6 +17648,10 @@ msgstr "예"
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "Yes, please"
 msgstr "네, 부탁해요"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Yes, same person"
+msgstr "예, 같은 사람입니다"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/EmailsSortedIllustration.tsx
