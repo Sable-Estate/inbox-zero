@@ -68,7 +68,17 @@ const ALLOW_LIST: [RegExp, string][] = [
   ],
 ];
 
+/** Catalogue messages that keep the empty-inbox phrase, each with its reason. */
+const EMPTY_INBOX_ALLOW_LIST: [RegExp, string][] = [
+  [
+    /^You've reached inbox zero$/,
+    "the empty-inbox phrase: celebrating an empty inbox, not the product name",
+  ],
+];
+
 const OLD_NAME = /\bInbox Zero\b/;
+/** Catalogues spell the old name with a space, hyphen, underscore or joined. */
+const CATALOGUE_OLD_NAME = /\binbox[ _-]?zero\b/i;
 /** Domains, mail addresses and package ids of the old product. */
 const OLD_ADDRESS = /getinboxzero\.[a-z]|@getinboxzero|com\.getinboxzero/i;
 
@@ -98,6 +108,23 @@ function scan(relative: string, contents: string) {
     .map((line, index) => ({ line, number: index + 1 }))
     .filter(({ line }) => OLD_NAME.test(line) || OLD_ADDRESS.test(line))
     .map(({ line, number }) => `${relative}:${number}: ${line.trim()}`);
+}
+
+function scanCatalogue(relative: string, contents: string) {
+  const findings: string[] = [];
+  let msgid = "";
+  contents.split("\n").forEach((line, index) => {
+    const msgidMatch = line.match(/^msgid "(.*)"/);
+    if (msgidMatch) msgid = msgidMatch[1];
+    const addressHit = OLD_ADDRESS.test(line);
+    if (!CATALOGUE_OLD_NAME.test(line) && !addressHit) return;
+    const emptyInbox = EMPTY_INBOX_ALLOW_LIST.some(([pattern]) =>
+      pattern.test(msgid),
+    );
+    if (emptyInbox && !addressHit) return;
+    findings.push(`${relative}:${index + 1}: ${line.trim()}`);
+  });
+  return findings;
 }
 
 describe("product name scan", () => {
@@ -131,9 +158,49 @@ describe("product name scan", () => {
     const findings: string[] = [];
     for (const catalogue of catalogues) {
       const relative = path.relative(ROOT, catalogue);
-      findings.push(...scan(relative, fs.readFileSync(catalogue, "utf8")));
+      findings.push(
+        ...scanCatalogue(relative, fs.readFileSync(catalogue, "utf8")),
+      );
     }
     expect(findings).toEqual([]);
+  });
+
+  it("finds the old name in every spelling in a made-up catalogue", () => {
+    for (const spelling of [
+      "Inbox-Zero-Bot",
+      "inbox_zero",
+      "InboxZero",
+      "INBOX ZERO",
+    ]) {
+      const catalogue = `msgid "A made-up greeting"\nmsgstr "${spelling} is here"\n`;
+      const findings = scanCatalogue(
+        "apps/web/locales/en/messages.po",
+        catalogue,
+      );
+      expect(findings.length, `${spelling} must be found`).toBeGreaterThan(0);
+    }
+  });
+
+  it("does not flag the new name in a made-up catalogue", () => {
+    const catalogue =
+      'msgid "A made-up greeting"\nmsgstr "Raven Elite is here"\n';
+    expect(scanCatalogue("apps/web/locales/en/messages.po", catalogue)).toEqual(
+      [],
+    );
+  });
+
+  it("allows the empty-inbox phrase in a made-up catalogue", () => {
+    const catalogue =
+      'msgid "You\'ve reached inbox zero"\nmsgstr "Has llegado a inbox zero"\n';
+    expect(scanCatalogue("apps/web/locales/en/messages.po", catalogue)).toEqual(
+      [],
+    );
+  });
+
+  it("keeps every empty-inbox allowance justified", () => {
+    for (const [pattern, reason] of EMPTY_INBOX_ALLOW_LIST) {
+      expect(reason.length, `${pattern} needs a reason`).toBeGreaterThan(10);
+    }
   });
 
   it("leaves the landing catalogues alone", () => {
