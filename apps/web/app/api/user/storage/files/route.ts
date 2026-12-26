@@ -5,7 +5,7 @@ import {
   storageSearchSchema,
 } from "@/utils/storage-ledger/search";
 import { readTagsWithin } from "@/utils/engine/tags/read-within";
-import { placeKey } from "@/utils/engine/tags/places";
+import { placeKey } from "@/utils/engine/tags/place-types";
 import { engineErrorResponse } from "@/utils/engine/tags/http";
 
 export type GetStorageFilesResponse = Awaited<ReturnType<typeof getFiles>>;

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withAuth } from "@/utils/middleware";
 import { readPlaceTags } from "@/utils/engine/tags/read";
-import { tagPlaceSchema } from "@/utils/engine/tags/places";
+import { tagPlaceSchema } from "@/utils/engine/tags/place-types";
 import { engineErrorResponse } from "@/utils/engine/tags/http";
 
 export type GetEngineTagReadResponse = Awaited<

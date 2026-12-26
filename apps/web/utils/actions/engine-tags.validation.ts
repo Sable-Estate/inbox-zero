@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { tagPlaceSchema } from "@/utils/engine/tags/places";
+import { tagPlaceSchema } from "@/utils/engine/tags/place-types";
 
 const tagKind = z.enum(["project", "legal", "company", "topic"]);
 const tagState = z.enum(["on", "suggested", "off"]);

@@ -12,11 +12,8 @@ import {
   type TagState,
   type TagWish,
 } from "@/utils/engine/tags/changes";
-import {
-  placeKey,
-  resolvePlaces,
-  type TagPlace,
-} from "@/utils/engine/tags/places";
+import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
+import { resolvePlaces } from "@/utils/engine/tags/places";
 import { readPlaceTags } from "@/utils/engine/tags/read";
 import { searchEngine } from "@/utils/engine/search";
 import prisma from "@/utils/prisma";

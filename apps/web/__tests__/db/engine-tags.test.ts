@@ -42,7 +42,7 @@ import {
 } from "@/utils/engine/tags/apply";
 import { sendDueTagChanges } from "@/utils/engine/tags/changes";
 import { readPlaceTags } from "@/utils/engine/tags/read";
-import { placeKey, type TagPlace } from "@/utils/engine/tags/places";
+import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
 import { searchEngine } from "@/utils/engine/search";
 import {
   searchStorageFiles,

@@ -1,5 +1,5 @@
 import { readPlaceTags } from "@/utils/engine/tags/read";
-import type { TagPlace } from "@/utils/engine/tags/places";
+import type { TagPlace } from "@/utils/engine/tags/place-types";
 
 const LIST_WAIT_MS = 1000;
 

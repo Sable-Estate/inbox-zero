@@ -1,11 +1,8 @@
 import prisma from "@/utils/prisma";
 import { listTags, readTags } from "@/utils/engine/client";
 import { getEngineConfig } from "@/utils/engine/config";
-import {
-  placeKey,
-  resolvePlaces,
-  type TagPlace,
-} from "@/utils/engine/tags/places";
+import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
+import { resolvePlaces } from "@/utils/engine/tags/places";
 import type { TagUse } from "@/utils/engine/types";
 
 export type PlaceTags = {
