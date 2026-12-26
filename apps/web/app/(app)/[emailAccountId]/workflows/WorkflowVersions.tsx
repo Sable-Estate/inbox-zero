@@ -27,10 +27,13 @@ export function WorkflowVersions({
   const { emailAccountId } = useAccount();
   const router = useRouter();
   const ops = useWorkflowOperations();
-  const base = prefixPath(emailAccountId, `/workflows/${workflowId}`);
+  const base = prefixPath(
+    emailAccountId,
+    `/workflows/${encodeURIComponent(workflowId)}`,
+  );
   const { data, error, isLoading, mutate } =
     useSWR<GetWorkflowVersionsResponse>(
-      `/api/user/workflows/${workflowId}/versions`,
+      `/api/user/workflows/${encodeURIComponent(workflowId)}/versions`,
     );
   const { data: current } = useSWR<GetWorkflowResponse>(
     workflowKey(workflowId, emailAccountId),

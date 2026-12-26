@@ -216,6 +216,29 @@ describe("a final delete that does not work", () => {
     expect(screen.queryByText("This workflow is gone")).toBeNull();
   });
 
+  it("reads it again when the delete got no answer, and says nothing when it is gone", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({ ok: false, problem: "gone" }),
+      })),
+    );
+    try {
+      await deleteIt();
+      server.remove.mockResolvedValue({
+        data: { ok: false, problem: "unreachable" },
+      });
+      fireEvent.click(screen.getByLabelText("Close toast"));
+      await waitFor(() => expect(server.remove).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(screen.getByTestId("hidden").textContent).toBe(""),
+      );
+      expect(screen.queryByText(/Couldn't delete it/)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("ends the time for Undo when a newer notice comes, as everywhere in the app", async () => {
     await deleteIt();
     const newer = vi.fn();
@@ -256,6 +279,45 @@ describe("the notice after a first save", () => {
     await waitFor(() =>
       expect(server.remove).toHaveBeenCalledWith({ id: "wf-1", ifVersion: 1 }),
     );
+  });
+
+  it("says nothing on Undo when the workflow is gone already", async () => {
+    server.remove.mockResolvedValue({ data: { ok: false, problem: "gone" } });
+    mountWith(saved());
+    fireEvent.click(screen.getByText("first save"));
+    fireEvent.click(await screen.findByText("Undo"));
+    await waitFor(() => expect(server.remove).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(
+      screen.queryByText("Couldn't undo. Look at the workflow."),
+    ).toBeNull();
+  });
+
+  it("reads it again when the Undo got no answer, and says nothing when it is gone", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({ ok: false, problem: "gone" }),
+      })),
+    );
+    try {
+      server.remove.mockResolvedValue({
+        data: { ok: false, problem: "unreachable" },
+      });
+      mountWith(saved());
+      fireEvent.click(screen.getByText("first save"));
+      fireEvent.click(await screen.findByText("Undo"));
+      await waitFor(() => expect(server.remove).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(fetch).toHaveBeenCalled());
+      await act(async () => {});
+      expect(
+        screen.queryByText("Couldn't undo. Look at the workflow."),
+      ).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("says it stays when it was changed meanwhile", async () => {

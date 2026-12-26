@@ -69,7 +69,9 @@ export function useWorkflowOperations() {
     Promise.all([
       mutate(WORKFLOWS_KEY),
       id ? mutate(workflowKey(id, emailAccountId)) : undefined,
-      id ? mutate(`/api/user/workflows/${id}/versions`) : undefined,
+      id
+        ? mutate(`/api/user/workflows/${encodeURIComponent(id)}/versions`)
+        : undefined,
     ]);
 
   const problemText = (problem: Problem) => {
@@ -224,7 +226,11 @@ export function useWorkflowOperations() {
           removeWorkflowAction(emailAccountId, { id: workflow.id }),
         );
         setHidden(workflow.id, false);
-        if (!removed.ok && removed.problem !== "gone")
+        if (
+          !removed.ok &&
+          removed.problem !== "gone" &&
+          !(await isGoneNow(workflow.id, emailAccountId, removed.problem))
+        )
           toastError({
             description: t`Couldn't delete it. It is still here, switched off.`,
           });
@@ -275,7 +281,13 @@ export function useWorkflowOperations() {
                   ifVersion: saved.version,
                 }),
               );
-        if (!back.ok)
+        if (
+          !back.ok &&
+          !(
+            restoreTo === undefined &&
+            (await isGoneNow(saved.id, emailAccountId, back.problem))
+          )
+        )
           toastError({
             description:
               restoreTo === undefined && back.problem === "changed"
@@ -329,6 +341,19 @@ export async function readNow(
     return body.ok ? body.value.workflow : null;
   } catch {
     return null;
+  }
+}
+
+// A delete that got no answer may still have happened: read again.
+async function isGoneNow(id: string, emailAccountId: string, problem: Problem) {
+  if (problem === "gone") return true;
+  if (problem !== "unreachable") return false;
+  try {
+    const response = await fetch(workflowKey(id, emailAccountId));
+    const body = (await response.json()) as { ok: boolean; problem?: Problem };
+    return !body.ok && body.problem === "gone";
+  } catch {
+    return false;
   }
 }
 

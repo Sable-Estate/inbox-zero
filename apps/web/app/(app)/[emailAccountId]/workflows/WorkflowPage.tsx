@@ -381,7 +381,7 @@ function Runs({
   const [shown, setShown] = useState(SHOWN_AT_FIRST);
   const [more, setMore] = useState<RunView[]>([]);
   const [before, setBefore] = useState<string | null | undefined>(undefined);
-  const url = `/api/user/workflows/${workflowId}/runs`;
+  const url = `/api/user/workflows/${encodeURIComponent(workflowId)}/runs`;
   const { data, mutate } = useSWR<GetWorkflowRunsResponse>(url, {
     refreshInterval: (latest) =>
       Date.now() < pollUntil &&
