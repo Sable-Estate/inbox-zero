@@ -4,8 +4,10 @@ import type { DeviceDescription } from "@/utils/devices/describe-device";
 
 export function getDeviceLabel(i18n: I18n, device: DeviceDescription) {
   switch (device.kind) {
-    case "browser":
-      return i18n._(msg`${device.browser} on ${device.os}`);
+    case "browser": {
+      const { browser, os } = device;
+      return i18n._(msg`${browser} on ${os}`);
+    }
     case "iphone-app":
       return i18n._(msg`iPhone app`);
     case "mac-app":
