@@ -98,7 +98,7 @@ async function advanceItems(clock: RunClock, deps: WorkerDeps) {
                 state: "failed",
                 shareId: { not: null },
                 failReason: {
-                  in: [...GONE_REASONS, "withdraw_failed", "removal_failed"],
+                  in: [...GONE_REASONS, "withdraw_failed"],
                 },
               },
             ],
@@ -418,7 +418,8 @@ export async function dropGoneShare(row: ProjectItem) {
       data: {
         shareId: null,
         standingSince: null,
-        ...(row.failReason === "withdraw_failed"
+        ...(row.failReason === "withdraw_failed" ||
+        row.failReason === "removal_failed"
           ? { failReason: "removed" }
           : {}),
       },
@@ -440,7 +441,7 @@ export async function dropGoneShare(row: ProjectItem) {
     return false;
   }
   await prisma.projectItem.updateMany({
-    where: { id: row.id },
+    where: { id: row.id, state: "failed" },
     data: {
       nextTryAt: new Date(now + 30_000),
       ...(row.standingSince ? {} : { standingSince: new Date(now) }),
@@ -1090,7 +1091,7 @@ export async function sweepRemovedCopies(clock: RunClock) {
         shareId: { in: ids },
         hiddenAt: null,
         state: "failed",
-        failReason: "withdraw_failed",
+        failReason: { in: ["withdraw_failed", "removal_failed"] },
       },
       data: { shareId: null, standingSince: null, failReason: "removed" },
     });
