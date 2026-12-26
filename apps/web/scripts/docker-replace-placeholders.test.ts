@@ -240,7 +240,10 @@ function runBare(root: string, command: string[], unprivileged = false) {
 
 function giveTo(root: string, uid: number) {
   fs.chmodSync(root, 0o755);
-  for (const entry of fs.readdirSync(root, { recursive: true })) {
+  for (const entry of fs.readdirSync(root, {
+    recursive: true,
+    encoding: "utf8",
+  })) {
     fs.lchownSync(path.join(root, entry), uid, uid);
   }
   fs.lchownSync(root, uid, uid);
@@ -282,7 +285,7 @@ function runEnv() {
 
 // The settings under test and a PATH; no other variable of this process.
 function envWith(pathValue: string) {
-  return { PATH: pathValue, ...ENV } as NodeJS.ProcessEnv;
+  return { PATH: pathValue, ...ENV } as unknown as NodeJS.ProcessEnv;
 }
 
 function buildTree() {
