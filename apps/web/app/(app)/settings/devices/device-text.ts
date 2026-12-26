@@ -76,6 +76,10 @@ export function getMethodText(i18n: I18n, method: string | null) {
       return i18n._(msg`Email code`);
     case "PHONE_APP":
       return i18n._(msg`Phone app`);
+    case "MAC_APP":
+      return i18n._(msg`Mac app`);
+    case "CONNECTOR":
+      return i18n._(msg`AI app`);
     default:
       return null;
   }

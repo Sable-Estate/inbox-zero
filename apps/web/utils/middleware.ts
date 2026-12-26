@@ -44,7 +44,7 @@ import {
   SIGNED_OUT_ELSEWHERE_COOKIE_OPTIONS,
   SIGNED_OUT_ELSEWHERE_HEADER,
 } from "@/utils/config";
-import { wasSignedOutElsewhere } from "@/utils/devices/signed-out-elsewhere";
+import { findSignedOutSessionHash } from "@/utils/devices/signed-out-elsewhere";
 import {
   type AuditActorType,
   runWithAuditContext,
@@ -364,22 +364,22 @@ async function authMiddleware(
 
     // An open tab of a device that was signed out from the Devices page must
     // wipe its local mail, which a session that only ran out must not.
-    const signedOutElsewhere = await wasSignedOutElsewhere(
+    const signedOutHash = await findSignedOutSessionHash(
       req.cookies.getAll(),
-    ).catch(() => false);
+    ).catch(() => null);
     const unauthorized = NextResponse.json(
       { error: "Unauthorized", isKnownError: true },
       {
         status: 401,
-        ...(signedOutElsewhere && {
+        ...(signedOutHash && {
           headers: { [SIGNED_OUT_ELSEWHERE_HEADER]: "1" },
         }),
       },
     );
-    if (signedOutElsewhere) {
+    if (signedOutHash) {
       unauthorized.cookies.set(
         SIGNED_OUT_ELSEWHERE_COOKIE,
-        "1",
+        signedOutHash,
         SIGNED_OUT_ELSEWHERE_COOKIE_OPTIONS,
       );
     }

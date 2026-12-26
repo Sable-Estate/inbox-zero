@@ -1,0 +1,3 @@
+-- AlterEnum
+ALTER TYPE "SignInLogMethod" ADD VALUE 'MAC_APP';
+ALTER TYPE "SignInLogMethod" ADD VALUE 'CONNECTOR';

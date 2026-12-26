@@ -183,7 +183,7 @@ function Lists({
                       : getSignedInText(i18n, device.signedInAt)
                   }
                 />
-                {!device.isCurrent && data.canManageAiApps && (
+                {!device.isCurrent && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -205,7 +205,7 @@ function Lists({
             ))}
           </List>
         )}
-        {others.length > 0 && data.canManageAiApps && (
+        {others.length > 0 && (
           <div className="pt-2">
             <ConfirmDialog
               trigger={
@@ -231,13 +231,6 @@ function Lists({
               }}
             />
           </div>
-        )}
-        {!data.canManageAiApps && others.length > 0 && (
-          <Note>
-            <Trans>
-              Sign in with Google, Microsoft or Apple to sign out other devices.
-            </Trans>
-          </Note>
         )}
         <Note>
           <Trans>AI apps stay connected when you sign a device out.</Trans>

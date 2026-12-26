@@ -317,16 +317,14 @@ describe("Devices and connected apps", () => {
     );
   });
 
-  it("signed in by email code: other devices have no Sign out button, with one line why", () => {
+  it("signed in by email code: other devices can still be signed out", () => {
     mocks.data = overview({ canManageAiApps: false, devices: [...devices] });
     render(<DevicesAndApps />);
 
-    expect(screen.queryAllByRole("button", { name: /Sign out/ })).toHaveLength(
-      0,
-    );
     expect(
-      screen.getByText(/Sign in with Google, Microsoft or Apple to sign out/),
-    ).toBeTruthy();
+      screen.getAllByRole("button", { name: /Sign out/ }).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/to sign out other devices/)).toBeNull();
   });
 
   it("a paused tool says Paused, not that it needs linking", () => {

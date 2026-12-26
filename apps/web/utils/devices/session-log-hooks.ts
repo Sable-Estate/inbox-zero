@@ -31,7 +31,7 @@ export async function logSessionCreated(
   await recordSignInEvent({
     userId: session.userId,
     event: "SIGNED_IN",
-    method: method === "PHONE_APP" && isMacApp ? null : method,
+    method: method === "PHONE_APP" && isMacApp ? "MAC_APP" : method,
     ipAddress: session.ipAddress,
     userAgent: session.userAgent,
   });

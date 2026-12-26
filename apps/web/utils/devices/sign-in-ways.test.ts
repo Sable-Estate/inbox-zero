@@ -8,7 +8,8 @@ vi.mock("@/utils/prisma");
 const browser =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36";
 const phoneApp = "InboxApp/1.2 CFNetwork/1494 Darwin/23.4.0";
-const macApp = "InboxMac/1.0 CFNetwork/1494 Darwin/23.4.0";
+const macApp =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Inbox/1.0 Chrome/130.0.0.0 Electron/33.0.0 Safari/537.36";
 
 const session = (userAgent: string, emailOtp = false) => ({
   userId: "user-1",

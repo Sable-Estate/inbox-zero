@@ -46,6 +46,7 @@ export async function logAppConnected({
   await recordSignInEvent({
     userId,
     event: "APP_CONNECTED",
+    method: "CONNECTOR",
     appName,
     ...getRequestDevice(headers),
   });

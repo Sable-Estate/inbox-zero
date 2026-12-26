@@ -1617,6 +1617,10 @@ msgid "AI"
 msgstr "YZ"
 
 #: app/(app)/settings/devices/device-text.ts
+msgid "AI app"
+msgstr ""
+
+#: app/(app)/settings/devices/device-text.ts
 msgid "AI app connected"
 msgstr "Yapay zekâ uygulaması bağlandı"
 
@@ -13496,10 +13500,6 @@ msgstr "O posta kutusundan göndermek için {address} hesabında yeniden oturum 
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Sign in with {0}."
 msgstr "Şu hesapla oturum açın: {0}."
-
-#: app/(app)/settings/devices/DevicesAndApps.tsx
-msgid "Sign in with Google, Microsoft or Apple to sign out other devices."
-msgstr "Diğer cihazların oturumunu kapatmak için Google, Microsoft veya Apple ile giriş yapın."
 
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 #: components/AccountMenuItems.tsx

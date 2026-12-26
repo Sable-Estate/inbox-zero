@@ -75,6 +75,8 @@ enum SignInLogMethod {
   COMPANY
   EMAIL_CODE
   PHONE_APP
+  MAC_APP
+  CONNECTOR
 }
 
 // Permanent history of sign-ins and connected apps. Outlives the Session row.

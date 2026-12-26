@@ -63,6 +63,11 @@ export async function signOutOtherDevices({
     select: endedSessionSelect,
   });
   await endSessions({ userId, sessions });
+  // Phones registered before tokens followed their sign-in have no session of
+  // their own; they go with "Sign out all other devices", not a single sign-out.
+  await prisma.mobilePushToken.deleteMany({
+    where: { userId, sessionId: null },
+  });
   return { count: sessions.length };
 }
 
@@ -103,8 +108,5 @@ async function endSessions({
     prisma.session.deleteMany({
       where: { userId, id: { in: sessions.map((session) => session.id) } },
     }),
-    // Phones registered before tokens followed their sign-in have no session;
-    // phones still in use register again when opened.
-    prisma.mobilePushToken.deleteMany({ where: { userId, sessionId: null } }),
   ]);
 }

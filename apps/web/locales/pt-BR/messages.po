@@ -1617,6 +1617,10 @@ msgid "AI"
 msgstr "IA"
 
 #: app/(app)/settings/devices/device-text.ts
+msgid "AI app"
+msgstr ""
+
+#: app/(app)/settings/devices/device-text.ts
 msgid "AI app connected"
 msgstr "App de IA conectado"
 
@@ -13496,10 +13500,6 @@ msgstr "Entre novamente em {address} para enviar dessa caixa."
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Sign in with {0}."
 msgstr "Entre com {0}."
-
-#: app/(app)/settings/devices/DevicesAndApps.tsx
-msgid "Sign in with Google, Microsoft or Apple to sign out other devices."
-msgstr "Entre com Google, Microsoft ou Apple para sair de outros dispositivos."
 
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 #: components/AccountMenuItems.tsx

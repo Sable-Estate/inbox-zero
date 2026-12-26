@@ -1617,6 +1617,10 @@ msgid "AI"
 msgstr "KI"
 
 #: app/(app)/settings/devices/device-text.ts
+msgid "AI app"
+msgstr ""
+
+#: app/(app)/settings/devices/device-text.ts
 msgid "AI app connected"
 msgstr "KI-App verbunden"
 
@@ -13496,10 +13500,6 @@ msgstr "Melde dich erneut bei {address} an, um von dort zu senden."
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Sign in with {0}."
 msgstr "Melde dich mit {0} an."
-
-#: app/(app)/settings/devices/DevicesAndApps.tsx
-msgid "Sign in with Google, Microsoft or Apple to sign out other devices."
-msgstr "Melde dich mit Google, Microsoft oder Apple an, um andere Geräte abzumelden."
 
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 #: components/AccountMenuItems.tsx

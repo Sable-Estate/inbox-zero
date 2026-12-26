@@ -83,10 +83,21 @@ export const reactivateApiKeyAction = apiKeyActionClient
         emailAccountId,
         isActive: false,
         updatedAt: { gt: new Date(Date.now() - UNDO_WINDOW_MS) },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
       },
       data: { isActive: true },
     });
-    if (count === 0) throw new SafeError("Access key not found");
+    if (count > 0) return;
+
+    const ranOut = await prisma.apiKey.findFirst({
+      where: { id, userId, emailAccountId, expiresAt: { lte: new Date() } },
+      select: { id: true },
+    });
+    throw new SafeError(
+      ranOut
+        ? "This access key has run out, so it can't be turned back on."
+        : "Access key not found",
+    );
   });
 
 export const updateMcpServerAccessAction = actionClientUser
