@@ -32,13 +32,10 @@ describe("isSentMessageOpenTrackingOn", () => {
   });
 
   it("never chosen, user named: on, in each of their mailboxes", () => {
-    for (const mailboxes of [2, 3]) {
-      for (let i = 0; i < mailboxes; i++) {
-        expect(
-          isSentMessageOpenTrackingOn({ chosen: null, userEmail: named }),
-        ).toBe(true);
-      }
-    }
+    // The rule reads the user's address only, so every mailbox of that user gets the same answer.
+    expect(
+      isSentMessageOpenTrackingOn({ chosen: null, userEmail: named }),
+    ).toBe(true);
   });
 
   it("a mailbox address in the list, but another user's: off", () => {
