@@ -16,7 +16,6 @@ export const assistantAllowedTags = {
 };
 
 const tagNamesPattern = Object.keys(assistantAllowedTags).join("|");
-const quotedValuePattern = `(?:"[^"]*"|'[^']*'|[“”][^“”]*[“”]|[‘’][^‘’]*[‘’])`;
 const entityTagStartPattern = new RegExp(
   `&lt;/?(?:${tagNamesPattern})(?=[\\s/]|&gt;)`,
   "gi",
@@ -25,13 +24,13 @@ const backslashEscapedTagPattern = new RegExp(
   `\\\\(</?(?:${tagNamesPattern})(?=[\\s/>]))`,
   "gi",
 );
-const assistantTagPattern = new RegExp(
-  `</?(?:${tagNamesPattern})(?=[\\s/>])(?:${quotedValuePattern}|[^>"'“”‘’])*>`,
-  "gi",
+const tagStartPattern = new RegExp(
+  `</?(?:${tagNamesPattern})(?=[\\s/>])`,
+  "giy",
 );
-const selfClosingTagPattern = new RegExp(
-  `<(${tagNamesPattern})(?=[\\s/>])((?:${quotedValuePattern}|[^>"'“”‘’])*?)\\s*/>`,
-  "gi",
+const openingTagStartPattern = new RegExp(
+  `<(?:${tagNamesPattern})(?=[\\s/>])`,
+  "giy",
 );
 const emailCardStartPattern = /^<email(?:-detail)?(?=[\s>])/i;
 const tagAttributePattern =
@@ -50,25 +49,180 @@ type QuoteKind =
   | "encoded-single";
 
 export function normalizeAssistantTagMarkup(content: string) {
-  return decodeEntityEscapedTags(content)
-    .replace(backslashEscapedTagPattern, "$1")
-    .replace(assistantTagPattern, normalizeTag)
-    .replace(selfClosingTagPattern, "<$1$2></$1>");
+  const unescaped = decodeEntityEscapedTags(content).replace(
+    backslashEscapedTagPattern,
+    "$1",
+  );
+  const normalized = replaceTags(
+    unescaped,
+    findTags(unescaped, tagStartPattern),
+    (tag) => normalizeTag(unescaped.slice(tag.start, tag.end)),
+  );
+  return expandSelfClosingTags(normalized);
 }
 
 /** Drops every tag the chat would render as a card, in any form it accepts. */
 export function stripAssistantTags(content: string) {
-  return normalizeAssistantTagMarkup(content).replace(assistantTagPattern, "");
+  const normalized = normalizeAssistantTagMarkup(content);
+  return replaceTags(
+    normalized,
+    findTags(normalized, tagStartPattern),
+    () => "",
+  );
 }
 
 /** The thread id each email card in a reply names, null for a card without one. */
 export function findEmailCardThreadIds(content: string): (string | null)[] {
-  const tags = normalizeAssistantTagMarkup(content).match(assistantTagPattern);
-  return (tags ?? [])
+  const normalized = normalizeAssistantTagMarkup(content);
+  return findTags(normalized, tagStartPattern)
+    .map((tag) => normalized.slice(tag.start, tag.end))
     .filter((tag) => emailCardStartPattern.test(tag))
     .map(
       (tag) => getTagAttribute(tag, "threadid") || getTagAttribute(tag, "id"),
     );
+}
+
+type TagSpan = { start: number; bodyStart: number; end: number };
+
+/**
+ * Finds the tags that start with `startPattern` and end at the first `>` that
+ * is not inside a quoted value. A tag with no such `>` is not a tag, and the
+ * search moves on from the character after its `<`.
+ */
+function findTags(
+  content: string,
+  startPattern: RegExp,
+  accept: (tag: TagSpan) => boolean = () => true,
+): TagSpan[] {
+  const tags: TagSpan[] = [];
+  let scanner: ReturnType<typeof createTagEndScanner> | undefined;
+  let from = 0;
+
+  while (true) {
+    const start = content.indexOf("<", from);
+    if (start === -1) break;
+
+    startPattern.lastIndex = start;
+    const startMatch = startPattern.exec(content);
+    if (startMatch) {
+      scanner ??= createTagEndScanner(content);
+      const bodyStart = start + startMatch[0].length;
+      const closing = scanner(bodyStart);
+      if (closing !== -1) {
+        const tag = { start, bodyStart, end: closing + 1 };
+        if (accept(tag)) {
+          tags.push(tag);
+          from = tag.end;
+          continue;
+        }
+      }
+    }
+    from = start + 1;
+  }
+
+  return tags;
+}
+
+function replaceTags(
+  content: string,
+  tags: TagSpan[],
+  replacement: (tag: TagSpan) => string,
+) {
+  if (!tags.length) return content;
+
+  let result = "";
+  let copyFrom = 0;
+  for (const tag of tags) {
+    result += content.slice(copyFrom, tag.start) + replacement(tag);
+    copyFrom = tag.end;
+  }
+  return result + content.slice(copyFrom);
+}
+
+function expandSelfClosingTags(content: string) {
+  const tags = findTags(
+    content,
+    openingTagStartPattern,
+    (tag) => tag.end - 2 >= tag.bodyStart && content[tag.end - 2] === "/",
+  );
+
+  return replaceTags(content, tags, (tag) => {
+    const name = content.slice(tag.start + 1, tag.bodyStart);
+    let bodyEnd = tag.end - 2;
+    while (bodyEnd > tag.bodyStart && /\s/.test(content[bodyEnd - 1])) {
+      bodyEnd -= 1;
+    }
+    return `<${name}${content.slice(tag.bodyStart, bodyEnd)}></${name}>`;
+  });
+}
+
+/**
+ * Returns a function that finds, from a position just after a tag name, the
+ * index of the `>` that closes the tag, or -1. Each position is worked out
+ * once, so texts with many unterminated tags or quotes stay linear.
+ */
+function createTagEndScanner(content: string) {
+  const length = content.length;
+  const nextEnd = new Int32Array(length + 2).fill(-1);
+  const nextDouble = new Int32Array(length + 2).fill(-1);
+  const nextSingle = new Int32Array(length + 2).fill(-1);
+  const nextSmartDouble = new Int32Array(length + 2).fill(-1);
+  const nextSmartSingle = new Int32Array(length + 2).fill(-1);
+  const allIndexes = [
+    nextEnd,
+    nextDouble,
+    nextSingle,
+    nextSmartDouble,
+    nextSmartSingle,
+  ];
+  const nextByQuote: Record<number, Int32Array> = {
+    34: nextDouble,
+    39: nextSingle,
+    8220: nextSmartDouble,
+    8221: nextSmartDouble,
+    8216: nextSmartSingle,
+    8217: nextSmartSingle,
+  };
+
+  for (let index = length - 1; index >= 0; index--) {
+    const code = content.charCodeAt(index);
+    const quoteIndexes = nextByQuote[code];
+    for (const indexes of allIndexes) indexes[index] = indexes[index + 1];
+    if (quoteIndexes) quoteIndexes[index] = index;
+    if (quoteIndexes || code === 62) nextEnd[index] = index;
+  }
+
+  // 0: not worked out yet, -1: no closing `>`, otherwise the closing index + 1.
+  const outcomes = new Int32Array(length + 2);
+
+  return (bodyStart: number) => {
+    const visited: number[] = [];
+    let outcome = -1;
+    let position = bodyStart;
+
+    while (true) {
+      const known = outcomes[position];
+      if (known !== 0) {
+        outcome = known;
+        break;
+      }
+      visited.push(position);
+
+      const stop = nextEnd[position];
+      if (stop === -1) break;
+      if (content.charCodeAt(stop) === 62) {
+        outcome = stop + 1;
+        break;
+      }
+
+      const quoteEnd = nextByQuote[content.charCodeAt(stop)][stop + 1];
+      if (quoteEnd === -1) break;
+      position = quoteEnd + 1;
+    }
+
+    for (const visitedPosition of visited) outcomes[visitedPosition] = outcome;
+    return outcome === -1 ? -1 : outcome - 1;
+  };
 }
 
 function decodeEntityEscapedTags(content: string) {
@@ -107,7 +261,11 @@ function findEntityTagClosing(content: string, start: number) {
       continue;
     }
 
-    if (!quote && startsWithIgnoreCase(content, cursor, "&gt;")) {
+    if (
+      !quote &&
+      content[cursor] === "&" &&
+      startsWithIgnoreCase(content, cursor, "&gt;")
+    ) {
       return cursor;
     }
 
@@ -129,6 +287,8 @@ function getQuoteToken(content: string, cursor: number) {
   if (character === "‘" || character === "’") {
     return { kind: "smart-single" as const, length: 1 };
   }
+
+  if (character !== "&") return;
 
   const doubleQuote = encodedDoubleQuotes.find((value) =>
     startsWithIgnoreCase(content, cursor, value),
