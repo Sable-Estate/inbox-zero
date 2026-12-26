@@ -19,6 +19,7 @@ export async function loadUnansweredChats({
   logger: Logger;
 }) {
   const failedAccountIds: string[] = [];
+  const unreadable = new Set<string>();
   const found: Array<ChatRow & { at: number }> = [];
 
   await Promise.all(
@@ -31,6 +32,10 @@ export async function loadUnansweredChats({
           const last = conversation.lastMessage;
           if (conversation.kind !== "DM" && conversation.kind !== "GROUP_DM")
             continue;
+          // The last read of this conversation failed, so a new message may
+          // be missing: it cannot be counted as "nothing waiting".
+          if (conversation.syncError && !unreadable.has(account.id))
+            unreadable.add(account.id);
           if (conversation.unreadCount <= 0 || !last) continue;
           if (last.senderId && last.senderId === conversation.providerUserId)
             continue;
@@ -55,6 +60,9 @@ export async function loadUnansweredChats({
     }),
   );
 
+  for (const id of unreadable) {
+    if (!failedAccountIds.includes(id)) failedAccountIds.push(id);
+  }
   found.sort((a, b) => b.at - a.at);
   return {
     rows: found.slice(0, TODAY_BLOCK_ROWS).map(({ at: _at, ...row }) => row),

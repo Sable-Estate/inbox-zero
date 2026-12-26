@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useAccount } from "@/providers/EmailAccountProvider";
@@ -45,7 +45,18 @@ export function TodayPage() {
   const { emailAccountId } = useAccount();
   const { i18n } = useLingui();
   const now = useNowOnReturn();
-  const { data: accountsData } = useAccounts();
+  const {
+    data: accountsData,
+    error: accountsError,
+    mutate: refreshAccounts,
+  } = useAccounts();
+  // The list of mailboxes is read again with the blocks, so a mailbox that lost
+  // its access since the last visit is named, not forgotten.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs again each time the clock is renewed on return
+  useEffect(() => {
+    refreshAccounts();
+  }, [now, refreshAccounts]);
+  const accountsKnown = Boolean(accountsData) && !accountsError;
 
   const { displays, ownAddresses, lostIds } = useMemo(() => {
     const connected = (accountsData?.emailAccounts ?? []).filter(
@@ -85,6 +96,7 @@ export function TodayPage() {
     mailbox: displays[data.emailAccountId],
   });
 
+  const noAllClear = !accountsKnown || lostIds.length > 0;
   const needsEmailRows = (needsEmails.data?.threads ?? []).map((thread) =>
     threadToRow(thread, ownAddresses),
   );
@@ -116,11 +128,14 @@ export function TodayPage() {
 
   // A count we cannot back is left out: a failed read, or no rule finding replies.
   const emptyNeeds = !needsCount.more && needsCount.count === 0;
-  const topLine =
-    needsEmails.error ||
-    chats.error ||
-    needsFailedIds.length ||
-    (emptyNeeds && (waiting.error || waiting.data?.rules.toReply === false))
+  const topLine = !accountsKnown
+    ? accountsError
+      ? "none"
+      : "loading"
+    : needsEmails.error ||
+        chats.error ||
+        needsFailedIds.length ||
+        (emptyNeeds && (waiting.error || waiting.data?.rules.toReply === false))
       ? "none"
       : needsReady && !(emptyNeeds && waiting.isLoading)
         ? "ready"
@@ -195,6 +210,7 @@ export function TodayPage() {
             rulesHref={rulesHref}
             suppress={
               Boolean(needsEmails.error) ||
+              noAllClear ||
               needsFailedIds.length > 0 ||
               Boolean(chats.error) ||
               chats.isLoading
@@ -231,8 +247,7 @@ export function TodayPage() {
             ruleError={false}
             rulesHref={rulesHref}
             suppress={
-              Boolean(waiting.data?.failedAccountIds.length) ||
-              lostIds.length > 0
+              Boolean(waiting.data?.failedAccountIds.length) || noAllClear
             }
           />
         )}
@@ -244,7 +259,7 @@ export function TodayPage() {
         onRetry={() => meetings.mutate()}
         title={<Trans>Today</Trans>}
       >
-        {meetings.data && !meetings.data.hasCalendar ? (
+        {meetings.data && !meetings.data.hasCalendar && !noAllClear ? (
           <BlockNote>
             <Link
               className="underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -266,7 +281,7 @@ export function TodayPage() {
                 now={now}
                 displays={displays}
               />
-            ) : meetings.data?.someUnreadable || lostIds.length > 0 ? null : (
+            ) : meetings.data?.someUnreadable || noAllClear ? null : (
               <BlockNote>
                 <Trans>No meetings today.</Trans>
               </BlockNote>
@@ -288,7 +303,7 @@ export function TodayPage() {
               now={now}
               displays={displays}
             />
-          ) : meetings.data.someUnreadable || lostIds.length > 0 ? null : (
+          ) : meetings.data.someUnreadable || noAllClear ? null : (
             <BlockNote>
               <Trans>Nothing in the next week.</Trans>
             </BlockNote>
@@ -314,7 +329,7 @@ export function TodayPage() {
             })}
           </RowList>
         ) : newEmails.data?.failedAccountIds.length ||
-          lostIds.length > 0 ||
+          noAllClear ||
           newPick?.canWaitIsAtLeast ? null : (
           <BlockNote>
             <Trans>No new emails.</Trans>

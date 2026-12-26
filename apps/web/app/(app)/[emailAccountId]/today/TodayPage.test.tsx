@@ -31,32 +31,41 @@ vi.mock("next/link", () => ({
 vi.mock("@/providers/EmailAccountProvider", () => ({
   useAccount: () => ({ emailAccountId: "box-a" }),
 }));
-const accountState = vi.hoisted(() => ({ homeLost: false }));
+const accountState = vi.hoisted(() => ({
+  homeLost: false,
+  loading: false,
+  error: undefined as Error | undefined,
+  refresh: vi.fn(),
+}));
 vi.mock("@/hooks/useAccounts", () => ({
   useAccounts: () => ({
-    data: {
-      emailAccounts: [
-        {
-          id: "box-a",
-          email: "a@example.com",
-          mailboxName: "Work",
-          mailboxColor: "blue",
-          account: { disconnectedAt: null },
+    error: accountState.error,
+    mutate: accountState.refresh,
+    data: accountState.loading
+      ? undefined
+      : {
+          emailAccounts: [
+            {
+              id: "box-a",
+              email: "a@example.com",
+              mailboxName: "Work",
+              mailboxColor: "blue",
+              account: { disconnectedAt: null },
+            },
+            {
+              id: "box-b",
+              email: "b@example.com",
+              mailboxName: "Home",
+              mailboxColor: "green",
+              includeInAllAccounts: true,
+              account: {
+                disconnectedAt: accountState.homeLost
+                  ? "2026-12-20T00:00:00Z"
+                  : null,
+              },
+            },
+          ],
         },
-        {
-          id: "box-b",
-          email: "b@example.com",
-          mailboxName: "Home",
-          mailboxColor: "green",
-          includeInAllAccounts: true,
-          account: {
-            disconnectedAt: accountState.homeLost
-              ? "2026-12-20T00:00:00Z"
-              : null,
-          },
-        },
-      ],
-    },
   }),
 }));
 
@@ -127,6 +136,9 @@ function renderPage() {
 
 beforeEach(() => {
   accountState.homeLost = false;
+  accountState.loading = false;
+  accountState.error = undefined;
+  accountState.refresh.mockClear();
   i18n.loadAndActivate({ locale: "en", messages: {} });
   hooks.needs.mockReturnValue(ok(threads(0)));
   hooks.chats.mockReturnValue(ok(undefined));
@@ -513,5 +525,27 @@ describe("Today page", () => {
     expect(
       within(fresh).getAllByRole("listitem").length,
     ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("until the list of mailboxes is known, nothing is called all clear", () => {
+    accountState.loading = true;
+    renderPage();
+    expect(screen.queryByText("Nothing needs you right now.")).toBeNull();
+    expect(
+      screen.queryByText("Nothing is waiting for your answer."),
+    ).toBeNull();
+    expect(screen.queryByText("You aren't waiting on anyone.")).toBeNull();
+    expect(screen.queryByText("No new emails.")).toBeNull();
+    accountState.error = new Error("x");
+    cleanup();
+    renderPage();
+    expect(
+      screen.queryByText("Nothing is waiting for your answer."),
+    ).toBeNull();
+  });
+
+  it("reads the mailboxes again with the blocks", () => {
+    renderPage();
+    expect(accountState.refresh).toHaveBeenCalled();
   });
 });

@@ -103,6 +103,27 @@ describe("messages that need an answer", () => {
     });
   });
 
+  it("a conversation whose last read failed makes its mailbox unreadable, not empty", async () => {
+    listChatConversations.mockImplementation(
+      async ({ emailAccountId }: { emailAccountId: string }) =>
+        emailAccountId === "box-a"
+          ? [
+              conversation({
+                id: "stale",
+                unreadCount: 0,
+                syncError: "token revoked",
+              }),
+            ]
+          : [],
+    );
+    const { rows, failedAccountIds } = await loadUnansweredChats({
+      accounts,
+      logger: createTestLogger(),
+    });
+    expect(rows).toEqual([]);
+    expect(failedAccountIds).toEqual(["box-a"]);
+  });
+
   it("a failing mailbox is named, the other shows", async () => {
     listChatConversations.mockImplementation(
       async ({ emailAccountId }: { emailAccountId: string }) => {
