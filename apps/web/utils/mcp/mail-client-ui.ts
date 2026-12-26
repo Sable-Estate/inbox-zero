@@ -18,6 +18,8 @@ import {
 import { env } from "@/env";
 import { isMcpSendAvailable } from "@/utils/mcp/config";
 import type { Logger } from "@/utils/logger";
+import { CONTENT_OF_OTHERS_NOTICE } from "@/utils/mcp/content-notice";
+import { readableData } from "@/utils/ai/content-sanitizer";
 import {
   getMailClientResourceUri,
   mailClientSupportsTwoCallSend,
@@ -105,8 +107,7 @@ export function registerMailClient(
   register({
     name: "browse_mail",
     title: "Browse mailbox",
-    description:
-      "List paginated mailbox threads and sidebar navigation. Browse a system view or a provider label/folder ID returned in navigation. Search uses the mailbox provider's syntax. Account ID comes from list_email_accounts.",
+    description: `List paginated mailbox threads and sidebar navigation. Browse a system view or a provider label/folder ID returned in navigation. Search uses the mailbox provider's syntax. Account ID comes from list_email_accounts. ${CONTENT_OF_OTHERS_NOTICE}`,
     schema: browseMailSchema,
     scope: "mcp:read",
     handler: browseMailForMcp,
@@ -117,9 +118,9 @@ export function registerMailClient(
   register({
     name: "read_mail",
     title: "Read mail in client",
-    description:
-      "Read a complete thread for the mail interface, including mailbox draft references. Use browse_mail to obtain its thread ID.",
+    description: `Read a complete thread for the mail interface, including mailbox draft references. Use browse_mail to obtain its thread ID. The html field is for display; the readable text is in the text part. ${CONTENT_OF_OTHERS_NOTICE}`,
     schema: readMailSchema,
+    outputSchema: readMailOutputSchema,
     scope: "mcp:read",
     handler: readMailForMcp,
     appOnly: true,
@@ -170,6 +171,7 @@ export function registerMailClient(
     title,
     description,
     schema,
+    outputSchema,
     scope,
     handler,
     appOnly,
@@ -180,6 +182,7 @@ export function registerMailClient(
     title: string;
     description: string;
     schema: T;
+    outputSchema?: z.ZodObject;
     scope: string;
     handler: (
       userId: string,
@@ -196,6 +199,7 @@ export function registerMailClient(
         title,
         description,
         inputSchema: schema.shape,
+        ...(outputSchema && { outputSchema: outputSchema.shape }),
         annotations: {
           title,
           readOnlyHint: scope === "mcp:read",
@@ -228,13 +232,32 @@ export function registerMailClient(
   }
 }
 
+const readMailOutputSchema = z.object({
+  emailAccount: z.unknown(),
+  threadId: z.string(),
+  messages: z.array(
+    z.looseObject({
+      html: z
+        .string()
+        .nullable()
+        .describe("For display; the readable text is in body."),
+    }),
+  ),
+  permissions: z.unknown(),
+});
+
 function result(data: Record<string, unknown>, scopes: string[]) {
   const payload = {
     ...data,
     permissions: getMailPermissions(scopes),
   };
+  // The screen reads the full payload; the text an AI reads has no html.
+  const readable = readableData(payload, {
+    dropKeys: ["html"],
+    htmlKeys: ["description"],
+  });
   return {
-    content: [{ type: "text" as const, text: JSON.stringify(payload) }],
+    content: [{ type: "text" as const, text: JSON.stringify(readable) }],
     structuredContent: payload,
   };
 }

@@ -3,6 +3,7 @@ import {
   updateMcpServerAccessAction,
   createApiKeyAction,
   deactivateApiKeyAction,
+  reactivateApiKeyAction,
   revokeMcpConnectionAction,
 } from "@/utils/actions/api-key";
 import prisma from "@/utils/__mocks__/prisma";
@@ -12,6 +13,9 @@ const { currentSession, mcpFlags } = vi.hoisted(() => ({
   mcpFlags: { enabled: true },
 }));
 vi.mock("@/utils/prisma");
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": "203.0.113.2" }),
+}));
 vi.mock("@/utils/auth", () => ({
   auth: vi.fn(async () => ({
     user: { id: "user-1", email: "owner@example.com" },
@@ -80,8 +84,19 @@ describe("API key actions", () => {
 it("revokes grants and advances the token version when MCP is disabled", async () => {
   currentSession.emailOtp = false;
   prisma.$transaction.mockResolvedValue([]);
+  prisma.oauthConsent.findMany.mockResolvedValue([
+    { client: { name: "Notes helper" } },
+  ] as never);
   const result = await updateMcpServerAccessAction({ enabled: false });
   expect(result?.data).toEqual({ enabled: false });
+  expect(prisma.signInLog.createMany).toHaveBeenCalledWith({
+    data: [
+      expect.objectContaining({
+        event: "APP_DISCONNECTED",
+        appName: "Notes helper",
+      }),
+    ],
+  });
   expect(prisma.user.update).toHaveBeenCalledWith({
     where: { id: "user-1" },
     data: { mcpServerEnabled: false, mcpTokenVersion: { increment: 1 } },
@@ -109,6 +124,7 @@ it("allows revocation while the MCP server is unavailable", async () => {
   vi.clearAllMocks();
   currentSession.emailOtp = false;
   mcpFlags.enabled = false;
+  prisma.oauthConsent.findMany.mockResolvedValue([]);
   try {
     const result = await updateMcpServerAccessAction({ enabled: false });
     expect(result?.data).toEqual({ enabled: false });
@@ -124,11 +140,20 @@ it("revokes one MCP client without disabling MCP for the user", async () => {
   vi.clearAllMocks();
   currentSession.emailOtp = false;
   prisma.oauthConsent.findFirst.mockResolvedValue({
-    clientId: "client-1",
+    client: { name: "Notes helper" },
   } as never);
   prisma.$transaction.mockResolvedValue([]);
   const result = await revokeMcpConnectionAction({ clientId: "client-1" });
   expect(result?.data).toEqual({ clientId: "client-1" });
+  expect(prisma.signInLog.createMany).toHaveBeenCalledWith({
+    data: [
+      expect.objectContaining({
+        userId: "user-1",
+        event: "APP_DISCONNECTED",
+        appName: "Notes helper",
+      }),
+    ],
+  });
   expect(prisma.oauthAccessToken.deleteMany).toHaveBeenCalledWith({
     where: { userId: "user-1", clientId: "client-1" },
   });
@@ -141,4 +166,54 @@ it("blocks MCP client disconnect from an email code session", async () => {
   const result = await revokeMcpConnectionAction({ clientId: "client-1" });
   expect(result?.serverError).toContain("connected provider");
   expect(prisma.$transaction).not.toHaveBeenCalled();
+});
+
+describe("turning an access key back on", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentSession.emailOtp = false;
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      email: "owner@example.com",
+      account: { userId: "user-1", provider: "google" },
+    } as never);
+  });
+
+  it("can't turn on a key that belongs to someone else", async () => {
+    prisma.apiKey.updateMany.mockResolvedValue({ count: 0 });
+    prisma.apiKey.findFirst.mockResolvedValue(null);
+
+    const result = await reactivateApiKeyAction("account-1", {
+      id: "someone-elses-key",
+    });
+
+    expect(result?.serverError).toBe("Access key not found");
+    expect(prisma.apiKey.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: "someone-elses-key",
+          userId: "user-1",
+        }),
+      }),
+    );
+  });
+
+  it("says why a key that has run out stays off", async () => {
+    prisma.apiKey.updateMany.mockResolvedValue({ count: 0 });
+    prisma.apiKey.findFirst.mockResolvedValueOnce({ id: "key-1" } as never);
+
+    const result = await reactivateApiKeyAction("account-1", { id: "key-1" });
+
+    expect(result?.serverError).toContain("has run out");
+  });
+
+  it("says why a key turned off over an hour ago stays off", async () => {
+    prisma.apiKey.updateMany.mockResolvedValue({ count: 0 });
+    prisma.apiKey.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "key-1" } as never);
+
+    const result = await reactivateApiKeyAction("account-1", { id: "key-1" });
+
+    expect(result?.serverError).toContain("more than an hour ago");
+  });
 });

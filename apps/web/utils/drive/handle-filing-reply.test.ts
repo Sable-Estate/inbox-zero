@@ -193,6 +193,25 @@ describe("processFilingReply", () => {
     );
   });
 
+  it("shows a picture in the written answer as its alt text", async () => {
+    const filings = getFilingBatch();
+    prisma.documentFiling.findFirst.mockResolvedValue(filings[0]);
+    prisma.documentFiling.findMany.mockResolvedValue(filings);
+    vi.mocked(aiParseFilingReply).mockResolvedValue({
+      actions: [],
+      reply: "Done ![receipt](https://pictures.example/a.png)",
+    });
+    const params = getReplyParams();
+
+    await processFilingReply(params);
+
+    expect(params.emailProvider.replyToEmail).toHaveBeenCalledWith(
+      params.message,
+      "Done receipt",
+      expect.any(Object),
+    );
+  });
+
   it("does not answer the same reply a second time", async () => {
     const filings = getFilingBatch();
     prisma.documentFiling.findFirst.mockResolvedValue(filings[0]);

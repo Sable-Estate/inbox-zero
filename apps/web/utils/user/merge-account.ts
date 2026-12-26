@@ -140,6 +140,11 @@ export async function mergeAccount({
       where: { userId: sourceUserId },
       data: { userId: targetUserId },
     }),
+    // The permanent sign-in history goes to the surviving user.
+    prisma.signInLog.updateMany({
+      where: { userId: sourceUserId },
+      data: { userId: targetUserId },
+    }),
     prisma.user.delete({
       where: {
         id: sourceUserId,
