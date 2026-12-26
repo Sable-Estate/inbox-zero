@@ -275,6 +275,33 @@ describe("mapMicrosoftEvent", () => {
     expect(utc.item.dates?.start_at).toBe("2026-01-15T09:00:00.000Z");
   });
 
+  it("reads a Windows zone name like the IANA zone it stands for, in winter and summer, and UTC stays", () => {
+    const startsIn = (timeZone: string, dateTime: string) =>
+      mapMicrosoftEvent(
+        {
+          ...base,
+          start: { dateTime, timeZone },
+          end: { dateTime, timeZone },
+        },
+        1,
+        scope,
+      )!.item.dates;
+    for (const dateTime of [
+      "2026-01-15T09:00:00.0000000",
+      "2026-07-15T09:00:00.0000000",
+    ])
+      expect(startsIn("Pacific Standard Time", dateTime)).toEqual(
+        startsIn("America/Los_Angeles", dateTime),
+      );
+    expect(
+      startsIn("Pacific Standard Time", "2026-01-15T09:00:00.0000000")
+        ?.start_at,
+    ).toBe("2026-01-15T17:00:00.000Z");
+    expect(startsIn("UTC", "2026-01-15T09:00:00.0000000")?.start_at).toBe(
+      "2026-01-15T09:00:00.000Z",
+    );
+  });
+
   it("gives each repeat its own item from its own iCalUId", () => {
     expect(microsoftEventItemId({ ...base, iCalUId: "a" }, scope)).not.toBe(
       microsoftEventItemId({ ...base, iCalUId: "b" }, scope),

@@ -11714,6 +11714,14 @@ msgstr "인라인 이미지 중 하나를 삽입할 수 없어요."
 msgid "One-time passwords, 2FA codes, and sign-in links"
 msgstr "일회용 비밀번호, 2단계 인증 코드, 로그인 링크"
 
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was saved. It may be suggested again."
+msgstr "일부만 저장되었습니다. 다시 제안될 수 있습니다."
+
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was undone."
+msgstr "일부만 되돌려졌습니다."
+
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "Only apply this rule from emails from this address. Supports multiple addresses separated by comma, pipe, or OR. e.g. \"@company.com\", \"hello@example.com OR support@test.com\""
 msgstr "이 주소에서 온 이메일에만 이 규칙을 적용해요. 쉼표, 파이프, OR로 구분해 여러 주소를 입력할 수 있어요. 예: \"@company.com\", \"hello@example.com OR support@test.com\""

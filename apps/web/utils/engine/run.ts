@@ -86,7 +86,7 @@ export async function runEngineSync(
     await attempt("retire_person", id, async () => {
       // What the person asked to delete is finished while the engine knows them.
       if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") return;
-      await retirePerson(id, now);
+      summary.failed += await retirePerson(id, now);
       summary.retired++;
     });
   }
@@ -95,14 +95,14 @@ export async function runEngineSync(
     if (clock.expired()) break;
     await attempt("leave_person", id, async () => {
       if ((await finishRemovalsOfLeaver(id, leavingClock)) === "later") return;
-      await retirePerson(id, now, "person_left");
+      summary.failed += await retirePerson(id, now, "person_left");
       summary.retired++;
     });
   }
   for (const id of ids("retire_connection")) {
     if (clock.expired()) break;
     await attempt("retire_connection", id, async () => {
-      await retireConnection(id, now);
+      summary.failed += await retireConnection(id, now);
       summary.retired++;
     });
   }
@@ -112,12 +112,12 @@ export async function runEngineSync(
   });
   for (const connection of signedOut) {
     if (!isMailLink(connection.source)) continue;
-    await attempt("signed_out", connection.id, () =>
-      cancelHeldLetters({
+    await attempt("signed_out", connection.id, async () => {
+      summary.failed += await cancelHeldLetters({
         personId: connection.personId,
         mailboxIds: [connection.sourceRowId],
-      }),
-    );
+      });
+    });
   }
   await Promise.all([
     prisma.engineConnection.updateMany({
@@ -133,8 +133,10 @@ export async function runEngineSync(
   ]);
   for (const id of ids("relink")) {
     if (clock.expired()) break;
-    const [source, sourceRowId] = splitRef(id);
-    await ensureEngineConnection({ source, sourceRowId, now });
+    await attempt("relink", id, async () => {
+      const [source, sourceRowId] = splitRef(id);
+      await ensureEngineConnection({ source, sourceRowId, now });
+    });
   }
   if (ids("purge").length > 0) {
     const { count } = await prisma.engineOutbox.deleteMany({
@@ -152,31 +154,35 @@ export async function runEngineSync(
   let listsRun = 0;
   for (const id of ids("full_list")) {
     if (clock.expired() || listsRun >= FULL_LISTS_PER_RUN) break;
-    // What waits and is not held back goes before the list.
-    summary.sent += (await runLane(id, clock)).sent;
-    const lease = await claimLane(id, clock.now());
-    if (!lease) continue;
-    try {
-      const result = await runFullList(id, lease, clock);
-      if (result.started) listsRun++;
-      if (result.done) summary.fullLists++;
-    } finally {
-      await releaseLane(lease);
-    }
+    await attempt("full_list", id, async () => {
+      // What waits and is not held back goes before the list.
+      summary.sent += (await runLane(id, clock)).sent;
+      const lease = await claimLane(id, clock.now());
+      if (!lease) return;
+      try {
+        const result = await runFullList(id, lease, clock);
+        if (result.started) listsRun++;
+        if (result.done) summary.fullLists++;
+      } finally {
+        await releaseLane(lease);
+      }
+    });
   }
 
   const lanes = listsRun > 0 ? await findLanes(clock.now()) : ids("lane");
   for (const id of lanes) {
     if (clock.expired()) break;
-    const result = await runLane(id, clock);
-    summary.lanes++;
-    summary.sent += result.sent;
+    await attempt("lane", id, async () => {
+      const result = await runLane(id, clock);
+      summary.lanes++;
+      summary.sent += result.sent;
+    });
   }
 
   // Last, so that a slow engine cannot use up the time of the lanes.
   for (const id of ids("health")) {
     if (clock.expired()) break;
-    await checkHealth(id, clock.now());
+    await attempt("health", id, () => checkHealth(id, clock.now()));
   }
   return summary;
 }
@@ -198,6 +204,10 @@ async function findWork(now: Date): Promise<Work[]> {
   const feeds = Prisma.sql`ARRAY[${Prisma.join(
     feedSources.length ? feedSources : [""],
   )}]::text[]`;
+  // A fixed order would pick the same failing ids every pass; this one changes
+  // with the time of the pass.
+  const shuffled = (id: Prisma.Sql) =>
+    Prisma.sql`md5(${id} || ${now.toISOString()}::text)`;
   const sameLink = Prisma.sql`l.source = c.source AND l.row_id = c."sourceRowId" AND l.account_hash = c."accountHash" AND l.user_id = p."userId"`;
 
   return await prisma.$queryRaw<Work[]>`
@@ -211,6 +221,7 @@ async function findWork(now: Date): Promise<Work[]> {
         u.id IS NULL
         OR (po.org_id IS NULL AND p."orgId" NOT LIKE 'private-%')
         OR (po.org_id IS NOT NULL AND po.org_id <> p."orgId"))
+      ORDER BY ${shuffled(Prisma.sql`p.id`)}
       LIMIT ${WORK_LIMIT})
     UNION ALL
     (SELECT 'retire_person', p.id
@@ -218,12 +229,14 @@ async function findWork(now: Date): Promise<Work[]> {
       WHERE p."retiredAt" IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM "User" u WHERE u.id = p."userId")
         AND NOT EXISTS (SELECT 1 FROM "EngineOutbox" o WHERE o."personId" = p.id)
+      ORDER BY ${shuffled(Prisma.sql`p.id`)}
       LIMIT ${WORK_LIMIT})
     UNION ALL
     (SELECT 'retire_connection', c.id
       FROM "EngineConnection" c JOIN "EnginePerson" p ON p.id = c."personId"
       WHERE c."retiredAt" IS NULL AND p."retiredAt" IS NULL
         AND NOT EXISTS (SELECT 1 FROM live l WHERE ${sameLink})
+      ORDER BY ${shuffled(Prisma.sql`c.id`)}
       LIMIT ${WORK_LIMIT})
     UNION ALL
     (SELECT CASE WHEN l.signed_out THEN 'signed_out' ELSE 'repaired' END, c.id
@@ -231,6 +244,7 @@ async function findWork(now: Date): Promise<Work[]> {
       JOIN live l ON ${sameLink}
       WHERE c."retiredAt" IS NULL AND p."retiredAt" IS NULL
         AND l.signed_out <> c."signedOut"
+      ORDER BY ${shuffled(Prisma.sql`c.id`)}
       LIMIT ${WORK_LIMIT})
     UNION ALL
     (SELECT 'relink', l.source || ':' || l.row_id
@@ -238,6 +252,7 @@ async function findWork(now: Date): Promise<Work[]> {
       WHERE l.source = ANY(${feeds})
         AND NOT EXISTS (SELECT 1 FROM "EngineConnection" c
           WHERE c.source = l.source AND c."sourceRowId" = l.row_id AND c."retiredAt" IS NULL)
+      ORDER BY ${shuffled(Prisma.sql`l.source || ':' || l.row_id`)}
       LIMIT ${WORK_LIMIT})
     UNION ALL
     (SELECT 'lane', h.lane FROM (

@@ -193,9 +193,23 @@ async function lookAtPerson({
     try {
       list = (await listWorkflows(person.subject)).workflows;
     } catch (error) {
-      // No workflows for this person: nothing to look at, nothing to move.
+      // No workflows for this person: nothing to look at. The place of an
+      // earlier failed look stays, so mail that arrived then is found later.
       if (error instanceof EngineHttpError && error.status === 403) {
-        await markChecked(ours, clock.now());
+        const checkedAt = clock.now();
+        await prisma.workflowPass.updateMany({
+          where: ours,
+          data: {
+            checkedAt,
+            lookFrom: row.lookFrom
+              ? movedCheckedAt({
+                  now: checkedAt,
+                  held: from,
+                  previous: from,
+                })
+              : null,
+          },
+        });
         return { started: 0, failed: false };
       }
       logger.warn("Could not list workflows", {

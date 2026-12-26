@@ -70,3 +70,7 @@ export const refuseProjectSuggestionBody = z.object({
   place: tagPlaceSchema,
   projectId: z.string().min(1).max(128),
 });
+
+export const undoSuggestionDecisionsBody = z.object({
+  decisionIds: z.array(z.string().trim().min(1).max(200)).min(1).max(500),
+});

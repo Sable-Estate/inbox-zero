@@ -11714,6 +11714,14 @@ msgstr "其中一张内嵌图片无法插入。"
 msgid "One-time passwords, 2FA codes, and sign-in links"
 msgstr "一次性密码、双重验证码和登录链接"
 
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was saved. It may be suggested again."
+msgstr "仅保存了一部分。它可能会再次被建议。"
+
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was undone."
+msgstr "仅撤销了一部分。"
+
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "Only apply this rule from emails from this address. Supports multiple addresses separated by comma, pipe, or OR. e.g. \"@company.com\", \"hello@example.com OR support@test.com\""
 msgstr "仅对来自此地址的邮件应用此规则。支持用逗号、竖线或 OR 分隔多个地址。例如：“@company.com”“hello@example.com OR support@test.com”"

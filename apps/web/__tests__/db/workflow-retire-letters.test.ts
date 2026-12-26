@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const settings = vi.hoisted(() => ({
@@ -35,6 +35,9 @@ let seq = 0;
 describe.skipIf(!process.env.RUN_DB_TESTS)(
   "Letters in their Undo time when a person's link to the engine ends",
   () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
     afterAll(async () => {
       await prisma.user.deleteMany({ where: { id: { in: users } } });
       await prisma.engineOutbox.deleteMany({
@@ -87,11 +90,71 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       const b = await seed();
       await prisma.emailAccount.delete({ where: { id: a.emailAccountId } });
 
-      await expect(
-        cancelHeldLetters({ personId: a.personId }),
-      ).resolves.toBeUndefined();
-      await expect(retireConnection(a.connectionId)).resolves.toBeUndefined();
+      await expect(cancelHeldLetters({ personId: a.personId })).resolves.toBe(
+        0,
+      );
+      await expect(retireConnection(a.connectionId)).resolves.toBe(0);
       expect(await statusOf(b)).toBe("PENDING");
+    });
+
+    it("counts each letter that could not be taken back and never throws", async () => {
+      const a = await seed();
+      await addLetterRun(a);
+      vi.spyOn(prisma.scheduledEmail, "updateMany").mockRejectedValue(
+        new Error("made-up failure"),
+      );
+
+      await expect(cancelHeldLetters({ personId: a.personId })).resolves.toBe(
+        2,
+      );
+      await expect(retirePerson(a.personId)).resolves.toBe(2);
+    });
+
+    it("counts open runs that cannot be read as one", async () => {
+      const a = await seed();
+      vi.spyOn(prisma.workflowRun, "findMany").mockRejectedValue(
+        new Error("made-up failure"),
+      );
+
+      await expect(cancelHeldLetters({ personId: a.personId })).resolves.toBe(
+        1,
+      );
+    });
+
+    it("does not count a letter that has left", async () => {
+      const a = await seed();
+      await prisma.scheduledEmail.updateMany({
+        where: { emailAccountId: a.emailAccountId },
+        data: { status: "SENT", heldForUndo: false },
+      });
+
+      await expect(cancelHeldLetters({ personId: a.personId })).resolves.toBe(
+        0,
+      );
+      expect(await statusOf(a)).toBe("SENT");
+    });
+
+    it("takes back a letter that has 1,000 newer runs in front of it", async () => {
+      const a = await seed();
+      const other = await seed();
+      await prisma.workflowRun.createMany({
+        data: Array.from({ length: 1000 }, (_, i) => ({
+          personId: a.personId,
+          userId: other.userId,
+          workflowId: "wf-other",
+          runKey: `busy-${i}-${suffix}`,
+          engineRunId: `busy-run-${i}-${suffix}`,
+          state: { phase: "starting" },
+          createdAt: new Date(Date.now() + 60_000 + i),
+          nextTryAt: new Date(Date.now() + 10_000),
+        })),
+      });
+
+      await expect(cancelHeldLetters({ personId: a.personId })).resolves.toBe(
+        0,
+      );
+
+      expect(await statusOf(a)).toBe("CANCELLED");
     });
 
     it("retires every connection of a pass although letters cannot be taken back", async () => {
@@ -154,11 +217,32 @@ async function seed() {
       nextFullListAt: new Date(),
     },
   });
+  const letterId = await addLetterRun({
+    personId,
+    userId: user.id,
+    emailAccountId: emailAccount.id,
+  });
+  return {
+    personId,
+    userId: user.id,
+    connectionId,
+    emailAccountId: emailAccount.id,
+    letterId,
+  };
+}
+
+// One more open run with a letter held for undo, for a seeded person.
+async function addLetterRun(p: {
+  personId: string;
+  userId: string;
+  emailAccountId: string;
+}) {
+  seq += 1;
   const letterId = `00000000-0000-4000-8000-00000000${String(seq).padStart(4, "0")}`;
   await prisma.workflowRun.create({
     data: {
-      personId,
-      userId: user.id,
+      personId: p.personId,
+      userId: p.userId,
       workflowId: "wf1",
       runKey: `k-${seq}-${suffix}`,
       engineRunId: `run-${seq}-${suffix}`,
@@ -183,7 +267,7 @@ async function seed() {
           id: letterId,
           letter: {
             kind: "send",
-            emailAccountId: emailAccount.id,
+            emailAccountId: p.emailAccountId,
             provider: "google",
             threadId: null,
             messageIds: [],
@@ -204,7 +288,7 @@ async function seed() {
   });
   await prisma.scheduledEmail.create({
     data: {
-      emailAccountId: emailAccount.id,
+      emailAccountId: p.emailAccountId,
       clientMutationId: letterId,
       payloadHash: "h",
       payload: { to: "x@example.com" },
@@ -212,5 +296,5 @@ async function seed() {
       heldForUndo: true,
     },
   });
-  return { personId, connectionId, emailAccountId: emailAccount.id, letterId };
+  return letterId;
 }

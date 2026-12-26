@@ -174,7 +174,7 @@ function resolveWorkspacePackage(specifier: string): string | null {
     if (!target) {
       throw new Error(`No export for ${specifier} in ${manifest.name}`);
     }
-    return resolveFile(path.join(PACKAGES_ROOT, dir, target));
+    return resolveFile(path.join(PACKAGES_ROOT, dir, target)) ?? null;
   }
   return null;
 }
