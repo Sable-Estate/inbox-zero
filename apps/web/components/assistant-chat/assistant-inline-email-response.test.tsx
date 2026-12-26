@@ -56,6 +56,11 @@ vi.mock("@/utils/actions/mail", () => ({
   markReadThreadAction: vi.fn(),
 }));
 
+vi.mock("@/utils/actions/contact-linkedin", () => ({
+  refuseContactLinkedinAction: { bind: () => vi.fn() },
+  setContactLinkedinAction: { bind: () => vi.fn() },
+}));
+
 vi.mock("@/providers/ChatProvider", () => ({
   useChat: () => ({
     submitTextMessage: mockSubmitTextMessage,
