@@ -3589,6 +3589,7 @@ msgstr "Clique pour afficher tous les expéditeurs"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
 msgid "Close"
@@ -4066,6 +4067,7 @@ msgstr "Conversation partagée par toi"
 msgid "Conversations"
 msgstr "Conversations"
 
+#: components/ai-elements/ai-text.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copied"
 msgstr "Copié"
@@ -4100,6 +4102,7 @@ msgstr "Copier l’e-mail avec les détails"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/ai-elements/ai-text.tsx
 msgid "Copy link"
 msgstr "Copier le lien"
 
@@ -10728,6 +10731,10 @@ msgstr "Ouvrir le lien de réservation"
 msgid "Open email"
 msgstr "Ouvrir l'e-mail"
 
+#: components/ai-elements/ai-text.tsx
+msgid "Open external link?"
+msgstr "Ouvrir le lien externe ?"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "Ouvrir dans {providerName}"
@@ -10754,6 +10761,10 @@ msgstr "Ouvrir dans Slack"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Teams"
 msgstr "Ouvrir dans Teams"
+
+#: components/ai-elements/ai-text.tsx
+msgid "Open link"
+msgstr "Ouvrir le lien"
 
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
@@ -16181,6 +16192,10 @@ msgstr "Tu recevras un e-mail à chaque fois que nous classons quelque chose. R�
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "You'll need to create new folders for filing"
 msgstr "Tu devras créer de nouveaux dossiers pour le classement"
+
+#: components/ai-elements/ai-text.tsx
+msgid "You're about to visit an external website."
+msgstr "Vous êtes sur le point de visiter un site web externe."
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "You're all set! Enable meeting briefs to get started:"

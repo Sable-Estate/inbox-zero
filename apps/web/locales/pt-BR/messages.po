@@ -3589,6 +3589,7 @@ msgstr "Clique para mostrar todos os remetentes"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
 msgid "Close"
@@ -4066,6 +4067,7 @@ msgstr "Conversa compartilhada por você"
 msgid "Conversations"
 msgstr "Conversas"
 
+#: components/ai-elements/ai-text.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copied"
 msgstr "Copiado"
@@ -4100,6 +4102,7 @@ msgstr "Copiar e-mail com detalhes"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/ai-elements/ai-text.tsx
 msgid "Copy link"
 msgstr "Copiar link"
 
@@ -10728,6 +10731,10 @@ msgstr "Abrir link de agendamento"
 msgid "Open email"
 msgstr "Abrir e-mail"
 
+#: components/ai-elements/ai-text.tsx
+msgid "Open external link?"
+msgstr "Abrir link externo?"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "Abrir no {providerName}"
@@ -10754,6 +10761,10 @@ msgstr "Abrir no Slack"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Teams"
 msgstr "Abrir no Teams"
+
+#: components/ai-elements/ai-text.tsx
+msgid "Open link"
+msgstr "Abrir link"
 
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
@@ -16181,6 +16192,10 @@ msgstr "Você vai receber um e-mail cada vez que arquivarmos algo. Responda para
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "You'll need to create new folders for filing"
 msgstr "Você vai precisar criar novas pastas para o arquivamento"
+
+#: components/ai-elements/ai-text.tsx
+msgid "You're about to visit an external website."
+msgstr "Você está prestes a visitar um site externo."
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "You're all set! Enable meeting briefs to get started:"

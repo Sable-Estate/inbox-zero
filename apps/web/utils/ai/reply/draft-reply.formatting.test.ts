@@ -196,6 +196,19 @@ describe("aiDraftReply formatting", () => {
     expect(mockGenerateObject).toHaveBeenCalledTimes(2);
   });
 
+  it("shows pictures in the written reply as their alt text", async () => {
+    mockGenerateObject.mockResolvedValueOnce({
+      object: {
+        reply:
+          'Thanks ![chart](https://pictures.example/a.png) and <img src="https://pictures.example/b.png" alt="graph">.',
+      },
+    });
+
+    const result = await aiDraftReply(getDraftParams());
+
+    expect(result).toBe("Thanks chart and graph.");
+  });
+
   it("accepts text with separator lines like dashes or equals", async () => {
     mockGenerateObject.mockResolvedValueOnce({
       object: {

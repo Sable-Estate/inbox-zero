@@ -3589,6 +3589,7 @@ msgstr "Clicca per mostrare tutti i mittenti"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
 msgid "Close"
@@ -4066,6 +4067,7 @@ msgstr "Conversazione condivisa da te"
 msgid "Conversations"
 msgstr "Conversazioni"
 
+#: components/ai-elements/ai-text.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copied"
 msgstr "Copiato"
@@ -4100,6 +4102,7 @@ msgstr "Copia email con dettagli"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/ai-elements/ai-text.tsx
 msgid "Copy link"
 msgstr "Copia link"
 
@@ -10728,6 +10731,10 @@ msgstr "Apri il link di prenotazione"
 msgid "Open email"
 msgstr "Apri l'email"
 
+#: components/ai-elements/ai-text.tsx
+msgid "Open external link?"
+msgstr "Aprire il link esterno?"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "Apri in {providerName}"
@@ -10754,6 +10761,10 @@ msgstr "Apri in Slack"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Teams"
 msgstr "Apri in Teams"
+
+#: components/ai-elements/ai-text.tsx
+msgid "Open link"
+msgstr "Apri link"
 
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
@@ -16181,6 +16192,10 @@ msgstr "Riceverai un'email ogni volta che archiviamo qualcosa. Rispondi per corr
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "You'll need to create new folders for filing"
 msgstr "Dovrai creare nuove cartelle per l'archiviazione"
+
+#: components/ai-elements/ai-text.tsx
+msgid "You're about to visit an external website."
+msgstr "Stai per visitare un sito web esterno."
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "You're all set! Enable meeting briefs to get started:"

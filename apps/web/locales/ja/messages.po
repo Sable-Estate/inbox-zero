@@ -3589,6 +3589,7 @@ msgstr "クリックしてすべての送信者を表示"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
 msgid "Close"
@@ -4066,6 +4067,7 @@ msgstr "あなたが共有したスレッド"
 msgid "Conversations"
 msgstr "スレッド"
 
+#: components/ai-elements/ai-text.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copied"
 msgstr "コピーしました"
@@ -4100,6 +4102,7 @@ msgstr "詳細付きでメールをコピー"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/ai-elements/ai-text.tsx
 msgid "Copy link"
 msgstr "リンクをコピー"
 
@@ -10728,6 +10731,10 @@ msgstr "予約リンクを開く"
 msgid "Open email"
 msgstr "メールを開く"
 
+#: components/ai-elements/ai-text.tsx
+msgid "Open external link?"
+msgstr "外部リンクを開きますか？"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "{providerName}で開く"
@@ -10754,6 +10761,10 @@ msgstr "Slackで開く"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Teams"
 msgstr "Teamsで開く"
+
+#: components/ai-elements/ai-text.tsx
+msgid "Open link"
+msgstr "リンクを開く"
 
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
@@ -16181,6 +16192,10 @@ msgstr "整理するたびにメールが届きます。間違いがあれば返
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "You'll need to create new folders for filing"
 msgstr "整理用に新しいフォルダを作成する必要があります"
+
+#: components/ai-elements/ai-text.tsx
+msgid "You're about to visit an external website."
+msgstr "外部のウェブサイトにアクセスしようとしています。"
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "You're all set! Enable meeting briefs to get started:"

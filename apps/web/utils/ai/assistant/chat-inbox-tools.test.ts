@@ -232,6 +232,29 @@ describe("chat inbox tools", () => {
     });
   });
 
+  it("shows pictures in a prepared email as their alt text", async () => {
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      name: "Test User",
+      email: TEST_EMAIL,
+    } as any);
+
+    const send = await (
+      sendEmailTool({
+        email: TEST_EMAIL,
+        emailAccountId: "email-account-1",
+        provider: "google",
+        logger,
+      }).execute as any
+    )({
+      to: "recipient@example.com",
+      subject: "Hello",
+      messageHtml:
+        '<p>Hi <img src="https://pictures.example/a.png" alt="a cat"> ![dog](https://pictures.example/b.png)</p>',
+    });
+
+    expect(send.pendingAction.messageHtml).toBe("<p>Hi a cat dog</p>");
+  });
+
   it("rejects sendEmail input when recipient has no email address", async () => {
     const toolInstance = sendEmailTool({
       email: TEST_EMAIL,

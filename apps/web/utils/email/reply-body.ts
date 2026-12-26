@@ -1,5 +1,6 @@
 import { env } from "@/env";
 import prisma from "@/utils/prisma";
+import { picturesAsAltText } from "@/utils/email/pictures-as-alt-text";
 import { renderEmailTextWithSafeLinks } from "@/utils/email/render-safe-links";
 import { getOrCreateReferralCode } from "@/utils/referral/referral-code";
 import { generateReferralLink } from "@/utils/referral/referral-link";
@@ -25,7 +26,7 @@ export async function buildDraftReplyBody({
     },
   });
 
-  let body = renderEmailTextWithSafeLinks(text, {
+  let body = renderEmailTextWithSafeLinks(picturesAsAltText(text, "text"), {
     allowHiddenLinks: emailAccount?.allowHiddenAiDraftLinks ?? false,
   });
 

@@ -573,6 +573,35 @@ describe("filterIncompleteDraftActions", () => {
   });
 });
 
+describe("pictures in AI-filled values", () => {
+  it("shows a picture as its alt text in a filled value and keeps template pictures", () => {
+    const templatePicture =
+      '<img src="https://template.example/logo.png" alt="Logo">';
+    const actions = [
+      createMockAction({
+        id: "1",
+        type: ActionType.DRAFT_EMAIL,
+        content: `${templatePicture}\n\n{{reply}}`,
+      }),
+      createMockAction({
+        id: "2",
+        type: ActionType.SEND_EMAIL,
+        content: "{{reply}}",
+      }),
+    ];
+    const reply =
+      'See ![chart](https://pictures.example/a.png) <img src="https://pictures.example/b.png" alt="graph">';
+
+    const result = combineActionsWithAiArgs(actions, {
+      "DRAFT_EMAIL-1": { content: { var1: reply } },
+      "SEND_EMAIL-2": { content: { var1: reply } },
+    });
+
+    expect(result[0].content).toBe(`${templatePicture}\n\nSee chart graph`);
+    expect(result[1].content).toBe("See chart graph");
+  });
+});
+
 function createMockAction(overrides: Partial<Action> = {}): Action {
   return {
     id: "test-action-id",

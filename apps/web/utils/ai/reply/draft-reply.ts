@@ -22,6 +22,7 @@ import {
   type DraftAttribution,
 } from "@/utils/ai/reply/draft-attribution";
 import { escapeHtml } from "@/utils/string";
+import { picturesAsAltText } from "@/utils/email/pictures-as-alt-text";
 
 const logger = createScopedLogger("DraftReply");
 const DRAFT_OUTPUT_INSTRUCTION =
@@ -429,7 +430,10 @@ export async function aiDraftReplyWithConfidence(
   }
 
   return {
-    reply: normalizeDraftReplyFormatting(result.object.reply),
+    reply: picturesAsAltText(
+      normalizeDraftReplyFormatting(result.object.reply),
+      "text",
+    ),
     confidence: mapLlmDraftConfidence(result.object.confidence),
     attribution: attributionTracker.attribution,
   };

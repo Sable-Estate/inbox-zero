@@ -1,11 +1,18 @@
 "use client";
 
 import { memo, useMemo, type ComponentProps } from "react";
-import { defaultRehypePlugins, Streamdown } from "streamdown";
+import { useLingui } from "@lingui/react/macro";
+import {
+  defaultComponents,
+  defaultRehypePlugins,
+  Streamdown,
+  type LinkSafetyConfig,
+} from "streamdown";
+import { cn } from "@/utils/index";
 
 type AiTextProps = Omit<
   ComponentProps<typeof Streamdown>,
-  "rehypePlugins" | "linkSafety" | "plugins"
+  "rehypePlugins" | "linkSafety" | "plugins" | "urlTransform"
 > & {
   /** Raw HTML in the text is read as markup. When false it shows as text. */
   rawHtml?: boolean;
@@ -30,6 +37,10 @@ const [sanitizePlugin, sanitizeSchema] = defaultRehypePlugins.sanitize as [
 ];
 
 const LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
+const LINK_SAFETY: LinkSafetyConfig = {
+  enabled: true,
+  onLinkCheck: (url) => url.toLowerCase().startsWith("mailto:"),
+};
 const DROPPED_TAGS = new Set([
   "audio",
   "canvas",
@@ -49,7 +60,6 @@ const DROPPED_TAGS = new Set([
   "track",
   "video",
 ]);
-const NO_LINK_MODAL = { enabled: false };
 const TRANSPARENT_TAGS = new Set(["picture"]);
 const URL_PROPERTIES = new Set([
   "action",
@@ -63,22 +73,56 @@ const URL_PROPERTIES = new Set([
 
 /**
  * The one view of text an AI wrote. A picture shows its alt text and nothing is
- * fetched, also while the text is still arriving. Links open in a new tab
- * without a referrer and only for http, https and mailto.
+ * fetched, also while the text is still arriving. An outside link shows its
+ * full address in Streamdown's window before the page opens; links inside the
+ * app and footnotes open in the same tab.
  */
 export const AiText = memo(
-  ({ rawHtml = true, allowedTags, ...props }: AiTextProps) => {
+  ({
+    rawHtml = true,
+    allowedTags,
+    components,
+    translations,
+    // These can't be handed in: they would change what the text may fetch or link to.
+    plugins: _plugins,
+    rehypePlugins: _rehypePlugins,
+    urlTransform: _urlTransform,
+    linkSafety: _linkSafety,
+    ...props
+  }: AiTextProps) => {
+    const { t } = useLingui();
     const rehypePlugins = useMemo(
       () => buildRehypePlugins({ rawHtml, allowedTags }),
       [rawHtml, allowedTags],
+    );
+    const windowTexts = useMemo(
+      () => ({
+        close: t`Close`,
+        copied: t`Copied`,
+        copyLink: t`Copy link`,
+        externalLinkWarning: t`You're about to visit an external website.`,
+        openExternalLink: t`Open external link?`,
+        openLink: t`Open link`,
+      }),
+      [t],
+    );
+    const mergedComponents = useMemo(
+      () => ({ a: AiLink, ...components }),
+      [components],
+    );
+    const mergedTranslations = useMemo(
+      () => ({ ...windowTexts, ...translations }),
+      [windowTexts, translations],
     );
 
     return (
       <Streamdown
         {...props}
         allowedTags={allowedTags}
-        linkSafety={NO_LINK_MODAL}
+        components={mergedComponents}
+        linkSafety={LINK_SAFETY}
         rehypePlugins={rehypePlugins}
+        translations={mergedTranslations}
       />
     );
   },
@@ -158,11 +202,12 @@ function showPicturesAsText(parent: HastNode, customTags: Set<string>) {
     }
 
     if (tag === "a") {
-      const href = child.properties?.href;
-      if (!isLinkUrl(href)) {
-        children.push(...(child.children ?? []));
+      const content = child.children ?? [];
+      if (!isLinkUrl(child.properties?.href)) {
+        children.push(...content);
         continue;
       }
+      if (!hasContent(content)) continue;
     }
 
     child.properties = cleanProperties(tag, child.properties);
@@ -179,9 +224,9 @@ function cleanProperties(tag: string, properties: HastNode["properties"]) {
     cleaned[name] = value;
   }
 
-  if (tag === "a") {
-    cleaned.target = "_blank";
-    cleaned.rel = ["noopener", "noreferrer"];
+  const href = cleaned.href;
+  if (tag === "a" && typeof href === "string" && href.startsWith("//")) {
+    cleaned.href = `https:${href}`;
   }
 
   return cleaned;
@@ -202,9 +247,49 @@ function isUrlProperty(name: string, value: unknown, tag: string) {
 
 function isLinkUrl(href: unknown) {
   if (typeof href !== "string") return false;
+  if (isAppLink(href)) return true;
   try {
-    return LINK_PROTOCOLS.has(new URL(href).protocol);
+    return LINK_PROTOCOLS.has(
+      new URL(href, "https://outside.invalid").protocol,
+    );
   } catch {
     return false;
   }
+}
+
+function hasContent(nodes: HastNode[]): boolean {
+  return nodes.some((node) =>
+    node.type === "text" ? !!node.value?.trim() : node.type === "element",
+  );
+}
+
+function isAppLink(href: string | undefined) {
+  if (!href) return false;
+  return (
+    href.startsWith("#") || (href.startsWith("/") && !href.startsWith("//"))
+  );
+}
+
+function AiLink(props: ComponentProps<typeof defaultComponents.a>) {
+  if (!isAppLink(props.href)) return <defaultComponents.a {...props} />;
+
+  const {
+    node: _node,
+    target: _target,
+    rel: _rel,
+    className,
+    children,
+    ...rest
+  } = props;
+  return (
+    <a
+      {...rest}
+      className={cn(
+        "wrap-anywhere font-medium text-primary underline",
+        className,
+      )}
+    >
+      {children}
+    </a>
+  );
 }

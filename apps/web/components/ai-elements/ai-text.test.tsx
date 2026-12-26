@@ -1,17 +1,28 @@
 /** @vitest-environment jsdom */
 
 import React, { type ReactNode } from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { setupI18n } from "@lingui/core";
+import { I18nProvider } from "@lingui/react";
+import {
+  cleanup,
+  fireEvent,
+  render as renderInto,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   Reasoning,
   ReasoningContent,
 } from "@/components/ai-elements/reasoning";
+import { AiText } from "@/components/ai-elements/ai-text";
 import { Response } from "@/components/ai-elements/response";
 import { AssistantInlineEmailResponse } from "@/components/assistant-chat/assistant-inline-email-response";
 import { SavedOutputText } from "@/components/outputs/saved-output-text";
 
 (globalThis as { React?: typeof React }).React = React;
+
+const i18n = setupI18n({ locale: "en", messages: { en: {} } });
 
 vi.mock("@/components/assistant-chat/inline-email-card", () => ({
   InlineEmailList: ({ children }: { children?: ReactNode }) => (
@@ -73,7 +84,7 @@ const callers: [string, (text: string) => ReactNode][] = [
   ["saved output", (text) => <SavedOutputText text={text} />],
 ];
 
-const pictures: [string, string, string][] = [
+const pictures: [string, string][] = [
   ["markdown picture", `![markdown alt](https://${OUTSIDE}/a.png)`],
   [
     "reference picture",
@@ -99,7 +110,7 @@ const pictures: [string, string, string][] = [
     `<div style="background:url(https://${OUTSIDE}/l.png)">styled</div>\n\n<style>p{background:url(https://${OUTSIDE}/m.png)}</style>`,
   ],
   [
-    "diagram",
+    "picture inside a diagram label",
     "```mermaid\ngraph TD\n  A[\"<img src='https://" +
       OUTSIDE +
       "/n.png'>\"] --> B\n```",
@@ -108,16 +119,30 @@ const pictures: [string, string, string][] = [
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
+
+const streamed: [string, string][] = [
+  [
+    "markdown, raw and reference pictures",
+    [
+      `Start ![streamed alt](https://${OUTSIDE}/a.png) middle`,
+      `<img src="https://${OUTSIDE}/b.png" alt="raw alt"> and`,
+      "![reference alt][pic] more",
+      `<picture><source srcset="https://${OUTSIDE}/c.webp"><img src="https://${OUTSIDE}/c.png" alt="p"></picture>`,
+      `<div style="background:url(https://${OUTSIDE}/d.png)">end</div>`,
+      `[pic]: https://${OUTSIDE}/e.png`,
+    ].join("\n\n"),
+  ],
+];
 
 describe("text written by an AI", () => {
   describe.each(callers)("in %s", (_caller, view) => {
     it.each(pictures)("fetches nothing for %s", async (_kind, text) => {
       render(view(`Before\n\n${text}\n\nAfter`));
-      await settle();
+      await shown(/Before/);
 
       expect(outsideAddresses()).toEqual([]);
-      expect(screen.getByText(/Before/)).toBeTruthy();
     });
   });
 
@@ -126,61 +151,182 @@ describe("text written by an AI", () => {
       withAlt,
     )("shows only the alt text for %s", async (_kind, text, alt) => {
       const { container } = render(view(`Before\n\n${text}\n\nAfter`));
-      await settle();
+      await shown(/After/);
 
-      const shown = container.textContent?.replace(/\s+/g, "");
+      const rendered = container.textContent?.replace(/\s+/g, "");
       const isRawHtmlAsText = caller === "saved output" && text.startsWith("<");
-      expect(shown).toBe(
-        isRawHtmlAsText ? shown : `Before${alt}After`.replace(/\s+/g, ""),
+      expect(rendered).toBe(
+        isRawHtmlAsText ? rendered : `Before${alt}After`.replace(/\s+/g, ""),
       );
       expect(screen.queryByText(/blocked/i)).toBeNull();
     });
   });
 
-  it.each(
+  describe.each(
     callers,
-  )("keeps http, https and mailto links in %s", async (_caller, view) => {
-    render(
-      view(
-        "[web](https://link.example/a) [plain](http://link.example/b) [mail](mailto:a@link.example) [script](javascript:alert(1)) [phone](tel:123)",
-      ),
-    );
-    await settle();
-
-    for (const name of ["web", "plain", "mail"]) {
-      const link = screen.getByRole("link", { name });
-      expect(link.getAttribute("target")).toBe("_blank");
-      expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-    }
-    expect(screen.queryByRole("link", { name: "script" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "phone" })).toBeNull();
-  });
-
-  it("fetches nothing while the answer is still arriving", async () => {
-    const text = [
-      `Start ![streamed alt](https://${OUTSIDE}/a.png) middle`,
-      `<img src="https://${OUTSIDE}/b.png" alt="raw alt"> and`,
-      `<picture><source srcset="https://${OUTSIDE}/c.webp"><img src="https://${OUTSIDE}/c.png" alt="p"></picture>`,
-      `<div style="background:url(https://${OUTSIDE}/d.png)">end</div>`,
-    ].join("\n\n");
-
-    for (const [, view] of callers) {
-      const { rerender, unmount } = render(view(""));
+  )("an answer arriving letter by letter in %s", (_caller, view) => {
+    it.each(
+      streamed,
+    )("fetches nothing while %s arrives", async (_kind, text) => {
+      const { rerender } = render(view(""));
       for (let length = 1; length <= text.length; length++) {
-        rerender(view(text.slice(0, length)));
+        rerender(
+          <I18nProvider i18n={i18n}>
+            {view(text.slice(0, length))}
+          </I18nProvider>,
+        );
         expect(outsideAddresses()).toEqual([]);
       }
-      await settle();
+      await shown(/end/);
       expect(outsideAddresses()).toEqual([]);
-      unmount();
-    }
+    });
+  });
+
+  describe.each(callers)("links in %s", (_caller, view) => {
+    it("shows the full address in a window before an outside page opens", async () => {
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      render(view("[web](https://link.example/a/b?c=d)"));
+
+      fireEvent.click(await screen.findByText("web"));
+
+      expect(
+        await screen.findByText("https://link.example/a/b?c=d"),
+      ).toBeTruthy();
+      expect(open).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByText("Open link"));
+      expect(open).toHaveBeenCalledWith(
+        "https://link.example/a/b?c=d",
+        "_blank",
+        "noreferrer",
+      );
+    });
+
+    it("opens mailto at once", async () => {
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      render(view("[mail](mailto:a@link.example)"));
+
+      fireEvent.click(await screen.findByText("mail"));
+
+      await waitFor(() =>
+        expect(open).toHaveBeenCalledWith(
+          "mailto:a@link.example",
+          "_blank",
+          "noreferrer",
+        ),
+      );
+      expect(screen.queryByText("Open link")).toBeNull();
+    });
+
+    it("counts //host as outside", async () => {
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      render(view("[away](//link.example/x)"));
+
+      fireEvent.click(await screen.findByText("away"));
+
+      expect(await screen.findByText("Open link")).toBeTruthy();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a path in the app", "[inbox](/inbox/today)", "/inbox/today"],
+      ["a place on the page", "[top](#top)", "#top"],
+    ])("opens %s in the same tab without the window", async (_kind, text, href) => {
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      render(view(text));
+
+      const link = await screen.findByRole("link");
+      expect(link.getAttribute("href")).toBe(href);
+      expect(link.getAttribute("target")).toBeNull();
+
+      fireEvent.click(link);
+      expect(open).not.toHaveBeenCalled();
+      expect(screen.queryByText("Open link")).toBeNull();
+    });
+
+    it("links a footnote in the same tab without the window", async () => {
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      render(view("Claim[^1]\n\n[^1]: The note."));
+
+      const link = await screen.findByRole("link", { name: "1" });
+      expect(link.getAttribute("href")).toMatch(/^#/);
+      expect(link.getAttribute("target")).toBeNull();
+
+      fireEvent.click(link);
+      expect(open).not.toHaveBeenCalled();
+      expect(screen.queryByText("Open link")).toBeNull();
+    });
+
+    it("keeps no link or javascript and tel addresses", async () => {
+      render(
+        view(
+          "[script](javascript:alert(1)) [phone](tel:123) [data](data:text/html,x) done",
+        ),
+      );
+      await shown(/done/);
+
+      expect(screen.queryAllByRole("link")).toEqual([]);
+      expect(
+        screen.queryAllByRole("button", { name: /script|phone|data/ }),
+      ).toEqual([]);
+    });
+
+    it.each([
+      ["a picture", `[![](https://${OUTSIDE}/a.png)](https://link.example/a)`],
+      [
+        "a picture with blank alt text",
+        `[![ ](https://${OUTSIDE}/a.png)](https://link.example/a)`,
+      ],
+      [
+        "a raw picture",
+        `<a href="https://link.example/a"><img src="https://${OUTSIDE}/a.png"></a>`,
+      ],
+    ])("drops a link that holds only %s", async (_kind, text) => {
+      const { container } = render(view(`${text}\n\ndone`));
+      await shown(/done/);
+
+      expect(
+        container.querySelectorAll("a, button[data-streamdown='link']"),
+      ).toHaveLength(0);
+      expect(outsideAddresses()).toEqual([]);
+    });
+
+    it("keeps a link that holds a picture with alt text", async () => {
+      render(
+        view(`[![logo](https://${OUTSIDE}/a.png)](https://link.example/a)`),
+      );
+
+      expect(await screen.findByText("logo")).toBeTruthy();
+      expect(
+        screen.getAllByText("logo")[0]?.closest("a, button"),
+      ).not.toBeNull();
+    });
+  });
+
+  it.each([
+    ["plugins", { plugins: {} }],
+    ["rehypePlugins", { rehypePlugins: [] }],
+    ["urlTransform", { urlTransform: () => "javascript:alert(1)" }],
+  ])("ignores %s handed in at run time", async (_name, extra) => {
+    const { container } = render(
+      <AiText {...(extra as object)}>
+        {`![alt](https://${OUTSIDE}/a.png) [web](https://link.example/a)\n\nend`}
+      </AiText>,
+    );
+    await shown(/end/);
+
+    expect(outsideAddresses()).toEqual([]);
+    expect(screen.getByText("alt")).toBeTruthy();
+    expect(container.innerHTML).not.toContain("javascript:");
   });
 });
 
-async function settle() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 150));
-  });
+function render(ui: ReactNode) {
+  return renderInto(<I18nProvider i18n={i18n}>{ui}</I18nProvider>);
+}
+
+async function shown(text: RegExp) {
+  await screen.findByText(text);
 }
 
 function outsideAddresses() {

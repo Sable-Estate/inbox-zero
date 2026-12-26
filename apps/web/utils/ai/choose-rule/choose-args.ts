@@ -29,6 +29,7 @@ import {
 } from "@/utils/mcp/tool-specs";
 import type { SelectedAttachment } from "@/utils/attachments/source-schema";
 import { escapeHtml } from "@/utils/string";
+import { picturesAsAltText } from "@/utils/email/pictures-as-alt-text";
 
 const MODULE = "choose-args";
 
@@ -243,7 +244,11 @@ export function combineActionsWithAiArgs(
       ) {
         const originalValue = action[field];
         if (typeof originalValue === "string") {
-          const resolvedVars = vars as Record<`var${number}`, string>;
+          const filledVars = vars as Record<`var${number}`, string>;
+          const resolvedVars =
+            field === "content"
+              ? picturesAsAltTextInVars(filledVars)
+              : filledVars;
           (updatedAction[field] as string) = mergeTemplateWithVars(
             originalValue,
             field === "content" && HTML_REPLY_BODY_ACTION_TYPES.has(action.type)
@@ -517,6 +522,15 @@ export function mergeTemplateWithVars(
   }
 
   return result;
+}
+
+function picturesAsAltTextInVars(vars: Record<`var${number}`, string>) {
+  return Object.fromEntries(
+    Object.entries(vars).map(([key, value]) => [
+      key,
+      picturesAsAltText(value, "text"),
+    ]),
+  ) as Record<`var${number}`, string>;
 }
 
 // AI-filled values are untrusted; the user's own template text is kept as written.

@@ -3589,6 +3589,7 @@ msgstr "클릭하면 모든 보낸 사람을 표시해요"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
 msgid "Close"
@@ -4066,6 +4067,7 @@ msgstr "내가 공유한 대화"
 msgid "Conversations"
 msgstr "대화"
 
+#: components/ai-elements/ai-text.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copied"
 msgstr "복사됨"
@@ -4100,6 +4102,7 @@ msgstr "세부 정보와 함께 이메일 복사"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/ai-elements/ai-text.tsx
 msgid "Copy link"
 msgstr "링크 복사"
 
@@ -10728,6 +10731,10 @@ msgstr "예약 링크 열기"
 msgid "Open email"
 msgstr "이메일 열기"
 
+#: components/ai-elements/ai-text.tsx
+msgid "Open external link?"
+msgstr "외부 링크를 열까요?"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "{providerName}에서 열기"
@@ -10754,6 +10761,10 @@ msgstr "Slack에서 열기"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Teams"
 msgstr "Teams에서 열기"
+
+#: components/ai-elements/ai-text.tsx
+msgid "Open link"
+msgstr "링크 열기"
 
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
@@ -16181,6 +16192,10 @@ msgstr "파일을 보관할 때마다 이메일을 보내 드려요. 잘못되�
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "You'll need to create new folders for filing"
 msgstr "파일 보관을 위해 새 폴더를 만들어야 해요"
+
+#: components/ai-elements/ai-text.tsx
+msgid "You're about to visit an external website."
+msgstr "외부 웹사이트로 이동하려고 합니다."
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "You're all set! Enable meeting briefs to get started:"

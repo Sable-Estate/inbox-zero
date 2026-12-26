@@ -3589,6 +3589,7 @@ msgstr "点击显示所有发件人"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 #: components/tags/TagPicker.tsx
 msgid "Close"
@@ -4066,6 +4067,7 @@ msgstr "你分享了会话"
 msgid "Conversations"
 msgstr "会话"
 
+#: components/ai-elements/ai-text.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copied"
 msgstr "已复制"
@@ -4100,6 +4102,7 @@ msgstr "复制邮件及详细信息"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/ai-elements/ai-text.tsx
 msgid "Copy link"
 msgstr "复制链接"
 
@@ -10728,6 +10731,10 @@ msgstr "打开预约链接"
 msgid "Open email"
 msgstr "打开邮件"
 
+#: components/ai-elements/ai-text.tsx
+msgid "Open external link?"
+msgstr "打开外部链接？"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "在 {providerName} 中打开"
@@ -10754,6 +10761,10 @@ msgstr "在 Slack 中打开"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 msgid "Open in Teams"
 msgstr "在 Teams 中打开"
+
+#: components/ai-elements/ai-text.tsx
+msgid "Open link"
+msgstr "打开链接"
 
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
@@ -16181,6 +16192,10 @@ msgstr "每次我们归档内容时，你都会收到一封邮件。回复即可
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "You'll need to create new folders for filing"
 msgstr "你需要创建新的文件夹用于归档"
+
+#: components/ai-elements/ai-text.tsx
+msgid "You're about to visit an external website."
+msgstr "你即将访问外部网站。"
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "You're all set! Enable meeting briefs to get started:"
