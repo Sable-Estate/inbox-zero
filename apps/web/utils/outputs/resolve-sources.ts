@@ -151,18 +151,34 @@ async function resolveChatSource({
       id: true,
       name: true,
       webUrl: true,
-      connection: { select: { emailAccountId: true } },
+      connection: {
+        select: { emailAccountId: true, provider: true, providerUserId: true },
+      },
+      messages: {
+        orderBy: { sentAt: "desc" },
+        take: 20,
+        select: { senderId: true, senderName: true },
+      },
     },
   });
   if (!conversation) return null;
+  const { connection, messages } = conversation;
+  const other = messages.find(
+    ({ senderId }) => senderId !== connection.providerUserId,
+  );
   return {
     kind: "CHAT",
-    emailAccountId: conversation.connection.emailAccountId,
+    emailAccountId: connection.emailAccountId,
     messageId: null,
     threadId: null,
     conversationId: conversation.id,
     fileId: null,
-    title: conversation.name ?? null,
+    // The same order of names as a chat in search_everything.
+    title:
+      conversation.name?.trim() ||
+      other?.senderName?.trim() ||
+      other?.senderId?.trim() ||
+      (connection.provider === "SLACK" ? "Slack" : "Teams"),
     link: conversation.webUrl ?? null,
   };
 }

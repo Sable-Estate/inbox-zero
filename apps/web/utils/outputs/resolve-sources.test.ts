@@ -60,7 +60,12 @@ describe("resolveOutputSources", () => {
       id: "conv_1",
       name: "#general",
       webUrl: "https://teams.example/conv_1",
-      connection: { emailAccountId: "ea_1" },
+      connection: {
+        emailAccountId: "ea_1",
+        provider: "TEAMS",
+        providerUserId: "me",
+      },
+      messages: [],
     } as never);
 
     const result = await resolveOutputSources({
@@ -82,6 +87,41 @@ describe("resolveOutputSources", () => {
       conversationId: "conv_1",
       title: "#general",
     });
+  });
+
+  it.each([
+    {
+      messages: [
+        { senderId: "me", senderName: "Myself" },
+        { senderId: "u1", senderName: "Dana Example" },
+      ],
+      title: "Dana Example",
+    },
+    { messages: [{ senderId: "u1", senderName: null }], title: "u1" },
+    { messages: [], title: "Slack" },
+  ])("titles a chat without a name after its sender or provider: $title", async ({
+    messages,
+    title,
+  }) => {
+    prisma.chatReadConversation.findFirst.mockResolvedValue({
+      id: "conv_1",
+      name: null,
+      webUrl: null,
+      connection: {
+        emailAccountId: "ea_1",
+        provider: "SLACK",
+        providerUserId: "me",
+      },
+      messages,
+    } as never);
+
+    const [source] = await resolveOutputSources({
+      userId: "user_1",
+      sources: [{ kind: "chat", conversationId: "conv_1" }],
+      logger,
+    });
+
+    expect(source.title).toBe(title);
   });
 
   it("resolves a file source scoped to the user's own, non-deleted files", async () => {
