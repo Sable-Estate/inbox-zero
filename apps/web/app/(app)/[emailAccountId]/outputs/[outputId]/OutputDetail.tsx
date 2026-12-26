@@ -81,10 +81,10 @@ export function OutputDetail({ outputId }: { outputId: string }) {
   };
 
   return (
-    <div className="max-w-2xl">
+    <div className="min-[821px]:max-w-2xl">
       <Link
         href={prefixPath(emailAccountId, "/outputs")}
-        className="mb-4 inline-flex items-center gap-1 text-muted-foreground text-sm hover:text-foreground"
+        className="mb-4 inline-flex items-center gap-1 text-muted-foreground text-sm hover:text-foreground max-[820px]:min-h-11 max-[820px]:w-full"
       >
         <ArrowLeftIcon className="size-4" />
         <Trans>Back</Trans>
@@ -108,11 +108,11 @@ export function OutputDetail({ outputId }: { outputId: string }) {
 
             <SavedOutputText text={data.text} />
 
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex gap-2 max-[820px]:flex-col">
               <Button
                 variant="outline"
                 size="lg"
-                className="w-full md:w-auto"
+                className="max-[820px]:min-h-11 max-[820px]:w-full"
                 onClick={onCopy}
               >
                 <Trans>Copy</Trans>
@@ -120,7 +120,7 @@ export function OutputDetail({ outputId }: { outputId: string }) {
               <Button
                 variant="destructiveSoft"
                 size="lg"
-                className="w-full md:w-auto"
+                className="max-[820px]:min-h-11 max-[820px]:w-full"
                 loading={isDeleting}
                 disabled={isDeleting}
                 onClick={() => executeDelete({ outputId })}
@@ -160,7 +160,7 @@ function SourceRow({
   emailAccountId: string;
 }) {
   const rowClassName =
-    "block rounded-md border px-3 py-2 text-sm hover:bg-accent";
+    "flex items-center rounded-md border px-3 py-2 text-sm hover:bg-accent max-[820px]:min-h-11 max-[820px]:w-full";
 
   if (!source.available) {
     return (

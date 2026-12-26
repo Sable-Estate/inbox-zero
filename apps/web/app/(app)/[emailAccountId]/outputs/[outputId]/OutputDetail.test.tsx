@@ -150,6 +150,21 @@ describe("OutputDetail", () => {
     expect(screen.queryByText(baseOutput.title)).toBeNull();
   });
 
+  it("up to 820 px every button and link is full width and at least 44 px high", async () => {
+    renderScreens("detail");
+    await screen.findByText("Copy");
+    const onDetail = [
+      "Back",
+      "Copy",
+      "Delete",
+      "Harbor lease: draft 3 attached",
+    ];
+    for (const name of onDetail) expectPhoneSize(screen.getByText(name));
+
+    act(() => openScreen("list"));
+    expectPhoneSize(await screen.findByText("Show more"));
+  });
+
   it("copies the text to the clipboard", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
@@ -185,6 +200,12 @@ function renderScreens(first: "list" | "detail") {
       <Screens first={first} />
     </SWRConfig>,
   );
+}
+
+function expectPhoneSize(label: HTMLElement) {
+  const classes = label.closest("a, button")?.className.split(" ");
+  expect(classes).toContain("max-[820px]:w-full");
+  expect(classes).toContain("max-[820px]:min-h-11");
 }
 
 function respond(url: string) {

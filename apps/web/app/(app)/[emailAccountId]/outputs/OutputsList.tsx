@@ -67,6 +67,7 @@ export function OutputsList() {
           {nextCursor && (
             <Button
               variant="outline"
+              className="max-[820px]:min-h-11 max-[820px]:w-full"
               onClick={() => outputs.setSize(outputs.size + 1)}
             >
               <Trans>Show more</Trans>

@@ -35,11 +35,14 @@ export function SaveReplyButton({ messageId }: { messageId: string }) {
 
   if (savedHref) {
     return (
-      <div className="flex items-center gap-2 text-muted-foreground text-xs">
+      <div className="flex items-center gap-2 text-muted-foreground text-xs max-[820px]:flex-col max-[820px]:items-stretch">
         <span>
           <Trans>Saved</Trans>
         </span>
-        <Link href={savedHref} className="underline underline-offset-2">
+        <Link
+          href={savedHref}
+          className="inline-flex items-center underline underline-offset-2 max-[820px]:min-h-11 max-[820px]:w-full max-[820px]:justify-center max-[820px]:rounded-full max-[820px]:border max-[820px]:no-underline"
+        >
           <Trans>Open</Trans>
         </Link>
       </div>
@@ -50,7 +53,7 @@ export function SaveReplyButton({ messageId }: { messageId: string }) {
     <Button
       variant="outline"
       size="xs-2"
-      className="h-11 w-full rounded-full md:h-7 md:w-auto"
+      className="rounded-full max-[820px]:min-h-11 max-[820px]:w-full"
       loading={isExecuting}
       disabled={isExecuting}
       onClick={() => execute({ messageId })}

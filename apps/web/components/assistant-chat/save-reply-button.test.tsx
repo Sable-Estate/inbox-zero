@@ -57,6 +57,20 @@ describe("SaveReplyButton", () => {
     expect(openLink?.getAttribute("href")).toBe("/account-1/outputs/out_1");
   });
 
+  it("up to 820 px Save and Open are full width and at least 44 px high", () => {
+    let onSuccess: ((args: { data?: { id: string } }) => void) | undefined;
+    mockUseAction.mockImplementation((_action, options) => {
+      onSuccess = options?.onSuccess;
+      return { execute: mockExecute, isExecuting: false };
+    });
+
+    render(<SaveReplyButton messageId="msg-1" />);
+    expectPhoneSize(screen.getByRole("button", { name: "Save" }));
+
+    act(() => onSuccess?.({ data: { id: "out_1" } }));
+    expectPhoneSize(screen.getByRole("link", { name: "Open" }));
+  });
+
   it("shows an error toast and stays a Save button when saving fails", () => {
     let onError: ((args: { error: unknown }) => void) | undefined;
     mockUseAction.mockImplementation((_action, options) => {
@@ -76,3 +90,9 @@ describe("SaveReplyButton", () => {
     expect(screen.queryByText("Saved")).toBeNull();
   });
 });
+
+function expectPhoneSize(control: HTMLElement) {
+  const classes = control.className.split(" ");
+  expect(classes).toContain("max-[820px]:w-full");
+  expect(classes).toContain("max-[820px]:min-h-11");
+}
