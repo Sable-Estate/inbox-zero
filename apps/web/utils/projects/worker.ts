@@ -484,14 +484,17 @@ async function kickIndexing(row: ProjectItem, clock: RunClock) {
 
 // Items hidden by their remover, and projects hidden by their owner, are told
 // to the engine once the minute of Undo has passed.
-async function finishRemovals(clock: RunClock) {
+async function finishRemovals(clock: RunClock, leaver?: string) {
   let done = 0;
   const now = clock.now();
   const rows = await prisma.projectItem.findMany({
     where: {
       hiddenAt: { not: null },
-      removeAt: { lte: now },
-      nextTryAt: { lte: now },
+      // A person who is leaving finishes what they asked for now, Undo or not,
+      // while their sign-in still works for the engine.
+      ...(leaver
+        ? { removedBy: leaver }
+        : { removeAt: { lte: now }, nextTryAt: { lte: now } }),
     },
     orderBy: { removeAt: "asc" },
     take: 100,
@@ -516,6 +519,20 @@ async function finishRemovals(clock: RunClock) {
     });
     if (!row) continue;
     const outcome = await settleRemoval(row);
+    // Nobody is left who could tell the engine: the item is there again for
+    // the others, and the engine's answer decides whether it is shown.
+    if (outcome === "unreachable") {
+      await prisma.projectItem.updateMany({
+        where: { id: row.id },
+        data: {
+          hiddenAt: null,
+          removeAt: null,
+          removedBy: null,
+          leaseUntil: null,
+        },
+      });
+      continue;
+    }
     if (outcome === "retry") {
       await prisma.projectItem.updateMany({
         where: { id: row.id },
@@ -528,10 +545,22 @@ async function finishRemovals(clock: RunClock) {
     });
     done++;
   }
-  return done + (await finishProjectRemovals(clock));
+  return done + (await finishProjectRemovals(clock, leaver));
 }
 
-async function settleRemoval(row: ProjectItem): Promise<"done" | "retry"> {
+// Called before "person_left" is sent: the person's own deletions are finished
+// while the engine still knows them.
+export async function finishRemovalsOfLeaver(
+  personId: string,
+  clock: RunClock = createRunClock(new Date(), undefined, WORKER_BUDGET_MS),
+) {
+  if (!getEngineConfig()) return 0;
+  return await finishRemovals(clock, personId);
+}
+
+async function settleRemoval(
+  row: ProjectItem,
+): Promise<"done" | "retry" | "unreachable"> {
   if (!row.shareId) return "done";
   // The item was added again and has the same share: only this row goes.
   const sameShare = await prisma.projectItem.count({
@@ -539,16 +568,13 @@ async function settleRemoval(row: ProjectItem): Promise<"done" | "retry"> {
   });
   if (sameShare > 0) return "done";
   const result = await withdraw(row);
-  // Nobody could ask the engine: it may keep the share, but our bytes go.
-  if (result === "abandoned")
-    await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
-  return result === "retry" ? "retry" : "done";
+  return result === "abandoned" ? "unreachable" : result;
 }
 
-async function finishProjectRemovals(clock: RunClock) {
+async function finishProjectRemovals(clock: RunClock, leaver?: string) {
   let done = 0;
   const projects = await prisma.projectHidden.findMany({
-    where: { removeAt: { lte: clock.now() } },
+    where: leaver ? { personId: leaver } : { removeAt: { lte: clock.now() } },
     orderBy: { removeAt: "asc" },
     take: 20,
   });
@@ -557,8 +583,15 @@ async function finishProjectRemovals(clock: RunClock) {
     const person = await prisma.enginePerson.findFirst({
       where: { id: hidden.personId, retiredAt: null },
     });
-    // Nobody can delete it now: it stays hidden, and nothing is lost.
-    if (!person) continue;
+    // The owner is gone and can no longer delete it: the project is there
+    // again for the others, who can take it over.
+    if (!person) {
+      await prisma.projectHidden.deleteMany({
+        where: { projectId: hidden.projectId },
+      });
+      done++;
+      continue;
+    }
     try {
       await deleteSubject(
         { personId: person.id, orgId: person.orgId },
@@ -609,6 +642,8 @@ async function withdraw(
       return "done";
     } catch (error) {
       if (!(error instanceof EngineHttpError)) throw error;
+      // The adder always sees their own share: not found means it is gone.
+      if (error.status === 404 && id === row.personId) return "done";
       if (error.status === 404 || error.status === 403) continue;
       return "retry";
     }

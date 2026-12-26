@@ -15,6 +15,7 @@ import {
 import { claimLane, releaseLane, runLane } from "@/utils/engine/outbox";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import type { EngineSource } from "@/utils/engine/types";
+import { finishRemovalsOfLeaver } from "@/utils/projects/worker";
 
 const logger = createScopedLogger("engine-sync");
 
@@ -59,6 +60,7 @@ export async function runEngineSync(
   // Leaving or changing the company keeps what the person shared.
   for (const id of ids("leave_person")) {
     if (clock.expired()) break;
+    await finishRemovalsOfLeaver(id, clock);
     await retirePerson(id, now, "person_left");
     summary.retired++;
   }

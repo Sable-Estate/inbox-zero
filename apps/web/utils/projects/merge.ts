@@ -9,6 +9,7 @@ import {
 import { getEngineConfig } from "@/utils/engine/config";
 import { personRetirementOperations } from "@/utils/engine/identity";
 import { ProjectRefusedError, viaEngine } from "@/utils/projects/access";
+import { finishRemovalsOfLeaver } from "@/utils/projects/worker";
 
 // Before the old sign-in's user is deleted by a full merge: what the old one
 // was part of must not be lost. The engine is told what can be repeated safely
@@ -64,15 +65,18 @@ export async function prepareProjectsForMerge({
 
   const now = new Date();
   // Nothing to keep in a project: the old one only leaves.
-  if (source.orgId !== after)
+  if (source.orgId !== after) {
+    await finishRemovalsOfLeaver(source.id);
     return [
       ...personRetirementOperations(source.id, now, "person_left"),
       handOver,
     ];
+  }
 
   // The survivor has no projects of their own to keep: the old person takes
   // their place.
   if (!target || target.orgId !== source.orgId) {
+    if (target) await finishRemovalsOfLeaver(target.id);
     return [
       ...(target
         ? personRetirementOperations(target.id, now, "person_left")

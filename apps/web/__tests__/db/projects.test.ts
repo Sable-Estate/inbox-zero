@@ -1506,6 +1506,82 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     });
   });
 
+  describe("a deletion never stays hidden for good", () => {
+    it("owner deletes, then leaves the company within the minute: the deletion is finished first", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      await deleteProject("pj-ana", id, new Date());
+      await prisma.member.deleteMany({ where: { emailAccountId: "pj-ana" } });
+      await sync();
+      expect(engine.projects.subjects.size).toBe(0);
+      expect(await prisma.projectHidden.count()).toBe(0);
+    });
+
+    it("owner is gone before the minute is over: the project is there again, to take over", async () => {
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await deleteProject("pj-ana", id, new Date());
+      const ana = await getProjectPerson("pj-ana");
+      await prisma.enginePerson.update({
+        where: { id: ana!.personId },
+        data: { retiredAt: new Date() },
+      });
+      await prisma.projectHidden.updateMany({
+        data: { removeAt: new Date(Date.now() - 1000) },
+      });
+      await finish();
+      expect((await readProject("pj-ben", id)).name).toBe("Harbor");
+      expect(await prisma.projectHidden.count()).toBe(0);
+    });
+
+    it("item removed by someone who then leaves: engine told first", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      const [item] = (await readProject("pj-ana", id)).items;
+      await removeItem("pj-ana", id, item.id, new Date());
+      await prisma.member.deleteMany({ where: { emailAccountId: "pj-ana" } });
+      await sync();
+      expect(engine.projects.copiesOf(id)).toHaveLength(0);
+    });
+
+    it("item whose remover and adder are both gone: the item is there again", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      const [item] = (await readProject("pj-ana", id)).items;
+      await removeItem("pj-ana", id, item.id, new Date(Date.now() - 61_000));
+      const ana = await getProjectPerson("pj-ana");
+      await prisma.enginePerson.update({
+        where: { id: ana!.personId },
+        data: { retiredAt: new Date() },
+      });
+      await finish();
+      const seen = await readProject("pj-ben", id);
+      expect(seen.items.map((i) => i.state)).toEqual(["ready"]);
+      expect(await prisma.projectCopy.count()).toBe(1);
+    });
+  });
+
   it("no title, name or address in logs", async () => {
     ana.add({
       id: "secret",
