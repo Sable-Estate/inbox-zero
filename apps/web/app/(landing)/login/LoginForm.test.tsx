@@ -247,4 +247,156 @@ describe("LoginForm", () => {
       `/app-review/sign-in?next=${encodeURIComponent(oauthNext)}`,
     );
   });
+
+  describe("Raven Drive choice", () => {
+    const readCookie = () =>
+      document.cookie
+        .split("; ")
+        .find((cookie) => cookie.startsWith("raven_drive_choice="));
+
+    beforeEach(() => {
+      document.cookie = "raven_drive_choice=; Max-Age=0; Path=/";
+    });
+
+    it("shows one switch, already on, only when the server has a drive", () => {
+      const { unmount } = render(
+        <LoginForm
+          enabledProviders={["google"]}
+          useGoogleOauthEmulator={false}
+          showRavenDrive
+        />,
+      );
+      const drive = screen.getByRole("switch", { name: "Raven Drive" });
+      expect(drive.getAttribute("aria-checked")).toBe("true");
+      expect(
+        screen.getByText(
+          "Your own space for files. You can change this later in Settings.",
+        ),
+      ).toBeTruthy();
+      expect(readCookie()).toBeUndefined();
+      unmount();
+
+      render(
+        <LoginForm
+          enabledProviders={["google"]}
+          useGoogleOauthEmulator={false}
+        />,
+      );
+      expect(screen.queryByRole("switch")).toBeNull();
+    });
+
+    it("shows on the other-options page too", () => {
+      render(
+        <LoginForm
+          enabledProviders={["google", "apple"]}
+          useGoogleOauthEmulator={false}
+          otherOptions
+          showRavenDrive
+        />,
+      );
+      expect(screen.getByRole("switch", { name: "Raven Drive" })).toBeTruthy();
+    });
+
+    it("off is stored as the cookie, on removes it again", () => {
+      render(
+        <LoginForm
+          enabledProviders={["google"]}
+          useGoogleOauthEmulator={false}
+          showRavenDrive
+        />,
+      );
+      const drive = screen.getByRole("switch", { name: "Raven Drive" });
+      fireEvent.click(drive);
+      expect(readCookie()).toBe("raven_drive_choice=off");
+      fireEvent.click(drive);
+      expect(readCookie()).toBeUndefined();
+    });
+
+    it("an old off cookie never hides behind a switch that shows on", () => {
+      document.cookie = "raven_drive_choice=off; Path=/";
+      render(
+        <LoginForm
+          enabledProviders={["google"]}
+          useGoogleOauthEmulator={false}
+          showRavenDrive
+        />,
+      );
+      expect(readCookie()).toBeUndefined();
+    });
+
+    it.each([
+      ["google", /sign in with google/i],
+      ["microsoft", /sign in with microsoft/i],
+    ] as const)("each way in: %s starts with the cookie set", async (provider, name) => {
+      mockSignInSocial.mockImplementation(async () => {
+        expect(readCookie()).toBe("raven_drive_choice=off");
+      });
+      render(
+        <LoginForm
+          enabledProviders={["google", "microsoft"]}
+          useGoogleOauthEmulator={false}
+          showRavenDrive
+        />,
+      );
+      fireEvent.click(screen.getByRole("switch", { name: "Raven Drive" }));
+      fireEvent.click(screen.getByRole("button", { name }));
+      await waitFor(() =>
+        expect(mockSignInSocial).toHaveBeenCalledWith(
+          expect.objectContaining({ provider }),
+        ),
+      );
+    });
+
+    it("each way in: Apple, company sign-in and the code by email keep the choice", () => {
+      mockUseSearchParams.mockReturnValue({
+        get: (key: string) => (key === "drive" ? "off" : null),
+      });
+      render(
+        <LoginForm
+          enabledProviders={["apple", "sso"]}
+          useGoogleOauthEmulator={false}
+          otherOptions
+          showRavenDrive
+        />,
+      );
+      expect(
+        screen
+          .getByRole("switch", { name: "Raven Drive" })
+          .getAttribute("aria-checked"),
+      ).toBe("false");
+      expect(readCookie()).toBe("raven_drive_choice=off");
+      expect(
+        screen.getByRole("link", { name: "Back" }).getAttribute("href"),
+      ).toContain("drive=off");
+      fireEvent.click(screen.getByRole("button", { name: /apple/i }));
+      expect(readCookie()).toBe("raven_drive_choice=off");
+    });
+
+    it("each way in: desktop sends the choice in the address, only when off", async () => {
+      const startAuth = vi.fn().mockResolvedValue(undefined);
+      window.inboxZeroDesktop = { startAuth };
+      render(
+        <LoginForm
+          enabledProviders={["google"]}
+          useGoogleOauthEmulator={false}
+          showRavenDrive
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /google/i }));
+      await waitFor(() =>
+        expect(startAuth).toHaveBeenLastCalledWith("google", {
+          callbackPath: "/welcome-redirect",
+        }),
+      );
+
+      fireEvent.click(screen.getByRole("switch", { name: "Raven Drive" }));
+      fireEvent.click(screen.getByRole("button", { name: /google/i }));
+      await waitFor(() =>
+        expect(startAuth).toHaveBeenLastCalledWith("google", {
+          callbackPath: "/welcome-redirect",
+          ravenDrive: false,
+        }),
+      );
+    });
+  });
 });

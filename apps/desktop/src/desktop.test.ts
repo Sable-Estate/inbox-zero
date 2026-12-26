@@ -197,6 +197,27 @@ describe("desktop shell helpers", () => {
     );
   });
 
+  it("carries a Raven Drive 'off' choice in the system-browser start URL only", () => {
+    expect(
+      getDesktopBrowserStartUrl(
+        "https://www.getinboxzero.com",
+        "google",
+        "challenge",
+        { ravenDrive: false },
+      ),
+    ).toBe(
+      "https://www.getinboxzero.com/api/mobile-auth/browser-start?provider=google&codeChallenge=challenge&drive=off",
+    );
+    expect(
+      getDesktopBrowserStartUrl(
+        "https://www.getinboxzero.com",
+        "google",
+        "challenge",
+        { ravenDrive: true },
+      ),
+    ).not.toContain("drive=");
+  });
+
   it("parses a successful desktop auth callback", () => {
     expect(
       parseDesktopAuthCallback(

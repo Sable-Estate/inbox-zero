@@ -4,6 +4,10 @@ import { withError } from "@/utils/middleware";
 import { MobileSocialAuthRateLimitError } from "@/utils/mobile-auth/rate-limit-error";
 import { startMobileSocialAuth } from "@/utils/mobile-auth/start-social";
 import { mobileAuthProviderSchema } from "@/utils/mobile-auth/providers";
+import {
+  buildRavenDriveChoiceCookie,
+  isRavenDriveChoiceOff,
+} from "@/utils/raven-drive-choice";
 import { getMobileAuthBaseUrlOrigin } from "@/utils/mobile-auth/url";
 
 export const GET = withError("mobile-auth/browser-start", async (request) => {
@@ -38,6 +42,15 @@ export const GET = withError("mobile-auth/browser-start", async (request) => {
   if (started instanceof Response) return started;
 
   const response = NextResponse.redirect(started.authorizationURL, 302);
+  // The desktop app's own window has no cookie for this browser, so this page
+  // sets (or clears) the sign-up choice before the provider redirect.
+  response.headers.append(
+    "set-cookie",
+    buildRavenDriveChoiceCookie(
+      !isRavenDriveChoiceOff(request.nextUrl.searchParams.get("drive")),
+      { secure: new URL(getMobileAuthBaseUrlOrigin()).protocol === "https:" },
+    ),
+  );
   for (const cookie of started.setCookies) {
     response.headers.append("set-cookie", cookie);
   }

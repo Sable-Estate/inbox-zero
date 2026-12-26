@@ -34,7 +34,7 @@ export type InboxZeroDesktopApi = {
   ) => () => void;
   startAuth: (
     provider: DesktopAuthProvider,
-    options?: { callbackPath?: string },
+    options?: { callbackPath?: string; ravenDrive?: boolean },
   ) => Promise<void>;
   supportsNoMatchingMessage?: boolean;
   mailEngine?: (payload: unknown) => Promise<unknown>;

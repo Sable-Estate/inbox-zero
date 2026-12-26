@@ -80,10 +80,12 @@ export function getDesktopBrowserStartUrl(
   appOrigin: string,
   provider: DesktopAuthProvider,
   codeChallenge: string,
+  options: { ravenDrive?: boolean } = {},
 ): string {
   const url = new URL("/api/mobile-auth/browser-start", appOrigin);
   url.searchParams.set("provider", provider);
   url.searchParams.set("codeChallenge", codeChallenge);
+  if (options.ravenDrive === false) url.searchParams.set("drive", "off");
   return url.toString();
 }
 
