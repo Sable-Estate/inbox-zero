@@ -176,7 +176,7 @@ export function sendLinkedinDecision(
   subject: EngineClaimSubject,
   request: LinkedinDecisionRequest,
 ) {
-  return call<{ ok: true }>({
+  return call<{ decision: { id: string } }>({
     method: "POST",
     path: "/v1/decisions",
     body: request,
@@ -278,6 +278,7 @@ export function undoDecision(subject: EngineClaimSubject, decisionId: string) {
   return call<{ undone: true }>({
     method: "POST",
     path: `/v1/decisions/${encodeURIComponent(decisionId)}/undo`,
+    body: {},
     subject,
   });
 }

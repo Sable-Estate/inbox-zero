@@ -98,7 +98,9 @@ async function linkPerson(
     linkedin: "none",
     limit: CANDIDATES,
   });
-  const candidates = contacts.filter((c) => !c.automatic && !c.me);
+  const candidates = contacts.filter(
+    (c) => !c.automatic && !c.me && c.addresses.length > 0,
+  );
   if (candidates.length === 0) return 0;
 
   const keys = new Map(candidates.map((c) => [c.id, contactKey(c.id)]));
@@ -199,7 +201,7 @@ async function linkPerson(
     wanted.push({
       connection_id: connection.id,
       item_id: newest.item_id,
-      address: contact.address,
+      address: contact.addresses[0],
       linkedin,
     });
   }

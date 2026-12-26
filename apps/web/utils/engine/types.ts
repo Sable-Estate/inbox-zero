@@ -262,26 +262,34 @@ export type LinkedinSource = "hand" | "address_book" | "signature";
 
 export type EngineContact = {
   id: string;
-  address: string;
-  name?: string;
+  name: string | null;
+  names: string[];
+  addresses: string[];
+  // Chat ids; never shown.
+  handles: string[];
   item_count: number;
   newest_date: string | null;
-  written_to: boolean;
+  automatic: boolean;
+  me: boolean;
   saved: boolean;
-  automatic?: boolean;
-  me?: boolean;
+  written_to: boolean;
   linkedin: { url: string; from: LinkedinSource } | null;
+  suggestions: unknown[];
 };
 
 export type ContactsRequest = {
-  query?: string;
+  words?: string;
+  cursor?: string;
   limit?: number;
   address?: string;
   written_to?: true;
   linkedin?: "none";
 };
 
-export type ContactsResponse = { contacts: EngineContact[] };
+export type ContactsResponse = {
+  contacts: EngineContact[];
+  next_cursor: string | null;
+};
 
 export type LinkedinDecisionRequest = {
   kind: "linkedin";
