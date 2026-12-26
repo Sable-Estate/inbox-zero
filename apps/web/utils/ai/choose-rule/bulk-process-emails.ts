@@ -10,12 +10,14 @@ export async function bulkProcessInboxEmails({
   provider,
   maxEmails,
   skipArchive,
+  skipDraftReplies,
   logger: log,
 }: {
   emailAccount: EmailAccountForDrafting;
   provider: string;
   maxEmails: number;
   skipArchive: boolean;
+  skipDraftReplies?: boolean;
   logger: Logger;
 }) {
   const logger = log.with({ module: "bulk-process-emails" });
@@ -74,6 +76,7 @@ export async function bulkProcessInboxEmails({
           modelType: "economy",
           logger,
           skipArchive,
+          skipDraftReplies,
         });
         processedCount++;
       } catch (error) {

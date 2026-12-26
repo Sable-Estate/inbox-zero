@@ -15,6 +15,12 @@ import { ONBOARDING_PROCESS_EMAILS_COUNT } from "@/utils/config";
  * action, the first time it is called. Rules that already exist are left as
  * they are. Once the rules are settled the mailbox is marked, so rules that
  * are later deleted or switched off are not made again.
+ *
+ * A mailbox that already has a rule outside the four is only marked: its
+ * owner has set it up, and nothing may be drafted or sent for them.
+ *
+ * "started" means this run set the mark, so the caller owes the mailbox one
+ * look at its first mails (`lookAtFirstMails`).
  */
 export async function startRulesForMailbox({
   emailAccountId,
@@ -24,7 +30,7 @@ export async function startRulesForMailbox({
   emailAccountId: string;
   provider: string;
   logger: Logger;
-}): Promise<"started" | "already-started" | "missing"> {
+}): Promise<"started" | "already-started" | "has-own-rules" | "missing"> {
   const marker = await prisma.emailAccount.findUnique({
     where: { id: emailAccountId },
     select: { startRulesAt: true },
@@ -32,10 +38,20 @@ export async function startRulesForMailbox({
   if (!marker) return "missing";
   if (marker.startRulesAt) return "already-started";
 
-  const emailAccount = await getEmailAccountForRuleExecution({
-    emailAccountId,
+  const ownRule = await prisma.rule.findFirst({
+    where: {
+      emailAccountId,
+      OR: [
+        { systemType: null },
+        { systemType: { notIn: CONVERSATION_STATUS_TYPES } },
+      ],
+    },
+    select: { id: true },
   });
-  if (!emailAccount) return "missing";
+  if (ownRule) {
+    await markStarted(emailAccountId);
+    return "has-own-rules";
+  }
 
   const emailProvider = await createEmailProvider({
     emailAccountId,
@@ -93,24 +109,47 @@ export async function startRulesForMailbox({
     });
   }
 
-  // Only the run that sets the mark looks at the inbox, so two runs at once
-  // do not pay for the same mails twice.
+  // Only the run that sets the mark owes the look, so two runs at once do not
+  // pay for the same mails twice.
+  const isFirstRun = await markStarted(emailAccountId);
+
+  return isFirstRun ? "started" : "already-started";
+}
+
+/**
+ * Runs the four rules over the newest inbox mails once. Drafts are skipped:
+ * a new mailbox gets labels only.
+ */
+export async function lookAtFirstMails({
+  emailAccountId,
+  provider,
+  logger,
+}: {
+  emailAccountId: string;
+  provider: string;
+  logger: Logger;
+}) {
+  const emailAccount = await getEmailAccountForRuleExecution({
+    emailAccountId,
+  });
+  if (!emailAccount) return;
+
+  await bulkProcessInboxEmails({
+    emailAccount,
+    provider,
+    maxEmails: ONBOARDING_PROCESS_EMAILS_COUNT,
+    skipArchive: true,
+    skipDraftReplies: true,
+    logger,
+  });
+}
+
+async function markStarted(emailAccountId: string) {
   const { count } = await prisma.emailAccount.updateMany({
     where: { id: emailAccountId, startRulesAt: null },
     data: { startRulesAt: new Date() },
   });
-
-  if (count === 1) {
-    await bulkProcessInboxEmails({
-      emailAccount,
-      provider,
-      maxEmails: ONBOARDING_PROCESS_EMAILS_COUNT,
-      skipArchive: true,
-      logger,
-    });
-  }
-
-  return "started";
+  return count === 1;
 }
 
 async function hasRule(

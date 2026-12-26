@@ -10,7 +10,11 @@ import {
 } from "@/utils/error-messages";
 import { fetchGoogleOpenIdProfile } from "@/utils/gmail/oauth";
 import { logErrorWithDedupe } from "@/utils/log-error-with-dedupe";
-import { startRulesForMailbox } from "@/utils/rule/start-rules";
+import { after } from "next/server";
+import {
+  lookAtFirstMails,
+  startRulesForMailbox,
+} from "@/utils/rule/start-rules";
 import {
   ensureEmailAccountsWatched,
   stopWatchingEmailAccount,
@@ -50,6 +54,12 @@ vi.mock("@/utils/log-error-with-dedupe", () => ({
 
 vi.mock("@/utils/rule/start-rules", () => ({
   startRulesForMailbox: vi.fn(),
+  lookAtFirstMails: vi.fn(),
+}));
+
+vi.mock("next/server", async (importActual) => ({
+  ...(await importActual<typeof import("next/server")>()),
+  after: vi.fn(),
 }));
 
 vi.mock("@/utils/premium", () => ({
@@ -568,3 +578,156 @@ describe("stopWatchingEmailAccount", () => {
     expect(prisma.emailAccount.updateMany).not.toHaveBeenCalled();
   });
 });
+
+describe("first look at new mailboxes", () => {
+  let afterCallbacks: Array<() => unknown>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(startRulesForMailbox).mockReset();
+    vi.mocked(lookAtFirstMails).mockReset();
+    vi.mocked(after).mockReset();
+    vi.useRealTimers();
+    afterCallbacks = [];
+    vi.mocked(after).mockImplementation((callback) => {
+      afterCallbacks.push(callback as () => unknown);
+    });
+    vi.mocked(lookAtFirstMails).mockResolvedValue(undefined);
+    mockMailboxes({ watched: [], unstarted: [] });
+  });
+
+  it("serves a sixth mailbox when five others fail every time", async () => {
+    mockMailboxes({
+      watched: [],
+      unstarted: ["m1", "m2", "m3", "m4", "m5", "m6"],
+    });
+    vi.mocked(startRulesForMailbox).mockImplementation(
+      async ({ emailAccountId }) => {
+        if (emailAccountId === "m6") return "started";
+        throw new Error("provider is down");
+      },
+    );
+
+    await ensureEmailAccountsWatched({ userIds: null, logger });
+    await Promise.all(afterCallbacks.map((callback) => callback()));
+
+    expect(startRulesForMailbox).toHaveBeenCalledTimes(6);
+    expect(lookAtFirstMails).toHaveBeenCalledTimes(1);
+    expect(lookAtFirstMails).toHaveBeenCalledWith(
+      expect.objectContaining({ emailAccountId: "m6" }),
+    );
+  });
+
+  it("looks at no more than five mailboxes in one run", async () => {
+    mockMailboxes({
+      watched: [],
+      unstarted: ["m1", "m2", "m3", "m4", "m5", "m6", "m7"],
+    });
+    vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+
+    await ensureEmailAccountsWatched({ userIds: null, logger });
+    await Promise.all(afterCallbacks.map((callback) => callback()));
+
+    expect(startRulesForMailbox).toHaveBeenCalledTimes(5);
+    expect(lookAtFirstMails).toHaveBeenCalledTimes(5);
+  });
+
+  it("answers before the look is done", async () => {
+    mockMailboxes({ watched: [], unstarted: ["m1"] });
+    vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+    let finishLook: () => void = () => {};
+    vi.mocked(lookAtFirstMails).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishLook = resolve;
+      }),
+    );
+
+    await ensureEmailAccountsWatched({ userIds: ["user-id"], logger });
+
+    expect(lookAtFirstMails).not.toHaveBeenCalled();
+    expect(afterCallbacks).toHaveLength(1);
+
+    const done = Promise.resolve(afterCallbacks[0]());
+    expect(lookAtFirstMails).toHaveBeenCalledTimes(1);
+    finishLook();
+    await done;
+  });
+
+  it("keeps the watch result when the look fails", async () => {
+    mockMailboxes({ watched: ["w1"], unstarted: ["m1"] });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      name: "google",
+      getAccessToken: () => "access-token",
+      watchEmails: vi.fn().mockResolvedValue({
+        expirationDate: new Date("2030-01-01T00:00:00Z"),
+      }),
+    } as any);
+    vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+    vi.mocked(lookAtFirstMails).mockRejectedValue(new Error("look failed"));
+
+    const results = await ensureEmailAccountsWatched({
+      userIds: ["user-id"],
+      logger,
+    });
+    await expect(
+      Promise.all(afterCallbacks.map((callback) => callback())),
+    ).resolves.toBeDefined();
+
+    expect(results).toEqual([
+      expect.objectContaining({ emailAccountId: "w1", status: "success" }),
+    ]);
+  });
+
+  it("looks last and still returns when after is not available", async () => {
+    mockMailboxes({ watched: [], unstarted: ["m1", "m2"] });
+    vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+    vi.mocked(after).mockImplementation(() => {
+      throw new Error("after was called outside a request scope");
+    });
+    vi.mocked(lookAtFirstMails)
+      .mockRejectedValueOnce(new Error("look failed"))
+      .mockResolvedValueOnce(undefined);
+
+    await expect(
+      ensureEmailAccountsWatched({ userIds: null, logger }),
+    ).resolves.toEqual([]);
+
+    expect(lookAtFirstMails).toHaveBeenCalledTimes(2);
+  });
+
+  it("makes no look for a mailbox that was already started", async () => {
+    mockMailboxes({ watched: [], unstarted: ["m1", "m2"] });
+    vi.mocked(startRulesForMailbox)
+      .mockResolvedValueOnce("already-started")
+      .mockResolvedValueOnce("has-own-rules");
+
+    await ensureEmailAccountsWatched({ userIds: null, logger });
+
+    expect(afterCallbacks).toHaveLength(0);
+    expect(lookAtFirstMails).not.toHaveBeenCalled();
+  });
+});
+
+function mockMailboxes({
+  watched,
+  unstarted,
+}: {
+  watched: string[];
+  unstarted: string[];
+}) {
+  vi.mocked(prisma.emailAccount.findMany).mockImplementation((async (args: {
+    where: { startRulesAt?: null };
+  }) =>
+    args.where.startRulesAt === null
+      ? unstarted.map((id) => ({
+          id,
+          account: { provider: "google" },
+          user: { aiApiKey: null, premium: null },
+        }))
+      : watched.map((id) => ({
+          ...getWatchedEmailAccount({
+            watchEmailsExpirationDate: new Date(Date.now() + 3_600_000),
+          }),
+          id,
+        }))) as never);
+}

@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import prisma from "@/utils/prisma";
 import {
   getPremiumUserFilter,
@@ -7,7 +8,10 @@ import {
 } from "@/utils/premium";
 import type { Logger } from "@/utils/logger";
 import { createEmailProvider } from "@/utils/email/provider";
-import { startRulesForMailbox } from "@/utils/rule/start-rules";
+import {
+  lookAtFirstMails,
+  startRulesForMailbox,
+} from "@/utils/rule/start-rules";
 import { captureException, isInvalidGrantError } from "@/utils/error";
 import { cleanupInvalidTokens } from "@/utils/auth/cleanup-invalid-tokens";
 import type { EmailProvider } from "@/utils/email/types";
@@ -52,12 +56,20 @@ export async function ensureEmailAccountsWatched({
 }): Promise<WatchEmailAccountResult[]> {
   const emailAccounts = await getEmailAccountsToWatch(userIds);
   const results = await watchEmailAccounts(emailAccounts, logger);
-  await startRulesForNewMailboxes({ userIds, logger });
+  const looks = await startRulesForNewMailboxes({ userIds, logger });
+  await scheduleFirstLooks(looks, logger);
   return results;
 }
 
-// Looking at the first mails costs AI calls, so each run takes only a few.
+// Looking at the first mails costs AI calls, so each run serves only a few.
+// Only mailboxes that were started count: one that fails or is left alone costs
+// next to nothing, so it never holds back the mailboxes behind it.
 const START_RULES_PER_RUN = 5;
+
+// Without a request to answer, looks stop starting after this long.
+const FIRST_LOOKS_BUDGET_MS = 4 * 60 * 1000;
+
+type FirstLook = { emailAccountId: string; provider: string; logger: Logger };
 
 // Linking and the hourly run both pass here, so a mailbox whose start failed
 // is tried again on the next run. It never throws: the watch result stands.
@@ -67,7 +79,9 @@ async function startRulesForNewMailboxes({
 }: {
   userIds: string[] | null;
   logger: Logger;
-}) {
+}): Promise<FirstLook[]> {
+  const looks: FirstLook[] = [];
+
   try {
     const emailAccounts = await prisma.emailAccount.findMany({
       where: {
@@ -89,29 +103,69 @@ async function startRulesForNewMailboxes({
       orderBy: { createdAt: "desc" },
     });
 
-    const withAiAccess = emailAccounts
-      .filter((emailAccount) =>
-        hasAiAccess(
-          getUserTier(emailAccount.user.premium),
-          !!emailAccount.user.aiApiKey,
-        ),
-      )
-      .slice(0, START_RULES_PER_RUN);
+    const withAiAccess = emailAccounts.filter((emailAccount) =>
+      hasAiAccess(
+        getUserTier(emailAccount.user.premium),
+        !!emailAccount.user.aiApiKey,
+      ),
+    );
 
     for (const emailAccount of withAiAccess) {
+      if (looks.length >= START_RULES_PER_RUN) break;
+
       const log = logger.with({ emailAccountId: emailAccount.id });
       try {
-        await startRulesForMailbox({
+        const status = await startRulesForMailbox({
           emailAccountId: emailAccount.id,
           provider: emailAccount.account.provider,
           logger: log,
         });
+        if (status === "started")
+          looks.push({
+            emailAccountId: emailAccount.id,
+            provider: emailAccount.account.provider,
+            logger: log,
+          });
       } catch (error) {
         log.warn("Could not set up the starting rules yet", { error });
       }
     }
   } catch (error) {
     logger.error("Error setting up starting rules", { error });
+  }
+
+  return looks;
+}
+
+// The look is slow, so it runs after the answer. Outside a request there is no
+// answer to wait for; it then runs last and stops starting new looks once the
+// budget is spent, so the caller's remaining work is still reached.
+async function scheduleFirstLooks(looks: FirstLook[], logger: Logger) {
+  if (!looks.length) return;
+
+  try {
+    after(() => runFirstLooks(looks, logger));
+  } catch {
+    await runFirstLooks(looks, logger, Date.now() + FIRST_LOOKS_BUDGET_MS);
+  }
+}
+
+async function runFirstLooks(
+  looks: FirstLook[],
+  logger: Logger,
+  deadline = Number.POSITIVE_INFINITY,
+) {
+  for (const look of looks) {
+    if (Date.now() > deadline) {
+      logger.warn("Out of time for the first look at new mailboxes");
+      return;
+    }
+
+    try {
+      await lookAtFirstMails(look);
+    } catch (error) {
+      look.logger.warn("Could not look at the first mails", { error });
+    }
   }
 }
 

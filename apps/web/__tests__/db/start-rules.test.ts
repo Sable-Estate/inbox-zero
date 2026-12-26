@@ -85,9 +85,63 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         ).toBeTruthy();
       }
       expect((await getMailbox(id)).startRulesAt).not.toBeNull();
-      expect(bulkProcessInboxEmails).toHaveBeenCalledTimes(1);
+      await expectLooks(1);
       expect(bulkProcessInboxEmails).toHaveBeenCalledWith(
-        expect.objectContaining({ maxEmails: 20, skipArchive: true }),
+        expect.objectContaining({
+          maxEmails: 20,
+          skipArchive: true,
+          skipDraftReplies: true,
+        }),
+      );
+    });
+
+    it.each([
+      "DRAFT_EMAIL",
+      "SEND_EMAIL",
+    ] as const)("settles a mailbox with its own %s rule: no rule, no look", async (actionType) => {
+      const id = await createMailbox("m", null);
+      await prisma.rule.create({
+        data: {
+          emailAccountId: id,
+          name: "My own rule",
+          instructions: "made-up instructions",
+          enabled: false,
+          actions: { create: [{ type: actionType }] },
+        },
+      });
+      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      await ensureEmailAccountsWatched({ userIds: null, logger });
+
+      const rules = await getRules(id);
+      expect(rules).toHaveLength(1);
+      expect(rules[0].name).toBe("My own rule");
+      expect((await getMailbox(id)).startRulesAt).not.toBeNull();
+      expect(bulkProcessInboxEmails).not.toHaveBeenCalled();
+    });
+
+    it("finishes a start that stopped halfway and looks without drafts", async () => {
+      const id = await createMailbox("n", null);
+      for (const systemType of [SystemType.TO_REPLY, SystemType.FYI]) {
+        await prisma.rule.create({
+          data: {
+            emailAccountId: id,
+            name: systemType,
+            systemType,
+            instructions: "kept",
+            enabled: true,
+          },
+        });
+      }
+      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+
+      const rules = await getRules(id);
+      expect(rules.map((r) => r.systemType).sort()).toEqual([...FOUR].sort());
+      expect(rules.find((r) => r.systemType === "TO_REPLY")?.instructions).toBe(
+        "kept",
+      );
+      await expectLooks(1);
+      expect(bulkProcessInboxEmails).toHaveBeenCalledWith(
+        expect.objectContaining({ skipDraftReplies: true }),
       );
     });
 
@@ -157,12 +211,23 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           provider: "google",
           logger,
         }),
-        ensureEmailAccountsWatched({ userIds: [userId], logger }),
       ]);
 
       expect(results.every((r) => r.status === "fulfilled")).toBe(true);
       expect(await getRules(id)).toHaveLength(4);
-      expect(bulkProcessInboxEmails).toHaveBeenCalledTimes(1);
+      expect(
+        results.filter(
+          (r) => r.status === "fulfilled" && r.value === "started",
+        ),
+      ).toHaveLength(1);
+
+      const other = await createMailbox("o", null);
+      await Promise.all([
+        ensureEmailAccountsWatched({ userIds: [userId], logger }),
+        ensureEmailAccountsWatched({ userIds: [userId], logger }),
+      ]);
+      expect(await getRules(other)).toHaveLength(4);
+      await expectLooks(1);
     });
 
     it("marks nothing on a provider error and goes on at the next run", async () => {
@@ -260,7 +325,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
       expect(await getRules(first)).toHaveLength(4);
       expect(await getRules(second)).toHaveLength(4);
-      expect(bulkProcessInboxEmails).toHaveBeenCalledTimes(2);
+      await expectLooks(2);
     });
 
     async function createMailbox(
@@ -291,6 +356,16 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
     }
   },
 );
+
+// after() runs the look in the background, so wait for it, then give a
+// second look the time to show up.
+async function expectLooks(count: number) {
+  await vi.waitFor(() =>
+    expect(bulkProcessInboxEmails).toHaveBeenCalledTimes(count),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(bulkProcessInboxEmails).toHaveBeenCalledTimes(count);
+}
 
 function getRules(emailAccountId: string) {
   return prisma.rule.findMany({
