@@ -101,6 +101,7 @@ model SignInLog {
 
 model User {
   id               String            @id @default(cuid())
+  sentFileLinks    SentFileLink[]
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
   name             String?
@@ -312,6 +313,7 @@ model EmailAccount {
   snoozedThreads      SnoozedThread[]
   emailSendOperations EmailSendOperation[]
   sentMessageOpens    SentMessageOpen[]
+  sentFileLinks       SentFileLink[]
   scheduledEmails     ScheduledEmail[]
   responseTimes       ResponseTime[]
   actions             Action[]
@@ -1197,8 +1199,39 @@ model SentMessageOpen {
   // Set when the provider accepted the mail; loads are sorted from here.
   sentAt        DateTime?
 
+  fileLinks SentFileLink[]
+
   @@unique([emailAccountId, messageId])
   @@index([emailAccountId, threadId])
+}
+
+// A short address of ours (/f/<token>) in front of a Raven Drive share link, so
+// the sender can see that the file was opened. Holds no name, address, device
+// or file name; the token itself carries the provider's share id.
+model SentFileLink {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  shareId   String   @unique
+
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailAccountId String
+  emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+
+  // The first email that carried the link. Empty until a send ties it.
+  sentMessageOpenId String?
+  sentMessageOpen   SentMessageOpen? @relation(fields: [sentMessageOpenId], references: [id], onDelete: SetNull)
+  // Set when the link also appeared in another conversation: nobody can tell which email it was.
+  leftConversationAt DateTime?
+
+  firstOpenedAt DateTime?
+  lastOpenedAt  DateTime?
+  openCount     Int       @default(0)
+
+  @@index([sentMessageOpenId])
+  @@index([emailAccountId])
+  @@index([userId])
 }
 
 // Notes:

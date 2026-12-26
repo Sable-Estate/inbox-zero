@@ -34,6 +34,10 @@ import { internalDateToDate } from "@/utils/date";
 import { GmailLabel } from "@/utils/gmail/label";
 import { canReplyAllTo } from "@/utils/email/reply-all";
 import { useSentMessageOpens } from "@/hooks/useSentMessageOpens";
+import type { GetSendAsResponse } from "@/app/api/user/send-as/route";
+import useSWR from "swr";
+import { getAccountScopedKey } from "@/utils/swr";
+import { sentThreadFacts } from "@/utils/email/sent-message-status/sent-thread-facts";
 import { useAssistantDraftStatus } from "@/hooks/useAssistantDraftStatus";
 import type { AssistantDraftReview } from "@/components/email-list/ThreadReplyBar";
 import type { OutgoingThreadMessage } from "@/utils/mail-engine/conversation-thread";
@@ -141,6 +145,23 @@ export function EmailThread({
       : messages;
     return heldDrafts ? withHeldDrafts(shown, heldDrafts) : shown;
   }, [messages, draftsBeforeSave, heldDrafts]);
+  const hasSentMessage = messages.some((message) =>
+    message.labelIds?.includes(GmailLabel.SENT),
+  );
+  const { data: sendAs } = useSWR<GetSendAsResponse>(
+    hasSentMessage
+      ? getAccountScopedKey("/api/user/send-as", emailAccountId)
+      : null,
+  );
+  const sentFacts = useMemo(
+    () =>
+      sentThreadFacts({
+        messages,
+        userEmail,
+        ownAddresses: sendAs?.addresses.map((address) => address.email),
+      }),
+    [messages, userEmail, sendAs],
+  );
   const shownHiddenDraftMessageIds = useMemo(
     () =>
       heldDrafts
@@ -635,6 +656,11 @@ export function EmailThread({
                 }
                 refetch={refetch}
                 sentMessageOpen={sentMessageOpens?.opens[message.id]}
+                notDeliveredAt={sentFacts.get(message.id)?.notDeliveredAt}
+                notDeliveredToSome={
+                  sentFacts.get(message.id)?.notDeliveredToSome
+                }
+                repliedAt={sentFacts.get(message.id)?.repliedAt}
                 showReplyButton={
                   showReplyButton &&
                   !message.labelIds?.includes(GmailLabel.DRAFT)

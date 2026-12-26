@@ -210,6 +210,33 @@ describe("beforeSendTransaction on the tracking picture", () => {
     ).toBeNull();
   });
 
+  it("also drops a file link opening", () => {
+    expect(
+      beforeSendTransaction({
+        type: "transaction",
+        transaction: "POST /f/[token]",
+        spans,
+      } as never),
+    ).toBeNull();
+    expect(
+      beforeSendTransaction({
+        type: "transaction",
+        transaction: "other",
+        request: { url: "https://app.example.com/f/abc.def" },
+      } as never),
+    ).toBeNull();
+  });
+
+  it("keeps an unrelated report that only has a picture request among its spans", () => {
+    expect(
+      beforeSendTransaction({
+        type: "transaction",
+        transaction: "GET /api/user/settings",
+        spans: [{ description: "GET https://app.example.com/t/abc" }],
+      } as never),
+    ).not.toBeNull();
+  });
+
   it("drops a late transaction that holds only the request url", () => {
     expect(
       beforeSendTransaction({

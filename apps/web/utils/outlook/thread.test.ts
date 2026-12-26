@@ -25,6 +25,18 @@ describe("getThread", () => {
       "newest",
     ]);
   });
+
+  it("asks for the message class when a thread is opened", async () => {
+    const request = createMessagesRequest([]);
+    const api = vi.fn().mockReturnValue(request);
+
+    await getThread("thread-1", createOutlookClient(api), createTestLogger());
+
+    expect(request.expand).toHaveBeenCalledWith([
+      expect.stringContaining("attachments"),
+      "singleValueExtendedProperties($filter=id eq 'String 0x001A')",
+    ]);
+  });
 });
 
 describe("getThreadsWithNextPageToken", () => {

@@ -1,6 +1,8 @@
 import type { EmailProvider } from "@/utils/email/types";
 import type { ParsedMessage } from "@/utils/types";
 import { getFormattedSenderAddress } from "@/utils/email/get-formatted-sender-address";
+import { sendWithOpenTracking } from "@/utils/email/sent-message-open/tracked-send.server";
+import type { Logger } from "@/utils/logger";
 
 /**
  * Forwards an existing message, re-fetching its attachments and building the
@@ -17,6 +19,8 @@ export async function forwardMessage({
   cc,
   bcc,
   content,
+  logger,
+  resolveMessageId,
 }: {
   emailProvider: EmailProvider;
   emailAccountId: string;
@@ -25,14 +29,24 @@ export async function forwardMessage({
   cc?: string | null;
   bcc?: string | null;
   content?: string | null;
+  logger: Logger;
+  resolveMessageId?: () => Promise<string | null | undefined>;
 }) {
   const from = await getFormattedSenderAddress({ emailAccountId });
 
-  await emailProvider.forwardEmail(message, {
-    to,
-    cc: cc || undefined,
-    bcc: bcc || undefined,
-    content: content || undefined,
-    from: from || undefined,
+  return sendWithOpenTracking({
+    emailAccountId,
+    threadId: message.threadId,
+    logger,
+    resolveMessageId,
+    send: (finishHtml) =>
+      emailProvider.forwardEmail(message, {
+        to,
+        cc: cc || undefined,
+        bcc: bcc || undefined,
+        content: content || undefined,
+        from: from || undefined,
+        finishHtml,
+      }),
   });
 }

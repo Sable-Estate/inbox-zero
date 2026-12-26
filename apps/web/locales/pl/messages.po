@@ -512,6 +512,14 @@ msgstr "{count, plural, one {Zarchiwizowano rozmowę} few {Zarchiwizowano # rozm
 msgid "{count, plural, one {Deleted} other {Deleted # conversations}}"
 msgstr "{count, plural, one {Usunięto rozmowę} few {Usunięto # rozmowy} many {Usunięto # rozmów} other {Usunięto # rozmowy}}"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened # time · Last opened {lastOpened}} other {File opened # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, one {Plik otwarto # raz · Ostatnio otwarto {lastOpened}} few {Plik otwarto # razy · Ostatnio otwarto {lastOpened}} many {Plik otwarto # razy · Ostatnio otwarto {lastOpened}} other {Plik otwarto # razy · Ostatnio otwarto {lastOpened}}}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened by someone # time · Last opened {lastOpened}} other {File opened by someone # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, one {Plik otwarto przez kogoś # raz · Ostatnio otwarto {lastOpened}} few {Plik otwarto przez kogoś # razy · Ostatnio otwarto {lastOpened}} many {Plik otwarto przez kogoś # razy · Ostatnio otwarto {lastOpened}} other {Plik otwarto przez kogoś # razy · Ostatnio otwarto {lastOpened}}}"
+
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{count, plural, one {Label applied} other {Label applied to # conversations}}"
 msgstr "{count, plural, one {Zastosowano etykietę} few {Zastosowano etykietę do # rozmów} many {Zastosowano etykietę do # rozmów} other {Zastosowano etykietę do # rozmowy}}"
@@ -6984,6 +6992,14 @@ msgstr "Pobieranie e-maili..."
 msgid "File"
 msgstr "Plik"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened {firstOpened}"
+msgstr "Otwarto plik {firstOpened}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened by someone {firstOpened}"
+msgstr "Plik otwarty przez kogoś {firstOpened}"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "Zarchiwizowano {filedCount, plural, one {# załącznik} few {# załączniki} many {# załączników} other {# załącznika}}, {skippedCount, plural, one {pominięto #} few {pominięto #} many {pominięto #} other {pominięto #}}:"
@@ -10829,6 +10845,23 @@ msgstr "nieskonfigurowane"
 msgid "Not configured"
 msgstr "Nieskonfigurowane"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered"
+msgstr "Niedostarczono"
+
+#. placeholder {0}: formatRelative(notDeliveredAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered {0}"
+msgstr "Niedostarczono {0}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to {address}"
+msgstr "Nie dostarczono do {address}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to everyone"
+msgstr "Nie dostarczono do wszystkich"
+
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Not every email was checked."
 msgstr "Nie sprawdzono wszystkich e-maili."
@@ -11152,6 +11185,10 @@ msgstr "Otwórz e-mail"
 #: components/ai-elements/ai-text.tsx
 msgid "Open external link?"
 msgstr "Otworzyć link zewnętrzny?"
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "Open file"
+msgstr "Otwórz plik"
 
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
@@ -12421,6 +12458,11 @@ msgstr "Odnów subskrypcję, aby kontynuować"
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "Reopen"
 msgstr "Otwórz ponownie"
+
+#. placeholder {0}: formatRelative(repliedAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Replied {0}"
+msgstr "Odpowiedziano {0}"
 
 #: components/assistant-chat/tools.tsx
 msgid "Replied to {recipient}"
@@ -15040,6 +15082,10 @@ msgstr "Służy to do pomagania asystentowi w pisaniu odpowiedzi."
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 msgid "This key will only work for the selected inbox account."
 msgstr "Ten klucz będzie działać tylko dla wybranego konta skrzynki."
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "This link doesn't work"
+msgstr "Ten link nie działa"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

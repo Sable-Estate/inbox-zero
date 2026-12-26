@@ -512,6 +512,14 @@ msgstr "{count, plural, one {Archiviert} other {# Unterhaltungen archiviert}}"
 msgid "{count, plural, one {Deleted} other {Deleted # conversations}}"
 msgstr "{count, plural, one {Gelöscht} other {# Unterhaltungen gelöscht}}"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened # time · Last opened {lastOpened}} other {File opened # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, one {Datei # Mal geöffnet · Zuletzt geöffnet {lastOpened}} other {Datei # Mal geöffnet · Zuletzt geöffnet {lastOpened}}}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened by someone # time · Last opened {lastOpened}} other {File opened by someone # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, one {Datei von jemandem # Mal geöffnet · Zuletzt geöffnet {lastOpened}} other {Datei von jemandem # Mal geöffnet · Zuletzt geöffnet {lastOpened}}}"
+
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{count, plural, one {Label applied} other {Label applied to # conversations}}"
 msgstr "{count, plural, one {Label angewendet} other {Label auf # Unterhaltungen angewendet}}"
@@ -6984,6 +6992,14 @@ msgstr "E-Mails werden abgerufen..."
 msgid "File"
 msgstr "Datei"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened {firstOpened}"
+msgstr "Datei geöffnet {firstOpened}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened by someone {firstOpened}"
+msgstr "Datei von jemandem geöffnet {firstOpened}"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "{filedCount, plural, one {# Anhang abgelegt} other {# Anhänge abgelegt}}, {skippedCount, plural, one {# übersprungen} other {# übersprungen}}:"
@@ -10829,6 +10845,23 @@ msgstr "nicht konfiguriert"
 msgid "Not configured"
 msgstr "Nicht konfiguriert"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered"
+msgstr "Nicht zugestellt"
+
+#. placeholder {0}: formatRelative(notDeliveredAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered {0}"
+msgstr "Nicht zugestellt {0}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to {address}"
+msgstr "Nicht zugestellt an {address}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to everyone"
+msgstr "Nicht an alle zugestellt"
+
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Not every email was checked."
 msgstr "Es wurden nicht alle E-Mails geprüft."
@@ -11152,6 +11185,10 @@ msgstr "E-Mail öffnen"
 #: components/ai-elements/ai-text.tsx
 msgid "Open external link?"
 msgstr "Externen Link öffnen?"
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "Open file"
+msgstr "Datei öffnen"
 
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
@@ -12421,6 +12458,11 @@ msgstr "Verlängere dein Abo, um fortzufahren"
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
 msgid "Reopen"
 msgstr "Wieder öffnen"
+
+#. placeholder {0}: formatRelative(repliedAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Replied {0}"
+msgstr "Beantwortet {0}"
 
 #: components/assistant-chat/tools.tsx
 msgid "Replied to {recipient}"
@@ -15040,6 +15082,10 @@ msgstr "Damit kann der Assistent Antworten entwerfen."
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 msgid "This key will only work for the selected inbox account."
 msgstr "Dieser Schlüssel funktioniert nur für das ausgewählte Posteingangskonto."
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "This link doesn't work"
+msgstr "Dieser Link funktioniert nicht"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."
