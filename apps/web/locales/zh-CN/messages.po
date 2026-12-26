@@ -611,6 +611,10 @@ msgid "{filename} wasn't attached because Raven Drive is not available."
 msgstr "由于 Raven Drive 不可用，{filename} 未能添加。"
 
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the download stopped. Try again."
+msgstr "由于下载中断，{filename} 未能添加。请重试。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
 msgstr "由于该文件已不在 Raven Drive 中，{filename} 未能添加。"
 
@@ -689,6 +693,14 @@ msgstr "{name}（自定义）"
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 msgid "{name} couldn't be loaded"
 msgstr ""
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag"
+msgstr "{name}，{kindLabel}标签"
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag, suggested"
+msgstr "{name}，{kindLabel}标签，建议"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -1172,6 +1184,10 @@ msgstr "每次通话的摘要"
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
 msgstr "一周"
+
+#: components/tags/TagChips.tsx
+msgid "Accept {name}, {kindLabel} tag, suggested"
+msgstr "接受 {name}，{kindLabel}标签，建议"
 
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
@@ -1705,6 +1721,10 @@ msgstr "所有发件人"
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "所有过期草稿都被你编辑过，因此没有删除任何草稿。"
+
+#: components/tags/TagFilterChip.tsx
+msgid "All tags"
+msgstr "所有标签"
 
 #: components/DatePickerWithRange.tsx
 msgid "All time"
@@ -3470,6 +3490,11 @@ msgstr "由 {BRAND_NAME} 清理"
 msgid "Clear"
 msgstr "清除"
 
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear filters"
+msgstr "清除筛选"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Clear folder filter"
 msgstr "清除文件夹筛选"
@@ -3505,6 +3530,7 @@ msgstr "点击显示所有发件人"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
+#: components/tags/TagPicker.tsx
 msgid "Close"
 msgstr "关闭"
 
@@ -4226,6 +4252,10 @@ msgstr "无法添加发件人。请重试。"
 msgid "Couldn't apply label. Please try again."
 msgstr "无法应用标签。请重试。"
 
+#: components/tags/use-tag-text.ts
+msgid "Couldn't change tags. Try again."
+msgstr "无法更改标签。请重试。"
+
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
 msgstr "无法完成此搜索。"
@@ -4244,6 +4274,11 @@ msgstr "无法为 {senderName} 关闭自动归档"
 msgid "Couldn't enable auto archive for {senderName}"
 msgstr "无法为 {senderName} 开启自动归档"
 
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Couldn't filter by tag. Try again."
+msgstr "无法按标签筛选。请重试。"
+
 #. placeholder {0}: unreverted.size
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "Couldn't fully reverse {0, plural, one {# conversation} other {# conversations}} that only partly changed. Check them and try again."
@@ -4257,6 +4292,18 @@ msgstr "无法加载公开背景信息"
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr "无法加载文件"
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr "无法加载文件。"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr "无法加载文件。发送前请重试。"
 
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
@@ -4546,6 +4593,14 @@ msgstr "自定义"
 msgid "Custom rules"
 msgstr "自定义规则"
 
+#: components/tags/TagChips.tsx
+msgid "customer or supplier"
+msgstr "客户或供应商"
+
+#: components/tags/TagPicker.tsx
+msgid "Customer or supplier"
+msgstr "客户或供应商"
+
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Customer Support"
 msgstr "客户支持"
@@ -4658,6 +4713,7 @@ msgstr "定义"
 #: components/assistant-chat/DeleteChatDialog.tsx
 #: components/ConfirmDialog.tsx
 #: components/snippets/SnippetsManager.tsx
+#: components/tags/TagPicker.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
 #: utils/action-display.tsx
@@ -6947,21 +7003,21 @@ msgstr "来自聊天"
 msgid "From chat · {0} of {1}"
 msgstr "来自聊天 · {0}/{1}"
 
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From Raven Drive"
-msgstr "从 Raven Drive"
-
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From this device"
-msgstr "从此设备"
-
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From email"
 msgstr "来自邮件"
 
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "从 Raven Drive"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
 msgstr "按发件人"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "从此设备"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -8618,6 +8674,14 @@ msgstr "留空以保留当前密钥"
 msgid "Leave this blank to keep the current API key, or enter a new key to replace it."
 msgstr "留空以保留当前 API 密钥，或输入新密钥进行替换。"
 
+#: components/tags/TagChips.tsx
+msgid "legal"
+msgstr "法律"
+
+#: components/tags/TagPicker.tsx
+msgid "Legal"
+msgstr "法律"
+
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
 msgstr "Lemon 发票"
@@ -8890,6 +8954,10 @@ msgstr ""
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox saved"
 msgstr ""
+
+#: components/tags/TagPicker.tsx
+msgid "Make “{name}” as"
+msgstr "将“{name}”创建为"
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Make lead"
@@ -9412,6 +9480,10 @@ msgstr "更多选择操作"
 msgid "More signatures"
 msgstr "更多签名"
 
+#: components/tags/TagChips.tsx
+msgid "more tags"
+msgstr "更多标签"
+
 #: utils/automation-jobs/defaults.ts
 msgid "Morning"
 msgstr "早晨"
@@ -9612,9 +9684,17 @@ msgstr "新邮件"
 msgid "New Message"
 msgstr "新邮件"
 
+#: components/tags/TagPicker.tsx
+msgid "New name for {name}"
+msgstr "{name} 的新名称"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "New organization rule"
 msgstr "新建组织规则"
+
+#: components/tags/TagPicker.tsx
+msgid "New project"
+msgstr "新项目"
 
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "New rule"
@@ -10155,6 +10235,10 @@ msgstr "未选择标签页"
 msgid "No tabs yet"
 msgstr "暂无标签页"
 
+#: components/tags/TagPicker.tsx
+msgid "No tags yet. Type a name to make one."
+msgstr "还没有标签。输入名称即可创建。"
+
 #: app/(app)/[emailAccountId]/calendars/CalendarSettings.tsx
 msgid "No timezone found."
 msgstr "未找到时区。"
@@ -10270,6 +10354,11 @@ msgstr "这里还没有内容——这些拆分需要此账号没有的标签。
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "没有需要审阅的内容了"
+
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Nothing matches"
+msgstr "没有匹配项"
 
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Nothing scheduled."
@@ -11103,6 +11192,10 @@ msgstr "处理中..."
 msgid "Progress: {completed}/{total} emails completed"
 msgstr "进度：已完成 {completed}/{total} 封邮件"
 
+#: components/tags/TagChips.tsx
+msgid "project"
+msgstr "项目"
+
 #: utils/mcp/tool-specs-messages.ts
 msgid "Project"
 msgstr "项目"
@@ -11493,6 +11586,10 @@ msgstr "推荐签名设置已更新！"
 msgid "Refresh email"
 msgstr "刷新邮件"
 
+#: components/tags/TagChips.tsx
+msgid "Refuse tag {name}"
+msgstr "拒绝标签 {name}"
+
 #: app/(app)/[emailAccountId]/settings/WebhookGenerate.tsx
 msgid "Regenerate secret"
 msgstr "重新生成密钥"
@@ -11603,6 +11700,10 @@ msgstr "移除排队的消息"
 msgid "Remove range"
 msgstr "移除范围"
 
+#: components/tags/TagChips.tsx
+msgid "Remove tag {name}"
+msgstr "移除标签 {name}"
+
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
 msgstr "删除由 {BRAND_NAME} 创建、超过 {savedCleanupDays, plural, other {# 天}}且未编辑的草稿。"
@@ -11643,6 +11744,7 @@ msgstr "正在移除..."
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
+#: components/tags/TagPicker.tsx
 msgid "Rename"
 msgstr "重命名"
 
@@ -12236,6 +12338,10 @@ msgstr "仅在邮件中搜索"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Search options"
 msgstr "搜索选项"
+
+#: components/tags/TagPicker.tsx
+msgid "Search or make a tag"
+msgstr "搜索或创建标签"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search results were unavailable for that request."
@@ -13503,6 +13609,14 @@ msgstr "为你推荐"
 msgid "Suggested rule"
 msgstr "建议的规则"
 
+#: components/tags/use-tag-text.ts
+msgid "Suggestion accepted"
+msgstr "已接受建议"
+
+#: components/tags/use-tag-text.ts
+msgid "Suggestion refused"
+msgstr "已拒绝建议"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 msgid "Summary"
@@ -13598,6 +13712,38 @@ msgstr "正在同步你的邮件…"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Syncing..."
 msgstr "正在同步..."
+
+#: components/tags/TagFilterChip.tsx
+msgid "Tag"
+msgstr "标签"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag added"
+msgstr "已添加标签"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag deleted"
+msgstr "已删除标签"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag made and added"
+msgstr "已创建并添加标签"
+
+#: components/tags/TagPicker.tsx
+msgid "Tag options for {name}"
+msgstr "{name} 的标签选项"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag removed"
+msgstr "已移除标签"
+
+#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/tags/TagPicker.tsx
+#: lib/shortcuts/registry.ts
+msgid "Tags"
+msgstr "标签"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"
@@ -14391,6 +14537,14 @@ msgstr "工具已更新"
 msgid "Tools and settings for your account"
 msgstr "Tools and settings for your account"
 
+#: components/tags/TagChips.tsx
+msgid "topic"
+msgstr "主题"
+
+#: components/tags/TagPicker.tsx
+msgid "Topic"
+msgstr "主题"
+
 #: components/ReferralDialog.tsx
 msgid "Total referrals"
 msgstr "推荐总数"
@@ -14466,8 +14620,10 @@ msgstr "试试像“明天下午 3 点”这样的日期。"
 msgid "Try a different filter or date range."
 msgstr "试试其他筛选条件或日期范围。"
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx

@@ -2,6 +2,7 @@
 
 import { TagChip } from "@/components/tags/TagChips";
 import { acceptOrRefuse } from "@/components/tags/tag-actions";
+import { useTagText } from "@/components/tags/use-tag-text";
 import { usePlaceTags } from "@/components/tags/use-tags";
 import type { TagPlace } from "@/utils/engine/tags/place-types";
 
@@ -14,6 +15,7 @@ export function OpenTagChips({
   place: TagPlace;
   enabled: boolean;
 }) {
+  const text = useTagText();
   const value = usePlaceTags(place, enabled);
   if (!value?.tags.length) return null;
   return (
@@ -21,8 +23,8 @@ export function OpenTagChips({
       {value.tags.map((tag) => (
         <TagChip
           key={tag.id ?? `${tag.kind}-${tag.name}`}
-          onAccept={() => acceptOrRefuse({ place, tag, state: "on" })}
-          onRemove={() => acceptOrRefuse({ place, tag, state: "off" })}
+          onAccept={() => acceptOrRefuse({ text, place, tag, state: "on" })}
+          onRemove={() => acceptOrRefuse({ text, place, tag, state: "off" })}
           tag={tag}
         />
       ))}

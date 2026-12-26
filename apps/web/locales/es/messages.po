@@ -611,6 +611,10 @@ msgid "{filename} wasn't attached because Raven Drive is not available."
 msgstr "{filename} no se adjuntó porque Raven Drive no está disponible."
 
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the download stopped. Try again."
+msgstr "{filename} no se adjuntó porque la descarga se detuvo. Inténtalo de nuevo."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
 msgstr "{filename} no se adjuntó porque el archivo ya no está en Raven Drive."
 
@@ -689,6 +693,14 @@ msgstr "{name} (personalizada)"
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 msgid "{name} couldn't be loaded"
 msgstr ""
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag"
+msgstr "{name}, etiqueta de {kindLabel}"
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag, suggested"
+msgstr "{name}, etiqueta de {kindLabel}, sugerida"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -1172,6 +1184,10 @@ msgstr "Un resumen de cada llamada"
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
 msgstr "una semana"
+
+#: components/tags/TagChips.tsx
+msgid "Accept {name}, {kindLabel} tag, suggested"
+msgstr "Aceptar {name}, etiqueta de {kindLabel}, sugerida"
 
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
@@ -1705,6 +1721,10 @@ msgstr "Todos los remitentes"
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "Todos los borradores antiguos fueron editados por ti, así que no se eliminó ninguno."
+
+#: components/tags/TagFilterChip.tsx
+msgid "All tags"
+msgstr "Todas las etiquetas"
 
 #: components/DatePickerWithRange.tsx
 msgid "All time"
@@ -3470,6 +3490,11 @@ msgstr "Limpiado con {BRAND_NAME}"
 msgid "Clear"
 msgstr "Borrar"
 
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear filters"
+msgstr "Borrar filtros"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Clear folder filter"
 msgstr "Borrar filtro de carpeta"
@@ -3505,6 +3530,7 @@ msgstr "Haz clic para mostrar todos los remitentes"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
+#: components/tags/TagPicker.tsx
 msgid "Close"
 msgstr "Cerrar"
 
@@ -4226,6 +4252,10 @@ msgstr "No se pudieron añadir los remitentes. Inténtalo de nuevo."
 msgid "Couldn't apply label. Please try again."
 msgstr "No se pudo aplicar la etiqueta. Inténtalo de nuevo."
 
+#: components/tags/use-tag-text.ts
+msgid "Couldn't change tags. Try again."
+msgstr "No se pudieron cambiar las etiquetas. Inténtalo de nuevo."
+
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
 msgstr "No se pudo completar esta búsqueda."
@@ -4244,6 +4274,11 @@ msgstr "No se pudo desactivar el archivado automático para {senderName}"
 msgid "Couldn't enable auto archive for {senderName}"
 msgstr "No se pudo activar el archivado automático para {senderName}"
 
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Couldn't filter by tag. Try again."
+msgstr "No se pudo filtrar por etiqueta. Inténtalo de nuevo."
+
 #. placeholder {0}: unreverted.size
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "Couldn't fully reverse {0, plural, one {# conversation} other {# conversations}} that only partly changed. Check them and try again."
@@ -4257,6 +4292,18 @@ msgstr "No se pudo cargar el contexto público"
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr "No se pudieron cargar los archivos"
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr "No se pudieron cargar los archivos."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr "No se pudieron cargar los archivos. Inténtalo de nuevo antes de enviar."
 
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
@@ -4546,6 +4593,14 @@ msgstr "Personalizada"
 msgid "Custom rules"
 msgstr "Reglas personalizadas"
 
+#: components/tags/TagChips.tsx
+msgid "customer or supplier"
+msgstr "cliente o proveedor"
+
+#: components/tags/TagPicker.tsx
+msgid "Customer or supplier"
+msgstr "Cliente o proveedor"
+
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Customer Support"
 msgstr "Atención al cliente"
@@ -4658,6 +4713,7 @@ msgstr "Definición"
 #: components/assistant-chat/DeleteChatDialog.tsx
 #: components/ConfirmDialog.tsx
 #: components/snippets/SnippetsManager.tsx
+#: components/tags/TagPicker.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
 #: utils/action-display.tsx
@@ -6947,21 +7003,21 @@ msgstr "Del chat"
 msgid "From chat · {0} of {1}"
 msgstr "Del chat · {0} de {1}"
 
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From Raven Drive"
-msgstr "Desde Raven Drive"
-
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From this device"
-msgstr "Desde este dispositivo"
-
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From email"
 msgstr "De un correo"
 
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "Desde Raven Drive"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
 msgstr "Del remitente"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "Desde este dispositivo"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -8618,6 +8674,14 @@ msgstr "Déjalo en blanco para conservar la clave actual"
 msgid "Leave this blank to keep the current API key, or enter a new key to replace it."
 msgstr "Déjalo en blanco para conservar la clave de API actual o introduce una nueva clave para reemplazarla."
 
+#: components/tags/TagChips.tsx
+msgid "legal"
+msgstr "legal"
+
+#: components/tags/TagPicker.tsx
+msgid "Legal"
+msgstr "Legal"
+
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
 msgstr "Facturas de Lemon"
@@ -8890,6 +8954,10 @@ msgstr ""
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox saved"
 msgstr ""
+
+#: components/tags/TagPicker.tsx
+msgid "Make “{name}” as"
+msgstr "Crear «{name}» como"
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Make lead"
@@ -9412,6 +9480,10 @@ msgstr "Más acciones de selección"
 msgid "More signatures"
 msgstr "Más firmas"
 
+#: components/tags/TagChips.tsx
+msgid "more tags"
+msgstr "más etiquetas"
+
 #: utils/automation-jobs/defaults.ts
 msgid "Morning"
 msgstr "Mañana"
@@ -9612,9 +9684,17 @@ msgstr "Mensaje nuevo"
 msgid "New Message"
 msgstr "Mensaje nuevo"
 
+#: components/tags/TagPicker.tsx
+msgid "New name for {name}"
+msgstr "Nuevo nombre para {name}"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "New organization rule"
 msgstr "Nueva regla de la organización"
+
+#: components/tags/TagPicker.tsx
+msgid "New project"
+msgstr "Nuevo proyecto"
 
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "New rule"
@@ -10155,6 +10235,10 @@ msgstr "No hay pestañas seleccionadas"
 msgid "No tabs yet"
 msgstr "Aún no hay pestañas"
 
+#: components/tags/TagPicker.tsx
+msgid "No tags yet. Type a name to make one."
+msgstr "Aún no hay etiquetas. Escribe un nombre para crear una."
+
 #: app/(app)/[emailAccountId]/calendars/CalendarSettings.tsx
 msgid "No timezone found."
 msgstr "No se encontró la zona horaria."
@@ -10270,6 +10354,11 @@ msgstr "Aún no hay nada aquí: estas pestañas necesitan etiquetas que esta cue
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "No queda nada por revisar"
+
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Nothing matches"
+msgstr "No hay coincidencias"
 
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Nothing scheduled."
@@ -11103,6 +11192,10 @@ msgstr "Procesando..."
 msgid "Progress: {completed}/{total} emails completed"
 msgstr "Progreso: {completed}/{total} correos completados"
 
+#: components/tags/TagChips.tsx
+msgid "project"
+msgstr "proyecto"
+
 #: utils/mcp/tool-specs-messages.ts
 msgid "Project"
 msgstr "Proyecto"
@@ -11493,6 +11586,10 @@ msgstr "¡Configuración de la firma de referido actualizada!"
 msgid "Refresh email"
 msgstr "Actualizar correo"
 
+#: components/tags/TagChips.tsx
+msgid "Refuse tag {name}"
+msgstr "Rechazar la etiqueta {name}"
+
 #: app/(app)/[emailAccountId]/settings/WebhookGenerate.tsx
 msgid "Regenerate secret"
 msgstr "Regenerar secreto"
@@ -11603,6 +11700,10 @@ msgstr "Quitar mensaje en cola"
 msgid "Remove range"
 msgstr "Quitar intervalo"
 
+#: components/tags/TagChips.tsx
+msgid "Remove tag {name}"
+msgstr "Quitar la etiqueta {name}"
+
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
 msgstr "Elimina los borradores sin editar creados por {BRAND_NAME} con más de {savedCleanupDays, plural, one {# día} other {# días}} de antigüedad."
@@ -11643,6 +11744,7 @@ msgstr "Quitando..."
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
+#: components/tags/TagPicker.tsx
 msgid "Rename"
 msgstr "Renombrar"
 
@@ -12236,6 +12338,10 @@ msgstr "Buscar solo en correos"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Search options"
 msgstr "Opciones de búsqueda"
+
+#: components/tags/TagPicker.tsx
+msgid "Search or make a tag"
+msgstr "Buscar o crear una etiqueta"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search results were unavailable for that request."
@@ -13503,6 +13609,14 @@ msgstr "SUGERIDAS PARA TI"
 msgid "Suggested rule"
 msgstr "Regla sugerida"
 
+#: components/tags/use-tag-text.ts
+msgid "Suggestion accepted"
+msgstr "Sugerencia aceptada"
+
+#: components/tags/use-tag-text.ts
+msgid "Suggestion refused"
+msgstr "Sugerencia rechazada"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 msgid "Summary"
@@ -13598,6 +13712,38 @@ msgstr "Sincronizando tu correo…"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Syncing..."
 msgstr "Sincronizando..."
+
+#: components/tags/TagFilterChip.tsx
+msgid "Tag"
+msgstr "Etiqueta"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag added"
+msgstr "Etiqueta añadida"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag deleted"
+msgstr "Etiqueta eliminada"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag made and added"
+msgstr "Etiqueta creada y añadida"
+
+#: components/tags/TagPicker.tsx
+msgid "Tag options for {name}"
+msgstr "Opciones de la etiqueta {name}"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag removed"
+msgstr "Etiqueta quitada"
+
+#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/tags/TagPicker.tsx
+#: lib/shortcuts/registry.ts
+msgid "Tags"
+msgstr "Etiquetas"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"
@@ -14391,6 +14537,14 @@ msgstr "Herramienta actualizada"
 msgid "Tools and settings for your account"
 msgstr "Tools and settings for your account"
 
+#: components/tags/TagChips.tsx
+msgid "topic"
+msgstr "tema"
+
+#: components/tags/TagPicker.tsx
+msgid "Topic"
+msgstr "Tema"
+
 #: components/ReferralDialog.tsx
 msgid "Total referrals"
 msgstr "Recomendaciones totales"
@@ -14466,8 +14620,10 @@ msgstr "Prueba con una fecha como mañana a las 15:00."
 msgid "Try a different filter or date range."
 msgstr "Prueba con otro filtro o rango de fechas."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx

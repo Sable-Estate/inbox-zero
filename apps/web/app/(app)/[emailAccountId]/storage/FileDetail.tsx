@@ -23,6 +23,7 @@ import { toastSuccess } from "@/components/Toast";
 import { tagChipElements } from "@/components/tags/TagChips";
 import { acceptOrRefuse } from "@/components/tags/tag-actions";
 import { TagPicker } from "@/components/tags/TagPicker";
+import { useTagText } from "@/components/tags/use-tag-text";
 import { useTagMenu } from "@/components/tags/use-tags";
 import { prefixPath } from "@/utils/path";
 import type { GetStorageSourceMessageResponse } from "@/app/api/user/storage/source-message/route";
@@ -44,6 +45,7 @@ export function FileDetail({
 }) {
   const { t } = useLingui();
   const tagMenu = useTagMenu();
+  const tagText = useTagText();
   const [tagsOpen, setTagsOpen] = useState(false);
   const place = { kind: "file" as const, fileId: file.id };
   // Offered where an item can come: the engine is on and the file has a feed.
@@ -131,11 +133,21 @@ export function FileDetail({
                 {
                   tagChipElements([tag], {
                     onAccept: async () => {
-                      await acceptOrRefuse({ place, tag, state: "on" });
+                      await acceptOrRefuse({
+                        text: tagText,
+                        place,
+                        tag,
+                        state: "on",
+                      });
                       onTagsChanged();
                     },
                     onRemove: async () => {
-                      await acceptOrRefuse({ place, tag, state: "off" });
+                      await acceptOrRefuse({
+                        text: tagText,
+                        place,
+                        tag,
+                        state: "off",
+                      });
                       onTagsChanged();
                     },
                   })[0]

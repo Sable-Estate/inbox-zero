@@ -35,6 +35,7 @@ import {
   pickerCheck,
   TAG_KINDS,
 } from "@/components/tags/tag-model";
+import { useTagText } from "@/components/tags/use-tag-text";
 import { useTagMenu, type PlaceTagsValue } from "@/components/tags/use-tags";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
 import type { TagKind } from "@/utils/engine/types";
@@ -88,6 +89,7 @@ function TagPickerBody({
 }) {
   const { t } = useLingui();
   const kindLabel = useKindLabel();
+  const text = useTagText();
   const { tags } = useTagMenu();
   const [search, setSearch] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -152,6 +154,7 @@ function TagPickerBody({
                 onSelect={() =>
                   press(() =>
                     pressTag({
+                      text,
                       places,
                       current,
                       tag: { ...tag, kind: tag.kind as TagKind },
@@ -191,7 +194,7 @@ function TagPickerBody({
                 key={kind}
                 onSelect={() =>
                   press(async () => {
-                    await pressNewTag({ places, current, name, kind });
+                    await pressNewTag({ text, places, current, name, kind });
                     setSearch("");
                   })
                 }
@@ -226,6 +229,7 @@ function TagMenu({
   onRename: () => void;
 }) {
   const { t } = useLingui();
+  const text = useTagText();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -239,7 +243,7 @@ function TagMenu({
         <DropdownMenuItem onSelect={onRename}>
           <Trans>Rename</Trans>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => deleteTag(id)}>
+        <DropdownMenuItem onSelect={() => deleteTag(text, id)}>
           <Trans>Delete</Trans>
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -257,13 +261,14 @@ function RenameForm({
   onDone: () => void;
 }) {
   const { t } = useLingui();
+  const text = useTagText();
   const [value, setValue] = useState(name);
   return (
     <form
       className="p-1"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (await renameTag(id, value.trim())) onDone();
+        if (await renameTag(text, id, value.trim())) onDone();
       }}
     >
       <input

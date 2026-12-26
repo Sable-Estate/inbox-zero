@@ -611,6 +611,10 @@ msgid "{filename} wasn't attached because Raven Drive is not available."
 msgstr "Raven Drive를 사용할 수 없어 {filename}이(가) 첨부되지 않았습니다."
 
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the download stopped. Try again."
+msgstr "다운로드가 중단되어 {filename} 파일을 첨부하지 못했습니다. 다시 시도하세요."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
 msgstr "파일이 더 이상 Raven Drive에 없어 {filename}이(가) 첨부되지 않았습니다."
 
@@ -689,6 +693,14 @@ msgstr "{name} (사용자 지정)"
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 msgid "{name} couldn't be loaded"
 msgstr ""
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag"
+msgstr "{name}, {kindLabel} 태그"
+
+#: components/tags/TagChips.tsx
+msgid "{name}, {kindLabel} tag, suggested"
+msgstr "{name}, {kindLabel} 태그, 제안됨"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinkFields.tsx
 msgid "{option} min"
@@ -1172,6 +1184,10 @@ msgstr "모든 통화 요약"
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
 msgstr "일주일"
+
+#: components/tags/TagChips.tsx
+msgid "Accept {name}, {kindLabel} tag, suggested"
+msgstr "{name} 수락, {kindLabel} 태그, 제안됨"
 
 #: app/(app)/settings/SettingsContent.tsx
 msgid "Account"
@@ -1705,6 +1721,10 @@ msgstr "모든 보낸 사람"
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "All stale drafts were edited by you, so none were removed."
 msgstr "오래된 초안이 모두 직접 수정한 것이라 삭제된 항목이 없어요."
+
+#: components/tags/TagFilterChip.tsx
+msgid "All tags"
+msgstr "모든 태그"
 
 #: components/DatePickerWithRange.tsx
 msgid "All time"
@@ -3470,6 +3490,11 @@ msgstr "{BRAND_NAME}으로 정리됨"
 msgid "Clear"
 msgstr "지우기"
 
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Clear filters"
+msgstr "필터 지우기"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Clear folder filter"
 msgstr "폴더 필터 지우기"
@@ -3505,6 +3530,7 @@ msgstr "클릭하면 모든 보낸 사람을 표시해요"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
+#: components/tags/TagPicker.tsx
 msgid "Close"
 msgstr "닫기"
 
@@ -4226,6 +4252,10 @@ msgstr "보낸 사람을 추가하지 못했어요. 다시 시도해 주세요."
 msgid "Couldn't apply label. Please try again."
 msgstr "라벨을 적용하지 못했어요. 다시 시도해 주세요."
 
+#: components/tags/use-tag-text.ts
+msgid "Couldn't change tags. Try again."
+msgstr "태그를 변경하지 못했습니다. 다시 시도하세요."
+
 #: app/(app)/[emailAccountId]/mail/use-engine-mail-threads.ts
 msgid "Couldn't complete this search."
 msgstr "이 검색을 완료하지 못했어요."
@@ -4244,6 +4274,11 @@ msgstr "{senderName}의 자동 보관을 끄지 못했어요"
 msgid "Couldn't enable auto archive for {senderName}"
 msgstr "{senderName}의 자동 보관을 켜지 못했어요"
 
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Couldn't filter by tag. Try again."
+msgstr "태그로 필터링하지 못했습니다. 다시 시도하세요."
+
 #. placeholder {0}: unreverted.size
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "Couldn't fully reverse {0, plural, one {# conversation} other {# conversations}} that only partly changed. Check them and try again."
@@ -4257,6 +4292,18 @@ msgstr "공개 컨텍스트를 불러오지 못했어요"
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr "파일을 불러오지 못했습니다"
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr "파일을 불러오지 못했습니다."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr "파일을 불러오지 못했습니다. 보내기 전에 다시 시도하세요."
 
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
@@ -4546,6 +4593,14 @@ msgstr "사용자 지정"
 msgid "Custom rules"
 msgstr "사용자 지정 규칙"
 
+#: components/tags/TagChips.tsx
+msgid "customer or supplier"
+msgstr "고객 또는 공급업체"
+
+#: components/tags/TagPicker.tsx
+msgid "Customer or supplier"
+msgstr "고객 또는 공급업체"
+
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Customer Support"
 msgstr "고객 지원"
@@ -4658,6 +4713,7 @@ msgstr "정의"
 #: components/assistant-chat/DeleteChatDialog.tsx
 #: components/ConfirmDialog.tsx
 #: components/snippets/SnippetsManager.tsx
+#: components/tags/TagPicker.tsx
 #: lib/shortcuts/registry.ts
 #: utils/action-display-messages.ts
 #: utils/action-display.tsx
@@ -6947,21 +7003,21 @@ msgstr "채팅에서"
 msgid "From chat · {0} of {1}"
 msgstr "채팅에서 · {1}개 중 {0}번째"
 
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From Raven Drive"
-msgstr "Raven Drive에서"
-
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From this device"
-msgstr "이 기기에서"
-
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From email"
 msgstr "이메일에서"
 
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "Raven Drive에서"
+
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
 msgstr "보낸 사람"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "이 기기에서"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -8618,6 +8674,14 @@ msgstr "현재 키를 유지하려면 비워 두세요"
 msgid "Leave this blank to keep the current API key, or enter a new key to replace it."
 msgstr "현재 API 키를 유지하려면 비워 두고, 교체하려면 새 키를 입력하세요."
 
+#: components/tags/TagChips.tsx
+msgid "legal"
+msgstr "법무"
+
+#: components/tags/TagPicker.tsx
+msgid "Legal"
+msgstr "법무"
+
 #: app/(app)/premium/ManageSubscription.tsx
 msgid "Lemon invoices"
 msgstr "Lemon 청구서"
@@ -8890,6 +8954,10 @@ msgstr ""
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox saved"
 msgstr ""
+
+#: components/tags/TagPicker.tsx
+msgid "Make “{name}” as"
+msgstr "“{name}” 만들기:"
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 msgid "Make lead"
@@ -9412,6 +9480,10 @@ msgstr "선택 작업 더 보기"
 msgid "More signatures"
 msgstr "서명 더 보기"
 
+#: components/tags/TagChips.tsx
+msgid "more tags"
+msgstr "태그 더 있음"
+
 #: utils/automation-jobs/defaults.ts
 msgid "Morning"
 msgstr "아침"
@@ -9612,9 +9684,17 @@ msgstr "새 메시지"
 msgid "New Message"
 msgstr "새 메시지"
 
+#: components/tags/TagPicker.tsx
+msgid "New name for {name}"
+msgstr "{name}의 새 이름"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRuleDialog.tsx
 msgid "New organization rule"
 msgstr "새 조직 규칙"
+
+#: components/tags/TagPicker.tsx
+msgid "New project"
+msgstr "새 프로젝트"
 
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "New rule"
@@ -10155,6 +10235,10 @@ msgstr "선택된 탭이 없어요"
 msgid "No tabs yet"
 msgstr "아직 탭이 없어요"
 
+#: components/tags/TagPicker.tsx
+msgid "No tags yet. Type a name to make one."
+msgstr "아직 태그가 없습니다. 이름을 입력해 만드세요."
+
 #: app/(app)/[emailAccountId]/calendars/CalendarSettings.tsx
 msgid "No timezone found."
 msgstr "시간대를 찾을 수 없어요."
@@ -10270,6 +10354,11 @@ msgstr "아직 아무것도 없어요. 이 탭에는 이 계정에 없는 라벨
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 msgid "Nothing left to review"
 msgstr "검토할 항목이 없어요"
+
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "Nothing matches"
+msgstr "일치하는 항목이 없습니다"
 
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Nothing scheduled."
@@ -11103,6 +11192,10 @@ msgstr "처리 중..."
 msgid "Progress: {completed}/{total} emails completed"
 msgstr "진행률: 이메일 {total}개 중 {completed}개 완료"
 
+#: components/tags/TagChips.tsx
+msgid "project"
+msgstr "프로젝트"
+
 #: utils/mcp/tool-specs-messages.ts
 msgid "Project"
 msgstr "프로젝트"
@@ -11493,6 +11586,10 @@ msgstr "추천 서명 설정을 업데이트했어요!"
 msgid "Refresh email"
 msgstr "이메일 새로고침"
 
+#: components/tags/TagChips.tsx
+msgid "Refuse tag {name}"
+msgstr "태그 {name} 거부"
+
 #: app/(app)/[emailAccountId]/settings/WebhookGenerate.tsx
 msgid "Regenerate secret"
 msgstr "시크릿 다시 생성"
@@ -11603,6 +11700,10 @@ msgstr "대기 중인 메시지 삭제"
 msgid "Remove range"
 msgstr "범위 제거"
 
+#: components/tags/TagChips.tsx
+msgid "Remove tag {name}"
+msgstr "태그 {name} 제거"
+
 #: app/(app)/[emailAccountId]/settings/CleanupDraftsSection.tsx
 msgid "Remove unedited drafts created by {BRAND_NAME} that are older than {savedCleanupDays, plural, one {# day} other {# days}}."
 msgstr "{BRAND_NAME}이(가) 만든 초안 중 수정하지 않은 초안을 {savedCleanupDays, plural, other {#일}} 넘게 지난 경우 삭제해요."
@@ -11643,6 +11744,7 @@ msgstr "제거 중..."
 
 #: app/(app)/organization/[organizationId]/teams/[teamId]/TeamDetail.tsx
 #: components/assistant-chat/ChatHistoryItem.tsx
+#: components/tags/TagPicker.tsx
 msgid "Rename"
 msgstr "이름 바꾸기"
 
@@ -12236,6 +12338,10 @@ msgstr "이메일에서만 검색"
 #: app/(app)/[emailAccountId]/mail/MailSearchFilters.tsx
 msgid "Search options"
 msgstr "검색 옵션"
+
+#: components/tags/TagPicker.tsx
+msgid "Search or make a tag"
+msgstr "태그 검색 또는 만들기"
 
 #: components/assistant-chat/tools.tsx
 msgid "Search results were unavailable for that request."
@@ -13503,6 +13609,14 @@ msgstr "맞춤 추천"
 msgid "Suggested rule"
 msgstr "추천 규칙"
 
+#: components/tags/use-tag-text.ts
+msgid "Suggestion accepted"
+msgstr "제안을 수락했습니다"
+
+#: components/tags/use-tag-text.ts
+msgid "Suggestion refused"
+msgstr "제안을 거부했습니다"
+
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 #: app/(app)/[emailAccountId]/stats/Stats.tsx
 msgid "Summary"
@@ -13598,6 +13712,38 @@ msgstr "메일 동기화 중…"
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Syncing..."
 msgstr "동기화 중..."
+
+#: components/tags/TagFilterChip.tsx
+msgid "Tag"
+msgstr "태그"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag added"
+msgstr "태그를 추가했습니다"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag deleted"
+msgstr "태그를 삭제했습니다"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag made and added"
+msgstr "태그를 만들고 추가했습니다"
+
+#: components/tags/TagPicker.tsx
+msgid "Tag options for {name}"
+msgstr "{name} 태그 옵션"
+
+#: components/tags/use-tag-text.ts
+msgid "Tag removed"
+msgstr "태그를 제거했습니다"
+
+#: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
+#: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
+#: app/(app)/[emailAccountId]/storage/FileDetail.tsx
+#: components/tags/TagPicker.tsx
+#: lib/shortcuts/registry.ts
+msgid "Tags"
+msgstr "태그"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"
@@ -14391,6 +14537,14 @@ msgstr "도구를 업데이트했어요"
 msgid "Tools and settings for your account"
 msgstr "Tools and settings for your account"
 
+#: components/tags/TagChips.tsx
+msgid "topic"
+msgstr "주제"
+
+#: components/tags/TagPicker.tsx
+msgid "Topic"
+msgstr "주제"
+
 #: components/ReferralDialog.tsx
 msgid "Total referrals"
 msgstr "총 추천 수"
@@ -14466,8 +14620,10 @@ msgstr "“내일 오후 3시”처럼 날짜를 입력해 보세요."
 msgid "Try a different filter or date range."
 msgstr "다른 필터나 기간을 시도해 보세요."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
+#: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
