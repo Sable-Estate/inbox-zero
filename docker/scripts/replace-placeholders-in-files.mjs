@@ -29,7 +29,8 @@ function main() {
   for (const file of listFiles()) {
     const found = readFileSync(file).toString("latin1").match(PLACEHOLDER_PATTERN);
     if (!found) continue;
-    for (const placeholder of found) placeholders.add(placeholder);
+    // A match is a slice that keeps its whole file alive, so keep a copy.
+    for (const placeholder of found) placeholders.add(Buffer.from(placeholder, "latin1").toString("latin1"));
     filesWithPlaceholders.push(file);
   }
 
