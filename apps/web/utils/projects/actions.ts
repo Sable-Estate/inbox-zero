@@ -515,13 +515,10 @@ async function resolveTarget(userId: string, target: AddTarget) {
 
 // A mailbox that is busy with its own sync answers "paused" at once: wait a
 // moment and ask again, then say so instead of failing with nothing.
-async function graphWhenFree<T>(
-  ctx: GraphContext,
-  request: Parameters<typeof graphGet>[1],
-): Promise<T> {
+async function whenMailboxFree<T>(run: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await graphGet<T>(ctx, request);
+      return await run();
     } catch (error) {
       if (!(error instanceof LocalMailSyncPausedError)) throw error;
       if (attempt >= MAILBOX_BUSY_RETRIES)
@@ -547,25 +544,28 @@ async function keptMessagesOfConversation(
     clock: createRunClock(new Date()),
   });
   const kept: string[] = [];
-  let page = await graphWhenFree<GraphPage>(ctx, {
-    path: "/me/messages",
-    select: "id,isDraft,parentFolderId",
-    filter: `conversationId eq '${conversationId.replaceAll("'", "''")}'`,
-    top: 50,
-  });
+  let page = await whenMailboxFree(() =>
+    graphGet<GraphPage>(ctx, {
+      path: "/me/messages",
+      select: "id,isDraft,parentFolderId",
+      filter: `conversationId eq '${conversationId.replaceAll("'", "''")}'`,
+      top: 50,
+    }),
+  );
   for (let pages = 0; ; pages++) {
     for (const m of page.value) {
       if (!m.id || m.isDraft) continue;
-      if ((await folders.classify(m.parentFolderId, "current")).keptOut)
-        continue;
+      const folder = await whenMailboxFree(() =>
+        folders.classify(m.parentFolderId, "current"),
+      );
+      if (folder.keptOut) continue;
       kept.push(m.id);
     }
     const next = page["@odata.nextLink"];
     if (!isAllowedMessagesLink(next) || pages >= MAX_CONVERSATION_PAGES) break;
-    page = await graphWhenFree<GraphPage>(ctx, {
-      link: next as string,
-      top: 50,
-    });
+    page = await whenMailboxFree(() =>
+      graphGet<GraphPage>(ctx, { link: next as string, top: 50 }),
+    );
   }
   return kept;
 }

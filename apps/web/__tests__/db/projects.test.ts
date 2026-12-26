@@ -1689,6 +1689,146 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       expect(await prisma.projectItem.count()).toBe(0);
       expect(await prisma.projectCopy.count()).toBe(0);
     });
+    it("a worker that lost its lease and then fails does not touch the new owner's ready copy", async () => {
+      await indexFile("pj-ana", "late");
+      let stolen = false;
+      world.files.set("late", () => {
+        let sent = 0;
+        return new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            if (sent === 2 && !stolen) {
+              stolen = true;
+              // The other worker finishes the whole copy meanwhile.
+              const row = await prisma.projectItem.findFirstOrThrow();
+              await prisma.projectCopy.deleteMany();
+              await prisma.projectCopy.create({
+                data: {
+                  shareId: row.shareId as string,
+                  kind: "file",
+                  meta: { name: "late.pdf", mime: "application/pdf", size: 1 },
+                  complete: true,
+                },
+              });
+              await prisma.projectItem.updateMany({
+                data: {
+                  state: "ready",
+                  leaseUntil: new Date(Date.now() + 600_000),
+                },
+              });
+              throw new Error("connection reset");
+            }
+            controller.enqueue(new Uint8Array(MB));
+            sent++;
+          },
+        });
+      });
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addFile("pj-ana", id, "late");
+      await runProjectWorker({ budgetMs: 20_000 });
+      expect(
+        await prisma.projectCopy.count({ where: { complete: true } }),
+      ).toBe(1);
+      const [row] = await prisma.projectItem.findMany();
+      expect(row.state).toBe("ready");
+      expect(engine.projects.copiesOf(id)).toHaveLength(1);
+    });
+
+    it("the same when the late error says the file is gone: the share is not withdrawn", async () => {
+      await indexFile("pj-ana", "late2");
+      const { DriveFileError } = await import("@/utils/mcp/drive-read");
+      let stolen = false;
+      world.files.set("late2", () => {
+        let sent = 0;
+        return new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            if (sent === 2 && !stolen) {
+              stolen = true;
+              const row = await prisma.projectItem.findFirstOrThrow();
+              await prisma.projectCopy.deleteMany();
+              await prisma.projectCopy.create({
+                data: {
+                  shareId: row.shareId as string,
+                  kind: "file",
+                  meta: { name: "late.pdf", mime: "application/pdf", size: 1 },
+                  complete: true,
+                },
+              });
+              await prisma.projectItem.updateMany({
+                data: {
+                  state: "ready",
+                  leaseUntil: new Date(Date.now() + 600_000),
+                },
+              });
+              controller.error(new DriveFileError("not_found", "gone", 404));
+              return;
+            }
+            controller.enqueue(new Uint8Array(MB));
+            sent++;
+          },
+        });
+      });
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addFile("pj-ana", id, "late2");
+      await runProjectWorker({ budgetMs: 20_000 });
+      const [row] = await prisma.projectItem.findMany();
+      expect(row.state).toBe("ready");
+      expect(engine.projects.copiesOf(id)).toHaveLength(1);
+    });
+
+    it("an attachment the person took out stays out when the mail is stored again", async () => {
+      ana.add({
+        id: "att9",
+        threadId: "t-att9",
+        attachments: [{ name: "x.pdf" }],
+      });
+      await enqueueEngineItems({
+        source: "gmail",
+        sourceRowId: "pj-ana",
+        items: [
+          {
+            item_id: "att9",
+            kind: "email",
+            version: 1,
+            op: "upsert",
+            title: "t",
+          },
+          {
+            item_id: "att9/file/1",
+            kind: "file",
+            version: 1,
+            op: "upsert",
+            title: "x.pdf",
+          },
+        ],
+      });
+      await sendAll("pj-ana", "gmail");
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "att9");
+      await finish();
+      const file = (await readProject("pj-ana", id)).items.find(
+        (i) => i.kind === "file",
+      )!;
+      await removeItem("pj-ana", id, file.id, new Date(Date.now() - 61_000));
+      await finish();
+      // The mail is stored again (as after a stop before it was marked stored).
+      await prisma.projectCopy.deleteMany({ where: { kind: "email" } });
+      await prisma.projectItem.updateMany({
+        where: { kind: "email" },
+        data: { state: "shared", nextTryAt: new Date(0), leaseUntil: null },
+      });
+      await finish();
+      const items = (await readProject("pj-ana", id)).items;
+      expect(items.map((i) => i.kind)).toEqual(["email"]);
+    });
   });
 
   describe("large files", () => {

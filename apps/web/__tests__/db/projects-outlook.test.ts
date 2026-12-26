@@ -31,6 +31,8 @@ const world = vi.hoisted(() => ({
   store: new Map<string, unknown>(),
   // How many of the next budgeted requests are refused as "mailbox busy".
   busy: 0,
+  // Requests let through before the busy ones start.
+  free: 0,
 }));
 vi.mock("@/utils/email/local-mail-sync-budget", async (importOriginal) => {
   const actual =
@@ -43,7 +45,8 @@ vi.mock("@/utils/email/local-mail-sync-budget", async (importOriginal) => {
       _input: unknown,
       operation: (signal: AbortSignal) => Promise<unknown>,
     ) => {
-      if (world.busy > 0) {
+      if (world.free > 0) world.free--;
+      else if (world.busy > 0) {
         world.busy--;
         throw new actual.LocalMailSyncPausedError(10);
       }
@@ -112,6 +115,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages, Outlook", () => {
     world.boxes = new Map([["pj-oli", box]]);
     world.store.clear();
     world.busy = 0;
+    world.free = 0;
     await seedUser("pj-oli");
   });
   afterEach(() => {
@@ -221,6 +225,24 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages, Outlook", () => {
         id: "conv-busy",
       }),
     ).rejects.toThrow(ProjectRefusedError);
+  });
+
+  it("the folder lookups of a conversation wait for a busy mailbox too", async () => {
+    box.add({ id: "f1", conversationId: "conv-folders" });
+    await index(["f1"]);
+    const { id } = await createProject("pj-oli", {
+      name: "Harbor",
+      kind: "project",
+    });
+    // The list is let through, then the sync holds the mailbox for two asks.
+    world.free = 1;
+    world.busy = 2;
+    const added = await addItems("pj-oli", id, {
+      kind: "thread",
+      emailAccountId: "pj-oli",
+      id: "conv-folders",
+    });
+    expect(added.itemIds).toEqual(["f1"]);
   });
 
   it("an Outlook email from 14 months ago, named by a waiting row, passes the age check", async () => {

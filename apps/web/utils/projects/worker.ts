@@ -33,6 +33,7 @@ const PART_BYTES = 1024 * 1024;
 const CONFIRM_CHUNK = 200;
 const WORKER_BUDGET_MS = 40_000;
 const BATCH = 20;
+const LEAVER_BUDGET_MS = 20_000;
 
 // waiting -> shared -> stored -> ready; failed can be tried again.
 const NEXT: Record<string, string[]> = {
@@ -260,9 +261,14 @@ async function stepStore(
   } catch (error) {
     await closeContent(content);
     if (error instanceof LeaseLost) throw error;
+    // The row may be another worker's by now; then nothing below is ours to do.
+    await extend();
     const unavailable = contentError(error);
     if (unavailable instanceof ContentUnavailableError) {
-      await moveTo(row, "failed", { failReason: unavailable.reason });
+      if (
+        (await moveTo(row, "failed", { failReason: unavailable.reason })) === 0
+      )
+        return false;
       await dropGoneShare({
         ...row,
         state: "failed",
@@ -276,7 +282,11 @@ async function stepStore(
     await later(row, clock);
     return false;
   }
-  if (content.kind === "email") await addAttachmentRows(row, content);
+  await extend();
+  // A mail stored once before has had its attachments listed; one the person
+  // took out meanwhile stays out.
+  if (content.kind === "email" && row.title === null)
+    await addAttachmentRows(row, content);
   // The row is gone when the share was removed and confirmed meanwhile.
   const moved = await moveTo(row, "stored", {
     ...displayFields(content, size),
@@ -319,19 +329,27 @@ async function stepCheck(row: ProjectItem, claim: Claim, clock: RunClock) {
 // The share vanished while the item was being added: the adder is told, with
 // the reason, instead of the row disappearing. When the project itself is
 // gone there is nothing left to tell.
-async function leaveReason(row: ProjectItem) {
+async function leaveReason(row: ProjectItem): Promise<"settled" | "unknown"> {
   const claim = await prisma.enginePerson.findFirst({
     where: { id: row.personId, retiredAt: null },
   });
-  const gone =
-    !claim ||
-    (await projectIsGone(
-      { personId: claim.id, orgId: claim.orgId },
-      row.projectId,
-    ).catch(() => false));
+  let gone = !claim;
+  if (claim) {
+    try {
+      gone = await projectIsGone(
+        { personId: claim.id, orgId: claim.orgId },
+        row.projectId,
+      );
+    } catch (error) {
+      // The engine did not answer clearly: the row stays as it is and the next
+      // run asks again.
+      if (!(error instanceof EngineHttpError)) throw error;
+      return "unknown";
+    }
+  }
   if (gone) {
     await prisma.projectItem.deleteMany({ where: { id: row.id } });
-    return;
+    return "settled";
   }
   await prisma.projectItem.updateMany({
     where: { id: row.id, hiddenAt: null },
@@ -340,6 +358,7 @@ async function leaveReason(row: ProjectItem) {
   await prisma.projectItem.deleteMany({
     where: { id: row.id, hiddenAt: { not: null } },
   });
+  return "settled";
 }
 
 // A person who has left the project cannot read it any more, but still sees
@@ -466,9 +485,16 @@ async function writeCopy(
       },
     });
   } catch (error) {
-    // Whoever has the row now owns the copy; it is theirs to keep or replace.
-    if (!(error instanceof LeaseLost))
-      await prisma.projectCopy.deleteMany({ where: { shareId } });
+    if (error instanceof LeaseLost) {
+      // The copy is the new owner's to keep or replace; only one that no row
+      // names any more (removed and confirmed meanwhile) is ours to clear.
+      if ((await prisma.projectItem.count({ where: { shareId } })) === 0)
+        await prisma.projectCopy.deleteMany({ where: { shareId } });
+      throw error;
+    }
+    // Still ours? Otherwise this error is not ours to act on either.
+    await extend();
+    await prisma.projectCopy.deleteMany({ where: { shareId } });
     throw error;
   }
   return size;
@@ -540,6 +566,17 @@ async function addAttachmentRows(row: ProjectItem, content: Content) {
     select: { id: true },
   });
   if (!parent) return;
+  // Listed once: an attachment the person took out stays out when the mail is
+  // stored again.
+  const listed = await prisma.projectItem.count({
+    where: {
+      personId: row.personId,
+      projectId: row.projectId,
+      connectionId: row.connectionId,
+      itemId: { startsWith: `${row.itemId}/file/` },
+    },
+  });
+  if (listed > 0) return;
   await prisma.projectItem.createMany({
     data: content.attachments.map((a, i) => ({
       personId: row.personId,
@@ -558,12 +595,15 @@ async function addAttachmentRows(row: ProjectItem, content: Content) {
   });
 }
 
+// True when the engine says the project is not there for this person; any
+// other engine error is passed on, because it says nothing.
 async function projectIsGone(claim: Claim, projectId: string) {
   try {
     await getSubject(claim, projectId);
     return false;
   } catch (error) {
-    return error instanceof EngineHttpError && error.status === 404;
+    if (error instanceof EngineHttpError && error.status === 404) return true;
+    throw error;
   }
 }
 
@@ -685,8 +725,14 @@ export async function finishRemovalsOfLeaver(
   clock: RunClock = createRunClock(new Date(), undefined, WORKER_BUDGET_MS),
 ): Promise<"finished" | "later"> {
   if (!getEngineConfig()) return "finished";
-  while (!clock.expired()) {
-    if ((await finishRemovals(clock, personId)) === 0) break;
+  // One leaver never takes the whole run: the others wait behind them.
+  const own = createRunClock(clock.now(), undefined, LEAVER_BUDGET_MS);
+  const bounded = {
+    now: () => clock.now(),
+    expired: () => clock.expired() || own.expired(),
+  };
+  while (!bounded.expired()) {
+    if ((await finishRemovals(bounded, personId)) === 0) break;
   }
   const since = new Date(clock.now().getTime() - GIVE_UP_MS);
   const [items, projects] = await Promise.all([
@@ -840,8 +886,15 @@ export async function sweepRemovedCopies(clock: RunClock) {
         state: { in: ["waiting", "shared", "stored"] },
       },
     });
-    for (const row of pending) await leaveReason(row);
-    await prisma.projectItem.deleteMany({ where: { shareId: { in: ids } } });
+    const undecided: string[] = [];
+    for (const row of pending) {
+      // Out of time or no clear answer: the row stays and a later run decides.
+      if (clock.expired() || (await leaveReason(row)) === "unknown")
+        undecided.push(row.id);
+    }
+    await prisma.projectItem.deleteMany({
+      where: { shareId: { in: ids }, id: { notIn: undecided } },
+    });
     await confirmRemovedCopies(ids);
     confirmed += ids.length;
   }

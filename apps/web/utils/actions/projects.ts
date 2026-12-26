@@ -2,7 +2,6 @@
 
 import { after } from "next/server";
 import { actionClientUser } from "@/utils/actions/safe-action";
-import { SafeError } from "@/utils/error";
 import {
   addItems,
   addPerson,
@@ -19,11 +18,7 @@ import {
   undoDeleteProject,
   undoRemoveItem,
 } from "@/utils/projects/actions";
-import {
-  ProjectRefusedError,
-  ProjectsUnreachableError,
-  ProjectUnavailableError,
-} from "@/utils/projects/access";
+import { plain } from "@/utils/projects/plain";
 import { runProjectWorker } from "@/utils/projects/worker";
 import {
   addPersonBody,
@@ -142,24 +137,3 @@ export const removeLeftShareAction = actionClientUser
   .action(async ({ ctx: { userId }, parsedInput: { shareId } }) =>
     plain(() => removeLeftShare(userId, shareId)),
   );
-
-// The three answers a person can be given, as plain words.
-async function plain<T>(run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof ProjectUnavailableError)
-      throw new SafeError("This page isn't available");
-    if (error instanceof ProjectsUnreachableError)
-      throw new SafeError("Projects can't be reached right now");
-    if (error instanceof ProjectRefusedError)
-      throw new SafeError(
-        error.code === "other_organization"
-          ? "Only colleagues of this organization can be added."
-          : error.code === "not_supported"
-            ? "This can't be added to a project."
-            : "The change was not accepted.",
-      );
-    throw error;
-  }
-}
