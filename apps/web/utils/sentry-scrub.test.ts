@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { scrubSentryEvent } from "./sentry-scrub";
+import { beforeSendTransaction, scrubSentryEvent } from "./sentry-scrub";
 
 describe("scrubSentryEvent", () => {
   it("drops uninspected data beyond the redaction depth limit", () => {
@@ -149,5 +149,79 @@ describe("scrubSentryEvent on the tracking picture", () => {
     });
     expect(JSON.stringify(event)).not.toContain("Some Agent");
     expect(JSON.stringify(event)).not.toContain("203.0.113.9");
+  });
+});
+
+describe("beforeSendTransaction on the tracking picture", () => {
+  const url = "https://app.example.com/t/abcdefghijklmnopqrstuvwxyz012345";
+  const trace = (data: Record<string, unknown>) => ({
+    contexts: { trace: { trace_id: "a", span_id: "b", data } },
+  });
+  const spans = [
+    {
+      description: "GET /t/[token]",
+      data: {
+        "user_agent.original": "Some Agent/1.0",
+        "client.address": "203.0.113.9",
+      },
+    },
+  ];
+
+  it.each([
+    [
+      "by transaction name",
+      { transaction: "GET /t/[token]", ...trace({}), spans },
+    ],
+    [
+      "by transaction name without a method",
+      { transaction: "/t/[token]", ...trace({}), spans },
+    ],
+    [
+      "by request url",
+      { transaction: "other", request: { url }, ...trace({}), spans },
+    ],
+    [
+      "by the path in the trace data",
+      {
+        transaction: "other",
+        ...trace({
+          "url.path": "/t/abcdefghijklmnopqrstuvwxyz012345",
+          "user_agent.original": "Some Agent/1.0",
+          "client.address": "203.0.113.9",
+        }),
+        spans,
+      },
+    ],
+    [
+      "by the full url in the trace data",
+      { transaction: "other", ...trace({ "url.full": url }), spans },
+    ],
+    [
+      "by the target in the trace data",
+      {
+        transaction: "other",
+        ...trace({ "http.target": "/t/abcdefghijklmnopqrstuvwxyz012345?x=1" }),
+        spans,
+      },
+    ],
+  ])("drops the whole transaction %s", (_name, event) => {
+    expect(
+      beforeSendTransaction({ type: "transaction", ...event } as never),
+    ).toBeNull();
+  });
+
+  it("keeps other transactions, also when only the path starts with t", () => {
+    for (const event of [
+      { transaction: "GET /team/[id]" },
+      {
+        transaction: "GET /api/user/settings",
+        request: { url: "https://app.example.com/api/t/x" },
+      },
+      { transaction: "other", ...trace({ "url.path": "/tasks" }) },
+    ]) {
+      expect(
+        beforeSendTransaction({ type: "transaction", ...event } as never),
+      ).not.toBeNull();
+    }
   });
 });

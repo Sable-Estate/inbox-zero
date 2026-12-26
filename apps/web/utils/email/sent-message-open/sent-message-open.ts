@@ -82,21 +82,41 @@ function getImgSrc(tag: string) {
   return tag.match(/\bsrc\s*=\s*([^\s>]+)/i)?.[1];
 }
 
-// Loads this close after the mail was handed over come from the receiving
+// Loads this close after the provider accepted the mail come from the receiving
 // server's scanner, not from someone reading. Our choice, not a standard.
 export const SENT_MESSAGE_OPEN_SCAN_WINDOW_MS = 5000;
 
+// Until the provider has answered, any load is a scanner or a probe: nobody can
+// have the mail yet. Past this age a row whose sent time was never written is
+// treated as sent, so a failed write does not hide opens for good.
+export const SENT_MESSAGE_OPEN_UNSENT_WINDOW_MS = 60_000;
+
 export type SentMessageOpenLoadKind = "automatic" | "person";
+
+/**
+ * HEAD is a probe, never a viewer. The user agent exactly "Mozilla/5.0" is the
+ * background fetch of Apple Mail Privacy Protection (observed in published
+ * tracking-pixel write-ups). No user agent is not a mail app showing a picture.
+ */
+export function isMachineSentMessageOpenLoad({
+  method,
+  userAgent,
+}: {
+  method: string;
+  userAgent: string | null;
+}) {
+  if (method.toUpperCase() === "HEAD") return true;
+  const agent = userAgent?.trim();
+  return !agent || agent === "Mozilla/5.0";
+}
 
 /**
  * Sorts one load of the tracking picture. In doubt: automatic, because a false
  * "opened" is worse than a missing one.
  *
- * - HEAD: a probe, never a viewer.
- * - User agent exactly "Mozilla/5.0": the background fetch of Apple Mail
- *   Privacy Protection (observed in published tracking-pixel write-ups).
- * - No user agent: not a mail app showing a picture.
- * - Within the scan window after sending: security scanners.
+ * - A machine by method or user agent (see isMachineSentMessageOpenLoad).
+ * - Before the provider accepted the mail (sentAt empty, row younger than 60
+ *   seconds), or within 5 seconds after it: security scanners.
  * - Everything else is a person, also Gmail's picture proxy
  *   ("... (via ggpht.com GoogleImageProxy)"), which loads when a person opens
  *   the mail, and Outlook after "download pictures" (a normal Office or browser
@@ -105,20 +125,23 @@ export type SentMessageOpenLoadKind = "automatic" | "person";
 export function classifySentMessageOpenLoad({
   method,
   userAgent,
+  createdAt,
   sentAt,
   loadedAt,
 }: {
   method: string;
   userAgent: string | null;
-  sentAt: Date;
+  createdAt: Date;
+  sentAt: Date | null;
   loadedAt: Date;
 }): SentMessageOpenLoadKind {
-  if (method.toUpperCase() === "HEAD") return "automatic";
-  const agent = userAgent?.trim();
-  if (!agent || agent === "Mozilla/5.0") return "automatic";
+  if (isMachineSentMessageOpenLoad({ method, userAgent })) return "automatic";
+  if (!sentAt) {
+    const age = loadedAt.getTime() - createdAt.getTime();
+    return age < SENT_MESSAGE_OPEN_UNSENT_WINDOW_MS ? "automatic" : "person";
+  }
   const elapsed = loadedAt.getTime() - sentAt.getTime();
-  if (elapsed <= SENT_MESSAGE_OPEN_SCAN_WINDOW_MS) return "automatic";
-  return "person";
+  return elapsed <= SENT_MESSAGE_OPEN_SCAN_WINDOW_MS ? "automatic" : "person";
 }
 
 export function countSentMessageRecipients(

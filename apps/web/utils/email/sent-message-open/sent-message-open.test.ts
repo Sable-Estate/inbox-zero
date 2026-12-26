@@ -139,9 +139,10 @@ describe("mergeSentMessageOpenResponses", () => {
 });
 
 describe("classifySentMessageOpenLoad", () => {
-  const sentAt = new Date("2026-12-26T12:00:00.000Z");
-  const after = (seconds: number) =>
-    new Date(sentAt.getTime() + seconds * 1000);
+  const createdAt = new Date("2026-12-26T12:00:00.000Z");
+  const sentAt = new Date("2026-12-26T12:00:06.000Z");
+  const plus = (base: Date, seconds: number) =>
+    new Date(base.getTime() + seconds * 1000);
   const browser = "Mozilla/5.0 (X11; Linux x86_64) Browser/1.0";
 
   it.each([
@@ -169,15 +170,45 @@ describe("classifySentMessageOpenLoad", () => {
       3600,
       "person",
     ],
-  ])("%s", (_name, method, userAgent, seconds, expected) => {
+  ])("after the provider accepted the mail: %s", (_name, method, userAgent, seconds, expected) => {
     expect(
       classifySentMessageOpenLoad({
         method,
         userAgent,
+        createdAt,
         sentAt,
-        loadedAt: after(seconds),
+        loadedAt: plus(sentAt, seconds),
       }),
     ).toBe(expected);
+  });
+
+  it.each([
+    ["1 second after the row was made", 1, "automatic"],
+    ["59 seconds after the row was made", 59, "automatic"],
+    ["exactly 60 seconds after", 60, "person"],
+    ["2 minutes after", 120, "person"],
+  ])("with the sent time never written: %s", (_name, seconds, expected) => {
+    expect(
+      classifySentMessageOpenLoad({
+        method: "GET",
+        userAgent: browser,
+        createdAt,
+        sentAt: null,
+        loadedAt: plus(createdAt, seconds),
+      }),
+    ).toBe(expected);
+  });
+
+  it("counts a load before the sent time as automatic", () => {
+    expect(
+      classifySentMessageOpenLoad({
+        method: "GET",
+        userAgent: browser,
+        createdAt,
+        sentAt,
+        loadedAt: plus(createdAt, 1),
+      }),
+    ).toBe("automatic");
   });
 });
 

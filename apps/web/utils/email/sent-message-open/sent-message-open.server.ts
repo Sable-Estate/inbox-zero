@@ -13,6 +13,7 @@ import type { SendEmailBody } from "@/utils/types/mail";
 import {
   appendSentMessageOpenPixel,
   classifySentMessageOpenLoad,
+  isMachineSentMessageOpenLoad,
   isSentMessageOpenToken,
   sentMessageOpenPath,
   stripSentMessageOpenPixels,
@@ -150,41 +151,29 @@ export async function recordSentMessageOpen(
   token: string,
   load: { method: string; userAgent: string | null; loadedAt: Date },
 ) {
-  if (!isAuthenticSentMessageOpenToken(token)) return;
-  const row = await prisma.sentMessageOpen.findUnique({
-    where: { token },
-    select: { createdAt: true },
-  });
-  if (!row) return;
-  const now = load.loadedAt;
-  // The row is created just before the provider is asked to send.
-  const kind = classifySentMessageOpenLoad({
-    method: load.method,
-    userAgent: load.userAgent,
-    sentAt: row.createdAt,
-    loadedAt: now,
-  });
-
-  if (kind === "automatic") {
+  // Runs after the response and is not worth an error report: the load carries
+  // a stranger's user agent and address, and the picture must not depend on it.
+  try {
+    if (!isAuthenticSentMessageOpenToken(token)) return;
+    if (!isMachineSentMessageOpenLoad(load)) {
+      const row = await prisma.sentMessageOpen.findUnique({
+        where: { token },
+        select: { createdAt: true, sentAt: true },
+      });
+      if (!row) return;
+      const kind = classifySentMessageOpenLoad({ ...load, ...row });
+      if (kind === "person") {
+        await recordPersonLoad(token, load.loadedAt);
+        return;
+      }
+    }
     await prisma.sentMessageOpen.updateMany({
-      where: { token, firstOpenedAt: null },
-      data: { autoLoadedAt: now },
+      where: { token, firstOpenedAt: null, autoLoadedAt: null },
+      data: { autoLoadedAt: load.loadedAt },
     });
-    return;
+  } catch {
+    // See above.
   }
-
-  const firstOpen = await prisma.sentMessageOpen.updateMany({
-    where: { token, firstOpenedAt: null },
-    data: { firstOpenedAt: now, lastOpenedAt: now, openCount: 1 },
-  });
-  if (firstOpen.count > 0) return;
-  await prisma.sentMessageOpen.updateMany({
-    where: {
-      token,
-      lastOpenedAt: { lt: new Date(now.getTime() - 5000) },
-    },
-    data: { lastOpenedAt: now, openCount: { increment: 1 } },
-  });
 }
 
 export async function sendHtmlEmailWithOpenTracking({
@@ -225,13 +214,53 @@ export async function sendHtmlEmailWithOpenTracking({
     await beforeSend?.();
     result = await emailProvider.sendEmailWithHtml(prepared.email);
   }
-  await associateSentMessageOpen({
-    token: prepared.token,
-    messageId: result.messageId,
-    threadId: result.threadId,
-    logger,
-  });
+  const sentAt = new Date();
+  await Promise.all([
+    markSentMessageOpenSent({ token: prepared.token, sentAt, logger }),
+    associateSentMessageOpen({
+      token: prepared.token,
+      messageId: result.messageId,
+      threadId: result.threadId,
+      logger,
+    }),
+  ]);
   return result;
+}
+
+// Counted from here, not from the row's creation: sending can take many
+// seconds, and the receiving server's scanner only sees the mail after that.
+async function markSentMessageOpenSent({
+  token,
+  sentAt,
+  logger,
+}: {
+  token: string | null;
+  sentAt: Date;
+  logger: Logger;
+}) {
+  if (!token) return;
+  try {
+    await prisma.sentMessageOpen.update({ where: { token }, data: { sentAt } });
+  } catch (error) {
+    logger.warn("Failed to record when the tracked message was sent", {
+      error,
+    });
+  }
+}
+
+async function recordPersonLoad(token: string, now: Date) {
+  const firstOpen = await prisma.sentMessageOpen.updateMany({
+    where: { token, firstOpenedAt: null },
+    data: { firstOpenedAt: now, lastOpenedAt: now, openCount: 1 },
+  });
+  if (firstOpen.count > 0) return;
+  await prisma.sentMessageOpen.updateMany({
+    where: {
+      token,
+      lastOpenedAt: { lt: new Date(now.getTime() - 5000) },
+    },
+    data: { lastOpenedAt: now, openCount: { increment: 1 } },
+  });
 }
 
 function sentMessageOpenTokenMac(payload: Buffer) {

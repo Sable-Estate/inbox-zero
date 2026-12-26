@@ -50,12 +50,49 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
 // fields). Aliased rather than re-typed to avoid importing TransactionEvent,
 // which @sentry/nextjs does not re-export.
 export const beforeSend = scrubSentryEvent;
-export const beforeSendTransaction = scrubSentryEvent;
 
+// A load of the tracking picture is made by a stranger's mail app. Its trace
+// data and spans hold their user agent and address, so the transaction is not
+// sent at all.
+export function beforeSendTransaction<T extends Event>(event: T): T | null {
+  if (isTrackingPictureTransaction(event)) return null;
+  return scrubSentryEvent(event);
+}
+
+function isTrackingPictureTransaction(event: Event) {
+  const traceData = event.contexts?.trace?.data;
+  const candidates = [
+    event.transaction,
+    event.request?.url,
+    ...TRACE_URL_KEYS.map((key) => traceData?.[key]),
+    ...(event.spans ?? []).flatMap((span) => [
+      span.description,
+      ...TRACE_URL_KEYS.map((key) => span.data?.[key]),
+    ]),
+  ];
+  return candidates.some(
+    (value) => typeof value === "string" && isTrackingPictureUrl(value),
+  );
+}
+
+const TRACE_URL_KEYS = [
+  "url.full",
+  "url.path",
+  "http.url",
+  "http.target",
+  "http.route",
+  "next.route",
+];
+
+// Takes a URL, a path, or a transaction name such as "GET /t/[token]".
 function isTrackingPictureUrl(url: string | undefined) {
   if (!url) return false;
   try {
-    return new URL(url, "https://example.invalid").pathname.startsWith("/t/");
+    const withoutMethod = url.replace(/^[A-Za-z]+\s+(?=\/|https?:)/, "");
+    return new URL(
+      withoutMethod,
+      "https://example.invalid",
+    ).pathname.startsWith("/t/");
   } catch {
     return false;
   }
