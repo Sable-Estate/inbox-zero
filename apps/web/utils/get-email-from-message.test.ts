@@ -181,7 +181,7 @@ describe("getEmailForLLM", () => {
             filename: `file${hidden}.pdf`,
             mimeType: "application/pdf",
             size: 1,
-            headers: {},
+            headers: {} as never,
           },
         ],
       }),

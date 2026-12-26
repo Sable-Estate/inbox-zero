@@ -1,10 +1,11 @@
 import { load, type CheerioAPI } from "cheerio";
 import { readableText } from "@/utils/ai/readable-text";
 
-type AnyNode = ReturnType<
-  ReturnType<ReturnType<CheerioAPI["root"]>["contents"]>["get"]
->[number];
-type ElementNode = Extract<AnyNode, { name: string }>;
+type AnyNode = Parameters<CheerioAPI["contains"]>[0];
+type ElementNode = Extract<
+  AnyNode,
+  { name: string; attribs: Record<string, string> }
+>;
 type Declarations = Map<string, string>;
 type Rgba = { r: number; g: number; b: number; a: number };
 // null: not set. "unknown": set to something we cannot compare (image,
@@ -99,7 +100,7 @@ export function removeHiddenHtml(html: string): {
   html: string;
   hiddenText: string[];
 } {
-  const $ = load(html, { _useHtmlParser2: true });
+  const $ = load(html, { xml: { xmlMode: false } });
   const sheet = collectStyleSheet($);
 
   const removals: AnyNode[] = [];

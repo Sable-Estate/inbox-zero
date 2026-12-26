@@ -721,7 +721,7 @@ export async function listDraftsForMcp({
           draft.id,
         threadId: draft.threadId,
         to: readableText(draft.headers.to),
-        cc: readableText(draft.headers.cc),
+        cc: draft.headers.cc && readableText(draft.headers.cc),
         subject: readableText(draft.subject),
         date: draft.date,
         snippet: readablePreview(draft),

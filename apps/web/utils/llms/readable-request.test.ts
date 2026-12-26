@@ -41,10 +41,10 @@ describe("readableTools", () => {
     } as unknown as ToolSet;
 
     const wrapped = readableTools(tools);
-    const output = await wrapped.lookup.execute?.(
-      {},
-      { toolCallId: "1", messages: [] },
-    );
+    const output = await wrapped.lookup.execute?.({}, {
+      toolCallId: "1",
+      messages: [],
+    } as never);
 
     expect(output).toEqual({ text: "Note", count: 2 });
   });

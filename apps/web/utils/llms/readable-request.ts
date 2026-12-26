@@ -2,17 +2,15 @@ import type { ToolSet } from "ai";
 import { readableData } from "@/utils/ai/content-sanitizer";
 
 /** What an AI is sent: the text a reader sees, in the prompt and in tool results. */
-export function readableRequest<
-  T extends { prompt?: unknown; messages?: unknown },
->(options: T): T {
+export function readableRequest<T extends object>(options: T): T {
+  const { prompt, messages } = options as {
+    prompt?: unknown;
+    messages?: unknown;
+  };
   return {
     ...options,
-    ...(options.prompt === undefined
-      ? {}
-      : { prompt: readableData(options.prompt) }),
-    ...(options.messages === undefined
-      ? {}
-      : { messages: readableData(options.messages) }),
+    ...(prompt === undefined ? {} : { prompt: readableData(prompt) }),
+    ...(messages === undefined ? {} : { messages: readableData(messages) }),
   };
 }
 

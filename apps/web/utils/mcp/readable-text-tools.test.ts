@@ -57,13 +57,8 @@ function mail(overrides: Parameters<typeof getMockMessage>[0] = {}) {
     subject: `Quarterly${tags(SECRET)} plan`,
     snippet: `${SECRET} Visible words`,
     textHtml: hiddenHtml,
-    textPlain: undefined,
-    headers: {
-      from: `Alex${tags(SECRET)} <alex@example.com>`,
-      to: "owner@example.com",
-      subject: "Quarterly plan",
-      date: "2026-02-18T00:00:00.000Z",
-    },
+    from: `Alex${tags(SECRET)} <alex@example.com>`,
+    to: "owner@example.com",
     ...overrides,
   });
 }
@@ -172,9 +167,7 @@ describe("connector tools hand over the text a reader sees", () => {
         threads: [
           {
             id: "thread-1",
-            messages: [
-              mail({ textHtml: undefined, snippet: `${tags(SECRET)}Hi` }),
-            ],
+            messages: [mail({ snippet: `${tags(SECRET)}Hi` })],
           },
         ],
       }),

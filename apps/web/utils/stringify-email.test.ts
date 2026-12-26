@@ -210,11 +210,10 @@ describe("stringify keeps what a reader sees", () => {
   const email: EmailForLLM = {
     id: "1",
     from: `Sam${hidden}`,
+    to: "me@example.com",
     subject: `Plan${hidden}`,
     content: `Body\u200B${hidden} text`,
-    attachments: [
-      { attachmentId: "a", filename: `f${hidden}.pdf`, mimeType: "x", size: 1 },
-    ],
+    attachments: [{ filename: `f${hidden}.pdf`, mimeType: "x", size: 1 }],
   };
 
   it.each([
