@@ -246,9 +246,6 @@ if (
   const outIndex = process.argv.indexOf("--out");
   const root =
     outIndex === -1 ? WEB_ROOT : path.resolve(process.argv[outIndex + 1]);
-  const written = generateAssets(
-    root,
-    outIndex === -1 ? undefined : root,
-  );
+  const written = generateAssets(root, outIndex === -1 ? undefined : root);
   console.log(`generated ${written.length} brand pictures into ${root}`);
 }
