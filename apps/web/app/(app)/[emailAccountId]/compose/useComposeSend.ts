@@ -50,6 +50,7 @@ import {
   READER_EMAIL_SETTLEMENT_TIMEOUT_MS,
   waitForReaderEmailSettlement,
 } from "./queued-reply";
+import { markThreadAnswered } from "@/store/answered-threads";
 import { getReplyToEmailPayload } from "./reply-to-email-payload";
 import { resolveSendDraftId } from "./send-draft-reference";
 import { getComposeErrorMessage } from "./compose-error-messages";
@@ -656,6 +657,7 @@ export function useComposeSend({
               await discardLocalDraft(settled.status);
               if (settled.status === "sent") {
                 if (markDoneAfterSend) onMarkDone?.();
+                markThreadAnswered(emailAccountId, settled.threadId);
                 onSuccess?.(settled.messageId, settled.threadId);
                 refetch?.();
                 return;
@@ -696,6 +698,7 @@ export function useComposeSend({
             });
           }
           if (markDoneAfterSend) onMarkDone?.();
+          markThreadAnswered(emailAccountId, outcome.threadId);
           onSuccess?.(outcome.messageId, outcome.threadId);
           refetch?.();
         } else if (outcome.status === "queued") {

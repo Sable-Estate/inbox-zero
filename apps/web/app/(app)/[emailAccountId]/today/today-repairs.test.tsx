@@ -257,7 +257,7 @@ describe("Today data", () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(fetcher).toHaveBeenCalledTimes(1);
-    vi.setSystemTime(Date.now() + 2 * 60_000);
+    vi.setSystemTime(Date.now() + 6 * 60_000);
     act(() => {
       window.dispatchEvent(new Event("focus"));
     });

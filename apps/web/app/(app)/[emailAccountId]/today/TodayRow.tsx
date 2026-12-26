@@ -62,26 +62,28 @@ export function TodayRow({
     </>
   );
   return (
-    <li className="relative border-border border-b last:border-b-0 hover:bg-accent/50">
-      {!href ? (
-        <div className={link}>{body}</div>
-      ) : external ? (
-        <a
-          className={link}
-          href={href}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          {body}
-        </a>
-      ) : (
-        <Link className={link} href={href}>
-          {body}
-        </Link>
-      )}
+    <li className="flex items-center border-border border-b last:border-b-0 hover:bg-accent/50">
+      <div className="min-w-0 flex-1">
+        {!href ? (
+          <div className={link}>{body}</div>
+        ) : external ? (
+          <a
+            className={link}
+            href={href}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            {body}
+          </a>
+        ) : (
+          <Link className={link} href={href}>
+            {body}
+          </Link>
+        )}
+      </div>
       {join ? (
         <a
-          className="absolute right-3 bottom-2 rounded-md px-2 py-1 text-blue-600 text-xs hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-400"
+          className="mr-3 shrink-0 rounded-md px-2 py-1 text-blue-600 text-xs hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-400"
           href={join}
           rel="noopener noreferrer"
           target="_blank"

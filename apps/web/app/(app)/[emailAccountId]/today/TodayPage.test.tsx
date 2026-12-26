@@ -544,8 +544,8 @@ describe("Today page", () => {
     ).toBeNull();
   });
 
-  it("reads the mailboxes again with the blocks", () => {
+  it("does not read the list of mailboxes again at every return", () => {
     renderPage();
-    expect(accountState.refresh).toHaveBeenCalled();
+    expect(accountState.refresh).not.toHaveBeenCalled();
   });
 });

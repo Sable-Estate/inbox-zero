@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { useAccounts } from "@/hooks/useAccounts";
+import { useAnsweredThreads } from "@/store/answered-threads";
+import { Button } from "@/components/ui/button";
 import { getMailboxDisplays } from "@/utils/mailbox/mailbox-display";
 import { prefixPath } from "@/utils/path";
 import {
@@ -21,6 +23,7 @@ import {
   chatToRow,
   countNeedsAnswer,
   pickNewEmails,
+  threadKey,
   threadToRow,
   waitingToRow,
   type TodayRowData,
@@ -45,17 +48,8 @@ export function TodayPage() {
   const { emailAccountId } = useAccount();
   const { i18n } = useLingui();
   const now = useNowOnReturn();
-  const {
-    data: accountsData,
-    error: accountsError,
-    mutate: refreshAccounts,
-  } = useAccounts();
-  // The list of mailboxes is read again with the blocks, so a mailbox that lost
-  // its access since the last visit is named, not forgotten.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs again each time the clock is renewed on return
-  useEffect(() => {
-    refreshAccounts();
-  }, [now, refreshAccounts]);
+  const { data: accountsData, error: accountsError } = useAccounts();
+  const answered = useAnsweredThreads();
   const accountsKnown = Boolean(accountsData) && !accountsError;
 
   const { displays, ownAddresses, lostIds } = useMemo(() => {
@@ -97,9 +91,9 @@ export function TodayPage() {
   });
 
   const noAllClear = !accountsKnown || lostIds.length > 0;
-  const needsEmailRows = (needsEmails.data?.threads ?? []).map((thread) =>
-    threadToRow(thread, ownAddresses),
-  );
+  const needsEmailRows = (needsEmails.data?.threads ?? [])
+    .filter((thread) => !answered.has(threadKey(thread)))
+    .map((thread) => threadToRow(thread, ownAddresses));
   const chatRows = (chats.data?.rows ?? []).map(chatToRow);
   const needsRows = [...needsEmailRows, ...chatRows]
     .sort((a, b) => (b.time?.getTime() ?? 0) - (a.time?.getTime() ?? 0))
@@ -151,7 +145,9 @@ export function TodayPage() {
   ]);
   const newPick = newEmails.data
     ? pickNewEmails({
-        threads: newEmails.data.threads,
+        threads: newEmails.data.threads.filter(
+          (thread) => !answered.has(threadKey(thread)),
+        ),
         labelsByAccount: newEmails.data.labelsByAccount,
         shownElsewhere: shownAbove,
         hasMore:
@@ -174,7 +170,7 @@ export function TodayPage() {
       <h1 className="font-semibold text-3xl">
         {formatTodayTitle(now, i18n.locale)}
       </h1>
-      <p className="mt-1 min-h-6 text-muted-foreground">
+      <p aria-live="polite" className="mt-1 min-h-6 text-muted-foreground">
         {topLine === "ready" ? (
           <NeedsLine count={needsCount} />
         ) : topLine === "loading" ? (
@@ -191,7 +187,11 @@ export function TodayPage() {
         onRetry={() => needsEmails.mutate()}
         title={<Trans>Needs an answer</Trans>}
       >
-        <FailedNote ids={needsFailedIds} names={failedNames} />
+        <FailedNote
+          ids={needsFailedIds}
+          names={failedNames}
+          onRetry={() => needsEmails.mutate()}
+        />
         {needsEmails.error && chatRows.length ? (
           <BlockError onRetry={() => needsEmails.mutate()} />
         ) : null}
@@ -231,14 +231,31 @@ export function TodayPage() {
         onRetry={() => waiting.mutate()}
         title={<Trans>Waiting on others</Trans>}
       >
-        <FailedNote ids={waiting.data?.failedAccountIds} names={failedNames} />
+        <FailedNote
+          ids={waiting.data?.failedAccountIds}
+          names={failedNames}
+          onRetry={() => waiting.mutate()}
+        />
         {waiting.data?.rows.length ? (
           <RowList>
             {waiting.data.rows.map((row) => {
               const data = waitingToRow(row);
-              return <TodayRow key={data.key} {...toRow(data)} />;
+              return (
+                <TodayRow
+                  key={data.key}
+                  {...toRow(data)}
+                  time={formatWaitingTime(row.date, now, i18n.locale)}
+                />
+              );
             })}
           </RowList>
+        ) : waiting.data?.unchecked ? (
+          <BlockNote>
+            <Trans>Not every email was checked.</Trans>{" "}
+            <Button onClick={() => waiting.mutate()} size="sm" variant="ghost">
+              <Trans>Try again</Trans>
+            </Button>
+          </BlockNote>
         ) : (
           <ReplyEmpty
             hasRule={waiting.data?.rules.awaitingReply}
@@ -272,7 +289,17 @@ export function TodayPage() {
           <>
             {meetings.data?.someUnreadable ? (
               <BlockNote>
-                <Trans>One calendar couldn&apos;t be read.</Trans>
+                <CalendarFailed
+                  failed={meetings.data.failedCalendars}
+                  names={failedNames}
+                />{" "}
+                <Button
+                  onClick={() => meetings.mutate()}
+                  size="sm"
+                  variant="ghost"
+                >
+                  <Trans>Try again</Trans>
+                </Button>
               </BlockNote>
             ) : null}
             {split.today.length ? (
@@ -320,6 +347,7 @@ export function TodayPage() {
         <FailedNote
           ids={newEmails.data?.failedAccountIds}
           names={failedNames}
+          onRetry={() => newEmails.mutate()}
         />
         {newPick?.shown.length ? (
           <RowList>
@@ -408,17 +436,35 @@ function ReplyEmpty({
 function FailedNote({
   ids,
   names,
+  onRetry,
 }: {
   ids: string[] | undefined;
   names: (ids: string[] | undefined) => string;
+  onRetry: () => void;
 }) {
   if (!ids?.length) return null;
   const list = names(ids);
   return (
     <BlockNote>
-      <Trans>Couldn&apos;t read {list}. The others are shown.</Trans>
+      <Trans>Couldn&apos;t read {list}. The others are shown.</Trans>{" "}
+      <Button onClick={onRetry} size="sm" variant="ghost">
+        <Trans>Try again</Trans>
+      </Button>
     </BlockNote>
   );
+}
+
+function CalendarFailed({
+  failed,
+  names,
+}: {
+  failed: { emailAccountId: string }[] | undefined;
+  names: (ids: string[] | undefined) => string;
+}) {
+  if (!failed?.length)
+    return <Trans>One calendar couldn&apos;t be read.</Trans>;
+  const list = names([...new Set(failed.map((item) => item.emailAccountId))]);
+  return <Trans>Couldn&apos;t read the calendar of {list}.</Trans>;
 }
 
 function RowList({ children }: { children: ReactNode }) {
@@ -481,4 +527,15 @@ function formatMeetingTime(meeting: MeetingView, now: Date, locale: string) {
   const clock = formatClock(start, locale);
   const sameDay = start.toDateString() === now.toDateString();
   return sameDay ? clock : `${formatRowTime(start, now, locale)}, ${clock}`;
+}
+
+/** A waiting row from today shows its time; an older one shows its date. */
+function formatWaitingTime(date: string, now: Date, locale: string) {
+  const sent = new Date(date);
+  if (now.getTime() - sent.getTime() < 86_400_000)
+    return formatRowTime(sent, now, locale);
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+  }).format(sent);
 }
