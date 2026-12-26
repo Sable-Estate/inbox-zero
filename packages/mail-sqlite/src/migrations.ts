@@ -455,10 +455,9 @@ async function migrateMessageContentLastOpened(tx: SqlTransaction) {
 
 // Null means not known: messages stored earlier are not downloaded again.
 async function migrateMessageContentSignals(tx: SqlTransaction) {
-  try {
+  const columns = await tx.query("PRAGMA table_info(message_content)");
+  if (!columns.some((column) => column.name === "signals_json")) {
     await tx.exec("ALTER TABLE message_content ADD COLUMN signals_json TEXT");
-  } catch {
-    // column already exists
   }
   await tx.execute(
     "INSERT OR IGNORE INTO schema_migrations(id, name) VALUES (16, '0016-message-content-signals')",

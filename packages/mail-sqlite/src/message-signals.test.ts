@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import type { MailStore } from "@inboxzero/mail-core/ports/mail-store";
 import type { SyncPage } from "@inboxzero/mail-core/sync";
+import { migrateMailbox } from "./migrations";
 import { createNodeSqliteDriver } from "./node-sqlite";
 import { createSqliteMailStore } from "./store";
 
@@ -67,6 +68,50 @@ describe("message signals in the local store", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  it("runs again over a store that already has the column", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "signals-"));
+    try {
+      const path = join(dir, "mail.db");
+      const first = await createSqliteMailStore(createNodeSqliteDriver(path));
+      await storeMessage(first, { signals: { automatic: true } });
+      await first.close();
+      const db = new DatabaseSync(path);
+      try {
+        db.exec("DELETE FROM schema_migrations WHERE id = 16");
+      } finally {
+        db.close();
+      }
+
+      const reopened = await createSqliteMailStore(
+        createNodeSqliteDriver(path),
+      );
+      expect(await readSignals(reopened)).toEqual({ automatic: true });
+      await reopened.close();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("stops on any other error instead of swallowing it", async () => {
+    const driver = createNodeSqliteDriver();
+    await expect(
+      driver.write((tx) =>
+        migrateMailbox(
+          {
+            exec: (sql) =>
+              sql.includes("ADD COLUMN signals_json")
+                ? Promise.reject(new Error("disk I/O error"))
+                : tx.exec(sql),
+            execute: (sql, bindings) => tx.execute(sql, bindings),
+            query: (sql, bindings) => tx.query(sql, bindings),
+          },
+          "ignored",
+        ),
+      ),
+    ).rejects.toThrow("disk I/O error");
+    await driver.close();
   });
 });
 
