@@ -90,20 +90,20 @@ model User {
   surveyImprovements String? // open text: what user wants to improve
 
   // settings
-  mcpServerEnabled             Boolean   @default(false)
-  mcpTokenVersion              Int       @default(0)
-  pdsUserId                    String?   @unique // Raven Drive user id, stored when first confirmed
-  ravenDriveEnabled            Boolean   @default(true)
-  driveProvisioningAt          DateTime?
-  driveProvisioningAttemptedAt DateTime?
-  driveLinkEndedAt             DateTime? // set when the person leaves; cleared when they are added back
-  emailOtpEnabled              Boolean   @default(false)
-  emailOtpVersion              Int       @default(0)
-  aiProvider                   String?
-  aiModel                      String?
-  aiApiKey                     String?
-  decisionModelEnabled         Boolean? // null follows DEFAULT_DECISION_MODEL_ENABLED
-  webhookSecret                String?
+  mcpServerEnabled     Boolean  @default(false)
+  mcpTokenVersion      Int      @default(0)
+  pdsUserId            String?  @unique // Raven Drive user id, stored when first confirmed
+  ravenDriveEnabled    Boolean  @default(true)
+  driveProvisioningAt           DateTime?
+  driveProvisioningAttemptedAt  DateTime?
+  driveLinkEndedAt     DateTime? // set when the person leaves; cleared when they are added back
+  emailOtpEnabled      Boolean  @default(false)
+  emailOtpVersion      Int      @default(0)
+  aiProvider           String?
+  aiModel              String?
+  aiApiKey             String?
+  decisionModelEnabled Boolean? // null follows DEFAULT_DECISION_MODEL_ENABLED
+  webhookSecret        String?
 
   // referral system
   referralCode String? @unique // User's own referral code
@@ -433,10 +433,10 @@ model Member {
   conversationParticipants ConversationParticipant[]
   conversationComments     ConversationComment[]
 
-  orgTeamMemberships OrgTeamMember[]
-
   @@unique([organizationId, emailAccountId])
   @@unique([emailAccountId])
+
+  orgTeamMemberships OrgTeamMember[]
 }
 
 model Conversation {
@@ -2321,12 +2321,12 @@ model StorageFile {
   lastSeenAt DateTime  @default(now())
   deletedAt  DateTime?
 
-  driveConnectionId   String?
-  driveConnection     DriveConnection?   @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
+  driveConnectionId String?
+  driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
   storageConnectionId String?
   storageConnection   StorageConnection? @relation(fields: [storageConnectionId], references: [id], onDelete: Cascade)
-  emailAccountId      String
-  emailAccount        EmailAccount       @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  emailAccountId    String
+  emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
 
   @@unique([connectionKey, fileId])
   @@index([emailAccountId, deletedAt, providerModifiedAt])
@@ -2352,7 +2352,7 @@ model StorageConnection {
   accessToken       String?
   refreshToken      String?
   expiresAt         DateTime?
-  isConnected       Boolean         @default(true)
+  isConnected       Boolean   @default(true)
 
   emailAccountId String
   emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
@@ -2378,12 +2378,12 @@ model StorageSyncState {
   leaseToken     String?
   leaseExpiresAt DateTime?
 
-  driveConnectionId   String?
-  driveConnection     DriveConnection?   @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
+  driveConnectionId String?
+  driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
   storageConnectionId String?
   storageConnection   StorageConnection? @relation(fields: [storageConnectionId], references: [id], onDelete: Cascade)
-  emailAccountId      String
-  emailAccount        EmailAccount       @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  emailAccountId    String
+  emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
 
   @@index([emailAccountId])
 }
@@ -3512,18 +3512,18 @@ model EngineMailItem {
 }
 
 model EngineOutbox {
-  seq          Int      @id @default(autoincrement())
+  seq          Int       @id @default(autoincrement())
   personId     String
   connectionId String? // null for a person removal
   kind         String // "batch" | "remove_connection" | "remove_person"
   body         Json? // {items}; deleted with the row once sent
   batchId      String? // of the part that is sent next
   partSize     Int? // set after a refusal: only the first items of the body are sent
-  tries        Int      @default(0)
-  nextTryAt    DateTime @default(now())
+  tries        Int       @default(0)
+  nextTryAt    DateTime  @default(now())
   parkedCode   String?
   parkedItems  Json? // [item id, version] of a parked batch; its body is gone
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
 
   @@index([connectionId, seq])
   @@index([personId])
