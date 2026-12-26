@@ -3,6 +3,7 @@ import { withError } from "@/utils/middleware";
 import { hasCronSecret, hasPostCronSecret } from "@/utils/cron";
 import { captureException } from "@/utils/error";
 import prisma from "@/utils/prisma";
+import { createRunClock } from "@/utils/engine/run-clock";
 import type { StorageProvider } from "@/generated/prisma/client";
 import type { Logger } from "@/utils/logger";
 import { syncStorageForEmailAccount } from "@/utils/storage-ledger/run";
@@ -13,6 +14,8 @@ import { provisionMissingDrives } from "@/utils/mcp/drive-provisioning";
 export const maxDuration = 300;
 
 const ACCOUNT_BATCH = 20;
+// Leaves room for the drive sweep and the answer within maxDuration.
+const RUN_BUDGET_MS = 180 * 1000;
 
 export const GET = withError("cron/storage-sync", async (request) => {
   if (!hasCronSecret(request)) {
@@ -89,13 +92,16 @@ async function syncStaleAccounts(logger: Logger) {
     .sort((a, b) => (lastSync.get(a) ?? 0) - (lastSync.get(b) ?? 0))
     .slice(0, ACCOUNT_BATCH);
 
+  const clock = createRunClock(new Date(), undefined, RUN_BUDGET_MS);
   let synced = 0;
   let failed = 0;
   for (const emailAccountId of due) {
+    if (clock.expired()) break;
     const outcomes = await syncStorageForEmailAccount({
       emailAccountId,
       includeRaven: false,
       logger: logger.with({ emailAccountId }),
+      clock,
     }).catch((error) => {
       logger.error("Storage sync failed for mailbox", {
         emailAccountId,
@@ -111,7 +117,7 @@ async function syncStaleAccounts(logger: Logger) {
     logger,
     Math.min(60_000, Math.max(0, remaining)),
   );
-  return { accounts: due.length, synced, failed, driveProvisioning };
+  return { accounts: synced + failed, synced, failed, driveProvisioning };
 }
 
 async function runDriveSweep(logger: Logger, budgetMs: number) {

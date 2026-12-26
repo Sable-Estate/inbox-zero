@@ -807,6 +807,81 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage spaces", () => {
     }
   });
 
+  it("one mailbox with 200 Shared Drives cannot use up the cron run: the others are read within two runs, all drives in the end", async () => {
+    const others = ["sp-x1", "sp-x2", "sp-x3"];
+    const drives = Array.from({ length: 200 }, (_, i) => `big-${i}`);
+    for (const driveId of drives) {
+      google.addDrive(driveId, `Made-up drive ${driveId}`, "sp-a");
+      google.put({ id: `file-${driveId}`, name: "a.pdf", driveId });
+    }
+    for (const id of others) {
+      await prisma.user.create({
+        data: { id, email: `${id}@example.invalid` },
+      });
+      const account = await prisma.account.create({
+        data: { userId: id, provider: "google", providerAccountId: id },
+      });
+      await prisma.emailAccount.create({
+        data: {
+          id,
+          email: `${id}@example.invalid`,
+          userId: id,
+          accountId: account.id,
+        },
+      });
+      await prisma.driveConnection.create({
+        data: {
+          id: `conn-${id}`,
+          provider: "google",
+          email: `${id}@example.invalid`,
+          emailAccountId: id,
+          accessToken: "made-up",
+          refreshToken: "made-up",
+        },
+      });
+      google.addDrive(`drive-${id}`, "Made-up other drive", id);
+      google.put({ id: `file-${id}`, name: "o.pdf", driveId: `drive-${id}` });
+    }
+    // Every call to Google takes one made-up second.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(clock);
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (!String(url).includes("googleapis.com"))
+        return engine.fetch(url, init);
+      vi.setSystemTime(Date.now() + 1000);
+      return google.fetch(url, init);
+    });
+    // A run has 300 seconds in all; the made-up clock must show it stopped in time.
+    const cron = async () => {
+      const began = Date.now();
+      await runCron(
+        new Request("http://localhost/api/cron/storage-sync", {
+          headers: { authorization: "Bearer cron-secret" },
+        }) as never,
+        { params: Promise.resolve({}) },
+      );
+      expect(Date.now() - began).toBeLessThan(200_000);
+    };
+    const driveRows = async (emailAccountId: string) =>
+      prisma.storageFile.count({
+        where: { emailAccountId, spaceId: { not: null }, deletedAt: null },
+      });
+    try {
+      await cron();
+      await cron();
+      for (const id of others) expect(await driveRows(id)).toBe(1);
+      let runs = 2;
+      while ((await driveRows("sp-a")) < 200 && runs < 30) {
+        await cron();
+        runs += 1;
+      }
+      expect(await driveRows("sp-a")).toBe(200);
+    } finally {
+      vi.useRealTimers();
+      await prisma.user.deleteMany({ where: { id: { in: others } } });
+    }
+  });
+
   it("an own pass never takes the space away from a drive's rows, also when its skip list is stale", async () => {
     google.addDrive("drive-1", "Made-up drive", "sp-a");
     google.put({

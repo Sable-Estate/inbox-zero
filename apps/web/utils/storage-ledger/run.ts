@@ -1,4 +1,5 @@
 import prisma from "@/utils/prisma";
+import type { RunClock } from "@/utils/engine/run-clock";
 import type { Logger } from "@/utils/logger";
 import { createDriveProviderWithRefresh } from "@/utils/drive/provider";
 import { getPdsConfig, pdsCall, type PdsConfig } from "@/utils/mcp/pds";
@@ -31,10 +32,13 @@ export async function syncStorageForEmailAccount({
   emailAccountId,
   includeRaven,
   logger,
+  clock,
 }: {
   emailAccountId: string;
   includeRaven: boolean;
   logger: Logger;
+  /** Once expired, no further team space or Shared Drive is started. */
+  clock?: RunClock;
 }) {
   const emailAccount = await prisma.emailAccount.findUnique({
     where: { id: emailAccountId },
@@ -50,7 +54,12 @@ export async function syncStorageForEmailAccount({
   for (const connection of connections) {
     if (connection.provider === "google") {
       outcomes.push(
-        ...(await syncGoogleConnection({ connection, emailAccountId, logger })),
+        ...(await syncGoogleConnection({
+          connection,
+          emailAccountId,
+          logger,
+          clock,
+        })),
       );
       continue;
     }
@@ -134,7 +143,18 @@ export async function syncStorageForEmailAccount({
     // Team spaces are read even when the person's own space is not ready yet;
     // resolving each one checks this mailbox's membership again.
     const teamSpaces = await listTeamSpaces(emailAccountId);
+    const attempts = await prisma.storageSyncState.findMany({
+      where: { emailAccountId, source: "raven_drive", spaceId: { not: null } },
+      select: { spaceId: true, lastAttemptAt: true },
+    });
+    const lastTried = new Map(
+      attempts.map((a) => [a.spaceId, a.lastAttemptAt?.getTime() ?? 0]),
+    );
+    teamSpaces.sort(
+      (a, b) => (lastTried.get(a.id) ?? 0) - (lastTried.get(b.id) ?? 0),
+    );
     for (const space of teamSpaces) {
+      if (clock?.expired()) break;
       const run: RunSource = async (_cursor, onPage) => {
         const { driveConfig, driveId, fetchFn } = await resolveDriveSpace({
           userId: emailAccount.userId,

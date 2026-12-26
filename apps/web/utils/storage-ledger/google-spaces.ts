@@ -1,5 +1,6 @@
 import type { DriveConnection } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
+import type { RunClock } from "@/utils/engine/run-clock";
 import type { Logger } from "@/utils/logger";
 import { createDriveProviderWithRefresh } from "@/utils/drive/provider";
 import {
@@ -31,10 +32,13 @@ export async function syncGoogleConnection({
   connection,
   emailAccountId,
   logger,
+  clock,
 }: {
   connection: DriveConnection;
   emailAccountId: string;
   logger: Logger;
+  /** Once expired, no further drive is started; the own pass always runs. */
+  clock?: RunClock;
 }): Promise<Outcome[]> {
   const outcomes: Outcome[] = [];
   const linkKey = getConnectionKey({
@@ -51,8 +55,16 @@ export async function syncGoogleConnection({
       source: "google",
       spaceId: { not: null },
     },
-    select: { spaceId: true, spaceName: true, lastFullSyncAt: true },
+    select: {
+      spaceId: true,
+      spaceName: true,
+      lastFullSyncAt: true,
+      lastAttemptAt: true,
+    },
   });
+  // The drive not tried for longest comes first, so a run that ends early
+  // leaves its turn to the next one.
+  const attempted = new Map<string, number>();
   const spaces = new Map<string, string | null>();
   // Only a drive that has been listed in full is left to its own pass; until
   // then its files stay with the person's own pass, so a failing first listing
@@ -61,6 +73,7 @@ export async function syncGoogleConnection({
   for (const state of stored) {
     if (!state.spaceId) continue;
     spaces.set(state.spaceId, state.spaceName);
+    attempted.set(state.spaceId, state.lastAttemptAt?.getTime() ?? 0);
     if (state.lastFullSyncAt) listedBefore.add(state.spaceId);
   }
 
@@ -94,6 +107,10 @@ export async function syncGoogleConnection({
     discover = true;
   }
 
+  const lastTried = (driveId: string) => attempted.get(driveId) ?? 0;
+  const dueFirst = (driveIds: string[]) =>
+    driveIds.sort((a, b) => lastTried(a) - lastTried(b));
+
   const readDrive = async (
     driveId: string,
     name: string | null,
@@ -115,9 +132,21 @@ export async function syncGoogleConnection({
   };
 
   // Drives read before only need their change list; the person's own pass
-  // follows, and drives with a first listing still to do come after it.
-  for (const [driveId, name] of [...spaces]) {
-    if (listedBefore.has(driveId)) await readDrive(driveId, name, false);
+  // follows, and drives with a first listing still to do come after it. Drives
+  // waiting for a first listing are not kept back by those read before: a
+  // drive is read before the own pass only while it is not tried more lately
+  // than any of them.
+  const unlisted = () =>
+    [...spaces.keys()].filter((driveId) => !listedBefore.has(driveId));
+  const oldestUnlisted = Math.min(
+    ...unlisted().map(lastTried),
+    Number.POSITIVE_INFINITY,
+  );
+  for (const driveId of dueFirst(
+    [...spaces.keys()].filter((id) => listedBefore.has(id)),
+  )) {
+    if (clock?.expired() || lastTried(driveId) > oldestUnlisted) break;
+    await readDrive(driveId, spaces.get(driveId) ?? null, false);
   }
 
   const found = new Map<string, string | null>();
@@ -191,8 +220,9 @@ export async function syncGoogleConnection({
   // pass that was skipped belongs to another run, which does these reads.
   if (ownOutcome.status !== "skipped") {
     for (const [driveId, name] of found) spaces.set(driveId, name);
-    for (const [driveId, name] of [...spaces]) {
-      if (!listedBefore.has(driveId)) await readDrive(driveId, name, true);
+    for (const driveId of dueFirst(unlisted())) {
+      if (clock?.expired()) break;
+      await readDrive(driveId, spaces.get(driveId) ?? null, true);
     }
   }
   return outcomes;
