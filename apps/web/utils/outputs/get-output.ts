@@ -3,7 +3,8 @@ import { checkSourceAvailability } from "./source-availability";
 
 /**
  * One output and its sources, for the owning person only — another
- * person's output id answers like an unknown one (null).
+ * person's output id answers like an unknown one (null). A source that is no
+ * longer available tells only its kind.
  */
 export async function getSavedOutput({
   userId,
@@ -49,17 +50,10 @@ export async function getSavedOutput({
     text: output.text,
     appName: output.appName,
     madeAt: output.madeAt,
-    sources: output.sources.map((source) => ({
-      id: source.id,
-      kind: source.kind,
-      emailAccountId: source.emailAccountId,
-      messageId: source.messageId,
-      threadId: source.threadId,
-      conversationId: source.conversationId,
-      fileId: source.fileId,
-      title: source.title,
-      link: source.link,
-      available: availability.get(source.id) ?? false,
-    })),
+    sources: output.sources.map((source) =>
+      availability.get(source.id)
+        ? { ...source, available: true as const }
+        : { kind: source.kind, available: false as const },
+    ),
   };
 }

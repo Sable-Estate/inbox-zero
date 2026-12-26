@@ -59,18 +59,7 @@ const baseOutput = {
       link: "/account-1/mail?thread-id=thread_1",
       available: true,
     },
-    {
-      id: "src_2",
-      kind: "FILE",
-      emailAccountId: null,
-      messageId: null,
-      threadId: null,
-      conversationId: null,
-      fileId: "file_1",
-      title: null,
-      link: null,
-      available: false,
-    },
+    { kind: "FILE", available: false },
   ],
 };
 

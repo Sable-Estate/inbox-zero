@@ -22,10 +22,7 @@ import {
   restoreOutputAction,
 } from "@/utils/actions/outputs";
 import { getActionErrorMessage } from "@/utils/error";
-import {
-  savedOutputSourceOpenTarget,
-  type SourceForOpen,
-} from "@/utils/outputs/source-open-target";
+import { savedOutputSourceOpenTarget } from "@/utils/outputs/source-open-target";
 import { prefixPath } from "@/utils/path";
 import { OUTPUTS_LIST_KEY } from "../outputs-list-key";
 
@@ -137,9 +134,9 @@ export function OutputDetail({ outputId }: { outputId: string }) {
                 <Trans>Sources</Trans>
               </SectionHeader>
               <div className="mt-2 space-y-1">
-                {data.sources.map((source) => (
+                {data.sources.map((source, index) => (
                   <SourceRow
-                    key={source.id}
+                    key={source.available ? source.id : `gone-${index}`}
                     source={source}
                     emailAccountId={emailAccountId}
                   />
@@ -173,10 +170,7 @@ function SourceRow({
     );
   }
 
-  const target = savedOutputSourceOpenTarget(
-    source as SourceForOpen,
-    emailAccountId,
-  );
+  const target = savedOutputSourceOpenTarget(source, emailAccountId);
   const label = source.title || <Trans>Untitled</Trans>;
 
   if (target?.type === "internal") {

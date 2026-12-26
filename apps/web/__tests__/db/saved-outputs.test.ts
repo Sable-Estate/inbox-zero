@@ -167,77 +167,50 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(row?.deletedAt).toBeNull();
     });
 
-    it("an unlinked mailbox, a gone conversation and a deleted file show No longer available and the output stays", async () => {
-      const emailAccountId = await createEmailAccount(USER, "mailbox");
-      const conversation = await createChatConversation(emailAccountId);
-      const file = await createStorageFile(emailAccountId, "contract.pdf");
+    it("an unlinked mailbox: its source says only that it is gone, the others stay", async () => {
+      const saved = await saveOneSourceOfEachKind();
+      expect(await readSources(saved.outputId)).toEqual([
+        expect.objectContaining({ kind: "EMAIL", title: "Invoice" }),
+        expect.objectContaining({ kind: "CHAT", title: "#general" }),
+        expect.objectContaining({ kind: "FILE", title: "Contract.pdf" }),
+      ]);
 
-      const output = await saveOutput({
-        userId: USER,
-        requestKey: "req-availability",
-        title: "T",
-        text: "X",
-        appName: null,
-        madeAt: new Date(),
-        sources: [
-          {
-            kind: "EMAIL",
-            emailAccountId,
-            messageId: "m1",
-            threadId: "t1",
-            conversationId: null,
-            fileId: null,
-            title: "Invoice",
-            link: `/${emailAccountId}/mail?thread-id=t1`,
-          },
-          {
-            kind: "CHAT",
-            emailAccountId,
-            messageId: null,
-            threadId: null,
-            conversationId: conversation.id,
-            fileId: null,
-            title: "#general",
-            link: null,
-          },
-          {
-            kind: "FILE",
-            emailAccountId,
-            messageId: null,
-            threadId: null,
-            conversationId: null,
-            fileId: file.id,
-            title: "Contract.pdf",
-            link: null,
-          },
-        ],
-      });
+      await unlinkEmailAccount(saved.mailId);
 
-      // Conversation gone.
+      expect(await readSources(saved.outputId)).toEqual([
+        { kind: "EMAIL", available: false },
+        expect.objectContaining({ kind: "CHAT", available: true }),
+        expect.objectContaining({ kind: "FILE", available: true }),
+      ]);
+    });
+
+    it("a gone conversation: its source says only that it is gone, the others stay", async () => {
+      const saved = await saveOneSourceOfEachKind();
+
       await prisma.chatReadConversation.delete({
-        where: { id: conversation.id },
+        where: { id: saved.conversationId },
       });
-      // File deleted.
+
+      expect(await readSources(saved.outputId)).toEqual([
+        expect.objectContaining({ kind: "EMAIL", available: true }),
+        { kind: "CHAT", available: false },
+        expect.objectContaining({ kind: "FILE", available: true }),
+      ]);
+    });
+
+    it("a deleted file: its source says only that it is gone, the others stay", async () => {
+      const saved = await saveOneSourceOfEachKind();
+
       await prisma.storageFile.update({
-        where: { id: file.id },
+        where: { id: saved.fileId },
         data: { deletedAt: new Date() },
       });
-      // Mailbox unlinked (cascades the now-already-removed chat connection).
-      await unlinkEmailAccount(emailAccountId);
 
-      const result = await getSavedOutput({
-        userId: USER,
-        outputId: output.id,
-      });
-      expect(result).not.toBeNull();
-      expect(
-        result?.sources.every((source) => source.available === false),
-      ).toBe(true);
-
-      const stillExists = await prisma.savedOutput.findUnique({
-        where: { id: output.id },
-      });
-      expect(stillExists).not.toBeNull();
+      expect(await readSources(saved.outputId)).toEqual([
+        expect.objectContaining({ kind: "EMAIL", available: true }),
+        expect.objectContaining({ kind: "CHAT", available: true }),
+        { kind: "FILE", available: false },
+      ]);
     });
 
     it("delete, Undo, and gone for good after the daily run", async () => {
@@ -392,6 +365,59 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
     });
   },
 );
+
+/** Each source stands on a mailbox of its own, so one can go without the others. */
+async function saveOneSourceOfEachKind() {
+  const mailId = await createEmailAccount(USER, "mail");
+  const chatId = await createEmailAccount(USER, "chat");
+  const driveId = await createEmailAccount(USER, "drive");
+  const conversation = await createChatConversation(chatId);
+  const file = await createStorageFile(driveId, "Contract.pdf");
+
+  const output = await saveOutput({
+    userId: USER,
+    requestKey: "req-availability",
+    title: "T",
+    text: "X",
+    appName: null,
+    madeAt: new Date(),
+    sources: [
+      emailSource(mailId),
+      {
+        kind: "CHAT",
+        emailAccountId: chatId,
+        messageId: null,
+        threadId: null,
+        conversationId: conversation.id,
+        fileId: null,
+        title: "#general",
+        link: "https://chat.example/general",
+      },
+      {
+        kind: "FILE",
+        emailAccountId: driveId,
+        messageId: null,
+        threadId: null,
+        conversationId: null,
+        fileId: file.id,
+        title: "Contract.pdf",
+        link: "https://files.example/contract",
+      },
+    ],
+  });
+
+  return {
+    outputId: output.id,
+    mailId,
+    conversationId: conversation.id,
+    fileId: file.id,
+  };
+}
+
+async function readSources(outputId: string) {
+  const output = await getSavedOutput({ userId: USER, outputId });
+  return output?.sources;
+}
 
 function emailSource(emailAccountId: string | null, threadId = "t1") {
   return {
