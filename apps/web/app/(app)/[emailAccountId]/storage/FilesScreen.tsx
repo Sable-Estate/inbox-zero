@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWRInfinite from "swr/infinite";
 import useSWR from "swr";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useAction } from "next-safe-action/hooks";
 import { parseAsString, useQueryStates } from "nuqs";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -48,7 +48,6 @@ const PAGE_SIZE = 50;
 export function FilesScreen() {
   const { t } = useLingui();
   const { emailAccountId } = useAccount();
-  const router = useRouter();
   const isPhone = useIsPhone();
   const { data: ravenDriveSpaces } = useSWR<GetRavenDriveSpacesResponse>(
     "/api/user/raven-drive/spaces",
@@ -334,10 +333,8 @@ export function FilesScreen() {
                 drive={drive}
                 sources={sources}
                 onChange={(value) => setParams({ drive: value, file: null })}
-                hasRavenDrive={Boolean(ravenDriveSpaces?.spaces.length)}
-                onOpenRavenDrive={() =>
-                  router.push(`/${emailAccountId}/storage/raven-drive`)
-                }
+                hasRavenDrive={Boolean(ravenDriveSpaces?.spaces?.length)}
+                ravenDriveHref={`/${emailAccountId}/storage/raven-drive`}
               />
               <TypePicker
                 type={type}
@@ -436,13 +433,13 @@ function DrivePicker({
   sources,
   onChange,
   hasRavenDrive,
-  onOpenRavenDrive,
+  ravenDriveHref,
 }: {
   drive: string;
   sources: string[];
   onChange: (value: string) => void;
   hasRavenDrive: boolean;
-  onOpenRavenDrive: () => void;
+  ravenDriveHref: string;
 }) {
   const { t } = useLingui();
   const label =
@@ -463,18 +460,22 @@ function DrivePicker({
           {drive === "all" && <CheckIcon className="size-3.5" />}
         </DropdownMenuItem>
         {hasRavenDrive && (
-          <DropdownMenuItem onSelect={onOpenRavenDrive}>
-            <Trans>Raven Drive</Trans>
+          <DropdownMenuItem asChild>
+            <Link href={ravenDriveHref}>
+              <Trans>Raven Drive</Trans>
+            </Link>
           </DropdownMenuItem>
         )}
-        {sources.filter((source) => source !== "raven_drive").map((source) => (
-          <DropdownMenuItem key={source} onSelect={() => onChange(source)}>
-            <span className="flex-1">
-              {STORAGE_SOURCE_LABELS[source] ?? source}
-            </span>
-            {drive === source && <CheckIcon className="size-3.5" />}
-          </DropdownMenuItem>
-        ))}
+        {sources
+          .filter((source) => source !== "raven_drive")
+          .map((source) => (
+            <DropdownMenuItem key={source} onSelect={() => onChange(source)}>
+              <span className="flex-1">
+                {STORAGE_SOURCE_LABELS[source] ?? source}
+              </span>
+              {drive === source && <CheckIcon className="size-3.5" />}
+            </DropdownMenuItem>
+          ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
