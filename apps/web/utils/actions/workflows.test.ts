@@ -135,7 +135,8 @@ describe("workflow actions and the other jobs", () => {
     expect(engine.requests.filter((r) => r.method === "DELETE")).toHaveLength(
       1,
     );
-    expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(2);
+    // Once before the delete and once after it, for mail held in between.
+    expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(3);
     expect(joinedMock.trashWorkflowCopy).toHaveBeenCalledWith({
       userId: "ann",
       emailAccountId: "acc-1",
@@ -257,7 +258,8 @@ describe("workflow actions and the other jobs", () => {
   it("keeps the Raven Drive copy when a delete could not take waiting mail back", async () => {
     const w = await created();
     joinedMock.stopWorkflow.mockRejectedValue(new Error("down"));
-    await removeWorkflowAction("acc-1", { id: w.id });
+    const removed = await removeWorkflowAction("acc-1", { id: w.id });
+    expect(removed?.data).toEqual({ ok: false, problem: "unreachable" });
     expect(joinedMock.trashWorkflowCopy).not.toHaveBeenCalled();
   });
 

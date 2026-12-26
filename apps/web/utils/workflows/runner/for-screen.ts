@@ -16,8 +16,9 @@ const logger = createScopedLogger("workflow-for-screen");
 // Runs of one workflow that are not finished: a person has a handful at most.
 const MAX_OPEN_RUNS = 200;
 
-// A second press waits for the first at most 20 × 100 ms.
-const WAIT_LOOKS = 20;
+// A second press waits for the first at most 200 × 100 ms: longer than the
+// engine's own time limit, so the first press has answered or given up.
+const WAIT_LOOKS = 200;
 const WAIT_STEP_MS = 100;
 
 // The three calls the Workflows screen makes, and the question it asks before
@@ -79,7 +80,14 @@ export async function startWorkflowByHand({
     const lease = await takeRunLease(row.id, now);
     if (lease) {
       try {
-        await finishStart({ rowId: row.id, lease, person, now, logger });
+        const again = await finishStart({
+          rowId: row.id,
+          lease,
+          person,
+          now,
+          logger,
+        });
+        if (again === "retry") await dropUnstarted(row.id);
       } finally {
         await releaseRunLease(lease);
       }
@@ -94,11 +102,8 @@ export async function startWorkflowByHand({
 
   // Only the press that made the row may take it away again: not started, and
   // not to be started later behind the person's back.
-  if (result !== "exists" && row && isStarting(row.state)) {
-    await prisma.workflowRun.deleteMany({
-      where: { id: row.id, engineRunId: null },
-    });
-  }
+  if (result !== "exists" && row && isStarting(row.state))
+    await dropUnstarted(row.id);
   return null;
 }
 
@@ -111,10 +116,18 @@ export async function stopWorkflow({
   userId: string;
   workflowId: string;
 }): Promise<void> {
-  const waiting = await heldLetters(userId, workflowId);
-  for (const letter of waiting) {
-    await cancelHeldEmail(letter.emailAccountId, letter.id);
+  // A letter that is only saved is taken too: the cancelled mark it leaves
+  // keeps the runner from holding it afterwards.
+  const letters = await sendingLetters(userId, workflowId);
+  let failed: unknown = null;
+  for (const letter of letters) {
+    try {
+      await cancelHeldEmail(letter.emailAccountId, letter.id);
+    } catch (error) {
+      failed = error;
+    }
   }
+  if (failed) throw failed;
 }
 
 // True only for a letter of this person that is still held: a run that has not
@@ -126,8 +139,7 @@ export async function hasWaitingMail({
   userId: string;
   workflowId: string;
 }): Promise<boolean> {
-  const waiting = await heldLetters(userId, workflowId);
-  return waiting.length > 0;
+  return (await heldLetters(userId, workflowId)).length > 0;
 }
 
 // "cancelled" and "too_late" are one atomic answer about the letter, so a
@@ -148,32 +160,50 @@ export async function undoWorkflowSend({
   if (!row) return "too_late";
   const state = parseState(row.state);
   if (state?.phase !== "sending") return "too_late";
-  if (state.send.stepId !== stepId || state.send.stage !== "held")
-    return "too_late";
+  if (state.send.stepId !== stepId) return "too_late";
   const { emailAccountId } = state.send.letter;
   if (!(await ownsMailbox(userId, emailAccountId))) return "too_late";
   return cancelHeldEmail(emailAccountId, state.send.id);
 }
 
-async function heldLetters(userId: string, workflowId: string) {
+async function sendingLetters(userId: string, workflowId: string) {
   const runs = await prisma.workflowRun.findMany({
     where: { userId, workflowId, finishedAt: null },
     select: { state: true },
-    orderBy: { createdAt: "asc" },
+    orderBy: { createdAt: "desc" },
     take: MAX_OPEN_RUNS,
   });
-  const held: { emailAccountId: string; id: string }[] = [];
+  const letters: { emailAccountId: string; id: string; held: boolean }[] = [];
   for (const run of runs) {
     const state = parseState(run.state);
-    if (state?.phase !== "sending" || state.send.stage !== "held") continue;
+    if (state?.phase !== "sending") continue;
     const { emailAccountId } = state.send.letter;
     if (!(await ownsMailbox(userId, emailAccountId))) continue;
-    const email = await findScheduledEmail(emailAccountId, state.send.id);
+    letters.push({
+      emailAccountId,
+      id: state.send.id,
+      held: state.send.stage === "held",
+    });
+  }
+  return letters;
+}
+
+async function heldLetters(userId: string, workflowId: string) {
+  const held: { emailAccountId: string; id: string }[] = [];
+  for (const letter of await sendingLetters(userId, workflowId)) {
+    if (!letter.held) continue;
+    const email = await findScheduledEmail(letter.emailAccountId, letter.id);
     if (!email?.heldForUndo) continue;
     if (email.status !== "PENDING" && email.status !== "BLOCKED_AUTH") continue;
-    held.push({ emailAccountId, id: state.send.id });
+    held.push(letter);
   }
   return held;
+}
+
+async function dropUnstarted(rowId: string) {
+  await prisma.workflowRun.deleteMany({
+    where: { id: rowId, engineRunId: null },
+  });
 }
 
 async function ownsMailbox(userId: string, emailAccountId: string) {

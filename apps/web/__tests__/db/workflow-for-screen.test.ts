@@ -75,7 +75,12 @@ const sendStep = (): WorkflowStep => ({
 });
 
 // A run that is sending, with its letter held for undo.
-async function seedHeldLetter(person: Person, workflowId: string, n = 1) {
+async function seedHeldLetter(
+  person: Person,
+  workflowId: string,
+  n = 1,
+  stage: "saved" | "held" = "held",
+) {
   const id = `00000000-0000-4000-8000-00000000000${n}`;
   const run = await prisma.workflowRun.create({
     data: {
@@ -117,13 +122,17 @@ async function seedHeldLetter(person: Person, workflowId: string, n = 1) {
             },
             conversationKey: null,
           },
-          stage: "held",
-          waitUntil: new Date(Date.now() + 10_000).toISOString(),
+          stage,
+          waitUntil:
+            stage === "held"
+              ? new Date(Date.now() + 10_000).toISOString()
+              : null,
         },
       },
       nextTryAt: new Date(Date.now() + 10_000),
     },
   });
+  if (stage === "saved") return { run, id };
   await prisma.scheduledEmail.create({
     data: {
       emailAccountId: person.emailAccountId,
@@ -299,6 +308,40 @@ describe("stopWorkflow", () => {
     );
   });
 
+  it("marks a letter that is saved but not yet held as cancelled, so it is never held", async () => {
+    const a = await seedPerson("a");
+    const { id } = await seedHeldLetter(a, "wf1", 1, "saved");
+    await stopWorkflow({ userId: a.userId, workflowId: "wf1" });
+    expect((await findScheduledEmail(a.emailAccountId, id))?.status).toBe(
+      "CANCELLED",
+    );
+    expect(await hasWaitingMail({ userId: a.userId, workflowId: "wf1" })).toBe(
+      false,
+    );
+  });
+
+  it("still takes the other letters back when one cancel fails", async () => {
+    const a = await seedPerson("a");
+    const first = await seedHeldLetter(a, "wf1", 1);
+    const second = await seedHeldLetter(a, "wf1", 2);
+    const real = prisma.scheduledEmail.updateMany.bind(prisma.scheduledEmail);
+    const spy = vi
+      .spyOn(prisma.scheduledEmail, "updateMany")
+      .mockImplementationOnce((() =>
+        Promise.reject(new Error("down"))) as never)
+      .mockImplementation(real as never);
+    await expect(
+      stopWorkflow({ userId: a.userId, workflowId: "wf1" }),
+    ).rejects.toThrow("down");
+    spy.mockRestore();
+    const statuses = await Promise.all(
+      [first.id, second.id].map(
+        async (id) => (await findScheduledEmail(a.emailAccountId, id))?.status,
+      ),
+    );
+    expect(statuses.filter((s) => s === "CANCELLED")).toHaveLength(1);
+  });
+
   it("leaves a letter that is already on its way", async () => {
     const a = await seedPerson("a");
     const { id } = await seedHeldLetter(a, "wf1");
@@ -366,6 +409,21 @@ describe("undoWorkflowSend", () => {
     });
 
     expect(answer).toBe("cancelled");
+    expect((await findScheduledEmail(a.emailAccountId, id))?.status).toBe(
+      "CANCELLED",
+    );
+  });
+
+  it("takes a letter back that is saved but not yet held", async () => {
+    const a = await seedPerson("a");
+    const { run, id } = await seedHeldLetter(a, "wf1", 1, "saved");
+    expect(
+      await undoWorkflowSend({
+        userId: a.userId,
+        runId: run.engineRunId as string,
+        stepId: "s1",
+      }),
+    ).toBe("cancelled");
     expect((await findScheduledEmail(a.emailAccountId, id))?.status).toBe(
       "CANCELLED",
     );

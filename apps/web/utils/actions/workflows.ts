@@ -129,25 +129,21 @@ export const removeWorkflowAction = actionClient
       parsedInput: { id, ifVersion },
     }) => {
       // An Undo that is refused must not touch what the newer version waits for.
-      const beforeDelete = ifVersion === undefined;
-      let tookBack = true;
-      if (beforeDelete)
-        tookBack = await takeBackWaitingMail({
+      if (ifVersion === undefined)
+        await takeBackWaitingMail({ userId, workflowId: id, logger });
+      const result = await service.remove(userId, id, ifVersion);
+      // A workflow that is gone already may have left its copy behind. Mail
+      // held while the delete was on its way is taken back after it too; when
+      // that fails the screen asks the clean-up to try again.
+      if (result.ok || result.problem === "gone") {
+        const tookBack = await takeBackWaitingMail({
           userId,
           workflowId: id,
           logger,
         });
-      const result = await service.remove(userId, id, ifVersion);
-      // A workflow that is gone already may have left its copy behind.
-      if (result.ok || result.problem === "gone") {
-        if (!beforeDelete)
-          tookBack = await takeBackWaitingMail({
-            userId,
-            workflowId: id,
-            logger,
-          });
-        if (tookBack)
-          removeCopyLater({ userId, emailAccountId, workflowId: id, logger });
+        if (!tookBack)
+          return { ok: false as const, problem: "unreachable" as const };
+        removeCopyLater({ userId, emailAccountId, workflowId: id, logger });
       }
       return result;
     },
