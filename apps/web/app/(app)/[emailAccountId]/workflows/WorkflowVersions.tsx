@@ -28,9 +28,10 @@ export function WorkflowVersions({
   const router = useRouter();
   const ops = useWorkflowOperations();
   const base = prefixPath(emailAccountId, `/workflows/${workflowId}`);
-  const { data, error, isLoading } = useSWR<GetWorkflowVersionsResponse>(
-    `/api/user/workflows/${workflowId}/versions`,
-  );
+  const { data, error, isLoading, mutate } =
+    useSWR<GetWorkflowVersionsResponse>(
+      `/api/user/workflows/${workflowId}/versions`,
+    );
   const { data: current } = useSWR<GetWorkflowResponse>(
     workflowKey(workflowId, emailAccountId),
   );
@@ -49,9 +50,23 @@ export function WorkflowVersions({
         <Trans>Back</Trans>
       </Link>
       <LoadingContent loading={isLoading} error={data ? undefined : error}>
-        {data && !data.ok && (
+        {data && !data.ok && data.problem === "unreachable" && (
+          <div className="space-y-3">
+            <p className="text-sm">
+              <Trans>Couldn't load the earlier versions</Trans>
+            </p>
+            <Button className="max-[820px]:min-h-11" onClick={() => mutate()}>
+              <Trans>Try again</Trans>
+            </Button>
+          </div>
+        )}
+        {data && !data.ok && data.problem !== "unreachable" && (
           <p className="text-sm">
-            <Trans>This workflow is gone</Trans>
+            {data.problem === "off" ? (
+              <Trans>Workflows aren't available here</Trans>
+            ) : (
+              <Trans>This workflow is gone</Trans>
+            )}
           </p>
         )}
         {data?.ok && !version && (

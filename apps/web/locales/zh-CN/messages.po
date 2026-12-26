@@ -38,6 +38,10 @@ msgstr "“{label}”将从你的聊天记录中移除，其中的消息将被�
 msgid "\"Receipts go to Expenses by month. Contracts go to Legal.\""
 msgstr "“收据放进按月分类的‘费用’，合同放进‘法务’。”"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "\"sender\" and \"thread\" only work when the workflow starts with something new."
+msgstr "“sender”和“thread”仅在工作流以新内容开始时有效。"
+
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "(default)"
 msgstr "（默认）"
@@ -1264,6 +1268,10 @@ msgstr "回复需要一个以新内容开头的 Workflow。"
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "A summary of every call"
 msgstr "每次通话的摘要"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "A text is longer than 2,000 characters"
+msgstr "某段文本超过 2,000 个字符"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
@@ -4582,6 +4590,10 @@ msgstr "无法加载公开背景信息"
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr "无法加载以下邮箱的定时邮件：{0}"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Couldn't load the earlier versions"
+msgstr "无法加载之前的版本"
+
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files"
 msgstr "无法加载文件"
@@ -4731,6 +4743,10 @@ msgstr "无法保存此回答"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Couldn't save. Everything you typed is still here."
 msgstr "无法保存。你输入的内容都还在。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Couldn't save. Look at the steps and try again."
+msgstr "无法保存。请检查各步骤后重试。"
 
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't sign out that device. Try again."
@@ -14652,6 +14668,14 @@ msgstr "切换到 Plus 套餐以添加更多知识库条目。"
 msgid "Switch to this plan"
 msgstr "切换到此套餐"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched off"
+msgstr "已关闭"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched on"
+msgstr "已开启"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync"
 msgstr "同步"
@@ -14966,6 +14990,7 @@ msgid "The mailbox isn't linked any more"
 msgstr "邮箱已不再关联"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "The mailbox it uses isn't linked any more"
@@ -15764,6 +15789,7 @@ msgstr "试试其他筛选条件或日期范围。"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Try again"
 msgstr "重试"
 
@@ -16960,8 +16986,11 @@ msgstr "Workflow 已保存并开启"
 msgid "Workflows"
 msgstr "Workflows"
 
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Workflows aren't available here"
 msgstr "这里无法使用 Workflows"
 

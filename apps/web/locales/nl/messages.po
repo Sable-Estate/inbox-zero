@@ -38,6 +38,10 @@ msgstr "“{label}” wordt uit je chatgeschiedenis verwijderd en de berichten w
 msgid "\"Receipts go to Expenses by month. Contracts go to Legal.\""
 msgstr "\"Bonnetjes gaan per maand naar Uitgaven. Contracten gaan naar Juridisch.\""
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "\"sender\" and \"thread\" only work when the workflow starts with something new."
+msgstr "\"sender\" en \"thread\" werken alleen als de workflow met iets nieuws begint."
+
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "(default)"
 msgstr "(standaard)"
@@ -1264,6 +1268,10 @@ msgstr "Een antwoord heeft een workflow nodig die begint met iets nieuws."
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "A summary of every call"
 msgstr "Een samenvatting van elk gesprek"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "A text is longer than 2,000 characters"
+msgstr "Een tekst is langer dan 2.000 tekens"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
@@ -4582,6 +4590,10 @@ msgstr "Openbare context kon niet worden geladen"
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr "Geplande e-mails konden niet worden geladen van: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Couldn't load the earlier versions"
+msgstr "De eerdere versies konden niet worden geladen"
+
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files"
 msgstr "De bestanden konden niet worden geladen"
@@ -4731,6 +4743,10 @@ msgstr "Dit antwoord kon niet worden opgeslagen"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Couldn't save. Everything you typed is still here."
 msgstr "Opslaan is mislukt. Alles wat je hebt getypt staat er nog."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Couldn't save. Look at the steps and try again."
+msgstr "Opslaan mislukt. Bekijk de stappen en probeer het opnieuw."
 
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't sign out that device. Try again."
@@ -14652,6 +14668,14 @@ msgstr "Stap over naar het Plus-abonnement om meer kennisbankitems toe te voegen
 msgid "Switch to this plan"
 msgstr "Overstappen naar dit abonnement"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched off"
+msgstr "Uitgezet"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched on"
+msgstr "Aangezet"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync"
 msgstr "Synchroniseren"
@@ -14966,6 +14990,7 @@ msgid "The mailbox isn't linked any more"
 msgstr "De mailbox is niet meer gekoppeld"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "The mailbox it uses isn't linked any more"
@@ -15764,6 +15789,7 @@ msgstr "Probeer een ander filter of een ander datumbereik."
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Try again"
 msgstr "Opnieuw proberen"
 
@@ -16960,8 +16986,11 @@ msgstr "Workflow opgeslagen en ingeschakeld"
 msgid "Workflows"
 msgstr "Workflows"
 
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Workflows aren't available here"
 msgstr "Workflows zijn hier niet beschikbaar"
 

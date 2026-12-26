@@ -37,6 +37,10 @@ msgstr "“{label}” will be removed from your chat history and its messages wi
 msgid "\"Receipts go to Expenses by month. Contracts go to Legal.\""
 msgstr "\"Receipts go to Expenses by month. Contracts go to Legal.\""
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "\"sender\" and \"thread\" only work when the workflow starts with something new."
+msgstr "\"sender\" and \"thread\" only work when the workflow starts with something new."
+
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "(default)"
 msgstr "(default)"
@@ -1263,6 +1267,10 @@ msgstr "A reply needs a workflow that starts with something new."
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "A summary of every call"
 msgstr "A summary of every call"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "A text is longer than 2,000 characters"
+msgstr "A text is longer than 2,000 characters"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
@@ -4581,6 +4589,10 @@ msgstr "Couldn't load public context"
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr "Couldn't load scheduled emails of: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Couldn't load the earlier versions"
+msgstr "Couldn't load the earlier versions"
+
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files"
 msgstr "Couldn't load the files"
@@ -4730,6 +4742,10 @@ msgstr "Couldn't save this answer"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Couldn't save. Everything you typed is still here."
 msgstr "Couldn't save. Everything you typed is still here."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Couldn't save. Look at the steps and try again."
+msgstr "Couldn't save. Look at the steps and try again."
 
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't sign out that device. Try again."
@@ -14651,6 +14667,14 @@ msgstr "Switch to the Plus plan to add more knowledge base entries."
 msgid "Switch to this plan"
 msgstr "Switch to this plan"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched off"
+msgstr "Switched off"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched on"
+msgstr "Switched on"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync"
 msgstr "Sync"
@@ -14965,6 +14989,7 @@ msgid "The mailbox isn't linked any more"
 msgstr "The mailbox isn't linked any more"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "The mailbox it uses isn't linked any more"
@@ -15763,6 +15788,7 @@ msgstr "Try a different filter or date range."
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Try again"
 msgstr "Try again"
 
@@ -16959,8 +16985,11 @@ msgstr "Workflow saved and switched on"
 msgid "Workflows"
 msgstr "Workflows"
 
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Workflows aren't available here"
 msgstr "Workflows aren't available here"
 

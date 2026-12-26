@@ -121,6 +121,8 @@ export async function loadWorkflow(
       isOwner(subject, id),
       listMailboxes(userId, openEmailAccountId),
     ]);
+    // Without knowing whose it is, nothing of it can be edited safely.
+    if (mine === null) throw new WorkflowProblem("unreachable");
     return {
       workflow: toView({ workflow, mine, mailboxes }),
       canShare: !subject.orgId.startsWith("private-"),
@@ -199,8 +201,16 @@ export async function restore({
     const workflow = await afterLostAnswer(
       () => restoreWorkflow(subject, id, { version, from }),
       async () => {
-        const now = await readWorkflow(subject, id);
-        return now.version > from ? now : null;
+        const [now, versions] = await Promise.all([
+          readWorkflow(subject, id),
+          listWorkflowVersions(subject, id),
+        ]);
+        const wanted = versions.versions.find((v) => v.version === version);
+        const same =
+          wanted !== undefined &&
+          JSON.stringify([now.name, now.trigger, now.steps]) ===
+            JSON.stringify([wanted.name, wanted.trigger, wanted.steps]);
+        return now.version === from + 1 && same ? now : null;
       },
     );
     return view(userId, workflow, true);
@@ -294,13 +304,23 @@ export async function makeCopy({
     const subject = await requireSubject(userId);
     const source = await readWorkflow(subject, id);
     const content = copyContent(source, name);
-    const workflow = await saveWorkflow(subject, {
+    let workflow = await saveWorkflow(subject, {
       ...content,
       app: WORKFLOW_APP,
       request_id: requestId,
     });
+    // Without the owner's tags the copy would match more than the original:
+    // it waits, off, until its maker has looked at it.
+    if (narrowsByTags(source) && workflow.state !== "off")
+      workflow = await switchWorkflow(subject, workflow.id, false);
     return view(userId, workflow, true);
   });
+}
+
+function narrowsByTags(source: Workflow) {
+  if (source.trigger.type !== "new_item") return false;
+  const { tags, subject_id } = source.trigger.match;
+  return Boolean(tags?.length || subject_id);
 }
 
 export function copyContent(source: Workflow, name: string) {

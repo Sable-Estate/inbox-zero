@@ -38,6 +38,10 @@ msgstr "“{label}” sera supprimé de ton historique de chat et ses messages s
 msgid "\"Receipts go to Expenses by month. Contracts go to Legal.\""
 msgstr "\"Les reçus vont dans Dépenses par mois. Les contrats vont dans Juridique.\""
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "\"sender\" and \"thread\" only work when the workflow starts with something new."
+msgstr "« sender » et « thread » ne fonctionnent que lorsque le workflow démarre avec quelque chose de nouveau."
+
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "(default)"
 msgstr "(par défaut)"
@@ -1264,6 +1268,10 @@ msgstr "Une réponse a besoin d'un workflow qui démarre avec quelque chose de n
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "A summary of every call"
 msgstr "Un résumé de chaque appel"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "A text is longer than 2,000 characters"
+msgstr "Un texte dépasse 2 000 caractères"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
@@ -4582,6 +4590,10 @@ msgstr "Impossible de charger le contexte public"
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr "Impossible de charger les e-mails programmés de : {0}"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Couldn't load the earlier versions"
+msgstr "Impossible de charger les versions précédentes"
+
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files"
 msgstr "Impossible de charger les fichiers"
@@ -4731,6 +4743,10 @@ msgstr "Impossible d'enregistrer cette réponse"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Couldn't save. Everything you typed is still here."
 msgstr "Enregistrement impossible. Tout ce que tu as saisi est toujours là."
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Couldn't save. Look at the steps and try again."
+msgstr "Échec de l'enregistrement. Vérifie les étapes et réessaie."
 
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't sign out that device. Try again."
@@ -14652,6 +14668,14 @@ msgstr "Passe au forfait Plus pour ajouter plus d'entrées à la base de connais
 msgid "Switch to this plan"
 msgstr "Passer à ce forfait"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched off"
+msgstr "Désactivé"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched on"
+msgstr "Activé"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync"
 msgstr "Synchroniser"
@@ -14966,6 +14990,7 @@ msgid "The mailbox isn't linked any more"
 msgstr "La boîte mail n'est plus liée"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "The mailbox it uses isn't linked any more"
@@ -15764,6 +15789,7 @@ msgstr "Essaie un autre filtre ou une autre période."
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -16960,8 +16986,11 @@ msgstr "Workflow enregistré et activé"
 msgid "Workflows"
 msgstr "Workflows"
 
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Workflows aren't available here"
 msgstr "Les workflows ne sont pas disponibles ici"
 

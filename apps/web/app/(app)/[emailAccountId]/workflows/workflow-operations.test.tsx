@@ -184,12 +184,41 @@ describe("the other things that happen at once", () => {
     server.sw.mockResolvedValue({
       data: { ok: false, problem: "unreachable" },
     });
+    vi.stubGlobal("fetch", async () => ({
+      json: async () => ({ ok: true, value: { workflow: { state: "off" } } }),
+    }));
     mountWith();
     fireEvent.click(screen.getByText("off"));
     await waitFor(() => expect(server.sw).toHaveBeenCalled());
     expect(
       screen.queryByText("Couldn't reach Raven Elite. Try again."),
     ).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("says it failed when the re-read shows the switch did not happen", async () => {
+    server.sw.mockResolvedValue({
+      data: { ok: false, problem: "unreachable" },
+    });
+    vi.stubGlobal("fetch", async () => ({
+      json: async () => ({ ok: true, value: { workflow: { state: "ready" } } }),
+    }));
+    mountWith();
+    fireEvent.click(screen.getByText("off"));
+    expect(
+      await screen.findByText("Couldn't reach Raven Elite. Try again."),
+    ).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it("gives the switch an Undo that sets it back", async () => {
+    mountWith(view("ready"));
+    fireEvent.click(screen.getByText("off"));
+    await screen.findByText("Switched off");
+    fireEvent.click(await screen.findByText("Undo"));
+    await waitFor(() =>
+      expect(server.sw).toHaveBeenLastCalledWith({ id: "wf-1", on: true }),
+    );
   });
 
   it("stop sharing: Undo shares again and says colleagues must switch it on again", async () => {

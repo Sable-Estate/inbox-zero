@@ -65,8 +65,14 @@ export function toView({
     : workflow.steps.map(
         ({ connection_id: _c, source: _s, subject_id: _id, ...step }) => step,
       );
+  const trigger = own ? workflow.trigger : withoutOwnersTags(workflow.trigger);
   return {
     ...rest,
+    trigger,
+    // The ids of the owner's mailboxes stay with the owner.
+    missing_mailboxes: own
+      ? workflow.missing_mailboxes
+      : workflow.missing_mailboxes.map((m) => ({ ...m, connection_id: "" })),
     steps,
     mine,
     outgoingLines: workflow.steps
@@ -117,4 +123,10 @@ export function toRunView(run: WorkflowRun): RunView {
       };
     }),
   };
+}
+
+function withoutOwnersTags(trigger: Workflow["trigger"]): Workflow["trigger"] {
+  if (trigger.type !== "new_item") return trigger;
+  const { tags: _tags, subject_id: _subject, ...match } = trigger.match;
+  return { ...trigger, match };
 }

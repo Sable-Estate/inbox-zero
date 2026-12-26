@@ -168,7 +168,7 @@ function WorkflowRow({
           <Trans>Allow sending</Trans>
         </Button>
       )}
-      {missing && (
+      {missing && mine === true && (
         <Button
           asChild
           variant="outline"
@@ -180,13 +180,17 @@ function WorkflowRow({
           </Link>
         </Button>
       )}
-      <div className="flex shrink-0 items-center max-[820px]:min-h-11">
+      <label
+        htmlFor={`switch-${workflow.id}`}
+        className="flex shrink-0 cursor-pointer items-center justify-center max-[820px]:min-h-11 max-[820px]:min-w-11"
+      >
         <Switch
+          id={`switch-${workflow.id}`}
           aria-label={t`Switch ${workflow.name} on or off`}
           checked={workflow.state !== "off"}
           onCheckedChange={(on) => switchOne(workflow, on)}
         />
-      </div>
+      </label>
     </li>
   );
 }

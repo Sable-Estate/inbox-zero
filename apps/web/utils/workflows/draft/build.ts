@@ -100,13 +100,13 @@ function buildTrigger(
       );
       return found ? [found.id] : [];
     });
+    const people = nonEmpty(answer.from_people);
+    const words = nonEmpty(answer.words);
     const sources = answer.apps.filter((app) => context.sources.includes(app));
     const match = {
       ...(sources.length && { sources }),
-      ...(answer.from_people.length && {
-        people: answer.from_people.map((p) => cut(p)),
-      }),
-      ...(answer.words.length && { words: answer.words.map((w) => cut(w)) }),
+      ...(people.length && { people }),
+      ...(words.length && { words }),
       ...(tags.length && { tags: [...new Set(tags)] }),
     };
     return { type: "new_item", match };
@@ -122,14 +122,16 @@ function keepRecipients(
   trigger: WorkflowTrigger,
   context: DraftContext,
 ) {
-  const own = context.ownWords.join("\n").toLowerCase();
+  const own = new Set(
+    addressesIn(...context.ownWords).map((a) => a.toLowerCase()),
+  );
   const kept = candidates.flatMap((raw) => {
     const value = raw.trim().replace(/^<|>$/g, "");
     if (value === "me") return ["me"];
     if (context.onlyMe) return [];
     if (value === "sender" || value === "thread")
       return trigger.type === "new_item" ? [value] : [];
-    return isAddress(value) && own.includes(value.toLowerCase())
+    return isAddress(value) && own.has(value.toLowerCase())
       ? [value.toLowerCase()]
       : [];
   });
@@ -144,11 +146,15 @@ export function addressesIn(...fields: (string | null | undefined)[]) {
   return fields.flatMap((field) =>
     (field ?? "")
       .split(/[\s,;]+/)
-      .map((part) => part.replace(/^<|>$/g, ""))
+      .map((part) => part.replace(/^[<("']+|[>)"'.,;:!?]+$/g, ""))
       .filter(isAddress),
   );
 }
 
 function cut(value: string, max = MAX_TEXT) {
   return value.length > max ? value.slice(0, max) : value;
+}
+
+function nonEmpty(values: string[]) {
+  return values.map((value) => cut(value.trim())).filter(Boolean);
 }

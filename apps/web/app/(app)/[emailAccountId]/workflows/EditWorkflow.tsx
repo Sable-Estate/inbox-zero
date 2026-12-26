@@ -17,7 +17,12 @@ export function EditWorkflow({ workflowId }: { workflowId: string }) {
   const { emailAccountId } = useAccount();
   const { data, error, isLoading, mutate } = useSWR<GetWorkflowResponse>(
     workflowKey(workflowId, emailAccountId),
-    { revalidateOnFocus: false },
+    // The editor keeps what was typed: nothing here may replace it.
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+    },
   );
   const workflow = data?.ok ? data.value.workflow : null;
 
@@ -28,6 +33,8 @@ export function EditWorkflow({ workflowId }: { workflowId: string }) {
           <p className="text-sm">
             {data.problem === "unreachable" ? (
               <Trans>Couldn't load this workflow</Trans>
+            ) : data.problem === "off" ? (
+              <Trans>Workflows aren't available here</Trans>
             ) : (
               <Trans>This workflow is gone</Trans>
             )}
@@ -56,7 +63,7 @@ export function EditWorkflow({ workflowId }: { workflowId: string }) {
               <Trans>Edit</Trans>
             </PageHeading>
             <WorkflowEditor
-              key={workflow.version}
+              key={workflow.id}
               initial={fromView(workflow)}
               existing={workflow}
             />

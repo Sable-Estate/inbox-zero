@@ -545,3 +545,105 @@ describe("restore, delete, mailboxes and runs", () => {
     expect(c.steps[0]).toEqual({ id: "s1", do: "tag", instruction: "x" });
   });
 });
+
+describe("what a colleague never gets, and the copy that must not match more", () => {
+  it("gives a colleague no id of the owner's mailbox, also when it is unlinked", async () => {
+    const w = await saved("ann", sending("x@example.com"));
+    await share({ userId: "ann", id: w.id, shared: true });
+    engine.workflows.unlinked.add("conn-ann");
+    const read = await loadWorkflow("bob", w.id);
+    expect(JSON.stringify(read)).not.toContain("conn-ann");
+    expect(read).toMatchObject({
+      ok: true,
+      value: {
+        workflow: {
+          missing_mailboxes: [{ connection_id: "", source: "gmail" }],
+        },
+      },
+    });
+    const list = await loadWorkflows("bob");
+    expect(JSON.stringify(list)).not.toContain("conn-ann");
+  });
+
+  it("keeps a copy off when it loses the owner's tags, so it matches nothing until looked at", async () => {
+    const w = await saved(
+      "ann",
+      content({
+        trigger: {
+          type: "new_item",
+          match: { tags: ["t1"], words: ["invoice"] },
+        },
+        steps: [{ id: "s1", do: "archive", instruction: "Archive it" }],
+      }),
+    );
+    await share({ userId: "ann", id: w.id, shared: true });
+    const copy = await makeCopy({
+      userId: "bob",
+      id: w.id,
+      requestId: "c1",
+      name: "Mine",
+    });
+    expect(copy).toMatchObject({
+      ok: true,
+      value: { state: "off", trigger: { match: { words: ["invoice"] } } },
+    });
+    const plain = await saved("ann", content(), "plain");
+    await share({ userId: "ann", id: plain.id, shared: true });
+    expect(
+      await makeCopy({
+        userId: "bob",
+        id: plain.id,
+        requestId: "c2",
+        name: "Mine",
+      }),
+    ).toMatchObject({
+      ok: true,
+      value: { state: "ready" },
+    });
+  });
+
+  it("says unreachable, and shows nothing to edit, when whose it is can't be told", async () => {
+    const w = await saved("ann", content());
+    const original = engine.fetch;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) =>
+      String(url).endsWith("/versions")
+        ? new Response("{}", { status: 503 })
+        : original(url, init),
+    );
+    expect(await loadWorkflow("ann", w.id)).toEqual({
+      ok: false,
+      problem: "unreachable",
+    });
+  });
+
+  it("does not take a restore without an answer for done when someone else saved meanwhile", async () => {
+    const w = await saved("ann", content());
+    await save({
+      userId: "ann",
+      id: w.id,
+      from: 1,
+      content: content({ name: "Two" }),
+      requestId: "e1",
+    });
+    const original = engine.fetch;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const response = await original(url, init);
+      if (String(url).endsWith("/restore")) {
+        // The restore lands, then another window saves, then the answer is lost.
+        await original(`http://engine.invalid/v1/workflows/${w.id}`, {
+          ...init,
+          body: JSON.stringify({
+            ...content({ name: "Other window" }),
+            app: "raven-elite",
+            request_id: "e2",
+            from: 3,
+          }),
+        });
+        throw new TypeError("fetch failed");
+      }
+      return response;
+    });
+    const r = await restore({ userId: "ann", id: w.id, version: 1, from: 2 });
+    expect(r).toEqual({ ok: false, problem: "unreachable" });
+  });
+});

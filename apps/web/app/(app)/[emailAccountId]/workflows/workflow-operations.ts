@@ -3,6 +3,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useSyncExternalStore } from "react";
 import { useSWRConfig } from "swr";
+import type { GetWorkflowResponse } from "@/app/api/user/workflows/[workflowId]/route";
 import type { GetWorkflowsResponse } from "@/app/api/user/workflows/route";
 import { toastError, toastSuccess, toastUndo } from "@/components/Toast";
 import { useAccount } from "@/providers/EmailAccountProvider";
@@ -88,22 +89,46 @@ export function useWorkflowOperations() {
 
   // The switch shows the new state at once and is set back if it fails.
   const switchOne = async (workflow: WorkflowView, on: boolean) => {
+    const shown = on
+      ? workflow.confirmed
+        ? "ready"
+        : "needs_confirmation"
+      : "off";
     const set = (state: WorkflowView["state"]) =>
-      patchList(mutate, workflow.id, { state });
-    set(on ? (workflow.confirmed ? "ready" : "needs_confirmation") : "off");
+      Promise.all([
+        patchList(mutate, workflow.id, { state }),
+        patchOne(mutate, workflowKey(workflow.id, emailAccountId), { state }),
+      ]);
+    await set(shown);
     const result = await run(() =>
       switchWorkflowAction(emailAccountId, { id: workflow.id, on }),
     );
-    if (!result.ok && result.problem === "unreachable") {
-      // No answer: look again before saying it failed.
+    if (!result.ok) {
+      // No answer is not "it failed": read again and see what is true now.
+      const now =
+        result.problem === "unreachable" ? await readNow(workflow.id) : null;
+      if (!now || (now.state !== "off") !== on) {
+        await set(workflow.state);
+        toastError({ description: problemText(result.problem) });
+      }
       await refresh(workflow.id);
       return;
     }
-    if (!result.ok) {
-      set(workflow.state);
-      toastError({ description: problemText(result.problem) });
-    }
     await refresh(workflow.id);
+    toastUndo({
+      message: on ? t`Switched on` : t`Switched off`,
+      onUndo: async () => {
+        await set(workflow.state);
+        const back = await run(() =>
+          switchWorkflowAction(emailAccountId, {
+            id: workflow.id,
+            on: workflow.state !== "off",
+          }),
+        );
+        if (!back.ok) toastError({ description: problemText(back.problem) });
+        await refresh(workflow.id);
+      },
+    });
   };
 
   const shareOne = async (workflow: WorkflowView, shared: boolean) => {
@@ -143,11 +168,18 @@ export function useWorkflowOperations() {
         from: workflow.version,
       }),
     );
-    if (!result.ok) {
-      toastError({ description: problemText(result.problem) });
+    let restored = result.ok ? result.value : null;
+    if (!result.ok && result.problem === "unreachable") {
+      const now = await readNow(workflow.id);
+      if (now && now.version === workflow.version + 1) restored = now;
+    }
+    if (!restored) {
+      toastError({
+        description: problemText(result.ok ? "unreachable" : result.problem),
+      });
       return null;
     }
-    const restored = result.value;
+    const done = restored;
     toastUndo({
       message: t`Went back to version ${version}`,
       onUndo: async () => {
@@ -155,7 +187,7 @@ export function useWorkflowOperations() {
           restoreWorkflowAction(emailAccountId, {
             id: workflow.id,
             version: workflow.version,
-            from: restored.version,
+            from: done.version,
           }),
         );
         if (!back.ok) toastError({ description: problemText(back.problem) });
@@ -163,7 +195,7 @@ export function useWorkflowOperations() {
       },
     });
     await refresh(workflow.id);
-    return restored;
+    return done;
   };
 
   // Delete is final in the engine. It is switched off and hidden at once, and
@@ -240,6 +272,41 @@ export function useWorkflowOperations() {
 }
 
 type Mutate = ReturnType<typeof useSWRConfig>["mutate"];
+
+export async function readNow(id: string): Promise<WorkflowView | null> {
+  try {
+    const response = await fetch(
+      `/api/user/workflows/${encodeURIComponent(id)}`,
+    );
+    const body = (await response.json()) as
+      | { ok: true; value: { workflow: WorkflowView } }
+      | { ok: false };
+    return body.ok ? body.value.workflow : null;
+  } catch {
+    return null;
+  }
+}
+
+function patchOne(
+  mutate: Mutate,
+  key: string,
+  patch: Partial<Pick<WorkflowView, "state">>,
+) {
+  return mutate<GetWorkflowResponse>(
+    key,
+    (current) =>
+      current?.ok
+        ? {
+            ...current,
+            value: {
+              ...current.value,
+              workflow: { ...current.value.workflow, ...patch },
+            },
+          }
+        : current,
+    { revalidate: false },
+  );
+}
 
 function patchList(
   mutate: Mutate,

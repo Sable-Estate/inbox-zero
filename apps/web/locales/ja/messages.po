@@ -38,6 +38,10 @@ msgstr "「{label}」はチャット履歴から削除され、メッセージ�
 msgid "\"Receipts go to Expenses by month. Contracts go to Legal.\""
 msgstr "「領収書は月別の『経費』フォルダへ、契約書は『法務』へ振り分ける」"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "\"sender\" and \"thread\" only work when the workflow starts with something new."
+msgstr "「sender」と「thread」は、ワークフローが新しい内容から始まる場合にのみ機能します。"
+
 #: app/(app)/[emailAccountId]/assistant/settings/PersonalSignatureSetting.tsx
 msgid "(default)"
 msgstr "（デフォルト）"
@@ -1264,6 +1268,10 @@ msgstr "返信には、新しいものが届いたときに始まるWorkflowが�
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "A summary of every call"
 msgstr "すべての通話の要約"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "A text is longer than 2,000 characters"
+msgstr "テキストが2,000文字を超えています"
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "a week"
@@ -4582,6 +4590,10 @@ msgstr "公開コンテキストを読み込めませんでした"
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr "次の予約メールを読み込めませんでした: {0}"
 
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
+msgid "Couldn't load the earlier versions"
+msgstr "以前のバージョンを読み込めませんでした"
+
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files"
 msgstr "ファイルを読み込めませんでした"
@@ -4731,6 +4743,10 @@ msgstr "この回答を保存できませんでした"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 msgid "Couldn't save. Everything you typed is still here."
 msgstr "保存できませんでした。入力した内容はそのまま残っています。"
+
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+msgid "Couldn't save. Look at the steps and try again."
+msgstr "保存できませんでした。ステップを確認して、もう一度お試しください。"
 
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't sign out that device. Try again."
@@ -14652,6 +14668,14 @@ msgstr "ナレッジベースのエントリを増やすには、Plus プラン�
 msgid "Switch to this plan"
 msgstr "このプランに切り替え"
 
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched off"
+msgstr "オフにしました"
+
+#: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+msgid "Switched on"
+msgstr "オンにしました"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "Sync"
 msgstr "同期"
@@ -14966,6 +14990,7 @@ msgid "The mailbox isn't linked any more"
 msgstr "メールボックスの連携が解除されています"
 
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
 msgid "The mailbox it uses isn't linked any more"
@@ -15764,6 +15789,7 @@ msgstr "別のフィルターまたは期間をお試しください。"
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Try again"
 msgstr "もう一度試す"
 
@@ -16960,8 +16986,11 @@ msgstr "Workflowを保存してオンにしました"
 msgid "Workflows"
 msgstr "Workflows"
 
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Workflows aren't available here"
 msgstr "ここではWorkflowsは利用できません"
 

@@ -36,7 +36,12 @@ import {
   problemsOf,
   toContent,
 } from "./editor-state";
-import { run, WORKFLOWS_KEY, workflowKey } from "./workflow-operations";
+import {
+  run,
+  useWorkflowOperations,
+  WORKFLOWS_KEY,
+  workflowKey,
+} from "./workflow-operations";
 import { STEP_LABELS, weekdayName } from "./workflow-words";
 import { useSWRConfig } from "swr";
 
@@ -56,6 +61,7 @@ export function WorkflowEditor({
   const { emailAccountId } = useAccount();
   const router = useRouter();
   const { mutate } = useSWRConfig();
+  const { problemText } = useWorkflowOperations();
   const { data: options } = useSWR<GetWorkflowOptionsResponse>(
     `/api/user/workflows/options?emailAccountId=${encodeURIComponent(emailAccountId)}`,
   );
@@ -63,8 +69,10 @@ export function WorkflowEditor({
   const [showProblems, setShowProblems] = useState(false);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<
-    "none" | "failed" | "changed" | "setting_up"
+    "none" | "failed" | "changed" | "setting_up" | "other"
   >("none");
+  const [bannerText, setBannerText] = useState("");
+  const [needMailbox, setNeedMailbox] = useState<string[]>([]);
   const [asking, setAsking] = useState<WorkflowView | null>(null);
   const [from, setFrom] = useState(existing?.version);
   // One id for each content sent, kept when the same content is tried again.
@@ -101,17 +109,27 @@ export function WorkflowEditor({
     setShowProblems(true);
     if (problemsOf(draft).length > 0) return;
     const mailboxes = options?.mailboxes ?? [];
+    // A mailbox that isn't linked any more has to be replaced; one that was
+    // never set is left to Raven Elite.
+    const unlinked = draft.steps.filter(
+      (step) =>
+        step.connection_id &&
+        !mailboxes.some((m) => m.connectionId === step.connection_id),
+    );
+    if (unlinked.length > 0 && mailboxes.length > 1) {
+      setNeedMailbox(unlinked.map((step) => step.id));
+      return;
+    }
+    setNeedMailbox([]);
     const content = toContent({
       ...draft,
       steps: draft.steps.map((step) => {
-        if (step.do !== "send" && step.do !== "forward") return step;
-        const linked = mailboxes.find(
-          (m) => m.connectionId === step.connection_id,
-        );
-        const use = linked ?? mailboxes[0];
-        return use
-          ? { ...step, source: use.source, connection_id: use.connectionId }
-          : step;
+        if (!unlinked.includes(step)) return step;
+        const { source: _s, connection_id: _c, ...rest } = step;
+        const use = mailboxes[0];
+        return use && (step.do === "send" || step.do === "forward")
+          ? { ...rest, source: use.source, connection_id: use.connectionId }
+          : rest;
       }),
     });
     const key = `${existing?.id ?? "new"}:${baseVersion}:${JSON.stringify(content)}`;
@@ -129,13 +147,19 @@ export function WorkflowEditor({
     setBusy(false);
 
     if (!result.ok) {
-      setBanner(
-        result.problem === "changed"
-          ? "changed"
-          : result.problem === "setting_up"
-            ? "setting_up"
-            : "failed",
-      );
+      if (result.problem === "changed") setBanner("changed");
+      else if (result.problem === "setting_up") setBanner("setting_up");
+      else if (result.problem === "unreachable") setBanner("failed");
+      else {
+        setBannerText(
+          result.problem === "off"
+            ? t`Workflows aren't available here`
+            : result.problem === "invalid"
+              ? t`Couldn't save. Look at the steps and try again.`
+              : problemText(result.problem),
+        );
+        setBanner("other");
+      }
       return;
     }
     setBanner("none");
@@ -144,12 +168,12 @@ export function WorkflowEditor({
       mutate(WORKFLOWS_KEY),
       mutate(workflowKey(saved.id, emailAccountId)),
     ]);
-    offerUndo(saved);
+    offerUndo(saved, baseVersion);
     if (saved.outgoing && !saved.confirmed) setAsking(saved);
     else finish(saved.id);
   };
 
-  const offerUndo = (saved: WorkflowView) => {
+  const offerUndo = (saved: WorkflowView, before?: number) => {
     toastUndo({
       message: existing ? t`Workflow saved` : t`Workflow saved and switched on`,
       onUndo: async () => {
@@ -157,7 +181,7 @@ export function WorkflowEditor({
           ? await run(() =>
               restoreWorkflowAction(emailAccountId, {
                 id: saved.id,
-                version: existing.version,
+                version: before ?? existing.version,
                 from: saved.version,
               }),
             )
@@ -224,6 +248,16 @@ export function WorkflowEditor({
             <Trans>Try again</Trans>
           </Button>
         </div>
+      )}
+      {banner === "other" && (
+        <p role="alert" className="rounded-lg border p-3 text-sm">
+          {bannerText}
+        </p>
+      )}
+      {showProblems && has("too_long") && (
+        <p role="alert" className="text-destructive text-sm">
+          <Trans>A text is longer than 2,000 characters</Trans>
+        </p>
       )}
       {banner === "setting_up" && (
         <p role="alert" className="rounded-lg border p-3 text-sm">
@@ -449,6 +483,19 @@ export function WorkflowEditor({
                   )}
                 </>
               )}
+              {has("from_new_item", step.id) && (
+                <p className="text-destructive text-sm">
+                  <Trans>
+                    "sender" and "thread" only work when the workflow starts
+                    with something new.
+                  </Trans>
+                </p>
+              )}
+              {needMailbox.includes(step.id) && (
+                <p className="text-destructive text-sm">
+                  <Trans>The mailbox it uses isn't linked any more</Trans>
+                </p>
+              )}
               {step.do === "find" && (
                 <p className="text-muted-foreground text-xs">
                   <Trans>
@@ -522,6 +569,7 @@ export function WorkflowEditor({
                   do: kind,
                   instruction: "",
                   ...(isOutgoing(kind) ? { to: [] } : {}),
+                  ...openMailbox(kind),
                 },
               ],
             }));
@@ -585,6 +633,13 @@ export function WorkflowEditor({
         ? { source, connection_id }
         : {}),
     });
+  }
+
+  function openMailbox(kind: WorkflowStepKind) {
+    const box = options?.mailboxes[0];
+    return box && (kind === "send" || kind === "forward")
+      ? { source: box.source, connection_id: box.connectionId }
+      : {};
   }
 
   function updateStepFull(id: string, next: DraftStep) {

@@ -145,6 +145,40 @@ describe("from words", () => {
     expect(none.draft.steps[0].to).toEqual([]);
   });
 
+  it("does not keep part of an address, or an address with a longer one around it", async () => {
+    generate.mockResolvedValueOnce({
+      object: answer({
+        steps: [
+          {
+            do: "send",
+            instruction: "Mail it",
+            to: ["bob@acme.com", "x@acme.co", "anna.bob@acme.com"],
+          },
+        ],
+      }),
+    });
+    const { draft } = await draftFromWords({
+      ...args,
+      words: "Mail it to anna.bob@acme.com, and x@acme.com.",
+    });
+    expect(draft.steps[0].to).toEqual(["anna.bob@acme.com"]);
+  });
+
+  it("leaves out empty words and people the model sent", async () => {
+    generate.mockResolvedValueOnce({
+      object: answer({
+        start: "new_item",
+        from_people: [""],
+        words: [" ", "invoice"],
+      }),
+    });
+    const { draft } = await draftFromWords({ ...args, words: "New invoices" });
+    expect(draft.trigger).toEqual({
+      type: "new_item",
+      match: { words: ["invoice"] },
+    });
+  });
+
   it("keeps sender and thread only when it starts with a new item", async () => {
     generate.mockResolvedValueOnce({
       object: answer({

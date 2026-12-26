@@ -108,7 +108,8 @@ test("list, new, the question and the page, on a computer and a phone, light and
       });
       await expect(page.getByText("Needs your OK again")).toBeVisible();
       const toggle = page.getByRole("switch").first();
-      const box = await toggle.boundingBox();
+      // The tap area is the label around the switch.
+      const box = await toggle.locator("xpath=..").boundingBox();
       if (size.width <= 820)
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       await capturePlaywrightCheckpoint(

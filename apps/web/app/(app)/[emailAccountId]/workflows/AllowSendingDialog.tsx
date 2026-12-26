@@ -15,9 +15,7 @@ import {
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { confirmWorkflowAction } from "@/utils/actions/workflows";
 import type { WorkflowView } from "@/utils/workflows/view";
-import { run, useWorkflowOperations, workflowKey } from "./workflow-operations";
-import { useSWRConfig } from "swr";
-import type { GetWorkflowResponse } from "@/app/api/user/workflows/[workflowId]/route";
+import { readNow, run, useWorkflowOperations } from "./workflow-operations";
 
 // The one question: who gets something, from which mailbox, and what.
 export function AllowSendingDialog({
@@ -31,7 +29,6 @@ export function AllowSendingDialog({
 }) {
   const { t } = useLingui();
   const { emailAccountId } = useAccount();
-  const { mutate } = useSWRConfig();
   const { refresh, problemText } = useWorkflowOperations();
   const [current, setCurrent] = useState(workflow);
   const [changed, setChanged] = useState(false);
@@ -47,6 +44,16 @@ export function AllowSendingDialog({
       }),
     );
     setBusy(false);
+    if (!result.ok && result.problem === "unreachable") {
+      // No answer is not "it failed": read again.
+      const now = await readNow(current.id);
+      if (now?.confirmed && now.outgoing_hash === current.outgoing_hash) {
+        toastSuccess({ description: t`Sending is allowed` });
+        await refresh(current.id);
+        onDone(now);
+        return;
+      }
+    }
     if (result.ok) {
       toastSuccess({ description: t`Sending is allowed` });
       await refresh(current.id);
@@ -55,11 +62,9 @@ export function AllowSendingDialog({
     }
     if (result.problem === "changed") {
       // Read again and ask about what is there now.
-      const fresh = (await mutate(workflowKey(current.id, emailAccountId))) as
-        | GetWorkflowResponse
-        | undefined;
-      if (fresh?.ok) {
-        setCurrent(fresh.value.workflow);
+      const fresh = await readNow(current.id);
+      if (fresh) {
+        setCurrent(fresh);
         setChanged(true);
         return;
       }

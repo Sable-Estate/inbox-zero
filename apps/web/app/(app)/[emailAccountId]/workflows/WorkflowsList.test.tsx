@@ -126,13 +126,22 @@ describe("workflows list", () => {
         }),
         wf(2, { missing_mailboxes: [{ connection_id: "c", source: "gmail" }] }),
       ]),
+      async () => ({
+        ok: true,
+        value: [
+          { id: "wf-1", mine: true, last: { state: "none" } },
+          { id: "wf-2", mine: true, last: { state: "none" } },
+        ],
+      }),
     );
     expect(await screen.findByText("Needs your OK again")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Allow sending/ })).toBeTruthy();
     expect(
       screen.getByText("The mailbox it uses isn't linked any more"),
     ).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Choose another" })).toBeTruthy();
+    expect(
+      await screen.findByRole("link", { name: "Choose another" }),
+    ).toBeTruthy();
   });
 
   it("shows 100 workflows before any last run has come", async () => {

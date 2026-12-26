@@ -181,16 +181,20 @@ function Loaded({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 rounded-lg border p-3 max-[820px]:min-h-11">
+      <label
+        htmlFor="workflow-switch"
+        className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 max-[820px]:min-h-11"
+      >
         <span className="text-sm">
           <Trans>On</Trans>
         </span>
         <Switch
+          id="workflow-switch"
           aria-label={t`Switch ${workflow.name} on or off`}
           checked={workflow.state !== "off"}
           onCheckedChange={(on) => ops.switchOne(workflow, on)}
         />
-      </div>
+      </label>
 
       <ol className="space-y-2">
         {workflow.steps.map((step, index) => (
