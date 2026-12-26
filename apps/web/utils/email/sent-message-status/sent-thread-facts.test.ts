@@ -283,10 +283,37 @@ describe("sentThreadFacts: not delivered", () => {
       );
     });
 
-    it("stands for the whole email when the notices name every recipient", () => {
-      expect(
-        run("ann@example.com and bob@example.com failed"),
-      ).not.toHaveProperty("notDeliveredToSome");
+    it("stands for the whole email when the notice's own list names every recipient", () => {
+      const result = facts([
+        sent("s1", 0, both),
+        notice({
+          inReplyTo: "<s1@example.com>",
+          headers: {
+            ...message({ id: "x", minute: 2, from: "d@example.com" }).headers,
+            "in-reply-to": "<s1@example.com>",
+            "x-failed-recipients": "ann@example.com, bob@example.com",
+          },
+        }),
+      ]).get("s1");
+      expect(result).not.toHaveProperty("notDeliveredToSome");
+    });
+
+    it("does not take free text that names everyone as proof, it may quote the headers", () => {
+      expect(run("To: ann@example.com, bob@example.com")).toMatchObject({
+        notDeliveredToSome: {},
+      });
+    });
+
+    it("matches whole addresses only", () => {
+      expect(run("Delivery to joann@example.com failed")).toMatchObject({
+        notDeliveredToSome: {},
+      });
+      expect(run("Delivery to joann@example.com failed")).not.toHaveProperty(
+        "notDeliveredToSome.address",
+      );
+      expect(run("Delivery to <ann@example.com>. failed")).toMatchObject({
+        notDeliveredToSome: { address: "ann@example.com" },
+      });
     });
 
     it("adds up the notices of several recipients", () => {

@@ -84,7 +84,10 @@ export function sentThreadFacts({
   const byMessageId = new Map(
     sent.flatMap((item) => (item.id ? [[item.id, item] as const] : [])),
   );
-  const namedInNotices = new Map<string, Set<string>>();
+  const namedInNotices = new Map<
+    string,
+    { addresses: Set<string>; structured: boolean }
+  >();
   const remember = (
     target: (typeof sent)[number],
     key: keyof SentThreadFacts,
@@ -112,11 +115,13 @@ export function sentThreadFacts({
           : undefined;
       if (target && target.at <= at) {
         remember(target, "notDeliveredAt", at);
-        const text = noticeText(message);
-        const failed = namedInNotices.get(target.message.id) ?? new Set();
-        for (const address of target.recipients) {
-          if (text.includes(address)) failed.add(address);
-        }
+        const failed = namedInNotices.get(target.message.id) ?? {
+          addresses: new Set<string>(),
+          structured: true,
+        };
+        const notice = noticeAddresses(message, target.recipients);
+        for (const address of notice.addresses) failed.addresses.add(address);
+        failed.structured &&= notice.structured;
         namedInNotices.set(target.message.id, failed);
       }
       continue;
@@ -139,23 +144,42 @@ export function sentThreadFacts({
     const current = facts.get(item.message.id);
     const failed = namedInNotices.get(item.message.id);
     if (!current?.notDeliveredAt || !failed) continue;
-    if (item.recipients.size <= 1 || failed.size >= item.recipients.size)
-      continue;
+    if (item.recipients.size <= 1) continue;
+    const { addresses, structured } = failed;
+    // Free text may quote the original headers, so only the notice's own list
+    // of failed recipients can say that everyone failed.
+    if (structured && addresses.size >= item.recipients.size) continue;
     current.notDeliveredToSome =
-      failed.size === 1 ? { address: [...failed][0] } : {};
+      addresses.size === 1 ? { address: [...addresses][0] } : {};
   }
   return facts;
 }
 
-function noticeText(message: ParsedMessage) {
-  return [
-    message.headers["x-failed-recipients" as keyof typeof message.headers],
-    message.snippet,
-    message.textPlain,
-    message.textHtml,
-  ]
-    .join(" ")
-    .toLowerCase();
+/**
+ * The email's own recipients a notice names. X-Failed-Recipients is the
+ * notice's own list; without it the text is searched, whole addresses only.
+ */
+function noticeAddresses(message: ParsedMessage, recipients: Set<string>) {
+  const listed = (
+    message.headers as unknown as Record<string, string | undefined>
+  )["x-failed-recipients"];
+  const structured = Boolean(listed?.trim());
+  const text = structured
+    ? listed!.toLowerCase()
+    : [message.snippet, message.textPlain, message.textHtml]
+        .join(" ")
+        .toLowerCase();
+  const addresses = new Set<string>();
+  for (const address of recipients) {
+    const escaped = address.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (
+      new RegExp(
+        `(?<![a-z0-9._%+-])${escaped}(?![a-z0-9_%+-]|\\.[a-z0-9])`,
+      ).test(text)
+    )
+      addresses.add(address);
+  }
+  return { addresses, structured };
 }
 
 function messageTime(message: ParsedMessage) {

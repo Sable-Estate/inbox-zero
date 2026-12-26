@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
 import { createTestLogger } from "@/__tests__/helpers";
+import { SafeError } from "@/utils/error";
 import { sendHtmlEmailWithOpenTracking } from "./sent-message-open.server";
 
 const settings = vi.hoisted(() => ({
@@ -704,7 +705,11 @@ describe("a send that fails before the provider accepted it", () => {
         emailAccountId: "account-1",
         email: { to: "a@example.com", subject: "Hi", messageHtml: "<p>Hi</p>" },
         emailProvider: {
-          sendEmailWithHtml: vi.fn().mockRejectedValue(new Error("refused")),
+          sendEmailWithHtml: vi
+            .fn()
+            .mockRejectedValue(
+              Object.assign(new Error("refused"), { statusCode: 400 }),
+            ),
         } as never,
         logger: createTestLogger(),
       }),
@@ -726,7 +731,7 @@ describe("a send that fails before the provider accepted it", () => {
           const first = await finishHtml("<p>Hi</p>");
           const second = await finishHtml("<p>Hi</p>");
           expect(second).toBe(first);
-          throw new Error("refused");
+          throw new SafeError("refused");
         },
       }),
     ).rejects.toThrow("refused");
@@ -736,5 +741,21 @@ describe("a send that fails before the provider accepted it", () => {
     expect(prisma.sentMessageOpen.deleteMany).toHaveBeenCalledWith({
       where: { token },
     });
+  });
+
+  it("keeps the row when the outcome is unknown, such as a dropped connection", async () => {
+    await expect(
+      sendHtmlEmailWithOpenTracking({
+        emailAccountId: "account-1",
+        email: { to: "a@example.com", subject: "Hi", messageHtml: "<p>Hi</p>" },
+        emailProvider: {
+          sendEmailWithHtml: vi
+            .fn()
+            .mockRejectedValue(new Error("socket hang up")),
+        } as never,
+        logger: createTestLogger(),
+      }),
+    ).rejects.toThrow("socket hang up");
+    expect(prisma.sentMessageOpen.deleteMany).not.toHaveBeenCalled();
   });
 });

@@ -130,6 +130,7 @@ describe("tieSentFileLinks", () => {
         firstOpenedAt: null,
         lastOpenedAt: null,
         openCount: 0,
+        leftConversationAt: null,
       },
     });
   });
@@ -214,6 +215,7 @@ describe("tieSentFileLinks", () => {
         firstOpenedAt: null,
         lastOpenedAt: null,
         openCount: 0,
+        leftConversationAt: null,
       },
     });
   });

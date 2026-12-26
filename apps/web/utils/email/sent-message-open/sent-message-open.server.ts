@@ -175,6 +175,24 @@ export async function finishTrackedSend({
   }
 }
 
+/**
+ * True only for a failure that came before the provider accepted the email. A
+ * timeout or a dropped connection may still have sent it, and its picture
+ * must keep working then.
+ */
+export function isKnownNotSent(error: unknown) {
+  if (error instanceof SafeError) return true;
+  const status =
+    (error as { statusCode?: unknown; status?: unknown } | null)?.statusCode ??
+    (error as { status?: unknown } | null)?.status;
+  return (
+    typeof status === "number" &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 408
+  );
+}
+
 /** Removes the row of an email the provider did not accept. Never throws. */
 export async function discardUnsentMessageOpen({
   token,
@@ -305,7 +323,8 @@ export async function sendHtmlEmailWithOpenTracking({
       result = await emailProvider.sendEmailWithHtml(prepared.email);
     }
   } catch (error) {
-    await discardUnsentMessageOpen({ token: prepared.token, logger });
+    if (isKnownNotSent(error))
+      await discardUnsentMessageOpen({ token: prepared.token, logger });
     throw error;
   }
   const sentAt = new Date();

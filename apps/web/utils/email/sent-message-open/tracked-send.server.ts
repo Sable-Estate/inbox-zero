@@ -4,6 +4,7 @@ import type { Logger } from "@/utils/logger";
 import {
   discardUnsentMessageOpen,
   finishTrackedSend,
+  isKnownNotSent,
   trackSentMessageHtml,
 } from "./sent-message-open.server";
 
@@ -50,7 +51,8 @@ export async function sendWithOpenTracking<
   try {
     result = await send(finishHtml);
   } catch (error) {
-    await discardUnsentMessageOpen({ token: tracked.token, logger });
+    if (isKnownNotSent(error))
+      await discardUnsentMessageOpen({ token: tracked.token, logger });
     throw error;
   }
   const sentAt = new Date();

@@ -145,8 +145,13 @@ export function EmailThread({
       : messages;
     return heldDrafts ? withHeldDrafts(shown, heldDrafts) : shown;
   }, [messages, draftsBeforeSave, heldDrafts]);
+  const hasSentMessage = messages.some((message) =>
+    message.labelIds?.includes(GmailLabel.SENT),
+  );
   const { data: sendAs } = useSWR<GetSendAsResponse>(
-    getAccountScopedKey("/api/user/send-as", emailAccountId),
+    hasSentMessage
+      ? getAccountScopedKey("/api/user/send-as", emailAccountId)
+      : null,
   );
   const sentFacts = useMemo(
     () =>

@@ -249,6 +249,7 @@ async function tieOne({
         firstOpenedAt: null,
         lastOpenedAt: null,
         openCount: 0,
+        leftConversationAt: null,
       },
     });
     if (claimed.count > 0) return;
