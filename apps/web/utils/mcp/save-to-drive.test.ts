@@ -233,6 +233,27 @@ describe("saveToDriveForMcp links", () => {
     );
   });
 
+  it("records and returns a link when cancellation cannot be confirmed", async () => {
+    mockSource(10);
+    prisma.ravenDriveLink.create
+      .mockRejectedValueOnce(new Error("made-up database failure"))
+      .mockResolvedValueOnce({} as never);
+    vi.mocked(pdsCall).mockImplementation(async (_config, path) => {
+      if (path === "/v2/share_link/cancel")
+        throw new Error("made-up network failure");
+      return { items: [{ drive_id: "d1" }] } as never;
+    });
+    const result = await save({ createLink: true });
+    expect(result.link?.url).toContain("/s/s1");
+    expect(result.linkError).toBeUndefined();
+    expect(
+      vi
+        .mocked(pdsCall)
+        .mock.calls.filter(([, path]) => path === "/v2/share_link/cancel"),
+    ).toHaveLength(2);
+    expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(2);
+  });
+
   it("logs only the error's name and status for a failed share link, never its message (outcome 5)", async () => {
     mockSource(10);
     const err = Object.assign(new Error("secret bucket path /internal/x"), {

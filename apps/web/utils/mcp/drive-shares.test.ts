@@ -118,6 +118,22 @@ describe("Raven Drive sharing", () => {
     );
   });
 
+  it("keeps an unrecorded link visible when cancellation cannot be confirmed", async () => {
+    vi.mocked(prisma.ravenDriveLink.create)
+      .mockRejectedValueOnce(new Error("made-up database failure"))
+      .mockResolvedValueOnce({} as never);
+    vi.mocked(pdsCall).mockRejectedValue(new Error("made-up network failure"));
+    await expect(
+      createDriveShare({
+        ...base,
+        itemId: "item-one",
+        expiresAt: "2027-01-02",
+      }),
+    ).resolves.toMatchObject({ shareId: "share-one" });
+    expect(pdsCall).toHaveBeenCalledTimes(2);
+    expect(prisma.ravenDriveLink.create).toHaveBeenCalledTimes(2);
+  });
+
   it("uses the maker's drive user id in a team space and hides sharing without one", async () => {
     vi.mocked(resolveDriveSpace).mockResolvedValue(teamSpace as never);
     await createDriveShare({

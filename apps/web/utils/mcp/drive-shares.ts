@@ -2,6 +2,7 @@ import prisma from "@/utils/prisma";
 import { createPdsShareLink, getPdsConfig, pdsCall } from "@/utils/mcp/pds";
 import { resolveDriveSpace, type Base } from "@/utils/mcp/drive-folders";
 import { getShareExpiry } from "@/utils/mcp/save-to-drive";
+import { recordDriveShare } from "@/utils/mcp/share-recovery";
 
 export function shareExpiryOptions(now = new Date()) {
   const defaultDays = getShareExpiry();
@@ -34,26 +35,16 @@ export async function createDriveShare(
     expiration: `${input.expiresAt}T23:59:59.999Z`,
     fetchFn: space.fetchFn,
   });
-  try {
-    await prisma.ravenDriveLink.create({
-      data: {
-        userId: input.userId,
-        spaceId: space.driveId,
-        itemId: input.itemId,
-        shareId: link.shareId,
-        expiresAt: new Date(link.expiresAt),
-      },
-    });
-  } catch {
-    await pdsCall(
-      space.driveConfig,
-      "/v2/share_link/cancel",
-      { drive_id: space.driveId, share_id: link.shareId },
-      space.fetchFn,
-      { retryable: false, logger: input.logger },
-    ).catch(() => undefined);
-    throw new Error("No share link was made. Try again.");
-  }
+  await recordDriveShare({
+    config: space.driveConfig,
+    driveId: space.driveId,
+    itemId: input.itemId,
+    shareId: link.shareId,
+    expiresAt: link.expiresAt,
+    userId: input.userId,
+    fetchFn: space.fetchFn,
+    logger: input.logger,
+  });
   input.logger.info("Created Raven Drive share link");
   return link;
 }
