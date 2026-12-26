@@ -14806,6 +14806,10 @@ msgstr "一部のルールは学習済みパターンにより除外されまし
 msgid "Some rules were skipped because this email is part of a thread."
 msgstr "このメールはスレッドの一部のため、一部のルールがスキップされました。"
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "Some shared items couldn't be loaded."
+msgstr "一部の共有アイテムを読み込めませんでした。"
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Something came up on my end. Would Friday morning work instead?"
 msgstr "こちらの都合が悪くなってしまいました。金曜日の午前ではいかがでしょうか?"
