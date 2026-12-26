@@ -272,7 +272,9 @@ describe("Raven Drive screen", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Move" }));
     const moveDialog = await screen.findByRole("dialog");
-    fireEvent.click(within(moveDialog).getByRole("button", { name: "Move" }));
+    fireEvent.click(
+      within(moveDialog).getByRole("button", { name: "Move here" }),
+    );
     await waitFor(
       () => {
         expect(mocks.move).toHaveBeenCalledTimes(2);
@@ -285,6 +287,55 @@ describe("Raven Drive screen", () => {
         );
       },
       { timeout: 2500 },
+    );
+  });
+
+  it("moves through named folders, loads every page, and blocks descendants", async () => {
+    mocks.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/spaces")) return Response.json(spaces);
+      if (url.includes("folderId=folder-b"))
+        return Response.json({
+          ...files,
+          folderId: "folder-b",
+          path: [{ id: "folder-b", name: "Beta" }],
+          items: [],
+        });
+      if (url.includes("marker=page-2"))
+        return Response.json({
+          ...files,
+          items: [{ id: "folder-c", name: "Gamma", kind: "folder" }],
+          nextMarker: null,
+        });
+      return Response.json({ ...files, nextMarker: "page-2" });
+    });
+    renderScreen();
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Select Alpha" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByDisplayValue("root")).toBeNull();
+    expect(
+      within(dialog).getByRole("button", { name: "Alpha" }),
+    ).toHaveProperty("disabled", true);
+    fireEvent.click(
+      await within(dialog).findByRole("button", { name: "Show more" }),
+    );
+    expect(await within(dialog).findByText("Gamma")).not.toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Beta" }));
+    expect(
+      await within(dialog).findByRole("button", { name: "My Raven Drive" }),
+    ).not.toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Beta" })).not.toBeNull();
+    expect(
+      within(dialog).getByRole("button", { name: "New folder" }),
+    ).not.toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Move here" }));
+    await waitFor(() =>
+      expect(mocks.move).toHaveBeenCalledWith(
+        "mailbox-one",
+        expect.objectContaining({ toFolderId: "folder-b" }),
+      ),
     );
   });
 

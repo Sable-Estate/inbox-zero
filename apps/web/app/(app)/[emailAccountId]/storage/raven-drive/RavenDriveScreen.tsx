@@ -1005,7 +1005,22 @@ function RavenDriveInner() {
           {dialog === "move" && space && (
             <MoveDialog
               current={space}
+              initialFolder={params.folder || "root"}
+              selected={selected}
               onMove={(folder) => move([...selected], folder)}
+              onCreate={async (name, parentFolderId) => {
+                const result = await createRavenDriveFolderAction.bind(
+                  null,
+                  space.emailAccountId,
+                )({
+                  name,
+                  parentFolderId,
+                  spaceId: space.kind === "team" ? space.id : undefined,
+                });
+                if (!result.data?.folder.id)
+                  throw new Error(getActionErrorMessage(result));
+                return result.data.folder.id;
+              }}
             />
           )}
           {dialog === "share" && openItem && space && (
@@ -1024,23 +1039,126 @@ function RavenDriveInner() {
 
 function MoveDialog({
   current,
+  initialFolder,
+  selected,
   onMove,
+  onCreate,
 }: {
   current: Space;
+  initialFolder: string;
+  selected: Set<string>;
   onMove: (folder: string) => void;
+  onCreate: (name: string, parentFolderId: string) => Promise<string>;
 }) {
-  const [folder, setFolder] = useState("root");
+  const { t } = useLingui();
+  const [folder, setFolder] = useState(initialFolder);
+  const [listing, setListing] = useState<GetRavenDriveFilesResponse>();
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState("");
+  const load = useCallback(
+    async (marker?: string) => {
+      const page = (await driveFetcher([
+        `/api/user/raven-drive/files?${new URLSearchParams({ folderId: folder, ...(current.kind === "team" ? { spaceId: current.id } : {}), ...(marker ? { marker } : {}) })}`,
+        current.emailAccountId,
+      ])) as GetRavenDriveFilesResponse;
+      setListing((previous) =>
+        marker && previous
+          ? {
+              ...page,
+              items: [...previous.items, ...page.items],
+            }
+          : page,
+      );
+    },
+    [current, folder],
+  );
+  useEffect(() => {
+    setListing(undefined);
+    load().catch(() => undefined);
+  }, [load]);
+  const blocked = (path: { id: string }[]) =>
+    path.some((part) => selected.has(part.id));
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        <Trans>Move to the top of {current.name}, or enter a folder ID.</Trans>
-      </p>
-      <Input
-        value={folder}
-        onChange={(event) => setFolder(event.target.value)}
-      />
-      <Button className="min-h-[44px]" onClick={() => onMove(folder)}>
-        <Trans>Move</Trans>
+    <div className="w-full max-w-full space-y-3">
+      <nav
+        aria-label={t`Folder path`}
+        className="flex items-center gap-1 overflow-x-auto text-sm"
+      >
+        <button
+          type="button"
+          className="min-h-[44px] shrink-0"
+          onClick={() => setFolder("root")}
+        >
+          {current.name}
+        </button>
+        {listing?.path?.map((part) => (
+          <span key={part.id} className="flex shrink-0 items-center gap-1">
+            /
+            <button
+              type="button"
+              className="min-h-[44px]"
+              onClick={() => setFolder(part.id)}
+            >
+              {part.name}
+            </button>
+          </span>
+        ))}
+      </nav>
+      <div className="max-h-64 overflow-y-auto">
+        {listing?.items
+          .filter((item) => item.kind === "folder")
+          .map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              disabled={
+                selected.has(item.id) ||
+                blocked([...(listing.path ?? []), item])
+              }
+              className="block min-h-[44px] w-full rounded px-2 text-left hover:bg-muted disabled:opacity-50"
+              onClick={() => setFolder(item.id)}
+            >
+              {item.name}
+            </button>
+          ))}
+        {listing?.nextMarker && (
+          <Button variant="ghost" onClick={() => load(listing.nextMarker!)}>
+            <Trans>Show more</Trans>
+          </Button>
+        )}
+      </div>
+      {creating ? (
+        <form
+          className="flex gap-2"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            await onCreate(name, folder);
+            setName("");
+            setCreating(false);
+            await load();
+          }}
+        >
+          <Input
+            autoFocus
+            aria-label={t`Folder name`}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <Button type="submit" disabled={!name.trim()}>
+            <Trans>Save</Trans>
+          </Button>
+        </form>
+      ) : (
+        <Button variant="outline" onClick={() => setCreating(true)}>
+          <Trans>New folder</Trans>
+        </Button>
+      )}
+      <Button
+        className="min-h-[44px] w-full"
+        disabled={selected.has(folder) || blocked(listing?.path ?? [])}
+        onClick={() => onMove(folder)}
+      >
+        <Trans>Move here</Trans>
       </Button>
     </div>
   );
