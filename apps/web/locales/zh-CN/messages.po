@@ -9578,6 +9578,10 @@ msgstr "正在将 {count, plural, other {# 个发件人}}移至待审核..."
 msgid "Moving to trash..."
 msgstr "正在移到废纸篓..."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Moving..."
+msgstr ""
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
 msgstr "正在移动…"
@@ -11329,6 +11333,10 @@ msgstr "Raven Drive 不可用。"
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is not set up on this server."
 msgstr "此服务器尚未配置 Raven Drive。"
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Raven Drive is still working on this. Try again shortly."
+msgstr "Raven Drive 仍在处理。请稍后重试。"
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is turned off. You can turn it on in settings."

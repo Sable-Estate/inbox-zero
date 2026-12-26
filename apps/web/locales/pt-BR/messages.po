@@ -9578,6 +9578,10 @@ msgstr "Movendo para revisão {count, plural, one {# remetente} other {# remeten
 msgid "Moving to trash..."
 msgstr "Movendo para a lixeira..."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Moving..."
+msgstr ""
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
 msgstr "Movendo…"
@@ -11329,6 +11333,10 @@ msgstr "O Raven Drive não está disponível."
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is not set up on this server."
 msgstr "O Raven Drive não está configurado neste servidor."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Raven Drive is still working on this. Try again shortly."
+msgstr "O Raven Drive ainda está trabalhando. Tente novamente em breve."
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is turned off. You can turn it on in settings."

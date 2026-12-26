@@ -9578,6 +9578,10 @@ msgstr "발신자 {count, plural, other {#명}}을 검토로 이동하는 중...
 msgid "Moving to trash..."
 msgstr "휴지통으로 옮기는 중..."
 
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Moving..."
+msgstr ""
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Moving…"
 msgstr "이동 중…"
@@ -11329,6 +11333,10 @@ msgstr "Raven Drive를 사용할 수 없습니다."
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is not set up on this server."
 msgstr "이 서버에는 Raven Drive가 설정되어 있지 않습니다."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Raven Drive is still working on this. Try again shortly."
+msgstr "Raven Drive가 아직 작업 중입니다. 잠시 후 다시 시도하세요."
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is turned off. You can turn it on in settings."
