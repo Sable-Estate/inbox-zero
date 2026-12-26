@@ -337,7 +337,7 @@ const MORE_ITEMS = [
     name: "Discussions",
     label: msg`Discussions`,
     description: msg`Talk with your team`,
-    path: "/shared",
+    href: "/shared",
     icon: MessagesSquareIcon,
     condition: false,
   }),
