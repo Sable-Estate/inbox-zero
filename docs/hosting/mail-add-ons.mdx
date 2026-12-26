@@ -29,8 +29,9 @@ the subject or the recipients, and asks for no Microsoft Graph permission.
 2. Under Expose an API, set the Application ID URI to
    `api://<your domain>/<client id>` (for example `api://mail.example.com/<client id>`).
 3. Add a scope named `access_as_user`, who can consent: Admins and users.
-4. Under "Authorized client applications", add the Microsoft Office client id
-   `ea5a67f6-b6f3-4338-b240-c655ddc3cc8e` with the `access_as_user` scope.
+4. Under "Authorized client applications", add every Microsoft Office client id
+   that Microsoft lists in its guide to registering an add-in that uses single
+   sign-on, each with the `access_as_user` scope.
 5. Under Manifest, set `accessTokenAcceptedVersion` to `2`.
 6. Under API permissions, keep only the basic `openid` and `profile` permissions.
 
