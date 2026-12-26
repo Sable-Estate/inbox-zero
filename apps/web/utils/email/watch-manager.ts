@@ -7,6 +7,7 @@ import {
 } from "@/utils/premium";
 import type { Logger } from "@/utils/logger";
 import { createEmailProvider } from "@/utils/email/provider";
+import { startRulesForMailbox } from "@/utils/rule/start-rules";
 import { captureException, isInvalidGrantError } from "@/utils/error";
 import { cleanupInvalidTokens } from "@/utils/auth/cleanup-invalid-tokens";
 import type { EmailProvider } from "@/utils/email/types";
@@ -50,7 +51,67 @@ export async function ensureEmailAccountsWatched({
   logger: Logger;
 }): Promise<WatchEmailAccountResult[]> {
   const emailAccounts = await getEmailAccountsToWatch(userIds);
-  return await watchEmailAccounts(emailAccounts, logger);
+  const results = await watchEmailAccounts(emailAccounts, logger);
+  await startRulesForNewMailboxes({ userIds, logger });
+  return results;
+}
+
+const START_RULES_PER_RUN = 25;
+
+// Linking and the hourly run both pass here, so a mailbox whose start failed
+// is tried again on the next run. It never throws: the watch result stands.
+async function startRulesForNewMailboxes({
+  userIds,
+  logger,
+}: {
+  userIds: string[] | null;
+  logger: Logger;
+}) {
+  try {
+    const emailAccounts = await prisma.emailAccount.findMany({
+      where: {
+        startRulesAt: null,
+        ...(userIds ? { userId: { in: userIds } } : {}),
+        ...getPremiumUserFilter(),
+        account: { disconnectedAt: null },
+      },
+      select: {
+        id: true,
+        account: { select: { provider: true } },
+        user: {
+          select: {
+            aiApiKey: true,
+            premium: { select: premiumEntitlementSelect },
+          },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+      take: START_RULES_PER_RUN,
+    });
+
+    for (const emailAccount of emailAccounts) {
+      if (
+        !hasAiAccess(
+          getUserTier(emailAccount.user.premium),
+          !!emailAccount.user.aiApiKey,
+        )
+      )
+        continue;
+
+      const log = logger.with({ emailAccountId: emailAccount.id });
+      try {
+        await startRulesForMailbox({
+          emailAccountId: emailAccount.id,
+          provider: emailAccount.account.provider,
+          logger: log,
+        });
+      } catch (error) {
+        log.warn("Could not set up the starting rules yet", { error });
+      }
+    }
+  } catch (error) {
+    logger.error("Error setting up starting rules", { error });
+  }
 }
 
 const WATCH_RENEWAL_WINDOW_MS = 24 * 60 * 60 * 1000;
