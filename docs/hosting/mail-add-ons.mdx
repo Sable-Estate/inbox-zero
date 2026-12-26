@@ -1,0 +1,86 @@
+---
+title: 'Mail add-ons'
+description: 'Show read status for mail written in Outlook or Gmail itself'
+---
+
+Mail sent from the app already shows whether it was read. An add-on gives mail
+that people write in Outlook or Gmail the same read status. The person writes
+and sends as always: there is no button, no pane and no question. If the server
+is slow, down or does not know the person, the mail goes out at once without
+the picture.
+
+Read status follows the switch in Settings. When it is off, no picture is added.
+
+This page is written for the administrator of an organization. The Outlook
+add-in is described first; the Gmail extension is added with its own release.
+
+## Outlook
+
+The add-in runs when a message is opened for writing (new mail, reply, forward,
+reopened draft). It asks the server for a picture address and registers it, and
+Outlook adds the picture itself when the person sends. It never reads the text,
+the subject or the recipients, and asks for no Microsoft Graph permission.
+
+### 1. Register the app in Microsoft Entra
+
+1. Go to Microsoft Entra ID > App registrations > New registration. This is a
+   second registration, separate from the sign-in one in
+   [Microsoft OAuth](/hosting/microsoft-oauth).
+2. Under Expose an API, set the Application ID URI to
+   `api://<your domain>/<client id>` (for example `api://mail.example.com/<client id>`).
+3. Add a scope named `access_as_user`, who can consent: Admins and users.
+4. Under "Authorized client applications", add the Microsoft Office client id
+   `ea5a67f6-b6f3-4338-b240-c655ddc3cc8e` with the `access_as_user` scope.
+5. Under Manifest, set `accessTokenAcceptedVersion` to `2`.
+6. Under API permissions, keep only the basic `openid` and `profile` permissions.
+
+Office pre-authorisation is what lets the add-in sign in without any prompt.
+
+### 2. Set the client id
+
+Set `MICROSOFT_ADDIN_CLIENT_ID` to the client id of this registration and
+redeploy. Without it the add-in addresses answer 404 and nothing else changes.
+`MICROSOFT_TENANT_ID` is honoured: with a single tenant, only people of that
+tenant are accepted.
+
+The addresses are:
+
+| Address | What it is |
+| --- | --- |
+| `/outlook-addin/manifest.xml` | The add-in manifest |
+| `/outlook-addin/pane` | The page Outlook loads to run the script |
+| `/outlook-addin/commands.js` | The script |
+| `/.well-known/microsoft-officeaddins-allowed.json` | Needed by classic Outlook on Windows |
+
+### 3. Deploy to the organization
+
+1. Open the Microsoft 365 admin center > Settings > Integrated apps.
+2. Choose Upload custom apps > Office Add-in > provide a link to the manifest
+   file, and enter `https://<your domain>/outlook-addin/manifest.xml`.
+3. Choose Entire organization, then Accept permissions, then Finish.
+
+Only a global administrator can give consent. It can take up to 24 hours until
+everyone has the add-in. A changed manifest needs the administrator again.
+
+## What works and what does not
+
+**Works:** Outlook new and classic on Windows (classic version 2206 or later is
+safe), Outlook on the web, and the new Outlook for Mac. It needs Exchange Online
+with a Microsoft 365 Business, E or F3 licence. No extra Microsoft licence was
+found in the documents.
+
+**Does not work:**
+
+- The Outlook phone app. It has no append on send and no way to change the body
+  unseen.
+- Plain-text mail. Nothing is added.
+- Shared mailboxes.
+
+If the sender opens the sent mail in Outlook itself, that can count as an open.
+This is already so for mail sent from the app.
+
+## Removing it
+
+Open the Microsoft 365 admin center > Settings > Integrated apps, choose the
+add-in and remove it. Unset `MICROSOFT_ADDIN_CLIENT_ID` to switch the addresses
+off. Mail already sent keeps its status.
