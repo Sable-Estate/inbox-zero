@@ -111,6 +111,25 @@ function indexResult(overrides: Partial<SearchResult> = {}): SearchResult {
   };
 }
 
+function attachmentRow(overrides: Partial<EngineItem> = {}): EngineItem {
+  return {
+    item_id: "m1/file/0",
+    kind: "file",
+    version: 1,
+    op: "upsert",
+    title: "harbor-lease.pdf",
+    people: [],
+    dates: { sent_at: "2026-03-10T10:00:00.000Z" },
+    container: { thread: "t1" },
+    links: { provider_thread_id: "t1" },
+    labels: [],
+    connection_id: "c1",
+    source: "gmail",
+    matched: ["query:harbor", "query:harbor:title"],
+    ...overrides,
+  } as EngineItem;
+}
+
 function liveMail(messages: ParsedMessage[]) {
   vi.mocked(createEmailProvider).mockResolvedValue({
     searchMessages: vi.fn().mockResolvedValue({ messages }),
@@ -941,6 +960,49 @@ describe("searchEverything with the index on", () => {
         matched: ["query:harbor", "query:harbor:title"],
       }),
     ).toEqual({ kind: "fileName" });
+  });
+
+  it("an attachment opens its mail by the provider thread when it has no container thread", async () => {
+    liveMail([]);
+    vi.mocked(searchEngine).mockResolvedValue(
+      indexResult({
+        groups: [{ source: "gmail", kind: "file", count: 1 }],
+        items: [attachmentRow({ container: undefined })],
+      }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+
+    const file = result.items.find((i) => i.kind === "file");
+    expect(file?.open).toMatchObject({
+      kind: "email",
+      messageId: "m1",
+      threadId: "t1",
+    });
+  });
+
+  it("an attachment with no thread anywhere is left out", async () => {
+    liveMail([]);
+    vi.mocked(searchEngine).mockResolvedValue(
+      indexResult({
+        groups: [{ source: "gmail", kind: "file", count: 1 }],
+        items: [attachmentRow({ container: undefined, links: {} })],
+      }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items.filter((i) => i.kind === "file")).toHaveLength(0);
   });
 
   it("accents fold in the why line", async () => {

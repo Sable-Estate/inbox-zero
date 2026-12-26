@@ -203,7 +203,7 @@ function gmailMailEntry(
   ctx: EngineRowContext,
 ): IndexEntry {
   const messageId = row.item_id;
-  const threadId = row.container?.thread ?? row.links?.provider_thread_id ?? "";
+  const threadId = gmailThreadId(row);
   const rfc822 = row.links?.message_id?.trim().replace(/^<|>$/g, "").trim();
   const dedupeKey = rfc822
     ? `email-msgid:${rfc822.toLowerCase()}`
@@ -241,14 +241,20 @@ function gmailMailEntry(
   return { dedupeKey, item, timestampMs: timestampOf(row) };
 }
 
+function gmailThreadId(row: EngineSearchRow): string {
+  return row.container?.thread ?? row.links?.provider_thread_id ?? "";
+}
+
 // A gmail attachment is a file row that opens its parent mail in the mailbox.
 function gmailAttachmentEntry(
   row: EngineSearchRow,
   email: string,
   ctx: EngineRowContext,
-): IndexEntry {
+): IndexEntry | null {
   const parentMessageId = row.item_id.split("/file/")[0];
-  const threadId = row.container?.thread ?? "";
+  const threadId = gmailThreadId(row);
+  // Without a conversation the link would open nothing, so the row is left out.
+  if (!threadId) return null;
   const item: SearchItem = {
     kind: "file",
     id: row.item_id,
@@ -310,7 +316,10 @@ export const ENGINE_SOURCE_LINES: EngineSourceLine[] = [
       rows.flatMap((row) => {
         const email = ctx.accounts.get(row.source_row_id) ?? row.source_row_id;
         if (row.kind === "email") return [gmailMailEntry(row, email, ctx)];
-        if (row.kind === "file") return [gmailAttachmentEntry(row, email, ctx)];
+        if (row.kind === "file") {
+          const entry = gmailAttachmentEntry(row, email, ctx);
+          return entry ? [entry] : [];
+        }
         return [];
       }),
   },
