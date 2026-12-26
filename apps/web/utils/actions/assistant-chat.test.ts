@@ -2038,6 +2038,40 @@ describe("emails confirmed in the assistant chat get the read status", () => {
     "send_email",
     "reply_email",
     "forward_email",
+  ] as const)("looks up the id of a confirmed %s once and no second time after giving up", async (actionType) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-02-23T00:00:00.000Z"));
+    pending(
+      {
+        send_email: buildPendingSendPart,
+        reply_email: () => buildPendingReplyPart("Thanks!"),
+        forward_email: buildPendingForwardPart,
+      }[actionType](),
+    );
+    const send = vi
+      .fn()
+      .mockResolvedValue({ messageId: "", threadId: "thr-1" });
+    const getSentMessageIds = vi.fn().mockResolvedValue({ messages: [] });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      sendEmailWithHtml: send,
+      replyToEmail: send,
+      forwardEmail: send,
+      getMessage: vi.fn().mockResolvedValue(sourceMessage),
+      getSentMessageIds,
+    } as any);
+
+    const resultPromise = confirm(actionType);
+    await vi.runAllTimersAsync();
+    const result = await resultPromise;
+
+    expect(getSentMessageIds).toHaveBeenCalledTimes(5);
+    expect(result?.data?.confirmationResult).toMatchObject({ messageId: null });
+  });
+
+  it.each([
+    "send_email",
+    "reply_email",
+    "forward_email",
   ] as const)("still confirms %s once when tying the email fails", async (actionType) => {
     pending(
       {

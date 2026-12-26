@@ -966,16 +966,9 @@ async function confirmPendingSendEmailAction({
         sentAfter,
       }),
   });
-  const messageId = await resolveSentMessageId({
-    emailProvider,
-    messageId: result.messageId,
-    threadId: result.threadId,
-    sentAfter,
-  });
-
   return {
     actionType: output.actionType,
-    messageId,
+    messageId: result.messageId || null,
     threadId: result.threadId || null,
     to: output.pendingAction.to,
     subject: output.pendingAction.subject,
@@ -1008,7 +1001,7 @@ async function confirmPendingReplyEmailAction({
   const from = await getFormattedSenderAddress({ emailAccountId });
   const replyOptions = from ? { from } : undefined;
   const sentAfter = new Date();
-  await sendWithOpenTracking({
+  const sent = await sendWithOpenTracking({
     emailAccountId,
     threadId: message.threadId,
     logger,
@@ -1026,15 +1019,9 @@ async function confirmPendingReplyEmailAction({
       ),
   });
 
-  const messageId = await resolveSentMessageId({
-    emailProvider,
-    threadId: message.threadId,
-    sentAfter,
-  });
-
   return {
     actionType: output.actionType,
-    messageId,
+    messageId: sent.messageId || null,
     threadId: message.threadId || null,
     to: message.headers["reply-to"] || message.headers.from || null,
     subject: message.subject || message.headers.subject || null,
@@ -1065,7 +1052,7 @@ async function confirmPendingForwardEmailAction({
     output.reference?.threadId,
   );
   const sentAfter = new Date();
-  await forwardMessage({
+  const sent = await forwardMessage({
     emailProvider,
     emailAccountId,
     message,
@@ -1082,15 +1069,9 @@ async function confirmPendingForwardEmailAction({
       }),
   });
 
-  const messageId = await resolveSentMessageId({
-    emailProvider,
-    threadId: message.threadId,
-    sentAfter,
-  });
-
   return {
     actionType: output.actionType,
-    messageId,
+    messageId: sent.messageId || null,
     threadId: message.threadId || null,
     to: output.pendingAction.to,
     subject: message.subject || message.headers.subject || null,
