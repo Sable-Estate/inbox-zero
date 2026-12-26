@@ -188,6 +188,20 @@ export function SettingsContent() {
           <Item size="sm">
             <ItemContent>
               <ItemTitle>
+                <Trans>Devices and connected apps</Trans>
+              </ItemTitle>
+            </ItemContent>
+            <ItemActions>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/settings/devices">
+                  <Trans>Open</Trans>
+                </Link>
+              </Button>
+            </ItemActions>
+          </Item>
+          <Item size="sm">
+            <ItemContent>
+              <ItemTitle>
                 <Trans>Beta Features</Trans>
               </ItemTitle>
             </ItemContent>
