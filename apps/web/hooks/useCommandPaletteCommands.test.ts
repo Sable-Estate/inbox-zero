@@ -36,4 +36,12 @@ describe("useCommandPaletteCommands", () => {
       result.current.commands.map((command) => command.label),
     ).not.toContain(name);
   });
+
+  it("offers Go to Today, to the Today page of the open mailbox", () => {
+    const { result } = renderHook(() => useCommandPaletteCommands());
+    const command = result.current.commands.find(
+      (item) => item.label === "Go to Today",
+    );
+    expect(command?.section).toBe("navigation");
+  });
 });

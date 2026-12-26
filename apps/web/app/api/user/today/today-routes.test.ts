@@ -91,7 +91,7 @@ describe("today routes", () => {
       {
         threadId: `thread-of-${args.where.emailAccountId}`,
         messageId: "m",
-        sentAt: new Date(),
+        sentAt: new Date("2026-12-25T10:00:00Z"),
       },
     ]) as never);
     getThread.mockImplementation(async (box: string, id: string) => ({
@@ -102,7 +102,7 @@ describe("today routes", () => {
           id: "m",
           subject: `subject of ${box}`,
           snippet: "s",
-          date: new Date().toISOString(),
+          date: "2026-12-25T10:00:00Z",
           headers: {
             from: "x@example.com",
             to: "y@example.com",

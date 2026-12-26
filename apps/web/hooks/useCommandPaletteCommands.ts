@@ -18,6 +18,7 @@ import {
   InboxIcon,
   MailsIcon,
   SlidersHorizontalIcon,
+  SunIcon,
 } from "lucide-react";
 import { env } from "@/env";
 import type { Command } from "@/lib/commands/types";
@@ -107,6 +108,13 @@ export function useCommandPaletteCommands({
     if (!enabled) return [...mailboxCommands, ...generalSettingsCommands];
 
     const navigationItems = [
+      {
+        name: "Today",
+        label: t`Go to Today`,
+        href: prefixPath(emailAccountId, "/today"),
+        icon: SunIcon,
+        keywords: ["today", "morning", "meetings", "agenda"],
+      },
       ...(env.NEXT_PUBLIC_MAIL_APP_ENABLED
         ? [
             {

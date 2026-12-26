@@ -1,0 +1,408 @@
+"use client";
+
+import { useMemo, type ReactNode } from "react";
+import Link from "next/link";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { useAccount } from "@/providers/EmailAccountProvider";
+import { useAccounts } from "@/hooks/useAccounts";
+import { getMailboxDisplays } from "@/utils/mailbox/mailbox-display";
+import { prefixPath } from "@/utils/path";
+import {
+  BlockError,
+  BlockNote,
+  TodayBlock,
+} from "@/app/(app)/[emailAccountId]/today/TodayBlock";
+import {
+  TodayRow,
+  type TodayRowProps,
+} from "@/app/(app)/[emailAccountId]/today/TodayRow";
+import {
+  BLOCK_ROWS,
+  chatToRow,
+  countNeedsAnswer,
+  pickNewEmails,
+  threadKey,
+  threadToRow,
+  waitingToRow,
+  type TodayRowData,
+} from "@/app/(app)/[emailAccountId]/today/today-rows";
+import {
+  formatClock,
+  formatRowTime,
+  formatTodayTitle,
+  splitMeetings,
+  type MeetingView,
+} from "@/app/(app)/[emailAccountId]/today/today-time";
+import {
+  useMeetings,
+  useNeedsAnswerEmails,
+  useNewEmails,
+  useUnansweredChats,
+  useWaiting,
+} from "@/app/(app)/[emailAccountId]/today/use-today-data";
+
+export function TodayPage() {
+  const { emailAccountId } = useAccount();
+  const { i18n } = useLingui();
+  const now = new Date();
+  const { data: accountsData } = useAccounts();
+
+  const { displays, ownAddresses } = useMemo(() => {
+    const connected = (accountsData?.emailAccounts ?? []).filter(
+      (account) => account.account.disconnectedAt === null,
+    );
+    return {
+      displays: Object.fromEntries(
+        getMailboxDisplays(connected).map((display) => [display.id, display]),
+      ),
+      ownAddresses: connected.map((account) => account.email),
+    };
+  }, [accountsData?.emailAccounts]);
+
+  const needsEmails = useNeedsAnswerEmails();
+  const chats = useUnansweredChats();
+  const waiting = useWaiting();
+  const meetings = useMeetings(now);
+  const newEmails = useNewEmails();
+
+  const toRow = (data: TodayRowData): TodayRowProps => ({
+    href: data.href,
+    title: data.title,
+    time: data.time ? formatRowTime(data.time, now, i18n.locale) : undefined,
+    detail: [data.subject, data.preview].filter(Boolean).join(" — "),
+    mailbox: displays[data.emailAccountId],
+  });
+
+  const needsEmailRows = (needsEmails.data?.threads ?? []).map((thread) =>
+    threadToRow(thread, ownAddresses),
+  );
+  const chatRows = (chats.data?.rows ?? []).map(chatToRow);
+  const needsRows = [...needsEmailRows, ...chatRows].slice(0, BLOCK_ROWS);
+  const needsReady =
+    Boolean(needsEmails.data) &&
+    !needsEmails.error &&
+    !chats.isLoading &&
+    !chats.error;
+  const needsCount = countNeedsAnswer({
+    emailRows: needsEmailRows.length,
+    hasMoreEmails: Boolean(needsEmails.data?.nextPageToken),
+    chatTotal: chats.data?.total ?? 0,
+  });
+
+  const shownAbove = new Set([
+    ...(needsEmails.data?.threads ?? []).map(threadKey),
+    ...(waiting.data?.rows ?? []).map(
+      (row) => `${row.emailAccountId}:${row.threadId}`,
+    ),
+  ]);
+  const newPick = newEmails.data
+    ? pickNewEmails({
+        threads: newEmails.data.threads,
+        labelsByAccount: newEmails.data.labelsByAccount,
+        shownElsewhere: shownAbove,
+        hasMore: Boolean(newEmails.data.nextPageToken),
+      })
+    : null;
+
+  const split = meetings.data
+    ? splitMeetings(meetings.data.events, now)
+    : { today: [], comingUp: [] };
+  const allInboxes = prefixPath(emailAccountId, "/mail?accountScope=all");
+  const rulesHref = prefixPath(emailAccountId, "/automation");
+
+  const failedNames = (ids: string[] | undefined) =>
+    (ids ?? []).map((id) => displays[id]?.name ?? id).join(", ");
+
+  return (
+    <main className="mx-auto w-full max-w-2xl px-4 pt-6 pb-40 min-[821px]:pb-12">
+      <h1 className="font-semibold text-3xl">
+        {formatTodayTitle(now, i18n.locale)}
+      </h1>
+      <p className="mt-1 min-h-6 text-muted-foreground">
+        {needsReady ? (
+          <NeedsLine count={needsCount} />
+        ) : needsEmails.error || chats.error ? null : (
+          <span
+            aria-hidden="true"
+            className="inline-block h-4 w-56 animate-pulse rounded bg-slate-100 align-middle dark:bg-slate-800"
+          />
+        )}
+      </p>
+
+      <TodayBlock
+        error={needsEmails.error}
+        loading={needsEmails.isLoading}
+        onRetry={() => needsEmails.mutate()}
+        title={<Trans>Needs an answer</Trans>}
+      >
+        <FailedNote
+          ids={needsEmails.data?.failedAccountIds}
+          names={failedNames}
+        />
+        {needsRows.length ? (
+          <RowList>
+            {needsRows.map((row) => (
+              <TodayRow key={row.key} {...toRow(row)} />
+            ))}
+          </RowList>
+        ) : (
+          <ReplyEmpty
+            hasRule={waiting.data?.rules.toReply}
+            nothing={<Trans>Nothing is waiting for your answer.</Trans>}
+            rulesHref={rulesHref}
+            unknown={waiting.isLoading}
+          />
+        )}
+        {chats.error ? <BlockError onRetry={() => chats.mutate()} /> : null}
+        {needsCount.more || needsRows.length >= BLOCK_ROWS ? (
+          <SeeAll href={allInboxes}>
+            <Trans>See all</Trans>
+          </SeeAll>
+        ) : null}
+      </TodayBlock>
+
+      <TodayBlock
+        error={waiting.error}
+        loading={waiting.isLoading}
+        onRetry={() => waiting.mutate()}
+        title={<Trans>Waiting on others</Trans>}
+      >
+        <FailedNote ids={waiting.data?.failedAccountIds} names={failedNames} />
+        {waiting.data?.rows.length ? (
+          <RowList>
+            {waiting.data.rows.map((row) => {
+              const data = waitingToRow(row);
+              return <TodayRow key={data.key} {...toRow(data)} />;
+            })}
+          </RowList>
+        ) : (
+          <ReplyEmpty
+            hasRule={waiting.data?.rules.awaitingReply}
+            nothing={<Trans>You aren&apos;t waiting on anyone.</Trans>}
+            rulesHref={rulesHref}
+            unknown={false}
+          />
+        )}
+      </TodayBlock>
+
+      <TodayBlock
+        error={meetings.error}
+        loading={meetings.isLoading}
+        onRetry={() => meetings.mutate()}
+        title={<Trans>Today</Trans>}
+      >
+        {meetings.data && !meetings.data.hasCalendar ? (
+          <BlockNote>
+            <Link
+              className="underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              href={prefixPath(emailAccountId, "/calendars")}
+            >
+              <Trans>Link a calendar to see your meetings</Trans>
+            </Link>
+          </BlockNote>
+        ) : (
+          <>
+            {meetings.data?.someUnreadable ? (
+              <BlockNote>
+                <Trans>One calendar couldn&apos;t be read.</Trans>
+              </BlockNote>
+            ) : null}
+            {split.today.length ? (
+              <MeetingList
+                meetings={split.today}
+                now={now}
+                displays={displays}
+              />
+            ) : (
+              <BlockNote>
+                <Trans>No meetings today.</Trans>
+              </BlockNote>
+            )}
+          </>
+        )}
+      </TodayBlock>
+
+      {meetings.data?.hasCalendar ? (
+        <TodayBlock
+          error={null}
+          loading={false}
+          onRetry={() => undefined}
+          title={<Trans>Coming up</Trans>}
+        >
+          {split.comingUp.length ? (
+            <MeetingList
+              meetings={split.comingUp}
+              now={now}
+              displays={displays}
+            />
+          ) : (
+            <BlockNote>
+              <Trans>Nothing in the next week.</Trans>
+            </BlockNote>
+          )}
+        </TodayBlock>
+      ) : null}
+
+      <TodayBlock
+        error={newEmails.error}
+        loading={newEmails.isLoading || (!newPick && !newEmails.error)}
+        onRetry={() => newEmails.mutate()}
+        title={<Trans>New emails</Trans>}
+      >
+        <FailedNote
+          ids={newEmails.data?.failedAccountIds}
+          names={failedNames}
+        />
+        {newPick?.shown.length ? (
+          <RowList>
+            {newPick.shown.map((thread) => {
+              const data = threadToRow(thread, ownAddresses);
+              return <TodayRow key={data.key} {...toRow(data)} />;
+            })}
+          </RowList>
+        ) : (
+          <BlockNote>
+            <Trans>No new emails.</Trans>
+          </BlockNote>
+        )}
+        {newPick?.canWait ? (
+          <SeeAll href={allInboxes}>
+            {newPick.canWaitIsAtLeast ? (
+              <Trans>
+                More than {newPick.canWait} other emails can wait. See them
+              </Trans>
+            ) : (
+              <Plural
+                one="# other email can wait. See it"
+                other="# other emails can wait. See them"
+                value={newPick.canWait}
+              />
+            )}
+          </SeeAll>
+        ) : null}
+      </TodayBlock>
+    </main>
+  );
+}
+
+function NeedsLine({ count }: { count: ReturnType<typeof countNeedsAnswer> }) {
+  if (count.more) return <Trans>More than five things need you today.</Trans>;
+  return (
+    <Plural
+      _2="Two things need you today."
+      _3="Three things need you today."
+      _4="Four things need you today."
+      _5="Five things need you today."
+      one="One thing needs you today."
+      other="# things need you today."
+      value={count.count}
+      _0="Nothing needs you right now."
+    />
+  );
+}
+
+function ReplyEmpty({
+  hasRule,
+  nothing,
+  rulesHref,
+  unknown,
+}: {
+  hasRule: boolean | undefined;
+  nothing: ReactNode;
+  rulesHref: string;
+  unknown: boolean;
+}) {
+  if (unknown) return null;
+  if (hasRule === false) {
+    return (
+      <BlockNote>
+        <Trans>Raven Elite can find emails that wait for you.</Trans>{" "}
+        <Link
+          className="underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          href={rulesHref}
+        >
+          <Trans>Open Rules and assistant</Trans>
+        </Link>
+      </BlockNote>
+    );
+  }
+  return <BlockNote>{nothing}</BlockNote>;
+}
+
+function FailedNote({
+  ids,
+  names,
+}: {
+  ids: string[] | undefined;
+  names: (ids: string[] | undefined) => string;
+}) {
+  if (!ids?.length) return null;
+  const list = names(ids);
+  return (
+    <BlockNote>
+      <Trans>Couldn&apos;t read {list}. The others are shown.</Trans>
+    </BlockNote>
+  );
+}
+
+function RowList({ children }: { children: ReactNode }) {
+  return <ul className="rounded-lg border border-border">{children}</ul>;
+}
+
+function SeeAll({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      className="mt-2 flex min-h-11 items-center px-3 text-blue-600 text-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-400"
+      href={href}
+    >
+      {children}
+    </Link>
+  );
+}
+
+function MeetingList({
+  meetings,
+  now,
+  displays,
+}: {
+  meetings: MeetingView[];
+  now: Date;
+  displays: Record<string, TodayRowProps["mailbox"]>;
+}) {
+  const { i18n } = useLingui();
+  const shown = meetings.slice(0, BLOCK_ROWS);
+  return (
+    <>
+      <RowList>
+        {shown.map((meeting) => (
+          <TodayRow
+            external
+            href={meeting.url ?? meeting.joinUrl ?? ""}
+            join={meeting.url ? meeting.joinUrl : undefined}
+            key={`${meeting.emailAccountId}:${meeting.id}:${meeting.start}`}
+            mailbox={displays[meeting.emailAccountId]}
+            now={meeting.isNow}
+            time={
+              meeting.isAllDay
+                ? undefined
+                : formatMeetingTime(meeting, now, i18n.locale)
+            }
+            title={meeting.title}
+          />
+        ))}
+      </RowList>
+      {meetings.length > shown.length ? (
+        <BlockNote>
+          <Trans>and {meetings.length - shown.length} more</Trans>
+        </BlockNote>
+      ) : null}
+    </>
+  );
+}
+
+function formatMeetingTime(meeting: MeetingView, now: Date, locale: string) {
+  const start = new Date(meeting.start);
+  const clock = formatClock(start, locale);
+  const sameDay = start.toDateString() === now.toDateString();
+  return sameDay ? clock : `${formatRowTime(start, now, locale)}, ${clock}`;
+}
