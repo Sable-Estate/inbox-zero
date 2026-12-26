@@ -50,9 +50,11 @@ export type ProjectView = {
   correspondents: { address: string; name: string | null }[];
 };
 
-export async function listProjectsFor(userId: string) {
+export async function listProjectsFor(userId: string, signal?: AbortSignal) {
   const person = await requireProjectPerson(userId);
-  const { subjects } = await viaEngine(() => listSubjects(person.claim));
+  const { subjects } = await viaEngine(() =>
+    listSubjects(person.claim, { signal }),
+  );
   const hidden = await prisma.projectHidden.findMany({
     where: { projectId: { in: subjects.map((s) => s.id) } },
     select: { projectId: true },
@@ -65,7 +67,9 @@ export async function listProjectsFor(userId: string) {
     await Promise.all(
       visible.slice(at, at + LIST_PARALLEL).map(async (s) => {
         try {
-          const detail = await viaEngine(() => getSubject(person.claim, s.id));
+          const detail = await viaEngine(() =>
+            getSubject(person.claim, s.id, { signal }),
+          );
           const set = await visibleSet(person.personId, s.id, detail);
           countOf.set(s.id, set.mine.length + set.shown.length);
         } catch (error) {

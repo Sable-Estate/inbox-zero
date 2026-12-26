@@ -195,7 +195,7 @@ function Row({
         {body}
       </Link>
     );
-  if (row.open.type === "external")
+  if (row.open.type === "external" && isWebAddress(row.open.href))
     return (
       <a
         href={row.open.href}
@@ -216,4 +216,12 @@ function byConversation(rows: ActivityRow[]) {
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups.values()];
+}
+
+function isWebAddress(href: string) {
+  try {
+    return ["http:", "https:"].includes(new URL(href).protocol);
+  } catch {
+    return false;
+  }
 }
