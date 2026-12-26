@@ -267,6 +267,14 @@ describe("FilesScreen list", () => {
     expect(screen.queryByText(/Connect a drive/)).toBeNull();
   });
 
+  it("says No files here yet under a drive filter that is empty while another drive has files", async () => {
+    net.files = { files: [], sources: ["google"] };
+    renderScreen("?drive=raven_drive");
+    await waitFor(() => {
+      expect(screen.getByText("No files here yet.")).toBeTruthy();
+    });
+  });
+
   it("invites connecting a drive when none has files", async () => {
     net.files = { files: [], sources: [] };
     renderScreen();

@@ -35,13 +35,17 @@ function mail(id: string, connection: string, over = {}) {
   } as never;
 }
 
-function ask(items: unknown[], places = new Map([["mine|m1", place]])) {
+function ask(
+  items: unknown[],
+  places = new Map([["mine|m1", place]]),
+  copyPlaces = async () => places,
+) {
   return activityRows({
     userId: "u1",
     emailAccountId: "acc-1",
     personId: "person-1",
     items: items as never[],
-    copyPlaces: async () => places,
+    copyPlaces,
   });
 }
 
@@ -87,5 +91,13 @@ describe("Everything on a person's page", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].open).toMatchObject({ type: "internal" });
     expect(rows[0].inProject?.name).toBe("Harbor");
+  });
+
+  it("still lists rows, without a project name, when the project lookup fails and no copy is on the page", async () => {
+    const rows = await ask([mail("m1", "mine")], undefined, async () => {
+      throw new Error("engine down");
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].inProject).toBeNull();
   });
 });

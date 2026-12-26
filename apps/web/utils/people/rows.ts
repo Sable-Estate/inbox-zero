@@ -92,9 +92,7 @@ export async function activityRows({
     userId,
     keptItems.filter((i) => CHAT_SOURCES.includes(i.source)).map(withRow),
   );
-  const places = items.length
-    ? await copyPlaces()
-    : new Map<string, ProjectCopyPlace>();
+  const places = await placesOf(items, copyPlaces);
 
   return items.flatMap((item): ActivityRow[] => {
     const base = {
@@ -164,6 +162,20 @@ export async function activityRows({
       },
     ];
   });
+}
+
+// A page with no copy loses only the project's name when the lookup fails.
+async function placesOf(
+  items: EngineRow[],
+  copyPlaces: () => Promise<Map<string, ProjectCopyPlace>>,
+) {
+  if (!items.length) return new Map<string, ProjectCopyPlace>();
+  if (items.some((i) => i.shared)) return copyPlaces();
+  try {
+    return await copyPlaces();
+  } catch {
+    return new Map<string, ProjectCopyPlace>();
+  }
 }
 
 function projectOf(place: ProjectCopyPlace | undefined) {

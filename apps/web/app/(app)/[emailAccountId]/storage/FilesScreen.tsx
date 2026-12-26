@@ -148,7 +148,7 @@ export function FilesScreen() {
   const isLoading = !data && !error;
   const openFile = files.find((file) => file.id === params.file) ?? null;
   const noDrives = sources.length === 0;
-  const driveFiltered = drive !== "all";
+  const driveFiltered = drive !== "all" && !sources.includes(drive);
 
   // A new filter starts a fresh list rather than paging the old one.
   const previousFilterKey = useRef(filterKey);
@@ -452,7 +452,11 @@ export function FilesScreen() {
                   ))}
                   {files.length === 0 && (
                     <div className="px-4 py-8 text-sm text-muted-foreground">
-                      {noDrives && driveFiltered ? (
+                      {driveFiltered &&
+                      !tag &&
+                      !query.trim() &&
+                      !type &&
+                      !folder ? (
                         <p>
                           <Trans>No files here yet.</Trans>
                         </p>
