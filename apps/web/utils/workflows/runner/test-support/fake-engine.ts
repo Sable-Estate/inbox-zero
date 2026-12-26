@@ -88,7 +88,7 @@ export function createFakeEngine() {
       outgoing: null,
       outgoing_hash: null,
       ...workflow,
-    } as FakeWorkflow;
+    } as unknown as FakeWorkflow;
     base.outgoing_hash = hashOf(base);
     workflowSchema.parse(base);
     forPerson(person).set(base.id, base);

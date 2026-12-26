@@ -7,6 +7,9 @@ const itemRef = z.object({
   kind: z.string(),
   source: z.string(),
   threadId: z.string().optional(),
+  title: z.string().optional(),
+  date: z.string().optional(),
+  people: z.array(z.string()).optional(),
 });
 export type ItemRef = z.infer<typeof itemRef>;
 
@@ -63,7 +66,7 @@ const context = z.object({
   reports: z.array(reportSchema),
   started: z.array(z.string()),
   modelCalls: z.number().int().min(0),
-  noticeIssued: z.boolean().default(false),
+  letters: z.number().int().min(0).default(0),
 });
 export type RunContext = z.infer<typeof context>;
 
@@ -90,7 +93,10 @@ export const runStateSchema = z.discriminatedUnion("phase", [
     ctx: context,
     notice: z.string().nullable(),
   }),
-  z.object({ phase: z.literal("done") }),
+  z.object({
+    phase: z.literal("done"),
+    counts: z.object({ letters: z.number(), modelCalls: z.number() }),
+  }),
 ]);
 export type RunState = z.infer<typeof runStateSchema>;
 
@@ -131,6 +137,7 @@ export type RunEvent =
       notice: string | null;
     }
   | { type: "end"; code: string | null; notice: string | null }
+  | { type: "skip_all"; code: string }
   | { type: "reports_delivered" };
 
 // The only place a run changes state. A move that does not fit throws.
@@ -150,7 +157,7 @@ export function transition(state: RunState, event: RunEvent): RunState {
           reports: [],
           started: [],
           modelCalls: 0,
-          noticeIssued: false,
+          letters: 0,
         },
       };
     }
@@ -187,7 +194,7 @@ export function transition(state: RunState, event: RunEvent): RunState {
       if (state.phase !== "running") break;
       return {
         phase: "sending",
-        ctx: state.ctx,
+        ctx: { ...state.ctx, letters: state.ctx.letters + 1 },
         send: { ...event.send, stage: "saved", waitUntil: null },
       };
     }
@@ -247,9 +254,32 @@ export function transition(state: RunState, event: RunEvent): RunState {
         notice: event.notice,
       };
     }
+    case "skip_all": {
+      if (state.phase !== "running") break;
+      return {
+        phase: "ending",
+        ctx: {
+          ...state.ctx,
+          cursor: state.ctx.steps.length,
+          reports: state.ctx.steps.map((step) => ({
+            id: step.id,
+            status: "skipped" as const,
+            code: event.code,
+            delivered: false,
+          })),
+        },
+        notice: null,
+      };
+    }
     case "reports_delivered": {
       if (state.phase !== "ending") break;
-      return { phase: "done" };
+      return {
+        phase: "done",
+        counts: {
+          letters: state.ctx.letters,
+          modelCalls: state.ctx.modelCalls,
+        },
+      };
     }
   }
   throw new Error(`state ${state.phase} cannot take ${event.type}`);
