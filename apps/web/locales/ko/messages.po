@@ -491,6 +491,14 @@ msgstr "{count, plural, one {보관했어요} other {대화 #개를 보관했어
 msgid "{count, plural, one {Deleted} other {Deleted # conversations}}"
 msgstr "{count, plural, one {삭제했어요} other {대화 #개를 삭제했어요}}"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened # time · Last opened {lastOpened}} other {File opened # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, other {파일 #회 열람 · 마지막 열람 {lastOpened}}}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened by someone # time · Last opened {lastOpened}} other {File opened by someone # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, other {누군가 파일을 #회 열람 · 마지막 열람 {lastOpened}}}"
+
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{count, plural, one {Label applied} other {Label applied to # conversations}}"
 msgstr "{count, plural, one {라벨을 적용했어요} other {대화 #개에 라벨을 적용했어요}}"
@@ -6888,6 +6896,14 @@ msgstr "이메일을 가져오는 중..."
 msgid "File"
 msgstr "파일"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened {firstOpened}"
+msgstr "{firstOpened}에 파일 열람함"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened by someone {firstOpened}"
+msgstr "누군가 파일 열람 {firstOpened}"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "{filedCount, plural, other {첨부 파일 #개 분류됨}}, {skippedCount, plural, other {#개 건너뜀}}:"
@@ -10645,6 +10661,23 @@ msgstr "설정되지 않음"
 msgid "Not configured"
 msgstr "설정되지 않음"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered"
+msgstr "전달되지 않음"
+
+#. placeholder {0}: formatRelative(notDeliveredAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered {0}"
+msgstr "전달되지 않음 {0}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to {address}"
+msgstr "{address}에게 전달되지 않음"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to everyone"
+msgstr "모든 사람에게 전달되지 않음"
+
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Not every email was checked."
 msgstr "일부 이메일은 확인하지 못했습니다."
@@ -10960,6 +10993,10 @@ msgstr "이메일 열기"
 #: components/ai-elements/ai-text.tsx
 msgid "Open external link?"
 msgstr "외부 링크를 열까요?"
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "Open file"
+msgstr "파일 열기"
 
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
@@ -12183,6 +12220,11 @@ msgstr "채팅 이름 바꾸기"
 #: components/PremiumCard.tsx
 msgid "Renew your subscription to continue"
 msgstr "계속하려면 구독을 갱신하세요"
+
+#. placeholder {0}: formatRelative(repliedAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Replied {0}"
+msgstr "답장함 {0}"
 
 #: components/assistant-chat/tools.tsx
 msgid "Replied to {recipient}"
@@ -14773,6 +14815,10 @@ msgstr "어시스턴트가 답장 초안을 작성하는 데 사용돼요."
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 msgid "This key will only work for the selected inbox account."
 msgstr "이 키는 선택한 받은편지함 계정에서만 작동해요."
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "This link doesn't work"
+msgstr "이 링크는 작동하지 않습니다"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

@@ -1,0 +1,19 @@
+{
+  "name": "@inboxzero/gmail-extension",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Browser extension that adds the read-status picture to mail written in Gmail",
+  "type": "module",
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "esbuild": "0.28.2",
+    "jsdom": "27.3.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

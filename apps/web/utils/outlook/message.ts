@@ -30,6 +30,7 @@ import { formatEmailWithName } from "@/utils/email";
 import type { Logger } from "@/utils/logger";
 import { isOutlookThrottlingError } from "@/utils/error";
 import { isMicrosoftEmulationEnabled } from "@/utils/outlook/oauth";
+import { outlookMessageSignals } from "@/utils/email/message-signals/message-signals";
 import {
   GraphPagination,
   resolveMicrosoftGraphNextLink,
@@ -55,6 +56,11 @@ export const MESSAGE_SELECT_FIELDS = `${MESSAGE_LIST_SELECT_FIELDS},bccRecipient
 // makes Graph reject the entire attachment collection query.
 export const MESSAGE_EXPAND_ATTACHMENTS =
   "attachments($select=id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId)";
+
+// The MAPI message class (PidTagMessageClass, MS-OXOMSG) comes with the message,
+// so a failed-delivery notice needs no request of its own.
+export const MESSAGE_EXPAND_MESSAGE_CLASS =
+  "singleValueExtendedProperties($filter=id eq 'String 0x001A')";
 
 // Outlook keeps its own copy of the invitation on the user's calendar and links
 // the email to it. The calendar lookup needs that id to sync the RSVP. The type
@@ -1222,7 +1228,7 @@ export async function getMessages(
 export function createMessagesRequest(
   client: OutlookClient,
   folderId?: string,
-  options?: { metadata?: boolean },
+  options?: { metadata?: boolean; includeMessageClass?: boolean },
 ) {
   return client
     .getClient()
@@ -1234,7 +1240,11 @@ export function createMessagesRequest(
     .select(
       options?.metadata ? MESSAGE_LIST_SELECT_FIELDS : MESSAGE_SELECT_FIELDS,
     )
-    .expand(MESSAGE_EXPAND_ATTACHMENTS);
+    .expand(
+      options?.includeMessageClass
+        ? [MESSAGE_EXPAND_ATTACHMENTS, MESSAGE_EXPAND_MESSAGE_CLASS]
+        : MESSAGE_EXPAND_ATTACHMENTS,
+    );
 }
 
 /**
@@ -1251,8 +1261,12 @@ export function createMessageRequest(
     .select(MESSAGE_SELECT_FIELDS)
     .expand(
       options?.includeLinkedCalendarEvent
-        ? [MESSAGE_EXPAND_ATTACHMENTS, MESSAGE_EXPAND_LINKED_EVENT]
-        : MESSAGE_EXPAND_ATTACHMENTS,
+        ? [
+            MESSAGE_EXPAND_ATTACHMENTS,
+            MESSAGE_EXPAND_MESSAGE_CLASS,
+            MESSAGE_EXPAND_LINKED_EVENT,
+          ]
+        : [MESSAGE_EXPAND_ATTACHMENTS, MESSAGE_EXPAND_MESSAGE_CLASS],
     );
 }
 
@@ -1319,6 +1333,10 @@ export function convertMessage(
   );
 
   return {
+    ...outlookMessageSignals({
+      internetMessageHeaders: message.internetMessageHeaders,
+      extendedProperties: message.singleValueExtendedProperties,
+    }),
     isMeetingInvitation:
       "@odata.type" in message &&
       message["@odata.type"] === "#microsoft.graph.eventMessageRequest"

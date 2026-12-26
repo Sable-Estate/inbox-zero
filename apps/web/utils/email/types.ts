@@ -52,6 +52,12 @@ export type DraftAttachmentUploadStart =
       totalBytes: number;
     };
 
+/**
+ * Runs on the finished HTML of a reply or forward right before it is sent, so
+ * the caller can add what belongs in the sent mail (the open-tracking picture).
+ */
+export type FinishOutgoingHtml = (html: string) => Promise<string> | string;
+
 export type SendEmailOptions = {
   /** Keep the provider's reply subject when changing it would break threading. */
   preserveThreadSubject?: boolean;
@@ -291,6 +297,7 @@ export interface EmailProvider {
       bcc?: string;
       content?: string;
       from?: string;
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }>;
   getAccessToken(): string;
@@ -496,6 +503,7 @@ export interface EmailProvider {
       cc?: string;
       bcc?: string;
       attachments?: MailAttachment[];
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }>;
   searchContacts(query: string): Promise<EmailContact[]>;

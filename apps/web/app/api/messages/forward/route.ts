@@ -37,6 +37,7 @@ export const POST = withEmailProvider("messages/forward", async (request) => {
     cc,
     bcc,
     content,
+    logger: request.logger,
   });
 
   return NextResponse.json({

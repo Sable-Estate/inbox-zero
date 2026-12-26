@@ -1,0 +1,179 @@
+---
+title: 'Mail add-ons'
+description: 'Show read status for mail written in Outlook or Gmail itself'
+---
+
+Mail sent from the app already shows whether it was read. An add-on gives mail
+that people write in Outlook or Gmail the same read status. The person writes
+and sends as always: there is no button, no pane and no question. If the server
+is slow, down or does not know the person, the mail goes out at once without
+the picture.
+
+Read status follows the switch in Settings. When it is off, no picture is added.
+It needs a paid plan with AI access or an own AI key.
+
+## Try this first
+
+Use a test mailbox, not a real one.
+
+1. Check that `NEXT_PUBLIC_BASE_URL` is your public address, set `MICROSOFT_ADDIN_CLIENT_ID` (Outlook) and redeploy. Then sign in, connect the test mailbox and turn on read status in Settings.
+2. Outlook: upload `/outlook-addin/manifest.xml` as in the Outlook part below, for the test mailbox only.
+3. Outlook: write a mail to a second test mailbox and send it.
+4. Open it in the second mailbox. The sent mail in the first one shows as read.
+5. Gmail: build the extension with `RAVEN_ORIGIN` set to the same address as `NEXT_PUBLIC_BASE_URL`.
+6. Gmail: in Chrome, open `chrome://extensions`, turn on Developer mode, choose Load unpacked and pick `apps/gmail-extension/dist`.
+7. Gmail: stay signed in to Raven Elite in that browser, open Gmail with the test mailbox and send a mail to a second test mailbox.
+8. Open it there. The sent mail shows as read.
+9. Repeat step 7 with Ctrl or Cmd+Enter, with a pop-out window and with scheduled send, and check each one.
+10. Only then give the add-ons to everyone.
+
+This page is written for the administrator of an organization. The Outlook
+add-in is described first, then the Gmail extension.
+
+## Outlook
+
+The add-in runs when a message is opened for writing (new mail, reply, forward,
+reopened draft). It asks the server for a picture address and registers it, and
+Outlook adds the picture itself when the person sends. It never reads the text,
+the subject or the recipients, and asks for no Microsoft Graph permission.
+
+### 1. Register the app in Microsoft Entra
+
+1. Go to Microsoft Entra ID > App registrations > New registration. This is a
+   second registration, separate from the sign-in one in
+   [Microsoft OAuth](/hosting/microsoft-oauth).
+2. Under Expose an API, set the Application ID URI to
+   `api://<your domain>/<client id>` (for example `api://mail.example.com/<client id>`).
+3. Add a scope named `access_as_user`, who can consent: Admins and users.
+4. Under "Authorized client applications", add every Microsoft Office client id
+   that Microsoft lists in its guide to registering an add-in that uses single
+   sign-on, each with the `access_as_user` scope.
+5. Under Manifest, set `accessTokenAcceptedVersion` to `2`.
+6. Under API permissions, keep only the basic `openid` and `profile` permissions.
+
+Office pre-authorisation is what lets the add-in sign in without any prompt.
+
+### 2. Set the client id
+
+Set `MICROSOFT_ADDIN_CLIENT_ID` to the client id of this registration and
+redeploy. Without it the add-in addresses answer 404 and nothing else changes.
+`MICROSOFT_TENANT_ID` is honoured: with a single tenant, only people of that
+tenant are accepted. For the add-in it must be the directory (tenant) id, not a
+domain name.
+
+The addresses are:
+
+| Address | What it is |
+| --- | --- |
+| `/outlook-addin/manifest.xml` | The add-in manifest |
+| `/outlook-addin/pane` | The page Outlook loads to run the script |
+| `/outlook-addin/script` | The script |
+| `/.well-known/microsoft-officeaddins-allowed.json` | Needed by classic Outlook on Windows |
+
+### 3. Deploy to the organization
+
+1. Open the Microsoft 365 admin center > Settings > Integrated apps.
+2. Choose Upload custom apps > Office Add-in > provide a link to the manifest
+   file, and enter `https://<your domain>/outlook-addin/manifest.xml`.
+3. Choose Entire organization, then Accept permissions, then Finish.
+
+Only a global administrator can give consent. It can take up to 24 hours until
+everyone has the add-in. A changed manifest needs the administrator again.
+
+## Gmail
+
+A Google Workspace add-on cannot do this: its compose part starts only when the
+person opens it, and Google lists no trigger for sending. So Gmail uses a
+browser extension for Chrome and Edge (Manifest V3, `apps/gmail-extension`).
+
+When a compose window opens, the extension asks the server for a picture
+address with the person's own Raven Elite sign-in in the same browser. If the
+person is not signed in, nothing happens and nothing is shown. At the moment of
+sending (pressing the Send button, click, Ctrl or Cmd+Enter, or the last click
+of a scheduled send) it adds the picture, but only if the address is already
+there. A scheduled send counts only when the send options of that same window
+were opened last, and only once. In a pop-out window the extension never reads
+the page title, because it may be the subject of a mail. It uses the mailbox that
+a main Gmail page of the same account number in the address has already told it,
+and otherwise adds nothing. It asks at most five times in all, about half a second apart.
+Chrome stops an idle extension worker after about 30 seconds. The worker then
+forgets the mailbox.
+A pop-out opened long after the compose window may therefore get no picture.
+It never waits, cancels or repeats a send, and
+after "Undo" it does not add a second picture.
+
+The extension has a content script on `mail.google.com` and host permission for
+your own server's address. It has no tabs, cookies, storage, webRequest or
+history permission. Chrome will still say that it can read `mail.google.com`; a
+smaller permission does not exist. It reads only the address of the open mailbox
+and the compose window, and sends nothing else.
+
+### 1. Build the extension
+
+```bash
+RAVEN_ORIGIN=https://<your domain> pnpm --filter @inboxzero/gmail-extension build
+```
+
+`RAVEN_ORIGIN` must be the same address as `NEXT_PUBLIC_BASE_URL`.
+
+Zip the contents of `apps/gmail-extension/dist`.
+
+### 2. Publish it as an unlisted entry in the Chrome Web Store
+
+Register as a Chrome Web Store developer (a one-time fee of about 5 US dollars;
+the amount is from Google's help forum), upload the zip and set the visibility
+to unlisted. Google still reviews it.
+
+### 3. Install it for the organization
+
+- **Chrome:** Google Admin console > Devices > Chrome > Apps & extensions >
+  Users & browsers, add the extension by its Web Store id and set it to
+  Force install.
+- **Edge:** install it by policy, with the extension install forcelist in
+  Microsoft Edge's management policies.
+
+Hosting the file ourselves works only on managed computers, and the `nosniff`
+header the app sends would block the file, so this is not used.
+
+### To be checked in the real Gmail
+
+The extension was only tried against a made-up page, not the real Gmail. Before
+it is given to everyone, check scheduled send (the time menu and the button that
+confirms a time; for now only time-menu choices that contain "morning" or "afternoon" count), pop-out windows, plain-text mode, confidential mode and the
+labels in `selectors.ts` (English only for now) in the real Gmail.
+
+### Gmail's page can change
+
+Gmail's page is not a documented interface. All selectors are in one file
+(`apps/gmail-extension/src/selectors.ts`). If Gmail changes, mail goes out
+without the picture until the selectors are updated.
+
+## What works and what does not
+
+**Works:** Outlook new and classic on Windows (classic version 2206 or later is
+safe), Outlook on the web, and the new Outlook for Mac. It needs Exchange Online
+with a Microsoft 365 Business, E or F3 licence. Gmail in Chrome and Edge on a computer.
+
+**Does not work:**
+
+- The Outlook phone app. It has no append on send and no way to change the body
+  unseen.
+- The Gmail phone app, and Safari and Firefox.
+- Gmail set to a language other than English. The extension finds the compose
+  window and the Send button by their English labels, so nothing is added.
+- Plain-text mail. Nothing is added.
+- Shared mailboxes.
+
+If the sender opens the sent mail in Outlook or Gmail itself, that can count as
+an open. This is already so for mail sent from the app.
+
+## Removing it
+
+**Gmail:** remove the extension from the force-install list in the Google Admin
+console (or the Edge policy), and unpublish it in the Chrome Web Store.
+
+**Outlook:** open the Microsoft 365 admin center > Settings > Integrated apps, choose the
+add-in and remove it. Unset `MICROSOFT_ADDIN_CLIENT_ID` to switch the addresses
+off.
+
+Mail already sent keeps its status.

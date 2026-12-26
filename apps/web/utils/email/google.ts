@@ -125,6 +125,7 @@ import type {
   EmailLabelUpdate,
   GetThreadOptions,
   DraftAttachmentUploadStart,
+  FinishOutgoingHtml,
 } from "@/utils/email/types";
 import type { DraftAttachmentMetadata } from "@/utils/actions/draft-attachments.validation";
 import {
@@ -1318,6 +1319,7 @@ export class GmailProvider implements EmailProvider {
       cc?: string;
       bcc?: string;
       attachments?: MailAttachment[];
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }> {
     const result = await replyToEmail(
@@ -1327,7 +1329,8 @@ export class GmailProvider implements EmailProvider {
       options?.from ?? (await this.getReplyFromAddress(email)),
       { ...options, timeZone: this.timeZone },
     );
-    return { messageId: requireSentMessageId(result.data.id) };
+    // The email is already sent: a missing id must not read as a failure.
+    return { messageId: result.data.id || "" };
   }
 
   async sendEmail(args: {
@@ -1365,6 +1368,7 @@ export class GmailProvider implements EmailProvider {
       bcc?: string;
       content?: string;
       from?: string;
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }> {
     const parsedMessage = await this.getMessage(email.id);
@@ -1373,7 +1377,7 @@ export class GmailProvider implements EmailProvider {
       ...args,
       timeZone: this.timeZone,
     });
-    return { messageId: requireSentMessageId(result.data.id) };
+    return { messageId: result.data.id || "" };
   }
 
   async markSpam(threadId: string): Promise<void> {
