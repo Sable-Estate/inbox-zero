@@ -24,6 +24,31 @@ import { SavedOutputText } from "@/components/outputs/saved-output-text";
 
 const i18n = setupI18n({ locale: "en", messages: { en: {} } });
 
+const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
+
+// The real Link navigates through the app router, which a test has no page for.
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string;
+    children?: ReactNode;
+  }) => (
+    <a
+      {...rest}
+      href={href}
+      onClick={(event) => {
+        event.preventDefault();
+        navigate(href);
+      }}
+    >
+      {children}
+    </a>
+  ),
+}));
+
 vi.mock("@/components/assistant-chat/inline-email-card", () => ({
   InlineEmailList: ({ children }: { children?: ReactNode }) => (
     <div>{children}</div>
@@ -218,6 +243,30 @@ describe("text written by an AI", () => {
       expect(screen.queryByText("Open link")).toBeNull();
     });
 
+    it("shows the whole address in the window, also with a name before the host", async () => {
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      const address = "https://good.example@evil.example/";
+      render(view(`[good.example](${address})`));
+
+      fireEvent.click(await screen.findByText("good.example"));
+
+      expect((await screen.findByText(address)).textContent).toBe(address);
+      expect(open).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByText("Open link"));
+      expect(open).toHaveBeenCalledWith(address, "_blank", "noreferrer");
+    });
+
+    it("opens a path in the app without loading the page again", async () => {
+      navigate.mockClear();
+      render(view("[inbox](/inbox/today)"));
+
+      const click = fireEvent.click(await screen.findByRole("link"));
+
+      expect(click).toBe(false);
+      expect(navigate).toHaveBeenCalledWith("/inbox/today");
+    });
+
     it("counts //host as outside", async () => {
       const open = vi.spyOn(window, "open").mockReturnValue(null);
       render(view("[away](//link.example/x)"));
@@ -300,6 +349,26 @@ describe("text written by an AI", () => {
       expect(
         screen.getAllByText("logo")[0]?.closest("a, button"),
       ).not.toBeNull();
+    });
+  });
+
+  describe.each(
+    callers.filter(([caller]) => caller !== "saved output"),
+  )("raw html links in %s", (_caller, view) => {
+    it.each([
+      ["a backslash", "/&#92;evil.example/x", "https://evil.example/x"],
+      ["a tab", "/&#9;/evil.example/x", "https://evil.example/x"],
+      ["a newline", "/&#10;/evil.example/x", "https://evil.example/x"],
+    ])("counts a slash followed by %s as outside", async (_kind, href, shownAddress) => {
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      navigate.mockClear();
+      render(view(`<a href="${href}">away</a>`));
+
+      fireEvent.click(await screen.findByText("away"));
+
+      expect(await screen.findByText(shownAddress)).toBeTruthy();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
     });
   });
 

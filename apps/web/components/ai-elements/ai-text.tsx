@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useId, useMemo, type ComponentProps } from "react";
+import Link from "next/link";
 import { useLingui } from "@lingui/react/macro";
 import {
   defaultComponents,
@@ -36,6 +37,8 @@ const [sanitizePlugin, sanitizeSchema] = defaultRehypePlugins.sanitize as [
   SanitizeSchema,
 ];
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this finds
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/;
 const LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 const LINK_SAFETY: LinkSafetyConfig = {
   enabled: true,
@@ -271,8 +274,8 @@ function cleanProperties(tag: string, properties: HastNode["properties"]) {
   }
 
   const href = cleaned.href;
-  if (tag === "a" && typeof href === "string" && href.startsWith("//")) {
-    cleaned.href = `https:${href}`;
+  if (tag === "a" && typeof href === "string" && !isAppLink(href)) {
+    cleaned.href = outsideAddress(href);
   }
 
   return cleaned;
@@ -289,6 +292,17 @@ function isUrlProperty(name: string, value: unknown, tag: string) {
     return true;
   }
   return typeof value === "string" && /url\s*\(/i.test(value);
+}
+
+// The window shows this address, so it has to be the one a browser opens: it
+// reads `//host`, `/\\host` and `/<tab>/host` as another site.
+function outsideAddress(href: string) {
+  try {
+    const url = new URL(href, "https://outside.invalid");
+    return url.hostname === "outside.invalid" ? href : url.href;
+  } catch {
+    return href;
+  }
 }
 
 function isLinkUrl(href: unknown) {
@@ -309,11 +323,11 @@ function hasContent(nodes: HastNode[]): boolean {
   );
 }
 
+// A browser reads `/\\host` and `/<tab>/host` like `//host`, so these are outside.
 function isAppLink(href: string | undefined) {
   if (!href) return false;
-  return (
-    href.startsWith("#") || (href.startsWith("/") && !href.startsWith("//"))
-  );
+  if (href.startsWith("#")) return true;
+  return /^\/(?![/\\])/.test(href) && !CONTROL_CHARACTERS.test(href);
 }
 
 function AiLink(props: ComponentProps<typeof defaultComponents.a>) {
@@ -327,15 +341,22 @@ function AiLink(props: ComponentProps<typeof defaultComponents.a>) {
     children,
     ...rest
   } = props;
+  const linkClassName = cn(
+    "wrap-anywhere font-medium text-primary underline",
+    className,
+  );
+
+  if (rest.href?.startsWith("#")) {
+    return (
+      <a {...rest} className={linkClassName}>
+        {children}
+      </a>
+    );
+  }
+
   return (
-    <a
-      {...rest}
-      className={cn(
-        "wrap-anywhere font-medium text-primary underline",
-        className,
-      )}
-    >
+    <Link {...rest} href={rest.href ?? ""} className={linkClassName}>
       {children}
-    </a>
+    </Link>
   );
 }
