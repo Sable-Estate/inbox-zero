@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ keep: vi.fn() }));
+const mocks = vi.hoisted(() => ({ keep: vi.fn(), own: vi.fn() }));
 vi.mock("@/utils/prisma", () => ({
   default: {
     emailAccount: { findMany: async () => [] },
     chatReadConversation: { findMany: async () => [] },
+    $queryRaw: (...args: unknown[]) => mocks.own(...args),
   },
 }));
 vi.mock("@/utils/engine/search", () => ({
@@ -69,6 +70,7 @@ function askFull(
 }
 
 beforeEach(() => {
+  mocks.own.mockResolvedValue([]);
   mocks.keep.mockImplementation(
     async (_u: string, _p: string, items: { connection_id: string }[]) => ({
       existing: [{ id: "mine", sourceRowId: "acc-1", source: "gmail" }],
@@ -300,5 +302,41 @@ describe("places that are incomplete", () => {
     }));
     expect(rows).toHaveLength(1);
     expect(rows[0].inProject).toBeNull();
+  });
+});
+
+describe("a mail whose mailbox was linked anew", () => {
+  const own = [{ connectionId: "old", itemId: "m1", source: "gmail" }];
+
+  it("shows once, as the original, with the project's name, when its own copy has an old connection id", async () => {
+    mocks.own.mockResolvedValue(own);
+    const rows = await ask(
+      [mail("m1", "mine"), mail("m1", "old", { shared: true })],
+      new Map([["old|m1", place]]),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].title).toBe("Mail m1");
+    expect(rows[0].inProject).toEqual({ id: "p1", name: "Harbor" });
+  });
+
+  it("names the project on the original when the copy is on another page", async () => {
+    mocks.own.mockResolvedValue(own);
+    const rows = await ask([mail("m1", "mine")], new Map([["old|m1", place]]));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].inProject?.name).toBe("Harbor");
+  });
+
+  it("keeps a colleague's copy of the same mail as a row of its own", async () => {
+    const rows = await ask(
+      [mail("m1", "mine"), mail("m1", "colleague", { shared: true })],
+      new Map([["colleague|m1", place]]),
+      undefined,
+      async () => new Set(),
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[1].open).toMatchObject({
+      type: "internal",
+      href: expect.stringContaining("/projects/"),
+    });
   });
 });

@@ -745,6 +745,48 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
     expect(await readOpenItems("pp-ana", anaContact)).toEqual([]);
   });
 
+  it("a mail added to a project shows once, with the project's name, after its link was retired, confirmed and made again", async () => {
+    const ana = await setUp("pp-ana", anaContact, "ann@one.example");
+    const { id } = await createProject("pp-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addItems("pp-ana", id, {
+      kind: "thread",
+      emailAccountId: "pp-ana",
+      id: "t-pp-ana-m1",
+    });
+    await finish();
+    const copy = [...engine.projects.shares.values()][0];
+    expect(copy.connectionId).toBe(ana.connectionId);
+
+    await retireConnection(ana.connectionId);
+    await runEngineSync(new Date());
+    expect(
+      await prisma.engineConnection.count({ where: { id: ana.connectionId } }),
+    ).toBe(0);
+    const fresh = await ensureEngineConnection({
+      source: "gmail",
+      sourceRowId: "pp-ana",
+    });
+    expect(fresh?.connectionId).not.toBe(ana.connectionId);
+
+    engine.people.timeline.set(anaContact, [
+      {
+        ...timelineItem(fresh?.connectionId ?? "", "pp-ana-m1", "pp-ana"),
+        direction: "from",
+      },
+      {
+        ...timelineItem(ana.connectionId, "pp-ana-m1", "pp-ana"),
+        direction: "from",
+        shared: true,
+      },
+    ]);
+    const shown = await readEverything("pp-ana", "pp-ana", anaContact);
+    expect(shown.rows).toHaveLength(1);
+    expect(shown.rows[0].inProject).toEqual({ id, name: "Harbor" });
+  });
+
   it("a project left or deleted shows no row", async () => {
     await setUp("pp-ana", anaContact, "ann@one.example");
     const ben = await setUp("pp-ben", benContact, "bea@two.example");

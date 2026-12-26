@@ -56,6 +56,7 @@ vi.mock("@/utils/people/rows", () => ({
   }),
 }));
 
+import { emptyOwnShares, type OwnShares } from "@/utils/people/own-shares";
 import { EngineHttpError } from "@/utils/engine/client";
 import { readEmails, readEverything, readFiles } from "@/utils/people/activity";
 import { readOpenItems } from "@/utils/people/open-items";
@@ -562,14 +563,16 @@ describe("the look-up for the originals of copies on a page", () => {
 
   async function lookUp(copies: unknown[]) {
     mocks.readTimeline.mockResolvedValue({ items: [], next_cursor: null });
-    let originalsOf: (copies: unknown[]) => Promise<Set<string>> = async () =>
-      new Set();
+    let originalsOf: (
+      copies: unknown[],
+      own: OwnShares,
+    ) => Promise<Set<string>> = async () => new Set();
     mocks.rows.mockImplementation(async (input: { originalsOf: never }) => {
       originalsOf = input.originalsOf;
       return [];
     });
     await readEverything("u1", "acc", "c1");
-    return originalsOf(copies);
+    return originalsOf(copies, emptyOwnShares());
   }
 
   it("asks once for the person's items in the days the copies span, and keeps the originals that are there", async () => {
@@ -668,12 +671,13 @@ describe("one limit for the timeline, the look-up and the places", () => {
   const readNothing = () =>
     mocks.rows.mockImplementation(
       async (input: {
-        originalsOf: (c: unknown[]) => Promise<unknown>;
+        originalsOf: (c: unknown[], own: OwnShares) => Promise<unknown>;
         copyPlaces: (k: unknown) => Promise<unknown>;
       }) => {
-        await input.originalsOf([
-          { item_id: "m1", connection_id: "conn", shared: true },
-        ]);
+        await input.originalsOf(
+          [{ item_id: "m1", connection_id: "conn", shared: true }],
+          emptyOwnShares(),
+        );
         await input.copyPlaces(KEYS);
         return [];
       },
