@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Trans } from "@lingui/react/macro";
+import { Plural, Trans } from "@lingui/react/macro";
+import type { ReactNode } from "react";
 import type { MailboxDisplay } from "@/utils/mailbox/mailbox-display";
 
 export type TodayRowProps = {
@@ -15,6 +16,10 @@ export type TodayRowProps = {
   detail?: string;
   mailbox?: MailboxDisplay;
   join?: string;
+  /** Calendar days without an answer, once an email is late. */
+  lateDays?: number;
+  /** Buttons for the row, outside its link. */
+  actions?: ReactNode;
 };
 
 export function TodayRow({
@@ -26,6 +31,8 @@ export function TodayRow({
   detail,
   mailbox,
   join,
+  lateDays,
+  actions,
 }: TodayRowProps) {
   const link =
     "flex min-h-11 flex-col justify-center gap-0.5 px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
@@ -49,6 +56,15 @@ export function TodayRow({
       {detail ? (
         <span className="truncate text-muted-foreground text-sm">{detail}</span>
       ) : null}
+      {lateDays !== undefined ? (
+        <span className="font-medium text-amber-700 text-xs dark:text-amber-400">
+          <Plural
+            one="No reply after # day"
+            other="No reply after # days"
+            value={lateDays}
+          />
+        </span>
+      ) : null}
       {mailbox ? (
         <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
           <span
@@ -62,7 +78,7 @@ export function TodayRow({
     </>
   );
   return (
-    <li className="flex items-center border-border border-b last:border-b-0 hover:bg-accent/50">
+    <li className="flex flex-col border-border border-b last:border-b-0 hover:bg-accent/50 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
         {!href ? (
           <div className={link}>{body}</div>
@@ -81,6 +97,11 @@ export function TodayRow({
           </Link>
         )}
       </div>
+      {actions ? (
+        <div className="flex shrink-0 gap-2 px-3 pb-2 sm:py-0 sm:pl-0">
+          {actions}
+        </div>
+      ) : null}
       {join ? (
         <a
           className="mr-3 shrink-0 rounded-md px-2 py-1 text-blue-600 text-xs hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-400"

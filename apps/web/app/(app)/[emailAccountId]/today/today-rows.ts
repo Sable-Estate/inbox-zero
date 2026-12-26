@@ -31,6 +31,8 @@ export type TodayRowData = {
   time: Date | null;
   subject: string;
   preview: string;
+  /** Only on a late row of "Waiting on others". */
+  late?: { days: number; threadId: string; messageId: string };
 };
 
 type ListThread = GetAllThreadsResponse["threads"][number];
@@ -74,6 +76,14 @@ export function waitingToRow(
     time: new Date(row.date),
     subject: row.subject,
     preview: row.snippet,
+    late:
+      row.lateDays === null
+        ? undefined
+        : {
+            days: row.lateDays,
+            threadId: row.threadId,
+            messageId: row.messageId,
+          },
   };
 }
 

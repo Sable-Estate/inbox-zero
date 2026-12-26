@@ -738,6 +738,10 @@ msgstr "{labelTerm}：「{label}」"
 msgid "{labelText} for {0}"
 msgstr "{0} の{labelText}"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "{lateDays, plural, one {No reply after # day} other {No reply after # days}}"
+msgstr "{lateDays, plural, one {#日経過しても返信なし} other {#日経過しても返信なし}}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/cron-schedule-messages.ts
 msgid "{leadingTimes} and {lastTime}"
 msgstr "{leadingTimes}、{lastTime}"
@@ -4510,6 +4514,10 @@ msgstr "この添付ファイルを読み込めませんでした。"
 msgid "Couldn't load this mailbox."
 msgstr "このメールボックスを読み込めませんでした。"
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't mark this as done. Try again."
+msgstr "完了にできませんでした。もう一度お試しください。"
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Couldn't move conversations. Please try again."
 msgstr "スレッドを移動できませんでした。もう一度お試しください。"
@@ -4521,6 +4529,10 @@ msgstr "受信トレイに戻せませんでした"
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
 msgstr "このスレッドを開けませんでした"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't open this. Try again."
+msgstr "開けませんでした。もう一度お試しください。"
 
 #: app/(app)/[emailAccountId]/mail/use-optimistic-archive.ts
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
@@ -4634,6 +4646,10 @@ msgstr "送信を取り消せませんでした"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't undo that. Try again."
 msgstr "元に戻せませんでした。もう一度お試しください。"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't undo this. An answer may have come in, so it stays done."
+msgstr "元に戻せませんでした。返信が届いた可能性があるため、完了のままです。"
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -5428,8 +5444,13 @@ msgstr "完了"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
 msgid "Done"
 msgstr "完了"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Done with {name}"
+msgstr "{name}の件を完了"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
@@ -7071,6 +7092,14 @@ msgstr "フォルダ"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 msgid "Follow the steps below to receive emails from this sender again."
 msgstr "この送信者からのメールを再び受信するには、以下の手順に従ってください。"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up"
+msgstr "フォローアップ"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up with {name}"
+msgstr "{name}にフォローアップ"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Follow-up draft is ready"
@@ -9406,6 +9435,10 @@ msgstr "{0, plural, other {# 件}}を既読にしました"
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Marked {0, plural, one {# of {total} as read} other {# of {total} as read}}"
 msgstr "{0, plural, other {{total}件中#件}}を既読にしました"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Marked as done"
+msgstr "完了にしました"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -14667,6 +14700,10 @@ msgstr "未入力のプレースホルダーがあります: {0}"
 msgid "These rules were AI generated, feel free to adjust them to your needs."
 msgstr "これらのルールは AI が生成したものです。必要に応じて調整してください。"
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "They answered"
+msgstr "返信がありました"
+
 #: components/ai-elements/reasoning.tsx
 #: components/assistant-chat/messages.tsx
 msgid "Thinking..."
@@ -14751,6 +14788,10 @@ msgstr "このメールには件名がありません。"
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
 msgstr "このメール履歴は不完全です。"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "This email is no longer waiting for a reply."
+msgstr "このメールはもう返信を待っていません。"
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This email may have been sent. Check Sent before sending again."

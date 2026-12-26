@@ -738,6 +738,10 @@ msgstr "{labelTerm}: \"{label}\""
 msgid "{labelText} for {0}"
 msgstr "{0} için {labelText}"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "{lateDays, plural, one {No reply after # day} other {No reply after # days}}"
+msgstr "{lateDays, plural, one {# gün sonra yanıt yok} other {# gün sonra yanıt yok}}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/cron-schedule-messages.ts
 msgid "{leadingTimes} and {lastTime}"
 msgstr "{leadingTimes} ve {lastTime}"
@@ -4510,6 +4514,10 @@ msgstr "Bu ek yüklenemedi."
 msgid "Couldn't load this mailbox."
 msgstr "Bu posta kutusu yüklenemedi."
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't mark this as done. Try again."
+msgstr "Tamamlandı olarak işaretlenemedi. Tekrar deneyin."
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Couldn't move conversations. Please try again."
 msgstr "Konuşmalar taşınamadı. Lütfen tekrar deneyin."
@@ -4521,6 +4529,10 @@ msgstr "Gelen kutusuna geri taşınamadı"
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
 msgstr "Bu konuşma açılamadı"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't open this. Try again."
+msgstr "Bu açılamadı. Tekrar deneyin."
 
 #: app/(app)/[emailAccountId]/mail/use-optimistic-archive.ts
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
@@ -4634,6 +4646,10 @@ msgstr "Göndermeyi geri alma başarısız oldu"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't undo that. Try again."
 msgstr "Geri alınamadı. Tekrar deneyin."
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't undo this. An answer may have come in, so it stays done."
+msgstr "Geri alınamadı. Bir yanıt gelmiş olabilir, bu yüzden tamamlandı olarak kalıyor."
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -5428,8 +5444,13 @@ msgstr "bitti"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
 msgid "Done"
 msgstr "Bitti"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Done with {name}"
+msgstr "{name} için tamamlandı"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
@@ -7071,6 +7092,14 @@ msgstr "Klasörler"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 msgid "Follow the steps below to receive emails from this sender again."
 msgstr "Bu göndericiden yeniden e-posta almak için aşağıdaki adımları izleyin."
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up"
+msgstr "Takip et"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up with {name}"
+msgstr "{name} ile takip et"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Follow-up draft is ready"
@@ -9406,6 +9435,10 @@ msgstr "{0, plural, one {# okundu olarak işaretlendi} other {# okundu olarak i�
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Marked {0, plural, one {# of {total} as read} other {# of {total} as read}}"
 msgstr "{0, plural, one {# / {total} okundu olarak işaretlendi} other {# / {total} okundu olarak işaretlendi}}"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Marked as done"
+msgstr "Tamamlandı olarak işaretlendi"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -14667,6 +14700,10 @@ msgstr "Doldurulmamış bir yer tutucu var: {0}"
 msgid "These rules were AI generated, feel free to adjust them to your needs."
 msgstr "Bu kurallar yapay zeka tarafından oluşturuldu; ihtiyaçlarınıza göre dilediğiniz gibi düzenleyebilirsiniz."
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "They answered"
+msgstr "Yanıt verdiler"
+
 #: components/ai-elements/reasoning.tsx
 #: components/assistant-chat/messages.tsx
 msgid "Thinking..."
@@ -14751,6 +14788,10 @@ msgstr "Bu e-postanın konusu yok."
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
 msgstr "Bu e-posta geçmişi eksik."
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "This email is no longer waiting for a reply."
+msgstr "Bu e-posta artık yanıt beklemiyor."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This email may have been sent. Check Sent before sending again."

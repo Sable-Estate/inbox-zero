@@ -738,6 +738,10 @@ msgstr "{labelTerm}: \"{label}\""
 msgid "{labelText} for {0}"
 msgstr "{labelText} dla {0}"
 
+#: app/(app)/[emailAccountId]/today/TodayRow.tsx
+msgid "{lateDays, plural, one {No reply after # day} other {No reply after # days}}"
+msgstr "{lateDays, plural, one {Brak odpowiedzi po # dniu} few {Brak odpowiedzi po # dniach} many {Brak odpowiedzi po # dniach} other {Brak odpowiedzi po # dniach}}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/cron-schedule-messages.ts
 msgid "{leadingTimes} and {lastTime}"
 msgstr "{leadingTimes} i {lastTime}"
@@ -4510,6 +4514,10 @@ msgstr "Nie udało się wczytać tego załącznika."
 msgid "Couldn't load this mailbox."
 msgstr "Nie udało się wczytać tej skrzynki."
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't mark this as done. Try again."
+msgstr "Nie udało się oznaczyć jako zrobione. Spróbuj ponownie."
+
 #: app/(app)/[emailAccountId]/mail/LabelPickerDialog.tsx
 msgid "Couldn't move conversations. Please try again."
 msgstr "Nie udało się przenieść rozmów. Spróbuj ponownie."
@@ -4521,6 +4529,10 @@ msgstr "Nie udało się przenieść z powrotem do skrzynki odbiorczej"
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
 msgstr "Nie udało się otworzyć tej rozmowy"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't open this. Try again."
+msgstr "Nie udało się tego otworzyć. Spróbuj ponownie."
 
 #: app/(app)/[emailAccountId]/mail/use-optimistic-archive.ts
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
@@ -4634,6 +4646,10 @@ msgstr "Nie udało się cofnąć wysyłania"
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Couldn't undo that. Try again."
 msgstr "Nie udało się tego cofnąć. Spróbuj ponownie."
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Couldn't undo this. An answer may have come in, so it stays done."
+msgstr "Nie udało się cofnąć. Mogła przyjść odpowiedź, więc pozostaje jako zrobione."
 
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't unsubscribe from {senderName}"
@@ -5428,8 +5444,13 @@ msgstr "gotowe"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
 msgid "Done"
 msgstr "Gotowe"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Done with {name}"
+msgstr "Gotowe: {name}"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
 #: components/email-list/AttachmentPreview.tsx
@@ -7071,6 +7092,14 @@ msgstr "Foldery"
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/ResubscribeDialog.tsx
 msgid "Follow the steps below to receive emails from this sender again."
 msgstr "Wykonaj poniższe kroki, aby znów otrzymywać e-maile od tego nadawcy."
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up"
+msgstr "Dopytaj"
+
+#: app/(app)/[emailAccountId]/today/WaitingActions.tsx
+msgid "Follow up with {name}"
+msgstr "Dopytaj {name}"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "Follow-up draft is ready"
@@ -9406,6 +9435,10 @@ msgstr "Oznaczono jako przeczytane: {0, plural, one {#} few {#} many {#} other {
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Marked {0, plural, one {# of {total} as read} other {# of {total} as read}}"
 msgstr "Oznaczono jako przeczytane: {0, plural, one {# z {total}} few {# z {total}} many {# z {total}} other {# z {total}}}"
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "Marked as done"
+msgstr "Oznaczono jako zrobione"
 
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
 #: components/assistant-chat/inline-email-card.tsx
@@ -14667,6 +14700,10 @@ msgstr "Nieuzupełniony symbol zastępczy: {0}"
 msgid "These rules were AI generated, feel free to adjust them to your needs."
 msgstr "Te reguły wygenerowało AI, możesz je dowolnie dostosować do swoich potrzeb."
 
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "They answered"
+msgstr "Odpowiedzieli"
+
 #: components/ai-elements/reasoning.tsx
 #: components/assistant-chat/messages.tsx
 msgid "Thinking..."
@@ -14751,6 +14788,10 @@ msgstr "Ta wiadomość nie ma tematu."
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "This email history is incomplete."
 msgstr "Historia tego e-maila jest niekompletna."
+
+#: app/(app)/[emailAccountId]/today/use-waiting-actions.ts
+msgid "This email is no longer waiting for a reply."
+msgstr "Ten e-mail nie czeka już na odpowiedź."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This email may have been sent. Check Sent before sending again."

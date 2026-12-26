@@ -34,7 +34,12 @@ export const NEW_EMAILS_URL = `/api/threads/all?${new URLSearchParams({
   spread: "1",
 })}`;
 
-export const WAITING_URL = "/api/user/today/waiting";
+export function waitingUrl() {
+  const params = new URLSearchParams({
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+  return `/api/user/today/waiting?${params}`;
+}
 export const CHATS_URL = "/api/user/today/messages";
 
 export function useNeedsAnswerEmails() {
@@ -46,7 +51,7 @@ export function useNewEmails() {
 }
 
 export function useWaiting() {
-  return useSWR<GetTodayWaitingResponse>(WAITING_URL, ONCE_IN_FIVE_MINUTES);
+  return useSWR<GetTodayWaitingResponse>(waitingUrl(), ONCE_IN_FIVE_MINUTES);
 }
 
 export function useUnansweredChats() {
