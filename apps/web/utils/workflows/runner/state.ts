@@ -335,6 +335,13 @@ function move(state: RunState, event: RunEvent): RunState {
   throw new Error(`state ${state.phase} cannot take ${event.type}`);
 }
 
+export function letterLeft(report: { status: string; code?: string } | null) {
+  return (
+    report?.status === "done" ||
+    (report?.status === "failed" && report.code === "check_sent")
+  );
+}
+
 // A letter counts, and its conversation counts as answered, when it left or
 // may have left; an undone, refused or failed letter counts for nothing.
 export function countLetter(
@@ -342,10 +349,7 @@ export function countLetter(
   send: SendProgress,
   report: { status: string; code?: string } | null,
 ): RunContext {
-  const left =
-    report?.status === "done" ||
-    (report?.status === "failed" && report.code === "check_sent");
-  if (!left) return ctx;
+  if (!letterLeft(report)) return ctx;
   const key = send.letter.conversationKey;
   return {
     ...ctx,

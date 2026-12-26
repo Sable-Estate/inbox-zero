@@ -376,7 +376,7 @@ describe("findNewItems with a named person", () => {
     });
   });
 
-  it("starts nothing when the contacts can't be read", async () => {
+  it("passes on an error of the contacts, so a look that could not tell finds nothing and is made again", async () => {
     vi.mocked(findContacts).mockRejectedValue(
       new EngineHttpError(0, "no_answer"),
     );
@@ -384,6 +384,6 @@ describe("findNewItems with a named person", () => {
       items: [mail()],
       next_cursor: null,
     } as never);
-    expect(await lookNamed()).toEqual([]);
+    await expect(lookNamed()).rejects.toBeInstanceOf(EngineHttpError);
   });
 });

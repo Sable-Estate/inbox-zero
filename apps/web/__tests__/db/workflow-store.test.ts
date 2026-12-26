@@ -257,10 +257,25 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow run store", () => {
       },
       createdAt: now,
     });
+    await makeRun("waits", {
+      state: {
+        phase: "sending",
+        ctx: { ...runningCtx(), letters: 0, modelCalls: 1 },
+        send: {
+          stepId: "s1",
+          id: "x",
+          letter: {},
+          stage: "held",
+          waitUntil: null,
+        },
+      } as never,
+      createdAt: now,
+    });
+    // The waiting letter counts as one while it waits.
     expect(await countLast24Hours(personId, now)).toEqual({
-      runs: 2,
-      letters: 5,
-      modelCalls: 12,
+      runs: 3,
+      letters: 6,
+      modelCalls: 13,
     });
     expect(await countLast24Hours(`nobody-${suffix}`, now)).toEqual({
       runs: 0,

@@ -70,14 +70,16 @@ export function readState(row: Pick<WorkflowRun, "state">): RunState {
 }
 
 // Runs, letters and model calls of one person in the last 24 hours, counted on
-// the rows: a finished run keeps only its counts.
+// the rows: a finished run keeps only its counts. A letter that waits counts
+// while it waits, so runs at the same time cannot all pass the limit.
 export async function countLast24Hours(personId: string, now: Date) {
   const since = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   const [row] = await prisma.$queryRaw<
     { runs: bigint; letters: bigint | null; calls: bigint | null }[]
   >`
     SELECT COUNT(*) AS runs,
-      SUM(COALESCE((state->'counts'->>'letters')::int, (state->'ctx'->>'letters')::int, 0)) AS letters,
+      SUM(COALESCE((state->'counts'->>'letters')::int, (state->'ctx'->>'letters')::int, 0)
+        + CASE WHEN "finishedAt" IS NULL AND state->>'phase' = 'sending' THEN 1 ELSE 0 END) AS letters,
       SUM(COALESCE((state->'counts'->>'modelCalls')::int, (state->'ctx'->>'modelCalls')::int, 0)) AS calls
     FROM "WorkflowRun"
     WHERE "personId" = ${personId} AND "createdAt" >= ${since}`;

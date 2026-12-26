@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   cancelMode: null as null | "throw_once" | "throw" | "too_late",
   cancelCalls: 0,
   countFails: false,
+  personFails: false,
   engine: null as null | {
     api: Record<string, (...args: never[]) => Promise<unknown>>;
   },
@@ -75,6 +76,17 @@ vi.mock("@/utils/workflows/runner/store", async (importOriginal) => {
     countLast24Hours: vi.fn(async (...args: [string, Date]) => {
       if (h.countFails) throw new Error("database busy");
       return actual.countLast24Hours(...args);
+    }),
+  };
+});
+vi.mock("@/utils/workflows/runner/person", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/utils/workflows/runner/person")>();
+  return {
+    ...actual,
+    loadPerson: vi.fn(async (...args: [string]) => {
+      if (h.personFails) throw new Error("database busy");
+      return actual.loadPerson(...args);
     }),
   };
 });
@@ -292,6 +304,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       h.cancelMode = null;
       h.cancelCalls = 0;
       h.countFails = false;
+      h.personFails = false;
       h.pushes = [];
       h.redis.clear();
       h.mails = new Map([
@@ -638,6 +651,50 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         expect(h.sends).toBe(0);
         expect(h.archived).toBe(0);
         expect(readState(await rowOf(f)).phase).toBe("done");
+      });
+
+      it("keeps a run open when the person could not be read, however many tries it had", async () => {
+        const f = await setup();
+        await begin(f);
+        await pass(f);
+        const row = await rowOf(f);
+        await prisma.workflowRun.update({
+          where: { id: row.id },
+          data: { tries: 5, nextTryAt: new Date(), leaseUntil: null },
+        });
+        h.personFails = true;
+        await pass(f);
+        const after = await rowOf(f);
+        expect(after.finishedAt).toBeNull();
+        expect(after.nextTryAt.getTime()).toBeGreaterThan(
+          Date.now() + 30 * 60_000,
+        );
+      });
+
+      it("still counts and reports a letter that left when the state can't be read", async () => {
+        const f = await setup();
+        await begin(f);
+        await pass(f);
+        const before = await rowOf(f);
+        expect(readState(before).phase).toBe("sending");
+        await prisma.workflowRun.update({
+          where: { id: before.id },
+          data: { state: { ...(before.state as object), phase: "zzz" } },
+        });
+        await prisma.scheduledEmail.updateMany({
+          where: { emailAccountId: f.emailAccountId },
+          data: { status: "SENT" },
+        });
+        const row = await untilDone(f);
+        expect(row?.finishedAt).not.toBeNull();
+        expect(readState(await rowOf(f))).toMatchObject({
+          phase: "done",
+          counts: { letters: 1 },
+        });
+        expect(f.engine.runsOf(f.personId)[0].reports).toContainEqual({
+          id: "s1",
+          status: "done",
+        });
       });
 
       it("ends a run whose state can't be read with gave_up, after taking back its letter", async () => {

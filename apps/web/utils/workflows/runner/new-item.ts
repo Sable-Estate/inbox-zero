@@ -173,34 +173,31 @@ export function itemRunKey(item: { connection_id: string; item_id: string }) {
 
 // For each name in match.people (an entry that is not an address), the
 // addresses of the contacts with that name to whom the person has written.
-// When the contacts can't be read, no name has an address and none starts a run.
+// An error from the engine is passed on like one from the search, so a look
+// that could not tell finds nothing and the caller looks again.
 async function addressesOfNames(userId: string, people: string[] | undefined) {
   const found = new Map<string, Set<string>>();
   const names = [...new Set((people ?? []).filter((p) => !p.includes("@")))];
   if (!names.length) return found;
-  try {
-    const subject = await engineSubjectOfUser(userId);
-    if (!subject) return found;
-    for (const name of names.slice(0, MAX_NAMES)) {
-      const key = name.toLowerCase();
-      const { contacts } = await findContacts(subject, {
-        words: name,
-        written_to: true,
-        limit: 20,
-      });
-      const addresses = new Set<string>();
-      for (const contact of contacts) {
-        if (contact.automatic || contact.me || !contact.written_to) continue;
-        const names = [contact.name, ...contact.names];
-        if (!names.some((n) => n?.toLowerCase() === key)) continue;
-        for (const address of contact.addresses) {
-          addresses.add(address.toLowerCase());
-        }
+  const subject = await engineSubjectOfUser(userId);
+  if (!subject) return found;
+  for (const name of names.slice(0, MAX_NAMES)) {
+    const key = name.toLowerCase();
+    const { contacts } = await findContacts(subject, {
+      words: name,
+      written_to: true,
+      limit: 20,
+    });
+    const addresses = new Set<string>();
+    for (const contact of contacts) {
+      if (contact.automatic || contact.me || !contact.written_to) continue;
+      const known = [contact.name, ...contact.names];
+      if (!known.some((n) => n?.toLowerCase() === key)) continue;
+      for (const address of contact.addresses) {
+        addresses.add(address.toLowerCase());
       }
-      found.set(key, addresses);
     }
-  } catch {
-    return new Map<string, Set<string>>();
+    found.set(key, addresses);
   }
   return found;
 }

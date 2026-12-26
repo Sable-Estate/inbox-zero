@@ -47,6 +47,7 @@ import {
   type SendProgress,
   type RunState,
   countLetter,
+  letterLeft,
   transition,
 } from "@/utils/workflows/runner/state";
 import {
@@ -605,8 +606,15 @@ async function settleAfterTrouble({
     return;
   }
   if (!person) {
-    // The person could not even be read: the run is closed the way a run of a
-    // gone person is, and a waiting letter is taken back first.
+    // The person could not be read (not: is gone): the run stays open and is
+    // tried every hour for a day, then closed with its letter taken back.
+    if (now.getTime() - row.createdAt.getTime() < LOOK_BACK_MS) {
+      await writeRun(lease, {
+        tries,
+        nextTryAt: new Date(now.getTime() + RETRY_WAITS_MS[2]),
+      });
+      return;
+    }
     await endWithoutPerson({
       row: { ...row, tries },
       state,
@@ -771,7 +779,8 @@ async function endWithoutPerson({
 }
 
 // A state that can't be read: a letter it may hold is taken back first, then
-// the run ends with gave_up and the person is told.
+// the run ends with gave_up and the person is told. A letter that left is
+// still counted and reported, as far as the state can be read.
 async function endUnreadable({
   row,
   lease,
@@ -784,21 +793,33 @@ async function endUnreadable({
   log: Logger;
 }) {
   const now = clock.now();
-  const send = looseSend(row.state);
-  if (send) {
-    const taken = await takeBackWithoutPerson({ row, send, log });
+  const loose = looseState(row.state);
+  let counts = loose.counts;
+  const known = new Map<string, NonNullable<SettledReport>>();
+  if (loose.send) {
+    const taken = await takeBackWithoutPerson({
+      row,
+      send: loose.send,
+      log,
+    });
     if (await retryTakeBack({ row, until: taken.until, lease, now })) return;
+    if (taken.report) known.set(loose.send.stepId, taken.report);
+    if (letterLeft(taken.report)) {
+      const key = loose.send.letter.conversationKey;
+      counts = {
+        ...counts,
+        letters: counts.letters + 1,
+        answered: key ? [...counts.answered, key] : counts.answered,
+      };
+    }
   }
   const person = await loadPerson(row.personId).catch(() => null);
   const closed = await writeRun(lease, {
-    state: {
-      phase: "done",
-      counts: { letters: 0, modelCalls: 0, answered: [] },
-    },
+    state: { phase: "done", counts },
     finishedAt: now,
   });
   if (!closed || !person) return;
-  await reportEndedRun({ row, person });
+  await reportEndedRun({ row, person, known });
   await sendNotice({
     userId: person.userId,
     workflowName: "Workflow",
@@ -812,9 +833,11 @@ async function endUnreadable({
 async function reportEndedRun({
   row,
   person,
+  known,
 }: {
   row: { workflowId: string; engineRunId: string | null };
   person: PersonContext;
+  known: Map<string, NonNullable<SettledReport>>;
 }) {
   if (!row.engineRunId) return;
   try {
@@ -823,7 +846,7 @@ async function reportEndedRun({
     // whole body: the steps go one by one, then the end of the run.
     for (const step of workflow.steps) {
       await reportWorkflowRun(person.subject, row.engineRunId, {
-        steps: [{ id: step.id, status: "skipped", code: "not_reached" }],
+        steps: [reportOf(step.id, known.get(step.id))],
       }).catch(() => undefined);
     }
     await reportWorkflowRun(person.subject, row.engineRunId, {
@@ -835,25 +858,66 @@ async function reportEndedRun({
   }
 }
 
-const looseSendSchema = z.object({
-  id: z.string(),
-  letter: z
-    .object({ emailAccountId: z.string(), provider: z.string().optional() })
-    .passthrough(),
-});
-
-// The letter of a state that does not parse, as far as it can be told.
-function looseSend(state: unknown): SendProgress | null {
-  const parsed = z
-    .object({ send: looseSendSchema })
-    .passthrough()
-    .safeParse(state);
-  if (!parsed.success) return null;
-  const { send } = parsed.data;
+function reportOf(id: string, report: SettledReport | undefined) {
+  if (!report) {
+    return { id, status: "skipped" as const, code: "not_reached" };
+  }
   return {
-    ...send,
-    letter: { provider: "google", ...send.letter },
-  } as unknown as SendProgress;
+    id,
+    status: report.status,
+    ...(report.code && { code: report.code }),
+  };
+}
+
+const looseSchema = z
+  .object({
+    ctx: z
+      .object({
+        letters: z.number().default(0),
+        modelCalls: z.number().default(0),
+        answered: z.array(z.string()).default([]),
+      })
+      .passthrough()
+      .optional(),
+    counts: z
+      .object({
+        letters: z.number().default(0),
+        modelCalls: z.number().default(0),
+        answered: z.array(z.string()).default([]),
+      })
+      .optional(),
+    send: z
+      .object({
+        stepId: z.string(),
+        id: z.string(),
+        letter: z
+          .object({
+            emailAccountId: z.string(),
+            provider: z.string().optional(),
+          })
+          .passthrough(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
+// What can be told of a state that does not parse: the counts it had and the
+// letter it may hold.
+function looseState(state: unknown) {
+  const parsed = looseSchema.safeParse(state);
+  const none = { letters: 0, modelCalls: 0, answered: [] as string[] };
+  if (!parsed.success) return { counts: none, send: null };
+  const { ctx, counts, send } = parsed.data;
+  return {
+    counts: counts ?? ctx ?? none,
+    send: send
+      ? ({
+          ...send,
+          letter: { provider: "google", ...send.letter },
+        } as unknown as SendProgress)
+      : null,
+  };
 }
 
 // True when the run stays open because the letter can still leave.
