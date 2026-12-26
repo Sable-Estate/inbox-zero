@@ -1,6 +1,11 @@
 import prisma from "@/utils/prisma";
 import { createScopedLogger, type Logger } from "@/utils/logger";
-import { EngineHttpError, reportWorkflowRun } from "@/utils/engine/client";
+import {
+  EngineHttpError,
+  readWorkflow,
+  reportWorkflowRun,
+} from "@/utils/engine/client";
+import { z } from "zod";
 import type {
   ReportWorkflowRunBody,
   Workflow,
@@ -39,6 +44,7 @@ import {
 } from "@/utils/workflows/runner/store";
 import {
   type RunEvent,
+  type SendProgress,
   type RunState,
   transition,
 } from "@/utils/workflows/runner/state";
@@ -72,15 +78,16 @@ export async function advanceRun({
   const row = await prisma.workflowRun.findUnique({ where: { id: rowId } });
   if (!row || row.finishedAt) return;
   const log = logger.with({ runId: row.id });
-  const person = await loadPerson(row.personId);
-  let state = readState(row);
-
-  if (!person) {
-    await endWithoutPerson({ row, state, lease, clock, log });
+  let state: RunState;
+  try {
+    state = readState(row);
+  } catch {
+    await endUnreadable({ row, lease, clock, log });
     return;
   }
 
   let tries = row.tries;
+  let knownPerson: PersonContext | null = null;
   const persist = async (
     next: RunState,
     extra: { engineRunId?: string; nextTryAt?: Date; finishedAt?: Date } = {},
@@ -92,11 +99,16 @@ export async function advanceRun({
     state = next;
   };
 
-  const daily = await countLast24Hours(row.personId, clock.now());
-  let modelCallsLeft = Math.max(0, MODEL_CALLS_PER_DAY - daily.modelCalls);
-  let lettersLeft = Math.max(0, LETTERS_PER_DAY - daily.letters);
-
   try {
+    const person = await loadPerson(row.personId);
+    knownPerson = person;
+    if (!person) {
+      await endWithoutPerson({ row, state, lease, clock, log });
+      return;
+    }
+    const daily = await countLast24Hours(row.personId, clock.now());
+    let modelCallsLeft = Math.max(0, MODEL_CALLS_PER_DAY - daily.modelCalls);
+    let lettersLeft = Math.max(0, LETTERS_PER_DAY - daily.letters);
     for (let action = 0; action < MAX_ACTIONS_PER_ADVANCE; action++) {
       if (clock.expired()) return;
       if (!(await renewRunLease(lease, clock.now()))) return;
@@ -260,10 +272,12 @@ export async function advanceRun({
       state,
       tries,
       lease,
-      person,
+      person: knownPerson,
       clock,
       log,
       persist,
+    }).catch(() => {
+      log.warn("The state of a run could not be written, the lease decides");
     });
   }
 }
@@ -559,11 +573,17 @@ async function settleAfterTrouble({
   log,
   persist,
 }: {
-  row: { id: string; workflowId: string; byHand: boolean; createdAt: Date };
+  row: {
+    id: string;
+    personId: string;
+    workflowId: string;
+    byHand: boolean;
+    createdAt: Date;
+  };
   state: RunState;
   tries: number;
   lease: RunLease;
-  person: PersonContext;
+  person: PersonContext | null;
   clock: RunClock;
   log: Logger;
   persist: (
@@ -575,6 +595,18 @@ async function settleAfterTrouble({
   const wait = RETRY_WAITS_MS[tries - 1];
   if (wait !== undefined) {
     await writeRun(lease, { tries, nextTryAt: new Date(now.getTime() + wait) });
+    return;
+  }
+  if (!person) {
+    // The person could not even be read: the run is closed the way a run of a
+    // gone person is, and a waiting letter is taken back first.
+    await endWithoutPerson({
+      row: { ...row, tries },
+      state,
+      lease,
+      clock,
+      log,
+    });
     return;
   }
   if (state.phase === "starting" || state.phase === "ending") {
@@ -704,13 +736,7 @@ async function endWithoutPerson({
   clock,
   log,
 }: {
-  row: {
-    id: string;
-    workflowId: string;
-    byHand: boolean;
-    createdAt: Date;
-    tries: number;
-  };
+  row: RunRow;
   state: RunState;
   lease: RunLease;
   clock: RunClock;
@@ -718,18 +744,8 @@ async function endWithoutPerson({
 }) {
   const now = clock.now();
   if (state.phase === "sending") {
-    const until = await takeBackWithoutPerson({ row, state, log });
-    const overdue = now.getTime() - row.createdAt.getTime() >= LOOK_BACK_MS;
-    if (until && !overdue) {
-      const tries = row.tries + 1;
-      const fallback =
-        tries <= GONE_FAST_TRIES
-          ? GONE_FAST_WAIT_MS
-          : RETRY_WAITS_MS[Math.min(tries - GONE_FAST_TRIES - 1, 2)];
-      const at = Math.max(until.getTime(), now.getTime() + fallback);
-      await writeRun(lease, { tries, nextTryAt: new Date(at) });
-      return;
-    }
+    const until = await takeBackWithoutPerson({ row, send: state.send, log });
+    if (await retryTakeBack({ row, until, lease, now })) return;
   }
   await writeRun(lease, {
     state: { phase: "done", counts: countsOf(state) },
@@ -737,14 +753,133 @@ async function endWithoutPerson({
   });
 }
 
+// A state that can't be read: a letter it may hold is taken back first, then
+// the run ends with gave_up and the person is told.
+async function endUnreadable({
+  row,
+  lease,
+  clock,
+  log,
+}: {
+  row: RunRow & { state: unknown; engineRunId: string | null };
+  lease: RunLease;
+  clock: RunClock;
+  log: Logger;
+}) {
+  const now = clock.now();
+  const send = looseSend(row.state);
+  if (send) {
+    const until = await takeBackWithoutPerson({ row, send, log });
+    if (await retryTakeBack({ row, until, lease, now })) return;
+  }
+  const person = await loadPerson(row.personId).catch(() => null);
+  const closed = await writeRun(lease, {
+    state: {
+      phase: "done",
+      counts: { letters: 0, modelCalls: 0, answered: [] },
+    },
+    finishedAt: now,
+  });
+  if (!closed || !person) return;
+  await reportEndedRun({ row, person });
+  await sendNotice({
+    userId: person.userId,
+    workflowName: "Workflow",
+    kind: "gave_up",
+    key: row.id,
+    logger: log,
+  });
+}
+
+// Best effort: the engine learns that nothing of the run was done.
+async function reportEndedRun({
+  row,
+  person,
+}: {
+  row: { workflowId: string; engineRunId: string | null };
+  person: PersonContext;
+}) {
+  if (!row.engineRunId) return;
+  try {
+    const workflow = await readWorkflow(person.subject, row.workflowId);
+    // A step the engine holds already is refused, and one refusal spoils the
+    // whole body: the steps go one by one, then the end of the run.
+    for (const step of workflow.steps) {
+      await reportWorkflowRun(person.subject, row.engineRunId, {
+        steps: [{ id: step.id, status: "skipped", code: "not_reached" }],
+      }).catch(() => undefined);
+    }
+    await reportWorkflowRun(person.subject, row.engineRunId, {
+      steps: [],
+      finished: true,
+    });
+  } catch {
+    // The engine does not know the run any more, or does not answer.
+  }
+}
+
+const looseSendSchema = z.object({
+  id: z.string(),
+  letter: z
+    .object({ emailAccountId: z.string(), provider: z.string().optional() })
+    .passthrough(),
+});
+
+// The letter of a state that does not parse, as far as it can be told.
+function looseSend(state: unknown): SendProgress | null {
+  const parsed = z
+    .object({ send: looseSendSchema })
+    .passthrough()
+    .safeParse(state);
+  if (!parsed.success) return null;
+  const { send } = parsed.data;
+  return {
+    ...send,
+    letter: { provider: "google", ...send.letter },
+  } as unknown as SendProgress;
+}
+
+// True when the run stays open because the letter can still leave.
+async function retryTakeBack({
+  row,
+  until,
+  lease,
+  now,
+}: {
+  row: RunRow;
+  until: Date | null;
+  lease: RunLease;
+  now: Date;
+}) {
+  const overdue = now.getTime() - row.createdAt.getTime() >= LOOK_BACK_MS;
+  if (!until || overdue) return false;
+  const tries = row.tries + 1;
+  const fallback =
+    tries <= GONE_FAST_TRIES
+      ? GONE_FAST_WAIT_MS
+      : RETRY_WAITS_MS[Math.min(tries - GONE_FAST_TRIES - 1, 2)];
+  const at = Math.max(until.getTime(), now.getTime() + fallback);
+  await writeRun(lease, { tries, nextTryAt: new Date(at) });
+  return true;
+}
+
+type RunRow = {
+  id: string;
+  personId: string;
+  workflowId: string;
+  byHand: boolean;
+  createdAt: Date;
+  tries: number;
+};
+
 // Null when the letter can no longer leave; otherwise when to look again.
 async function takeBackWithoutPerson({
   row,
-  state,
+  send,
   log,
 }: {
-  row: { id: string; workflowId: string; byHand: boolean };
-  state: Extract<RunState, { phase: "sending" }>;
+  row: RunRow;
+  send: SendProgress;
   log: Logger;
 }): Promise<Date | null> {
   const env = {
@@ -754,7 +889,7 @@ async function takeBackWithoutPerson({
     logger: log,
     workflowId: row.workflowId,
     byHand: row.byHand,
-    outgoingHash: state.ctx.outgoingHash,
+    outgoingHash: null,
     modelCallsLeft: () => 0,
     markStarted: async () => undefined,
   } as unknown as SendEnv;
@@ -762,7 +897,7 @@ async function takeBackWithoutPerson({
     if (attempt > 0) await sleep(GONE_QUICK_WAITS_MS[attempt - 1]);
     try {
       const signal = await stopSend({
-        send: state.send,
+        send,
         env,
         code: "gave_up",
         status: "failed",

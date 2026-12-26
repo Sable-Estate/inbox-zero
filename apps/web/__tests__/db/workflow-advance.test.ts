@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   archived: 0,
   cancelMode: null as null | "throw_once" | "throw" | "too_late",
   cancelCalls: 0,
+  countFails: false,
   engine: null as null | {
     api: Record<string, (...args: never[]) => Promise<unknown>>;
   },
@@ -63,6 +64,17 @@ vi.mock("@/utils/scheduled-email/service", async (importOriginal) => {
       if (h.cancelMode === "throw") throw new Error("database busy");
       if (h.cancelMode === "too_late") return "too_late" as const;
       return actual.cancelHeldEmail(...args);
+    }),
+  };
+});
+vi.mock("@/utils/workflows/runner/store", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/utils/workflows/runner/store")>();
+  return {
+    ...actual,
+    countLast24Hours: vi.fn(async (...args: [string, Date]) => {
+      if (h.countFails) throw new Error("database busy");
+      return actual.countLast24Hours(...args);
     }),
   };
 });
@@ -279,6 +291,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       h.failNextSend = null;
       h.cancelMode = null;
       h.cancelCalls = 0;
+      h.countFails = false;
       h.pushes = [];
       h.redis.clear();
       h.mails = new Map([
@@ -604,6 +617,40 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         await untilDone(f);
         expect(h.sends).toBe(0);
         expect(h.archived).toBe(0);
+      });
+    });
+
+    describe("trouble before the first step", () => {
+      it("counts a failing read of the day's numbers as a try and gives up in the end, starting nothing", async () => {
+        const f = await setup();
+        await begin(f);
+        h.countFails = true;
+        const row = await untilDone(f);
+        expect(row?.finishedAt).not.toBeNull();
+        expect(h.sends).toBe(0);
+        expect(h.archived).toBe(0);
+        expect(readState(await rowOf(f)).phase).toBe("done");
+      });
+
+      it("ends a run whose state can't be read with gave_up, after taking back its letter", async () => {
+        const f = await setup();
+        await begin(f);
+        await pass(f);
+        const before = await rowOf(f);
+        expect(readState(before).phase).toBe("sending");
+        await prisma.workflowRun.update({
+          where: { id: before.id },
+          data: { state: { ...(before.state as object), phase: "zzz" } },
+        });
+        const row = await untilDone(f);
+        expect(row?.finishedAt).not.toBeNull();
+        expect(readState(await rowOf(f)).phase).toBe("done");
+        expect(h.sends).toBe(0);
+        const scheduled = await prisma.scheduledEmail.findMany({
+          where: { emailAccountId: f.emailAccountId },
+        });
+        expect(scheduled.map((x) => x.status)).toEqual(["CANCELLED"]);
+        expect(f.engine.runsOf(f.personId)[0].finished).toBe(true);
       });
     });
 
