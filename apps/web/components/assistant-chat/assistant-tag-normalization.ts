@@ -16,7 +16,6 @@ export const assistantAllowedTags = {
 };
 
 const tagNamesPattern = Object.keys(assistantAllowedTags).join("|");
-const quotedValuePattern = `(?:"[^"]*"|'[^']*'|[“”][^“”]*[“”]|[‘’][^‘’]*[‘’])`;
 const entityTagStartPattern = new RegExp(
   `&lt;/?(?:${tagNamesPattern})(?=[\\s/]|&gt;)`,
   "gi",
