@@ -607,7 +607,10 @@ describe("searchEverything with the index on", () => {
   it("each reason of outcome 6", async () => {
     liveMail([]);
     const base = indexResult().items[0];
-    const whyOf = async (item: Partial<EngineItem>, person?: string) => {
+    const whyOf = async (
+      item: Partial<EngineItem> & { matched?: string[] },
+      person?: string,
+    ) => {
       vi.mocked(searchEngine).mockResolvedValue(
         indexResult({ items: [{ ...base, ...item }] }),
       );
