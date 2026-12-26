@@ -176,6 +176,33 @@ vi.mock("@/app/(app)/[emailAccountId]/compose/ComposeEmailFormLazy", () => ({
 
 let composerMounts = 0;
 
+describe("EmailThread open at a message", () => {
+  afterEach(cleanup);
+
+  const older = createReaderMessage("older", "1000");
+  const newest = createReaderMessage("newest", "2000");
+
+  it("shows only the last message unfolded by default", () => {
+    render(<EmailThread messages={[older, newest]} refetch={vi.fn()} />);
+    expect(
+      screen.getByRole("button", { name: "Expand all messages" }),
+    ).toBeTruthy();
+  });
+
+  it("shows the message a search result opened unfolded", () => {
+    render(
+      <EmailThread
+        messages={[older, newest]}
+        openMessageId="older"
+        refetch={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Collapse all messages" }),
+    ).toBeTruthy();
+  });
+});
+
 describe("EmailThread reply composer", () => {
   afterEach(cleanup);
 

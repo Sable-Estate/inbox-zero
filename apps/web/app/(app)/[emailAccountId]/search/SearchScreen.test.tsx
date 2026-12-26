@@ -290,7 +290,7 @@ describe("SearchScreen", () => {
       expect.stringContaining("Project room"),
     ]);
     expect(links[0].getAttribute("href")).toBe(
-      "/account-work/mail?thread-id=thread-a1",
+      "/account-work/mail?thread-id=thread-a1&message-id=a1&back=%2Faccount-work%2Fsearch%3Fq%3Dlease",
     );
     expect(links[2].getAttribute("href")).toBe(
       "/account-work/mail/chats?conversationId=conversation-1",
@@ -662,6 +662,48 @@ describe("SearchScreen", () => {
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
     expect(count(/^All\d/)).toBe("2");
     expect(count(/^Files/)).toBe("1");
+  });
+
+  it("one row per conversation: the newest matching mail, with how many match, opening at that mail", async () => {
+    const older = emailItem("a1", "Harbor lease", "2026-12-01T10:00:00.000Z");
+    const newer = emailItem(
+      "a2",
+      "Re: Harbor lease",
+      "2026-12-03T10:00:00.000Z",
+    );
+    older.conversation = "<harbor@example>";
+    newer.conversation = "<harbor@example>";
+    const third = emailItem(
+      "a3",
+      "Re: Re: Harbor lease",
+      "2026-12-02T10:00:00.000Z",
+    );
+    third.conversation = "<harbor@example>";
+    const other = emailItem("b1", "Dock repairs", "2026-12-02T10:00:00.000Z");
+    const sources = [status()];
+    const all = [older, newer, third, other];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([sourceLine(sources[0], all), doneLine(all, sources)]),
+    );
+    renderScreen("?q=lease&kind=email");
+    await waitFor(() => {
+      expect(screen.getByText("Re: Harbor lease")).toBeTruthy();
+    });
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    expect(links[0].textContent).toContain("Re: Harbor lease");
+    expect(links[0].textContent).toContain("3 mails");
+    expect(links[1].textContent).not.toContain("mails");
+    const href = new URL(links[0].getAttribute("href") ?? "", "http://x");
+    expect(href.pathname).toBe("/account-work/mail");
+    expect(href.searchParams.get("thread-id")).toBe("thread-a2");
+    expect(href.searchParams.get("message-id")).toBe("a2");
+    expect(href.searchParams.get("back")).toBe(
+      "/account-work/search?q=lease&kind=email",
+    );
+    expect(screen.getByRole("button", { name: /^Emails/ }).textContent).toBe(
+      "Emails4",
+    );
   });
 
   it("shows the empty prompt without a request when q is empty", () => {

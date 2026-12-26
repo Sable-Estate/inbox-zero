@@ -43,7 +43,7 @@ describe("searchItemOpenTarget", () => {
     });
     expect(searchItemOpenTarget(item, "account-work")).toEqual({
       type: "internal",
-      href: "/account-work/mail?thread-id=t1",
+      href: "/account-work/mail?thread-id=t1&message-id=m1",
     });
   });
 
@@ -57,7 +57,7 @@ describe("searchItemOpenTarget", () => {
     });
     expect(searchItemOpenTarget(item, "account-home")).toEqual({
       type: "internal",
-      href: "/account-home/mail?thread-id=t1",
+      href: "/account-home/mail?thread-id=t1&message-id=m1-home",
     });
   });
 
@@ -71,7 +71,26 @@ describe("searchItemOpenTarget", () => {
     });
     expect(searchItemOpenTarget(item, "account-other")).toEqual({
       type: "internal",
-      href: "/account-work/mail?thread-id=t1",
+      href: "/account-work/mail?thread-id=t1&message-id=m1",
+    });
+  });
+
+  it("opens the matching mail and remembers the search it came from", () => {
+    const item = emailItem({
+      kind: "email",
+      emailAccountId: "account-work",
+      messageId: "m1",
+      threadId: "t1",
+      locations: [workLocation],
+    });
+    const target = searchItemOpenTarget(
+      item,
+      "account-work",
+      "/account-work/search?q=lease&kind=email",
+    );
+    expect(target).toEqual({
+      type: "internal",
+      href: "/account-work/mail?thread-id=t1&message-id=m1&back=%2Faccount-work%2Fsearch%3Fq%3Dlease%26kind%3Demail",
     });
   });
 

@@ -57,6 +57,7 @@ export function EmailThread({
   autoOpenReplyForMessageId,
   autoOpenReplyAllForMessageId,
   autoOpenForwardForMessageId,
+  openMessageId,
   topRightComponent,
   onSendSuccess,
   onMarkDone,
@@ -79,6 +80,8 @@ export function EmailThread({
   autoOpenReplyForMessageId?: string;
   autoOpenReplyAllForMessageId?: string;
   autoOpenForwardForMessageId?: string;
+  /** A message to show unfolded, as when a search result opens at its mail. */
+  openMessageId?: string;
   topRightComponent?: React.ReactNode;
   onSendSuccess?: (
     messageId: string,
@@ -243,13 +246,14 @@ export function EmailThread({
     Map<string, boolean>
   >(
     () =>
-      new Map(
-        organizedMessages
+      new Map([
+        ...organizedMessages
           .filter(({ message }) =>
             message.labelIds?.includes(GmailLabel.UNREAD),
           )
-          .map(({ message }) => [message.id, true]),
-      ),
+          .map(({ message }): [string, boolean] => [message.id, true]),
+        ...(openMessageId ? [[openMessageId, true] as [string, boolean]] : []),
+      ]),
   );
   const [activeCompose, setActiveCompose] = useState<{
     threadId: string;

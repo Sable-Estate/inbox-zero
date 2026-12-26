@@ -8,11 +8,13 @@ export type SearchOpenTarget =
 
 /**
  * An item in several mailboxes opens in the active one when it is there,
- * else the first. A file without a link shows its folder and is not clickable.
+ * else the first. A mail opens at the matching message, and the address it was
+ * found from lets the reader go back to the results. A file without a link shows its folder and is not clickable.
  */
 export function searchItemOpenTarget(
   item: SearchItem,
   activeEmailAccountId: string,
+  backTo?: string,
 ): SearchOpenTarget {
   const open = item.open;
   if (open.kind === "email") {
@@ -21,7 +23,11 @@ export function searchItemOpenTarget(
         (candidate) => candidate.emailAccountId === activeEmailAccountId,
       ) ?? open.locations[0];
     if (!location) return { type: "none", folder: null };
-    const params = new URLSearchParams({ "thread-id": location.threadId });
+    const params = new URLSearchParams({
+      "thread-id": location.threadId,
+      "message-id": location.messageId,
+    });
+    if (backTo) params.set("back", backTo);
     return {
       type: "internal",
       href: prefixPath(location.emailAccountId, `/mail?${params.toString()}`),
