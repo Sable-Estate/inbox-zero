@@ -3,6 +3,7 @@ import { msg } from "@lingui/core/macro";
 import {
   ArchiveIcon,
   BarChartBigIcon,
+  BriefcaseIcon,
   CalendarIcon,
   FileTextIcon,
   FolderIcon,
@@ -37,6 +38,7 @@ export type NavigationFlags = {
   feedback: boolean;
   hasOrganization: boolean;
   workflows: boolean;
+  projects: boolean;
 };
 
 export type AppNavigationItem = {
@@ -73,7 +75,8 @@ export function getAppNavigation(
     (item) =>
       item.built &&
       (item.name !== "Messages" || flags.chatRead) &&
-      (item.name !== "Files" || flags.smartFiling),
+      (item.name !== "Files" || flags.smartFiling) &&
+      (item.name !== "Projects" || flags.projects),
   );
 }
 
@@ -158,8 +161,8 @@ const APP_NAVIGATION: Array<
     name: "Projects",
     label: msg`Projects`,
     path: "/projects",
-    icon: FolderIcon,
-    built: false,
+    icon: BriefcaseIcon,
+    built: true,
   },
   {
     name: "More",
@@ -194,6 +197,13 @@ function moreItem(
 }
 
 const MORE_ITEMS = [
+  moreItem({
+    name: "Projects",
+    label: msg`Projects`,
+    description: msg`Share emails and files with colleagues`,
+    path: "/projects",
+    icon: BriefcaseIcon,
+  }),
   moreItem({
     name: "Outputs",
     label: msg`Outputs`,
@@ -362,6 +372,7 @@ export function withNavigationFlags(
     if (item.name === "Create organization") condition = !flags.hasOrganization;
     if (item.name === "Deep Clean") condition = flags.cleaner && flags.google;
     if (item.name === "Filing rules") condition = flags.smartFiling;
+    if (item.name === "Projects") condition = flags.projects;
     if (item.name === "Cold Email Blocker") condition = flags.google;
     if (item.name === "Feedback") condition = flags.feedback;
     if (item.name === "Workflows") condition = flags.workflows;

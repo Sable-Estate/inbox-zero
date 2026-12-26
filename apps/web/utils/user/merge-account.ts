@@ -3,6 +3,10 @@ import prisma from "@/utils/prisma";
 import { getPremiumTransferOperations } from "@/utils/user/merge-premium";
 import type { Logger } from "@/utils/logger";
 import { invalidateAccountValidation } from "@/utils/redis/account-validation";
+import {
+  assertPartialReassignSafe,
+  prepareProjectsForMerge,
+} from "@/utils/projects/merge";
 
 interface MergeAccountOptions {
   email: string;
@@ -47,6 +51,12 @@ export async function mergeAccount({
         emailAccountCount: sourceUserEmailAccounts.length,
       },
     );
+
+    await assertPartialReassignSafe({
+      sourceUserId,
+      targetUserId,
+      emailAccountId: accountBeingMoved.id,
+    });
 
     const isPrimaryAccount = accountBeingMoved.email === sourceUser?.email;
 
@@ -95,6 +105,11 @@ export async function mergeAccount({
     return "partial_reassign";
   }
 
+  const projectOperations = await prepareProjectsForMerge({
+    sourceUserId,
+    targetUserId,
+  });
+
   const premiumOperations = await getPremiumTransferOperations({
     sourceUserId,
     targetUserId,
@@ -106,6 +121,7 @@ export async function mergeAccount({
     // or wait until this transaction has committed.
     prisma.$queryRaw`SELECT id FROM "User" WHERE id = ${sourceUserId} FOR UPDATE`,
     ...premiumOperations,
+    ...projectOperations,
     prisma.account.update({
       where: { id: sourceAccountId },
       data: { userId: targetUserId },

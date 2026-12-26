@@ -46,6 +46,12 @@ vi.mock("./AppNavigation", () => ({
         icon: FolderIcon,
       },
       {
+        name: "Projects",
+        label: msg`Projects`,
+        href: "/account-1/projects",
+        icon: FolderIcon,
+      },
+      {
         name: "More",
         label: msg`More`,
         href: "/account-1/more",
@@ -85,6 +91,12 @@ describe("MobileAppNavigation", () => {
     expect(
       screen.getByRole("link", { name: /Emails/ }).getAttribute("href"),
     ).toBe("/account-1/mail");
+  });
+
+  it("keeps Projects out of the bottom bar on a phone: it is under More", () => {
+    render(<MobileAppNavigation />);
+    expect(screen.queryByRole("link", { name: "Projects" })).toBeNull();
+    expect(screen.getByRole("link", { name: "More" })).toBeDefined();
   });
 
   it("hides the floating button for an open email and while composing", () => {

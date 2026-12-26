@@ -148,7 +148,7 @@ function people(
     .map((p) => (p.name === p.address ? { ...p, name: undefined } : p));
 }
 
-function realAttachments(root: gmail_v1.Schema$MessagePart | undefined) {
+export function realAttachments(root: gmail_v1.Schema$MessagePart | undefined) {
   const found: gmail_v1.Schema$MessagePart[] = [];
   const walk = (part: gmail_v1.Schema$MessagePart) => {
     if (part.filename && !isInline(part)) found.push(part);
@@ -160,7 +160,7 @@ function realAttachments(root: gmail_v1.Schema$MessagePart | undefined) {
 
 // Only a picture shown inside the text is left out; a PDF is a file even
 // with a Content-ID or an inline disposition.
-function isInline(part: gmail_v1.Schema$MessagePart) {
+export function isInline(part: gmail_v1.Schema$MessagePart) {
   if (!part.mimeType?.toLowerCase().startsWith("image/")) return false;
   const header = (name: string) =>
     part.headers

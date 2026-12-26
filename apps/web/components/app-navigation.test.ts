@@ -16,30 +16,25 @@ const flags = {
   feedback: true,
   hasOrganization: true,
   workflows: false,
+  projects: true,
 };
 
 describe("shared app navigation", () => {
   it("keeps the main order, Today first, and hides every unbuilt destination", () => {
     expect(
       getAppNavigation("account-1", flags).map((item) => item.name),
-    ).toEqual(["Today", "Emails", "Messages", "Files", "More"]);
+    ).toEqual(["Today", "Emails", "Messages", "Files", "Projects", "More"]);
     expect(
       getAppNavigation("account-1", { ...flags, chatRead: false }).map(
         (item) => item.name,
       ),
-    ).toEqual(["Today", "Emails", "Files", "More"]);
+    ).toEqual(["Today", "Emails", "Files", "Projects", "More"]);
     const visibleNames = [
       ...getAppNavigation("account-1", flags),
       ...getMoreItems("account-1", flags),
     ].map((item) => item.name);
     expect(visibleNames).not.toEqual(
-      expect.arrayContaining([
-        "Calendar",
-        "Projects",
-        "Contacts",
-        "Workflows",
-        "Iris",
-      ]),
+      expect.arrayContaining(["Calendar", "Contacts", "Workflows", "Iris"]),
     );
   });
 
@@ -63,6 +58,24 @@ describe("shared app navigation", () => {
         "/account-1/workflows/abc",
       ),
     ).toBe(true);
+  });
+
+  it("shows Projects only where the server says so, in the menu and under More", () => {
+    const off = { ...flags, projects: false };
+    expect(
+      getAppNavigation("account-1", off).map((item) => item.name),
+    ).not.toContain("Projects");
+    expect(
+      getMoreItems("account-1", off).map((item) => item.name),
+    ).not.toContain("Projects");
+    expect(
+      getAppNavigation("account-1", flags).find(
+        (item) => item.name === "Projects",
+      ),
+    ).toMatchObject({ href: "/account-1/projects" });
+    expect(
+      getMoreItems("account-1", flags).find((item) => item.name === "Projects"),
+    ).toMatchObject({ href: "/account-1/projects" });
   });
 
   it("opens Today at its own page and marks it active there only", () => {

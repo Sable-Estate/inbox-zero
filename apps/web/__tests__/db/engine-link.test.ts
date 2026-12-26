@@ -527,7 +527,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
       data: { organizationId: "engine-org", emailAccountId: "engine-a" },
     });
     await run();
-    expect(engine.removedPeople.has(old.personId)).toBe(true);
+    // Changing the company keeps what was shared: the person left, was not erased.
+    expect(engine.projects.leftPeople.has(old.personId)).toBe(true);
+    expect(engine.removedPeople.has(old.personId)).toBe(false);
     await queue("engine-a", makeItems(2, "again"));
     await run(1000);
     const fresh = await link("engine-a");

@@ -22,6 +22,7 @@ import {
   useMeetingRecorderEnabled,
 } from "@/hooks/useFeatureFlags";
 import { useFolders } from "@/hooks/useFolders";
+import { useProjectsEnabled } from "@/hooks/useProjectsEnabled";
 import { useCurrentOrganization } from "@/hooks/useCurrentOrganization";
 import { useLabelCounts } from "@/hooks/useLabelCounts";
 import { useLabels } from "@/hooks/useLabels";
@@ -160,5 +161,6 @@ export function useNavigationFlags(chatRead: boolean): NavigationFlags {
     feedback: true,
     hasOrganization: Boolean(useCurrentOrganization()),
     workflows: useWorkflowsEnabled(),
+    projects: useProjectsEnabled(),
   };
 }
