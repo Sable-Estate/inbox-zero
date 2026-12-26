@@ -45,7 +45,9 @@ export async function getThread(
   const filter = `conversationId eq '${escapedThreadId}'`;
 
   try {
-    const request = createMessagesRequest(client)
+    const request = createMessagesRequest(client, undefined, {
+      includeMessageClass: true,
+    })
       .filter(encodeODataFilter(filter))
       .top(100);
     const messages = options?.complete

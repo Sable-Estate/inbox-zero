@@ -1228,7 +1228,7 @@ export async function getMessages(
 export function createMessagesRequest(
   client: OutlookClient,
   folderId?: string,
-  options?: { metadata?: boolean },
+  options?: { metadata?: boolean; includeMessageClass?: boolean },
 ) {
   return client
     .getClient()
@@ -1240,7 +1240,11 @@ export function createMessagesRequest(
     .select(
       options?.metadata ? MESSAGE_LIST_SELECT_FIELDS : MESSAGE_SELECT_FIELDS,
     )
-    .expand([MESSAGE_EXPAND_ATTACHMENTS, MESSAGE_EXPAND_MESSAGE_CLASS]);
+    .expand(
+      options?.includeMessageClass
+        ? [MESSAGE_EXPAND_ATTACHMENTS, MESSAGE_EXPAND_MESSAGE_CLASS]
+        : MESSAGE_EXPAND_ATTACHMENTS,
+    );
 }
 
 /**

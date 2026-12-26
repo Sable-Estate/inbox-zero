@@ -9,6 +9,7 @@ import {
   getFolderIds,
   getMessage,
   getMessages,
+  MESSAGE_EXPAND_ATTACHMENTS,
   queryBatchMessages,
   queryMessagesWithAttachments,
   queryMessagesWithFilters,
@@ -74,6 +75,27 @@ it.each(
     expect(result.messages.map((m) => m.id)).toEqual(["m1"]);
     expect(result.nextPageToken).toBe(skip > 40 ? next : undefined);
   }
+});
+
+it.each(
+  [
+    queryBatchMessages,
+    queryMessagesWithFilters,
+    queryMessagesWithAttachments,
+    getMessages,
+  ].map((query) => ({ name: query.name, query })),
+)("asks for the same expanded properties in $name as before message classes", async ({
+  query,
+}) => {
+  const request = createMockMessagesRequest();
+  const api = vi.fn().mockReturnValue(request);
+  await query(
+    createCachedOutlookClient(api),
+    { maxResults: 10 },
+    createTestLogger(),
+  );
+  expect(request.expand).toHaveBeenCalledTimes(1);
+  expect(request.expand).toHaveBeenCalledWith(MESSAGE_EXPAND_ATTACHMENTS);
 });
 
 describe("convertMessage", () => {
