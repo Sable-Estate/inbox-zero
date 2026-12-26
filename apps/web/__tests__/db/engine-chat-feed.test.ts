@@ -491,23 +491,44 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine chat feed", () => {
         providerCreatedAt: new Date("2026-12-25T00:00:00Z"),
       },
     });
-    const [, chatRows, fileRows] = await prisma.$transaction([
-      prisma.$executeRaw`SET TIME ZONE 'America/New_York'`,
-      prisma.$queryRaw<Array<{ payload: any }>>(
-        chatDifferencesQuery("engine-placeholder", "chat-a"),
-      ),
-      prisma.$queryRaw<Array<{ payload: any }>>(
-        fileDifferencesQuery("engine-placeholder", "drive-chat"),
-      ),
-      prisma.$executeRaw`SET TIME ZONE 'UTC'`,
-    ]);
-    expect(
-      chatRows.find((r) => r.payload.item_id === "dated")?.payload.dates
-        .sent_at,
-    ).toBe("2026-12-24T19:00:00.000Z");
-    expect(fileRows[0].payload.dates.created_at).toBe(
-      "2026-12-24T19:00:00.000Z",
-    );
+    const inZone = async (zone: string) => {
+      // SET LOCAL ends with the transaction, so the connection's time zone is
+      // restored on commit and on rollback after a failure.
+      const [, chatRows, fileRows, legacy] = await prisma.$transaction([
+        prisma.$executeRawUnsafe(`SET LOCAL TIME ZONE '${zone}'`),
+        prisma.$queryRaw<Array<{ payload: any }>>(
+          chatDifferencesQuery("engine-placeholder", "chat-a"),
+        ),
+        prisma.$queryRaw<Array<{ payload: any }>>(
+          fileDifferencesQuery("engine-placeholder", "drive-chat"),
+        ),
+        prisma.$queryRaw<Array<{ old: string }>>`
+          SELECT to_char(timezone('UTC', "providerCreatedAt"),
+            'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS old
+          FROM "StorageFile" WHERE "fileId" = 'dated-file'`,
+      ]);
+      return {
+        sentAt: chatRows.find((r) => r.payload.item_id === "dated")?.payload
+          .dates.sent_at,
+        createdAt: fileRows[0].payload.dates.created_at,
+        payloads: JSON.stringify([
+          chatRows.map((r) => r.payload),
+          fileRows.map((r) => r.payload),
+        ]),
+        legacy: legacy[0].old,
+      };
+    };
+
+    const newYork = await inZone("America/New_York");
+    expect(newYork.sentAt).toBe("2026-12-25T00:00:00.000Z");
+    expect(newYork.createdAt).toBe("2026-12-25T00:00:00.000Z");
+
+    // In a UTC session the payload is exactly what the old expression sent,
+    // so nothing is sent to the engine again.
+    const utc = await inZone("UTC");
+    expect(utc.legacy).toBe("2026-12-25T00:00:00.000Z");
+    expect(utc.createdAt).toBe(utc.legacy);
+    expect(utc.payloads).toBe(newYork.payloads);
   });
 });
 
