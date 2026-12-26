@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readableText } from "@/utils/ai/readable-text";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import {
@@ -77,11 +78,12 @@ export async function searchChatsForMcp(input: {
       id: hit.id,
       provider: hit.provider,
       conversationId: hit.conversationId,
-      conversationName: hit.conversationName,
-      senderName: hit.senderName,
+      conversationName:
+        hit.conversationName && readableText(hit.conversationName),
+      senderName: hit.senderName && readableText(hit.senderName),
       senderId: hit.senderId,
       sentAt: hit.sentAt.toISOString(),
-      text: hit.text,
+      text: readableText(hit.text),
       permalink: hit.permalink,
       threadId: hit.threadId,
     })),

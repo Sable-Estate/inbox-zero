@@ -27,6 +27,7 @@ import { processFilingReply } from "@/utils/drive/handle-filing-reply";
 import { getFilebotEmail } from "@/utils/filebot/is-filebot-email";
 import { SafeError } from "@/utils/error";
 import { clearFollowUpLabel } from "@/utils/follow-up/labels";
+import { matchSentMessageOpen } from "@/utils/email/sent-message-open/sent-message-open-match.server";
 
 vi.mock("@/utils/prisma", () => ({
   default: {
@@ -40,6 +41,12 @@ vi.mock("@/utils/prisma", () => ({
     },
   },
 }));
+vi.mock(
+  "@/utils/email/sent-message-open/sent-message-open-match.server",
+  () => ({
+    matchSentMessageOpen: vi.fn(),
+  }),
+);
 vi.mock("@/utils/cold-email/is-cold-email", () => ({
   runColdEmailBlocker: vi
     .fn()
@@ -101,6 +108,7 @@ describe("Provider Edge Cases", () => {
   }
 
   const baseOptions = {
+    matchingOnly: false,
     hasAutomationRules: false,
     hasAiAccess: false,
     rules: [],
@@ -207,6 +215,108 @@ describe("Provider Edge Cases", () => {
       { ...baseOptions, provider },
     );
     expect(handleOutboundMessage).toHaveBeenCalled();
+  });
+
+  describe("read status of mail written in the mail app", () => {
+    beforeEach(() => {
+      vi.mocked(matchSentMessageOpen).mockReset();
+    });
+
+    const sentProvider = () =>
+      createMockEmailProvider({
+        isSentMessage: vi.fn().mockReturnValue(true),
+      });
+
+    it("matches a sent message before handling it as outbound", async () => {
+      const message = getMockParsedMessage();
+      await processHistoryItem(
+        { messageId: message.id, message },
+        { ...baseOptions, provider: sentProvider() },
+      );
+      expect(matchSentMessageOpen).toHaveBeenCalledWith(
+        expect.objectContaining({
+          emailAccountId: baseOptions.emailAccount.id,
+          message,
+        }),
+      );
+      expect(handleOutboundMessage).toHaveBeenCalled();
+    });
+
+    it("does not let a failed match stop the outbound handling", async () => {
+      vi.mocked(matchSentMessageOpen).mockRejectedValue(new Error("x"));
+      const message = getMockParsedMessage();
+      await processHistoryItem(
+        { messageId: message.id, message },
+        { ...baseOptions, provider: sentProvider() },
+      );
+      expect(handleOutboundMessage).toHaveBeenCalled();
+    });
+
+    it("tries a failed match once more", async () => {
+      vi.mocked(matchSentMessageOpen).mockRejectedValueOnce(new Error("x"));
+      const message = getMockParsedMessage();
+      await processHistoryItem(
+        { messageId: message.id, message },
+        { ...baseOptions, provider: sentProvider() },
+      );
+      expect(matchSentMessageOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it("matching only: a match that keeps failing reaches the caller for a retry", async () => {
+      vi.mocked(matchSentMessageOpen).mockRejectedValue(new Error("x"));
+      const message = getMockParsedMessage();
+      await expect(
+        processHistoryItem(
+          { messageId: message.id, message },
+          { ...baseOptions, provider: sentProvider(), matchingOnly: true },
+        ),
+      ).rejects.toThrow();
+    });
+
+    it("matching only: matches sent mail and starts no other step", async () => {
+      const message = getMockParsedMessage();
+      await processHistoryItem(
+        { messageId: message.id, message },
+        {
+          ...baseOptions,
+          provider: sentProvider(),
+          matchingOnly: true,
+          hasAutomationRules: false,
+          emailAccount: {
+            ...baseOptions.emailAccount,
+            filingEnabled: true,
+            filingPrompt: "File invoices",
+            autoCategorizeSenders: true,
+          },
+        },
+      );
+      expect(matchSentMessageOpen).toHaveBeenCalledTimes(1);
+      expectNoOtherStep();
+    });
+
+    it("matching only: leaves received mail alone", async () => {
+      const message = getMockParsedMessage();
+      await processHistoryItem(
+        { messageId: message.id, message },
+        {
+          ...baseOptions,
+          provider: createMockEmailProvider(),
+          matchingOnly: true,
+        },
+      );
+      expect(matchSentMessageOpen).not.toHaveBeenCalled();
+      expectNoOtherStep();
+    });
+
+    function expectNoOtherStep() {
+      expect(handleOutboundMessage).not.toHaveBeenCalled();
+      expect(runRules).not.toHaveBeenCalled();
+      expect(sendOtpPushNotification).not.toHaveBeenCalled();
+      expect(categorizeSender).not.toHaveBeenCalled();
+      expect(processAttachmentsForFiling).not.toHaveBeenCalled();
+      expect(processFilingReply).not.toHaveBeenCalled();
+      expect(sendMobilePushNotification).not.toHaveBeenCalled();
+    }
   });
 
   describe("To Reply arrival alerts", () => {
