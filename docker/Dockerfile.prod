@@ -22,6 +22,7 @@ COPY patches ./patches
 COPY apps/web/package.json apps/web/package.json
 # Lockfile plumbing only; Electron and the unsubscribe worker are not installed.
 COPY apps/desktop/package.json apps/desktop/package.json
+COPY apps/gmail-extension/package.json apps/gmail-extension/package.json
 COPY apps/worker/package.json apps/worker/package.json
 COPY apps/unsubscribe-worker/package.json apps/unsubscribe-worker/package.json
 COPY apps/image-proxy/package.json apps/image-proxy/package.json

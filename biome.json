@@ -118,6 +118,12 @@
   },
   "overrides": [
     {
+      "includes": ["apps/gmail-extension/src/**"],
+      "javascript": {
+        "globals": ["chrome", "__RAVEN_ORIGIN__"]
+      }
+    },
+    {
       "includes": ["apps/web/outlook-addin/commands.js"],
       "javascript": {
         "globals": ["Office", "OfficeRuntime", "RAVEN_ORIGIN"]
