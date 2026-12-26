@@ -136,6 +136,9 @@ model User {
   scimUsers              ScimUser[]
   scimProjectionGrants   ScimProjectionGrant[]
   scimIdentityLinks      ScimIdentityLink[]
+  ravenDriveLinks        RavenDriveLink[]
+
+  @@index([driveProvisioningAttemptedAt])
 }
 
 enum SignupIntent {
@@ -571,6 +574,20 @@ enum TeamSpaceStatus {
   PROVISIONING
   READY
   FAILED
+}
+
+model RavenDriveLink {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spaceId   String
+  itemId    String
+  shareId   String   @unique
+  expiresAt DateTime
+
+  @@index([userId, spaceId, itemId])
+  @@map("ravenDriveLink")
 }
 
 model Verification {

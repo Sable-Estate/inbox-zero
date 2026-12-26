@@ -6,6 +6,7 @@ import {
   DRIVE_SETUP_MESSAGE,
 } from "@/utils/mcp/drive-access";
 import {
+  getDriveFolderPath,
   getPersonalRavenDriveAvailability,
   listDriveFilesForMcp,
   type PersonalRavenDriveAvailability,
@@ -16,6 +17,7 @@ const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 const listFilesQuerySchema = z.object({
   folderId: z.string().trim().min(1).max(128).optional(),
   marker: z.string().trim().min(1).max(2048).optional(),
+  spaceId: z.string().trim().min(1).max(128).optional(),
 });
 
 export type RavenDriveFileItem = {
@@ -24,12 +26,16 @@ export type RavenDriveFileItem = {
   kind: "folder" | "file";
   size?: number;
   updatedAt?: string;
+  trashedAt?: string;
+  starred?: boolean;
+  parentId?: string;
 };
 
 export type GetRavenDriveFilesResponse = {
   folderId: string;
   items: RavenDriveFileItem[];
   nextMarker: string | null;
+  path?: { id: string; name: string }[];
 };
 
 export const GET = withEmailAccount(
@@ -40,14 +46,15 @@ export const GET = withEmailAccount(
     const query = listFilesQuerySchema.parse({
       folderId: params.get("folderId") ?? undefined,
       marker: params.get("marker") ?? undefined,
+      spaceId: params.get("spaceId") ?? undefined,
     });
 
-    const availability = await getPersonalRavenDriveAvailability({
-      userId,
-      email,
-    });
-    if (!availability.ready) {
-      return unavailableResponse(availability);
+    if (!query.spaceId) {
+      const availability = await getPersonalRavenDriveAvailability({
+        userId,
+        email,
+      });
+      if (!availability.ready) return unavailableResponse(availability);
     }
 
     try {
@@ -56,6 +63,7 @@ export const GET = withEmailAccount(
         emailAccountId,
         folderId: query.folderId,
         marker: query.marker,
+        spaceId: query.spaceId,
         logger: request.logger,
       });
 
@@ -65,13 +73,23 @@ export const GET = withEmailAccount(
         kind: item.kind === "folder" ? "folder" : "file",
         ...(item.size !== undefined ? { size: item.size } : {}),
         ...(item.updatedAt !== undefined ? { updatedAt: item.updatedAt } : {}),
+        ...(item.trashedAt !== undefined ? { trashedAt: item.trashedAt } : {}),
+        ...(item.starred !== undefined ? { starred: item.starred } : {}),
+        ...(item.parentId !== undefined ? { parentId: item.parentId } : {}),
       }));
 
+      const path = await getDriveFolderPath({
+        userId,
+        emailAccountId,
+        folderId: result.folderId,
+        spaceId: query.spaceId,
+      });
       return NextResponse.json(
         {
           folderId: result.folderId,
           items,
           nextMarker: result.nextMarker ?? null,
+          path,
         } satisfies GetRavenDriveFilesResponse,
         { headers: NO_STORE_HEADERS },
       );

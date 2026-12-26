@@ -99,7 +99,14 @@ export function FileDetail({
         <p className="text-sm text-muted-foreground">{meta.join(" · ")}</p>
 
         <div className="mt-4">
-          {file.link ? (
+          {file.source === "raven_drive" ? (
+            <Button asChild className="min-h-[44px]">
+              <Link href={`/${file.emailAccountId}/storage/raven-drive?file=${encodeURIComponent(file.fileId)}`}>
+                <ExternalLinkIcon className="mr-2 size-4" />
+                <Trans>Open</Trans>
+              </Link>
+            </Button>
+          ) : file.link ? (
             <Button asChild className="min-h-[44px]">
               <a href={file.link} target="_blank" rel="noreferrer">
                 <ExternalLinkIcon className="mr-2 size-4" />

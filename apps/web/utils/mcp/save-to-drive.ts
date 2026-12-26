@@ -300,6 +300,15 @@ export async function saveToDriveForMcp({
         password: linkPassword,
         fetchFn,
       });
+      await prisma.ravenDriveLink.create({
+        data: {
+          userId,
+          spaceId: file.driveId,
+          itemId: file.fileId,
+          shareId: link.shareId,
+          expiresAt: new Date(link.expiresAt),
+        },
+      });
     } catch (err) {
       logger.warn("Could not create a share link for a saved file", {
         errorName: err instanceof Error ? err.name : typeof err,
