@@ -28,6 +28,7 @@ vi.mock("@/utils/branding", () => ({
 describe("withSentMessageOpenTracking", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    settings.OPEN_TRACKING_DEFAULT_ON_USERS = undefined;
     prisma.emailAccount.findUnique.mockResolvedValue({
       sentMessageOpenTrackingEnabled: true,
       user: { email: "owner@example.com" },
