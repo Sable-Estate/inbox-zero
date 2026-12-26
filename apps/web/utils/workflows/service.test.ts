@@ -472,6 +472,7 @@ describe("restore, delete, mailboxes and runs", () => {
   });
 
   it("does not delete a newer version on the second try", async () => {
+    let saved2 = false;
     const w = await saved("ann", content());
     let first = true;
     engine.forced.push({
@@ -480,17 +481,23 @@ describe("restore, delete, mailboxes and runs", () => {
       match: (r) => {
         if (r.method !== "DELETE" || !first) return false;
         first = false;
-        // Another window saves version 2 before the second try.
-        save({
+        return true;
+      },
+    });
+    // Another window saves version 2 before the second try; the save is
+    // awaited so the second read always sees it.
+    engine.onRequest = async (r) => {
+      if (r.method === "DELETE" && !saved2) {
+        saved2 = true;
+        await save({
           userId: "ann",
           id: w.id,
           from: 1,
           content: content({ name: "Two" }),
           requestId: "e3",
-        }).catch(() => null);
-        return true;
-      },
-    });
+        });
+      }
+    };
     expect(await remove("ann", w.id, 1)).toMatchObject({ ok: false });
     expect(await loadWorkflow("ann", w.id)).toMatchObject({
       ok: true,

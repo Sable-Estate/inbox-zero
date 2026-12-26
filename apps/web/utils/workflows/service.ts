@@ -284,22 +284,28 @@ export async function share({
 export async function remove(userId: string, id: string, ifVersion?: number) {
   return guard(async () => {
     const subject = await requireSubject(userId);
-    const stillSaved = async () => {
-      if (ifVersion === undefined) return;
-      const current = await readWorkflow(subject, id);
-      if (current.version !== ifVersion) throw new WorkflowProblem("changed");
-    };
-    await stillSaved();
-    try {
+    // The engine's delete takes no version, so the version is read right
+    // before each try.
+    const deleteIfStillSaved = async () => {
+      if (ifVersion !== undefined) {
+        const current = await readWorkflow(subject, id);
+        if (current.version !== ifVersion) throw new WorkflowProblem("changed");
+      }
       await deleteWorkflow(subject, id);
+    };
+    try {
+      await deleteIfStillSaved();
     } catch (first) {
-      if (isNotFound(first)) throw first;
-      // Another window may have saved while the first try was waiting.
-      await stillSaved();
+      if (isNotFound(first) || first instanceof WorkflowProblem) throw first;
       try {
-        await deleteWorkflow(subject, id);
+        await deleteIfStillSaved();
       } catch (second) {
-        if (isNotFound(second) || !(await isGone(subject, id))) throw second;
+        if (
+          second instanceof WorkflowProblem ||
+          isNotFound(second) ||
+          !(await isGone(subject, id))
+        )
+          throw second;
       }
     }
     logger.info("Deleted workflow");
