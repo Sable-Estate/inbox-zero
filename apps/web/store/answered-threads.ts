@@ -19,6 +19,8 @@ type AnsweredState = {
   waitingReads: number;
   /** Answers handed to the scheduler, which can still fail after the mark. */
   scheduledAnswers: ReadonlyMap<string, { id: string; since: number }>;
+  /** The queued send that set a mark, so an older send's end cannot remove a newer mark. */
+  markOwners: ReadonlyMap<string, string>;
 };
 
 const EMPTY: AnsweredState = {
@@ -27,6 +29,7 @@ const EMPTY: AnsweredState = {
   waitingMarks: new Map(),
   waitingReads: 0,
   scheduledAnswers: new Map(),
+  markOwners: new Map(),
 };
 // Newest incoming time of each thread as of the latest read of the lists. Only
 // answers look at it, so a read that changes nothing else shows needs no render.
@@ -92,7 +95,7 @@ export function isWaitingHidden(answers: AnsweredState, key: string) {
 export function markThreadAnswered(
   emailAccountId: string,
   threadId: string,
-  options?: { scheduledEmailId?: string },
+  options?: { scheduledEmailId?: string; ownerId?: string },
 ) {
   const key = `${emailAccountId}:${threadId}`;
   const incomingAt = known.get(key);
@@ -109,6 +112,7 @@ export function markThreadAnswered(
   state = {
     ...state,
     marks: new Map(state.marks).set(key, mark),
+    markOwners: withOwner(state.markOwners, key, options?.ownerId),
     waitingMarks: new Map(state.waitingMarks).set(key, state.waitingReads),
     scheduledAnswers: options?.scheduledEmailId
       ? new Map(state.scheduledAnswers).set(key, {
@@ -120,15 +124,22 @@ export function markThreadAnswered(
   notify();
 }
 
-export function unmarkThreadAnswered(emailAccountId: string, threadId: string) {
+/** With an owner, the mark goes only if that send still owns it. */
+export function unmarkThreadAnswered(
+  emailAccountId: string,
+  threadId: string,
+  ownerId?: string,
+) {
   const key = `${emailAccountId}:${threadId}`;
+  if (ownerId !== undefined && state.markOwners.get(key) !== ownerId) return;
   const marks = new Map(state.marks);
   const waitingMarks = new Map(state.waitingMarks);
   const scheduledAnswers = new Map(state.scheduledAnswers);
   scheduledAnswers.delete(key);
+  const markOwners = withOwner(state.markOwners, key, undefined);
   const had = marks.delete(key);
   if (!waitingMarks.delete(key) && !had) return;
-  state = { ...state, marks, waitingMarks, scheduledAnswers };
+  state = { ...state, marks, waitingMarks, scheduledAnswers, markOwners };
   notify();
 }
 
@@ -170,6 +181,17 @@ export function useAnsweredThreads() {
     getAnsweredThreads,
     getAnsweredThreads,
   );
+}
+
+function withOwner(
+  owners: ReadonlyMap<string, string>,
+  key: string,
+  ownerId: string | undefined,
+) {
+  const next = new Map(owners);
+  if (ownerId === undefined) next.delete(key);
+  else next.set(key, ownerId);
+  return next;
 }
 
 function notify() {

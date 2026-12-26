@@ -119,7 +119,7 @@ export const undoFinishWaitingAction = actionClient
         (sum, result) => sum + (result?.count ?? 0),
         0,
       );
-      if (changes.length && !restored)
+      if (changes.length && restored < changes.length)
         throw new SafeError("This could not be undone any more.");
     },
   );

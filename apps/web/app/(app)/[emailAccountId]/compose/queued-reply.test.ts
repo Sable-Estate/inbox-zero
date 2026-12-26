@@ -489,7 +489,7 @@ describe("queueReaderEmail", () => {
 
     beforeEach(() => {
       clearAnsweredThreads();
-      markThreadAnswered("account", "thread");
+      markThreadAnswered("account", "thread", { ownerId: "op" });
     });
 
     it("keeps the mark when the send went out", async () => {
@@ -506,6 +506,12 @@ describe("queueReaderEmail", () => {
     ] as const)("takes the mark away when the send ends %s", async (status) => {
       await watch(createClient({ handle: createHandle({ status }) }));
       expect(isMarked()).toBe(false);
+    });
+
+    it("leaves the mark of a newer send alone", async () => {
+      markThreadAnswered("account", "thread", { ownerId: "newer-op" });
+      await watch(createClient({ handle: createHandle({ status: "failed" }) }));
+      expect(isMarked()).toBe(true);
     });
 
     it("takes the mark away after its last try", async () => {

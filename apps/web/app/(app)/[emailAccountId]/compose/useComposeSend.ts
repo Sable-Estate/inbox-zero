@@ -712,7 +712,9 @@ export function useComposeSend({
               description: i18n._(getQueuedEmailDescription(outcome.reason)),
             });
           if (markDoneAfterSend) onMarkDone?.();
-          markThreadAnswered(selectedEmailAccountId, outcome.threadId);
+          markThreadAnswered(selectedEmailAccountId, outcome.threadId, {
+            ownerId: outcome.operationId,
+          });
           // A send that does not end as sent was no answer.
           unmarkWhenQueuedSendDoesNotSend({
             client,

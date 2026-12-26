@@ -452,14 +452,14 @@ describe("runRules conversation trackers", () => {
     );
   });
 
-  it("a failed delivery notice with the failure header counts as a real mail", async () => {
+  it("a failed delivery notice keeps open waits, so a failed copy recipient leaves them", async () => {
     await runStatusRule({
       from: "mailer-daemon@example.com",
       "auto-submitted": "auto-replied",
       "x-failed-recipients": "pat@example.com",
     });
     expect(updateThreadTrackers).toHaveBeenCalledWith(
-      expect.objectContaining({ keepAwaiting: false }),
+      expect.objectContaining({ keepAwaiting: true }),
     );
   });
 });

@@ -239,7 +239,11 @@ export async function unmarkWhenQueuedSendDoesNotSend(
 ) {
   const outcome = await waitForQueuedSendToEnd(options).catch(() => undefined);
   if (outcome?.status !== "sent")
-    unmarkThreadAnswered(options.accountId, options.threadId);
+    unmarkThreadAnswered(
+      options.accountId,
+      options.threadId,
+      options.operationId,
+    );
 }
 
 class ConflictingSendError extends Error {
