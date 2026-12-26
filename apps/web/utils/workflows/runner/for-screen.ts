@@ -25,9 +25,16 @@ const WAIT_STEP_MS = 100;
 // it deletes a copy. Each one is for the signed-in person only: a workflow, run
 // or step of somebody else is the same as one that does not exist.
 
-// A press starts one run; the same click again finds that run. Null means
-// nothing was started: the engine is off, does not answer, or does not know the
-// workflow for this person.
+export type StartByHand =
+  | { runId: string }
+  | {
+      problem: "off" | "gone" | "not_started" | "starting" | "unreachable";
+    };
+
+// A press starts one run; the same click again finds that run. Otherwise the
+// answer says why nothing was started: the engine is off, does not answer,
+// does not know the workflow, did not start it, or the first press of the same
+// click is still at work.
 export async function startWorkflowByHand({
   userId,
   workflowId,
@@ -36,22 +43,23 @@ export async function startWorkflowByHand({
   userId: string;
   workflowId: string;
   clickId: string;
-}): Promise<{ runId: string } | null> {
-  if (!getEngineConfig()) return null;
+}): Promise<StartByHand> {
+  if (!getEngineConfig()) return { problem: "off" };
   const enginePerson = await prisma.enginePerson.findFirst({
     where: { userId, retiredAt: null },
     select: { id: true },
   });
-  if (!enginePerson) return null;
+  if (!enginePerson) return { problem: "not_started" };
   const person = await loadPerson(enginePerson.id);
-  if (!person) return null;
+  if (!person) return { problem: "not_started" };
 
   // Asked first, so that an engine that is down leaves no row to start later.
   try {
     await readWorkflow(person.subject, workflowId);
   } catch (error) {
-    if (error instanceof EngineHttpError) return null;
-    throw error;
+    if (!(error instanceof EngineHttpError)) throw error;
+    if (error.status === 404) return { problem: "gone" };
+    return { problem: error.status === 403 ? "not_started" : "unreachable" };
   }
 
   const runKey = `hand:${clickId}`;
@@ -104,7 +112,8 @@ export async function startWorkflowByHand({
   // not to be started later behind the person's back.
   if (result !== "exists" && row && isStarting(row.state))
     await dropUnstarted(row.id);
-  return null;
+  if (result === "exists" && row) return { problem: "starting" };
+  return { problem: result === "not_started" ? "not_started" : "unreachable" };
 }
 
 // Takes the letters of this workflow back that still wait. The run settles at

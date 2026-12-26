@@ -4,6 +4,7 @@ import {
   trashWorkflowCopy as trashCopy,
 } from "@/utils/workflows/drive-copy";
 import {
+  type StartByHand,
   hasWaitingMail as hasWaiting,
   startWorkflowByHand as startByHand,
   stopWorkflow as stop,
@@ -21,7 +22,7 @@ export function startWorkflowByHand(input: {
   userId: string;
   workflowId: string;
   clickId: string;
-}): Promise<{ runId: string } | null> {
+}): Promise<StartByHand> {
   return startByHand(input);
 }
 

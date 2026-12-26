@@ -36,6 +36,8 @@ export type Problem =
   | "changed"
   | "mailbox_missing"
   | "invalid"
+  | "starting"
+  | "not_started"
   | "unreachable";
 
 export type Outcome<T> =

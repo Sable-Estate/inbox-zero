@@ -177,9 +177,9 @@ describe("startWorkflowByHand", () => {
     ]);
     const third = await startWorkflowByHand(input);
 
-    expect(first?.runId).toBeTruthy();
-    expect(second?.runId).toBe(first?.runId);
-    expect(third?.runId).toBe(first?.runId);
+    expect(first).toMatchObject({ runId: expect.any(String) });
+    expect(second).toEqual(first);
+    expect(third).toEqual(first);
     expect(engine.runsOf(a.personId)).toHaveLength(1);
     const rows = await prisma.workflowRun.findMany({
       where: { userId: a.userId },
@@ -216,7 +216,7 @@ describe("startWorkflowByHand", () => {
       clickId: "click-x",
     });
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ problem: "gone" });
     expect(engine.runsOf(a.personId)).toHaveLength(0);
     expect(
       await prisma.workflowRun.count({ where: { userId: b.userId } }),
@@ -234,11 +234,35 @@ describe("startWorkflowByHand", () => {
       clickId: "click-d",
     });
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ problem: "unreachable" });
     expect(
       await prisma.workflowRun.count({ where: { userId: a.userId } }),
     ).toBe(0);
   });
+
+  it("answers that it is starting, never that nothing was started, to a second press while the first is at work", async () => {
+    const a = await seedPerson("a");
+    engineWith(a, "wf1");
+    await prisma.workflowRun.create({
+      data: {
+        personId: a.personId,
+        userId: a.userId,
+        workflowId: "wf1",
+        runKey: "hand:click-s",
+        byHand: true,
+        state: { phase: "starting", skip: null },
+        nextTryAt: new Date(),
+        leaseUntil: new Date(Date.now() + 5 * 60_000),
+      },
+    });
+    expect(
+      await startWorkflowByHand({
+        userId: a.userId,
+        workflowId: "wf1",
+        clickId: "click-s",
+      }),
+    ).toEqual({ problem: "starting" });
+  }, 40_000);
 
   it("starts nothing when the engine is switched off", async () => {
     const a = await seedPerson("a");
@@ -250,7 +274,7 @@ describe("startWorkflowByHand", () => {
         workflowId: "wf1",
         clickId: "c-off",
       }),
-    ).toBeNull();
+    ).toEqual({ problem: "off" });
     expect(engine.runsOf(a.personId)).toHaveLength(0);
     expect(
       await prisma.workflowRun.count({ where: { userId: a.userId } }),
@@ -269,7 +293,7 @@ describe("startWorkflowByHand", () => {
         workflowId: "wf1",
         clickId: "c",
       }),
-    ).toBeNull();
+    ).toEqual({ problem: "not_started" });
   });
 });
 

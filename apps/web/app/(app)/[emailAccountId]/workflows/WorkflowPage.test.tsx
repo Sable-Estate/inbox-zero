@@ -10,7 +10,11 @@ import {
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const toasts = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+}));
 
 vi.mock("@/providers/EmailAccountProvider", () => ({
   useAccount: () => ({ emailAccountId: "account-1" }),
@@ -33,6 +37,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/Toast", () => ({
   toastSuccess: toasts.success,
   toastError: toasts.error,
+  toastInfo: toasts.info,
   toastUndo: vi.fn(),
 }));
 
@@ -168,13 +173,73 @@ describe("workflow page with the runner", () => {
       stepId: "s1",
     });
 
+    // The Undo button is gone after a success.
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull(),
+    );
+  });
+
+  it("says it was too late when the letter had left", async () => {
     vi.mocked(undoSendAction).mockResolvedValueOnce({
       data: "too_late",
     } as never);
+    mount(true);
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() =>
       expect(toasts.success).toHaveBeenLastCalledWith({
         description: "It was too late to undo",
+      }),
+    );
+  });
+
+  it("does not say too late when taking the letter back failed, and offers Try again", async () => {
+    vi.mocked(undoSendAction).mockResolvedValueOnce({
+      data: "failed",
+    } as never);
+    mount(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(toasts.info).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Couldn't take it back",
+          description: "The letter may still be sent.",
+          action: expect.objectContaining({ label: "Try again" }),
+        }),
+      ),
+    );
+    expect(toasts.success).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+  });
+
+  it("says it is starting to a second press, and says gone and not started in their own words", async () => {
+    vi.mocked(startRunAction).mockResolvedValueOnce({
+      data: { ok: false, problem: "starting" },
+    } as never);
+    mount(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Run now" }));
+    await waitFor(() =>
+      expect(toasts.info).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "It's starting" }),
+      ),
+    );
+    expect(toasts.error).not.toHaveBeenCalled();
+
+    vi.mocked(startRunAction).mockResolvedValueOnce({
+      data: { ok: false, problem: "gone" },
+    } as never);
+    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+    await waitFor(() =>
+      expect(toasts.error).toHaveBeenLastCalledWith({
+        description: "This workflow is gone, so nothing was started.",
+      }),
+    );
+    vi.mocked(startRunAction).mockResolvedValueOnce({
+      data: { ok: false, problem: "not_started" },
+    } as never);
+    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+    await waitFor(() =>
+      expect(toasts.error).toHaveBeenLastCalledWith({
+        description: "Raven Elite did not start it, so nothing was started.",
       }),
     );
   });

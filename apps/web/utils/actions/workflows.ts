@@ -250,9 +250,9 @@ export const startRunAction = actionClient
         workflowId: id,
         clickId,
       });
-      return started
-        ? { ok: true as const, value: started }
-        : { ok: false as const, problem: "unreachable" as const };
+      return "runId" in started
+        ? { ok: true as const, value: { runId: started.runId } }
+        : { ok: false as const, problem: started.problem };
     } catch {
       return { ok: false as const, problem: "unreachable" as const };
     }
@@ -262,11 +262,12 @@ export const undoSendAction = actionClient
   .metadata({ name: "undoWorkflowSend" })
   .inputSchema(undoSendBody)
   .action(async ({ ctx: { userId }, parsedInput: { runId, stepId } }) => {
-    if (!joined.runner) return "too_late" as const;
+    if (!joined.runner) return "failed" as const;
     try {
       return await undoWorkflowSend({ userId, runId, stepId });
     } catch {
-      return "too_late" as const;
+      // Not "too late": the letter may still be sent.
+      return "failed" as const;
     }
   });
 

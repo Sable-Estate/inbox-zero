@@ -9,7 +9,7 @@ import useSWR from "swr";
 import type { GetWorkflowResponse } from "@/app/api/user/workflows/[workflowId]/route";
 import type { GetWorkflowRunsResponse } from "@/app/api/user/workflows/[workflowId]/runs/route";
 import { LoadingContent } from "@/components/LoadingContent";
-import { toastError, toastSuccess } from "@/components/Toast";
+import { toastError, toastInfo, toastSuccess } from "@/components/Toast";
 import { PageHeading, PageSubHeading } from "@/components/Typography";
 import { Button } from "@/components/ui/button";
 import {
@@ -340,6 +340,18 @@ function RunNowButton({
   // One id for each press, kept when the press is repeated after no answer.
   const clickId = useRef(crypto.randomUUID());
   const [busy, setBusy] = useState(false);
+  const startProblemText = (problem: string) => {
+    switch (problem) {
+      case "off":
+        return t`Raven Elite is switched off, so nothing was started.`;
+      case "gone":
+        return t`This workflow is gone, so nothing was started.`;
+      case "not_started":
+        return t`Raven Elite did not start it, so nothing was started.`;
+      default:
+        return t`Couldn't reach Raven Elite, so nothing was started. Try again.`;
+    }
+  };
   return (
     <Button
       variant="outline"
@@ -359,13 +371,14 @@ function RunNowButton({
           clickId.current = crypto.randomUUID();
           onStarted();
           toastSuccess({ description: t`Started` });
-        } else
-          toastError({
-            description:
-              result.problem === "off"
-                ? t`Raven Elite is switched off, so nothing was started.`
-                : t`Couldn't reach Raven Elite, so nothing was started. Try again.`,
+        } else if (result.problem === "starting") {
+          toastInfo({
+            title: t`It's starting`,
+            description: t`The first press is still at work. Nothing is started twice.`,
           });
+        } else {
+          toastError({ description: startProblemText(result.problem) });
+        }
       }}
     >
       <Trans>Run now</Trans>
@@ -386,6 +399,7 @@ function Runs({
   const { emailAccountId } = useAccount();
   const [shown, setShown] = useState(SHOWN_AT_FIRST);
   const [more, setMore] = useState<RunView[]>([]);
+  const [undone, setUndone] = useState<Set<string>>(new Set());
   const [before, setBefore] = useState<string | null | undefined>(undefined);
   const url = `/api/user/workflows/${encodeURIComponent(workflowId)}/runs`;
   const { data, mutate } = useSWR<GetWorkflowRunsResponse>(url, {
@@ -425,9 +439,20 @@ function Runs({
         ? { data: { ok: true as const, value: r.data } }
         : undefined;
     });
+    const result = answer.ok ? answer.value : "failed";
+    if (result === "failed") {
+      toastInfo({
+        title: t`Couldn't take it back`,
+        description: t`The letter may still be sent.`,
+        action: { label: t`Try again`, onClick: () => undo(runId, stepId) },
+      });
+      return;
+    }
+    if (result === "cancelled")
+      setUndone((done) => new Set(done).add(`${runId}:${stepId}`));
     toastSuccess({
       description:
-        answer.ok && answer.value === "cancelled"
+        result === "cancelled"
           ? t`Cancelled. It was not sent.`
           : t`It was too late to undo`,
     });
@@ -467,6 +492,7 @@ function Runs({
                       {stepStateWords(i18n, step)}
                     </span>
                     {canUndo &&
+                      !undone.has(`${r.id}:${step.id}`) &&
                       step.status === "claimed" &&
                       isOutgoing(step.do) && (
                         <Button

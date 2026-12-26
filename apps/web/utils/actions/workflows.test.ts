@@ -38,6 +38,7 @@ import {
   saveWorkflowAction,
   startRunAction,
   switchWorkflowAction,
+  undoSendAction,
 } from "@/utils/actions/workflows";
 
 let engine: FakeEngine;
@@ -347,6 +348,14 @@ describe("workflow actions and the other jobs", () => {
     }, 20_000);
   });
 
+  it("answers failed, not too_late, when taking a letter back threw", async () => {
+    joinedMock.undoWorkflowSend.mockRejectedValueOnce(new Error("down"));
+    const input = { runId: "run-1", stepId: "s1" };
+    expect((await undoSendAction("acc-1", input))?.data).toBe("failed");
+    joinedMock.undoWorkflowSend.mockResolvedValueOnce("too_late");
+    expect((await undoSendAction("acc-1", input))?.data).toBe("too_late");
+  });
+
   it("starts a run by hand only when the runner is there", async () => {
     const id = "00000000-0000-4000-8000-000000000001";
     joinedMock.joined.runner = false;
@@ -366,8 +375,28 @@ describe("workflow actions and the other jobs", () => {
     });
   });
 
+  it("passes on why the runner started nothing, and says it is starting to a second press", async () => {
+    joinedMock.startWorkflowByHand.mockResolvedValue({ problem: "starting" });
+    const answer = await startRunAction("acc-1", {
+      id: "w",
+      clickId: "00000000-0000-4000-8000-000000000003",
+    });
+    expect(answer?.data).toEqual({ ok: false, problem: "starting" });
+    joinedMock.startWorkflowByHand.mockResolvedValue({ problem: "gone" });
+    expect(
+      (
+        await startRunAction("acc-1", {
+          id: "w",
+          clickId: "00000000-0000-4000-8000-000000000003",
+        })
+      )?.data,
+    ).toEqual({ ok: false, problem: "gone" });
+  });
+
   it("says unreachable, and starts nothing, when the runner could not start it", async () => {
-    joinedMock.startWorkflowByHand.mockResolvedValue(null);
+    joinedMock.startWorkflowByHand.mockResolvedValue({
+      problem: "unreachable",
+    });
     expect(
       (
         await startRunAction("acc-1", {
