@@ -3,6 +3,10 @@ import { z } from "zod";
 import { betterAuthConfig } from "@/utils/auth";
 import { SafeError } from "@/utils/error";
 import { withError } from "@/utils/middleware";
+import {
+  getRequestDevice,
+  toSessionOverride,
+} from "@/utils/devices/request-device";
 import { mobileAuthCodeVerifierSchema } from "@/utils/mobile-auth/pkce";
 import {
   consumeMobileAuthCode,
@@ -27,7 +31,7 @@ export const POST = withError("mobile-auth/exchange-code", async (request) => {
   const session = await authContext.internalAdapter.createSession(
     userId,
     false,
-    {},
+    toSessionOverride(getRequestDevice(request.headers)),
   );
   if (!session?.token || !session.expiresAt) {
     throw new SafeError("Failed to create mobile session", 500);

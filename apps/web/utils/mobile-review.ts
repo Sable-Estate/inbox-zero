@@ -9,6 +9,10 @@ import { SafeError } from "@/utils/error";
 import type { Logger } from "@/utils/logger";
 import { buildMobileSessionCookie } from "@/utils/mobile-auth/session-cookie";
 import prisma from "@/utils/prisma";
+import {
+  toSessionOverride,
+  type RequestDevice,
+} from "@/utils/devices/request-device";
 
 type MobileReviewConfigResult =
   | {
@@ -48,6 +52,7 @@ export async function createMobileReviewSession(input: {
   code: string;
   email: string;
   logger: Logger;
+  device: RequestDevice;
 }) {
   const config = getMobileReviewConfig();
   if (!config.ok) {
@@ -81,7 +86,7 @@ export async function createMobileReviewSession(input: {
   const session = await authContext.internalAdapter.createSession(
     reviewUser.user.id,
     false,
-    {},
+    toSessionOverride(input.device),
   );
 
   return {
