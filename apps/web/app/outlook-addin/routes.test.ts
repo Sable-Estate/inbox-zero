@@ -51,6 +51,14 @@ describe("Outlook add-in addresses", () => {
       );
     });
 
+    it("lets Outlook reuse the page and script when the server is slow or down", async () => {
+      for (const route of [pane, script]) {
+        const cache = (await route()).headers.get("cache-control");
+        expect(cache).toContain("stale-if-error");
+        expect(cache).not.toContain("no-store");
+      }
+    });
+
     it("serves a page that loads Office and the script and nothing else", async () => {
       const html = await (await pane()).text();
       expect(html).toContain("/outlook-addin/script");
@@ -71,6 +79,7 @@ describe("Outlook add-in addresses", () => {
     it("lists its own domain for classic Outlook on Windows", async () => {
       expect(await (await allowed()).json()).toEqual({
         allowedDomains: ["https://app.example.com"],
+        allowed: ["https://app.example.com/outlook-addin/script"],
       });
     });
   });

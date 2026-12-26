@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
-import { createTestLogger } from "@/__tests__/helpers";
 import {
   createSentMessageOpenToken,
   isAuthenticSentMessageOpenToken,
@@ -148,7 +147,7 @@ describe("matchSentMessageOpen", () => {
     expect(prisma.sentMessageOpen.create).not.toHaveBeenCalled();
   });
 
-  it("never throws, and logs no token, address or content", async () => {
+  it("throws an error without query values, and logs nothing", async () => {
     const token = createSentMessageOpenToken("mailbox-a");
     prisma.sentMessageOpen.create.mockRejectedValue(
       new Error(`insert failed for ${token}`),
@@ -160,16 +159,13 @@ describe("matchSentMessageOpen", () => {
       });
     }
 
-    await expect(
-      run("mailbox-a", pixel(token), "hello secret body"),
-    ).resolves.toBeUndefined();
+    const failure = await run("mailbox-a", pixel(token), "secret body").catch(
+      (error: Error) => error,
+    );
 
-    expect(lines.length).toBeGreaterThan(0);
-    const output = lines.join("\n");
-    expect(output).not.toContain(token);
-    expect(output).not.toContain("secret body");
-    expect(output).not.toContain("person@example.com");
-    expect(output).not.toContain("Private subject");
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).not.toContain(token);
+    expect(lines).toEqual([]);
   });
 });
 
@@ -188,6 +184,5 @@ function run(emailAccountId: string, pixels: string, body = "hi") {
       headers: { from: "person@example.com", date: SENT_AT },
       textHtml: `<html><body><p>${body}</p>${pixels}</body></html>`,
     },
-    logger: createTestLogger(),
   });
 }

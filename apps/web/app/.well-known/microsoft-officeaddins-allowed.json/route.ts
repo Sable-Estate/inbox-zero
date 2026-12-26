@@ -8,7 +8,10 @@ export function GET() {
   const config = getOutlookAddInConfig();
   if (!config) return new Response(null, { status: 404 });
   return Response.json(
-    { allowedDomains: [config.origin] },
+    {
+      allowedDomains: [config.origin],
+      allowed: [`${config.origin}/outlook-addin/script`],
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

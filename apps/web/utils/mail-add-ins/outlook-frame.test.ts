@@ -60,6 +60,7 @@ describe("frame headers", () => {
     expect(csp).toHaveLength(1);
     const ancestors = csp[0].value.match(/frame-ancestors ([^;]+)/)?.[1];
     expect(ancestors?.split(" ").sort()).toEqual([
+      "https://outlook.cloud.microsoft",
       "https://outlook.live.com",
       "https://outlook.office.com",
       "https://outlook.office365.com",

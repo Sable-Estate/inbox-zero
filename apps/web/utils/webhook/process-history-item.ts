@@ -46,7 +46,7 @@ export type SharedProcessHistoryOptions = {
    * The mailbox has no rules, so no step but the read-status match may run.
    * Set by validateWebhookAccount; every caller passes it on unchanged.
    */
-  matchingOnly?: boolean;
+  matchingOnly: boolean;
   emailAccount: EmailAccountForDrafting &
     Pick<
       EmailAccount,
@@ -92,11 +92,10 @@ export async function processHistoryItem(
 
     if (matchingOnly) {
       if (provider.isSentMessage(parsedMessage)) {
-        await matchSentOpen({
-          emailAccountId,
-          message: parsedMessage,
-          logger,
-        });
+        await matchSentOpen(
+          { emailAccountId, message: parsedMessage },
+          { logger, failLoudly: true },
+        );
       }
       return;
     }
@@ -153,7 +152,10 @@ export async function processHistoryItem(
     });
 
     if (isOutbound) {
-      await matchSentOpen({ emailAccountId, message: parsedMessage, logger });
+      await matchSentOpen(
+        { emailAccountId, message: parsedMessage },
+        { logger, failLoudly: false },
+      );
 
       if (
         isFilebotNotificationMessage({
@@ -388,15 +390,23 @@ export async function processHistoryItem(
   }
 }
 
-// A failed match is never a reason to skip the work a sent message already gets.
+// Tried twice. With rules, a failed match is no reason to skip the work a sent
+// message already gets. Without rules the match is all there is, so the failure
+// goes to the caller, whose retry of the message picks it up again.
 async function matchSentOpen(
   params: Parameters<typeof matchSentMessageOpen>[0],
+  { logger, failLoudly }: { logger: Logger; failLoudly: boolean },
 ) {
-  try {
-    await matchSentMessageOpen(params);
-  } catch (error) {
-    params.logger.warn("Read-status match failed", {
-      errorName: error instanceof Error ? error.name : typeof error,
-    });
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await matchSentMessageOpen(params);
+      return;
+    } catch (error) {
+      if (attempt < 2) continue;
+      if (failLoudly) throw error;
+      logger.warn("Read-status match failed", {
+        errorName: error instanceof Error ? error.name : typeof error,
+      });
+    }
   }
 }

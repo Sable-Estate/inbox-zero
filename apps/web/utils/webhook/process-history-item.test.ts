@@ -103,6 +103,7 @@ describe("Provider Edge Cases", () => {
   }
 
   const baseOptions = {
+    matchingOnly: false,
     hasAutomationRules: false,
     hasAiAccess: false,
     rules: [],
@@ -175,6 +176,10 @@ describe("Provider Edge Cases", () => {
   });
 
   describe("read status of mail written in the mail app", () => {
+    beforeEach(() => {
+      vi.mocked(matchSentMessageOpen).mockReset();
+    });
+
     const sentProvider = () =>
       createMockEmailProvider({
         isSentMessage: vi.fn().mockReturnValue(true),
@@ -196,13 +201,34 @@ describe("Provider Edge Cases", () => {
     });
 
     it("does not let a failed match stop the outbound handling", async () => {
-      vi.mocked(matchSentMessageOpen).mockRejectedValueOnce(new Error("x"));
+      vi.mocked(matchSentMessageOpen).mockRejectedValue(new Error("x"));
       const message = getMockParsedMessage();
       await processHistoryItem(
         { messageId: message.id, message },
         { ...baseOptions, provider: sentProvider() },
       );
       expect(handleOutboundMessage).toHaveBeenCalled();
+    });
+
+    it("tries a failed match once more", async () => {
+      vi.mocked(matchSentMessageOpen).mockRejectedValueOnce(new Error("x"));
+      const message = getMockParsedMessage();
+      await processHistoryItem(
+        { messageId: message.id, message },
+        { ...baseOptions, provider: sentProvider() },
+      );
+      expect(matchSentMessageOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it("matching only: a match that keeps failing reaches the caller for a retry", async () => {
+      vi.mocked(matchSentMessageOpen).mockRejectedValue(new Error("x"));
+      const message = getMockParsedMessage();
+      await expect(
+        processHistoryItem(
+          { messageId: message.id, message },
+          { ...baseOptions, provider: sentProvider(), matchingOnly: true },
+        ),
+      ).rejects.toThrow();
     });
 
     it("matching only: matches sent mail and starts no other step", async () => {

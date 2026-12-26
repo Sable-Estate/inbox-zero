@@ -157,6 +157,7 @@ describe("processHistoryItem", () => {
     gmail: {} as any,
     accessToken: "fake-token",
     hasAutomationRules: false,
+    matchingOnly: false,
     hasAiAccess: false,
     rules: [],
     history: [] as gmail_v1.Schema$History[],
@@ -259,6 +260,67 @@ describe("processHistoryItem", () => {
       message: expect.objectContaining({ id: "123" }),
       provider: mockProvider,
       logger: expect.anything(),
+    });
+  });
+
+  describe("mailbox without rules (matching only)", () => {
+    const matchingOnlyOptions = () => ({
+      ...defaultOptions,
+      matchingOnly: true,
+      emailAccount: getDefaultEmailAccount(),
+    });
+
+    it("does not learn from label changes", async () => {
+      const provider = { getMessage: vi.fn(), isSentMessage: () => false };
+      vi.mocked(createEmailProvider).mockResolvedValue(provider as any);
+
+      const removed = await processHistoryItem(
+        createHistoryItem("123", "thread-123", HistoryEventType.LABEL_REMOVED, [
+          "Label_1",
+        ]),
+        matchingOnlyOptions(),
+        logger,
+      );
+      const added = await processHistoryItem(
+        createHistoryItem("123", "thread-123", HistoryEventType.LABEL_ADDED, [
+          GmailLabel.SPAM,
+        ]),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect([removed, added]).toEqual(["handled", "handled"]);
+      expect(handleLabelRemovedEvent).not.toHaveBeenCalled();
+      expect(provider.getMessage).not.toHaveBeenCalled();
+    });
+
+    it("still reads a message that was added, and a SENT label added to one", async () => {
+      const getMessage = vi.fn().mockResolvedValue({
+        id: "123",
+        threadId: "thread-123",
+        internalDate: String(Date.now()),
+        headers: { from: "user@example.com", to: "someone@example.com" },
+      });
+      vi.mocked(createEmailProvider).mockResolvedValue({
+        getMessage,
+        isSentMessage: () => true,
+      } as any);
+
+      await processHistoryItem(
+        createHistoryItem(),
+        matchingOnlyOptions(),
+        logger,
+      );
+      await processHistoryItem(
+        createHistoryItem("124", "thread-124", HistoryEventType.LABEL_ADDED, [
+          GmailLabel.SENT,
+        ]),
+        matchingOnlyOptions(),
+        logger,
+      );
+
+      expect(getMessage).toHaveBeenCalledTimes(2);
+      expect(handleOutboundMessage).not.toHaveBeenCalled();
     });
   });
 

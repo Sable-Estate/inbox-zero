@@ -131,6 +131,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -175,6 +176,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -216,6 +218,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -260,6 +263,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: true,
+        matchingOnly: false,
         hasAiAccess: true,
       },
     } as any);
@@ -351,6 +355,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -398,6 +403,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -440,6 +446,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -478,6 +485,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -517,6 +525,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -561,6 +570,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -627,6 +637,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -665,6 +676,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -726,6 +738,7 @@ describe("processHistoryForUser - authentication failures", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -980,6 +993,7 @@ describe("processHistoryForUser - mail that no history tells of", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);

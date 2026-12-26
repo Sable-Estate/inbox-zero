@@ -100,6 +100,7 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
       data: {
         emailAccount: mockEmailAccount,
         hasAutomationRules: true,
+        matchingOnly: false,
         hasAiAccess: true,
       },
     } as any);
@@ -339,6 +340,41 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
     );
   });
 
+  it("matching only: hands the flag on and learns nothing from label removal", async () => {
+    const inboxMessage = getMockParsedMessage({
+      id: "message-123",
+      threadId: "thread-123",
+      labelIds: ["INBOX"],
+    });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getMessage: vi.fn().mockResolvedValue(inboxMessage),
+    } as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: mockEmailAccount,
+        hasAutomationRules: false,
+        matchingOnly: true,
+        hasAiAccess: true,
+      },
+    } as any);
+    vi.mocked(prisma.executedRule.findFirst).mockResolvedValue({
+      id: "exec-rule-123",
+    } as any);
+
+    await processHistoryForUser({
+      subscriptionId: "sub-123",
+      resourceData: mockResourceData as any,
+      logger,
+    });
+
+    expect(learnFromOutlookLabelRemoval).not.toHaveBeenCalled();
+    expect(processHistoryItem).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ matchingOnly: true }),
+    );
+  });
+
   it("learns from Outlook label removal and continues shared processing when rule already exists", async () => {
     const inboxMessage = getMockParsedMessage({
       id: "message-123",
@@ -516,6 +552,7 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
         data: {
           emailAccount: accountWithTokens,
           hasAutomationRules: true,
+          matchingOnly: false,
           hasAiAccess: true,
         },
       } as any);
@@ -566,6 +603,7 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
         data: {
           emailAccount: accountWithExpiringTokens,
           hasAutomationRules: true,
+          matchingOnly: false,
           hasAiAccess: true,
         },
       } as any);

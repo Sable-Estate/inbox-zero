@@ -283,7 +283,6 @@ function match(name: "a" | "b", sent: ParsedMessage) {
   return matchSentMessageOpen({
     emailAccountId: people[name].mailbox,
     message: sent,
-    logger,
   });
 }
 

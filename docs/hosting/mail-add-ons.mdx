@@ -42,7 +42,8 @@ Office pre-authorisation is what lets the add-in sign in without any prompt.
 Set `MICROSOFT_ADDIN_CLIENT_ID` to the client id of this registration and
 redeploy. Without it the add-in addresses answer 404 and nothing else changes.
 `MICROSOFT_TENANT_ID` is honoured: with a single tenant, only people of that
-tenant are accepted.
+tenant are accepted. For the add-in it must be the directory (tenant) id, not a
+domain name.
 
 The addresses are:
 
