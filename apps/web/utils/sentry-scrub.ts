@@ -65,10 +65,6 @@ function isTrackingPictureTransaction(event: Event) {
     event.transaction,
     event.request?.url,
     ...TRACE_URL_KEYS.map((key) => traceData?.[key]),
-    ...(event.spans ?? []).flatMap((span) => [
-      span.description,
-      ...TRACE_URL_KEYS.map((key) => span.data?.[key]),
-    ]),
   ];
   return candidates.some(
     (value) => typeof value === "string" && isTrackingPictureUrl(value),
@@ -89,10 +85,9 @@ function isTrackingPictureUrl(url: string | undefined) {
   if (!url) return false;
   try {
     const withoutMethod = url.replace(/^[A-Za-z]+\s+(?=\/|https?:)/, "");
-    return new URL(
-      withoutMethod,
-      "https://example.invalid",
-    ).pathname.startsWith("/t/");
+    return /^\/[tf]\//.test(
+      new URL(withoutMethod, "https://example.invalid").pathname,
+    );
   } catch {
     return false;
   }

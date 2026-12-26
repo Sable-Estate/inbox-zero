@@ -467,7 +467,7 @@ describe("a load after a slow send", () => {
 
   it("counts a load after the send answered and the scan window passed as a person's", async () => {
     await sendTakingSeconds(6, { messageId: "msg-1", threadId: "thread-1" });
-    vi.advanceTimersByTime(6000);
+    vi.advanceTimersByTime(11_000);
 
     await recordLoad(PERSON);
 

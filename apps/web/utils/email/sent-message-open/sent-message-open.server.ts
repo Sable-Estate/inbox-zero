@@ -7,7 +7,8 @@ import { toAbsoluteUrl } from "@/utils/branding";
 import { secureCompareBuffers } from "@/utils/crypto-compare";
 import { isDuplicateError } from "@/utils/prisma-helpers";
 import { SafeError } from "@/utils/error";
-import type { Logger } from "@/utils/logger";
+import { createScopedLogger, type Logger } from "@/utils/logger";
+import { tieSentFileLinks } from "@/utils/email/sent-file-link/sent-file-link.server";
 import type { EmailProvider } from "@/utils/email/types";
 import type { SendEmailBody } from "@/utils/types/mail";
 import {
@@ -19,6 +20,8 @@ import {
   stripSentMessageOpenPixels,
 } from "./sent-message-open";
 import { isSentMessageOpenTrackingOn } from "./sent-message-open-tracking";
+
+const recordLogger = createScopedLogger("sent-message-open");
 
 const SENT_MESSAGE_OPEN_TOKEN_PAYLOAD_BYTES = 18;
 const SENT_MESSAGE_OPEN_TOKEN_MAC_BYTES = 6;
@@ -122,11 +125,14 @@ export async function associateSentMessageOpen({
   token,
   messageId,
   threadId,
+  html,
   logger,
 }: {
   token: string | null;
   messageId?: string | null;
   threadId?: string | null;
+  /** The HTML that was sent; its file links are tied to this email. */
+  html?: string;
   logger: Logger;
 }) {
   if (!token || !messageId) return;
@@ -144,7 +150,10 @@ export async function associateSentMessageOpen({
       return;
     }
     logger.error("Failed to associate sent-message open tracking", { error });
+    return;
   }
+  if (html)
+    await tieSentFileLinks({ html, sentMessageOpenToken: token, logger });
 }
 
 export async function recordSentMessageOpen(
@@ -171,8 +180,11 @@ export async function recordSentMessageOpen(
       where: { token, firstOpenedAt: null, autoLoadedAt: null },
       data: { autoLoadedAt: load.loadedAt },
     });
-  } catch {
-    // See above.
+  } catch (error) {
+    // Only the error: the load is a stranger's and is never written down.
+    recordLogger.warn("Failed to record a load of the tracking picture", {
+      error,
+    });
   }
 }
 
@@ -221,6 +233,7 @@ export async function sendHtmlEmailWithOpenTracking({
       token: prepared.token,
       messageId: result.messageId,
       threadId: result.threadId,
+      html: prepared.email.messageHtml,
       logger,
     }),
   ]);
