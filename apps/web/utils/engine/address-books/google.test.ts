@@ -14,7 +14,6 @@ const source = (list: ReturnType<typeof vi.fn>, other = vi.fn()) =>
   googleBookSource({
     people: people(list, other),
     grantedScope: "https://www.googleapis.com/auth/contacts",
-    grantSecret: "s",
     otherEnabled: true,
   });
 
@@ -118,7 +117,6 @@ describe("Google book source", () => {
     const none = googleBookSource({
       people: people(vi.fn()),
       grantedScope: "email",
-      grantSecret: "s",
       otherEnabled: true,
     });
     expect(await none.discover([])).toEqual({
@@ -185,6 +183,12 @@ describe("Google book source", () => {
     expect(classifyGoogleBookError(off)).toMatchObject({
       failure: { kind: "service_off" },
     });
+    // a plain 403 that does not say it is a permission is not one
+    const forbidden = Object.assign(new Error("Forbidden"), {
+      status: 403,
+      response: { status: 403, data: { error: { code: 403 } } },
+    });
+    expect(classifyGoogleBookError(forbidden)).toBe(forbidden);
     const denied = Object.assign(
       new Error("Request had insufficient authentication scopes."),
       {

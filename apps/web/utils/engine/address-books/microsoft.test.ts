@@ -96,7 +96,6 @@ describe("Microsoft book source", () => {
       client: c,
       emailAccountId: "e",
       grantedScope: "Contacts.Read User.Read",
-      grantSecret: "s",
     });
     const page = await source.readPage({
       book: { book: "folder:F1", kind: "saved" },
@@ -129,7 +128,6 @@ describe("Microsoft book source", () => {
       client: c,
       emailAccountId: "e",
       grantedScope: "Contacts.Read",
-      grantSecret: "s",
     });
     await expect(
       source.readPage({
@@ -153,7 +151,6 @@ describe("Microsoft book source", () => {
       client: c,
       emailAccountId: "e",
       grantedScope: "Contacts.Read",
-      grantSecret: "s",
     });
     const found = await source.discover([]);
     expect(found.books.map((b) => b.book).sort()).toEqual([
@@ -169,17 +166,23 @@ describe("Microsoft book source", () => {
       client: c,
       emailAccountId: "e",
       grantedScope: "Mail.ReadWrite",
-      grantSecret: "s",
     });
     expect(await source.discover([])).toEqual({ books: [], denied: ["saved"] });
     expect(calls).toHaveLength(0);
   });
 
-  it("410 is an expired token, 404 a gone folder, 403 a missing permission", () => {
+  it("only an access-denied 403 is a permission taken back", () => {
+    expect(
+      classifyGraphBookError({ statusCode: 403, code: "ErrorAccessDenied" }),
+    ).toMatchObject({ failure: { kind: "denied" } });
+    const mailbox = { statusCode: 403, code: "MailboxNotEnabledForRESTAPI" };
+    expect(classifyGraphBookError(mailbox)).toBe(mailbox);
+  });
+
+  it("410 is an expired token, 404 a gone folder, 429 a limit", () => {
     for (const [status, kind] of [
       [410, "expired_token"],
       [404, "gone"],
-      [403, "denied"],
       [429, "limit"],
     ] as const)
       expect(classifyGraphBookError({ statusCode: status })).toMatchObject({

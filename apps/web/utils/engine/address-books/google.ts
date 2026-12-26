@@ -17,16 +17,16 @@ const PAGE_SIZE = 1000;
 export function googleBookSource({
   people,
   grantedScope,
-  grantSecret,
   otherEnabled,
 }: {
   people: people_v1.People;
   grantedScope: string | null;
-  // Anything that changes when the person links again (a hash is made of it).
-  grantSecret: string;
   otherEnabled: boolean;
 }): BookSource {
-  const grant = getGoogleContactsGrant(grantedScope);
+  // A mailbox whose grant was never recorded is tried; Google then says.
+  const grant = grantedScope?.trim()
+    ? getGoogleContactsGrant(grantedScope)
+    : { saved: true, other: true };
   return {
     async discover() {
       const books: { book: string; kind: "saved" | "other" }[] = [];
@@ -38,8 +38,8 @@ export function googleBookSource({
       else denied.push("other");
       return { books, denied };
     },
-    grantKey: (kind) =>
-      `${kind}:${grantedScope ?? ""}:${grantSecret}`.slice(0, 4000),
+    // Changes when the person links again with another choice.
+    grantKey: (kind) => `${kind}:${grantedScope ?? ""}`,
 
     async readPage({ book, mode, syncToken, cursor }) {
       try {
@@ -133,10 +133,11 @@ export function classifyGoogleBookError(error: unknown) {
       waitMs: getRetryAfterDelayMs(getRetryAfterHeaderFromError(error)) ?? null,
     });
   }
+  // Only a refusal that says so is a permission taken back: any other 403
+  // is tried again, because a book is emptied on this.
   if (
     info.reason === "insufficientPermissions" ||
-    info.googleErrorStatus === "PERMISSION_DENIED" ||
-    info.status === 403
+    info.googleErrorStatus === "PERMISSION_DENIED"
   )
     return new BookReadError({ kind: "denied" });
   return error;

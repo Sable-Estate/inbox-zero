@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { EngineAddressBook } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
@@ -567,10 +567,4 @@ async function readListing(subject: EngineClaimSubject) {
     if (error instanceof EngineHttpError && error.status === 404) return null;
     throw error;
   }
-}
-
-export function hashGrant(...parts: (string | null | undefined)[]) {
-  return createHash("sha256")
-    .update(parts.map((p) => p ?? "").join("|"))
-    .digest("hex");
 }

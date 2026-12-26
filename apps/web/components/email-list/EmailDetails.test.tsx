@@ -50,6 +50,7 @@ vi.mock("@/components/ui/button", () => ({
   ),
 }));
 
+import { normalizeLinkedinUrl } from "@/utils/engine/address-books/linkedin";
 import { EmailDetails } from "./EmailDetails";
 
 const url = "https://www.linkedin.com/in/mia-made-up";
@@ -86,7 +87,8 @@ beforeEach(() => {
   refuse.mockResolvedValue(undefined);
   set.mockImplementation(async (...args: unknown[]) => {
     const input = (args.length > 1 ? args[1] : args[0]) as { url: string };
-    return { url: input.url };
+    // the action answers with the address in its one form
+    return { url: normalizeLinkedinUrl(input.url) };
   });
 });
 afterEach(cleanup);
@@ -157,6 +159,21 @@ describe("LinkedIn in the details of an email", () => {
     await screen.findByRole("link", {
       name: /LinkedIn profile of me@example.invalid/,
     });
+  });
+
+  it("an address that is not of the one form is never made a link", async () => {
+    lookup.mockResolvedValue({
+      contacts: {
+        "mia@example.invalid": {
+          contactId: "c1",
+          linkedin: { url: "javascript:alert(1)", from: "signature" },
+        },
+      },
+    });
+    show();
+    await waitFor(() => expect(lookup).toHaveBeenCalled());
+    await screen.findByText("Add LinkedIn");
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("people the engine does not know get no controls", async () => {

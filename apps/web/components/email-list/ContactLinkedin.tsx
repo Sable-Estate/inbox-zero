@@ -73,7 +73,12 @@ export function ContactLinkedin({
   );
 
   if (!lookup) return null;
-  const current = lookup.linkedin;
+  // Only an address of the one form is ever made a link.
+  const current =
+    lookup.linkedin &&
+    normalizeLinkedinUrl(lookup.linkedin.url) === lookup.linkedin.url
+      ? lookup.linkedin
+      : null;
 
   const notThisPerson = () => {
     if (!current) return;

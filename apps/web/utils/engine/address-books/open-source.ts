@@ -7,7 +7,6 @@ import {
 } from "@/utils/email-account-client";
 import { googleBookSource } from "@/utils/engine/address-books/google";
 import { microsoftBookSource } from "@/utils/engine/address-books/microsoft";
-import { hashGrant } from "@/utils/engine/address-books/sync";
 import type { OpenBookSource } from "@/utils/engine/address-books/sync";
 import {
   getAccessTokenFromClient,
@@ -20,11 +19,10 @@ export const openBookSource: OpenBookSource = async (connection) => {
   const account = await prisma.emailAccount.findUniqueOrThrow({
     where: { id: connection.sourceRowId },
     select: {
-      account: { select: { scope: true, refresh_token: true } },
+      account: { select: { scope: true } },
     },
   });
   const grantedScope = account.account.scope;
-  const grantSecret = hashGrant(account.account.refresh_token);
 
   if (connection.source === "gmail") {
     const gmail = await getGmailClientForEmail({
@@ -37,7 +35,6 @@ export const openBookSource: OpenBookSource = async (connection) => {
     return googleBookSource({
       people,
       grantedScope: env.NEXT_PUBLIC_CONTACTS_ENABLED ? grantedScope : null,
-      grantSecret,
       otherEnabled: env.NEXT_PUBLIC_GMAIL_OTHER_CONTACTS_ENABLED,
     });
   }
@@ -49,6 +46,5 @@ export const openBookSource: OpenBookSource = async (connection) => {
     client,
     emailAccountId: connection.sourceRowId,
     grantedScope: env.NEXT_PUBLIC_CONTACTS_ENABLED ? grantedScope : null,
-    grantSecret,
   });
 };

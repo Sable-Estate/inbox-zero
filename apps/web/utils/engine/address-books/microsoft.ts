@@ -15,6 +15,7 @@ import {
 } from "@/utils/engine/address-books/types";
 import type { AddressBookEntry } from "@/utils/engine/types";
 import type { OutlookClient } from "@/utils/outlook/client-types";
+import { isOutlookAccessDeniedError } from "@/utils/error";
 import { extractErrorInfo } from "@/utils/outlook/retry";
 import { getRetryAfterHeaderFromError } from "@/utils/retry/get-retry-after-header";
 import { getRetryAfterDelayMs } from "@/utils/retry/provider-retry";
@@ -43,17 +44,18 @@ export function microsoftBookSource({
   client,
   emailAccountId,
   grantedScope,
-  grantSecret,
 }: {
   client: OutlookClient;
   emailAccountId: string;
   grantedScope: string | null;
-  grantSecret: string;
 }): BookSource {
-  const granted = (grantedScope ?? "")
-    .toLowerCase()
-    .split(/[,\s]+/)
-    .includes("contacts.read");
+  // A mailbox whose grant was never recorded is tried; Graph then says.
+  const granted = grantedScope?.trim()
+    ? grantedScope
+        .toLowerCase()
+        .split(/[,\s]+/)
+        .includes("contacts.read")
+    : true;
   const get = <T>(request: (signal: AbortSignal) => Promise<T>) =>
     guarded(() =>
       withLocalMailSyncBudget(
@@ -75,7 +77,7 @@ export function microsoftBookSource({
   };
 
   return {
-    grantKey: (kind) => `${kind}:${grantedScope ?? ""}:${grantSecret}`,
+    grantKey: (kind) => `${kind}:${grantedScope ?? ""}`,
 
     async discover(known) {
       if (!granted) return { books: [], denied: ["saved"] };
@@ -252,7 +254,10 @@ export function classifyGraphBookError(error: unknown) {
   const status = extractErrorInfo(error).status;
   if (status === 410) return new BookReadError({ kind: "expired_token" });
   if (status === 404) return new BookReadError({ kind: "gone" });
-  if (status === 403) return new BookReadError({ kind: "denied" });
+  // A mailbox that cannot be read is no permission taken back: only the
+  // refusals that say access is denied are.
+  if (status === 403 && isOutlookAccessDeniedError(error))
+    return new BookReadError({ kind: "denied" });
   if (status === 429 || (status !== undefined && status >= 500))
     return new BookReadError({
       kind: "limit",
