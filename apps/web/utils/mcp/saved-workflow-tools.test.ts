@@ -665,6 +665,12 @@ describe("what the input gets wrong", () => {
         where: Where;
       }) =>
         where.id ? (linked[where.id] ?? null) : linked["conn-first"]) as never);
+      prisma.engineConnection.findMany.mockResolvedValue([
+        { id: "conn-first", source: "gmail", sourceRowId: "ea-first" },
+      ] as never);
+      prisma.emailAccount.findMany.mockResolvedValue([
+        { id: "ea-first", email: "first@mail.example.test" },
+      ] as never);
     });
 
     const twoSteps = [findStep, { ...sendStep, id: "b", to: ["me"] }];
@@ -735,23 +741,118 @@ describe("what the input gets wrong", () => {
       );
     });
 
-    it("gives a kept sending step a linked mailbox when its own is not linked any more", async () => {
-      const first = (await save("anna", { ...base, steps: twoSteps })) as {
-        id: string;
-      };
-      const stored = engine.latest(first.id)!;
-      stored.steps[1].connection_id = "conn-gone";
-      stored.steps[1].source = "gmail";
-      linked["conn-gone"] = undefined as never;
-      await save("anna", {
-        workflowId: first.id,
-        version: 1,
-        ...base,
-        steps: twoSteps,
+    describe("a kept sending step whose mailbox is not linked any more", () => {
+      let workflowId: string;
+      let own: { id: string; source: string; sourceRowId: string }[];
+      let addresses: Record<string, string>;
+
+      beforeEach(async () => {
+        own = [{ id: "conn-first", source: "gmail", sourceRowId: "ea-first" }];
+        addresses = { "ea-first": "first@mail.example.test" };
+        prisma.engineConnection.findMany.mockImplementation(
+          (async () => own) as never,
+        );
+        prisma.emailAccount.findMany.mockImplementation((async ({
+          where,
+        }: {
+          where: { id: { in: string[] }; account: { userId: string } };
+        }) =>
+          where.id.in
+            .filter((id) => addresses[id])
+            .map((id) => ({ id, email: addresses[id] }))) as never);
+        const first = (await save("anna", { ...base, steps: twoSteps })) as {
+          id: string;
+        };
+        workflowId = first.id;
+        const stored = engine.latest(first.id)!;
+        stored.steps[1].connection_id = "conn-gone";
+        stored.steps[1].source = "gmail";
+        linked["conn-gone"] = undefined as never;
       });
-      expect(
-        (engine.saveRequests()[1].body as { steps: object[] }).steps[1],
-      ).toMatchObject({ connection_id: "conn-first", source: "gmail" });
+
+      const saveAgain = (mailbox?: string) =>
+        save("anna", {
+          workflowId,
+          version: 1,
+          ...base,
+          steps: [
+            findStep,
+            {
+              ...sendStep,
+              id: "b",
+              to: ["me"],
+              ...(mailbox ? { mailbox } : {}),
+            },
+          ],
+        });
+      const savedStep = () =>
+        (engine.saveRequests()[1].body as { steps: object[] }).steps[1];
+
+      it("takes the one linked mailbox", async () => {
+        await saveAgain();
+        expect(savedStep()).toMatchObject({
+          connection_id: "conn-first",
+          source: "gmail",
+        });
+      });
+
+      it("asks which mailbox, naming them, when several are linked", async () => {
+        own.push({
+          id: "conn-second",
+          source: "microsoft_mail",
+          sourceRowId: "ea-second",
+        });
+        addresses["ea-second"] = "second@mail.example.test";
+        const message = await refusal(saveAgain());
+        expect(message).toContain("first@mail.example.test");
+        expect(message).toContain("second@mail.example.test");
+        expect(message).toMatch(/ask the person/i);
+        expect(engine.saveRequests()).toHaveLength(1);
+      });
+
+      it("uses the mailbox the person named by address", async () => {
+        own.push({
+          id: "conn-second",
+          source: "microsoft_mail",
+          sourceRowId: "ea-second",
+        });
+        addresses["ea-second"] = "second@mail.example.test";
+        await saveAgain("Second@Mail.example.test");
+        expect(savedStep()).toMatchObject({
+          connection_id: "conn-second",
+          source: "microsoft_mail",
+        });
+      });
+
+      it("refuses an address that is not one of the person's own mailboxes", async () => {
+        own.push({
+          id: "conn-second",
+          source: "microsoft_mail",
+          sourceRowId: "ea-second",
+        });
+        addresses["ea-second"] = "second@mail.example.test";
+        const message = await refusal(saveAgain("stranger@mail.example.test"));
+        expect(message).toContain("first@mail.example.test");
+        expect(engine.saveRequests()).toHaveLength(1);
+      });
+
+      it("only looks for mailboxes of the signed-in person", async () => {
+        await saveAgain();
+        expect(prisma.engineConnection.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              personId: "p-anna",
+              retiredAt: null,
+              signedOut: false,
+            }),
+          }),
+        );
+        expect(prisma.emailAccount.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ account: { userId: "anna" } }),
+          }),
+        );
+      });
     });
 
     it("goes on to the next step's mailbox when the first one is not linked any more", async () => {
