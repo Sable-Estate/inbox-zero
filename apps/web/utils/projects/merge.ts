@@ -85,8 +85,9 @@ export async function prepareProjectsForMerge({
     ];
   }
 
+  await settleBeforeLeaving(source.id);
   if ((await finishAddsOf(source.id)) === "later")
-    throw new ProjectRefusedError("merge_blocked", MERGE_LATER);
+    throw new ProjectRefusedError("merge_blocked", MERGE_ADDING);
   const claim = { personId: source.id, orgId: source.orgId };
   const { subjects } = await viaEngine(() => listSubjects(claim));
   for (const subject of subjects) {
@@ -100,6 +101,15 @@ export async function prepareProjectsForMerge({
     await viaEngine(() => getSubject(claim, subject.id));
   }
   return [
+    // Added between the finishing above and this commit: read through a
+    // connection that is retired here, so it ends with its reason, not lost.
+    prisma.projectItem.updateMany({
+      where: {
+        personId: source.id,
+        state: { in: ["waiting", "shared", "stored"] },
+      },
+      data: { state: "failed", failReason: "unlinked" },
+    }),
     prisma.projectItem.updateMany({
       where: { personId: source.id },
       data: { personId: target.id },
@@ -196,5 +206,7 @@ async function settleBeforeLeaving(personId: string) {
     throw new ProjectRefusedError("merge_blocked", MERGE_LATER);
 }
 
+const MERGE_ADDING =
+  "An item is still being added to a project. Try again in a moment.";
 const MERGE_LATER =
   "A deletion in a project is still being finished. Try again in a moment.";

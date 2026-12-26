@@ -214,7 +214,22 @@ export async function removeItem(
   if (hiddenNow === 0) throw new ProjectUnavailableError();
   // A failed earlier removal is forgotten: this one is a new try.
   await prisma.projectItem.updateMany({
-    where: { id: row.id, failReason: "removal_failed" },
+    where: {
+      failReason: "removal_failed",
+      OR: [
+        { id: row.id },
+        ...(row.kind === "email"
+          ? [
+              {
+                projectId,
+                personId: row.personId,
+                connectionId: row.connectionId,
+                itemId: { startsWith: `${row.itemId}/file/` },
+              },
+            ]
+          : []),
+      ],
+    },
     data: { failReason: null },
   });
   if (row.kind === "email") {

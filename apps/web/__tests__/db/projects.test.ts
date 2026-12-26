@@ -679,6 +679,50 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       expect(engine.projects.copiesOf(id)).toHaveLength(1);
     });
 
+    it("a list that cannot be read is no proof that the share is gone", async () => {
+      const { id, shareId } = await mergedWithOneItem();
+      engine.forced.push(
+        {
+          status: 403,
+          code: "forbidden",
+          match: (r) => r.path === "/v1/shares/mine",
+        },
+        {
+          status: 404,
+          code: "not_found",
+          match: (r) =>
+            r.method === "DELETE" && r.path.startsWith("/v1/shares/"),
+        },
+      );
+      await removeItem("pj-dana", id, shareId, new Date(Date.now() - 61_000));
+      await finish();
+      expect(await prisma.projectCopy.count()).toBe(1);
+      expect(engine.projects.copiesOf(id)).toHaveLength(1);
+      expect((await readProject("pj-dana", id)).items[0].failReason).toBe(
+        "removal_failed",
+      );
+    });
+
+    it("an answer that never changes ends after a day, with the row saying so", async () => {
+      const { id, shareId } = await mergedWithOneItem();
+      engine.forced.push({
+        status: 401,
+        code: "invalid_credentials",
+        match: (r) => r.method === "DELETE" && r.path.startsWith("/v1/shares/"),
+      });
+      await removeItem(
+        "pj-dana",
+        id,
+        shareId,
+        new Date(Date.now() - 25 * 3_600_000),
+      );
+      await finish();
+      const shown = await readProject("pj-dana", id);
+      expect(shown.items).toHaveLength(1);
+      expect(shown.items[0].failReason).toBe("removal_failed");
+      expect(await prisma.projectCopy.count()).toBe(1);
+    });
+
     it("a share the engine no longer has ends the removal", async () => {
       const { id, shareId } = await mergedWithOneItem();
       const share = engine.projects.shares.get(shareId);
@@ -690,6 +734,53 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
       expect(await prisma.projectItem.count()).toBe(0);
       expect(await prisma.projectCopy.count()).toBe(0);
     });
+  });
+
+  it("merging two sign-ins is not held up by an item that cannot be read; it fails with its reason", async () => {
+    await indexMail("pj-ben", ["m1"]);
+    await getProjectPerson("pj-dana");
+    const { id } = await createProject("pj-ben", {
+      name: "Mine",
+      kind: "project",
+    });
+    await addThread("pj-ben", id, "m1");
+    await runProjectWorker({
+      budgetMs: 20_000,
+      readContent: async () => {
+        throw new Error("stopped here");
+      },
+    });
+    world.boxes.delete("pj-ben");
+    await prisma.projectItem.updateMany({ data: { tries: 3 } });
+    await merge("pj-ben", "pj-dana");
+    const rows = await prisma.projectItem.findMany();
+    expect(rows.map((r) => [r.state, r.failReason])).toEqual([
+      ["failed", "unlinked"],
+    ]);
+  });
+
+  it("merging two sign-ins finishes a removal that waited for its Undo", async () => {
+    await indexMail("pj-ben", ["m1"]);
+    await getProjectPerson("pj-dana");
+    const { id } = await createProject("pj-ben", {
+      name: "Mine",
+      kind: "project",
+    });
+    await addThread("pj-ben", id, "m1");
+    await runProjectWorker({
+      budgetMs: 20_000,
+      readContent: async () => {
+        throw new Error("stopped here");
+      },
+    });
+    const row = await prisma.projectItem.findFirstOrThrow();
+    expect(row.state).toBe("shared");
+    await removeItem("pj-ben", id, row.id);
+    await merge("pj-ben", "pj-dana");
+    await sync();
+    await finish();
+    expect(await prisma.projectItem.count()).toBe(0);
+    expect(engine.projects.copiesOf(id)).toHaveLength(0);
   });
 
   it("outputs: only the reader's own, with a source among the items they added", async () => {

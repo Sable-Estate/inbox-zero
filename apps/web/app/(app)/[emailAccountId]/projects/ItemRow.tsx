@@ -87,6 +87,7 @@ export function ItemRow({
               <Trans>Added by {item.sharedBy.name ?? former}</Trans>
             )}
             {item.state === "ready" &&
+              canRemove &&
               item.failReason === "removal_failed" &&
               ` · ${failReasonText(item.failReason, i18n)}`}
             {detail ? ` · ${detail}` : ""}

@@ -35,6 +35,7 @@ const WORKER_BUDGET_MS = 40_000;
 const BATCH = 20;
 const LEAVER_BUDGET_MS = 20_000;
 const MAX_REMOVAL_TRIES = 6;
+const STUCK_TRIES = 3;
 
 // waiting -> shared -> stored -> ready; failed can be tried again.
 const NEXT: Record<string, string[]> = {
@@ -738,9 +739,23 @@ async function finishRemovals(clock: RunClock, leaver?: string) {
       continue;
     }
     if (outcome === "retry") {
+      // An answer that never changes is not tried for ever: after a day the
+      // item is shown again and says it could not be taken out.
+      if (row.hiddenAt && now.getTime() - row.hiddenAt.getTime() > GIVE_UP_MS) {
+        await liftHide(row, "removal_failed");
+        continue;
+      }
+      const tries = row.tries + 1;
       await prisma.projectItem.updateMany({
         where: { id: row.id },
-        data: { leaseUntil: null, nextTryAt: new Date(now.getTime() + 30_000) },
+        data: {
+          tries,
+          leaseUntil: null,
+          nextTryAt: new Date(
+            now.getTime() +
+              Math.min(30_000 * 2 ** Math.min(tries, 6), 30 * 60_000),
+          ),
+        },
       });
       continue;
     }
@@ -819,6 +834,19 @@ export async function finishAddsOf(
         data: { nextTryAt: clock.now() },
       });
       if (!(await advance(row, clock, deps))) seen.add(row.id);
+    }
+  }
+  // What has been tried and cannot be read (an expired sign-in, a mailbox that
+  // does not answer) must not hold the merge for a day: it ends as an item that
+  // could not be added, with its reason, and can be added again.
+  const stuck = await prisma.projectItem.findMany({
+    where: { ...unfinished, tries: { gte: STUCK_TRIES } },
+  });
+  for (const row of stuck) {
+    if (row.state !== "failed") {
+      if ((await moveTo(row, "failed", { failReason: "unlinked" })) === 0)
+        continue;
+      await dropGoneShare({ ...row, state: "failed", failReason: "unlinked" });
     }
   }
   const left = await prisma.projectItem.count({ where: unfinished });
@@ -940,6 +968,7 @@ async function withdraw(
   });
   const candidates = [...new Set([...ordered, ...siblings])];
   if (!candidates.some((p) => !p.retiredAt)) return "unreachable";
+  let transient = false;
   for (const person of candidates) {
     const claim = { personId: person.id, orgId: person.orgId };
     try {
@@ -947,25 +976,41 @@ async function withdraw(
       return "done";
     } catch (error) {
       if (!(error instanceof EngineHttpError)) throw error;
-      if (error.status === 404 || error.status === 403) continue;
-      return "retry";
+      if (isTransient(error)) transient = true;
     }
   }
+  if (transient) return "retry";
+  // Nobody was taken. Only a read that could have shown the share and did not
+  // proves it is gone: the sharer's own list, or the project as a member sees
+  // it. A list that cannot be read proves nothing.
+  let proven = false;
   for (const person of candidates) {
+    const claim = { personId: person.id, orgId: person.orgId };
     try {
-      const mine = await sharesMine({
-        personId: person.id,
-        orgId: person.orgId,
-      });
+      const mine = await sharesMine(claim);
       if ([...mine.copies, ...mine.live_refs].some((c) => c.id === row.shareId))
         return "standing";
     } catch (error) {
       if (!(error instanceof EngineHttpError)) throw error;
-      if (error.status === 404 || error.status === 403) continue;
-      return "retry";
+      if (isTransient(error)) return "retry";
+    }
+    if (person.retiredAt) continue;
+    try {
+      const detail = await getSubject(claim, row.projectId);
+      if (detail.copies.some((c) => c.id === row.shareId)) return "standing";
+      proven = true;
+    } catch (error) {
+      if (!(error instanceof EngineHttpError)) throw error;
+      if (isTransient(error)) return "retry";
     }
   }
-  return "gone";
+  return proven ? "gone" : "standing";
+}
+
+// No answer, or the engine itself failing: asking again later may help. Any
+// other refusal is the engine's answer to this person.
+function isTransient(error: EngineHttpError) {
+  return error.status === 0 || error.status >= 500;
 }
 
 // Step 9: delete the bytes of every removed copy, and only then confirm.
