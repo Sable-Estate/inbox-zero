@@ -293,6 +293,7 @@ describe("outlook linking callback route", () => {
     const redirectLocation = response.headers.get("location");
     expect(redirectLocation).toContain("error=admin_consent_required");
     expect(redirectLocation).toContain("admin+approval");
+    expect(response.cookies.get("outlook_consent_error")?.value).toBe("1");
     expect(mockValidateOAuthCallback).not.toHaveBeenCalled();
     expect(mockHandleAccountLinking).not.toHaveBeenCalled();
   });
