@@ -1,8 +1,9 @@
 import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
 import { createDriveProviderWithRefresh } from "@/utils/drive/provider";
-import { getPdsConfig, pdsCall } from "@/utils/mcp/pds";
-import { ownDrive } from "@/utils/mcp/drive-folders";
+import { getPdsConfig, pdsCall, type PdsConfig } from "@/utils/mcp/pds";
+import { ownDrive, resolveDriveSpace } from "@/utils/mcp/drive-folders";
+import { listTeamSpaces } from "@/utils/mcp/team-spaces";
 import { getRavenDriveStatus } from "@/utils/mcp/drive-access";
 import { runBoxSource } from "@/utils/storage-ledger/box-source";
 import { runDropboxSource } from "@/utils/storage-ledger/dropbox-source";
@@ -95,52 +96,117 @@ export async function syncStorageForEmailAccount({
     emailAccountId,
     driveConnectionId: null,
   } as const;
-  if (
-    getPdsConfig() &&
-    (await getRavenDriveStatus(emailAccount.userId)) === "ready" &&
-    (includeRaven || (await hasSyncedBefore(getConnectionKey(ravenTarget))))
-  ) {
-    const run: RunSource = async (_cursor, onPage) => {
-      const { driveConfig, driveId, fetchFn } = await ownDrive({
-        userId: emailAccount.userId,
-        emailAccountId,
+  const ravenKey = getConnectionKey(ravenTarget);
+  const ravenStatus = getPdsConfig()
+    ? await getRavenDriveStatus(emailAccount.userId)
+    : ("off" as const);
+  if (getPdsConfig() && ravenStatus !== "off") {
+    if (
+      ravenStatus === "ready" &&
+      (includeRaven || (await hasSyncedBefore(ravenKey)))
+    ) {
+      const run: RunSource = async (_cursor, onPage) => {
+        const { driveConfig, driveId, fetchFn } = await ownDrive({
+          userId: emailAccount.userId,
+          emailAccountId,
+        });
+        return runRavenSource({
+          onPage,
+          listFolder: ravenListFolder(driveConfig, driveId, fetchFn),
+        });
+      };
+      outcomes.push({
+        source: "raven_drive",
+        outcome: await syncStorageConnection({
+          target: ravenTarget,
+          run,
+          logger,
+        }),
       });
-      return runRavenSource({
-        onPage,
-        listFolder: async ({ folderId, marker, limit }) => {
-          const result = await pdsCall<{
-            items?: RavenItem[];
-            next_marker?: string;
-          }>(
-            driveConfig,
-            "/v2/file/list",
-            {
-              drive_id: driveId,
-              parent_file_id: folderId,
-              limit,
-              ...(marker ? { marker } : {}),
-              fields: "*",
-            },
-            fetchFn,
-          );
-          return {
-            items: result.items ?? [],
-            nextMarker: result.next_marker || undefined,
-          };
-        },
+    }
+
+    // Team spaces are read even when the person's own space is not ready yet;
+    // resolving each one checks this mailbox's membership again.
+    const teamSpaces = await listTeamSpaces(emailAccountId);
+    for (const space of teamSpaces) {
+      const run: RunSource = async (_cursor, onPage) => {
+        const { driveConfig, driveId, fetchFn } = await resolveDriveSpace({
+          userId: emailAccount.userId,
+          emailAccountId,
+          spaceId: space.id,
+        });
+        return runRavenSource({
+          onPage,
+          listFolder: ravenListFolder(driveConfig, driveId, fetchFn),
+        });
+      };
+      outcomes.push({
+        source: "raven_drive",
+        outcome: await syncStorageConnection({
+          target: { ...ravenTarget, spaceId: space.id, spaceName: space.name },
+          run,
+          logger,
+        }),
       });
-    };
-    outcomes.push({
-      source: "raven_drive",
-      outcome: await syncStorageConnection({
-        target: ravenTarget,
-        run,
-        logger,
-      }),
+    }
+
+    // A space this mailbox no longer belongs to loses its rows and state.
+    const liveSpaceIds = new Set(teamSpaces.map((space) => space.id));
+    const spaceStates = await prisma.storageSyncState.findMany({
+      where: { emailAccountId, source: "raven_drive", spaceId: { not: null } },
+      select: { spaceId: true },
     });
+    for (const state of spaceStates) {
+      if (state.spaceId && !liveSpaceIds.has(state.spaceId)) {
+        await prisma.$transaction([
+          prisma.storageFile.deleteMany({
+            where: { connectionKey: ravenKey, spaceId: state.spaceId },
+          }),
+          prisma.storageSyncState.deleteMany({
+            where: { connectionKey: `${ravenKey}:${state.spaceId}` },
+          }),
+        ]);
+      }
+    }
   }
 
   return outcomes;
+}
+
+function ravenListFolder(
+  driveConfig: PdsConfig,
+  driveId: string,
+  fetchFn: typeof fetch,
+) {
+  return async ({
+    folderId,
+    marker,
+    limit,
+  }: {
+    folderId: string;
+    marker?: string;
+    limit: number;
+  }) => {
+    const result = await pdsCall<{
+      items?: RavenItem[];
+      next_marker?: string;
+    }>(
+      driveConfig,
+      "/v2/file/list",
+      {
+        drive_id: driveId,
+        parent_file_id: folderId,
+        limit,
+        ...(marker ? { marker } : {}),
+        fields: "*",
+      },
+      fetchFn,
+    );
+    return {
+      items: result.items ?? [],
+      nextMarker: result.next_marker || undefined,
+    };
+  };
 }
 
 async function hasSyncedBefore(connectionKey: string) {
