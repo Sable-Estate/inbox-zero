@@ -319,7 +319,7 @@ function readContainers(source: string, start: number, end: number) {
       quotes++;
       next++;
       if (source.charCodeAt(next) === SPACE) next++;
-      quoteEnd = next;
+      if (lists === 0) quoteEnd = next;
     } else if (
       (code === 45 || code === 42 || code === 43) &&
       isSeparator(source, next + 1, end)

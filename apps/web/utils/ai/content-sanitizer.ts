@@ -388,7 +388,7 @@ export function roughText(html: string) {
     uncommented.length < ROUGH_HIDDEN_SCAN_LIMIT
       ? removeHiddenElements(removeInvisibleElements(uncommented))
       : uncommented;
-  return readableText(visible.replace(/<[^>]{0,2000}>/g, " "));
+  return readableText(visible.replace(/<[^<>]*>/g, " "));
 }
 
 // Every element whose content a browser does not show, and a dialog that is not

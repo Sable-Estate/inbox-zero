@@ -138,4 +138,15 @@ describe("the rough reading of html", () => {
     expect(text).toContain("Hello");
     expect(performance.now() - started).toBeLessThan(1000);
   });
+
+  it("takes out a tag with a very long attribute and keeps the text around it", () => {
+    const text = emailToContentForAI({
+      textHtml: `<p>Hi</p><img src="data:image/png;base64,${"A".repeat(8000)}">bye`,
+      textPlain: "",
+      snippet: "",
+    });
+    expect(text).toContain("Hi");
+    expect(text).toContain("bye");
+    expect(text).not.toContain("AAAA");
+  });
 });
