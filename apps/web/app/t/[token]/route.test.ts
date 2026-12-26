@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, HEAD } from "./route";
+import { suppressTracing } from "@sentry/nextjs";
 import { recordSentMessageOpen } from "@/utils/email/sent-message-open/sent-message-open.server";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@sentry/nextjs", () => ({
+  suppressTracing: vi.fn((fn: () => unknown) => fn()),
+}));
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => fn() }));
 vi.mock("@/utils/email/sent-message-open/sent-message-open.server", () => ({
   isAuthenticSentMessageOpenToken: () => true,
@@ -30,6 +34,12 @@ describe("tracking picture route", () => {
       userAgent: "Mozilla/5.0",
       loadedAt: expect.any(Date),
     });
+  });
+
+  it("records the load with tracing suppressed", async () => {
+    await GET(new Request(`https://app.example.com/t/${token}`), context);
+
+    expect(suppressTracing).toHaveBeenCalledOnce();
   });
 
   it("hands HEAD on as HEAD, with no body", async () => {

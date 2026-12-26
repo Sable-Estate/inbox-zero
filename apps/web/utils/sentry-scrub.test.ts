@@ -159,7 +159,7 @@ describe("beforeSendTransaction on the tracking picture", () => {
   });
   const spans = [
     {
-      description: "GET /t/[token]",
+      description: "SELECT",
       data: {
         "user_agent.original": "Some Agent/1.0",
         "client.address": "203.0.113.9",
@@ -207,6 +207,17 @@ describe("beforeSendTransaction on the tracking picture", () => {
   ])("drops the whole transaction %s", (_name, event) => {
     expect(
       beforeSendTransaction({ type: "transaction", ...event } as never),
+    ).toBeNull();
+  });
+
+  it("drops a late transaction that holds only the request url", () => {
+    expect(
+      beforeSendTransaction({
+        type: "transaction",
+        transaction: "SELECT",
+        request: { url },
+        spans: [],
+      } as never),
     ).toBeNull();
   });
 
