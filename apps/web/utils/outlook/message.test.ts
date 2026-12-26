@@ -105,6 +105,32 @@ describe("convertMessage", () => {
     expect(result.headers.bcc).toBe("hidden@example.com");
   });
 
+  it("asks for the message class together with the message and reads a failed-delivery notice from it", async () => {
+    const request = {
+      select: vi.fn().mockReturnThis(),
+      expand: vi.fn().mockReturnThis(),
+      get: vi.fn(async () => ({
+        id: "notice",
+        internetMessageHeaders: [],
+        singleValueExtendedProperties: [
+          { id: "String 0x001A", value: "REPORT.IPM.Note.NDR" },
+        ],
+      })),
+    };
+    const client = {
+      getFolderIdCache: () => ({ drafts: "drafts" }),
+      getCategoryMapCache: () => new Map(),
+      getClient: () => ({ api: () => request }),
+    } as unknown as OutlookClient;
+    const result = await getMessage("notice", client, createTestLogger());
+    expect(request.expand).toHaveBeenCalledWith([
+      expect.stringContaining("attachments"),
+      "singleValueExtendedProperties($filter=id eq 'String 0x001A')",
+    ]);
+    expect(result.deliveryFailed).toBe(true);
+    expect(result.automatic).toBe(false);
+  });
+
   it("maps Reply-To so replies reach the address the sender asked for", () => {
     const result = convertMessage({
       from: {

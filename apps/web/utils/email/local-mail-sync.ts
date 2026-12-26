@@ -15,6 +15,8 @@ export function toLocalMailMessage(message: ParsedMessage): ParsedMessage {
     conversationIndex: message.conversationIndex,
     externalUrl: message.externalUrl,
     isMeetingInvitation: message.isMeetingInvitation,
+    deliveryFailed: message.deliveryFailed,
+    automatic: message.automatic,
     bodyContentType: message.bodyContentType,
     textHtml: message.textHtml,
     textPlain:

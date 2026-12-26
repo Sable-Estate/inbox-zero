@@ -428,6 +428,7 @@ export async function migrateMailbox(
   await migrateSyncStreamRetryDeadline(tx);
   await migrateGuardedIndexTriggers(tx);
   await migrateMessageContentLastOpened(tx);
+  await migrateMessageContentSignals(tx);
   await tx.exec(`
     CREATE INDEX IF NOT EXISTS message_content_last_opened
       ON message_content(last_opened_at_ms)
@@ -449,6 +450,18 @@ async function migrateMessageContentLastOpened(tx: SqlTransaction) {
   }
   await tx.execute(
     "INSERT INTO schema_migrations(id, name) VALUES (15, '0015-message-content-last-opened')",
+  );
+}
+
+// Null means not known: messages stored earlier are not downloaded again.
+async function migrateMessageContentSignals(tx: SqlTransaction) {
+  try {
+    await tx.exec("ALTER TABLE message_content ADD COLUMN signals_json TEXT");
+  } catch {
+    // column already exists
+  }
+  await tx.execute(
+    "INSERT OR IGNORE INTO schema_migrations(id, name) VALUES (16, '0016-message-content-signals')",
   );
 }
 

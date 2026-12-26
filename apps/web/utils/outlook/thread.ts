@@ -19,6 +19,7 @@ import type { Logger } from "@/utils/logger";
 import {
   MESSAGE_SELECT_FIELDS,
   MESSAGE_EXPAND_ATTACHMENTS,
+  MESSAGE_EXPAND_MESSAGE_CLASS,
   convertMessage,
   createMessagesRequest,
   getCategoryMap,
@@ -332,7 +333,7 @@ async function getCompleteThreadMessages(
           .getClient()
           .api(next)
           .select(MESSAGE_SELECT_FIELDS)
-          .expand(MESSAGE_EXPAND_ATTACHMENTS)
+          .expand([MESSAGE_EXPAND_ATTACHMENTS, MESSAGE_EXPAND_MESSAGE_CLASS])
       : undefined;
   }
   for (const message of messages) {
