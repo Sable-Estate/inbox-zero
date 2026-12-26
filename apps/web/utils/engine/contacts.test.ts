@@ -36,6 +36,7 @@ describe("engine contacts", () => {
     settings.ENGINE_URL = "http://engine.invalid";
     engine = new FakeEngine();
     vi.stubGlobal("fetch", engine.fetch);
+    prisma.emailAccount.findMany.mockResolvedValue([]);
     prisma.enginePerson.findFirst.mockImplementation((async ({
       where,
     }: {
@@ -120,6 +121,35 @@ describe("engine contacts", () => {
         addresses: ["mia-written@example.invalid"],
       }),
     ).toEqual({});
+  });
+
+  it("LinkedIn lines: your own second mailbox is no contact, in any capitals; another user's mailbox is", async () => {
+    const linkedin = (name: string) => ({
+      url: `https://www.linkedin.com/in/${name}`,
+      from: "signature" as const,
+    });
+    engine.people.contacts
+      .get("person-of-user-a")
+      ?.push(
+        contact({ id: "mia-second", linkedin: linkedin("mia-second") }),
+        contact({ id: "mia-of-b-box", linkedin: linkedin("mia-of-b-box") }),
+      );
+    prisma.emailAccount.findMany.mockImplementation((async ({
+      where,
+    }: {
+      where: { userId: string };
+    }) =>
+      where.userId === "user-a"
+        ? [{ email: "Mia-Second@Example.invalid" }]
+        : [{ email: "mia-of-b-box@example.invalid" }]) as never);
+
+    const found = await lookupContactLinkedin({
+      userId: "user-a",
+      addresses: ["mia-second@example.invalid", "mia-of-b-box@example.invalid"],
+    });
+
+    expect(Object.keys(found)).toEqual(["mia-of-b-box@example.invalid"]);
+    expect(prisma.emailAccount.findMany).toHaveBeenCalledTimes(1);
   });
 
   it("engine slow or off: nothing, and no wait", async () => {

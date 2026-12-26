@@ -24,8 +24,10 @@ vi.mock("@/utils/prisma", () => ({
     },
   },
 }));
-vi.mock("@/utils/engine/contacts", () => ({
+vi.mock("@/utils/engine/contacts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/engine/contacts")>()),
   engineSubjectOfUser: async () => ({ personId: "p1", orgId: "o1" }),
+  ownAddressesOf: async () => new Set<string>(),
 }));
 vi.mock("@/utils/engine/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/engine/client")>()),
