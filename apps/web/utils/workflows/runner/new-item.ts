@@ -1,6 +1,9 @@
+import { EngineHttpError } from "@/utils/engine/client";
+import { searchEngine } from "@/utils/engine/search";
 import type { SearchRequest, SearchResponse } from "@/utils/engine/types";
 import type { WorkflowTrigger } from "@/utils/engine/workflow-types";
 import { LOOK_BACK_MS } from "@/utils/workflows/runner/limits";
+import type { ItemRef } from "@/utils/workflows/runner/state";
 
 type NewItemTrigger = Extract<WorkflowTrigger, { type: "new_item" }>;
 type FoundItem = SearchResponse["items"][number];
@@ -42,6 +45,62 @@ export function buildNewItemSearch({
     filters,
     limit: 100,
   };
+}
+
+const PAGES_PER_LOOK = 5;
+
+export type NewItemHit = { runKey: string; item: ItemRef; at: Date };
+
+// What matches now, oldest first, following the cursor for a fixed number of
+// pages. A tag or project that is gone is no match, not an error.
+export async function findNewItems({
+  userId,
+  match,
+  since,
+  now,
+  context,
+}: {
+  userId: string;
+  match: NewItemTrigger["match"];
+  since: Date | null;
+  now: Date;
+  context: ItemFilterContext;
+}): Promise<NewItemHit[]> {
+  const request = buildNewItemSearch({ match, since, now });
+  const from = new Date(request.filters?.dates?.from ?? 0).getTime();
+  const hits: NewItemHit[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < PAGES_PER_LOOK; page++) {
+    let result: Awaited<ReturnType<typeof searchEngine>>;
+    try {
+      result = await searchEngine(userId, { ...request, cursor });
+    } catch (error) {
+      if (error instanceof EngineHttpError && error.status === 404) return [];
+      throw error;
+    }
+    for (const item of result.items) {
+      if (!keepsAsTrigger({ item, match, context })) continue;
+      const at = sentTime(item);
+      if (!at || at.getTime() < from) continue;
+      hits.push({
+        runKey: itemRunKey(item),
+        at,
+        item: {
+          connectionId: item.connection_id,
+          itemId: item.item_id,
+          kind: item.kind,
+          source: item.source,
+          threadId: item.container?.thread,
+          title: item.title,
+          date: at.toISOString(),
+          people: item.people?.flatMap((p) => p.address ?? p.handle ?? []),
+        },
+      });
+    }
+    if (!result.next_cursor) break;
+    cursor = result.next_cursor;
+  }
+  return hits.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
 export function sentTime(item: FoundItem) {
