@@ -177,7 +177,7 @@ model EmailAccount {
   sentSignatureScannedAt         DateTime?
   includeReferralSignature       Boolean   @default(false)
   includeSentWithSignature       Boolean   @default(true) // "Sent with <brand>" footer on emails sent from the mail client
-  sentMessageOpenTrackingEnabled Boolean   @default(true) // show when sent mail-client emails are opened
+  sentMessageOpenTrackingEnabled Boolean? // show when sent mail-client emails are opened; null: never chosen, see utils/email/sent-message-open/sent-message-open-tracking.ts
   watchEmailsExpirationDate      DateTime?
   snoozeMutationLeaseUntil       DateTime?
   watchEmailsSubscriptionId      String? // For Outlook subscription ID

@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
-import { updateEmailAccountRoleAction } from "./email-account";
+import {
+  updateEmailAccountRoleAction,
+  updateSentMessageOpenTrackingAction,
+} from "./email-account";
 
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/auth", () => ({
@@ -90,5 +93,24 @@ describe("updateEmailAccountRoleAction", () => {
 
     expect(result?.serverError).toBeDefined();
     expect(updateContactRoleMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateSentMessageOpenTrackingAction", () => {
+  it("stores yes or no for that mailbox", async () => {
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      id: "email-account-1",
+      email: "user@example.com",
+      account: { userId: "user-1", provider: "google" },
+    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
+    prisma.emailAccount.update.mockResolvedValue({} as never);
+
+    for (const enabled of [true, false]) {
+      await updateSentMessageOpenTrackingAction("email-account-1", { enabled });
+      expect(prisma.emailAccount.update).toHaveBeenLastCalledWith({
+        where: { id: "email-account-1" },
+        data: { sentMessageOpenTrackingEnabled: enabled },
+      });
+    }
   });
 });

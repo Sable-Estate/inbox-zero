@@ -72,6 +72,7 @@ const parsedEnv = createEnv({
       z.string().min(32).optional(),
     ),
     ENGINE_SLACK_WORKSPACES: z.string().optional(),
+    OPEN_TRACKING_DEFAULT_ON_USERS: z.string().optional(),
     SCIM_CREDENTIAL_HASH_SECRET: z.string().min(32).optional(),
     NEXTAUTH_SECRET: z.string().optional(),
     AUTH_ALLOWED_EMAILS: z

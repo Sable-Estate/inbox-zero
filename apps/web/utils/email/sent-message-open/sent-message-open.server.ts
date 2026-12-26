@@ -16,6 +16,7 @@ import {
   sentMessageOpenPath,
   stripSentMessageOpenPixels,
 } from "./sent-message-open";
+import { isSentMessageOpenTrackingOn } from "./sent-message-open-tracking";
 
 const SENT_MESSAGE_OPEN_TOKEN_PAYLOAD_BYTES = 18;
 const SENT_MESSAGE_OPEN_TOKEN_MAC_BYTES = 6;
@@ -53,11 +54,17 @@ export async function withSentMessageOpenTracking({
   logger: Logger;
 }): Promise<{ email: SendEmailBody; token: string | null }> {
   const messageHtml = stripSentMessageOpenPixels(email.messageHtml);
-  let account: { sentMessageOpenTrackingEnabled: boolean } | null = null;
+  let account: {
+    sentMessageOpenTrackingEnabled: boolean | null;
+    user: { email: string };
+  } | null = null;
   try {
     account = await prisma.emailAccount.findUnique({
       where: { id: emailAccountId },
-      select: { sentMessageOpenTrackingEnabled: true },
+      select: {
+        sentMessageOpenTrackingEnabled: true,
+        user: { select: { email: true } },
+      },
     });
   } catch (error) {
     logger.error("Failed to read sent-message open tracking setting", {
@@ -65,7 +72,13 @@ export async function withSentMessageOpenTracking({
     });
     return { email: { ...email, messageHtml }, token: null };
   }
-  if (!account?.sentMessageOpenTrackingEnabled) {
+  if (
+    !account ||
+    !isSentMessageOpenTrackingOn({
+      chosen: account.sentMessageOpenTrackingEnabled,
+      userEmail: account.user?.email,
+    })
+  ) {
     return {
       email: { ...email, messageHtml },
       token: null,

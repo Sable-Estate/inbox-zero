@@ -4,6 +4,7 @@ import { withEmailAccount } from "@/utils/middleware";
 import { SafeError } from "@/utils/error";
 import { getEmailProviderRateLimitState } from "@/utils/email/rate-limit";
 import type { Logger } from "@/utils/logger";
+import { isSentMessageOpenTrackingOn } from "@/utils/email/sent-message-open/sent-message-open-tracking";
 import { resolveSensitiveDataPolicy } from "@/utils/dlp/policy.server";
 
 export type EmailAccountFullResponse = Awaited<
@@ -38,6 +39,7 @@ async function getEmailAccount({
       includeReferralSignature: true,
       includeSentWithSignature: true,
       sentMessageOpenTrackingEnabled: true,
+      user: { select: { email: true } },
       writingStyle: true,
       filingEnabled: true,
       filingPrompt: true,
@@ -55,8 +57,13 @@ async function getEmailAccount({
     emailAccountId,
     logger,
   });
+  const { user, ...rest } = emailAccount;
   return {
-    ...emailAccount,
+    ...rest,
+    sentMessageOpenTrackingEnabled: isSentMessageOpenTrackingOn({
+      chosen: emailAccount.sentMessageOpenTrackingEnabled,
+      userEmail: user.email,
+    }),
     sensitiveDataPolicy: resolveSensitiveDataPolicy(
       emailAccount.sensitiveDataPolicy,
     ),
