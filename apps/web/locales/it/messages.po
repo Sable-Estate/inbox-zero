@@ -477,6 +477,14 @@ msgstr "{count, plural, one {Archiviata} other {# conversazioni archiviate}}"
 msgid "{count, plural, one {Deleted} other {Deleted # conversations}}"
 msgstr "{count, plural, one {Eliminata} other {# conversazioni eliminate}}"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened # time · Last opened {lastOpened}} other {File opened # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, one {File aperto # volta · Ultima apertura {lastOpened}} other {File aperto # volte · Ultima apertura {lastOpened}}}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened by someone # time · Last opened {lastOpened}} other {File opened by someone # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, one {File aperto da qualcuno # volta · Ultima apertura {lastOpened}} other {File aperto da qualcuno # volte · Ultima apertura {lastOpened}}}"
+
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{count, plural, one {Label applied} other {Label applied to # conversations}}"
 msgstr "{count, plural, one {Etichetta applicata} other {Etichetta applicata a # conversazioni}}"
@@ -2272,6 +2280,10 @@ msgstr "Impostazioni dell'assistente"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "at"
 msgstr "alle"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "At least one recipient didn't get it"
+msgstr "Almeno un destinatario non l’ha ricevuto"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
@@ -6761,6 +6773,14 @@ msgstr "Recupero delle email..."
 msgid "File"
 msgstr "File"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened {firstOpened}"
+msgstr "File aperto {firstOpened}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened by someone {firstOpened}"
+msgstr "File aperto da qualcuno {firstOpened}"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "{filedCount, plural, one {# allegato archiviato} other {# allegati archiviati}}, {skippedCount, plural, one {# saltato} other {# saltati}}:"
@@ -10453,6 +10473,15 @@ msgstr "non configurato"
 msgid "Not configured"
 msgstr "Non configurato"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered"
+msgstr "Non consegnato"
+
+#. placeholder {0}: formatRelative(notDeliveredAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered {0}"
+msgstr "Non consegnato {0}"
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
 msgstr "non attivo"
@@ -10736,6 +10765,10 @@ msgstr "Apri il link di prenotazione"
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Open email"
 msgstr "Apri l'email"
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "Open file"
+msgstr "Apri il file"
 
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
@@ -11937,6 +11970,11 @@ msgstr "Rinomina chat"
 #: components/PremiumCard.tsx
 msgid "Renew your subscription to continue"
 msgstr "Rinnova l'abbonamento per continuare"
+
+#. placeholder {0}: formatRelative(repliedAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Replied {0}"
+msgstr "Risposta {0}"
 
 #: components/assistant-chat/tools.tsx
 msgid "Replied to {recipient}"
@@ -14473,6 +14511,10 @@ msgstr "Serve all'assistente per preparare le bozze di risposta."
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 msgid "This key will only work for the selected inbox account."
 msgstr "Questa chiave funzionerà solo per l'account email selezionato."
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "This link doesn't work"
+msgstr "Questo link non funziona"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

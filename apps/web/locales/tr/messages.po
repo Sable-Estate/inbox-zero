@@ -477,6 +477,14 @@ msgstr "{count, plural, one {Arşivlendi} other {# konuşma arşivlendi}}"
 msgid "{count, plural, one {Deleted} other {Deleted # conversations}}"
 msgstr "{count, plural, one {Silindi} other {# konuşma silindi}}"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened # time · Last opened {lastOpened}} other {File opened # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, one {Dosya # kez açıldı · Son açılma: {lastOpened}} other {Dosya # kez açıldı · Son açılma: {lastOpened}}}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened by someone # time · Last opened {lastOpened}} other {File opened by someone # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, one {Dosya biri tarafından # kez açıldı · Son açılış {lastOpened}} other {Dosya biri tarafından # kez açıldı · Son açılış {lastOpened}}}"
+
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{count, plural, one {Label applied} other {Label applied to # conversations}}"
 msgstr "{count, plural, one {Etiket uygulandı} other {# konuşmaya etiket uygulandı}}"
@@ -2272,6 +2280,10 @@ msgstr "Asistan ayarları"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "at"
 msgstr "saat"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "At least one recipient didn't get it"
+msgstr "En az bir alıcıya ulaşmadı"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
@@ -6761,6 +6773,14 @@ msgstr "E-postalar alınıyor..."
 msgid "File"
 msgstr "Dosya"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened {firstOpened}"
+msgstr "Dosya açıldı: {firstOpened}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened by someone {firstOpened}"
+msgstr "Dosya biri tarafından açıldı {firstOpened}"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "{filedCount, plural, one {# ek dosyalandı} other {# ek dosyalandı}}, {skippedCount, plural, one {# atlandı} other {# atlandı}}:"
@@ -10453,6 +10473,15 @@ msgstr "yapılandırılmadı"
 msgid "Not configured"
 msgstr "Yapılandırılmadı"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered"
+msgstr "Teslim edilmedi"
+
+#. placeholder {0}: formatRelative(notDeliveredAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered {0}"
+msgstr "Teslim edilmedi {0}"
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
 msgstr "yayında değil"
@@ -10736,6 +10765,10 @@ msgstr "Rezervasyon bağlantısını aç"
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Open email"
 msgstr "E-postayı aç"
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "Open file"
+msgstr "Dosyayı aç"
 
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
@@ -11937,6 +11970,11 @@ msgstr "Sohbeti yeniden adlandır"
 #: components/PremiumCard.tsx
 msgid "Renew your subscription to continue"
 msgstr "Devam etmek için aboneliğinizi yenileyin"
+
+#. placeholder {0}: formatRelative(repliedAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Replied {0}"
+msgstr "Yanıtlandı {0}"
 
 #: components/assistant-chat/tools.tsx
 msgid "Replied to {recipient}"
@@ -14473,6 +14511,10 @@ msgstr "Bu bilgi, asistanın yanıt taslakları hazırlamasına yardımcı olmak
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 msgid "This key will only work for the selected inbox account."
 msgstr "Bu anahtar yalnızca seçili gelen kutusu hesabı için çalışır."
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "This link doesn't work"
+msgstr "Bu bağlantı çalışmıyor"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

@@ -477,6 +477,14 @@ msgstr "{count, plural, one {Archivé} other {# conversations archivées}}"
 msgid "{count, plural, one {Deleted} other {Deleted # conversations}}"
 msgstr "{count, plural, one {Supprimé} other {# conversations supprimées}}"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened # time · Last opened {lastOpened}} other {File opened # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, one {Fichier ouvert # fois · Dernière ouverture {lastOpened}} other {Fichier ouvert # fois · Dernière ouverture {lastOpened}}}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened by someone # time · Last opened {lastOpened}} other {File opened by someone # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, one {Fichier ouvert par quelqu’un # fois · Dernière ouverture {lastOpened}} other {Fichier ouvert par quelqu’un # fois · Dernière ouverture {lastOpened}}}"
+
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{count, plural, one {Label applied} other {Label applied to # conversations}}"
 msgstr "{count, plural, one {Libellé appliqué} other {Libellé appliqué à # conversations}}"
@@ -2272,6 +2280,10 @@ msgstr "Paramètres de l’assistant"
 #: app/(app)/[emailAccountId]/settings/DigestSettingsForm.tsx
 msgid "at"
 msgstr "à"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "At least one recipient didn't get it"
+msgstr "Au moins un destinataire ne l’a pas reçu"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
@@ -6761,6 +6773,14 @@ msgstr "Récupération des e-mails..."
 msgid "File"
 msgstr "Fichier"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened {firstOpened}"
+msgstr "Fichier ouvert {firstOpened}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened by someone {firstOpened}"
+msgstr "Fichier ouvert par quelqu’un {firstOpened}"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "{filedCount, plural, one {# pièce jointe classée} other {# pièces jointes classées}}, {skippedCount, plural, one {# ignorée} other {# ignorées}} :"
@@ -10453,6 +10473,15 @@ msgstr "non configuré"
 msgid "Not configured"
 msgstr "Non configuré"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered"
+msgstr "Non remis"
+
+#. placeholder {0}: formatRelative(notDeliveredAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered {0}"
+msgstr "Non remis {0}"
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
 msgstr "non publié"
@@ -10736,6 +10765,10 @@ msgstr "Ouvrir le lien de réservation"
 #: components/assistant-chat/inline-email-card.tsx
 msgid "Open email"
 msgstr "Ouvrir l'e-mail"
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "Open file"
+msgstr "Ouvrir le fichier"
 
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
@@ -11937,6 +11970,11 @@ msgstr "Renommer le chat"
 #: components/PremiumCard.tsx
 msgid "Renew your subscription to continue"
 msgstr "Renouvelle ton abonnement pour continuer"
+
+#. placeholder {0}: formatRelative(repliedAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Replied {0}"
+msgstr "Réponse reçue {0}"
 
 #: components/assistant-chat/tools.tsx
 msgid "Replied to {recipient}"
@@ -14473,6 +14511,10 @@ msgstr "Cela sert à aider l'assistant à rédiger des réponses."
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 msgid "This key will only work for the selected inbox account."
 msgstr "Cette clé ne fonctionnera que pour le compte de boîte de réception sélectionné."
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "This link doesn't work"
+msgstr "Ce lien ne fonctionne pas"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."
