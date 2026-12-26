@@ -12142,9 +12142,12 @@ msgstr "Raven Drive team space"
 msgid "Raven Elite can find emails that wait for you."
 msgstr "Raven Elite can find emails that wait for you."
 
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Raven Elite is still setting up. Try again in a few minutes."
 msgstr "Raven Elite is still setting up. Try again in a few minutes."
 

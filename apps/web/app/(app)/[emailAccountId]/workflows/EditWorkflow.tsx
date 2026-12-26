@@ -35,6 +35,10 @@ export function EditWorkflow({ workflowId }: { workflowId: string }) {
               <Trans>Couldn't load this workflow</Trans>
             ) : data.problem === "off" ? (
               <Trans>Workflows aren't available here</Trans>
+            ) : data.problem === "setting_up" ? (
+              <Trans>
+                Raven Elite is still setting up. Try again in a few minutes.
+              </Trans>
             ) : (
               <Trans>This workflow is gone</Trans>
             )}

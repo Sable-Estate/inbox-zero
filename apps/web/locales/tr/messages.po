@@ -12143,9 +12143,12 @@ msgstr "Raven Drive ekip alanı"
 msgid "Raven Elite can find emails that wait for you."
 msgstr "Raven Elite sizi bekleyen e-postaları bulabilir."
 
+#: app/(app)/[emailAccountId]/workflows/EditWorkflow.tsx
 #: app/(app)/[emailAccountId]/workflows/workflow-operations.ts
 #: app/(app)/[emailAccountId]/workflows/WorkflowEditor.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowPage.tsx
 #: app/(app)/[emailAccountId]/workflows/WorkflowsList.tsx
+#: app/(app)/[emailAccountId]/workflows/WorkflowVersions.tsx
 msgid "Raven Elite is still setting up. Try again in a few minutes."
 msgstr "Raven Elite hâlâ kuruluyor. Birkaç dakika sonra tekrar deneyin."
 

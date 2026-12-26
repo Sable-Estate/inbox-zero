@@ -735,6 +735,36 @@ describe("what the input gets wrong", () => {
       );
     });
 
+    it("goes on to the next step's mailbox when the first one is not linked any more", async () => {
+      const first = (await save("anna", {
+        ...base,
+        steps: [
+          findStep,
+          { ...sendStep, id: "b", to: ["me"] },
+          { ...sendStep, id: "c", to: ["me"] },
+        ],
+      })) as { id: string };
+      const stored = engine.latest(first.id)!;
+      stored.steps[1].connection_id = "conn-gone";
+      stored.steps[1].source = "gmail";
+      stored.steps[2].connection_id = "conn-second";
+      stored.steps[2].source = "microsoft_mail";
+      await save("anna", {
+        workflowId: first.id,
+        version: 1,
+        ...base,
+        steps: [
+          findStep,
+          { ...sendStep, id: "b", to: ["me"] },
+          { ...sendStep, id: "c", to: ["me"] },
+          { do: "forward", instruction: "Pass on.", to: ["me"] },
+        ],
+      });
+      expect(
+        (engine.saveRequests()[1].body as { steps: object[] }).steps[3],
+      ).toMatchObject({ connection_id: "conn-second" });
+    });
+
     it("takes the first linked mailbox when no step has one", async () => {
       expect(await saveOldThenNew(null)).toMatchObject({
         connection_id: "conn-first",

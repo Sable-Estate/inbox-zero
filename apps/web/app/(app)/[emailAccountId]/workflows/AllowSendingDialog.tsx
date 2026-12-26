@@ -2,6 +2,7 @@
 
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
+import useSWR from "swr";
 import { toastError, toastSuccess } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,10 +14,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAccount } from "@/providers/EmailAccountProvider";
+import type { GetWorkflowResponse } from "@/app/api/user/workflows/[workflowId]/route";
 import { confirmWorkflowAction } from "@/utils/actions/workflows";
 import type { WorkflowTrigger } from "@/utils/engine/workflow-types";
 import type { OutgoingLine, WorkflowView } from "@/utils/workflows/view";
-import { readNow, run, useWorkflowOperations } from "./workflow-operations";
+import {
+  readNow,
+  run,
+  useWorkflowOperations,
+  workflowKey,
+} from "./workflow-operations";
 
 // The one question: who gets something, from which mailbox, and what.
 export function AllowSendingDialog({
@@ -31,12 +38,24 @@ export function AllowSendingDialog({
   const { t } = useLingui();
   const { emailAccountId } = useAccount();
   const { refresh, problemText } = useWorkflowOperations();
-  const [current, setCurrent] = useState(workflow);
+  // A row of the list doesn't know whose it is, so its mailboxes and filters
+  // can't be told; the question is asked about the workflow read in full.
+  const { data: loaded } = useSWR<GetWorkflowResponse>(
+    workflow.mine === null ? workflowKey(workflow.id, emailAccountId) : null,
+  );
+  const [reread, setReread] = useState<WorkflowView | null>(null);
+  const full =
+    workflow.mine === null
+      ? loaded?.ok
+        ? loaded.value.workflow
+        : null
+      : workflow;
+  const current = reread ?? full;
   const [changed, setChanged] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const allow = async () => {
-    if (!current.outgoing_hash) return;
+    if (!current?.outgoing_hash) return;
     setBusy(true);
     const result = await run(() =>
       confirmWorkflowAction(emailAccountId, {
@@ -65,7 +84,7 @@ export function AllowSendingDialog({
       // Read again and ask about what is there now.
       const fresh = await readNow(current.id, emailAccountId);
       if (fresh) {
-        setCurrent(fresh);
+        setReread(fresh);
         setChanged(true);
         return;
       }
@@ -91,8 +110,13 @@ export function AllowSendingDialog({
           </DialogDescription>
         </DialogHeader>
         <ul className="space-y-3 text-sm">
-          {current.outgoingLines.map((line) => (
-            <StepCard key={line.stepId} line={line} trigger={current.trigger} />
+          {current?.outgoingLines.map((line) => (
+            <StepCard
+              key={line.stepId}
+              line={line}
+              trigger={current.trigger}
+              filtersHidden={current.filtersHidden}
+            />
           ))}
         </ul>
         <DialogFooter className="max-[820px]:flex-col-reverse">
@@ -106,6 +130,7 @@ export function AllowSendingDialog({
           <Button
             className="max-[820px]:min-h-11"
             loading={busy}
+            disabled={!current}
             onClick={allow}
           >
             <Trans>Allow sending</Trans>
@@ -124,9 +149,11 @@ const NOT_POSSIBLE = ["post", "invite"];
 function StepCard({
   line,
   trigger,
+  filtersHidden,
 }: {
   line: OutgoingLine;
   trigger: WorkflowTrigger;
+  filtersHidden: boolean;
 }) {
   const { t } = useLingui();
   const gives = line.to.some((to) => to === "sender" || to === "thread");
@@ -143,7 +170,9 @@ function StepCard({
       match.sources?.length ? t`in ${match.sources.join(", ")}` : "",
       match.people?.length ? t`from ${match.people.join(", ")}` : "",
       match.words?.length ? t`with the words ${match.words.join(", ")}` : "",
-      match.tags?.length || match.subject_id ? t`with its tags` : "",
+      match.tags?.length || match.subject_id || filtersHidden
+        ? t`with its tags`
+        : "",
     ].filter(Boolean);
     return filters.length
       ? t`Runs when a new item arrives ${filters.join(", ")}.`

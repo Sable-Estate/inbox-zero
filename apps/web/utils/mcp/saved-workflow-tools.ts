@@ -332,7 +332,7 @@ export async function saveWorkflowForMcp({
   logger.info("Saved a workflow", { version: saved.version });
 
   const href = emailAccountId
-    ? `${env.NEXT_PUBLIC_BASE_URL}${prefixPath(emailAccountId, `/workflows/${saved.id}`)}`
+    ? `${env.NEXT_PUBLIC_BASE_URL}${prefixPath(emailAccountId, `/workflows/${encodeURIComponent(saved.id)}`)}`
     : undefined;
   const needsOk = saved.outgoing && !saved.confirmed;
   return {
@@ -459,20 +459,29 @@ async function buildSteps(
     throw new WorkflowToolError("Step ids must be different from each other.");
   // New ids never reuse one of the previous version, whose settings they would inherit.
   const used = new Set([...given, ...(previous?.steps.map((s) => s.id) ?? [])]);
-  const inUse = previous?.steps.find(
-    (s) =>
-      given.includes(s.id) &&
-      s.connection_id &&
-      s.source &&
-      MAIL_SOURCES.includes(s.source),
-  );
-  // The mailbox of the other steps counts only while it is still linked.
+  // The mailboxes of the other steps, in order; one counts only while it is
+  // still linked.
+  const inUse = [
+    ...new Set(
+      (previous?.steps ?? []).flatMap((s) =>
+        given.includes(s.id) &&
+        s.connection_id &&
+        s.source &&
+        MAIL_SOURCES.includes(s.source)
+          ? [s.connection_id]
+          : [],
+      ),
+    ),
+  ];
   let picked: Promise<{ id: string; source: string } | null> | undefined;
   const pickMailbox = () =>
-    (picked ??= (async () =>
-      (inUse
-        ? await linkedMailbox(subject.personId, inUse.connection_id!)
-        : null) ?? (await firstMailbox(subject.personId)))());
+    (picked ??= (async () => {
+      for (const id of inUse) {
+        const linked = await linkedMailbox(subject.personId, id);
+        if (linked) return linked;
+      }
+      return firstMailbox(subject.personId);
+    })());
 
   const result: WorkflowStep[] = [];
   for (const [index, step] of input.steps.entries()) {

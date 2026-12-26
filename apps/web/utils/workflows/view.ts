@@ -24,6 +24,9 @@ export type OutgoingLine = {
 // another person's mailboxes.
 export type WorkflowView = Omit<Workflow, "request_id" | "copied_from"> & {
   mine: boolean | null;
+  // A colleague's tags are not shown, so what they narrow down is said, not
+  // left out.
+  filtersHidden: boolean;
   outgoingLines: OutgoingLine[];
 };
 
@@ -80,6 +83,7 @@ export function toView({
       : workflow.missing_mailboxes.map((m) => ({ ...m, connection_id: "" })),
     steps,
     mine,
+    filtersHidden: !own && narrowsByTags(workflow.trigger),
     outgoingLines: workflow.steps
       .filter((s) => isOutgoing(s.do))
       .map((step) => ({
@@ -144,4 +148,11 @@ function mailboxOf(
   return found
     ? { state: "linked", email: found.email }
     : { state: "unlinked" };
+}
+
+function narrowsByTags(trigger: Workflow["trigger"]) {
+  return (
+    trigger.type === "new_item" &&
+    Boolean(trigger.match.tags?.length || trigger.match.subject_id)
+  );
 }

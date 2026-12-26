@@ -98,7 +98,9 @@ export function WorkflowEditor({
     });
 
   const finish = (id: string) =>
-    router.push(prefixPath(emailAccountId, `/workflows/${id}`));
+    router.push(
+      prefixPath(emailAccountId, `/workflows/${encodeURIComponent(id)}`),
+    );
 
   const save = async (baseVersion = from) => {
     setShowProblems(true);
@@ -253,7 +255,10 @@ export function WorkflowEditor({
             </Button>
             <Button asChild variant="outline" className="max-[820px]:min-h-11">
               <Link
-                href={prefixPath(emailAccountId, `/workflows/${existing.id}`)}
+                href={prefixPath(
+                  emailAccountId,
+                  `/workflows/${encodeURIComponent(existing.id)}`,
+                )}
               >
                 <Trans>Show the other one</Trans>
               </Link>
@@ -567,7 +572,10 @@ export function WorkflowEditor({
           <Link
             href={
               existing
-                ? prefixPath(emailAccountId, `/workflows/${existing.id}`)
+                ? prefixPath(
+                    emailAccountId,
+                    `/workflows/${encodeURIComponent(existing.id)}`,
+                  )
                 : listHref
             }
           >

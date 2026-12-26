@@ -92,6 +92,14 @@ function Problem({
         <Trans>Workflows aren't available here</Trans>
       </p>
     );
+  if (problem === "setting_up")
+    return (
+      <p className="text-muted-foreground text-sm">
+        <Trans>
+          Raven Elite is still setting up. Try again in a few minutes.
+        </Trans>
+      </p>
+    );
   return (
     <p className="text-sm">
       <Trans>This workflow is gone</Trans>
@@ -113,7 +121,10 @@ function Loaded({
   const router = useRouter();
   const ops = useWorkflowOperations();
   const [asking, setAsking] = useState(false);
-  const base = prefixPath(emailAccountId, `/workflows/${workflow.id}`);
+  const base = prefixPath(
+    emailAccountId,
+    `/workflows/${encodeURIComponent(workflow.id)}`,
+  );
   const mine = workflow.mine === true;
   const missing = workflow.missing_mailboxes.length > 0;
   const copyRequest = useRef(crypto.randomUUID());
@@ -122,7 +133,12 @@ function Loaded({
   const makeCopy = async () => {
     const copy = await ops.copyOne(workflow, copyRequest.current);
     if (copy)
-      router.push(prefixPath(emailAccountId, `/workflows/${copy.id}/edit`));
+      router.push(
+        prefixPath(
+          emailAccountId,
+          `/workflows/${encodeURIComponent(copy.id)}/edit`,
+        ),
+      );
   };
 
   return (

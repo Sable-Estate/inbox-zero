@@ -40,6 +40,7 @@ function open(
     type: "new_item",
     match: { sources: ["gmail"], people: ["boss@example.com"] },
   },
+  filtersHidden = false,
 ) {
   const workflow = {
     id: "wf-1",
@@ -47,6 +48,8 @@ function open(
     name: "Plan",
     trigger,
     outgoing_hash: "hash",
+    mine: true,
+    filtersHidden,
     outgoingLines: lines,
   } as unknown as WorkflowView;
   render(
@@ -116,6 +119,56 @@ describe("the question before sending", () => {
     expect(
       within(items[0]).getByText("Runs when any new item arrives."),
     ).toBeTruthy();
+  });
+
+  it("says the items are narrowed by tags when a colleague's tags are not shown", () => {
+    const items = open(
+      [line({ do: "reply", to: ["sender"] })],
+      { type: "new_item", match: {} },
+      true,
+    );
+    expect(
+      within(items[0]).getByText("Runs when a new item arrives with its tags."),
+    ).toBeTruthy();
+  });
+
+  it("reads a row of the list in full before it asks, so the mailbox and the tags are right", async () => {
+    const row = {
+      id: "wf-1",
+      version: 1,
+      mine: null,
+      filtersHidden: false,
+      outgoing_hash: "hash",
+      trigger: { type: "new_item", match: {} },
+      outgoingLines: [
+        line({ do: "reply", to: ["sender"], mailbox: { state: "none" } }),
+      ],
+    } as unknown as WorkflowView;
+    const full = {
+      ...row,
+      mine: true,
+      trigger: { type: "new_item", match: { tags: ["t1"] } },
+      outgoingLines: [line({ do: "reply", to: ["sender"] })],
+    };
+    render(
+      <SWRConfig
+        value={{
+          provider: () => new Map(),
+          fetcher: async () => ({ ok: true, value: { workflow: full } }),
+        }}
+      >
+        <AllowSendingDialog
+          workflow={row}
+          onDone={vi.fn()}
+          onNotNow={vi.fn()}
+        />
+      </SWRConfig>,
+    );
+    expect(await screen.findByText("From: first@example.com")).toBeTruthy();
+    expect(
+      screen.getByText("Runs when a new item arrives with its tags."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/the mailbox it runs in/)).toBeNull();
   });
 
   it("never calls a mailbox that isn't linked 'your mailbox'", () => {

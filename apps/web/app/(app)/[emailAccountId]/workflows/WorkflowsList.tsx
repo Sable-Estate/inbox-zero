@@ -120,7 +120,10 @@ function WorkflowRow({
   const { t, i18n } = useLingui();
   const { emailAccountId } = useAccount();
   const { switchOne } = useWorkflowOperations();
-  const href = prefixPath(emailAccountId, `/workflows/${workflow.id}`);
+  const href = prefixPath(
+    emailAccountId,
+    `/workflows/${encodeURIComponent(workflow.id)}`,
+  );
   const first = workflow.steps[0]?.instruction ?? "";
   const missing = workflow.missing_mailboxes.length > 0;
 

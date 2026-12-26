@@ -126,9 +126,14 @@ export const removeWorkflowAction = actionClient
       ctx: { userId, emailAccountId, logger },
       parsedInput: { id, ifVersion },
     }) => {
-      await takeBackWaitingMail({ userId, workflowId: id, logger });
+      // An Undo that is refused must not touch what the newer version waits for.
+      if (ifVersion === undefined)
+        await takeBackWaitingMail({ userId, workflowId: id, logger });
       const result = await service.remove(userId, id, ifVersion);
-      if (result.ok) {
+      if (result.ok && ifVersion !== undefined)
+        await takeBackWaitingMail({ userId, workflowId: id, logger });
+      // A workflow that is gone already may have left its copy behind.
+      if (result.ok || result.problem === "gone") {
         after(async () => {
           try {
             await trashWorkflowCopy({ userId, emailAccountId, workflowId: id });

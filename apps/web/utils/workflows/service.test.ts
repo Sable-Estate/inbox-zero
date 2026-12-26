@@ -471,6 +471,44 @@ describe("restore, delete, mailboxes and runs", () => {
     expect(deletes()).toBe(2);
   });
 
+  it("does not delete a newer version on the second try", async () => {
+    const w = await saved("ann", content());
+    let first = true;
+    engine.forced.push({
+      status: 503,
+      code: "storage_unavailable",
+      match: (r) => {
+        if (r.method !== "DELETE" || !first) return false;
+        first = false;
+        // Another window saves version 2 before the second try.
+        save({
+          userId: "ann",
+          id: w.id,
+          from: 1,
+          content: content({ name: "Two" }),
+          requestId: "e3",
+        }).catch(() => null);
+        return true;
+      },
+    });
+    expect(await remove("ann", w.id, 1)).toMatchObject({ ok: false });
+    expect(await loadWorkflow("ann", w.id)).toMatchObject({
+      ok: true,
+      value: { workflow: { version: 2 } },
+    });
+  });
+
+  it("takes a delete whose answers were lost as done when the workflow is gone", async () => {
+    const w = await saved("ann", content());
+    let seen = 0;
+    engine.onRequest = async (r) => {
+      if (r.method === "DELETE" && ++seen === 1)
+        engine.workflows.workflows.delete(w.id);
+    };
+    failDeletes(2);
+    expect(await remove("ann", w.id)).toEqual({ ok: true, value: true });
+  });
+
   it("deletes after a first save only while it still has the version that was saved", async () => {
     const w = await saved("ann", content());
     await save({
@@ -542,7 +580,7 @@ describe("restore, delete, mailboxes and runs", () => {
     engine.workflows.unknownPeople.add("p-ann");
     expect(await loadWorkflows("ann")).toMatchObject({
       ok: true,
-      value: { workflows: [] },
+      value: { workflows: [], settingUp: true },
     });
   });
 

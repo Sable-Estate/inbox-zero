@@ -138,6 +138,38 @@ describe("workflow actions and the other jobs", () => {
     });
   });
 
+  it("takes no waiting mail back, and deletes nothing, when Undo of a first save is refused", async () => {
+    const w = await created();
+    joinedMock.stopWorkflow.mockClear();
+    const refused = await removeWorkflowAction("acc-1", {
+      id: w.id,
+      ifVersion: w.version + 1,
+    });
+    expect(refused?.data).toEqual({ ok: false, problem: "changed" });
+    expect(joinedMock.stopWorkflow).not.toHaveBeenCalled();
+    expect(joinedMock.trashWorkflowCopy).not.toHaveBeenCalled();
+    expect(engine.requests.filter((r) => r.method === "DELETE")).toHaveLength(
+      0,
+    );
+
+    const done = await removeWorkflowAction("acc-1", {
+      id: w.id,
+      ifVersion: w.version,
+    });
+    expect(done?.data).toMatchObject({ ok: true });
+    expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(1);
+    expect(joinedMock.trashWorkflowCopy).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes the Raven Drive copy also when the engine says it is gone already", async () => {
+    const w = await created();
+    await removeWorkflowAction("acc-1", { id: w.id });
+    joinedMock.trashWorkflowCopy.mockClear();
+    const again = await removeWorkflowAction("acc-1", { id: w.id });
+    expect(again?.data).toEqual({ ok: false, problem: "gone" });
+    expect(joinedMock.trashWorkflowCopy).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the change and goes on when stopping or copying fails", async () => {
     joinedMock.stopWorkflow.mockRejectedValue(new Error("down"));
     joinedMock.copyWorkflowToDrive.mockRejectedValue(new Error("down"));

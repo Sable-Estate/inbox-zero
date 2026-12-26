@@ -60,7 +60,7 @@ export async function loadWorkflows(
     } catch (error) {
       // The engine doesn't know this person yet: nothing to list.
       if (error instanceof EngineHttpError && error.code === "person_forbidden")
-        return { workflows: [], settingUp: false };
+        return { workflows: [], settingUp: true };
       throw error;
     }
     const mailboxes = await listMailboxes(userId);
@@ -284,18 +284,22 @@ export async function share({
 export async function remove(userId: string, id: string, ifVersion?: number) {
   return guard(async () => {
     const subject = await requireSubject(userId);
-    if (ifVersion !== undefined) {
+    const stillSaved = async () => {
+      if (ifVersion === undefined) return;
       const current = await readWorkflow(subject, id);
       if (current.version !== ifVersion) throw new WorkflowProblem("changed");
-    }
+    };
+    await stillSaved();
     try {
       await deleteWorkflow(subject, id);
     } catch (first) {
       if (isNotFound(first)) throw first;
+      // Another window may have saved while the first try was waiting.
+      await stillSaved();
       try {
         await deleteWorkflow(subject, id);
       } catch (second) {
-        if (!isNotFound(second)) throw second;
+        if (isNotFound(second) || !(await isGone(subject, id))) throw second;
       }
     }
     logger.info("Deleted workflow");
@@ -371,7 +375,7 @@ export async function requireSubject(
   userId: string,
 ): Promise<EngineClaimSubject> {
   const subject = await getSubject(userId);
-  if (!subject) throw new WorkflowProblem("gone");
+  if (!subject) throw new WorkflowProblem("setting_up");
   return subject;
 }
 
@@ -410,6 +414,16 @@ async function guard<T>(run: () => Promise<T>): Promise<Outcome<T>> {
       code: error instanceof EngineHttpError ? error.code : undefined,
     });
     return { ok: false, problem };
+  }
+}
+
+// A delete whose answers were lost may have worked.
+async function isGone(subject: EngineClaimSubject, id: string) {
+  try {
+    await readWorkflow(subject, id);
+    return false;
+  } catch (error) {
+    return isNotFound(error);
   }
 }
 
