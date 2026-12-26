@@ -209,6 +209,42 @@ describe("picturesAsAltText in formatted answers", () => {
   });
 });
 
+describe("picturesAsAltText around code and definitions", () => {
+  const after = `\n\nafter ![a](${PIC})`;
+
+  it.each([
+    ["a fence in a nested list", "- a\n  - ```\n    code\n    ```"],
+    ["a fence in a wide list mark", "10. ```\n    code\n    ```"],
+    ["a fence that holds a list mark", "```\n- ```\n![a](u)\n```"],
+    ["a fence in a quote", "> ```\n> code\n> ```"],
+    ["a fence in a quote that ends", "> ```\n> code"],
+  ])("closes %s where it closes", (_kind, code) => {
+    const output = picturesAsAltText(code + after);
+
+    expect(output).toBe(code + after.replace(`![a](${PIC})`, "a"));
+  });
+
+  it("keeps a definition a text link still uses", () => {
+    const input = "[text][n] [![](u)][n] ![p][n]\n\n[n]: https://x.example";
+
+    expect(picturesAsAltText(input)).toBe(
+      "[text][n]  p\n\n[n]: https://x.example",
+    );
+  });
+
+  it("keeps an escaped backtick from opening code", () => {
+    expect(picturesAsAltText(`Use \\\` here ![a](${PIC}) and \` there`)).toBe(
+      "Use \\` here a and ` there",
+    );
+  });
+
+  it("keeps a line that only looks like a definition", () => {
+    const input = '[a]: note "quoted" words follow\n\n![a]';
+
+    expect(picturesAsAltText(input)).toBe(input);
+  });
+});
+
 describe("picturesAsAltText on made-up answers", () => {
   it("changes nothing outside pictures and their definitions", () => {
     const random = seeded(20_261_226);

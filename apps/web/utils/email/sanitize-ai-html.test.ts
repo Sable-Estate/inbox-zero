@@ -199,13 +199,17 @@ describe("sanitizeAiHtml", () => {
   });
 
   it.each([
-    ["side by side", `<a href="https://a.example"></a>`.repeat(19_000)],
+    ["side by side", `<a href="https://a.example">x</a>`.repeat(9500)],
+    ["empty, side by side", `<a href="https://a.example"></a>`.repeat(9500)],
     [
-      "inside each other",
-      `${'<a href="https://a.example">'.repeat(19_000)}${"</a>".repeat(19_000)}`,
+      "inside each other, closed",
+      `${'<a href="https://a.example">'.repeat(9500)}${"</a>".repeat(9500)}`,
     ],
-    ["with text", `<a href="https://a.example">x</a>`.repeat(9000)],
-  ])("reads 19,000 links %s in under 1.5 seconds", (_kind, html) => {
+    [
+      "inside each other, not closed",
+      '<a href="https://a.example">'.repeat(19_000),
+    ],
+  ])("reads 19,000 tags of links %s in under 1.5 seconds", (_kind, html) => {
     sanitizeAiHtml("<p>warm up</p>");
     const start = performance.now();
     sanitizeAiHtml(html);

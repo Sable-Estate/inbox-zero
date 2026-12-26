@@ -86,7 +86,7 @@ function readStructure(source: string): Scan {
   };
 
   const brackets: number[] = [];
-  let fence: { character: number; length: number } | null = null;
+  let fence: Fence | null = null;
   let nextBacktick = -2;
 
   for (let lineStart = 0; lineStart < length; ) {
@@ -101,6 +101,9 @@ function readStructure(source: string): Scan {
         ? lineEnd + 2
         : lineEnd + 1;
 
+    if (fence && endsWithQuote(source, lineStart, lineEnd, fence)) {
+      fence = null;
+    }
     if (fence) {
       scan.mask.fill(1, lineStart, lineEnd);
       if (closesFence(source, lineStart, lineEnd, fence)) fence = null;
@@ -114,8 +117,9 @@ function readStructure(source: string): Scan {
       continue;
     }
 
-    const content = skipContainers(source, lineStart, lineEnd);
-    const opening = readFenceStart(source, content, lineEnd);
+    const containers = readContainers(source, lineStart, lineEnd);
+    const content = containers.at;
+    const opening = readFenceStart(source, content, lineEnd, containers);
     if (opening) {
       fence = opening;
       brackets.length = 0;
@@ -142,7 +146,7 @@ function readStructure(source: string): Scan {
       nextBacktick = source.indexOf("`", lineStart);
     }
     if (nextBacktick !== -1 && nextBacktick < lineEnd) {
-      maskCodeSpans(scan, nextBacktick, lineEnd);
+      maskCodeSpans(scan, nextBacktick, lineStart, lineEnd);
     }
     pairLine(scan, lineStart, lineEnd, brackets);
     lineStart = nextLine;
@@ -187,7 +191,12 @@ function endRun(scan: Scan, parens: number[], at: number) {
   parens.length = 0;
 }
 
-function maskCodeSpans(scan: Scan, first: number, end: number) {
+function maskCodeSpans(
+  scan: Scan,
+  first: number,
+  lineStart: number,
+  end: number,
+) {
   const { source } = scan;
   const positions: number[] = [];
   const lengths: number[] = [];
@@ -213,7 +222,7 @@ function maskCodeSpans(scan: Scan, first: number, end: number) {
 
   for (let index = 0; index < positions.length; ) {
     const closing = nextSame[index];
-    if (closing === -1 || isEscaped(source, positions[index], first)) {
+    if (closing === -1 || isEscaped(source, positions[index], lineStart)) {
       index++;
       continue;
     }
@@ -241,24 +250,37 @@ function isBlank(source: string, start: number, end: number) {
   return true;
 }
 
+type Fence = {
+  character: number;
+  length: number;
+  quotes: number;
+  lists: number;
+};
+
 // Skips what a quote or a list puts before the text of a line.
-function skipContainers(source: string, start: number, end: number) {
+function readContainers(source: string, start: number, end: number) {
   let at = start;
   let marked = false;
+  let quotes = 0;
+  let lists = 0;
 
   for (;;) {
     let next = at;
     while (next < end && source.charCodeAt(next) === SPACE) next++;
     const code = source.charCodeAt(next);
-    if (next >= end || (!marked && next - at > 3)) return at;
+    if (next >= end || (!marked && next - at > 3)) {
+      return { at, quotes, lists };
+    }
 
     if (code === GREATER_THAN) {
+      quotes++;
       next++;
       if (source.charCodeAt(next) === SPACE) next++;
     } else if (
       (code === 45 || code === 42 || code === 43) &&
       isSeparator(source, next + 1, end)
     ) {
+      lists++;
       next++;
       while (next < end && next - at <= 4 && source.charCodeAt(next) === SPACE)
         next++;
@@ -271,10 +293,11 @@ function skipContainers(source: string, start: number, end: number) {
         (mark === 46 || mark === CLOSE_PAREN) &&
         isSeparator(source, digitsEnd + 1, end)
       ) {
+        lists++;
         next = digitsEnd + 1;
         while (next < end && source.charCodeAt(next) === SPACE) next++;
       } else {
-        return marked ? at : Math.min(at + 3, next);
+        return { at: marked ? at : Math.min(at + 3, next), quotes, lists };
       }
     }
     marked = true;
@@ -298,7 +321,12 @@ function isSeparator(source: string, at: number, end: number) {
   return code === SPACE || code === TAB;
 }
 
-function readFenceStart(source: string, content: number, end: number) {
+function readFenceStart(
+  source: string,
+  content: number,
+  end: number,
+  containers: { quotes: number; lists: number },
+): Fence | null {
   let at = content;
   while (at < end && at - content < 4 && source.charCodeAt(at) === SPACE) at++;
   if (at - content > 3) return null;
@@ -314,19 +342,38 @@ function readFenceStart(source: string, content: number, end: number) {
       if (source.charCodeAt(index) === BACKTICK) return null;
     }
   }
-  return { character, length: runEnd - at };
+  return {
+    character,
+    length: runEnd - at,
+    quotes: containers.quotes,
+    lists: containers.lists,
+  };
 }
 
-function closesFence(
+// A fence in a quote ends with the quote.
+function endsWithQuote(
   source: string,
   start: number,
   end: number,
-  fence: { character: number; length: number },
+  fence: Fence,
 ) {
-  let at = skipContainers(source, start, end);
+  return (
+    fence.quotes > 0 && readContainers(source, start, end).quotes < fence.quotes
+  );
+}
+
+// The closing line has the quotes of the opening one and no new list mark;
+// inside a list it may be indented as far as the item is.
+function closesFence(source: string, start: number, end: number, fence: Fence) {
+  const containers = readContainers(source, start, end);
+  if (containers.quotes !== fence.quotes) return false;
+  if (containers.lists > 0 && fence.lists === 0) return false;
+  if (containers.lists > 0 && containers.lists !== fence.lists) return false;
+
+  let at = containers.at;
   const first = at;
-  while (at < end && at - first < 4 && source.charCodeAt(at) === SPACE) at++;
-  if (at - first > 3) return false;
+  while (at < end && source.charCodeAt(at) === SPACE) at++;
+  if (at - first > 3 && fence.lists === 0) return false;
 
   const runStart = at;
   while (at < end && source.charCodeAt(at) === fence.character) at++;
@@ -368,11 +415,21 @@ function readDefinition(source: string, content: number, end: number) {
   const restStart = at;
   while (at < end && isHorizontalSpace(source.charCodeAt(at))) at++;
   if (at < end) {
-    const code = source.charCodeAt(at);
-    const isTitle =
-      at > restStart &&
-      (code === DOUBLE_QUOTE || code === SINGLE_QUOTE || code === OPEN_PAREN);
-    if (!isTitle) return null;
+    if (at === restStart) return null;
+    const opening = source.charCodeAt(at);
+    const closing = opening === OPEN_PAREN ? CLOSE_PAREN : opening;
+    if (
+      opening !== DOUBLE_QUOTE &&
+      opening !== SINGLE_QUOTE &&
+      opening !== OPEN_PAREN
+    ) {
+      return null;
+    }
+    let close = at + 1;
+    while (close < end && source.charCodeAt(close) !== closing) {
+      close += source.charCodeAt(close) === BACKSLASH ? 2 : 1;
+    }
+    if (close >= end || !isBlank(source, close + 1, end)) return null;
   }
   return { label };
 }
@@ -423,9 +480,11 @@ function findEdits(
     if (code === OPEN_BRACKET) {
       const link = readLink(scan, at, to);
       if (link) {
-        if (link.label) scan.usedLabels.add(link.label);
-        const handled = readLinkText(scan, at, link, depth, edits);
-        if (handled) {
+        const outcome = readLinkText(scan, at, link, depth, edits);
+        if (link.label && outcome !== "dropped") {
+          scan.usedLabels.add(link.label);
+        }
+        if (outcome !== "skipped") {
           at = link.end;
           continue;
         }
@@ -450,20 +509,19 @@ function readLinkText(
   depth: number,
   edits: Edit[],
 ) {
-  if (depth >= MAX_DEPTH) return false;
+  if (depth >= MAX_DEPTH) return "skipped";
 
   const before = scan.replacedCount;
   const inner = findEdits(scan, open + 1, link.close, depth + 1);
-  if (scan.replacedCount === before) return true;
+  if (scan.replacedCount === before) return "kept";
 
   const text = render(scan.source, open + 1, link.close, inner, false);
   if (text.trim() === "") {
-    if (link.label) scan.usedLabels.delete(link.label);
     edits.push({ start: open, end: link.end, text: "" });
-  } else {
-    edits.push({ start: open + 1, end: link.close, text });
+    return "dropped";
   }
-  return true;
+  edits.push({ start: open + 1, end: link.close, text });
+  return "kept";
 }
 
 function readPicture(scan: Scan, bang: number, to: number) {
