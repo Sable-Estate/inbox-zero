@@ -466,6 +466,54 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
     expect(keys[0]).toContain(`:${a.personId}:wf1:`);
   });
 
+  it("goes on with the other runs when taking the lease of one run fails, and does not keep it first", async () => {
+    const [a, b] = await readyAll(engine, 2);
+    await pass();
+    const [runA] = await runsOf(a);
+    move(15 * SECOND);
+    const real = prisma.workflowRun.updateMany.bind(prisma.workflowRun);
+    const spy = vi
+      .spyOn(prisma.workflowRun, "updateMany")
+      .mockImplementation(((args: {
+        where?: { id?: string };
+        data?: object;
+      }) => {
+        if (args.where?.id === runA.id && "leaseUntil" in (args.data ?? {})) {
+          throw new Error("lease boom");
+        }
+        return real(args as never);
+      }) as never);
+    const result = await pass().finally(() => spy.mockRestore());
+    expect(result.failed).toBeGreaterThan(0);
+    expect(result.advanced).toBeGreaterThan(0);
+    const after = await prisma.workflowRun.findUniqueOrThrow({
+      where: { id: runA.id },
+    });
+    expect(after.finishedAt).toBeNull();
+    expect(after.nextTryAt.getTime()).toBeGreaterThan(Date.now());
+    expect((await runsOf(b))[0].tries).toBe(0);
+  });
+
+  it("keeps a run open and later when the person cannot be read for it", async () => {
+    const [a, b] = await readyAll(engine, 2);
+    await pass();
+    move(15 * SECOND);
+    const real = prisma.enginePerson.findFirst.bind(prisma.enginePerson);
+    const spy = vi
+      .spyOn(prisma.enginePerson, "findFirst")
+      .mockImplementation(((args: { where?: { id?: string } }) => {
+        if (args.where?.id === a.personId) throw new Error("person boom");
+        return real(args as never);
+      }) as never);
+    const result = await pass().finally(() => spy.mockRestore());
+    expect(result.advanced).toBeGreaterThan(0);
+    const [runA] = await runsOf(a);
+    expect(runA.finishedAt).toBeNull();
+    expect(runA.tries).toBe(1);
+    expect(runA.nextTryAt.getTime()).toBeGreaterThan(Date.now());
+    expect((await runsOf(b))[0].tries).toBe(0);
+  });
+
   it("with 20 passes at once makes one run and one letter", async () => {
     const p = await ready(engine);
     await Promise.all(Array.from({ length: 20 }, () => pass()));

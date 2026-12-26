@@ -12,6 +12,7 @@ import {
   LEASE_MS,
   LOOK_BACK_MS,
   PEOPLE_AT_ONCE,
+  RETRY_WAITS_MS,
   RUN_BUDGET_MS,
   RUNS_AT_ONCE,
   RUNS_PER_DAY,
@@ -26,6 +27,7 @@ import { findDueTime } from "@/utils/workflows/runner/schedule";
 import { startRun } from "@/utils/workflows/runner/start";
 import {
   countLast24Hours,
+  type RunLease,
   releaseRunLease,
   takeRunLease,
 } from "@/utils/workflows/runner/store";
@@ -96,9 +98,10 @@ export async function runWorkflowPass({
 
   const runs = await openRunsToAdvance(clock.now());
   await inGroups(runs, RUNS_AT_ONCE, clock, async (run) => {
-    const lease = await takeRunLease(run.id, clock.now());
-    if (!lease) return;
+    let lease: RunLease | null = null;
     try {
+      lease = await takeRunLease(run.id, clock.now());
+      if (!lease) return;
       await advanceRun({ rowId: run.id, lease, clock });
       summary.advanced += 1;
     } catch (error) {
@@ -107,13 +110,29 @@ export async function runWorkflowPass({
         runId: run.id,
         errorName: errorName(error),
       });
+      if (!lease) await later(run.id, clock.now());
     } finally {
-      await releaseRunLease(lease).catch(() => undefined);
+      if (lease) await releaseRunLease(lease).catch(() => undefined);
     }
   });
 
   logger.info("Workflow pass done", { ...summary });
   return summary;
+}
+
+// A run whose lease could not be taken because of trouble does not stay first
+// for its person: its next try moves back like after any other trouble.
+async function later(runId: string, now: Date) {
+  await prisma.workflowRun
+    .updateMany({
+      where: {
+        id: runId,
+        finishedAt: null,
+        OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }],
+      },
+      data: { nextTryAt: new Date(now.getTime() + RETRY_WAITS_MS[0]) },
+    })
+    .catch(() => undefined);
 }
 
 // People that are not behind a lease of their own pass, least recently looked at first.
