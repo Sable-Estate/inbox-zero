@@ -43,7 +43,10 @@ vi.mock("./use-is-phone", () => ({
 vi.mock("next-safe-action/hooks", () => ({
   useAction: (
     _action: unknown,
-    opts: { onSuccess: (arg: { data: unknown }) => void },
+    opts: {
+      onSuccess: (arg: { data: unknown }) => void;
+      onError: (arg: { error: unknown }) => void;
+    },
   ) => {
     mocks.actionOpts = opts;
     return { execute: mocks.actionExecute, isExecuting: false };

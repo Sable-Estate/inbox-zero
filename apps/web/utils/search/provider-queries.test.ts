@@ -146,7 +146,7 @@ describe("structured provider queries for searchEverything", () => {
     {
       name: "dates only",
       input: { from: FROM_DATE, to: TO_DATE },
-      expectedGmailQuery: `after:${FROM_EPOCH} before:${TO_EPOCH} -in:drafts -in:spam -in:trash`,
+      expectedGmailQuery: `after:${FROM_EPOCH} before:${TO_EPOCH + 1} -in:drafts -in:spam -in:trash`,
       expectedOutlookExpression: "received>=2026-03-01 AND received<2026-03-16",
     },
     {
@@ -164,7 +164,7 @@ describe("structured provider queries for searchEverything", () => {
         from: FROM_DATE,
         to: TO_DATE,
       },
-      expectedGmailQuery: `"harbor" "lease" {from:"alice@example.com" to:"alice@example.com" cc:"alice@example.com"} after:${FROM_EPOCH} before:${TO_EPOCH} -in:drafts -in:spam -in:trash`,
+      expectedGmailQuery: `"harbor" "lease" {from:"alice@example.com" to:"alice@example.com" cc:"alice@example.com"} after:${FROM_EPOCH} before:${TO_EPOCH + 1} -in:drafts -in:spam -in:trash`,
       expectedOutlookExpression:
         '"harbor" AND "lease" AND participants:"alice@example.com" AND received>=2026-03-01 AND received<2026-03-16',
     },

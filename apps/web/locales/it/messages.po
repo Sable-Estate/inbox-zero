@@ -814,6 +814,11 @@ msgstr "{senderCount, plural, one {Hai annullato l'iscrizione a # mittente} othe
 msgid "{sendersCount, plural, one {# sender} other {# senders}}"
 msgstr "{sendersCount, plural, one {# mittente} other {# mittenti}}"
 
+#. placeholder {0}: group.total.toLocaleString()
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{shown} of about {0}"
+msgstr "{shown} di circa {0}"
+
 #: app/(app)/[emailAccountId]/assistant/settings/SyncToExtensionSetting.tsx
 msgid "{skipped, plural, one {# already existed} other {# already existed}}"
 msgstr "{skipped, plural, one {# esisteva già} other {# esistevano già}}"
@@ -930,9 +935,10 @@ msgstr "{unhandledCount, plural, one {Hai # email non letta nella posta in arriv
 msgid "{userEmail} connected"
 msgstr "{userEmail} collegato"
 
+#. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {# risultato} other {# risultati}}"
+msgid "{visibleCount} of about {0}"
+msgstr "{visibleCount} di circa {0}"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeShareCard.tsx
 msgid "{yearlyEmails, plural, one {fewer email a year} other {fewer emails a year}}"
@@ -2494,6 +2500,10 @@ msgstr ""
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
 msgstr "Torna ai profili"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Back to search"
+msgstr "Torna alla ricerca"
 
 #: lib/shortcuts/registry.ts
 msgid "Back to the app"
@@ -6904,11 +6914,6 @@ msgstr "Abbiamo scritto un follow-up per te"
 msgid "Follow-up reminders"
 msgstr "Promemoria di follow-up"
 
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "per “{0}”"
-
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "Per sviluppatori: attiva integrazioni esterne inviando i dati dell'email a un URL personalizzato"
@@ -7013,6 +7018,10 @@ msgstr "Ho trovato 12 newsletter della settimana scorsa. Le archivio adesso."
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Found in your sent mail"
 msgstr "Trovata nella tua posta inviata"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Found inside"
+msgstr "Trovato all’interno"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Found matching memories"
@@ -7996,6 +8005,11 @@ msgstr "Includi le tue statistiche in quelle dell'organizzazione"
 #: app/(app)/[emailAccountId]/compose/ComposeAttachmentList.tsx
 msgid "Included from the message you are forwarding"
 msgstr "Incluso dal messaggio che stai inoltrando"
+
+#. placeholder {0}: formatFreshnessTime(freshness.through)
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Indexed up to {0}"
+msgstr "Indicizzato fino a {0}"
 
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Individual"
@@ -9279,6 +9293,24 @@ msgstr "Motivo della corrispondenza"
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "Matched rule:"
 msgstr "Regola corrispondente:"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the file name"
+msgstr "Il nome del file corrispondeva"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the label {0}"
+msgstr "L’etichetta {0} corrispondeva"
+
+#. placeholder {0}: why.name
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the person {0}"
+msgstr "La persona {0} corrispondeva"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Matched the title"
+msgstr "Il titolo corrispondeva"
 
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Matched:"
@@ -10578,6 +10610,10 @@ msgstr "Offline. Riconnettiti per pubblicare il tuo commento."
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Offline. Showing the last known status."
 msgstr "Offline. Mostro l'ultimo stato noto."
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Older email is still being indexed."
+msgstr "Le email più vecchie sono ancora in fase di indicizzazione."
 
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Older than"
@@ -15902,6 +15938,10 @@ msgstr "Quali schede vuoi?"
 msgid "Who they are, their company, and role"
 msgstr "Chi sono, la loro azienda e il loro ruolo"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "Whole conversation"
+msgstr "Conversazione completa"
+
 #: app/(app)/[emailAccountId]/assistant/FixWithChat.tsx
 msgid "Why should this rule have been applied? (optional)"
 msgstr "Perché questa regola avrebbe dovuto essere applicata? (facoltativo)"
@@ -16280,3 +16320,16 @@ msgstr "La tua voce"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "il-tuo-nome"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# risultato} other {# risultati}}"
+
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "per “{0}”"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} risultati"

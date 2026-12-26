@@ -86,7 +86,12 @@ function sourceStatus(
 function sourceLine(
   source: SearchSourceStatus,
   items: SearchItem[],
-  merged: { id: string; accounts: string[]; open: SearchItem["open"] }[] = [],
+  merged: {
+    id: string;
+    accounts: string[];
+    open: SearchItem["open"];
+    snippet?: string;
+  }[] = [],
   totals = { itemsSoFar: items.length, sourcesDone: 1, sourcesTotal: 3 },
 ): SearchStreamLine {
   return { type: "source", source, items, merged, totals };
@@ -172,6 +177,70 @@ describe("applySearchStreamLine", () => {
     expect(state.totals.totalItems).toBe(4);
   });
 
+  it("rows keep their place when live results arrive after the index", () => {
+    let state = initialSearchStreamState();
+    const i1 = emailItem("i1");
+    const i2 = emailItem("i2");
+    const indexStatus = sourceStatus({
+      id: "index",
+      kind: "index",
+      label: "Index",
+      emailAccountId: undefined,
+      count: 2,
+    });
+    state = applySearchStreamLine(state, sourceLine(indexStatus, [i1, i2]));
+    const l1 = emailItem("l1", { account: "home@example.com" });
+    state = applySearchStreamLine(
+      state,
+      sourceLine(
+        sourceStatus({ id: "mail:account-home", label: "home@example.com" }),
+        [l1],
+        [
+          {
+            id: "i1",
+            accounts: ["work@example.com", "home@example.com"],
+            open: i1.open,
+          },
+        ],
+        { itemsSoFar: 3, sourcesDone: 2, sourcesTotal: 2 },
+      ),
+    );
+    expect(state.items.map((item) => item.id)).toEqual(["i1", "i2", "l1"]);
+    expect(state.items[0].accounts).toEqual([
+      "work@example.com",
+      "home@example.com",
+    ]);
+  });
+
+  it("rows keep their place when the index arrives after live results", () => {
+    let state = initialSearchStreamState();
+    const l1 = emailItem("l1");
+    const l2 = emailItem("l2");
+    state = applySearchStreamLine(state, sourceLine(sourceStatus(), [l1, l2]));
+    const i1 = emailItem("i1");
+    state = applySearchStreamLine(
+      state,
+      sourceLine(
+        sourceStatus({
+          id: "index",
+          kind: "index",
+          label: "Index",
+          emailAccountId: undefined,
+        }),
+        [i1],
+        [
+          {
+            id: "l1",
+            accounts: ["work@example.com"],
+            open: l1.open,
+          },
+        ],
+        { itemsSoFar: 3, sourcesDone: 2, sourcesTotal: 2 },
+      ),
+    );
+    expect(state.items.map((item) => item.id)).toEqual(["l1", "l2", "i1"]);
+  });
+
   it("applies a merged line to the right row without moving it", () => {
     let state = initialSearchStreamState();
     const a1 = emailItem("a1");
@@ -219,6 +288,28 @@ describe("applySearchStreamLine", () => {
     ]);
     expect(state.items[0].open).toEqual(mergedOpen);
     expect(state.items[1].accounts).toEqual(["work@example.com"]);
+  });
+
+  it("a merge brings the live preview text to a row the index added without one", () => {
+    let state = initialSearchStreamState();
+    const a1 = { ...emailItem("a1"), snippet: "" };
+    state = applySearchStreamLine(state, sourceLine(sourceStatus(), [a1]));
+    state = applySearchStreamLine(
+      state,
+      sourceLine(
+        sourceStatus(),
+        [],
+        [
+          {
+            id: "a1",
+            accounts: a1.accounts,
+            open: a1.open,
+            snippet: "Lease ends in June",
+          },
+        ],
+      ),
+    );
+    expect(state.items[0].snippet).toBe("Lease ends in June");
   });
 
   it("corrects counts on the final line without reordering rows", () => {
