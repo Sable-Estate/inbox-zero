@@ -146,10 +146,14 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   );
   if (!runnerRef.current) runnerRef.current = createSearchStreamRunner();
 
+  const searched = useRef(false);
   useEffect(() => {
     const runner = runnerRef.current;
     if (!runner) return;
     if (!apiUrl) return;
+    // A new search begins at the top, so that its rows sort as they would have.
+    if (searched.current) scrollToTop(rootRef.current);
+    searched.current = true;
     runner.start(apiUrl, setState);
     return () => runner.stop();
   }, [apiUrl]);
@@ -766,6 +770,12 @@ function peopleNames(people: string[]) {
     if (!byPerson.has(key)) byPerson.set(key, extractNameFromEmail(person));
   }
   return [...byPerson.values()].join(", ");
+}
+
+function scrollToTop(root: HTMLElement | null) {
+  for (let el: HTMLElement | null = root; el; el = el.parentElement)
+    el.scrollTop = 0;
+  window.scrollTo({ top: 0 });
 }
 
 // Focus and finger count only in the results: a filter button that was just

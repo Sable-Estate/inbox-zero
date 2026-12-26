@@ -509,6 +509,48 @@ describe("SearchScreen", () => {
       }
     });
 
+    it("a new search begins at the top of the page, and sorts as before", async () => {
+      Object.defineProperty(window, "scrollY", {
+        value: 120,
+        configurable: true,
+      });
+      const scrollTo = vi.fn(() => {
+        Object.defineProperty(window, "scrollY", {
+          value: 0,
+          configurable: true,
+        });
+      });
+      vi.stubGlobal("scrollTo", scrollTo);
+      try {
+        const sources = [status()];
+        mocks.fetch.mockImplementation(async () =>
+          streamResponse([
+            sourceLine(sources[0], [older, newer]),
+            doneLine([older, newer], sources),
+          ]),
+        );
+        const view = renderScreen("?q=lease");
+        await waitFor(() => expect(screen.queryByText("so far")).toBeNull());
+        await waitFor(() => expect(screen.getAllByRole("link").length).toBe(2));
+        expect(scrollTo).not.toHaveBeenCalled();
+        expect(screen.queryByText("Newest first")).toBeNull();
+        view.rerender(
+          <NuqsTestingAdapter searchParams="?q=rent" hasMemory>
+            <SearchScreen emailAccountId="account-work" />
+          </NuqsTestingAdapter>,
+        );
+        await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+        await waitFor(() =>
+          expect(screen.getByText("Newest first")).toBeTruthy(),
+        );
+      } finally {
+        Object.defineProperty(window, "scrollY", {
+          value: 0,
+          configurable: true,
+        });
+      }
+    });
+
     it("keeps the rows where they are when the focus is inside the list", async () => {
       const rows = await arriveThenFinish(() =>
         screen.getAllByRole("link")[1].focus(),
