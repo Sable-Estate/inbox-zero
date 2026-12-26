@@ -12,14 +12,27 @@ import type { EmailLabels } from "@/providers/email-label-types";
 vi.mock("@/components/tags/tag-actions", () => ({
   acceptOrRefuse: vi.fn(),
 }));
+const tagState = vi.hoisted(() => ({
+  enabled: false,
+  tags: undefined as
+    | {
+        tags: { id: string; name: string; kind: string; suggested?: boolean }[];
+        available: boolean;
+      }
+    | undefined,
+  asked: [] as boolean[],
+}));
 vi.mock("@/components/tags/use-tags", () => ({
   useTagMenu: () => ({
     loaded: true,
-    enabled: false,
+    enabled: tagState.enabled,
     tags: [],
-    mailAfter: {},
+    mailAfter: tagState.enabled ? { "acc-1": "2025-01-01T00:00:00.000Z" } : {},
   }),
-  usePlaceTags: () => undefined,
+  usePlaceTags: (_place: unknown, enabled: boolean) => {
+    tagState.asked.push(enabled);
+    return enabled ? tagState.tags : undefined;
+  },
 }));
 vi.mock("@/providers/EmailAccountProvider", () => ({
   useAccount: () => ({ emailAccountId: "acc-1" }),
@@ -30,6 +43,46 @@ vi.mock("@/providers/EmailAccountProvider", () => ({
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe("ThreadRow tags", () => {
+  afterEach(() => {
+    tagState.enabled = false;
+    tagState.tags = undefined;
+    tagState.asked = [];
+  });
+
+  it("engine off: no chip and nothing asked", () => {
+    render(row(thread([false], "Subject", [])));
+    expect(tagState.asked.every((asked) => asked === false)).toBe(true);
+    expect(screen.queryByText("Acme")).toBeNull();
+  });
+
+  it("tags stand before mail labels, two on a row, then +1", () => {
+    tagState.enabled = true;
+    tagState.tags = {
+      available: true,
+      tags: [
+        { id: "1", name: "Acme", kind: "company" },
+        { id: "2", name: "Plan", kind: "project" },
+        { id: "3", name: "Extra", kind: "topic" },
+      ],
+    };
+    const label = { id: "Label_x", name: "Receipts" };
+    const { container } = render(
+      row(thread([false], "Subject", [label.id]), {
+        userLabels: { [label.id]: label },
+      }),
+    );
+    expect(screen.getByText("Acme")).toBeTruthy();
+    expect(screen.getByText("Plan")).toBeTruthy();
+    expect(screen.queryByText("Extra")).toBeNull();
+    expect(screen.getByText("+1")).toBeTruthy();
+    const text = container.textContent ?? "";
+    expect(text.indexOf("Acme")).toBeLessThan(text.indexOf("Receipts"));
+    // the mail label is unchanged
+    expect(screen.getByText("Receipts")).toBeTruthy();
+  });
 });
 
 describe("ThreadRow", () => {

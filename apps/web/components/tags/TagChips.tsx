@@ -65,7 +65,7 @@ export function TagChip({
     >
       {suggested && onAccept ? (
         <button
-          aria-label={t`Accept suggested tag ${name}`}
+          aria-label={t`Accept ${name}, ${kindLabel} tag, suggested`}
           className="min-w-0 truncate hover:underline"
           onClick={(event) => {
             event.preventDefault();

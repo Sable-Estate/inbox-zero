@@ -159,7 +159,6 @@ function TagPickerBody({
                     }),
                   )
                 }
-                role="menuitemcheckbox"
                 value={tag.id}
               >
                 <span className="flex min-w-0 items-center gap-2">
