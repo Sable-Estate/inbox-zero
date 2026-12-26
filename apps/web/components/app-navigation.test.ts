@@ -18,22 +18,21 @@ const flags = {
 };
 
 describe("shared app navigation", () => {
-  it("keeps the main order and hides every unbuilt destination", () => {
+  it("keeps the main order, Today first, and hides every unbuilt destination", () => {
     expect(
       getAppNavigation("account-1", flags).map((item) => item.name),
-    ).toEqual(["Emails", "Messages", "Files", "More"]);
+    ).toEqual(["Today", "Emails", "Messages", "Files", "More"]);
     expect(
       getAppNavigation("account-1", { ...flags, chatRead: false }).map(
         (item) => item.name,
       ),
-    ).toEqual(["Emails", "Files", "More"]);
+    ).toEqual(["Today", "Emails", "Files", "More"]);
     const visibleNames = [
       ...getAppNavigation("account-1", flags),
       ...getMoreItems("account-1", flags),
     ].map((item) => item.name);
     expect(visibleNames).not.toEqual(
       expect.arrayContaining([
-        "Today",
         "Calendar",
         "Projects",
         "Contacts",
@@ -41,6 +40,13 @@ describe("shared app navigation", () => {
         "Iris",
       ]),
     );
+  });
+
+  it("opens Today at its own page and marks it active there only", () => {
+    const today = getAppNavigation("account-1", flags)[0];
+    expect(today).toMatchObject({ name: "Today", href: "/account-1/today" });
+    expect(isAppNavigationActive(today, "/account-1/today")).toBe(true);
+    expect(isAppNavigationActive(today, "/account-1/mail")).toBe(false);
   });
 
   it("puts Outputs under More, not in the main menu", () => {
