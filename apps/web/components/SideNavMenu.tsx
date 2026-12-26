@@ -60,7 +60,7 @@ export function SideNavMenu({
           <SidebarMenuItem key={item.name} className="font-semibold">
             <SidebarMenuButton
               asChild
-              isActive={item.active || activeHref === item.href}
+              isActive={item.active ?? activeHref === item.href}
               className="h-9"
               tooltip={label}
               sidebarName="left-sidebar"

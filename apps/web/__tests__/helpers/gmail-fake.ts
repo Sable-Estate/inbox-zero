@@ -8,10 +8,12 @@ type Mail = {
   from: string;
   to: string;
   cc?: string;
-  attachments: { name: string; inline?: boolean }[];
+  bcc?: string;
+  attachments: { name: string; inline?: boolean; mime?: string }[];
   // Planted: never to be asked for, stored, sent or logged.
   bodyText: string;
   snippet: string;
+  html?: string;
 };
 
 type Change = { id: number; kind: "added" | "deleted" | "label"; mail: string };
@@ -84,10 +86,13 @@ export class FakeMailbox {
       messages: {
         list: (params: any) =>
           this.call("list", params, async () => {
-            const sorted = this.kept().sort(
-              (a, b) =>
-                b.internalDate - a.internalDate || (a.id < b.id ? 1 : -1),
-            );
+            const wanted = (params.labelIds ?? []) as string[];
+            const sorted = this.kept()
+              .filter((m) => wanted.every((l) => m.labelIds.includes(l)))
+              .sort(
+                (a, b) =>
+                  b.internalDate - a.internalDate || (a.id < b.id ? 1 : -1),
+              );
             const start = params.pageToken
               ? Number(String(params.pageToken).slice(1))
               : 0;
@@ -105,6 +110,25 @@ export class FakeMailbox {
             if (!mail) throw Object.assign(new Error("gone"), { code: 404 });
             return { data: this.render(mail, Boolean(params.fields)) };
           }),
+        attachments: {
+          get: (params: any) =>
+            this.call("attachments.get", params, async () => ({
+              data: {
+                data: b64(`ATTACHMENTBYTES-${params.messageId}-${params.id}`),
+              },
+            })),
+        },
+      },
+      threads: {
+        get: (params: any) =>
+          this.call("threads.get", params, async () => ({
+            data: {
+              id: params.id,
+              messages: [...this.mails.values()]
+                .filter((m) => m.threadId === params.id)
+                .map((m) => ({ id: m.id, labelIds: m.labelIds })),
+            },
+          })),
       },
       history: {
         list: (params: any) =>
@@ -150,7 +174,7 @@ export class FakeMailbox {
   private render(mail: Mail, masked: boolean) {
     const parts = mail.attachments.map((a, i) => ({
       partId: String(i + 1),
-      mimeType: "application/pdf",
+      mimeType: a.mime ?? (a.inline ? "image/png" : "application/pdf"),
       filename: a.name,
       headers: a.inline
         ? [
@@ -166,7 +190,7 @@ export class FakeMailbox {
       body: {
         size: 1234,
         attachmentId: `att-${i}`,
-        ...(masked ? {} : { data: "ATTACHMENTWORD" }),
+        ...(masked ? {} : {}),
       },
     }));
     const headers = [
@@ -174,7 +198,7 @@ export class FakeMailbox {
       { name: "From", value: mail.from },
       { name: "To", value: mail.to },
       ...(mail.cc ? [{ name: "Cc", value: mail.cc }] : []),
-      { name: "Bcc", value: "hidden@example.invalid" },
+      { name: "Bcc", value: mail.bcc ?? "hidden@example.invalid" },
       { name: "Message-ID", value: `<${mail.id}@example.invalid>` },
     ];
     return {
@@ -192,11 +216,26 @@ export class FakeMailbox {
         parts: [
           {
             mimeType: "text/plain",
-            body: { size: 10, ...(masked ? {} : { data: mail.bodyText }) },
+            body: {
+              size: 10,
+              ...(masked ? {} : { data: b64(mail.bodyText) }),
+            },
           },
+          ...(mail.html && !masked
+            ? [
+                {
+                  mimeType: "text/html",
+                  body: { size: 10, data: b64(mail.html) },
+                },
+              ]
+            : []),
           ...parts,
         ],
       },
     };
   }
+}
+
+function b64(text: string) {
+  return Buffer.from(text).toString("base64url");
 }

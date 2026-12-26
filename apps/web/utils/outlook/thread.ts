@@ -19,6 +19,7 @@ import type { Logger } from "@/utils/logger";
 import {
   MESSAGE_SELECT_FIELDS,
   MESSAGE_EXPAND_ATTACHMENTS,
+  MESSAGE_EXPAND_MESSAGE_CLASS,
   convertMessage,
   createMessagesRequest,
   getCategoryMap,
@@ -44,7 +45,9 @@ export async function getThread(
   const filter = `conversationId eq '${escapedThreadId}'`;
 
   try {
-    const request = createMessagesRequest(client)
+    const request = createMessagesRequest(client, undefined, {
+      includeMessageClass: options?.includeMessageClass,
+    })
       .filter(encodeODataFilter(filter))
       .top(100);
     const messages = options?.complete
@@ -55,6 +58,7 @@ export async function getThread(
             client,
             logger,
             options.signal,
+            options.includeMessageClass,
           ),
         }
       : await withMicrosoftGraphRetry(async () => {
@@ -295,6 +299,7 @@ async function getCompleteThreadMessages(
   client: OutlookClient,
   logger: Logger,
   signal?: AbortSignal,
+  includeMessageClass?: boolean,
 ) {
   const budget = createCompleteThreadBudget();
   const pages = new GraphPagination();
@@ -332,7 +337,11 @@ async function getCompleteThreadMessages(
           .getClient()
           .api(next)
           .select(MESSAGE_SELECT_FIELDS)
-          .expand(MESSAGE_EXPAND_ATTACHMENTS)
+          .expand(
+            includeMessageClass
+              ? [MESSAGE_EXPAND_ATTACHMENTS, MESSAGE_EXPAND_MESSAGE_CLASS]
+              : MESSAGE_EXPAND_ATTACHMENTS,
+          )
       : undefined;
   }
   for (const message of messages) {

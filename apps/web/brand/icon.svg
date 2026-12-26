@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Placeholder brand mark: the letter R on the app primary colour (styles/globals.css --primary). -->
+  <rect x="0" y="0" width="512" height="512" fill="#0F172A" />
+  <g
+    fill="none"
+    stroke="currentColor"
+    stroke-width="64"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <path d="M156 128 L156 384" />
+    <path d="M156 128 L246 128 A78 78 0 0 1 246 284 L156 284" />
+    <path d="M246 284 L356 384" />
+  </g>
+</svg>

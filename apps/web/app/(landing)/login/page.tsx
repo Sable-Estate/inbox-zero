@@ -10,9 +10,11 @@ import {
   getRequiresReconsentDescription,
 } from "@/app/(landing)/login/messages";
 import { env } from "@/env";
+import { wasSignedOutElsewhere } from "@/utils/devices/signed-out-elsewhere";
 import { auth } from "@/utils/auth";
 import { isGoogleOauthEmulationEnabled } from "@/utils/gmail/oauth";
 import { shouldShowMcpReviewSignIn } from "@/utils/app-review-demo";
+import { getPdsConfig } from "@/utils/mcp/pds";
 import { getEnabledLoginProviders } from "@/utils/oauth/login-providers";
 import { AlertBasic } from "@/components/Alert";
 import { Button } from "@/components/ui/button";
@@ -25,6 +27,8 @@ import {
   getBrandTitle,
   getPossessiveBrandName,
 } from "@/utils/branding";
+
+const LOGIN_LOOKUP_LIMIT_MS = 2000;
 
 const CrispChatLoggedOutVisible = dynamic(() =>
   import("@/components/CrispChat").then((mod) => mod.CrispChatLoggedOutVisible),
@@ -46,8 +50,19 @@ export default async function AuthenticationPage(props: {
   const hasSessionCookie =
     Boolean(cookieStore.get("__Secure-better-auth.session_token")?.value) ||
     Boolean(cookieStore.get("better-auth.session_token")?.value);
-  const session =
-    hasSessionCookie && !searchParams?.error ? await auth() : null;
+  const { session, signedOutElsewhere } = await withinLoginLimit(async () => {
+    const session =
+      hasSessionCookie && !searchParams?.error
+        ? await auth().catch(() => null)
+        : null;
+    const signedOutElsewhere =
+      !session?.user &&
+      !searchParams?.error &&
+      !searchParams?.signedOut &&
+      (await wasSignedOutElsewhere(cookieStore.getAll()).catch(() => false));
+    return { session, signedOutElsewhere };
+  });
+  if (signedOutElsewhere) redirect("/logout");
   const nextPath = normalizeInternalPath(searchParams?.next);
   const isSelfHosted = env.NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS;
 
@@ -57,6 +72,7 @@ export default async function AuthenticationPage(props: {
 
   const enabledProviders = Array.from(getEnabledLoginProviders());
   const showReviewSignIn = shouldShowMcpReviewSignIn(nextPath);
+  const showRavenDrive = getPdsConfig() !== null;
 
   return (
     <div className="flex min-h-screen flex-col justify-center py-10 text-foreground">
@@ -73,6 +89,7 @@ export default async function AuthenticationPage(props: {
               enabledProviders={enabledProviders}
               useGoogleOauthEmulator={isGoogleOauthEmulationEnabled()}
               showReviewSignIn={showReviewSignIn}
+              showRavenDrive={showRavenDrive}
             />
           </Suspense>
         </div>
@@ -203,4 +220,28 @@ function ErrorAlert({ error }: { error: string }) {
       </Suspense>
     </>
   );
+}
+
+// The form must show even when the database hangs: one limit covers the
+// session lookup and the signed-out question, and a time-out means no session
+// is known.
+async function withinLoginLimit<T extends { session: unknown }>(
+  lookup: () => Promise<T>,
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<{ session: null; signedOutElsewhere: false }>(
+    (resolve) => {
+      timer = setTimeout(
+        () => resolve({ session: null, signedOutElsewhere: false }),
+        LOGIN_LOOKUP_LIMIT_MS,
+      );
+    },
+  );
+  try {
+    return await Promise.race([lookup().catch(() => null), timeout]).then(
+      (result) => result ?? { session: null, signedOutElsewhere: false },
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 }

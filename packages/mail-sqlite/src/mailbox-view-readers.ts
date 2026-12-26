@@ -8,6 +8,7 @@ import type {
   MailPredicate,
   WellKnownMailbox,
 } from "@inboxzero/mail-core/queries";
+import { splitConversationMailbox } from "@inboxzero/mail-core/queries";
 import type { SqlTransaction, SqlValue } from "./driver";
 import {
   compilePredicate,
@@ -172,18 +173,19 @@ function readCounts(
 }
 
 function filteredScope(scope: CountScope) {
-  const mailbox =
-    scope.predicate.kind === "mailbox" ? scope.predicate.mailbox : null;
+  const split = splitConversationMailbox(scope.predicate);
+  const mailbox = split?.mailbox ?? null;
   const searched = searchDrivenSource(scope.predicate, scope.search);
   const scoped = searched
     ? null
     : (roleDrivenSource(scope.predicate, scope.accountIds) ??
       membershipDrivenSource(scope.predicate, scope.accountIds));
   const source = searched ?? scoped;
-  const compiled =
-    mailbox === "archive" || mailbox === "all" || mailbox === "snoozed"
-      ? { sql: "1=1", bindings: [] as SqlValue[] }
-      : compilePredicate(searched?.rest ?? scope.predicate, scope.search);
+  const compiled = split
+    ? split.rest
+      ? compilePredicate(split.rest, scope.search)
+      : { sql: "1=1", bindings: [] as SqlValue[] }
+    : compilePredicate(searched?.rest ?? scope.predicate, scope.search);
   // The role or membership index already limits the accounts. Repeating the
   // filter on messages leads SQLite to look each conversation up by account
   // alone, rescanning the account once per conversation.

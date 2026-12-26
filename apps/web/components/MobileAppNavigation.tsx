@@ -7,7 +7,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useDisplayedEmail } from "@/hooks/useDisplayedEmail";
 import { useComposeModal } from "@/providers/ComposeModalProvider";
 import { cn } from "@/utils";
-import { isAppNavigationActive } from "./app-navigation";
+import { isAppNavigationActive, showsMobileCompose } from "./app-navigation";
 import { useAppNavigation } from "./AppNavigation";
 
 export function MobileAppNavigation() {
@@ -17,13 +17,14 @@ export function MobileAppNavigation() {
   const { items } = useAppNavigation();
   const { onOpen, isOpen } = useComposeModal();
   const { threadId } = useDisplayedEmail();
+  const barItems = items.filter((item) => item.name !== "Projects");
   const hasOpenEmail = Boolean(
     threadId || searchParams.get("threadId") || searchParams.get("thread-id"),
   );
 
   return (
     <div className="min-[821px]:hidden" data-testid="mobile-app-navigation">
-      {!hasOpenEmail && !isOpen && (
+      {showsMobileCompose(pathname) && !hasOpenEmail && !isOpen && (
         <button
           type="button"
           onClick={onOpen}
@@ -38,8 +39,12 @@ export function MobileAppNavigation() {
         aria-label={t`Primary navigation`}
         className="fixed inset-x-0 bottom-0 z-40 flex min-h-12 items-stretch border-t bg-background pb-[env(safe-area-inset-bottom)]"
       >
-        {items.map((item) => {
-          const active = isAppNavigationActive(item, pathname);
+        {barItems.map((item) => {
+          const active = isAppNavigationActive(
+            item,
+            pathname,
+            barItems.map((barItem) => barItem.name),
+          );
           return (
             <Link
               key={item.name}

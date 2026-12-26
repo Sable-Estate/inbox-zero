@@ -4,6 +4,7 @@ import {
   StatsEmailCard,
   StatsEmailLayout,
 } from "./components/stats-email-layout";
+import { BRAND_URL } from "../src/brand";
 
 type EmailItem = {
   from: string;
@@ -34,7 +35,7 @@ const MAX_SUBJECTS_PER_SENDER = 3;
 
 export default function SummaryEmail(props: SummaryEmailProps) {
   const {
-    baseUrl = "https://www.getinboxzero.com",
+    baseUrl = `${BRAND_URL}`,
     archivedEmailCount = 0,
     archivedEmails = [],
     coldEmailers,
@@ -82,7 +83,7 @@ export default function SummaryEmail(props: SummaryEmailProps) {
 }
 
 SummaryEmail.PreviewProps = {
-  baseUrl: "https://www.getinboxzero.com",
+  baseUrl: `${BRAND_URL}`,
   emailAccountId: "example-account",
   periodEnd: new Date("2024-03-20"),
   archivedEmailCount: 8,
@@ -90,23 +91,22 @@ SummaryEmail.PreviewProps = {
     {
       from: "Updates <updates@example.com>",
       subject: "New product features this week",
-      url: "https://www.getinboxzero.com/example-account/mail?thread-id=update-1",
-      senderUrl:
-        "https://www.getinboxzero.com/example-account/mail?q=from%3Aupdates%40example.com",
+      url: `${BRAND_URL}/example-account/mail?thread-id=update-1`,
+      senderUrl: `${BRAND_URL}/example-account/mail?q=from%3Aupdates%40example.com`,
       sentAt: new Date("2024-03-20"),
       ruleName: "Marketing",
     },
     {
       from: "Updates <updates@example.com>",
       subject: "Last chance to join our webinar",
-      url: "https://www.getinboxzero.com/example-account/mail?thread-id=update-2",
+      url: `${BRAND_URL}/example-account/mail?thread-id=update-2`,
       sentAt: new Date("2024-03-19"),
       ruleName: "Marketing",
     },
     {
       from: "Newsletter <newsletter@example.com>",
       subject: "Weekly industry roundup",
-      url: "https://www.getinboxzero.com/example-account/mail?thread-id=newsletter",
+      url: `${BRAND_URL}/example-account/mail?thread-id=newsletter`,
       sentAt: new Date("2024-03-19"),
       ruleName: "Newsletter",
     },
@@ -115,25 +115,22 @@ SummaryEmail.PreviewProps = {
     {
       from: "James <james@example.com>",
       subject: "Quick question about your website",
-      url: "https://www.getinboxzero.com/example-account/mail?thread-id=outreach-1",
-      notColdUrl:
-        "https://www.getinboxzero.com/example-account/cold-email-blocker?not-cold=flagged-james",
+      url: `${BRAND_URL}/example-account/mail?thread-id=outreach-1`,
+      notColdUrl: `${BRAND_URL}/example-account/cold-email-blocker?not-cold=flagged-james`,
       sentAt: new Date("2024-03-15"),
     },
     {
       from: "Matt <matt@example.com>",
       subject: "Want to reach more customers?",
-      url: "https://www.getinboxzero.com/example-account/mail?thread-id=outreach-2",
-      notColdUrl:
-        "https://www.getinboxzero.com/example-account/cold-email-blocker?not-cold=flagged-matt",
+      url: `${BRAND_URL}/example-account/mail?thread-id=outreach-2`,
+      notColdUrl: `${BRAND_URL}/example-account/cold-email-blocker?not-cold=flagged-matt`,
       sentAt: new Date("2024-03-15"),
     },
     {
       from: "Paul <paul@example.com>",
       subject: "",
-      url: "https://www.getinboxzero.com/example-account/mail?thread-id=outreach-3",
-      notColdUrl:
-        "https://www.getinboxzero.com/example-account/cold-email-blocker?not-cold=flagged-paul",
+      url: `${BRAND_URL}/example-account/mail?thread-id=outreach-3`,
+      notColdUrl: `${BRAND_URL}/example-account/cold-email-blocker?not-cold=flagged-paul`,
       sentAt: new Date("2024-03-15"),
     },
   ],

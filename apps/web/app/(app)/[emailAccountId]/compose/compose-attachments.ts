@@ -43,30 +43,8 @@ export function mergeDraftAttachments(
     if (match) claimed.add(match);
     return match;
   });
-  const sameFile = (
-    a: Pick<ComposeAttachment, "disposition" | "filename" | "size">,
-    b: Pick<ComposeAttachment, "disposition" | "filename" | "size">,
-  ) =>
-    a.disposition === b.disposition &&
-    a.filename === b.filename &&
-    a.size === b.size;
   const uploaded = listed.map((item, index): ComposeAttachment => {
-    // A draft moved to another mailbox lists its files under new ids, so a file
-    // is also recognised by its name and size, but only when exactly one file
-    // fits on each side: with twins, which is which can't be told.
-    let known = byId[index];
-    if (!known) {
-      const candidates = current.filter(
-        (attachment) =>
-          !claimed.has(attachment) &&
-          attachment.status === "uploaded" &&
-          sameFile(attachment, item),
-      );
-      const twins = listed.filter(
-        (other, otherIndex) => !byId[otherIndex] && sameFile(other, item),
-      );
-      if (candidates.length === 1 && twins.length === 1) known = candidates[0];
-    }
+    const known = byId[index];
     return {
       id: known?.id ?? item.id,
       filename: item.filename,

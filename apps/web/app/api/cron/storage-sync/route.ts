@@ -3,13 +3,19 @@ import { withError } from "@/utils/middleware";
 import { hasCronSecret, hasPostCronSecret } from "@/utils/cron";
 import { captureException } from "@/utils/error";
 import prisma from "@/utils/prisma";
+import { createRunClock } from "@/utils/engine/run-clock";
+import type { StorageProvider } from "@/generated/prisma/client";
 import type { Logger } from "@/utils/logger";
 import { syncStorageForEmailAccount } from "@/utils/storage-ledger/run";
+import { getPdsConfig } from "@/utils/mcp/pds";
+import { isStorageProviderEnabled } from "@/utils/storage/oauth";
 import { provisionMissingDrives } from "@/utils/mcp/drive-provisioning";
 
 export const maxDuration = 300;
 
 const ACCOUNT_BATCH = 20;
+// Leaves room for the drive sweep and the answer within maxDuration.
+const RUN_BUDGET_MS = 180 * 1000;
 
 export const GET = withError("cron/storage-sync", async (request) => {
   if (!hasCronSecret(request)) {
@@ -29,7 +35,8 @@ export const POST = withError("cron/storage-sync", async (request) => {
   return NextResponse.json(await syncStaleAccounts(request.logger));
 });
 
-// Oldest-synced mailboxes first, so repeated calls cover everyone.
+// Least recently attempted mailboxes first, so repeated calls cover everyone
+// and one broken space cannot keep its mailbox at the front for ever.
 async function syncStaleAccounts(logger: Logger) {
   const startedAt = Date.now();
   const connections = await prisma.driveConnection.findMany({
@@ -37,41 +44,64 @@ async function syncStaleAccounts(logger: Logger) {
     select: { emailAccountId: true },
     distinct: ["emailAccountId"],
   });
+  const enabledProviders = (
+    ["dropbox", "box"] satisfies StorageProvider[]
+  ).filter(isStorageProviderEnabled);
   const storageConnections = await prisma.storageConnection.findMany({
-    where: { isConnected: true },
+    where: { isConnected: true, provider: { in: enabledProviders } },
     select: { emailAccountId: true },
     distinct: ["emailAccountId"],
   });
-  const ravenStates = await prisma.storageSyncState.findMany({
-    where: { source: "raven_drive" },
-    select: { emailAccountId: true },
-  });
+  // Only mailboxes that will really try Raven Drive count: otherwise one that
+  // never records an attempt would keep a place at the front for ever.
+  const ravenOn = getPdsConfig()
+    ? { emailAccount: { user: { ravenDriveEnabled: true } } }
+    : null;
+  const ravenStates = ravenOn
+    ? await prisma.storageSyncState.findMany({
+        where: { source: "raven_drive", ...ravenOn },
+        select: { emailAccountId: true },
+      })
+    : [];
+  const teamMembers = ravenOn
+    ? await prisma.orgTeamMember.findMany({
+        where: {
+          team: { spaceStatus: "READY", pdsDriveId: { not: null } },
+          member: ravenOn,
+        },
+        select: { member: { select: { emailAccountId: true } } },
+      })
+    : [];
   const accountIds = [
     ...new Set([
       ...connections.map((c) => c.emailAccountId),
       ...storageConnections.map((c) => c.emailAccountId),
       ...ravenStates.map((s) => s.emailAccountId),
+      ...teamMembers.map((t) => t.member.emailAccountId),
     ]),
   ];
   const states = await prisma.storageSyncState.groupBy({
     by: ["emailAccountId"],
     where: { emailAccountId: { in: accountIds } },
-    _min: { lastSyncAt: true },
+    _max: { lastAttemptAt: true },
   });
   const lastSync = new Map(
-    states.map((s) => [s.emailAccountId, s._min.lastSyncAt?.getTime() ?? 0]),
+    states.map((s) => [s.emailAccountId, s._max.lastAttemptAt?.getTime() ?? 0]),
   );
   const due = accountIds
     .sort((a, b) => (lastSync.get(a) ?? 0) - (lastSync.get(b) ?? 0))
     .slice(0, ACCOUNT_BATCH);
 
+  const clock = createRunClock(new Date(), undefined, RUN_BUDGET_MS);
   let synced = 0;
   let failed = 0;
   for (const emailAccountId of due) {
+    if (clock.expired()) break;
     const outcomes = await syncStorageForEmailAccount({
       emailAccountId,
       includeRaven: false,
       logger: logger.with({ emailAccountId }),
+      clock,
     }).catch((error) => {
       logger.error("Storage sync failed for mailbox", {
         emailAccountId,
@@ -87,7 +117,7 @@ async function syncStaleAccounts(logger: Logger) {
     logger,
     Math.min(60_000, Math.max(0, remaining)),
   );
-  return { accounts: due.length, synced, failed, driveProvisioning };
+  return { accounts: synced + failed, synced, failed, driveProvisioning };
 }
 
 async function runDriveSweep(logger: Logger, budgetMs: number) {

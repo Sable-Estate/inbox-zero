@@ -131,6 +131,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -175,6 +176,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -216,6 +218,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -260,6 +263,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: true,
+        matchingOnly: false,
         hasAiAccess: true,
       },
     } as any);
@@ -351,6 +355,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -398,6 +403,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -440,6 +446,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -478,6 +485,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -517,6 +525,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -561,6 +570,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -604,6 +614,50 @@ describe("processHistoryForUser - 404 Handling", () => {
     );
   });
 
+  it("without rules, passes on an added message that came without labels", async () => {
+    const email = "user@test.com";
+    const emailAccount = {
+      id: "account-123",
+      email,
+      lastSyncedHistoryId: "1000",
+    };
+    vi.mocked(getWebhookEmailAccount).mockResolvedValue(emailAccount as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: {
+          ...emailAccount,
+          account: {
+            access_token: "token",
+            refresh_token: "refresh",
+            expires_at: new Date(Date.now() + 3_600_000),
+          },
+          rules: [],
+        },
+        hasAutomationRules: false,
+        matchingOnly: true,
+        hasAiAccess: false,
+      },
+    } as any);
+    vi.mocked(getHistory).mockResolvedValue({
+      history: [
+        {
+          id: "1100",
+          messagesAdded: [{ message: { id: "m1", threadId: "t1" } }],
+        },
+      ],
+    } as any);
+    vi.mocked(processHistoryItem).mockResolvedValue("handled");
+
+    await processHistoryForUser(
+      { emailAddress: email, historyId: 1100 },
+      {},
+      logger,
+    );
+
+    expect(processHistoryItem).toHaveBeenCalledTimes(1);
+  });
+
   it("uses BigInt math for large Gmail history IDs", async () => {
     const email = "user@test.com";
     const historyId = "90071992547409934000";
@@ -627,6 +681,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -665,6 +720,7 @@ describe("processHistoryForUser - 404 Handling", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -726,6 +782,7 @@ describe("processHistoryForUser - authentication failures", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);
@@ -980,6 +1037,7 @@ describe("processHistoryForUser - mail that no history tells of", () => {
           rules: [],
         },
         hasAutomationRules: false,
+        matchingOnly: false,
         hasAiAccess: false,
       },
     } as any);

@@ -11,6 +11,10 @@ import { Input } from "@/components/Input";
 import { toastError, toastSuccess } from "@/components/Toast";
 import { useRouter, useSearchParams } from "next/navigation";
 import { normalizeInternalPath } from "@/utils/path";
+import {
+  isRavenDriveChoiceOff,
+  writeRavenDriveChoiceCookie,
+} from "@/utils/raven-drive-choice";
 import type { GetSsoSignInResponse } from "@/app/api/sso/signin/route";
 import {
   trackAuthFailure,
@@ -48,6 +52,7 @@ function SSOLoginForm() {
   const searchParams = useSearchParams();
   const nextPath =
     normalizeInternalPath(searchParams?.get("next")) ?? "/accounts";
+  const driveParam = searchParams?.get("drive");
   const {
     register,
     handleSubmit,
@@ -63,6 +68,9 @@ function SSOLoginForm() {
     async (data) => {
       setIsSubmitting(true);
       trackAuthStarted(posthog, "sso");
+      // This page has no switch: it carries what the sign-in page showed, and
+      // a direct visit starts from "on", so an old cookie can't apply.
+      writeRavenDriveChoiceCookie(!isRavenDriveChoiceOff(driveParam));
       try {
         const paramsString = new URLSearchParams({
           email: data.email,
@@ -112,7 +120,7 @@ function SSOLoginForm() {
         setIsSubmitting(false);
       }
     },
-    [posthog, router, nextPath],
+    [posthog, router, nextPath, driveParam],
   );
 
   return (

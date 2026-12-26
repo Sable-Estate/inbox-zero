@@ -1,0 +1,329 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  getContact: vi.fn(),
+  readTimeline: vi.fn(),
+  listOpenItems: vi.fn(),
+  search: vi.fn(),
+  listProjectsFor: vi.fn(),
+  listSubjects: vi.fn(),
+  getSubject: vi.fn(),
+  rows: vi.fn(),
+}));
+vi.mock("@/utils/prisma", () => ({
+  default: {
+    engineConnection: { findMany: async () => [] },
+    projectHidden: { findMany: async () => [] },
+    projectItem: { findMany: async () => [{ shareId: "s1" }] },
+  },
+}));
+vi.mock("@/utils/engine/contacts", () => ({
+  engineSubjectOfUser: async () => ({ personId: "p1", orgId: "o1" }),
+}));
+vi.mock("@/utils/engine/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/engine/client")>()),
+  getContact: (...args: unknown[]) => mocks.getContact(...args),
+  readTimeline: (...args: unknown[]) => mocks.readTimeline(...args),
+  listOpenItems: (...args: unknown[]) => mocks.listOpenItems(...args),
+  search: (...args: unknown[]) => mocks.search(...args),
+  listSubjects: (...args: unknown[]) => mocks.listSubjects(...args),
+  getSubject: (...args: unknown[]) => mocks.getSubject(...args),
+}));
+vi.mock("@/utils/engine/search", () => ({
+  liveConnections: async () => [{ id: "conn" }],
+  keepLiveItems: async (_u: string, _p: string, items: unknown[]) => ({
+    keptItems: items,
+  }),
+}));
+vi.mock("@/utils/projects/access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/projects/access")>()),
+  getProjectPerson: async () => ({ claim: { personId: "p1", orgId: "o1" } }),
+}));
+vi.mock("@/utils/projects/read", () => ({
+  listProjectsFor: (...args: unknown[]) => mocks.listProjectsFor(...args),
+}));
+vi.mock("@/utils/people/rows", () => ({
+  activityRows: (input: { items: unknown[] }) => mocks.rows(input),
+}));
+
+import { EngineHttpError } from "@/utils/engine/client";
+import { readEmails, readEverything, readFiles } from "@/utils/people/activity";
+import { readOpenItems } from "@/utils/people/open-items";
+import { copyPlacesOf, projectsWithPerson } from "@/utils/people/projects";
+import { ProjectsUnreachableError } from "@/utils/projects/access";
+
+const subject = { personId: "p1", orgId: "o1" };
+const contact = {
+  id: "c1",
+  me: false,
+  addresses: ["ana@example.test"],
+  handles: [],
+};
+
+// Answers when told, and runs out with the request's limit like the client.
+function slow(signal: AbortSignal | undefined) {
+  return new Promise<never>((_resolve, reject) => {
+    signal?.addEventListener("abort", () =>
+      reject(new EngineHttpError(0, "timeout")),
+    );
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.getContact.mockResolvedValue(contact);
+});
+
+describe("one time limit for all engine calls of a request", () => {
+  it("gives open items without titles when the limit is over", async () => {
+    mocks.listOpenItems.mockResolvedValue({
+      items: [1, 2, 3].map((n) => ({
+        thread: `t${n}`,
+        waiting_on: "me",
+        item: { connection_id: "conn", item_id: `i${n}` },
+        date: "2026-12-01T10:00:00Z",
+        quiet: false,
+      })),
+    });
+    mocks.search.mockImplementation((_s, _r, options) => slow(options?.signal));
+    const views = await readOpenItems("u1", "c1", AbortSignal.timeout(100));
+    expect(views.map((v) => [v.thread, v.title])).toEqual([
+      ["t1", null],
+      ["t2", null],
+      ["t3", null],
+    ]);
+    // Every call of the request shares the one signal.
+    const signals = mocks.search.mock.calls.map(([, , o]) => o?.signal);
+    expect(new Set(signals).size).toBe(1);
+  }, 3000);
+
+  it("hands the request's limit to the project listing", async () => {
+    mocks.listProjectsFor.mockResolvedValue([]);
+    const signal = AbortSignal.timeout(1000);
+    await projectsWithPerson("u1", subject, ["ana@example.test"], signal);
+    expect(mocks.listProjectsFor).toHaveBeenCalledWith("u1", signal);
+  });
+
+  it("counts a project listing that is still running when the limit is over as not reachable", async () => {
+    mocks.listProjectsFor.mockImplementation(
+      (_u: string, signal?: AbortSignal) => slow(signal),
+    );
+    await expect(
+      projectsWithPerson(
+        "u1",
+        subject,
+        ["ana@example.test"],
+        AbortSignal.timeout(100),
+      ),
+    ).rejects.toBeInstanceOf(ProjectsUnreachableError);
+  }, 3000);
+
+  it("gives the projects found so far, and says nothing is reachable only when nothing came", async () => {
+    mocks.listProjectsFor.mockResolvedValue(
+      ["a", "b", "c"].map((id) => ({ id, name: id, kind: "project" })),
+    );
+    const item = { connection_id: "x", item_id: "i" };
+    mocks.search.mockImplementation((_s, request, options) =>
+      request.filters.project === "a"
+        ? Promise.resolve({ items: [item] })
+        : slow(options?.signal),
+    );
+    const found = await projectsWithPerson(
+      "u1",
+      subject,
+      ["ana@example.test"],
+      AbortSignal.timeout(100),
+    );
+    expect(found.map((p) => p.id)).toEqual(["a"]);
+
+    mocks.search.mockImplementation((_s, _r, options) => slow(options?.signal));
+    await expect(
+      projectsWithPerson(
+        "u1",
+        subject,
+        ["ana@example.test"],
+        AbortSignal.timeout(100),
+      ),
+    ).rejects.toBeInstanceOf(ProjectsUnreachableError);
+  }, 3000);
+});
+
+describe("the Files tab", () => {
+  const file = (id: string, role: string) => ({
+    item_id: id,
+    connection_id: "conn",
+    people: [{ address: "ana@example.test", role }],
+  });
+
+  it("reads on until the page is full or the cursor ends, at most five pages", async () => {
+    mocks.rows.mockImplementation(async ({ items }) =>
+      items.map((i: { item_id: string }) => ({ key: i.item_id })),
+    );
+    mocks.search
+      .mockResolvedValueOnce({ items: [file("x", "to")], next_cursor: "n1" })
+      .mockResolvedValueOnce({ items: [file("y", "from")], next_cursor: null });
+    const page = await readFiles("u1", "acc", "c1");
+    expect(page.rows).toEqual([{ key: "y" }]);
+    expect(page.nextCursor).toBeNull();
+    expect(mocks.search).toHaveBeenCalledTimes(2);
+    expect(mocks.search.mock.calls[1][1].cursor).toBe("n1");
+
+    mocks.search.mockReset();
+    mocks.search.mockImplementation(async () => ({
+      items: [file("z", "to")],
+      next_cursor: "more",
+    }));
+    const empty = await readFiles("u1", "acc", "c1");
+    expect(empty.rows).toEqual([]);
+    expect(empty.nextCursor).toBe("more");
+    expect(mocks.search).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("the activity reads share one limit", () => {
+  const mail = (id: string) => ({ item_id: id, connection_id: "conn" });
+  beforeEach(() => {
+    mocks.rows.mockImplementation(async ({ items }) =>
+      items.map((i: { item_id: string }) => ({ key: i.item_id })),
+    );
+  });
+
+  it("gives the contact read and every search the same signal", async () => {
+    mocks.search
+      .mockResolvedValueOnce({ items: [], next_cursor: "n1" })
+      .mockResolvedValueOnce({ items: [], next_cursor: null });
+    await readEmails("u1", "acc", "c1");
+    const signals = [
+      mocks.getContact.mock.calls[0][2]?.signal,
+      ...mocks.search.mock.calls.map(([, , o]) => o?.signal),
+    ];
+    expect(mocks.search).toHaveBeenCalledTimes(2);
+    expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+    expect(new Set(signals).size).toBe(1);
+  });
+
+  it("gives the rows so far with the present cursor when the limit is over", async () => {
+    mocks.search
+      .mockResolvedValueOnce({ items: [mail("a")], next_cursor: "n1" })
+      .mockImplementationOnce((_s, _r, options) => slow(options?.signal));
+    const page = await readEmails(
+      "u1",
+      "acc",
+      "c1",
+      undefined,
+      AbortSignal.timeout(100),
+    );
+    expect(page.rows).toEqual([{ key: "a" }]);
+    expect(page.nextCursor).toBe("n1");
+  }, 3000);
+
+  it("says it can't be reached only when nothing came", async () => {
+    mocks.search.mockImplementation((_s, _r, options) => slow(options?.signal));
+    await expect(
+      readEmails("u1", "acc", "c1", undefined, AbortSignal.timeout(100)),
+    ).rejects.toBeInstanceOf(ProjectsUnreachableError);
+  }, 3000);
+
+  it("stops reading once the page is full", async () => {
+    mocks.search.mockImplementation(async () => ({
+      items: Array.from({ length: 50 }, (_, n) => mail(`m${n}`)),
+      next_cursor: "more",
+    }));
+    const page = await readEmails("u1", "acc", "c1");
+    expect(page.rows).toHaveLength(50);
+    expect(page.nextCursor).toBe("more");
+    expect(mocks.search).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts with the cursor it is given", async () => {
+    mocks.search.mockResolvedValue({ items: [], next_cursor: null });
+    await readEmails("u1", "acc", "c1", "start");
+    expect(mocks.search.mock.calls[0][1].cursor).toBe("start");
+    mocks.readTimeline.mockResolvedValue({ items: [], next_cursor: null });
+    await readEverything("u1", "acc", "c1", "tl");
+    expect(mocks.readTimeline.mock.calls[0][1].cursor).toBe("tl");
+    expect(mocks.readTimeline.mock.calls[0][2]?.signal).toBeInstanceOf(
+      AbortSignal,
+    );
+  });
+});
+
+describe("what counts as an answer", () => {
+  it("counts a project that says not found as an answer", async () => {
+    mocks.listProjectsFor.mockResolvedValue(
+      ["a", "b"].map((id) => ({ id, name: id, kind: "project" })),
+    );
+    mocks.search.mockImplementation((_s, request, options) =>
+      request.filters.project === "a"
+        ? Promise.reject(new EngineHttpError(404, "not_found"))
+        : slow(options?.signal),
+    );
+    await expect(
+      projectsWithPerson(
+        "u1",
+        subject,
+        ["ana@example.test"],
+        AbortSignal.timeout(100),
+      ),
+    ).resolves.toEqual([]);
+  }, 3000);
+
+  it("goes on with an error that is not a stopped call, even when the limit is over", async () => {
+    mocks.listOpenItems.mockResolvedValue({
+      items: [
+        {
+          thread: "t1",
+          waiting_on: "me",
+          item: { connection_id: "conn", item_id: "i1" },
+          date: "2026-12-01T10:00:00Z",
+          quiet: false,
+        },
+      ],
+    });
+    mocks.search.mockRejectedValue(new EngineHttpError(400, "bad_request"));
+    await expect(
+      readOpenItems("u1", "c1", AbortSignal.abort()),
+    ).rejects.toBeInstanceOf(ProjectsUnreachableError);
+  });
+});
+
+describe("colleagues' rows after the page's time is over", () => {
+  it("keeps the colleague's row when the timeline used up the page's time", async () => {
+    mocks.readTimeline.mockResolvedValue({
+      items: [{ item_id: "i1", connection_id: "other" }],
+      next_cursor: null,
+    });
+    mocks.listSubjects.mockImplementation(async (_c, options) => {
+      if (options?.signal?.aborted) throw new EngineHttpError(0, "timeout");
+      return { subjects: [{ id: "pr1", name: "Harbor" }] };
+    });
+    mocks.getSubject.mockResolvedValue({
+      copies: [{ id: "s1", connection_id: "other", item_id: "i1" }],
+    });
+    mocks.rows.mockImplementation(
+      async ({
+        copyPlaces,
+      }: {
+        copyPlaces: () => Promise<Map<string, unknown>>;
+      }) => [{ places: (await copyPlaces()).size }],
+    );
+    const page = AbortSignal.timeout(1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(page.aborted).toBe(true);
+    const result = await readEverything("u1", "acc", "c1", undefined, page);
+    expect(result.rows).toEqual([{ places: 1 }]);
+  });
+});
+
+describe("where colleagues' copies stand", () => {
+  it("gives what it has when the limit is over", async () => {
+    mocks.listSubjects.mockImplementation((_c, options) =>
+      slow(options?.signal),
+    );
+    const places = await copyPlacesOf("u1", AbortSignal.timeout(100));
+    expect(places.size).toBe(0);
+    expect(mocks.listSubjects.mock.calls[0][1]?.signal).toBeInstanceOf(
+      AbortSignal,
+    );
+  }, 3000);
+});

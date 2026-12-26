@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OperationState } from "@inboxzero/mail-core/operations";
 import type { QueryHandle } from "@inboxzero/mail-core/queries";
-import { queueReaderEmail } from "./queued-reply";
+import {
+  queueReaderEmail,
+  unmarkWhenQueuedSendDoesNotSend,
+  waitForQueuedSendToEnd,
+} from "./queued-reply";
+import {
+  clearAnsweredThreads,
+  getAnsweredThreads,
+  markThreadAnswered,
+} from "@/store/answered-threads";
 import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
 import { admissionRejectionCopy } from "@/utils/mail-engine/admission-notice";
 
@@ -35,6 +44,7 @@ describe("queueReaderEmail", () => {
       reason: "offline",
       status: "queued",
       threadId: "thread",
+      operationId: expect.any(String),
     });
     expect(client.observeOperation).not.toHaveBeenCalled();
   });
@@ -420,6 +430,7 @@ describe("queueReaderEmail", () => {
       reason: "blocked_auth",
       status: "queued",
       threadId: "thread",
+      operationId: expect.any(String),
     });
   });
 
@@ -442,8 +453,116 @@ describe("queueReaderEmail", () => {
       reason: "pending",
       status: "queued",
       threadId: "thread",
+      operationId: expect.any(String),
     });
     vi.useRealTimers();
+  });
+
+  describe("a send that stays queued", () => {
+    it("is followed until the mailbox settles it, with its real command id", async () => {
+      const client = createClient({
+        handle: createHandle({ status: "failed" }),
+      });
+      const outcome = await waitForQueuedSendToEnd({
+        client,
+        accountId: "account",
+        operationId: "mutation-retry-1",
+        threadId: "thread",
+      });
+      expect(outcome.status).toBe("failed");
+      expect(client.observeOperation).toHaveBeenCalledWith({
+        accountId: "account",
+        operationId: "mutation-retry-1",
+      });
+    });
+  });
+
+  describe("the watcher of a queued answer", () => {
+    const watch = (client: ReturnType<typeof createClient>) =>
+      unmarkWhenQueuedSendDoesNotSend({
+        client,
+        accountId: "account",
+        operationId: "op",
+        threadId: "thread",
+      });
+    const isMarked = () => getAnsweredThreads().marks.has("account:thread");
+
+    beforeEach(() => {
+      clearAnsweredThreads();
+      markThreadAnswered("account", "thread", { ownerId: "op" });
+    });
+
+    it("keeps the mark when the send went out", async () => {
+      await watch(
+        createClient({ handle: createHandle({ status: "succeeded" }) }),
+      );
+      expect(isMarked()).toBe(true);
+    });
+
+    it.each([
+      "failed",
+      "uncertain",
+      "cancelled",
+    ] as const)("takes the mark away when the send ends %s", async (status) => {
+      await watch(createClient({ handle: createHandle({ status }) }));
+      expect(isMarked()).toBe(false);
+    });
+
+    it("leaves the mark of a newer send alone", async () => {
+      markThreadAnswered("account", "thread", { ownerId: "newer-op" });
+      await watch(createClient({ handle: createHandle({ status: "failed" }) }));
+      expect(isMarked()).toBe(true);
+    });
+
+    it("takes the mark away after its last try", async () => {
+      vi.useFakeTimers();
+      const pending = watch(
+        createClient({ handle: createHandle({ status: "queued" }) }),
+      );
+      await vi.advanceTimersByTimeAsync(61 * 60_000);
+      await pending;
+      vi.useRealTimers();
+      expect(isMarked()).toBe(false);
+    });
+  });
+
+  describe("a letter sent from another mailbox", () => {
+    const sendFrom = { emailAccountId: "other-account" };
+    const send = (client: ReturnType<typeof createClient>) =>
+      queueReaderEmail({
+        client,
+        email: { ...createEmail(), sendFrom },
+        emailAccountId: "account-two",
+        messageIds: ["message"],
+        online: true,
+        threadId: "thread",
+      });
+
+    it("sends nothing when the saved draft lost sendFrom, as an older tab's schema does", async () => {
+      const client = createClient();
+      client.readDraft.mockResolvedValue({
+        status: "found",
+        draftRevision: 1,
+        content: { to: "person@example.com", subject: "Re: Hello" },
+      });
+      await expect(send(client)).rejects.toThrow(
+        "Reload your other tabs, then send again.",
+      );
+      expect(client.submitSend).not.toHaveBeenCalled();
+    });
+
+    it("sends when the saved draft keeps sendFrom", async () => {
+      const client = createClient({
+        handle: createHandle({ status: "succeeded" } as never),
+      });
+      client.readDraft.mockResolvedValue({
+        status: "found",
+        draftRevision: 1,
+        content: { sendFrom },
+      });
+      await send(client).catch(() => undefined);
+      expect(client.submitSend).toHaveBeenCalledOnce();
+    });
   });
 });
 

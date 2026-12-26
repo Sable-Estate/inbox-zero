@@ -46,6 +46,12 @@ vi.mock("./AppNavigation", () => ({
         icon: FolderIcon,
       },
       {
+        name: "Projects",
+        label: msg`Projects`,
+        href: "/account-1/projects",
+        icon: FolderIcon,
+      },
+      {
         name: "More",
         label: msg`More`,
         href: "/account-1/more",
@@ -65,13 +71,35 @@ afterEach(cleanup);
 
 describe("MobileAppNavigation", () => {
   it.each([
-    "/account-1/storage",
-    "/account-1/settings",
+    "/account-1/today",
+    "/account-1/mail",
   ])("opens New email from %s", (path) => {
     pathname = path;
     render(<MobileAppNavigation />);
     fireEvent.click(screen.getByRole("button", { name: "New email" }));
     expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    "/account-1/more",
+    "/account-1/settings",
+    "/account-1/storage",
+    "/account-1/projects",
+    "/account-1/mail/chats",
+  ])("keeps the floating button off %s", (path) => {
+    pathname = path;
+    render(<MobileAppNavigation />);
+    expect(screen.queryByRole("button", { name: "New email" })).toBeNull();
+  });
+
+  it("marks only More on Projects, which the phone bar doesn't have", () => {
+    pathname = "/account-1/projects";
+    render(<MobileAppNavigation />);
+    const current = screen
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page")
+      .map((link) => link.textContent);
+    expect(current).toEqual(["More"]);
   });
 
   it("names the navigation, exposes keyboard links and marks the active route", () => {
@@ -87,7 +115,14 @@ describe("MobileAppNavigation", () => {
     ).toBe("/account-1/mail");
   });
 
+  it("keeps Projects out of the bottom bar on a phone: it is under More", () => {
+    render(<MobileAppNavigation />);
+    expect(screen.queryByRole("link", { name: "Projects" })).toBeNull();
+    expect(screen.getByRole("link", { name: "More" })).toBeDefined();
+  });
+
   it("hides the floating button for an open email and while composing", () => {
+    pathname = "/account-1/mail";
     threadId = "thread-1";
     const { rerender } = render(<MobileAppNavigation />);
     expect(screen.queryByRole("button", { name: "New email" })).toBeNull();

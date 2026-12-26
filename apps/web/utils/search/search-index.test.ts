@@ -291,7 +291,6 @@ describe("searchEverything with the index on", () => {
       expect(call[1].filters?.source?.every((s) => inTable.includes(s))).toBe(
         true,
       );
-      expect(call[1].filters?.source).not.toContain("microsoft_mail");
       expect(call[1].filters?.source).not.toContain("calendar");
     }
   });
@@ -898,7 +897,7 @@ describe("searchEverything with the index on", () => {
   it("a made-up source needs only its line", async () => {
     liveMail([]);
     ENGINE_SOURCE_LINES.push({
-      source: "microsoft_mail",
+      source: "calendar",
       kinds: ["email"],
       group: "email",
       toEntries: (rows: EngineSearchRow[]) =>
@@ -931,12 +930,12 @@ describe("searchEverything with the index on", () => {
           items: [
             {
               ...indexResult().items[0],
-              source: "microsoft_mail",
+              source: "calendar",
               item_id: "ms1",
             },
           ],
           connections: [
-            { id: "c1", source: "microsoft_mail", sourceRowId: "acc_work" },
+            { id: "c1", source: "calendar", sourceRowId: "acc_work" },
           ],
         }),
       );
@@ -950,7 +949,7 @@ describe("searchEverything with the index on", () => {
 
       expect(
         vi.mocked(searchEngine).mock.calls[0][1].filters?.source,
-      ).toContain("microsoft_mail");
+      ).toContain("calendar");
       expect(result.items.map((i) => i.id)).toContain("ms1");
     } finally {
       ENGINE_SOURCE_LINES.pop();
@@ -1090,5 +1089,112 @@ describe("searchEverything with the index on", () => {
     expect(logged).not.toContain("Harbor lease");
     expect(logged).not.toContain("dana@harbor.example");
     for (const spy of spies) spy.mockRestore();
+  });
+});
+
+describe("Outlook mail in the index", () => {
+  function outlookResult(items: SearchResult["items"]) {
+    return indexResult({
+      groups: [
+        { source: "microsoft_mail", kind: "email", count: items.length },
+      ],
+      items: items.map((item) => ({
+        ...item,
+        source: "microsoft_mail" as const,
+      })),
+      connections: [
+        { id: "c1", source: "microsoft_mail", sourceRowId: "acc_work" },
+      ],
+    });
+  }
+
+  it("Outlook mail is asked for", async () => {
+    await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+    expect(vi.mocked(searchEngine).mock.calls[0][1].filters?.source).toContain(
+      "microsoft_mail",
+    );
+  });
+
+  it("an Outlook email opens in its own mailbox", async () => {
+    vi.mocked(searchEngine).mockResolvedValue(
+      outlookResult([
+        {
+          ...indexResult().items[0],
+          item_id: "AAMk-outlook-1",
+          links: { provider_thread_id: "conv-1" },
+          container: { thread: "conv-1" },
+        },
+      ]),
+    );
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].open).toMatchObject({
+      kind: "email",
+      emailAccountId: "acc_work",
+      messageId: "AAMk-outlook-1",
+      threadId: "conv-1",
+    });
+    expect(result.items[0].account).toBe("work@acme.example");
+  });
+
+  it("an Outlook attachment opens its mail", async () => {
+    vi.mocked(searchEngine).mockResolvedValue(
+      outlookResult([
+        attachmentRow({
+          item_id: "AAMk-outlook-1/file/1",
+          container: { thread: "conv-1" },
+        }),
+      ]),
+    );
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+    const file = result.items.find((i) => i.kind === "file");
+    expect(file?.open).toMatchObject({
+      kind: "email",
+      emailAccountId: "acc_work",
+      messageId: "AAMk-outlook-1",
+      threadId: "conv-1",
+    });
+  });
+
+  it("one Outlook email found live and in the index stands once", async () => {
+    liveMail([
+      makeMessage({
+        id: "AAMk-outlook-1",
+        threadId: "conv-1",
+        headers: { ...makeMessage().headers, "message-id": "" },
+      }),
+    ]);
+    vi.mocked(searchEngine).mockResolvedValue(
+      outlookResult([
+        {
+          ...indexResult().items[0],
+          item_id: "AAMk-outlook-1",
+          links: { provider_thread_id: "conv-1" },
+          container: { thread: "conv-1" },
+        },
+      ]),
+    );
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+    expect(result.items).toHaveLength(1);
   });
 });

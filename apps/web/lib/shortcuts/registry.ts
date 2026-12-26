@@ -286,6 +286,13 @@ const SHORTCUT_DEFINITIONS = [
     label: msg`Label`,
   },
   {
+    id: "tags",
+    keys: ["t"],
+    scope: "mail",
+    group: "Triage",
+    label: msg`Tags`,
+  },
+  {
     id: "markUnread",
     keys: ["u"],
     scope: "mail",

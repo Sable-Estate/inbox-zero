@@ -1,6 +1,7 @@
 import { registerEngineFeed } from "@/utils/engine/feed";
-import { gmailMailFeed } from "@/utils/engine/mail/mail-feed";
+import { mailFeed } from "@/utils/engine/mail/mail-feed";
 
 import "@/utils/engine/store-feeds/register";
 
-registerEngineFeed("gmail", gmailMailFeed);
+registerEngineFeed("gmail", mailFeed);
+registerEngineFeed("microsoft_mail", mailFeed);

@@ -21,12 +21,6 @@ import {
 } from "@/utils/email";
 import { formatShortDate } from "@/utils/date";
 import { ComposeEmailFormLazy } from "@/app/(app)/[emailAccountId]/compose/ComposeEmailFormLazy";
-import {
-  clearReplySender,
-  getReplySender,
-  getReplySenderKey,
-  setReplySender,
-} from "@/app/(app)/[emailAccountId]/compose/reply-sender-store";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import type { ParsedMessage } from "@/utils/types";
@@ -65,6 +59,7 @@ import {
   SentMessageOpenStatus,
   type SentMessageOpenState,
 } from "@/components/email-list/SentMessageOpenStatus";
+import { countSentMessageRecipients } from "@/utils/email/sent-message-open/sent-message-open";
 import {
   getMessageTranslation,
   useThreadTranslation,
@@ -102,6 +97,9 @@ export function EmailMessage({
   onSelect,
   onNavigateMessage,
   sentMessageOpen,
+  notDeliveredAt,
+  notDeliveredToSome,
+  repliedAt,
   replyAnchor,
   composerSessionMessageId,
   onReplySent,
@@ -146,6 +144,9 @@ export function EmailMessage({
   onSelect?: () => void;
   onNavigateMessage?: (direction: -1 | 1) => void;
   sentMessageOpen?: SentMessageOpenState;
+  notDeliveredAt?: string;
+  notDeliveredToSome?: { address?: string };
+  repliedAt?: string;
   /** For a reply the provider hasn't sent yet: the message replies thread on. */
   replyAnchor?: ThreadMessage;
   /** Keeps a composer's draft when this message's id changes under it. */
@@ -484,6 +485,9 @@ export function EmailMessage({
         toggleDetails={toggleDetails}
         hasDraft={hasDraft || visibleDrafts.length > 0}
         sentMessageOpen={sentMessageOpen}
+        notDeliveredAt={notDeliveredAt}
+        notDeliveredToSome={notDeliveredToSome}
+        repliedAt={repliedAt}
       />
 
       {expanded && (
@@ -630,6 +634,9 @@ function MessageHeader({
   onToggleKeyDown,
   hasDraft,
   sentMessageOpen,
+  notDeliveredAt,
+  notDeliveredToSome,
+  repliedAt,
 }: {
   message: ParsedMessage;
   menu?: React.ReactNode;
@@ -645,6 +652,9 @@ function MessageHeader({
   onToggleKeyDown: React.KeyboardEventHandler<HTMLElement>;
   hasDraft: boolean;
   sentMessageOpen?: SentMessageOpenState;
+  notDeliveredAt?: string;
+  notDeliveredToSome?: { address?: string };
+  repliedAt?: string;
 }) {
   const { t, i18n } = useLingui();
   const { emailAccount, emailAccountId, userEmail } = useAccount();
@@ -842,9 +852,15 @@ function MessageHeader({
             {menu}
           </span>
         )}
-        {isSent &&
-          !message.labelIds?.includes(GmailLabel.DRAFT) &&
-          sentMessageOpen && <SentMessageOpenStatus open={sentMessageOpen} />}
+        {isSent && !message.labelIds?.includes(GmailLabel.DRAFT) && (
+          <SentMessageOpenStatus
+            open={sentMessageOpen}
+            notDeliveredAt={notDeliveredAt}
+            notDeliveredToSome={notDeliveredToSome}
+            repliedAt={repliedAt}
+            recipientCount={countSentMessageRecipients(message.headers)}
+          />
+        )}
         <time
           className="shrink-0 whitespace-nowrap text-muted-foreground text-xs"
           dateTime={message.headers.date}
@@ -929,7 +945,6 @@ function ReplyPanel({
     composeMode,
   );
 
-  const senderKey = getReplySenderKey(emailAccountId, draftSessionId);
   const replyRef = useRef<HTMLDivElement>(null);
   // A forward owns its original source once composing starts. A later cache
   // fallback must not replace that source or discard the unsent editor state.
@@ -1059,10 +1074,6 @@ function ReplyPanel({
         draftKeyMessageId={replyTargetId}
         draftMode={composeMode}
         draftSessionId={draftSessionId}
-        defaultFromAccountId={getReplySender(senderKey)}
-        onSenderFixed={(accountId: string) =>
-          setReplySender(senderKey, accountId)
-        }
         onSubmitting={concealSentReply}
         onClose={(queuedOperationId?: string) => {
           // An offline send closes again once queued; the handoff closes it.
@@ -1080,18 +1091,12 @@ function ReplyPanel({
           setHandingOffSend(true);
           awaitSentReply(queuedOperationId).then(closeAfterSend);
         }}
-        onRestore={(fromAccountId: string) => {
-          // The restored reply opens from the mailbox it was written from.
-          setReplySender(senderKey, fromAccountId);
+        onRestore={() => {
           // Undo restores a fresh composer, which needs this one closed first.
           if (handoffStarted.current) closeAfterSend();
           onRestore?.();
         }}
-        onDiscard={async (draftId?: string) => {
-          const discarded = await onDiscard(draftId);
-          if (discarded !== false) clearReplySender(senderKey);
-          return discarded;
-        }}
+        onDiscard={onDiscard}
         onPopOut={() => {
           popOutReply({
             emailAccountId,
@@ -1107,7 +1112,6 @@ function ReplyPanel({
         }}
         onMarkDone={onMarkDone}
         onSuccess={(messageId: string, threadId: string) => {
-          clearReplySender(senderKey);
           onSendSuccess(messageId, threadId);
           onCloseCompose();
         }}
@@ -1174,6 +1178,10 @@ const prepareReplyingToEmail = ({
     // Keep original BCC if available
     bcc: sentFromUser ? message.headers.bcc : "",
     references: threadOn.headers.references,
+    answered: {
+      headerMessageId: threadOn.headers["message-id"] || undefined,
+      references: threadOn.headers.references || undefined,
+    },
     draftHtml: "",
     quotedContentHtml: html,
   };
@@ -1207,6 +1215,18 @@ const prepareForwardingEmail = (
   quotedContentHtml: "",
 });
 
+// A saved reply carries its own Message-ID; the email it answers is named by
+// In-Reply-To, and References end with it.
+function getAnsweredHeaders(draft: ParsedMessage): ReplyingToEmail["answered"] {
+  const headerMessageId = draft.headers["in-reply-to"]?.trim();
+  if (!headerMessageId) return;
+  const references = (draft.headers.references ?? "")
+    .split(/\s+/)
+    .filter((id) => id && id !== headerMessageId)
+    .join(" ");
+  return { headerMessageId, references: references || undefined };
+}
+
 function prepareDraftReplyEmail(draft: ParsedMessage): ReplyingToEmail {
   const splitHtml = extractDraftComposerContent(
     draft.textHtml,
@@ -1223,6 +1243,7 @@ function prepareDraftReplyEmail(draft: ParsedMessage): ReplyingToEmail {
     cc: draft.headers.cc,
     bcc: draft.headers.bcc,
     references: draft.headers.references,
+    answered: getAnsweredHeaders(draft),
     draftHtml: splitHtml.draftHtml,
     quotedContentHtml: splitHtml.originalHtml,
     draftHasAttachments: Boolean(

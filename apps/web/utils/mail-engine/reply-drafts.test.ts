@@ -800,6 +800,41 @@ describe("local reply drafts", () => {
     setActiveMailClient(null);
   });
 
+  it("brings back the mailbox an undone reply was to be sent from", async () => {
+    const { setActiveMailClient } = await import("./active-client");
+    const sent = sendEmailToDraftContent({
+      to: "leslie@example.com",
+      subject: "Re: Reply Workflow Message",
+      messageHtml: "<p>Hello</p>",
+      sendFrom: { emailAccountId: "other-account", headerMessageId: "<a@x>" },
+    });
+    setActiveMailClient({
+      async readDraft() {
+        return { status: "found" as const, draftRevision: 1, content: sent };
+      },
+      async saveDraft() {
+        return {
+          status: "saved" as const,
+          draftRevision: 1,
+          revision: { databaseEpoch: "e", sequence: 1 },
+        };
+      },
+    } as never);
+    await restoreUnsentReplyDraft({
+      emailAccountId: "account",
+      threadId: "thread",
+      messageId: "parent",
+      operationId: "send-1",
+    });
+    expect(
+      (await getReplyDraft(replyIdentity))?.content?.values.sendFrom,
+    ).toEqual({
+      emailAccountId: "other-account",
+      headerMessageId: "<a@x>",
+    });
+    setActiveMailClient(null);
+  });
+
   it("restores through an explicit mail client when the active client is missing", async () => {
     const { setActiveMailClient } = await import("./active-client");
     setActiveMailClient(null);

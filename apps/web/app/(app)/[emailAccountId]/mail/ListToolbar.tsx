@@ -16,6 +16,7 @@ import {
   StarIcon,
   StarOffIcon,
   TagIcon,
+  TagsIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
@@ -83,6 +84,8 @@ export type ListToolbarProps = {
   onStarSelected: () => void;
   /** Omitted when the current view can't label (combined inboxes). */
   onLabelSelected?: () => void;
+  /** Omitted when tags are off or no selected conversation can carry one. */
+  onTagsSelected?: () => void;
   /** Omitted when there's no split the senders could join. */
   onAddToSplitSelected?: () => void;
   onClearSelection: () => void;
@@ -125,6 +128,7 @@ export const ListToolbar = memo(function ListToolbar({
   onStarSelected,
   onLabelSelected,
   onAddToSplitSelected,
+  onTagsSelected,
   onClearSelection,
   onOpenMailNav,
 }: ListToolbarProps) {
@@ -249,6 +253,22 @@ export const ListToolbar = memo(function ListToolbar({
                 className={cn(toolbarButton, "w-8 justify-center px-0")}
               >
                 <TagIcon className="size-3.5" />
+              </button>
+            </Tooltip>
+          ) : null}
+
+          {onTagsSelected ? (
+            <Tooltip shortcuts={["tags"]}>
+              <button
+                type="button"
+                onClick={onTagsSelected}
+                aria-label={t`Tags`}
+                className={cn(toolbarButton, "px-2")}
+              >
+                <TagsIcon className="size-3.5" />
+                <span className="ml-1.5 max-sm:sr-only">
+                  <Trans>Tags</Trans>
+                </span>
               </button>
             </Tooltip>
           ) : null}

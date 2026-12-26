@@ -5,6 +5,7 @@ import {
   GuestBookingDetails,
   type GuestBookingDetailsProps,
 } from "./components/booking-details";
+import { BRAND_URL } from "../src/brand";
 
 export type GuestBookingConfirmationEmailProps = GuestBookingDetailsProps & {
   guestNote?: string | null;
@@ -43,10 +44,8 @@ export default function GuestBookingConfirmationEmail(
 }
 
 GuestBookingConfirmationEmail.PreviewProps = {
-  cancelUrl:
-    "https://www.getinboxzero.com/book/cancel/example?token=test-token",
-  rescheduleUrl:
-    "https://www.getinboxzero.com/book/reschedule/example?token=test-token",
+  cancelUrl: `${BRAND_URL}/book/cancel/example?token=test-token`,
+  rescheduleUrl: `${BRAND_URL}/book/reschedule/example?token=test-token`,
   eventTitle: "15 min intro",
   formattedTime: "Thu, Nov 12, 2026 · 10:00 AM",
   guestName: "Sarah Chen",

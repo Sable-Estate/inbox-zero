@@ -4,9 +4,10 @@ import { useMemo } from "react";
 import { useSWRConfig } from "swr";
 import { toastError } from "@/components/Toast";
 import { fetchWithAccount } from "@/utils/fetch";
+import { unmarkThreadAnswered } from "@/store/answered-threads";
 
 // The thread and upcoming lists hold different row shapes; both key rows by id.
-type ScheduledEmailRow = { id: string };
+type ScheduledEmailRow = { id: string; threadId?: string | null };
 type ScheduledEmailList = { scheduledEmails: ScheduledEmailRow[] };
 
 const inFlight = new Set<string>();
@@ -42,6 +43,7 @@ export function useScheduledEmailActions(emailAccountId: string) {
       if (inFlight.has(requestKey)) return;
       inFlight.add(requestKey);
       const before = new Map<object, ScheduledEmailList>();
+      let threadId: string | null | undefined;
       await mutate(
         isAccountScheduledEmailsKey,
         (current?: ScheduledEmailList) => {
@@ -50,6 +52,7 @@ export function useScheduledEmailActions(emailAccountId: string) {
             ...current,
             scheduledEmails: current.scheduledEmails.flatMap((row) => {
               if (row.id !== id) return [row];
+              threadId ??= row.threadId;
               const updated = expected(row);
               return updated ? [updated] : [];
             }),
@@ -66,6 +69,9 @@ export function useScheduledEmailActions(emailAccountId: string) {
           init: { method: request.method, keepalive: true },
         });
         if (!response.ok) throw new Error(await responseError(response));
+        // A reply that never goes out has not answered the thread.
+        if (kind === "cancel" && threadId)
+          unmarkThreadAnswered(emailAccountId, threadId);
       } catch (error) {
         // Put the lists back now rather than trusting the reload below, which
         // can fail too; a list changed since keeps its newer state.

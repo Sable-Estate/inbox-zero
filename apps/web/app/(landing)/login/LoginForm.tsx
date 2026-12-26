@@ -4,8 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { usePostHog } from "posthog-js/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/Button";
+import { RavenDriveChoice } from "@/app/(landing)/login/RavenDriveChoice";
 import { Button as UIButton } from "@/components/ui/button";
 import { signIn, signInWithSocialRedirect } from "@/utils/auth-client";
 import {
@@ -16,6 +17,7 @@ import { WELCOME_PATH } from "@/utils/config";
 import { toastError } from "@/components/Toast";
 import { normalizeInternalPath } from "@/utils/path";
 import { buildRedirectUrl, redirectToSafeUrl } from "@/utils/redirect";
+import { writeRavenDriveChoiceCookie } from "@/utils/raven-drive-choice";
 import { createClientLogger } from "@/utils/logger-client";
 import type { LoginProvider } from "@/utils/oauth/login-providers";
 import {
@@ -31,11 +33,13 @@ export function LoginForm({
   useGoogleOauthEmulator,
   otherOptions = false,
   showReviewSignIn = false,
+  showRavenDrive = false,
 }: {
   enabledProviders: readonly LoginProvider[];
   useGoogleOauthEmulator: boolean;
   otherOptions?: boolean;
   showReviewSignIn?: boolean;
+  showRavenDrive?: boolean;
 }) {
   const posthog = usePostHog();
   const searchParams = useSearchParams();
@@ -53,15 +57,40 @@ export function LoginForm({
     !otherOptions && enabledProviders.includes("microsoft");
   const showSsoLogin = showOtherOptions && enabledProviders.includes("sso");
 
+  const [driveEnabled, setDriveEnabled] = useState(
+    searchParams?.get("drive") !== "off",
+  );
+  const driveParam = showRavenDrive && !driveEnabled ? "off" : undefined;
+  // The desktop app says "on" as well, which clears an old choice in the browser.
+  const desktopDriveParam = showRavenDrive
+    ? driveEnabled
+      ? "on"
+      : "off"
+    : undefined;
+
+  // The cookie always matches what the switch shows, so an old cookie from an
+  // abandoned sign-in can't turn the drive off behind a switch that says on.
+  useEffect(() => {
+    if (showRavenDrive) writeRavenDriveChoiceCookie(driveEnabled);
+  }, [showRavenDrive, driveEnabled]);
+
   const [loadingApple, setLoadingApple] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
   const [loadingMicrosoft, setLoadingMicrosoft] = useState(false);
 
   const handleGoogleSignIn = async () => {
     setLoadingGoogle(true);
+    // Written again at the click: the cookie lasts 15 minutes, a tab can wait longer.
+    if (showRavenDrive) writeRavenDriveChoiceCookie(driveEnabled);
     trackAuthStarted(posthog, "google");
     try {
-      if (await startDesktopAuthIfAvailable("google", callbackURL)) {
+      if (
+        await startDesktopAuthIfAvailable(
+          "google",
+          callbackURL,
+          desktopDriveParam,
+        )
+      ) {
         return;
       }
       if (useGoogleOauthEmulator) {
@@ -106,11 +135,18 @@ export function LoginForm({
       errorCallbackURL,
       setLoading: setLoadingMicrosoft,
       posthog,
+      ravenDrive: desktopDriveParam,
+      writeChoice: showRavenDrive
+        ? () => writeRavenDriveChoiceCookie(driveEnabled)
+        : undefined,
     });
   };
 
   return (
     <div className="flex flex-col justify-center gap-2 px-4">
+      {showRavenDrive ? (
+        <RavenDriveChoice enabled={driveEnabled} onChange={setDriveEnabled} />
+      ) : null}
       {showGoogleLogin ? (
         <Button size="2xl" loading={loadingGoogle} onClick={handleGoogleSignIn}>
           <span className="flex items-center justify-center">
@@ -158,6 +194,10 @@ export function LoginForm({
               errorCallbackURL,
               setLoading: setLoadingApple,
               posthog,
+              ravenDrive: desktopDriveParam,
+              writeChoice: showRavenDrive
+                ? () => writeRavenDriveChoiceCookie(driveEnabled)
+                : undefined,
             })
           }
         >
@@ -189,7 +229,10 @@ export function LoginForm({
           {showSsoLogin && (
             <UIButton variant="outline" size="lg" asChild>
               <Link
-                href={buildRedirectUrl("/login/sso", { next: callbackURL })}
+                href={buildRedirectUrl("/login/sso", {
+                  next: callbackURL,
+                  drive: driveParam,
+                })}
               >
                 Continue with SSO
               </Link>
@@ -197,7 +240,12 @@ export function LoginForm({
           )}
           {otherOptions && (
             <UIButton variant="ghost" size="lg" asChild>
-              <Link href={buildRedirectUrl("/login", { next: callbackURL })}>
+              <Link
+                href={buildRedirectUrl("/login", {
+                  next: callbackURL,
+                  drive: driveParam,
+                })}
+              >
                 Back
               </Link>
             </UIButton>
@@ -206,7 +254,10 @@ export function LoginForm({
       ) : (
         <UIButton variant="ghost" size="lg" asChild>
           <Link
-            href={buildRedirectUrl("/login/options", { next: callbackURL })}
+            href={buildRedirectUrl("/login/options", {
+              next: callbackURL,
+              drive: driveParam,
+            })}
           >
             Other options
           </Link>
@@ -242,6 +293,8 @@ async function handleSocialSignIn({
   errorCallbackURL,
   setLoading,
   posthog,
+  ravenDrive,
+  writeChoice,
 }: {
   provider: "apple" | "google" | "microsoft";
   providerName: "Apple" | "Google" | "Microsoft";
@@ -249,11 +302,14 @@ async function handleSocialSignIn({
   errorCallbackURL: string;
   setLoading: (loading: boolean) => void;
   posthog: ReturnType<typeof usePostHog>;
+  ravenDrive?: "on" | "off";
+  writeChoice?: () => void;
 }) {
   setLoading(true);
+  writeChoice?.();
   trackAuthStarted(posthog, provider);
   try {
-    if (await startDesktopAuthIfAvailable(provider, callbackURL)) {
+    if (await startDesktopAuthIfAvailable(provider, callbackURL, ravenDrive)) {
       return;
     }
     await signIn.social({
@@ -309,9 +365,15 @@ function isNetworkSignInError(message: string) {
 async function startDesktopAuthIfAvailable(
   provider: DesktopAuthProvider,
   callbackPath: string,
+  ravenDrive?: "on" | "off",
 ) {
   const desktopApp = getInboxZeroDesktopApp();
   if (!desktopApp) return false;
-  await desktopApp.startAuth(provider, { callbackPath });
+  // The app's own window can't hand a cookie to the system browser, so the
+  // choice goes along in the address the app opens.
+  await desktopApp.startAuth(provider, {
+    callbackPath,
+    ...(ravenDrive ? { ravenDrive: ravenDrive === "on" } : {}),
+  });
   return true;
 }

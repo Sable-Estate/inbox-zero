@@ -35,6 +35,12 @@ describe("shortcut registry", () => {
     expect(getShortcut("replyAll")?.allowWhileTyping).toBeFalsy();
   });
 
+  it("mail labels keep key L; tags take the free key T", () => {
+    expect(getShortcut("label")?.keys).toEqual(["l"]);
+    expect(getShortcut("tags")?.keys).toEqual(["t"]);
+    expect(getShortcut("tags")?.scope).toBe("mail");
+  });
+
   it("lists every shortcut in exactly one desktop help group", () => {
     const grouped = getShortcutGroups(["global", "mail"], {
       isDesktopApp: true,

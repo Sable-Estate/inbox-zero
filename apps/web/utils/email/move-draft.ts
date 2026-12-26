@@ -1,6 +1,10 @@
 import type { DraftAttachment, EmailProvider } from "@/utils/email/types";
 import { createScopedLogger } from "@/utils/logger";
-import { SafeError } from "@/utils/error";
+import {
+  isInvalidGrantError,
+  MicrosoftAuthExpiredError,
+  SafeError,
+} from "@/utils/error";
 import { assertDraftAttachmentLimits } from "@/utils/email/draft-attachment-upload";
 
 const logger = createScopedLogger("move-draft");
@@ -17,110 +21,6 @@ type MovedDraftContent = {
   messageHtml: string;
   replyHeaders?: { headerMessageId: string; references?: string };
 };
-
-/**
- * Moves a draft from one mailbox to another. The order keeps one complete
- * draft at every point, and nothing is sent:
- * 1. read the draft's files from the first mailbox (nothing is written);
- * 2. create the draft in the chosen mailbox and put the files on it;
- * 3. delete the draft in the first mailbox, only when every file arrived.
- *
- * A file that cannot be read or put on the new draft is named in the result and
- * the move does not happen: a new draft already made is deleted again and the
- * first draft stays, so there is one draft and no file is lost.
- */
-export async function moveDraftToMailbox({
-  source,
-  target,
-  draftId,
-  content,
-}: {
-  source: Pick<
-    EmailProvider,
-    "getDraftAttachments" | "getAttachment" | "deleteDraft"
-  >;
-  target: Pick<
-    EmailProvider,
-    "createDraft" | "addDraftAttachment" | "deleteDraft"
-  >;
-  draftId: string;
-  content: MovedDraftContent;
-}): Promise<{
-  targetDraftId: string | null;
-  failedAttachments: string[];
-  sourceDraftDeleted: boolean;
-}> {
-  const failedAttachments: string[] = [];
-  const files: DraftFile[] = [];
-
-  const listed = await source.getDraftAttachments(draftId);
-  if (!listed) throw new SafeError(MISSING_DRAFT_MESSAGE);
-  for (const attachment of listed.attachments) {
-    try {
-      files.push(await readDraftFile(source, attachment));
-    } catch {
-      failedAttachments.push(attachment.filename);
-    }
-  }
-
-  if (failedAttachments.length)
-    return {
-      targetDraftId: null,
-      failedAttachments,
-      sourceDraftDeleted: false,
-    };
-
-  const created = await target.createDraft({
-    to: content.to,
-    cc: content.cc,
-    bcc: content.bcc,
-    from: content.from,
-    subject: content.subject,
-    messageHtml: content.messageHtml,
-    replyHeaders: content.replyHeaders,
-  });
-
-  for (const file of files) {
-    try {
-      await target.addDraftAttachment(created.id, {
-        ...file.meta,
-        content: file.content,
-      });
-    } catch {
-      failedAttachments.push(file.meta.filename);
-    }
-  }
-
-  if (failedAttachments.length) {
-    if (!(await target.deleteDraft(created.id).catch(() => false)))
-      logger.warn("Could not delete the new draft after a failed move", {
-        draftId: created.id,
-      });
-    return {
-      targetDraftId: null,
-      failedAttachments,
-      sourceDraftDeleted: false,
-    };
-  }
-
-  // The letter already stands complete in the new mailbox; a delete that
-  // throws here must not undo that or be reported as a failed move, or a
-  // retry would create a second copy. `deleteDraft`'s own boolean return
-  // says whether the first mailbox's draft actually went.
-  let sourceDraftDeleted = false;
-  try {
-    sourceDraftDeleted = await source.deleteDraft(draftId);
-  } catch (error) {
-    logger.warn("Could not delete the source draft after the move", {
-      error,
-    });
-  }
-  return {
-    targetDraftId: created.id,
-    failedAttachments,
-    sourceDraftDeleted,
-  };
-}
 
 type DraftFile = {
   meta: {
@@ -166,18 +66,28 @@ async function readDraftFile(
 async function readDraftFiles(
   source: Pick<EmailProvider, "getDraftAttachments" | "getAttachment">,
   draftId: string,
+  onProgress?: () => Promise<void>,
 ) {
   const listed = await source.getDraftAttachments(draftId);
   if (!listed) throw new SafeError(MISSING_DRAFT_MESSAGE);
   const files: DraftFile[] = [];
-  for (const attachment of listed.attachments)
+  for (const attachment of listed.attachments) {
     try {
       files.push(await readDraftFile(source, attachment));
-    } catch {
+    } catch (error) {
+      // An expired sign-in is told as itself, not blamed on the file.
+      if (
+        error instanceof MicrosoftAuthExpiredError ||
+        isInvalidGrantError(error)
+      )
+        throw error;
       throw new SafeError(
         `Could not read ${attachment.filename}. Nothing was sent.`,
       );
     }
+    // Outside the try: a lost lease must reach the caller as itself.
+    await onProgress?.();
+  }
   if (files.length)
     assertDraftAttachmentLimits(
       files.slice(1).map((file) => ({ size: file.meta.size })),
@@ -215,11 +125,14 @@ export async function copyDraftToMailbox({
   /** Called after each file and each uploaded part. */
   onProgress?: () => Promise<void>;
 }): Promise<string> {
-  const files = await readDraftFiles(source, draftId).catch((error) => {
-    throw new DraftCopyError("source", error);
-  });
+  const files = await readDraftFiles(source, draftId, onProgress).catch(
+    (error) => {
+      throw new DraftCopyError("source", error);
+    },
+  );
   let copyId: string | undefined;
   try {
+    await onProgress?.();
     const created = await target.createDraft({
       to: content.to,
       cc: content.cc,

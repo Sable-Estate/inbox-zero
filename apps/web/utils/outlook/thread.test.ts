@@ -3,6 +3,12 @@ import { getThread, getThreadsWithNextPageToken } from "@/utils/outlook/thread";
 import type { OutlookClient } from "@/utils/outlook/client";
 import { createTestLogger } from "@/__tests__/helpers";
 
+// Written out, so a change to the request is seen in the test.
+const ATTACHMENTS_EXPAND =
+  "attachments($select=id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId)";
+const MESSAGE_CLASS_EXPAND =
+  "singleValueExtendedProperties($filter=id eq 'String 0x001A')";
+
 describe("getThread", () => {
   it("returns messages in chronological order", async () => {
     const api = vi.fn().mockReturnValue(
@@ -23,6 +29,30 @@ describe("getThread", () => {
       "oldest",
       "middle",
       "newest",
+    ]);
+  });
+
+  it("does not ask for the message class by default", async () => {
+    const request = createMessagesRequest([]);
+    const api = vi.fn().mockReturnValue(request);
+
+    await getThread("thread-1", createOutlookClient(api), createTestLogger());
+
+    expect(request.expand).toHaveBeenCalledTimes(1);
+    expect(request.expand).toHaveBeenCalledWith(ATTACHMENTS_EXPAND);
+  });
+
+  it("asks for the message class when it is switched on", async () => {
+    const request = createMessagesRequest([]);
+    const api = vi.fn().mockReturnValue(request);
+
+    await getThread("thread-1", createOutlookClient(api), createTestLogger(), {
+      includeMessageClass: true,
+    });
+
+    expect(request.expand).toHaveBeenCalledWith([
+      ATTACHMENTS_EXPAND,
+      MESSAGE_CLASS_EXPAND,
     ]);
   });
 });

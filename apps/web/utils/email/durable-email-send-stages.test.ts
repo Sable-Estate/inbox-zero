@@ -4,7 +4,7 @@ import { createMockEmailProvider } from "@/utils/__mocks__/email-provider";
 import { Prisma } from "@/generated/prisma/client";
 import { EmailSendOperationStatus } from "@/generated/prisma/enums";
 import { createScopedLogger } from "@/utils/logger";
-import { SafeError } from "@/utils/error";
+import { MicrosoftAuthExpiredError, SafeError } from "@/utils/error";
 import { createEmailProvider } from "@/utils/email/provider";
 import { markComposeSessionSent } from "@/utils/redis/compose-session-draft";
 import { executeDurableEmailSend } from "./durable-email-send";
@@ -19,8 +19,6 @@ vi.mock("@/utils/redis/compose-session-draft", () => ({
 }));
 
 const LEASE_MS = 2 * 60 * 1000;
-const EXPIRED_SIGN_IN =
-  "Your Microsoft authorization has expired. Please sign out and log in again to reconnect your account.";
 const hangForever = () => new Promise<never>(() => {});
 
 const letter = {
@@ -426,7 +424,7 @@ describe("a letter sent from another mailbox, stop by stop", () => {
       other: {
         sendEmailWithHtml: vi
           .fn()
-          .mockRejectedValue(new SafeError(EXPIRED_SIGN_IN)),
+          .mockRejectedValue(new MicrosoftAuthExpiredError()),
       },
     });
     expect(await run(home)).toEqual({
@@ -435,20 +433,15 @@ describe("a letter sent from another mailbox, stop by stop", () => {
     });
   });
 
-  it("an expired Microsoft sign-in of home keeps today's answer", async () => {
+  it("an expired Microsoft sign-in of home blocks the send like any sign-in problem", async () => {
     const { home } = makeProviders({
       home: {
         getDraftAttachments: vi
           .fn()
-          .mockRejectedValue(new SafeError(EXPIRED_SIGN_IN)),
+          .mockRejectedValue(new MicrosoftAuthExpiredError()),
       },
     });
-    const outcome = await run(home);
-    expect(outcome).not.toEqual({
-      status: "rejected",
-      error: "Sign in to other@example.com again to send from it.",
-    });
-    expect(outcome.status).toBe("rejected");
+    expect(await run(home)).toEqual({ status: "blocked_auth" });
   });
 
   it("a letter without sendFrom makes the same provider calls as before", async () => {

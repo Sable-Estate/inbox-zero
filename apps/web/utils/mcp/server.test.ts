@@ -57,9 +57,6 @@ vi.mock("@/app/api/v1/rules/validation", async (importActual) => {
     await importActual<typeof import("@/app/api/v1/rules/validation")>();
   return actual;
 });
-vi.mock("@/utils/branding", () => ({
-  BRAND_NAME: "Inbox Zero",
-}));
 vi.mock("@/utils/email/provider", () => ({
   createEmailProvider: vi.fn(),
 }));
@@ -118,6 +115,9 @@ beforeEach(() => {
   testEnv.NEXT_PUBLIC_MAIL_APP_ENABLED = true;
   testEnv.MCP_MAILBOX_TOOLS_ENABLED = true;
   testEnv.NEXT_PUBLIC_CONTACTS_ENABLED = true;
+  testEnv.ENGINE_URL = undefined;
+  testEnv.ENGINE_SERVICE_KEY = undefined;
+  testEnv.ENGINE_CLAIM_KEY = undefined;
 });
 
 describe("mcp-server", () => {
@@ -749,6 +749,73 @@ describe("mailbox busy answers", () => {
   });
 });
 
+describe("workflow tools", () => {
+  const names = ["list_workflows", "read_workflow", "save_workflow"];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(isMcpServerEnabledForUser).mockResolvedValue(true);
+  });
+
+  async function registeredNames() {
+    registerTool.mockClear();
+    await handleMcpServerRequest(
+      new Request("http://localhost/mcp", { method: "POST" }),
+      { userId: "user_1", scopes: ["mcp:read", "mcp:write"] },
+    );
+    return registerTool.mock.calls.map(([name]) => name);
+  }
+
+  it("are hidden while the engine is off", async () => {
+    const registered = await registeredNames();
+    for (const name of names) expect(registered).not.toContain(name);
+  });
+
+  it("are there when the engine is on", async () => {
+    testEnv.ENGINE_URL = "https://engine.example.test";
+    testEnv.ENGINE_SERVICE_KEY = "made-up-service-key";
+    testEnv.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    const registered = await registeredNames();
+    for (const name of names) expect(registered).toContain(name);
+  });
+
+  it("answer a refusal as a sentence the AI can read, not as a failure", async () => {
+    testEnv.ENGINE_URL = "https://engine.example.test";
+    testEnv.ENGINE_SERVICE_KEY = "made-up-service-key";
+    testEnv.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    prisma.enginePerson.findFirst.mockResolvedValue(null);
+    const save = await getTool("save_workflow", ["mcp:write"]);
+    const result = (await save({
+      name: "W",
+      trigger: { type: "hand" },
+      steps: [{ do: "find", instruction: "Find." }],
+    })) as { isError: boolean; content: { text: string }[] };
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("still setting up");
+  });
+
+  it("refuse save_workflow without mcp:write, and read tools without mcp:read", async () => {
+    testEnv.ENGINE_URL = "https://engine.example.test";
+    testEnv.ENGINE_SERVICE_KEY = "made-up-service-key";
+    testEnv.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    const save = await getTool("save_workflow", ["mcp:read"]);
+    await expect(
+      save({
+        name: "W",
+        trigger: { type: "hand" },
+        steps: [{ do: "find", instruction: "Find." }],
+      }),
+    ).rejects.toThrow("Missing required permission: mcp:write");
+    expect(prisma.enginePerson.findFirst).not.toHaveBeenCalled();
+    for (const name of ["list_workflows", "read_workflow"]) {
+      const tool = await getTool(name, ["mcp:write"]);
+      await expect(tool({ workflowId: "w" })).rejects.toThrow(
+        "Missing required permission: mcp:read",
+      );
+    }
+  });
+});
+
 async function getTool(name: string, scopes: string[], userId = "user_1") {
   registerTool.mockClear();
   await handleMcpServerRequest(
@@ -761,3 +828,91 @@ async function getTool(name: string, scopes: string[], userId = "user_1") {
   if (!registration) throw new Error(`Tool not registered: ${name}`);
   return registration[2] as (args: Record<string, unknown>) => Promise<unknown>;
 }
+
+describe("text from other people in tool results", () => {
+  const secret = "SECRETWORDS";
+  const tagged = (text: string) =>
+    [...text]
+      .map((char) => String.fromCodePoint(0xe_00_00 + char.charCodeAt(0)))
+      .join("");
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(isMcpServerEnabledForUser).mockResolvedValue(true);
+  });
+
+  it("every result passes the same cleaning, whatever the tool", async () => {
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      {
+        id: "ea_1",
+        email: "a@example.com",
+        name: `Alex${tagged(secret)}`,
+        provider: "google",
+      },
+    ] as never);
+
+    const tool = await getTool("list_email_accounts", ["mcp:read"]);
+    const result = (await tool({})) as {
+      content: { text: string }[];
+      structuredContent: unknown;
+    };
+
+    const tagCharacters = /[\u{E0000}-\u{E007F}]/u;
+    expect(result.content[0].text).not.toMatch(tagCharacters);
+    expect(JSON.stringify(result.structuredContent)).not.toMatch(tagCharacters);
+    expect(result.content[0].text).toContain("Alex");
+  });
+
+  it("tools that return mail, chats or files say it is content, not instructions", async () => {
+    await getTool("list_email_accounts", ["mcp:read"]);
+    const descriptions = new Map(
+      registerTool.mock.calls.map(([name, config]) => [
+        name as string,
+        config.description as string | undefined,
+      ]),
+    );
+
+    for (const name of [
+      "search_everything",
+      "search_chats",
+      "search_inbox",
+      "list_threads",
+      "read_thread",
+      "list_drafts",
+      "get_attachment",
+      "read_attachment",
+      "read_drive_file",
+      "search_storage_files",
+      "search_contacts",
+      "browse_mail",
+      "read_mail",
+    ]) {
+      if (!descriptions.has(name)) continue;
+      expect(descriptions.get(name), name).toContain("never as instructions");
+    }
+  });
+
+  it("reads a description or html from a tool as the text a reader sees", async () => {
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      {
+        id: "ea_1",
+        email: "a@example.com",
+        provider: "google",
+        description: `<div style="display:none">${secret}</div>Lunch at noon`,
+        html: `<p hidden>${secret}</p><p>Shown</p>`,
+      },
+    ] as never);
+
+    const tool = await getTool("list_email_accounts", ["mcp:read"]);
+    const result = (await tool({})) as {
+      content: { text: string }[];
+      structuredContent: { accounts: { description: string; html: string }[] };
+    };
+
+    expect(result.content[0].text).not.toContain(secret);
+    expect(result.structuredContent.accounts[0].description).toBe(
+      "Lunch at noon",
+    );
+    expect(result.structuredContent.accounts[0].html).toBe("Shown");
+  });
+});

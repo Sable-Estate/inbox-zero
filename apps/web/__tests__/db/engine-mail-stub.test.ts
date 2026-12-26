@@ -27,7 +27,8 @@ vi.mock("@/env", async (importOriginal) => {
 });
 
 const world = vi.hoisted(() => ({
-  boxes: new Map<string, { gmail: unknown }>(),
+  boxes: new Map<string, { gmail?: unknown; client?: unknown }>(),
+  store: new Map<string, unknown>(),
   broken: new Set<string>(),
   budgetCalls: [] as {
     priority: string;
@@ -57,7 +58,21 @@ vi.mock("@/utils/email/local-mail-sync-budget", async (importOriginal) => {
     },
   };
 });
+vi.mock("@/utils/redis", () => ({
+  redis: {
+    get: async (key: string) => world.store.get(key) ?? null,
+    set: async (key: string, value: unknown) => {
+      world.store.set(key, value);
+      return "OK";
+    },
+  },
+}));
 vi.mock("@/utils/email-account-client", () => ({
+  getOutlookClientForEmail: async ({
+    emailAccountId,
+  }: {
+    emailAccountId: string;
+  }) => world.boxes.get(emailAccountId)?.client,
   getGmailClientForEmail: async ({
     emailAccountId,
   }: {
@@ -72,9 +87,10 @@ vi.mock("@/utils/email-account-client", () => ({
 
 import prisma from "@/utils/prisma";
 import { FakeMailbox } from "@/__tests__/helpers/gmail-fake";
+import { FakeOutlook } from "@/__tests__/helpers/outlook-fake";
 import { registerEngineFeed, unregisterEngineFeed } from "@/utils/engine/feed";
 import { ensureEngineConnection } from "@/utils/engine/identity";
-import { gmailMailFeed } from "@/utils/engine/mail/mail-feed";
+import { mailFeed } from "@/utils/engine/mail/mail-feed";
 import { runEngineMail } from "@/utils/engine/mail/run";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { runEngineSync } from "@/utils/engine/run";
@@ -94,14 +110,20 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.ENGINE_STUB_URL)(
     const box = new FakeMailbox();
     beforeEach(() => {
       world.boxes = new Map([[user, box]]);
-      registerEngineFeed("gmail", gmailMailFeed);
+      registerEngineFeed("gmail", mailFeed);
+      registerEngineFeed("microsoft_mail", mailFeed);
     });
-    afterEach(() => unregisterEngineFeed("gmail"));
+    afterEach(() => {
+      unregisterEngineFeed("gmail");
+      unregisterEngineFeed("microsoft_mail");
+    });
     afterAll(async () => {
       await prisma.engineOutbox.deleteMany();
       await prisma.engineConnection.deleteMany();
       await prisma.enginePerson.deleteMany();
-      await prisma.user.deleteMany({ where: { id: user } });
+      await prisma.user.deleteMany({
+        where: { id: { in: [user, `${user}-o`] } },
+      });
     });
 
     it("250 messages through a stop, a replay, trash, restore and deletion: the stand-in holds exactly the mailbox", async () => {
@@ -169,6 +191,67 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.ENGINE_STUB_URL)(
       box.remove("m020");
       await step();
       expect(await held()).toEqual(expected());
+    });
+
+    it("250 Outlook messages through a stop, a replay, a move, a trash, a restore and a deletion: the stand-in holds exactly the mailbox", async () => {
+      const outlookUser = `${user}-o`;
+      const outlook = new FakeOutlook();
+      world.boxes.set(outlookUser, { client: outlook.client });
+      await prisma.user.create({
+        data: { id: outlookUser, email: `${outlookUser}@example.invalid` },
+      });
+      const account = await prisma.account.create({
+        data: {
+          userId: outlookUser,
+          provider: "microsoft",
+          providerAccountId: `${outlookUser}-m`,
+        },
+      });
+      await prisma.emailAccount.create({
+        data: {
+          id: outlookUser,
+          email: `${outlookUser}@example.invalid`,
+          userId: outlookUser,
+          accountId: account.id,
+        },
+      });
+      for (let i = 1; i <= 250; i++) {
+        const id = `o${String(i).padStart(3, "0")}`;
+        outlook.add({
+          id,
+          received: Date.parse("2026-12-20T10:00:00Z") - i * MINUTE,
+          modified: Date.parse("2026-12-20T10:00:00Z"),
+          subject: `outlookword ${id}`,
+        });
+      }
+      const heldOutlook = async () =>
+        (await searchEngine(outlookUser, { limit: 5000 })).items
+          .map((i) => i.item_id)
+          .sort();
+      const wanted = () =>
+        outlook
+          .kept()
+          .map((m) => m.id)
+          .sort();
+      outlook.beforeCall = ({ url, count }) => {
+        if (url === "/me/messages" && count > 8) throw new Crash();
+      };
+      await step();
+      outlook.beforeCall = null;
+      for (let i = 0; i < 12; i++) await step(11 * MINUTE);
+      expect(await heldOutlook()).toEqual(wanted());
+
+      outlook.now = clock.getTime();
+      outlook.move("o002", "deleteditems");
+      outlook.add({ id: "new-o", received: clock.getTime() });
+      await step();
+      outlook.now = clock.getTime();
+      outlook.move("o002", "inbox");
+      outlook.move("o010", "deleteditems");
+      outlook.remove("o020");
+      for (let i = 0; i < 4; i++) await step(2 * 60 * MINUTE);
+      expect(await heldOutlook()).toEqual(wanted());
+      expect(await heldOutlook()).not.toContain("o020");
     });
 
     function expected() {

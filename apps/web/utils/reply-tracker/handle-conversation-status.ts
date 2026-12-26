@@ -146,6 +146,7 @@ export async function updateThreadTrackers({
   messageId,
   sentAt,
   status,
+  keepAwaiting,
 }: {
   emailAccountId: string;
   threadId: string;
@@ -153,6 +154,8 @@ export async function updateThreadTrackers({
   sentAt: Date;
   // null resolves the thread's trackers without starting a new one
   status: SystemType | null;
+  // Open AWAITING entries stay open: an automatic answer is not a reply
+  keepAwaiting?: boolean;
 }) {
   // Resolve all existing trackers for this thread
   await withPrismaRetry(
@@ -162,6 +165,7 @@ export async function updateThreadTrackers({
           emailAccountId,
           threadId,
           resolved: false,
+          ...(keepAwaiting && { type: { not: ThreadTrackerType.AWAITING } }),
         },
         data: {
           resolved: true,

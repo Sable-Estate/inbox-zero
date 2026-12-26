@@ -12,7 +12,9 @@ vi.mock("@/utils/middleware", async () => {
     typeof import("@/__tests__/helpers")
   >("@/__tests__/helpers");
 
-  return createWithAuthTestMiddleware();
+  return createWithAuthTestMiddleware({
+    auth: { userId: "user-1", sessionId: "session-1" },
+  });
 });
 
 import { DELETE, POST } from "./route";
@@ -45,11 +47,13 @@ describe("/api/mobile/push-token", () => {
         platform: MobilePushPlatform.IOS,
         tokenType: MobilePushTokenType.EXPO,
         userId: "user-1",
+        sessionId: "session-1",
       },
       update: {
         platform: MobilePushPlatform.IOS,
         tokenType: MobilePushTokenType.EXPO,
         userId: "user-1",
+        sessionId: "session-1",
       },
     });
     expect(response.status).toBe(200);
@@ -73,11 +77,13 @@ describe("/api/mobile/push-token", () => {
         platform: MobilePushPlatform.IOS,
         tokenType: MobilePushTokenType.APNS,
         userId: "user-1",
+        sessionId: "session-1",
       },
       update: {
         platform: MobilePushPlatform.IOS,
         tokenType: MobilePushTokenType.APNS,
         userId: "user-1",
+        sessionId: "session-1",
       },
     });
     expect(response.status).toBe(200);
@@ -112,11 +118,13 @@ describe("/api/mobile/push-token", () => {
         platform: MobilePushPlatform.MACOS,
         tokenType: MobilePushTokenType.APNS,
         userId: "user-1",
+        sessionId: "session-1",
       },
       update: {
         platform: MobilePushPlatform.MACOS,
         tokenType: MobilePushTokenType.APNS,
         userId: "user-1",
+        sessionId: "session-1",
       },
     });
     expect(response.status).toBe(200);
@@ -159,11 +167,13 @@ describe("/api/mobile/push-token", () => {
         platform: MobilePushPlatform.ANDROID,
         tokenType: MobilePushTokenType.FCM,
         userId: "user-1",
+        sessionId: "session-1",
       },
       update: {
         platform: MobilePushPlatform.ANDROID,
         tokenType: MobilePushTokenType.FCM,
         userId: "user-1",
+        sessionId: "session-1",
       },
     });
     expect(response.status).toBe(200);

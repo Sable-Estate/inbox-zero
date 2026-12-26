@@ -8,8 +8,15 @@ import {
   FileTextIcon,
   PresentationIcon,
 } from "lucide-react";
+import { tagChipElements } from "@/components/tags/TagChips";
+import {
+  settlePlaceValue,
+  useTagMenu,
+  withNames,
+} from "@/components/tags/use-tags";
 import { cn } from "@/utils";
 import { formatWhen, type StorageFileItem } from "./file-list";
+import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
 
 export function FileRow({
   file,
@@ -27,6 +34,8 @@ export function FileRow({
   rowRef?: (el: HTMLButtonElement | null) => void;
 }) {
   const Icon = iconFor(file.mimeType);
+  const menu = useTagMenu();
+  const tags = withNames(settleFileTags(file), menu.tags);
   const subtitle = file.sourceMessageId ? (
     file.sourceSenderName ? (
       <Trans>From {file.sourceSenderName}</Trans>
@@ -65,9 +74,15 @@ export function FileRow({
           {subtitle}
         </span>
         <span className="shrink-0 text-xs text-muted-foreground">
-          {file.sourceLabel}
+          {sourceWithSpace(file)}
         </span>
       </span>
+      {tags.length ? (
+        // Inert here: a row is one button, so a chip is changed in the open file.
+        <span className="mt-1 flex min-w-0 items-center gap-1 pl-6 max-sm:max-w-full max-sm:overflow-hidden">
+          {tagChipElements(tags)}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -92,4 +107,18 @@ function iconFor(mimeType: string | null) {
   )
     return FileTextIcon;
   return FileIcon;
+}
+
+function settleFileTags(file: StorageFileItem) {
+  if (!file.tags) return [];
+  return settlePlaceValue(
+    `file:${file.id}`,
+    {
+      tags: file.tags,
+      available: file.tagsAvailable ?? false,
+      stale: file.tagsStale,
+      waiting: file.tagsWaiting,
+    },
+    { remember: false },
+  ).tags;
 }

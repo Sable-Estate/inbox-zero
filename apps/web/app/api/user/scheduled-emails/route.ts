@@ -6,6 +6,7 @@ import {
   listUpcomingScheduledEmails,
   processScheduledEmail,
   scheduleEmail,
+  withSentFromMailbox,
 } from "@/utils/scheduled-email/service";
 
 export type ScheduledEmailsResponse = Awaited<ReturnType<typeof getThreadData>>;
@@ -54,6 +55,7 @@ async function getThreadData(emailAccountId: string, threadId: string) {
     },
     select: {
       id: true,
+      threadId: true,
       status: true,
       sendAt: true,
       remindAt: true,
@@ -64,5 +66,7 @@ async function getThreadData(emailAccountId: string, threadId: string) {
     },
     orderBy: { createdAt: "desc" },
   });
-  return { scheduledEmails };
+  return {
+    scheduledEmails: await withSentFromMailbox(emailAccountId, scheduledEmails),
+  };
 }

@@ -6,6 +6,7 @@ export type EngineSendCommand = {
   operationId: string;
   status: OperationStatus;
   kind: string;
+  sendFromAccountId?: string;
   conversationIds: string[];
   messageIds: string[];
 };

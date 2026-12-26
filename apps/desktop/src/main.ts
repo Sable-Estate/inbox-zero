@@ -87,6 +87,8 @@ import {
   MIN_DESKTOP_WINDOW_WIDTH,
   parseDesktopWindowStates,
 } from "./windows";
+import { PRODUCT_NAME } from "./product-name";
+import { keepLegacyUserDataFolder } from "./user-data-path";
 
 const PARTITION = "persist:inbox-zero";
 const DESKTOP_AUTH_PROOF_TTL_MS = 5 * 60 * 1000;
@@ -195,6 +197,7 @@ let refreshDesktopMenu: (() => void) | undefined;
 // and idle, and sharing showed no long tasks there.
 app.commandLine.appendSwitch("process-per-site");
 
+keepLegacyUserDataFolder(app, process.argv);
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
@@ -410,7 +413,9 @@ function startDesktopApp() {
           .update(verifier)
           .digest("base64url");
         await openExternal(
-          getDesktopBrowserStartUrl(appOrigin, provider, challenge),
+          getDesktopBrowserStartUrl(appOrigin, provider, challenge, {
+            ravenDrive: getStartAuthRavenDrive(options),
+          }),
         );
       } catch (error) {
         pendingAuthProof = null;
@@ -644,7 +649,7 @@ function createAppWindow(options?: {
     ...(bounds ? { x: bounds.x, y: bounds.y } : {}),
     minWidth: MIN_DESKTOP_WINDOW_WIDTH,
     minHeight: MIN_DESKTOP_WINDOW_HEIGHT,
-    title: "Inbox Zero",
+    title: PRODUCT_NAME,
     ...getDesktopWindowChrome(),
   });
   const tab = createAppTab(startUrl, { kind: "shown" });
@@ -1509,6 +1514,15 @@ function getStartAuthCallbackPath(options: unknown): string | null {
   return normalizeDesktopCallbackPath(options.callbackPath);
 }
 
+function getStartAuthRavenDrive(options: unknown): boolean | undefined {
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    return;
+  }
+  return "ravenDrive" in options && typeof options.ravenDrive === "boolean"
+    ? options.ravenDrive
+    : undefined;
+}
+
 async function openExternal(url: string) {
   if (!isAllowedExternalUrl(url)) return;
   await shell.openExternal(
@@ -1532,7 +1546,7 @@ function offerMenuBarSignIn(bundle: string) {
   dialog
     .showMessageBox({
       type: "info",
-      message: "Connect Inbox Zero Menu Bar",
+      message: `Connect ${PRODUCT_NAME} Menu Bar`,
       detail:
         "Open the helper and sign in with Google or Microsoft to receive verification codes.",
       buttons: ["Open Menu Bar Helper", "Later"],
@@ -1577,7 +1591,7 @@ function createDesktopMailProcess() {
       utilityProcess.fork(
         path.join(import.meta.dirname, "mail-engine-child.js"),
         [],
-        { serviceName: "Inbox Zero Mail Engine" },
+        { serviceName: `${PRODUCT_NAME} Mail Engine` },
       ),
     cookieHeader: async (url) => {
       const cookies = await ses.cookies.get({ url });
@@ -1663,7 +1677,7 @@ async function waitForLocalMailReady(contents: WebContents) {
         .executeJavaScript('document.body ? document.body.innerText : ""')
         .catch(() => ""),
     );
-    if (text.includes("Inbox Zero")) return true;
+    if (text.includes(PRODUCT_NAME)) return true;
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   return false;

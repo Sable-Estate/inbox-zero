@@ -31,7 +31,10 @@ import {
 import { findMatchingRules } from "@/utils/ai/choose-rule/match-rules";
 import { getActionItemsWithAiArgs } from "@/utils/ai/choose-rule/choose-args";
 import { executeAct } from "@/utils/ai/choose-rule/execute";
-import { determineConversationStatus } from "@/utils/reply-tracker/handle-conversation-status";
+import {
+  determineConversationStatus,
+  updateThreadTrackers,
+} from "@/utils/reply-tracker/handle-conversation-status";
 import { isDraftReplyActionType } from "@/utils/actions/draft-reply";
 
 const logger = createTestLogger();
@@ -403,6 +406,61 @@ describe("ensureConversationRuleForAiCalendarMatch", () => {
     });
 
     expect(result).toEqual(matches);
+  });
+});
+
+describe("runRules conversation trackers", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  async function runStatusRule(headers: Record<string, string>) {
+    mockMatchingRules([{ rule: toReplyRule, matchReasons: [] }]);
+    prisma.executedRule.findFirst.mockResolvedValue(null);
+    vi.mocked(getActionItemsWithAiArgs).mockResolvedValue([]);
+    mockExecutedRuleCreate({ rule: toReplyRule });
+    await runRulesWithDefaults({
+      rules: [toReplyRule],
+      message: getRunRulesMessage({ headers }),
+    });
+  }
+
+  it("updates the trackers for a real answer, open waits included", async () => {
+    await runStatusRule({});
+    expect(updateThreadTrackers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: SystemType.TO_REPLY,
+        keepAwaiting: false,
+      }),
+    );
+  });
+
+  it("a person's reply marked as bulk is a real answer", async () => {
+    await runStatusRule({ precedence: "bulk" });
+    expect(updateThreadTrackers).toHaveBeenCalledWith(
+      expect.objectContaining({ keepAwaiting: false }),
+    );
+  });
+
+  it("automatic mail still updates the trackers but keeps open waits", async () => {
+    await runStatusRule({ "auto-submitted": "auto-replied" });
+    expect(updateThreadTrackers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: SystemType.TO_REPLY,
+        keepAwaiting: true,
+      }),
+    );
+  });
+
+  it("a failed delivery notice keeps open waits, so a failed copy recipient leaves them", async () => {
+    await runStatusRule({
+      from: "mailer-daemon@example.com",
+      "auto-submitted": "auto-replied",
+      "x-failed-recipients": "pat@example.com",
+    });
+    expect(updateThreadTrackers).toHaveBeenCalledWith(
+      expect.objectContaining({ keepAwaiting: true }),
+    );
   });
 });
 

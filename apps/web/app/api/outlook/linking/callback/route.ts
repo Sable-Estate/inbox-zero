@@ -6,7 +6,12 @@ import { env } from "@/env";
 import { auth } from "@/utils/auth";
 import { hash } from "@/utils/hash";
 import prisma from "@/utils/prisma";
-import { OUTLOOK_LINKING_STATE_COOKIE_NAME } from "@/utils/outlook/constants";
+import {
+  OUTLOOK_CONSENT_ERROR_COOKIE_NAME,
+  OUTLOOK_CONSENT_ERROR_MAX_AGE_SECONDS,
+  OUTLOOK_LINKING_STATE_COOKIE_NAME,
+} from "@/utils/outlook/constants";
+import { oauthStateCookieOptions } from "@/utils/oauth/state";
 import { withError } from "@/utils/middleware";
 import { captureException, SafeError } from "@/utils/error";
 import { validateOAuthCallback } from "@/utils/oauth/callback-validation";
@@ -727,25 +732,29 @@ function handleMicrosoftOAuthAuthorizeError(params: {
     ),
   });
 
-  if (mappedError) {
-    return createAccountLinkingRedirect({
-      query: {
-        error: mappedError.errorCode,
-        error_description: mappedError.userMessage,
-      },
-      stateCookieName: OUTLOOK_LINKING_STATE_COOKIE_NAME,
-    });
-  }
+  const response = mappedError
+    ? createAccountLinkingRedirect({
+        query: {
+          error: mappedError.errorCode,
+          error_description: mappedError.userMessage,
+        },
+        stateCookieName: OUTLOOK_LINKING_STATE_COOKIE_NAME,
+      })
+    : createAccountLinkingRedirect({
+        query: {
+          error: "link_failed",
+          error_description: getSafeMicrosoftOAuthErrorDescription(
+            params.errorDescription,
+          ),
+        },
+        stateCookieName: OUTLOOK_LINKING_STATE_COOKIE_NAME,
+      });
 
-  return createAccountLinkingRedirect({
-    query: {
-      error: "link_failed",
-      error_description: getSafeMicrosoftOAuthErrorDescription(
-        params.errorDescription,
-      ),
-    },
-    stateCookieName: OUTLOOK_LINKING_STATE_COOKIE_NAME,
+  response.cookies.set(OUTLOOK_CONSENT_ERROR_COOKIE_NAME, "1", {
+    ...oauthStateCookieOptions,
+    maxAge: OUTLOOK_CONSENT_ERROR_MAX_AGE_SECONDS,
   });
+  return response;
 }
 
 function validateMicrosoftOAuthErrorState(params: {

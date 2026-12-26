@@ -18,6 +18,10 @@ import { SystemType } from "@/generated/prisma/enums";
 import type { EmailProvider } from "@/utils/email/types";
 import type { ParsedMessage } from "@/utils/types";
 import { getEmailForLLM } from "@/utils/get-email-from-message";
+import {
+  readableDescription,
+  readablePreview,
+} from "@/utils/ai/content-sanitizer";
 import { getFormattedSenderAddress } from "@/utils/email/get-formatted-sender-address";
 import { runWithBoundedConcurrency } from "@/utils/async";
 import { findNestedLabelMatches } from "@/utils/label/find-nested-label-matches";
@@ -64,6 +68,9 @@ import {
 import { validateUserAndAiAccess } from "@/utils/user/validate";
 import { SafeError } from "@/utils/error";
 import { notifyMailboxChanged } from "@/utils/mailbox-push";
+import { BRAND_NAME } from "@/utils/branding";
+import { picturesAsAltText } from "@/utils/email/pictures-as-alt-text";
+import { sanitizeAiHtml } from "@/utils/email/sanitize-ai-html";
 
 const SEARCH_INBOX_MAX_RESULTS = 20;
 const SEARCH_INBOX_PAGE_TOKEN_PREFIX = "search:";
@@ -1172,8 +1179,8 @@ const buildManageInboxTool = ({
         if (responseSurface === "messaging") {
           return {
             error: isTrash
-              ? "Nothing was trashed. Trashing needs a confirmation that is only available in the Inbox Zero web app."
-              : "No drafts were deleted. Deleting drafts needs a confirmation that is only available in the Inbox Zero web app.",
+              ? `Nothing was trashed. Trashing needs a confirmation that is only available in the ${BRAND_NAME} web app.`
+              : `No drafts were deleted. Deleting drafts needs a confirmation that is only available in the ${BRAND_NAME} web app.`,
           };
         }
         const threadIds = parsedInput.threadIds!;
@@ -1545,7 +1552,7 @@ function createPendingSendEmailOutput(
       cc: input.cc || null,
       bcc: input.bcc || null,
       subject: input.subject,
-      messageHtml: input.messageHtml,
+      messageHtml: sanitizeAiHtml(input.messageHtml),
       from,
     },
   };
@@ -1564,7 +1571,7 @@ function createPendingReplyEmailOutput(
     confirmationState: "pending" as const,
     pendingAction: {
       messageId: input.messageId,
-      content: input.content,
+      content: picturesAsAltText(input.content),
     },
     reference: {
       messageId: message.id,
@@ -1591,7 +1598,7 @@ function createPendingForwardEmailOutput(
       to: input.to,
       cc: input.cc || null,
       bcc: input.bcc || null,
-      content: input.content || null,
+      content: input.content ? picturesAsAltText(input.content) : null,
     },
     reference: {
       messageId: message.id,
@@ -1729,7 +1736,7 @@ function mapMessageForSearchResult(
     subject: message.subject,
     from: message.headers.from,
     to: message.headers.to,
-    snippet: message.snippet,
+    snippet: readablePreview(message),
     date: message.date,
     [taxonomyNamesKey]: labelNames,
     category,
@@ -2197,11 +2204,7 @@ async function extractAttachmentText(
   }
 
   if (mimeType === "text/html") {
-    const { htmlToText } = await import("html-to-text");
-    const text = htmlToText(buffer.toString("utf-8"), {
-      wordwrap: false,
-      selectors: [{ selector: "img", format: "skip" }],
-    });
+    const text = readableDescription(buffer.toString("utf-8"));
     const truncated = text.length > MAX_ATTACHMENT_TEXT_LENGTH;
     return {
       text: truncated

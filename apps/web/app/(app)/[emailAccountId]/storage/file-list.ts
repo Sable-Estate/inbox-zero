@@ -1,6 +1,16 @@
+import type { TagUse } from "@/utils/engine/types";
 import type { GetStorageFilesResponse } from "@/app/api/user/storage/files/route";
 
-export type StorageFileItem = GetStorageFilesResponse["files"][number];
+// The tags come only when the engine is on and answered in time.
+export type StorageFileItem = Omit<
+  GetStorageFilesResponse["files"][number],
+  "tags" | "tagsAvailable" | "tagsStale" | "tagsWaiting"
+> & {
+  tags?: TagUse[];
+  tagsAvailable?: boolean;
+  tagsStale?: boolean;
+  tagsWaiting?: Record<string, "on" | "suggested" | "off">;
+};
 
 /** Drive display names for the picker; brand names are not translated. */
 export const STORAGE_SOURCE_LABELS: Record<string, string> = {

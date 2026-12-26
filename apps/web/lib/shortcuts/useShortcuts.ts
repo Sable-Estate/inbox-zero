@@ -158,7 +158,8 @@ function useShortcutBucket(
     delimiter: HOTKEYS_DELIMITER,
     eventListenerOptions: bucket.capture ? { capture: true } : undefined,
     sequenceTimeoutMs: SEQUENCE_TIMEOUT_MS,
-    ignoreEventWhen: (event: KeyboardEvent) => event.defaultPrevented,
+    ignoreEventWhen: (event: KeyboardEvent) =>
+      event.defaultPrevented || isTagChipPress(event),
     preventDefault,
   });
 }
@@ -247,4 +248,12 @@ function resolveTarget(
 
 function isSequence(hotkeysEvent: HotkeysEvent): boolean {
   return hotkeysEvent.hotkey.includes(SEQUENCE_SPLIT_KEY);
+}
+
+// Enter or Space on the button of a tag chip acts on the chip, not on the row
+// that holds it.
+function isTagChipPress(event: KeyboardEvent) {
+  if (event.key !== "Enter" && event.key !== " ") return false;
+  const target = event.target as HTMLElement | null;
+  return !!target?.closest?.("[data-tag-chip] button");
 }

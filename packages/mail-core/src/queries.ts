@@ -279,3 +279,41 @@ export function getConversationParticipants(summary: ConversationSummary) {
     isDraft: false,
   }));
 }
+
+const CONVERSATION_MAILBOXES: readonly WellKnownMailbox[] = [
+  "archive",
+  "all",
+  "snoozed",
+];
+
+/**
+ * Archive, All mail and Snoozed are decided on a whole conversation, not on
+ * one message. Another condition (a tag, say) may sit beside them in an `all`;
+ * this splits the mailbox from the rest so both readers keep the rule.
+ */
+export function splitConversationMailbox(
+  predicate: MailPredicate,
+): { mailbox: WellKnownMailbox; rest: MailPredicate | null } | null {
+  if (predicate.kind === "mailbox") {
+    return CONVERSATION_MAILBOXES.includes(predicate.mailbox)
+      ? { mailbox: predicate.mailbox, rest: null }
+      : null;
+  }
+  if (predicate.kind !== "all") return null;
+  // A label or folder view with "all mail" beside it leaves Trash and Spam out
+  // message by message, as Gmail does; that stays as it is.
+  if (predicate.predicates.some((child) => child.kind === "membership"))
+    return null;
+  const index = predicate.predicates.findIndex(
+    (child) =>
+      child.kind === "mailbox" &&
+      CONVERSATION_MAILBOXES.includes(child.mailbox),
+  );
+  const found = predicate.predicates[index];
+  if (found?.kind !== "mailbox") return null;
+  const others = predicate.predicates.filter((_, i) => i !== index);
+  return {
+    mailbox: found.mailbox,
+    rest: others.length ? { kind: "all", predicates: others } : null,
+  };
+}

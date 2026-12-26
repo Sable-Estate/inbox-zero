@@ -26,6 +26,27 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock("@/utils/actions/projects", () => ({
+  addToProjectAction: {},
+  createProjectAction: {},
+}));
+vi.mock("@/components/tags/PlaceSuggestions", () => ({
+  PlaceSuggestions: () => null,
+}));
+vi.mock("@/components/tags/tag-actions", () => ({
+  acceptOrRefuse: vi.fn(),
+}));
+vi.mock("@/components/tags/use-tags", () => ({
+  TAGS_CHANGED_EVENT: "raven:tags-changed",
+  withNames: (tags: unknown[]) => tags,
+  useTagMenu: () => ({
+    loaded: true,
+    enabled: false,
+    tags: [],
+    mailAfter: {},
+  }),
+  usePlaceTags: () => undefined,
+}));
 vi.mock("@/providers/EmailAccountProvider", () => ({
   useAccount: () => ({
     emailAccountId: "acc_1",
@@ -90,6 +111,9 @@ function file(
     name: `${fileId}.pdf`,
     source: "google",
     sourceLabel: "Google Drive",
+    spaceId: null,
+    spaceName: null,
+    openUrl: `https://drive.google.com/file/d/${fileId}/view`,
     mimeType: "application/pdf",
     folder: "/Contracts",
     sizeBytes: 2048,
@@ -217,6 +241,43 @@ describe("FilesScreen list", () => {
     ).toBeTruthy();
   });
 
+  it("names each drive kind once when two mailboxes' drives of one kind fail", async () => {
+    renderScreen();
+    await waitFor(() => {
+      expect(screen.getByText("f1.pdf")).toBeTruthy();
+    });
+    act(() => {
+      mocks.actionOpts?.onSuccess({
+        data: {
+          outcomes: [
+            { source: "google", outcome: { status: "error" } },
+            { source: "google", outcome: { status: "error" } },
+          ],
+        },
+      });
+    });
+    const note = await screen.findByRole("status");
+    expect(note.textContent).toContain("Google Drive couldn't be updated.");
+    expect(note.textContent).not.toContain("Google Drive, Google Drive");
+  });
+
+  it("does not ask to connect a drive when the Raven Drive filter has nothing", async () => {
+    net.files = { files: [], sources: [] };
+    renderScreen("?drive=raven_drive");
+    await waitFor(() => {
+      expect(screen.getByText("No files here yet.")).toBeTruthy();
+    });
+    expect(screen.queryByText(/Connect a drive/)).toBeNull();
+  });
+
+  it("says No files here yet under a drive filter that is empty while another drive has files", async () => {
+    net.files = { files: [], sources: ["google"] };
+    renderScreen("?drive=raven_drive");
+    await waitFor(() => {
+      expect(screen.getByText("No files here yet.")).toBeTruthy();
+    });
+  });
+
   it("invites connecting a drive when none has files", async () => {
     net.files = { files: [], sources: [] };
     renderScreen();
@@ -285,7 +346,7 @@ describe("FilesScreen open file", () => {
 
   it("shows a reason instead of Open when the file has no link", async () => {
     net.files = {
-      files: [file("row-a", "f1", { link: null })],
+      files: [file("row-a", "f1", { link: null, openUrl: null })],
       sources: ["google"],
     };
     renderScreen();

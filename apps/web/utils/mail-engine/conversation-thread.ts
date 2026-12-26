@@ -40,6 +40,10 @@ export function conversationMessageToParsed(
     message.content.status === "available" ? message.content.text : null;
   const descriptors =
     message.content.status === "available" ? message.content.attachments : [];
+  const signals =
+    message.content.status === "available"
+      ? message.content.signals
+      : undefined;
   let htmlContentIds: Set<string> | undefined;
   const isInline = (attachment: MessageAttachmentDescriptor) => {
     if (!attachment.inline) return false;
@@ -78,6 +82,8 @@ export function conversationMessageToParsed(
       message.content.status === "available"
         ? message.content.isMeetingInvitation || undefined
         : undefined,
+    deliveryFailed: signals?.deliveryFailed,
+    automatic: signals?.automatic,
     headers: {
       from: message.metadata.from,
       to: message.metadata.to.join(", "),
@@ -85,6 +91,8 @@ export function conversationMessageToParsed(
       bcc: message.metadata.bcc?.join(", ") || undefined,
       date,
       subject: message.metadata.subject,
+      "message-id": signals?.messageId,
+      "in-reply-to": signals?.inReplyTo,
     },
   };
 }

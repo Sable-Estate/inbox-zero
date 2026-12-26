@@ -1,6 +1,6 @@
 import { type RefObject, useCallback, useRef, useState } from "react";
 
-export type ComposeActivityKind = "changing-sender" | "sending";
+export type ComposeActivityKind = "sending";
 
 export type ComposeActivity =
   | { status: "idle" }
@@ -20,9 +20,9 @@ export type ComposeActivityController = {
 const IDLE: ComposeActivity = { status: "idle" };
 
 /**
- * The one state of a compose form that says what it is busy with. A change of
- * sender and a send are exclusive, and attaching, discarding and popping out
- * wait for both.
+ * The one state of a compose form that says what it is busy with. A send is
+ * exclusive, and attaching, discarding, popping out and changing From wait
+ * for it.
  */
 export function useComposeActivity(): ComposeActivityController {
   const activityRef = useRef<ComposeActivity>(IDLE);

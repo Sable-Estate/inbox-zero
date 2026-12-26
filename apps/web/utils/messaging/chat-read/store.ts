@@ -642,6 +642,8 @@ export async function listChatConversations(input: {
   emailAccountId: string;
   source?: ChatReadSourceFilter;
   includeDone?: boolean;
+  /** Only these conversations (a tag filter), by chat link. */
+  only?: { chatConnectionId: string; providerConversationIds: string[] }[];
 }): Promise<StoredConversation[]> {
   const connections = await connectionsForAccount(
     input.emailAccountId,
@@ -652,6 +654,12 @@ export async function listChatConversations(input: {
   const rows = await prisma.chatReadConversation.findMany({
     where: {
       connectionId: { in: connections.map((c) => c.id) },
+      ...(input.only && {
+        OR: input.only.map((o) => ({
+          connectionId: o.chatConnectionId,
+          providerConversationId: { in: o.providerConversationIds },
+        })),
+      }),
       ...(input.includeDone ? { doneAt: { not: null } } : { doneAt: null }),
     },
     orderBy: { lastMessageAt: { sort: "desc", nulls: "last" } },

@@ -14,6 +14,8 @@ const settings = vi.hoisted(() => ({
   ENGINE_CLAIM_KEY: "made-up-claim-key-of-32-characters!!" as
     | string
     | undefined,
+  STORAGE_DROPBOX_ENABLED: true as boolean,
+  STORAGE_BOX_ENABLED: true as boolean,
 }));
 vi.mock("@/env", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/env")>();
@@ -27,11 +29,12 @@ vi.mock("@/env", async (importOriginal) => {
 });
 
 import prisma from "@/utils/prisma";
+import type { Prisma } from "@/generated/prisma/client";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
 import { upsertDriveConnection } from "@/utils/drive/handle-drive-callback";
 import { FILE_SOURCES } from "@/utils/engine/store-feeds/files";
 import { registerEngineFeed, unregisterEngineFeed } from "@/utils/engine/feed";
-import { gmailMailFeed } from "@/utils/engine/mail/mail-feed";
+import { mailFeed } from "@/utils/engine/mail/mail-feed";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { runEngineSync } from "@/utils/engine/run";
 import { searchEngine } from "@/utils/engine/search";
@@ -56,6 +59,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
     settings.ENGINE_URL = "http://engine.invalid";
     settings.ENGINE_SERVICE_KEY = "made-up-service-key";
     settings.ENGINE_CLAIM_KEY = "made-up-claim-key-of-32-characters!!";
+    settings.STORAGE_DROPBOX_ENABLED = true;
+    settings.STORAGE_BOX_ENABLED = true;
     engine = new FakeEngine();
     accepted = [];
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
@@ -74,8 +79,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
     }
     clock = new Date("2026-12-25T10:00:00Z");
     for (const id of users) await seedUser(id);
-    for (const source of FILE_SOURCES)
-      registerEngineFeed(source, gmailMailFeed);
+    for (const source of FILE_SOURCES) registerEngineFeed(source, mailFeed);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -123,14 +127,48 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
   });
 
   it("a stop before the commit, a replay and two runs at once: 1,200 rows arrive exactly once", async () => {
+    // One connection only: the stop must hit the connection that has the rows,
+    // whatever order the feed picks them in.
+    await prisma.driveConnection.delete({ where: { id: "drive-b" } });
     await files("drive-a", 1200);
+    // The stop hits drive-a's commit only, whatever order the links run in.
+    const realTransaction = prisma.$transaction.bind(prisma) as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    let stopped = false;
     const transaction = vi
       .spyOn(prisma, "$transaction")
-      .mockImplementationOnce(async () => {
-        throw new Error("made-up stop");
-      });
+      .mockImplementation((async (...args: unknown[]) => {
+        const [work] = args;
+        if (typeof work !== "function") return await realTransaction(...args);
+        const driveA = await connection("drive-a");
+        return await realTransaction(async (tx: typeof prisma) => {
+          let lockedId: unknown;
+          const seen = new Proxy(tx, {
+            get(target, key, receiver) {
+              const value = Reflect.get(target, key, receiver);
+              if (key !== "$queryRaw") return value;
+              return (strings: unknown, ...values: unknown[]) => {
+                lockedId ??= values[0];
+                return (value as (...a: unknown[]) => unknown).call(
+                  target,
+                  strings,
+                  ...values,
+                );
+              };
+            },
+          });
+          const result = await work(seen);
+          if (!stopped && lockedId === driveA.id && result) {
+            stopped = true;
+            throw new Error("made-up stop");
+          }
+          return result;
+        });
+      }) as never);
     await runStoreFeeds(clock, frozenClock());
     transaction.mockRestore();
+    expect(stopped).toBe(true);
     expect(await prisma.engineOutbox.count()).toBe(0);
     expect(await prisma.engineMailItem.count()).toBe(0);
 
@@ -309,15 +347,55 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
         throw new Error("made-up stop");
       return original(query, ...values);
     });
+    await file("drive-a", "blocked", "blocked file");
     await file("drive-b", "after-failure", "after failure");
     await runStoreFeeds(clock, frozenClock());
     raw.mockRestore();
     expect(await sentRow("drive-b", "after-failure")).toBeTruthy();
+    expect(
+      await prisma.engineMailItem.count({ where: { messageId: "blocked" } }),
+    ).toBe(0);
 
     settings.ENGINE_CLAIM_KEY = undefined;
     const offQuery = vi.spyOn(prisma, "$queryRaw");
     expect(await runStoreFeeds(clock)).toEqual({ engine: "off" });
     expect(offQuery).not.toHaveBeenCalled();
+  });
+
+  it("Dropbox and Box: switch off sends nothing, on sends", async () => {
+    await storageConnection("dropbox-link", "dropbox-account");
+    await prisma.storageConnection.create({
+      data: {
+        id: "box-link",
+        provider: "box",
+        email: "box@example.invalid",
+        providerAccountId: "box-account",
+        emailAccountId: "engine-feed-a",
+      },
+    });
+    await file("storage:dropbox-link", "dropbox-file", "dropbox title", {
+      source: "dropbox",
+      storageConnectionId: "dropbox-link",
+    });
+    await file("storage:box-link", "box-file", "box title", {
+      source: "box",
+      storageConnectionId: "box-link",
+    });
+
+    settings.STORAGE_DROPBOX_ENABLED = false;
+    settings.STORAGE_BOX_ENABLED = false;
+    await step();
+    expect(
+      await prisma.engineMailItem.count({
+        where: { messageId: { in: ["dropbox-file", "box-file"] } },
+      }),
+    ).toBe(0);
+
+    settings.STORAGE_DROPBOX_ENABLED = true;
+    settings.STORAGE_BOX_ENABLED = true;
+    await step(MINUTE);
+    expect(await sentRow("dropbox-link", "dropbox-file")).toBeTruthy();
+    expect(await sentRow("box-link", "box-file")).toBeTruthy();
   });
 
   it("maps Google Drive, OneDrive, Raven Drive, Dropbox and Box with only contract file metadata", async () => {
@@ -448,7 +526,7 @@ async function file(
   connectionKey: string,
   fileId: string,
   name: string,
-  extra: Record<string, unknown> = {},
+  extra: Partial<Prisma.StorageFileUncheckedCreateInput> = {},
 ) {
   const drive = connectionKey.startsWith("drive-")
     ? connectionKey

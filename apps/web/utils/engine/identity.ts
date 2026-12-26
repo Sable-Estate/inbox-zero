@@ -46,7 +46,7 @@ export function liveSourcesSql() {
     FROM "CalendarConnection" cal JOIN "EmailAccount" ea ON ea.id = cal."emailAccountId"
     WHERE cal."isConnected"
     UNION ALL
-    SELECT 'raven_drive', ea.id, ea."userId", ${Prisma.raw(hash(`'raven:' || ea.id`))}, false
+    SELECT DISTINCT 'raven_drive', ea.id, ea."userId", ${Prisma.raw(hash(`'raven:' || ea.id`))}, false
     FROM "StorageSyncState" s JOIN "EmailAccount" ea ON ea.id = s."emailAccountId"
     WHERE s.source = 'raven_drive'
   `;
@@ -117,7 +117,7 @@ export async function ensureEngineConnection({
   };
 }
 
-async function ensurePerson(userId: string, now: Date) {
+export async function ensurePerson(userId: string, now: Date) {
   const existing = await prisma.enginePerson.findFirst({
     where: { userId, retiredAt: null },
   });
@@ -191,6 +191,10 @@ export async function retireConnection(connectionId: string, now = new Date()) {
       data: { retiredAt: now },
     }),
     prisma.engineOutbox.deleteMany({ where: { connectionId } }),
+    prisma.engineTagChange.deleteMany({ where: { connectionId } }),
+    prisma.engineAddressBook.deleteMany({ where: { connectionId } }),
+    prisma.engineBookSync.deleteMany({ where: { connectionId } }),
+    prisma.engineContactLinkRead.deleteMany({ where: { connectionId } }),
     prisma.engineListItem.deleteMany({ where: { connectionId } }),
     prisma.engineMailItem.deleteMany({ where: { connectionId } }),
     prisma.engineMailReader.deleteMany({ where: { connectionId } }),
@@ -205,8 +209,14 @@ export async function retireConnection(connectionId: string, now = new Date()) {
   ]);
 }
 
-export async function retirePerson(personId: string, now = new Date()) {
-  await prisma.$transaction([
+// "remove_person" erases the person and all they shared (a deleted user);
+// "person_left" only ends their index and memberships, shared copies stay.
+export function personRetirementOperations(
+  personId: string,
+  now: Date,
+  kind: "remove_person" | "person_left",
+) {
+  return [
     prisma.enginePerson.updateMany({
       where: { id: personId, retiredAt: null },
       data: { retiredAt: now },
@@ -216,16 +226,32 @@ export async function retirePerson(personId: string, now = new Date()) {
       data: { retiredAt: now },
     }),
     prisma.engineOutbox.deleteMany({ where: { personId } }),
+    prisma.engineTagChange.deleteMany({ where: { personId } }),
+    prisma.engineAddressBook.deleteMany({
+      where: { connection: { personId } },
+    }),
+    prisma.engineBookSync.deleteMany({ where: { connection: { personId } } }),
+    prisma.engineContactLinkRead.deleteMany({
+      where: { connection: { personId } },
+    }),
     prisma.engineListItem.deleteMany({ where: { connection: { personId } } }),
     prisma.engineMailItem.deleteMany({ where: { connection: { personId } } }),
     prisma.engineMailReader.deleteMany({ where: { connection: { personId } } }),
     prisma.engineOutbox.create({
-      data: { personId, kind: "remove_person", nextTryAt: now },
+      data: { personId, kind, nextTryAt: now },
     }),
-  ]);
+  ];
 }
 
-function isUniqueViolation(error: unknown) {
+export async function retirePerson(
+  personId: string,
+  now = new Date(),
+  kind: "remove_person" | "person_left" = "remove_person",
+) {
+  await prisma.$transaction(personRetirementOperations(personId, now, kind));
+}
+
+export function isUniqueViolation(error: unknown) {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2002"

@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import { EMAIL_ATTACHMENT_LIMITS } from "@inboxzero/email-editor/core";
 import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
+import { createSentFileLink } from "@/utils/email/sent-file-link/sent-file-link.server";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import {
@@ -294,7 +295,7 @@ export async function saveToDriveForMcp({
     try {
       if (spaceId && !driveConfig.userId)
         throw new Error("Sharing needs your Raven Drive user to be set up.");
-      link = await createPdsShareLink({
+      const providerLink = await createPdsShareLink({
         config: driveConfig,
         fileId: file.fileId,
         driveId: file.driveId,
@@ -308,21 +309,30 @@ export async function saveToDriveForMcp({
             userId,
             spaceId: file.driveId,
             itemId: file.fileId,
-            shareId: link.shareId,
-            expiresAt: new Date(link.expiresAt),
+            shareId: providerLink.shareId,
+            expiresAt: new Date(providerLink.expiresAt),
           },
         });
       } catch (error) {
         await pdsCall(
           driveConfig,
           "/v2/share_link/cancel",
-          { drive_id: file.driveId, share_id: link.shareId },
+          { drive_id: file.driveId, share_id: providerLink.shareId },
           fetchFn,
           { retryable: false, logger },
         ).catch(() => undefined);
-        link = undefined;
         throw error;
       }
+      link = {
+        ...providerLink,
+        url: await createSentFileLink({
+          userId,
+          emailAccountId: emailAccount.id,
+          shareId: providerLink.shareId,
+          providerUrl: providerLink.url,
+          logger,
+        }),
+      };
     } catch (err) {
       logger.warn("Could not create a share link for a saved file", {
         errorName: err instanceof Error ? err.name : typeof err,

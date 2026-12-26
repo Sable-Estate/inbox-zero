@@ -1299,7 +1299,7 @@ function isDriveRow(row: { kind: string; source: string }) {
 }
 
 // The person's own ledger rows for drive files the index found, scoped by user.
-async function loadLedgerFiles(userId: string, rows: EngineSearchRow[]) {
+export async function loadLedgerFiles(userId: string, rows: EngineSearchRow[]) {
   const wanted = rows.filter(isDriveRow);
   const files = new Map<string, StorageFile>();
   if (wanted.length === 0) return files;

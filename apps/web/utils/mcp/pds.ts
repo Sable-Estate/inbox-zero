@@ -71,9 +71,14 @@ export function getPdsConfig(
     userId,
     parentFileId: env.PDS_PARENT_FILE_ID?.trim() || "root",
     endpoint,
-    shareBaseUrl:
-      env.PDS_SHARE_BASE_URL?.trim() || "https://drive.gfmwy.com/s/",
+    shareBaseUrl: getPdsShareBaseUrl(env),
   };
+}
+
+export function getPdsShareBaseUrl(
+  env: Record<string, string | undefined> = process.env,
+) {
+  return env.PDS_SHARE_BASE_URL?.trim() || "https://drive.gfmwy.com/s/";
 }
 
 export function signPdsRequest({

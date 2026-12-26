@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getReaderRowIds, getScheduledMessageIds } from "./reader-row-ids";
+import { getReaderRowIds } from "./reader-row-ids";
 
 const base = {
   isInlineReply: true,
@@ -13,34 +13,22 @@ const base = {
 };
 
 describe("getReaderRowIds", () => {
-  it("uses the open conversation's ids when sent from the same mailbox", () => {
-    expect(getReaderRowIds({ ...base, fromOtherMailbox: false })).toEqual({
+  it("uses the open conversation's ids", () => {
+    expect(getReaderRowIds(base)).toEqual({
       threadId: "thread-a",
       messageIds: ["key-a"],
     });
   });
 
-  it("undo after a change of sender touches no row of the first mailbox", () => {
-    expect(getReaderRowIds({ ...base, fromOtherMailbox: true })).toEqual({
-      threadId: "req-1",
-      messageIds: [],
-    });
-  });
-});
-
-describe("getScheduledMessageIds", () => {
-  it("send later after a change of sender carries no id of the first mailbox", () => {
+  it("falls back to the local draft and then the request for a new message", () => {
     expect(
-      getScheduledMessageIds({
-        fromOtherMailbox: true,
-        draftKeyMessageId: "key-a",
+      getReaderRowIds({
+        ...base,
+        isInlineReply: false,
+        isNewCompose: true,
+        replyThreadId: undefined,
+        localThreadId: undefined,
       }),
-    ).toEqual([]);
-    expect(
-      getScheduledMessageIds({
-        fromOtherMailbox: false,
-        draftKeyMessageId: "key-a",
-      }),
-    ).toEqual(["key-a"]);
+    ).toEqual({ threadId: "req-1", messageIds: [] });
   });
 });

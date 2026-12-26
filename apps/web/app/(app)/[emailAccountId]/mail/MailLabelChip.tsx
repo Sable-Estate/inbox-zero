@@ -81,7 +81,7 @@ export function MailLabelChip({
  * bg / border / text. The Mail palette only has light shades, so dark mode
  * switches to a faint tint of the hue with light text to stay readable.
  */
-const CHIP_CLASSES = {
+export const CHIP_CLASSES = {
   blue: "text-primary before:border-new-blue-150 before:bg-new-blue-50 dark:text-blue-300 dark:before:border-blue-400/25 dark:before:bg-blue-400/15",
   green:
     "text-new-green-600 before:border-new-green-150 before:bg-new-green-50 dark:text-green-300 dark:before:border-green-400/25 dark:before:bg-green-400/15",
@@ -96,7 +96,7 @@ const CHIP_CLASSES = {
     "text-new-yellow-600 before:border-new-yellow-150 before:bg-new-yellow-50 dark:text-yellow-200 dark:before:border-yellow-400/25 dark:before:bg-yellow-400/15",
 };
 
-type ChipColor = keyof typeof CHIP_CLASSES;
+export type ChipColor = keyof typeof CHIP_CLASSES;
 
 /** The colours the hash can land on. Exported so tests assert against the palette itself. */
 export const CHIP_COLORS = Object.keys(CHIP_CLASSES) as ChipColor[];

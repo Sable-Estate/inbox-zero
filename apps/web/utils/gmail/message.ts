@@ -19,6 +19,7 @@ import {
   isEmbeddedInlineAttachment,
 } from "@/utils/attachments/inline";
 import { getEmbeddedGmailAttachmentDescriptors } from "./attachment";
+import { gmailMessageSignals } from "@/utils/email/message-signals/message-signals";
 import { gmailMessageBodies } from "./message-bodies";
 
 export function parseMessage(
@@ -94,6 +95,7 @@ export function parseMessage(
 
   return {
     ...parsed,
+    ...gmailMessageSignals(message.payload),
     isMeetingInvitation: calendarParts.length
       ? calendarParts.length === 1
       : undefined,

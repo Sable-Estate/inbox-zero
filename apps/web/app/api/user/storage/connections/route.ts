@@ -7,9 +7,8 @@ export type GetStorageConnectionsResponse = Awaited<ReturnType<typeof getData>>;
 
 export const GET = withEmailAccount(
   "user/storage/connections",
-  async (request) => {
-    return NextResponse.json(await getData(request.auth.emailAccountId));
-  },
+  async (request) =>
+    NextResponse.json(await getData(request.auth.emailAccountId)),
 );
 
 async function getData(emailAccountId: string) {
