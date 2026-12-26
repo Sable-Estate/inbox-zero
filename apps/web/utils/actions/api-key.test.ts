@@ -216,4 +216,42 @@ describe("turning an access key back on", () => {
 
     expect(result?.serverError).toContain("more than an hour ago");
   });
+
+  it("is done without an error when the key is already on", async () => {
+    prisma.apiKey.updateMany.mockResolvedValue({ count: 0 });
+    prisma.apiKey.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "key-1" } as never);
+
+    const result = await reactivateApiKeyAction("account-1", { id: "key-1" });
+
+    expect(result?.serverError).toBeUndefined();
+    expect(prisma.apiKey.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          id: "key-1",
+          userId: "user-1",
+          emailAccountId: "account-1",
+          isActive: true,
+        },
+      }),
+    );
+  });
+
+  it("names the person and the mailbox in every look-up", async () => {
+    prisma.apiKey.updateMany.mockResolvedValue({ count: 0 });
+    prisma.apiKey.findFirst.mockResolvedValue(null);
+
+    await reactivateApiKeyAction("account-1", { id: "key-1" });
+
+    expect(prisma.apiKey.findFirst).toHaveBeenCalledTimes(3);
+    for (const [args] of prisma.apiKey.findFirst.mock.calls) {
+      expect(args?.where).toMatchObject({
+        id: "key-1",
+        userId: "user-1",
+        emailAccountId: "account-1",
+      });
+    }
+  });
 });
