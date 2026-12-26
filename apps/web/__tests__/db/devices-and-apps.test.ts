@@ -13,6 +13,7 @@ import {
   deactivateApiKeyAction,
   reactivateApiKeyAction,
 } from "@/utils/actions/api-key";
+import { signOutOtherDevicesAction } from "@/utils/actions/devices";
 import { disconnectCalendarAction } from "@/utils/actions/calendar";
 
 const { currentSession } = vi.hoisted(() => ({
@@ -21,6 +22,7 @@ const { currentSession } = vi.hoisted(() => ({
       userId: string;
       email: string;
       sessionId: string;
+      emailOtp?: boolean;
     },
   },
 }));
@@ -33,7 +35,7 @@ vi.mock("@/utils/auth", async (importOriginal) => ({
     if (!current) return null;
     return {
       user: { id: current.userId, email: current.email },
-      session: { id: current.sessionId, emailOtp: false },
+      session: { id: current.sessionId, emailOtp: Boolean(current.emailOtp) },
     };
   }),
 }));
@@ -421,3 +423,111 @@ async function cleanUp() {
   });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
 }
+
+describe.skipIf(!process.env.RUN_DB_TESTS)(
+  "devices and connected apps: edges (real database)",
+  () => {
+    beforeEach(async () => {
+      vi.restoreAllMocks();
+      currentSession.value = null;
+      await cleanUp();
+      await prisma.user.createMany({
+        data: [{ id: ana, email: "ana-devices@example.com" }],
+      });
+    });
+    afterAll(cleanUp);
+
+    it("signing out all others leaves a session that ran out alone, so it goes to /login", async () => {
+      const here = await signIn(ana, laptop);
+      const ranOut = await signIn(ana, laptop);
+      await prisma.session.update({
+        where: { id: ranOut.id },
+        data: { expires: new Date(Date.now() - 1000) },
+      });
+
+      const result = await signOutOtherDevices({
+        userId: ana,
+        currentSessionId: here.id,
+      });
+
+      expect(result.count).toBe(0);
+      expect(
+        await prisma.signInLog.count({
+          where: { userId: ana, event: "SIGNED_OUT_ELSEWHERE" },
+        }),
+      ).toBe(0);
+    });
+
+    it("signing out a phone also stops notices of phones that never named their sign-in", async () => {
+      const here = await signIn(ana, laptop);
+      const phoneSession = await signIn(ana, phone);
+      await prisma.mobilePushToken.create({
+        data: { token: "devices-db-phone-token", platform: "IOS", userId: ana },
+      });
+
+      await signOutDevice({
+        userId: ana,
+        sessionId: phoneSession.id,
+        currentSessionId: here.id,
+      });
+
+      expect(
+        await prisma.mobilePushToken.count({ where: { userId: ana } }),
+      ).toBe(0);
+    });
+
+    it("someone signed in by email code cannot sign out the other devices", async () => {
+      const here = await signIn(ana, laptop);
+      await signIn(ana, phone);
+      currentSession.value = {
+        userId: ana,
+        email: "ana-devices@example.com",
+        sessionId: here.id,
+        emailOtp: true,
+      };
+
+      const result = await signOutOtherDevicesAction();
+
+      expect(result?.serverError).toBeTruthy();
+      expect(await prisma.session.count({ where: { userId: ana } })).toBe(2);
+    });
+
+    it("a failed history write stops the sign-out instead of half doing it", async () => {
+      const here = await signIn(ana, laptop);
+      const other = await signIn(ana, laptop);
+      vi.spyOn(prisma.signInLog, "createMany").mockRejectedValueOnce(
+        new Error("log table unavailable"),
+      );
+
+      await expect(
+        signOutDevice({
+          userId: ana,
+          sessionId: other.id,
+          currentSessionId: here.id,
+        }),
+      ).rejects.toThrow();
+    });
+
+    it("an access key turned off long ago cannot be switched on by Undo", async () => {
+      const here = await signIn(ana, laptop);
+      const mailbox = await createMailbox("old-key", ana);
+      const key = await createKey(ana, mailbox.emailAccountId, "old");
+      await prisma.apiKey.update({
+        where: { id: key.id },
+        data: { isActive: false },
+      });
+      await prisma.$executeRaw`UPDATE "ApiKey" SET "updatedAt" = now() - interval '2 hours' WHERE id = ${key.id}`;
+      currentSession.value = {
+        userId: ana,
+        email: "ana-devices@example.com",
+        sessionId: here.id,
+      };
+
+      const undo = await reactivateApiKeyAction(mailbox.emailAccountId, {
+        id: key.id,
+      });
+
+      expect(undo?.serverError).toBeTruthy();
+    });
+  },
+);

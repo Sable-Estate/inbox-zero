@@ -11070,6 +11070,7 @@ msgstr "Duraklat"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Paused"
 msgstr "Duraklatıldı"
 
@@ -13495,6 +13496,10 @@ msgstr "O posta kutusundan göndermek için {address} hesabında yeniden oturum 
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Sign in with {0}."
 msgstr "Şu hesapla oturum açın: {0}."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Sign in with Google, Microsoft or Apple to sign out other devices."
+msgstr "Diğer cihazların oturumunu kapatmak için Google, Microsoft veya Apple ile giriş yapın."
 
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 #: components/AccountMenuItems.tsx

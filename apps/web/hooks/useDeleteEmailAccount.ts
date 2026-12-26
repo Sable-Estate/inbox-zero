@@ -17,10 +17,12 @@ import { logOut } from "@/utils/user";
 export function useDeleteEmailAccount({
   emailAccount,
   onAccountDeleted,
+  onRemoved,
   onFailed,
 }: {
   emailAccount: { id: string; isPrimary: boolean };
   onAccountDeleted: () => void;
+  onRemoved?: () => void;
   onFailed?: () => void;
 }) {
   const { t } = useLingui();
@@ -31,6 +33,7 @@ export function useDeleteEmailAccount({
         title: t`Email account deleted`,
         description: t`The email account has been deleted successfully.`,
       });
+      onRemoved?.();
       onAccountDeleted();
       if (emailAccount.isPrimary) {
         await logOut("/login");

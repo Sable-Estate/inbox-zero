@@ -21,7 +21,7 @@ export type ConnectionRow = {
   isPrimaryMailbox: boolean;
   name: string;
   address: string | null;
-  status: "connected" | "needs-linking";
+  status: "connected" | "needs-linking" | "paused";
   reconnectPath: string | null;
 };
 
@@ -182,7 +182,7 @@ export async function getDevicesOverview({
           provider: null,
           name: row.name,
           address: null,
-          status: status(row.isActive),
+          status: row.isActive ? "connected" : "paused",
           reconnectPath: `/${mailbox.id}/integrations`,
         }),
       ),
@@ -198,8 +198,7 @@ export async function getDevicesOverview({
     })),
     aiApps: aiApps.map((app) => ({
       id: app.clientId,
-      // listMcpConnections names an unnamed app with an internal term.
-      name: app.name === "MCP application" ? "AI app" : app.name,
+      name: app.name,
     })),
     accessKeys: accessKeys.flatMap((key) =>
       key.emailAccountId && emailByMailbox.has(key.emailAccountId)

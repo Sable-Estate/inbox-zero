@@ -2,7 +2,6 @@ import { SafeError } from "@/utils/error";
 import prisma from "@/utils/prisma";
 import { describeDevice } from "@/utils/devices/describe-device";
 import { hashSessionToken } from "@/utils/devices/session-hash";
-import { recordSignInEvent } from "@/utils/devices/sign-in-log";
 
 export async function listSignedInDevices({
   userId,
@@ -40,7 +39,7 @@ export async function signOutDevice({
     throw new SafeError("This device can't sign itself out here.");
   }
   const session = await prisma.session.findFirst({
-    where: { id: sessionId, userId },
+    where: { id: sessionId, userId, expires: { gt: new Date() } },
     select: endedSessionSelect,
   });
   if (!session) throw new SafeError("That device is already signed out.");
@@ -56,7 +55,11 @@ export async function signOutOtherDevices({
   currentSessionId: string;
 }) {
   const sessions = await prisma.session.findMany({
-    where: { userId, id: { not: currentSessionId } },
+    where: {
+      userId,
+      id: { not: currentSessionId },
+      expires: { gt: new Date() },
+    },
     select: endedSessionSelect,
   });
   await endSessions({ userId, sessions });
@@ -84,18 +87,32 @@ async function endSessions({
 }) {
   if (!sessions.length) return;
 
-  // Its push tokens go with the row (cascade), so the phone stops getting notices.
-  await prisma.session.deleteMany({
-    where: { userId, id: { in: sessions.map((session) => session.id) } },
-  });
-
-  await recordSignInEvent(
-    sessions.map((session) => ({
-      userId,
-      event: "SIGNED_OUT_ELSEWHERE" as const,
-      ipAddress: session.ipAddress,
-      userAgent: session.userAgent,
-      sessionHash: hashSessionToken(session.sessionToken),
-    })),
+  // The history row (with the hash that sends the device to /logout) and the
+  // removal go together, so a failure shows instead of half-signing out.
+  const phoneEnded = sessions.some(
+    (session) => describeDevice(session.userAgent).kind === "iphone-app",
   );
+  await prisma.$transaction([
+    prisma.signInLog.createMany({
+      data: sessions.map((session) => ({
+        userId,
+        event: "SIGNED_OUT_ELSEWHERE" as const,
+        ipAddress: session.ipAddress,
+        userAgent: session.userAgent,
+        sessionHash: hashSessionToken(session.sessionToken),
+      })),
+    }),
+    // Its push tokens go with the row (cascade), so the phone stops getting notices.
+    prisma.session.deleteMany({
+      where: { userId, id: { in: sessions.map((session) => session.id) } },
+    }),
+    // Phones registered before tokens followed their sign-in have no session.
+    ...(phoneEnded
+      ? [
+          prisma.mobilePushToken.deleteMany({
+            where: { userId, sessionId: null },
+          }),
+        ]
+      : []),
+  ]);
 }

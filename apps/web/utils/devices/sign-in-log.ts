@@ -42,7 +42,7 @@ export function getSignInMethod({
   provider: "google" | "microsoft" | "apple" | "sso" | "unknown";
   emailOtp: boolean;
   hasRequestContext: boolean;
-}): SignInLogMethod {
+}): SignInLogMethod | null {
   if (emailOtp) return "EMAIL_CODE";
   switch (provider) {
     case "google":
@@ -55,7 +55,7 @@ export function getSignInMethod({
       return "COMPANY";
     default:
       // The phone app's session is made outside the library's own request.
-      return hasRequestContext ? "COMPANY" : "PHONE_APP";
+      return hasRequestContext ? null : "PHONE_APP";
   }
 }
 

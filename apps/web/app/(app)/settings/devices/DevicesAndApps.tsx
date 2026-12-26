@@ -144,6 +144,11 @@ function Lists({
       key: `conn:${row.kind}:${row.id}`,
     })),
   );
+  const statusText = (status: ConnectionRow["status"]) => {
+    if (status === "connected") return t`Connected`;
+    if (status === "paused") return t`Paused`;
+    return t`Needs to be linked again`;
+  };
   const mailboxName = (emailAccountId: string) =>
     data.connections.find((row) => row.emailAccountId === emailAccountId)
       ?.mailboxEmail ?? "";
@@ -175,7 +180,7 @@ function Lists({
                       : getSignedInText(i18n, device.signedInAt)
                   }
                 />
-                {!device.isCurrent && (
+                {!device.isCurrent && data.canManageAiApps && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -197,7 +202,7 @@ function Lists({
             ))}
           </List>
         )}
-        {others.length > 0 && (
+        {others.length > 0 && data.canManageAiApps && (
           <div className="pt-2">
             <ConfirmDialog
               trigger={
@@ -223,6 +228,13 @@ function Lists({
               }}
             />
           </div>
+        )}
+        {!data.canManageAiApps && others.length > 0 && (
+          <Note>
+            <Trans>
+              Sign in with Google, Microsoft or Apple to sign out other devices.
+            </Trans>
+          </Note>
         )}
         <Note>
           <Trans>AI apps stay connected when you sign a device out.</Trans>
@@ -325,9 +337,7 @@ function Lists({
                   detail={[
                     row.address,
                     row.kind === "mailbox" ? null : row.mailboxEmail,
-                    row.status === "connected"
-                      ? t`Connected`
-                      : t`Needs to be linked again`,
+                    statusText(row.status),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -344,12 +354,11 @@ function Lists({
                   {row.kind === "mailbox" ? (
                     <MailboxRemove
                       row={row}
-                      onRemoving={() => {
+                      onRemoved={() => {
                         moveFocusToNeighbour(rootRef.current, row.key);
                         hide(row.key);
                       }}
                       onFailed={() => {
-                        show(row.key);
                         setMessage(t`Couldn't remove the mailbox. Try again.`);
                       }}
                       onDone={async () => {
@@ -389,12 +398,12 @@ function Lists({
 
 function MailboxRemove({
   row,
-  onRemoving,
+  onRemoved,
   onFailed,
   onDone,
 }: {
   row: ConnectionRow;
-  onRemoving: () => void;
+  onRemoved: () => void;
   onFailed: () => void;
   onDone: () => void;
 }) {
@@ -403,6 +412,7 @@ function MailboxRemove({
   const { execute, isExecuting } = useDeleteEmailAccount({
     emailAccount: { id: row.emailAccountId, isPrimary: row.isPrimaryMailbox },
     onAccountDeleted: onDone,
+    onRemoved,
     onFailed,
   });
 
@@ -426,7 +436,6 @@ function MailboxRemove({
       }
       confirmText={t`Remove`}
       onConfirm={() => {
-        onRemoving();
         execute({ emailAccountId: row.emailAccountId });
       }}
     />

@@ -2,6 +2,9 @@ export const AI_GENERATED_FIELD_VALUE = "___AI_GENERATE___";
 
 export const EMAIL_ACCOUNT_HEADER = "X-Email-Account-ID";
 export const SIGNED_OUT_ELSEWHERE_HEADER = "X-Signed-Out-Elsewhere";
+// Set on the first refused request: the session cookie is cleared by that
+// same response, and later page loads still need to know to wipe the device.
+export const SIGNED_OUT_ELSEWHERE_COOKIE = "signed-out-elsewhere";
 export const EMAIL_ACCOUNT_ID_REQUIRED_ERROR = "Email account ID is required";
 
 export const NO_REFRESH_TOKEN_ERROR_CODE = "NO_REFRESH_TOKEN";

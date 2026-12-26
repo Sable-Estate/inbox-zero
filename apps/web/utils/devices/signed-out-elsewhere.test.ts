@@ -39,6 +39,15 @@ describe("where a device without a session goes", () => {
     expect(prisma.signInLog.findFirst).not.toHaveBeenCalled();
   });
 
+  it("the marker from the first refused request keeps the answer after the session cookie is gone", async () => {
+    expect(
+      await getSignedOutRedirect([
+        { name: "signed-out-elsewhere", value: "1" },
+      ]),
+    ).toBe("/logout");
+    expect(prisma.signInLog.findFirst).not.toHaveBeenCalled();
+  });
+
   it("a failed lookup goes to /login", async () => {
     vi.mocked(prisma.signInLog.findFirst).mockRejectedValue(new Error("down"));
 

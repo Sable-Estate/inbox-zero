@@ -43,7 +43,7 @@ function HistoryRows() {
   const items = data?.flatMap((page) => page.items) ?? [];
   const hasMore = Boolean(data?.at(-1)?.nextCursor);
 
-  if (error) {
+  if (error && items.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
         <Trans>Couldn't load the history. Try again later.</Trans>

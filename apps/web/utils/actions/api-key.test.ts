@@ -83,8 +83,19 @@ describe("API key actions", () => {
 it("revokes grants and advances the token version when MCP is disabled", async () => {
   currentSession.emailOtp = false;
   prisma.$transaction.mockResolvedValue([]);
+  prisma.oauthConsent.findMany.mockResolvedValue([
+    { client: { name: "Notes helper" } },
+  ] as never);
   const result = await updateMcpServerAccessAction({ enabled: false });
   expect(result?.data).toEqual({ enabled: false });
+  expect(prisma.signInLog.createMany).toHaveBeenCalledWith({
+    data: [
+      expect.objectContaining({
+        event: "APP_DISCONNECTED",
+        appName: "Notes helper",
+      }),
+    ],
+  });
   expect(prisma.user.update).toHaveBeenCalledWith({
     where: { id: "user-1" },
     data: { mcpServerEnabled: false, mcpTokenVersion: { increment: 1 } },
@@ -112,6 +123,7 @@ it("allows revocation while the MCP server is unavailable", async () => {
   vi.clearAllMocks();
   currentSession.emailOtp = false;
   mcpFlags.enabled = false;
+  prisma.oauthConsent.findMany.mockResolvedValue([]);
   try {
     const result = await updateMcpServerAccessAction({ enabled: false });
     expect(result?.data).toEqual({ enabled: false });

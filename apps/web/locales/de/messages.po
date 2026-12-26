@@ -11070,6 +11070,7 @@ msgstr "Pausieren"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
+#: app/(app)/settings/devices/DevicesAndApps.tsx
 msgid "Paused"
 msgstr "Pausiert"
 
@@ -13495,6 +13496,10 @@ msgstr "Melde dich erneut bei {address} an, um von dort zu senden."
 #: app/(app)/settings/EmailOtpSection.tsx
 msgid "Sign in with {0}."
 msgstr "Melde dich mit {0} an."
+
+#: app/(app)/settings/devices/DevicesAndApps.tsx
+msgid "Sign in with Google, Microsoft or Apple to sign out other devices."
+msgstr "Melde dich mit Google, Microsoft oder Apple an, um andere Geräte abzumelden."
 
 #: app/(app)/settings/devices/DevicesAndApps.tsx
 #: components/AccountMenuItems.tsx

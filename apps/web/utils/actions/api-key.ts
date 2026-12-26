@@ -77,7 +77,13 @@ export const reactivateApiKeyAction = apiKeyActionClient
   .action(async ({ ctx: { userId, emailAccountId }, parsedInput: { id } }) => {
     // Undo of a click on "Disconnect": the same key works again.
     const { count } = await prisma.apiKey.updateMany({
-      where: { id, userId, emailAccountId, isActive: false },
+      where: {
+        id,
+        userId,
+        emailAccountId,
+        isActive: false,
+        updatedAt: { gt: new Date(Date.now() - UNDO_WINDOW_MS) },
+      },
       data: { isActive: true },
     });
     if (count === 0) throw new SafeError("Access key not found");
@@ -96,6 +102,14 @@ export const updateMcpServerAccessAction = actionClientUser
       throw new SafeError("MCP server is not enabled");
     }
 
+    const requestHeaders = await headers();
+    const disconnected = enabled
+      ? []
+      : await prisma.oauthConsent.findMany({
+          where: { userId },
+          select: { client: { select: { name: true } } },
+        });
+
     await prisma.$transaction([
       prisma.user.update({
         where: { id: userId },
@@ -112,6 +126,15 @@ export const updateMcpServerAccessAction = actionClientUser
           ]
         : []),
     ]);
+
+    await recordSignInEvent(
+      disconnected.map((consent) => ({
+        userId,
+        event: "APP_DISCONNECTED" as const,
+        appName: consent.client.name || "AI app",
+        ...getRequestDevice(requestHeaders),
+      })),
+    );
 
     return { enabled };
   });
@@ -147,6 +170,8 @@ export const reduceMcpConnectionScopesAction = actionClientUser
     }
     return reduceMcpConnectionScopes({ userId, ...parsedInput });
   });
+
+const UNDO_WINDOW_MS = 60 * 60 * 1000;
 
 function getApiKeyExpiryDate(expiresIn: ApiKeyExpiryValue): Date | null {
   if (expiresIn === "never") return null;

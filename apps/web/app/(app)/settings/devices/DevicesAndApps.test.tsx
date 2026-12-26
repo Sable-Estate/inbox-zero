@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   disconnect: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  deleteOptions: undefined as any,
+  deleteExecute: vi.fn(),
 }));
 
 vi.mock("@/components/LoadingContent", () => ({
@@ -54,7 +56,10 @@ vi.mock("@/app/(app)/settings/devices/disconnect-connection", () => ({
   disconnectConnection: mocks.disconnect,
 }));
 vi.mock("@/hooks/useDeleteEmailAccount", () => ({
-  useDeleteEmailAccount: () => ({ execute: vi.fn(), isExecuting: false }),
+  useDeleteEmailAccount: (options: unknown) => {
+    mocks.deleteOptions = options;
+    return { execute: mocks.deleteExecute, isExecuting: false };
+  },
 }));
 vi.mock("@/app/(app)/settings/devices/DevicesHistory", () => ({
   DevicesHistory: () => null,
@@ -292,5 +297,52 @@ describe("Devices and connected apps", () => {
     expect(container.textContent).not.toMatch(
       /\b(MCP|OAuth|session|scope|token)s?\b/i,
     );
+  });
+
+  it("signed in by email code: other devices have no Sign out button, with one line why", () => {
+    mocks.data = overview({ canManageAiApps: false, devices: [...devices] });
+    render(<DevicesAndApps />);
+
+    expect(screen.queryAllByRole("button", { name: /Sign out/ })).toHaveLength(
+      0,
+    );
+    expect(
+      screen.getByText(/Sign in with Google, Microsoft or Apple to sign out/),
+    ).toBeTruthy();
+  });
+
+  it("a paused tool says Paused, not that it needs linking", () => {
+    mocks.data = overview({
+      connections: [{ ...calendar, kind: "tool", status: "paused" }],
+    });
+    render(<DevicesAndApps />);
+
+    expect(screen.getByText(/Paused/)).toBeTruthy();
+    expect(screen.queryByText(/Needs to be linked again/)).toBeNull();
+  });
+
+  it("a mailbox row stays until the removal worked, so a failure leaves it and its action mounted", async () => {
+    mocks.data = overview({
+      connections: [
+        {
+          ...calendar,
+          kind: "mailbox",
+          id: "mailbox-2",
+          name: "Gmail",
+          address: "second@example.com",
+        },
+      ],
+    });
+    render(<DevicesAndApps />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove" }).at(-1)!);
+    expect(mocks.deleteExecute).toHaveBeenCalledWith({
+      emailAccountId: "mailbox-2",
+    });
+    expect(screen.getByText("Gmail")).toBeTruthy();
+
+    act(() => mocks.deleteOptions.onRemoved());
+    expect(screen.queryByText("Gmail")).toBeNull();
   });
 });

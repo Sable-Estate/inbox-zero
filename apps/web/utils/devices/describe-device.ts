@@ -15,7 +15,8 @@ const BROWSERS: [RegExp, string][] = [
 
 // iPhone and Android come before Mac and Linux: their strings mention both.
 const SYSTEMS: [RegExp, string][] = [
-  [/iPhone|iPad|iPod/, "iPhone"],
+  [/iPad/, "iPad"],
+  [/iPhone|iPod/, "iPhone"],
   [/Android/, "Android"],
   [/Windows/, "Windows"],
   [/Macintosh|Mac OS X/, "Mac"],

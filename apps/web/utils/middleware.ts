@@ -39,7 +39,10 @@ import prisma from "@/utils/prisma";
 import { createEmailProvider } from "@/utils/email/provider";
 import type { EmailProvider } from "@/utils/email/types";
 import { startRequestTimer } from "@/utils/request-timing";
-import { SIGNED_OUT_ELSEWHERE_HEADER } from "@/utils/config";
+import {
+  SIGNED_OUT_ELSEWHERE_COOKIE,
+  SIGNED_OUT_ELSEWHERE_HEADER,
+} from "@/utils/config";
 import { wasSignedOutElsewhere } from "@/utils/devices/signed-out-elsewhere";
 import {
   type AuditActorType,
@@ -363,7 +366,7 @@ async function authMiddleware(
     const signedOutElsewhere = await wasSignedOutElsewhere(
       req.cookies.getAll(),
     ).catch(() => false);
-    return NextResponse.json(
+    const unauthorized = NextResponse.json(
       { error: "Unauthorized", isKnownError: true },
       {
         status: 401,
@@ -372,6 +375,15 @@ async function authMiddleware(
         }),
       },
     );
+    if (signedOutElsewhere) {
+      unauthorized.cookies.set(SIGNED_OUT_ELSEWHERE_COOKIE, "1", {
+        maxAge: 60 * 10,
+        path: "/",
+        httpOnly: true,
+        sameSite: "lax",
+      });
+    }
+    return unauthorized;
   }
 
   const authReq = req as RequestWithAuth;
