@@ -28,7 +28,7 @@ import {
   readLiveMail,
 } from "@/utils/workflows/runner/mail";
 import { ITEMS_PER_FIND } from "@/utils/workflows/runner/limits";
-import type { PersonContext } from "@/utils/workflows/runner/person";
+import type { Mailbox, PersonContext } from "@/utils/workflows/runner/person";
 import type {
   ItemRef,
   RunContext,
@@ -190,6 +190,13 @@ async function ask(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
 
 async function draft(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
   if (ctx.draft?.draftId) return done();
+  // Started without an answer: the draft may exist, so it is never made again.
+  if (ctx.started.includes(step.id)) {
+    return {
+      report: { status: "failed", code: "check_drafts" },
+      ends: false,
+    } satisfies StepResult;
+  }
   const items = workItems(ctx);
   if (!items.length) return skipped("nothing_to_do");
   const account = await modelAccount(env.person);
@@ -215,6 +222,7 @@ async function draft(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
     : env.person.mailboxes[0];
   if (!mailbox) return skipped("mailbox_missing");
   const provider = await openProvider(mailbox, env.logger);
+  await env.markStarted(step.id);
   const created = await provider.createDraft({
     to: "",
     subject: text.subject,
@@ -287,28 +295,42 @@ async function move(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
   if (!items.length) return skipped("nothing_to_do");
   const account = await modelAccount(env.person);
   if (!account) return skipped("mailbox_missing", true);
-  // The names come from the first mailbox; each item moves in its own.
-  const first = mailboxOfItem(env.person, items[0]);
-  if (!first) return skipped("mailbox_missing");
-  const firstProvider = await openProvider(first, env.logger);
-  const names =
-    firstProvider.name === "microsoft"
-      ? flattenFolders(await firstProvider.getFolders())
-      : (await firstProvider.getLabels()).map((l) => l.name);
-  const name = await chooseName({
-    emailAccount: account,
-    instruction: step.instruction,
-    kind: "folder",
-    names,
-  });
-  if (!name) return skipped("no_such_folder");
+  // Each mailbox is asked for its own folders, and its items move there.
+  const byMailbox = new Map<string, { mailbox: Mailbox; threads: string[] }>();
   for (const item of items) {
     const mailbox = mailboxOfItem(env.person, item);
     if (!mailbox || !item.threadId) continue;
-    const provider = await openProvider(mailbox, env.logger);
-    await provider.moveThreadToFolder(item.threadId, mailbox.email, name);
+    const group = byMailbox.get(mailbox.emailAccountId) ?? {
+      mailbox,
+      threads: [],
+    };
+    group.threads.push(item.threadId);
+    byMailbox.set(mailbox.emailAccountId, group);
   }
-  return done({ modelCalls: 1 });
+  if (!byMailbox.size) return skipped("mailbox_missing");
+  let moved = 0;
+  let modelCalls = 0;
+  for (const { mailbox, threads } of byMailbox.values()) {
+    const provider = await openProvider(mailbox, env.logger);
+    const names =
+      provider.name === "microsoft"
+        ? flattenFolders(await provider.getFolders())
+        : (await provider.getLabels()).map((l) => l.name);
+    const name = await chooseName({
+      emailAccount: account,
+      instruction: step.instruction,
+      kind: "folder",
+      names,
+    });
+    modelCalls += 1;
+    if (!name) continue;
+    for (const threadId of threads) {
+      await provider.moveThreadToFolder(threadId, mailbox.email, name);
+      moved += 1;
+    }
+  }
+  if (!moved) return { ...skipped("no_such_folder"), modelCalls };
+  return done({ modelCalls });
 }
 
 async function changeThreads(
@@ -356,6 +378,9 @@ async function createEvent(step: WorkflowStep, ctx: RunContext, env: StepEnv) {
     Number.isNaN(end.getTime()) ||
     end <= start
   ) {
+    // Without an item that can be read, only the instruction could name the
+    // day and time, and it did not.
+    if (!blocks.length) return skipped("nothing_to_do");
     return {
       report: { status: "failed", code: "bad_event_time" },
     } satisfies StepResult;

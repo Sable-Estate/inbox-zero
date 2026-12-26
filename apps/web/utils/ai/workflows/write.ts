@@ -77,13 +77,18 @@ export function writeMail(input: WriteInput) {
 }
 
 export function writeEvent(input: WriteInput) {
-  return write(input, "Workflow event", eventSchema);
+  return write(input, "Workflow event", eventSchema, EVENT_TIMES_RULE);
 }
+
+// An event with no day and time anywhere is no event: the fields stay empty.
+const EVENT_TIMES_RULE =
+  " Give start and end as ISO 8601 date-times only when the instruction or an item names the day and time. Otherwise leave both empty.";
 
 async function write<T extends z.ZodType>(
   { emailAccount, instruction, items, earlier }: WriteInput,
   label: string,
   schema: T,
+  extraSystem = "",
 ): Promise<z.infer<T>> {
   const modelOptions = getModelForUseCase(
     emailAccount.user,
@@ -97,7 +102,7 @@ async function write<T extends z.ZodType>(
   });
   const result = await generateObject({
     ...modelOptions,
-    instructions: WRITE_SYSTEM,
+    instructions: WRITE_SYSTEM + extraSystem,
     prompt: buildWritePrompt({
       instruction,
       items,

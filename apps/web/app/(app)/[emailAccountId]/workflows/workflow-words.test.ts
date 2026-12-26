@@ -14,6 +14,7 @@ const CODES = [
   "no_such_tag",
   "no_such_folder",
   "check_calendar",
+  "check_drafts",
   "not_available_yet",
   "choose_mailbox",
   "other_mailbox",

@@ -321,6 +321,25 @@ describe("draft", () => {
     expect(result.patch?.draft?.draftId).toBe("draft1");
   });
 
+  it("marks the step started before it makes the draft, and never makes a second one after a crash", async () => {
+    h.answer = () => ({ subject: "Re: Invoice", text: "Thanks." });
+    const order: string[] = [];
+    markStarted.mockImplementationOnce(async () => {
+      order.push("started");
+    });
+    h.provider.createDraft.mockImplementationOnce(async () => {
+      order.push("created");
+      return { id: "draft1" };
+    });
+    await run(step({ do: "draft" }));
+    expect(order).toEqual(["started", "created"]);
+
+    h.provider.createDraft.mockClear();
+    const again = await run(step({ do: "draft" }), ctxOf({ started: ["s1"] }));
+    expect(again.report).toEqual({ status: "failed", code: "check_drafts" });
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+  });
+
   it("does not write or make a draft again once the draft id is saved", async () => {
     const ctx = ctxOf({
       draft: { subject: "s", text: "t", draftId: "draft1" },
@@ -392,6 +411,47 @@ describe("move", () => {
       "me@example.com",
       "Bills",
     );
+  });
+
+  it("reads the folders of the mailbox each item is in, and moves each item there", async () => {
+    const other = {
+      connectionId: "c3",
+      emailAccountId: "acc2",
+      email: "other@example.com",
+      provider: "google" as const,
+    };
+    person.connections.set("c3", { source: "gmail", sourceRowId: "acc2" });
+    person.mailboxes.push(other);
+    try {
+      h.provider.getLabels
+        .mockResolvedValueOnce([{ name: "Bills" }])
+        .mockResolvedValueOnce([{ name: "Receipts" }]);
+      const second = {
+        ...mailRef,
+        connectionId: "c3",
+        itemId: "m2",
+        threadId: "t2",
+      };
+      h.messages.set("m2", parsed({ id: "m2", threadId: "t2" }));
+      h.answer = () => ({ name: "Receipts" });
+      const result = await run(
+        step({ do: "move" }),
+        ctxOf({ items: [mailRef, second] }),
+      );
+      expect(h.provider.getLabels).toHaveBeenCalledTimes(2);
+      // Only the mailbox that has the folder is moved.
+      expect(h.provider.moveThreadToFolder).toHaveBeenCalledTimes(1);
+      expect(h.provider.moveThreadToFolder).toHaveBeenCalledWith(
+        "t2",
+        "other@example.com",
+        "Receipts",
+      );
+      expect(result.report).toEqual({ status: "done" });
+      expect(result.modelCalls).toBe(2);
+    } finally {
+      person.mailboxes.pop();
+      person.connections.delete("c3");
+    }
   });
 
   it("is skipped no_such_folder when the answer is not an existing label", async () => {
@@ -478,6 +538,28 @@ describe("create_event", () => {
     expect(result.report).toEqual({ status: "failed", code: "check_calendar" });
     expect(createCalendarEvent).not.toHaveBeenCalled();
     expect(h.prompts).toHaveLength(0);
+  });
+
+  it("is skipped nothing_to_do without a mail that can be read and no day and time in the instruction", async () => {
+    h.messages = new Map();
+    h.answer = () => ({ ...event, start: "", end: "" });
+    const result = await run(step({ do: "create_event" }));
+    expect(result.report).toEqual({
+      status: "skipped",
+      code: "nothing_to_do",
+    });
+    expect(markStarted).not.toHaveBeenCalled();
+    expect(createCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it("makes the event without a mail that can be read when the instruction names day and time", async () => {
+    h.messages = new Map();
+    h.answer = () => event;
+    const result = await run(
+      step({ do: "create_event", instruction: "Lunch on 30 Dec at 10:00" }),
+    );
+    expect(result.report).toEqual({ status: "done" });
+    expect(createCalendarEvent).toHaveBeenCalledTimes(1);
   });
 
   it("fails bad_event_time for a time that cannot be read, before starting", async () => {
