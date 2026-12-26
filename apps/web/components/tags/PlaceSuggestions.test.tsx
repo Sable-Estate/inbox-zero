@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { SWRConfig } from "swr";
+import { SWRConfig, useSWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 (globalThis as { React?: typeof React }).React = React;
@@ -74,6 +74,13 @@ const project = (people: number) => ({
   people,
 });
 
+const probed = { mutate: undefined as undefined | (() => Promise<unknown>) };
+function Probe() {
+  const { mutate } = useSWRConfig();
+  probed.mutate = () => mutate(() => true);
+  return null;
+}
+
 function renderFor(place: object, suggestions: unknown[]) {
   mocks.answer.value = { suggestions };
   return render(
@@ -88,6 +95,7 @@ function renderFor(place: object, suggestions: unknown[]) {
         },
       }}
     >
+      <Probe />
       <PlaceSuggestions place={place as never} enabled />
     </SWRConfig>,
   );
@@ -174,6 +182,21 @@ describe("suggested tags", () => {
     expect(screen.queryByText("Acme")).toBeNull();
     await mocks.toastUndo.mock.calls[0][0].onUndo();
     expect(mocks.undo).toHaveBeenCalledWith("acc_1", { decisionId: "d2" });
+    expect(await screen.findByText("Acme")).toBeTruthy();
+  });
+
+  it("shows a chip again when it is suggested again after the answer was read back", async () => {
+    mocks.decideTag.mockResolvedValue({ data: { decisionId: "d3" } });
+    renderFor(file, [tag]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Refuse tag Acme" }),
+    );
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
+    expect(screen.queryByText("Acme")).toBeNull();
+    mocks.answer.value = { suggestions: [] };
+    await probed.mutate?.();
+    mocks.answer.value = { suggestions: [tag] };
+    await probed.mutate?.();
     expect(await screen.findByText("Acme")).toBeTruthy();
   });
 

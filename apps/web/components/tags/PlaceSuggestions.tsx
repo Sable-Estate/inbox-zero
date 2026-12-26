@@ -47,6 +47,19 @@ export function PlaceSuggestions({
   const [answered, setAnswered] = useState<Set<string>>(new Set());
   const busy = useRef(new Set<string>());
 
+  // An answer is forgotten once fresh data no longer holds that suggestion, so
+  // a later suggestion of the same tag or project shows again.
+  if (data) {
+    const held = new Set(data.suggestions.map((s) => keyOf(place, s)));
+    const read = [...answered].filter(
+      (key) => !held.has(key) && !busy.current.has(key),
+    );
+    if (read.length)
+      setAnswered(
+        (now) => new Set([...now].filter((key) => !read.includes(key))),
+      );
+  }
+
   const shown = (data?.suggestions ?? []).filter(
     (s) => !answered.has(keyOf(place, s)),
   );
