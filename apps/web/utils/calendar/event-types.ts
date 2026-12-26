@@ -23,6 +23,9 @@ export interface CalendarEvent {
   isOrganizer?: boolean;
   location?: string;
   organizerEmail?: string;
+  // The zone an all-day event was made in, when the provider says. Its dates
+  // belong to that zone, not to whoever looks at it.
+  originalTimeZone?: string;
   startTime: Date;
   title: string;
   // True when the connected calendar's own account declined the event. Like
