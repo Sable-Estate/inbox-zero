@@ -24,6 +24,15 @@ type ActiveConnection = {
   sourceRowId: string;
 };
 
+// A link the engine has read from: asking it about a link it has not indexed
+// yet only returns an empty answer.
+export const isIndexed = {
+  OR: [
+    { lastFullListAt: { not: null } },
+    { mailItems: { some: { version: { not: null } } } },
+  ],
+};
+
 // Only the signed-in person, only links that still exist on our side (the
 // same test as the search): a place of another person simply has no target.
 export async function resolvePlaces(

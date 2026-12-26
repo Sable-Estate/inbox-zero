@@ -1,6 +1,7 @@
 import prisma from "@/utils/prisma";
 import { getEngineConfig } from "@/utils/engine/config";
 import { listPersonTags } from "@/utils/engine/tags/apply";
+import { isIndexed } from "@/utils/engine/tags/places";
 import { isForbidden } from "@/utils/engine/tags/read";
 import type { EngineTag } from "@/utils/engine/types";
 
@@ -14,12 +15,6 @@ export async function getTagMenu(userId: string) {
     select: { id: true },
   });
   if (!person) return disabled();
-  const isIndexed = {
-    OR: [
-      { lastFullListAt: { not: null } },
-      { mailItems: { some: { version: { not: null } } } },
-    ],
-  };
   const indexed = await prisma.engineConnection.findFirst({
     where: { personId: person.id, retiredAt: null, ...isIndexed },
     select: { id: true },

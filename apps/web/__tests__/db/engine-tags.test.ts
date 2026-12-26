@@ -86,6 +86,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     }
     await seed();
     for (const box of mailboxes) await index(box, 10);
+    // Reads only ask about links the engine has indexed.
+    await prisma.engineConnection.updateMany({
+      data: { lastFullListAt: new Date() },
+    });
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -849,6 +853,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
 
   it("the menu: off without the engine or before anything is indexed, on after, and still on when the engine is down", async () => {
     await tag("tags-a", "Menu", "topic");
+    await prisma.engineConnection.updateMany({
+      data: { lastFullListAt: null },
+    });
     expect((await getTagMenu("tags-a")).enabled).toBe(false);
     await prisma.engineConnection.updateMany({
       data: { lastFullListAt: new Date() },
@@ -883,6 +890,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
           nextReadAt: new Date(),
         },
       });
+    await prisma.engineConnection.updateMany({
+      data: { lastFullListAt: null },
+    });
     await prisma.engineConnection.update({
       where: { id: indexedLink.id },
       data: { lastFullListAt: new Date() },
@@ -935,6 +945,122 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     });
     engine.down = null;
     expect(await taggedFileKeys("tags-a", t.id)).toEqual([]);
+  });
+
+  it("a tagged file in a team space the person has left is not listed, also not by the tag filter", async () => {
+    const org = await prisma.organization.create({
+      data: { name: "Made-up org", slug: "tags-org" },
+    });
+    await prisma.orgTeam.create({
+      data: {
+        id: "tags-team",
+        organizationId: org.id,
+        name: "Made-up team",
+        slug: "made-up-team",
+        pdsDriveId: "tags-space",
+        quotaBytes: 1,
+        spaceStatus: "READY",
+      },
+    });
+    const member = await prisma.member.create({
+      data: { organizationId: org.id, emailAccountId: "tags-a" },
+    });
+    await prisma.orgTeamMember.create({
+      data: { teamId: "tags-team", memberId: member.id },
+    });
+    await prisma.storageFile.create({
+      data: {
+        id: "sf-space",
+        connectionKey: "raven:tags-a",
+        fileId: "space-file",
+        name: "Made-up space file",
+        source: "raven_drive",
+        spaceId: "tags-space",
+        emailAccountId: "tags-a",
+      },
+    });
+    await prisma.storageSyncState.create({
+      data: {
+        source: "raven_drive",
+        connectionKey: "raven:tags-a",
+        emailAccountId: "tags-a",
+      },
+    });
+    const link = await ensureEngineConnection({
+      source: "raven_drive",
+      sourceRowId: "tags-a",
+    });
+    if (!link) throw new Error("no link");
+    await ingest({
+      person_id: link.personId,
+      org_id: link.orgId,
+      connection_id: link.connectionId,
+      source: "raven_drive",
+      epoch: link.epoch,
+      batch_id: "space-batch",
+      items: [
+        {
+          item_id: "space-file",
+          kind: "file",
+          version: 1,
+          op: "upsert",
+          title: "Made-up space file",
+        },
+      ],
+    });
+    const t = await tag("tags-a", "Space tag", "project");
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [{ kind: "file", fileId: "sf-space" }],
+      tagId: t.id,
+      state: "on",
+    });
+    const find = async () =>
+      (
+        await searchStorageFiles({
+          userId: "tags-a",
+          filters: storageSearchSchema.parse({ tag: t.id }),
+        })
+      ).files.map((f) => f.id);
+    expect(await find()).toContain("sf-space");
+
+    await prisma.orgTeamMember.deleteMany({ where: { teamId: "tags-team" } });
+    expect(await find()).not.toContain("sf-space");
+    expect(
+      (await taggedFileKeys("tags-a", t.id)).flatMap((k) => k.fileIds),
+    ).not.toContain("space-file");
+  });
+
+  it("a drive the engine has not indexed yet gets no tag request from Files", async () => {
+    await tag("tags-a", "Fresh drive", "topic");
+    const link = (source: string, row: string) =>
+      prisma.engineConnection.findFirstOrThrow({
+        where: { source, sourceRowId: row, retiredAt: null },
+      });
+    const [indexedMail, indexedDrive, freshDrive] = [
+      await link("gmail", "tags-a"),
+      await link("google_drive", "drive-a1"),
+      await link("google_drive", "drive-a2"),
+    ];
+    await prisma.engineConnection.update({
+      where: { id: freshDrive.id },
+      data: { lastFullListAt: null },
+    });
+    engine.requests.length = 0;
+    const places: TagPlace[] = [
+      { kind: "file", fileId: "sf-a-0" },
+      { kind: "file", fileId: "sf-a-1" },
+      thread("tags-a", 1),
+    ];
+    const read = await readPlaceTags("tags-a", places);
+    expect(read.enabled).toBe(true);
+    const asked = engine.requests
+      .filter((r) => r.path === "/v1/tags/read")
+      .flatMap((r) => [...(r.body.items ?? []), ...(r.body.threads ?? [])])
+      .map((i: { connection_id: string }) => i.connection_id);
+    expect(asked).toContain(indexedDrive.id);
+    expect(asked).toContain(indexedMail.id);
+    expect(asked).not.toContain(freshDrive.id);
   });
 
   it("filter fails: no unfiltered list", async () => {
@@ -1102,6 +1228,14 @@ async function cleanup() {
   });
   await prisma.driveConnection.deleteMany({
     where: { emailAccountId: { in: mailboxes } },
+  });
+  await prisma.orgTeam.deleteMany({ where: { id: "tags-team" } });
+  await prisma.member.deleteMany({
+    where: { emailAccountId: { in: mailboxes } },
+  });
+  await prisma.organization.deleteMany({ where: { slug: "tags-org" } });
+  await prisma.storageSyncState.deleteMany({
+    where: { connectionKey: "raven:tags-a" },
   });
   await prisma.emailAccount.deleteMany({ where: { id: { in: mailboxes } } });
   await prisma.account.deleteMany({ where: { userId: { in: users } } });

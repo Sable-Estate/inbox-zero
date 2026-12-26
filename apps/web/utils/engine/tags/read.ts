@@ -2,7 +2,7 @@ import prisma from "@/utils/prisma";
 import { EngineHttpError, listTags, readTags } from "@/utils/engine/client";
 import { getEngineConfig } from "@/utils/engine/config";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
-import { resolvePlaces } from "@/utils/engine/tags/places";
+import { isIndexed, resolvePlaces } from "@/utils/engine/tags/places";
 import type { TagState } from "@/utils/engine/tags/changes";
 import type { TagUse } from "@/utils/engine/types";
 
@@ -39,6 +39,14 @@ export async function readPlaceTags(
   if (!resolved) return OFF;
   const { subject, targets } = resolved;
 
+  const indexed = new Set(
+    (
+      await prisma.engineConnection.findMany({
+        where: { personId: subject.personId, retiredAt: null, ...isIndexed },
+        select: { id: true },
+      })
+    ).map((c) => c.id),
+  );
   const items: { connection_id: string; item_id: string }[] = [];
   const threads: { connection_id: string; thread: string }[] = [];
   const unavailable: string[] = [];
@@ -47,6 +55,7 @@ export async function readPlaceTags(
     const list = targets.get(key) ?? [];
     if (list.length === 0) unavailable.push(key);
     for (const t of list) {
+      if (!indexed.has(t.connectionId)) continue;
       if (t.refKind === "item")
         items.push({ connection_id: t.connectionId, item_id: t.ref });
       else threads.push({ connection_id: t.connectionId, thread: t.ref });
