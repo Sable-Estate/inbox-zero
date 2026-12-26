@@ -106,7 +106,9 @@ export function useWorkflowOperations() {
     if (!result.ok) {
       // No answer is not "it failed": read again and see what is true now.
       const now =
-        result.problem === "unreachable" ? await readNow(workflow.id) : null;
+        result.problem === "unreachable"
+          ? await readNow(workflow.id, emailAccountId)
+          : null;
       if (!now || (now.state !== "off") !== on) {
         await set(workflow.state);
         toastError({ description: problemText(result.problem) });
@@ -170,7 +172,7 @@ export function useWorkflowOperations() {
     );
     let restored = result.ok ? result.value : null;
     if (!result.ok && result.problem === "unreachable") {
-      const now = await readNow(workflow.id);
+      const now = await readNow(workflow.id, emailAccountId);
       if (now && now.version === workflow.version + 1) restored = now;
     }
     if (!restored) {
@@ -218,10 +220,14 @@ export function useWorkflowOperations() {
       message: t`Workflow deleted`,
       onGone: async () => {
         sent = true;
-        await run(() =>
+        const removed = await run(() =>
           removeWorkflowAction(emailAccountId, { id: workflow.id }),
         );
         setHidden(workflow.id, false);
+        if (!removed.ok && removed.problem !== "gone")
+          toastError({
+            description: t`Couldn't delete it. It is still here, switched off.`,
+          });
         await mutate(WORKFLOWS_KEY);
       },
       onUndo: async () => {
@@ -240,6 +246,43 @@ export function useWorkflowOperations() {
         }
         setHidden(workflow.id, false);
         await refresh(workflow.id);
+      },
+    });
+  };
+
+  // After a save: Undo puts the old version back, or after a first save
+  // deletes the workflow, but only while it still has the saved version.
+  const offerSavedUndo = (saved: WorkflowView, restoreTo?: number) => {
+    const needsOk = saved.outgoing && !saved.confirmed;
+    toastUndo({
+      message:
+        restoreTo !== undefined || needsOk
+          ? t`Workflow saved`
+          : t`Workflow saved and switched on`,
+      onUndo: async () => {
+        const back =
+          restoreTo !== undefined
+            ? await run(() =>
+                restoreWorkflowAction(emailAccountId, {
+                  id: saved.id,
+                  version: restoreTo,
+                  from: saved.version,
+                }),
+              )
+            : await run(() =>
+                removeWorkflowAction(emailAccountId, {
+                  id: saved.id,
+                  ifVersion: saved.version,
+                }),
+              );
+        if (!back.ok)
+          toastError({
+            description:
+              restoreTo === undefined && back.problem === "changed"
+                ? t`It was changed meanwhile, so it stays.`
+                : t`Couldn't undo. Look at the workflow.`,
+          });
+        await refresh(saved.id);
       },
     });
   };
@@ -265,6 +308,7 @@ export function useWorkflowOperations() {
     shareOne,
     goBackTo,
     deleteOne,
+    offerSavedUndo,
     copyOne,
     refresh,
     problemText,
@@ -273,11 +317,12 @@ export function useWorkflowOperations() {
 
 type Mutate = ReturnType<typeof useSWRConfig>["mutate"];
 
-export async function readNow(id: string): Promise<WorkflowView | null> {
+export async function readNow(
+  id: string,
+  emailAccountId: string,
+): Promise<WorkflowView | null> {
   try {
-    const response = await fetch(
-      `/api/user/workflows/${encodeURIComponent(id)}`,
-    );
+    const response = await fetch(workflowKey(id, emailAccountId));
     const body = (await response.json()) as
       | { ok: true; value: { workflow: WorkflowView } }
       | { ok: false };

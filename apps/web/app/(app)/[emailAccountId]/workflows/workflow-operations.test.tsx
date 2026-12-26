@@ -34,7 +34,11 @@ vi.mock("@/utils/actions/email-account-cookie", () => ({}));
 
 import { toastUndo, Toaster, undoLatestToast } from "@/components/Toast";
 import type { WorkflowView } from "@/utils/workflows/view";
-import { useWorkflowOperations } from "./workflow-operations";
+import {
+  readNow,
+  useHiddenIds,
+  useWorkflowOperations,
+} from "./workflow-operations";
 
 const view = (state: WorkflowView["state"] = "ready"): WorkflowView =>
   ({
@@ -48,8 +52,10 @@ const view = (state: WorkflowView["state"] = "ready"): WorkflowView =>
 
 function Harness({ workflow }: { workflow: WorkflowView }) {
   const ops = useWorkflowOperations();
+  const hiddenIds = useHiddenIds();
   return (
     <>
+      <p data-testid="hidden">{hiddenIds.join(",")}</p>
       <button type="button" onClick={() => ops.deleteOne(workflow)}>
         delete
       </button>
@@ -61,6 +67,9 @@ function Harness({ workflow }: { workflow: WorkflowView }) {
       </button>
       <button type="button" onClick={() => ops.goBackTo(workflow, 1)}>
         back
+      </button>
+      <button type="button" onClick={() => ops.offerSavedUndo(workflow)}>
+        first save
       </button>
     </>
   );
@@ -176,6 +185,104 @@ describe("delete is final in the engine, so it waits for the notice to go", () =
     await screen.findByText("Couldn't reach Raven Elite. Try again.");
     expect(screen.queryByText("Workflow deleted")).toBeNull();
     expect(server.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("a final delete that does not work", () => {
+  it("says it is still here, switched off, and brings the row back, after the server's two tries failed", async () => {
+    await deleteIt();
+    server.remove.mockResolvedValue({
+      data: { ok: false, problem: "unreachable" },
+    });
+    expect(screen.getByTestId("hidden").textContent).toBe("wf-1");
+    fireEvent.click(screen.getByLabelText("Close toast"));
+    await screen.findByText(
+      "Couldn't delete it. It is still here, switched off.",
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("hidden").textContent).toBe(""),
+    );
+  });
+
+  it("says nothing when the engine says it is gone already", async () => {
+    await deleteIt();
+    server.remove.mockResolvedValue({ data: { ok: false, problem: "gone" } });
+    fireEvent.click(screen.getByLabelText("Close toast"));
+    await waitFor(() => expect(server.remove).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByTestId("hidden").textContent).toBe(""),
+    );
+    expect(screen.queryByText(/Couldn't delete it/)).toBeNull();
+    expect(screen.queryByText("This workflow is gone")).toBeNull();
+  });
+
+  it("ends the time for Undo when a newer notice comes, as everywhere in the app", async () => {
+    await deleteIt();
+    const newer = vi.fn();
+    act(() => {
+      toastUndo({ message: "Something else", onUndo: newer });
+    });
+    await waitFor(() => expect(server.remove).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await undoLatestToast();
+    });
+    expect(newer).toHaveBeenCalledTimes(1);
+    expect(server.sw).not.toHaveBeenCalled();
+    expect(server.remove).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the notice after a first save", () => {
+  const saved = (over: Partial<WorkflowView> = {}) =>
+    ({ ...view(), version: 1, outgoing: false, ...over }) as WorkflowView;
+
+  it("says switched on when it is on", async () => {
+    mountWith(saved());
+    fireEvent.click(screen.getByText("first save"));
+    await screen.findByText("Workflow saved and switched on");
+  });
+
+  it("says only saved when it still needs the OK to send", async () => {
+    mountWith(saved({ outgoing: true, confirmed: false }));
+    fireEvent.click(screen.getByText("first save"));
+    await screen.findByText("Workflow saved");
+    expect(screen.queryByText("Workflow saved and switched on")).toBeNull();
+  });
+
+  it("deletes with the saved version on Undo", async () => {
+    mountWith(saved());
+    fireEvent.click(screen.getByText("first save"));
+    fireEvent.click(await screen.findByText("Undo"));
+    await waitFor(() =>
+      expect(server.remove).toHaveBeenCalledWith({ id: "wf-1", ifVersion: 1 }),
+    );
+  });
+
+  it("says it stays when it was changed meanwhile", async () => {
+    server.remove.mockResolvedValue({
+      data: { ok: false, problem: "changed" },
+    });
+    mountWith(saved());
+    fireEvent.click(screen.getByText("first save"));
+    fireEvent.click(await screen.findByText("Undo"));
+    await screen.findByText("It was changed meanwhile, so it stays.");
+  });
+});
+
+describe("reading again after a lost answer", () => {
+  it("names the open mailbox like the first read, and encodes the id", async () => {
+    const fetchMock = vi.fn(async () => ({
+      json: async () => ({ ok: true, value: { workflow: { id: "a/b c" } } }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      expect(await readNow("a/b c", "account 1")).toEqual({ id: "a/b c" });
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/user/workflows/a%2Fb%20c?emailAccountId=account%201",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

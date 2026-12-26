@@ -388,6 +388,8 @@ export function problemOf(error: unknown): Problem {
   if (error instanceof EngineOffError) return "off";
   if (error instanceof EngineHttpError) {
     if (error.status === 404) return "gone";
+    if (error.status === 403 && error.code === "person_forbidden")
+      return "setting_up";
     if (error.status === 403) return "gone";
     if (error.status === 409 && error.code === "workflow_mailbox_missing")
       return "mailbox_missing";

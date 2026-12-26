@@ -489,6 +489,19 @@ describe("restore, delete, mailboxes and runs", () => {
     expect(await loadWorkflow("ann", w.id)).toMatchObject({ ok: false });
   });
 
+  it("says still setting up when the engine does not know the person yet", async () => {
+    const w = await saved("ann", content());
+    engine.workflows.unknownPeople.add("p-ann");
+    expect(await loadWorkflow("ann", w.id)).toEqual({
+      ok: false,
+      problem: "setting_up",
+    });
+    expect(await switchOnOff({ userId: "ann", id: w.id, on: false })).toEqual({
+      ok: false,
+      problem: "setting_up",
+    });
+  });
+
   it("says the mailbox is missing when it is not linked any more", async () => {
     const w = await saved("ann", sending());
     engine.workflows.unlinked.add("conn-ann");

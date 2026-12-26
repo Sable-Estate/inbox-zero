@@ -8,16 +8,11 @@ import { useRef, useState } from "react";
 import useSWR from "swr";
 import type { GetWorkflowResponse } from "@/app/api/user/workflows/[workflowId]/route";
 import type { GetWorkflowOptionsResponse } from "@/app/api/user/workflows/options/route";
-import { toastError, toastUndo } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAccount } from "@/providers/EmailAccountProvider";
-import {
-  removeWorkflowAction,
-  restoreWorkflowAction,
-  saveWorkflowAction,
-} from "@/utils/actions/workflows";
+import { saveWorkflowAction } from "@/utils/actions/workflows";
 import type {
   WorkflowStepKind,
   WorkflowTrigger,
@@ -61,7 +56,7 @@ export function WorkflowEditor({
   const { emailAccountId } = useAccount();
   const router = useRouter();
   const { mutate } = useSWRConfig();
-  const { problemText } = useWorkflowOperations();
+  const { problemText, offerSavedUndo } = useWorkflowOperations();
   const { data: options } = useSWR<GetWorkflowOptionsResponse>(
     `/api/user/workflows/options?emailAccountId=${encodeURIComponent(emailAccountId)}`,
   );
@@ -168,34 +163,12 @@ export function WorkflowEditor({
       mutate(WORKFLOWS_KEY),
       mutate(workflowKey(saved.id, emailAccountId)),
     ]);
-    offerUndo(saved, baseVersion);
+    offerSavedUndo(
+      saved,
+      existing ? (baseVersion ?? existing.version) : undefined,
+    );
     if (saved.outgoing && !saved.confirmed) setAsking(saved);
     else finish(saved.id);
-  };
-
-  const offerUndo = (saved: WorkflowView, before?: number) => {
-    toastUndo({
-      message: existing ? t`Workflow saved` : t`Workflow saved and switched on`,
-      onUndo: async () => {
-        const back = existing
-          ? await run(() =>
-              restoreWorkflowAction(emailAccountId, {
-                id: saved.id,
-                version: before ?? existing.version,
-                from: saved.version,
-              }),
-            )
-          : await run(() =>
-              removeWorkflowAction(emailAccountId, { id: saved.id }),
-            );
-        if (!back.ok)
-          toastError({ description: t`Couldn't undo. Look at the workflow.` });
-        await Promise.all([
-          mutate(WORKFLOWS_KEY),
-          mutate(workflowKey(saved.id, emailAccountId)),
-        ]);
-      },
-    });
   };
 
   const saveAsNewest = async () => {

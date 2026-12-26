@@ -46,7 +46,7 @@ export function AllowSendingDialog({
     setBusy(false);
     if (!result.ok && result.problem === "unreachable") {
       // No answer is not "it failed": read again.
-      const now = await readNow(current.id);
+      const now = await readNow(current.id, emailAccountId);
       if (now?.confirmed && now.outgoing_hash === current.outgoing_hash) {
         toastSuccess({ description: t`Sending is allowed` });
         await refresh(current.id);
@@ -62,7 +62,7 @@ export function AllowSendingDialog({
     }
     if (result.problem === "changed") {
       // Read again and ask about what is there now.
-      const fresh = await readNow(current.id);
+      const fresh = await readNow(current.id, emailAccountId);
       if (fresh) {
         setCurrent(fresh);
         setChanged(true);
