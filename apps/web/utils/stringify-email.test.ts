@@ -204,3 +204,25 @@ describe("stringifyEmailFromBody", () => {
     );
   });
 });
+
+describe("stringify keeps what a reader sees", () => {
+  const hidden = String.fromCodePoint(0xe_00_41, 0xe_00_42);
+  const email: EmailForLLM = {
+    id: "1",
+    from: `Sam${hidden}`,
+    subject: `Plan${hidden}`,
+    content: `Body\u200B${hidden} text`,
+    attachments: [
+      { attachmentId: "a", filename: `f${hidden}.pdf`, mimeType: "x", size: 1 },
+    ],
+  };
+
+  it.each([
+    ["stringifyEmail", stringifyEmail(email, 1000)],
+    ["stringifyEmailSimple", stringifyEmailSimple(email)],
+    ["stringifyEmailFromBody", stringifyEmailFromBody(email)],
+  ])("%s removes invisible characters", (_name, text) => {
+    expect(text).not.toMatch(/[\u{E0000}-\u{E007F}\u200B]/u);
+    expect(text).toContain("Body text");
+  });
+});

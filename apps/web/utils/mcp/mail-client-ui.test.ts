@@ -1,0 +1,75 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createEmailProvider } from "@/utils/email/provider";
+import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
+import { createTestLogger, getMockMessage } from "@/__tests__/helpers";
+import { env } from "@/env";
+import { registerMailClient } from "./mail-client-ui";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/utils/email/provider");
+vi.mock("@/utils/redis/email-provider-rate-limit", async (importActual) => ({
+  ...(await importActual<
+    typeof import("@/utils/redis/email-provider-rate-limit")
+  >()),
+  isEmailProviderRateLimitRedisConfigured: () => false,
+  getEmailProviderRateLimitStateFromRedis: async () => null,
+}));
+vi.mock("@/utils/mcp/account-selection");
+vi.mock("@/utils/mcp/mail-client-bundle", () => ({
+  getMailClientResourceUri: () => "ui://mail",
+  mailClientSupportsTwoCallSend: () => false,
+  readMailClientHtml: vi.fn(),
+}));
+vi.mock("@/env", async (importActual) => {
+  const actual = await importActual<typeof import("@/env")>();
+  return { env: { ...actual.env } };
+});
+
+const html = '<p>Visible</p><div style="display:none">SECRETWORDS</div>';
+
+describe("mail screen tool results", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.assign(env, {
+      NEXT_PUBLIC_MAIL_APP_ENABLED: true,
+      MCP_MAILBOX_TOOLS_ENABLED: true,
+    });
+    vi.mocked(resolveMcpEmailAccount).mockResolvedValue({
+      id: "account",
+      email: "owner@example.com",
+      name: null,
+      provider: "google",
+    });
+  });
+
+  it("gives the screen the html and the AI text without it", async () => {
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getThread: vi.fn().mockResolvedValue({
+        messages: [getMockMessage({ id: "m", threadId: "t", textHtml: html })],
+      }),
+    } as never);
+    const tools = new Map<string, (args: unknown) => Promise<unknown>>();
+    registerMailClient(
+      {
+        registerResource: vi.fn(),
+        registerTool: (name: string, _config: unknown, handler: never) =>
+          tools.set(name, handler),
+      } as never,
+      { userId: "user", scopes: ["mcp:read"] },
+      createTestLogger(),
+    );
+
+    const result = (await tools.get("read_mail")?.({
+      emailAccountId: "account",
+      threadId: "t",
+    })) as {
+      content: { text: string }[];
+      structuredContent: { messages: { html: string }[] };
+    };
+
+    expect(result.structuredContent.messages[0].html).toBe(html);
+    expect(result.content[0].text).not.toContain("SECRETWORDS");
+    expect(result.content[0].text).not.toContain("<p>");
+    expect(result.content[0].text).toContain("Visible");
+  });
+});

@@ -161,4 +161,46 @@ describe("getEmailForLLM", () => {
     const result = getEmailForLLM(msg);
     expect(result.content).toBe("Hello world");
   });
+
+  it("cleans the subject, people and file names too", () => {
+    const hidden = String.fromCodePoint(0xe_00_41, 0xe_00_42);
+    const result = getEmailForLLM(
+      makeParsedMessage({
+        textPlain: "Hi",
+        headers: {
+          from: `Sam${hidden} <sam@test.com>`,
+          to: `me${hidden}@test.com`,
+          cc: `cc${hidden}@test.com`,
+          "reply-to": `r${hidden}@test.com`,
+          subject: `Plan${hidden}`,
+          date: "2024-01-01",
+        },
+        attachments: [
+          {
+            attachmentId: "a",
+            filename: `file${hidden}.pdf`,
+            mimeType: "application/pdf",
+            size: 1,
+            headers: {},
+          },
+        ],
+      }),
+    );
+
+    expect(result).toMatchObject({
+      from: "Sam <sam@test.com>",
+      to: "me@test.com",
+      cc: "cc@test.com",
+      replyTo: "r@test.com",
+      subject: "Plan",
+    });
+    expect(result.attachments?.[0].filename).toBe("file.pdf");
+  });
+
+  it("keeps emoji joined by a zero width joiner", () => {
+    const family = "\u{1F468}\u200D\u{1F469}";
+    expect(
+      getEmailForLLM(makeParsedMessage({ textPlain: `Hi ${family}` })).content,
+    ).toBe(`Hi ${family}`);
+  });
 });

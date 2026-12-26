@@ -19,7 +19,7 @@ export function stringifyEmail(email: EmailForLLM, maxLength: number) {
     email.date && `<date>${email.date.toISOString()}</date>`,
     `<subject>${cleanForPrompt(email.subject)}</subject>`,
     // Escape last, after truncation, so an entity is never split mid-sequence.
-    `<body>${cleanForPrompt(truncate(removeExcessiveWhitespace(email.content), maxLength))}</body>`,
+    `<body>${cleanForPrompt(truncate(removeExcessiveWhitespace(readableText(email.content)), maxLength))}</body>`,
   ];
 
   if (email.attachments && email.attachments.length > 0) {

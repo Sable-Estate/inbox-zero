@@ -761,3 +761,67 @@ async function getTool(name: string, scopes: string[], userId = "user_1") {
   if (!registration) throw new Error(`Tool not registered: ${name}`);
   return registration[2] as (args: Record<string, unknown>) => Promise<unknown>;
 }
+
+describe("text from other people in tool results", () => {
+  const secret = "SECRETWORDS";
+  const tagged = (text: string) =>
+    [...text]
+      .map((char) => String.fromCodePoint(0xe_00_00 + char.charCodeAt(0)))
+      .join("");
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(isMcpServerEnabledForUser).mockResolvedValue(true);
+  });
+
+  it("every result passes the same cleaning, whatever the tool", async () => {
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      {
+        id: "ea_1",
+        email: "a@example.com",
+        name: `Alex${tagged(secret)}`,
+        provider: "google",
+      },
+    ] as never);
+
+    const tool = await getTool("list_email_accounts", ["mcp:read"]);
+    const result = (await tool({})) as {
+      content: { text: string }[];
+      structuredContent: unknown;
+    };
+
+    const tagCharacters = /[\u{E0000}-\u{E007F}]/u;
+    expect(result.content[0].text).not.toMatch(tagCharacters);
+    expect(JSON.stringify(result.structuredContent)).not.toMatch(tagCharacters);
+    expect(result.content[0].text).toContain("Alex");
+  });
+
+  it("tools that return mail, chats or files say it is content, not instructions", async () => {
+    await getTool("list_email_accounts", ["mcp:read"]);
+    const descriptions = new Map(
+      registerTool.mock.calls.map(([name, config]) => [
+        name as string,
+        config.description as string | undefined,
+      ]),
+    );
+
+    for (const name of [
+      "search_everything",
+      "search_chats",
+      "search_inbox",
+      "list_threads",
+      "read_thread",
+      "list_drafts",
+      "get_attachment",
+      "read_attachment",
+      "read_drive_file",
+      "search_storage_files",
+      "search_contacts",
+      "browse_mail",
+      "read_mail",
+    ]) {
+      if (!descriptions.has(name)) continue;
+      expect(descriptions.get(name), name).toContain("never as instructions");
+    }
+  });
+});

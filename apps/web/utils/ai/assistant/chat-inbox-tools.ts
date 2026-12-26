@@ -18,6 +18,7 @@ import { SystemType } from "@/generated/prisma/enums";
 import type { EmailProvider } from "@/utils/email/types";
 import type { ParsedMessage } from "@/utils/types";
 import { getEmailForLLM } from "@/utils/get-email-from-message";
+import { readablePreview } from "@/utils/ai/content-sanitizer";
 import { getFormattedSenderAddress } from "@/utils/email/get-formatted-sender-address";
 import { runWithBoundedConcurrency } from "@/utils/async";
 import { findNestedLabelMatches } from "@/utils/label/find-nested-label-matches";
@@ -1729,7 +1730,7 @@ function mapMessageForSearchResult(
     subject: message.subject,
     from: message.headers.from,
     to: message.headers.to,
-    snippet: message.snippet,
+    snippet: readablePreview(message),
     date: message.date,
     [taxonomyNamesKey]: labelNames,
     category,

@@ -328,7 +328,12 @@ describe("createGenerateText fallback chain", () => {
     expect(mockCreateCliLanguageModelWithTools).toHaveBeenCalledWith({
       provider: "claude-code",
       modelName: "sonnet",
-      tools,
+      tools: {
+        finalizeResults: {
+          ...tools.finalizeResults,
+          execute: expect.any(Function),
+        },
+      },
     });
     expect(mockGenerateText).toHaveBeenCalledTimes(1);
   });
