@@ -18,7 +18,7 @@ import {
   listTags,
   putTagOn,
   readTags,
-  refuseTagSuggestion,
+  decideTagSuggestion,
   renameTag,
   search,
   takeTagOff,
@@ -123,9 +123,10 @@ describe.skipIf(!stub.url)("tags against the engine stand-in", () => {
         i.tags.some((t) => t.id === suggestedTag.id && t.suggested),
       ).length;
     for (let round = 0; round < 2; round++) {
-      const refusal = await refuseTagSuggestion(
+      const refusal = await decideTagSuggestion(
         person,
         suggestedTag.id,
+        "refuse",
         targets,
       );
       expect(await suggestedOf()).toBe(0);
@@ -133,7 +134,12 @@ describe.skipIf(!stub.url)("tags against the engine stand-in", () => {
       expect(await suggestedOf()).toBe(3);
     }
     // Decided again since: nothing changes.
-    const refusal = await refuseTagSuggestion(person, suggestedTag.id, targets);
+    const refusal = await decideTagSuggestion(
+      person,
+      suggestedTag.id,
+      "refuse",
+      targets,
+    );
     await putTagOn(person, suggestedTag.id, targets);
     await expect(
       undoDecision(person, refusal.decision.id),

@@ -428,7 +428,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
       state: "on",
     });
     const undone = await applyTagStates({ userId: "tags-a", entries: before });
-    expect(undone.settled).toBe(true);
+    expect(undone.settled).toBe(false);
     expect(
       engine.requests.some(
         (r) => r.path.endsWith("/undo") && r.method === "POST",
@@ -439,6 +439,120 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
         (u) => !!u.suggested,
       ),
     ).toEqual([false]);
+  });
+
+  it("Undo while the engine does not answer still puts the accepted tags back", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Mixed undo", "topic");
+    const accepted = thread("tags-a", 7);
+    const suggested: TagPlace = { kind: "file", fileId: "sf-a-1" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [
+        { place: accepted, tagId: t.id, state: "on" },
+        { place: suggested, tagId: t.id, state: "suggested" },
+      ],
+    });
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [accepted, suggested],
+      tagId: t.id,
+      state: "off",
+    });
+    engine.forced.push({
+      status: 503,
+      code: "storage_unavailable",
+      match: (r) => r.path.endsWith("/undo"),
+    });
+    await expect(
+      applyTagStates({ userId: "tags-a", entries: before }),
+    ).rejects.toMatchObject({ status: 503 });
+    const read = (await readPlaceTags("tags-a", [accepted])).tags[
+      placeKey(accepted)
+    ];
+    expect(read.map((u) => !!u.suggested)).toEqual([false]);
+  });
+
+  it("an Undo that is outdated for one place is not recorded as done for the others", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Outdated batch", "topic");
+    const places: TagPlace[] = [
+      thread("tags-a", 8),
+      { kind: "file", fileId: "sf-a-1" },
+    ];
+    await applyTagStates({
+      userId: "tags-a",
+      entries: places.map((place) => ({
+        place,
+        tagId: t.id,
+        state: "suggested" as const,
+      })),
+    });
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places,
+      tagId: t.id,
+      state: "off",
+    });
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [places[0]],
+      tagId: t.id,
+      state: "on",
+    });
+    const undone = await applyTagStates({ userId: "tags-a", entries: before });
+    expect(undone.settled).toBe(false);
+  });
+
+  it("newest engine: accepting a suggestion is a decision too, and Undo brings the suggestion back", async () => {
+    engine.decisionsOn = true;
+    engine.refusesTakeOff = true;
+    const t = await tag("tags-a", "Accept undo", "topic");
+    const place: TagPlace = { kind: "file", fileId: "sf-a-0" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    expect(before[0].decisionId).toBeTruthy();
+    const read = async () =>
+      (await readPlaceTags("tags-a", [place])).tags[placeKey(place)].map(
+        (u) => !!u.suggested,
+      );
+    expect(await read()).toEqual([false]);
+    await applyTagStates({ userId: "tags-a", entries: before });
+    expect(await read()).toEqual([true]);
+  });
+
+  it("a refusal whose first answer is late is still one decision", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Late answer", "topic");
+    const place: TagPlace = { kind: "file", fileId: "sf-a-0" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    let first = true;
+    engine.onRequest = async (r) => {
+      if (r.path === "/v1/decisions" && first) {
+        first = false;
+        await new Promise((resolve) => setTimeout(resolve, 3500));
+      }
+    };
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    expect(before[0].decisionId).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(engine.decisions.size).toBe(1);
   });
 
   it("an older engine without the route: the refusal goes the plain way", async () => {

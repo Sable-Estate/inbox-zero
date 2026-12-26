@@ -67,6 +67,7 @@ export class FakeEngine {
     {
       person: string;
       tagId: string;
+      answer: string;
       keys: string[];
       before: Map<string, { suggested: boolean; refused: boolean } | null>;
       undone: boolean;
@@ -603,7 +604,7 @@ export class FakeEngine {
     if (path === "/v1/decisions" && method === "POST") {
       if (!this.decisionsOn) return error(404, "not_found");
       const tag = own(String(b?.tag_id));
-      if (!tag || b.kind !== "tag" || b.answer !== "refuse")
+      if (!tag || b.kind !== "tag" || !["refuse", "accept"].includes(b.answer))
         return error(400, "invalid_request");
       const { found } = this.resolveTargets(claim.sub, b);
       const keys = found.map(
@@ -615,6 +616,7 @@ export class FakeEngine {
           !d.undone &&
           d.person === claim.sub &&
           d.tagId === tag.id &&
+          d.answer === b.answer &&
           d.keys.join() === keys.join()
         )
           return reply(200, { decision: { id } });
@@ -625,16 +627,19 @@ export class FakeEngine {
       for (const key of keys) {
         const use = this.tagUses.get(key);
         before.set(key, use ? { ...use } : null);
-        this.tagUses.set(key, {
-          suggested: use?.suggested ?? true,
-          refused: true,
-        });
+        this.tagUses.set(
+          key,
+          b.answer === "accept"
+            ? { suggested: false, refused: false }
+            : { suggested: use?.suggested ?? true, refused: true },
+        );
         this.touch(key);
       }
       const id = `decision-${this.decisions.size + 1}`;
       this.decisions.set(id, {
         person: claim.sub,
         tagId: tag.id,
+        answer: b.answer,
         keys,
         before,
         undone: false,

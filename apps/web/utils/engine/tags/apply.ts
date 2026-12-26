@@ -3,7 +3,7 @@ import {
   deleteTag,
   EngineHttpError,
   listTags,
-  refuseTagSuggestion,
+  decideTagSuggestion,
   renameTag,
   undoDecision,
 } from "@/utils/engine/client";
@@ -91,11 +91,12 @@ export async function setTagOnPlaces({
     };
   });
   const refused =
-    state === "off"
-      ? await refuseSuggestions(
+    state === "off" || state === "on"
+      ? await decideSuggestions(
           userId,
           tagId,
           before.filter((b) => b.state === "suggested").map((b) => b.place),
+          state === "off" ? "refuse" : "accept",
         )
       : null;
   for (const entry of before)
@@ -129,7 +130,6 @@ export async function applyTagStates({
     entries.map((e) => e.place),
   );
   if (!resolved) return { applied: 0, settled: true };
-  await undoDecisions(resolved.subject, entries);
   const wishes: TagWish[] = [];
   for (const entry of entries) {
     if (entry.decisionId && entry.state === "suggested") continue;
@@ -164,6 +164,10 @@ export async function applyTagStates({
         refs: [...new Set(wishes.map((w) => w.target.ref))],
       }),
     );
+  // The decisions come last: what the engine does not answer for must not keep
+  // the other entries from being put back. An outdated one leaves its places
+  // as they are, which is not "done" for the screen.
+  const decided = await undoDecisions(resolved.subject, entries);
   // Nothing waits any more for these places: the engine has the press.
   const waiting = wishes.length
     ? await prisma.engineTagChange.count({
@@ -178,17 +182,19 @@ export async function applyTagStates({
         },
       })
     : 0;
-  return { applied: wishes.length, settled: waiting === 0 };
+  return { applied: wishes.length, settled: waiting === 0 && decided };
 }
 
-// A suggestion refused as a decision, so that undoing the decision puts the
-// suggestion back. Returns the places it settled (place key to decision id);
-// the others go the plain way, as does everything when the engine has no such
-// route (an older one answers 404) or does not answer.
-async function refuseSuggestions(
+// A suggestion refused or accepted as a decision, so that undoing the decision
+// puts the suggestion back. Returns the places it settled (place key to
+// decision id); the others go the plain way, as does everything when the
+// engine has no such route (an older one answers 404) or does not answer.
+// The same click twice is one decision, so a late first answer is asked again.
+async function decideSuggestions(
   userId: string,
   tagId: string,
   places: TagPlace[],
+  answer: "refuse" | "accept",
 ) {
   if (places.length === 0) return null;
   const resolved = await resolvePlaces(userId, places);
@@ -211,14 +217,17 @@ async function refuseSuggestions(
   const threads = all
     .filter((t) => t.refKind === "thread")
     .map((t) => ({ connection_id: t.connectionId, thread: t.ref }));
-  const answer = await within(
-    SEND_NOW_MS,
-    refuseTagSuggestion(resolved.subject, tagId, {
-      ...(items.length && { items }),
-      ...(threads.length && { threads }),
-    }),
-  );
-  const id = answer?.decision?.id;
+  let id: string | undefined;
+  for (let attempt = 0; attempt < 2 && !id; attempt++) {
+    const decided = await within(
+      SEND_NOW_MS,
+      decideTagSuggestion(resolved.subject, tagId, answer, {
+        ...(items.length && { items }),
+        ...(threads.length && { threads }),
+      }),
+    );
+    id = decided?.decision?.id;
+  }
   if (!id) return null;
   await dropWaitingChanges({
     personId: resolved.subject.personId,
@@ -228,9 +237,10 @@ async function refuseSuggestions(
   return new Map(handled.map((h) => [h.key, id]));
 }
 
-// Undo of a refusal: the decision is undone. A decision that was decided again
-// since answers undo_outdated and nothing changes (the screen reads the tags
-// as they really are); one the engine does not know is the same.
+// Undo of a decision: it is undone. A decision that was decided again since
+// answers undo_outdated and nothing changes (the screen reads the tags as they
+// really are); one the engine does not know is the same. Says whether all of
+// them were undone.
 async function undoDecisions(
   subject: EngineClaimSubject,
   entries: TagStateEntry[],
@@ -240,6 +250,8 @@ async function undoDecisions(
       .filter((e) => e.decisionId && e.state === "suggested")
       .map((e) => e.decisionId as string),
   );
+  let allUndone = true;
+  let failure: unknown;
   for (const id of ids) {
     try {
       await undoDecision(subject, id);
@@ -247,11 +259,15 @@ async function undoDecisions(
       if (
         error instanceof EngineHttpError &&
         (error.status === 409 || error.status === 404)
-      )
+      ) {
+        allUndone = false;
         continue;
-      throw error;
+      }
+      failure ??= error;
     }
   }
+  if (failure) throw failure;
+  return allUndone;
 }
 
 export async function getSubject(userId: string) {

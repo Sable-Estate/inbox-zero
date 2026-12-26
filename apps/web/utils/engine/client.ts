@@ -174,18 +174,19 @@ export function takeTagOff(
   });
 }
 
-// One click that refuses a suggested tag. The answer carries the decision's id,
-// which is what undoes it (a plain take-off would not: the engine keeps it as a
-// refusal that nothing puts on again as suggested).
-export function refuseTagSuggestion(
+// One click that refuses or accepts a suggested tag. The answer carries the
+// decision's id, which is what undoes it (a plain take-off would not: the
+// engine keeps it as a refusal that nothing puts on again as suggested).
+export function decideTagSuggestion(
   subject: EngineClaimSubject,
   tagId: string,
+  answer: "refuse" | "accept",
   body: TagTargets,
 ) {
   return call<{ decision: { id: string } }>({
     method: "POST",
     path: "/v1/decisions",
-    body: { kind: "tag", answer: "refuse", tag_id: tagId, ...body },
+    body: { kind: "tag", answer, tag_id: tagId, ...body },
     subject,
   });
 }
