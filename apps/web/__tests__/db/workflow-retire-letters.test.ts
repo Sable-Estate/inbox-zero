@@ -1,0 +1,151 @@
+import { afterAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import prisma from "@/utils/prisma";
+import { retireConnection, retirePerson } from "@/utils/engine/identity";
+import { findScheduledEmail } from "@/utils/scheduled-email/service";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const suffix = Math.random().toString(36).slice(2, 8);
+const users: string[] = [];
+const people: string[] = [];
+let seq = 0;
+
+describe.skipIf(!process.env.RUN_DB_TESTS)(
+  "Letters in their Undo time when a person's link to the engine ends",
+  () => {
+    afterAll(async () => {
+      await prisma.user.deleteMany({ where: { id: { in: users } } });
+      await prisma.engineOutbox.deleteMany({
+        where: { personId: { in: people } },
+      });
+      await prisma.engineConnection.deleteMany({
+        where: { personId: { in: people } },
+      });
+      await prisma.enginePerson.deleteMany({ where: { id: { in: people } } });
+    });
+
+    it("cancels the held letters of a retired person and keeps another person's", async () => {
+      const a = await seed();
+      const b = await seed();
+
+      await retirePerson(a.personId);
+
+      expect(await statusOf(a)).toBe("CANCELLED");
+      expect(await statusOf(b)).toBe("PENDING");
+    });
+
+    it("cancels a letter of a retired connection and keeps another person's", async () => {
+      const a = await seed();
+      const b = await seed();
+
+      await retireConnection(a.connectionId);
+
+      expect(await statusOf(a)).toBe("CANCELLED");
+      expect(await statusOf(b)).toBe("PENDING");
+    });
+  },
+);
+
+type Seeded = Awaited<ReturnType<typeof seed>>;
+
+async function statusOf(p: Seeded) {
+  return (await findScheduledEmail(p.emailAccountId, p.letterId))?.status;
+}
+
+// A person with one mailbox and an open run whose letter is held for undo.
+async function seed() {
+  seq += 1;
+  const email = `wfretire-${seq}-${suffix}@example.com`;
+  const user = await prisma.user.create({ data: { email } });
+  users.push(user.id);
+  const account = await prisma.account.create({
+    data: {
+      userId: user.id,
+      provider: "google",
+      providerAccountId: `provider-${email}`,
+      type: "oauth",
+    },
+  });
+  const emailAccount = await prisma.emailAccount.create({
+    data: { accountId: account.id, email, userId: user.id },
+  });
+  const personId = `retire-person-${seq}-${suffix}`;
+  people.push(personId);
+  await prisma.enginePerson.create({
+    data: { id: personId, userId: user.id, orgId: "org1" },
+  });
+  const connectionId = `retire-conn-${seq}-${suffix}`;
+  await prisma.engineConnection.create({
+    data: {
+      id: connectionId,
+      personId,
+      source: "gmail",
+      sourceRowId: emailAccount.id,
+      accountHash: "h",
+      epoch: "e",
+      nextFullListAt: new Date(),
+    },
+  });
+  const letterId = `00000000-0000-4000-8000-00000000${String(seq).padStart(4, "0")}`;
+  await prisma.workflowRun.create({
+    data: {
+      personId,
+      userId: user.id,
+      workflowId: "wf1",
+      runKey: `k-${seq}-${suffix}`,
+      engineRunId: `run-${seq}-${suffix}`,
+      state: {
+        phase: "sending",
+        ctx: {
+          steps: [],
+          outgoingHash: null,
+          trigger: null,
+          items: [],
+          texts: {},
+          draft: null,
+          cursor: 0,
+          reports: [],
+          started: [],
+          modelCalls: 0,
+          letters: 0,
+          answered: [],
+        },
+        send: {
+          stepId: "s1",
+          id: letterId,
+          letter: {
+            kind: "send",
+            emailAccountId: emailAccount.id,
+            provider: "google",
+            threadId: null,
+            messageIds: [],
+            recipients: [],
+            email: {
+              to: "x@example.com",
+              subject: "S",
+              messageHtml: "<p>x</p>",
+            },
+            conversationKey: null,
+          },
+          stage: "held",
+          waitUntil: new Date(Date.now() + 10_000).toISOString(),
+        },
+      },
+      nextTryAt: new Date(Date.now() + 10_000),
+    },
+  });
+  await prisma.scheduledEmail.create({
+    data: {
+      emailAccountId: emailAccount.id,
+      clientMutationId: letterId,
+      payloadHash: "h",
+      payload: { to: "x@example.com" },
+      sendAt: new Date(Date.now() + 10_000),
+      heldForUndo: true,
+    },
+  });
+  return { personId, connectionId, emailAccountId: emailAccount.id, letterId };
+}

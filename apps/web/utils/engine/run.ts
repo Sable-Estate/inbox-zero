@@ -16,6 +16,7 @@ import { claimLane, releaseLane, runLane } from "@/utils/engine/outbox";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import type { EngineSource } from "@/utils/engine/types";
 import { finishRemovalsOfLeaver } from "@/utils/projects/worker";
+import { cancelHeldLetters } from "@/utils/workflows/runner/held-letters";
 
 const logger = createScopedLogger("engine-sync");
 
@@ -78,6 +79,16 @@ export async function runEngineSync(
     if (clock.expired()) break;
     await retireConnection(id, now);
     summary.retired++;
+  }
+  const signedOut = await prisma.engineConnection.findMany({
+    where: { id: { in: ids("signed_out") }, retiredAt: null },
+    select: { personId: true, sourceRowId: true },
+  });
+  for (const connection of signedOut) {
+    await cancelHeldLetters({
+      personId: connection.personId,
+      mailboxIds: [connection.sourceRowId],
+    });
   }
   await Promise.all([
     prisma.engineConnection.updateMany({
