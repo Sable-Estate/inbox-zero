@@ -355,7 +355,12 @@ function AiLink(props: ComponentProps<typeof defaultComponents.a>) {
   }
 
   return (
-    <Link {...rest} href={rest.href ?? ""} className={linkClassName}>
+    <Link
+      {...rest}
+      href={rest.href ?? ""}
+      prefetch={false}
+      className={linkClassName}
+    >
       {children}
     </Link>
   );

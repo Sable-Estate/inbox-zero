@@ -74,6 +74,59 @@ describe("picturesAsAltText", () => {
     expect(picturesAsAltText(input)).toBe(input.replace(`![a](${PIC})`, "a"));
   });
 
+  it.each([
+    ["a list item", `- a\n  ![x](${PIC})\n  b`, "- a\n  x\n  b"],
+    ["a quote", `> a\n> ![x](${PIC})`, "> a\n> x"],
+    ["a numbered item", `1. a\n   ![x][p]\n\n[p]: ${PIC}`, "1. a\n   x"],
+    [
+      "a table cell with an escaped bar",
+      `| a |\n|---|\n| ![z](${PIC}) \\| t |\n`,
+      "| a |\n|---|\n| z \\| t |\n",
+    ],
+    ["code before it", `\`![a](${PIC})\` ![b](${PIC})`, `\`![a](${PIC})\` b`],
+    ["a picture in alt text", `![![in](${PIC})](${PIC})`, "in"],
+  ])("finds a picture in %s", (_kind, input, expected) => {
+    expect(picturesAsAltText(input)).toBe(expected);
+  });
+
+  it("takes a picture out of a quote together with its definition", () => {
+    const input = `> a\n> ![x][p]\n\n[p]: ${PIC}`;
+
+    expect(picturesAsAltText(input)).toBe("> a\n> x");
+  });
+
+  it("keeps whitespace after the text and mixed line endings", () => {
+    expect(picturesAsAltText(`![x][p] hi\n\n[p]: ${PIC}\n\nBye  \n\n`)).toBe(
+      "x hi\n\n\n\nBye  \n\n",
+    );
+    expect(picturesAsAltText(`a\r\n![x](${PIC})\nb\rc`)).toBe("a\r\nx\nb\rc");
+  });
+
+  it.each([
+    ["complete pictures", "![a](u) "],
+    ["pictures in a quote", "> word ![a](u)\n"],
+    ["emphasis before a picture", "*![a](u)"],
+  ])("reads long texts of %s in under a second", (_kind, piece) => {
+    const input = piece.repeat(Math.floor(240_000 / piece.length));
+
+    const start = performance.now();
+    picturesAsAltText(input);
+
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it("reads time that grows evenly with the length", () => {
+    const time = (pictures: number) => {
+      const input = "word ![a](u)\n".repeat(pictures);
+      const start = performance.now();
+      picturesAsAltText(input);
+      return performance.now() - start;
+    };
+    time(1000);
+
+    expect(time(16_000)).toBeLessThan(Math.max(time(8000) * 6, 200));
+  });
+
   it("keeps CRLF line endings", () => {
     expect(picturesAsAltText(`Hi\r\n![cat](${PIC})\r\nbye\r\n`)).toBe(
       "Hi\r\ncat\r\nbye\r\n",

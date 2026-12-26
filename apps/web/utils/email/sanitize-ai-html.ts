@@ -36,14 +36,41 @@ const DROPPED_WITH_CONTENT = new Set([
   "script",
   "style",
   "template",
-  "textarea",
   "title",
-  "noscript",
   "iframe",
-  "noembed",
-  "noframes",
-  "xmp",
-  "head",
+]);
+// Dropping these would run the text before and after them together.
+const BREAK_TAGS = new Set([
+  "div",
+  "section",
+  "article",
+  "aside",
+  "header",
+  "footer",
+  "main",
+  "nav",
+  "pre",
+  "address",
+  "figure",
+  "figcaption",
+  "dl",
+  "dt",
+  "dd",
+  "form",
+  "fieldset",
+  "details",
+  "summary",
+]);
+const BREAK = "<br>";
+const BLOCK_END = /(<br>|<\/(p|li|ul|ol|h[1-6]|blockquote|table)>)$/;
+const TABLE_PART_TAGS = new Set([
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "caption",
 ]);
 // Parsing time grows with how deep tags are nested, so a text with this many
 // tags shows as plain text instead.
@@ -68,7 +95,8 @@ export function sanitizeAiHtml(html: string): string {
 
   // Nesting can be as deep as the input is long, so this is not recursive.
   let output = "";
-  const closers: string[] = [];
+  const closers: { text: string; ends?: "table" | "list" }[] = [];
+  const open = { table: 0, list: 0 };
   const stack: { nodes: AnyNode[]; index: number }[] = [
     { nodes: root.children, index: 0 },
   ];
@@ -79,7 +107,13 @@ export function sanitizeAiHtml(html: string): string {
 
     if (!node) {
       stack.pop();
-      output += closers.pop() ?? "";
+      const closer = closers.pop();
+      if (closer?.ends) open[closer.ends]--;
+      if (closer?.text === BREAK) {
+        if (output && !BLOCK_END.test(output)) output += BREAK;
+      } else {
+        output += closer?.text ?? "";
+      }
       continue;
     }
 
@@ -99,27 +133,44 @@ export function sanitizeAiHtml(html: string): string {
 
     if (DROPPED_WITH_CONTENT.has(tag)) continue;
 
-    let opening = "";
-    let closing = "";
-    if (KEPT_TAGS.has(tag)) {
+    if (tag === "hr") {
+      if (output && !BLOCK_END.test(output)) output += BREAK;
+      continue;
+    }
+
+    let closer: (typeof closers)[number] = {
+      text: BREAK_TAGS.has(tag) ? BREAK : "",
+    };
+    if (isKept(tag, open)) {
       const attributes = keptAttributes(tag, node.attribs);
-      if (tag === "a" && !attributes) {
+      if (tag === "a" && attributes === null) {
         // A link without a usable address is its text.
       } else if (VOID_TAGS.has(tag)) {
         output += `<${tag}>`;
         continue;
       } else {
-        opening = `<${tag}${attributes ?? ""}>`;
-        closing = `</${tag}>`;
+        output += `<${tag}${attributes}>`;
+        closer = { text: `</${tag}>` };
+        if (tag === "table") closer.ends = "table";
+        if (tag === "ul" || tag === "ol") closer.ends = "list";
+        if (closer.ends) open[closer.ends]++;
       }
     }
 
-    output += opening;
-    closers.push(closing);
+    closers.push(closer);
     stack.push({ nodes: node.children, index: 0 });
   }
 
   return output;
+}
+
+// Parts of a table or a list only mean something inside one, and next to
+// someone else's table they would join it.
+function isKept(tag: string, open: { table: number; list: number }) {
+  if (!KEPT_TAGS.has(tag)) return false;
+  if (TABLE_PART_TAGS.has(tag)) return open.table > 0;
+  if (tag === "li") return open.list > 0;
+  return true;
 }
 
 function isImageInput(tag: string, attribs: Record<string, string>) {

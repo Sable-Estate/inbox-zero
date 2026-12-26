@@ -1,9 +1,22 @@
 import { Lexer, type Token, type Tokens } from "marked";
 
-type TokenWithChildren = Token & {
-  tokens?: Token[];
-  items?: Token[];
+type TokenWithChildren = Token & { tokens?: Token[]; items?: Token[] };
+
+type Edit = { start: number; end: number; text: string; definition?: boolean };
+
+type Walk = {
+  source: string;
+  cursor: number;
+  edits: Edit[];
+  replacedImages: Set<string>;
+  keptReferences: Set<string>;
+  definitions: { start: number; end: number; tag: string }[];
 };
+
+// Reading time grows with the length of the text and with how markup is nested.
+const MAX_LENGTH = 250_000;
+// How far past the end of the previous token the next one may start.
+const MAX_GAP = 256;
 
 /**
  * Shows each markdown picture, `![alt](address)` and `![alt][name]`, as its
@@ -11,151 +24,140 @@ type TokenWithChildren = Token & {
  * Everything around the pictures stays letter for letter.
  */
 export function picturesAsAltText(input: string): string {
-  if (!input.includes("![")) return input;
+  if (!input.includes("![") || input.length > MAX_LENGTH) return input;
 
-  const crlf = /\r\n/.test(input) && !/\n|\r/.test(input.replace(/\r\n/g, ""));
-  const source = crlf ? input.replace(/\r\n/g, "\n") : input;
-  const tokens = new Lexer().lex(source);
+  const { source, originalOffsets } = normalizeLineEndings(input);
+  const walk: Walk = {
+    source,
+    cursor: 0,
+    edits: [],
+    replacedImages: new Set(),
+    keptReferences: new Set(),
+    definitions: [],
+  };
+  visitAll(new Lexer().lex(source), walk);
+  if (!walk.edits.length) return input;
 
-  const labels = { images: new Set<string>(), links: new Set<string>() };
-  collectLabels(tokens, labels);
-  if (!labels.images.size && !hasImage(tokens)) return input;
+  for (const definition of walk.definitions) {
+    const stillUsed = walk.keptReferences.has(definition.tag);
+    if (walk.replacedImages.has(definition.tag) && !stillUsed) {
+      walk.edits.push({ ...definition, text: "", definition: true });
+    }
+  }
 
-  const unusedDefinitions = new Set(
-    [...labels.images].filter((label) => !labels.links.has(label)),
-  );
-  const state = { removedDefinition: false };
-  let result = rewriteTokens(tokens, unusedDefinitions, state);
-  if (state.removedDefinition) result = result.replace(/\s+$/, "");
-
-  return crlf ? result.replace(/\n/g, "\r\n") : result;
+  return applyEdits(input, walk.edits, originalOffsets);
 }
 
-function rewriteTokens(
-  tokens: Token[],
-  unusedDefinitions: Set<string>,
-  state: { removedDefinition: boolean },
-): string {
-  return tokens
-    .map((token) => rewriteToken(token, unusedDefinitions, state))
-    .join("");
+function visitAll(tokens: Token[], walk: Walk) {
+  for (const token of tokens) visit(token, walk);
 }
 
-function rewriteToken(
-  token: Token,
-  unusedDefinitions: Set<string>,
-  state: { removedDefinition: boolean },
-): string {
-  if (token.type === "image") return (token as Tokens.Image).text;
+function visit(token: Token, walk: Walk) {
+  if (token.type === "image") return visitImage(token as Tokens.Image, walk);
+
+  const start = locate(token.raw, walk);
 
   if (token.type === "def") {
-    if (!unusedDefinitions.has((token as Tokens.Def).tag)) return token.raw;
-    state.removedDefinition = true;
-    return "";
+    if (start !== -1) {
+      const end = start + token.raw.length;
+      walk.definitions.push({ start, end, tag: (token as Tokens.Def).tag });
+      walk.cursor = end;
+    }
+    return;
   }
 
-  const rewrite = (children: Token[]) =>
-    rewriteTokens(children, unusedDefinitions, state);
+  if (token.type === "link" && start !== -1) {
+    const link = token as Tokens.Link;
+    if (hasOnlyBlankPictures(link)) {
+      for (const child of link.tokens) {
+        walk.replacedImages.add(referenceLabel(child as Tokens.Image) ?? "");
+      }
+      walk.edits.push({ start, end: start + link.raw.length, text: "" });
+      walk.cursor = start + link.raw.length;
+      return;
+    }
+  }
+  if (token.type === "link") {
+    const label = referenceLabel(token as Tokens.Link);
+    if (label) walk.keptReferences.add(label);
+  }
 
+  const children = childTokens(token);
+  if (start !== -1) walk.cursor = start;
+  visitAll(children, walk);
+
+  if (start !== -1) {
+    walk.cursor = start + token.raw.length;
+  } else if (!children.length) {
+    skipLines(token.raw, walk);
+  }
+}
+
+function visitImage(image: Tokens.Image, walk: Walk) {
+  const label = referenceLabel(image);
+  const start = locate(image.raw, walk);
+  if (start === -1) {
+    if (label) walk.keptReferences.add(label);
+    return;
+  }
+
+  const end = start + image.raw.length;
+  walk.edits.push({ start, end, text: altText(image) });
+  if (label) walk.replacedImages.add(label);
+  walk.cursor = end;
+}
+
+function childTokens(token: Token): Token[] {
   if (token.type === "table") {
-    return rewriteTableCells(token as Tokens.Table, rewrite);
+    const table = token as Tokens.Table;
+    const cells = [...table.header, ...table.rows.flat()];
+    return cells.flatMap((cell) => cell.tokens);
   }
-
-  const { tokens, items } = token as TokenWithChildren;
-  const children = items ?? tokens;
-  if (!children?.length || !hasImage(children)) return token.raw;
-
-  const rewritten = replaceChildren(token.raw, children, rewrite);
-
-  if (token.type === "link" && rewritten && !hasText(tokens ?? [], rewrite)) {
-    return "";
-  }
-  return rewritten;
+  const { items, tokens } = token as TokenWithChildren;
+  return items ?? tokens ?? [];
 }
 
-function rewriteTableCells(
-  table: Tokens.Table,
-  rewrite: (children: Token[]) => string,
-) {
-  let raw = table.raw;
-  let cursor = 0;
-  for (const cell of [...table.header, ...table.rows.flat()]) {
-    const start = raw.indexOf(cell.text, cursor);
-    if (start === -1) return table.raw;
-    cursor = start + cell.text.length;
-    if (!hasImage(cell.tokens)) continue;
-
-    const text = rewrite(cell.tokens);
-    raw = raw.slice(0, start) + text + raw.slice(cursor);
-    cursor = start + text.length;
-  }
-  return raw;
-}
-
-// Children are in order inside their parent's raw text; the parent's own
-// markup (`# `, `> `, `[`...) is what lies between them.
-function replaceChildren(
-  raw: string,
-  children: Token[],
-  rewrite: (children: Token[]) => string,
-) {
-  let result = "";
-  let cursor = 0;
-  for (const child of children) {
-    const start = raw.indexOf(child.raw, cursor);
-    if (start === -1) return raw;
-    result += raw.slice(cursor, start) + rewrite([child]);
-    cursor = start + child.raw.length;
-  }
-  return result + raw.slice(cursor);
-}
-
-// A link whose only content was pictures without alt text has nothing to click.
-function hasText(children: Token[], rewrite: (children: Token[]) => string) {
-  return rewrite(children).trim() !== "";
-}
-
-function hasImage(tokens: Token[]): boolean {
-  const stack = [...tokens];
-  while (stack.length) {
-    const token = stack.pop() as Token & TokenWithChildren;
-    if (token.type === "image") return true;
-    if (token.type === "table") {
-      const table = token as Tokens.Table;
-      for (const cell of [...table.header, ...table.rows.flat()]) {
-        stack.push(...cell.tokens);
-      }
-      continue;
+// A container strips its own markup (`> `, indentation) from what its children
+// carry, so a child is found a little after the end of the one before it.
+function locate(raw: string, walk: Walk) {
+  if (!raw) return -1;
+  const { source, cursor } = walk;
+  const first = raw.charCodeAt(0);
+  const last = Math.min(cursor + MAX_GAP, source.length - raw.length);
+  for (let at = cursor; at <= last; at++) {
+    if (source.charCodeAt(at) === first && source.startsWith(raw, at)) {
+      return at;
     }
-    stack.push(...(token.items ?? []), ...(token.tokens ?? []));
   }
-  return false;
+  return -1;
 }
 
-function collectLabels(
-  tokens: Token[],
-  labels: { images: Set<string>; links: Set<string> },
-) {
-  const stack = [...tokens];
-  while (stack.length) {
-    const token = stack.pop() as Token & TokenWithChildren;
-
-    if (token.type === "image" || token.type === "link") {
-      const label = referenceLabel(token as Tokens.Image | Tokens.Link);
-      if (label) {
-        (token.type === "image" ? labels.images : labels.links).add(label);
-      }
-    }
-
-    if (token.type === "table") {
-      const table = token as Tokens.Table;
-      for (const cell of [...table.header, ...table.rows.flat()]) {
-        stack.push(...cell.tokens);
-      }
-      continue;
-    }
-    stack.push(...(token.items ?? []), ...(token.tokens ?? []));
+function skipLines(raw: string, walk: Walk) {
+  for (const line of raw.split("\n")) {
+    const start = locate(line, walk);
+    if (start !== -1) walk.cursor = start + line.length;
   }
+}
+
+function hasOnlyBlankPictures(link: Tokens.Link) {
+  const pictures = link.tokens.filter((token) => token.type === "image");
+  return (
+    pictures.length > 0 &&
+    link.tokens.every((token) =>
+      token.type === "image"
+        ? !(token as Tokens.Image).text.trim()
+        : !token.raw.trim(),
+    )
+  );
+}
+
+function altText(image: Tokens.Image): string {
+  if (!image.tokens.some((token) => token.type === "image")) return image.text;
+  return image.tokens
+    .map((token) =>
+      token.type === "image" ? altText(token as Tokens.Image) : token.raw,
+    )
+    .join("");
 }
 
 function referenceLabel(token: Tokens.Image | Tokens.Link) {
@@ -166,4 +168,51 @@ function referenceLabel(token: Tokens.Image | Tokens.Link) {
 
 function normalizeLabel(label: string) {
   return label.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+// The lexer reads every line ending as `\n`; edits are mapped back so the
+// original ones stay.
+function normalizeLineEndings(input: string) {
+  if (!input.includes("\r")) return { source: input, originalOffsets: null };
+
+  let source = "";
+  const originalOffsets: number[] = [];
+  for (let index = 0; index < input.length; index++) {
+    originalOffsets.push(index);
+    if (input[index] === "\r") {
+      source += "\n";
+      if (input[index + 1] === "\n") index++;
+    } else {
+      source += input[index];
+    }
+  }
+  originalOffsets.push(input.length);
+  return { source, originalOffsets };
+}
+
+function applyEdits(
+  input: string,
+  edits: Edit[],
+  originalOffsets: number[] | null,
+) {
+  const sorted = [...edits].sort((a, b) => a.start - b.start);
+  let result = "";
+  let position = 0;
+  let lastDefinitionEnd = -1;
+
+  for (const edit of sorted) {
+    const start = originalOffsets ? originalOffsets[edit.start] : edit.start;
+    const end = originalOffsets ? originalOffsets[edit.end] : edit.end;
+    if (start < position) continue;
+
+    result += input.slice(position, start) + edit.text;
+    position = end;
+    lastDefinitionEnd = edit.definition ? end : -1;
+  }
+
+  const rest = input.slice(position);
+  if (lastDefinitionEnd === position && !rest.trim()) {
+    return result.trimEnd();
+  }
+  return result + rest;
 }

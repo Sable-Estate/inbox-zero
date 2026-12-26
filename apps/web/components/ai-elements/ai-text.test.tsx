@@ -31,13 +31,16 @@ vi.mock("next/link", () => ({
   default: ({
     href,
     children,
+    prefetch,
     ...rest
   }: {
     href: string;
+    prefetch?: boolean;
     children?: ReactNode;
   }) => (
     <a
       {...rest}
+      data-prefetch={String(prefetch)}
       href={href}
       onClick={(event) => {
         event.preventDefault();
@@ -261,9 +264,11 @@ describe("text written by an AI", () => {
       navigate.mockClear();
       render(view("[inbox](/inbox/today)"));
 
-      const click = fireEvent.click(await screen.findByRole("link"));
+      const link = await screen.findByRole("link");
+      const click = fireEvent.click(link);
 
       expect(click).toBe(false);
+      expect(link.getAttribute("data-prefetch")).toBe("false");
       expect(navigate).toHaveBeenCalledWith("/inbox/today");
     });
 

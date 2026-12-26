@@ -100,6 +100,28 @@ describe("sanitizeAiHtml", () => {
     expect(document.querySelectorAll("blockquote")).toHaveLength(1);
   });
 
+  it.each([
+    [
+      "blocks that are dropped",
+      "<div>one</div><div>two</div>",
+      "one<br>two<br>",
+    ],
+    ["a nested block", "<div><div>one</div></div>x", "one<br>x"],
+    ["a rule", "one<hr>two", "one<br>two"],
+    ["an open head", "<head><p>Hello", "<p>Hello</p>"],
+    ["a text box", "<textarea>hey</textarea>", "hey"],
+    ["noscript", "<noscript>hey</noscript>", "hey"],
+    ["a table cell without a table", "<td>x</td>", "x"],
+    ["a list item without a list", "<li>x</li>", "x"],
+    [
+      "a cell in a table",
+      "<table><tr><td>x</table>",
+      "<table><tr><td>x</td></tr></table>",
+    ],
+  ])("handles %s", (_kind, html, expected) => {
+    expect(sanitizeAiHtml(html)).toBe(expected);
+  });
+
   it("escapes text so it can't open a tag", () => {
     expect(sanitizeAiHtml('<img alt="&lt;b&gt;x&lt;/b&gt;">')).toBe(
       "&lt;b&gt;x&lt;/b&gt;",
