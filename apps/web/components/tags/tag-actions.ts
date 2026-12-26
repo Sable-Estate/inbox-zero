@@ -23,7 +23,9 @@ import type { TagPlace } from "@/utils/engine/tags/place-types";
 import { getActionErrorMessage } from "@/utils/error";
 import type { TagKind, TagUse } from "@/utils/engine/types";
 
-type Result = Awaited<ReturnType<typeof setTagAction>>;
+type Result =
+  | { serverError?: string; validationErrors?: unknown; data?: unknown }
+  | undefined;
 
 // The chip changes with the press: the cached tags of each place are changed
 // first, the server action follows, and a failure puts the cache right again.
@@ -40,14 +42,14 @@ export async function pressTag({
 }) {
   await changeLocally(places, current, tag, state);
   const result = await setTagAction({ places, tagId: tag.id, state });
-  if (!isOk(result)) return await failed(result, places);
-  const before = result.data?.before;
+  if (!result?.data) return await failed(result, places);
+  const before = result.data.before;
   toastUndo({
     message: state === "on" ? i18n._(msg`Tag added`) : i18n._(msg`Tag removed`),
     onUndo: async () => {
       if (!before) return;
       const undone = await restoreTagStatesAction({ entries: before });
-      if (!isOk(undone)) return await failed(undone, places);
+      if (!undone?.data) return await failed(undone, places);
       await refreshPlaceTags(places);
     },
   });
@@ -68,13 +70,13 @@ export async function pressNewTag({
 }) {
   await changeLocally(places, current, { id: undefined, name, kind }, "on");
   const result = await createTagAction({ name, kind, places });
-  if (!isOk(result) || !result.data) return await failed(result, places);
+  if (!result?.data) return await failed(result, places);
   const { tag, created, before } = result.data;
   toastUndo({
     message: i18n._(msg`Tag made and added`),
     onUndo: async () => {
       const undone = await restoreTagStatesAction({ entries: before });
-      if (!isOk(undone)) return await failed(undone, places);
+      if (!undone?.data) return await failed(undone, places);
       // Also deleted when nothing else has it.
       if (created) await deleteTagIfUnusedAction({ tagId: tag.id });
       await Promise.all([refreshPlaceTags(places), refreshTagMenu()]);
@@ -99,8 +101,8 @@ export async function acceptOrRefuse({
     tagId: tag.id,
     state,
   });
-  if (!isOk(result)) return await failed(result, [place]);
-  const before = result.data?.before;
+  if (!result?.data) return await failed(result, [place]);
+  const before = result.data.before;
   toastUndo({
     message:
       state === "on"
@@ -117,7 +119,7 @@ export async function acceptOrRefuse({
 
 export async function renameTag(tagId: string, name: string) {
   const result = await renameTagAction({ tagId, name });
-  if (!isOk(result)) {
+  if (!result?.data) {
     toastError({ description: errorText(result) });
     return false;
   }
@@ -127,7 +129,7 @@ export async function renameTag(tagId: string, name: string) {
 
 export async function deleteTag(tagId: string) {
   const result = await deleteTagAction({ tagId });
-  if (!isOk(result) || !result.data) {
+  if (!result?.data) {
     toastError({ description: errorText(result) });
     return;
   }
@@ -140,7 +142,7 @@ export async function deleteTag(tagId: string) {
         kind: tag.kind,
         uses,
       });
-      if (!isOk(undone)) toastError({ description: errorText(undone) });
+      if (!undone?.data) toastError({ description: errorText(undone) });
       await refreshEverything();
     },
   });
@@ -183,20 +185,16 @@ function keyOf(place: TagPlace) {
     : `file:${place.fileId}`;
 }
 
-function isOk(result: Result | undefined): result is NonNullable<Result> {
-  return !!result && !result.serverError && !result.validationErrors;
-}
-
-async function failed(result: Result | undefined, places: TagPlace[]) {
+async function failed(result: Result, places: TagPlace[]) {
   toastError({ description: errorText(result) });
   await refreshPlaceTags(places);
 }
 
-function errorText(result: Result | undefined) {
+function errorText(result: Result) {
   return getActionErrorMessage(
     {
       serverError: result?.serverError,
-      validationErrors: result?.validationErrors,
+      validationErrors: result?.validationErrors as never,
     },
     i18n._(msg`Couldn't change tags. Try again.`),
   );

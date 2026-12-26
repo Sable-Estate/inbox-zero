@@ -149,17 +149,8 @@ export function threadsQueryToPredicate(
       beforeMs: query.before ? query.before.getTime() : null,
     });
   }
-  if (query.tagMessageIds) {
-    // Any email of the conversation with the tag, also when only an untagged
-    // reply is in the folder shown.
-    clauses.push({
-      kind: "not",
-      predicate: {
-        kind: "no_matching_message",
-        predicate: { kind: "message", ids: query.tagMessageIds },
-      },
-    });
-  }
+  if (query.tagMessageIds)
+    clauses.push(tagMessagePredicate(query.tagMessageIds));
   if (query.anyOf?.length) {
     clauses.push({
       kind: "any",
@@ -189,6 +180,20 @@ export function threadsQueryToPredicate(
   if (clauses.length === 0) return { kind: "role", role: "inbox" };
   if (clauses.length === 1) return clauses[0];
   return { kind: "all", predicates: clauses };
+}
+
+/**
+ * A conversation matches when any of its emails has the tag, also when only an
+ * untagged reply is in the folder shown.
+ */
+export function tagMessagePredicate(ids: string[]): MailPredicate {
+  return {
+    kind: "not",
+    predicate: {
+      kind: "no_matching_message",
+      predicate: { kind: "message", ids },
+    },
+  };
 }
 
 function leafToPredicate(leaf: {

@@ -8,6 +8,7 @@ import {
   FileTextIcon,
   PresentationIcon,
 } from "lucide-react";
+import { tagChipElements } from "@/components/tags/TagChips";
 import { cn } from "@/utils";
 import { formatWhen, type StorageFileItem } from "./file-list";
 
@@ -68,6 +69,12 @@ export function FileRow({
           {file.sourceLabel}
         </span>
       </span>
+      {file.tags?.length ? (
+        // Inert here: a row is one button, so a chip is changed in the open file.
+        <span className="mt-1 flex min-w-0 items-center gap-1 pl-6 max-sm:max-w-full max-sm:overflow-hidden">
+          {tagChipElements(file.tags)}
+        </span>
+      ) : null}
     </button>
   );
 }

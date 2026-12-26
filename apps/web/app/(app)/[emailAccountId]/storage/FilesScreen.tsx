@@ -38,6 +38,8 @@ import {
   STORAGE_SOURCE_LABELS,
   type StorageFileItem,
 } from "./file-list";
+import { TagFilterChip } from "@/components/tags/TagFilterChip";
+import { useTagMenu } from "@/components/tags/use-tags";
 import { useIsPhone } from "./use-is-phone";
 
 const PAGE_SIZE = 50;
@@ -52,12 +54,21 @@ export function FilesScreen() {
     type: parseAsString.withDefault(""),
     q: parseAsString.withDefault(""),
     folder: parseAsString.withDefault(""),
+    tag: parseAsString.withDefault(""),
     file: parseAsString.withDefault(""),
   });
   const drive = params.drive;
   const type = params.type;
   const query = params.q;
   const folder = params.folder;
+  const tagMenu = useTagMenu();
+  // Engine off: no filter and no request. A tag that is gone is cleared.
+  const tag =
+    !params.tag || !tagMenu.loaded
+      ? params.tag
+      : tagMenu.enabled && tagMenu.tags.some((t) => t.id === params.tag)
+        ? params.tag
+        : "";
 
   const [modifiedFrom, setModifiedFrom] = useState("");
   const [modifiedTo, setModifiedTo] = useState("");
@@ -71,6 +82,7 @@ export function FilesScreen() {
     type,
     query,
     folder,
+    tag,
     modifiedFrom,
     modifiedTo,
     senderEmail,
@@ -89,6 +101,7 @@ export function FilesScreen() {
     if (type) search.set("type", type);
     if (query.trim()) search.set("query", query.trim());
     if (folder) search.set("folder", folder);
+    if (tag) search.set("tag", tag);
     if (modifiedFrom) search.set("modifiedFrom", modifiedFrom);
     if (modifiedTo) search.set("modifiedTo", modifiedTo);
     if (senderEmail.trim()) search.set("senderEmail", senderEmail.trim());
@@ -195,6 +208,7 @@ export function FilesScreen() {
   if (type) exportSearch.set("type", type);
   if (query.trim()) exportSearch.set("query", query.trim());
   if (folder) exportSearch.set("folder", folder);
+  if (tag) exportSearch.set("tag", tag);
   if (modifiedFrom) exportSearch.set("modifiedFrom", modifiedFrom);
   if (modifiedTo) exportSearch.set("modifiedTo", modifiedTo);
   if (senderEmail.trim()) exportSearch.set("senderEmail", senderEmail.trim());
@@ -332,6 +346,10 @@ export function FilesScreen() {
                 type={type}
                 onChange={(value) => setParams({ type: value, file: null })}
               />
+              <TagFilterChip
+                onChange={(value) => setParams({ tag: value, file: null })}
+                value={tag || null}
+              />
             </div>
             <div className="relative px-3 py-2">
               <SearchIcon className="absolute left-5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -363,7 +381,25 @@ export function FilesScreen() {
               className="min-h-0 flex-1 overflow-y-auto"
               data-testid="files-list"
             >
-              <LoadingContent loading={isLoading} error={error}>
+              {tag && error ? (
+                <div className="px-4 py-8 text-sm" role="alert">
+                  <p>
+                    <Trans>Couldn&apos;t filter by tag. Try again.</Trans>
+                  </p>
+                  <Button
+                    className="mt-3 min-h-11"
+                    onClick={() => mutate()}
+                    size="sm"
+                    variant="outline"
+                  >
+                    <Trans>Try again</Trans>
+                  </Button>
+                </div>
+              ) : null}
+              <LoadingContent
+                error={tag ? undefined : error}
+                loading={isLoading}
+              >
                 {files.map((file, index) => (
                   <FileRow
                     key={file.id}
@@ -389,6 +425,29 @@ export function FilesScreen() {
                         </p>
                         <ConnectStorage onChanged={() => mutate()} />
                       </>
+                    ) : tag ? (
+                      <>
+                        <p>
+                          <Trans>Nothing matches</Trans>
+                        </p>
+                        <Button
+                          className="mt-3 min-h-11"
+                          onClick={() =>
+                            setParams({
+                              drive: null,
+                              type: null,
+                              q: null,
+                              folder: null,
+                              tag: null,
+                              file: null,
+                            })
+                          }
+                          size="sm"
+                          variant="outline"
+                        >
+                          <Trans>Clear filters</Trans>
+                        </Button>
+                      </>
                     ) : (
                       <p>
                         <Trans>No files match.</Trans>
@@ -409,6 +468,7 @@ export function FilesScreen() {
               isPhone={isPhone}
               onBack={close}
               onShowFolder={(value) => setParams({ folder: value, file: null })}
+              onTagsChanged={() => mutate()}
             />
           ) : (
             <div className="hidden flex-1 items-center justify-center text-sm text-muted-foreground md:flex">

@@ -45,13 +45,18 @@ import type { GetEngineTagReadResponse } from "@/app/api/engine/tags/read/route"
 export function TagPicker({
   places,
   onClose,
+  onChanged,
 }: {
   places: TagPlace[];
   onClose: () => void;
+  /** For lists that hold the tags of their rows themselves. */
+  onChanged?: () => void;
 }) {
   const { t } = useLingui();
   const isMobile = useIsMobile();
-  const body = <TagPickerBody onClose={onClose} places={places} />;
+  const body = (
+    <TagPickerBody onChanged={onChanged} onClose={onClose} places={places} />
+  );
   if (isMobile) {
     return (
       <Sheet onOpenChange={(open) => !open && onClose()} open>
@@ -75,9 +80,11 @@ export function TagPicker({
 function TagPickerBody({
   places,
   onClose,
+  onChanged,
 }: {
   places: TagPlace[];
   onClose: () => void;
+  onChanged?: () => void;
 }) {
   const { t } = useLingui();
   const kindLabel = useKindLabel();
@@ -112,6 +119,7 @@ function TagPickerBody({
     await action();
     // The picker's own read follows the press.
     await mutateRead(places);
+    onChanged?.();
   };
 
   return (

@@ -55,7 +55,7 @@ describe("threadsQueryToPredicate", () => {
     });
     const tagged = inboxMessage({
       messageId: "tagged-old",
-      roles: ["archive"],
+      roles: [],
       labelIds: [],
       subject: "invoice",
     });

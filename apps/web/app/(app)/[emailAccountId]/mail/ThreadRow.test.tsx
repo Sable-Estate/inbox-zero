@@ -9,6 +9,22 @@ import { MAILBOX_COLORS } from "@/utils/mailbox/mailbox-display";
 import type { ListThread } from "./types";
 import type { EmailLabels } from "@/providers/email-label-types";
 
+vi.mock("@/components/tags/tag-actions", () => ({
+  acceptOrRefuse: vi.fn(),
+}));
+vi.mock("@/components/tags/use-tags", () => ({
+  useTagMenu: () => ({
+    loaded: true,
+    enabled: false,
+    tags: [],
+    mailAfter: {},
+  }),
+  usePlaceTags: () => undefined,
+}));
+vi.mock("@/providers/EmailAccountProvider", () => ({
+  useAccount: () => ({ emailAccountId: "acc-1" }),
+}));
+
 (globalThis as { React?: typeof React }).React = React;
 
 afterEach(() => {

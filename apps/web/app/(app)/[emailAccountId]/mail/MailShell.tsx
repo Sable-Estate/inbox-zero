@@ -43,6 +43,12 @@ import { ScheduledEmailList } from "@/app/(app)/[emailAccountId]/mail/ScheduledE
 import type { MailboxItem } from "@/app/(app)/[emailAccountId]/mail/MailboxItemContextMenu";
 import { ListSenderCommands } from "@/app/(app)/[emailAccountId]/mail/ListSenderCommands";
 import { extractEmailAddress, isSameEmailAddress } from "@/utils/email";
+import { TagPicker } from "@/components/tags/TagPicker";
+import type { GetTaggedEmailsResponse } from "@/app/api/engine/tags/emails/route";
+import { TagFilterChip } from "@/components/tags/TagFilterChip";
+import { useTagMenu } from "@/components/tags/use-tags";
+import type { TagPlace } from "@/utils/engine/tags/place-types";
+import { internalDateToDate } from "@/utils/date";
 import { LabelPickerDialog } from "@/app/(app)/[emailAccountId]/mail/LabelPickerDialog";
 import { SplitPickerDialog } from "@/app/(app)/[emailAccountId]/mail/SplitPickerDialog";
 import {
@@ -234,9 +240,11 @@ export function MailShell() {
   const [scopeLabelId, setScopeLabelId] = useQueryState("labelId");
   const [scopeFolderId, setScopeFolderId] = useQueryState("folderId");
   const [searchParam, setSearchParam] = useQueryState("q");
+  const [tagParam, setTagParam] = useQueryState("tag");
   const [setupParam, setSetupParam] = useQueryState("setup");
 
   const [focusedIndex, setFocusedIndex] = useState(0);
+  const tagMenu = useTagMenu();
   const [isDesktopApp, setIsDesktopApp] = useState(false);
   // The tab the user just picked, shown as selected while its inbox loads.
   // `null` is All; `undefined` means no switch is in flight.
@@ -250,6 +258,9 @@ export function MailShell() {
     threadKeys: string[];
     targets: ThreadSelection[];
   } | null>(null);
+  const [tagPickerPlaces, setTagPickerPlaces] = useState<TagPlace[] | null>(
+    null,
+  );
   const [splitPickerThreads, setSplitPickerThreads] = useState<
     SenderThread[] | null
   >(null);
@@ -545,26 +556,49 @@ export function MailShell() {
   const activeCombinedLabelNames = combinedLabelSplits.find(
     (split) => split.id === displayedActiveSplitId,
   )?.labelNames;
+  // Engine off: no filter and no request. A tag that is gone is dropped.
+  const activeTag =
+    tagParam &&
+    (!tagMenu.loaded ||
+      (tagMenu.enabled && tagMenu.tags.some((tag) => tag.id === tagParam)))
+      ? tagParam
+      : null;
+  // The list lives in the browser: the server names the tagged emails.
+  const taggedEmails = useSWR<GetTaggedEmailsResponse>(
+    activeTag && tagMenu.enabled
+      ? `/api/engine/tags/emails?tagId=${encodeURIComponent(activeTag)}`
+      : null,
+    { revalidateOnFocus: false, shouldRetryOnError: false },
+  );
+  const tagMessageIds = activeTag ? taggedEmails.data?.ids : undefined;
+  const tagFilterFailed = Boolean(activeTag && taggedEmails.error);
+  // Until the ids are known the list waits: never an unfiltered list.
+  const tagFilterReady = !activeTag || tagMessageIds !== undefined;
   const query: ThreadsQuery = useMemo(() => {
     // Search overrides split/scope and covers the whole mailbox, matching
     // what Gmail's and Outlook's own search boxes do by default.
-    if (searchQuery) return { q: searchQuery };
-    if (scopeQuery) return scopeQuery;
-
-    return activeSplit
-      ? splitToThreadsQuery(activeSplit, splits)
-      : { type: "inbox" };
-  }, [searchQuery, scopeQuery, activeSplit, splits]);
+    const base: ThreadsQuery = searchQuery
+      ? { q: searchQuery }
+      : scopeQuery
+        ? scopeQuery
+        : activeSplit
+          ? splitToThreadsQuery(activeSplit, splits)
+          : { type: "inbox" };
+    return tagMessageIds ? { ...base, tagMessageIds } : base;
+  }, [searchQuery, scopeQuery, activeSplit, splits, tagMessageIds]);
 
   const accountThreadState = useMailThreads({
     emailAccountId,
     query,
-    enabled: !isAllAccounts && searchSettled && !isScheduledView,
+    enabled:
+      !isAllAccounts && searchSettled && !isScheduledView && tagFilterReady,
   });
   const combinedThreadState = useCombinedMailThreads({
     accounts: combinedAccounts,
     emailAccountId,
-    enabled: isAllAccounts && searchSettled && !isScheduledAll,
+    enabled:
+      isAllAccounts && searchSettled && !isScheduledAll && tagFilterReady,
+    tagMessageIds,
     folder: scopeLabelId || scopeFolderId ? null : scopeType,
     isUnread:
       !searchQuery &&
@@ -597,7 +631,7 @@ export function MailShell() {
     : accountThreadState;
   const { threads: listedThreads, archive: optimisticArchive } =
     useOptimisticArchive(
-      searchSettled ? remoteThreads : EMPTY_SEARCH_THREADS,
+      searchSettled && tagFilterReady ? remoteThreads : EMPTY_SEARCH_THREADS,
       isAllAccounts ? !searchQuery : threadListQueryRequiresInbox(query),
       JSON.stringify([emailAccountId, isAllAccounts]),
     );
@@ -710,12 +744,51 @@ export function MailShell() {
     previousSearchFocus.current = next;
     if (next.index !== focusedIndex) setFocusedIndex(next.index);
   }, [orderedIds, focusedIndex, searchQuery, searchViewIdentity]);
+  // Tag, folder, split and search are all kept in the address; only a clear
+  // of the filters drops them.
+  const clearTagFilter = () => {
+    setTagParam(null);
+    setSearchParam(null);
+    setScopeType(null);
+    setScopeLabelId(null);
+    setScopeFolderId(null);
+  };
   let emptyListMessage: ReactNode;
   if (isSyncing) {
     emptyListMessage = (
       <span className="inline-flex items-center gap-2">
         <LoadingMiniSpinner />
         <Trans>Syncing your mail…</Trans>
+      </span>
+    );
+  } else if (tagFilterFailed) {
+    emptyListMessage = (
+      <span className="inline-flex flex-col items-center gap-3">
+        <span role="alert">
+          <Trans>Couldn't filter by tag. Try again.</Trans>
+        </span>
+        <Button
+          className="min-h-11"
+          onClick={() => taggedEmails.mutate()}
+          size="sm"
+          variant="outline"
+        >
+          <Trans>Try again</Trans>
+        </Button>
+      </span>
+    );
+  } else if (activeTag) {
+    emptyListMessage = (
+      <span className="inline-flex flex-col items-center gap-3">
+        <Trans>Nothing matches</Trans>
+        <Button
+          className="min-h-11"
+          onClick={clearTagFilter}
+          size="sm"
+          variant="outline"
+        >
+          <Trans>Clear filters</Trans>
+        </Button>
       </span>
     );
   } else if (searchQuery) {
@@ -1554,6 +1627,48 @@ export function MailShell() {
         targets: currentThreadTargets,
       });
   });
+  // Tags are offered where an item can come: the engine is on and the
+  // conversation is not older than the reader's start.
+  const tagPlaces = useMemo(
+    () =>
+      tagMenu.enabled
+        ? actionTargets.flatMap((target) => {
+            const after = tagMenu.mailAfter[target.selection.emailAccountId];
+            const last = target.messages.at(-1);
+            if (!after || !last) return [];
+            if (
+              internalDateToDate(last.internalDate).getTime() <
+              new Date(after).getTime()
+            )
+              return [];
+            return [
+              {
+                kind: "email" as const,
+                emailAccountId: target.selection.emailAccountId,
+                threadId: target.selection.threadId,
+              },
+            ];
+          })
+        : [],
+    [actionTargets, tagMenu.enabled, tagMenu.mailAfter],
+  );
+  const canTag = tagPlaces.length > 0;
+  const openTagPlace =
+    openThreadSelection &&
+    tagMenu.enabled &&
+    tagMenu.mailAfter[openThreadSelection.emailAccountId] &&
+    openMessages.length > 0 &&
+    internalDateToDate(openMessages.at(-1)?.internalDate ?? "0").getTime() >=
+      new Date(tagMenu.mailAfter[openThreadSelection.emailAccountId]).getTime()
+      ? {
+          kind: "email" as const,
+          emailAccountId: openThreadSelection.emailAccountId,
+          threadId: openThreadSelection.threadId,
+        }
+      : null;
+  const openTagPicker = useStableCallback(() => {
+    if (canTag) setTagPickerPlaces(tagPlaces);
+  });
   const openMovePicker = useStableCallback(() => {
     if (canLabel)
       setLabelPicker({
@@ -1621,6 +1736,7 @@ export function MailShell() {
         moveToInbox: targetsArchived ? moveToInboxTargets : undefined,
         forward: singleActionTarget ? requestForwardTarget : undefined,
         label: canLabel ? openLabelPicker : undefined,
+        tags: canTag ? openTagPicker : undefined,
         addToSplit: canAddToSplit ? openSplitPicker : undefined,
         star: starTargets,
         markRead: markReadTargets,
@@ -1674,6 +1790,8 @@ export function MailShell() {
       markSpamTargets,
       markUnreadTargets,
       openLabelPicker,
+      canTag,
+      openTagPicker,
       openMovePicker,
       openExternalUrl,
       readerEmailAccount?.account.provider,
@@ -1873,6 +1991,7 @@ export function MailShell() {
       sidePanelThreadId ||
       previewThreadId ||
       labelPicker ||
+      tagPickerPlaces ||
       splitPickerThreads
     )
       return {};
@@ -1953,6 +2072,7 @@ export function MailShell() {
       extendSelectionDown: () => extendSelection(1),
       extendSelectionUp: () => extendSelection(-1),
       label: canLabel ? openLabelPicker : undefined,
+      tags: canTag ? openTagPicker : undefined,
       move: canLabel ? openMovePicker : undefined,
       archive: archiveShortcut,
       star: starTargets,
@@ -2462,6 +2582,12 @@ export function MailShell() {
       dialogs={
         <>
           {labelPickerDialog}
+          {tagPickerPlaces ? (
+            <TagPicker
+              onClose={() => setTagPickerPlaces(null)}
+              places={tagPickerPlaces}
+            />
+          ) : null}
           {splitPickerDialog}
           {isSetupOpen && (
             <MailSetupPanel
@@ -2578,11 +2704,20 @@ export function MailShell() {
                 isStarredSelected={allStarred}
                 onStarSelected={starTargets}
                 onLabelSelected={canLabel ? openLabelPicker : undefined}
+                onTagsSelected={canTag ? openTagPicker : undefined}
                 onAddToSplitSelected={
                   canAddToSplit ? openSplitPicker : undefined
                 }
                 onClearSelection={selection.clear}
               />
+              {tagMenu.enabled ? (
+                <div className="flex items-center gap-2 px-3 py-1">
+                  <TagFilterChip
+                    onChange={(value) => setTagParam(value)}
+                    value={activeTag}
+                  />
+                </div>
+              ) : null}
               <div data-split-cycle-zone className="contents">
                 {showSplitTabs && (
                   <MailSplitTabs
@@ -2662,7 +2797,9 @@ export function MailShell() {
                       ) : null}
                       <LoadingContent
                         loading={
-                          !threads.length && (isLoading || !searchSettled)
+                          !tagFilterFailed &&
+                          !threads.length &&
+                          (isLoading || !searchSettled || !tagFilterReady)
                         }
                         error={
                           searchQuery && threads.length ? undefined : error
@@ -2783,6 +2920,12 @@ export function MailShell() {
                 onMarkSpam={readerActions.markSpam}
                 onDelete={readerActions.trash}
                 onLabel={readerActions.label}
+                onTags={
+                  openTagPlace
+                    ? () => setTagPickerPlaces([openTagPlace])
+                    : undefined
+                }
+                tagPlace={openTagPlace}
                 onMove={readerActions.move}
                 onTranslate={translateOpenThread}
                 onComment={openTeamComments}

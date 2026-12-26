@@ -5,6 +5,10 @@ import { CopyIcon, PaperclipIcon } from "lucide-react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { MailThreadRow } from "@inboxzero/mail-ui/MailThreadRow";
 import { isThreadStarred } from "@/app/(app)/[emailAccountId]/mail/star-state";
+import { tagChipElements } from "@/components/tags/TagChips";
+import { acceptOrRefuse } from "@/components/tags/tag-actions";
+import { usePlaceTags, useTagMenu } from "@/components/tags/use-tags";
+import { useAccount } from "@/providers/EmailAccountProvider";
 import { MailLabelChip } from "@/app/(app)/[emailAccountId]/mail/MailLabelChip";
 import { isThreadUnread } from "@/app/(app)/[emailAccountId]/mail/read-state";
 import { getListParticipantMessages } from "@/utils/mail-engine/list-thread";
@@ -99,6 +103,39 @@ export const ThreadRow = memo(function ThreadRow({
     [thread.messages, userLabels],
   );
   const account = "account" in thread ? thread.account : null;
+  const { emailAccountId: currentAccountId } = useAccount();
+  const tagMenu = useTagMenu();
+  const tagAccountId = account?.id ?? currentAccountId;
+  // An email conversation older than the reader's start is not in the engine.
+  const tagsAfter = tagMenu.mailAfter[tagAccountId];
+  const lastDate = message ? internalDateToDate(message.internalDate) : null;
+  const tagPlace = useMemo(
+    () => ({
+      kind: "email" as const,
+      emailAccountId: tagAccountId,
+      threadId: thread.id,
+    }),
+    [tagAccountId, thread.id],
+  );
+  const placeTags = usePlaceTags(
+    tagPlace,
+    tagMenu.enabled &&
+      !!tagsAfter &&
+      !!lastDate &&
+      lastDate.getTime() >= new Date(tagsAfter).getTime(),
+  );
+  const tagChips = useMemo(
+    () =>
+      placeTags
+        ? tagChipElements(placeTags.tags, {
+            onAccept: (tag) =>
+              acceptOrRefuse({ place: tagPlace, tag, state: "on" }),
+            onRemove: (tag) =>
+              acceptOrRefuse({ place: tagPlace, tag, state: "off" }),
+          })
+        : [],
+    [placeTags, tagPlace],
+  );
   const mailbox = useMailboxDisplays()[account?.id ?? ""];
   const accountEmail = account?.email ?? userEmail;
   const participantSummary = useMemo(
@@ -178,6 +215,7 @@ export const ThreadRow = memo(function ThreadRow({
       isStarred={isThreadStarred(thread.messages)}
       isUnread={isThreadUnread(thread.messages)}
       labels={[
+        ...tagChips,
         ...chips.map((label) => (
           <MailLabelChip color={label.color} key={label.id} name={label.name} />
         )),

@@ -20,6 +20,8 @@ export function useTagMenu() {
     mutate: refresh,
   } = useSWR<GetEngineTagsResponse>(MENU_KEY, { revalidateOnFocus: false });
   return {
+    // False until the answer has come: nothing is decided before.
+    loaded: data !== undefined,
     enabled: data?.enabled === true,
     tags: data?.tags ?? [],
     mailAfter: data?.mailAfter ?? {},
