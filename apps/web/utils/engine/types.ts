@@ -307,5 +307,7 @@ export type TimelineResponse = {
     direction: "from" | "to";
     shared?: boolean;
     sent_at?: string;
+    // The address of theirs this item came from, when the engine names it.
+    address?: string;
   }[];
 };
