@@ -130,6 +130,7 @@ function RavenDriveInner() {
   const [dialog, setDialog] = useState<
     "new" | "rename" | "move" | "share" | null
   >(null);
+  const [moving, setMoving] = useState<Record<string, boolean>>({});
   const [text, setText] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -236,28 +237,64 @@ function RavenDriveInner() {
   const move = async (ids: string[], toFolderId: string) => {
     if (!space) return;
     const previous = items.filter((item) => ids.includes(item.id));
-    await run(
-      moveRavenDriveItemsAction.bind(
+    const activeSpace = space;
+    const attempt = async (taskIds?: Record<string, string>) => {
+      setMoving(Object.fromEntries(ids.map((id) => [id, true])));
+      const result = await moveRavenDriveItemsAction.bind(
         null,
-        space.emailAccountId,
+        activeSpace.emailAccountId,
       )({
         itemIds: ids,
         toFolderId,
-        spaceId: space.kind === "team" ? space.id : undefined,
-      }),
-      async () => {
-        for (const item of previous)
-          await moveRavenDriveItemsAction.bind(
-            null,
-            space!.emailAccountId,
-          )({
-            itemIds: [item.id],
-            toFolderId: item.parentId || "root",
-            spaceId: space!.kind === "team" ? space!.id : undefined,
-          });
+        taskIds,
+        spaceId: activeSpace.kind === "team" ? activeSpace.id : undefined,
+      });
+      if (result.error || !result.data) {
+        setMoving({});
+        toastError({ description: getActionErrorMessage(result.error) });
         refresh();
-      },
-    );
+        return;
+      }
+      const results = result.data.results as {
+        item?: { id: string; moved: boolean; taskId?: string };
+        note?: string;
+      }[];
+      const nextTasks = Object.fromEntries(
+        results.flatMap((entry) =>
+          entry.item?.taskId ? [[entry.item.id, entry.item.taskId]] : [],
+        ),
+      );
+      if (Object.keys(nextTasks).length > 0) {
+        setMoving(nextTasks);
+        setTimeout(() => attempt(nextTasks), 1000);
+        return;
+      }
+      setMoving({});
+      const clash = results.find((entry) => entry.item && !entry.item.moved);
+      if (clash?.note) toastError({ description: clash.note });
+      else
+        toastSuccess({
+          description: t`Done`,
+          action: {
+            label: t`Undo`,
+            onClick: async () => {
+              for (const item of previous)
+                await moveRavenDriveItemsAction.bind(
+                  null,
+                  activeSpace.emailAccountId,
+                )({
+                  itemIds: [item.id],
+                  toFolderId: item.parentId || "root",
+                  spaceId:
+                    activeSpace.kind === "team" ? activeSpace.id : undefined,
+                });
+              refresh();
+            },
+          },
+        });
+      refresh();
+    };
+    await attempt();
     setDialog(null);
     setSelected(new Set());
   };
@@ -587,6 +624,11 @@ function RavenDriveInner() {
                           rowRefs.current[index] = element;
                         }}
                       />
+                      {moving[item.id] && (
+                        <span role="status" className="px-2 text-xs">
+                          <Trans>Moving...</Trans>
+                        </span>
+                      )}
                     </div>
                     {!shownBin && space?.kind === "own" && (
                       <button
