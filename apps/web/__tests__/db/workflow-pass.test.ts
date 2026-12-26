@@ -498,6 +498,51 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
     expect(await runsOf(p)).toHaveLength(0);
   });
 
+  it("stops two workflows that answer each other after one letter each", async () => {
+    const [a, b] = await readyAll(engine, 2);
+    h.found.delete(b.userId);
+    await untilFinished(a);
+    expect(h.sends).toBe(1);
+    // Each letter reaches the other person as a new mail in the same thread.
+    const arrive = (p: Person, id: string) => {
+      h.found.set(p.userId, [
+        ...(h.found.get(p.userId) ?? []),
+        {
+          connection_id: p.connectionId,
+          item_id: id,
+          kind: "email",
+          source: "gmail",
+          title: "Re",
+          dates: { sent_at: new Date(Date.now() + SECOND).toISOString() },
+          container: { thread: "t1" },
+          people: [{ role: "from", address: "peer@example.com" }],
+        },
+      ]);
+      h.mails.set(id, {
+        id,
+        threadId: "t1",
+        headers: {
+          from: "peer@example.com",
+          to: "me@example.com",
+          subject: "Re",
+          "message-id": `<${id}@example.com>`,
+        },
+      });
+    };
+    arrive(b, `reply-to-b-${suffix}`);
+    await untilFinished(b);
+    expect(h.sends).toBe(2);
+    arrive(a, `reply-to-a-${suffix}`);
+    arrive(b, `again-to-b-${suffix}`);
+    for (let i = 0; i < 10; i++) {
+      move(20 * SECOND);
+      await pass();
+    }
+    await untilFinished(a);
+    await untilFinished(b);
+    expect(h.sends).toBe(2);
+  });
+
   it("puts no name, address, instruction or text in a log line", async () => {
     const lines: string[] = [];
     const spies = (["log", "warn", "error"] as const).map((k) =>
