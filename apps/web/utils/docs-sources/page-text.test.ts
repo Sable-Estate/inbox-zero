@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { docsHtmlToText } from "./page-text";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/utils/ai/hidden-html", () => ({
+vi.mock("@/utils/ai/hidden-html", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/ai/hidden-html")>()),
   removeHiddenHtml: vi.fn(() => {
     throw new Error("cannot parse");
   }),

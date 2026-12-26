@@ -162,7 +162,7 @@ function readStructure(source: string): Scan {
     if (containers.lists > 0) inList = true;
     else if (indent === 0) inList = false;
     // Inside a list item an indented line continues the item.
-    const indentedCode = !paragraph && !inList && indent >= 4;
+    const indentedCode: boolean = !paragraph && !inList && indent >= 4;
     paragraph =
       !blankInContainers &&
       !indentedCode &&
