@@ -198,12 +198,14 @@ export function getContact(
 export function listOpenItems(
   subject: EngineClaimSubject,
   request: OpenItemsRequest,
+  options?: { signal?: AbortSignal },
 ) {
   return call<OpenItemsResponse>({
     method: "POST",
     path: "/v1/open-items",
     body: request,
     subject,
+    signal: options?.signal,
   });
 }
 
