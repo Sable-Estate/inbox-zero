@@ -8214,6 +8214,10 @@ msgid "It was deleted or moved to the trash."
 msgstr "It was deleted or moved to the trash."
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It was taken out of the project while it was being added."
+msgstr "It was taken out of the project while it was being added."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Its mailbox or drive is no longer linked."
 msgstr "Its mailbox or drive is no longer linked."
 

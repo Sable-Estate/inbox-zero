@@ -63,6 +63,34 @@ describe("engine sync cron route", () => {
     });
   });
 
+  it("gives the mail reader what is left of the route's time when the worker ran long", async () => {
+    let clock: { expired(): boolean } | undefined;
+    runEngineMailMock.mockImplementation(async (_start, given) => {
+      clock = given;
+      return { engine: "on", mailboxes: 0 };
+    });
+    let ticks = 0;
+    const now = vi
+      .spyOn(Date, "now")
+      .mockImplementation(() => 1_000_000 + ticks);
+    runProjectWorkerMock.mockImplementation(async () => {
+      ticks += 100_000;
+      return { engine: "on", advanced: 0, removed: 0, confirmed: 0 };
+    });
+    await GET(
+      new NextRequest(URL, {
+        headers: { authorization: "Bearer cron-secret" },
+      }),
+      { params: Promise.resolve({}) },
+    );
+    // 300 - 20 margin - 100 spent = 180 seconds, less than the usual 200.
+    ticks += 170_000;
+    expect(clock?.expired()).toBe(false);
+    ticks += 20_000;
+    expect(clock?.expired()).toBe(true);
+    now.mockRestore();
+  });
+
   it("rejects requests without the cron secret", async () => {
     expect((await GET(new Request(URL))).status).toBe(401);
     const post = await POST(

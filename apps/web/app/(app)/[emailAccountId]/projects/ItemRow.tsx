@@ -139,6 +139,7 @@ const FAIL_REASONS = {
   unlinked: msg`Its mailbox or drive is no longer linked.`,
   timeout: msg`It took more than a day.`,
   refused: msg`It can't be shared here.`,
+  removed: msg`It was taken out of the project while it was being added.`,
 };
 
 function failReasonText(

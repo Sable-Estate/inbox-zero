@@ -326,7 +326,14 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     });
     await finish();
     expect(await prisma.projectCopy.count()).toBe(0);
-    expect(await prisma.projectItem.count()).toBe(0);
+    // The adder is told why, instead of the row going without a word.
+    const rows = await prisma.projectItem.findMany();
+    expect(rows.map((r) => [r.state, r.failReason, r.shareId])).toEqual([
+      ["failed", "removed", null],
+    ]);
+    expect((await readProject("pj-ana", id)).items[0].failReason).toBe(
+      "removed",
+    );
     expect(engine.projects.queue.size).toBe(0);
   });
 
@@ -1550,6 +1557,35 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     }
     expect((await listProjectsFor("pj-ben"))[0].items).toBe(2);
     expect((await listProjectsFor("pj-ana"))[0].items).toBe(3);
+  });
+
+  it("adding the same item twice at once answers already added", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addThread("pj-ana", id, "m1");
+    // The same item sits hidden within its minute, as after a Remove, while an
+    // active row of it exists: bringing the hidden one back would collide.
+    const active = await prisma.projectItem.findFirstOrThrow();
+    const { id: _id, ...rest } = active;
+    await prisma.projectItem.create({
+      data: {
+        ...rest,
+        hiddenAt: new Date(),
+        removeAt: new Date(Date.now() + 60_000),
+        removedBy: active.personId,
+      },
+    });
+    const again = await addThread("pj-ana", id, "m1");
+    expect(again.added).toBe(0);
+    expect(again.known).toBe(1);
+    const results = await Promise.all([
+      addThread("pj-ana", id, "m1"),
+      addThread("pj-ana", id, "m1"),
+    ]);
+    expect(results.every((r) => r.added === 0)).toBe(true);
   });
 
   describe("large files", () => {

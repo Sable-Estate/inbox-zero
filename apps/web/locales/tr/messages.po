@@ -8214,6 +8214,10 @@ msgid "It was deleted or moved to the trash."
 msgstr "Silindi veya çöp kutusuna taşındı."
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It was taken out of the project while it was being added."
+msgstr "Eklenirken projeden çıkarıldı."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Its mailbox or drive is no longer linked."
 msgstr "Posta kutusu veya sürücüsü artık bağlı değil."
 

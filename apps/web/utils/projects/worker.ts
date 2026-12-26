@@ -276,8 +276,34 @@ async function stepCheck(row: ProjectItem, claim: Claim, clock: RunClock) {
     return false;
   }
   await prisma.projectCopy.deleteMany({ where: { shareId } });
-  await prisma.projectItem.deleteMany({ where: { id: row.id } });
+  await leaveReason(row);
   return false;
+}
+
+// The share vanished while the item was being added: the adder is told, with
+// the reason, instead of the row disappearing. When the project itself is
+// gone there is nothing left to tell.
+async function leaveReason(row: ProjectItem) {
+  const claim = await prisma.enginePerson.findFirst({
+    where: { id: row.personId, retiredAt: null },
+  });
+  const gone =
+    !claim ||
+    (await projectIsGone(
+      { personId: claim.id, orgId: claim.orgId },
+      row.projectId,
+    ).catch(() => false));
+  if (gone) {
+    await prisma.projectItem.deleteMany({ where: { id: row.id } });
+    return;
+  }
+  await prisma.projectItem.updateMany({
+    where: { id: row.id, hiddenAt: null },
+    data: { state: "failed", failReason: "removed", shareId: null },
+  });
+  await prisma.projectItem.deleteMany({
+    where: { id: row.id, hiddenAt: { not: null } },
+  });
 }
 
 // A person who has left the project cannot read it any more, but still sees
@@ -728,6 +754,16 @@ export async function sweepRemovedCopies(clock: RunClock) {
   for (let at = 0; at < removed.length; at += CONFIRM_CHUNK) {
     const ids = removed.slice(at, at + CONFIRM_CHUNK);
     await prisma.projectCopy.deleteMany({ where: { shareId: { in: ids } } });
+    // What was still being added tells its adder why it did not come to be;
+    // everything else that had that share goes.
+    await prisma.projectItem.updateMany({
+      where: {
+        shareId: { in: ids },
+        hiddenAt: null,
+        state: { in: ["waiting", "shared", "stored"] },
+      },
+      data: { state: "failed", failReason: "removed", shareId: null },
+    });
     await prisma.projectItem.deleteMany({ where: { shareId: { in: ids } } });
     await confirmRemovedCopies(ids);
     confirmed += ids.length;

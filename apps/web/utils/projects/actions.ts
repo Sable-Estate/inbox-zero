@@ -12,6 +12,7 @@ import {
 import {
   ensureEngineConnection,
   ensurePerson,
+  isUniqueViolation,
   PERSON_ORG_SQL,
 } from "@/utils/engine/identity";
 import type { EngineSource, ProjectKind } from "@/utils/engine/types";
@@ -413,22 +414,27 @@ export async function addItems(
   });
   let restoredCount = 0;
   for (const row of hidden) {
-    const { count: back } = await prisma.projectItem.updateMany({
-      where: {
-        projectId,
-        personId: row.personId,
-        connectionId: row.connectionId,
-        removeAt: { gt: at },
-        hiddenAt: row.hiddenAt,
-        OR: [
-          { id: row.id },
-          { itemId: { startsWith: `${row.itemId}/file/` }, kind: "file" },
-        ],
-        AND: [{ OR: [{ leaseUntil: null }, { leaseUntil: { lt: at } }] }],
-      },
-      data: { hiddenAt: null, removeAt: null, removedBy: null },
-    });
-    restoredCount += back > 0 ? 1 : 0;
+    try {
+      const { count: back } = await prisma.projectItem.updateMany({
+        where: {
+          projectId,
+          personId: row.personId,
+          connectionId: row.connectionId,
+          removeAt: { gt: at },
+          hiddenAt: row.hiddenAt,
+          OR: [
+            { id: row.id },
+            { itemId: { startsWith: `${row.itemId}/file/` }, kind: "file" },
+          ],
+          AND: [{ OR: [{ leaseUntil: null }, { leaseUntil: { lt: at } }] }],
+        },
+        data: { hiddenAt: null, removeAt: null, removedBy: null },
+      });
+      restoredCount += back > 0 ? 1 : 0;
+    } catch (error) {
+      // Another click added the same item first: it is already added.
+      if (!isUniqueViolation(error)) throw error;
+    }
   }
   const { count } = await prisma.projectItem.createMany({
     data,

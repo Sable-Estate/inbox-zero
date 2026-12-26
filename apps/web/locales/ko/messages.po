@@ -8214,6 +8214,10 @@ msgid "It was deleted or moved to the trash."
 msgstr "삭제되었거나 휴지통으로 이동되었습니다."
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
+msgid "It was taken out of the project while it was being added."
+msgstr "추가하는 동안 프로젝트에서 제거되었습니다."
+
+#: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "Its mailbox or drive is no longer linked."
 msgstr "해당 메일함 또는 드라이브가 더 이상 연결되어 있지 않습니다."
 
