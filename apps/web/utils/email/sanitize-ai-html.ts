@@ -29,7 +29,35 @@ const KEPT_TAGS = new Set([
   "td",
   "caption",
   "a",
+  "code",
+  "pre",
+  "s",
+  "sup",
+  "sub",
 ]);
+const DIRECTION_TAGS = new Set([
+  "p",
+  "ul",
+  "ol",
+  "li",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "blockquote",
+  "pre",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "caption",
+]);
+const DIRECTIONS = new Set(["rtl", "ltr", "auto"]);
 const VOID_TAGS = new Set(["br"]);
 const PICTURE_TAGS = new Set(["img", "image"]);
 const DROPPED_WITH_CONTENT = new Set([
@@ -49,7 +77,6 @@ const BREAK_TAGS = new Set([
   "footer",
   "main",
   "nav",
-  "pre",
   "address",
   "figure",
   "figcaption",
@@ -95,7 +122,11 @@ export function sanitizeAiHtml(html: string): string {
 
   // Nesting can be as deep as the input is long, so this is not recursive.
   let output = "";
-  const closers: { text: string; ends?: "table" | "list" }[] = [];
+  const closers: {
+    text: string;
+    ends?: "table" | "list";
+    emptyIfDirectlyAfter?: string;
+  }[] = [];
   const open = { table: 0, list: 0 };
   const stack: { nodes: AnyNode[]; index: number }[] = [
     { nodes: root.children, index: 0 },
@@ -109,7 +140,12 @@ export function sanitizeAiHtml(html: string): string {
       stack.pop();
       const closer = closers.pop();
       if (closer?.ends) open[closer.ends]--;
-      if (closer?.text === BREAK) {
+      if (
+        closer?.emptyIfDirectlyAfter &&
+        output.endsWith(closer.emptyIfDirectlyAfter)
+      ) {
+        output = output.slice(0, -closer.emptyIfDirectlyAfter.length);
+      } else if (closer?.text === BREAK) {
         if (output && !BLOCK_END.test(output)) output += BREAK;
       } else {
         output += closer?.text ?? "";
@@ -149,8 +185,10 @@ export function sanitizeAiHtml(html: string): string {
         output += `<${tag}>`;
         continue;
       } else {
-        output += `<${tag}${attributes}>`;
+        const opening = `<${tag}${attributes}>`;
+        output += opening;
         closer = { text: `</${tag}>` };
+        if (tag === "a") closer.emptyIfDirectlyAfter = opening;
         if (tag === "table") closer.ends = "table";
         if (tag === "ul" || tag === "ol") closer.ends = "list";
         if (closer.ends) open[closer.ends]++;
@@ -182,13 +220,18 @@ function keptAttributes(tag: string, attribs: Record<string, string>) {
     const href = safeHref(attribs.href);
     return href ? ` href="${escapeAttribute(href)}"` : null;
   }
+  let attributes = "";
   if (tag === "td" || tag === "th") {
-    return ["colspan", "rowspan"]
+    attributes = ["colspan", "rowspan"]
       .filter((name) => /^\d{1,3}$/.test(attribs[name] ?? ""))
       .map((name) => ` ${name}="${attribs[name]}"`)
       .join("");
   }
-  return "";
+  const direction = attribs.dir?.trim().toLowerCase();
+  if (DIRECTION_TAGS.has(tag) && direction && DIRECTIONS.has(direction)) {
+    attributes += ` dir="${direction}"`;
+  }
+  return attributes;
 }
 
 function safeHref(href: string | undefined) {

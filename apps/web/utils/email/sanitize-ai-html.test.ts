@@ -122,6 +122,46 @@ describe("sanitizeAiHtml", () => {
     expect(sanitizeAiHtml(html)).toBe(expected);
   });
 
+  it("keeps code, a code block with its line breaks, strike, sup and sub", () => {
+    const html =
+      "<p>Use <code>a &lt; b</code> and <s>old</s> x<sup>2</sup> H<sub>2</sub>O</p><pre><code>line one\n  line two\nline three</code></pre>";
+
+    expect(sanitizeAiHtml(html)).toBe(html);
+  });
+
+  it.each([
+    ["rtl", '<p dir="rtl">שלום עולם</p>'],
+    ["ltr", '<blockquote dir="ltr">hello</blockquote>'],
+    ["auto", '<ul dir="auto"><li dir="auto">x</li></ul>'],
+    ["on a code block", '<pre dir="ltr">a\nb\nc</pre>'],
+  ])("keeps dir %s on a block", (_kind, html) => {
+    expect(sanitizeAiHtml(html)).toBe(html);
+  });
+
+  it("drops a dir that is not rtl, ltr or auto, and dir on other tags", () => {
+    expect(sanitizeAiHtml('<p dir="sideways">a</p><b dir="rtl">b</b>')).toBe(
+      "<p>a</p><b>b</b>",
+    );
+  });
+
+  it.each([
+    ["no alt", `<a href="https://site.example/x"><img src="${OUTSIDE}"></a>`],
+    [
+      "empty alt",
+      `<a href="https://site.example/x"><img src="${OUTSIDE}" alt=""></a>`,
+    ],
+  ])("leaves nothing of a link that held only a picture with %s", (_kind, html) => {
+    expect(sanitizeAiHtml(`<p>a ${html} b</p>`)).toBe("<p>a  b</p>");
+  });
+
+  it("keeps a link whose picture has alt text", () => {
+    expect(
+      sanitizeAiHtml(
+        `<a href="https://site.example/x"><img src="${OUTSIDE}" alt="cat"></a>`,
+      ),
+    ).toBe('<a href="https://site.example/x">cat</a>');
+  });
+
   it("escapes text so it can't open a tag", () => {
     expect(sanitizeAiHtml('<img alt="&lt;b&gt;x&lt;/b&gt;">')).toBe(
       "&lt;b&gt;x&lt;/b&gt;",

@@ -15,6 +15,12 @@ type Walk = {
 
 // Reading time grows with the length of the text and with how markup is nested.
 const MAX_LENGTH = 250_000;
+// A paragraph longer than this, or with more brackets, stays as written.
+const MAX_PARAGRAPH_LENGTH = 4000;
+const MAX_PARAGRAPH_BRACKETS = 200;
+// Reading a paragraph costs about its length times its brackets; paragraphs
+// past this total in one text stay as written.
+const MAX_TOTAL_COST = 20_000_000;
 // How far past the end of the previous token the next one may start.
 const MAX_GAP = 256;
 
@@ -35,7 +41,7 @@ export function picturesAsAltText(input: string): string {
     keptReferences: new Set(),
     definitions: [],
   };
-  visitAll(new Lexer().lex(source), walk);
+  visitAll(lexParagraphs(source), walk);
   if (!walk.edits.length) return input;
 
   for (const definition of walk.definitions) {
@@ -46,6 +52,34 @@ export function picturesAsAltText(input: string): string {
   }
 
   return applyEdits(input, walk.edits, originalOffsets);
+}
+
+function lexParagraphs(source: string) {
+  const lexer = new Lexer();
+  lexer.blockTokens(source, lexer.tokens);
+
+  let totalCost = 0;
+  for (const paragraph of lexer.inlineQueue) {
+    const cost = readingCost(paragraph.src);
+    if (cost === null || totalCost + cost > MAX_TOTAL_COST) continue;
+    totalCost += cost;
+    lexer.inlineTokens(paragraph.src, paragraph.tokens);
+  }
+  return lexer.tokens;
+}
+
+function readingCost(paragraph: string) {
+  if (paragraph.length > MAX_PARAGRAPH_LENGTH) return null;
+  let brackets = 0;
+  for (
+    let i = paragraph.indexOf("[");
+    i !== -1;
+    i = paragraph.indexOf("[", i + 1)
+  ) {
+    brackets++;
+  }
+  if (brackets > MAX_PARAGRAPH_BRACKETS) return null;
+  return paragraph.length * Math.max(brackets, 1);
 }
 
 function visitAll(tokens: Token[], walk: Walk) {
