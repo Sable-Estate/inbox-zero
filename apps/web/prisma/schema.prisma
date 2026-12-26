@@ -3554,6 +3554,78 @@ model EngineOutbox {
   @@index([personId])
 }
 
+// A mail or file a person added to a project, and how far its stored copy has
+// got: waiting -> shared -> stored -> ready, or failed / removed. No cascade
+// from User or EmailAccount: a copy outlives the unlinked mailbox. Titles are
+// shown to the adder and members only and never logged.
+model ProjectItem {
+  id           String    @id @default(cuid())
+  createdAt    DateTime  @default(now())
+  personId     String // engine person id of the adder
+  projectId    String // engine project id
+  connectionId String // engine connection id
+  itemId       String
+  source       String
+  kind         String // "email" | "file"
+  state        String    @default("waiting")
+  shareId      String?
+  title        String?
+  threadId     String?
+  mime         String?
+  size         BigInt?
+  sentAt       DateTime?
+  failReason   String?
+  tries        Int       @default(0)
+  nextTryAt    DateTime  @default(now())
+  leaseUntil   DateTime?
+  hiddenAt     DateTime? // hidden for everybody; Undo clears it before removeAt
+  removeAt     DateTime? // the engine is told then
+  removedBy    String? // engine person id who removed it
+  standingSince DateTime? // a failed row's share the engine did not take back, since then
+
+  // A hidden row (waiting for its removal) does not stop the same item being added again.
+  @@unique([personId, projectId, connectionId, itemId], map: "ProjectItem_active_key", where: raw("\"hiddenAt\" IS NULL"))
+  @@index([projectId])
+  @@index([state, nextTryAt])
+  @@index([shareId])
+}
+
+// The content of one share, under the engine's share id. Written only after the
+// engine returned the id; Bcc is never stored.
+model ProjectCopy {
+  shareId   String   @id
+  createdAt DateTime @default(now())
+  complete  Boolean  @default(false)
+  kind      String // "email" | "file"
+  meta      Json // email: subject, from, to, cc, date; file: name, mime, size
+  html      String?  @db.Text
+  text      String?  @db.Text
+
+  parts ProjectCopyPart[]
+}
+
+// Inline pictures of an email, or the rows of 1 MB of a file.
+model ProjectCopyPart {
+  shareId String
+  kind    String // "inline" | "file"
+  name    String // content id, or "" for a file
+  seq     Int
+  mime    String?
+  data    Bytes
+
+  copy ProjectCopy @relation(fields: [shareId], references: [shareId], onDelete: Cascade)
+
+  @@id([shareId, kind, name, seq])
+}
+
+// A project its owner deleted: hidden for everybody until the engine is told.
+model ProjectHidden {
+  projectId String   @id
+  personId  String // the owner who deleted it
+  hiddenAt  DateTime @default(now())
+  removeAt  DateTime
+}
+
 // New mail that still has to go through rules, filing and alerts. Holds ids
 // only, never a subject, an address or a text. The row goes once the message
 // is done; see utils/mail-work/.

@@ -9,6 +9,7 @@ import {
   type EngineLink,
 } from "@/utils/engine/identity";
 import { batchRows } from "@/utils/engine/outbox";
+import { messagesWantedByProjects } from "@/utils/projects/wanted";
 import type { RunClock } from "@/utils/engine/run-clock";
 import { openAdapter } from "@/utils/engine/mail/adapters";
 import { deleteItems } from "@/utils/engine/mail/gmail-map";
@@ -327,6 +328,10 @@ class Pass implements PassTools {
     rowOf: (id: string) => Row,
     readAt: number,
   ) {
+    const wanted = await messagesWantedByProjects(
+      this.c.connectionId,
+      reads.map((r) => r.id),
+    );
     const out: Required<
       Pick<Commit, "sent" | "unchanged" | "removed" | "items" | "failed">
     > &
@@ -370,7 +375,8 @@ class Pass implements PassTools {
             out.unchanged.push({ id: read.id, mark, due: row.due });
         } else if (
           row.version === null &&
-          sentAt < this.c.state.after.getTime()
+          sentAt < this.c.state.after.getTime() &&
+          !wanted.has(read.id)
         ) {
           out.removed.push(read.id);
         } else {

@@ -1,4 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
+import { afterEach } from "vitest";
+import { FakeProjects } from "@/__tests__/helpers/engine-fake-projects";
 import { FakeBooks, FakeContacts } from "@/__tests__/helpers/engine-fake-books";
 
 type Item = {
@@ -21,6 +23,140 @@ type Conn = {
   runs: Map<string, { generation: number; seen: Map<string, number> }>;
 };
 
+// What the engine reads of each request body; any other field is a mistake
+// of ours that the real engine would ignore, so the fake throws on it. The
+// names come from the engine's own definitions.
+const ITEM_FIELDS = [
+  "item_id",
+  "kind",
+  "version",
+  "op",
+  "title",
+  "people",
+  "dates",
+  "container",
+  "links",
+  "size",
+  "mime",
+  "labels",
+  "url",
+  "last_verified_at",
+];
+const SEARCH_FILTER_FIELDS = [
+  "kinds",
+  "people",
+  "tags",
+  "item_tags",
+  "subject",
+  "dates",
+  "source",
+  "thread",
+];
+const KNOWN_FIELDS: { route: RegExp; method: string; fields: string[] }[] = [
+  {
+    route: /^\/v1\/ingest$/,
+    method: "POST",
+    fields: [
+      "person_id",
+      "org_id",
+      "connection_id",
+      "source",
+      "epoch",
+      "batch_id",
+      "items",
+    ],
+  },
+  {
+    route: /^\/v1\/reconcile$/,
+    method: "POST",
+    fields: [
+      "connection_id",
+      "epoch",
+      "reconcile_id",
+      "page",
+      "final",
+      "items",
+    ],
+  },
+  {
+    route: /^\/v1\/search$/,
+    method: "POST",
+    fields: ["query", "filters", "cursor", "limit"],
+  },
+  {
+    route: /^\/v1\/address-books$/,
+    method: "POST",
+    fields: [
+      "connection_id",
+      "epoch",
+      "book",
+      "kind",
+      "mode",
+      "run_id",
+      "after",
+      "page",
+      "final",
+      "entries",
+      "removed",
+    ],
+  },
+  { route: /^\/v1\/contact-links$/, method: "POST", fields: ["links"] },
+  {
+    route: /^\/v1\/contacts$/,
+    method: "POST",
+    fields: ["words", "cursor", "limit", "address", "written_to", "linkedin"],
+  },
+  { route: /^\/v1\/timeline$/, method: "POST", fields: ["contact"] },
+  {
+    route: /^\/v1\/decisions$/,
+    method: "POST",
+    fields: ["kind", "action", "contact", "url", "tag_id", "items", "threads"],
+  },
+  { route: /^\/v1\/decisions\/[^/]+\/undo$/, method: "POST", fields: [] },
+  { route: /^\/v1\/tags$/, method: "POST", fields: ["name", "kind"] },
+  { route: /^\/v1\/tags\/read$/, method: "POST", fields: ["items", "threads"] },
+  { route: /^\/v1\/tags\/[^/]+$/, method: "POST", fields: ["name"] },
+  {
+    route: /^\/v1\/tags\/[^/]+\/items(\/remove)?$/,
+    method: "POST",
+    fields: ["items", "threads", "suggested"],
+  },
+  { route: /^\/v1\/subjects$/, method: "POST", fields: ["name", "type"] },
+  {
+    route: /^\/v1\/subjects\/[^/]+$/,
+    method: "POST",
+    fields: ["name", "archived", "owner_id"],
+  },
+  {
+    route: /^\/v1\/subjects\/[^/]+\/members$/,
+    method: "POST",
+    fields: ["person_id"],
+  },
+  {
+    route: /^\/v1\/subjects\/[^/]+\/shares$/,
+    method: "POST",
+    fields: ["connection_id", "item_id"],
+  },
+  { route: /^\/v1\/people\/[^/]+\/left$/, method: "POST", fields: ["org_id"] },
+  {
+    route: /^\/v1\/copies\/removed\/confirm$/,
+    method: "POST",
+    fields: ["share_ids"],
+  },
+];
+
+const created: FakeEngine[] = [];
+// A throw inside fetch is caught by the client as "unreachable"; this makes
+// the test itself fail.
+afterEach(() => {
+  const found = created.flatMap((e) => e.unknownFields);
+  created.length = 0;
+  if (found.length)
+    throw new Error(
+      `Request with a field the engine does not know: ${found.join("; ")}`,
+    );
+});
+
 export type FakeRequest = {
   method: string;
   path: string;
@@ -34,6 +170,7 @@ export class FakeEngine {
   readonly serviceKey: string;
   readonly claimKey: string;
   requests: FakeRequest[] = [];
+  unknownFields: string[] = [];
   connections = new Map<string, Conn>();
   removedPeople = new Set<string>();
   // Answer 503 (or any status) to everything while set.
@@ -46,12 +183,39 @@ export class FakeEngine {
     match: (r: FakeRequest) => boolean;
   }[] = [];
   slowMs = 0;
+  projects = new FakeProjects((connectionId, itemId) => {
+    const c = this.connections.get(connectionId);
+    const item = c?.items.get(itemId);
+    if (!c || c.hidden || !item || item.op !== "upsert") return null;
+    return { personId: c.personId, source: c.source, item };
+  });
   tags = new Map<
     string,
     { id: string; person: string; name: string; kind: string }
   >();
   // key: connection|item|tag
   tagUses = new Map<string, { suggested: boolean; refused: boolean }>();
+  // Decisions of the newest engine: off by default (an older engine answers 404).
+  decisionsOn = false;
+  // An engine from before decisions took lists answers 400 to them.
+  decisionListsOn = true;
+  // The newest engine keeps every taken-off tag as a refusal.
+  refusesTakeOff = false;
+  decisions = new Map<
+    string,
+    {
+      person: string;
+      tagId: string;
+      action: string;
+      keys: string[];
+      before: Map<string, { suggested: boolean; refused: boolean } | null>;
+      undone: boolean;
+    }
+  >();
+  // key: connection|item|tag, counted up by every change: a decision is
+  // outdated when one of its keys changed after it.
+  private readonly useVersion = new Map<string, number>();
+  private readonly decisionVersions = new Map<string, Map<string, number>>();
   private tagSeq = 0;
   books = new FakeBooks();
   people = new FakeContacts();
@@ -64,6 +228,7 @@ export class FakeEngine {
   ) {
     this.serviceKey = serviceKey;
     this.claimKey = claimKey;
+    created.push(this);
   }
 
   fetch = async (
@@ -74,11 +239,14 @@ export class FakeEngine {
     const path = new URL(String(url)).pathname;
     const headers = init.headers as Record<string, string>;
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    const needsBody =
+      method === "POST" && /^\/v1\/decisions\/[^/]+\/undo$/.test(path);
     const claim = headers["x-user-claim"]
       ? this.verify(headers["x-user-claim"])
       : null;
     const request: FakeRequest = { method, path, body, person: claim?.sub };
     this.requests.push(request);
+    this.checkFields(method, path, body);
     await this.onRequest?.(request);
     if (this.slowMs)
       await new Promise<void>((resolve, reject) => {
@@ -89,6 +257,7 @@ export class FakeEngine {
         });
       });
 
+    if (needsBody && body === undefined) return error(400, "invalid_json");
     if (this.down !== null)
       return reply(this.down, {
         error: { code: "storage_unavailable", message: "x" },
@@ -98,7 +267,11 @@ export class FakeEngine {
     const forced = this.forced.find((f) => f.match(request));
     if (forced) return error(forced.status, forced.code);
 
-    const needsClaim = !(path === "/v1/ingest");
+    const serviceOnly =
+      path === "/v1/ingest" ||
+      path.startsWith("/v1/copies/") ||
+      /^\/v1\/people\/[^/]+\/left$/.test(path);
+    const needsClaim = !serviceOnly;
     if (needsClaim && !claim) return error(401, "invalid_claim");
 
     if (path === "/v1/ingest") {
@@ -108,6 +281,14 @@ export class FakeEngine {
         throw new TypeError("fetch failed");
       }
       return response;
+    }
+    const projectAnswer = this.projects.handle(method, path, claim, body);
+    if (projectAnswer) {
+      const left = path.match(/^\/v1\/people\/([^/]+)\/left$/);
+      if (left)
+        for (const c of this.connections.values())
+          if (c.personId === decodeURIComponent(left[1])) c.hidden = true;
+      return reply(projectAnswer.status, projectAnswer.body);
     }
     if (path === "/v1/reconcile") return this.reconcile(claim!, body);
     if (path === "/v1/search") return this.search(claim!, body);
@@ -123,6 +304,7 @@ export class FakeEngine {
       if (decodeURIComponent(person[1]) !== claim!.sub)
         return error(403, "forbidden");
       this.removedPeople.add(claim!.sub);
+      this.projects.personErased(claim!.sub);
       for (const c of this.connections.values())
         if (c.personId === claim!.sub) c.hidden = true;
       return reply(202, { hidden: true });
@@ -146,7 +328,20 @@ export class FakeEngine {
       const r = this.people.readTimeline(body, claim!.sub);
       return reply(r.status, r.body);
     }
-    if (method === "POST" && path === "/v1/decisions") {
+    const linkedinUndo = path.match(/^\/v1\/decisions\/([^/]+)\/undo$/);
+    if (
+      linkedinUndo &&
+      method === "POST" &&
+      this.people.hasDecision(decodeURIComponent(linkedinUndo[1]))
+    ) {
+      const r = this.people.undo(
+        decodeURIComponent(linkedinUndo[1]),
+        claim!.sub,
+      );
+      return reply(r.status, r.body);
+    }
+    // A tag decision shares the path with the LinkedIn one; its kind tells them apart.
+    if (method === "POST" && path === "/v1/decisions" && body?.kind !== "tag") {
       const r = this.people.decide(body, claim!.sub);
       return reply(r.status, r.body);
     }
@@ -164,6 +359,35 @@ export class FakeEngine {
       });
     return error(404, "not_found");
   };
+
+  private checkFields(method: string, path: string, body: any) {
+    if (body === undefined || body === null || typeof body !== "object") return;
+    const known = KNOWN_FIELDS.find(
+      (k) => k.method === method && k.route.test(path),
+    );
+    const unknown = known
+      ? Object.keys(body).filter((k) => !known.fields.includes(k))
+      : Object.keys(body);
+    if (path === "/v1/ingest" || path === "/v1/reconcile")
+      for (const item of body.items ?? [])
+        unknown.push(
+          ...Object.keys(item).filter(
+            (k) =>
+              !ITEM_FIELDS.includes(k) &&
+              !(path === "/v1/reconcile" && ["item_id", "version"].includes(k)),
+          ),
+        );
+    if (path === "/v1/search")
+      unknown.push(
+        ...Object.keys(body.filters ?? {}).filter(
+          (k) => !SEARCH_FILTER_FIELDS.includes(k),
+        ),
+      );
+    if (!unknown.length) return;
+    const message = `${method} ${path}: ${unknown.join(", ")}`;
+    this.unknownFields.push(message);
+    throw new Error(message);
+  }
 
   ingestRequests() {
     return this.requests.filter((r) => r.path === "/v1/ingest");
@@ -599,6 +823,94 @@ export class FakeEngine {
       tag.name = String(b.name);
       return reply(200, shape(tag));
     }
+    if (path === "/v1/decisions" && method === "POST") {
+      if (!this.decisionsOn) return error(404, "not_found");
+      // Strict like the engine: one field too many, or a field of another
+      // kind, is a 400.
+      const known = ["kind", "action", "tag_id", "items", "threads"];
+      const lists = [b?.items, b?.threads].filter((l) => l !== undefined);
+      if (
+        !b ||
+        typeof b !== "object" ||
+        Object.keys(b).some((k) => !known.includes(k)) ||
+        b.kind !== "tag" ||
+        !["refuse", "accept"].includes(b.action) ||
+        typeof b.tag_id !== "string" ||
+        lists.length === 0 ||
+        lists.some((l) => !Array.isArray(l)) ||
+        (!this.decisionListsOn && lists.length > 0)
+      )
+        return error(400, "invalid_request");
+      const tag = own(b.tag_id);
+      if (!tag) return error(404, "not_found");
+      const { found } = this.resolveTargets(claim.sub, b);
+      const keys = found.map(
+        (r) => `${r.connection_id}|${r.item_id}|${tag.id}`,
+      );
+      // The same click twice is one decision.
+      for (const [id, d] of this.decisions)
+        if (
+          !d.undone &&
+          d.person === claim.sub &&
+          d.tagId === tag.id &&
+          d.action === b.action &&
+          d.keys.join() === keys.join()
+        )
+          return reply(200, { decision: { id } });
+      const before = new Map<
+        string,
+        { suggested: boolean; refused: boolean } | null
+      >();
+      for (const key of keys) {
+        const use = this.tagUses.get(key);
+        before.set(key, use ? { ...use } : null);
+        this.tagUses.set(
+          key,
+          b.action === "accept"
+            ? { suggested: false, refused: false }
+            : { suggested: use?.suggested ?? true, refused: true },
+        );
+        this.touch(key);
+      }
+      const id = `decision-${this.decisions.size + 1}`;
+      this.decisions.set(id, {
+        person: claim.sub,
+        tagId: tag.id,
+        action: b.action,
+        keys,
+        before,
+        undone: false,
+      });
+      this.decisionVersions.set(
+        id,
+        new Map(keys.map((k) => [k, this.useVersion.get(k) ?? 0])),
+      );
+      return reply(200, { decision: { id } });
+    }
+    const undo = path.match(/^\/v1\/decisions\/([^/]+)\/undo$/);
+    if (undo && method === "POST") {
+      if (!this.decisionsOn) return error(404, "not_found");
+      const id = decodeURIComponent(undo[1]);
+      const d = this.decisions.get(id);
+      if (!d || d.person !== claim.sub) return error(404, "not_found");
+      const seen = this.decisionVersions.get(id);
+      if (
+        d.undone ||
+        d.keys.some((k) => (this.useVersion.get(k) ?? 0) !== seen?.get(k))
+      )
+        return error(409, "undo_outdated");
+      for (const [key, was] of d.before) {
+        const [connectionId, itemId] = key.split("|");
+        // An item gone meanwhile is skipped.
+        const item = this.visible(claim.sub, connectionId)?.items.get(itemId);
+        if (item?.op !== "upsert") continue;
+        if (was) this.tagUses.set(key, was);
+        else this.tagUses.delete(key);
+        this.touch(key);
+      }
+      d.undone = true;
+      return reply(200, { undone: true });
+    }
     const act = path.match(/^\/v1\/tags\/([^/]+)\/items(\/remove)?$/);
     if (act) {
       const tag = own(decodeURIComponent(act[1]));
@@ -609,9 +921,10 @@ export class FakeEngine {
       for (const r of found) {
         const key = `${r.connection_id}|${r.item_id}|${tag.id}`;
         const use = this.tagUses.get(key);
+        this.touch(key);
         if (act[2]) {
           if (!use || use.refused) continue;
-          if (use.suggested) use.refused = true;
+          if (use.suggested || this.refusesTakeOff) use.refused = true;
           else this.tagUses.delete(key);
           n++;
         } else if (b.suggested) {
@@ -633,6 +946,10 @@ export class FakeEngine {
       );
     }
     return null;
+  }
+
+  private touch(key: string) {
+    this.useVersion.set(key, (this.useVersion.get(key) ?? 0) + 1);
   }
 
   private verify(token: string): { sub: string; org: string } | null {

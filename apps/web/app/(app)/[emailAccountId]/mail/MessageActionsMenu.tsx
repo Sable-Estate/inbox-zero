@@ -1,5 +1,7 @@
 "use client";
 
+import { AddToProjectMenuItem } from "@/components/AddToProject";
+import { isGoogleProvider } from "@/utils/email/provider-types";
 import { type ComponentProps, useState } from "react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import {
@@ -56,7 +58,7 @@ export function MessageActionsMenu({
   showFixWithChat: boolean;
 }) {
   const { t, i18n } = useLingui();
-  const { emailAccountId } = useAccount();
+  const { emailAccountId, provider } = useAccount();
   const [isSourceOpen, setIsSourceOpen] = useState(false);
   const messagePlans = plans.filter((plan) => plan.messageId === message.id);
   const subject = message.headers.subject ?? "";
@@ -140,6 +142,15 @@ export function MessageActionsMenu({
 
           <DropdownMenuSeparator />
 
+          <AddToProjectMenuItem
+            target={{ kind: "message", emailAccountId, id: message.id }}
+            source={isGoogleProvider(provider) ? "gmail" : "microsoft_mail"}
+            canAdd={
+              !(message.labelIds ?? []).some((label) =>
+                ["DRAFT", "SPAM", "TRASH"].includes(label),
+              )
+            }
+          />
           <DropdownMenuItem onSelect={copyMessage}>
             <CopyIcon className="mr-2 size-4" />
             <Trans>Copy message</Trans>

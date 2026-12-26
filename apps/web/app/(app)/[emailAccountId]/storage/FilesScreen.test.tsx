@@ -26,6 +26,10 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock("@/utils/actions/projects", () => ({
+  addToProjectAction: {},
+  createProjectAction: {},
+}));
 vi.mock("@/components/tags/tag-actions", () => ({
   acceptOrRefuse: vi.fn(),
 }));

@@ -44,13 +44,10 @@ export async function suggestEngineContacts({
   try {
     const { contacts } = await findContacts(
       subject,
-      { query: text, limit: SUGGEST_LIMIT },
+      { words: text, limit: SUGGEST_LIMIT },
       { timeoutMs: SUGGEST_TIMEOUT_MS },
     );
-    return orderSuggestions(contacts).map((c) => ({
-      emailAddress: c.address,
-      ...(c.name ? { name: c.name } : {}),
-    }));
+    return suggestionLines(contacts);
   } catch (error) {
     logger.warn("Engine contacts not available", { error: errorCode(error) });
     return [];
@@ -84,8 +81,8 @@ export async function lookupContactLinkedin({
           { address },
           { timeoutMs: SUGGEST_TIMEOUT_MS },
         );
-        const contact = contacts.find(
-          (c) => c.address.toLowerCase() === address,
+        const contact = contacts.find((c) =>
+          c.addresses.some((a) => a.toLowerCase() === address),
         );
         if (contact && !contact.me)
           found[address] = {
@@ -102,13 +99,28 @@ export async function lookupContactLinkedin({
   return found;
 }
 
-function orderSuggestions(contacts: EngineContact[]) {
+// One line for each email address of a contact, each address once whatever
+// its capitals.
+function suggestionLines(contacts: EngineContact[]): EmailContact[] {
   const rank = (c: EngineContact) => (c.written_to ? 0 : c.saved ? 1 : 2);
-  return contacts
-    .filter((c) => !c.automatic && !c.me && c.address.includes("@"))
+  const seen = new Set<string>();
+  const lines: EmailContact[] = [];
+  contacts
+    .filter((c) => !c.automatic && !c.me)
     .map((c, i) => ({ c, i }))
     .sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i)
-    .map(({ c }) => c);
+    .forEach(({ c }) => {
+      for (const address of c.addresses) {
+        const key = address.toLowerCase();
+        if (!address.includes("@") || seen.has(key)) continue;
+        seen.add(key);
+        lines.push({
+          emailAddress: address,
+          ...(c.name ? { name: c.name } : {}),
+        });
+      }
+    });
+  return lines;
 }
 
 function errorCode(error: unknown) {

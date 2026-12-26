@@ -12,6 +12,7 @@ import {
   MoreHorizontalIcon,
   TagsIcon,
 } from "lucide-react";
+import { AddToProjectMenuItem } from "@/components/AddToProject";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -31,8 +32,15 @@ import {
 } from "@/components/tags/use-tags";
 import { prefixPath } from "@/utils/path";
 import type { GetStorageSourceMessageResponse } from "@/app/api/user/storage/source-message/route";
+import type { EngineSource } from "@/utils/engine/types";
 import { formatFileSize, formatWhen, type StorageFileItem } from "./file-list";
 import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
+
+const ENGINE_SOURCE_OF_FILE: Record<string, EngineSource> = {
+  raven_drive: "raven_drive",
+  google: "google_drive",
+  microsoft: "onedrive",
+};
 
 export function FileDetail({
   file,
@@ -131,6 +139,11 @@ export function FileDetail({
                 <Trans>Copy link</Trans>
               </DropdownMenuItem>
             )}
+            <AddToProjectMenuItem
+              target={{ kind: "file", storageFileId: file.id }}
+              source={ENGINE_SOURCE_OF_FILE[file.source] ?? "dropbox"}
+              canAdd={file.source in ENGINE_SOURCE_OF_FILE}
+            />
             {folder && (
               <DropdownMenuItem
                 onSelect={() => onShowFolder(folder, file.spaceId)}

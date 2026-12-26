@@ -18,9 +18,11 @@ import {
   listTags,
   putTagOn,
   readTags,
+  decideTagSuggestion,
   renameTag,
   search,
   takeTagOff,
+  undoDecision,
 } from "@/utils/engine/client";
 import type { EngineItem } from "@/utils/engine/types";
 
@@ -105,21 +107,44 @@ describe.skipIf(!stub.url)("tags against the engine stand-in", () => {
       `Plan B ${run}`,
     );
 
-    // A refused suggestion: put on as suggested, take off, then on by hand
-    // and as suggested again (the undo the app sends).
+    // A refused suggestion: the engine keeps every taken-off tag as a refusal,
+    // so a plain take-off cannot be put back as suggested. The app refuses as a
+    // decision and undoes that; a second refusal works again.
+    const suggestedTag = await createTag(person, {
+      name: `Hint ${run}`,
+      kind: "topic",
+    });
     expect(
-      (await putTagOn(person, tag.id, { ...targets, suggested: true })).tagged,
+      (await putTagOn(person, suggestedTag.id, { ...targets, suggested: true }))
+        .tagged,
     ).toBe(3);
-    expect((await takeTagOff(person, tag.id, targets)).removed).toBe(3);
-    expect(
-      (await putTagOn(person, tag.id, { ...targets, suggested: true })).tagged,
-    ).toBe(0);
-    await putTagOn(person, tag.id, targets);
-    await putTagOn(person, tag.id, { ...targets, suggested: true });
-    const again = await readTags(person, targets);
-    // Reported for the one who runs this: whether the thread put back as a
-    // suggestion stays suggested or stays accepted.
-    expect(again.items.length).toBe(2);
+    const suggestedOf = async () =>
+      (await readTags(person, targets)).items.filter((i) =>
+        i.tags.some((t) => t.id === suggestedTag.id && t.suggested),
+      ).length;
+    for (let round = 0; round < 2; round++) {
+      const refusal = await decideTagSuggestion(
+        person,
+        suggestedTag.id,
+        "refuse",
+        targets,
+      );
+      expect(await suggestedOf()).toBe(0);
+      await undoDecision(person, refusal.decision.id);
+      expect(await suggestedOf()).toBe(3);
+    }
+    // Decided again since: nothing changes.
+    const refusal = await decideTagSuggestion(
+      person,
+      suggestedTag.id,
+      "refuse",
+      targets,
+    );
+    await putTagOn(person, suggestedTag.id, targets);
+    await expect(
+      undoDecision(person, refusal.decision.id),
+    ).rejects.toMatchObject({ status: 409, code: "undo_outdated" });
+    await deleteTag(person, suggestedTag.id);
 
     await deleteTag(person, tag.id);
     await expect(deleteTag(person, tag.id)).rejects.toMatchObject({
@@ -132,5 +157,51 @@ describe.skipIf(!stub.url)("tags against the engine stand-in", () => {
     });
     expect((await putTagOn(person, back.id, targets)).tagged).toBe(3);
     await deleteTag(person, back.id);
+  });
+
+  it("undo of a tag refusal puts the suggestion back", async () => {
+    const connection = `tu-${run}`;
+    await ingest({
+      person_id: person.personId,
+      org_id: person.orgId,
+      connection_id: connection,
+      source: "google_drive",
+      epoch: `e-${run}`,
+      batch_id: `b-${connection}`,
+      items: [
+        {
+          item_id: "file-1",
+          kind: "file",
+          version: 1,
+          op: "upsert",
+          title: `Made-up file ${run}`,
+        },
+      ],
+    });
+    const targets = {
+      items: [{ connection_id: connection, item_id: "file-1" }],
+    };
+    const tag = await createTag(person, { name: `Undo ${run}`, kind: "topic" });
+    await putTagOn(person, tag.id, { ...targets, suggested: true });
+    const refusal = await decideTagSuggestion(
+      person,
+      tag.id,
+      "refuse",
+      targets,
+    );
+    expect(
+      (await readTags(person, targets)).items[0].tags.some(
+        (t) => t.id === tag.id,
+      ),
+    ).toBe(false);
+    await expect(undoDecision(person, refusal.decision.id)).resolves.toEqual({
+      undone: true,
+    });
+    expect(
+      (await readTags(person, targets)).items[0].tags.find(
+        (t) => t.id === tag.id,
+      ),
+    ).toMatchObject({ suggested: true });
+    await deleteTag(person, tag.id);
   });
 });

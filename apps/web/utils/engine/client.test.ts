@@ -11,8 +11,21 @@ const settings = vi.hoisted(() => ({
 vi.mock("@/env", () => ({ env: settings }));
 
 import {
+  addSubjectMember,
+  confirmRemovedCopies,
+  createShare,
+  createSubject,
+  deleteSubject,
   EngineHttpError,
   feedHealth,
+  getSubject,
+  listSubjects,
+  personLeft,
+  removedCopies,
+  removeShare,
+  removeSubjectMember,
+  sharesMine,
+  updateSubject,
   ingest,
   reconcile,
   removeConnection,
@@ -103,6 +116,87 @@ describe("engine client", () => {
       "DELETE http://engine.invalid/v1/people/person-1",
       "POST http://engine.invalid/v1/reconcile",
       "GET http://engine.invalid/v1/health/feeds",
+    ]);
+  });
+
+  it("calls the project, member and share routes of the contract, with the claim of the person", async () => {
+    fetchMock.mockImplementation(async () => json({}));
+    await createSubject(subject, { name: "n", type: "legal" });
+    await listSubjects(subject);
+    await getSubject(subject, "s/1");
+    await updateSubject(subject, "s1", { archived: true });
+    await deleteSubject(subject, "s1");
+    await addSubjectMember(subject, "s1", "p2");
+    await removeSubjectMember(subject, "s1", "p2");
+    await createShare(subject, "s1", { connection_id: "c", item_id: "i" });
+    await sharesMine(subject);
+    await removeShare(subject, "sh1");
+    const calls = fetchMock.mock.calls.map(([u, i]) => [
+      `${i.method} ${u}`,
+      Boolean(i.headers["x-user-claim"]),
+      i.body ? JSON.parse(i.body) : undefined,
+    ]);
+    expect(calls).toEqual([
+      [
+        "POST http://engine.invalid/v1/subjects",
+        true,
+        { name: "n", type: "legal" },
+      ],
+      ["GET http://engine.invalid/v1/subjects", true, undefined],
+      ["GET http://engine.invalid/v1/subjects/s%2F1", true, undefined],
+      ["POST http://engine.invalid/v1/subjects/s1", true, { archived: true }],
+      ["DELETE http://engine.invalid/v1/subjects/s1", true, undefined],
+      [
+        "POST http://engine.invalid/v1/subjects/s1/members",
+        true,
+        { person_id: "p2" },
+      ],
+      [
+        "DELETE http://engine.invalid/v1/subjects/s1/members/p2",
+        true,
+        undefined,
+      ],
+      [
+        "POST http://engine.invalid/v1/subjects/s1/shares",
+        true,
+        { connection_id: "c", item_id: "i" },
+      ],
+      ["GET http://engine.invalid/v1/shares/mine", true, undefined],
+      ["DELETE http://engine.invalid/v1/shares/sh1", true, undefined],
+    ]);
+  });
+
+  it("calls the service-only routes with the service key and no claim", async () => {
+    fetchMock.mockImplementation(async () => json({ share_ids: [] }));
+    await personLeft("person-1", "org-1");
+    await removedCopies();
+    await confirmRemovedCopies(["a", "b"]);
+    const calls = fetchMock.mock.calls.map(([u, i]) => [
+      `${i.method} ${u}`,
+      i.headers.authorization,
+      i.headers["x-user-claim"],
+      i.body ? JSON.parse(i.body) : undefined,
+    ]);
+    const key = "Bearer made-up-service-key";
+    expect(calls).toEqual([
+      [
+        "POST http://engine.invalid/v1/people/person-1/left",
+        key,
+        undefined,
+        { org_id: "org-1" },
+      ],
+      [
+        "GET http://engine.invalid/v1/copies/removed",
+        key,
+        undefined,
+        undefined,
+      ],
+      [
+        "POST http://engine.invalid/v1/copies/removed/confirm",
+        key,
+        undefined,
+        { share_ids: ["a", "b"] },
+      ],
     ]);
   });
 
