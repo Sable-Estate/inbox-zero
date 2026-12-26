@@ -63,6 +63,8 @@ export type Workflow = {
   confirmed: boolean;
   state: WorkflowState;
   missing_mailboxes: { connection_id: string; source: string }[];
+  // When this version was saved.
+  created_at?: string;
 };
 
 export type WorkflowBody = {

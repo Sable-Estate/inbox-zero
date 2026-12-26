@@ -89,17 +89,23 @@ export function stepStateWords(
   }
 }
 
-export function runSummaryWords(i18n: I18n, summary: RunSummary | null) {
+// What became of a run, without the time.
+export function runStatusWords(i18n: I18n, summary: RunSummary | null) {
   if (!summary || summary.state === "none") return i18n._(msg`Not run yet`);
   if (summary.state === "running") return i18n._(msg`Running`);
   if (summary.state === "done") return i18n._(msg`Done`);
   if (summary.state === "needs_ok") return i18n._(msg`Needs your OK`);
   if (summary.state === "nothing") return i18n._(msg`Nothing to do`);
-  const time = formatTime(i18n, summary.at);
-  const what = summary.uncertain
+  return summary.uncertain
     ? i18n._(NOT_SURE_SENT)
     : runCodeWords(i18n, summary.code);
-  return `${what} · ${time}`;
+}
+
+export function runSummaryWords(i18n: I18n, summary: RunSummary | null) {
+  const what = runStatusWords(i18n, summary);
+  return summary?.state === "problem"
+    ? `${what} · ${formatTime(i18n, summary.at)}`
+    : what;
 }
 
 export function triggerWords(i18n: I18n, trigger: WorkflowTrigger) {

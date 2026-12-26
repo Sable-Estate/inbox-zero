@@ -242,6 +242,21 @@ describe("run state", () => {
     ]);
   });
 
+  it("puts the code on the step it names, the others are not reached", () => {
+    const s = transition(running(), {
+      type: "end",
+      code: "needs_confirmation",
+      stepId: "s2",
+      notice: null,
+    });
+    if (s.phase !== "ending") throw new Error("not ending");
+    expect(s.ctx.reports.map((r) => [r.id, r.code])).toEqual([
+      ["s2", "needs_confirmation"],
+      ["s1", "not_reached"],
+      ["s3", "not_reached"],
+    ]);
+  });
+
   it("ends without a code: every step left is not_reached", () => {
     const s = transition(running(), { type: "end", code: null, notice: "n" });
     if (s.phase !== "ending") throw new Error("not ending");

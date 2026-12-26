@@ -65,10 +65,12 @@ const baseOutput = {
 
 let output = baseOutput;
 let isDeleted = false;
+let listSourceCount = 2;
 
 beforeEach(() => {
   output = baseOutput;
   isDeleted = false;
+  listSourceCount = 2;
   server.deleteOutput.mockImplementation(async () => {
     isDeleted = true;
     return {};
@@ -94,6 +96,31 @@ describe("OutputDetail", () => {
     expect(screen.getByText(/From the assistant/)).toBeTruthy();
     expect(screen.getByText("Harbor lease: draft 3 attached")).toBeTruthy();
     expect(screen.getByText("No longer available")).toBeTruthy();
+  });
+
+  it("shows no Sources heading when the output has no source", async () => {
+    output = { ...baseOutput, sources: [] };
+    renderScreens("detail");
+    await screen.findByText(baseOutput.title);
+    expect(screen.queryByText("Sources")).toBeNull();
+  });
+
+  it("shows the time in the same way as the workflow page", async () => {
+    renderScreens("detail");
+    await screen.findByText(baseOutput.title);
+    const expected = new Intl.DateTimeFormat("en", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(baseOutput.madeAt));
+    expect(screen.getByText(new RegExp(expected))).toBeTruthy();
+  });
+
+  it("does not say 0 sources in the list", async () => {
+    listSourceCount = 0;
+    renderScreens("list");
+    fireEvent.click(await screen.findByText("Show more"));
+    await screen.findByText(baseOutput.title);
+    expect(screen.queryByText(/0 sources/)).toBeNull();
   });
 
   it("shows From <app> for an output saved by an AI app", async () => {
@@ -228,6 +255,6 @@ function listItem(id: string, title: string) {
     title,
     appName: null,
     madeAt: baseOutput.madeAt,
-    sourceCount: 2,
+    sourceCount: listSourceCount,
   };
 }

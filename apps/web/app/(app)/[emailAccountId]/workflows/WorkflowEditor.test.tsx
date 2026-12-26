@@ -98,6 +98,15 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+describe("the step list boxes", () => {
+  it("keeps the text clear of the arrow of the box", async () => {
+    options = Promise.resolve(twoMailboxes);
+    mount();
+    const box = await screen.findByLabelText("Step 1: what to do");
+    expect(box.className).toContain("pr-8");
+  });
+});
+
 describe("the editor's Save", () => {
   it("is disabled while the list of mailboxes loads, and saves nothing", async () => {
     let release: (value: unknown) => void = () => {};
