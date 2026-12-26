@@ -39,7 +39,9 @@ const CHAT_SOURCES: EngineSource[] = ["slack", "teams"];
 
 // Rows of the engine, as the person may see them, each with the place it opens.
 // A colleague's copy shows only where it stands in a project the person still
-// has, and opens in that project, never in a mailbox.
+// has, and opens in that project, never in a mailbox. A copy whose original the
+// person may see is not a row of its own: the original shows the project's
+// name instead, on whichever page the original comes.
 export async function activityRows({
   userId,
   emailAccountId,
@@ -53,8 +55,12 @@ export async function activityRows({
   items: EngineRow[];
   copyPlaces: () => Promise<Map<string, ProjectCopyPlace>>;
 }): Promise<ActivityRow[]> {
-  const own = items.filter((i) => !i.shared);
-  const { keptItems, existing } = await keepLiveItems(userId, personId, own);
+  const live = await keepLiveItems(userId, personId, items);
+  const { existing } = live;
+  const keptItems = live.keptItems.filter((i) => !i.shared);
+  const copiesWithOriginKeys = new Set(
+    live.keptItems.filter((i) => i.shared).map(keyOf),
+  );
   const keptKeys = new Set(keptItems.map(keyOf));
   const rowIdOf = new Map(existing.map((c) => [c.id, c.sourceRowId]));
 
@@ -86,9 +92,7 @@ export async function activityRows({
     userId,
     keptItems.filter((i) => CHAT_SOURCES.includes(i.source)).map(withRow),
   );
-  const places = items.some((i) => i.shared)
-    ? await copyPlaces()
-    : new Map<string, ProjectCopyPlace>();
+  const places = await placesOf(items, copyPlaces);
 
   return items.flatMap((item): ActivityRow[] => {
     const base = {
@@ -102,6 +106,7 @@ export async function activityRows({
       direction: item.direction ?? null,
     };
     if (item.shared) {
+      if (copiesWithOriginKeys.has(keyOf(item))) return [];
       const place = places.get(keyOf(item));
       if (!place) return [];
       return [
@@ -153,10 +158,28 @@ export async function activityRows({
         kind,
         conversation: kind === "email" ? (conversationKey(row) ?? null) : null,
         open,
-        inProject: null,
+        inProject: projectOf(places.get(keyOf(item))),
       },
     ];
   });
+}
+
+// A page with no copy loses only the project's name when the lookup fails.
+async function placesOf(
+  items: EngineRow[],
+  copyPlaces: () => Promise<Map<string, ProjectCopyPlace>>,
+) {
+  if (!items.length) return new Map<string, ProjectCopyPlace>();
+  if (items.some((i) => i.shared)) return copyPlaces();
+  try {
+    return await copyPlaces();
+  } catch {
+    return new Map<string, ProjectCopyPlace>();
+  }
+}
+
+function projectOf(place: ProjectCopyPlace | undefined) {
+  return place ? { id: place.projectId, name: place.projectName } : null;
 }
 
 // What the browser gets: a chat's item id holds the provider's own chat id.

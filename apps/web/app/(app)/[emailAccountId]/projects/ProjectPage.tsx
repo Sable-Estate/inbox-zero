@@ -1,5 +1,6 @@
 "use client";
 
+import { useProjectError } from "./useProjectError";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -36,7 +37,6 @@ import {
   undoDeleteProjectAction,
   undoRemoveProjectItemAction,
 } from "@/utils/actions/projects";
-import { getActionErrorMessage } from "@/utils/error";
 import { prefixPath } from "@/utils/path";
 import { cn } from "@/utils";
 import type { GetProjectOutputsResponse } from "@/app/api/user/projects/[projectId]/outputs/route";
@@ -55,6 +55,7 @@ type Tab = (typeof TABS)[number];
 
 export function ProjectPage({ projectId }: { projectId: string }) {
   const { t, i18n } = useLingui();
+  const projectError = useProjectError();
   const router = useRouter();
   const isPhone = useIsPhone();
   const { emailAccountId } = useAccount();
@@ -88,13 +89,11 @@ export function ProjectPage({ projectId }: { projectId: string }) {
       mutate();
       refreshList();
     },
-    onError: ({ error }) =>
-      toastError({ description: getActionErrorMessage(error) }),
+    onError: ({ error }) => toastError({ description: projectError(error) }),
   });
   const { execute: takeOver } = useAction(takeOverProjectAction, {
     onSuccess: () => mutate(),
-    onError: ({ error }) =>
-      toastError({ description: getActionErrorMessage(error) }),
+    onError: ({ error }) => toastError({ description: projectError(error) }),
   });
   const { executeAsync: removeItem } = useAction(removeProjectItemAction);
   const { execute: undoItem } = useAction(undoRemoveProjectItemAction, {
@@ -102,19 +101,16 @@ export function ProjectPage({ projectId }: { projectId: string }) {
       if (data?.restored) mutate();
       else toastError({ description: t`It is too late to undo this` });
     },
-    onError: ({ error }) =>
-      toastError({ description: getActionErrorMessage(error) }),
+    onError: ({ error }) => toastError({ description: projectError(error) }),
   });
   const { execute: retry } = useAction(retryProjectItemAction, {
     onSuccess: () => mutate(),
-    onError: ({ error }) =>
-      toastError({ description: getActionErrorMessage(error) }),
+    onError: ({ error }) => toastError({ description: projectError(error) }),
   });
   const { executeAsync: removePerson } = useAction(removePersonAction);
   const { execute: restoreMember } = useAction(restorePersonAction, {
     onSuccess: () => mutate(),
-    onError: ({ error }) =>
-      toastError({ description: getActionErrorMessage(error) }),
+    onError: ({ error }) => toastError({ description: projectError(error) }),
   });
   const { executeAsync: deleteProject } = useAction(deleteProjectAction);
   const { execute: undoDelete } = useAction(undoDeleteProjectAction, {
@@ -124,8 +120,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         refreshList();
       } else toastError({ description: t`It is too late to undo this` });
     },
-    onError: ({ error }) =>
-      toastError({ description: getActionErrorMessage(error) }),
+    onError: ({ error }) => toastError({ description: projectError(error) }),
   });
   const { execute: leave, isExecuting: leaving } = useAction(
     leaveProjectAction,
@@ -135,8 +130,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         refreshList();
         router.push(listHref);
       },
-      onError: ({ error }) =>
-        toastError({ description: getActionErrorMessage(error) }),
+      onError: ({ error }) => toastError({ description: projectError(error) }),
     },
   );
 
@@ -228,7 +222,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   const remove = async (item: ProjectItemView) => {
     const result = await removeItem({ projectId, itemId: item.id });
     if (!result?.data) {
-      toastError({ description: failureOf(result) });
+      toastError({ description: failureOf(result, projectError) });
       return;
     }
     mutate();
@@ -243,7 +237,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   const removeMember = async (personId: string, name: string) => {
     const result = await removePerson({ projectId, personId });
     if (result?.serverError || result?.validationErrors) {
-      toastError({ description: failureOf(result) });
+      toastError({ description: failureOf(result, projectError) });
       return;
     }
     mutate();
@@ -255,7 +249,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   const deleteIt = async () => {
     const result = await deleteProject({ projectId });
     if (result?.serverError || result?.validationErrors) {
-      toastError({ description: failureOf(result) });
+      toastError({ description: failureOf(result, projectError) });
       return;
     }
     refreshList();
@@ -497,11 +491,12 @@ const TAB_LABELS = {
 // What a finished action says when it did not work.
 function failureOf(
   result: { serverError?: string; validationErrors?: unknown } | undefined,
+  projectError: ReturnType<typeof useProjectError>,
 ) {
-  return getActionErrorMessage({
+  return projectError({
     serverError: result?.serverError,
     validationErrors: result?.validationErrors,
-  } as Parameters<typeof getActionErrorMessage>[0]);
+  } as Parameters<typeof projectError>[0]);
 }
 
 function EmptyProject() {

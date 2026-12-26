@@ -4165,8 +4165,8 @@ msgid "Connect Slack in Settings"
 msgstr "설정에서 Slack 연결"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here."
-msgstr "설정에서 Slack 또는 Teams를 연결하면 여기에서 대화를 볼 수 있습니다."
+msgid "Connect Slack or Teams in <0>Settings</0> to see your conversations here."
+msgstr "<0>설정</0>에서 Slack 또는 Teams를 연결하면 대화가 여기에 표시됩니다."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -8742,6 +8742,10 @@ msgstr "별표 표시됨"
 msgid "Is unread"
 msgstr "읽지 않음"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "It can't be added again yet: the earlier copy is still being taken back."
+msgstr "아직 다시 추가할 수 없습니다. 이전 사본을 회수하는 중입니다."
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It can't be shared here."
 msgstr "여기에서는 공유할 수 없습니다."
@@ -10332,6 +10336,10 @@ msgstr "더 보기"
 msgid "More actions"
 msgstr "더 많은 작업"
 
+#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+msgid "More folders"
+msgstr "더 많은 폴더"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "More message actions"
 msgstr "메시지 작업 더 보기"
@@ -10887,6 +10895,10 @@ msgstr "이 기간에 실행된 규칙이 없어요."
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "No expiry"
 msgstr "만료 없음"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files here yet."
+msgstr "여기에는 아직 파일이 없습니다."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "No files match."
@@ -11609,6 +11621,10 @@ msgstr "내가 주최하는 통화만"
 #: app/(app)/[emailAccountId]/meetings/join-rule-options.ts
 msgid "Only calls with people outside my company"
 msgstr "회사 외부 사람과의 통화만"
+
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Only colleagues of this organization can be added."
+msgstr "이 조직의 동료만 추가할 수 있습니다."
 
 #: app/(app)/[emailAccountId]/assistant/settings/DraftConfidenceSetting.tsx
 msgid "Only draft when the AI is very sure of the right reply. Many emails will get no draft."
@@ -12370,6 +12386,7 @@ msgstr "Projects"
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 #: components/AddToProject.tsx
 msgid "Projects can't be reached right now"
 msgstr "지금은 프로젝트에 연결할 수 없습니다"
@@ -15371,6 +15388,10 @@ msgstr "응답이 중단되었습니다."
 msgid "The authentication request was invalid. Please try again."
 msgstr "인증 요청이 유효하지 않았어요. 다시 시도해 주세요."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "The change was not accepted."
+msgstr "변경 사항이 수락되지 않았습니다."
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "the channel"
 msgstr "채널"
@@ -15710,6 +15731,10 @@ msgstr "이 캘린더 인증 요청이 유효하지 않았어요. 다시 시도�
 msgid "This can take up to a minute after an app update."
 msgstr "앱 업데이트 후 최대 1분 정도 걸릴 수 있어요."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "This can't be added to a project."
+msgstr "프로젝트에 추가할 수 없습니다."
+
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "This can't be changed for this rule type."
 msgstr "이 규칙 유형에서는 변경할 수 없어요."
@@ -15865,6 +15890,7 @@ msgstr "이 구성원은 조직 관리자 분석을 허용하지 않았어요."
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "This page isn't available"
 msgstr "이 페이지를 사용할 수 없습니다"
 
@@ -17854,6 +17880,10 @@ msgstr "자동으로 정리되는 받은편지함"
 #: app/(app)/license/page.tsx
 msgid "Your license is activated"
 msgstr "라이선스가 활성화되었어요"
+
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Your mailbox is busy. Try again in a moment."
+msgstr "메일함이 사용 중입니다. 잠시 후 다시 시도하세요."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "Your meeting notetaker is still enabled. Connect a calendar so it can find upcoming meetings."

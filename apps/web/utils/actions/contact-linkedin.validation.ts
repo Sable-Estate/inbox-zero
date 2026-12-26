@@ -6,6 +6,6 @@ export const contactLinkedinBody = z.object({
 });
 export type ContactLinkedinBody = z.infer<typeof contactLinkedinBody>;
 
-export const undoContactLinkedinBody = z.object({
+export const undoContactDecisionBody = z.object({
   decisionId: z.string().trim().min(1).max(200),
 });

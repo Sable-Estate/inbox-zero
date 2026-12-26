@@ -241,7 +241,8 @@ describe("waiting actions", () => {
 
   describe("undo with an entry that can't be restored", () => {
     it("throws inside the transaction so nothing stays written", async () => {
-      prisma.threadTracker.count.mockResolvedValue(0);
+      // Only the restored entry is open.
+      prisma.threadTracker.count.mockResolvedValue(1);
       prisma.threadTracker.updateMany
         .mockResolvedValueOnce({ count: 1 } as never)
         .mockResolvedValueOnce({ count: 0 } as never);
@@ -254,8 +255,23 @@ describe("waiting actions", () => {
         ],
       });
       expect(result?.serverError).toBe("This could not be undone any more.");
-      expect(prisma.threadTracker.count).not.toHaveBeenCalled();
       expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function));
+    });
+
+    it("is done when one is restored and the other is open already", async () => {
+      prisma.threadTracker.count.mockResolvedValue(2);
+      prisma.threadTracker.updateMany
+        .mockResolvedValueOnce({ count: 1 } as never)
+        .mockResolvedValueOnce({ count: 0 } as never);
+      const result = await undoFinishWaitingAction("box-1", {
+        threadId: "t1",
+        messageId: "m1",
+        changes: [
+          { id: "a", followUpAppliedAt: "2026-12-26T10:00:00.000Z" },
+          { id: "b", followUpAppliedAt: null },
+        ],
+      });
+      expect(result?.serverError).toBeUndefined();
     });
   });
 

@@ -23,6 +23,17 @@ function tagChars(text: string) {
     .join("");
 }
 
+describe("emailToContentForAI elements a browser does not show", () => {
+  it.each([
+    ["noscript", `<p>Hello</p><noscript>${SECRET}</noscript>`],
+    ["rp", `<ruby>x<rp>${SECRET}</rp></ruby><p>Hello</p>`],
+  ])("takes out %s", (_name, html) => {
+    const text = read(html);
+    expect(text).toContain("Hello");
+    expect(text).not.toContain(SECRET);
+  });
+});
+
 describe("emailToContentForAI hidden text", () => {
   it.each([
     ["hidden attribute", `<p>Hello</p><p hidden>${SECRET}</p>`],

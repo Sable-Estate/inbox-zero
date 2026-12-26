@@ -23,7 +23,7 @@ vi.mock("@/providers/EmailAccountProvider", () => ({
 vi.mock("@/utils/actions/contact-linkedin", () => ({
   refuseContactLinkedinAction: { bind: () => refuse },
   setContactLinkedinAction: Object.assign(set, { bind: () => set }),
-  undoContactLinkedinAction: undo,
+  undoContactDecisionAction: undo,
 }));
 vi.mock("next-safe-action/hooks", () => ({
   useAction: (

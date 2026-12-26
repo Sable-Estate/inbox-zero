@@ -3,11 +3,11 @@
   "info": {
     "title": "Raven Elite API",
     "version": "1.0.0",
-    "description": "Programmatic access to Raven Elite inbox stats, automation rules, and sender unsubscribe. Docs: https://www.getinboxzero.com/llms.txt Machine-readable schema: /openapi.json Authenticate with an account-scoped API key via the API-Key header. Errors return JSON with error.code, error.message, and error.hint."
+    "description": "Programmatic access to Raven Elite inbox stats, automation rules, and sender unsubscribe. Docs: https://app.example.com/llms.txt Machine-readable schema: /openapi.json Authenticate with an account-scoped API key via the API-Key header. Errors return JSON with error.code, error.message, and error.hint."
   },
   "servers": [
     {
-      "url": "https://www.getinboxzero.com/api/v1",
+      "url": "https://app.example.com/api/v1",
       "description": "Primary server"
     }
   ],

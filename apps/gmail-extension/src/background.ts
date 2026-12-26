@@ -12,7 +12,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   const mailbox = mailboxFor(request);
   if (!mailbox) {
-    sendResponse({ address: null });
+    // Only a pop-out whose main page has not reported yet may be asked again.
+    sendResponse({
+      address: null,
+      retry: request.popOut && request.account !== null,
+    });
     return;
   }
   requestPictureAddress({ origin: __RAVEN_ORIGIN__, mailbox }).then(

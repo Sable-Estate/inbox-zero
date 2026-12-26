@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
@@ -51,7 +52,7 @@ vi.mock("@/utils/actions/people", () => ({
 vi.mock("@/utils/actions/contact-linkedin", () => ({
   refuseContactLinkedinAction: () => undefined,
   setContactLinkedinAction: () => undefined,
-  undoContactLinkedinAction: (...args: unknown[]) => mocks.undo(...args),
+  undoContactDecisionAction: (...args: unknown[]) => mocks.undo(...args),
 }));
 vi.mock("@/components/Toast", () => ({
   toastSuccess: vi.fn(),
@@ -299,6 +300,41 @@ describe("the list of people", () => {
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
+  it("starts at the top again when the search changes", async () => {
+    mocks.answers["/api/user/people"] = rows([
+      ana,
+      {
+        id: "c2",
+        name: "Bob Reed",
+        address: "bob@example.test",
+        lastDate: null,
+      },
+    ]);
+    mocks.answers["/api/user/people?q=re"] = rows([
+      {
+        id: "c3",
+        name: "Cleo Reed",
+        address: "cleo@example.test",
+        lastDate: null,
+      },
+      {
+        id: "c2",
+        name: "Bob Reed",
+        address: "bob@example.test",
+        lastDate: null,
+      },
+    ]);
+    renderIn(<ContactsShell>page</ContactsShell>);
+    const first = await screen.findByText("Ana Quill");
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    fireEvent.change(screen.getByLabelText("Search people"), {
+      target: { value: "re" },
+    });
+    const cleo = await screen.findByText("Cleo Reed");
+    fireEvent.keyDown(cleo, { key: "Enter" });
+    expect(mocks.push).toHaveBeenCalledWith("/acc_1/contacts/c3");
+  });
+
   it("on a phone shows first the list, then the page, and keeps buttons 44 px high", async () => {
     mocks.isPhone.value = true;
     mocks.answers["/api/user/people"] = rows([ana]);
@@ -391,6 +427,41 @@ describe("a person's page", () => {
     ).toBeTruthy();
   });
 
+  it("links only web addresses and shows anything else as plain text", async () => {
+    mocks.answers["/api/user/people/c1"] = person();
+    mocks.answers["/api/user/people/c1/timeline"] = ok({
+      rows: [
+        {
+          key: "e1",
+          kind: "file",
+          title: "Web file",
+          date: "2026-12-01T10:00:00Z",
+          direction: "from",
+          conversation: null,
+          open: { type: "external", href: "https://files.example.test/a" },
+          inProject: null,
+        },
+        {
+          key: "e2",
+          kind: "file",
+          title: "Odd file",
+          date: "2026-12-01T10:00:00Z",
+          direction: "from",
+          conversation: null,
+          open: { type: "external", href: "javascript:alert(1)" },
+          inProject: null,
+        },
+      ],
+      nextCursor: null,
+    });
+    renderIn(<ContactPage contactId="c1" />);
+    const web = await screen.findByText("Web file");
+    expect(web.closest("a")?.getAttribute("href")).toBe(
+      "https://files.example.test/a",
+    );
+    expect(screen.getByText("Odd file").closest("a")).toBeNull();
+  });
+
   it("lets one tab fail without emptying the others", async () => {
     mocks.answers["/api/user/people/c1"] = person();
     mocks.answers["/api/user/people/c1/timeline"] = ok(activity);
@@ -403,6 +474,21 @@ describe("a person's page", () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Everything" }));
     expect(await screen.findByText("Harbor plan")).toBeTruthy();
+  });
+
+  it("keeps the five tabs compact on a phone, and the row scrolls if they still don't fit", async () => {
+    mocks.answers["/api/user/people/c1"] = person();
+    mocks.answers["/api/user/people/c1/timeline"] = ok({
+      rows: [],
+      nextCursor: null,
+    });
+    renderIn(<ContactPage contactId="c1" />);
+    await screen.findByText("Ana Quill");
+    const row = screen.getByRole("tablist");
+    expect(row.className).toContain("overflow-x-auto");
+    const open = screen.getByRole("tab", { name: "Open items" });
+    expect(open.className).toContain("text-xs");
+    expect(open.className).toContain("min-[430px]:text-sm");
   });
 
   it("has no Projects tab without an organization", async () => {
@@ -513,26 +599,41 @@ describe("open items", () => {
     await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
   });
 
-  it("a newer click on the same item is not undone by the first one's answer", async () => {
-    let first: (value: unknown) => void = () => undefined;
-    mocks.decide
-      .mockReturnValueOnce(new Promise((resolve) => (first = resolve)))
-      .mockResolvedValueOnce({ data: { decisionId: "d2" } });
+  it("disables the buttons of an item while its answer is on the way", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    mocks.decide.mockReturnValueOnce(
+      new Promise((resolve) => (answer = resolve)),
+    );
     await openTab();
     fireEvent.keyDown(
       screen.getAllByRole("button", { name: "More actions" })[0],
       { key: "Enter" },
     );
     fireEvent.click(await screen.findByText("I'm waiting for them"));
-    fireEvent.click(screen.getAllByRole("button", { name: "Done" })[0]);
-    await waitFor(() => expect(mocks.decide).toHaveBeenCalledTimes(2));
-    // The engine has taken the item off by now.
-    mocks.answers["/api/user/people/c1/open-items"] = ok(
-      items.filter((item) => item.thread !== "t1"),
+    await waitFor(() => expect(mocks.decide).toHaveBeenCalledTimes(1));
+    const row = screen.getByText("Send the plan").closest("div") as HTMLElement;
+    const done = within(row).getByRole("button", { name: "Done" });
+    expect((done as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (
+        within(row).getByRole("button", {
+          name: "More actions",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    fireEvent.click(done);
+    expect(mocks.decide).toHaveBeenCalledTimes(1);
+    answer({ data: { decisionId: "d1" } });
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        (
+          within(
+            screen.getByText("Send the plan").closest("div") as HTMLElement,
+          ).getByRole("button", { name: "Done" }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
     );
-    first({ data: { decisionId: "d1" } });
-    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText("Send the plan")).toBeNull();
   });
 
   it("an Undo that comes too late says so", async () => {

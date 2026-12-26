@@ -7,8 +7,7 @@ import { readMailboxAddress, SELECTORS } from "./selectors";
  */
 const MAX_POP_OUT_ASKS = 5;
 const POP_OUT_RETRY_MS = 500;
-const MENU_PARTS =
-  '[role="menu"], [role="menuitem"], [role="listbox"], [role="option"], [role="grid"]';
+const MENU_PARTS = '[role="menu"], [role="menuitem"]';
 
 export function startComposeWatcher({
   document: doc,
@@ -16,13 +15,21 @@ export function startComposeWatcher({
   requestAddress,
   popOut = false,
   isTrusted = (event) => event.isTrusted,
+  isActive = () => true,
 }: {
   document: Document;
   origin: string;
-  /** The mailbox is null only in a pop-out window, where the page does not say. */
-  requestAddress: (mailbox: string | null) => Promise<string | null>;
+  /**
+   * The mailbox is null only in a pop-out window, where the page does not say.
+   * `retry` says that the worker may know it a moment later.
+   */
+  requestAddress: (
+    mailbox: string | null,
+  ) => Promise<{ address: string | null; retry?: boolean }>;
   popOut?: boolean;
   isTrusted?: (event: Event) => boolean;
+  /** False once the extension was switched off or updated under an open page. */
+  isActive?: () => boolean;
 }) {
   const seen = new WeakSet<Element>();
   const addresses = new WeakMap<Element, string>();
@@ -34,6 +41,9 @@ export function startComposeWatcher({
   let frame: number | null = null;
   // The window whose send options were opened last; one schedule click uses it.
   let optionsBody: Element | null = null;
+  // Whether the menu was open when the arrow beside Send was pressed: Gmail may
+  // change it before the click arrives.
+  let menuOpenAtPress: boolean | null = null;
   const anyBody = `${SELECTORS.composeBody}, ${SELECTORS.plainTextBody}`;
   const sendOrSchedule = `${SELECTORS.sendButton}, ${SELECTORS.sendOptions}, ${SELECTORS.scheduleChoice}, ${SELECTORS.scheduleConfirm}`;
 
@@ -113,10 +123,10 @@ export function startComposeWatcher({
 
   function ask(body: Element, mailbox: string | null, attempt: number) {
     requestAddress(mailbox).then(
-      (address) => {
+      ({ address, retry }) => {
         if (address && isOurAddress(address, origin)) {
           addresses.set(body, address);
-        } else if (popOut && !stopped && attempt < MAX_POP_OUT_ASKS) {
+        } else if (retry && popOut && !stopped && attempt < MAX_POP_OUT_ASKS) {
           // The worker may learn the mailbox from the main page a moment later.
           const timer = setTimeout(() => {
             retryTimers.delete(timer);
@@ -141,10 +151,16 @@ export function startComposeWatcher({
       optionsBody = null;
       addPicture(findBody(target));
     }
+    menuOpenAtPress =
+      target instanceof Element && target.closest(SELECTORS.sendOptions)
+        ? isMenuOpen(target)
+        : null;
   }
 
   function onClick(event: MouseEvent) {
     const target = event.target;
+    const pressedOpen = menuOpenAtPress;
+    menuOpenAtPress = null;
     if (!isTrusted(event) || !(target instanceof Element)) return;
     if (!target.closest(sendOrSchedule)) {
       // The options menu was dismissed: a later menu entry is not a schedule.
@@ -153,7 +169,8 @@ export function startComposeWatcher({
     }
     const body = findBody(target);
     if (target.closest(SELECTORS.sendOptions)) {
-      optionsBody = body;
+      const wasOpen = pressedOpen ?? isMenuOpen(target);
+      optionsBody = wasOpen ? null : body;
     } else if (target.closest(SELECTORS.sendButton)) {
       optionsBody = null;
       addPicture(body);
@@ -172,7 +189,20 @@ export function startComposeWatcher({
     const opensOptions =
       (event.key === "Enter" || event.key === " ") &&
       target.closest(SELECTORS.sendOptions);
-    if (opensOptions) optionsBody = findBody(target);
+    if (opensOptions)
+      optionsBody = isMenuOpen(target) ? null : findBody(target);
+    const choosesTime =
+      (event.key === "Enter" || event.key === " ") &&
+      target.closest(
+        `${SELECTORS.scheduleChoice}, ${SELECTORS.scheduleConfirm}`,
+      );
+    if (choosesTime) {
+      // Counts like the click that follows: once, and only after send options
+      // were opened.
+      const scheduled = optionsBody;
+      optionsBody = null;
+      addPicture(scheduled);
+    }
     const sends =
       (event.key === "Enter" && (event.ctrlKey || event.metaKey)) ||
       ((event.key === "Enter" || event.key === " ") &&
@@ -203,6 +233,14 @@ export function startComposeWatcher({
     return null;
   }
 
+  // Pressing the arrow beside Send while its menu is open closes the menu.
+  function isMenuOpen(target: Element) {
+    return (
+      target.closest(SELECTORS.sendOptions)?.getAttribute("aria-expanded") ===
+      "true"
+    );
+  }
+
   // A menu, or a dialog such as a date picker that is not a message window.
   function isInsideMenu(target: Element) {
     if (target.closest(MENU_PARTS)) return true;
@@ -211,7 +249,12 @@ export function startComposeWatcher({
   }
 
   function addPicture(body: Element | null) {
-    if (!body?.isConnected || !body.matches(SELECTORS.composeBody)) return;
+    if (
+      !isActive() ||
+      !body?.isConnected ||
+      !body.matches(SELECTORS.composeBody)
+    )
+      return;
     const address = addresses.get(body);
     if (!address || hasOwnPicture(body, origin)) return;
 
