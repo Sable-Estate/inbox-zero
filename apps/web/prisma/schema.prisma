@@ -90,20 +90,20 @@ model User {
   surveyImprovements String? // open text: what user wants to improve
 
   // settings
-  mcpServerEnabled     Boolean  @default(false)
-  mcpTokenVersion      Int      @default(0)
-  pdsUserId            String?  @unique // Raven Drive user id, stored when first confirmed
-  ravenDriveEnabled    Boolean  @default(true)
-  driveProvisioningAt           DateTime?
-  driveProvisioningAttemptedAt  DateTime?
-  driveLinkEndedAt     DateTime? // set when the person leaves; cleared when they are added back
-  emailOtpEnabled      Boolean  @default(false)
-  emailOtpVersion      Int      @default(0)
-  aiProvider           String?
-  aiModel              String?
-  aiApiKey             String?
-  decisionModelEnabled Boolean? // null follows DEFAULT_DECISION_MODEL_ENABLED
-  webhookSecret        String?
+  mcpServerEnabled             Boolean   @default(false)
+  mcpTokenVersion              Int       @default(0)
+  pdsUserId                    String?   @unique // Raven Drive user id, stored when first confirmed
+  ravenDriveEnabled            Boolean   @default(true)
+  driveProvisioningAt          DateTime?
+  driveProvisioningAttemptedAt DateTime?
+  driveLinkEndedAt             DateTime? // set when the person leaves; cleared when they are added back
+  emailOtpEnabled              Boolean   @default(false)
+  emailOtpVersion              Int       @default(0)
+  aiProvider                   String?
+  aiModel                      String?
+  aiApiKey                     String?
+  decisionModelEnabled         Boolean? // null follows DEFAULT_DECISION_MODEL_ENABLED
+  webhookSecret                String?
 
   // referral system
   referralCode String? @unique // User's own referral code
@@ -434,10 +434,10 @@ model Member {
   conversationParticipants ConversationParticipant[]
   conversationComments     ConversationComment[]
 
+  orgTeamMemberships OrgTeamMember[]
+
   @@unique([organizationId, emailAccountId])
   @@unique([emailAccountId])
-
-  orgTeamMemberships OrgTeamMember[]
 }
 
 model Conversation {
@@ -2317,8 +2317,8 @@ model StorageFile {
   checksum           String?
 
   // The team space / Shared Drive a file lives in; null for a person's own files.
-  spaceId    String?
-  spaceName  String?
+  spaceId   String?
+  spaceName String?
 
   sourceMessageId    String?
   sourceAttachmentId String?
@@ -2326,12 +2326,12 @@ model StorageFile {
   lastSeenAt DateTime  @default(now())
   deletedAt  DateTime?
 
-  driveConnectionId String?
-  driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
+  driveConnectionId   String?
+  driveConnection     DriveConnection?   @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
   storageConnectionId String?
   storageConnection   StorageConnection? @relation(fields: [storageConnectionId], references: [id], onDelete: Cascade)
-  emailAccountId    String
-  emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  emailAccountId      String
+  emailAccount        EmailAccount       @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
 
   @@unique([connectionKey, fileId])
   @@index([emailAccountId, deletedAt, providerModifiedAt])
@@ -2358,7 +2358,7 @@ model StorageConnection {
   accessToken       String?
   refreshToken      String?
   expiresAt         DateTime?
-  isConnected       Boolean   @default(true)
+  isConnected       Boolean         @default(true)
 
   emailAccountId String
   emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
@@ -2386,15 +2386,15 @@ model StorageSyncState {
   leaseExpiresAt DateTime?
 
   // The team space / Shared Drive this state reads; null for the link's own pass.
-  spaceId    String?
-  spaceName  String?
+  spaceId   String?
+  spaceName String?
 
-  driveConnectionId String?
-  driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
+  driveConnectionId   String?
+  driveConnection     DriveConnection?   @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
   storageConnectionId String?
   storageConnection   StorageConnection? @relation(fields: [storageConnectionId], references: [id], onDelete: Cascade)
-  emailAccountId    String
-  emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  emailAccountId      String
+  emailAccount        EmailAccount       @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
 
   @@index([emailAccountId])
 }
@@ -3466,10 +3466,13 @@ model EngineConnection {
   holdUntil      DateTime? // regular batches wait until then
   createdAt      DateTime  @default(now())
 
-  listItems  EngineListItem[]
-  mailReader EngineMailReader?
-  mailItems  EngineMailItem[]
-  tagChanges EngineTagChange[]
+  listItems    EngineListItem[]
+  mailReader   EngineMailReader?
+  mailItems    EngineMailItem[]
+  tagChanges   EngineTagChange[]
+  addressBooks EngineAddressBook[]
+  bookSync     EngineBookSync?
+  contactLinks EngineContactLinkRead[]
 
   @@unique([source, sourceRowId], map: "EngineConnection_active_source_row_key", where: raw("\"retiredAt\" IS NULL"))
   @@index([personId])
@@ -3514,13 +3517,13 @@ model EngineMailReader {
 model EngineMailItem {
   connectionId String
   messageId    String
-  seq          Int     @default(autoincrement())
+  seq          Int       @default(autoincrement())
   version      BigInt? // empty until sent
   mark         String? // Gmail historyId, Outlook changeKey and folder, or stored-feed payload hash
-  files        Int     @default(0)
-  due          Int     @default(0)
+  files        Int       @default(0)
+  due          Int       @default(0)
   checkSeen    Int? // the check for permanent deletions that last named it
-  tries        Int     @default(0) // failed reads of this message in a row
+  tries        Int       @default(0) // failed reads of this message in a row
   nextTryAt    DateTime?
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
@@ -3530,18 +3533,18 @@ model EngineMailItem {
 }
 
 model EngineOutbox {
-  seq          Int       @id @default(autoincrement())
+  seq          Int      @id @default(autoincrement())
   personId     String
   connectionId String? // null for a person removal
   kind         String // "batch" | "remove_connection" | "remove_person"
   body         Json? // {items}; deleted with the row once sent
   batchId      String? // of the part that is sent next
   partSize     Int? // set after a refusal: only the first items of the body are sent
-  tries        Int       @default(0)
-  nextTryAt    DateTime  @default(now())
+  tries        Int      @default(0)
+  nextTryAt    DateTime @default(now())
   parkedCode   String?
   parkedItems  Json? // [item id, version] of a parked batch; its body is gone
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime @default(now())
 
   @@index([connectionId, seq])
   @@index([personId])
@@ -3578,15 +3581,64 @@ model EngineTagChange {
   personId     String
   state        String // "on" | "suggested" | "off"
   prelude      String? // a call to send first: a refused suggestion comes back as on, then suggested
-  revision     Int      @default(1) // a new random number for every press
-  tries        Int      @default(0)
-  nextTryAt    DateTime @default(now()) // when to try again after a failure
+  revision     Int       @default(1) // a new random number for every press
+  tries        Int       @default(0)
+  nextTryAt    DateTime  @default(now()) // when to try again after a failure
   leaseUntil   DateTime? // a send is in flight until then
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 
   @@id([connectionId, refKind, ref, tagId])
   @@index([personId])
   @@index([nextTryAt])
+}
+
+// When a mailbox's address books are looked at next, and the limits on it.
+// Times only.
+model EngineBookSync {
+  connectionId String           @id
+  nextAt       DateTime
+  holdUntil    DateTime? // a limit or a daily retry
+  tries        Int              @default(0)
+  leaseUntil   DateTime?
+  connection   EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([nextAt])
+}
+
+// One address book of one mailbox: provider tokens, run ids, times and counts.
+// Never a name or an address.
+model EngineAddressBook {
+  connectionId String
+  book         String // our name for it: "saved", "other" or "folder:<id>"
+  kind         String // "saved" | "other"
+  syncToken    String? // the provider's, kept only after the engine took the run
+  lastRunId    String? // last run the engine completed
+  lastFullAt   DateTime?
+  nextRunAt    DateTime
+  runId        String? // a run that is under way
+  runMode      String? // "full" | "changes" | "empty"
+  runPage      Int       @default(0)
+  runCursor    String? // the provider's page marker
+  runToken     String? // the new sync token, held until the engine says complete
+  entryCount   Int       @default(0)
+  tries        Int       @default(0)
+  restKey      String? // after a permission was taken back: nothing until the grant changes
+  createdAt    DateTime  @default(now())
+
+  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, book])
+}
+
+// What was last read of a signature for one contact: ids and times only.
+model EngineContactLinkRead {
+  connectionId String
+  contactKey   String // hash of the address
+  itemId       String? // the email last read
+  readAt       DateTime
+  connection   EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, contactKey])
 }

@@ -165,3 +165,55 @@ export type TagItemsResponse = {
   removed?: number;
   missing?: { items: TagItemRef[]; threads: TagThreadRef[] };
 };
+
+export type AddressBookKind = "saved" | "other";
+
+export type AddressBookEntry = {
+  entry_id: string;
+  name?: string;
+  addresses: string[];
+  linkedin?: string;
+};
+
+export type AddressBookPageRequest = {
+  connection_id: string;
+  epoch: string;
+  book: string;
+  kind: AddressBookKind;
+  mode: "full" | "changes";
+  run_id: string;
+  after?: string;
+  page: number;
+  final: boolean;
+  entries: AddressBookEntry[];
+  removed: string[];
+};
+
+export type AddressBookPageResponse = {
+  run_id: string;
+  page: number;
+  complete: boolean;
+  entry_count: number;
+};
+
+export type AddressBookListing = {
+  books: {
+    connection_id: string;
+    book: string;
+    kind: AddressBookKind;
+    last_run: string | null;
+    needs_full: boolean;
+    entry_count: number;
+  }[];
+};
+
+export type ContactLinkRequest = {
+  links: {
+    connection_id: string;
+    item_id: string;
+    address: string;
+    linkedin: string;
+  }[];
+};
+
+export type ContactLinkResponse = { saved: number; skipped: number };

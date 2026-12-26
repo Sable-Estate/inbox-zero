@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { FakeBooks } from "@/__tests__/helpers/engine-fake-books";
 
 type Item = {
   item_id: string;
@@ -52,6 +53,7 @@ export class FakeEngine {
   // key: connection|item|tag
   tagUses = new Map<string, { suggested: boolean; refused: boolean }>();
   private tagSeq = 0;
+  books = new FakeBooks();
   // Called with every request before it is answered.
   onRequest: ((r: FakeRequest) => Promise<void> | void) | null = null;
 
@@ -116,6 +118,21 @@ export class FakeEngine {
       for (const c of this.connections.values())
         if (c.personId === claim!.sub) c.hidden = true;
       return reply(202, { hidden: true });
+    }
+    if (path === "/v1/address-books") {
+      const r =
+        method === "GET"
+          ? this.books.list(claim!.sub, this.connections)
+          : this.books.page(
+              body,
+              claim!.sub,
+              this.connections.get(body?.connection_id),
+            );
+      return reply(r.status, r.body);
+    }
+    if (path === "/v1/contact-links" && method === "POST") {
+      const r = this.books.contactLinks(body, claim!.sub, this.connections);
+      return reply(r.status, r.body);
     }
     const tagReply = this.tagRoute(method, path, body, claim!);
     if (tagReply) return tagReply;

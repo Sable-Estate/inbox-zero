@@ -192,6 +192,9 @@ export async function retireConnection(connectionId: string, now = new Date()) {
     }),
     prisma.engineOutbox.deleteMany({ where: { connectionId } }),
     prisma.engineTagChange.deleteMany({ where: { connectionId } }),
+    prisma.engineAddressBook.deleteMany({ where: { connectionId } }),
+    prisma.engineBookSync.deleteMany({ where: { connectionId } }),
+    prisma.engineContactLinkRead.deleteMany({ where: { connectionId } }),
     prisma.engineListItem.deleteMany({ where: { connectionId } }),
     prisma.engineMailItem.deleteMany({ where: { connectionId } }),
     prisma.engineMailReader.deleteMany({ where: { connectionId } }),
@@ -218,6 +221,13 @@ export async function retirePerson(personId: string, now = new Date()) {
     }),
     prisma.engineOutbox.deleteMany({ where: { personId } }),
     prisma.engineTagChange.deleteMany({ where: { personId } }),
+    prisma.engineAddressBook.deleteMany({
+      where: { connection: { personId } },
+    }),
+    prisma.engineBookSync.deleteMany({ where: { connection: { personId } } }),
+    prisma.engineContactLinkRead.deleteMany({
+      where: { connection: { personId } },
+    }),
     prisma.engineListItem.deleteMany({ where: { connection: { personId } } }),
     prisma.engineMailItem.deleteMany({ where: { connection: { personId } } }),
     prisma.engineMailReader.deleteMany({ where: { connection: { personId } } }),
