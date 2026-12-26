@@ -333,6 +333,7 @@ describe("EmailMessage reply", () => {
         onSendSuccess={vi.fn()}
         onToggle={vi.fn()}
         refetch={vi.fn()}
+        showReplyButton
       />,
     );
 

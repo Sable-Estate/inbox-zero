@@ -175,6 +175,13 @@ async function provisionDrive({
       fetchFn,
     });
     if (!person.pdsUserId) {
+      // Switched off while the space was being made: store nothing, so the
+      // drive stays hidden and a later "on" finds the space again.
+      const current = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { ravenDriveEnabled: true },
+      });
+      if (!current?.ravenDriveEnabled) return { status: "disabled" as const };
       await prisma.user.update({
         where: { id: userId },
         data: { pdsUserId: space.userId },

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import prisma from "@/utils/prisma";
+import { taggedFileKeys } from "@/utils/engine/tags/tagged-files";
 import type { Prisma, StorageFile } from "@/generated/prisma/client";
 import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
 import {
@@ -27,6 +28,8 @@ export const storageSearchSchema = z.object({
   modifiedTo: z.coerce.date().optional(),
   senderEmail: z.string().trim().max(320).optional(),
   folder: z.string().trim().max(500).optional(),
+  /** An engine tag id; only files that carry it. */
+  tag: z.string().trim().min(1).max(128).optional(),
   // "" pins the person's own files; a space id pins that team space / Shared Drive.
   space: z.string().max(128).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -76,6 +79,10 @@ export async function searchStorageFiles({
       })
     : undefined;
   signal?.throwIfAborted();
+  // Never an unfiltered list: a failing engine fails the search.
+  const taggedFiles = filters.tag
+    ? await taggedFileKeys(userId, filters.tag)
+    : undefined;
   const scope = buildEmailAccountScope({
     userId,
     emailAccountId,
@@ -89,6 +96,7 @@ export async function searchStorageFiles({
     emailAccountIds,
     filters,
     senderMessageIds,
+    taggedFiles,
     access,
   });
   const rows = await prisma.storageFile.findMany({
@@ -221,6 +229,7 @@ function buildWhere({
   emailAccountIds,
   filters,
   senderMessageIds,
+  taggedFiles,
   access,
 }: {
   userId: string;
@@ -228,6 +237,7 @@ function buildWhere({
   emailAccountIds?: string[];
   filters: StorageSearchFilters;
   senderMessageIds?: string[];
+  taggedFiles?: { connectionKey: string; fileIds: string[] }[];
   access: Prisma.StorageFileWhereInput;
 }): Prisma.StorageFileWhereInput {
   const and: Prisma.StorageFileWhereInput[] = [access];
@@ -243,6 +253,13 @@ function buildWhere({
   if (filters.space !== undefined)
     and.push({ spaceId: filters.space === "" ? null : filters.space });
   if (senderMessageIds) and.push({ sourceMessageId: { in: senderMessageIds } });
+  if (taggedFiles)
+    and.push({
+      OR: taggedFiles.map((t) => ({
+        connectionKey: t.connectionKey,
+        fileId: { in: t.fileIds },
+      })),
+    });
   return {
     deletedAt: null,
     emailAccount: buildEmailAccountScope({

@@ -371,6 +371,7 @@ export interface MailStore {
       status: OperationState["status"];
       kind: string;
       changeKind: string | null;
+      sendFromAccountId?: string;
       change: Record<string, unknown> | null;
       messageIds: string[];
       conversationIds: string[];

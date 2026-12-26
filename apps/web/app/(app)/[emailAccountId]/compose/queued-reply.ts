@@ -109,6 +109,19 @@ async function queueReaderEmailOnce(
     draftId,
     content,
   });
+  // A tab running older code owns the engine and its schema drops `sendFrom`.
+  // Sending then would leave from the wrong mailbox.
+  if (email.sendFrom) {
+    const saved = await client.readDraft({
+      accountId: emailAccountId,
+      draftId,
+    });
+    if (
+      saved.status !== "found" ||
+      saved.content.sendFrom?.emailAccountId !== email.sendFrom.emailAccountId
+    )
+      throw new Error("Reload your other tabs, then send again.");
+  }
   const nowMs = Date.now();
   const undoHoldUntil = holdForUndo
     ? getUndoSendHoldUntil(online, nowMs)

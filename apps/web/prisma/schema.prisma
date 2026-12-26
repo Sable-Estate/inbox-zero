@@ -177,7 +177,8 @@ model EmailAccount {
   sentSignatureScannedAt         DateTime?
   includeReferralSignature       Boolean   @default(false)
   includeSentWithSignature       Boolean   @default(true) // "Sent with <brand>" footer on emails sent from the mail client
-  sentMessageOpenTrackingEnabled Boolean   @default(true) // show when sent mail-client emails are opened
+  sentMessageOpenTrackingEnabled Boolean   @default(true) // only an older version reads this; the choice is sentMessageOpenTrackingChoice
+  sentMessageOpenTrackingChoice  Boolean? // show when sent mail-client emails are opened; null: never chosen, see utils/email/sent-message-open/sent-message-open-tracking.ts
   watchEmailsExpirationDate      DateTime?
   snoozeMutationLeaseUntil       DateTime?
   watchEmailsSubscriptionId      String? // For Outlook subscription ID
@@ -3468,6 +3469,7 @@ model EngineConnection {
   listItems  EngineListItem[]
   mailReader EngineMailReader?
   mailItems  EngineMailItem[]
+  tagChanges EngineTagChange[]
 
   @@unique([source, sourceRowId], map: "EngineConnection_active_source_row_key", where: raw("\"retiredAt\" IS NULL"))
   @@index([personId])
@@ -3567,4 +3569,29 @@ model MailWork {
 
   @@id([emailAccountId, messageId])
   @@index([givenUpAt, nextTryAt])
+}
+
+// A tag press that the engine has not confirmed yet. One row per place and
+// tag; the newest press replaces the older one. Ids only: never a tag name,
+// a title or an address. The row goes once the engine has done it, unless a
+// newer press replaced it meanwhile (revision).
+model EngineTagChange {
+  connectionId String
+  refKind      String // "item" | "thread"
+  ref          String // engine item id or provider thread id
+  tagId        String // engine tag id
+  personId     String
+  state        String // "on" | "suggested" | "off"
+  prelude      String? // a call to send first: a refused suggestion comes back as on, then suggested
+  revision     Int      @default(1) // a new random number for every press
+  tries        Int      @default(0)
+  nextTryAt    DateTime @default(now()) // when to try again after a failure
+  leaseUntil   DateTime? // a send is in flight until then
+  createdAt    DateTime @default(now())
+
+  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, refKind, ref, tagId])
+  @@index([personId])
+  @@index([nextTryAt])
 }

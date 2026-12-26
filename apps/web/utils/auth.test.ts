@@ -107,6 +107,18 @@ vi.mock("@/utils/error", async (importOriginal) => ({
   captureException: vi.fn(),
 }));
 
+function signUpContext(cookie: string | undefined) {
+  return {
+    getCookie: vi.fn(() => cookie),
+    setCookie: vi.fn(),
+    getSignedCookie: vi.fn().mockResolvedValue(null),
+    context: {
+      secret: "test-secret",
+      createAuthCookie: () => ({ name: "marker", attributes: {} }),
+    },
+  };
+}
+
 describe("betterAuthConfig", () => {
   it("enforces application admin access in the configured SSO plugin", async () => {
     const plugin = (betterAuthConfig as any).options.plugins.find(
@@ -130,6 +142,76 @@ describe("betterAuthConfig", () => {
     expect(
       (betterAuthConfig as any).options.account.accountLinking.trustedProviders,
     ).toEqual(["google", "apple"]);
+  });
+
+  describe("Raven Drive choice at sign-up", () => {
+    const create = (cookie: string | undefined) => {
+      const ctx = signUpContext(cookie);
+      return {
+        ctx,
+        result: (
+          betterAuthConfig as any
+        ).options.databaseHooks.user.create.before(
+          { email: "new@example.invalid" },
+          ctx,
+        ),
+      };
+    };
+
+    it("declares the field so the insert keeps it", () => {
+      expect(
+        (betterAuthConfig as any).options.user.additionalFields
+          .ravenDriveEnabled,
+      ).toMatchObject({ type: "boolean", defaultValue: true, input: false });
+    });
+
+    it("new person, switch off: the row is created with the drive off", async () => {
+      const { result, ctx } = create("off");
+      await expect(result).resolves.toEqual({
+        data: { ravenDriveEnabled: false },
+      });
+      expect(ctx.setCookie).not.toHaveBeenCalled();
+    });
+
+    it("the cookie is gone after use: removed once the row is written", async () => {
+      const ctx = signUpContext("off");
+      await (betterAuthConfig as any).options.databaseHooks.user.create.after(
+        { id: "u1", email: "new@example.invalid", name: "New" },
+        ctx,
+      );
+      expect(ctx.setCookie).toHaveBeenCalledWith("raven_drive_choice", "", {
+        maxAge: 0,
+        path: "/",
+      });
+    });
+
+    it("company sign-in: a new person created by the POST callback with the cookie gets the drive off", async () => {
+      const ctx = {
+        ...signUpContext("off"),
+        method: "POST",
+        path: "/sso/saml2/callback/acme",
+      };
+      await expect(
+        (betterAuthConfig as any).options.databaseHooks.user.create.before(
+          { email: "new@example.invalid" },
+          ctx,
+        ),
+      ).resolves.toEqual({ data: { ravenDriveEnabled: false } });
+    });
+
+    it("new person, switch untouched: drive", async () => {
+      await expect(create(undefined).result).resolves.toBeUndefined();
+    });
+
+    it("keeps the inline-image fix together with the choice", async () => {
+      const ctx = signUpContext("off");
+      await expect(
+        (betterAuthConfig as any).options.databaseHooks.user.create.before(
+          { email: "new@example.invalid", image: "data:image/png;base64,AA" },
+          ctx,
+        ),
+      ).resolves.toEqual({ data: { image: null, ravenDriveEnabled: false } });
+    });
   });
 
   describe("inline profile photos", () => {

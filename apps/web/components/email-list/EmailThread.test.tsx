@@ -149,7 +149,9 @@ const { assistantDraftStore } = vi.hoisted(() => {
           listeners.set(threadId, threadListeners);
         }
         threadListeners.add(listener);
-        return () => threadListeners?.delete(listener);
+        return () => {
+          threadListeners?.delete(listener);
+        };
       },
     },
   };
