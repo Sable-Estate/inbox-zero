@@ -98,6 +98,7 @@ export type SearchRequest = {
     dates?: { from?: string; to?: string };
     source?: EngineSource[];
     thread?: string;
+    project?: string;
   };
   cursor?: string;
   limit?: number;
@@ -291,23 +292,57 @@ export type ContactsResponse = {
   next_cursor: string | null;
 };
 
+export type DecisionAction = "refuse" | "set";
+
 export type LinkedinDecisionRequest = {
   kind: "linkedin";
-  action: "refuse" | "set";
+  action: DecisionAction;
+  // Left out when the engine gave no id: null is a 400.
   contact: string;
   url: string;
 };
 
-export type TimelineRequest = { contact: string };
+export type OpenItemDecisionRequest = {
+  kind: "open_item";
+  action: "done" | "keep" | "them_waiting";
+  thread: string;
+  contact?: string;
+};
+
+export type DecisionResponse = { decision: { id: string } };
+
+export type TimelineRequest = {
+  contact: string;
+  cursor?: string;
+  limit?: number;
+};
+
+export type TimelineDirection = "from" | "to" | "with";
+
+// The same items a search gives, plus how the person stands to each.
+export type TimelineItem = SearchResponse["items"][number] & {
+  direction: TimelineDirection;
+  // A colleague's copy in a project of the person's.
+  shared?: boolean;
+  // The address of theirs this item came from, when the engine names it.
+  address?: string;
+};
 
 export type TimelineResponse = {
-  items: {
-    connection_id: string;
-    item_id: string;
-    direction: "from" | "to";
-    shared?: boolean;
-    sent_at?: string;
-    // The address of theirs this item came from, when the engine names it.
-    address?: string;
-  }[];
+  items: TimelineItem[];
+  next_cursor: string | null;
 };
+
+export type OpenItemsRequest = { contact: string };
+
+export type EngineOpenItem = {
+  kind: string;
+  thread: string;
+  waiting_on: "me" | "them";
+  contact_id: string | null;
+  item: { connection_id: string; item_id: string };
+  date: string | null;
+  quiet: boolean;
+};
+
+export type OpenItemsResponse = { items: EngineOpenItem[] };
