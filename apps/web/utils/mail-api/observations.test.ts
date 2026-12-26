@@ -135,6 +135,67 @@ describe("parsedMessageMetadata", () => {
   });
 });
 
+describe("parsedMessageBodyObservation signals", () => {
+  const base = {
+    id: "m1",
+    threadId: "t1",
+    historyId: "1",
+    date: "2026-01-01T00:00:00.000Z",
+    subject: "Hello",
+    snippet: "Hi",
+    textPlain: "Hi",
+    inline: [],
+  };
+
+  it("carries only what the reader needs and passes the protocol check", () => {
+    const observation = parsedMessageBodyObservation("acc-1", {
+      ...base,
+      headers: {
+        from: "ada@example.com",
+        to: "me@example.com",
+        subject: "Hello",
+        date: "",
+        "message-id": "<a@example.com>",
+        "in-reply-to": "<b@example.com>",
+        references: "<c@example.com>",
+      },
+      automatic: false,
+      deliveryFailed: true,
+    } as ParsedMessage);
+    expect(observation?.signals).toEqual({
+      automatic: false,
+      deliveryFailed: true,
+      messageId: "<a@example.com>",
+      inReplyTo: "<b@example.com>",
+    });
+    expect(bodyObservationSchema.safeParse(observation).success).toBe(true);
+  });
+
+  it("leaves signals out when nothing is known, and drops a header that is too long", () => {
+    const none = parsedMessageBodyObservation("acc-1", {
+      ...base,
+      headers: {
+        from: "a@example.com",
+        to: "me@example.com",
+        subject: "",
+        date: "",
+      },
+    } as ParsedMessage);
+    expect(none?.signals).toBeUndefined();
+    const long = parsedMessageBodyObservation("acc-1", {
+      ...base,
+      headers: {
+        from: "a@example.com",
+        to: "me@example.com",
+        subject: "",
+        date: "",
+        "message-id": `<${"x".repeat(1000)}@example.com>`,
+      },
+    } as ParsedMessage);
+    expect(long?.signals).toBeUndefined();
+  });
+});
+
 describe("parsedMessageBodyObservation", () => {
   it("does not stall a body hydration page on an oversized sender Content-ID", () => {
     const observation = parsedMessageBodyObservation("acc-1", {

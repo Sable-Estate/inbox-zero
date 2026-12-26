@@ -136,8 +136,8 @@ export function parsedMessageBodyObservation(
 function parsedMessageSignals(
   message: ParsedMessage,
 ): MessageSignals | undefined {
-  const messageId = shortHeader(message.headers["message-id"]);
-  const inReplyTo = shortHeader(message.headers["in-reply-to"]);
+  const messageId = shortHeader(message.headers?.["message-id"]);
+  const inReplyTo = shortHeader(message.headers?.["in-reply-to"]);
   const signals: MessageSignals = {
     ...(message.deliveryFailed === true ? { deliveryFailed: true } : {}),
     ...(typeof message.automatic === "boolean"
