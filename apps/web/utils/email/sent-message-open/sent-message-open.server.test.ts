@@ -91,7 +91,7 @@ describe("withSentMessageOpenTracking", () => {
     prisma.emailAccount.findUnique.mockResolvedValue({
       sentMessageOpenTrackingEnabled: null,
       user: { email: "someone-else@example.com" },
-    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
+    } as never);
     const { withSentMessageOpenTracking } = await import(
       "./sent-message-open.server"
     );
@@ -109,7 +109,7 @@ describe("withSentMessageOpenTracking", () => {
     prisma.emailAccount.findUnique.mockResolvedValue({
       sentMessageOpenTrackingEnabled: null,
       user: { email: "Owner@Example.com" },
-    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
+    } as never);
     const named = await withSentMessageOpenTracking({
       emailAccountId: "account-2",
       email: { to: "a@example.com", subject: "Hi", messageHtml: "<p>Hi</p>" },
