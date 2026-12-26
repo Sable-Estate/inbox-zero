@@ -346,6 +346,130 @@ describe("save_workflow", () => {
     });
   });
 
+  it("does not give a new step without an id the settings of a removed one", async () => {
+    const first = (await save("anna", {
+      name: "W",
+      trigger: newItem,
+      steps: [sendStep],
+    })) as { id: string };
+    const old = engine.latest(first.id)!;
+    old.steps[0].id = "step-1";
+    old.steps[0].connection_id = "conn-old";
+    old.steps[0].subject_id = "proj-old";
+    await save("anna", {
+      workflowId: first.id,
+      version: 1,
+      name: "W",
+      trigger: newItem,
+      steps: [{ do: "send", instruction: "A new one.", to: ["sender"] }],
+    });
+    const step = (
+      engine.saveRequests()[1].body as { steps: Record<string, unknown>[] }
+    ).steps[0];
+    expect(step.id).not.toBe("step-1");
+    expect(step.connection_id).toBe("conn-of-p-anna");
+    expect(step).not.toHaveProperty("subject_id");
+  });
+
+  it("keeps the mailbox when a step turns from send into forward", async () => {
+    const first = (await save("anna", {
+      name: "W",
+      trigger: newItem,
+      steps: [sendStep],
+    })) as { id: string };
+    engine.latest(first.id)!.steps[0].connection_id = "conn-old";
+    await save("anna", {
+      workflowId: first.id,
+      version: 1,
+      name: "W",
+      trigger: newItem,
+      steps: [{ ...sendStep, do: "forward" }],
+    });
+    expect(engine.saveRequests()[1].body).toMatchObject({
+      steps: [{ id: "b", do: "forward", connection_id: "conn-old" }],
+    });
+  });
+
+  it("answers a repeated change with the saved version, not a conflict", async () => {
+    const first = (await save("anna", {
+      name: "W",
+      trigger: newItem,
+      steps: [findStep],
+    })) as { id: string };
+    const change = {
+      workflowId: first.id,
+      version: 1,
+      name: "W2",
+      trigger: newItem,
+      steps: [findStep],
+    };
+    await save("anna", change);
+    const again = await save("anna", change);
+    expect(again).toMatchObject({ id: first.id, version: 2 });
+    expect(engine.allVersions(first.id)).toHaveLength(2);
+    expect(engine.saveRequests()).toHaveLength(2);
+  });
+
+  it("leaves the recipients of an existing post step to the person", async () => {
+    const first = (await save("anna", {
+      name: "W",
+      trigger: { type: "hand" },
+      steps: [findStep],
+    })) as { id: string };
+    engine.latest(first.id)!.steps.push({
+      id: "p",
+      do: "post",
+      instruction: "Post it.",
+      to: ["channel"],
+    });
+    const message = await refusal(
+      save("anna", {
+        workflowId: first.id,
+        version: 1,
+        name: "W",
+        trigger: { type: "hand" },
+        steps: [
+          findStep,
+          {
+            id: "p",
+            do: "post",
+            instruction: "Post it.",
+            to: ["x@example.test"],
+          },
+        ],
+      }),
+    );
+    expect(message).toMatch(/only be changed in Raven Elite/);
+    await save("anna", {
+      workflowId: first.id,
+      version: 1,
+      name: "W",
+      trigger: { type: "hand" },
+      steps: [
+        findStep,
+        { id: "p", do: "post", instruction: "Post it, kindly." },
+      ],
+    });
+    expect(engine.latest(first.id)!.steps[1]).toMatchObject({
+      do: "post",
+      to: ["channel"],
+    });
+  });
+
+  it("asks which tag when two tags have the same name", async () => {
+    engine.addTag("p-anna", "Acme", "project");
+    engine.addTag("p-anna", "Acme", "person");
+    const message = await refusal(
+      save("anna", {
+        name: "W",
+        trigger: { ...newItem, tags: ["Acme"] },
+        steps: [findStep],
+      }),
+    );
+    expect(message).toContain("More than one tag");
+    expect(engine.saveRequests()).toHaveLength(0);
+  });
+
   it("never sends confirm to the engine, whatever the input carries", async () => {
     const first = (await save("anna", {
       confirm: true,

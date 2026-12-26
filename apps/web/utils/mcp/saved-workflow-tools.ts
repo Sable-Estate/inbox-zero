@@ -228,7 +228,8 @@ export async function readWorkflowForMcp({
     return {
       id: workflow.id,
       name: workflow.name,
-      version: workflow.version,
+      // The file's version: it is the text the AI will edit.
+      version: file.version,
       state: workflow.state,
       own,
       ...(own
@@ -266,10 +267,6 @@ export async function saveWorkflowForMcp({
       "Raven Elite is still setting up. Try again in a minute.",
     );
 
-  const previous = await loadPrevious(subject, input);
-  const trigger = await buildTrigger(userId, input.trigger, previous);
-  const steps = await buildSteps(subject, input, trigger, previous);
-
   const app = await resolveAppName(clientId);
   const requestId = hashRequest({
     userId,
@@ -279,26 +276,35 @@ export async function saveWorkflowForMcp({
     content: { name: input.name, trigger: input.trigger, steps: input.steps },
   });
 
+  const { previous, repeated } = await loadPrevious(subject, input, requestId);
   let saved: EngineWorkflow;
-  try {
-    saved = await saveWorkflow(
-      subject,
-      {
-        name: input.name,
-        kind: previous?.kind ?? "workflow",
-        trigger,
-        steps,
-        app,
-        request_id: requestId,
-        ...(previous ? { from: input.version } : {}),
-      },
-      input.workflowId,
-    );
-  } catch (error) {
-    throw saveSentence(error);
+  if (previous && repeated) {
+    // The same change came before and was saved; its answer was lost.
+    saved = previous;
+  } else {
+    const trigger = await buildTrigger(userId, input.trigger, previous);
+    const steps = await buildSteps(subject, input, trigger, previous);
+    try {
+      saved = await saveWorkflow(
+        subject,
+        {
+          name: input.name,
+          kind: previous?.kind ?? "workflow",
+          trigger,
+          steps,
+          app,
+          request_id: requestId,
+          ...(previous ? { from: input.version } : {}),
+        },
+        input.workflowId,
+      );
+    } catch (error) {
+      throw saveSentence(error);
+    }
   }
 
-  const emailAccountId = (await listMcpEmailAccounts(userId))[0]?.id;
+  const emailAccountId = (await listMcpEmailAccounts(userId).catch(() => []))[0]
+    ?.id;
   if (emailAccountId)
     scheduleCopy({ userId, emailAccountId, workflowId: saved.id, logger });
   logger.info("Saved a workflow", { version: saved.version });
@@ -329,13 +335,14 @@ async function getSubjectOrFail(userId: string) {
 async function loadPrevious(
   subject: EngineClaimSubject,
   input: SaveInput,
-): Promise<EngineWorkflow | undefined> {
+  requestId: string,
+): Promise<{ previous?: EngineWorkflow; repeated: boolean }> {
   if (!input.workflowId) {
     if (input.version !== undefined)
       throw new WorkflowToolError(
         "A version only goes with a workflowId. Leave it out to make a new workflow.",
       );
-    return;
+    return { repeated: false };
   }
   if (input.version === undefined)
     throw new WorkflowToolError(
@@ -348,8 +355,10 @@ async function loadPrevious(
       throw new WorkflowToolError(
         "That workflow is a colleague's. You can't change it; make a new workflow instead.",
       );
+    if (current.request_id === requestId)
+      return { previous: current, repeated: true };
     if (current.version !== input.version) throw changedMeanwhile();
-    return current;
+    return { previous: current, repeated: false };
   } catch (error) {
     if (error instanceof WorkflowToolError) throw error;
     if (isStatus(error, 404)) throw gone();
@@ -397,14 +406,19 @@ async function tagIds(userId: string, wanted: string[], inWorkflow: string[]) {
   });
   return wanted.map((value) => {
     if (inWorkflow.includes(value)) return value;
-    const found = known.find(
+    const found = known.filter(
       (tag) => tag.name.toLowerCase() === value.trim().toLowerCase(),
     );
-    if (!found)
+    if (!found.length)
       throw new WorkflowToolError(
         `There is no tag called "${value}". Use the name of a tag that exists in Raven Elite.`,
       );
-    return found.id;
+    const inUse = found.find((tag) => inWorkflow.includes(tag.id));
+    if (found.length > 1 && !inUse)
+      throw new WorkflowToolError(
+        `More than one tag is called "${value}". Rename one of them in Raven Elite, then save again.`,
+      );
+    return (inUse ?? found[0]).id;
   });
 }
 
@@ -417,18 +431,25 @@ async function buildSteps(
   const given = input.steps.flatMap((step) => (step.id ? [step.id] : []));
   if (new Set(given).size !== given.length)
     throw new WorkflowToolError("Step ids must be different from each other.");
-  const used = new Set(given);
+  // New ids never reuse one of the previous version, whose settings they would inherit.
+  const used = new Set([...given, ...(previous?.steps.map((s) => s.id) ?? [])]);
   let mailbox: { id: string; source: string } | null | undefined;
 
   const result: WorkflowStep[] = [];
   for (const [index, step] of input.steps.entries()) {
     const number = index + 1;
     const id = step.id ?? freshId(used, number);
-    const before = previous?.steps.find((s) => s.id === id);
+    const before = step.id
+      ? previous?.steps.find((s) => s.id === id)
+      : undefined;
     const action = step.do.trim();
 
     if (NOT_POSSIBLE_YET_ACTIONS.includes(action)) {
       if (before?.do !== action) throw notPossibleYet(number, action);
+      if (step.to && !sameList(step.to, before.to))
+        throw new WorkflowToolError(
+          `Step ${number}: the recipients of a ${action} step can only be changed in Raven Elite.`,
+        );
       // Already in the workflow: it stays with the recipients it has.
       result.push({ ...before, instruction: step.instruction });
       continue;
@@ -445,7 +466,10 @@ async function buildSteps(
       );
     if (sends) checkRecipients(step.to, number, action, trigger, before);
 
-    const kept = before?.do === action ? before : undefined;
+    const kept =
+      before?.do === action || (isSend(before?.do) && isSend(action))
+        ? before
+        : undefined;
     const out: WorkflowStep = {
       id,
       do: action,
@@ -497,6 +521,16 @@ function checkRecipients(
         `Step ${number}: a recipient must be an email address, or me, sender or thread.`,
       );
   }
+}
+
+function isSend(action: string | undefined) {
+  return action === "send" || action === "forward";
+}
+
+function sameList(a: string[], b: string[] | undefined) {
+  return (
+    a.length === (b?.length ?? 0) && a.every((value, i) => value === b?.[i])
+  );
 }
 
 function notPossibleYet(number: number, what: string) {
