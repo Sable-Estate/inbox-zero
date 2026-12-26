@@ -339,8 +339,72 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(moved?.title).toBe("Keep me");
       expect(await prisma.user.findUnique({ where: { id: USER } })).toBeNull();
     });
+
+    it.each([
+      { deleted: "neither", kept: "target" },
+      { deleted: "source", kept: "target" },
+      { deleted: "target", kept: "source" },
+      { deleted: "both", kept: "target" },
+    ])("both sign-ins saved the same reply, merged: one output stays (deleted: $deleted)", async ({
+      deleted,
+      kept,
+    }) => {
+      const accountId = await createAccount(USER);
+      await createEmailAccountForAccount(USER, accountId, "merge-both");
+      const saveCopy = (userId: string, title: string) =>
+        saveOutput({
+          userId,
+          requestKey: "shared-reply",
+          title,
+          text: "X",
+          appName: null,
+          madeAt: new Date(),
+          sources: [emailSource(null)],
+        });
+      const source = await saveCopy(USER, "source");
+      const target = await saveCopy(TARGET_USER, "target");
+      if (deleted === "source" || deleted === "both")
+        await deleteSavedOutput({ userId: USER, outputId: source.id });
+      if (deleted === "target" || deleted === "both")
+        await deleteSavedOutput({ userId: TARGET_USER, outputId: target.id });
+
+      const result = await mergeAccount({
+        sourceAccountId: accountId,
+        sourceUserId: USER,
+        targetUserId: TARGET_USER,
+        email: "merge-both@example.com",
+        name: "Merged",
+        logger,
+      });
+
+      expect(result).toBe("full_merge");
+      const rows = await prisma.savedOutput.findMany({
+        where: { requestKey: "shared-reply" },
+        select: { userId: true, title: true, deletedAt: true },
+      });
+      expect(rows).toEqual([
+        {
+          userId: TARGET_USER,
+          title: kept,
+          deletedAt: deleted === "both" ? expect.any(Date) : null,
+        },
+      ]);
+    });
   },
 );
+
+function emailSource(emailAccountId: string | null, threadId = "t1") {
+  return {
+    kind: "EMAIL" as const,
+    emailAccountId,
+    messageId: `message-of-${threadId}`,
+    threadId,
+    conversationId: null,
+    fileId: null,
+    title: "Invoice",
+    link: `/${emailAccountId}/mail?thread-id=${threadId}`,
+  };
+}
 
 async function cleanup() {
   await prisma.savedOutputSource.deleteMany({
