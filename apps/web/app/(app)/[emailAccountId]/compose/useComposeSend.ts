@@ -471,6 +471,8 @@ export function useComposeSend({
             });
           }
           if (markDoneAfterSend) onMarkDone?.();
+          if (scheduledThreadId)
+            markThreadAnswered(emailAccountId, scheduledThreadId);
           // The Scheduled view stops polling once nothing is pending, so it
           // needs the new send pushed to it rather than waiting for a refresh.
           // The email is already scheduled by now, so a refresh that fails must
@@ -707,6 +709,7 @@ export function useComposeSend({
               description: i18n._(getQueuedEmailDescription(outcome.reason)),
             });
           if (markDoneAfterSend) onMarkDone?.();
+          markThreadAnswered(emailAccountId, outcome.threadId);
           onClose?.();
         } else if (outcome.status === "uncertain") {
           if (outcome.ownsNotification) showMaybeSent();

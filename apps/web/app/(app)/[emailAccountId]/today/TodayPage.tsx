@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { useAccounts } from "@/hooks/useAccounts";
-import { useAnsweredThreads } from "@/store/answered-threads";
+import { isAnsweredSince, useAnsweredThreads } from "@/store/answered-threads";
 import { Button } from "@/components/ui/button";
 import { getMailboxDisplays } from "@/utils/mailbox/mailbox-display";
 import { prefixPath } from "@/utils/path";
@@ -22,6 +22,7 @@ import {
   BLOCK_ROWS,
   chatToRow,
   countNeedsAnswer,
+  newestIncomingAt,
   pickNewEmails,
   threadKey,
   threadToRow,
@@ -90,9 +91,15 @@ export function TodayPage() {
     mailbox: displays[data.emailAccountId],
   });
 
+  const isHidden = (thread: Parameters<typeof threadKey>[0]) =>
+    isAnsweredSince(
+      answered,
+      threadKey(thread),
+      newestIncomingAt(thread, ownAddresses),
+    );
   const noAllClear = !accountsKnown || lostIds.length > 0;
   const needsEmailRows = (needsEmails.data?.threads ?? [])
-    .filter((thread) => !answered.has(threadKey(thread)))
+    .filter((thread) => !isHidden(thread))
     .map((thread) => threadToRow(thread, ownAddresses));
   const chatRows = (chats.data?.rows ?? []).map(chatToRow);
   const needsRows = [...needsEmailRows, ...chatRows]
@@ -145,9 +152,7 @@ export function TodayPage() {
   ]);
   const newPick = newEmails.data
     ? pickNewEmails({
-        threads: newEmails.data.threads.filter(
-          (thread) => !answered.has(threadKey(thread)),
-        ),
+        threads: newEmails.data.threads.filter((thread) => !isHidden(thread)),
         labelsByAccount: newEmails.data.labelsByAccount,
         shownElsewhere: shownAbove,
         hasMore:

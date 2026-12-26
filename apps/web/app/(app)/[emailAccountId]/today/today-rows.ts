@@ -96,6 +96,22 @@ export function threadKey(thread: ListThread) {
   return `${thread.account.id}:${thread.id}`;
 }
 
+/** The newest message that someone else wrote: your own answer is not news. */
+export function newestIncomingAt(thread: ListThread, ownAddresses: string[]) {
+  return getThreadTimestamp({
+    messages: thread.messages.filter(
+      (message) =>
+        !message.labelIds?.includes("SENT") &&
+        !ownAddresses.some((address) =>
+          isSameEmailAddress(
+            extractEmailAddress(message.headers.from),
+            address,
+          ),
+        ),
+    ),
+  });
+}
+
 export function carriesCanWaitLabel(
   thread: ListThread,
   labelsByAccount: GetAllThreadsResponse["labelsByAccount"],

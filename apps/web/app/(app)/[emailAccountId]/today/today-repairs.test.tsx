@@ -211,6 +211,32 @@ describe("Today page repairs", () => {
     act(() => markThreadAnswered("box-a", "t0"));
     expect(screen.getByText("One thing needs you today.")).toBeTruthy();
   });
+
+  it("shows the thread again when the other person writes after the answer", () => {
+    const answeredAt = Date.now();
+    const again = threads(2);
+    again.threads[0].messages[0].internalDate = String(answeredAt + 60_000);
+    hooks.needs.mockReturnValue(ok(again));
+    renderPage();
+    act(() => markThreadAnswered("box-a", "t0", answeredAt));
+    expect(screen.getByText("Two things need you today.")).toBeTruthy();
+  });
+
+  it("does not count your own answer as a new message", () => {
+    const answeredAt = Date.now();
+    const mine = threads(2);
+    mine.threads[0].messages.push({
+      ...mine.threads[0].messages[0],
+      id: "own",
+      internalDate: String(answeredAt + 5000),
+      labelIds: ["SENT"],
+      headers: { from: "a@example.com", to: "", subject: "", date: "" },
+    });
+    hooks.needs.mockReturnValue(ok(mine));
+    renderPage();
+    act(() => markThreadAnswered("box-a", "t0", answeredAt));
+    expect(screen.getByText("One thing needs you today.")).toBeTruthy();
+  });
 });
 
 describe("Today row", () => {

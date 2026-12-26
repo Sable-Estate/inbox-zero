@@ -7,12 +7,14 @@ import { redirectToSafeUrl } from "@/utils/redirect";
 import { closeActiveMailEngine } from "@/utils/mail-engine/active-client";
 import { wipeLocalMailbox } from "@/utils/mail-engine/wipe-local-mailbox";
 import { clearLocalReplyDrafts } from "@/utils/mail-engine/reply-drafts";
+import { clearAnsweredThreads } from "@/store/answered-threads";
 import { clearPersistedSwrCache } from "@/utils/swr-persistence";
 
 export async function logOut(callbackUrl?: string) {
   await closeActiveMailEngine();
   clearLastEmailAccountAction();
   clearPersistedSwrCache();
+  clearAnsweredThreads();
   clearLocalReplyDrafts();
   await clearOfflineMailCache();
   await wipeLocalMailbox();
