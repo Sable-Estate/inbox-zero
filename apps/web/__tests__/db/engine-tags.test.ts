@@ -412,7 +412,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     ).toHaveLength(2);
   });
 
-  it("the fake engine is as strict as the engine: `answer`, other fields and an unknown action are 400", async () => {
+  it("the fake engine is as strict as the engine: other fields throw, an unknown action is 400", async () => {
     engine.decisionsOn = true;
     const t = await tag("tags-a", "Strict", "topic");
     const subject = (await getSubject("tags-a"))!;
@@ -430,8 +430,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
         () => 200,
         (e: EngineHttpError) => e.status,
       );
-    expect(await status("refuse", { answer: "refuse" })).toBe(400);
-    expect(await status("refuse", { note: "x" })).toBe(400);
+    // The fake throws, which the client reports as no answer at all.
+    expect(await status("refuse", { answer: "refuse" })).toBe(0);
+    expect(await status("refuse", { note: "x" })).toBe(0);
+    expect(engine.unknownFields).toHaveLength(2);
+    engine.unknownFields = [];
     expect(await status("forget", {})).toBe(400);
     expect(await status("refuse", { items: "no" })).toBe(400);
     expect(await status("refuse", {})).toBe(200);
