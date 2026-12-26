@@ -129,24 +129,33 @@ export const removeWorkflowAction = actionClient
       parsedInput: { id, ifVersion },
     }) => {
       // An Undo that is refused must not touch what the newer version waits for.
-      if (ifVersion === undefined)
-        await takeBackWaitingMail({ userId, workflowId: id, logger });
-      const result = await service.remove(userId, id, ifVersion);
-      // A workflow that is gone already may have left its copy behind.
-      if (result.ok || result.problem === "gone")
-        await cleanUpGone({
+      const beforeDelete = ifVersion === undefined;
+      let tookBack = true;
+      if (beforeDelete)
+        tookBack = await takeBackWaitingMail({
           userId,
-          emailAccountId,
           workflowId: id,
           logger,
-          takeBack: ifVersion !== undefined,
         });
+      const result = await service.remove(userId, id, ifVersion);
+      // A workflow that is gone already may have left its copy behind.
+      if (result.ok || result.problem === "gone") {
+        if (!beforeDelete)
+          tookBack = await takeBackWaitingMail({
+            userId,
+            workflowId: id,
+            logger,
+          });
+        if (tookBack)
+          removeCopyLater({ userId, emailAccountId, workflowId: id, logger });
+      }
       return result;
     },
   );
 
 // For a delete or an Undo that got no answer and was found gone afterwards.
 // The engine is asked again, so a workflow that is still there is not touched.
+// The drive copy goes last, so a failed take-back leaves it for a second try.
 export const cleanUpGoneWorkflowAction = actionClient
   .metadata({ name: "cleanUpGoneWorkflow" })
   .inputSchema(workflowIdBody)
@@ -155,23 +164,21 @@ export const cleanUpGoneWorkflowAction = actionClient
       ctx: { userId, emailAccountId, logger },
       parsedInput: { id },
     }): Promise<Outcome<boolean>> => {
-      const leftovers =
-        (await hasWorkflowCopy({ userId, emailAccountId, workflowId: id })) ||
-        (await hasWaitingMail({ userId, workflowId: id }));
-      if (!leftovers) return { ok: true, value: false };
+      const waiting = await hasWaitingMail({ userId, workflowId: id });
+      const copy = await readCopy({ userId, emailAccountId, workflowId: id });
+      if (!waiting && copy === "none") return { ok: true, value: false };
+      // A drive that could not be read is no reason to touch waiting mail.
+      if (!waiting && copy === "unknown")
+        return { ok: false, problem: "unreachable" };
       const deleted = await service.checkDeleted(userId, id);
       if (deleted === "unknown") return { ok: false, problem: "unreachable" };
       if (deleted === "there") return { ok: true, value: false };
-      const tookBack = await cleanUpGone({
-        userId,
-        emailAccountId,
-        workflowId: id,
-        logger,
-        takeBack: true,
-      });
-      return tookBack
-        ? { ok: true, value: true }
-        : { ok: false, problem: "unreachable" };
+      const tookBack = waiting
+        ? await takeBackWaitingMail({ userId, workflowId: id, logger })
+        : true;
+      if (!tookBack) return { ok: false, problem: "unreachable" };
+      removeCopyLater({ userId, emailAccountId, workflowId: id, logger });
+      return { ok: true, value: true };
     },
   );
 
@@ -288,22 +295,29 @@ async function takeBackWaitingMail({
   }
 }
 
-async function cleanUpGone({
+async function readCopy(input: {
+  userId: string;
+  emailAccountId: string;
+  workflowId: string;
+}) {
+  try {
+    return (await hasWorkflowCopy(input)) ? "there" : "none";
+  } catch {
+    return "unknown";
+  }
+}
+
+function removeCopyLater({
   userId,
   emailAccountId,
   workflowId,
   logger,
-  takeBack,
 }: {
   userId: string;
   emailAccountId: string;
   workflowId: string;
   logger: Logger;
-  takeBack: boolean;
 }) {
-  const tookBack = takeBack
-    ? await takeBackWaitingMail({ userId, workflowId, logger })
-    : true;
   after(async () => {
     try {
       await trashWorkflowCopy({ userId, emailAccountId, workflowId });
@@ -311,7 +325,6 @@ async function cleanUpGone({
       logger.warn("The Raven Drive copy could not be removed");
     }
   });
-  return tookBack;
 }
 
 function copyToDriveLater({
