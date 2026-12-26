@@ -286,7 +286,10 @@ async function markChecked(
   ours: { personId: string; leaseUntil: Date },
   checkedAt: Date,
 ) {
-  await prisma.workflowPass.updateMany({ where: ours, data: { checkedAt } });
+  await prisma.workflowPass.updateMany({
+    where: ours,
+    data: { checkedAt, lookFrom: null },
+  });
 }
 
 async function startDue({
