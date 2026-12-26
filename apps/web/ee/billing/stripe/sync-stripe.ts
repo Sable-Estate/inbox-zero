@@ -205,15 +205,16 @@ export async function syncStripeDataToDb({
         currentPremium?.stripeSubscriptionStatus !== stripeSubscriptionStatus;
       const tierChanged = currentPremium?.tier !== tier;
 
-      if (userIds.length && (!currentPremium || statusChanged || tierChanged)) {
-        ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
-          logger.error("Failed to ensure email watches after Stripe sync", {
-            customerId,
-            userIds,
-            error,
-          });
+      if (!userIds.length) return;
+      if (currentPremium && !statusChanged && !tierChanged) return;
+
+      return ensureEmailAccountsWatched({ userIds, logger }).catch((error) => {
+        logger.error("Failed to ensure email watches after Stripe sync", {
+          customerId,
+          userIds,
+          error,
         });
-      }
+      });
     });
   } catch (error) {
     logger.error("Error syncing Stripe data to DB", { customerId, error });

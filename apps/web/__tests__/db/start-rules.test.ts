@@ -4,12 +4,22 @@ import { createTestLogger } from "@/__tests__/helpers";
 import { createEmailProvider } from "@/utils/email/provider";
 import { bulkProcessInboxEmails } from "@/utils/ai/choose-rule/bulk-process-emails";
 import { ensureEmailAccountsWatched } from "@/utils/email/watch-manager";
-import { startRulesForMailbox } from "@/utils/rule/start-rules";
+import {
+  lookAtFirstMails,
+  startRulesForMailbox,
+} from "@/utils/rule/start-rules";
 import { SystemType } from "@/generated/prisma/enums";
 
 vi.mock("@/utils/email/provider", () => ({ createEmailProvider: vi.fn() }));
 vi.mock("@/utils/ai/choose-rule/bulk-process-emails", () => ({
   bulkProcessInboxEmails: vi.fn(),
+}));
+const afterTasks = vi.hoisted(() => [] as Array<() => unknown>);
+vi.mock("next/server", async (importActual) => ({
+  ...(await importActual<typeof import("next/server")>()),
+  after: (task: () => unknown) => {
+    afterTasks.push(task);
+  },
 }));
 vi.mock("@/utils/premium", () => ({
   getPremiumUserFilter: vi.fn(() => ({})),
@@ -33,6 +43,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
     const watchEmails = vi.fn();
 
     beforeEach(async () => {
+      await flushAfterTasks();
       await cleanup();
       failLabels = false;
       failLabelsAfter = Number.POSITIVE_INFINITY;
@@ -71,7 +82,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
     it("gives a new mailbox four labelled rules without a draft action", async () => {
       const id = await createMailbox("a", null);
-      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      await ensure({ userIds: [userId], logger });
 
       const rules = await getRules(id);
       expect(rules.map((r) => r.systemType).sort()).toEqual([...FOUR].sort());
@@ -85,7 +96,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         ).toBeTruthy();
       }
       expect((await getMailbox(id)).startRulesAt).not.toBeNull();
-      await expectLooks(1);
+      expectLooks(1);
       expect(bulkProcessInboxEmails).toHaveBeenCalledWith(
         expect.objectContaining({
           maxEmails: 20,
@@ -93,6 +104,24 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           skipDraftReplies: true,
         }),
       );
+    });
+
+    it("settles a mailbox with a rule of another system type", async () => {
+      const id = await createMailbox("r", null);
+      await prisma.rule.create({
+        data: {
+          emailAccountId: id,
+          name: "Newsletter",
+          systemType: SystemType.NEWSLETTER,
+          instructions: "made-up instructions",
+          actions: { create: [{ type: "LABEL" }] },
+        },
+      });
+      await ensure({ userIds: [userId], logger });
+
+      expect(await getRules(id)).toHaveLength(1);
+      expect((await getMailbox(id)).startRulesAt).not.toBeNull();
+      expectLooks(0);
     });
 
     it.each([
@@ -109,8 +138,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           actions: { create: [{ type: actionType }] },
         },
       });
-      await ensureEmailAccountsWatched({ userIds: [userId], logger });
-      await ensureEmailAccountsWatched({ userIds: null, logger });
+      await ensure({ userIds: [userId], logger });
+      await ensure({ userIds: null, logger });
 
       const rules = await getRules(id);
       expect(rules).toHaveLength(1);
@@ -132,14 +161,14 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           },
         });
       }
-      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      await ensure({ userIds: [userId], logger });
 
       const rules = await getRules(id);
       expect(rules.map((r) => r.systemType).sort()).toEqual([...FOUR].sort());
       expect(rules.find((r) => r.systemType === "TO_REPLY")?.instructions).toBe(
         "kept",
       );
-      await expectLooks(1);
+      expectLooks(1);
       expect(bulkProcessInboxEmails).toHaveBeenCalledWith(
         expect.objectContaining({ skipDraftReplies: true }),
       );
@@ -173,11 +202,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
     it("does not bring back rules that were deleted or switched off", async () => {
       const id = await createMailbox("c", null);
-      await startRulesForMailbox({
-        emailAccountId: id,
-        provider: "google",
-        logger,
-      });
+      await ensure({ userIds: [userId], logger });
       await prisma.rule.deleteMany({
         where: { emailAccountId: id, systemType: "FYI" },
       });
@@ -186,61 +211,81 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         data: { enabled: false },
       });
 
-      await ensureEmailAccountsWatched({ userIds: null, logger });
-      await startRulesForMailbox({
-        emailAccountId: id,
-        provider: "google",
-        logger,
-      });
+      await ensure({ userIds: null, logger });
 
       const rules = await getRules(id);
       expect(rules).toHaveLength(3);
       expect(rules.every((r) => !r.enabled)).toBe(true);
     });
 
-    it("makes the rules once when two runs start at once", async () => {
+    it("makes the rules and the look once when two runs start at once", async () => {
       const id = await createMailbox("d", null);
-      const results = await Promise.allSettled([
-        startRulesForMailbox({
-          emailAccountId: id,
-          provider: "google",
-          logger,
-        }),
-        startRulesForMailbox({
-          emailAccountId: id,
-          provider: "google",
-          logger,
-        }),
-      ]);
-
-      expect(results.every((r) => r.status === "fulfilled")).toBe(true);
-      expect(await getRules(id)).toHaveLength(4);
-      expect(
-        results.filter(
-          (r) => r.status === "fulfilled" && r.value === "started",
-        ),
-      ).toHaveLength(1);
-
-      const other = await createMailbox("o", null);
       await Promise.all([
-        ensureEmailAccountsWatched({ userIds: [userId], logger }),
-        ensureEmailAccountsWatched({ userIds: [userId], logger }),
+        ensure({ userIds: [userId], logger }),
+        ensure({ userIds: [userId], logger }),
       ]);
-      expect(await getRules(other)).toHaveLength(4);
-      await expectLooks(1);
+
+      expect(await getRules(id)).toHaveLength(4);
+      expectLooks(1);
+    });
+
+    it("leaves the mailbox unmarked until its look is reached", async () => {
+      const id = await createMailbox("p", null);
+      const status = await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+
+      expect(status).toBe("started");
+      expect(await getRules(id)).toHaveLength(4);
+      expect((await getMailbox(id)).startRulesAt).toBeNull();
+
+      await lookAtFirstMails({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+      expect((await getMailbox(id)).startRulesAt).not.toBeNull();
+      expectLooks(1);
+    });
+
+    it("does not look at mail with a rule the owner added after the start", async () => {
+      const id = await createMailbox("q", null);
+      await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+      await prisma.rule.create({
+        data: {
+          emailAccountId: id,
+          name: "Forward invoices",
+          instructions: "made-up instructions",
+          actions: { create: [{ type: "FORWARD" }] },
+        },
+      });
+      await lookAtFirstMails({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+
+      expect((await getMailbox(id)).startRulesAt).not.toBeNull();
+      expectLooks(0);
     });
 
     it("marks nothing on a provider error and goes on at the next run", async () => {
       const id = await createMailbox("e", null);
       failLabels = true;
-      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      await ensure({ userIds: [userId], logger });
 
       expect(await getRules(id)).toHaveLength(0);
       expect((await getMailbox(id)).startRulesAt).toBeNull();
       expect(bulkProcessInboxEmails).not.toHaveBeenCalled();
 
       failLabels = false;
-      await ensureEmailAccountsWatched({ userIds: null, logger });
+      await ensure({ userIds: null, logger });
 
       expect(await getRules(id)).toHaveLength(4);
       expect((await getMailbox(id)).startRulesAt).not.toBeNull();
@@ -249,13 +294,13 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
     it("writes no rule when a label fails half-way, then makes all four", async () => {
       const id = await createMailbox("k", null);
       failLabelsAfter = 2;
-      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      await ensure({ userIds: [userId], logger });
 
       expect(await getRules(id)).toHaveLength(0);
       expect((await getMailbox(id)).startRulesAt).toBeNull();
 
       failLabelsAfter = Number.POSITIVE_INFINITY;
-      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      await ensure({ userIds: [userId], logger });
       expect(await getRules(id)).toHaveLength(4);
     });
 
@@ -303,7 +348,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
     it("leaves a mailbox that existed before the migration alone", async () => {
       const id = await createMailbox("g", new Date("2026-01-01"));
-      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      await ensure({ userIds: [userId], logger });
 
       expect(await getRules(id)).toHaveLength(0);
       expect(bulkProcessInboxEmails).not.toHaveBeenCalled();
@@ -311,7 +356,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
     it("does nothing for a disconnected mailbox", async () => {
       const id = await createMailbox("h", null, { disconnected: true });
-      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      await ensure({ userIds: [userId], logger });
 
       expect(await getRules(id)).toHaveLength(0);
       expect((await getMailbox(id)).startRulesAt).toBeNull();
@@ -319,13 +364,13 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
     it("gives the second mailbox of the same person its own rules", async () => {
       const first = await createMailbox("i", null);
-      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      await ensure({ userIds: [userId], logger });
       const second = await createMailbox("j", null);
-      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      await ensure({ userIds: [userId], logger });
 
       expect(await getRules(first)).toHaveLength(4);
       expect(await getRules(second)).toHaveLength(4);
-      await expectLooks(2);
+      expectLooks(2);
     });
 
     async function createMailbox(
@@ -357,13 +402,19 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
   },
 );
 
-// after() runs the look in the background, so wait for it, then give a
-// second look the time to show up.
-async function expectLooks(count: number) {
-  await vi.waitFor(() =>
-    expect(bulkProcessInboxEmails).toHaveBeenCalledTimes(count),
-  );
-  await new Promise((resolve) => setTimeout(resolve, 100));
+// after() runs the look once the answer is out; the test lets it run here.
+async function ensure(args: Parameters<typeof ensureEmailAccountsWatched>[0]) {
+  await ensureEmailAccountsWatched(args);
+  await flushAfterTasks();
+}
+
+async function flushAfterTasks() {
+  while (afterTasks.length) {
+    await Promise.all(afterTasks.splice(0).map((task) => task()));
+  }
+}
+
+function expectLooks(count: number) {
   expect(bulkProcessInboxEmails).toHaveBeenCalledTimes(count);
 }
 

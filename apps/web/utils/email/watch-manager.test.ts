@@ -695,6 +695,39 @@ describe("first look at new mailboxes", () => {
     expect(lookAtFirstMails).toHaveBeenCalledTimes(2);
   });
 
+  it("gives every mailbox its turn over the hours", async () => {
+    const ids = ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8"];
+    mockMailboxes({ watched: [], unstarted: ids });
+    vi.mocked(startRulesForMailbox).mockResolvedValue("started");
+    vi.useFakeTimers();
+    const served = new Set<string>();
+
+    for (const hour of [0, 5]) {
+      vi.setSystemTime(new Date(hour * 3_600_000));
+      vi.mocked(lookAtFirstMails).mockClear();
+      await ensureEmailAccountsWatched({ userIds: null, logger });
+      await Promise.all(afterCallbacks.splice(0).map((callback) => callback()));
+      for (const [{ emailAccountId }] of vi.mocked(lookAtFirstMails).mock.calls)
+        served.add(emailAccountId);
+    }
+
+    expect([...served].sort()).toEqual(ids);
+  });
+
+  it("stops taking on mailboxes when the budget is spent", async () => {
+    mockMailboxes({ watched: [], unstarted: ["m1", "m2", "m3"] });
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(0));
+    vi.mocked(startRulesForMailbox).mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 5 * 60 * 1000);
+      throw new Error("provider is slow");
+    });
+
+    await ensureEmailAccountsWatched({ userIds: null, logger });
+
+    expect(startRulesForMailbox).toHaveBeenCalledTimes(1);
+  });
+
   it("makes no look for a mailbox that was already started", async () => {
     mockMailboxes({ watched: [], unstarted: ["m1", "m2"] });
     vi.mocked(startRulesForMailbox)

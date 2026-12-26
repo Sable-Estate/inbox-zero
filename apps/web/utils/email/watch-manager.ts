@@ -66,8 +66,9 @@ export async function ensureEmailAccountsWatched({
 // next to nothing, so it never holds back the mailboxes behind it.
 const START_RULES_PER_RUN = 5;
 
-// Without a request to answer, looks stop starting after this long.
-const FIRST_LOOKS_BUDGET_MS = 4 * 60 * 1000;
+// Starting and looking each stop taking on new mailboxes after this long, so
+// the hourly run still reaches what follows it.
+const START_RULES_BUDGET_MS = 4 * 60 * 1000;
 
 type FirstLook = { emailAccountId: string; provider: string; logger: Logger };
 
@@ -100,7 +101,7 @@ async function startRulesForNewMailboxes({
           },
         },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: "asc" },
     });
 
     const withAiAccess = emailAccounts.filter((emailAccount) =>
@@ -110,8 +111,18 @@ async function startRulesForNewMailboxes({
       ),
     );
 
-    for (const emailAccount of withAiAccess) {
-      if (looks.length >= START_RULES_PER_RUN) break;
+    // The first mailbox moves on every hour, so mailboxes that are slow to fail
+    // cannot use up the budget in front of the same ones each time.
+    const turn =
+      Math.floor(Date.now() / (60 * 60 * 1000)) % withAiAccess.length;
+    const inOrder = [
+      ...withAiAccess.slice(turn),
+      ...withAiAccess.slice(0, turn),
+    ];
+    const deadline = Date.now() + START_RULES_BUDGET_MS;
+
+    for (const emailAccount of inOrder) {
+      if (looks.length >= START_RULES_PER_RUN || Date.now() > deadline) break;
 
       const log = logger.with({ emailAccountId: emailAccount.id });
       try {
@@ -139,14 +150,15 @@ async function startRulesForNewMailboxes({
 
 // The look is slow, so it runs after the answer. Outside a request there is no
 // answer to wait for; it then runs last and stops starting new looks once the
-// budget is spent, so the caller's remaining work is still reached.
+// budget is spent, so the caller's remaining work is still reached. A look not
+// reached leaves its mailbox unmarked for the next run.
 async function scheduleFirstLooks(looks: FirstLook[], logger: Logger) {
   if (!looks.length) return;
 
   try {
     after(() => runFirstLooks(looks, logger));
   } catch {
-    await runFirstLooks(looks, logger, Date.now() + FIRST_LOOKS_BUDGET_MS);
+    await runFirstLooks(looks, logger, Date.now() + START_RULES_BUDGET_MS);
   }
 }
 
