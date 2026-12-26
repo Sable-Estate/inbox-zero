@@ -19,7 +19,12 @@ const noSleep = async () => undefined;
 
 function collect() {
   const pages: PassPage[] = [];
-  return { pages, onPage: async (p: PassPage) => void pages.push(p) };
+  return {
+    pages,
+    onPage: async (p: PassPage) => {
+      pages.push(p);
+    },
+  };
 }
 
 const boxFile = (id: string, extra = {}) => ({
