@@ -3350,6 +3350,7 @@ msgstr "Tüm göndericileri göstermek için tıklayın"
 #: app/(app)/[emailAccountId]/calendars/ConfigureBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: components/ai-elements/ai-text.tsx
 #: components/email-list/AttachmentPreview.tsx
 msgid "Close"
 msgstr "Kapat"
@@ -3786,6 +3787,7 @@ msgstr "Konuşmayı siz paylaştınız"
 msgid "Conversations"
 msgstr "Konuşmalar"
 
+#: components/ai-elements/ai-text.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copied"
 msgstr "Kopyalandı"
@@ -3817,6 +3819,7 @@ msgid "Copy email with details"
 msgstr "E-postayı ayrıntılarıyla kopyala"
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: components/ai-elements/ai-text.tsx
 msgid "Copy link"
 msgstr "Bağlantıyı kopyala"
 
@@ -9946,6 +9949,10 @@ msgstr "Rezervasyon bağlantısını aç"
 msgid "Open email"
 msgstr "E-postayı aç"
 
+#: components/ai-elements/ai-text.tsx
+msgid "Open external link?"
+msgstr "Harici bağlantı açılsın mı?"
+
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
 msgstr "{providerName} içinde aç"
@@ -9964,6 +9971,10 @@ msgstr "E-posta sağlayıcısında aç"
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Open in reader"
 msgstr "Okuyucuda aç"
+
+#: components/ai-elements/ai-text.tsx
+msgid "Open link"
+msgstr "Bağlantıyı aç"
 
 #: app/(app)/early-access/page.tsx
 msgid "Open Mail"
@@ -14922,6 +14933,10 @@ msgstr "Bir şey dosyaladığımızda her seferinde e-posta alacaksınız. Düze
 #: app/(app)/[emailAccountId]/drive/ConnectDrive.tsx
 msgid "You'll need to create new folders for filing"
 msgstr "Dosyalama için yeni klasörler oluşturmanız gerekecek"
+
+#: components/ai-elements/ai-text.tsx
+msgid "You're about to visit an external website."
+msgstr "Harici bir web sitesini ziyaret etmek üzeresiniz."
 
 #: app/(app)/[emailAccountId]/briefs/Onboarding.tsx
 msgid "You're all set! Enable meeting briefs to get started:"
