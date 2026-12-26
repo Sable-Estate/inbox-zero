@@ -96,7 +96,11 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
         emailAccountId,
       });
       if (!response.ok) throw new Error("Failed to load chats");
-      return (await response.json()) as GetChatReadConversationsResponse;
+      return {
+        ...((await response.json()) as GetChatReadConversationsResponse),
+        // The rows kept while another filter loads are not shown.
+        forTag: tag,
+      };
     },
     {
       refreshInterval: () => shouldChatRefresh(document.hidden),
@@ -110,7 +114,8 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
   );
   const providers = new Set(connected.map((connection) => connection.provider));
   // While the filter is loading or failed, rows kept from before are not shown.
-  const conversations = tagWaiting ? [] : (data?.conversations ?? []);
+  const conversations =
+    tagWaiting || data?.forTag !== tag ? [] : (data?.conversations ?? []);
 
   // The rows hold their tags: a change made anywhere reads them again.
   useEffect(() => {

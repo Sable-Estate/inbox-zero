@@ -4,6 +4,7 @@ import type { ScopedMutator } from "swr";
 import { toastError, toastUndo } from "@/components/Toast";
 import {
   refreshAllTags,
+  confirmPlaceTags,
   setPlaceTagsLocally,
   type PlaceTagsValue,
 } from "@/components/tags/use-tags";
@@ -66,6 +67,7 @@ export async function pressTag({
 }) {
   await changeLocally(ctx, places, current, tag, state);
   const before: Before = [];
+  let settled = true;
   for (let i = 0; i < places.length; i += PLACES_PER_CALL) {
     const result = await attempt(() =>
       setTagAction({
@@ -81,7 +83,9 @@ export async function pressTag({
       return;
     }
     before.push(...result.data.before);
+    settled &&= result.data.settled;
   }
+  if (settled) for (const place of places) confirmPlaceTags(place);
   offerUndo(ctx, state, before);
   await refreshAllTags(ctx.mutate);
 }
@@ -114,6 +118,7 @@ export async function pressNewTag({
   if (!result?.data) return await failed(ctx, result);
   const { tag, created, before } = result.data;
   const all: Before = [...before];
+  let settled = result.data.settled;
   for (let i = PLACES_PER_CALL; i < places.length; i += PLACES_PER_CALL) {
     const more = await attempt(() =>
       setTagAction({
@@ -129,7 +134,9 @@ export async function pressNewTag({
       return;
     }
     all.push(...more.data.before);
+    settled &&= more.data.settled;
   }
+  if (settled) for (const place of places) confirmPlaceTags(place);
   offerNewTagUndo(ctx, all, tag.id, created);
   await refreshAllTags(ctx.mutate);
   return tag;
@@ -170,6 +177,7 @@ export async function acceptOrRefuse({
   );
   if (!result?.data) return await failed(ctx, result);
   const before = result.data.before;
+  if (result.data.settled) confirmPlaceTags(place);
   toastUndo({
     message: state === "on" ? ctx.text.accepted : ctx.text.refused,
     onUndo: () => undo(ctx, before),
@@ -215,8 +223,9 @@ function offerDeleteUndo(ctx: TagContext, deleted: DeletedTag) {
         }),
       );
       if (!undone?.data) {
-        await failed(ctx, undone);
         offerDeleteUndo(ctx, deleted);
+        await failed(ctx, undone);
+        return;
       }
       await refreshAllTags(ctx.mutate);
     },

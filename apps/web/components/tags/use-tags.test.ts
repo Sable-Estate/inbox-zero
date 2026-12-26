@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  confirmPlaceTags,
   fetchPlaceValues,
   setPlaceTagsLocally,
   withNames,
@@ -78,6 +79,34 @@ describe("tags of places when the engine does not answer", () => {
     });
     const down = await fetchPlaceValues([place]);
     expect(down[key].tags.map((t) => t.id)).toEqual(["a"]);
+  });
+
+  it("a press the engine has confirmed stays when the next read is stale", async () => {
+    answer({
+      enabled: true,
+      stale: false,
+      unavailable: [],
+      waiting: {},
+      tags: { [key]: [{ id: "a", name: "Acme", kind: "company" }] },
+    });
+    await fetchPlaceValues([place]);
+    await setPlaceTagsLocally(vi.fn(), place, {
+      tags: [
+        { id: "a", name: "Acme", kind: "company" },
+        { id: "b", name: "Plan", kind: "project" },
+      ],
+      available: true,
+    });
+    confirmPlaceTags(place);
+    answer({
+      enabled: true,
+      stale: true,
+      unavailable: [],
+      waiting: {},
+      tags: { [key]: [] },
+    });
+    const down = await fetchPlaceValues([place]);
+    expect(down[key].tags.map((t) => t.id)).toEqual(["a", "b"]);
   });
 
   it("a chip whose name is not known yet is left out until the menu gives it", () => {

@@ -54,7 +54,7 @@ export async function setTagOnPlaces({
   places: TagPlace[];
   tagId: string;
   state: TagState;
-}): Promise<{ before: TagBefore[] }> {
+}): Promise<{ before: TagBefore[]; settled: boolean }> {
   requireEngineConfig();
   const current = await within(
     READ_BEFORE_MS,
@@ -81,12 +81,12 @@ export async function setTagOnPlaces({
   });
   // When the state before is not known, an Undo can only take back a press that
   // has not gone yet: the send waits a moment for it.
-  await applyTagStates({
+  const { settled } = await applyTagStates({
     userId,
     entries: places.map((place) => ({ place, tagId, state })),
     delaySend: before.some((b) => b.state === "unknown"),
   });
-  return { before };
+  return { before, settled };
 }
 
 // The wishes, per place and tag, each with its own state.
@@ -104,7 +104,7 @@ export async function applyTagStates({
     userId,
     entries.map((e) => e.place),
   );
-  if (!resolved) return { applied: 0 };
+  if (!resolved) return { applied: 0, settled: true };
   const wishes: TagWish[] = [];
   for (const entry of entries) {
     const targets = resolved.targets.get(placeKey(entry.place)) ?? [];
@@ -138,7 +138,21 @@ export async function applyTagStates({
         refs: [...new Set(wishes.map((w) => w.target.ref))],
       }),
     );
-  return { applied: wishes.length };
+  // Nothing waits any more for these places: the engine has the press.
+  const waiting = wishes.length
+    ? await prisma.engineTagChange.count({
+        where: {
+          personId: resolved.subject.personId,
+          OR: wishes.map((w) => ({
+            connectionId: w.target.connectionId,
+            refKind: w.target.refKind,
+            ref: w.target.ref,
+            tagId: w.tagId,
+          })),
+        },
+      })
+    : 0;
+  return { applied: wishes.length, settled: waiting === 0 };
 }
 
 export async function getSubject(userId: string) {
@@ -178,13 +192,13 @@ export async function createTagOnPlaces({
   );
   const made = await createTag(subject, { name, kind });
   const tag = { id: made.id, name: made.name, kind: made.kind };
-  const { before } = await setTagOnPlaces({
+  const { before, settled } = await setTagOnPlaces({
     userId,
     places,
     tagId: tag.id,
     state: "on",
   });
-  return { tag, created: !existed, before };
+  return { tag, created: !existed, before, settled };
 }
 
 export async function renamePersonTag(
@@ -209,7 +223,7 @@ export async function deletePersonTag(userId: string, tagId: string) {
   const pressed = await prisma.engineTagChange.findMany({
     where: { personId: subject.personId, tagId },
     select: { connectionId: true, refKind: true, ref: true, state: true },
-    take: MAX_USES,
+    take: MAX_USES + 1,
   });
   const waiting = pressed.filter((w) => w.state === "on");
   // A removal that has not gone yet: the person no longer had it there. An
@@ -246,7 +260,8 @@ export async function deletePersonTag(userId: string, tagId: string) {
     ? {
         tag: { name: tag.name, kind: tag.kind },
         uses: unique.slice(0, MAX_USES),
-        truncated: more || unique.length > MAX_USES,
+        truncated:
+          more || pressed.length > MAX_USES || unique.length > MAX_USES,
       }
     : null;
 }

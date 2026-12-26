@@ -63,6 +63,7 @@ vi.mock("swr", () => ({
       mocks.listKeys.push(key);
       return {
         data: {
+          forTag: key[4] ?? "",
           conversations: [
             {
               id: "conversation-1",

@@ -25,6 +25,8 @@ export const TAGS_CHANGED_EVENT = "raven:tags-changed";
 // empty the tags the page already holds.
 let lastMenuTags: GetEngineTagsResponse["tags"] = [];
 const lastPlaceValues = new Map<string, PlaceTagsValue>();
+// What a press showed before anything confirmed it.
+const pressedValues = new Map<string, PlaceTagsValue>();
 
 export function useTagMenu() {
   const {
@@ -74,9 +76,17 @@ export function setPlaceTagsLocally(
   place: TagPlace,
   value: PlaceTagsValue,
 ) {
-  // Not kept as "last known": a press nothing has confirmed must not be what a
+  // Not "last known" yet: a press nothing has confirmed must not be what a
   // stale answer falls back to (an Undo drops the waiting press).
+  pressedValues.set(placeKey(place), value);
   return mutate(tagKey(place), value, { revalidate: false });
+}
+
+// The engine has the press (nothing waits any more): it is what a stale answer
+// falls back to from now on.
+export function confirmPlaceTags(place: TagPlace) {
+  const value = pressedValues.get(placeKey(place));
+  if (value) lastPlaceValues.set(placeKey(place), { ...value, stale: false });
 }
 
 // Everything that shows a tag is read again: rows, the picker, the filter's

@@ -11,6 +11,8 @@ const PAGE = 500;
 // form the files table is searched by. Throws on any engine failure: the
 // caller must never show an unfiltered list instead.
 export async function taggedFileKeys(userId: string, tagId: string) {
+  // Read first: a press that is sent meanwhile is then in the engine's answer.
+  const waiting = await waitingItemsOfTag(userId, tagId);
   const found: { connectionId: string; fileId: string }[] = [];
   let cursor: string | undefined;
   do {
@@ -25,7 +27,6 @@ export async function taggedFileKeys(userId: string, tagId: string) {
   } while (cursor && found.length < MAX_FILES);
 
   // What waits to be sent counts, as in the chips.
-  const waiting = await waitingItemsOfTag(userId, tagId);
   const accepted = found.filter(
     (f) => !waiting.notOn.has(`${f.connectionId}|${f.fileId}`),
   );

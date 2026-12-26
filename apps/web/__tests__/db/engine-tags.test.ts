@@ -891,6 +891,29 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     expect(Object.keys(menu.mailAfter)).toEqual(["tags-a"]);
   });
 
+  it("the emails filter leaves out a conversation whose removal waits; a press says whether it settled", async () => {
+    const t = await tag("tags-a", "Mail filter", "topic");
+    const p = thread("tags-a", 6);
+    const sent = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [p],
+      tagId: t.id,
+      state: "on",
+    });
+    expect(sent.settled).toBe(true);
+    expect((await taggedEmailIds("tags-a", t.id)).ids).toEqual(["tags-a-m-6"]);
+    engine.down = 503;
+    const held = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [p],
+      tagId: t.id,
+      state: "off",
+    });
+    engine.down = null;
+    expect(held.settled).toBe(false);
+    expect((await taggedEmailIds("tags-a", t.id)).ids).toEqual([]);
+  });
+
   it("the files filter agrees with the chips while a press waits", async () => {
     const t = await tag("tags-a", "Waiting filter", "topic");
     const a: TagPlace = { kind: "file", fileId: "sf-a-0" };

@@ -10,6 +10,8 @@ const CONVERSATION_PREFIX = "conversation/";
 // conversation id. Throws on any engine failure: the caller must never show an
 // unfiltered list instead.
 export async function taggedConversations(userId: string, tagId: string) {
+  // Read first: a press that is sent meanwhile is then in the engine's answer.
+  const waiting = await waitingItemsOfTag(userId, tagId);
   const found: { connectionId: string; providerConversationId: string }[] = [];
   let cursor: string | undefined;
   do {
@@ -30,7 +32,6 @@ export async function taggedConversations(userId: string, tagId: string) {
   } while (cursor && found.length < MAX_CONVERSATIONS);
 
   // What waits to be sent counts, as in the chips.
-  const waiting = await waitingItemsOfTag(userId, tagId);
   const accepted = found.filter(
     (f) =>
       !waiting.notOn.has(
