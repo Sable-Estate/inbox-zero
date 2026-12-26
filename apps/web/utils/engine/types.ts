@@ -275,7 +275,17 @@ export type EngineContact = {
   saved: boolean;
   written_to: boolean;
   linkedin: { url: string; from: LinkedinSource } | null;
-  suggestions: unknown[];
+  suggestions: ContactSuggestion[];
+};
+
+// "These two are the same person". `contacts` and `addresses` are not in the
+// same order; an address may be a chat id, so the other person is read for
+// what is shown.
+export type ContactSuggestion = {
+  kind: "same_person";
+  contacts: string[];
+  name: string | null;
+  addresses: string[];
 };
 
 export type ContactsRequest = {
@@ -308,6 +318,31 @@ export type OpenItemDecisionRequest = {
   thread: string;
   contact?: string;
 };
+
+export type SamePersonDecisionRequest = {
+  kind: "same_person";
+  action: "accept" | "refuse";
+  contacts: [string, string];
+};
+
+export type ProjectRefusalRequest = {
+  kind: "project";
+  action: "refuse";
+  item: { connection_id: string; item_id: string };
+  project_id: string;
+};
+
+export type ItemSuggestion = {
+  item: { connection_id: string; item_id: string };
+  name: string;
+  reason: string;
+  strength: number;
+} & (
+  | { kind: "tag"; tag_id: string; tag_kind: TagKind }
+  | { kind: "project"; project_id: string; members_count: number }
+);
+
+export type ItemSuggestionsResponse = { suggestions: ItemSuggestion[] };
 
 export type DecisionResponse = { decision: { id: string } };
 

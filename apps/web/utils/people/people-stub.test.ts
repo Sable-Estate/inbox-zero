@@ -19,6 +19,7 @@ import {
   readTimeline,
   search,
   sendLinkedinDecision,
+  sendSamePersonDecision,
   sendOpenItemDecision,
   undoDecision,
 } from "@/utils/engine/client";
@@ -280,6 +281,75 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
       // Decided again since: the engine says so.
       expect(error).toMatchObject({ status: 409, code: "undo_outdated" });
     });
+  });
+
+  it("same person: suggested for one name and two addresses, Yes, No and Undo of each", async () => {
+    const first = `dana.${run}@one.example`;
+    const second = `dana.${run}@two.example`;
+    const name = `Dana Brook${run}`;
+    await ingest({
+      person_id: person.personId,
+      org_id: person.orgId,
+      connection_id: connection,
+      source: "gmail",
+      epoch,
+      batch_id: `b-same-${run}`,
+      items: [
+        mail("dana-one", ago(3), [{ address: first, name, role: "from" }]),
+        mail("dana-two", ago(2), [{ address: second, name, role: "from" }]),
+      ],
+    });
+    const idOf = async (address: string) =>
+      (await findContacts(person, { address })).contacts[0].id;
+    const [a, b] = [await idOf(first), await idOf(second)];
+    expect(a).not.toBe(b);
+
+    // The two lists are not in the same order: never matched by position.
+    const suggestion = (await getContact(person, a)).suggestions.find(
+      (s) => s.kind === "same_person",
+    );
+    expect(suggestion?.contacts.slice().sort()).toEqual([a, b].sort());
+    expect(suggestion?.addresses.slice().sort()).toEqual(
+      [first, second].sort(),
+    );
+
+    const yes = await sendSamePersonDecision(person, {
+      kind: "same_person",
+      action: "accept",
+      contacts: [a, b],
+    });
+    for (const id of [a, b])
+      expect((await getContact(person, id)).addresses.slice().sort()).toEqual(
+        [first, second].sort(),
+      );
+    await undoDecision(person, yes.decision.id);
+    expect((await getContact(person, a)).addresses).toEqual([first]);
+    expect((await getContact(person, b)).addresses).toEqual([second]);
+
+    const no = await sendSamePersonDecision(person, {
+      kind: "same_person",
+      action: "refuse",
+      contacts: [a, b],
+    });
+    expect(
+      (await getContact(person, a)).suggestions.some(
+        (s) => s.kind === "same_person",
+      ),
+    ).toBe(false);
+    await undoDecision(person, no.decision.id);
+    expect(
+      (await getContact(person, a)).suggestions.some(
+        (s) => s.kind === "same_person",
+      ),
+    ).toBe(true);
+
+    await expect(
+      sendSamePersonDecision(stranger, {
+        kind: "same_person",
+        action: "accept",
+        contacts: [a, b],
+      }),
+    ).rejects.toMatchObject({ status: 404 });
   });
 
   it("another person gets 404 and sees nothing", async () => {
