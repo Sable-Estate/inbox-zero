@@ -20,6 +20,7 @@ export function useTagContext(): TagContext {
       cantUndo: t`Can't undo`,
       deletedPartly: t`Tag deleted. Undo brings back its first 10,000 uses.`,
       failed: t`Couldn't change tags. Try again.`,
+      partlyChanged: t`Some of them may have been changed`,
     },
   };
 }

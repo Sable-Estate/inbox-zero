@@ -167,7 +167,12 @@ describe.skipIf(!stub.url)("contacts against the engine stand-in", () => {
   it("an address taken out of a contact does not come back as a suggestion", async () => {
     const kept = `kept.${run}@three.example`;
     const gone = `gone.${run}@three.example`;
-    const page = (addresses: string[], mode: "full" | "changes", n: number) =>
+    const page = (
+      addresses: string[],
+      mode: "full" | "changes",
+      n: number,
+      after?: string,
+    ) =>
       sendAddressBookPage(person, {
         connection_id: connection,
         epoch: `e-${run}`,
@@ -175,6 +180,7 @@ describe.skipIf(!stub.url)("contacts against the engine stand-in", () => {
         kind: "other",
         mode,
         run_id: `r-out-${run}-${n}`,
+        ...(after && { after }),
         page: 0,
         final: true,
         entries: [
@@ -191,7 +197,7 @@ describe.skipIf(!stub.url)("contacts against the engine stand-in", () => {
       (await findContacts(person, { address: gone })).contacts,
     ).toHaveLength(1);
 
-    await page([kept], "changes", 2);
+    await page([kept], "changes", 2, `r-out-${run}-1`);
     expect((await findContacts(person, { address: gone })).contacts).toEqual(
       [],
     );

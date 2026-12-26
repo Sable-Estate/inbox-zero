@@ -14087,6 +14087,10 @@ msgstr "Software Engineer"
 msgid "Some mail apps don't report it"
 msgstr "Some mail apps don't report it"
 
+#: components/tags/use-tag-text.ts
+msgid "Some of them may have been changed"
+msgstr "Some of them may have been changed"
+
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
 msgstr "Some rules were excluded by learned patterns."

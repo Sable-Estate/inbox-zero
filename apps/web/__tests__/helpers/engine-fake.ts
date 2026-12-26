@@ -942,11 +942,10 @@ export class FakeEngine {
       const id = decodeURIComponent(undo[1]);
       const d = this.decisions.get(id);
       if (!d || d.person !== claim.sub) return error(404, "not_found");
+      // A repeated undo is answered as done.
+      if (d.undone) return reply(200, { undone: true });
       const seen = this.decisionVersions.get(id);
-      if (
-        d.undone ||
-        d.keys.some((k) => (this.useVersion.get(k) ?? 0) !== seen?.get(k))
-      )
+      if (d.keys.some((k) => (this.useVersion.get(k) ?? 0) !== seen?.get(k)))
         return error(409, "undo_outdated");
       for (const [key, was] of d.before) {
         const [connectionId, itemId] = key.split("|");

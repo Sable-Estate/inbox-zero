@@ -41,6 +41,7 @@ import {
   deletePersonTag,
   deleteTagIfUnused,
   getSubject,
+  PartlyChangedError,
   listPersonTags,
   renamePersonTag,
   restoreDeletedTag,
@@ -793,6 +794,109 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     expect(
       Object.values(read.tags).map((u) => u.map((x) => !!x.suggested)),
     ).toEqual([[true], [true]]);
+  });
+
+  describe("a click of two parts", () => {
+    const secondPart = (r: { path: string; body?: any }) =>
+      r.path === "/v1/decisions" && (r.body?.threads ?? []).length === 20;
+    const setup = async (name: string) => {
+      engine.decisionsOn = true;
+      await index("tags-a", 520, 10);
+      const t = await tag("tags-a", name, "topic");
+      const places = Array.from({ length: 520 }, (_, i) => thread("tags-a", i));
+      for (let i = 0; i < places.length; i += 100)
+        await applyTagStates({
+          userId: "tags-a",
+          entries: places.slice(i, i + 100).map((place) => ({
+            place,
+            tagId: t.id,
+            state: "suggested" as const,
+          })),
+        });
+      logged.length = 0;
+      return { t, places };
+    };
+
+    it("the second part fails: nothing stays decided, one warning", async () => {
+      const { t, places } = await setup("Secret many a");
+      engine.forced = [
+        { status: 500, code: "internal_error", match: secondPart },
+      ];
+      await expect(
+        setTagOnPlaces({
+          userId: "tags-a",
+          places,
+          tagId: t.id,
+          state: "off",
+        }),
+      ).rejects.toMatchObject({ status: 500, code: "internal_error" });
+      engine.forced = [];
+      expect(engine.decisions.size).toBe(1);
+      expect([...engine.decisions.values()].every((d) => d.undone)).toBe(true);
+      const warnings = logged.filter((l) =>
+        l.includes("Tag decision not sent"),
+      );
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("internal_error");
+      expect(logged.join("\n")).not.toContain("Secret many");
+    });
+
+    it("the second part fails and taking back the first fails too: the person is told some may have changed", async () => {
+      const { t, places } = await setup("Secret many b");
+      engine.forced = [
+        { status: 500, code: "internal_error", match: secondPart },
+        {
+          status: 500,
+          code: "internal_error",
+          match: (r) => /^\/v1\/decisions\/[^/]+\/undo$/.test(r.path),
+        },
+      ];
+      await expect(
+        setTagOnPlaces({
+          userId: "tags-a",
+          places,
+          tagId: t.id,
+          state: "off",
+        }),
+      ).rejects.toBeInstanceOf(PartlyChangedError);
+      engine.forced = [];
+      const warnings = logged.filter((l) =>
+        l.includes("Tag decision partly done and not taken back"),
+      );
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("internal_error");
+      expect(warnings[0]).toContain("partsLeft");
+      expect(logged.join("\n")).not.toContain("Secret many");
+    });
+
+    it("Undo pressed twice, the second part failing the first time: the second press ends well", async () => {
+      const { t, places } = await setup("Many c");
+      const { before } = await setTagOnPlaces({
+        userId: "tags-a",
+        places,
+        tagId: t.id,
+        state: "off",
+      });
+      let undos = 0;
+      engine.forced = [
+        {
+          status: 500,
+          code: "internal_error",
+          match: (r) =>
+            /^\/v1\/decisions\/[^/]+\/undo$/.test(r.path) && ++undos === 2,
+        },
+      ];
+      await expect(
+        applyTagStates({ userId: "tags-a", entries: before }),
+      ).rejects.toMatchObject({ status: 500 });
+      engine.forced = [];
+      const again = await applyTagStates({ userId: "tags-a", entries: before });
+      expect({ settled: again.settled, outdated: again.outdated }).toEqual({
+        settled: true,
+        outdated: false,
+      });
+      expect([...engine.decisions.values()].every((d) => d.undone)).toBe(true);
+    });
   });
 
   it("engine down: Undo does not take away the tags that were there before", async () => {

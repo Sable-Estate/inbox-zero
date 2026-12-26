@@ -14088,6 +14088,10 @@ msgstr "ソフトウェアエンジニア"
 msgid "Some mail apps don't report it"
 msgstr "一部のメールアプリは開封を通知しません"
 
+#: components/tags/use-tag-text.ts
+msgid "Some of them may have been changed"
+msgstr "一部が変更された可能性があります"
+
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
 msgstr "一部のルールは学習済みパターンにより除外されました。"

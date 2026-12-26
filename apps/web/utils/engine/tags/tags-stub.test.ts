@@ -118,10 +118,12 @@ describe.skipIf(!stub.url)("tags against the engine stand-in", () => {
       (await putTagOn(person, suggestedTag.id, { ...targets, suggested: true }))
         .tagged,
     ).toBe(3);
-    const suggestedOf = async () =>
-      (await readTags(person, targets)).items.filter((i) =>
+    const suggestedOf = async () => {
+      const read = await readTags(person, targets);
+      return [...read.items, ...read.threads].filter((i) =>
         i.tags.some((t) => t.id === suggestedTag.id && t.suggested),
       ).length;
+    };
     for (let round = 0; round < 2; round++) {
       const refusal = await decideTagSuggestion(
         person,

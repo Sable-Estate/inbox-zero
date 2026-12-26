@@ -14088,6 +14088,10 @@ msgstr "Inżynier oprogramowania"
 msgid "Some mail apps don't report it"
 msgstr "Niektóre aplikacje pocztowe tego nie zgłaszają"
 
+#: components/tags/use-tag-text.ts
+msgid "Some of them may have been changed"
+msgstr "Niektóre mogły zostać zmienione"
+
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
 msgstr "Niektóre reguły zostały wykluczone przez zapamiętane wzorce."

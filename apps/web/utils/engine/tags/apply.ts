@@ -34,6 +34,9 @@ const DECISION_PART_SIZE = 500;
 
 class NoDecisionError extends Error {}
 
+// Some parts of a click stay decided: the person is told so.
+export class PartlyChangedError extends Error {}
+
 // A press answers within seconds even when the engine hangs: the state before
 // is read for a moment at most, and one send is tried for a moment at most.
 const READ_BEFORE_MS = 2000;
@@ -279,8 +282,19 @@ async function decideSuggestions(
       made.push(id);
     }
   } catch (error) {
+    let notTakenBack = 0;
     for (const id of made)
-      await undoDecision(resolved.subject, id).catch(() => undefined);
+      await undoDecision(resolved.subject, id).catch(() => {
+        notTakenBack++;
+      });
+    if (notTakenBack > 0) {
+      logger.warn("Tag decision partly done and not taken back", {
+        status: error instanceof EngineHttpError ? error.status : "error",
+        code: error instanceof EngineHttpError ? error.code : undefined,
+        partsLeft: notTakenBack,
+      });
+      throw new PartlyChangedError();
+    }
     if (error instanceof NoDecisionError) return null;
     // Only an engine that does not know the new form is asked the old way.
     if (

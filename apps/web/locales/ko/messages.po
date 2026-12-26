@@ -14088,6 +14088,10 @@ msgstr "소프트웨어 엔지니어"
 msgid "Some mail apps don't report it"
 msgstr "일부 메일 앱은 열람을 알리지 않습니다"
 
+#: components/tags/use-tag-text.ts
+msgid "Some of them may have been changed"
+msgstr "일부가 변경되었을 수 있습니다"
+
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
 msgstr "일부 규칙은 학습된 패턴에 의해 제외되었어요."

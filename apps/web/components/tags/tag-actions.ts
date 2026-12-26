@@ -18,6 +18,7 @@ import {
   setTagAction,
 } from "@/utils/actions/engine-tags";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
+import { PARTLY_CHANGED_MESSAGE } from "@/utils/engine/tags/partly-changed";
 import { getActionErrorMessage } from "@/utils/error";
 import type { TagKind, TagUse } from "@/utils/engine/types";
 
@@ -31,6 +32,7 @@ export type TagText = {
   deleted: string;
   deletedPartly: string;
   failed: string;
+  partlyChanged: string;
   cantUndo: string;
 };
 
@@ -315,13 +317,16 @@ async function changeLocally(
 
 async function failed(ctx: TagContext, result: Result) {
   toastError({
-    description: getActionErrorMessage(
-      {
-        serverError: result?.serverError,
-        validationErrors: result?.validationErrors as never,
-      },
-      ctx.text.failed,
-    ),
+    description:
+      result?.serverError === PARTLY_CHANGED_MESSAGE
+        ? ctx.text.partlyChanged
+        : getActionErrorMessage(
+            {
+              serverError: result?.serverError,
+              validationErrors: result?.validationErrors as never,
+            },
+            ctx.text.failed,
+          ),
   });
   await refreshAllTags(ctx.mutate);
 }

@@ -312,8 +312,8 @@ export class FakeContacts {
     }[]
   >();
   decisions: { id: string; person: string; body: any; undone: boolean }[] = [];
-  // contact id -> number of decisions made about it: an undo is only right
-  // while its decision is the newest one.
+  // contact id -> id of the newest decision made about it: an undo is only
+  // right while its decision is that one.
   private readonly newest = new Map<string, string>();
   private readonly before = new Map<
     string,

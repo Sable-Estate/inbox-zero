@@ -14088,6 +14088,10 @@ msgstr "Yazılım mühendisi"
 msgid "Some mail apps don't report it"
 msgstr "Bazı e-posta uygulamaları bunu bildirmez"
 
+#: components/tags/use-tag-text.ts
+msgid "Some of them may have been changed"
+msgstr "Bazıları değişmiş olabilir"
+
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."
 msgstr "Bazı kurallar öğrenilen kalıplar nedeniyle hariç tutuldu."
