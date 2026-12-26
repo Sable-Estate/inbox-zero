@@ -36,6 +36,37 @@ export function searchItemOpenTarget(
       href: prefixPath(open.emailAccountId, `/mail/chats?${params.toString()}`),
     };
   }
+  if (open.kind === "event") {
+    const url = calendarEventUrl(open.url);
+    return url
+      ? { type: "external", href: url }
+      : { type: "none", folder: null };
+  }
   if (open.url) return { type: "external", href: open.url };
   return { type: "none", folder: open.folder };
+}
+
+const CALENDAR_HOSTS = new Set([
+  "calendar.google.com",
+  "www.google.com",
+  "outlook.office.com",
+  "outlook.office365.com",
+  "outlook.live.com",
+]);
+
+// Only an https link to a Google or Microsoft calendar opens. Anything else —
+// another site, a look-alike host, plain http, a script or data URL — leaves the
+// row unlinked rather than sending the person somewhere unexpected.
+function calendarEventUrl(value: string | null): string | null {
+  if (!value) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || !CALENDAR_HOSTS.has(url.hostname))
+    return null;
+  if (!url.pathname.startsWith("/calendar/")) return null;
+  return value;
 }
