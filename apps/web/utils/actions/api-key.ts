@@ -11,7 +11,10 @@ import {
   reduceMcpConnectionScopes,
   revokeMcpConnection,
 } from "@/utils/mcp/connections";
+import { headers } from "next/headers";
 import prisma from "@/utils/prisma";
+import { getRequestDevice } from "@/utils/devices/request-device";
+import { recordSignInEvent } from "@/utils/devices/sign-in-log";
 import { generateSecureToken, hashApiKey } from "@/utils/api-key";
 import { actionClient, actionClientUser } from "@/utils/actions/safe-action";
 import { SafeError } from "@/utils/error";
@@ -68,6 +71,18 @@ export const deactivateApiKeyAction = apiKeyActionClient
     });
   });
 
+export const reactivateApiKeyAction = apiKeyActionClient
+  .metadata({ name: "reactivateApiKey" })
+  .inputSchema(deactivateApiKeyBody)
+  .action(async ({ ctx: { userId, emailAccountId }, parsedInput: { id } }) => {
+    // Undo of a click on "Disconnect": the same key works again.
+    const { count } = await prisma.apiKey.updateMany({
+      where: { id, userId, emailAccountId, isActive: false },
+      data: { isActive: true },
+    });
+    if (count === 0) throw new SafeError("Access key not found");
+  });
+
 export const updateMcpServerAccessAction = actionClientUser
   .metadata({ name: "updateMcpServerAccess" })
   .inputSchema(updateMcpServerAccessBody)
@@ -111,7 +126,13 @@ export const revokeMcpConnectionAction = actionClientUser
       );
     }
 
-    await revokeMcpConnection({ userId, clientId });
+    const { appName } = await revokeMcpConnection({ userId, clientId });
+    await recordSignInEvent({
+      userId,
+      event: "APP_DISCONNECTED",
+      appName,
+      ...getRequestDevice(await headers()),
+    });
     return { clientId };
   });
 

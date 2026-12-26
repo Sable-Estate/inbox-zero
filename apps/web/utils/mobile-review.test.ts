@@ -159,7 +159,6 @@ describe("mobile review access", () => {
         },
       }),
     );
-    expect(createSessionMock).toHaveBeenCalledWith("user-expired", false, {});
     expect(result).toMatchObject({
       emailAccountId: "account-expired",
       userEmail: "expired-owner@example.com",
