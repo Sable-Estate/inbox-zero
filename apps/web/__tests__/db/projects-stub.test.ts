@@ -1,0 +1,169 @@
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+// Runs only against a running stand-in: ENGINE_STUB_URL, ENGINE_STUB_SERVICE_KEY
+// and ENGINE_STUB_CLAIM_KEY (made-up keys the stand-in was started with).
+const settings = vi.hoisted(() => ({
+  ENGINE_URL: process.env.ENGINE_STUB_URL,
+  ENGINE_SERVICE_KEY: process.env.ENGINE_STUB_SERVICE_KEY,
+  ENGINE_CLAIM_KEY: process.env.ENGINE_STUB_CLAIM_KEY,
+}));
+vi.mock("@/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/env")>();
+  const env = new Proxy(original.env, {
+    get: (target, key) =>
+      key in settings
+        ? settings[key as keyof typeof settings]
+        : Reflect.get(target, key),
+  });
+  return { ...original, env };
+});
+
+const world = vi.hoisted(() => ({
+  boxes: new Map<string, { gmail: unknown }>(),
+}));
+vi.mock("@/utils/email/local-mail-sync-budget", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("@/utils/email/local-mail-sync-budget")
+    >();
+  return {
+    ...actual,
+    withLocalMailSyncBudget: async (
+      _input: unknown,
+      operation: (signal: AbortSignal) => Promise<unknown>,
+    ) => await operation(new AbortController().signal),
+  };
+});
+vi.mock("@/utils/email-account-client", () => ({
+  getGmailClientForEmail: async ({
+    emailAccountId,
+  }: {
+    emailAccountId: string;
+  }) => {
+    const box = world.boxes.get(emailAccountId);
+    if (!box) throw new Error("token failure");
+    return box.gmail;
+  },
+}));
+
+import prisma from "@/utils/prisma";
+import { FakeMailbox } from "@/__tests__/helpers/gmail-fake";
+import { registerEngineFeed, unregisterEngineFeed } from "@/utils/engine/feed";
+import { gmailMailFeed } from "@/utils/engine/mail/mail-feed";
+import { ProjectUnavailableError } from "@/utils/projects/access";
+import {
+  addItems,
+  addPerson,
+  createProject,
+  removeItem,
+  removePerson,
+} from "@/utils/projects/actions";
+import { openCopy, readProject } from "@/utils/projects/read";
+import { runProjectWorker } from "@/utils/projects/worker";
+
+const tag = Math.random().toString(36).slice(2, 8);
+const ana = `pj-stub-a-${tag}`;
+const dana = `pj-stub-d-${tag}`;
+const org = `pj-stub-org-${tag}`;
+
+vi.setConfig({ testTimeout: 120_000 });
+
+describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.ENGINE_STUB_URL)(
+  "Project pages against the engine stand-in",
+  () => {
+    const box = new FakeMailbox();
+    beforeEach(() => {
+      world.boxes = new Map([[ana, box]]);
+      registerEngineFeed("gmail", gmailMailFeed);
+    });
+    afterEach(() => unregisterEngineFeed("gmail"));
+    afterAll(async () => {
+      await prisma.projectItem.deleteMany({
+        where: { projectId: { not: "" } },
+      });
+      await prisma.projectCopy.deleteMany();
+      await prisma.projectHidden.deleteMany();
+      await prisma.engineOutbox.deleteMany();
+      await prisma.engineMailItem.deleteMany();
+      await prisma.engineMailReader.deleteMany();
+      await prisma.engineConnection.deleteMany();
+      await prisma.enginePerson.deleteMany();
+      await prisma.member.deleteMany({ where: { organizationId: org } });
+      await prisma.organization.deleteMany({ where: { id: org } });
+      await prisma.user.deleteMany({ where: { id: { in: [ana, dana] } } });
+    });
+
+    it("add a mail, share with a colleague, stop sharing: each step as the contract says", async () => {
+      await prisma.organization.create({
+        data: { id: org, name: org, slug: org },
+      });
+      for (const id of [ana, dana]) {
+        await prisma.user.create({
+          data: { id, email: `${id}@example.invalid`, name: id },
+        });
+        const account = await prisma.account.create({
+          data: {
+            userId: id,
+            provider: "google",
+            providerAccountId: `${id}-g`,
+          },
+        });
+        await prisma.emailAccount.create({
+          data: {
+            id,
+            email: `${id}@example.invalid`,
+            userId: id,
+            accountId: account.id,
+          },
+        });
+        await prisma.member.create({
+          data: { organizationId: org, emailAccountId: id },
+        });
+      }
+      box.add({ id: "stub-m1", threadId: "t-stub-m1" });
+
+      const { id } = await createProject(ana, {
+        name: "Made-up project",
+        kind: "project",
+      });
+      await addItems(ana, id, {
+        kind: "thread",
+        emailAccountId: ana,
+        id: "t-stub-m1",
+      });
+      // The mail is not indexed yet: the worker brings it in and shares it.
+      for (let i = 0; i < 6; i++) {
+        await prisma.projectItem.updateMany({
+          data: { nextTryAt: new Date(0), leaseUntil: null },
+        });
+        await runProjectWorker({ budgetMs: 20_000 });
+      }
+      const shown = await readProject(ana, id);
+      expect(shown.items.map((i) => i.state)).toEqual(["ready"]);
+      const shareId = shown.items[0].id;
+
+      await expect(readProject(dana, id)).rejects.toThrow(
+        ProjectUnavailableError,
+      );
+      const { personId } = await addPerson(ana, id, dana);
+      expect((await openCopy(dana, id, shareId)).copy.complete).toBe(true);
+      await removePerson(ana, id, personId);
+      await expect(openCopy(dana, id, shareId)).rejects.toThrow(
+        ProjectUnavailableError,
+      );
+
+      await removeItem(ana, id, shareId, new Date(Date.now() - 61_000));
+      await runProjectWorker({ budgetMs: 20_000 });
+      await runProjectWorker({ budgetMs: 20_000 });
+      expect(await prisma.projectCopy.count()).toBe(0);
+    });
+  },
+);

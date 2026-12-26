@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useAction } from "next-safe-action/hooks";
+import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   ChevronLeftIcon,
@@ -53,7 +54,7 @@ const TABS = ["everything", "emails", "files", "outputs", "people"] as const;
 type Tab = (typeof TABS)[number];
 
 export function ProjectPage({ projectId }: { projectId: string }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const router = useRouter();
   const isPhone = useIsPhone();
   const { emailAccountId } = useAccount();
@@ -382,7 +383,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
               tab === value && "border-primary font-medium text-foreground",
             )}
           >
-            {tabLabel(value, t)}
+            {i18n._(TAB_LABELS[value])}
           </button>
         ))}
       </div>
@@ -464,20 +465,13 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   );
 }
 
-function tabLabel(tab: Tab, t: (s: TemplateStringsArray) => string) {
-  switch (tab) {
-    case "everything":
-      return t`Everything`;
-    case "emails":
-      return t`Emails`;
-    case "files":
-      return t`Files`;
-    case "outputs":
-      return t`Outputs`;
-    case "people":
-      return t`People`;
-  }
-}
+const TAB_LABELS = {
+  everything: msg`Everything`,
+  emails: msg`Emails`,
+  files: msg`Files`,
+  outputs: msg`Outputs`,
+  people: msg`People`,
+};
 
 function EmptyProject() {
   return (

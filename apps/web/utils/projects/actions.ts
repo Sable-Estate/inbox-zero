@@ -9,7 +9,6 @@ import {
   listSubjects,
   updateSubject,
 } from "@/utils/engine/client";
-import { registeredFeedSources } from "@/utils/engine/feed";
 import {
   ensureEngineConnection,
   ensurePerson,
@@ -22,7 +21,7 @@ import {
   requireProjectPerson,
   viaEngine,
 } from "@/utils/projects/access";
-import { CONTENT_SOURCES } from "@/utils/projects/content";
+import { addableSources } from "@/utils/projects/sources";
 import { getGmailClientForEmail } from "@/utils/email-account-client";
 import { createScopedLogger } from "@/utils/logger";
 
@@ -325,7 +324,7 @@ export async function addItems(
 }
 
 async function resolveTarget(userId: string, target: AddTarget) {
-  const feeds = registeredFeedSources();
+  const addable = addableSources();
   if (target.kind === "file") {
     const file = await prisma.storageFile.findFirst({
       where: {
@@ -338,7 +337,7 @@ async function resolveTarget(userId: string, target: AddTarget) {
     const source = fileSource(file.source);
     const sourceRowId =
       source === "raven_drive" ? file.emailAccountId : file.driveConnectionId;
-    if (!source || !sourceRowId || !isReadable(source, feeds))
+    if (!source || !sourceRowId || !addable.includes(source))
       throw new ProjectRefusedError("not_supported");
     return {
       source,
@@ -355,7 +354,7 @@ async function resolveTarget(userId: string, target: AddTarget) {
     },
     select: { id: true },
   });
-  if (!account || !isReadable("gmail", feeds))
+  if (!account || !addable.includes("gmail"))
     throw new ProjectRefusedError("not_supported");
   const itemIds =
     target.kind === "thread"
@@ -391,12 +390,4 @@ function fileSource(source: string): EngineSource | null {
   if (source === "google") return "google_drive";
   if (source === "microsoft") return "onedrive";
   return null;
-}
-
-function isReadable(source: EngineSource, feeds: EngineSource[]) {
-  return CONTENT_SOURCES.includes(source) && feeds.includes(source);
-}
-
-export function canAddFrom(source: EngineSource) {
-  return isReadable(source, registeredFeedSources());
 }

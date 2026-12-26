@@ -178,8 +178,8 @@ export function ThreadActionsMenu({
                 emailAccountId,
                 id: message.threadId,
               }}
+              source={isGoogleProvider(provider) ? "gmail" : "microsoft_mail"}
               canAdd={
-                isGoogleProvider(provider) &&
                 !(message.labelIds ?? []).some((label) =>
                   ["DRAFT", "SPAM", "TRASH"].includes(label),
                 )

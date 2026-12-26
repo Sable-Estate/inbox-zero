@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   ExternalLinkIcon,
@@ -40,7 +42,7 @@ export function ItemRow({
   onRemove: () => void;
   onRetry: () => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const Icon = item.kind === "email" ? MailIcon : FileIcon;
   const waiting = item.state !== "ready";
   const title = item.title || (waiting ? t`Untitled` : t`No subject`);
@@ -129,4 +131,20 @@ export function ItemRow({
       )}
     </div>
   );
+}
+
+const FAIL_REASONS = {
+  deleted: msg`It was deleted or moved to the trash.`,
+  too_large: msg`It is too large (over 100 MB).`,
+  unlinked: msg`Its mailbox or drive is no longer linked.`,
+  timeout: msg`It took more than a day.`,
+  refused: msg`It can't be shared here.`,
+};
+
+function failReasonText(
+  reason: string | null,
+  i18n: { _: (descriptor: MessageDescriptor) => string },
+) {
+  const descriptor = FAIL_REASONS[reason as keyof typeof FAIL_REASONS];
+  return descriptor ? i18n._(descriptor) : "";
 }

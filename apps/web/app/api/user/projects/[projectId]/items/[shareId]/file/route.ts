@@ -19,6 +19,7 @@ export const GET = withAuth("user/projects/file", async (request, context) => {
       "content-length": String(data.length),
       "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
       "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox",
       "cache-control": "private, no-store",
     },
   });

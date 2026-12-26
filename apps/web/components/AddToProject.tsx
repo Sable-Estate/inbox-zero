@@ -17,7 +17,8 @@ import {
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { NewProjectForm } from "@/components/NewProjectForm";
 import { toastError, toastInfo, toastSuccess } from "@/components/Toast";
-import { useProjectsEnabled } from "@/hooks/useProjectsEnabled";
+import { useProjectsAvailability } from "@/hooks/useProjectsEnabled";
+import type { EngineSource } from "@/utils/engine/types";
 import {
   addToProjectTargetAtom,
   type AddToProjectTarget,
@@ -33,14 +34,16 @@ const WATCH_LIMIT = 40;
 // A menu line; shown only where projects exist and the content can be read.
 export function AddToProjectMenuItem({
   target,
-  canAdd,
+  source,
+  canAdd = true,
 }: {
   target: AddToProjectTarget;
-  canAdd: boolean;
+  source: EngineSource;
+  canAdd?: boolean;
 }) {
-  const enabled = useProjectsEnabled();
+  const { enabled, sources } = useProjectsAvailability();
   const setTarget = useSetAtom(addToProjectTargetAtom);
-  if (!enabled || !canAdd) return null;
+  if (!enabled || !canAdd || !sources.includes(source)) return null;
   return (
     <DropdownMenuItem onSelect={() => setTarget(target)}>
       <FolderPlusIcon aria-hidden className="mr-2 size-4" />

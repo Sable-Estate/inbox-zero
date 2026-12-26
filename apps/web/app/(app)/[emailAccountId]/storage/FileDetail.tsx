@@ -21,7 +21,14 @@ import {
 import { toastSuccess } from "@/components/Toast";
 import { prefixPath } from "@/utils/path";
 import type { GetStorageSourceMessageResponse } from "@/app/api/user/storage/source-message/route";
+import type { EngineSource } from "@/utils/engine/types";
 import { formatFileSize, formatWhen, type StorageFileItem } from "./file-list";
+
+const ENGINE_SOURCE_OF_FILE: Record<string, EngineSource> = {
+  raven_drive: "raven_drive",
+  google: "google_drive",
+  microsoft: "onedrive",
+};
 
 export function FileDetail({
   file,
@@ -88,9 +95,8 @@ export function FileDetail({
             )}
             <AddToProjectMenuItem
               target={{ kind: "file", storageFileId: file.id }}
-              canAdd={["raven_drive", "google", "microsoft"].includes(
-                file.source,
-              )}
+              source={ENGINE_SOURCE_OF_FILE[file.source] ?? "dropbox"}
+              canAdd={file.source in ENGINE_SOURCE_OF_FILE}
             />
             {folder && (
               <DropdownMenuItem onSelect={() => onShowFolder(folder)}>

@@ -144,8 +144,8 @@ export function MessageActionsMenu({
 
           <AddToProjectMenuItem
             target={{ kind: "message", emailAccountId, id: message.id }}
+            source={isGoogleProvider(provider) ? "gmail" : "microsoft_mail"}
             canAdd={
-              isGoogleProvider(provider) &&
               !(message.labelIds ?? []).some((label) =>
                 ["DRAFT", "SPAM", "TRASH"].includes(label),
               )
