@@ -57,21 +57,14 @@ export async function handleAccountLinking({
   }
 
   if (!existingAccountId || !hasEmailAccount) {
-    const emailAccountSelect = {
-      accountId: true,
-      userId: true,
-      account: { select: { provider: true } },
-    } as const;
-    const existingEmailAccount =
-      (await prisma.emailAccount.findUnique({
-        where: { email: providerEmail.trim() },
-        select: emailAccountSelect,
-      })) ??
-      (await prisma.emailAccount.findFirst({
-        where: { email: { equals: providerEmail.trim(), mode: "insensitive" } },
-        orderBy: { createdAt: "asc" },
-        select: emailAccountSelect,
-      }));
+    const existingEmailAccount = await prisma.emailAccount.findUnique({
+      where: { email: providerEmail.trim().toLowerCase() },
+      select: {
+        accountId: true,
+        userId: true,
+        account: { select: { provider: true } },
+      },
+    });
 
     if (!existingEmailAccount) return { type: "continue_create" };
 

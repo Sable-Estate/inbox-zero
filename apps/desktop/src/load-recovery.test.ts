@@ -255,55 +255,10 @@ describe("desktop load recovery", () => {
     expect(contents.loadURL).toHaveBeenCalledExactlyOnceWith(mailUrl);
   });
 
-  it("reloads a crashed page at once and falls back to recovery if it crashes again", async () => {
-    const { contents, recovery } = setup();
-    loadDocument(contents);
-    recovery.markReady();
-    contents.emit("render-process-gone", {}, { reason: "crashed" });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(contents.loadURL).toHaveBeenLastCalledWith(mailUrl);
-    loadDocument(contents);
-    recovery.markReady();
-    contents.loadURL.mockClear();
+  it("recovers a crashed renderer and cancels timers when the window closes", async () => {
+    const { contents } = setup();
     contents.emit("render-process-gone", {}, { reason: "crashed" });
     expect(isRecoveryPage(contents.loadURL.mock.lastCall?.[0])).toBe(true);
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(contents.loadURL).toHaveBeenLastCalledWith(mailUrl);
-    await vi.advanceTimersByTimeAsync(60_000);
-    contents.loadURL.mockClear();
-    contents.emit("render-process-gone", {}, { reason: "crashed" });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(contents.loadURL).toHaveBeenCalledExactlyOnceWith(mailUrl);
-  });
-
-  it("does not show recovery for a boot check that was reading the crashed page", async () => {
-    const { contents } = setup();
-    let failContentType = (_error: Error) => {};
-    contents.executeJavaScript.mockReturnValue(
-      new Promise((_resolve, reject) => {
-        failContentType = reject;
-      }),
-    );
-    loadDocument(contents);
-    await vi.advanceTimersByTimeAsync(30_000);
-    contents.emit("render-process-gone", {}, { reason: "crashed" });
-    await vi.advanceTimersByTimeAsync(0);
-    failContentType(new Error("Render frame was disposed"));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(contents.loadURL).toHaveBeenCalledExactlyOnceWith(mailUrl);
-  });
-
-  it("does not reload a page closed when it crashed", async () => {
-    const { contents, recovery } = setup();
-    contents.emit("render-process-gone", {}, { reason: "crashed" });
-    recovery.dispose();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(contents.loadURL).not.toHaveBeenCalled();
-  });
-
-  it("cancels recovery timers when the window closes", async () => {
-    const { contents } = setup();
-    contents.emit("did-fail-load", {}, -106, "Disconnected", mailUrl, true);
     contents.emit("destroyed");
     contents.loadURL.mockClear();
     await vi.advanceTimersByTimeAsync(60_000);
@@ -323,47 +278,7 @@ describe("desktop load recovery", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(contents.loadURL).not.toHaveBeenCalled();
     contents.emit("render-process-gone", {}, { reason: "crashed" });
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(contents.loadURL).toHaveBeenLastCalledWith(currentUrl);
-  });
-
-  it("disarms app watchdogs when navigating to an external origin such as OAuth", async () => {
-    const { contents } = setup();
-    contents.emit("did-start-navigation", {
-      url: mailUrl,
-      isSameDocument: false,
-      isMainFrame: true,
-    });
-    contents.emit("did-start-navigation", {
-      url: "https://accounts.google.com/o/oauth2",
-      isSameDocument: false,
-      isMainFrame: true,
-    });
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(contents.stop).not.toHaveBeenCalled();
-    expect(contents.loadURL).not.toHaveBeenCalled();
-  });
-
-  it("does not arm timers or load recovery after dispose", async () => {
-    const { contents, recovery } = setup();
-    recovery.dispose();
-    contents.emit("did-start-navigation", {
-      url: mailUrl,
-      isSameDocument: false,
-      isMainFrame: true,
-    });
-    contents.emit("did-fail-load", {}, -106, "Disconnected", mailUrl, true);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(contents.stop).not.toHaveBeenCalled();
-    expect(contents.loadURL).not.toHaveBeenCalled();
-  });
-
-  it("treats a crashed booted page as not booted for retryIfNotBooted", async () => {
-    const { contents, recovery } = setup();
-    loadDocument(contents);
-    recovery.markReady();
-    contents.emit("render-process-gone", {}, { reason: "crashed" });
-    recovery.retryIfNotBooted();
-    expect(contents.loadURL).toHaveBeenCalledExactlyOnceWith(mailUrl);
   });
 });

@@ -3,6 +3,7 @@ import type { Logger } from "@/utils/logger";
 import { sendReconnectionEmail } from "@inboxzero/transactional-email";
 import { env } from "@/env";
 import {
+  addUserErrorMessage,
   addUserErrorMessageWithNotification,
   ErrorType,
 } from "@/utils/error-messages";
@@ -111,14 +112,13 @@ export async function cleanupInvalidTokens({
     return;
   }
 
-  const disconnectedAt = new Date();
   const updated = await prisma.account.updateMany({
     where: {
       id: emailAccount.accountId,
       updatedAt: account.updatedAt,
       disconnectedAt: null,
     },
-    data: { ...clearedCredentials, disconnectedAt },
+    data: { ...clearedCredentials, disconnectedAt: new Date() },
   });
 
   if (updated.count === 0) {
@@ -146,16 +146,23 @@ export async function cleanupInvalidTokens({
         })
       : false;
 
-  await addUserErrorMessageWithNotification({
-    userId: emailAccount.userId,
-    userEmail: emailAccount.email,
-    emailAccountId: emailAccount.id,
-    errorType: ErrorType.ACCOUNT_DISCONNECTED,
-    errorMessage,
-    alreadyNotified: sentReconnectionEmail,
-    disconnectedAt,
-    logger,
-  });
+  if (sentReconnectionEmail) {
+    await addUserErrorMessage(
+      emailAccount.userId,
+      ErrorType.ACCOUNT_DISCONNECTED,
+      errorMessage,
+      logger,
+    );
+  } else {
+    await addUserErrorMessageWithNotification({
+      userId: emailAccount.userId,
+      userEmail: emailAccount.email,
+      emailAccountId: emailAccount.id,
+      errorType: ErrorType.ACCOUNT_DISCONNECTED,
+      errorMessage,
+      logger,
+    });
+  }
 
   logger.info("Tokens cleared - user must re-authenticate", { reason });
 }

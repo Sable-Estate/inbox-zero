@@ -28,18 +28,14 @@ describe("OAuth registration recovery", () => {
       name: "notion",
     };
     prisma.mcpIntegration.findUnique.mockImplementation(
-      (async () => integration) as never,
+      async () => integration as never,
     );
-    prisma.mcpIntegration.upsert.mockImplementation((async ({
-      update,
-    }: {
-      update: Record<string, unknown>;
-    }) => {
+    prisma.mcpIntegration.upsert.mockImplementation(async ({ update }) => {
       integration = { ...integration, ...update };
-      return integration;
-    }) as never);
+      return integration as never;
+    });
     vi.mocked(discoverOAuthProtectedResourceMetadata).mockResolvedValue(
-      undefined as never,
+      undefined,
     );
     vi.mocked(discoverAuthorizationServerMetadata).mockResolvedValue({
       issuer: "https://mcp.notion.com",
@@ -50,13 +46,13 @@ describe("OAuth registration recovery", () => {
     });
     vi.mocked(registerClient).mockResolvedValue({
       client_id: "registered-client",
-    } as never);
+    });
     vi.mocked(startAuthorization).mockResolvedValue({
       authorizationUrl: new URL(
         "https://mcp.notion.com/authorize?client_id=registered-client",
       ),
       codeVerifier: "verifier",
-    } as never);
+    });
   });
 
   it("retries registration after transient failure despite cached discovery", async () => {
@@ -79,15 +75,13 @@ describe("OAuth registration recovery", () => {
       prisma.mcpIntegration.upsert.getMockImplementation();
     if (!persistIntegration)
       throw new Error("Integration persistence mock missing");
-    prisma.mcpIntegration.upsert.mockImplementation((async (
-      args: Parameters<typeof prisma.mcpIntegration.upsert>[0],
-    ) => {
+    prisma.mcpIntegration.upsert.mockImplementation(async (args) => {
       if (args.update.oauthClientId) {
         prisma.mcpIntegration.upsert.mockImplementation(persistIntegration);
         throw new Error("Credential storage temporarily unavailable");
       }
-      return persistIntegration(args) as never;
-    }) as never);
+      return persistIntegration(args);
+    });
 
     await expect(startOAuth()).rejects.toThrow(
       "Credential storage temporarily unavailable",

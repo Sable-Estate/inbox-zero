@@ -33,12 +33,11 @@ export const AdminUserControls = () => {
   const { execute: processHistory, isExecuting: isProcessing } = useAction(
     adminProcessHistoryAction,
     {
-      onSuccess: ({ data }) => {
-        const message =
-          data?.outcome === "mail-check-started"
-            ? "Mail check started"
-            : "History processed";
-        toastSuccess({ title: message, description: message });
+      onSuccess: () => {
+        toastSuccess({
+          title: "History processed",
+          description: "History processed",
+        });
       },
       onError: () => {
         toastError({

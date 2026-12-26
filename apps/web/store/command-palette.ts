@@ -1,24 +1,11 @@
 import { atom } from "jotai";
-import isEqual from "lodash/isEqual";
-import type { ThreadSelection } from "@/app/(app)/[emailAccountId]/mail/types";
 
-type SnoozePage = {
-  page: "snooze";
-  source: "snooze" | "readerSnooze";
-  targets: ThreadSelection[];
-};
-
-type SnoozeAction = {
-  targets: ThreadSelection[];
-  run: (until: Date) => void;
-};
-
-export const commandPalettePageAtom = atom<
-  { page: "root" | "accounts" } | SnoozePage | null
->(null);
-export const commandPaletteOpenAtom = atom(
-  (get) => get(commandPalettePageAtom) !== null,
-);
+/**
+ * Open state for the command palette. It lives outside CommandK so surfaces
+ * elsewhere — the combined inbox's toolbar search button, for one — can open
+ * it without faking a ⌘K keystroke.
+ */
+export const commandPaletteOpenAtom = atom(false);
 
 /**
  * Open state for the keyboard shortcuts dialog. Command K and the `?` shortcut
@@ -45,8 +32,7 @@ export type MailCommandContext = {
     markUnread?: () => void;
     move?: () => void;
     openExternal?: () => void;
-    snooze?: SnoozeAction;
-    readerSnooze?: SnoozeAction;
+    snooze?: (until: Date) => void;
     translate?: () => void;
     copyEmail?: () => void;
     comment?: () => void;
@@ -79,16 +65,3 @@ export const mailCommandContextAtom = atom<MailCommandContext | null>(null);
 
 /** Sender actions are resolved inside the active target's account provider. */
 export const senderCommandContextAtom = atom<SenderCommandContext | null>(null);
-
-// A refresh may replace the action without changing which conversations it owns.
-export function getActiveSnooze(
-  page: SnoozePage,
-  actions:
-    | Pick<MailCommandContext["actions"], SnoozePage["source"]>
-    | undefined,
-) {
-  const action = actions?.[page.source];
-  return action && isEqual(page.targets, action.targets)
-    ? action.run
-    : undefined;
-}

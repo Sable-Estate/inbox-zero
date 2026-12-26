@@ -3,16 +3,10 @@ import {
   editorSchema,
   mailFolderSchema,
 } from "@/utils/mcp/mail-client-contract";
-import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
-import { draftAttachmentKeys } from "@/utils/email/compose-draft";
-import {
-  confirmOrPreview,
-  describeHeldSend,
-  firstLines,
-  holdAiSend,
-} from "@/utils/mcp/send-confirmation";
+import { createEmailProvider } from "@/utils/email/provider";
+import { executeDurableEmailSend } from "@/utils/email/durable-email-send";
 import { parsedMessageMetadata } from "@/utils/mail-api/observations";
-import { validateRecipients } from "@/utils/mcp/recipients";
+import { extractEmailAddress, splitRecipientList } from "@/utils/email";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { textToHtmlParagraphs } from "@/utils/string";
 import { emailToContent, ensureEmailSendingEnabled } from "@/utils/mail";
@@ -36,7 +30,7 @@ export const changeMailSchema = readMailSchema.extend({
 });
 export const sendMailSchema = editorSchema.extend({
   mutationId: z.string().uuid(),
-  confirmationId: z.string().optional(),
+  queuedAt: z.number().int().nonnegative(),
 });
 const navigationCache = new Map<
   string,
@@ -206,77 +200,35 @@ export async function sendMailForMcp(
   const reply = args.replyToMessageId
     ? await provider.getMessage(args.replyToMessageId)
     : null;
-  const draftAttachments = args.draftId
-    ? ((await provider.getDraftAttachments(args.draftId))?.attachments ?? [])
-    : [];
-  const request = {
-    userId,
-    confirmationId: args.confirmationId,
-    binding: [
-      "send_mail",
-      emailAccount.id,
-      args.to,
-      args.cc,
-      args.subject,
-      args.body,
-      args.replyToMessageId,
-      args.draftId,
-      draftAttachmentKeys(draftAttachments),
-    ],
-    mutationId: args.mutationId,
-    describe: (id: string) =>
-      describeHeldSend({
-        emailAccountId: emailAccount.id,
-        provider: emailAccount.provider,
-        mutationId: id,
-        logger,
-      }),
-    preview: {
-      from: emailAccount.email,
-      to: args.to,
-      cc: args.cc,
-      subject: args.subject,
-      firstLines: firstLines(args.body),
-      attachments: draftAttachments.map((a) => a.filename),
-      sendTime: "now (after a 10 second undo window)",
+  const outcome = await executeDurableEmailSend({
+    emailAccountId: emailAccount.id,
+    provider: emailAccount.provider,
+    logger,
+    getEmailProvider: async () => provider,
+    input: {
+      mutationId: args.mutationId,
+      queuedAt: args.queuedAt,
+      threadId: reply?.threadId ?? null,
+      messageIds: reply ? [reply.id] : [],
+      email: {
+        to: args.to,
+        cc: args.cc,
+        subject: args.subject,
+        messageHtml: textToHtmlParagraphs(args.body),
+        ...(args.draftId && { providerDraftId: args.draftId }),
+        ...(reply && {
+          replyToEmail: {
+            threadId: reply.threadId,
+            messageId: reply.id,
+            headerMessageId: reply.headers["message-id"],
+            references: reply.headers.references,
+          },
+        }),
+      },
     },
-    send: (mutationId: string) =>
-      holdAiSend({
-        emailAccountId: emailAccount.id,
-        provider: emailAccount.provider,
-        mutationId,
-        threadId: reply?.threadId ?? null,
-        messageIds: reply ? [reply.id] : [],
-        logger,
-        email: {
-          to: args.to,
-          cc: args.cc,
-          subject: args.subject,
-          messageHtml: textToHtmlParagraphs(args.body),
-          ...(args.draftId && {
-            providerDraftId: args.draftId,
-            confirmedAttachments: draftAttachmentKeys(draftAttachments),
-          }),
-          ...(reply && {
-            replyToEmail: {
-              threadId: reply.threadId,
-              messageId: reply.id,
-              headerMessageId: reply.headers["message-id"],
-              references: reply.headers.references,
-            },
-          }),
-        },
-      }),
-  };
-  const outcome = await confirmOrPreview(request);
+  });
   navigationCache.delete(JSON.stringify([userId, emailAccount.id]));
-  if (!outcome.sent) return { emailAccount, ...outcome };
-  return {
-    emailAccount,
-    sent: true,
-    repeat: outcome.repeat,
-    ...outcome.result,
-  };
+  return { emailAccount, ...outcome };
 }
 
 export async function changeMailForMcp(
@@ -305,7 +257,7 @@ export async function changeMailForMcp(
 
 async function mailbox(userId: string, emailAccountId: string, logger: Logger) {
   const emailAccount = await resolveMcpEmailAccount({ userId, emailAccountId });
-  const provider = await createMcpEmailProvider({
+  const provider = await createEmailProvider({
     emailAccountId: emailAccount.id,
     provider: emailAccount.provider,
     logger,
@@ -341,10 +293,22 @@ function serializeMail(
   };
 }
 
+function validateRecipients(to: string, cc?: string) {
+  for (const value of [to, cc].filter(Boolean)) {
+    const recipients = splitRecipientList(value!);
+    const addresses = recipients.map(extractEmailAddress);
+    if (
+      !addresses.length ||
+      addresses.some((address) => !z.email().safeParse(address).success)
+    )
+      throw new Error("Enter valid recipient email addresses.");
+  }
+}
+
 function getMailNavigation(
   userId: string,
   emailAccountId: string,
-  provider: Awaited<ReturnType<typeof createMcpEmailProvider>>,
+  provider: Awaited<ReturnType<typeof createEmailProvider>>,
   logger: Logger,
 ) {
   const key = JSON.stringify([userId, emailAccountId]);
@@ -371,7 +335,7 @@ function getMailNavigation(
 }
 
 async function fetchMailNavigation(
-  provider: Awaited<ReturnType<typeof createMcpEmailProvider>>,
+  provider: Awaited<ReturnType<typeof createEmailProvider>>,
   logger: Logger,
 ) {
   const [labelsResult, countsResult] = await Promise.allSettled([

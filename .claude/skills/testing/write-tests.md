@@ -133,5 +133,5 @@ Run coverage? (y/n)
 If requested, run coverage to identify gaps:
 
 ```bash
-pnpm -F inbox-zero-ai test --run --coverage -- path/to/file.test.ts
+cd apps/web && pnpm test --run --coverage -- path/to/file.test.ts
 ```

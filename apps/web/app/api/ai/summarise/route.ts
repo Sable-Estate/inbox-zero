@@ -13,13 +13,13 @@ export const POST = withEmailAccount(async (request) => {
   const json = await request.json();
   const body = summariseBody.parse(json);
 
-  const text = emailToContentForAI({
+  const prompt = emailToContentForAI({
     textHtml: body.textHtml || undefined,
     textPlain: body.textPlain || undefined,
     snippet: "",
   });
 
-  if (!text)
+  if (!prompt)
     return NextResponse.json({ error: "No text provided" }, { status: 400 });
 
   const userAi = await getEmailAccountWithAi({ emailAccountId });
@@ -32,18 +32,13 @@ export const POST = withEmailAccount(async (request) => {
     hasUserApiKey: !!userAi.user.aiApiKey,
   });
 
-  const cachedSummary = await getSummary({
-    emailAccountId,
-    text,
-    logger: request.logger,
-  });
+  const cachedSummary = await getSummary(prompt);
   if (cachedSummary) return new NextResponse(cachedSummary);
 
   const stream = await summarise({
-    text,
+    text: prompt,
     userEmail: userAi.email,
     userAi,
-    logger: request.logger,
   });
 
   return stream.toTextStreamResponse();

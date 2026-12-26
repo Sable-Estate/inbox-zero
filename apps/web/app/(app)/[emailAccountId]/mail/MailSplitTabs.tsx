@@ -3,7 +3,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { memo, type ReactNode, useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { getMailCategories } from "@/app/(app)/[emailAccountId]/mail/mail-nav";
+import { getMailCategories } from "@/app/(app)/[emailAccountId]/mail/MailSidebar";
 import {
   NewSplitDialog,
   type ExistingSplit,

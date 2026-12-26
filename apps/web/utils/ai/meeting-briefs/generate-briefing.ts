@@ -2,11 +2,6 @@ import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { createPerplexityResearchModel } from "@/utils/ai/meeting-briefs/perplexity";
 import { env } from "@/env";
-import {
-  isHandledUserKeyError,
-  isKnownApiError,
-  SafeError,
-} from "@/utils/error";
 import { createGenerateText } from "@/utils/llms";
 import { getModelForUseCase, LlmUseCase } from "@/utils/llms/use-cases";
 import type { EmailAccountWithAI } from "@/utils/llms/types";
@@ -21,7 +16,6 @@ import { escapeHtml } from "@/utils/string";
 import { formatDateTimeInUserTimezone } from "@/utils/date";
 import {
   getCachedResearch,
-  type ResearchRequest,
   setCachedResearch,
 } from "@/utils/redis/research-cache";
 import type { Logger } from "@/utils/logger";
@@ -112,7 +106,6 @@ export async function aiGenerateMeetingBriefing({
     emailAccount,
     label: "Meeting Briefing",
     modelOptions,
-    redactLogs: true,
     promptHardening: { trust: "untrusted", level: "full" },
   });
 
@@ -153,20 +146,6 @@ export async function aiGenerateMeetingBriefing({
         }),
       },
     });
-  } catch (error) {
-    if (error instanceof SafeError) throw error;
-    // Provider errors can echo the prompt into the server action's error logs.
-    if (isHandledUserKeyError(error)) {
-      throw new SafeError(
-        "Unable to generate the meeting brief. Check your AI provider settings.",
-      );
-    }
-    if (isKnownApiError(error)) {
-      throw new SafeError(
-        "The AI provider could not generate the meeting brief.",
-      );
-    }
-    throw new Error("Meeting briefing generation failed");
   } finally {
     await cleanup();
   }
@@ -216,18 +195,16 @@ async function buildSearchTools({
       description: "Search for information using Perplexity",
       inputSchema: searchInputSchema,
       execute: async ({ query, email, name }) => {
-        logger.info("Perplexity search");
+        logger.info("Perplexity search", { query, email, name });
 
-        const research: ResearchRequest = {
-          userId: emailAccount.userId,
-          source: "perplexity",
+        const cached = await getCachedResearch(
+          emailAccount.userId,
+          "perplexity",
           email,
           name,
-          query,
-        };
-        const cached = await getCachedResearch(research);
+        );
         if (cached) {
-          logger.info("Using cached Perplexity result");
+          logger.info("Using cached Perplexity result", { email });
           return cached;
         }
 
@@ -244,7 +221,6 @@ async function buildSearchTools({
               fallbackModels: [],
               hasUserApiKey: false,
             },
-            redactLogs: true,
             promptHardening: { trust: "untrusted", level: "full" },
           });
 
@@ -253,11 +229,23 @@ async function buildSearchTools({
             prompt: query,
           });
 
-          return cacheResearchResult(research, searchResult.text, logger);
-        } catch (error) {
-          logger.error("Perplexity search failed", {
-            errorType: error instanceof Error ? error.name : "unknown",
+          const text = searchResult.text;
+          if (!text.trim())
+            throw new Error("Empty Perplexity research response");
+
+          setCachedResearch(
+            emailAccount.userId,
+            "perplexity",
+            email,
+            name,
+            text,
+          ).catch((error) => {
+            logger.error("Failed to cache Perplexity result", { error });
           });
+
+          return text;
+        } catch (error) {
+          logger.error("Perplexity search failed", { error, query });
           return "Search failed. Try another search tool.";
         }
       },
@@ -328,18 +316,16 @@ function createWebSearchTool({
     description: "Search the web for information",
     inputSchema: searchInputSchema,
     execute: async ({ query, email, name }) => {
-      logger.info(`Web search (${providerName})`);
+      logger.info(`Web search (${providerName})`, { query, email, name });
 
-      const research: ResearchRequest = {
-        userId: emailAccount.userId,
-        source: "websearch",
+      const cached = await getCachedResearch(
+        emailAccount.userId,
+        "websearch",
         email,
         name,
-        query,
-      };
-      const cached = await getCachedResearch(research);
+      );
       if (cached) {
-        logger.info("Using cached web search result");
+        logger.info("Using cached web search result", { email });
         return cached;
       }
 
@@ -348,7 +334,6 @@ function createWebSearchTool({
           emailAccount,
           label: "Web Search",
           modelOptions,
-          redactLogs: true,
           promptHardening: { trust: "untrusted", level: "full" },
         });
 
@@ -359,29 +344,25 @@ function createWebSearchTool({
           providerOptions,
         });
 
-        return cacheResearchResult(research, searchResult.text, logger);
-      } catch (error) {
-        logger.error("Web search failed", {
-          errorType: error instanceof Error ? error.name : "unknown",
+        const text = searchResult.text;
+
+        setCachedResearch(
+          emailAccount.userId,
+          "websearch",
+          email,
+          name,
+          text,
+        ).catch((error) => {
+          logger.error("Failed to cache web search result", { error });
         });
+
+        return text;
+      } catch (error) {
+        logger.error("Web search failed", { error, query });
         return "Search failed. Try another search tool.";
       }
     },
   });
-}
-
-function cacheResearchResult(
-  research: ResearchRequest,
-  text: string,
-  logger: Logger,
-) {
-  if (!text.trim()) throw new Error("Empty research response");
-  setCachedResearch(research, text).catch(() => {
-    logger.warn("Failed to cache meeting research", {
-      source: research.source,
-    });
-  });
-  return text;
 }
 
 // Exported for testing

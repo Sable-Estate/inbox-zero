@@ -15,29 +15,15 @@ function isRedisConfigured(): boolean {
   return Boolean(env.REDIS_HTTP_URL && env.REDIS_HTTP_TOKEN);
 }
 
-export type ResearchRequest = {
-  userId: string;
-  source: ResearchSource;
-  email: string;
-  name?: string;
-  query: string;
-};
-
-function getResearchCacheKey({
-  userId,
-  source,
-  email,
-  name,
-  query,
-}: ResearchRequest) {
+function getResearchCacheKey(
+  userId: string,
+  source: ResearchSource,
+  email: string,
+  name: string | undefined,
+) {
   const normalizedEmail = email.trim().toLowerCase();
   const normalizedName = name?.trim().toLowerCase() ?? "";
-  const normalizedQuery = query.trim().replace(/\s+/g, " ");
-  const input = JSON.stringify([
-    normalizedEmail,
-    normalizedName,
-    normalizedQuery,
-  ]);
+  const input = `${normalizedEmail}:${normalizedName}`;
   const hash = createHash("sha256").update(input).digest("hex");
   return `${CACHE_KEY_PREFIX}:${source}:${userId}:${hash}`;
 }
@@ -93,41 +79,41 @@ export async function clearCachedResearchForUser(
   }
 }
 
-export async function getCachedResearch({
-  userId,
-  source,
-  email,
-  name,
-  query,
-}: ResearchRequest): Promise<string | null> {
+export async function getCachedResearch(
+  userId: string,
+  source: ResearchSource,
+  email: string,
+  name: string | undefined,
+): Promise<string | null> {
   if (!isRedisConfigured()) return null;
 
   try {
     return await redis.get<string>(
-      getResearchCacheKey({ userId, source, email, name, query }),
+      getResearchCacheKey(userId, source, email, name),
     );
   } catch (error) {
-    logger.error("Failed to get cached research", {
-      source,
-      errorType: error instanceof Error ? error.name : "unknown",
-    });
+    logger.error("Failed to get cached research", { source, email, error });
     return null;
   }
 }
 
 export async function setCachedResearch(
-  { userId, source, email, name, query }: ResearchRequest,
+  userId: string,
+  source: ResearchSource,
+  email: string,
+  name: string | undefined,
   content: string,
 ): Promise<void> {
   if (!isRedisConfigured()) return;
 
   if (!content?.trim()) {
-    logger.warn("Skipping cache: content is empty", { source });
+    logger.warn("Skipping cache: content is empty", { source, email });
     return;
   }
   if (content.length > MAX_CONTENT_SIZE) {
     logger.warn("Skipping cache: content exceeds max size", {
       source,
+      email,
       size: content.length,
       maxSize: MAX_CONTENT_SIZE,
     });
@@ -135,12 +121,9 @@ export async function setCachedResearch(
   }
 
   try {
-    const key = getResearchCacheKey({ userId, source, email, name, query });
+    const key = getResearchCacheKey(userId, source, email, name);
     await redis.set(key, content, { ex: CACHE_TTL_SECONDS });
   } catch (error) {
-    logger.error("Failed to cache research", {
-      source,
-      errorType: error instanceof Error ? error.name : "unknown",
-    });
+    logger.error("Failed to cache research", { source, email, error });
   }
 }

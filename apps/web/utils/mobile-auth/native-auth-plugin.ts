@@ -1,7 +1,6 @@
 import { type BetterAuthPlugin, HIDE_METADATA } from "better-auth";
 import { APIError, createAuthEndpoint } from "better-auth/api";
 import { z } from "zod";
-import { clearAiAppSignIn } from "@/utils/auth/ai-app-sign-in";
 
 // The native iOS and Android clients call the `/expo-authorization-proxy` path
 // and send `expo-origin`, names inherited from the Expo plugin. Keep them stable
@@ -124,9 +123,6 @@ function nativeAuthorizationProxy() {
         ctx.query.oauthState,
         oauthStateCookie.attributes,
       );
-      // The app started this sign-in outside this browser, so the start could
-      // not remove a marker left here by an earlier AI app sign-in.
-      clearAiAppSignIn(ctx);
       return ctx.redirect(authorizationURL);
     },
   );

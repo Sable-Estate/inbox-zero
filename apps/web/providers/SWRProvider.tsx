@@ -127,9 +127,7 @@ function PersistedSwrCache() {
         data !== undefined &&
         cache.get(unstable_serialize(key))?.data === undefined
       ) {
-        // Revalidate active subscribers so hydrating a stale snapshot never
-        // discards an in-flight mount fetch for the same key.
-        scopedMutate(key, data, { populateCache: true, revalidate: true });
+        scopedMutate(key, data, { populateCache: true, revalidate: false });
       }
     }
   }, [emailAccountId, cache, scopedMutate]);

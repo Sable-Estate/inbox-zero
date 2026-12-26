@@ -49,26 +49,6 @@ describe("createOrganizationRuleBody", () => {
     expect(result.success).toBe(false);
   });
 
-  it.each([
-    ActionType.REPLY,
-    ActionType.FORWARD,
-    ActionType.SEND_EMAIL,
-    ActionType.CALL_WEBHOOK,
-  ])("rejects a %s action on a team rule", (type) => {
-    mockEnv.emailSendEnabled = true;
-    mockEnv.webhookActionEnabled = true;
-
-    const result = createOrganizationRuleBody.safeParse(
-      organizationRuleWithAction({
-        type,
-        to: "recipient@example.com",
-        url: "https://example.com/webhook",
-      }),
-    );
-
-    expect(result.success).toBe(false);
-  });
-
   it("rejects send actions when email sending is disabled", () => {
     mockEnv.emailSendEnabled = false;
 

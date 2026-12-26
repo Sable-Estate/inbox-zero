@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
 import {
   reorderEmailAccountsAction,
-  updateMailboxAppearanceAction,
   updateAllAccountsSelectionAction,
 } from "./all-accounts";
 
@@ -142,55 +141,5 @@ describe("reorderEmailAccountsAction", () => {
 
     expect(result?.validationErrors).toBeDefined();
     expect(prisma.emailAccount.findMany).not.toHaveBeenCalled();
-  });
-});
-
-describe("updateMailboxAppearanceAction", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("only updates a mailbox that belongs to the signed-in person", async () => {
-    prisma.emailAccount.updateMany.mockResolvedValue({ count: 0 });
-    const result = await updateMailboxAppearanceAction({
-      emailAccountId: "someone-elses",
-      mailboxName: "Mine now",
-      mailboxColor: "blue",
-    });
-    expect(prisma.emailAccount.updateMany).toHaveBeenCalledWith({
-      where: { id: "someone-elses", userId: "user-1" },
-      data: { mailboxName: "Mine now", mailboxColor: "blue" },
-    });
-    expect(result?.serverError).toBeDefined();
-  });
-
-  it("saves a name and colour for an own mailbox, empty name clears it", async () => {
-    prisma.emailAccount.updateMany.mockResolvedValue({ count: 1 });
-    const result = await updateMailboxAppearanceAction({
-      emailAccountId: "account-1",
-      mailboxName: "  ",
-      mailboxColor: "teal",
-    });
-    expect(result?.serverError).toBeUndefined();
-    expect(prisma.emailAccount.updateMany).toHaveBeenCalledWith({
-      where: { id: "account-1", userId: "user-1" },
-      data: { mailboxName: null, mailboxColor: "teal" },
-    });
-  });
-
-  it("rejects names over 24 letters and colours outside the set", async () => {
-    const tooLong = await updateMailboxAppearanceAction({
-      emailAccountId: "account-1",
-      mailboxName: "x".repeat(25),
-      mailboxColor: null,
-    });
-    const badColor = await updateMailboxAppearanceAction({
-      emailAccountId: "account-1",
-      mailboxName: "ok",
-      mailboxColor: "#000000" as never,
-    });
-    expect(tooLong?.validationErrors).toBeDefined();
-    expect(badColor?.validationErrors).toBeDefined();
-    expect(prisma.emailAccount.updateMany).not.toHaveBeenCalled();
   });
 });

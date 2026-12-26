@@ -18,19 +18,17 @@ const client = createAuthClient({
 
 export function McpConsent({
   clientName,
-  permissions,
+  scopes,
   enabled,
-  defaultSelectAllScopes = false,
+  mailboxTools,
 }: {
   clientName: string;
-  permissions: { scope: string; label: string }[];
+  scopes: string[];
   enabled: boolean;
-  defaultSelectAllScopes?: boolean;
+  mailboxTools: boolean;
 }) {
   const [selected, setSelected] = useState(() =>
-    permissions
-      .map(({ scope }) => scope)
-      .filter((scope) => defaultSelectAllScopes || scope !== "mcp:send"),
+    scopes.filter((scope) => scope !== "mcp:send"),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -74,7 +72,7 @@ export function McpConsent({
         </CardHeader>
         <CardContent className="space-y-4">
           <fieldset className="space-y-4" disabled={busy}>
-            {permissions.map(({ scope, label }) => (
+            {scopes.map((scope) => (
               <label
                 key={scope}
                 htmlFor={`permission-${scope}`}
@@ -91,9 +89,9 @@ export function McpConsent({
                         : current.filter((value) => value !== scope),
                     )
                   }
-                  aria-label={label}
+                  aria-label={permissionLabel(scope, mailboxTools)}
                 />
-                <span>{label}</span>
+                <span>{permissionLabel(scope, mailboxTools)}</span>
               </label>
             ))}
           </fieldset>
@@ -123,4 +121,23 @@ export function McpConsent({
       </Card>
     </main>
   );
+}
+
+function permissionLabel(scope: string, mailboxTools: boolean) {
+  switch (scope) {
+    case "mcp:read":
+      return mailboxTools
+        ? "Read and search mail (required)"
+        : "View rules and statistics (required)";
+    case "mcp:write":
+      return mailboxTools
+        ? "Create drafts, organize mail, and manage rules"
+        : "Manage rules, including rules that act on your mail";
+    case "mcp:send":
+      return "Send email";
+    case "offline_access":
+      return "Stay connected when you are away";
+    default:
+      return scope;
+  }
 }

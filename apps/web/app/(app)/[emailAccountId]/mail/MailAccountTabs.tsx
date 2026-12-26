@@ -11,23 +11,16 @@ import { cn } from "@/utils";
 export const MailAccountTabs = memo(function MailAccountTabs({
   accounts,
   activeAccountId,
-  pendingAccountId,
   onSelectAccount,
   onSelectAll,
 }: {
   accounts: GetEmailAccountsResponse["emailAccounts"];
-  /** `null` is All. */
   activeAccountId: string | null;
-  /** A tab whose inbox is still loading; `null` is All. */
-  pendingAccountId?: string | null;
   onSelectAccount: (id: string) => void;
   onSelectAll: () => void;
 }) {
   const { t } = useLingui();
   const tabsRef = useRef<HTMLDivElement>(null);
-  // The picked tab shows as selected right away, even while its inbox loads.
-  const selectedAccountId =
-    pendingAccountId === undefined ? activeAccountId : pendingAccountId;
 
   useEffect(() => {
     const activeIndex =
@@ -53,7 +46,6 @@ export const MailAccountTabs = memo(function MailAccountTabs({
       >
         <AccountTab
           active={activeAccountId === null}
-          selected={selectedAccountId === null}
           label={t`All accounts`}
           shortLabel={t`All`}
           icon={<LayersIcon aria-hidden className="size-4 shrink-0" />}
@@ -63,7 +55,6 @@ export const MailAccountTabs = memo(function MailAccountTabs({
           <AccountTab
             key={account.id}
             active={activeAccountId === account.id}
-            selected={selectedAccountId === account.id}
             label={account.email}
             icon={
               <span aria-hidden className="shrink-0">
@@ -85,14 +76,12 @@ export const MailAccountTabs = memo(function MailAccountTabs({
 
 function AccountTab({
   active,
-  selected,
   label,
   shortLabel,
   icon,
   onSelect,
 }: {
   active: boolean;
-  selected: boolean;
   label: string;
   shortLabel?: string;
   icon: ReactNode;
@@ -107,17 +96,17 @@ function AccountTab({
       title={label}
       className={cn(
         "max-w-64 shrink-0 gap-1.5 rounded-md border px-2 focus-visible:ring-inset focus-visible:ring-offset-0",
-        selected
+        active
           ? "border-border bg-background text-foreground shadow-sm"
           : "border-transparent",
       )}
-      onClick={selected ? undefined : onSelect}
+      onClick={active ? undefined : onSelect}
       onKeyDown={(event) => {
         // Let Enter activate the focused tab instead of opening a message.
         if (event.key !== "Enter") return;
         event.preventDefault();
         event.stopPropagation();
-        if (!selected) onSelect();
+        if (!active) onSelect();
       }}
     >
       {icon}

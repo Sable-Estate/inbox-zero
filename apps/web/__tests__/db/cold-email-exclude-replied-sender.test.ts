@@ -23,7 +23,6 @@ describe.skipIf(!RUN_DB_TESTS)(
     const coldSender = "Cold.Sender@ColdCo.test";
     let emailAccountId: string;
     let groupId: string;
-    let itemId: string;
     let coldEmailRuleId: string;
 
     beforeAll(async () => {
@@ -70,22 +69,21 @@ describe.skipIf(!RUN_DB_TESTS)(
       });
       groupId = group.id;
 
-      const item = await prisma.groupItem.create({
+      await prisma.groupItem.create({
         data: {
           groupId,
           type: GroupItemType.FROM,
-          value: coldSender.toLowerCase(),
+          value: coldSender,
           exclude: false,
         },
       });
-      itemId = item.id;
     });
 
     test("replying flips the stored pattern instead of adding a second one", async () => {
       await excludeRepliedSendersFromColdEmail({
         emailAccountId,
         // Different casing to the stored pattern, which is how senders arrive.
-        message: getMockMessage({ to: coldSender }),
+        message: getMockMessage({ to: coldSender.toLowerCase() }),
         provider,
         logger,
       });
@@ -93,17 +91,13 @@ describe.skipIf(!RUN_DB_TESTS)(
       const items = await prisma.groupItem.findMany({ where: { groupId } });
 
       expect(items).toHaveLength(1);
-      expect(items[0]).toMatchObject({
-        id: itemId,
-        value: coldSender.toLowerCase(),
-        exclude: true,
-      });
+      expect(items[0]).toMatchObject({ value: coldSender, exclude: true });
     });
 
     test("the sender no longer short-circuits the cold email blocker", async () => {
       await excludeRepliedSendersFromColdEmail({
         emailAccountId,
-        message: getMockMessage({ to: coldSender }),
+        message: getMockMessage({ to: coldSender.toLowerCase() }),
         provider,
         logger,
       });

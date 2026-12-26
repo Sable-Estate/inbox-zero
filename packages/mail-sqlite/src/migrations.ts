@@ -2,7 +2,6 @@ import { migrateContactSuggestions } from "./contact-suggestions";
 import type { SqlTransaction } from "./driver";
 import {
   migrateConversationIndex,
-  migrateGuardedIndexTriggers,
   migrateInboxUnreadExcludesArchive,
   migrateMembershipIndex,
   migrateMembershipTriggerLookup,
@@ -257,8 +256,6 @@ CREATE INDEX IF NOT EXISTS operations_status
   ON operations(status, next_attempt_at_ms);
 CREATE INDEX IF NOT EXISTS messages_conversation
   ON messages(account_id, conversation_id);
-CREATE INDEX IF NOT EXISTS messages_received_at
-  ON messages(received_at_ms, account_id, message_id);
 CREATE INDEX IF NOT EXISTS sync_jobs_claim
   ON sync_jobs(kind, retry_at_ms, claimed_until_ms);
 CREATE INDEX IF NOT EXISTS bootstrap_seen_lookup
@@ -426,30 +423,6 @@ export async function migrateMailbox(
   await migrateEmptyMeetingInvitationBodies(tx);
   await migrateContactSuggestions(tx);
   await migrateSyncStreamRetryDeadline(tx);
-  await migrateGuardedIndexTriggers(tx);
-  await migrateMessageContentLastOpened(tx);
-  await tx.exec(`
-    CREATE INDEX IF NOT EXISTS message_content_last_opened
-      ON message_content(last_opened_at_ms)
-      WHERE last_opened_at_ms IS NOT NULL;
-  `);
-}
-
-async function migrateMessageContentLastOpened(tx: SqlTransaction) {
-  const applied = await tx.query(
-    "SELECT 1 FROM schema_migrations WHERE id = 15",
-  );
-  if (applied.length) return;
-  try {
-    await tx.exec(
-      "ALTER TABLE message_content ADD COLUMN last_opened_at_ms INTEGER",
-    );
-  } catch {
-    // column already exists
-  }
-  await tx.execute(
-    "INSERT INTO schema_migrations(id, name) VALUES (15, '0015-message-content-last-opened')",
-  );
 }
 
 async function migrateSyncStreamRetryDeadline(tx: SqlTransaction) {

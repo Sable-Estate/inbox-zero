@@ -1,10 +1,6 @@
 import { mcpOAuthPlugins } from "@/utils/mcp/oauth-provider";
 import { INITIAL_MAIL_SPLITS } from "@/utils/split-inbox/initial-splits";
 import { adminSso } from "@/utils/auth/sso";
-import {
-  aiAppSignInPlugin,
-  assertAccountNotCreatedByAiApp,
-} from "@/utils/auth/ai-app-sign-in";
 import { scim } from "@better-auth/scim";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import type { GenericOAuthConfig } from "better-auth/plugins/generic-oauth";
@@ -20,10 +16,6 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
-import { decodeJwt } from "jose";
-import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
-import { isSameMicrosoftProviderAccount } from "@/utils/oauth/microsoft-provider-account";
-import { cache } from "react";
 import { env } from "@/env";
 import {
   assertAllowedAuthSignupEmail,
@@ -62,8 +54,6 @@ import { getAppleClientSecret } from "@/utils/auth/apple-client-secret";
 import { reconcileMicrosoftAccountSubject } from "@/utils/auth/microsoft-account-subject";
 import { getScimOptions, assertScimUserActive } from "@/utils/auth/scim";
 import prisma from "@/utils/prisma";
-import { syncDriveLinkToMemberships } from "@/utils/mcp/drive-link";
-import { ADMIN_ROLES } from "@/utils/organizations/roles";
 import {
   getAuthProviderFromContext,
   isNewUserAuthContext,
@@ -234,8 +224,6 @@ const socialProviders = {
   ...(appleSocialProvider ? { apple: appleSocialProvider } : {}),
 };
 
-const isHttps = env.NEXT_PUBLIC_BASE_URL?.startsWith("https://") ?? false;
-
 const OAUTH_RESOURCE_SEED_RETRY_MESSAGE =
   "oauth-provider: could not seed `resources` at startup";
 
@@ -243,15 +231,6 @@ export const betterAuthConfig = betterAuth({
   advanced: {
     database: {
       generateId: false,
-    },
-    cookies: {
-      relay_state: {
-        // A SAML provider answers with a cross-site POST, which only carries
-        // SameSite=None cookies, and browsers accept those only when secure.
-        attributes: isHttps
-          ? { sameSite: "none", secure: true }
-          : { sameSite: "lax" },
-      },
     },
   },
   logger: {
@@ -267,10 +246,7 @@ export const betterAuthConfig = betterAuth({
         case "error":
           // The OAuth provider retries resource seeding on first use, so a
           // failed startup seed (usually a cold-start DB timeout) is not fatal.
-          if (
-            typeof message === "string" &&
-            message.startsWith(OAUTH_RESOURCE_SEED_RETRY_MESSAGE)
-          ) {
+          if (message.startsWith(OAUTH_RESOURCE_SEED_RETRY_MESSAGE)) {
             logger.warn(message, { args });
             break;
           }
@@ -298,7 +274,6 @@ export const betterAuthConfig = betterAuth({
     transaction: true,
   }),
   plugins: [
-    aiAppSignInPlugin(),
     emailOtpPlugin,
     adminSso({
       disableImplicitSignUp: false,
@@ -383,14 +358,13 @@ export const betterAuthConfig = betterAuth({
     },
     user: {
       create: {
-        before: async (user, context) => {
+        before: async (user) => {
           if (!isAllowedAuthSignupEmail(user.email)) {
             logger.warn("Blocked auth sign-up outside configured allowlist", {
               emailDomain: user.email.split("@")[1]?.toLowerCase(),
             });
             assertAllowedAuthSignupEmail(user.email);
           }
-          await assertAccountNotCreatedByAiApp(context);
 
           return dropInlineImage(user);
         },
@@ -740,7 +714,7 @@ export async function handleLinkAccount(
         email: true,
         userId: true,
         accountId: true,
-        account: { select: { provider: true, providerAccountId: true } },
+        account: { select: { provider: true } },
       },
     });
     const existingEmailAccount =
@@ -751,7 +725,7 @@ export async function handleLinkAccount(
           id: true,
           userId: true,
           accountId: true,
-          account: { select: { provider: true, providerAccountId: true } },
+          account: { select: { provider: true } },
         },
       }));
 
@@ -831,30 +805,11 @@ export async function handleLinkAccount(
           })
         : undefined;
 
-    const providerAccountChanged =
-      !linkedEmailAccount &&
-      !!existingEmailAccount &&
-      existingEmailAccount.account.provider === account.providerId &&
-      (account.providerId === "microsoft"
-        ? !isSameMicrosoftProviderAccount({
-            currentProviderAccountId:
-              existingEmailAccount.account.providerAccountId,
-            nextProviderAccountId: account.accountId,
-          })
-        : existingEmailAccount.account.providerAccountId !== account.accountId);
-    const syncReset = providerAccountChanged
-      ? {
-          lastSyncedHistoryId: null,
-          watchEmailsExpirationDate: null,
-          watchEmailsSubscriptionId: null,
-        }
-      : {};
     const data = {
       userId: account.userId,
       accountId: account.id,
       name: primaryName,
       image: primaryPhotoUrl,
-      ...syncReset,
     };
 
     const upsertedEmailAccount =
@@ -902,29 +857,13 @@ export async function handleLinkAccount(
         ])
       )[0];
 
-    if (providerAccountChanged) {
-      after(() =>
-        clearMailboxCache({
-          userId: account.userId,
-          emailAccountId: upsertedEmailAccount.id,
-          email: normalizedEmail,
-        }),
-      );
-    }
-
     await clearAccountDisconnectedErrorIfResolved({
       userId: account.userId,
       logger,
     });
 
     if (env.AUTO_JOIN_ORGANIZATION_ENABLED) {
-      await autoJoinOrganization(
-        upsertedEmailAccount.id,
-        account.userId,
-        normalizedEmail,
-        account.providerId,
-        account.idToken,
-      ).catch((error) => {
+      await autoJoinOrganization(upsertedEmailAccount.id).catch((error) => {
         logger.error("[linkAccount] Error auto-joining organization", {
           error,
         });
@@ -961,38 +900,12 @@ export async function handleLinkAccount(
   }
 }
 
-const getCachedDefaultSession = cache(async () => {
-  try {
-    return await betterAuthConfig.api.getSession({
-      headers: await headers(),
-      query: undefined,
-    });
-  } catch (error) {
-    if (error instanceof APIError && error.statusCode === 401) return null;
-    throw error;
-  }
-});
-
-// Server Actions pass `writeCookies: false`. A cookie written during an action
-// makes Next re-render the whole page into the action response, and the client
-// then navigates to apply it. The session cookie cache expires every few
-// minutes, so routine actions such as draft autosave would keep doing that, and
-// a tab left open across a deploy would reload mid-draft. Reading the session
-// straight from the database writes no cookies; route handlers and page loads
-// keep refreshing them.
 export const auth = async (
   requestHeaders?: Headers | Awaited<ReturnType<typeof headers>>,
-  { writeCookies = true }: { writeCookies?: boolean } = {},
 ) => {
-  if (!requestHeaders && writeCookies) {
-    return getCachedDefaultSession();
-  }
   try {
     return await betterAuthConfig.api.getSession({
       headers: requestHeaders ?? (await headers()),
-      query: writeCookies
-        ? undefined
-        : { disableCookieCache: true, disableRefresh: true },
     });
   } catch (error) {
     if (error instanceof APIError && error.statusCode === 401) return null;
@@ -1000,143 +913,42 @@ export const auth = async (
   }
 };
 
-async function autoJoinOrganization(
-  emailAccountId: string,
-  userId: string,
-  email: string,
-  provider: string,
-  idToken: string | null | undefined,
-) {
-  const domain = email.split("@").at(-1)?.toLowerCase();
-  if (!domain || !isManagedMailbox({ email, provider, idToken, domain })) {
-    return;
-  }
-
-  const existingMember = await prisma.member.findUnique({
-    where: { emailAccountId },
+async function autoJoinOrganization(emailAccountId: string) {
+  const orgs = await prisma.organization.findMany({
     select: { id: true },
-  });
-  if (existingMember) return;
-
-  const organizations = await prisma.organization.findMany({
-    where: {
-      OR: [
-        {
-          SsoProvider: {
-            is: { domain: { equals: domain, mode: "insensitive" } },
-          },
-        },
-        {
-          members: {
-            some: {
-              role: { in: ADMIN_ROLES },
-              emailAccount: {
-                email: { endsWith: `@${domain}`, mode: "insensitive" },
-              },
-            },
-          },
-        },
-      ],
-    },
-    select: {
-      id: true,
-      SsoProvider: { select: { domain: true } },
-      members: {
-        where: {
-          role: { in: ADMIN_ROLES },
-          emailAccount: {
-            email: { endsWith: `@${domain}`, mode: "insensitive" },
-          },
-        },
-        select: {
-          emailAccount: {
-            select: {
-              email: true,
-              account: { select: { provider: true, idToken: true } },
-            },
-          },
-        },
-      },
-    },
+    take: 2,
   });
 
-  const matches = organizations.filter(
-    (organization) =>
-      organization.SsoProvider?.domain.toLowerCase() === domain ||
-      organization.members.some(({ emailAccount }) =>
-        isManagedMailbox({
-          email: emailAccount.email,
-          provider: emailAccount.account.provider,
-          idToken: emailAccount.account.idToken,
-          domain,
-        }),
-      ),
-  );
-
-  if (matches.length !== 1) {
-    logger.warn(
-      matches.length === 0
-        ? "[autoJoinOrganization] No matching organization found"
-        : "[autoJoinOrganization] Multiple organizations match, skipping auto-join",
-    );
+  if (orgs.length !== 1) {
+    if (orgs.length === 0) {
+      logger.warn("[autoJoinOrganization] No organization found to auto-join");
+    } else {
+      logger.warn(
+        "[autoJoinOrganization] Multiple organizations found, skipping auto-join",
+      );
+    }
     return;
   }
 
-  const organizationId = matches[0].id;
-  const [member] = await prisma.$transaction([
-    prisma.member.upsert({
-      where: { emailAccountId },
-      update: {},
-      create: {
-        organizationId,
-        emailAccountId,
-        role: "member",
-        allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
-      },
-      select: { id: true, createdAt: true },
-    }),
-    ...syncDriveLinkToMemberships(userId),
-  ]);
+  const organizationId = orgs[0].id;
+
+  const member = await prisma.member.upsert({
+    where: { emailAccountId },
+    update: {},
+    create: {
+      organizationId,
+      emailAccountId,
+      role: "member",
+      allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
+    },
+    select: { id: true, createdAt: true },
+  });
 
   logger.info("[autoJoinOrganization] Auto-joined user to organization", {
     emailAccountId,
     organizationId,
     memberId: member.id,
   });
-}
-
-function isManagedMailbox({
-  email,
-  provider,
-  idToken,
-  domain,
-}: {
-  email: string;
-  provider: string;
-  idToken: string | null | undefined;
-  domain: string;
-}) {
-  if (!idToken || email.split("@").at(-1)?.toLowerCase() !== domain) {
-    return false;
-  }
-
-  try {
-    const claims = decodeJwt(idToken);
-    if (isGoogleProvider(provider)) {
-      return (
-        typeof claims.hd === "string" && claims.hd.toLowerCase() === domain
-      );
-    }
-    if (isMicrosoftProvider(provider)) {
-      return (
-        typeof claims.tid === "string" &&
-        claims.tid.toLowerCase() !== "9188040d-6c67-4c5b-b112-36a304b66dad"
-      );
-    }
-    return false;
-  } catch {
-    return false;
-  }
 }
 
 function scheduleEmailWatchesAfterLink(userId: string) {

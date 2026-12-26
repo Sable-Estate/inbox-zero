@@ -1,8 +1,5 @@
 import { splitRecipientList, unquoteDisplayName } from "@/utils/email";
-import {
-  formatEmailDate,
-  unwrapQuotedHtmlDocument,
-} from "@/utils/email/reply-quote";
+import { formatEmailDate } from "@/utils/email/reply-quote";
 import type { ParsedMessage } from "@/utils/types";
 import { escapeHtml, textToHtmlParagraphs } from "@/utils/string";
 
@@ -11,16 +8,13 @@ export const forwardEmailSubject = (subject: string) => `Fwd: ${subject}`;
 export const forwardEmailHtml = ({
   content,
   message,
-  timeZone,
 }: {
   content: string;
   message: ParsedMessage;
-  timeZone?: string;
 }) => {
-  const quotedDate = formatEmailDate(new Date(message.headers.date), timeZone);
-  const messageContent = message.textHtml
-    ? unwrapQuotedHtmlDocument(message.textHtml)
-    : textToHtmlParagraphs(message.textPlain);
+  const quotedDate = formatEmailDate(new Date(message.headers.date));
+  const messageContent =
+    message.textHtml || textToHtmlParagraphs(message.textPlain);
 
   // Escape content and subject to prevent prompt injection attacks
   return `<div dir="ltr">${escapeHtml(content)}<br><br>
@@ -38,16 +32,14 @@ ${messageContent}
 export const forwardEmailText = ({
   content,
   message,
-  timeZone,
 }: {
   content: string;
   message: ParsedMessage;
-  timeZone?: string;
 }) => `${content}
         
 ---------- Forwarded message ----------
 From: ${message.headers.from}
-Date: ${formatEmailDate(new Date(message.headers.date), timeZone) || message.headers.date}
+Date: ${message.headers.date}
 Subject: ${message.headers.subject}
 To: ${message.headers.to}
 ${message.headers.cc ? `Cc: ${message.headers.cc}\n` : ""}

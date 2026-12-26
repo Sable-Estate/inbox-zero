@@ -72,11 +72,6 @@ describe("user/api-keys route", () => {
       ],
       mcpServerAvailable: true,
       mcpServerEnabled: false,
-      mcpToolSwitches: {
-        mailboxTools: expect.any(Boolean),
-        chatTools: expect.any(Boolean),
-        driveChangeTools: expect.any(Boolean),
-      },
       mcpConnections: [],
     });
   });

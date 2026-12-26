@@ -43,28 +43,18 @@ import {
   type TargetOutcome,
 } from "@inboxzero/mail-core/operations";
 import type {
-  ContentRetentionPolicy,
   MailStore,
   MailStoreInspectionInput,
   MailStoreInspection,
   SyncStreamPosition,
 } from "@inboxzero/mail-core/ports/mail-store";
-import {
-  ONE_DAY_MS,
-  messageContentRetentionCutoffMs,
-  recentlyOpenedRetentionCutoffMs,
-} from "@inboxzero/mail-core/retention";
 import type {
   BodyObservation,
   ProviderChange,
   SyncPage,
 } from "@inboxzero/mail-core/sync";
 import type { SqlTransaction, SqliteDriver } from "./driver";
-import {
-  evictExpiredMessageContent,
-  evictReplaceableMessageContent,
-  loadProtectedReferences,
-} from "./maintenance";
+import { evictReplaceableMessageContent } from "./maintenance";
 import {
   readMailboxCountsFromSql,
   readMailboxViewFromSql,
@@ -75,7 +65,6 @@ import {
   completeSearchIndexIfFull,
   deleteAccountSearchIndex,
   indexMessageContent,
-  indexMessageContentsBatch,
   indexMessageMetadata,
   indexMetadataBacklog,
   indexSearchBacklog,
@@ -163,10 +152,6 @@ export async function createSqliteMailStore(
     complete: fts5 && (await readSearchIndexComplete(tx)),
   });
 
-  // Tracks recent background opening-date writes so concurrent or rapid reads
-  // before WAL visibility do not queue duplicate writes for the same day.
-  const openedStampAt = new Map<string, number>();
-
   const store: MailStore = {
     readContactSuggestions(query) {
       return driver.read((tx) => readContactSuggestions(tx, query));
@@ -196,13 +181,7 @@ export async function createSqliteMailStore(
         return bumpRevision(tx);
       });
     },
-    async evictExpiredContent(input) {
-      const result = await evictExpiredMessageContent(driver, input);
-      if (result.evictedBodies > 0) openedStampAt.clear();
-      return result;
-    },
     evictReplaceableContent() {
-      openedStampAt.clear();
       return evictReplaceableMessageContent(driver);
     },
     async indexSearchBacklog() {
@@ -246,10 +225,6 @@ export async function createSqliteMailStore(
       return { remaining: false };
     },
     async purgeAccount(accountId) {
-      const accountPrefix = `${accountId}\0`;
-      for (const id of openedStampAt.keys()) {
-        if (id.startsWith(accountPrefix)) openedStampAt.delete(id);
-      }
       return driver.write(async (tx) => {
         await deleteAccountSearchIndex(tx, accountId);
         await deleteAccountContactSuggestions(tx, accountId);
@@ -661,8 +636,6 @@ export async function createSqliteMailStore(
       });
     },
     async applySyncPage(input) {
-      const bodies = input.bodies ?? input.page.bodies ?? [];
-      const encodedBodies = await preEncodeBodies(bodies, bodyCodec);
       return driver.write(async (tx) => {
         const account = await tx.query(
           "SELECT generation FROM accounts WHERE account_id = ?",
@@ -690,6 +663,7 @@ export async function createSqliteMailStore(
         } else if (input.page.from.checkpoint !== null) {
           return { status: "stale" };
         }
+        const bodies = input.bodies ?? input.page.bodies ?? [];
         if (
           !pageFactsBelongToAccount(
             input.page.session.accountId,
@@ -706,8 +680,6 @@ export async function createSqliteMailStore(
           changes: input.page.changes,
           requiredHydration: input.page.requiredHydration,
           bodies,
-          encodedBodies,
-          contentRetention: input.contentRetention,
           digest,
           bodyCodec,
         });
@@ -1229,9 +1201,8 @@ export async function createSqliteMailStore(
         ),
       );
     },
-    async readConversation(key, page, options) {
-      const nowMs = options?.nowMs ?? runtime.nowMs();
-      const { result, openedMessageIds } = await driver.read(async (tx) => {
+    async readConversation(key, page) {
+      return driver.read(async (tx) => {
         const revision = await readRevision(tx);
         const sends = await readConversationSends(tx, key);
         const replacedDrafts = sends.flatMap((send) => send.draftMessageIds);
@@ -1272,119 +1243,64 @@ export async function createSqliteMailStore(
         );
         const slice = rows.slice(0, page.pageSize);
         const contents = await tx.query(
-          `SELECT message_id, html, text, attachments_json, is_meeting_invitation, last_opened_at_ms FROM message_content WHERE account_id = ? AND message_id IN (${slice.map(() => "?").join(",") || "NULL"})`,
+          `SELECT message_id, html, text, attachments_json, is_meeting_invitation FROM message_content WHERE account_id = ? AND message_id IN (${slice.map(() => "?").join(",") || "NULL"})`,
           [key.accountId, ...slice.map((row) => String(row.message_id))],
         );
-        const openedIds: string[] = [];
         const contentById = new Map(
           await Promise.all(
-            contents.map(async (row) => {
-              const messageId = String(row.message_id);
-              const lastOpenedAtMs =
-                row.last_opened_at_ms == null
-                  ? null
-                  : Number(row.last_opened_at_ms);
-              if (
-                lastOpenedAtMs === null ||
-                nowMs - lastOpenedAtMs >= ONE_DAY_MS
-              ) {
-                openedIds.push(messageId);
-              }
-              return [
-                messageId,
-                {
-                  status: "available" as const,
-                  html: await decodeMessageBody(bodyCodec, row.html),
-                  text: await decodeMessageBody(bodyCodec, row.text),
-                  attachments: parseStoredAttachments(row.attachments_json),
-                  isMeetingInvitation: Number(row.is_meeting_invitation) === 1,
-                },
-              ] as const;
-            }),
+            contents.map(
+              async (row) =>
+                [
+                  String(row.message_id),
+                  {
+                    status: "available" as const,
+                    html: await decodeMessageBody(bodyCodec, row.html),
+                    text: await decodeMessageBody(bodyCodec, row.text),
+                    attachments: parseStoredAttachments(row.attachments_json),
+                    isMeetingInvitation:
+                      Number(row.is_meeting_invitation) === 1,
+                  },
+                ] as const,
+            ),
           ),
         );
         return {
-          openedMessageIds: openedIds,
-          result: {
-            revision,
-            view: {
-              key,
-              messages: slice.map((row) => {
-                const content = contentById.get(String(row.message_id));
-                return {
-                  key: {
-                    accountId: String(row.account_id),
-                    messageId: String(row.message_id),
-                  },
-                  metadata: metadataFromEffective(row),
-                  content: content ?? { status: "not_requested" as const },
-                  pendingOperationIds: JSON.parse(
-                    String(row.pending_operation_ids_json),
-                  ) as string[],
-                  sendOperationId: sends.find(
-                    (send) => send.sentMessageId === String(row.message_id),
-                  )?.operationId,
-                };
-              }),
-              // Pending sends are newer than anything synced, so they close the
-              // conversation's last page.
-              outgoing:
-                rows.length > page.pageSize
-                  ? []
-                  : sends.flatMap((send) =>
-                      send.outgoing ? [send.outgoing] : [],
-                    ),
-              nextPage:
-                rows.length > page.pageSize
-                  ? String(slice.at(-1)?.message_id ?? "")
-                  : null,
-              coverage: await readCoverage(tx, [key.accountId]),
-            },
+          revision,
+          view: {
+            key,
+            messages: slice.map((row) => {
+              const content = contentById.get(String(row.message_id));
+              return {
+                key: {
+                  accountId: String(row.account_id),
+                  messageId: String(row.message_id),
+                },
+                metadata: metadataFromEffective(row),
+                content: content ?? { status: "not_requested" as const },
+                pendingOperationIds: JSON.parse(
+                  String(row.pending_operation_ids_json),
+                ) as string[],
+                sendOperationId: sends.find(
+                  (send) => send.sentMessageId === String(row.message_id),
+                )?.operationId,
+              };
+            }),
+            // Pending sends are newer than anything synced, so they close the
+            // conversation's last page.
+            outgoing:
+              rows.length > page.pageSize
+                ? []
+                : sends.flatMap((send) =>
+                    send.outgoing ? [send.outgoing] : [],
+                  ),
+            nextPage:
+              rows.length > page.pageSize
+                ? String(slice.at(-1)?.message_id ?? "")
+                : null,
+            coverage: await readCoverage(tx, [key.accountId]),
           },
         };
       });
-      const toRecord = openedMessageIds.filter((messageId) => {
-        const stampedAt = openedStampAt.get(
-          messageKeyIdentity({ accountId: key.accountId, messageId }),
-        );
-        return (
-          stampedAt === undefined ||
-          nowMs < stampedAt ||
-          nowMs - stampedAt >= ONE_DAY_MS
-        );
-      });
-      if (toRecord.length > 0) {
-        if (openedStampAt.size > 1024) {
-          for (const [id, stampedAt] of openedStampAt) {
-            if (nowMs < stampedAt || nowMs - stampedAt >= ONE_DAY_MS) {
-              openedStampAt.delete(id);
-            }
-          }
-          if (openedStampAt.size > 1024) openedStampAt.clear();
-        }
-        for (const messageId of toRecord) {
-          openedStampAt.set(
-            messageKeyIdentity({ accountId: key.accountId, messageId }),
-            nowMs,
-          );
-        }
-        recordMessageContentOpened(driver, {
-          accountId: key.accountId,
-          messageIds: toRecord,
-          nowMs,
-        }).catch(() => {
-          for (const messageId of toRecord) {
-            const id = messageKeyIdentity({
-              accountId: key.accountId,
-              messageId,
-            });
-            if (openedStampAt.get(id) === nowMs) {
-              openedStampAt.delete(id);
-            }
-          }
-        });
-      }
-      return result;
     },
     async readOperation(key) {
       return driver.read(async (tx) => {
@@ -1535,20 +1451,6 @@ export async function createSqliteMailStore(
             position.checkpoint,
           ],
         );
-      });
-    },
-    async readNewestMessageAtMs(options) {
-      return driver.read(async (tx) => {
-        const rows =
-          options?.notAfterMs === undefined
-            ? await tx.query(
-                "SELECT MAX(received_at_ms) AS newest FROM messages WHERE deleted = 0",
-              )
-            : await tx.query(
-                "SELECT MAX(received_at_ms) AS newest FROM messages WHERE deleted = 0 AND received_at_ms <= ?",
-                [options.notAfterMs],
-              );
-        return rows[0]?.newest == null ? null : Number(rows[0].newest);
       });
     },
     async readInboxFreshness() {
@@ -1730,8 +1632,6 @@ export async function createSqliteMailStore(
       });
     },
     async applyBootstrapPage(input) {
-      const bodies = input.bodies;
-      const encodedBodies = await preEncodeBodies(bodies, bodyCodec);
       return driver.write(async (tx) => {
         if (!(await accountGenerationMatches(tx, input.session))) {
           return { status: "stale" as const };
@@ -1757,6 +1657,7 @@ export async function createSqliteMailStore(
         ) {
           return { status: "stale" as const };
         }
+        const bodies = input.bodies;
         if (
           !pageFactsBelongToAccount(
             input.session.accountId,
@@ -1767,24 +1668,14 @@ export async function createSqliteMailStore(
         ) {
           return { status: "stale" as const };
         }
-        const seenPatchIds = input.changes
-          .filter(
-            (
-              change,
-            ): change is Extract<ProviderChange, { kind: "message_patch" }> =>
-              change.kind === "message_patch",
-          )
-          .map((change) => change.key.messageId);
-        if (seenPatchIds.length > 0) {
-          await tx.execute(
-            `INSERT OR IGNORE INTO bootstrap_seen_messages(account_id, scope_id, message_id)
-             VALUES ${seenPatchIds.map(() => "(?, ?, ?)").join(", ")}`,
-            seenPatchIds.flatMap((messageId) => [
-              input.session.accountId,
-              input.scopeId,
-              messageId,
-            ]),
-          );
+        for (const change of input.changes) {
+          if (change.kind === "message_patch") {
+            await tx.execute(
+              `INSERT OR IGNORE INTO bootstrap_seen_messages(account_id, scope_id, message_id)
+               VALUES (?, ?, ?)`,
+              [input.session.accountId, input.scopeId, change.key.messageId],
+            );
+          }
         }
         await applyPageFacts(tx, {
           accountId: input.session.accountId,
@@ -1792,8 +1683,6 @@ export async function createSqliteMailStore(
           changes: input.changes,
           requiredHydration: input.requiredHydration,
           bodies,
-          encodedBodies,
-          contentRetention: input.contentRetention,
           digest,
           bodyCodec,
         });
@@ -2559,41 +2448,6 @@ function pageFactsBelongToAccount(
   );
 }
 
-type PreEncodedBody = {
-  body: BodyObservation;
-  stored: { html: string | null; text: string | null };
-  encodedHtml: Uint8Array | null;
-  encodedText: Uint8Array | null;
-};
-
-const BODY_PRE_ENCODE_CHUNK_SIZE = 16;
-
-async function preEncodeBodies(
-  bodies: BodyObservation[],
-  codec: MessageBodyCodec,
-): Promise<PreEncodedBody[]> {
-  if (bodies.length === 0) return [];
-  const encoded: PreEncodedBody[] = [];
-  for (let i = 0; i < bodies.length; i += BODY_PRE_ENCODE_CHUNK_SIZE) {
-    const chunk = bodies.slice(i, i + BODY_PRE_ENCODE_CHUNK_SIZE);
-    const chunkEncoded = await Promise.all(
-      chunk.map(async (body) => {
-        const stored = {
-          html: body.html,
-          text: storedTextPart(body.html, body.text),
-        };
-        const [encodedHtml, encodedText] = await Promise.all([
-          encodeMessageBody(codec, stored.html),
-          encodeMessageBody(codec, stored.text),
-        ]);
-        return { body, stored, encodedHtml, encodedText };
-      }),
-    );
-    encoded.push(...chunkEncoded);
-  }
-  return encoded;
-}
-
 async function applyPageFacts(
   tx: SqlTransaction,
   input: {
@@ -2602,145 +2456,21 @@ async function applyPageFacts(
     changes: ProviderChange[];
     requiredHydration: MessageKey[];
     bodies: BodyObservation[];
-    encodedBodies?: PreEncodedBody[];
-    contentRetention?: ContentRetentionPolicy;
     digest: (value: unknown) => Promise<string>;
     bodyCodec: MessageBodyCodec;
   },
 ) {
-  const encodedBodies =
-    input.encodedBodies ??
-    (await preEncodeBodies(input.bodies, input.bodyCodec));
-
-  // Messages whose bodies arrive in the same page are indexed in one FTS batch
-  // below, avoiding a metadata insert immediately followed by a delete+reinsert.
-  const bodyKeys = new Set(
-    encodedBodies.map((entry) => messageKeyIdentity(entry.body.key)),
-  );
-  const upsertedByKey = new Map<string, ConfirmedMessage>();
-  const deferredMetadataKeys = new Set<string>();
-
-  const patchMessageIds = [
-    ...new Set(
-      input.changes.flatMap((change) =>
-        change.kind === "message_patch" || change.kind === "removed_from_scope"
-          ? [change.key.messageId]
-          : [],
-      ),
-    ),
-  ];
-  const [preloadedConfirmed, accountHasPendingOps] = await Promise.all([
-    loadConfirmedBatch(tx, input.accountId, patchMessageIds),
-    hasPendingOperationsForAccount(tx, input.accountId),
-  ]);
-
   for (const change of input.changes) {
-    const upserted = await applyChange(tx, change, {
-      deferSearchIndexKeys: bodyKeys,
-      deferredMetadataKeys,
-      preloadedConfirmed,
-      accountHasPendingOps,
-    });
-    if (upserted) {
-      const keyId = messageKeyIdentity({
-        accountId: upserted.accountId,
-        messageId: upserted.messageId,
-      });
-      upsertedByKey.set(keyId, upserted);
-      preloadedConfirmed.set(upserted.messageId, upserted);
-    } else if (change.kind === "message_deleted") {
-      upsertedByKey.delete(messageKeyIdentity(change.key));
-      preloadedConfirmed.delete(change.key.messageId);
-    }
+    await applyChange(tx, change);
   }
-
-  const receivedCutoffMs = input.contentRetention
-    ? messageContentRetentionCutoffMs(input.contentRetention.nowMs)
-    : null;
-  const openedCutoffMs = input.contentRetention
-    ? recentlyOpenedRetentionCutoffMs(input.contentRetention.nowMs)
-    : null;
-  let protectedRefsPromise:
-    | ReturnType<typeof loadProtectedReferences>
-    | undefined;
-  const getProtectedRefs = () => {
-    protectedRefsPromise ??= loadProtectedReferences(
-      tx,
-      input.accountId,
-      input.contentRetention?.openConversations,
-    );
-    return protectedRefsPromise;
-  };
-
-  const batchIndexEntries: Array<{
-    key: MessageKey;
-    content: { html: string | null; text: string | null };
-    metadata?: { subject: string; preview: string; from: string };
-  }> = [];
-
-  for (const entry of encodedBodies) {
-    const keyId = messageKeyIdentity(entry.body.key);
-    const knownConfirmed = upsertedByKey.get(keyId);
-    const confirmed =
-      knownConfirmed ??
-      (receivedCutoffMs !== null || entry.body.version !== null
-        ? await loadConfirmed(tx, entry.body.key)
-        : null);
-    if (
-      await isStaleMessageVersion(
-        tx,
-        entry.body.key,
-        entry.body.version,
-        confirmed ?? undefined,
-      )
-    ) {
-      if (deferredMetadataKeys.delete(keyId)) {
-        await indexMessageMetadata(tx, entry.body.key);
-      }
-      continue;
-    }
-    if (
-      receivedCutoffMs !== null &&
-      openedCutoffMs !== null &&
-      confirmed &&
-      confirmed.receivedAtMs < receivedCutoffMs &&
-      !confirmed.roles.includes("draft")
-    ) {
-      const protectedRefs = await getProtectedRefs();
-      const keptByProtection =
-        protectedRefs.messageIds.has(entry.body.key.messageId) ||
-        protectedRefs.conversationIds.has(confirmed.conversationId) ||
-        (await isMessageRecentlyOpened(tx, entry.body.key, openedCutoffMs));
-      if (!keptByProtection) {
-        if (deferredMetadataKeys.delete(keyId)) {
-          await indexMessageMetadata(tx, entry.body.key);
-        }
-        continue;
-      }
-    }
-    deferredMetadataKeys.delete(keyId);
-    await insertMessageContentRow(tx, entry);
-    batchIndexEntries.push({
-      key: entry.body.key,
-      content: entry.stored,
-      metadata: knownConfirmed
-        ? {
-            subject: knownConfirmed.subject,
-            preview: knownConfirmed.preview,
-            from: knownConfirmed.from,
-          }
-        : undefined,
-    });
+  for (const body of input.bodies) {
+    if (await isStaleMessageVersion(tx, body.key, body.version)) continue;
+    await insertMessageContent(tx, body, input.bodyCodec);
   }
-
-  await indexMessageContentsBatch(tx, batchIndexEntries);
-
   await enqueueHydrationJobs(tx, {
     keys: input.requiredHydration,
     purpose: "body",
     skipFreshContent: true,
-    contentRetention: input.contentRetention,
-    getProtectedRefs,
     digest: input.digest,
   });
 }
@@ -2863,8 +2593,6 @@ async function enqueueHydrationJobs(
     purpose: "metadata" | "body";
     priority?: "interactive";
     skipFreshContent?: boolean;
-    contentRetention?: ContentRetentionPolicy;
-    getProtectedRefs?: () => ReturnType<typeof loadProtectedReferences>;
     digest: (value: unknown) => Promise<string>;
   },
 ) {
@@ -2887,8 +2615,6 @@ async function enqueueHydrationJobs(
         tx,
         accountId,
         sortedKeys,
-        input.contentRetention,
-        input.getProtectedRefs,
       );
     }
     for (const keys of chunkMessageKeys(sortedKeys, HYDRATION_JOB_KEY_LIMIT)) {
@@ -2910,34 +2636,11 @@ async function filterKeysNeedingBodyHydration(
   tx: SqlTransaction,
   accountId: string,
   keys: MessageKey[],
-  contentRetention?: ContentRetentionPolicy,
-  getProtectedRefs?: () => ReturnType<typeof loadProtectedReferences>,
 ) {
-  const receivedCutoffMs = contentRetention
-    ? messageContentRetentionCutoffMs(contentRetention.nowMs)
-    : null;
-  const openedCutoffMs = contentRetention
-    ? recentlyOpenedRetentionCutoffMs(contentRetention.nowMs)
-    : null;
-  let protectedRefsPromise:
-    | ReturnType<typeof loadProtectedReferences>
-    | undefined;
-  const loadProtected = () => {
-    if (getProtectedRefs) return getProtectedRefs();
-    protectedRefsPromise ??= loadProtectedReferences(
-      tx,
-      accountId,
-      contentRetention?.openConversations,
-    );
-    return protectedRefsPromise;
-  };
   const needed: MessageKey[] = [];
   for (const slice of chunkMessageKeys(keys, HYDRATION_JOB_KEY_LIMIT)) {
     const rows = await tx.query(
-      `SELECT m.message_id, m.version AS message_version,
-              m.received_at_ms, m.in_draft, m.conversation_id,
-              c.message_id AS content_message_id, c.version AS content_version,
-              c.last_opened_at_ms
+      `SELECT m.message_id, m.version AS message_version, c.message_id AS content_message_id, c.version AS content_version
        FROM messages m
        LEFT JOIN message_content c
          ON c.account_id = m.account_id AND c.message_id = m.message_id
@@ -2949,47 +2652,10 @@ async function filterKeysNeedingBodyHydration(
     );
     for (const key of slice) {
       const row = rowsByMessageId.get(key.messageId);
-      if (!row) {
-        needed.push(key);
-        continue;
-      }
-      if (contentCoversMessageVersion(row)) continue;
-      if (
-        receivedCutoffMs !== null &&
-        openedCutoffMs !== null &&
-        Number(row.received_at_ms) < receivedCutoffMs &&
-        Number(row.in_draft) === 0
-      ) {
-        const recentlyOpened =
-          row.last_opened_at_ms != null &&
-          Number(row.last_opened_at_ms) >= openedCutoffMs;
-        if (!recentlyOpened) {
-          const protectedRefs = await loadProtected();
-          if (
-            !protectedRefs.messageIds.has(key.messageId) &&
-            !protectedRefs.conversationIds.has(String(row.conversation_id))
-          ) {
-            continue;
-          }
-        }
-      }
-      needed.push(key);
+      if (!row || !contentCoversMessageVersion(row)) needed.push(key);
     }
   }
   return needed;
-}
-
-async function isMessageRecentlyOpened(
-  tx: SqlTransaction,
-  key: MessageKey,
-  openedCutoffMs: number,
-): Promise<boolean> {
-  const rows = await tx.query(
-    `SELECT 1 FROM message_content
-     WHERE account_id = ? AND message_id = ? AND last_opened_at_ms >= ?`,
-    [key.accountId, key.messageId, openedCutoffMs],
-  );
-  return rows.length > 0;
 }
 
 function contentCoversMessageVersion(
@@ -3076,20 +2742,9 @@ async function clearStaleBootstrapScopeMembership(
   }
 }
 
-async function applyChange(
-  tx: SqlTransaction,
-  change: ProviderChange,
-  options?: {
-    deferSearchIndexKeys?: Set<string>;
-    deferredMetadataKeys?: Set<string>;
-    preloadedConfirmed?: Map<string, ConfirmedMessage | null>;
-    accountHasPendingOps?: boolean;
-  },
-): Promise<ConfirmedMessage | null> {
+async function applyChange(tx: SqlTransaction, change: ProviderChange) {
   if (change.kind === "message_patch") {
-    const current = options?.preloadedConfirmed?.has(change.key.messageId)
-      ? (options.preloadedConfirmed.get(change.key.messageId) ?? null)
-      : await loadConfirmed(tx, change.key);
+    const current = await loadConfirmed(tx, change.key);
     const base: MessageMetadata = current ?? {
       subject: "",
       preview: "",
@@ -3106,36 +2761,16 @@ async function applyChange(
       hasAttachments: false,
     };
     const metadata = applyMetadataPatch(base, change.fields);
-    const confirmed: ConfirmedMessage = {
+    await upsertConfirmed(tx, {
       ...metadata,
       accountId: change.key.accountId,
       messageId: change.key.messageId,
       conversationId: change.reference.conversationId,
       version: change.reference.version,
       deleted: false,
-    };
-    const keyId = messageKeyIdentity(change.key);
-    const deferSearchIndex = options?.deferSearchIndexKeys?.has(keyId) ?? false;
-    const searchChanged = await upsertConfirmed(tx, confirmed, {
-      previousSearchFields: current
-        ? {
-            subject: current.subject,
-            preview: current.preview,
-            from: current.from,
-          }
-        : null,
-      skipSearchIndex: deferSearchIndex,
     });
-    if (deferSearchIndex && searchChanged) {
-      options?.deferredMetadataKeys?.add(keyId);
-    }
-    await recomputeTargets(
-      tx,
-      [change.key],
-      new Map([[keyId, confirmed]]),
-      options?.accountHasPendingOps,
-    );
-    return confirmed;
+    await recomputeTargets(tx, [change.key]);
+    return;
   }
   if (change.kind === "message_deleted") {
     await tx.execute(
@@ -3147,14 +2782,11 @@ async function applyChange(
       [change.key.accountId, change.key.messageId],
     );
     await indexContactMessage(tx, change.key);
-    return null;
   }
 
   if (change.kind === "removed_from_scope") {
-    const current = options?.preloadedConfirmed?.has(change.key.messageId)
-      ? (options.preloadedConfirmed.get(change.key.messageId) ?? null)
-      : await loadConfirmed(tx, change.key);
-    if (!current) return null;
+    const current = await loadConfirmed(tx, change.key);
+    if (!current) return;
     const scopeFolderId = folderIdForBootstrapScope(change.scopeId);
     const namedInbox =
       change.scopeId === "inbox" || change.scopeId.endsWith(":inbox");
@@ -3163,62 +2795,24 @@ async function applyChange(
       (current.folderId === scopeFolderId ||
         current.folderId === change.scopeId);
     if (!namedInbox && !(leftItsFolder && current.roles.includes("inbox"))) {
-      return null;
+      return;
     }
     const next = applyMetadataChange(current, { kind: "archive" });
-    const confirmed: ConfirmedMessage = {
+    await upsertConfirmed(tx, {
       ...current,
       ...next,
       folderId: leftItsFolder ? null : current.folderId,
-    };
-    await upsertConfirmed(tx, confirmed, {
-      previousSearchFields: {
-        subject: current.subject,
-        preview: current.preview,
-        from: current.from,
-      },
     });
-    await recomputeTargets(
-      tx,
-      [change.key],
-      new Map([[messageKeyIdentity(change.key), confirmed]]),
-      options?.accountHasPendingOps,
-    );
-    return confirmed;
+    await recomputeTargets(tx, [change.key]);
   }
-  return null;
 }
 
-async function upsertConfirmed(
-  tx: SqlTransaction,
-  message: ConfirmedMessage,
-  options?: {
-    previousSearchFields?: {
-      subject: string;
-      preview: string;
-      from: string;
-    } | null;
-    skipSearchIndex?: boolean;
-  },
-): Promise<boolean> {
+async function upsertConfirmed(tx: SqlTransaction, message: ConfirmedMessage) {
   const flags = roleFlags(message.roles);
-  const previous =
-    options?.previousSearchFields !== undefined
-      ? options.previousSearchFields
-      : await tx
-          .query(
-            "SELECT subject, preview, from_address FROM messages WHERE account_id = ? AND message_id = ?",
-            [message.accountId, message.messageId],
-          )
-          .then((rows) =>
-            rows[0]
-              ? {
-                  subject: String(rows[0].subject ?? ""),
-                  preview: String(rows[0].preview ?? ""),
-                  from: String(rows[0].from_address ?? ""),
-                }
-              : null,
-          );
+  const [previous] = await tx.query(
+    "SELECT subject, preview, from_address FROM messages WHERE account_id = ? AND message_id = ?",
+    [message.accountId, message.messageId],
+  );
   await tx.execute(
     `INSERT INTO messages(
        account_id, message_id, conversation_id, provider, version, subject, preview, external_url,
@@ -3282,39 +2876,22 @@ async function upsertConfirmed(
       message.deleted ? 1 : 0,
     ],
   );
-  await indexContactMessage(tx, message, {
-    from: message.from,
-    to: message.to,
-    cc: message.cc,
-    receivedAtMs: message.receivedAtMs,
-    deleted: message.deleted,
-    inDraft: Boolean(flags.draft),
-    inSpam: Boolean(flags.spam),
-    inSent: Boolean(flags.sent),
-  });
-  const searchChanged =
+  await indexContactMessage(tx, message);
+  if (
     previous?.subject !== message.subject ||
     previous?.preview !== message.preview ||
-    previous?.from !== message.from;
-  if (searchChanged && !options?.skipSearchIndex) {
+    previous?.from_address !== message.from
+  ) {
     await indexMessageMetadata(tx, {
       accountId: message.accountId,
       messageId: message.messageId,
     });
   }
-  return searchChanged;
 }
 
-async function recomputeTargets(
-  tx: SqlTransaction,
-  targets: MessageKey[],
-  knownConfirmed?: Map<string, ConfirmedMessage>,
-  accountHasPendingOps?: boolean,
-) {
+async function recomputeTargets(tx: SqlTransaction, targets: MessageKey[]) {
   for (const target of targets) {
-    const confirmed =
-      knownConfirmed?.get(messageKeyIdentity(target)) ??
-      (await loadConfirmed(tx, target));
+    const confirmed = await loadConfirmed(tx, target);
     if (!confirmed || confirmed.deleted) {
       await tx.execute(
         "DELETE FROM effective_messages WHERE account_id = ? AND message_id = ?",
@@ -3322,19 +2899,16 @@ async function recomputeTargets(
       );
       continue;
     }
-    const pendingRows =
-      accountHasPendingOps === false
-        ? []
-        : await tx.query(
-            `SELECT o.command_id, o.executable_payload_json, o.payload_json, o.status, t.outcome
-             FROM operations o
-             JOIN operation_targets t
-               ON t.account_id = o.account_id AND t.command_id = o.command_id
-             WHERE t.account_id = ? AND t.message_id = ?
-               AND (o.executable_hash IS NOT NULL OR o.status = 'preparing')
-             ORDER BY o.rowid ASC`,
-            [target.accountId, target.messageId],
-          );
+    const pendingRows = await tx.query(
+      `SELECT o.command_id, o.executable_payload_json, o.payload_json, o.status, t.outcome
+       FROM operations o
+       JOIN operation_targets t
+         ON t.account_id = o.account_id AND t.command_id = o.command_id
+       WHERE t.account_id = ? AND t.message_id = ?
+         AND (o.executable_hash IS NOT NULL OR o.status = 'preparing')
+       ORDER BY o.rowid ASC`,
+      [target.accountId, target.messageId],
+    );
     // Effects are applied in this order, so it has to be admission order (the
     // rowid order execution dependencies use): command ids are random, and an
     // undo must land after what it undoes.
@@ -3437,42 +3011,6 @@ async function loadConfirmed(tx: SqlTransaction, key: MessageKey) {
     [key.accountId, key.messageId],
   );
   return rows[0] ? confirmedFromRow(rows[0]) : null;
-}
-
-async function loadConfirmedBatch(
-  tx: SqlTransaction,
-  accountId: string,
-  messageIds: string[],
-): Promise<Map<string, ConfirmedMessage | null>> {
-  const result = new Map<string, ConfirmedMessage | null>();
-  if (messageIds.length === 0) return result;
-  for (const id of messageIds) {
-    result.set(id, null);
-  }
-  const placeholders = messageIds.map(() => "?").join(", ");
-  const rows = await tx.query(
-    `SELECT * FROM messages WHERE account_id = ? AND message_id IN (${placeholders})`,
-    [accountId, ...messageIds],
-  );
-  for (const row of rows) {
-    const confirmed = confirmedFromRow(row);
-    result.set(confirmed.messageId, confirmed);
-  }
-  return result;
-}
-
-async function hasPendingOperationsForAccount(
-  tx: SqlTransaction,
-  accountId: string,
-): Promise<boolean> {
-  const rows = await tx.query(
-    `SELECT 1 FROM operations
-     WHERE account_id = ?
-       AND (executable_hash IS NOT NULL OR status = 'preparing')
-     LIMIT 1`,
-    [accountId],
-  );
-  return rows.length > 0;
 }
 
 async function hydrationAttemptMatches(
@@ -3727,29 +3265,6 @@ async function hasUnsatisfiedDependency(
   return blockers.length > 0;
 }
 
-async function insertMessageContentRow(
-  tx: SqlTransaction,
-  entry: PreEncodedBody,
-) {
-  await tx.execute(
-    `INSERT INTO message_content(account_id, message_id, version, html, text, attachments_json, is_meeting_invitation)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(account_id, message_id) DO UPDATE SET
-       version = excluded.version, html = excluded.html, text = excluded.text,
-       attachments_json = excluded.attachments_json,
-       is_meeting_invitation = excluded.is_meeting_invitation`,
-    [
-      entry.body.key.accountId,
-      entry.body.key.messageId,
-      entry.body.version,
-      entry.encodedHtml,
-      entry.encodedText,
-      JSON.stringify(entry.body.attachments ?? []),
-      entry.body.isMeetingInvitation ? 1 : 0,
-    ],
-  );
-}
-
 async function insertMessageContent(
   tx: SqlTransaction,
   body: BodyObservation,
@@ -3759,16 +3274,23 @@ async function insertMessageContent(
     html: body.html,
     text: storedTextPart(body.html, body.text),
   };
-  const [encodedHtml, encodedText] = await Promise.all([
-    encodeMessageBody(codec, stored.html),
-    encodeMessageBody(codec, stored.text),
-  ]);
-  await insertMessageContentRow(tx, {
-    body,
-    stored,
-    encodedHtml,
-    encodedText,
-  });
+  await tx.execute(
+    `INSERT INTO message_content(account_id, message_id, version, html, text, attachments_json, is_meeting_invitation)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(account_id, message_id) DO UPDATE SET
+       version = excluded.version, html = excluded.html, text = excluded.text,
+       attachments_json = excluded.attachments_json,
+       is_meeting_invitation = excluded.is_meeting_invitation`,
+    [
+      body.key.accountId,
+      body.key.messageId,
+      body.version,
+      await encodeMessageBody(codec, stored.html),
+      await encodeMessageBody(codec, stored.text),
+      JSON.stringify(body.attachments ?? []),
+      body.isMeetingInvitation ? 1 : 0,
+    ],
+  );
   // Indexed from what is stored, so a later rebuild from the stored body
   // produces the same search row.
   await indexMessageContent(tx, body.key, stored);
@@ -3778,10 +3300,9 @@ async function isStaleMessageVersion(
   tx: SqlTransaction,
   key: MessageKey,
   incomingVersion: string | null,
-  knownConfirmed?: ConfirmedMessage,
 ) {
   if (!incomingVersion) return false;
-  const current = knownConfirmed ?? (await loadConfirmed(tx, key));
+  const current = await loadConfirmed(tx, key);
   if (!current?.version) return false;
   const comparison = compareProviderVersions(incomingVersion, current.version);
   return comparison === "older" || comparison === "unknown";
@@ -4119,24 +3640,4 @@ function parseDraftContent(value: import("./driver").SqlValue) {
   } catch {
     return null;
   }
-}
-
-async function recordMessageContentOpened(
-  driver: SqliteDriver,
-  input: { accountId: string; messageIds: string[]; nowMs: number },
-) {
-  const cutoff = input.nowMs - ONE_DAY_MS;
-  await driver.write(async (tx) => {
-    for (let offset = 0; offset < input.messageIds.length; offset += 500) {
-      const chunk = input.messageIds.slice(offset, offset + 500);
-      await tx.execute(
-        `UPDATE message_content
-         SET last_opened_at_ms = ?
-         WHERE account_id = ?
-           AND message_id IN (${chunk.map(() => "?").join(", ")})
-           AND (last_opened_at_ms IS NULL OR last_opened_at_ms <= ?)`,
-        [input.nowMs, input.accountId, ...chunk, cutoff],
-      );
-    }
-  });
 }

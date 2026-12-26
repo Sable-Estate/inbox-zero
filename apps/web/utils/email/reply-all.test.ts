@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   buildReplyAllRecipients,
-  canReplyAllTo,
   formatCcList,
   mergeAndDedupeRecipients,
 } from "./reply-all";
@@ -457,52 +456,6 @@ describe("buildReplyAllRecipients", () => {
     expect(result.cc).not.toContain("alias@example.com");
     expect(result.cc).not.toContain("other-alias@example.com");
     expect(result.cc).toEqual(["manager@example.com", "colleague@example.com"]);
-  });
-});
-
-describe("canReplyAllTo", () => {
-  const headers = (to: string, from = "sender@example.com") =>
-    ({ from, to, subject: "Test", date: "2024-01-01" }) as ParsedMessageHeaders;
-
-  it("is true when someone besides the user and the sender is on To", () => {
-    expect(
-      canReplyAllTo(
-        { headers: headers("me@example.com, other@example.com") },
-        "me@example.com",
-      ),
-    ).toBe(true);
-  });
-
-  it("is false when the user is the only other recipient on To", () => {
-    expect(
-      canReplyAllTo({ headers: headers("me@example.com") }, "me@example.com"),
-    ).toBe(false);
-  });
-
-  it("is false when the only other recipient is the sender themself", () => {
-    expect(
-      canReplyAllTo(
-        {
-          headers: headers(
-            "me@example.com, sender@example.com",
-            "sender@example.com",
-          ),
-        },
-        "me@example.com",
-      ),
-    ).toBe(false);
-  });
-
-  it("is false for a message the user sent", () => {
-    expect(
-      canReplyAllTo(
-        {
-          headers: headers("me@example.com, other@example.com"),
-          labelIds: ["SENT"],
-        },
-        "me@example.com",
-      ),
-    ).toBe(false);
   });
 });
 

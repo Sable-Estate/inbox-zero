@@ -9,7 +9,6 @@ import {
   accountMismatchResponse,
   bodyAccountMismatchResponse,
   mailRequestId,
-  readMailRequestBody,
   unsupportedVersionResponse,
 } from "@/utils/mail-api/authorization";
 import { createEmailProviderMailboxSource } from "@/utils/mail-api/source";
@@ -18,9 +17,7 @@ export const POST = withEmailProvider(
   "mail/v1/changes-batch",
   async (request, context) => {
     const params = await context.params;
-    const read = await readMailRequestBody(request);
-    if (!read.ok) return read.response;
-    const { body } = read;
+    const body = (await request.json().catch(() => null)) ?? {};
     const requestId = mailRequestId(request, body);
     const mismatch = accountMismatchResponse(
       request,

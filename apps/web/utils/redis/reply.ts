@@ -84,7 +84,7 @@ export async function saveReply({
   );
 }
 
-export function getReplyKey({
+function getReplyKey({
   emailAccountId,
   messageId,
   ruleId,

@@ -8,7 +8,6 @@ import { useEngineMailThreads } from "@/app/(app)/[emailAccountId]/mail/use-engi
 import type { LabelsResponse } from "@/app/api/labels/route";
 import type { EmailLabels } from "@/providers/email-label-types";
 import type { CombinedListThread } from "@/utils/threads/load-combined";
-import { mailTypeToThreadsQuery } from "@/utils/split-inbox/split-query";
 import type { ThreadsQuery } from "@/utils/threads/validation";
 
 const EMPTY_LABELS_BY_ACCOUNT: Record<string, EmailLabels> = {};
@@ -18,7 +17,6 @@ export function useCombinedMailThreads({
   accounts,
   emailAccountId,
   enabled,
-  folder,
   isUnread,
   labelNames,
   searchQuery,
@@ -26,8 +24,6 @@ export function useCombinedMailThreads({
   accounts: CombinedListThread["account"][];
   emailAccountId: string;
   enabled: boolean;
-  /** A folder of the picker (sent, draft, archive, snoozed, ...); inbox when absent. */
-  folder?: string | null;
   isUnread: boolean;
   labelNames?: string[];
   searchQuery?: string;
@@ -54,29 +50,24 @@ export function useCombinedMailThreads({
   );
   const query = useMemo<ThreadsQuery>(() => {
     if (searchQuery) return { q: searchQuery };
-    if (folder && folder !== "inbox") return mailTypeToThreadsQuery(folder);
     if (labelNames?.length) {
       return { type: "inbox" };
     }
     if (isUnread) return { type: "unread" };
     return { type: "inbox" };
-  }, [folder, isUnread, labelNames, searchQuery]);
+  }, [isUnread, labelNames, searchQuery]);
   const state = useEngineMailThreads({
     emailAccountId,
     accountIds: accountIds.length ? accountIds : [emailAccountId],
     accounts: accountsById,
     query,
-    predicate: searchQuery || isFolder(folder) ? undefined : predicate,
+    predicate: searchQuery ? undefined : predicate,
     enabled,
   });
   return {
     ...state,
     labelsByAccount,
   };
-}
-
-function isFolder(folder: string | null | undefined) {
-  return Boolean(folder) && folder !== "inbox";
 }
 
 function useLabelsByAccount(accountIds: string[]): Record<string, EmailLabels> {

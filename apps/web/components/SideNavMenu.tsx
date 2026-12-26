@@ -34,17 +34,14 @@ type NavItem = {
   active?: boolean;
   beta?: boolean;
   new?: boolean;
-  showUnreadIndicator?: boolean;
 };
 
 export function SideNavMenu({
   items,
   activeHref,
-  "aria-label": ariaLabel,
 }: {
   items: NavItem[];
   activeHref: string;
-  "aria-label"?: string;
 }) {
   const { i18n } = useLingui();
   const { closeMobileSidebar } = useSidebar();
@@ -53,7 +50,7 @@ export function SideNavMenu({
   const currentAppPage = getAppPageFromPathname(pathname);
 
   return (
-    <SidebarMenu aria-label={ariaLabel}>
+    <SidebarMenu>
       {items.map((item) => {
         const label = item.label ? i18n._(item.label) : item.name;
         return (
@@ -92,12 +89,6 @@ export function SideNavMenu({
                   <span className="ml-auto text-xs tabular-nums">
                     {item.count}
                   </span>
-                ) : null}
-                {item.showUnreadIndicator ? (
-                  <span
-                    aria-hidden="true"
-                    className="ml-auto size-2 shrink-0 rounded-full bg-blue-600"
-                  />
                 ) : null}
                 {item.new && (
                   <Badge variant="green" className="ml-auto text-[10px]">

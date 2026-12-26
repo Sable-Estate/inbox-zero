@@ -7,7 +7,7 @@ const logger = createScopedLogger("redis/clean");
 
 const EXPIRATION = 60 * 60 * 6; // 6 hours
 
-export const threadKey = ({
+const threadKey = ({
   emailAccountId,
   jobId,
   threadId,

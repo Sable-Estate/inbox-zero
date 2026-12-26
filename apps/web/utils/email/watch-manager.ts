@@ -10,7 +10,6 @@ import { createEmailProvider } from "@/utils/email/provider";
 import { captureException, isInvalidGrantError } from "@/utils/error";
 import { cleanupInvalidTokens } from "@/utils/auth/cleanup-invalid-tokens";
 import type { EmailProvider } from "@/utils/email/types";
-import { requestMailCheckAfterWatchEnded } from "@/utils/mail-work/request";
 import { createManagedOutlookSubscription } from "@/utils/outlook/subscription-manager";
 import {
   isGoogleProvider,
@@ -53,23 +52,10 @@ export async function ensureEmailAccountsWatched({
   return await watchEmailAccounts(emailAccounts, logger);
 }
 
-const WATCH_RENEWAL_WINDOW_MS = 24 * 60 * 60 * 1000;
-
 async function getEmailAccountsToWatch(userIds: string[] | null) {
   return prisma.emailAccount.findMany({
     where: {
-      ...(userIds
-        ? { userId: { in: userIds } }
-        : {
-            OR: [
-              { watchEmailsExpirationDate: null },
-              {
-                watchEmailsExpirationDate: {
-                  lte: new Date(Date.now() + WATCH_RENEWAL_WINDOW_MS),
-                },
-              },
-            ],
-          }),
+      ...(userIds ? { userId: { in: userIds } } : {}),
       ...getPremiumUserFilter(),
       account: { disconnectedAt: null },
     },
@@ -78,7 +64,6 @@ async function getEmailAccountsToWatch(userIds: string[] | null) {
       email: true,
       watchEmailsExpirationDate: true,
       watchEmailsSubscriptionId: true,
-      lastSyncedHistoryId: true,
       userId: true,
       accountId: true,
       account: {
@@ -213,8 +198,6 @@ async function watchEmailAccount(
   const result = await watchEmails({
     emailAccountId: emailAccount.id,
     provider,
-    watchEndsAt: watchEmailsExpirationDate,
-    lastSyncedHistoryId: emailAccount.lastSyncedHistoryId,
     logger,
   });
 
@@ -244,7 +227,10 @@ async function watchEmailAccount(
     };
   }
 
-  if (isGoogleProvider(account.provider)) {
+  if (
+    isGoogleProvider(account.provider) &&
+    isEmailSyncDue(emailAccount.id, new Date())
+  ) {
     try {
       const renamed = await syncGoogleEmailFromProfile({
         account: {
@@ -294,14 +280,10 @@ async function watchEmailAccount(
 async function watchEmails({
   emailAccountId,
   provider,
-  watchEndsAt,
-  lastSyncedHistoryId,
   logger,
 }: {
   emailAccountId: string;
   provider: EmailProvider;
-  watchEndsAt: Date | null;
-  lastSyncedHistoryId: string | null;
   logger: Logger;
 }): Promise<
   | { success: true; expirationDate: Date }
@@ -328,13 +310,6 @@ async function watchEmails({
       const result = await provider.watchEmails();
 
       if (result) {
-        if (!watchEndsAt || watchEndsAt < new Date()) {
-          await requestMailCheckAfterWatchEnded({
-            emailAccountId,
-            endedAt: watchEndsAt,
-            hadWatch: Boolean(lastSyncedHistoryId),
-          });
-        }
         await prisma.emailAccount.update({
           where: { id: emailAccountId },
           data: { watchEmailsExpirationDate: result.expirationDate },
@@ -446,6 +421,17 @@ export async function unwatchEmails({
       watchEmailsSubscriptionId: null,
     },
   });
+}
+
+// The profile lookup adds a request per account, and the hourly renewal already
+// runs close to its time budget, so each account is checked once a day in a
+// fixed hour slot instead of on every run.
+function isEmailSyncDue(emailAccountId: string, now: Date) {
+  let hash = 0;
+  for (const char of emailAccountId) {
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  }
+  return hash % 24 === now.getUTCHours();
 }
 
 // Account-level issues are recorded by the provider wrapper (which disconnects

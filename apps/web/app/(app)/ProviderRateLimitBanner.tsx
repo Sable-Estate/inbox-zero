@@ -2,16 +2,16 @@
 
 import { Trans, useLingui } from "@lingui/react/macro";
 import { AppAlertBanner } from "@/app/(app)/AppAlertBanner";
-import { useAccount } from "@/providers/EmailAccountProvider";
+import { useEmailAccountFull } from "@/hooks/useEmailAccountFull";
 import { getProviderRateLimitBannerLabel } from "@/utils/email/rate-limit-mode-error";
 
 export function ProviderRateLimitBanner() {
   const { t } = useLingui();
-  const { providerRateLimit, isLoading } = useAccount();
+  const { data, isLoading, error } = useEmailAccountFull();
 
-  if (isLoading || !providerRateLimit) return null;
+  if (isLoading || error || !data?.providerRateLimit) return null;
 
-  const { provider, retryAt } = providerRateLimit;
+  const { provider, retryAt } = data.providerRateLimit;
   const providerLabel = getProviderRateLimitBannerLabel(provider);
 
   const retryAtDate = new Date(retryAt);

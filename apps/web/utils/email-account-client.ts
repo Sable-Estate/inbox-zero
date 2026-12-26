@@ -9,23 +9,14 @@ import {
 } from "@/utils/outlook/client";
 import type { Logger } from "@/utils/logger";
 
-export type EmailAccountTokens = {
-  accessToken?: string | null;
-  refreshToken?: string | null;
-  expiresAt: number | null;
-  scope?: string | null;
-};
-
 export async function getGmailClientForEmail({
   emailAccountId,
   logger,
-  tokens: prefetchedTokens,
 }: {
   emailAccountId: string;
   logger: Logger;
-  tokens?: EmailAccountTokens;
 }) {
-  const tokens = prefetchedTokens ?? (await getTokens({ emailAccountId }));
+  const tokens = await getTokens({ emailAccountId });
   const gmail = getGmailClientWithRefresh({
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken || "",
@@ -58,13 +49,11 @@ export async function getGmailAndAccessTokenForEmail({
 export async function getOutlookClientForEmail({
   emailAccountId,
   logger,
-  tokens: prefetchedTokens,
 }: {
   emailAccountId: string;
   logger: Logger;
-  tokens?: EmailAccountTokens;
 }) {
-  const tokens = prefetchedTokens ?? (await getTokens({ emailAccountId }));
+  const tokens = await getTokens({ emailAccountId });
   const outlook = await getOutlookClientWithRefresh({
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken || "",

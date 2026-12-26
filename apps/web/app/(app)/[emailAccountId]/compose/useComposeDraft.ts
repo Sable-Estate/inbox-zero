@@ -411,7 +411,6 @@ export function useComposeDraft({
     attachments,
     attachmentsRef,
     updateAttachments,
-    getDraftContent,
     captureDraft,
     flushDraft,
     clearLocalDraft,

@@ -26,26 +26,17 @@ import {
   type Thread,
 } from "chat";
 import { load } from "cheerio";
-import { after } from "next/server";
-import { saveExtractedChatMemories } from "@/utils/ai/assistant/save-chat-memory";
-import {
-  readStreamWithLimit,
-  AttachmentTooLargeError,
-} from "@/utils/attachments/read-stream";
 import { env } from "@/env";
-import { safePublicFetch } from "@/utils/mcp/safe-fetch";
-import { fetchTelegramFile } from "@/utils/messaging/providers/telegram/api";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   ActionType,
   MessagingProvider,
-  type MessagingRouteTargetType,
+  MessagingRoutePurpose,
+  MessagingRouteTargetType,
 } from "@/generated/prisma/enums";
 import { getActionDisplay } from "@/utils/action-display";
 import { confirmAssistantEmailActionForAccount } from "@/utils/actions/assistant-chat-confirmation";
 import type { AssistantPendingEmailActionType } from "@/utils/actions/assistant-chat.validation";
-import { extractMemories } from "@/utils/ai/assistant/compact";
-import type { EmailAccountWithAI } from "@/utils/llms/types";
 import { aiProcessAssistantChat } from "@/utils/ai/assistant/chat";
 import { getRecentChatMemories } from "@/utils/ai/assistant/get-recent-chat-memories";
 import { getInboxStatsForChatContext } from "@/utils/ai/assistant/get-inbox-stats-for-chat-context";
@@ -54,13 +45,8 @@ import {
   saveLastSeenRulesRevision,
 } from "@/utils/ai/assistant/chat-seen-rules-revision";
 import { createScopedLogger, type Logger } from "@/utils/logger";
-import { linkDirectMessageChannel } from "@/utils/messaging/chat-sdk/link-channel";
 import { consumeMessagingLinkCode } from "@/utils/messaging/chat-sdk/link-code-consume";
-import { resolveTeamsChat } from "@/utils/messaging/chat-sdk/resolve-teams-chat";
 import type { MessagingPlatform } from "@/utils/messaging/platforms";
-import { changeTeamsChatAccount } from "@/utils/messaging/providers/teams/change-account";
-import { getPendingTeamsMemoryChatId } from "@/utils/messaging/providers/teams/pending-memory";
-import { disconnectTeamsAccounts } from "@/utils/messaging/providers/teams/disconnect";
 import { getSlackTeamId } from "@/utils/messaging/action-event-identifiers";
 import { buildPendingEmailPreview } from "@/utils/messaging/pending-email-preview";
 import { markdownToSlackMrkdwn } from "@/utils/messaging/providers/slack/format";
@@ -182,7 +168,6 @@ type ResolvedMessagingContext = {
   hasMultipleAccounts: boolean;
   hasUnsupportedAttachments: boolean;
   imageParts: ImagePart[];
-  imageError?: string;
   messageText: string;
   provider: SupportedPlatform;
   threadLogContext: Record<string, unknown>;
@@ -443,7 +428,7 @@ function registerMessagingHandlers({
     }
   });
 
-  bot.onNewMessage(/[\s\S]*/, async (thread, message) => {
+  bot.onNewMessage(/[\s\S]+/, async (thread, message) => {
     if (!thread.isDM) return;
 
     const handlerLogger = getHandlerLogger();
@@ -578,12 +563,12 @@ async function processMessagingAssistantMessage({
   });
   if (linkCommandHandled) return true;
 
-  const accountCommandHandled = await handleAccountCommand({
+  const switchCommandHandled = await handleSwitchCommand({
     thread,
     message,
     logger,
   });
-  if (accountCommandHandled) return true;
+  if (switchCommandHandled) return true;
 
   const helpCommandHandled = await handleHelpCommand({
     thread,
@@ -615,23 +600,21 @@ async function processMessagingAssistantMessage({
 
     if (!context) return false;
 
-    if (context.imageError || context.hasUnsupportedAttachments) {
+    if (context.hasUnsupportedAttachments) {
       try {
         await thread.post(
           getMessagingAssistantPostPayload({
             provider: context.provider,
-            text:
-              context.imageError ?? UNSUPPORTED_MESSAGING_ATTACHMENT_MESSAGE,
+            text: UNSUPPORTED_MESSAGING_ATTACHMENT_MESSAGE,
           }),
         );
       } catch (error) {
-        logger.warn("Failed to post attachment guidance", {
+        logger.warn("Failed to post unsupported attachment guidance", {
           provider: context.provider,
           error,
         });
       }
 
-      if (context.imageError) return true;
       if (context.provider === "slack" && !thread.isDM) return true;
 
       if (!context.messageText && context.imageParts.length === 0) {
@@ -651,31 +634,15 @@ async function processMessagingAssistantMessage({
       return false;
     }
 
-    const existingTeamsChat =
-      context.provider === "teams"
-        ? await resolveTeamsChat({
-            teamsThreadId: context.chatId,
-            threadId: thread.id,
-            emailAccountId: context.emailAccountId,
-          })
-        : null;
-    const lookup = existingTeamsChat
-      ? { id: existingTeamsChat.id }
-      : context.provider === "teams"
-        ? { teamsThreadId: context.chatId }
-        : { id: context.chatId };
-    let chat = await prisma.chat.upsert({
-      where: lookup,
+    const chat = await prisma.chat.upsert({
+      where: { id: context.chatId },
       create: {
-        ...(context.provider === "teams"
-          ? { teamsThreadId: context.chatId }
-          : { id: context.chatId }),
+        id: context.chatId,
         emailAccountId: context.emailAccountId,
       },
       update: {},
       select: {
         id: true,
-        emailAccountId: true,
         lastSeenRulesRevision: true,
         messages: {
           orderBy: { createdAt: "desc" },
@@ -688,17 +655,6 @@ async function processMessagingAssistantMessage({
         },
       },
     });
-
-    if (
-      context.provider === "teams" &&
-      chat.emailAccountId !== context.emailAccountId
-    ) {
-      chat = await changeTeamsChatAccount({
-        teamsThreadId: context.chatId,
-        previousEmailAccountId: chat.emailAccountId,
-        emailAccountId: context.emailAccountId,
-      });
-    }
 
     const existingMessages: UIMessage[] = [...chat.messages]
       .reverse()
@@ -717,30 +673,16 @@ async function processMessagingAssistantMessage({
         provider: context.provider,
       });
 
-    const memoryScope =
-      context.provider === "teams"
-        ? `teams:${context.chatId}:${emailAccountUser.id}`
-        : emailAccountUser.id;
-    const savedMessage = await prisma.chatMessage.upsert({
+    await prisma.chatMessage.upsert({
       where: { id: userMessageId },
       create: {
         id: userMessageId,
         chat: { connect: { id: chat.id } },
         role: "user",
         parts: newUserMessage.parts as Prisma.InputJsonValue,
-        // Telegram can switch accounts while retaining messages.
-        ...(thread.isDM && {
-          metadata: { pendingMemoryExtractionFor: memoryScope },
-        }),
       },
       update: {},
-      select: { chatId: true },
     });
-
-    // Teams can redeliver an unfinished turn after a mailbox switch or disconnect.
-    if (context.provider === "teams" && savedMessage.chatId !== chat.id) {
-      return true;
-    }
 
     const assistantMessageId = `${userMessageId}-assistant`;
     const existingAssistantMessage = await prisma.chatMessage.findUnique({
@@ -754,20 +696,6 @@ async function processMessagingAssistantMessage({
       emailAccountId: context.emailAccountId,
       ...context.threadLogContext,
     });
-
-    // Messaging history rolls off without web chat compaction. Run outside the
-    // SDK thread lock, including when generating or posting the reply fails.
-    if (thread.isDM) {
-      after(() =>
-        rememberMessagingPreferences({
-          user: emailAccountUser,
-          memoryScope,
-          provider: context.provider,
-          chatId: chat.id,
-          logger: threadLogger,
-        }),
-      );
-    }
 
     const inboxStatsPromise = getInboxStatsForChatContext({
       emailAccountId: context.emailAccountId,
@@ -932,17 +860,11 @@ async function handlePendingEmailConfirmAction({
   if (!provider) return;
 
   const parsedAction = parsePendingEmailActionValue(event.value);
-  const teamId = getTeamIdFromActionEvent({ provider, event });
-  const providerUserId =
-    provider === "teams" ? event.user.userId.trim() : event.user.userId;
-  const threadKey =
-    provider === "teams"
-      ? teamId &&
-        thread.isDM &&
-        providerUserId &&
-        getTeamsThreadId(thread.id, teamId, providerUserId)
-      : getMessagingChatIdForThread({ provider, thread });
-  if (!threadKey) {
+  const chatId = getMessagingChatIdForThread({
+    provider,
+    thread,
+  });
+  if (!chatId) {
     await postPendingEmailActionFeedback({
       event,
       provider,
@@ -952,22 +874,6 @@ async function handlePendingEmailConfirmAction({
     return;
   }
 
-  const chat = await prisma.chat.findUnique({
-    where:
-      provider === "teams" ? { teamsThreadId: threadKey } : { id: threadKey },
-    select: { id: true, emailAccountId: true },
-  });
-  if (!chat) {
-    await postPendingEmailActionFeedback({
-      event,
-      provider,
-      text: "I couldn't find that draft anymore. Ask me to prepare it again.",
-      logger,
-    });
-    return;
-  }
-
-  const chatId = chat.id;
   if (
     parsedAction?.kind === "legacy" &&
     parsedAction.payload.chatId !== chatId
@@ -989,11 +895,26 @@ async function handlePendingEmailConfirmAction({
     return;
   }
 
+  const chat = await prisma.chat.findUnique({
+    where: { id: chatId },
+    select: { emailAccountId: true },
+  });
+  if (!chat) {
+    await postPendingEmailActionFeedback({
+      event,
+      provider,
+      text: "I couldn't find that draft anymore. Ask me to prepare it again.",
+      logger,
+    });
+    return;
+  }
+
+  const teamId = getTeamIdFromActionEvent({ provider, event });
   const authorizedChannel = await prisma.messagingChannel.findFirst({
     where: {
       provider: toMessagingProvider(provider),
       emailAccountId: chat.emailAccountId,
-      providerUserId,
+      providerUserId: event.user.userId,
       isConnected: true,
       ...(teamId ? { teamId } : {}),
     },
@@ -1609,16 +1530,6 @@ function getSupportedPlatform(adapterName: string): SupportedPlatform | null {
   return null;
 }
 
-function getTeamsThreadId(
-  threadId: string,
-  teamId: string,
-  providerUserId: string,
-) {
-  return createHash("sha256")
-    .update(JSON.stringify([threadId, teamId, providerUserId]))
-    .digest("hex");
-}
-
 function getMessagingChatIdForThread({
   provider,
   thread,
@@ -1887,17 +1798,10 @@ async function handleMessagingLinkCommand({
   if (provider !== "teams" && provider !== "telegram") return false;
 
   const code = extractConnectCode(message.text);
-  const needsInstructions =
-    provider === "teams" && /^\/?connect$/i.test(message.text.trim());
-  if (!code && !needsInstructions) return false;
+  if (!code) return false;
 
   if (!thread.isDM) {
     await sendDmRequiredMessage({ provider, thread, logger });
-    return true;
-  }
-
-  if (!code) {
-    await sendLinkRequiredMessage({ provider, thread, logger });
     return true;
   }
 
@@ -1921,7 +1825,7 @@ async function handleMessagingLinkCommand({
 
   if (!linkedCode) {
     await thread.post(
-      "That connect code is invalid or expired. Generate a new code on the Inbox Zero Channels page and try again.",
+      "That connect code is invalid or expired. Generate a new code in Inbox Zero settings and try again.",
     );
     return true;
   }
@@ -1933,23 +1837,59 @@ async function handleMessagingLinkCommand({
 
   if (!emailAccount) {
     await thread.post(
-      "This connect code is no longer valid. Generate a new code on the Inbox Zero Channels page and try again.",
+      "This connect code is no longer valid. Generate a new code in Inbox Zero settings and try again.",
     );
     return true;
   }
 
-  const messagingChannel = await linkDirectMessageChannel({
-    provider: linkProvider,
-    emailAccountId: emailAccount.id,
-    teamId: identity.teamId,
-    teamName: identity.teamName,
-    providerUserId: identity.providerUserId,
+  const messagingChannel = await prisma.messagingChannel.upsert({
+    where: {
+      emailAccountId_provider_teamId: {
+        emailAccountId: emailAccount.id,
+        provider: toMessagingProvider(provider),
+        teamId: identity.teamId,
+      },
+    },
+    update: {
+      teamName: identity.teamName,
+      providerUserId: identity.providerUserId,
+      isConnected: true,
+    },
+    create: {
+      provider: toMessagingProvider(provider),
+      teamId: identity.teamId,
+      teamName: identity.teamName,
+      providerUserId: identity.providerUserId,
+      emailAccountId: emailAccount.id,
+      isConnected: true,
+    },
+  });
+
+  await prisma.messagingRoute.upsert({
+    where: {
+      messagingChannelId_purpose: {
+        messagingChannelId: messagingChannel.id,
+        purpose: MessagingRoutePurpose.RULE_NOTIFICATIONS,
+      },
+    },
+    update: {
+      targetType: MessagingRouteTargetType.DIRECT_MESSAGE,
+      targetId:
+        provider === "telegram" ? identity.teamId : identity.providerUserId,
+    },
+    create: {
+      messagingChannelId: messagingChannel.id,
+      purpose: MessagingRoutePurpose.RULE_NOTIFICATIONS,
+      targetType: MessagingRouteTargetType.DIRECT_MESSAGE,
+      targetId:
+        provider === "telegram" ? identity.teamId : identity.providerUserId,
+    },
   });
 
   await postMessagingThreadMessage({
     thread,
     logger,
-    message: `Connected successfully. You can now chat with your Inbox Zero assistant in this ${provider === "teams" ? "Microsoft Teams" : "Telegram"} direct message. Type \`${provider === "teams" ? "" : "/"}help\` to see what I can do.`,
+    message: `Connected successfully. You can now chat with your Inbox Zero assistant in this ${provider === "teams" ? "Microsoft Teams" : "Telegram"} direct message. Type \`/help\` to see what I can do.`,
     errorLogMessage: "Failed to send messaging link confirmation",
     logMeta: {
       provider,
@@ -1970,9 +1910,9 @@ function extractConnectCode(text: string): string | null {
   return match[1] ?? null;
 }
 
-const SWITCH_COMMAND_REGEX = /^\/?switch(?:@[A-Za-z0-9_]+)?(?:\s+(\d+))?\s*$/i;
+const SWITCH_COMMAND_REGEX = /^\/switch(?:@[A-Za-z0-9_]+)?(?:\s+(\d+))?\s*$/i;
 
-async function handleAccountCommand({
+async function handleSwitchCommand({
   thread,
   message,
   logger,
@@ -1985,12 +1925,8 @@ async function handleAccountCommand({
   if (provider !== "teams" && provider !== "telegram") return false;
 
   const trimmed = message.text.trim();
-  const disconnect =
-    provider === "teams" && /^\/?disconnect(?:\s+(confirm))?$/i.exec(trimmed);
-  const prefix = provider === "teams" ? "" : "/";
-  if (provider === "telegram" && !trimmed.startsWith("/")) return false;
   const match = SWITCH_COMMAND_REGEX.exec(trimmed);
-  if (!match && !disconnect) return false;
+  if (!match) return false;
 
   if (!thread.isDM) {
     await sendDmRequiredMessage({ provider, thread, logger });
@@ -2009,36 +1945,10 @@ async function handleAccountCommand({
     return true;
   }
 
-  const chatId =
-    provider === "teams"
-      ? getTeamsThreadId(thread.id, identity.teamId, identity.providerUserId)
-      : getMessagingChatIdForThread({ provider, thread });
-  if (!chatId) return false;
-
-  if (disconnect) {
-    if (!disconnect[1]) {
-      await thread.post(
-        "This will unlink all your Inbox Zero accounts in this Teams organization, stop new notifications and reset the assistant conversation. Notifications already in transit may still arrive. Send disconnect confirm to continue. To keep your accounts connected, take no action.",
-      );
-      return true;
-    }
-    const count = await disconnectTeamsAccounts({
-      ...identity,
-      teamsThreadId: chatId,
-    });
-    if (!count) {
-      await sendLinkRequiredMessage({ provider, thread, logger });
-      return true;
-    }
-    await thread.post(
-      "Disconnected all your Inbox Zero accounts in this Teams organization. You are still signed in to Teams. Type connect to link again.",
-    );
-    return true;
-  }
-
+  const dbProvider = toMessagingProvider(provider);
   const channels = await prisma.messagingChannel.findMany({
     where: {
-      provider: toMessagingProvider(provider),
+      provider: dbProvider,
       teamId: identity.teamId,
       providerUserId: identity.providerUserId,
       isConnected: true,
@@ -2054,21 +1964,28 @@ async function handleAccountCommand({
     return true;
   }
 
+  const chatId = getMessagingChatIdForThread({ provider, thread });
+  if (!chatId) return false;
+
   const existingChat = await prisma.chat.findUnique({
-    where: provider === "teams" ? { teamsThreadId: chatId } : { id: chatId },
+    where: { id: chatId },
     select: { emailAccountId: true },
   });
 
   if (channels.length === 1) {
     const only = channels[0];
     if (only.emailAccountId !== existingChat?.emailAccountId) {
-      await setActiveAccount(chatId, only.emailAccountId);
+      await prisma.chat.upsert({
+        where: { id: chatId },
+        update: { emailAccountId: only.emailAccountId },
+        create: { id: chatId, emailAccountId: only.emailAccountId },
+      });
     }
     await thread.post(`Only one account connected: ${only.emailAccount.email}`);
     return true;
   }
 
-  const arg = match?.[1];
+  const arg = match[1];
 
   if (!arg) {
     const list = channels
@@ -2080,16 +1997,14 @@ async function handleAccountCommand({
       .join("\n");
 
     await thread.post(
-      `Your connected accounts:\n${list}\n\nReply with ${prefix}switch <number> to switch.`,
+      `Your connected accounts:\n${list}\n\nReply with /switch <number> to switch.`,
     );
     return true;
   }
 
   const index = Number.parseInt(arg, 10) - 1;
   if (Number.isNaN(index) || index < 0 || index >= channels.length) {
-    await thread.post(
-      `Invalid number. Use ${prefix}switch to see your options.`,
-    );
+    await thread.post("Invalid number. Use /switch to see your options.");
     return true;
   }
 
@@ -2100,31 +2015,14 @@ async function handleAccountCommand({
     return true;
   }
 
-  await setActiveAccount(chatId, selected.emailAccountId);
+  await prisma.chat.upsert({
+    where: { id: chatId },
+    update: { emailAccountId: selected.emailAccountId },
+    create: { id: chatId, emailAccountId: selected.emailAccountId },
+  });
+
   await thread.post(`Switched to ${selected.emailAccount.email}.`);
   return true;
-
-  async function setActiveAccount(id: string, emailAccountId: string) {
-    if (provider === "teams") {
-      if (!existingChat) {
-        await prisma.chat.create({
-          data: { teamsThreadId: id, emailAccountId },
-        });
-        return;
-      }
-      await changeTeamsChatAccount({
-        teamsThreadId: id,
-        previousEmailAccountId: existingChat.emailAccountId,
-        emailAccountId,
-      });
-      return;
-    }
-    await prisma.chat.upsert({
-      where: { id },
-      update: { emailAccountId },
-      create: { id, emailAccountId },
-    });
-  }
 }
 
 async function handleHelpCommand({
@@ -2140,7 +2038,6 @@ async function handleHelpCommand({
   if (provider !== "telegram" && provider !== "teams") return false;
   const isHelp =
     isHelpCommand(message.text) ||
-    (provider === "teams" && message.text.trim().toLowerCase() === "help") ||
     (provider === "telegram" && isTelegramStartCommand(message.text));
   if (!isHelp) return false;
 
@@ -2184,7 +2081,8 @@ async function handleUnsupportedCommand({
   await postMessagingThreadMessage({
     thread,
     logger,
-    message: `Sorry, I don't recognize that command. Type \`${provider === "teams" ? "" : "/"}help\` to see the commands I support.`,
+    message:
+      "Sorry, I don't recognize that command. Type `/help` to see the commands I support.",
     errorLogMessage: `Failed to send ${provider} unsupported command response`,
     logMeta: { provider },
   });
@@ -2312,19 +2210,9 @@ async function resolveSlackMessagingContext({
     provider: "slack",
     message,
   });
-  const images = await extractImagePartsFromMessage({
-    message,
-    logger,
-    provider: "slack",
-    slackBotToken: messagingChannel.accessToken,
-  });
+  const imageParts = await extractImagePartsFromMessage({ message, logger });
 
-  if (
-    !messageText &&
-    !hasUnsupportedAttachments &&
-    !images.imageError &&
-    images.imageParts.length === 0
-  ) {
+  if (!messageText && !hasUnsupportedAttachments && imageParts.length === 0) {
     return null;
   }
 
@@ -2333,7 +2221,7 @@ async function resolveSlackMessagingContext({
     emailAccountId: messagingChannel.emailAccountId,
     hasMultipleAccounts: false,
     hasUnsupportedAttachments,
-    ...images,
+    imageParts,
     messageText,
     chatId: getSlackChatId({ channel, threadTs: threadTs || undefined }),
     threadLogContext: { teamId, channel },
@@ -2369,10 +2257,7 @@ async function resolveLinkedProviderMessagingContext({
   }
 
   const dbProvider = toMessagingProvider(provider);
-  const chatId =
-    provider === "teams"
-      ? getTeamsThreadId(thread.id, identity.teamId, identity.providerUserId)
-      : `${provider}-${normalizeThreadIdForStorage(thread.id)}`;
+  const chatId = `${provider}-${normalizeThreadIdForStorage(thread.id)}`;
 
   const scopedCandidates = await prisma.messagingChannel.findMany({
     where: {
@@ -2387,9 +2272,8 @@ async function resolveLinkedProviderMessagingContext({
     orderBy: { updatedAt: "desc" },
   });
 
-  // A Teams user may still have active links in another tenant after signing out.
   const candidates =
-    provider === "teams" || scopedCandidates.length > 0
+    scopedCandidates.length > 0
       ? scopedCandidates
       : await prisma.messagingChannel.findMany({
           where: {
@@ -2416,11 +2300,7 @@ async function resolveLinkedProviderMessagingContext({
     teamId: identity.teamId,
   });
 
-  const images = await extractImagePartsFromMessage({
-    message,
-    logger,
-    provider,
-  });
+  const imageParts = await extractImagePartsFromMessage({ message, logger });
 
   return {
     provider,
@@ -2428,7 +2308,7 @@ async function resolveLinkedProviderMessagingContext({
     hasMultipleAccounts:
       new Set(candidates.map((c) => c.emailAccountId)).size > 1,
     hasUnsupportedAttachments: identity.hasUnsupportedAttachments,
-    ...images,
+    imageParts,
     messageText: identity.messageText,
     chatId,
     threadLogContext: {
@@ -2448,7 +2328,7 @@ function resolveTeamsIdentity({
   message: Message;
 }): LinkedProviderIdentity | null {
   const messageText = normalizeMessagingUserText({
-    text: expandPromptCommand(message.text.trim(), "teams"),
+    text: expandPromptCommand(message.text.trim()),
   });
   const hasAttachments = message.attachments.length > 0;
   if (!messageText && !hasAttachments) return null;
@@ -2549,8 +2429,7 @@ export function hasUnsupportedMessagingAttachment({
 
   const rawMessage = message.raw as TelegramRawMessage;
   return Boolean(
-    (rawMessage.document &&
-      !SUPPORTED_IMAGE_MIME_TYPES.has(rawMessage.document.mime_type ?? "")) ||
+    rawMessage.document ||
       rawMessage.video ||
       rawMessage.audio ||
       rawMessage.voice ||
@@ -2559,113 +2438,39 @@ export function hasUnsupportedMessagingAttachment({
 }
 
 async function extractImagePartsFromMessage({
-  slackBotToken,
   message,
   logger,
-  provider,
 }: {
-  slackBotToken?: string | null;
-  message: Pick<Message, "attachments" | "raw">;
+  message: Pick<Message, "attachments">;
   logger: Logger;
-  provider: SupportedPlatform;
-}): Promise<{ imageParts: ImagePart[]; imageError?: string }> {
+}): Promise<ImagePart[]> {
   const imageAttachments = message.attachments.filter(isImageAttachment);
-  const downloadError =
-    provider === "slack"
-      ? "I couldn't read the attachment. Please resend it. If this keeps happening, reconnect Slack in Inbox Zero to grant file access."
-      : "I couldn't download the image. Please resend it.";
-  if (provider === "slack") {
-    const event = message.raw as SlackEvent;
-    const files = event.files ?? [];
-    const missingFile =
-      event.subtype === "file_share" &&
-      !files.length &&
-      !message.attachments.length;
-    const imageCount = files.filter((file) =>
-      file.mimetype?.startsWith("image/"),
-    ).length;
-    if (
-      missingFile ||
-      files.some((file) => !file.mimetype) ||
-      imageCount > imageAttachments.length
-    ) {
-      return { imageParts: [], imageError: downloadError };
-    }
-  }
+  if (imageAttachments.length === 0) return [];
 
   const MAX_IMAGE_ATTACHMENTS = 5;
   const MAX_IMAGE_SIZE = 4 * 1024 * 1024;
-  const tooLarge = {
-    imageParts: [],
-    imageError: "Please resend images no larger than 4 MB each.",
-  };
 
   const results: ImagePart[] = [];
 
-  if (imageAttachments.length > MAX_IMAGE_ATTACHMENTS) {
-    return {
-      imageParts: [],
-      imageError: "Please send up to 5 images at a time.",
-    };
-  }
-  for (const attachment of imageAttachments) {
+  for (const attachment of imageAttachments.slice(0, MAX_IMAGE_ATTACHMENTS)) {
     try {
-      if (attachment.size && attachment.size > MAX_IMAGE_SIZE) return tooLarge;
-      // The Slack adapter attaches the bot token to downloads, including remote file URLs.
-      if (
-        provider === "slack" &&
-        attachment.url &&
-        new URL(attachment.url).origin !== "https://files.slack.com"
-      ) {
-        return {
-          imageParts: [],
-          imageError:
-            "I can only read images uploaded directly to Slack. Please upload the image here.",
-        };
-      }
       let buffer: Buffer | undefined;
 
       if (attachment.data) {
         buffer = Buffer.isBuffer(attachment.data)
           ? attachment.data
-          : await readStreamWithLimit(attachment.data.stream(), MAX_IMAGE_SIZE);
-      } else {
-        // Adapter fetchData() buffers the whole file before we can enforce the cap.
-        const signal = AbortSignal.timeout(15_000);
-        let response: Response;
-        if (provider === "slack") {
-          if (!attachment.url || !slackBotToken) continue;
-          response = await fetch(attachment.url, {
-            headers: { Authorization: `Bearer ${slackBotToken}` },
-            redirect: "error",
-            signal,
-          });
-        } else if (provider === "telegram") {
-          const fileId = attachment.fetchMetadata?.fileId;
-          if (typeof fileId !== "string" || !fileId || !env.TELEGRAM_BOT_TOKEN)
-            continue;
-          response = await fetchTelegramFile({
-            botToken: env.TELEGRAM_BOT_TOKEN,
-            fileId,
-            signal,
-          });
-        } else {
-          if (!attachment.url) continue;
-          response = await safePublicFetch(attachment.url, { signal });
-        }
-        if (
-          !response.ok ||
-          response.headers.get("content-type")?.includes("text/html")
-        ) {
-          await response.body?.cancel().catch(() => undefined);
-          continue;
-        }
-        if (!response.body) continue;
-        buffer = await readStreamWithLimit(response.body, MAX_IMAGE_SIZE);
+          : Buffer.from(await new Response(attachment.data).arrayBuffer());
+      } else if (attachment.fetchData) {
+        buffer = await attachment.fetchData();
+      } else if (attachment.url) {
+        const response = await fetch(attachment.url, {
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!response.ok) continue;
+        buffer = Buffer.from(await response.arrayBuffer());
       }
 
-      if (!buffer?.length) continue;
-      if (buffer.length > MAX_IMAGE_SIZE) return tooLarge;
+      if (!buffer || buffer.length > MAX_IMAGE_SIZE) continue;
 
       const mimeType = attachment.mimeType || "image/jpeg";
       const base64 = buffer.toString("base64");
@@ -2678,14 +2483,14 @@ async function extractImagePartsFromMessage({
         filename: attachment.name || "image",
       });
     } catch (error) {
-      if (error instanceof AttachmentTooLargeError) return tooLarge;
-      logger.warn("Failed to fetch messaging image attachment", { provider });
+      logger.warn("Failed to fetch messaging image attachment", {
+        name: attachment.name,
+        error,
+      });
     }
   }
 
-  return results.length === imageAttachments.length
-    ? { imageParts: results }
-    : { imageParts: [], imageError: downloadError };
+  return results;
 }
 
 function getTelegramChatName(rawMessage: TelegramRawMessage): string | null {
@@ -2717,7 +2522,6 @@ async function resolveLinkedProviderCandidate({
     candidates,
     chatId,
     logger,
-    isTeams: provider === "teams",
     warningMessage:
       "Multiple linked messaging accounts found; using first match",
     warningMeta: { provider, teamId },
@@ -2775,20 +2579,18 @@ async function selectCandidateFromExistingChat<
   chatId,
   logger,
   warningMessage,
-  isTeams,
   warningMeta,
 }: {
   candidates: TCandidate[];
   chatId: string;
   logger: Logger;
-  isTeams?: boolean;
   warningMessage: string;
   warningMeta: Record<string, unknown>;
 }): Promise<TCandidate> {
   if (candidates.length === 1) return candidates[0];
 
   const existingChat = await prisma.chat.findUnique({
-    where: isTeams ? { teamsThreadId: chatId } : { id: chatId },
+    where: { id: chatId },
     select: { emailAccountId: true },
   });
 
@@ -2852,9 +2654,9 @@ async function sendLinkRequiredMessage({
       "To get started:",
       `1. Sign in or create an account at ${baseUrl}.`,
       `2. Open ${baseUrl}/channels and choose ${providerName}.`,
-      `3. Generate a connect code and send \`${provider === "teams" ? "" : "/"}connect <code>\` in this direct message.`,
+      "3. Generate a connect code and send `/connect <code>` in this direct message.",
       "",
-      `Type \`${provider === "teams" ? "" : "/"}help\` for supported commands or contact ${env.NEXT_PUBLIC_SUPPORT_EMAIL} for help.`,
+      `Type \`/help\` for supported commands or contact ${env.NEXT_PUBLIC_SUPPORT_EMAIL} for help.`,
     ].join("\n"),
     errorLogMessage: "Failed to send link-required message",
     logMeta: { provider },
@@ -3318,64 +3120,4 @@ function isTrueAttribute(value: string | undefined) {
 function isFalseAttribute(value: string | undefined) {
   const v = normalizeBooleanAttribute(value);
   return v === "false" || v === "no";
-}
-
-async function rememberMessagingPreferences({
-  user,
-  memoryScope,
-  provider,
-  chatId: currentChatId,
-  logger,
-}: {
-  user: EmailAccountWithAI;
-  memoryScope: string;
-  provider: SupportedPlatform;
-  chatId: string;
-  logger: Logger;
-}) {
-  try {
-    const batchSize = MAX_CHAT_CONTEXT_MESSAGES / 2;
-    const pending = {
-      role: "user",
-      metadata: { path: ["pendingMemoryExtractionFor"], equals: memoryScope },
-    };
-    const chatId =
-      provider === "teams"
-        ? await getPendingTeamsMemoryChatId({
-            emailAccountId: user.id,
-            memoryScope,
-            batchSize,
-          })
-        : currentChatId;
-    if (!chatId) return;
-    const messages = await prisma.chatMessage.findMany({
-      where: { chatId, ...pending },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      take: batchSize,
-      select: { id: true, parts: true },
-    });
-    if (!messages.length) return;
-    if (provider !== "teams" && messages.length < batchSize) return;
-    const textMessages = messages
-      .map((message) => ({
-        role: "user" as const,
-        content: (message.parts as UIMessage["parts"])
-          .flatMap((part) => (part.type === "text" ? [part.text] : []))
-          .join("\n"),
-      }))
-      .filter((message) => message.content);
-    const memories = await extractMemories({ messages: textMessages, user });
-    await saveExtractedChatMemories({
-      emailAccountId: user.id,
-      chatId,
-      memories,
-    });
-    // Leave failed batches pending so the next DM retries them.
-    await prisma.chatMessage.updateMany({
-      where: { chatId, id: { in: messages.map((message) => message.id) } },
-      data: { metadata: {} },
-    });
-  } catch (error) {
-    logger.warn("Could not extract messaging chat memories", { error });
-  }
 }

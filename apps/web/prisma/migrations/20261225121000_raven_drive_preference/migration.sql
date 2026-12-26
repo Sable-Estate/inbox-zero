@@ -1,2 +1,0 @@
-ALTER TABLE "User" ADD COLUMN "ravenDriveEnabled" BOOLEAN NOT NULL DEFAULT true;
-ALTER TABLE "User" ADD COLUMN "driveProvisioningAt" TIMESTAMP(3);

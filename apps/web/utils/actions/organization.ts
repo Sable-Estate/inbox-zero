@@ -1,14 +1,10 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
-import { acceptOrganizationInvitation } from "@/utils/organizations/accept-invitation";
-import { recordAdditionalWrite } from "@/utils/audit/prisma-extension";
 import { after } from "next/server";
 import { actionClient, actionClientUser } from "@/utils/actions/safe-action";
 import {
   createOrganizationBody,
   inviteMembersBody,
-  type InviteMembersBody,
   removeMemberBody,
   updateMemberRoleBody,
   transferOwnershipBody,
@@ -27,11 +23,6 @@ import {
   removeUserFromPremium,
 } from "@/utils/premium/seats";
 import { env } from "@/env";
-import {
-  endPersonAccess,
-  syncDriveLinkToMemberships,
-} from "@/utils/mcp/drive-link";
-import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
 import { slugify } from "@/utils/string";
 import { posthogCaptureEvent } from "@/utils/posthog";
 import { createScopedLogger } from "@/utils/logger";
@@ -67,7 +58,21 @@ export const createOrganizationAction = actionClient
       );
     }
 
-    return createOrganizationWithOwner({ name, slug, emailAccountId });
+    const organization = await prisma.organization.create({
+      data: { name, slug },
+      select: { id: true, name: true, slug: true, createdAt: true },
+    });
+
+    await prisma.member.create({
+      data: {
+        organizationId: organization.id,
+        emailAccountId,
+        role: "owner",
+        allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
+      },
+    });
+
+    return organization;
   });
 
 export const inviteMembersAction = actionClientUser
@@ -152,16 +157,34 @@ export const inviteMembersAction = actionClientUser
           continue;
         }
 
-        results.push(
-          await createAndSendInvitation({
+        const invitation = await prisma.invitation.create({
+          data: {
             organizationId: inviterMember.organizationId,
-            inviterId: inviterMember.emailAccountId,
             email,
             role,
+            status: "pending",
+            expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 14), // 14 days
+            inviterId: inviterMember.emailAccountId,
+          },
+          select: { id: true },
+        });
+
+        try {
+          await sendOrganizationInvitation({
+            email,
             organizationName,
             inviterName,
-          }),
-        );
+            invitationId: invitation.id,
+          });
+          results.push({ email, success: true });
+        } catch {
+          await prisma.invitation.delete({ where: { id: invitation.id } });
+          results.push({
+            email,
+            success: false,
+            error: "Failed to send email",
+          });
+        }
       }
 
       return { results };
@@ -196,30 +219,7 @@ export const handleInvitationAction = actionClientUser
 
     const emailAccountId = emailAccount.id;
 
-    const existingMembership = await prisma.member.findUnique({
-      where: { emailAccountId },
-      select: { organizationId: true },
-    });
-    if (
-      existingMembership &&
-      existingMembership.organizationId !== invitation.organizationId
-    ) {
-      throw new SafeError(
-        "You are already a member of an organization. You can only be part of one organization at a time.",
-      );
-    }
-    const { created } = await acceptOrganizationInvitation({
-      userId,
-      emailAccountId,
-      invitation,
-    });
-    after(() =>
-      provisionDriveForUser({
-        userId,
-        logger: createScopedLogger("drive-provisioning"),
-      }).then(() => undefined),
-    );
-    if (created) await syncNewMember(emailAccountId, invitation.organizationId);
+    await acceptInvitation({ emailAccountId, invitationId });
 
     after(() =>
       posthogCaptureEvent(
@@ -236,16 +236,102 @@ export const handleInvitationAction = actionClientUser
     return { organizationId: invitation.organizationId };
   });
 
-async function syncNewMember(emailAccountId: string, organizationId: string) {
+async function getInvitation({
+  emailAccountId,
+  invitationId,
+}: {
+  emailAccountId: string;
+  invitationId: string;
+}): Promise<{
+  id: string;
+  organizationId: string;
+  email: string;
+  role: string | null;
+  status: string;
+  expiresAt: Date;
+  inviterId: string;
+}> {
+  const invitation = await prisma.invitation.findUnique({
+    where: { id: invitationId },
+  });
+
+  if (!invitation) {
+    throw new SafeError("Invitation not found", 404);
+  }
+
+  assertInvitationCanBeAccepted(invitation);
+
+  const email = invitation.email.trim();
+
+  const hasMatchingEmail = await prisma.emailAccount.findFirst({
+    where: {
+      id: emailAccountId,
+      email: { equals: email, mode: "insensitive" },
+    },
+    select: { id: true },
+  });
+
+  if (!hasMatchingEmail) {
+    throw new SafeError("You are not the recipient of the invitation", 400);
+  }
+
+  return invitation;
+}
+
+async function acceptInvitation({
+  emailAccountId,
+  invitationId,
+}: {
+  emailAccountId: string;
+  invitationId: string;
+}): Promise<{ organizationId: string; memberId: string }> {
+  const invitation = await getInvitation({ emailAccountId, invitationId });
+
+  const existingMembership = await prisma.member.findFirst({
+    where: { emailAccountId },
+    select: { id: true, organizationId: true },
+  });
+
+  if (existingMembership) {
+    if (existingMembership.organizationId === invitation.organizationId) {
+      await prisma.invitation.update({
+        where: { id: invitationId },
+        data: { status: "accepted" },
+      });
+      return {
+        organizationId: invitation.organizationId,
+        memberId: existingMembership.id,
+      };
+    }
+    throw new SafeError(
+      "You are already a member of an organization. You can only be part of one organization at a time.",
+    );
+  }
+
+  const createdMember = await prisma.member.create({
+    data: {
+      emailAccountId,
+      organizationId: invitation.organizationId,
+      role: invitation.role ?? "member",
+      allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
+    },
+    select: { id: true },
+  });
+
+  await prisma.invitation.update({
+    where: { id: invitationId },
+    data: { status: "accepted" },
+  });
+
   // A sync failure must not block joining the organization, but it is surfaced
   // (logged + captured) so the team can recover the member's missing rule copies.
   const syncLogger = createScopedLogger("organizations/rules").with({
     emailAccountId,
-    organizationId,
+    organizationId: invitation.organizationId,
   });
   try {
     await syncOrganizationRulesForNewMember({
-      organizationId,
+      organizationId: invitation.organizationId,
       emailAccountId,
       logger: syncLogger,
     });
@@ -256,13 +342,13 @@ async function syncNewMember(emailAccountId: string, organizationId: string) {
     captureException(error, {
       emailAccountId,
       extra: {
-        organizationId,
+        organizationId: invitation.organizationId,
         context: "syncOrganizationRulesForNewMember",
       },
     });
   }
 
-  const premium = await getOrganizationPremium(organizationId);
+  const premium = await getOrganizationPremium(invitation.organizationId);
   if (premium) {
     const emailAccount = await getUserFromEmailAccount(emailAccountId);
     if (emailAccount?.user) {
@@ -273,6 +359,11 @@ async function syncNewMember(emailAccountId: string, organizationId: string) {
       });
     }
   }
+
+  return {
+    organizationId: invitation.organizationId,
+    memberId: createdMember.id,
+  };
 }
 
 export const removeMemberAction = actionClientUser
@@ -318,18 +409,7 @@ export const removeMemberAction = actionClientUser
       { id: memberId },
       logger,
     );
-    const removedEmailAccount = await getUserFromEmailAccount(
-      targetMember.emailAccountId,
-    );
-    const deleteMember = prisma.member.delete({ where: { id: memberId } });
-    if (removedEmailAccount?.user) {
-      // The mark is written in the same transaction, once the removal is
-      // saved, so it fits the memberships that are left.
-      await endPersonAccess(removedEmailAccount.user.id, [
-        deleteMember,
-        ...syncDriveLinkToMemberships(removedEmailAccount.user.id),
-      ]);
-    } else await deleteMember;
+    await prisma.member.delete({ where: { id: memberId } });
     await notifyConversations();
   });
 
@@ -543,113 +623,71 @@ export const createOrganizationAndInviteAction = actionClient
       const baseSlug = slugify(orgName);
       const slug = await generateUniqueSlug(baseSlug);
 
-      const organization = await createOrganizationWithOwner({
-        name: orgName,
-        slug,
-        emailAccountId,
+      const organization = await prisma.organization.create({
+        data: { name: orgName, slug },
+      });
+
+      await prisma.member.create({
+        data: {
+          organizationId: organization.id,
+          emailAccountId,
+          role: "owner",
+          allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
+        },
       });
 
       const inviterName = emailAccount.name || emailAccount.email;
       const results: { email: string; success: boolean; error?: string }[] = [];
 
-      const sent = new Set<string>();
       for (const email of emails) {
-        const alreadyInvited =
-          sent.has(email) ||
-          (await prisma.invitation.findFirst({
-            where: {
-              organizationId: organization.id,
-              email,
-              status: "pending",
-            },
-            select: { id: true },
-          }));
-        if (alreadyInvited) {
+        const existing = await prisma.invitation.findFirst({
+          where: {
+            organizationId: organization.id,
+            email,
+            status: "pending",
+          },
+        });
+
+        if (existing) {
           results.push({ email, success: false, error: "Already invited" });
           continue;
         }
 
-        const result = await createAndSendInvitation({
-          organizationId: organization.id,
-          inviterId: emailAccountId,
-          email,
-          role: "member",
-          organizationName: orgName,
-          inviterName,
+        const invitation = await prisma.invitation.create({
+          data: {
+            organizationId: organization.id,
+            email,
+            role: "member",
+            status: "pending",
+            expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 14),
+            inviterId: emailAccountId,
+          },
         });
-        if (result.success) sent.add(email);
-        results.push(result);
+
+        try {
+          await sendOrganizationInvitation({
+            email,
+            organizationName: orgName,
+            inviterName,
+            invitationId: invitation.id,
+          });
+          results.push({ email, success: true });
+        } catch {
+          await prisma.invitation.delete({ where: { id: invitation.id } });
+          results.push({
+            email,
+            success: false,
+            error: "Failed to send email",
+          });
+        }
       }
 
       return { organizationId: organization.id, results };
     },
   );
 
-async function createAndSendInvitation({
-  organizationId,
-  inviterId,
-  email,
-  role,
-  organizationName,
-  inviterName,
-}: InviteMembersBody["invitations"][number] & {
-  organizationId: string;
-  inviterId: string;
-  organizationName: string;
-  inviterName: string;
-}) {
-  const invitation = await prisma.invitation.create({
-    data: {
-      organizationId,
-      email,
-      role,
-      status: "pending",
-      expiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
-      inviterId,
-    },
-    select: { id: true },
-  });
-
-  try {
-    await sendOrganizationInvitation({
-      email,
-      organizationName,
-      inviterName,
-      invitationId: invitation.id,
-    });
-    return { email, success: true };
-  } catch {
-    await prisma.invitation.delete({ where: { id: invitation.id } });
-    return { email, success: false, error: "Failed to send email" };
-  }
-}
-
-async function createOrganizationWithOwner({
-  name,
-  slug,
-  emailAccountId,
-}: {
-  name: string;
-  slug: string;
-  emailAccountId: string;
-}) {
-  const startedAt = Date.now();
-  const organization = await prisma.organization.create({
-    data: {
-      name,
-      slug,
-      members: {
-        create: {
-          emailAccountId,
-          role: "owner",
-          allowOrgAdminAnalytics: env.AUTO_ENABLE_ORG_ANALYTICS,
-        },
-      },
-    },
-    select: { id: true, name: true, slug: true, createdAt: true },
-  });
-  recordAdditionalWrite("Member", "create", startedAt);
-  return organization;
+function getRandomId(): string {
+  return Math.random().toString(36).slice(2, 8);
 }
 
 async function generateUniqueSlug(baseSlug: string): Promise<string> {
@@ -662,7 +700,7 @@ async function generateUniqueSlug(baseSlug: string): Promise<string> {
   });
 
   while (existingOrg && attempts < maxAttempts) {
-    randomSuffix = `-${randomBytes(3).toString("hex")}`;
+    randomSuffix = `-${getRandomId()}`;
     existingOrg = await prisma.organization.findUnique({
       where: { slug: baseSlug + randomSuffix },
     });
@@ -748,7 +786,7 @@ function assertInvitationCanBeAccepted(invitation: {
     throw new SafeError("This invitation is no longer valid.", 400);
   }
 
-  if (invitation.expiresAt <= new Date()) {
+  if (invitation.expiresAt < new Date()) {
     throw new SafeError(
       "This invitation has expired. Ask your organization admin to send a new one.",
       400,

@@ -108,7 +108,6 @@ export async function withNetworkRetry<T>(
   options: {
     label: string;
     shouldRetry?: (error: unknown) => boolean;
-    redactLogs?: boolean;
   },
 ): Promise<T> {
   const { label, shouldRetry } = options;
@@ -128,7 +127,7 @@ export async function withNetworkRetry<T>(
           attempt,
           maxRetries: MAX_RETRIES,
           errorType,
-          error: options.redactLogs ? "[redacted]" : error,
+          error,
         });
 
         // Exponential backoff: 1s, 2s, 4s

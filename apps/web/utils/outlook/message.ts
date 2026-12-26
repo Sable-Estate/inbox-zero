@@ -1,8 +1,4 @@
 import type { ProviderMailboxSearch } from "@/utils/email/types";
-import {
-  extractHtmlContentIds,
-  isEmbeddedInlineAttachment,
-} from "@/utils/attachments/inline";
 import { CALENDAR_INVITATION_LIMITS } from "@/utils/calendar/invitations/constants";
 import { isSameCalendarInvitation } from "@/utils/calendar/invitations/content";
 import { escapeSearchValue } from "@/utils/outlook/search-escape";
@@ -20,30 +16,17 @@ import {
   encodeODataFilter,
   escapeODataString,
 } from "@/utils/outlook/odata-escape";
-import {
-  extractErrorInfo as extractOutlookErrorInfo,
-  isRetryableError as isOutlookRetryableError,
-  withMicrosoftGraphRetry,
-} from "@/utils/outlook/retry";
+import { withMicrosoftGraphRetry } from "@/utils/outlook/retry";
 import { isNotFoundError } from "@/utils/outlook/errors";
 import { formatEmailWithName } from "@/utils/email";
 import type { Logger } from "@/utils/logger";
 import { isOutlookThrottlingError } from "@/utils/error";
 import { isMicrosoftEmulationEnabled } from "@/utils/outlook/oauth";
 import {
-  GraphPagination,
+  getGraphSkip,
+  isAdvancingGraphNextLink,
   resolveMicrosoftGraphNextLink,
 } from "@/utils/outlook/page-token";
-import {
-  getCachedOutlookCategoryMap,
-  getCachedOutlookFolderIds,
-  setCachedOutlookCategoryMap,
-  setCachedOutlookFolderIds,
-} from "@/utils/redis/outlook-metadata-cache";
-
-// Microsoft Graph enforces a 4-concurrent-request limit per mailbox. Cap cold
-// well-known folder lookups below 4 so a single request never self-throttles.
-const WELL_KNOWN_FOLDER_FETCH_CONCURRENCY = 3;
 
 // Standard fields to select when fetching messages from Microsoft Graph API
 // internetMessageId is the RFC 5322 Message-ID header, needed for cross-provider email threading
@@ -65,38 +48,18 @@ const MESSAGE_EXPAND_LINKED_EVENT =
 export async function getFolderIds(
   client: OutlookClient,
   logger: Logger,
-  options: {
-    includeDrafts?: boolean;
-    signal?: AbortSignal;
-    retryRateLimits?: boolean;
-    onFolderError?: (folder: string, error: unknown) => void;
-  } = {},
+  options: { includeDrafts?: boolean; signal?: AbortSignal } = {},
 ) {
   options.signal?.throwIfAborted();
   const includeDrafts = options.includeDrafts ?? true;
-  const folderEntries = Object.entries(WELL_KNOWN_FOLDERS).filter(
-    ([key]) => includeDrafts || key !== "drafts",
-  );
-  const hasAllRequestedFolders = (folders: Record<string, string>) =>
-    folderEntries.every(([key]) => Boolean(folders[key]));
-
-  let cachedFolderIds = client.getFolderIdCache();
+  const cachedFolderIds = client.getFolderIdCache();
   if (cachedFolderIds && (!includeDrafts || cachedFolderIds.drafts)) {
     return cachedFolderIds;
   }
 
-  const emailAccountId = client.getEmailAccountId?.();
-  if (!cachedFolderIds && emailAccountId) {
-    const redisCached = await getCachedOutlookFolderIds(emailAccountId, logger);
-    options.signal?.throwIfAborted();
-    if (redisCached) {
-      client.setFolderIdCache(redisCached);
-      cachedFolderIds = redisCached;
-      if (hasAllRequestedFolders(redisCached)) {
-        return redisCached;
-      }
-    }
-  }
+  const folderEntries = Object.entries(WELL_KNOWN_FOLDERS).filter(
+    ([key]) => includeDrafts || key !== "drafts",
+  );
 
   const existingFolderIds = cachedFolderIds ?? {};
   const entriesToFetch = folderEntries.filter(
@@ -107,48 +70,31 @@ export async function getFolderIds(
     return existingFolderIds;
   }
 
-  const wellKnownFolders: Array<[string, string | null]> = [];
-  for (
-    let i = 0;
-    i < entriesToFetch.length;
-    i += WELL_KNOWN_FOLDER_FETCH_CONCURRENCY
-  ) {
-    options.signal?.throwIfAborted();
-    const batch = entriesToFetch.slice(
-      i,
-      i + WELL_KNOWN_FOLDER_FETCH_CONCURRENCY,
-    );
-    const batchResults = await Promise.all(
-      batch.map(async ([key, folderName]) => {
-        const response: { id?: string | null } = await withMicrosoftGraphRetry(
-          () => {
-            options.signal?.throwIfAborted();
-            const request = client
-              .getClient()
-              .api(`/me/mailFolders/${folderName}`)
-              .select("id");
-            return (
-              options.signal
-                ? request.options({ signal: options.signal })
-                : request
-            ).get();
-          },
-          logger,
-          undefined,
-          undefined,
-          { retryRateLimits: options.retryRateLimits, signal: options.signal },
-        ).catch((error) => {
+  const wellKnownFolders = await Promise.all(
+    entriesToFetch.map(async ([key, folderName]) => {
+      const response: { id?: string | null } = await withMicrosoftGraphRetry(
+        () => {
           options.signal?.throwIfAborted();
-          logWellKnownFolderFetchError(logger, folderName, error);
-          options.onFolderError?.(folderName, error);
-          return { id: null };
-        });
+          const request = client
+            .getClient()
+            .api(`/me/mailFolders/${folderName}`)
+            .select("id");
+          return (
+            options.signal
+              ? request.options({ signal: options.signal })
+              : request
+          ).get();
+        },
+        logger,
+      ).catch((error) => {
+        options.signal?.throwIfAborted();
+        logWellKnownFolderFetchError(logger, folderName, error);
+        return { id: null };
+      });
 
-        return [key, response.id ?? null] as [string, string | null];
-      }),
-    );
-    wellKnownFolders.push(...batchResults);
-  }
+      return [key, response.id ?? null] as [string, string | null];
+    }),
+  );
 
   const fetchedFolderIds = wellKnownFolders.reduce(
     (acc, [key, id]) => {
@@ -160,9 +106,6 @@ export async function getFolderIds(
 
   const mergedFolderIds = { ...existingFolderIds, ...fetchedFolderIds };
   client.setFolderIdCache(mergedFolderIds);
-  if (emailAccountId && hasAllRequestedFolders(mergedFolderIds)) {
-    await setCachedOutlookFolderIds(emailAccountId, mergedFolderIds, logger);
-  }
 
   return mergedFolderIds;
 }
@@ -171,40 +114,18 @@ export async function getCategoryMap(
   client: OutlookClient,
   logger: Logger,
   signal?: AbortSignal,
-  options?: { retryRateLimits?: boolean },
 ): Promise<Map<string, string>> {
   signal?.throwIfAborted();
   const cachedMap = client.getCategoryMapCache();
   if (cachedMap) return cachedMap;
 
-  const emailAccountId = client.getEmailAccountId?.();
-  if (emailAccountId) {
-    const redisCached = await getCachedOutlookCategoryMap(
-      emailAccountId,
-      logger,
-    );
-    signal?.throwIfAborted();
-    if (redisCached) {
-      client.setCategoryMapCache(redisCached);
-      return redisCached;
-    }
-  }
-
   try {
     const response: { value: Array<{ id?: string; displayName?: string }> } =
-      await withMicrosoftGraphRetry(
-        () => {
-          signal?.throwIfAborted();
-          const request = client
-            .getClient()
-            .api("/me/outlook/masterCategories");
-          return (signal ? request.options({ signal }) : request).get();
-        },
-        logger,
-        undefined,
-        undefined,
-        { retryRateLimits: options?.retryRateLimits, signal },
-      );
+      await withMicrosoftGraphRetry(() => {
+        signal?.throwIfAborted();
+        const request = client.getClient().api("/me/outlook/masterCategories");
+        return (signal ? request.options({ signal }) : request).get();
+      }, logger);
 
     const categoryMap = new Map<string, string>();
     for (const category of response.value) {
@@ -214,9 +135,6 @@ export async function getCategoryMap(
     }
 
     client.setCategoryMapCache(categoryMap);
-    if (emailAccountId) {
-      await setCachedOutlookCategoryMap(emailAccountId, categoryMap, logger);
-    }
     return categoryMap;
   } catch (error) {
     signal?.throwIfAborted();
@@ -600,14 +518,9 @@ export async function queryBatchMessages(
     categoryNames?: string[];
     includeDrafts?: boolean;
     mailboxSearch?: ProviderMailboxSearch;
-    format?: "full" | "metadata";
-    retryRateLimits?: boolean;
-    signal?: AbortSignal;
-    onFolderError?: (folder: string, error: unknown) => void;
   },
   logger: Logger,
 ) {
-  options.signal?.throwIfAborted();
   const { searchQuery, dateFilters, pageToken, folderId } = options;
   const normalizedFromEmail = options.fromEmail?.trim().toLowerCase();
 
@@ -625,37 +538,13 @@ export async function queryBatchMessages(
     );
   }
 
-  const retryOptions = {
-    retryRateLimits: options.retryRateLimits,
-    signal: options.signal,
-  };
-
-  const folderErrors = new Map<string, unknown>();
   const [folderIds, categoryMap] = await Promise.all([
     getFolderIds(client, logger, {
       includeDrafts:
         Boolean(options.includeDrafts) || folderId?.toLowerCase() === "drafts",
-      signal: options.signal,
-      retryRateLimits: options.retryRateLimits,
-      ...(options.onFolderError
-        ? {
-            onFolderError: (folder: string, error: unknown) => {
-              folderErrors.set(folder, error);
-              options.onFolderError?.(folder, error);
-            },
-          }
-        : {}),
     }),
-    getCategoryMap(client, logger, options.signal, retryOptions),
+    getCategoryMap(client, logger),
   ]);
-  options.signal?.throwIfAborted();
-  if (options.onFolderError) {
-    assertExcludedFoldersResolved(
-      folderIds,
-      folderErrors,
-      options.mailboxSearch?.excludedRoles,
-    );
-  }
   const parseMessages = (messages: Message[]) =>
     convertMessages(messages, folderIds, categoryMap, options.includeDrafts);
   // Messages carry the folder's opaque id, so a well-known name like "inbox" must be resolved before comparing.
@@ -677,12 +566,7 @@ export async function queryBatchMessages(
 
   const nextLink = resolveMicrosoftGraphNextLink(pageToken);
   if (nextLink) {
-    const response = await getContinuationPage(
-      client,
-      nextLink,
-      logger,
-      retryOptions,
-    );
+    const response = await getContinuationPage(client, nextLink, logger);
 
     const filteredMessages = response.value.filter((message) => {
       if (
@@ -696,15 +580,6 @@ export async function queryBatchMessages(
       ) {
         return false;
       }
-      if (
-        !matchesOutlookDateRange(
-          message,
-          options.mailboxSearch?.after,
-          options.mailboxSearch?.before,
-        )
-      ) {
-        return false;
-      }
       return matchesOutlookMetadataFilters(message, metadataSearch.filters);
     });
     const isSearchPage = new URL(
@@ -713,19 +588,24 @@ export async function queryBatchMessages(
     ).searchParams.has("$search");
     const messages = await parseMessages(
       isSearchPage
-        ? await normalizeOutlookSearchIds(
-            client,
-            filteredMessages,
-            logger,
-            retryOptions,
-          )
+        ? await normalizeOutlookSearchIds(client, filteredMessages, logger)
         : filteredMessages,
     );
 
-    return {
-      messages,
-      nextPageToken: nextMessagePage(nextLink, response, logger),
-    };
+    const candidateNextLink = response["@odata.nextLink"];
+    if (
+      candidateNextLink &&
+      !isAdvancingGraphNextLink(nextLink, candidateNextLink)
+    ) {
+      // Following a link that repeats the current page would page forever.
+      logger.warn("Stopping Outlook pagination on a non-advancing next link", {
+        skip: getGraphSkip(nextLink),
+        nextSkip: getGraphSkip(candidateNextLink),
+      });
+      return { messages, nextPageToken: undefined };
+    }
+
+    return { messages, nextPageToken: candidateNextLink };
   }
 
   const rawSearchQuery = options.mailboxSearch
@@ -747,9 +627,7 @@ export async function queryBatchMessages(
   });
 
   // Build the base request
-  let request = createMessagesRequest(client, folderId, {
-    metadata: options.format === "metadata",
-  }).top(maxResults);
+  let request = createMessagesRequest(client, folderId).top(maxResults);
 
   let nextPageToken: string | undefined;
 
@@ -775,22 +653,9 @@ export async function queryBatchMessages(
 
     // The Graph SDK does not URL-encode $search, so a raw "#" or "&" would cut the query off.
     request = request.search(encodeURIComponent(effectiveSearchQuery!));
-    if (options.signal) {
-      request = request.options({ signal: options.signal });
-    }
 
     const response: { value: Message[]; "@odata.nextLink"?: string } =
-      await withMicrosoftGraphRetry(
-        () => {
-          options.signal?.throwIfAborted();
-          return request.get();
-        },
-        logger,
-        undefined,
-        undefined,
-        retryOptions,
-      );
-    options.signal?.throwIfAborted();
+      await withMicrosoftGraphRetry(() => request.get(), logger);
 
     const filteredMessages = response.value.filter((message) => {
       if (
@@ -804,27 +669,13 @@ export async function queryBatchMessages(
       ) {
         return false;
       }
-      if (
-        !matchesOutlookDateRange(
-          message,
-          options.mailboxSearch?.after,
-          options.mailboxSearch?.before,
-        )
-      ) {
-        return false;
-      }
       return matchesOutlookMetadataFilters(message, metadataSearch.filters);
     });
     const messages = await parseMessages(
-      await normalizeOutlookSearchIds(
-        client,
-        filteredMessages,
-        logger,
-        retryOptions,
-      ),
+      await normalizeOutlookSearchIds(client, filteredMessages, logger),
     );
 
-    nextPageToken = nextMessagePage(nextLink, response, logger);
+    nextPageToken = response["@odata.nextLink"];
 
     logger.info("Search results", {
       totalFound: response.value.length,
@@ -873,25 +724,12 @@ export async function queryBatchMessages(
     if (!metadataSearch.odataFilters.length && !options.fromEmail) {
       request = request.orderby("receivedDateTime DESC");
     }
-    if (options.signal) {
-      request = request.options({ signal: options.signal });
-    }
 
     const response: { value: Message[]; "@odata.nextLink"?: string } =
-      await withMicrosoftGraphRetry(
-        () => {
-          options.signal?.throwIfAborted();
-          return request.get();
-        },
-        logger,
-        undefined,
-        undefined,
-        retryOptions,
-      );
-    options.signal?.throwIfAborted();
+      await withMicrosoftGraphRetry(() => request.get(), logger);
     const messages = await parseMessages(response.value);
 
-    nextPageToken = nextMessagePage(nextLink, response, logger);
+    nextPageToken = response["@odata.nextLink"];
 
     logger.info("Filter results", {
       messageCount: messages.length,
@@ -945,10 +783,7 @@ export async function queryMessagesWithFilters(
       folderIds,
       categoryMap,
     );
-    return {
-      messages,
-      nextPageToken: nextMessagePage(nextLink, response, logger),
-    };
+    return { messages, nextPageToken: response["@odata.nextLink"] };
   }
 
   const inboxFolderId = folderIds.inbox;
@@ -1002,10 +837,7 @@ export async function queryMessagesWithFilters(
     categoryMap,
   );
 
-  return {
-    messages,
-    nextPageToken: nextMessagePage(nextLink, response, logger),
-  };
+  return { messages, nextPageToken: response["@odata.nextLink"] };
 }
 
 async function convertMessages(
@@ -1051,10 +883,7 @@ export async function queryMessagesWithAttachments(
     });
 
     const messages = await convertMessages(sortedMessages, {}, categoryMap);
-    return {
-      messages,
-      nextPageToken: nextMessagePage(nextLink, response, logger),
-    };
+    return { messages, nextPageToken: response["@odata.nextLink"] };
   }
 
   // Build request with hasAttachments filter
@@ -1083,7 +912,7 @@ export async function queryMessagesWithAttachments(
 
   return {
     messages,
-    nextPageToken: nextMessagePage(nextLink, response, logger),
+    nextPageToken: response["@odata.nextLink"],
   };
 }
 
@@ -1183,12 +1012,9 @@ export async function getMessages(
   logger: Logger,
 ) {
   const top = options.maxResults || 20;
-  const nextLink = resolveMicrosoftGraphNextLink(options.pageToken);
-  let request = nextLink
-    ? client.getClient().api(nextLink)
-    : createMessagesRequest(client).top(top);
+  let request = createMessagesRequest(client).top(top);
 
-  if (!nextLink && options.query) {
+  if (options.query) {
     request = request.filter(
       encodeODataFilter(
         `contains(subject, '${escapeODataString(options.query)}')`,
@@ -1211,7 +1037,7 @@ export async function getMessages(
 
   return {
     messages,
-    nextPageToken: nextMessagePage(nextLink, response, logger),
+    nextPageToken: response["@odata.nextLink"],
   };
 }
 
@@ -1222,7 +1048,6 @@ export async function getMessages(
 export function createMessagesRequest(
   client: OutlookClient,
   folderId?: string,
-  options?: { metadata?: boolean },
 ) {
   return client
     .getClient()
@@ -1231,9 +1056,7 @@ export function createMessagesRequest(
         ? `/me/mailFolders/${encodeURIComponent(folderId)}/messages`
         : "/me/messages",
     )
-    .select(
-      options?.metadata ? MESSAGE_LIST_SELECT_FIELDS : MESSAGE_SELECT_FIELDS,
-    )
+    .select(MESSAGE_SELECT_FIELDS)
     .expand(MESSAGE_EXPAND_ATTACHMENTS);
 }
 
@@ -1311,13 +1134,6 @@ export function convertMessage(
     labelIds,
   }));
 
-  const textPlain = bodyType === "text" ? bodyContent : undefined;
-  const textHtml = bodyType === "html" ? bodyContent : undefined;
-  const { attachments, inline } = partitionOutlookAttachments(
-    message.attachments,
-    { html: textHtml, text: textPlain },
-  );
-
   return {
     isMeetingInvitation:
       "@odata.type" in message &&
@@ -1328,8 +1144,8 @@ export function convertMessage(
     threadId: message.conversationId || "",
     externalUrl: message.webLink || undefined,
     snippet: message.bodyPreview || "",
-    textPlain,
-    textHtml,
+    textPlain: bodyType === "text" ? bodyContent : undefined,
+    textHtml: bodyType === "html" ? bodyContent : undefined,
     bodyContentType: bodyType,
     headers: {
       from:
@@ -1359,10 +1175,9 @@ export function convertMessage(
     parentFolderType,
     internalDate: date,
     historyId: "",
-    inline,
-    attachments,
-    hasAttachment:
-      (attachments?.length ?? 0) > 0 || (message.hasAttachments ?? undefined),
+    inline: convertInlineAttachments(message.attachments),
+    attachments: convertAttachments(message.attachments),
+    hasAttachment: message.hasAttachments ?? undefined,
     conversationIndex: message.conversationIndex,
     rawRecipients: {
       from: message.from,
@@ -1398,64 +1213,55 @@ function normalizeInboxSection(value: unknown): ParsedMessage["inboxSection"] {
   return value === "focused" || value === "other" ? value : null;
 }
 
-function partitionOutlookAttachments(
+function convertAttachments(
   graphAttachments: GraphAttachment[] | undefined | null,
-  body: { html?: string; text?: string },
-): {
-  attachments: Attachment[] | undefined;
-  inline: ParsedMessage["inline"];
-} {
+): Attachment[] | undefined {
   if (!graphAttachments || graphAttachments.length === 0) {
-    return { attachments: undefined, inline: [] };
+    return;
   }
 
-  let htmlContentIds: Set<string> | undefined;
-  const attachments: Attachment[] = [];
-  const inline: ParsedMessage["inline"] = [];
-
-  for (const attachment of graphAttachments) {
-    const contentId =
-      ("contentId" in attachment && typeof attachment.contentId === "string"
-        ? attachment.contentId
-        : undefined) || "";
-    const mimeType = attachment.contentType || "application/octet-stream";
-    const parsed: Attachment = {
+  return graphAttachments
+    .filter((attachment) => !attachment.isInline)
+    .map((attachment) => ({
       filename: attachment.name || "",
-      mimeType,
+      mimeType: attachment.contentType || "application/octet-stream",
       size: attachment.size || 0,
       attachmentId: attachment.id || "",
       headers: {
         "content-type": attachment.contentType || "",
-        "content-disposition": attachment.isInline ? "inline" : "attachment",
         "content-description": "",
         "content-transfer-encoding": "",
-        "content-id": contentId,
+        "content-id": "",
       },
-    };
-    const isGraphInline = Boolean(attachment.isInline);
-    if (isGraphInline && !htmlContentIds && body.html) {
-      htmlContentIds = extractHtmlContentIds(body.html);
-    }
-    if (
-      isEmbeddedInlineAttachment({
-        inline: isGraphInline,
-        mimeType,
-        contentId,
-        html: body.html,
-        text: body.text,
-        htmlContentIds,
-      })
-    ) {
-      inline.push(parsed);
-    } else {
-      attachments.push(parsed);
-    }
-  }
+    }));
+}
 
-  return {
-    attachments: attachments.length ? attachments : undefined,
-    inline,
-  };
+function convertInlineAttachments(
+  graphAttachments: GraphAttachment[] | undefined | null,
+): ParsedMessage["inline"] {
+  if (!graphAttachments) return [];
+
+  return graphAttachments
+    .filter((attachment) => attachment.isInline)
+    .map((attachment) => {
+      const contentId =
+        ("contentId" in attachment && typeof attachment.contentId === "string"
+          ? attachment.contentId
+          : undefined) || "";
+
+      return {
+        filename: attachment.name || "",
+        mimeType: attachment.contentType || "application/octet-stream",
+        size: attachment.size || 0,
+        attachmentId: attachment.id || "",
+        headers: {
+          "content-type": attachment.contentType || "",
+          "content-description": "",
+          "content-transfer-encoding": "",
+          "content-id": contentId,
+        },
+      };
+    });
 }
 
 function logWellKnownFolderFetchError(
@@ -1488,77 +1294,28 @@ function resolveFolderId(
 }
 
 function outlookMailboxText(search: ProviderMailboxSearch): string {
-  const clauses: string[] = [];
-  if (search.text) {
-    const terms =
-      search.text.match === "phrase"
-        ? search.text.value.trim()
-          ? [search.text.value]
-          : []
-        : search.text.value.trim().split(/\s+/).filter(Boolean);
-    for (const term of terms) {
+  if (!search.text) return "";
+  const terms =
+    search.text.match === "phrase"
+      ? [search.text.value]
+      : search.text.value.trim().split(/\s+/).filter(Boolean);
+  if (!terms.some((term) => term.trim())) return "";
+  const expression = terms
+    .map((term) => {
       const literal = `"${escapeSearchValue(term)}"`;
-      clauses.push(
-        search.text.field === "any"
-          ? literal
-          : `${search.text.field}:${literal}`,
-      );
-    }
-  }
-  const person = search.person?.trim();
-  if (person) {
-    clauses.push(`participants:"${escapeSearchValue(person)}"`);
-  }
-  if (search.after && !Number.isNaN(search.after.getTime())) {
-    clauses.push(`received>=${formatUtcDate(search.after)}`);
-  }
-  if (search.before && !Number.isNaN(search.before.getTime())) {
-    // KQL only accepts day granularity; extend to the next UTC day so exact
-    // timestamp filtering never drops messages on the boundary date.
-    clauses.push(`received<${formatUtcDate(nextUtcDay(search.before))}`);
-  }
-  if (clauses.length === 0) return "";
-  return JSON.stringify(clauses.join(" AND "));
-}
-
-function matchesOutlookDateRange(
-  message: Message,
-  after?: Date,
-  before?: Date,
-): boolean {
-  if (!after && !before) return true;
-  const rawDate = message.receivedDateTime ?? message.createdDateTime;
-  if (!rawDate) return true;
-  const timestamp = Date.parse(rawDate);
-  if (Number.isNaN(timestamp)) return true;
-  if (after && !Number.isNaN(after.getTime()) && timestamp < after.getTime()) {
-    return false;
-  }
-  if (
-    before &&
-    !Number.isNaN(before.getTime()) &&
-    timestamp > before.getTime()
-  ) {
-    return false;
-  }
-  return true;
-}
-
-function formatUtcDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function nextUtcDay(date: Date): Date {
-  return new Date(date.getTime() + 24 * 60 * 60 * 1000);
+      return search.text?.field === "any"
+        ? literal
+        : `${search.text?.field}:${literal}`;
+    })
+    .join(" AND ");
+  return JSON.stringify(expression);
 }
 
 async function normalizeOutlookSearchIds(
   client: OutlookClient,
   messages: Message[],
   logger: Logger,
-  retryOptions?: { retryRateLimits?: boolean; signal?: AbortSignal },
 ): Promise<Message[]> {
-  retryOptions?.signal?.throwIfAborted();
   const inputIds = [
     ...new Set(messages.flatMap((message) => (message.id ? [message.id] : []))),
   ];
@@ -1570,23 +1327,13 @@ async function normalizeOutlookSearchIds(
   // Graph's $search can return folder-dependent REST IDs despite the ImmutableId preference.
   const response: { value: { sourceId: string; targetId?: string }[] } =
     await withMicrosoftGraphRetry(
-      () => {
-        retryOptions?.signal?.throwIfAborted();
-        const request = client.getClient().api("/me/translateExchangeIds");
-        return (
-          retryOptions?.signal
-            ? request.options({ signal: retryOptions.signal })
-            : request
-        ).post({
+      () =>
+        client.getClient().api("/me/translateExchangeIds").post({
           inputIds,
           sourceIdType: "restId",
           targetIdType: "restImmutableEntryId",
-        });
-      },
+        }),
       logger,
-      undefined,
-      undefined,
-      retryOptions,
     );
   const ids = new Map(
     response.value.map((item) => [item.sourceId, item.targetId]),
@@ -1625,29 +1372,13 @@ async function getContinuationPage(
   client: OutlookClient,
   nextLink: string,
   logger: Logger,
-  retryOptions?: { retryRateLimits?: boolean; signal?: AbortSignal },
 ): Promise<MessagesPage> {
   const getPage = (url: string): Promise<MessagesPage> =>
-    withMicrosoftGraphRetry(
-      () => {
-        retryOptions?.signal?.throwIfAborted();
-        const request = client.getClient().api(url);
-        return (
-          retryOptions?.signal
-            ? request.options({ signal: retryOptions.signal })
-            : request
-        ).get();
-      },
-      logger,
-      undefined,
-      undefined,
-      retryOptions,
-    );
+    withMicrosoftGraphRetry(() => client.getClient().api(url).get(), logger);
 
   try {
     return await getPage(nextLink);
   } catch (error) {
-    retryOptions?.signal?.throwIfAborted();
     const url = new URL(nextLink);
     const skip = Number(url.searchParams.get("$skip") ?? Number.NaN);
     const top = Number(url.searchParams.get("$top") ?? Number.NaN);
@@ -1655,9 +1386,7 @@ async function getContinuationPage(
       !isNotFoundError(error) ||
       url.searchParams.has("$search") ||
       url.searchParams.has("$skiptoken") ||
-      !Number.isSafeInteger(skip) ||
-      !Number.isSafeInteger(skip + top) ||
-      skip < 0 ||
+      !(skip >= 0) ||
       !(top > 0 && top <= MAX_CONTINUATION_PAGE_SIZE)
     )
       throw error;
@@ -1666,15 +1395,13 @@ async function getContinuationPage(
     let unreadableCount = 0;
     let hasMore = true;
     for (let offset = skip; offset < skip + top && hasMore; offset++) {
-      retryOptions?.signal?.throwIfAborted();
       url.searchParams.set("$top", "1");
       url.searchParams.set("$skip", String(offset));
       try {
         const single = await getPage(url.toString());
         messages.push(...single.value);
-        hasMore = Boolean(nextMessagePage(url.toString(), single, logger));
+        hasMore = Boolean(single["@odata.nextLink"]);
       } catch (singleError) {
-        retryOptions?.signal?.throwIfAborted();
         if (!isNotFoundError(singleError)) throw singleError;
         unreadableCount++;
       }
@@ -1692,47 +1419,4 @@ async function getContinuationPage(
     url.searchParams.set("$skip", String(skip + top));
     return { value: messages, "@odata.nextLink": url.toString() };
   }
-}
-
-function assertExcludedFoldersResolved(
-  folderIds: Record<string, string>,
-  folderErrors: Map<string, unknown>,
-  excludedRoles?: ProviderMailboxSearch["excludedRoles"],
-) {
-  const requiredFolders: string[] = [];
-  if (excludedRoles?.includes("spam")) {
-    requiredFolders.push(WELL_KNOWN_FOLDERS.junkemail);
-  }
-  if (excludedRoles?.includes("trash")) {
-    requiredFolders.push(WELL_KNOWN_FOLDERS.deleteditems);
-  }
-  const missingFolders = requiredFolders.filter((folder) => !folderIds[folder]);
-  if (missingFolders.length === 0) return;
-
-  const missingErrors = missingFolders
-    .map((folder) => folderErrors.get(folder))
-    .filter((error) => error !== undefined);
-  const rateLimitError = missingErrors.find(
-    (error) =>
-      isOutlookThrottlingError(error) ||
-      isOutlookRetryableError(extractOutlookErrorInfo(error)).isRateLimit,
-  );
-  if (rateLimitError !== undefined) throw rateLimitError;
-  if (missingErrors.length > 0) throw missingErrors[0];
-  throw new Error(
-    `Could not resolve excluded Outlook folders: ${missingFolders.join(", ")}`,
-  );
-}
-
-function nextMessagePage(
-  current: string | null,
-  response: MessagesPage,
-  logger: Logger,
-) {
-  const candidate = response["@odata.nextLink"];
-  if (!candidate) return;
-  const next = new GraphPagination(current ?? undefined).next(candidate);
-  if (!next)
-    logger.warn("Stopping Outlook pagination on a non-advancing next link");
-  return next;
 }

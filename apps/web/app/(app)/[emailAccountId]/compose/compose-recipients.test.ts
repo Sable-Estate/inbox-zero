@@ -101,39 +101,4 @@ describe("resolveComposeRecipients", () => {
       bcc: "bcc@example.com",
     });
   });
-
-  it("names the field left with an unfinished address", () => {
-    expect(
-      resolveComposeRecipientFields({
-        selectedRecipients: {
-          to: "to@example.com",
-          cc: undefined,
-          bcc: undefined,
-        },
-        pendingRecipients: { to: "", cc: "second-cc@", bcc: "" },
-      }),
-    ).toEqual({
-      to: "to@example.com",
-      cc: undefined,
-      bcc: undefined,
-      incompleteField: "cc",
-    });
-  });
-
-  it("does not flag a field whose search text is still being typed into a valid address", () => {
-    expect(
-      resolveComposeRecipientFields({
-        selectedRecipients: {
-          to: "to@example.com",
-          cc: undefined,
-          bcc: undefined,
-        },
-        pendingRecipients: { to: "", cc: "second-cc@example.com", bcc: "" },
-      }),
-    ).toEqual({
-      to: "to@example.com",
-      cc: "second-cc@example.com",
-      bcc: undefined,
-    });
-  });
 });

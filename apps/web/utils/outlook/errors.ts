@@ -1,12 +1,9 @@
 // Helper functions for checking Microsoft Graph API errors
 
 export class OutlookSyncFolderUnavailableError extends Error {
-  readonly priority: "high" | "low" | "unknown";
-
-  constructor(priority: OutlookSyncFolderUnavailableError["priority"]) {
+  constructor() {
     super("Outlook sync folder unavailable");
     this.name = "OutlookSyncFolderUnavailableError";
-    this.priority = priority;
   }
 }
 

@@ -67,6 +67,6 @@ export async function clearGmailHistoryCatchUp({
   }
 }
 
-export function getGmailHistoryCatchUpKey(emailAccountId: string) {
+function getGmailHistoryCatchUpKey(emailAccountId: string) {
   return `${GMAIL_HISTORY_CATCH_UP_KEY_PREFIX}:${emailAccountId}`;
 }

@@ -270,7 +270,7 @@ describe("validateEmailAttachments", () => {
     });
     expect(validateEmailAttachments([oversized])).toEqual({
       valid: false,
-      error: `Inline images must be ${EMAIL_ATTACHMENT_LIMITS.maxInlineBytes / (1024 * 1024)} MB or smaller.`,
+      error: "Inline images must be 3 MB or smaller.",
     });
 
     const first = attachment({

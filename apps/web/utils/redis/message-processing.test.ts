@@ -3,8 +3,6 @@ import { redis } from "@/utils/redis";
 import {
   acquireOutboundMessageLock,
   clearOutboundMessageLock,
-  claimFilingReplyAnswer,
-  isMessageDone,
   withMessageProcessingLock,
   markOutboundMessageProcessed,
 } from "@/utils/redis/message-processing";
@@ -16,7 +14,6 @@ vi.mock("node:crypto", () => ({
 vi.mock("@/utils/redis", () => ({
   redis: {
     set: vi.fn(),
-    get: vi.fn(),
     eval: vi.fn(),
   },
 }));
@@ -92,52 +89,6 @@ describe("message-processing redis locks", () => {
     expect(concurrent).not.toHaveBeenCalled();
     resolve();
     await first;
-  });
-
-  it("tells a finished message from one whose lock is only held", async () => {
-    const stored = new Map<string, unknown>();
-    vi.mocked(redis.set).mockImplementation(async (key, value, options) => {
-      if (options && "nx" in options && stored.has(key)) return null;
-      stored.set(key, value);
-      return "OK";
-    });
-    vi.mocked(redis.get).mockImplementation(
-      async (key) => stored.get(key) ?? null,
-    );
-    const key = { userEmail: "user@example.com", messageId: "message-1" };
-    const { promise, resolve } = Promise.withResolvers<void>();
-
-    const first = withMessageProcessingLock(key, () => promise);
-    expect(await withMessageProcessingLock(key, vi.fn())).toEqual({
-      skipped: true,
-    });
-    expect(await isMessageDone(key)).toBe(false);
-    resolve();
-    await first;
-
-    expect(await withMessageProcessingLock(key, vi.fn())).toEqual({
-      skipped: true,
-      alreadyDone: true,
-    });
-    expect(await isMessageDone(key)).toBe(true);
-  });
-
-  it("counts a message as done even if Redis can't mark it", async () => {
-    vi.mocked(redis.set)
-      .mockResolvedValueOnce("OK")
-      .mockRejectedValue(new Error("Redis unavailable"));
-    const key = { userEmail: "user@example.com", messageId: "message-1" };
-    expect(await withMessageProcessingLock(key, vi.fn())).toEqual({
-      skipped: false,
-    });
-    expect(redis.eval).not.toHaveBeenCalled();
-  });
-
-  it("lets a filing reply be answered once", async () => {
-    vi.mocked(redis.set).mockResolvedValueOnce("OK").mockResolvedValue(null);
-    const key = { emailAccountId: "account-1", messageId: "message-1" };
-    expect(await claimFilingReplyAnswer(key)).toBe("lock-uuid");
-    expect(await claimFilingReplyAnswer(key)).toBeNull();
   });
 
   it("acquires an outbound message lock and returns its token", async () => {

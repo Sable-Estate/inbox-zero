@@ -7,7 +7,11 @@ import {
   triggerTestCheckInBody,
 } from "@/utils/actions/automation-jobs.validation";
 import { SafeError } from "@/utils/error";
-import { AutomationJobRunStatus } from "@/generated/prisma/enums";
+import {
+  AutomationJobRunStatus,
+  MessagingProvider,
+  MessagingRoutePurpose,
+} from "@/generated/prisma/enums";
 import prisma from "@/utils/prisma";
 import {
   getNextAutomationJobRunAt,
@@ -20,11 +24,16 @@ import {
 import {
   assertCanEnableAutomationJobs,
   createAutomationJob,
-  automationChannelSelect,
-  getAutomationMessagingChannel,
-  prepareAutomationMessagingChannel,
 } from "@/utils/actions/automation-jobs.helpers";
 import { enqueueBackgroundJob } from "@/utils/queue/dispatch";
+import {
+  isSupportedAutomationMessagingProvider,
+  SUPPORTED_AUTOMATION_MESSAGING_PROVIDERS,
+} from "@/utils/automation-jobs/messaging-channel";
+import { ensureScheduledCheckInsRoute } from "@/utils/automation-jobs/destination";
+import { isMessagingChannelOperational } from "@/utils/messaging/channel-validity";
+import { upsertSlackRoute } from "@/utils/messaging/slack-routes";
+
 const AUTOMATION_JOBS_TOPIC = "automation-jobs-execute";
 
 export const toggleAutomationJobAction = actionClient
@@ -64,11 +73,13 @@ export const toggleAutomationJobAction = actionClient
           emailAccountId,
           messagingChannelId: existingJob.messagingChannelId,
         });
+        if (!channel) throw new SafeError("Messaging channel not found");
 
-        await prepareAutomationMessagingChannel({
+        const validationError = await prepareAutomationMessagingChannel({
           channel,
           logger,
         });
+        if (validationError) throw new SafeError(validationError);
 
         await prisma.automationJob.update({
           where: { id: existingJob.id },
@@ -83,10 +94,11 @@ export const toggleAutomationJobAction = actionClient
         return;
       }
 
+      const defaultChannel = await getDefaultMessagingChannel(emailAccountId);
       await createAutomationJob({
         emailAccountId,
         cronExpression: DEFAULT_AUTOMATION_JOB_CRON,
-        messagingChannelId: null,
+        messagingChannelId: defaultChannel.id,
         logger,
       });
     },
@@ -113,34 +125,50 @@ export const saveAutomationJobAction = actionClient
         throw new SafeError("Invalid schedule");
       }
 
+      const channel = await getAutomationMessagingChannel({
+        emailAccountId,
+        messagingChannelId,
+      });
+
+      if (!channel) {
+        throw new SafeError("Messaging channel not found");
+      }
+
+      if (!isSupportedAutomationMessagingProvider(channel.provider)) {
+        throw new SafeError("Messaging provider is not supported");
+      }
+
       const existingJob = await prisma.automationJob.findUnique({
         where: { emailAccountId },
         select: { id: true },
       });
 
+      const nextRunAt = getNextAutomationJobRunAt({
+        cronExpression,
+        fromDate: new Date(),
+      });
+
       const normalizedPrompt = prompt?.trim() || null;
+      const name = getDefaultAutomationJobName();
+
       if (existingJob) {
-        const channel = await getAutomationMessagingChannel({
-          emailAccountId,
-          messagingChannelId,
-        });
-        await prepareAutomationMessagingChannel({
+        const validationError = await prepareAutomationMessagingChannel({
           channel,
           scheduledCheckInsTargetId,
           logger,
         });
+        if (validationError) {
+          throw new SafeError(validationError);
+        }
 
         await prisma.automationJob.update({
           where: { id: existingJob.id },
           data: {
             enabled: true,
-            name: getDefaultAutomationJobName(),
+            name,
             cronExpression,
             prompt: normalizedPrompt,
-            nextRunAt: getNextAutomationJobRunAt({
-              cronExpression,
-              fromDate: new Date(),
-            }),
+            nextRunAt,
             messagingChannelId,
           },
         });
@@ -170,7 +198,22 @@ export const triggerTestCheckInAction = actionClient
         id: true,
         enabled: true,
         messagingChannel: {
-          select: automationChannelSelect,
+          select: {
+            id: true,
+            provider: true,
+            isConnected: true,
+            accessToken: true,
+            providerUserId: true,
+            botUserId: true,
+            teamId: true,
+            routes: {
+              select: {
+                purpose: true,
+                targetType: true,
+                targetId: true,
+              },
+            },
+          },
         },
       },
     });
@@ -183,10 +226,13 @@ export const triggerTestCheckInAction = actionClient
     }
 
     const channel = job.messagingChannel;
-    await prepareAutomationMessagingChannel({
+    const validationError = await prepareAutomationMessagingChannel({
       channel,
       logger,
     });
+    if (validationError) {
+      throw new SafeError(validationError);
+    }
 
     const run = await prisma.automationJobRun.create({
       data: {
@@ -208,3 +254,123 @@ export const triggerTestCheckInAction = actionClient
       logger,
     });
   });
+
+async function getDefaultMessagingChannel(emailAccountId: string) {
+  const channels = await prisma.messagingChannel.findMany({
+    where: {
+      emailAccountId,
+      isConnected: true,
+      provider: {
+        in: SUPPORTED_AUTOMATION_MESSAGING_PROVIDERS,
+      },
+    },
+    select: {
+      id: true,
+      provider: true,
+      isConnected: true,
+      accessToken: true,
+      providerUserId: true,
+      botUserId: true,
+      teamId: true,
+      routes: {
+        select: {
+          purpose: true,
+          targetType: true,
+          targetId: true,
+        },
+      },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  const channel = channels.find((candidate) =>
+    isMessagingChannelOperational(candidate),
+  );
+
+  if (!channel) {
+    throw new SafeError(
+      "Connect a supported messaging channel before enabling proactive updates",
+    );
+  }
+
+  return channel;
+}
+
+async function getAutomationMessagingChannel({
+  emailAccountId,
+  messagingChannelId,
+}: {
+  emailAccountId: string;
+  messagingChannelId: string;
+}) {
+  return prisma.messagingChannel.findUnique({
+    where: {
+      id_emailAccountId: {
+        id: messagingChannelId,
+        emailAccountId,
+      },
+    },
+    select: {
+      id: true,
+      provider: true,
+      isConnected: true,
+      accessToken: true,
+      providerUserId: true,
+      botUserId: true,
+      teamId: true,
+      routes: {
+        select: {
+          purpose: true,
+          targetType: true,
+          targetId: true,
+        },
+      },
+    },
+  });
+}
+
+async function prepareAutomationMessagingChannel({
+  channel,
+  scheduledCheckInsTargetId,
+  logger,
+}: {
+  channel: AutomationMessagingChannel;
+  scheduledCheckInsTargetId?: string | null;
+  logger: Parameters<typeof upsertSlackRoute>[0]["logger"];
+}) {
+  if (!isSupportedAutomationMessagingProvider(channel.provider)) {
+    return "Messaging provider is not supported";
+  }
+  if (!isMessagingChannelOperational(channel)) {
+    return "Messaging channel is not connected";
+  }
+
+  if (
+    channel.provider === MessagingProvider.SLACK &&
+    scheduledCheckInsTargetId
+  ) {
+    await upsertSlackRoute({
+      messagingChannelId: channel.id,
+      purpose: MessagingRoutePurpose.SCHEDULED_CHECK_INS,
+      targetId: scheduledCheckInsTargetId,
+      accessToken: channel.accessToken,
+      providerUserId: channel.providerUserId,
+      botUserId: channel.botUserId,
+      logger,
+    });
+
+    return null;
+  }
+
+  const route = await ensureScheduledCheckInsRoute({
+    channel,
+    routes: channel.routes,
+  });
+  if (!route) return "Select a messaging destination first";
+
+  return null;
+}
+
+type AutomationMessagingChannel = NonNullable<
+  Awaited<ReturnType<typeof getAutomationMessagingChannel>>
+>;

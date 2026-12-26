@@ -1,6 +1,4 @@
 import { env } from "@/env";
-import type { McpToolSwitches } from "@/utils/mcp/permission-label";
-import { isChatReadEnabled } from "@/utils/messaging/chat-read/config";
 
 export const MCP_SCOPES = [
   "mcp:read",
@@ -25,14 +23,6 @@ export function isMcpSendAvailable() {
       env.NEXT_PUBLIC_MAIL_APP_ENABLED &&
       env.MCP_MAILBOX_TOOLS_ENABLED,
   );
-}
-
-export function getMcpToolSwitches(): McpToolSwitches {
-  return {
-    mailboxTools: env.MCP_MAILBOX_TOOLS_ENABLED,
-    chatTools: isChatReadEnabled(),
-    driveChangeTools: isMcpSendAvailable(),
-  };
 }
 
 export function isMcpServerAvailable() {

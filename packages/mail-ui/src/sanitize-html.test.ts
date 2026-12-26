@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { EMAIL_DOCUMENT_MARKER, buildMailHtmlDocument } from "./MailBody";
-import { sanitizeMailHtml, stripDocumentShellTags } from "./sanitize-html";
+import { sanitizeMailHtml } from "./sanitize-html";
 
 describe("sanitizeMailHtml", () => {
   it("removes executable content from complete email documents", () => {
@@ -27,22 +27,6 @@ describe("sanitizeMailHtml", () => {
       false,
     );
     expect(parsedDocument.querySelector("a")?.getAttribute("href")).toBeNull();
-  });
-
-  it("removes scripts and event handlers while keeping ordinary mail formatting", () => {
-    const sanitized = sanitizeMailHtml(
-      `<table style="width:100%"><tr><td><p style="color:#333">Hello <b>bold</b> <i>italic</i></p><a href="https://example.com/x" onclick="steal()">link</a><img src="https://example.com/a.png" width="120" height="80" onerror="steal()"><script>steal()</script></td></tr></table>`,
-    );
-
-    expect(sanitized).not.toContain("<script");
-    expect(sanitized).not.toContain("onclick");
-    expect(sanitized).not.toContain("onerror");
-    expect(sanitized).toContain("<table");
-    expect(sanitized).toContain("<b>bold</b>");
-    expect(sanitized).toContain("<i>italic</i>");
-    expect(sanitized).toContain('href="https://example.com/x"');
-    expect(sanitized).toContain("color:#333");
-    expect(sanitized).toContain('src="https://example.com/a.png"');
   });
 
   it("drops tracking pixels so they are never requested or drawn broken", () => {
@@ -233,117 +217,5 @@ describe("sanitizeMailHtml", () => {
     expect(parsedDocument.querySelector("style")?.textContent).toContain(
       "example.com/theme",
     );
-  });
-
-  it("does not let nested quoted html/body tags pollute the root document", () => {
-    const sanitized = sanitizeMailHtml(`
-      <p dir="ltr">Hi there,</p>
-      <div class="gmail_quote gmail_quote_container">
-        <blockquote class="gmail_quote">
-          <!doctype html>
-          <html lang="und" style="background-color:transparent">
-            <head><style>body { color: black; }</style></head>
-            <body class="email-body" style="word-spacing:normal;background-color:transparent">
-              <div>Welcome to Example</div>
-            </body>
-          </html>
-        </blockquote>
-      </div>
-    `);
-    const parsedDocument = new DOMParser().parseFromString(
-      sanitized,
-      "text/html",
-    );
-
-    expect(parsedDocument.documentElement.hasAttribute("style")).toBe(false);
-    expect(parsedDocument.body.hasAttribute("style")).toBe(false);
-    expect(parsedDocument.body.hasAttribute("class")).toBe(false);
-    expect(parsedDocument.querySelector("style")).toBeNull();
-    expect(parsedDocument.body.textContent).toContain("Hi there,");
-    expect(parsedDocument.body.textContent).toContain("Welcome to Example");
-  });
-
-  it("preserves an outer document shell while stripping a nested quoted shell", () => {
-    const sanitized = sanitizeMailHtml(`
-      <!doctype html>
-      <html>
-        <head><style>.outer { color: navy; }</style></head>
-        <body style="background:#fff">
-          <div class="outer">Reply</div>
-          <blockquote class="gmail_quote">
-            <html style="background-color:transparent">
-              <head><style>.nested { color: red; }</style></head>
-              <body style="background-color:transparent">Nested quote</body>
-            </html>
-          </blockquote>
-        </body>
-      </html>
-    `);
-    const parsedDocument = new DOMParser().parseFromString(
-      sanitized,
-      "text/html",
-    );
-
-    expect(parsedDocument.documentElement.hasAttribute("style")).toBe(false);
-    expect(parsedDocument.body.getAttribute("style")).toBe("background:#fff");
-    expect(parsedDocument.head.querySelector("style")?.textContent).toContain(
-      ".outer",
-    );
-    expect(
-      parsedDocument.head.querySelector("style")?.textContent,
-    ).not.toContain(".nested");
-    expect(parsedDocument.body.textContent).toContain("Nested quote");
-  });
-
-  it("keeps tag-shaped text inside style blocks and attribute values", () => {
-    const stripped = stripDocumentShellTags(`
-      <style>.note::after { content: "<body></body>"; }</style>
-      <div title="<body>">Visible text</div>
-    `);
-    expect(stripped).toContain('content: "<body></body>"');
-    expect(stripped).toContain('title="<body>"');
-
-    const sanitized = sanitizeMailHtml(
-      '<div title="<body>">Visible text</div>',
-    );
-    const parsedDocument = new DOMParser().parseFromString(
-      sanitized,
-      "text/html",
-    );
-    expect(parsedDocument.querySelector("div")?.getAttribute("title")).toBe(
-      "<body>",
-    );
-  });
-
-  it("preserves outer head styles after an XML declaration prefix", () => {
-    const sanitized = sanitizeMailHtml(`
-      <?xml version="1.0" encoding="UTF-8"?>
-      <!doctype html>
-      <html>
-        <head><style>.outer { color: navy; }</style></head>
-        <body><div class="outer">Content</div></body>
-      </html>
-    `);
-    const parsedDocument = new DOMParser().parseFromString(
-      sanitized,
-      "text/html",
-    );
-
-    expect(parsedDocument.head.querySelector("style")?.textContent).toContain(
-      ".outer",
-    );
-  });
-
-  it("strips nested shells after abrupt HTML5 comments, unquoted quotes, and non-ASCII case folds", () => {
-    const cases = [
-      '<!--><html style="background:red"><head><style>body{color:red}</style></head><body style="color:red"><p>hi</p></body></html>',
-      '<a b=x"><body style="color:red"><p>hi</p></body></a>',
-      '<style>İ</style><body style="color:red"><p>hi</p></body>',
-    ];
-    for (const input of cases) {
-      const stripped = stripDocumentShellTags(input);
-      expect(stripped).not.toMatch(/<(?:!doctype|\/?(?:html|head|body))\b/i);
-      expect(stripped).toContain("<p>hi</p>");
-    }
   });
 });

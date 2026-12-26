@@ -21,7 +21,7 @@ export type RedisEmailProviderRateLimitState = {
   source?: string;
 };
 
-export function getRateLimitKey(emailAccountId: string) {
+function getRateLimitKey(emailAccountId: string) {
   return `${RATE_LIMIT_KEY_PREFIX}:${emailAccountId}`;
 }
 

@@ -11,7 +11,6 @@ import {
   getFolderIds,
   MESSAGE_EXPAND_ATTACHMENTS,
 } from "@/utils/outlook/message";
-import { redirectToEmailTestSink } from "@/utils/email/test-sink";
 import {
   withMicrosoftGraphRetry,
   withMicrosoftGraphWriteRetry,
@@ -34,12 +33,7 @@ export async function getDraft({
   ]);
   if (!draft) return null;
 
-  return {
-    ...convertMessage(draft.message, draft.folderIds, categoryMap),
-    draftVersion: draft.folderIds.drafts
-      ? draftVersionFromMessage(draft.message)
-      : undefined,
-  };
+  return convertMessage(draft.message, draft.folderIds, categoryMap);
 }
 
 export async function getDraftReference({
@@ -91,9 +85,7 @@ export async function sendDraft({
       client
         .getClient()
         .api(`/me/messages/${draftId}`)
-        .select(
-          "conversationId,subject,toRecipients,ccRecipients,bccRecipients",
-        )
+        .select("conversationId")
         .get() as Promise<Message>,
     logger,
   );
@@ -101,24 +93,6 @@ export async function sendDraft({
   const threadId = draft.conversationId;
   if (!threadId) {
     throw new Error("Failed to get threadId from draft");
-  }
-
-  if (process.env.EMAIL_TEST_SINK) {
-    const redirected = redirectToEmailTestSink({
-      to: addresses(draft.toRecipients),
-      cc: addresses(draft.ccRecipients),
-      bcc: addresses(draft.bccRecipients),
-      subject: draft.subject || "",
-    });
-    await client
-      .getClient()
-      .api(`/me/messages/${draftId}`)
-      .patch({
-        subject: redirected.subject,
-        toRecipients: [{ emailAddress: { address: redirected.to! } }],
-        ccRecipients: [],
-        bccRecipients: [],
-      });
   }
 
   await withMicrosoftGraphWriteRetry(
@@ -206,13 +180,6 @@ async function getDraftMessage({
 
     throw error;
   }
-}
-
-function addresses(recipients: Message["toRecipients"]) {
-  return (recipients || [])
-    .map((recipient) => recipient.emailAddress?.address)
-    .filter(Boolean)
-    .join(", ");
 }
 
 function draftVersionFromMessage(message: Message): string | undefined {

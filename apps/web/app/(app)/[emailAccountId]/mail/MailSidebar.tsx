@@ -2,30 +2,51 @@
 
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { getMailSidebarRowPresentation } from "@inboxzero/mail-ui/MailSidebarRow";
 import {
+  ArchiveIcon,
+  BellIcon,
   ChevronRightIcon,
+  Clock3Icon,
+  FileIcon,
   FolderIcon,
   InboxIcon,
+  type LucideIcon,
+  MegaphoneIcon,
+  MessagesSquareIcon,
+  PenLineIcon,
   PlusIcon,
+  SendIcon,
+  SettingsIcon,
+  ShieldAlertIcon,
+  SparklesIcon,
+  StarIcon,
   TagIcon,
+  Trash2Icon,
+  UserIcon,
+  Users2Icon,
 } from "lucide-react";
 import type { MailboxLabelCount } from "@/utils/mail-engine/label-count-targets";
+import { Kbd } from "@/components/Kbd";
+import { Tooltip as ShortcutTooltip } from "@/components/Tooltip";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
-import { AppNavigation } from "@/components/AppNavigation";
 import { AppSidebarHeader } from "@/components/AppSidebarHeader";
-import { RailTooltip } from "./RailTooltip";
 import {
-  MAILBOX_ITEMS,
-  type MailCategory,
-  type MailNavTarget,
-} from "./mail-nav";
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { getShortcutHint } from "@/lib/shortcuts/registry";
 import type { EmailLabel } from "@/providers/email-label-types";
+import { GmailLabel } from "@/utils/gmail/label";
 import { cn } from "@/utils";
 import type { OutlookFolder } from "@/utils/outlook/folders";
+import { OUTLOOK_INBOX_SECTIONS } from "@/utils/outlook/inbox-sections";
 import { getLabelTree, type SidebarLabel } from "./label-tree";
 import { splitLabelsByListVisibility } from "./label-visibility";
 import { getMailSidebarFolders } from "./outlook-folder-list";
@@ -35,6 +56,12 @@ import {
   type MailboxItem,
   type MailboxItemEdit,
 } from "./MailboxItemContextMenu";
+
+/** Where a sidebar row navigates. Mirrors the mail page's `?type=` query shape. */
+export type MailNavTarget =
+  | { kind: "type"; type: string }
+  | { kind: "label"; labelId: string }
+  | { kind: "folder"; folderId: string };
 
 export type MailSidebarProps = {
   /** `?type=` of the current view — `inbox` when nothing is selected. */
@@ -76,10 +103,128 @@ export type MailSidebarProps = {
   /** Shared conversations from teammates. Omitted for users outside an organization. */
   team?: { href: string; unreadCount: number | null };
   footer?: ReactNode;
-  account?: ReactNode;
   unified?: boolean;
   className?: string;
 };
+
+type SystemItem = {
+  name: string;
+  label: MessageDescriptor;
+  type: string;
+  /** null means the row never shows a count (a "sent unread" number is noise). */
+  countId: string | null;
+  Icon: LucideIcon;
+};
+
+export const MAIL_SCHEDULED_TYPE = "scheduled";
+
+/** Everything the inbox isn't. Visited rarely enough to stay behind a toggle. */
+export const MAILBOX_ITEMS: SystemItem[] = [
+  {
+    name: "Drafts",
+    label: msg`Drafts`,
+    type: "draft",
+    countId: "DRAFT",
+    Icon: FileIcon,
+  },
+  {
+    name: "Sent",
+    label: msg`Sent`,
+    type: "sent",
+    countId: null,
+    Icon: SendIcon,
+  },
+  {
+    name: "Archived",
+    label: msg`Archived`,
+    type: "archive",
+    countId: null,
+    Icon: ArchiveIcon,
+  },
+  {
+    name: "Starred",
+    label: msg`Starred`,
+    type: "starred",
+    countId: null,
+    Icon: StarIcon,
+  },
+  {
+    name: "Scheduled",
+    label: msg`Scheduled`,
+    type: MAIL_SCHEDULED_TYPE,
+    countId: null,
+    Icon: Clock3Icon,
+  },
+  {
+    name: "Spam",
+    label: msg`Spam`,
+    type: "spam",
+    countId: null,
+    Icon: ShieldAlertIcon,
+  },
+  {
+    name: "Trash",
+    label: msg`Trash`,
+    type: "trash",
+    countId: null,
+    Icon: Trash2Icon,
+  },
+];
+
+export type MailCategory = {
+  name: string;
+  label: MessageDescriptor;
+  type: string;
+  Icon: LucideIcon;
+};
+
+export const MAIL_CATEGORIES: MailCategory[] = [
+  {
+    name: "Personal",
+    label: msg`Personal`,
+    type: GmailLabel.PERSONAL,
+    Icon: UserIcon,
+  },
+  {
+    name: "Social",
+    label: msg`Social`,
+    type: GmailLabel.SOCIAL,
+    Icon: Users2Icon,
+  },
+  {
+    name: "Updates",
+    label: msg`Updates`,
+    type: GmailLabel.UPDATES,
+    Icon: BellIcon,
+  },
+  {
+    name: "Forums",
+    label: msg`Forums`,
+    type: GmailLabel.FORUMS,
+    Icon: MessagesSquareIcon,
+  },
+  {
+    name: "Promotions",
+    label: msg`Promotions`,
+    type: GmailLabel.PROMOTIONS,
+    Icon: MegaphoneIcon,
+  },
+];
+
+const OUTLOOK_INBOX_SECTION_LABELS: Record<
+  (typeof OUTLOOK_INBOX_SECTIONS)[number]["type"],
+  MessageDescriptor
+> = {
+  focused: msg`Focused`,
+  other: msg`Other`,
+};
+
+export const OUTLOOK_INBOX_CATEGORIES: MailCategory[] =
+  OUTLOOK_INBOX_SECTIONS.map((section) => ({
+    ...section,
+    label: OUTLOOK_INBOX_SECTION_LABELS[section.type],
+    Icon: section.type === "focused" ? SparklesIcon : InboxIcon,
+  }));
 
 export function MailSidebar({
   activeType,
@@ -94,8 +239,10 @@ export function MailSidebar({
   categoryHeading,
   labelsHeading,
   labelSingular,
+  emailAccountId,
   hideToggle,
   onCompose,
+  onOpenSettings,
   onCreateLabel,
   labelKeys,
   onEditMailboxItem,
@@ -105,8 +252,8 @@ export function MailSidebar({
   supportsLabelVisibility = false,
   collapsibleCategories = false,
   collapsed = false,
+  team,
   footer,
-  account,
   unified = false,
   className,
 }: MailSidebarProps) {
@@ -186,9 +333,44 @@ export function MailSidebar({
         className,
       )}
     >
-      <AppSidebarHeader collapsed={collapsed} hideToggle={hideToggle} />
-      {account}
-      <AppNavigation collapsed={collapsed} onCompose={onCompose} />
+      <AppSidebarHeader
+        active="mail"
+        emailAccountId={emailAccountId}
+        collapsed={collapsed}
+        hideToggle={hideToggle}
+      />
+
+      {collapsed ? (
+        <ShortcutTooltip
+          shortcuts={[{ id: "compose", label: t`Compose` }]}
+          side="right"
+        >
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={onCompose}
+            aria-label={t`Compose`}
+            className="mb-2 size-8 shrink-0 self-center rounded-lg"
+          >
+            <PenLineIcon className="size-4 text-blue-600 dark:text-blue-400" />
+          </Button>
+        </ShortcutTooltip>
+      ) : (
+        <Button
+          variant="outline"
+          onClick={onCompose}
+          aria-label={t`Compose`}
+          aria-keyshortcuts="c"
+          // The 9px inset plus the border lines the icon up with the rows below.
+          className="mb-3 w-full shrink-0 justify-start gap-2.5 rounded-xl px-[9px]"
+        >
+          <PenLineIcon className="size-4 shrink-0 text-blue-600 dark:text-blue-400" />
+          <span className="flex-1 text-left">
+            <Trans>Compose</Trans>
+          </span>
+          <Kbd>{getShortcutHint("compose")}</Kbd>
+        </Button>
+      )}
 
       {/* The negative margin lets the scrollbar sit in the sidebar's own
           padding, so a platform-width bar can't crowd the unread counts. */}
@@ -437,6 +619,29 @@ export function MailSidebar({
           </>
         ) : null}
       </div>
+      <nav className="flex shrink-0 flex-col gap-px pt-2">
+        {team && (
+          <NavRow
+            href={team.href}
+            onNavigate={onNavigate}
+            active={false}
+            icon={<Users2Icon className="size-4 shrink-0" />}
+            name={t`Discussions`}
+            count={team.unreadCount}
+            emphasizeCount
+            collapsed={collapsed}
+          />
+        )}
+        <NavRow
+          onClick={onOpenSettings}
+          onNavigate={onNavigate}
+          active={false}
+          icon={<SettingsIcon className="size-4 shrink-0" />}
+          name={t`Settings`}
+          count={null}
+          collapsed={collapsed}
+        />
+      </nav>
       {footer}
     </aside>
   );
@@ -727,6 +932,47 @@ function NavRow({
       {row}
     </RailTooltip>
   );
+}
+
+/** Names a rail control that has room for its icon only. `null` when expanded. */
+export function RailTooltip({
+  label,
+  children,
+}: {
+  label: string | null;
+  children: ReactNode;
+}) {
+  if (!label) return children;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+export function getMailCategories({
+  isGoogle,
+  isOutlook,
+}: {
+  isGoogle: boolean;
+  isOutlook: boolean;
+}): MailCategory[] {
+  if (isGoogle) return MAIL_CATEGORIES;
+  if (isOutlook) return OUTLOOK_INBOX_CATEGORIES;
+  return [];
+}
+
+export function getMailNavPath(target: MailNavTarget): `/${string}` {
+  switch (target.kind) {
+    case "label":
+      return `/mail?type=label&labelId=${encodeURIComponent(target.labelId)}`;
+    case "folder":
+      return `/mail?type=folder&folderId=${encodeURIComponent(target.folderId)}`;
+    case "type":
+      return `/mail?type=${encodeURIComponent(target.type)}`;
+  }
 }
 
 /**

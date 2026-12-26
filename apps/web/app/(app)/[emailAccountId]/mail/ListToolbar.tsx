@@ -1,14 +1,26 @@
 "use client";
 
-import { MailListToolbarSurface } from "@inboxzero/mail-ui/MailListToolbarSurface";
-import { memo, type ReactNode, type RefObject } from "react";
+import {
+  MailListToolbarSurface,
+  MailSearchSurface,
+} from "@inboxzero/mail-ui/MailListToolbarSurface";
+import {
+  memo,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  ChevronDownIcon,
   MailIcon,
   MailOpenIcon,
   MoreHorizontalIcon,
   PanelLeftIcon,
+  SearchIcon,
   SettingsIcon,
   SlidersHorizontalIcon,
   SparklesIcon,
@@ -20,9 +32,21 @@ import {
   XIcon,
 } from "lucide-react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { MailSearchFiltersForm } from "@/app/(app)/[emailAccountId]/mail/MailSearchFilters";
+import { OutlookSearchFiltersForm } from "@/app/(app)/[emailAccountId]/mail/OutlookSearchFilters";
+import {
+  MailSearchHint,
+  MailSearchSuggestionList,
+  suggestionOptionId,
+  useMailSearchSuggestions,
+} from "@/app/(app)/[emailAccountId]/mail/MailSearchSuggestions";
+import {
+  readRecentSearches,
+  rememberRecentSearch,
+} from "@/store/mail-search-history";
+import { parseMailSearchQuery } from "@/app/(app)/[emailAccountId]/mail/mail-search-query";
+import { parseOutlookSearchQuery } from "@/app/(app)/[emailAccountId]/mail/outlook-search-query";
 import type { MailLayoutMode } from "@/app/(app)/[emailAccountId]/mail/types";
-import { SnoozeButton } from "@/app/(app)/[emailAccountId]/mail/SnoozeButton";
-import { SearchEverythingBox } from "@/components/SearchEverythingBox";
 import { Tooltip } from "@/components/Tooltip";
 import { useSidebar } from "@/components/ui/sidebar";
 import { getShortcutHint } from "@/lib/shortcuts/registry";
@@ -35,6 +59,13 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { useAccount } from "@/providers/EmailAccountProvider";
 import { cn } from "@/utils";
 
 export type ListToolbarProps = {
@@ -67,10 +98,7 @@ export type ListToolbarProps = {
   isSetupSuggested: boolean;
   /** Rendered here only when the split tabs row isn't showing to hold it. */
   selectAll?: ReactNode;
-  /** The mailbox and folder pickers, shown beside the folder when nothing is selected. */
-  pickers?: ReactNode;
   selectedCount: number;
-  onSnoozeSelected: () => void;
   onArchiveSelected: () => void;
   /** Set when every selected conversation is already archived; replaces Archive. */
   onMoveToInboxSelected?: () => void;
@@ -112,9 +140,7 @@ export const ListToolbar = memo(function ListToolbar({
   onOpenSetup,
   isSetupSuggested,
   selectAll,
-  pickers,
   selectedCount,
-  onSnoozeSelected,
   onArchiveSelected,
   onMoveToInboxSelected,
   onDeleteSelected,
@@ -136,7 +162,6 @@ export const ListToolbar = memo(function ListToolbar({
     <MailListToolbarSurface
       className={cn(
         "mail-list-toolbar",
-        selectedCount > 0 && "flex-wrap !gap-1",
         isSidebarCollapsed && "sidebar-collapsed",
       )}
     >
@@ -149,13 +174,14 @@ export const ListToolbar = memo(function ListToolbar({
         <PanelLeftIcon className="size-3.5" />
       </button>
       {selectAll}
-      {selectedCount === 0 ? pickers : null}
 
+      {/* Selection swaps the toolbar's controls in place so the list never
+          shifts down to make room for a new row. */}
       {selectedCount > 0 ? (
         <>
           <span
             aria-live="polite"
-            className="min-w-16 flex-1 truncate font-medium text-sm"
+            className="min-w-0 flex-1 truncate font-medium text-sm"
           >
             <Plural value={selectedCount} one="# selected" other="# selected" />
           </span>
@@ -205,11 +231,6 @@ export const ListToolbar = memo(function ListToolbar({
               )}
             </button>
           </Tooltip>
-
-          <SnoozeButton
-            onClick={onSnoozeSelected}
-            compactClassName={cn(toolbarButton, "w-8 justify-center px-0")}
-          />
 
           <Tooltip shortcuts={["star"]}>
             <button
@@ -287,10 +308,9 @@ export const ListToolbar = memo(function ListToolbar({
           </Tooltip>
         </>
       ) : (
-        <SearchEverythingBox
+        <MailSearchInput
           // Reset the advanced-search form when the committed query changes.
           key={searchQuery}
-          mode="mail"
           searchQuery={searchQuery}
           onSearch={onSearch}
           onSearchChange={onSearchChange}
@@ -336,6 +356,256 @@ export const ListToolbar = memo(function ListToolbar({
     </MailListToolbarSurface>
   );
 });
+
+function MailSearchInput({
+  searchQuery,
+  onSearch,
+  onSearchChange,
+  searchValue,
+  inputRef: inputRefProp,
+  searchLabels = [],
+  searchFolders = [],
+  searchVariant = "gmail",
+}: {
+  searchQuery: string;
+  onSearch: (query: string) => void;
+  searchValue: string;
+  onSearchChange: (query: string) => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  searchLabels?: { name: string }[];
+  searchFolders?: { name: string }[];
+  searchVariant?: "gmail" | "outlook" | "common";
+}) {
+  const { t } = useLingui();
+  const localRef = useRef<HTMLInputElement>(null);
+  const inputRef = inputRefProp ?? localRef;
+  const { emailAccountId } = useAccount();
+  const suggestionListId = useId();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterDraft, setFilterDraft] = useState(searchQuery);
+  const draft = searchValue;
+  const [focused, setFocused] = useState(false);
+  const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+
+  const suggestions = useMailSearchSuggestions({
+    draft,
+    emailAccountId,
+    enabled: focused && !filtersOpen && !suggestionsDismissed,
+    recentSearches,
+  });
+  const suggestionsOpen = suggestions.length > 0;
+  const hintOpen =
+    focused &&
+    !draft &&
+    !suggestionsOpen &&
+    !filtersOpen &&
+    !suggestionsDismissed;
+  const highlightedIndex = activeIndex < suggestions.length ? activeIndex : -1;
+
+  const commitSearch = (query: string) => {
+    const trimmed = query.trim();
+    if (trimmed) rememberRecentSearch(emailAccountId, trimmed);
+    onSearch(trimmed);
+  };
+
+  return (
+    <Popover
+      modal
+      open={filtersOpen}
+      onOpenChange={(open) => {
+        if (open) setFilterDraft(draft);
+        setFiltersOpen(open);
+      }}
+    >
+      <PopoverAnchor asChild>
+        <MailSearchSurface
+          active={filtersOpen}
+          searchIcon={<SearchIcon className="size-3.5 shrink-0" />}
+          onSubmit={(event) => {
+            event.preventDefault();
+            commitSearch(draft);
+          }}
+          controls={
+            <>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={t`Show search options`}
+                  aria-expanded={filtersOpen}
+                  className={cn(
+                    "flex h-full w-7 shrink-0 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    filtersOpen && "text-foreground",
+                  )}
+                >
+                  <ChevronDownIcon
+                    className={cn(
+                      "size-3.5 transition-transform",
+                      filtersOpen && "rotate-180",
+                    )}
+                  />
+                </button>
+              </PopoverTrigger>
+              {suggestionsOpen ? (
+                <MailSearchSuggestionList
+                  activeIndex={highlightedIndex}
+                  id={suggestionListId}
+                  onSelect={(suggestion) => commitSearch(suggestion.query)}
+                  suggestions={suggestions}
+                />
+              ) : null}
+              {hintOpen ? <MailSearchHint /> : null}
+            </>
+          }
+        >
+          <input
+            ref={inputRef}
+            value={draft}
+            placeholder={t`Search mail`}
+            enterKeyHint="search"
+            role="combobox"
+            aria-label={t`Search mail`}
+            aria-autocomplete="list"
+            aria-expanded={suggestionsOpen}
+            aria-controls={suggestionsOpen ? suggestionListId : undefined}
+            aria-activedescendant={
+              highlightedIndex >= 0
+                ? suggestionOptionId(suggestionListId, highlightedIndex)
+                : undefined
+            }
+            // The forms plugin sizes untyped inputs at 1rem, so the size has
+            // to be stated for the field to match the rest of the toolbar.
+            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-foreground text-sm outline-none focus:ring-0 placeholder:text-muted-foreground"
+            onChange={(event) => {
+              onSearchChange(event.target.value);
+              setActiveIndex(-1);
+              setSuggestionsDismissed(false);
+            }}
+            onFocus={() => {
+              setRecentSearches(readRecentSearches(emailAccountId));
+              setFocused(true);
+            }}
+            onBlur={() => {
+              setFocused(false);
+              setActiveIndex(-1);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" && suggestionsOpen) {
+                event.preventDefault();
+                setActiveIndex(
+                  Math.min(highlightedIndex + 1, suggestions.length - 1),
+                );
+                return;
+              }
+              if (event.key === "ArrowUp" && suggestionsOpen) {
+                event.preventDefault();
+                setActiveIndex(Math.max(highlightedIndex - 1, -1));
+                return;
+              }
+              if (event.key === "Enter" && highlightedIndex >= 0) {
+                event.preventDefault();
+                commitSearch(suggestions[highlightedIndex].query);
+                return;
+              }
+              if (event.key !== "Escape") return;
+              // The mail-wide Escape shortcut also clears the search, so a
+              // press handled here must not reach it.
+              if (suggestionsOpen || filtersOpen || draft || searchQuery) {
+                event.preventDefault();
+              }
+              if (suggestionsOpen) {
+                setSuggestionsDismissed(true);
+                setActiveIndex(-1);
+                return;
+              }
+              if (filtersOpen) {
+                setFiltersOpen(false);
+                return;
+              }
+              if (draft || searchQuery) {
+                onSearchChange("");
+                onSearch("");
+              } else {
+                inputRef.current?.blur();
+              }
+            }}
+          />
+          {draft || searchQuery ? (
+            <button
+              type="button"
+              aria-label={t`Clear search`}
+              onClick={() => onSearch("")}
+              className="shrink-0 rounded p-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <XIcon className="size-3.5" />
+            </button>
+          ) : null}
+        </MailSearchSurface>
+      </PopoverAnchor>
+      <PopoverContent
+        align="start"
+        sideOffset={6}
+        className="w-[min(34rem,calc(100vw-1.5rem))] p-4"
+        onPointerDownOutside={(event) => {
+          const target = event.target as HTMLElement | null;
+          if (target?.closest("[data-radix-select-viewport]")) {
+            event.preventDefault();
+          }
+        }}
+      >
+        {filtersOpen ? (
+          <AdvancedSearchForm
+            filterDraft={filterDraft}
+            searchFolders={searchFolders}
+            searchLabels={searchLabels}
+            searchVariant={searchVariant}
+            onSearch={(query) => {
+              commitSearch(query);
+              setFiltersOpen(false);
+            }}
+          />
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function AdvancedSearchForm({
+  filterDraft,
+  searchFolders,
+  searchLabels,
+  searchVariant,
+  onSearch,
+}: {
+  filterDraft: string;
+  searchFolders: { name: string }[];
+  searchLabels: { name: string }[];
+  searchVariant: "gmail" | "outlook" | "common";
+  onSearch: (query: string) => void;
+}) {
+  if (searchVariant === "outlook") {
+    return (
+      <OutlookSearchFiltersForm
+        key={filterDraft}
+        initialFields={parseOutlookSearchQuery(filterDraft)}
+        folders={searchFolders}
+        categories={searchLabels}
+        onSearch={onSearch}
+      />
+    );
+  }
+
+  return (
+    <MailSearchFiltersForm
+      key={filterDraft}
+      initialFields={parseMailSearchQuery(filterDraft)}
+      extraLocations={searchLabels}
+      variant={searchVariant === "common" ? "common" : "gmail"}
+      onSearch={onSearch}
+    />
+  );
+}
 
 function ViewOptionsMenu({
   layout,

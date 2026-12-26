@@ -4,7 +4,6 @@ import type { StoredReplyDraft } from "@/utils/mail-engine/reply-drafts";
 import type { ComposeAttachment } from "./compose-attachments";
 import {
   createInitialComposeContent,
-  findSelectableSendAs,
   getSendAsSignatureHtml,
 } from "./initial-compose-content";
 
@@ -79,12 +78,6 @@ describe("getSendAsSignatureHtml", () => {
     },
     { email: "sales@example.com", isDefault: false },
   ];
-
-  it("a reply to an email received at an alias starts from that alias", () => {
-    expect(
-      findSelectableSendAs("Support <support@example.com>", addresses)?.email,
-    ).toBe("support@example.com");
-  });
 
   it("keeps the provider's default signature when none is set in the app", () => {
     expect(getSendAsSignatureHtml(undefined, addresses, "")).toBe("<p>Me</p>");

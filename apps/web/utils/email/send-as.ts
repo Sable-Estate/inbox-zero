@@ -1,5 +1,4 @@
 import { extractEmailAddress, splitRecipientList } from "@/utils/email";
-import { isMicrosoftProvider } from "@/utils/email/provider-types";
 import type { EmailProvider } from "@/utils/email/types";
 import type { Logger } from "@/utils/logger";
 import type { ParsedMessage } from "@/utils/types";
@@ -36,27 +35,17 @@ export function formatSendAsAddress({ email, name }: SendAsAddress) {
   return `"${name.replace(/["\\]/g, "\\$&")}" <${email}>`;
 }
 
-type SendAsLookup = {
-  provider: EmailProvider;
-  userEmail: string;
-  logger: Logger;
-};
-
 // The user's other addresses, so mail from or to an alias is treated as the
 // user's own. Outlook can't list aliases, so this is empty there.
-export async function getSendAsEmails(
-  options: SendAsLookup,
-): Promise<string[]> {
-  return (await tryGetSendAsEmails(options)) ?? [];
-}
-
-export async function tryGetSendAsEmails({
+export async function getSendAsEmails({
   provider,
   userEmail,
   logger,
-}: SendAsLookup): Promise<string[] | null> {
-  // Graph cannot enumerate send-as aliases. An empty result would imply a completed lookup.
-  if (isMicrosoftProvider(provider.name)) return null;
+}: {
+  provider: EmailProvider;
+  userEmail: string;
+  logger: Logger;
+}): Promise<string[]> {
   try {
     const addresses = await provider.getSendAsAddresses();
     return [
@@ -64,7 +53,7 @@ export async function tryGetSendAsEmails({
     ].filter((email) => email !== userEmail.toLowerCase());
   } catch (error) {
     logger.warn("Failed to load send-as addresses", { error });
-    return null;
+    return [];
   }
 }
 
@@ -80,13 +69,6 @@ export function isSentByUser({
   provider: Pick<EmailProvider, "isSentMessage">;
 }): boolean {
   if (provider.isSentMessage(message)) return true;
-  return matchesUserAddress(message, userEmails);
-}
-
-export function matchesUserAddress(
-  message: ParsedMessage,
-  userEmails: string[],
-) {
   const from = extractEmailAddress(message.headers.from).toLowerCase();
   return userEmails.some((email) => email.toLowerCase() === from);
 }

@@ -11,7 +11,6 @@ import {
 } from "@/utils/gmail/forward";
 import type { ParsedMessage } from "@/utils/types";
 import { createReplyContent } from "@/utils/gmail/reply";
-import { redirectToEmailTestSink } from "@/utils/email/test-sink";
 import { renderReplyBodyHtml } from "@/utils/email/reply-body-html";
 import { formatReplyQuotedHeader } from "@/utils/email/reply-quote";
 import type { EmailForAction } from "@/utils/ai/types";
@@ -55,7 +54,7 @@ const encodeMessage = (message: Buffer) =>
     .replace(/=+$/, "");
 
 export async function buildMailMessage(options: Mail.Options) {
-  const mailComposer = new MailComposer(redirectToEmailTestSink(options));
+  const mailComposer = new MailComposer(options);
   const compiledMessage = mailComposer.compile();
   compiledMessage.keepBcc = true;
   return compiledMessage.build();
@@ -167,27 +166,13 @@ export async function sendEmailWithHtml(
         );
       }
 
-      // Sending the existing draft consumes it. Under the test sink the
-      // redirected content is stored first so drafts.send sends the stored
-      // draft (apps/web/specs/compose-send.qnt SendDraft); otherwise edits ride along.
-      const sinkEnabled = Boolean(process.env.EMAIL_TEST_SINK?.trim());
-      if (sinkEnabled) {
-        await gmail.users.drafts.update({
-          userId: "me",
-          id: draftId,
-          requestBody: {
-            message: { threadId: replyToEmail.threadId, raw },
-          },
-        });
-      }
+      // Sending the existing draft consumes it and applies edits in one request.
       return trackGmailSend("drafts.send", sendLogger, () =>
         gmail.users.drafts.send({
           userId: "me",
           requestBody: {
             id: draftId,
-            ...(!sinkEnabled && {
-              message: { threadId: replyToEmail.threadId, raw },
-            }),
+            message: { threadId: replyToEmail.threadId, raw },
           },
         }),
       );
@@ -226,7 +211,6 @@ export async function replyToEmail(
     cc?: string;
     bcc?: string;
     attachments?: Attachment[];
-    timeZone?: string;
   },
 ) {
   ensureEmailSendingEnabled();
@@ -235,12 +219,10 @@ export async function replyToEmail(
     textContent: reply,
     htmlContent: renderReplyBodyHtml(reply),
     message,
-    timeZone: options?.timeZone,
   });
   const messageText = buildReplyMessageText({
     textContent: reply,
     message,
-    timeZone: options?.timeZone,
   });
 
   // Only replying to the original sender
@@ -283,7 +265,6 @@ export async function forwardEmail(
     bcc?: string;
     content?: string;
     from?: string;
-    timeZone?: string;
   },
 ) {
   ensureEmailSendingEnabled();
@@ -329,16 +310,8 @@ export async function forwardEmail(
     cc: options.cc,
     bcc: options.bcc,
     subject: forwardEmailSubject(message.headers.subject),
-    messageText: forwardEmailText({
-      content: options.content ?? "",
-      message,
-      timeZone: options.timeZone,
-    }),
-    messageHtml: forwardEmailHtml({
-      content: options.content ?? "",
-      message,
-      timeZone: options.timeZone,
-    }),
+    messageText: forwardEmailText({ content: options.content ?? "", message }),
+    messageHtml: forwardEmailHtml({ content: options.content ?? "", message }),
     replyToEmail: {
       threadId: message.threadId || "",
       references: "",
@@ -372,7 +345,6 @@ export async function draftEmail(
     cc?: string;
     bcc?: string;
     attachments?: Attachment[];
-    timeZone?: string;
   },
   userEmails: string | string[],
 ) {
@@ -380,12 +352,10 @@ export async function draftEmail(
     textContent: args.content,
     htmlContent: renderReplyBodyHtml(args.content),
     message: originalEmail,
-    timeZone: args.timeZone,
   });
   const messageText = buildReplyMessageText({
     textContent: args.content,
     message: originalEmail,
-    timeZone: args.timeZone,
   });
 
   const recipients = buildReplyAllRecipients(
@@ -457,15 +427,13 @@ export function convertTextToHtmlParagraphs(text?: string | null): string {
 export function buildReplyMessageText({
   textContent,
   message,
-  timeZone,
 }: {
   textContent?: string;
   message: Pick<ParsedMessage, "headers" | "textPlain">;
-  timeZone?: string;
 }) {
   return buildQuotedPlainText({
     textContent: renderReplyBodyAsPlainText(textContent),
-    quotedHeader: formatReplyQuotedHeader(message.headers, timeZone),
+    quotedHeader: formatReplyQuotedHeader(message.headers),
     quotedContent: quotePlainTextContent(message.textPlain),
   });
 }

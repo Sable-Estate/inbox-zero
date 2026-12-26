@@ -35,7 +35,6 @@ export async function verifyMcpToken(token: string, jwks: JSONWebKeySet) {
       client: { disabled: false },
       user: {
         mcpServerEnabled: true,
-        scimAccessDisabled: false,
         mcpTokenVersion: payload.mcp_token_version,
       },
     },

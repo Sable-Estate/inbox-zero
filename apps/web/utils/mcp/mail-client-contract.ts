@@ -76,21 +76,3 @@ export const editorSchema = z.object({
 export type MailMessage = z.infer<typeof mailMessageSchema>;
 export type EditorInput = z.infer<typeof editorSchema>;
 export type MailFolder = z.infer<typeof mailFolderSchema>;
-
-/**
- * What an installed mail screen declares in its manifest.json. The screen's
- * source is not in this repository.
- *
- * `sendFlow: "two-call"` means one press of Send makes both calls itself, with
- * no second question to the user:
- *   1. send_mail without confirmationId: nothing is sent; the result has
- *      `sent: false`, a `preview` and a `confirmationId`.
- *   2. send_mail again with the same content and that confirmationId: the
- *      result has `sent: true` and the send's `status`.
- * send_mail is offered only when the installed screen declares this.
- */
-export const mailClientManifestSchema = z.object({
-  resourceUri: z.string(),
-  sendFlow: z.literal("two-call").optional(),
-});
-export type MailClientManifest = z.infer<typeof mailClientManifestSchema>;

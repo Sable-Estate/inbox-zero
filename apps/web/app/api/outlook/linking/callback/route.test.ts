@@ -1,9 +1,6 @@
-import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
-import { createTestLogger } from "@/__tests__/helpers";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
-import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
 
 const {
   mockValidateOAuthCallback,
@@ -45,10 +42,6 @@ vi.mock("@/utils/middleware", async () => {
 });
 
 vi.mock("@/utils/prisma");
-vi.mock("@/utils/redis/mailbox-keys", () => ({ clearMailboxCache: vi.fn() }));
-vi.mock("@/utils/error-messages", () => ({
-  clearAccountDisconnectedErrorIfResolved: vi.fn(),
-}));
 
 vi.mock("@/utils/error", async (importActual) => {
   const actual = await importActual<typeof import("@/utils/error")>();
@@ -115,7 +108,7 @@ vi.mock("@/utils/outlook/scopes", () => ({
 }));
 
 import { generateSignedOAuthState } from "@/utils/oauth/state";
-import { GET, updateMicrosoftAccountTokens } from "./route";
+import { GET } from "./route";
 
 function createIdToken(claims: Record<string, string>) {
   const encode = (value: object) =>
@@ -269,10 +262,6 @@ describe("outlook linking callback route", () => {
         data: expect.objectContaining({
           provider: "microsoft",
           providerAccountId: "entra-object-id",
-          id_token: createIdToken({
-            oid: "entra-object-id",
-            sub: "better-auth-subject",
-          }),
         }),
       }),
     );
@@ -445,10 +434,6 @@ describe("outlook linking callback route", () => {
         where: { id: "account-123" },
         data: expect.objectContaining({
           providerAccountId: "entra-object-id",
-          id_token: createIdToken({
-            oid: "entra-object-id",
-            sub: "better-auth-subject",
-          }),
         }),
       }),
     );
@@ -557,9 +542,6 @@ describe("outlook linking callback route", () => {
 
     const response = await GET(
       createRequest("http://localhost:3000/api/outlook/linking/callback"),
-    );
-    expect(clearAccountDisconnectedErrorIfResolved).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "user-123" }),
     );
 
     expect(response.headers.get("location")).toContain(
@@ -842,67 +824,6 @@ describe("outlook linking callback route", () => {
     expect(warning).toContain('"actorUserId": "actor-user"');
     expect(warning).toContain('"targetUserId": "target-user"');
     consoleWarn.mockRestore();
-  });
-});
-
-describe("Microsoft mailbox sync reset", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    prisma.emailAccount.update.mockResolvedValue({
-      id: "mailbox-123",
-    } as never);
-    prisma.$transaction.mockImplementation(async (operations) =>
-      Promise.all(operations as Promise<unknown>[]),
-    );
-  });
-
-  it("resets all sync fields only when replacement explicitly requests it", async () => {
-    await updateMicrosoftAccountTokens(
-      "account-123",
-      { access_token: "fixture-token" },
-      {
-        providerAccountId: "new-provider-id",
-        userId: "user-123",
-        logger: createTestLogger(),
-        resetSync: { email: "user@example.com" },
-      },
-    );
-
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(prisma.emailAccount.update).toHaveBeenCalledWith({
-      where: { accountId: "account-123" },
-      data: {
-        lastSyncedHistoryId: null,
-        watchEmailsExpirationDate: null,
-        watchEmailsSubscriptionId: null,
-      },
-      select: { id: true },
-    });
-    expect(prisma.emailAccount.updateMany).not.toHaveBeenCalled();
-    expect(clearMailboxCache).toHaveBeenCalledWith({
-      userId: "user-123",
-      emailAccountId: "mailbox-123",
-      email: "user@example.com",
-    });
-  });
-
-  it("keeps sync position for a legacy id migration", async () => {
-    await updateMicrosoftAccountTokens(
-      "account-123",
-      { access_token: "fixture-token" },
-      {
-        providerAccountId: "entra-object-id",
-        userId: "user-123",
-        logger: createTestLogger(),
-      },
-    );
-
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(prisma.emailAccount.updateMany).toHaveBeenCalledWith({
-      where: { accountId: "account-123" },
-      data: { watchEmailsExpirationDate: new Date(0) },
-    });
-    expect(clearMailboxCache).not.toHaveBeenCalled();
   });
 });
 

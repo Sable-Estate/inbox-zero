@@ -72,6 +72,7 @@ export function resolveThreadActionTargets<T extends { key: string }>({
     listTargets.map((target) => [target.key, target]),
   );
 
+  if (openTarget && !targetsByKey.has(openTarget.key)) return [openTarget];
   if (selectedKeys.length) {
     return selectedKeys.flatMap((key) => {
       const target = targetsByKey.get(key);

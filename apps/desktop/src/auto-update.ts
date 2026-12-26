@@ -13,34 +13,14 @@ export const DESKTOP_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 export const DESKTOP_IDLE_INSTALL_THRESHOLD_SECONDS = 15 * 60;
 export const DESKTOP_IDLE_INSTALL_CHECK_MS = 60 * 1000;
 
-type UpdateState =
-  | { status: "idle" }
-  | {
-      status: "checking_manual";
-      bufferedPercent: number | null;
-      promise: Promise<boolean>;
-    }
-  | {
-      status: "downloading";
-      version: string;
-      percent: number;
-      downloadId: number;
-      dialogPromise: Promise<boolean> | null;
-    }
-  | {
-      status: "ready";
-      version: string;
-      idleInstallTimer: ReturnType<typeof setInterval> | undefined;
-      prompting: boolean;
-      installing: boolean;
-    };
-
-let updateState: UpdateState = { status: "idle" };
-let nextDownloadId = 0;
+let downloadedVersion: string | null = null;
 let updateEventsBound = false;
-let updateCheckTimer: ReturnType<typeof setInterval> | undefined;
+let reportDownloadProgress = false;
+let downloadingVersion: string | null = null;
+let lastReportedPercent: number | null = null;
 let onUpdateReady: ((version: string) => void) | undefined;
 let prepareToQuitWhenIdle: (() => void) | undefined;
+let idleInstallTimer: ReturnType<typeof setInterval> | undefined;
 let onDownloadProgress:
   | ((progress: DesktopDownloadProgress | null) => void)
   | undefined;
@@ -57,21 +37,20 @@ export function logDesktopUpdateError(error: unknown) {
 }
 
 export function resetDesktopAutoUpdateForTests() {
-  if (updateState.status === "ready") {
-    clearInterval(updateState.idleInstallTimer);
-  }
-  transitionUpdateState({ status: "idle" });
-  nextDownloadId = 0;
+  downloadedVersion = null;
   updateEventsBound = false;
-  clearInterval(updateCheckTimer);
-  updateCheckTimer = undefined;
+  reportDownloadProgress = false;
+  downloadingVersion = null;
+  lastReportedPercent = null;
   onUpdateReady = undefined;
   onDownloadProgress = undefined;
   prepareToQuitWhenIdle = undefined;
+  clearInterval(idleInstallTimer);
+  idleInstallTimer = undefined;
 }
 
 export function isDesktopUpdateReady() {
-  return updateState.status === "ready";
+  return downloadedVersion !== null;
 }
 
 export async function startDesktopAutoUpdate(
@@ -100,22 +79,15 @@ export async function startDesktopAutoUpdate(
 export async function installDownloadedDesktopUpdate(
   prepareToQuit: () => void,
 ): Promise<boolean> {
-  if (updateState.status !== "ready" || updateState.installing) return false;
-  transitionUpdateState({ ...updateState, installing: true });
+  if (!downloadedVersion) return false;
 
-  try {
-    const autoUpdater = await getDesktopAutoUpdater();
-    prepareToQuit();
-    autoUpdater.quitAndInstall(true, true);
-    return true;
-  } finally {
-    if (updateState.status === "ready") {
-      transitionUpdateState({ ...updateState, installing: false });
-    }
-  }
+  const autoUpdater = await getDesktopAutoUpdater();
+  prepareToQuit();
+  autoUpdater.quitAndInstall(true, true);
+  return true;
 }
 
-export function checkForDesktopUpdatesManually(
+export async function checkForDesktopUpdatesManually(
   prepareToQuit: () => void,
   {
     isPackaged = app.isPackaged,
@@ -123,188 +95,64 @@ export function checkForDesktopUpdatesManually(
   }: { isPackaged?: boolean; showsProgressInApp?: () => boolean } = {},
 ): Promise<boolean> {
   if (!isPackaged) {
-    return dialog
-      .showMessageBox({
-        type: "info",
-        message: "Updates are unavailable in development builds",
-        detail: "Install a released version of Inbox Zero to receive updates.",
-      })
-      .then(() => false);
-  }
-
-  if (updateState.status === "checking_manual") {
-    return updateState.promise;
-  }
-
-  if (updateState.status === "downloading") {
-    if (showsProgressInApp()) return Promise.resolve(true);
-    return showDownloadingDialog(updateState.version);
-  }
-
-  if (updateState.status === "ready") {
-    return promptReadyUpdate(prepareToQuit);
-  }
-
-  const promise = runManualUpdateCheck(prepareToQuit, showsProgressInApp);
-  if (updateState.status === "idle") {
-    transitionUpdateState({
-      status: "checking_manual",
-      bufferedPercent: null,
-      promise,
+    await dialog.showMessageBox({
+      type: "info",
+      message: "Updates are unavailable in development builds",
+      detail: "Install a released version of Inbox Zero to receive updates.",
     });
+    return false;
   }
-  return promise;
-}
 
-function getUpdateState(): UpdateState {
-  return updateState;
-}
-
-function transitionUpdateState(next: UpdateState) {
-  updateState = next;
-}
-
-async function runManualUpdateCheck(
-  prepareToQuit: () => void,
-  showsProgressInApp: () => boolean,
-): Promise<boolean> {
   try {
     const autoUpdater = await getDesktopAutoUpdater();
-    if (getUpdateState().status === "ready") {
-      return promptReadyUpdate(prepareToQuit, autoUpdater);
+    if (downloadedVersion) {
+      return promptToInstallDownloadedUpdate(prepareToQuit, autoUpdater);
     }
 
+    reportDownloadProgress = true;
     const result = await autoUpdater.checkForUpdates();
     if (!result) throw new Error("Desktop updater is unavailable");
+    observeDownload(result, stopReportingDownloadProgress);
 
-    if (getUpdateState().status === "ready") {
-      observeDownload(result);
-      return promptReadyUpdate(prepareToQuit, autoUpdater);
+    if (downloadedVersion) {
+      stopReportingDownloadProgress();
+      return promptToInstallDownloadedUpdate(prepareToQuit, autoUpdater);
     }
 
     if (!result.isUpdateAvailable) {
-      try {
-        await dialog.showMessageBox({
-          type: "info",
-          message: "You're up to date",
-          detail: `Inbox Zero ${app.getVersion()} is the latest version.`,
-        });
-      } finally {
-        if (getUpdateState().status === "checking_manual") {
-          transitionUpdateState({ status: "idle" });
-        }
-      }
+      stopReportingDownloadProgress();
+      await dialog.showMessageBox({
+        type: "info",
+        message: "You're up to date",
+        detail: `Inbox Zero ${app.getVersion()} is the latest version.`,
+      });
       return true;
     }
 
-    const downloadId = ++nextDownloadId;
-    const current = getUpdateState();
-    const percent =
-      current.status === "checking_manual" ? (current.bufferedPercent ?? 0) : 0;
-    const version = result.updateInfo.version;
-    transitionUpdateState({
-      status: "downloading",
-      version,
-      percent,
-      downloadId,
-      dialogPromise: null,
+    downloadingVersion = result.updateInfo.version;
+    lastReportedPercent ??= 0;
+    onDownloadProgress?.({
+      version: downloadingVersion,
+      percent: lastReportedPercent,
     });
-    observeDownload(result, () => handleDownloadFailure(downloadId));
-    onDownloadProgress?.({ version, percent });
-
     if (showsProgressInApp()) return true;
-    return await showDownloadingDialog(version);
-  } catch (error) {
-    logDesktopUpdateError(error);
-    try {
-      await dialog.showMessageBox({
-        type: "error",
-        message: "Couldn't check for updates",
-        detail: "Please try again later.",
-      });
-    } finally {
-      if (getUpdateState().status === "checking_manual") {
-        transitionUpdateState({ status: "idle" });
-      }
-    }
-    return false;
-  }
-}
 
-function showDownloadingDialog(version: string): Promise<boolean> {
-  if (updateState.status === "downloading" && updateState.dialogPromise) {
-    return updateState.dialogPromise;
-  }
-  const dialogPromise = dialog
-    .showMessageBox({
+    await dialog.showMessageBox({
       type: "info",
-      message: `Downloading Inbox Zero ${version}`,
+      message: `Downloading Inbox Zero ${result.updateInfo.version}`,
       detail:
         "You can keep using Inbox Zero. Restart to Update will appear in the app menu when it's ready.",
-    })
-    .then(() => true)
-    .finally(() => {
-      if (
-        updateState.status === "downloading" &&
-        updateState.dialogPromise === dialogPromise
-      ) {
-        transitionUpdateState({ ...updateState, dialogPromise: null });
-      }
     });
-  if (updateState.status === "downloading") {
-    transitionUpdateState({ ...updateState, dialogPromise });
-  }
-  return dialogPromise;
-}
-
-async function promptReadyUpdate(
-  prepareToQuit: () => void,
-  resolvedUpdater?: AppUpdater,
-): Promise<boolean> {
-  if (
-    updateState.status !== "ready" ||
-    updateState.prompting ||
-    updateState.installing
-  ) {
     return true;
-  }
-
-  transitionUpdateState({ ...updateState, prompting: true });
-  try {
-    const autoUpdater = resolvedUpdater ?? (await getDesktopAutoUpdater());
-    if (updateState.status !== "ready") return true;
-    const { response } = await dialog.showMessageBox({
-      type: "info",
-      buttons: ["Restart to Update", "Later"],
-      defaultId: 0,
-      cancelId: 1,
-      message: "An update is ready to install",
-      detail: `Inbox Zero ${updateState.version} has been downloaded. Restart now to finish updating.`,
+  } catch (error) {
+    stopReportingDownloadProgress();
+    logDesktopUpdateError(error);
+    await dialog.showMessageBox({
+      type: "error",
+      message: "Couldn't check for updates",
+      detail: "Please try again later.",
     });
-    if (
-      response === 0 &&
-      updateState.status === "ready" &&
-      !updateState.installing
-    ) {
-      transitionUpdateState({
-        ...updateState,
-        prompting: false,
-        installing: true,
-      });
-      try {
-        prepareToQuit();
-        autoUpdater.quitAndInstall(true, true);
-      } finally {
-        if (updateState.status === "ready") {
-          transitionUpdateState({ ...updateState, installing: false });
-        }
-      }
-    }
-    return true;
-  } finally {
-    if (updateState.status === "ready" && updateState.prompting) {
-      transitionUpdateState({ ...updateState, prompting: false });
-    }
+    return false;
   }
 }
 
@@ -332,38 +180,23 @@ function bindUpdateDownloaded(autoUpdater: AppUpdater) {
   if (updateEventsBound) return;
   updateEventsBound = true;
   autoUpdater.on("download-progress", (progress: { percent: number }) => {
+    if (!reportDownloadProgress) return;
     reportProgress(Math.round(progress.percent));
   });
   autoUpdater.on("update-downloaded", (info: UpdateInfo) => {
-    if (updateState.status === "ready" && updateState.version === info.version)
-      return;
-    const wasDownloading = updateState.status === "downloading";
-    const existingTimer =
-      updateState.status === "ready" ? updateState.idleInstallTimer : undefined;
-    const prompting =
-      updateState.status === "ready" ? updateState.prompting : false;
-    const installing =
-      updateState.status === "ready" ? updateState.installing : false;
-
-    transitionUpdateState({
-      status: "ready",
-      version: info.version,
-      idleInstallTimer: existingTimer ?? startIdleInstallTimer(),
-      prompting,
-      installing,
-    });
+    if (downloadedVersion === info.version) return;
+    downloadedVersion = info.version;
     notifyUpdateReady(info.version);
     onUpdateReady?.(info.version);
-    if (wasDownloading) {
-      onDownloadProgress?.(null);
-    }
+    stopReportingDownloadProgress();
+    installWhenIdle();
   });
 }
 
-function startIdleInstallTimer(): ReturnType<typeof setInterval> | undefined {
+function installWhenIdle() {
   const prepareToQuit = prepareToQuitWhenIdle;
-  if (!prepareToQuit) return;
-  const timer = setInterval(() => {
+  if (!prepareToQuit || idleInstallTimer) return;
+  idleInstallTimer = setInterval(() => {
     const state = powerMonitor.getSystemIdleState(
       DESKTOP_IDLE_INSTALL_THRESHOLD_SECONDS,
     );
@@ -373,31 +206,23 @@ function startIdleInstallTimer(): ReturnType<typeof setInterval> | undefined {
     // so the next idle check is the retry.
     installDownloadedDesktopUpdate(prepareToQuit).catch(logDesktopUpdateError);
   }, DESKTOP_IDLE_INSTALL_CHECK_MS);
-  timer.unref();
-  return timer;
+  idleInstallTimer.unref();
 }
 
 // Events that arrive before the check resolves have no version yet; the check
 // reports the latest percent once it knows which version is downloading.
 function reportProgress(percent: number) {
-  if (updateState.status === "checking_manual") {
-    transitionUpdateState({ ...updateState, bufferedPercent: percent });
-    return;
-  }
-  if (updateState.status !== "downloading") return;
-  if (percent === updateState.percent) return;
-  transitionUpdateState({ ...updateState, percent });
-  onDownloadProgress?.({ version: updateState.version, percent });
+  if (percent === lastReportedPercent) return;
+  lastReportedPercent = percent;
+  if (!downloadingVersion) return;
+  onDownloadProgress?.({ version: downloadingVersion, percent });
 }
 
-function handleDownloadFailure(downloadId: number) {
-  if (
-    updateState.status !== "downloading" ||
-    updateState.downloadId !== downloadId
-  ) {
-    return;
-  }
-  transitionUpdateState({ status: "idle" });
+function stopReportingDownloadProgress() {
+  if (!reportDownloadProgress && lastReportedPercent === null) return;
+  reportDownloadProgress = false;
+  downloadingVersion = null;
+  lastReportedPercent = null;
   onDownloadProgress?.(null);
 }
 
@@ -413,15 +238,33 @@ function notifyUpdateReady(version: string) {
   }
 }
 
+async function promptToInstallDownloadedUpdate(
+  prepareToQuit: () => void,
+  autoUpdater: AppUpdater,
+) {
+  const { response } = await dialog.showMessageBox({
+    type: "info",
+    buttons: ["Restart to Update", "Later"],
+    defaultId: 0,
+    cancelId: 1,
+    message: "An update is ready to install",
+    detail: `Inbox Zero ${downloadedVersion} has been downloaded. Restart now to finish updating.`,
+  });
+  if (response === 0) {
+    prepareToQuit();
+    autoUpdater.quitAndInstall(true, true);
+  }
+  return true;
+}
+
 function scheduleDesktopUpdateChecks(autoUpdater: AppUpdater) {
-  if (updateCheckTimer) return;
-  updateCheckTimer = setInterval(() => {
+  const timer = setInterval(() => {
     autoUpdater
       .checkForUpdates()
       .then((result) => observeDownload(result))
       .catch(logDesktopUpdateError);
   }, DESKTOP_UPDATE_INTERVAL_MS);
-  updateCheckTimer.unref();
+  timer.unref();
 }
 
 function observeDownload(

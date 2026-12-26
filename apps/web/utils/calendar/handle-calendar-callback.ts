@@ -127,7 +127,6 @@ export async function handleCalendarCallback(
       refreshToken,
       emailAccountId,
       expiresAt,
-      "initial",
     );
 
     logger.info("Calendar connected successfully", {

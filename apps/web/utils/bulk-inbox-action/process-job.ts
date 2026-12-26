@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { Prisma } from "@/generated/prisma/client";
 import { aiFilterEmailsForBulkAction } from "@/utils/ai/bulk-inbox-action/filter-emails";
 import {
   type BoundedConcurrencyResult,
@@ -39,11 +38,6 @@ type ChunkOutcome =
   | { status: "completed" | "stopped" | "stale" | "busy" }
   | { status: "continue"; nextChunkToken: string };
 
-type ChunkLease = {
-  chunkToken: string;
-  leaseExpiresAt: Date;
-};
-
 /**
  * Runs one time-boxed chunk of a confirmed bulk inbox action. Progress is
  * saved after every batch, so a chunk can stop at any point and the next one
@@ -66,8 +60,6 @@ export async function processBulkInboxActionJobChunk({
   const logger = parentLogger.with({ bulkInboxActionJobId: jobId });
   const startedAt = Date.now();
   const deadline = startedAt + budgetMs;
-  const leaseExpiresAt = new Date(startedAt + LEASE_MS);
-  const lease: ChunkLease = { chunkToken, leaseExpiresAt };
 
   const claimed = await prisma.bulkInboxActionJob.updateMany({
     where: {
@@ -79,7 +71,7 @@ export async function processBulkInboxActionJobChunk({
         { leaseExpiresAt: { lt: new Date(startedAt) } },
       ],
     },
-    data: { leaseExpiresAt },
+    data: { leaseExpiresAt: new Date(startedAt + LEASE_MS) },
   });
   if (claimed.count === 0) {
     const job = await prisma.bulkInboxActionJob.findUnique({
@@ -95,27 +87,25 @@ export async function processBulkInboxActionJobChunk({
 
   let outcome: ChunkOutcome;
   try {
-    outcome = await runChunk({ jobId, lease, deadline, maxThreads, logger });
+    outcome = await runChunk({ jobId, deadline, maxThreads, logger });
   } catch (error) {
     // A cooldown can reject the provider before the page loop handles it.
     if (isEmailProviderRateLimitError({ error, provider: undefined })) {
       logger.warn("Bulk inbox action paused by a provider rate limit");
-      const saved = await saveProgress(jobId, lease, {
+      await saveProgress(jobId, {
         rateLimitedUntil: getRateLimitedUntil(error, ""),
       });
-      outcome = saved
-        ? { status: "continue", nextChunkToken: randomUUID() }
-        : { status: "stale" };
+      outcome = { status: "continue", nextChunkToken: randomUUID() };
     } else {
       logger.error("Bulk inbox action failed", { error });
-      await failJob(jobId, lease, "The email provider returned an error.");
+      await failJob(jobId, "The email provider returned an error.");
       outcome = { status: "stopped" };
     }
   }
 
   const handedOff = await releaseLease({
     jobId,
-    lease,
+    chunkToken,
     nextChunkToken:
       outcome.status === "continue" ? outcome.nextChunkToken : undefined,
     logger,
@@ -128,13 +118,11 @@ export async function processBulkInboxActionJobChunk({
 
 async function runChunk({
   jobId,
-  lease,
   deadline,
   maxThreads,
   logger,
 }: {
   jobId: string;
-  lease: ChunkLease;
   deadline: number;
   maxThreads: number;
   logger: Logger;
@@ -153,7 +141,7 @@ async function runChunk({
     emailAccountId: job.emailAccountId,
   });
   if (!emailAccount) {
-    await failJob(jobId, lease, "Email account not found");
+    await failJob(jobId, "Email account not found");
     return { status: "stopped" };
   }
 
@@ -173,7 +161,7 @@ async function runChunk({
   while (Date.now() < deadline) {
     if (!(await isJobRunning(jobId))) return { status: "stopped" };
     if (remainingThreads <= 0) {
-      await completeJob(jobId, lease, { limitReached: true });
+      await completeJob(jobId, { limitReached: true });
       logger.info("Bulk inbox action reached its thread limit");
       return { status: "completed" };
     }
@@ -204,9 +192,7 @@ async function runChunk({
     } catch (error) {
       if (!isRateLimitError(error, provider)) throw error;
       rateLimitedUntil = getRateLimitedUntil(error, provider);
-      if (!(await saveProgress(jobId, lease, { rateLimitedUntil }))) {
-        return { status: "stale" };
-      }
+      await saveProgress(jobId, { rateLimitedUntil });
       continue;
     }
 
@@ -224,15 +210,13 @@ async function runChunk({
     // because later matches shift into it.
     if (!unseen.length) {
       if (!page.nextPageToken) {
-        await completeJob(jobId, lease, { limitReached: false });
+        await completeJob(jobId, { limitReached: false });
         logger.info("Bulk inbox action completed");
         return { status: "completed" };
       }
 
       pageToken = page.nextPageToken;
-      if (!(await saveProgress(jobId, lease, { pageToken }))) {
-        return { status: "stale" };
-      }
+      await saveProgress(jobId, { pageToken });
       continue;
     }
 
@@ -262,12 +246,11 @@ async function runChunk({
         rateLimitedUntil = getRateLimitedUntil(result.rateLimitError, provider);
       }
 
-      const saved = await saveProgress(jobId, lease, {
+      await saveProgress(jobId, {
         handledThreadIds: result.handledThreadIds,
         rateLimitedUntil: result.rateLimitError ? rateLimitedUntil : null,
         totals: result.totals,
       });
-      if (!saved) return { status: "stale" };
       // Provider pushes miss some of these changes (drafts, labels outside
       // the watched folders), so open mail views would lag behind the card.
       if (result.totals.acted > 0) {
@@ -451,7 +434,6 @@ async function applyAction({
 
 async function saveProgress(
   jobId: string,
-  lease: ChunkLease,
   {
     pageToken,
     handledThreadIds = [],
@@ -470,48 +452,32 @@ async function saveProgress(
     };
   },
 ) {
-  // One transaction fenced on our active lease, so a stale chunk whose lease
-  // was taken over rolls back instead of double-counting totals or clobbering
-  // pagination state.
-  try {
-    await prisma.$transaction([
-      prisma.bulkInboxActionThread.createMany({
-        data: handledThreadIds.map((threadId) => ({ jobId, threadId })),
-        skipDuplicates: true,
-      }),
-      prisma.bulkInboxActionJob.update({
-        where: {
-          id: jobId,
-          chunkToken: lease.chunkToken,
-          leaseExpiresAt: lease.leaseExpiresAt,
-        },
-        data: {
-          ...(pageToken !== undefined && { pageToken }),
-          ...(rateLimitedUntil !== undefined && {
-            rateLimitedUntil: rateLimitedUntil
-              ? new Date(rateLimitedUntil)
-              : null,
-          }),
-          ...(totals && {
-            processedCount: { increment: totals.processed },
-            matchedCount: { increment: totals.matched },
-            actedCount: { increment: totals.acted },
-            skippedCount: { increment: totals.skipped },
-            failedCount: { increment: totals.failed },
-          }),
-        },
-      }),
-    ]);
-    return true;
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2025"
-    ) {
-      return false;
-    }
-    throw error;
-  }
+  // One transaction, so a crash never records threads without their totals
+  // or counts threads that a retry would process again.
+  await prisma.$transaction([
+    prisma.bulkInboxActionThread.createMany({
+      data: handledThreadIds.map((threadId) => ({ jobId, threadId })),
+      skipDuplicates: true,
+    }),
+    prisma.bulkInboxActionJob.update({
+      where: { id: jobId },
+      data: {
+        ...(pageToken !== undefined && { pageToken }),
+        ...(rateLimitedUntil !== undefined && {
+          rateLimitedUntil: rateLimitedUntil
+            ? new Date(rateLimitedUntil)
+            : null,
+        }),
+        ...(totals && {
+          processedCount: { increment: totals.processed },
+          matchedCount: { increment: totals.matched },
+          actedCount: { increment: totals.acted },
+          skippedCount: { increment: totals.skipped },
+          failedCount: { increment: totals.failed },
+        }),
+      },
+    }),
+  ]);
 }
 
 async function getHandledThreadIds(jobId: string, threadIds: string[]) {
@@ -524,23 +490,18 @@ async function getHandledThreadIds(jobId: string, threadIds: string[]) {
 
 async function releaseLease({
   jobId,
-  lease,
+  chunkToken,
   nextChunkToken,
   logger,
 }: {
   jobId: string;
-  lease: ChunkLease;
+  chunkToken: string;
   nextChunkToken?: string;
   logger: Logger;
 }) {
   try {
     const released = await prisma.bulkInboxActionJob.updateMany({
-      where: {
-        id: jobId,
-        status: "RUNNING",
-        chunkToken: lease.chunkToken,
-        leaseExpiresAt: lease.leaseExpiresAt,
-      },
+      where: { id: jobId, status: "RUNNING", chunkToken },
       data: {
         leaseExpiresAt: null,
         ...(nextChunkToken && { chunkToken: nextChunkToken }),
@@ -553,20 +514,13 @@ async function releaseLease({
   }
 }
 
-// Only a running job still owned by this lease completes, so a Stop or
-// takeover that landed meanwhile stays.
+// Only a running job completes, so a Stop that landed meanwhile stays.
 async function completeJob(
   jobId: string,
-  lease: ChunkLease,
   { limitReached }: { limitReached: boolean },
 ) {
   await prisma.bulkInboxActionJob.updateMany({
-    where: {
-      id: jobId,
-      status: "RUNNING",
-      chunkToken: lease.chunkToken,
-      leaseExpiresAt: lease.leaseExpiresAt,
-    },
+    where: { id: jobId, status: "RUNNING" },
     data: {
       status: "COMPLETED",
       completedAt: new Date(),
@@ -584,14 +538,9 @@ async function isJobRunning(jobId: string) {
   return job?.status === "RUNNING";
 }
 
-async function failJob(jobId: string, lease: ChunkLease, error: string) {
+async function failJob(jobId: string, error: string) {
   await prisma.bulkInboxActionJob.updateMany({
-    where: {
-      id: jobId,
-      status: "RUNNING",
-      chunkToken: lease.chunkToken,
-      leaseExpiresAt: lease.leaseExpiresAt,
-    },
+    where: { id: jobId, status: "RUNNING" },
     data: {
       status: "FAILED",
       error,

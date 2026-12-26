@@ -53,11 +53,7 @@ export type CategorizationStatusSnapshot = {
   message: string;
 };
 
-export function getCategorizationProgressKey({
-  emailAccountId,
-}: {
-  emailAccountId: string;
-}) {
+function getKey({ emailAccountId }: { emailAccountId: string }) {
   return `categorization-progress:${emailAccountId}`;
 }
 
@@ -66,7 +62,7 @@ export async function getCategorizationProgress({
 }: {
   emailAccountId: string;
 }) {
-  const key = getCategorizationProgressKey({ emailAccountId });
+  const key = getKey({ emailAccountId });
   const progress = await redis.get<StoredCategorizationProgress>(key);
   if (!progress) return null;
 
@@ -86,7 +82,7 @@ export async function saveCategorizationTotalItems({
   emailAccountId: string;
   totalItems: number;
 }) {
-  const key = getCategorizationProgressKey({ emailAccountId });
+  const key = getKey({ emailAccountId });
   const existingProgress = await getCategorizationProgress({ emailAccountId });
   const timestamp = new Date().toISOString();
   await redis.set(
@@ -109,7 +105,7 @@ export async function saveCategorizationProgress({
   emailAccountId: string;
   incrementCompleted: number;
 }) {
-  const key = getCategorizationProgressKey({ emailAccountId });
+  const key = getKey({ emailAccountId });
   const result = await redis.eval<string[], string | null>(
     INCREMENT_PROGRESS_SCRIPT,
     [key],
@@ -134,7 +130,7 @@ export async function deleteCategorizationProgress({
 }: {
   emailAccountId: string;
 }) {
-  const key = getCategorizationProgressKey({ emailAccountId });
+  const key = getKey({ emailAccountId });
   await redis.del(key);
 }
 

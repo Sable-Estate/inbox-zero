@@ -11,13 +11,11 @@ type Calendar = GetCalendarsResponse["connections"][0]["calendars"][0];
 
 interface CalendarListProps {
   calendars: Calendar[];
-  disabled: boolean;
   onToggleCalendar: (calendarId: string, isEnabled: boolean) => void;
 }
 
 export function CalendarList({
   calendars,
-  disabled,
   onToggleCalendar,
 }: CalendarListProps) {
   return (
@@ -52,7 +50,6 @@ export function CalendarList({
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
                 <Toggle
-                  disabled={disabled}
                   name={`calendar-${calendar.id}`}
                   enabled={calendar.isEnabled}
                   onChange={(checked) => onToggleCalendar(calendar.id, checked)}

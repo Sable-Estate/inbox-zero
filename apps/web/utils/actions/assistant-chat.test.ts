@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
-import { getChatMemoryId } from "@/utils/ai/assistant/save-chat-memory";
 import { createEmailProvider } from "@/utils/email/provider";
 import {
   confirmAssistantEmailAction,
@@ -1548,10 +1547,6 @@ describe("confirmAssistantSaveMemory", () => {
 
     expect(prisma.chatMemory.create).toHaveBeenCalledWith({
       data: {
-        id: getChatMemoryId(
-          "ea_1",
-          "Prefer formal replies with the standard confidential footer.",
-        ),
         content: "Prefer formal replies with the standard confidential footer.",
         chatId: "chat-1",
         emailAccountId: "ea_1",

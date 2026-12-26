@@ -484,16 +484,7 @@ export function evaluateRuleConditions({
   message,
   logger,
 }: {
-  rule: Pick<
-    RuleWithActions,
-    | "conditionalOperator"
-    | "instructions"
-    | "groupId"
-    | "from"
-    | "to"
-    | "subject"
-    | "body"
-  >;
+  rule: RuleWithActions;
   message: ParsedMessage;
   logger: Logger;
 }): {

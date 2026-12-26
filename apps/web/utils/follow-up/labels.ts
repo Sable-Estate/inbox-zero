@@ -1,4 +1,3 @@
-import { cleanupFollowUpDrafts } from "@/utils/follow-up/cleanup-drafts";
 import { randomUUID } from "node:crypto";
 import { Card, CardText, type CardElement } from "chat";
 import { cardToBlockKit, cardToFallbackText } from "@chat-adapter/slack";
@@ -157,7 +156,6 @@ export async function clearFollowUpLabel({
         messageId: true,
         followUpAppliedAt: true,
         followUpDraftId: true,
-        followUpDraftContent: true,
         followUpNotifications: true,
         resolved: true,
       },
@@ -200,11 +198,44 @@ export async function clearFollowUpLabel({
       return;
     }
 
-    const draftsDeleted = await cleanupFollowUpDrafts({
-      trackers: activeTrackers,
-      provider,
-      logger,
-    });
+    const trackersWithDrafts = activeTrackers.filter(
+      (tracker) => tracker.followUpDraftId !== null,
+    );
+
+    const deletedDraftTrackerIds: string[] = [];
+
+    for (const tracker of trackersWithDrafts) {
+      if (tracker.followUpDraftId) {
+        try {
+          await provider.deleteDraft(tracker.followUpDraftId);
+          deletedDraftTrackerIds.push(tracker.id);
+          logger.info("Deleted follow-up draft", {
+            trackerId: tracker.id,
+          });
+        } catch (error) {
+          // Keep followUpDraftId so the fallback cleanup can retry
+          logger.error("Failed to delete follow-up draft", {
+            trackerId: tracker.id,
+            error,
+          });
+        }
+      }
+    }
+
+    if (deletedDraftTrackerIds.length > 0) {
+      await withPrismaRetry(
+        () =>
+          prisma.threadTracker.updateMany({
+            where: {
+              id: { in: deletedDraftTrackerIds },
+            },
+            data: {
+              followUpDraftId: null,
+            },
+          }),
+        { logger },
+      );
+    }
 
     const activeFollowUpTrackerIds = activeTrackers
       .filter((tracker) => !tracker.resolved && tracker.followUpAppliedAt)
@@ -240,7 +271,7 @@ export async function clearFollowUpLabel({
 
     logger.info("Cleared follow-up label and cleaned up trackers", {
       threadId,
-      draftsDeleted,
+      draftsDeleted: deletedDraftTrackerIds.length,
       resolvedFollowUpTrackers: activeFollowUpTrackerIds.length,
     });
   } catch (error) {

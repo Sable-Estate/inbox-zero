@@ -13,10 +13,6 @@ type MailPerformanceSamples = {
   input_event: number[];
   long_task: number[];
   thread_switch: number[];
-  // Desktop account tabs: an inbox that was already loaded, or one that had
-  // to load first.
-  account_switch: number[];
-  account_switch_load: number[];
 };
 
 let samples: MailPerformanceSamples = emptySamples();
@@ -44,17 +40,6 @@ export function shouldSampleSession(random: number): boolean {
 export function recordThreadSwitchLatency(durationMs: number) {
   if (!sampled) return;
   pushSample(samples.thread_switch, durationMs);
-}
-
-export function recordAccountSwitchLatency(
-  durationMs: number,
-  { warm }: { warm: boolean },
-) {
-  if (!sampled) return;
-  pushSample(
-    warm ? samples.account_switch : samples.account_switch_load,
-    durationMs,
-  );
 }
 
 export function buildMailPerformanceSummary(
@@ -150,11 +135,5 @@ function percentile(sorted: number[], p: number) {
 }
 
 function emptySamples(): MailPerformanceSamples {
-  return {
-    input_event: [],
-    long_task: [],
-    thread_switch: [],
-    account_switch: [],
-    account_switch_load: [],
-  };
+  return { input_event: [], long_task: [], thread_switch: [] };
 }

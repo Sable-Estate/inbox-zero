@@ -60,16 +60,15 @@ model Session {
 }
 
 model User {
-  id               String            @id @default(cuid())
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
-  name             String?
-  email            String            @unique
-  emailVerified    Boolean?          @default(false)
-  image            String?
-  accounts         Account[]
-  sessions         Session[]
-  sharedPersonLink SharedPersonLink?
+  id            String    @id @default(cuid())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  name          String?
+  email         String    @unique
+  emailVerified Boolean?  @default(false)
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
 
   // additional fields
   completedOnboardingAt   DateTime? // questions about the user. e.g. their role
@@ -92,11 +91,6 @@ model User {
   // settings
   mcpServerEnabled     Boolean  @default(false)
   mcpTokenVersion      Int      @default(0)
-  pdsUserId            String?  @unique // Raven Drive user id, stored when first confirmed
-  ravenDriveEnabled    Boolean  @default(true)
-  driveProvisioningAt           DateTime?
-  driveProvisioningAttemptedAt  DateTime?
-  driveLinkEndedAt     DateTime? // set when the person leaves; cleared when they are added back
   emailOtpEnabled      Boolean  @default(false)
   emailOtpVersion      Int      @default(0)
   aiProvider           String?
@@ -166,9 +160,6 @@ model EmailAccount {
 
   sortOrder Int? // Position in the user's account switcher; null sorts last, by createdAt
 
-  mailboxName  String? // Name the user gave the mailbox in lists and pickers; null falls back to the address
-  mailboxColor String? // One of MAILBOX_COLORS; null falls back to a colour fixed by the id
-
   about                          String?
   writingStyle                   String?
   signature                      String? // User's email signature from provider or manually set
@@ -182,8 +173,6 @@ model EmailAccount {
   watchEmailsSubscriptionId      String? // For Outlook subscription ID
   watchEmailsSubscriptionHistory Json? // Historical Outlook subscription IDs: [{ subscriptionId, createdAt, replacedAt }]
   lastSyncedHistoryId            String?
-  mailCheckFrom                  DateTime? // look through mail received since then; null = nothing to do
-  mailCheckNextTryAt             DateTime? // renewed by every request, see utils/mail-work/request.ts
   behaviorProfile                Json?
   personaAnalysis                Json? // ai analysis of the user's persona
   role                           String? // the role confirmed by the user - previously `User.surveyRole`
@@ -287,18 +276,12 @@ model EmailAccount {
   meetingRecordings      MeetingRecording[]
   driveConnections       DriveConnection[]
   messagingChannels      MessagingChannel[]
-  chatReadConnections    ChatReadConnection[]
   documentFilings        DocumentFiling[]
   filingFolders          FilingFolder[]
-  storageFiles           StorageFile[]
-  storageSyncStates      StorageSyncState[]
-  storageConnections     StorageConnection[]
   apiKeys                ApiKey[]
   classificationFeedback ClassificationFeedback[]
   mailSplits             MailSplit[]
-  mailWork               MailWork[]
 
-  @@index([mailCheckNextTryAt])
   @@index([userId])
   @@index([lastSummaryEmailAt])
   @@index([lastInboxHealthEmailAt])
@@ -359,7 +342,6 @@ model Organization {
   sessions      Session[]
   invitations   Invitation[]
   rules         OrganizationRule[]
-  orgTeams      OrgTeam[]
   conversations Conversation[]
 }
 
@@ -433,8 +415,6 @@ model Member {
 
   @@unique([organizationId, emailAccountId])
   @@unique([emailAccountId])
-
-  orgTeamMemberships OrgTeamMember[]
 }
 
 model Conversation {
@@ -521,58 +501,6 @@ model Invitation {
   @@map("invitation")
 }
 
-model OrgTeam {
-  id             String       @id @default(cuid())
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  name           String
-  slug           String
-  description    String?
-
-  // Raven Drive team space. Nullable until provisioned; never reused across teams.
-  pdsGroupId  String?         @unique
-  pdsDriveId  String?         @unique
-  quotaBytes  BigInt
-  spaceStatus TeamSpaceStatus @default(NONE)
-  spaceError  String?
-
-  members OrgTeamMember[]
-
-  @@unique([organizationId, slug])
-  @@index([organizationId])
-  @@map("orgTeam")
-}
-
-model OrgTeamMember {
-  id        String      @id @default(cuid())
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
-  teamId    String
-  team      OrgTeam     @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  memberId  String
-  member    Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  role      OrgTeamRole @default(MEMBER)
-  pdsUserId String?
-
-  @@unique([teamId, memberId])
-  @@index([memberId])
-  @@map("orgTeamMember")
-}
-
-enum OrgTeamRole {
-  LEAD
-  MEMBER
-}
-
-enum TeamSpaceStatus {
-  NONE
-  PROVISIONING
-  READY
-  FAILED
-}
-
 model Verification {
   id         String   @id @default(cuid())
   identifier String
@@ -599,7 +527,6 @@ model SsoProvider {
   domain         String
 
   @@index([emailAccountId])
-  // lower(trim(domain)) has a unique index in the database.
   @@map("ssoProvider")
 }
 
@@ -924,8 +851,6 @@ model ExecutedRule {
   ruleId String?
   rule   Rule?   @relation(fields: [ruleId], references: [id])
 
-  fromOrganizationRule Boolean?
-
   // storing user here in case rule was deleted
   emailAccountId String
   emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
@@ -1037,19 +962,19 @@ model ScheduledAction {
 }
 
 model SnoozedThread {
-  id                         String              @id @default(cuid())
-  updatedAt                  DateTime            @updatedAt
-  threadId                   String
-  scheduledFor               DateTime
-  status                     SnoozedThreadStatus @default(PENDING)
-  clientMutationId           String?
-  clientMutationPayloadHash  String?
-  archiveStarted             Boolean             @default(false)
-  archiveClaimedAt           DateTime?
-  pendingArchiveMessageId    String?
+  id                        String              @id @default(cuid())
+  updatedAt                 DateTime            @updatedAt
+  threadId                  String
+  scheduledFor              DateTime
+  status                    SnoozedThreadStatus @default(PENDING)
+  clientMutationId          String?
+  clientMutationPayloadHash String?
+  archiveStarted            Boolean             @default(false)
+  archiveClaimedAt          DateTime?
+  pendingArchiveMessageId   String?
   pendingArchiveDispatchedAt DateTime?
-  archiveFolderId            String?
-  inboxFolderId              String?
+  archiveFolderId           String?
+  inboxFolderId             String?
   restoreMessageIds          String[]            @default([])
   targetOutcomes             Json?
   pendingRollbackMessageIds  String[]            @default([])
@@ -1624,9 +1549,6 @@ model Chat {
 
   name String?
 
-  // Only the current conversation owns the Teams DM routing key.
-  teamsThreadId String? @unique
-
   compactionCount       Int       @default(0)
   lastSeenRulesRevision Int?
   activeStreamId        String?
@@ -2041,121 +1963,6 @@ model MessagingRoute {
   @@unique([messagingChannelId, purpose])
 }
 
-/// An opt-in, read-only connection that lets the signed-in person see their own
-/// Slack conversations or Teams chats in the inbox. Deliberately separate from
-/// MessagingChannel, which holds the notification bot's install and its
-/// (emailAccountId, provider, teamId) uniqueness.
-model ChatReadConnection {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  provider       ChatReadProvider
-  isConnected    Boolean          @default(true)
-  workspaceId    String // Slack workspace ID, or the Microsoft tenant ID
-  workspaceName  String?
-  providerUserId String?
-
-  // OAuth credentials (encrypted via prisma-extensions). Never queried by value.
-  accessToken  String?   @db.Text
-  refreshToken String?   @db.Text
-  expiresAt    DateTime?
-  scopes       String
-
-  // Graph change-notification subscription, when live sync is subscribed.
-  subscriptionId        String?
-  subscriptionExpiresAt DateTime?
-
-  lastSyncedAt DateTime?
-
-  /// One run at a time per connection. The lease is taken and renewed in one
-  /// conditional update and frees itself when `leaseUntil` passes.
-  leaseOwner     String?
-  leaseUntil     DateTime?
-  /// When the scheduled read last started this connection (at most every 15 minutes).
-  lastSlackRunAt DateTime?
-
-  emailAccountId String
-  emailAccount   EmailAccount           @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
-  conversations  ChatReadConversation[]
-  messages       ChatReadMessage[]
-
-  @@unique([emailAccountId, provider])
-  @@index([emailAccountId])
-  @@index([provider, workspaceId])
-  // The renewal and polling sweep looks for lapsing subscriptions across accounts.
-  @@index([isConnected, subscriptionExpiresAt])
-}
-
-model ChatReadConversation {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  /// Provider-native conversation ID: a Slack channel ID or a Graph `chat.id`.
-  providerConversationId String
-  name                   String?
-  kind                   ChatReadConversationKind
-  /// Provider-native member IDs, for the "person" filter.
-  participantIds         String[]
-  lastMessageAt          DateTime?
-  unreadCount            Int                      @default(0)
-  doneAt                 DateTime?
-  markedUnreadAt         DateTime?
-  isOpen                 Boolean                  @default(false)
-  /// Where the next sync continues from: a Slack `ts`, or a Graph timestamp.
-  syncCursor             String?
-  syncedAt               DateTime?
-  /// Set when a sync attempt hit a provider limit; the cursor stays behind it.
-  syncError              String?
-  /// Teams chat deep link from `/me/chats`; the "Open in Teams" link.
-  webUrl                 String?
-  /// Set when a Teams notification's immediate message fetch failed, so the
-  /// next `maintainTeamsChatRead` run re-syncs this conversation instead of
-  /// leaving an empty row. Cleared once that sync succeeds.
-  pendingFetch           Boolean                  @default(false)
-  /// The range of the last complete read: messages from `readFrom` to
-  /// `readUntil` are all stored. The next read starts 24 hours before `readUntil`.
-  readFrom               DateTime?
-  readUntil              DateTime?
-
-  connectionId String
-  connection   ChatReadConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  messages     ChatReadMessage[]
-
-  @@unique([connectionId, providerConversationId])
-  @@index([connectionId, lastMessageAt])
-  @@index([connectionId, kind])
-}
-
-model ChatReadMessage {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
-
-  /// Provider-native message ID: a Slack `ts`, or a Graph message id. Together
-  /// with the connection this is the idempotency key for syncs and webhooks.
-  providerMessageId String
-  senderId          String?
-  senderName        String?
-  sentAt            DateTime
-  /// Stored exactly as the provider returned it. Attachments are never
-  /// downloaded; only their link survives, in the permalink or the text.
-  text              String   @db.Text
-  permalink         String?
-  threadId          String?
-  isRead            Boolean  @default(false)
-
-  connectionId   String
-  connection     ChatReadConnection   @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  conversationId String
-  conversation   ChatReadConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-
-  @@unique([connectionId, providerMessageId])
-  @@index([conversationId, sentAt])
-  @@index([conversationId, isRead])
-  @@index([connectionId, sentAt])
-}
-
 model AutomationJob {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
@@ -2224,104 +2031,8 @@ model DriveConnection {
   documentFilings   DocumentFiling[]
   filingFolders     FilingFolder[]
   attachmentSources AttachmentSource[]
-  storageFiles      StorageFile[]
-  storageSyncStates StorageSyncState[]
 
   @@unique([emailAccountId, provider])
-  @@index([emailAccountId])
-}
-
-// Metadata ledger of every file across the linked drives. No file contents.
-// connectionKey is the DriveConnection id, "storage:<StorageConnection id>" for Dropbox and Box, or "raven:<emailAccountId>" for Raven Drive.
-model StorageFile {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  source             String // "raven_drive" | "google" | "microsoft" | "dropbox" | "box"
-  connectionKey      String
-  fileId             String
-  name               String
-  mimeType           String?
-  sizeBytes          BigInt?
-  folderPath         String?
-  providerCreatedAt  DateTime?
-  providerModifiedAt DateTime?
-  ownerEmail         String?
-  shared             Boolean   @default(false)
-  webUrl             String?
-  checksum           String?
-
-  sourceMessageId    String?
-  sourceAttachmentId String?
-
-  lastSeenAt DateTime  @default(now())
-  deletedAt  DateTime?
-
-  driveConnectionId String?
-  driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
-  storageConnectionId String?
-  storageConnection   StorageConnection? @relation(fields: [storageConnectionId], references: [id], onDelete: Cascade)
-  emailAccountId    String
-  emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
-
-  @@unique([connectionKey, fileId])
-  @@index([emailAccountId, deletedAt, providerModifiedAt])
-  @@index([emailAccountId, name])
-  @@index([emailAccountId, sourceMessageId])
-}
-
-enum StorageProvider {
-  dropbox
-  box
-}
-
-// Dropbox and Box links, kept apart from DriveConnection because the attachment
-// filing engine takes every DriveConnection row and only knows Google and OneDrive.
-model StorageConnection {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  provider          StorageProvider
-  email             String
-  providerAccountId String?
-  accessToken       String?
-  refreshToken      String?
-  expiresAt         DateTime?
-  isConnected       Boolean   @default(true)
-
-  emailAccountId String
-  emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
-
-  storageFiles      StorageFile[]
-  storageSyncStates StorageSyncState[]
-
-  @@unique([emailAccountId, provider])
-  @@index([emailAccountId])
-}
-
-model StorageSyncState {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  source         String // "raven_drive" | "google" | "microsoft" | "dropbox" | "box"
-  connectionKey  String    @unique
-  cursor         String? // Graph deltaLink / Google pageToken / Dropbox list_folder cursor / Box stream_position
-  lastFullSyncAt DateTime?
-  lastSyncAt     DateTime?
-  lastError      String?
-  leaseToken     String?
-  leaseExpiresAt DateTime?
-
-  driveConnectionId String?
-  driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)
-  storageConnectionId String?
-  storageConnection   StorageConnection? @relation(fields: [storageConnectionId], references: [id], onDelete: Cascade)
-  emailAccountId    String
-  emailAccount      EmailAccount     @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
-
   @@index([emailAccountId])
 }
 
@@ -2883,20 +2594,6 @@ enum MessagingRouteTargetType {
   DIRECT_MESSAGE
 }
 
-/// Providers the read-only chat connection supports. Kept apart from
-/// MessagingProvider so the bot install and the read connection can never be
-/// confused for one another.
-enum ChatReadProvider {
-  SLACK
-  TEAMS
-}
-
-enum ChatReadConversationKind {
-  DM
-  GROUP_DM
-  CHANNEL
-}
-
 enum AutomationJobRunStatus {
   PENDING
   RUNNING
@@ -3341,144 +3038,4 @@ model LoopsEmailSource {
   @@unique([campaignId], map: "LoopsEmailSource_campaignId_unversioned_key", where: { emailMessageId: null, campaignId: { not: null } })
   @@index([loopId])
   @@index([campaignId])
-}
-
-// One person across Elite and Raven. matchedBy: "verified-email" | "created".
-model SharedPersonLink {
-  id            String   @id @default(cuid())
-  userId        String   @unique
-  ravenPersonId String?  @unique
-  linkedAt      DateTime @default(now())
-  matchedBy     String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-// Raven Elite's own identities in the engine link. Deliberately no relations:
-// these rows outlive the user, mailbox or link they describe until the engine
-// has confirmed the removal. A partial unique index allows one
-// active (retiredAt IS NULL) row per user, and per (source, sourceRowId).
-model EnginePerson {
-  id           String    @id // random engine person id
-  userId       String
-  orgId        String // member organization id, or "private-<random>" for a person alone
-  retiredAt    DateTime?
-  leaseUntil   DateTime?
-  nextHealthAt DateTime?
-  createdAt    DateTime  @default(now())
-
-  @@unique([userId], map: "EnginePerson_active_userId_key", where: raw("\"retiredAt\" IS NULL"))
-  @@index([userId])
-}
-
-model EngineConnection {
-  id             String    @id // random engine connection id
-  personId       String
-  source         String // engine source kind, e.g. "gmail"
-  sourceRowId    String // id of our own row (mailbox, drive link, ...)
-  accountHash    String // sha256 of the provider account id
-  epoch          String
-  signedOut      Boolean   @default(false)
-  retiredAt      DateTime?
-  leaseUntil     DateTime?
-  nextFullListAt DateTime
-  lastFullListAt DateTime?
-  // A daily list paused between runs: where to go on.
-  listId         String? // reconcile id
-  listPage       Int       @default(0)
-  listCursor     String? // the feed's own page marker
-  listReading    Boolean   @default(false) // the engine has the last page; the wanted items are being read
-  listStartedAt  DateTime?
-  listFailed     Int       @default(0) // lists that could not end
-  holdUntil      DateTime? // regular batches wait until then
-  createdAt      DateTime  @default(now())
-
-  listItems  EngineListItem[]
-  mailReader EngineMailReader?
-  mailItems  EngineMailItem[]
-
-  @@unique([source, sourceRowId], map: "EngineConnection_active_source_row_key", where: raw("\"retiredAt\" IS NULL"))
-  @@index([personId])
-  @@index([source, sourceRowId])
-}
-
-// What the engine answered missing or stale in a full list, until it is queued.
-model EngineListItem {
-  connectionId String
-  listId       String
-  itemId       String
-  version      BigInt // the version it was listed with
-
-  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-
-  @@id([connectionId, listId, itemId])
-}
-
-// Where the mail reader of one connection is. Ids and cursors only.
-model EngineMailReader {
-  connectionId  String    @id
-  after         DateTime // 12 months before the start; fixed
-  before        DateTime
-  changeCursor  String?
-  catchupCursor String?
-  catchupDone   Boolean   @default(false)
-  nextReadAt    DateTime
-  tries         Int       @default(0)
-  leaseUntil    DateTime?
-
-  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-
-  @@index([nextReadAt])
-}
-
-// One message of a connection. due: 0 nothing, 1 check again, 2 catch-up, 3 changed.
-model EngineMailItem {
-  connectionId String
-  messageId    String
-  seq          Int     @default(autoincrement())
-  version      BigInt? // empty until sent
-  mark         String? // Gmail historyId of the message when it was read
-  files        Int     @default(0)
-  due          Int     @default(0)
-
-  connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-
-  @@id([connectionId, messageId])
-  @@index([connectionId, due, seq])
-}
-
-model EngineOutbox {
-  seq          Int       @id @default(autoincrement())
-  personId     String
-  connectionId String? // null for a person removal
-  kind         String // "batch" | "remove_connection" | "remove_person"
-  body         Json? // {items}; deleted with the row once sent
-  batchId      String? // of the part that is sent next
-  partSize     Int? // set after a refusal: only the first items of the body are sent
-  tries        Int       @default(0)
-  nextTryAt    DateTime  @default(now())
-  parkedCode   String?
-  parkedItems  Json? // [item id, version] of a parked batch; its body is gone
-  createdAt    DateTime  @default(now())
-
-  @@index([connectionId, seq])
-  @@index([personId])
-}
-
-// New mail that still has to go through rules, filing and alerts. Holds ids
-// only, never a subject, an address or a text. The row goes once the message
-// is done; see utils/mail-work/.
-model MailWork {
-  emailAccountId String
-  emailAccount   EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
-  messageId      String // provider message id
-  threadId       String?
-  tries          Int          @default(0)
-  nextTryAt      DateTime
-  leaseUntil     DateTime? // a run holds the mailbox; set on all its open rows
-  givenUpAt      DateTime?
-  lastErrorName  String?
-  createdAt      DateTime     @default(now())
-
-  @@id([emailAccountId, messageId])
-  @@index([givenUpAt, nextTryAt])
 }

@@ -4,7 +4,6 @@ import type { EmailThread } from "@/utils/email/types";
 import type { ParsedMessage } from "@/utils/types";
 import { GmailLabel } from "@/utils/gmail/label";
 import * as gmailLabelModule from "@/utils/gmail/label";
-import * as gmailMessageModule from "@/utils/gmail/message";
 import * as gmailThreadModule from "@/utils/gmail/thread";
 import { DraftNotFoundError } from "@/utils/error";
 import { GmailProvider } from "./google";
@@ -27,7 +26,6 @@ const {
     replyToEmail: vi.fn(),
     sendEmailWithPlainText: vi.fn(),
     sendEmailWithHtml: vi.fn(),
-    getForwardedMessage: vi.fn(),
   },
   gmailDraftMock: {
     getDraft: vi.fn(),
@@ -60,29 +58,6 @@ vi.mock("@/utils/gmail/oauth", () => ({
   isGoogleOauthEmulationEnabled: vi.fn(() => false),
   getGoogleGmailApiRootUrl: vi.fn(() => "https://gmail.googleapis.com/"),
 }));
-
-describe("GmailProvider.getLabelById", () => {
-  it("returns null for a deleted label with strict lookup enabled", async () => {
-    const error = Object.assign(new Error("Label not found"), { code: 404 });
-    const get = vi.fn().mockRejectedValue(error);
-    const provider = new GmailProvider({ users: { labels: { get } } } as any);
-
-    await expect(
-      provider.getLabelById("label-1", { throwOnError: true }),
-    ).resolves.toBeNull();
-  });
-
-  it("throws lookup failures for strict callers and preserves the default", async () => {
-    const error = Object.assign(new Error("Access denied"), { code: 403 });
-    const get = vi.fn().mockRejectedValue(error);
-    const provider = new GmailProvider({ users: { labels: { get } } } as any);
-
-    await expect(
-      provider.getLabelById("label-1", { throwOnError: true }),
-    ).rejects.toBe(error);
-    await expect(provider.getLabelById("label-1")).resolves.toBeNull();
-  });
-});
 
 describe("GmailProvider.countMessages", () => {
   it.each([
@@ -746,43 +721,6 @@ describe("GmailProvider.getSentMessageIds", () => {
   });
 });
 
-describe("GmailProvider.getMessageIdsInFolder", () => {
-  it.each([
-    ["inbox", GmailLabel.INBOX],
-    ["sent", GmailLabel.SENT],
-  ] as const)("lists the ids of the %s folder without reading messages", async (folder, label) => {
-    const list = vi.fn().mockResolvedValue({
-      data: {
-        messages: [{ id: "message-1", threadId: "thread-1" }],
-        nextPageToken: "page-2",
-      },
-    });
-    const provider = new GmailProvider({
-      users: { messages: { list } },
-    } as any);
-
-    const result = await provider.getMessageIdsInFolder({
-      folder,
-      after: new Date("2026-03-31T12:00:00.000Z"),
-      maxResults: 500,
-      pageToken: "page-1",
-    });
-
-    expect(list).toHaveBeenCalledTimes(1);
-    expect(list).toHaveBeenCalledWith({
-      userId: "me",
-      maxResults: 500,
-      q: "after:1774958399 -label:DRAFT",
-      pageToken: "page-1",
-      labelIds: [label],
-    });
-    expect(result).toEqual({
-      messages: [{ id: "message-1", threadId: "thread-1" }],
-      nextPageToken: "page-2",
-    });
-  });
-});
-
 describe("GmailProvider.getThreadsWithQuery", () => {
   it("includes Bcc-only sent recipients only when requested", async () => {
     const list = vi
@@ -1156,173 +1094,6 @@ describe("GmailProvider.createDraft", () => {
   });
 });
 
-describe("GmailProvider.createDraft from another mailbox", () => {
-  it("threads by the given headers when the message is not in this mailbox", async () => {
-    const create = vi.fn().mockResolvedValue({ data: { id: "draft-1" } });
-    const provider = new GmailProvider({
-      context: { _options: {} },
-      users: { drafts: { create } },
-    } as any);
-
-    await provider.createDraft({
-      to: "recipient@example.com",
-      subject: "Re: Example",
-      messageHtml: "<p>Example</p>",
-      replyHeaders: {
-        headerMessageId: "<parent@example.com>",
-        references: "<root@example.com>",
-      },
-    });
-
-    const mime = await readStream(create.mock.calls[0]?.[0].media.body);
-    expect(mime).toContain("In-Reply-To: <parent@example.com>");
-    expect(mime).toContain(
-      "References: <root@example.com> <parent@example.com>",
-    );
-  });
-});
-
-describe("GmailProvider.createDraft quoting the source", () => {
-  const logo = {
-    filename: "logo.png",
-    contentType: "image/png",
-    content: Buffer.from("PNGDATA"),
-    cid: "logo@sig",
-    contentDisposition: "inline" as const,
-  };
-  const file = {
-    filename: "plan.pdf",
-    contentType: "application/pdf",
-    content: Buffer.from("PDFDATA"),
-    contentDisposition: "attachment" as const,
-  };
-  const original = () => ({
-    ...createParsedMessage({
-      id: "orig-1",
-      internalDate: "1000",
-      threadId: "thread-1",
-      headers: {
-        "message-id": "<orig@example.com>",
-        references: "<older@example.com>",
-        from: "Sender <sender@example.com>",
-        to: "me@example.com",
-        subject: "Plan",
-        date: "2026-02-18T10:00:00.000Z",
-      },
-    }),
-    textHtml: '<p>Original body</p><img src="cid:logo@sig">',
-  });
-
-  async function draft(params: Record<string, unknown>) {
-    const create = vi.fn().mockResolvedValue({ data: { id: "draft-1" } });
-    const provider = new GmailProvider({
-      context: { _options: {} },
-      users: { drafts: { create } },
-    } as any);
-    vi.spyOn(provider, "getMessage").mockResolvedValue(original());
-    gmailMailMock.getForwardedMessage.mockResolvedValue({
-      threadId: "thread-1",
-      attachments: [logo, file],
-    });
-    await provider.createDraft({
-      to: "sender@example.com",
-      subject: "Re: Plan",
-      messageHtml: "<p>New text</p>",
-      ...params,
-    } as any);
-    return readStream(create.mock.calls[0][0].media.body);
-  }
-
-  it("a reply quotes the original and keeps its logo, but not its files", async () => {
-    const mime = await draft({
-      replyToMessageId: "orig-1",
-      quoteSource: true,
-    });
-    expect(mime).toContain("In-Reply-To: <orig@example.com>");
-    expect(mime).toContain("References: <older@example.com>");
-    expect(mime.indexOf("New text")).toBeLessThan(mime.indexOf("wrote:"));
-    expect(mime).toContain("sender@example.com");
-    expect(mime).toContain("Original body");
-    expect(mime).toContain("cid:logo@sig");
-    expect(mime).toContain("Content-ID: <logo@sig>");
-    expect(mime).not.toContain("plan.pdf");
-  });
-
-  it("a reply stays in its thread without the quote when the image fetch fails", async () => {
-    const create = vi.fn().mockResolvedValue({ data: { id: "draft-1" } });
-    const provider = new GmailProvider({
-      context: { _options: {} },
-      users: { drafts: { create } },
-    } as any);
-    vi.spyOn(provider, "getMessage").mockResolvedValue(original());
-    gmailMailMock.getForwardedMessage.mockRejectedValue(new Error("boom"));
-
-    await provider.createDraft({
-      to: "sender@example.com",
-      subject: "Re: Plan",
-      messageHtml: "<p>New text</p>",
-      replyToMessageId: "orig-1",
-      quoteSource: true,
-    });
-
-    const upload = create.mock.calls[0][0];
-    expect(upload.requestBody).toEqual({ message: { threadId: "thread-1" } });
-    const mime = await readStream(upload.media.body);
-    expect(mime).toContain("In-Reply-To: <orig@example.com>");
-    expect(mime).toContain("References: <older@example.com>");
-    expect(mime).toContain("New text");
-    expect(mime).not.toContain("wrote:");
-  });
-
-  it("a forward has the header block, the body, the logo and the files", async () => {
-    const mime = await draft({
-      subject: "Fwd: Plan",
-      replyToMessageId: undefined,
-      forwardedMessageId: "orig-1",
-      quoteSource: true,
-    });
-    expect(mime).toContain("Forwarded message");
-    expect(mime).toContain("Subject: Plan");
-    expect(mime).toContain("Original body");
-    expect(mime).toContain("Content-ID: <logo@sig>");
-    expect(mime).toContain("plan.pdf");
-  });
-
-  it("a forward still creates the draft, unquoted, when the original cannot be read", async () => {
-    const create = vi.fn().mockResolvedValue({ data: { id: "draft-1" } });
-    const provider = new GmailProvider({
-      context: { _options: {} },
-      users: { drafts: { create } },
-    } as any);
-    vi.spyOn(provider, "getMessage").mockRejectedValue(new Error("gone"));
-    gmailMailMock.getForwardedMessage.mockResolvedValue({
-      threadId: "thread-1",
-      attachments: [file],
-    });
-
-    await expect(
-      provider.createDraft({
-        to: "someone@example.com",
-        subject: "Fwd: Plan",
-        messageHtml: "<p>New text</p>",
-        forwardedMessageId: "orig-1",
-        quoteSource: true,
-      } as any),
-    ).resolves.toEqual({ id: "draft-1" });
-
-    const mime = await readStream(create.mock.calls[0][0].media.body);
-    expect(mime).toContain("New text");
-    expect(mime).toContain("plan.pdf");
-    expect(mime).not.toContain("Forwarded message");
-  });
-
-  it("leaves the html alone without quoteSource", async () => {
-    const mime = await draft({ replyToMessageId: "orig-1" });
-    expect(mime).not.toContain("wrote:");
-    expect(mime).not.toContain("Content-ID: <logo@sig>");
-  });
-});
-
 describe("GmailProvider.updateDraft", () => {
   it("does not write a draft that has been sent or deleted", async () => {
     const update = vi.fn();
@@ -1672,153 +1443,6 @@ function createParsedMessage({
     textHtml: "",
   };
 }
-
-describe("GmailProvider.searchMessages format", () => {
-  const shownFields = (message: ParsedMessage) => ({
-    messageId: message.id,
-    threadId: message.threadId,
-    subject: message.subject,
-    from: message.headers.from,
-    to: message.headers.to,
-    date: message.date,
-    snippet: message.snippet,
-  });
-
-  function searchFixture(withBody: boolean) {
-    return {
-      id: "m1",
-      threadId: "t1",
-      snippet: "Can we meet Thursday?",
-      internalDate: "1767225600000",
-      labelIds: ["INBOX"],
-      payload: {
-        mimeType: withBody ? "multipart/alternative" : "text/plain",
-        headers: [
-          { name: "From", value: "contact@example.com" },
-          { name: "To", value: "owner@example.com" },
-          { name: "Subject", value: "Question" },
-          { name: "Date", value: "Thu, 01 Jan 2026 00:00:00 +0000" },
-          { name: "Message-ID", value: "<m1@example.com>" },
-        ],
-        ...(withBody
-          ? {
-              parts: [
-                {
-                  mimeType: "text/plain",
-                  body: {
-                    data: Buffer.from("Secret body").toString("base64url"),
-                  },
-                },
-              ],
-            }
-          : {}),
-      },
-    };
-  }
-
-  function createSearchProvider(get: ReturnType<typeof vi.fn>) {
-    const list = vi.fn().mockResolvedValue({
-      data: { messages: [{ id: "m1", threadId: "t1" }] },
-    });
-    return new GmailProvider(createGmailClient({ list, get: get as never }));
-  }
-
-  it("asks Gmail for metadata with the shown headers and Message-ID", async () => {
-    const get = vi.fn().mockResolvedValue({ data: searchFixture(false) });
-    const provider = createSearchProvider(get);
-
-    const result = await provider.searchMessages({
-      query: "question",
-      maxResults: 1,
-      format: "metadata",
-    });
-
-    expect(get).toHaveBeenCalledWith({
-      userId: "me",
-      id: "m1",
-      format: "metadata",
-      metadataHeaders: ["From", "To", "Cc", "Subject", "Date", "Message-ID"],
-    });
-    expect(result.messages[0]).toMatchObject({
-      id: "m1",
-      threadId: "t1",
-      subject: "Question",
-      snippet: "Can we meet Thursday?",
-    });
-  });
-
-  it("keeps the full format by default", async () => {
-    const get = vi.fn().mockResolvedValue({ data: searchFixture(true) });
-    const provider = createSearchProvider(get);
-
-    await provider.searchMessages({ query: "question", maxResults: 1 });
-
-    expect(get).toHaveBeenCalledWith({
-      userId: "me",
-      id: "m1",
-      format: "full",
-    });
-  });
-
-  it("passes the metadata format to the batch fetch", async () => {
-    const list = vi.fn().mockResolvedValue({
-      data: {
-        messages: [
-          { id: "m1", threadId: "t1" },
-          { id: "m2", threadId: "t2" },
-        ],
-      },
-    });
-    const batch = vi
-      .spyOn(gmailMessageModule, "getMessagesBatch")
-      .mockResolvedValue([
-        { id: "m1", threadId: "t1" },
-        { id: "m2", threadId: "t2" },
-      ] as never);
-    const provider = new GmailProvider({
-      users: { messages: { list } },
-      context: {
-        _options: { auth: { credentials: { access_token: "access-token" } } },
-      },
-    } as never);
-
-    const result = await provider.searchMessages({
-      query: "question",
-      maxResults: 2,
-      format: "metadata",
-    });
-
-    expect(batch).toHaveBeenCalledWith(
-      expect.objectContaining({
-        messageIds: ["m1", "m2"],
-        format: "metadata",
-      }),
-    );
-    expect(result.messages.map((message) => message.id)).toEqual(["m1", "m2"]);
-  });
-
-  it("returns the same search fields from metadata as from full messages", async () => {
-    const get = vi
-      .fn()
-      .mockResolvedValueOnce({ data: searchFixture(true) })
-      .mockResolvedValueOnce({ data: searchFixture(false) });
-    const provider = createSearchProvider(get);
-
-    const full = await provider.searchMessages({
-      query: "question",
-      maxResults: 1,
-    });
-    const metadata = await provider.searchMessages({
-      query: "question",
-      maxResults: 1,
-      format: "metadata",
-    });
-
-    expect(metadata.messages.map(shownFields)).toEqual(
-      full.messages.map(shownFields),
-    );
-  });
-});
 
 function createGmailClient(
   messages: Partial<gmail_v1.Gmail["users"]["messages"]>,

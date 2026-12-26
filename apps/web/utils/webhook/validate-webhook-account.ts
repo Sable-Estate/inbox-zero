@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { env } from "@/env";
 import {
   getUserTier,
@@ -23,10 +22,6 @@ import {
   isGoogleProvider,
   isMicrosoftProvider,
 } from "@/utils/email/provider-types";
-
-const subscriptionHistorySchema = z.array(
-  z.object({ subscriptionId: z.string() }),
-);
 
 const webhookEmailAccountSelect = {
   id: true,
@@ -77,17 +72,14 @@ type WebhookEmailAccount = Prisma.EmailAccountGetPayload<{
 }>;
 
 export async function getWebhookEmailAccount(
-  where:
-    | { id: string }
-    | { email: string }
-    | { watchEmailsSubscriptionId: string },
+  where: { email: string } | { watchEmailsSubscriptionId: string },
   logger: Logger,
 ) {
   let emailAccount: WebhookEmailAccount | null = null;
 
-  if (!("watchEmailsSubscriptionId" in where)) {
+  if ("email" in where) {
     emailAccount = await prisma.emailAccount.findUnique({
-      where,
+      where: { email: where.email },
       select: webhookEmailAccountSelect,
     });
   } else {
@@ -134,17 +126,12 @@ export async function getWebhookEmailAccount(
       dedupeKeyParts: {
         scope: "webhook/account-validation",
         email: "email" in where ? where.email : null,
-        emailAccountId: "id" in where ? where.id : null,
         watchEmailsSubscriptionId:
           "watchEmailsSubscriptionId" in where
             ? where.watchEmailsSubscriptionId
             : null,
         lookupType:
-          "watchEmailsSubscriptionId" in where
-            ? "subscription"
-            : "id" in where
-              ? "id"
-              : "email",
+          "watchEmailsSubscriptionId" in where ? "subscription" : "email",
       },
       ttlSeconds: 10 * 60,
       summaryIntervalSeconds: 2 * 60,
@@ -152,49 +139,6 @@ export async function getWebhookEmailAccount(
   }
 
   return emailAccount;
-}
-
-/**
- * The mailbox id of each Outlook subscription, or null if none has it. Finds
- * mailboxes in the same two steps as `getWebhookEmailAccount`, but for all ids
- * at once: one statement, and one more only when an id is an earlier one.
- */
-export async function findMailboxIdsBySubscriptionId(
-  subscriptionIds: string[],
-): Promise<Map<string, string | null>> {
-  const found = new Map<string, string | null>(
-    subscriptionIds.map((subscriptionId) => [subscriptionId, null]),
-  );
-  if (found.size === 0) return found;
-
-  const current = await prisma.emailAccount.findMany({
-    where: { watchEmailsSubscriptionId: { in: [...found.keys()] } },
-    select: { id: true, watchEmailsSubscriptionId: true },
-  });
-  for (const { id, watchEmailsSubscriptionId } of current) {
-    if (watchEmailsSubscriptionId) found.set(watchEmailsSubscriptionId, id);
-  }
-
-  const missing = [...found.keys()].filter((key) => !found.get(key));
-  if (missing.length === 0) return found;
-
-  const earlier = await prisma.emailAccount.findMany({
-    where: {
-      OR: missing.map((subscriptionId) => ({
-        watchEmailsSubscriptionHistory: {
-          array_contains: [{ subscriptionId }],
-        },
-      })),
-    },
-    select: { id: true, watchEmailsSubscriptionHistory: true },
-  });
-  for (const { id, watchEmailsSubscriptionHistory: history } of earlier) {
-    const entries = subscriptionHistorySchema.safeParse(history).data ?? [];
-    for (const { subscriptionId } of entries) {
-      if (missing.includes(subscriptionId)) found.set(subscriptionId, id);
-    }
-  }
-  return found;
 }
 
 export type ValidatedWebhookAccountData = Awaited<
@@ -281,6 +225,12 @@ export async function validateWebhookAccount(
 
   const premium = getWebhookAccountPremium(emailAccount);
 
+  const provider = await createEmailProvider({
+    emailAccountId: emailAccount.id,
+    provider: emailAccount.account?.provider,
+    logger,
+  });
+
   if (!premium) {
     logger.info("Account not premium", {
       lemonSqueezyRenewsAt: emailAccount.user.premium?.lemonSqueezyRenewsAt,
@@ -288,11 +238,6 @@ export async function validateWebhookAccount(
       appleRevokedAt: emailAccount.user.premium?.appleRevokedAt,
       stripeSubscriptionStatus:
         emailAccount.user.premium?.stripeSubscriptionStatus,
-    });
-    const provider = await createEmailProvider({
-      emailAccountId: emailAccount.id,
-      provider: emailAccount.account?.provider,
-      logger,
     });
     await unwatchEmails({
       emailAccountId: emailAccount.id,
@@ -310,11 +255,6 @@ export async function validateWebhookAccount(
     logger.info("Does not have ai access - unwatching", {
       tier,
       hasApiKey: !!emailAccount.user.aiApiKey,
-    });
-    const provider = await createEmailProvider({
-      emailAccountId: emailAccount.id,
-      provider: emailAccount.account?.provider,
-      logger,
     });
     await unwatchEmails({
       emailAccountId: emailAccount.id,

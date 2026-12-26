@@ -23,7 +23,6 @@ export interface CalendarOAuthProvider {
     refreshToken: string,
     emailAccountId: string,
     expiresAt: Date | null,
-    mode?: "initial" | "refresh",
   ): Promise<void>;
 }
 

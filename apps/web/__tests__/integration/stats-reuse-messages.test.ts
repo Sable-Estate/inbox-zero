@@ -138,7 +138,7 @@ describe.skipIf(!RUN_INTEGRATION_TESTS)(
       expect(rawCall).toContain("true");
     });
 
-    test("only a single pagination batch API call is made (no redundant second fetch)", async () => {
+    test("no batch API call is made", async () => {
       fetchSpy.mockClear();
 
       const logger = createTestLogger();
@@ -152,8 +152,8 @@ describe.skipIf(!RUN_INTEGRATION_TESTS)(
         after: undefined,
       });
 
-      // getMessagesWithPagination uses one /batch/gmail/v1 request for the page;
-      // saveBatch must reuse those messages without issuing a second batch call.
+      // Batch endpoint would be a fetch to /batch/gmail/v1
+      // Extract URL string from any input type (string, URL, or Request)
       const batchCalls = fetchSpy.mock.calls.filter((call) => {
         const input = call[0];
         const url =
@@ -166,7 +166,7 @@ describe.skipIf(!RUN_INTEGRATION_TESTS)(
                 : "";
         return url.includes("/batch/gmail/");
       });
-      expect(batchCalls).toHaveLength(1);
+      expect(batchCalls).toHaveLength(0);
     });
   },
 );

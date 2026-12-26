@@ -26,11 +26,6 @@ export const sendEmailBody = z
   .object({
     providerDraftId: z.string().min(1).optional(),
     /**
-     * The attachments the user confirmed on the draft. When set, the draft is
-     * sent only if it still holds exactly this set.
-     */
-    confirmedAttachments: z.array(z.string()).optional(),
-    /**
      * The compose session whose mailbox draft this send replaces. Once the
      * send is delivered the server removes that draft, including one a save
      * still in flight creates afterwards. Only durable sends honor it; a plain
@@ -39,9 +34,7 @@ export const sendEmailBody = z
     replacesDraftOfSession: z.string().min(1).max(128).optional(),
     replyToEmail: z
       .object({
-        // Absent when sending from a mailbox other than the one that holds the
-        // conversation: its thread id means nothing there.
-        threadId: z.string().optional(),
+        threadId: z.string(),
         // Absent on a forward, which threads on the thread id alone.
         headerMessageId: z.string().optional(),
         references: z.string().optional(),

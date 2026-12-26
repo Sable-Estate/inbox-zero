@@ -6,18 +6,16 @@ export const createOutlookReplyContent = ({
   textContent,
   htmlContent,
   message,
-  timeZone,
 }: {
   textContent?: string;
   htmlContent?: string;
   message: Pick<ParsedMessage, "headers" | "textPlain" | "textHtml">;
-  timeZone?: string;
 }): {
   html: string;
   text: string;
 } => {
   const { dirAttribute, quotedHeaderHtml, quotedContentHtml, text } =
-    buildReplyQuote({ textContent, message, timeZone });
+    buildReplyQuote({ textContent, message });
   const contentHtml =
     htmlContent || (textContent ? renderReplyBodyHtml(textContent) : "");
 

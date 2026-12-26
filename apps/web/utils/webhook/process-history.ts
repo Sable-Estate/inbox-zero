@@ -5,11 +5,11 @@ import {
 import type { Logger } from "@/utils/logger";
 import { processHistoryForUser as processGoogleHistoryForUser } from "@/utils/webhook/google/process-history";
 import { processHistoryForUser as processOutlookHistoryForUser } from "@/utils/webhook/outlook/process-history";
-import {
-  getEarliestMailCheckDate,
-  requestMailCheck,
-} from "@/utils/mail-work/request";
+import { backfillRecentOutlookMessages } from "@/utils/outlook/backfill-recent-messages";
 import prisma from "@/utils/prisma";
+
+const OUTLOOK_ADMIN_RECONCILE_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
+const OUTLOOK_ADMIN_RECONCILE_MAX_MESSAGES = 100;
 
 export async function processProviderHistory({
   provider,
@@ -30,7 +30,7 @@ export async function processProviderHistory({
     conversationId?: string;
   };
   logger: Logger;
-}): Promise<"processed" | "mail-check-started"> {
+}) {
   if (isGoogleProvider(provider)) {
     await processGoogleHistoryForUser(
       {
@@ -42,17 +42,26 @@ export async function processProviderHistory({
       },
       logger,
     );
-    return "processed";
+    return;
   }
 
   if (isMicrosoftProvider(provider)) {
     if (!resourceData?.id) {
-      await requestMailCheck({
+      const result = await backfillRecentOutlookMessages({
         emailAccountId: await getEmailAccountIdOrThrow(emailAddress),
-        from: getEarliestMailCheckDate(),
+        emailAddress,
+        subscriptionId,
+        after: new Date(Date.now() - OUTLOOK_ADMIN_RECONCILE_LOOKBACK_MS),
+        maxMessages: OUTLOOK_ADMIN_RECONCILE_MAX_MESSAGES,
+        logger,
       });
-      logger.info("Mail check started");
-      return "mail-check-started";
+
+      logger.info("Reconciled recent Outlook messages from provider history", {
+        emailAddress,
+        processedCount: result.processedCount,
+        candidateCount: result.candidateCount,
+      });
+      return;
     }
 
     await (subscriptionId
@@ -66,7 +75,7 @@ export async function processProviderHistory({
           resourceData,
           logger,
         }));
-    return "processed";
+    return;
   }
 
   throw new Error(`Unsupported provider: ${provider}`);

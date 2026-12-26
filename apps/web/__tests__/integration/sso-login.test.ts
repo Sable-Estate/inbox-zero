@@ -13,9 +13,6 @@ import {
   vi,
 } from "vitest";
 import { adminSso } from "@/utils/auth/sso";
-import prisma from "@/utils/__mocks__/prisma";
-
-vi.mock("@/utils/prisma");
 
 vi.mock("@/env", () => ({ env: { ADMINS: ["admin@example.com"] } }));
 
@@ -151,31 +148,9 @@ describe.skipIf(process.env.RUN_INTEGRATION_TESTS !== "true")(
       expect(flow.database.session).toHaveLength(sessionCount);
     });
 
-    it("links an SSO identity to an existing account", async () => {
+    it("does not silently link an SSO identity to an existing account", async () => {
       interceptIdp(signingKey, "original");
       const flow = await setup();
-      flow.database.user.push({
-        id: "existing-member",
-        email: "Member@Example.COM",
-        name: "Existing Member",
-        emailVerified: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      const callback = await flow.startLogin();
-      const response = await flow.finishLogin(callback);
-      expect(response.headers.get("location")).toBe(`${appOrigin}/accounts`);
-      expect(flow.database.user).toHaveLength(2);
-      expect(flow.database.account).toEqual([
-        expect.objectContaining({ userId: "existing-member" }),
-      ]);
-      expect(flow.database.session).toHaveLength(2);
-    });
-
-    it("refuses an existing account on a foreign domain", async () => {
-      interceptIdp(signingKey, "original");
-      const flow = await setup();
-      flow.database.ssoProvider[0].domain = "other.example.com";
       flow.database.user.push({
         id: "existing-member",
         email,
@@ -187,8 +162,9 @@ describe.skipIf(process.env.RUN_INTEGRATION_TESTS !== "true")(
       const callback = await flow.startLogin();
       const response = await flow.finishLogin(callback);
       expect(
-        new URL(response.headers.get("location")!).searchParams.get("error"),
-      ).toBe("account_not_linked");
+        new URL(response.headers.get("location")!).searchParams.has("error"),
+      ).toBe(true);
+      expect(flow.database.user).toHaveLength(2);
       expect(flow.database.account).toHaveLength(0);
       expect(flow.database.session).toHaveLength(1);
     });
@@ -234,19 +210,6 @@ async function setup(adminEmail = "admin@example.com") {
     verification: [],
     ssoProvider: [],
   };
-  prisma.ssoProvider.findUnique.mockImplementation(async ({ where }) => {
-    const provider = database.ssoProvider.find(
-      (row) => row.providerId === where.providerId,
-    );
-    return (provider ? { domain: provider.domain } : null) as never;
-  });
-  prisma.user.findFirst.mockImplementation(async ({ where }) => {
-    const expectedEmail = String(where?.email?.equals).toLowerCase();
-    const user = database.user.find(
-      (row) => String(row.email).toLowerCase() === expectedEmail,
-    );
-    return (user ? { id: user.id } : null) as never;
-  });
   const auth = betterAuth({
     baseURL: appOrigin,
     secret,

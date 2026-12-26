@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bundleInboxThreads, getSplitBundleHeadline } from "./inbox-bundles";
+import { bundleInboxThreads } from "./inbox-bundles";
 import type { ListThread } from "./types";
 
 const notifications = split("notifications", "Label_notification", true);
@@ -204,22 +204,13 @@ describe("bundleInboxThreads", () => {
       threads: [
         replied,
         drafted,
-        {
-          ...thread("older-draft", [], "Dana <dana@example.com>"),
-          hasDraft: true,
-        },
         thread("d1", [], "Dana <dana@example.com>"),
         thread("d2", [], "Dana <dana@example.com>"),
       ],
       splits: [],
     });
 
-    expect(rows.map((row) => row.id)).toEqual([
-      "replied",
-      "drafted",
-      "older-draft",
-      "d1",
-    ]);
+    expect(rows.map((row) => row.id)).toEqual(["replied", "drafted", "d1"]);
   });
 
   it("puts mail in a bundled split before grouping the rest by sender", () => {
@@ -285,24 +276,6 @@ describe("bundleInboxThreads", () => {
   });
 });
 
-describe("getSplitBundleHeadline", () => {
-  it("names draft recipients and skips reminders while deduplicating in recency order", () => {
-    const draft = thread("draft", ["DRAFT"], "", "Jordan <jordan@example.com>");
-    const reply = thread("reply", [], "Ada <ada@example.com>");
-    const reminder = thread(
-      "reminder",
-      [],
-      "Reminder <reminder@superhuman.com>",
-    );
-    reply.messages.push(...reminder.messages);
-    const older = thread("older", [], "Jordan <jordan@example.com>");
-
-    expect(
-      getSplitBundleHeadline([draft, reply, older], "me@example.com", "me"),
-    ).toBe("Jordan, Ada");
-  });
-});
-
 function split(id: string, labelId: string, bundleInInbox: boolean) {
   return {
     id,
@@ -316,12 +289,7 @@ function split(id: string, labelId: string, bundleInInbox: boolean) {
 let nextTimestamp = 1_767_225_600_000;
 
 /** Each call is older than the last, matching the inbox's newest-first order. */
-function thread(
-  id: string,
-  labelIds: string[],
-  from = "sender@example.com",
-  to = "me@example.com",
-) {
+function thread(id: string, labelIds: string[], from = "sender@example.com") {
   nextTimestamp -= 60_000;
   return {
     id,
@@ -332,7 +300,7 @@ function thread(
         threadId: id,
         labelIds: ["INBOX", ...labelIds],
         internalDate: String(nextTimestamp),
-        headers: { from, to },
+        headers: { from, to: "me@example.com" },
       },
     ],
   } as unknown as ListThread;

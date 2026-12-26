@@ -7,7 +7,6 @@ describe("getSendWarnings", () => {
       getSendWarnings({
         text: "Hi, I've attached the signed contract.",
         hasAttachments: false,
-        subject: "Contract",
       }),
     ).toEqual([{ type: "missing-attachment" }]);
   });
@@ -17,7 +16,6 @@ describe("getSendWarnings", () => {
       getSendWarnings({
         text: "Please see the attachment.",
         hasAttachments: true,
-        subject: "Contract",
       }),
     ).toEqual([]);
   });
@@ -28,9 +26,9 @@ describe("getSendWarnings", () => {
       "Vous trouverez la pièce jointe ci-dessous.",
       "Anbei die Rechnung.",
     ]) {
-      expect(
-        getSendWarnings({ text, hasAttachments: false, subject: "Contract" }),
-      ).toEqual([{ type: "missing-attachment" }]);
+      expect(getSendWarnings({ text, hasAttachments: false })).toEqual([
+        { type: "missing-attachment" },
+      ]);
     }
   });
 
@@ -39,7 +37,6 @@ describe("getSendWarnings", () => {
       getSendWarnings({
         text: "Thanks for the reattachment of the cable.",
         hasAttachments: false,
-        subject: "Contract",
       }),
     ).toEqual([]);
   });
@@ -49,7 +46,6 @@ describe("getSendWarnings", () => {
       getSendWarnings({
         text: "Yes, the discount still applies and the total is [annual price].",
         hasAttachments: false,
-        subject: "Contract",
       }),
     ).toEqual([
       { type: "unfilled-placeholder", placeholder: "[annual price]" },
@@ -61,7 +57,6 @@ describe("getSendWarnings", () => {
       getSendWarnings({
         text: "Attached is the quote for [company name].",
         hasAttachments: false,
-        subject: "Contract",
       }).map((warning) => warning.type),
     ).toEqual(["missing-attachment", "unfilled-placeholder"]);
   });
@@ -71,48 +66,7 @@ describe("getSendWarnings", () => {
       getSendWarnings({
         text: "Sounds good, see you Thursday.",
         hasAttachments: false,
-        subject: "Contract",
       }),
     ).toEqual([]);
-  });
-
-  it("warns when the subject is empty", () => {
-    expect(
-      getSendWarnings({
-        text: "Sounds good, see you Thursday.",
-        hasAttachments: false,
-        subject: "",
-      }),
-    ).toEqual([{ type: "no-subject" }]);
-  });
-
-  it("warns when the subject is only whitespace", () => {
-    expect(
-      getSendWarnings({
-        text: "Sounds good, see you Thursday.",
-        hasAttachments: false,
-        subject: "   ",
-      }),
-    ).toEqual([{ type: "no-subject" }]);
-  });
-
-  it("does not warn about the subject once it has text", () => {
-    expect(
-      getSendWarnings({
-        text: "Sounds good, see you Thursday.",
-        hasAttachments: false,
-        subject: "Re: Thursday",
-      }),
-    ).toEqual([]);
-  });
-
-  it("returns every warning together, in a stable order", () => {
-    expect(
-      getSendWarnings({
-        text: "Attached is the quote for [company name].",
-        hasAttachments: false,
-        subject: "",
-      }).map((warning) => warning.type),
-    ).toEqual(["no-subject", "missing-attachment", "unfilled-placeholder"]);
   });
 });

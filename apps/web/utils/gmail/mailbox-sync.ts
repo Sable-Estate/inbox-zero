@@ -1,4 +1,3 @@
-import { mailHealthLogger } from "@/utils/email/mail-health";
 import { createHash } from "node:crypto";
 import type { gmail_v1 } from "@googleapis/gmail";
 import { MAX_SYNC_PAGE_CHANGES } from "@inboxzero/mail-core/sync";
@@ -29,7 +28,6 @@ export async function getGmailMailboxSyncPage({
   cursor,
   after,
   limit,
-  includeBodies = false,
 }: {
   gmail: gmail_v1.Gmail;
   accessToken: string;
@@ -37,7 +35,6 @@ export async function getGmailMailboxSyncPage({
   cursor?: string;
   after?: Date;
   limit: number;
-  includeBodies?: boolean;
 }): Promise<MailboxSyncPage> {
   if (!cursor) {
     if (!after) throw new Error("after is required for initial mailbox sync");
@@ -48,7 +45,6 @@ export async function getGmailMailboxSyncPage({
       after,
       limit,
       reset: true,
-      includeBodies,
     });
   }
 
@@ -63,7 +59,6 @@ export async function getGmailMailboxSyncPage({
       pageToken: decoded.pageToken,
       limit,
       reset: false,
-      includeBodies,
     });
   }
 
@@ -120,9 +115,7 @@ export async function getGmailMailboxSyncPage({
       accessToken,
       logger,
     });
-    const fetchedMessages = includeBodies
-      ? fetched.messages
-      : fetched.messages.map(compactMailboxSyncMessage);
+    const fetchedMessages = fetched.messages.map(compactMailboxSyncMessage);
     const afterTimestamp = new Date(decoded.after).getTime();
     const deletedInPage = new Set(
       slice.flatMap((unit) => (unit.kind === "delete" ? [unit.messageId] : [])),
@@ -138,13 +131,6 @@ export async function getGmailMailboxSyncPage({
     }
 
     const pageComplete = sliceEnd === changeUnits.length;
-    if (
-      pageComplete &&
-      decoded.pageToken &&
-      decoded.pageToken === response.nextPageToken
-    ) {
-      mailHealthLogger.warn("Gmail history continuation did not advance");
-    }
     const endHistoryId =
       decoded.endHistoryId ?? response.historyId ?? decoded.historyId;
     const nextPageToken = pageComplete
@@ -183,7 +169,6 @@ export async function getGmailMailboxSyncPage({
       after: new Date(decoded.after),
       limit,
       reset: true,
-      includeBodies,
     });
   }
 }
@@ -248,7 +233,6 @@ async function getGmailSnapshotPage({
   after,
   limit,
   reset,
-  includeBodies = false,
   historyId,
   pageToken,
 }: {
@@ -258,7 +242,6 @@ async function getGmailSnapshotPage({
   after: Date;
   limit: number;
   reset: boolean;
-  includeBodies?: boolean;
   historyId?: string;
   pageToken?: string;
 }): Promise<MailboxSyncPage> {
@@ -293,9 +276,6 @@ async function getGmailSnapshotPage({
     logger,
   });
   const nextPageToken = response.data.nextPageToken ?? undefined;
-  if (pageToken && nextPageToken === pageToken) {
-    mailHealthLogger.warn("Gmail backfill continuation did not advance");
-  }
 
   return {
     cursor: encodeMailboxSyncCursor({
@@ -309,8 +289,6 @@ async function getGmailSnapshotPage({
     deletedMessageIds: [],
     hasMore: true,
     reset,
-    upsertedMessages: includeBodies
-      ? fetched.messages
-      : fetched.messages.map(compactMailboxSyncMessage),
+    upsertedMessages: fetched.messages.map(compactMailboxSyncMessage),
   };
 }

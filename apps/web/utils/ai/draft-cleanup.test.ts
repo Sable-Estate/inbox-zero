@@ -200,7 +200,6 @@ describe("cleanupAIDraftsForAccount", () => {
     mocks.prisma.executedAction.findMany.mockResolvedValue([]);
     mocks.prisma.threadTracker.findMany.mockResolvedValue(trackers);
     mocks.provider.getDraft.mockResolvedValue({
-      draftVersion: "v1",
       textPlain: "Checking in. See the details. Demo signature",
       textHtml: `${content}<blockquote type="cite">Previous thread message</blockquote>`,
     });
@@ -215,10 +214,7 @@ describe("cleanupAIDraftsForAccount", () => {
     expect(result).toMatchObject({ total: 105, deleted: 105 });
     expect(mocks.provider.getDrafts).not.toHaveBeenCalled();
     expect(mocks.provider.deleteDraft).toHaveBeenCalledTimes(105);
-    expect(mocks.provider.deleteDraft).toHaveBeenCalledWith(
-      "follow-up-104",
-      "v1",
-    );
+    expect(mocks.provider.deleteDraft).toHaveBeenCalledWith("follow-up-104");
     expect(mocks.prisma.threadTracker.updateMany).toHaveBeenCalledWith({
       where: { id: "tracker-104", followUpDraftId: "follow-up-104" },
       data: {
@@ -280,7 +276,7 @@ describe("cleanupAIDraftsForAccount", () => {
       let textPlain = "Checking in.";
       if (id === "edited") textPlain = "User's revised reply.";
       if (id === "empty") textPlain = "";
-      return { textPlain, textHtml: null, draftVersion: "v1" };
+      return { textPlain, textHtml: null };
     });
     mocks.provider.deleteDraft.mockImplementation(
       async (id: string) => id !== "refused",
@@ -771,7 +767,6 @@ describe("cleanupConfiguredAIDraftsForAccount", () => {
       },
     ]);
     mocks.provider.getDraft.mockResolvedValue({
-      draftVersion: "v1",
       textPlain: "Checking in.",
       textHtml: null,
     });
@@ -782,10 +777,7 @@ describe("cleanupConfiguredAIDraftsForAccount", () => {
     });
 
     expect(result).toMatchObject({ total: 1, deleted: 1 });
-    expect(mocks.provider.deleteDraft).toHaveBeenCalledWith(
-      "follow-up-cron",
-      "v1",
-    );
+    expect(mocks.provider.deleteDraft).toHaveBeenCalledWith("follow-up-cron");
   });
 
   it("cleans up with the account's configured window", async () => {

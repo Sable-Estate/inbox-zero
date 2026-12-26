@@ -17,7 +17,7 @@ import { Loading } from "@/components/Loading";
 import { WELCOME_PATH } from "@/utils/config";
 import { CrispChatLoggedOutVisible } from "@/components/CrispChat";
 import { getAndClearAuthErrorCookie } from "@/utils/auth-cookies";
-import { BRAND_NAME, SUPPORT_EMAIL } from "@/utils/branding";
+import { SUPPORT_EMAIL } from "@/utils/branding";
 import {
   getPendingAuthProvider,
   trackAuthFailure,
@@ -98,20 +98,6 @@ function LoginErrorContent() {
   // will redirect to welcome if user is logged in
   if (data?.id) return <Loading />;
 
-  if (resolvedErrorCode === "account_required") {
-    return (
-      <ErrorPage
-        title="Create your account first"
-        description={`You don't have ${withArticle(BRAND_NAME)} account yet. Sign up on this website, then connect your AI app again.`}
-        button={
-          <Button asChild>
-            <Link href="/login">Sign up</Link>
-          </Button>
-        }
-      />
-    );
-  }
-
   const errorInfo = resolvedErrorCode ? errorMessages[resolvedErrorCode] : null;
   const title = errorInfo?.title || "Error Logging In";
   const supportText = `If this error persists, please use the support chat or email us at ${SUPPORT_EMAIL}.`;
@@ -150,10 +136,6 @@ export default function LogInErrorPage() {
       </Suspense>
     </ClientBasicLayout>
   );
-}
-
-function withArticle(name: string) {
-  return `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
 }
 
 function resolveErrorCode({

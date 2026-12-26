@@ -37,6 +37,6 @@ export async function deleteDraftAttachmentUpload(
 }
 
 // The account is part of the key, so another account's upload id finds nothing.
-export function uploadKey(emailAccountId: string, uploadId: string) {
+function uploadKey(emailAccountId: string, uploadId: string) {
   return `draft-attachment-upload:${emailAccountId}:${uploadId}`;
 }

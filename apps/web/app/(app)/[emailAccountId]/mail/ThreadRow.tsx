@@ -7,7 +7,6 @@ import { MailThreadRow } from "@inboxzero/mail-ui/MailThreadRow";
 import { isThreadStarred } from "@/app/(app)/[emailAccountId]/mail/star-state";
 import { MailLabelChip } from "@/app/(app)/[emailAccountId]/mail/MailLabelChip";
 import { isThreadUnread } from "@/app/(app)/[emailAccountId]/mail/read-state";
-import { getListParticipantMessages } from "@/utils/mail-engine/list-thread";
 import { getThreadParticipantNames } from "@/app/(app)/[emailAccountId]/mail/thread-participants";
 import type {
   ListThread,
@@ -19,21 +18,17 @@ import { toastError, toastSuccess } from "@/components/Toast";
 import { Tooltip } from "@/components/Tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getMailRowCheckboxClassName } from "@/app/(app)/[emailAccountId]/mail/SelectAllCheckbox";
-import type { EmailLabels } from "@/providers/email-label-types";
 import {
-  formatDayAtTime,
-  formatShortDate,
-  internalDateToDate,
-} from "@/utils/date";
+  Avatar,
+  AvatarFallbackColor,
+  AvatarImage,
+} from "@/components/ui/avatar";
+import type { EmailLabels } from "@/providers/email-label-types";
+import { formatShortDate, internalDateToDate } from "@/utils/date";
 import { decodeSnippet } from "@/utils/gmail/decode";
 import { GmailLabel } from "@/utils/gmail/label";
 import { getConversationSubject } from "@/utils/email/subject";
 import { getThreadOtpCode } from "./otp-code";
-import {
-  ThreadRowActions,
-  type ThreadRowAction,
-} from "@/app/(app)/[emailAccountId]/mail/ThreadRowActions";
-import { useMailboxDisplays } from "@/app/(app)/[emailAccountId]/mail/MailboxDisplayContext";
 
 export type ThreadRowProps = {
   thread: ListThread;
@@ -54,10 +49,6 @@ export type ThreadRowProps = {
   onToggleSelect: (index: number) => void;
   onSelectRangeTo: (index: number) => void;
   rowRef?: Ref<HTMLDivElement>;
-  /** Archive, Snooze or Delete this row's thread, on the row's own mailbox. */
-  /** Set in the Snoozed list: the row says until when and offers Back to inbox now. */
-  snoozedUntil?: Date;
-  onRowAction?: (action: ThreadRowAction, thread: ListThread) => void;
   /** This tab, or another, holds an unsent reply for the thread. */
   hasLocalDraft?: boolean;
   sentMessageOpen?: {
@@ -83,8 +74,6 @@ export const ThreadRow = memo(function ThreadRow({
   onToggleSelect,
   onSelectRangeTo,
   rowRef,
-  onRowAction,
-  snoozedUntil,
   hasLocalDraft = false,
   sentMessageOpen,
 }: ThreadRowProps) {
@@ -99,16 +88,15 @@ export const ThreadRow = memo(function ThreadRow({
     [thread.messages, userLabels],
   );
   const account = "account" in thread ? thread.account : null;
-  const mailbox = useMailboxDisplays()[account?.id ?? ""];
   const accountEmail = account?.email ?? userEmail;
   const participantSummary = useMemo(
     () =>
       getThreadParticipantNames(
-        getListParticipantMessages(thread),
+        [...(thread.participantMessages ?? []), ...thread.messages],
         accountEmail,
         t`me`,
       ).join(", "),
-    [thread, accountEmail, t],
+    [thread.messages, thread.participantMessages, accountEmail, t],
   );
 
   if (!message) return null;
@@ -116,32 +104,18 @@ export const ThreadRow = memo(function ThreadRow({
   const chips = labels.slice(0, layout === "list" && !compact ? 3 : 2);
   const isDraft =
     hasLocalDraft ||
-    thread.hasDraft ||
     thread.messages.some((message) =>
       message.labelIds?.includes(GmailLabel.DRAFT),
     );
   const hasAttachment = thread.messages.some(
     (message) => message.hasAttachment,
   );
-  const snoozedUntilLabel = snoozedUntil
-    ? formatDayAtTime(snoozedUntil, i18n)
-    : "";
   const snippet = decodeSnippet(thread.snippet || message.snippet);
   const otpCode = getThreadOtpCode(thread, userLabels);
 
   return (
     <MailThreadRow
-      accountAvatar={
-        account ? <MailboxTag account={account} mailbox={mailbox} /> : null
-      }
-      hoverActions={
-        onRowAction ? (
-          <ThreadRowActions
-            onAction={(action) => onRowAction(action, thread)}
-            snoozed={Boolean(snoozedUntil)}
-          />
-        ) : undefined
-      }
+      accountAvatar={account ? <AccountAvatar account={account} /> : null}
       compact={compact}
       date={
         <div className="flex items-center justify-end gap-1.5">
@@ -160,12 +134,10 @@ export const ThreadRow = memo(function ThreadRow({
             <SentMessageOpenStatus compact open={sentMessageOpen} />
           ) : null}
           <span className="shrink-0 whitespace-nowrap text-muted-foreground text-xs">
-            {snoozedUntil
-              ? t`Until ${snoozedUntilLabel}`
-              : formatShortDate(internalDateToDate(message.internalDate), {
-                  lowercase: true,
-                  locale: i18n.locale,
-                })}
+            {formatShortDate(internalDateToDate(message.internalDate), {
+              lowercase: true,
+              locale: i18n.locale,
+            })}
           </span>
         </div>
       }
@@ -239,27 +211,26 @@ function OtpCodeButton({ code }: { code: string }) {
   );
 }
 
-function MailboxTag({
+function AccountAvatar({
   account,
-  mailbox,
 }: {
-  account: { email: string; name: string | null };
-  mailbox?: { name: string; color: { value: string } };
+  account: { email: string; image: string | null; name: string | null };
 }) {
   const { t } = useLingui();
-  const name = mailbox?.name ?? account.email.split("@")[0];
+  const label = account.name || account.email;
+  const initial = label.trim().at(0)?.toUpperCase() || "A";
+
   return (
-    <span
-      className="inline-flex max-w-32 shrink-0 items-center gap-1.5 text-muted-foreground text-xs"
+    <Avatar
+      aria-label={t`Inbox: ${label}`}
+      className="size-5"
       title={account.email}
     >
-      <span
-        aria-hidden
-        className="size-2 shrink-0 rounded-[2px]"
-        style={{ backgroundColor: mailbox?.color.value ?? "#64748b" }}
+      <AvatarImage alt="" src={account.image || undefined} />
+      <AvatarFallbackColor
+        className="text-[10px] font-medium"
+        content={initial}
       />
-      <span className="sr-only">{t`Inbox:`}</span>
-      <span className="truncate">{name}</span>
-    </span>
+    </Avatar>
   );
 }

@@ -83,7 +83,7 @@ describe("createPublicOpenApiDocument", () => {
       docs.paths?.["/senders/unsubscribe"]?.post?.requestBody?.required,
     ).toBe(true);
     expect(JSON.stringify(docs)).not.toContain('"nullable"');
-  }, 30_000);
+  });
 
   it("only advertises configured servers", async () => {
     const { createPublicOpenApiDocument } = await import(

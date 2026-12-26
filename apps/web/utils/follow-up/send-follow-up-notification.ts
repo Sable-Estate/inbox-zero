@@ -127,7 +127,7 @@ export async function sendFollowUpNotification({
         break;
       case MessagingProvider.TEAMS:
         deliveryPromises.push(
-          sendFollowUpViaTeams({
+          sendFollowUpViaAutomationMessage({
             channel,
             route,
             text: formatFollowUpText(content),
@@ -205,7 +205,7 @@ async function sendFollowUpViaSlack({
   };
 }
 
-async function sendFollowUpViaTeams({
+async function sendFollowUpViaAutomationMessage({
   channel,
   route,
   text,
@@ -216,27 +216,6 @@ async function sendFollowUpViaTeams({
   text: string;
   logger: Logger;
 }): Promise<FollowUpNotificationDelivery | null> {
-  if (route.targetId !== channel.providerUserId) return null;
-
-  // Reminder preparation can outlive the connection or its selected destination.
-  const connected = await prisma.messagingChannel.findFirst({
-    where: {
-      id: channel.id,
-      provider: MessagingProvider.TEAMS,
-      providerUserId: channel.providerUserId,
-      isConnected: true,
-      routes: {
-        some: {
-          purpose: MessagingRoutePurpose.FOLLOW_UPS,
-          targetType: route.targetType,
-          targetId: route.targetId,
-        },
-      },
-    },
-    select: { id: true },
-  });
-  if (!connected) return null;
-
   const response = await sendAutomationMessage({
     channel,
     route,

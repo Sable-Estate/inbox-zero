@@ -58,104 +58,75 @@ export function createDesktopMailProcessOwner(input: {
     string,
     { payload: unknown; onSnapshot: (snapshot: unknown) => void }
   >();
-  let state: OwnerState = { kind: "idle" };
+  let current: RunningChild | undefined;
+  let restartTimer: ReturnType<typeof setTimeout> | undefined;
   let consecutiveCrashes = 0;
   let restarts = 0;
+  let closed = false;
+  let opening = false;
 
-  function transition(next: OwnerState) {
-    if (state.kind === "closed") {
-      if (next.kind === "restarting") clearTimeout(next.timer);
-      return;
-    }
-    const wasOpening = state.kind === "starting";
-    if (state.kind === "restarting") clearTimeout(state.timer);
-    state = next;
-    const isOpening = state.kind === "starting";
-    if (wasOpening !== isOpening) input.onOpeningChange?.(isOpening);
+  function setOpening(next: boolean) {
+    if (opening === next) return;
+    opening = next;
+    input.onOpeningChange?.(next);
   }
 
-  function currentChild() {
-    return state.kind === "starting" || state.kind === "ready"
-      ? state.child
-      : undefined;
-  }
-
-  function spawn(): RunningChild {
+  function spawn() {
     const child = input.fork();
-    const channel: ChildChannel = {
-      child,
-      pending: new Map(),
-      hasExited: false,
-    };
-    let resolveExited!: () => void;
-    const exited = new Promise<void>((resolve) => {
-      resolveExited = resolve;
-    });
-    const running: RunningChild = {
-      ...channel,
-      startedAt: Date.now(),
-      exitReported: false,
-      ready: Promise.resolve(),
-      exited,
-    };
-    const wasOpening = state.kind === "starting";
-    if (state.kind === "restarting") clearTimeout(state.timer);
-    state = { kind: "starting", child: running };
+    const channel: ChildChannel = { child, pending: new Map() };
     child.on("message", (message) => handleMessage(running, message));
-    child.on("exit", (code) => {
-      resolveExited();
-      handleExit(running, code);
+    const exited = new Promise<void>((resolve) => {
+      child.on("exit", (code) => {
+        resolve();
+        handleExit(running, code);
+      });
     });
-    const ready = call(running, (id) => ({
+    const ready = call(channel, (id) => ({
       type: "start",
       id,
       databasePath: input.databasePath,
       origin: input.origin,
       client: input.client,
     })).then(() => {
-      if (state.kind !== "starting" || state.child !== running) return;
-      transition({ kind: "ready", child: running });
+      running.isReady = true;
+      if (running === current) setOpening(false);
       for (const [subscriptionId, { payload }] of subscriptions) {
         child.postMessage({ type: "subscribe", subscriptionId, payload });
       }
     });
     // A child that cannot open the mailbox is restarted with backoff. An exit
-    // or close before start replies transitions out of `starting` first, and
-    // the exit handler already reports a crash.
+    // or close before start replies clears `current` or sets `closed` first,
+    // and the exit handler already reports a crash.
     ready.catch((error: unknown) => {
-      if (state.kind !== "starting" || state.child !== running) return;
+      if (closed || running !== current) return;
       input.onEngineError(asError(error));
       running.exitReported = true;
       child.kill();
     });
-    running.ready = ready;
-    if (!wasOpening && state.kind === "starting" && state.child === running) {
-      input.onOpeningChange?.(true);
-    }
+    const running: RunningChild = {
+      ...channel,
+      startedAt: Date.now(),
+      isReady: false,
+      exitReported: false,
+      ready,
+      exited,
+    };
+    current = running;
+    setOpening(true);
     return running;
   }
 
   async function callReady(message: (id: string) => MainToChildMessage) {
     const running = requireChild();
     await running.ready;
-    if (state.kind !== "ready" || state.child !== running) {
-      throw new Error("mail engine process exited");
-    }
     return call(running, message);
   }
 
   function requireChild() {
-    switch (state.kind) {
-      case "closed":
-        throw new Error("mail engine is closed");
-      case "restarting":
-        throw new Error("mail engine is restarting");
-      case "starting":
-      case "ready":
-        return state.child;
-      case "idle":
-        return spawn();
-    }
+    if (closed) throw new Error("mail engine is closed");
+    if (current) return current;
+    if (restartTimer) throw new Error("mail engine is restarting");
+    return spawn();
   }
 
   function handleMessage(running: RunningChild, message: ChildToMainMessage) {
@@ -168,10 +139,10 @@ export function createDesktopMailProcessOwner(input: {
         return;
       }
       case "newMail":
-        if (currentChild() === running) input.onNewMail?.(message.payload);
+        if (running === current && !closed) input.onNewMail?.(message.payload);
         return;
       case "snapshot":
-        if (currentChild() === running) {
+        if (running === current) {
           subscriptions
             .get(message.subscriptionId)
             ?.onSnapshot(message.snapshot);
@@ -185,7 +156,7 @@ export function createDesktopMailProcessOwner(input: {
       }
       case "cookieHeaderRequest":
         readCookieHeader(message.url).then((cookieHeader) => {
-          if (currentChild() !== running) return;
+          if (running !== current) return;
           running.child.postMessage({
             type: "cookieHeader",
             requestId: message.requestId,
@@ -211,12 +182,14 @@ export function createDesktopMailProcessOwner(input: {
   }
 
   function handleExit(running: RunningChild, code: number) {
-    running.hasExited = true;
     for (const waiter of running.pending.values()) {
       waiter.reject(new Error("mail engine process exited"));
     }
     running.pending.clear();
-    if (currentChild() !== running) return;
+    if (running !== current) return;
+    current = undefined;
+    setOpening(false);
+    if (closed) return;
     consecutiveCrashes =
       Date.now() - running.startedAt >= STABLE_UPTIME_MS
         ? 1
@@ -228,8 +201,8 @@ export function createDesktopMailProcessOwner(input: {
     // Quitting or installing an update can kill the child before the app's
     // quit handlers run. Reporting only when the restart is still due, after
     // close() had its chance to cancel it, keeps those exits out of crash reports.
-    const timer = setTimeout(() => {
-      if (state.kind !== "restarting") return;
+    restartTimer = setTimeout(() => {
+      restartTimer = undefined;
       if (!running.exitReported) {
         input.onEngineError(
           new Error(
@@ -237,11 +210,9 @@ export function createDesktopMailProcessOwner(input: {
           ),
         );
       }
-      if (state.kind !== "restarting") return;
       restarts += 1;
       spawn();
     }, delay);
-    transition({ kind: "restarting", timer });
   }
 
   spawn();
@@ -255,14 +226,13 @@ export function createDesktopMailProcessOwner(input: {
       }))) as Awaited<ReturnType<DesktopMailOwner["handleIpc"]>>;
     },
     subscribe(payload, onSnapshot) {
-      if (state.kind === "closed") return null;
       const parsed = parseMailIpcRequest(payload);
       if (!parsed.success || !isObservationRequest(parsed.data)) return null;
       const subscriptionId = randomUUID();
       subscriptions.set(subscriptionId, { payload, onSnapshot });
       // Before the child is ready, its start sends every subscription.
-      if (state.kind === "ready") {
-        state.child.child.postMessage({
+      if (current?.isReady) {
+        current.child.postMessage({
           type: "subscribe",
           subscriptionId,
           payload,
@@ -270,19 +240,15 @@ export function createDesktopMailProcessOwner(input: {
       }
       return () => {
         if (!subscriptions.delete(subscriptionId)) return;
-        currentChild()?.child.postMessage({
-          type: "unsubscribe",
-          subscriptionId,
-        });
+        current?.child.postMessage({ type: "unsubscribe", subscriptionId });
       };
     },
     async recover() {
       await callReady((id) => ({ type: "recover", id }));
     },
     async health() {
-      if (state.kind !== "ready")
-        return { running: false, restarts, child: null };
-      const running = state.child;
+      const running = current;
+      if (!running?.isReady) return { running: false, restarts, child: null };
       const child = (await withTimeout(
         call(running, (id) => ({ type: "health", id })),
         HEALTH_TIMEOUT_MS,
@@ -290,34 +256,25 @@ export function createDesktopMailProcessOwner(input: {
       return { running: true, restarts, child };
     },
     async close() {
-      if (state.kind === "closed") return state.done;
-      const running = currentChild();
+      closed = true;
+      clearTimeout(restartTimer);
+      restartTimer = undefined;
       subscriptions.clear();
-      const done = running
-        ? (async () => {
-            // Wipe deletes the database files next, so the child must be gone.
-            await withTimeout(
-              running.ready.then(() =>
-                call(running, (id) => ({ type: "close", id })),
-              ),
-              CLOSE_TIMEOUT_MS,
-            ).catch(() => undefined);
-            running.child.kill();
-            await running.exited;
-          })()
-        : Promise.resolve();
-      transition({ kind: "closed", done });
-      await done;
+      setOpening(false);
+      const running = current;
+      if (!running) return;
+      // Wipe deletes the database files next, so the child must be gone.
+      await withTimeout(
+        running.ready.then(() =>
+          call(running, (id) => ({ type: "close", id })),
+        ),
+        CLOSE_TIMEOUT_MS,
+      ).catch(() => undefined);
+      running.child.kill();
+      await running.exited;
     },
   };
 }
-
-type OwnerState =
-  | { kind: "idle" }
-  | { kind: "starting"; child: RunningChild }
-  | { kind: "ready"; child: RunningChild }
-  | { kind: "restarting"; timer: ReturnType<typeof setTimeout> }
-  | { kind: "closed"; done: Promise<void> };
 
 type ChildChannel = {
   child: MailChildProcess;
@@ -325,11 +282,11 @@ type ChildChannel = {
     string,
     { resolve: (value: unknown) => void; reject: (error: Error) => void }
   >;
-  hasExited: boolean;
 };
 
 type RunningChild = ChildChannel & {
   startedAt: number;
+  isReady: boolean;
   /** Set when the reason for the exit was already reported. */
   exitReported: boolean;
   ready: Promise<void>;
@@ -340,9 +297,6 @@ function call(
   channel: ChildChannel,
   message: (id: string) => MainToChildMessage,
 ) {
-  if (channel.hasExited) {
-    return Promise.reject(new Error("mail engine process exited"));
-  }
   const id = randomUUID();
   return new Promise<unknown>((resolve, reject) => {
     channel.pending.set(id, { resolve, reject });

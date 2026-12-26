@@ -13,13 +13,13 @@ import { toast } from "sonner";
 import type { KeyedMutator } from "swr";
 import { MailAccountSwitcher } from "@/app/(app)/[emailAccountId]/mail/MailAccountSwitcher";
 import { SidebarCards } from "@/components/sidebar-cards/SidebarCards";
-import { MailSidebar } from "@/app/(app)/[emailAccountId]/mail/MailSidebar";
 import {
   getMailCategories,
   getMailNavPath,
   type MailCategory,
+  MailSidebar,
   type MailNavTarget,
-} from "@/app/(app)/[emailAccountId]/mail/mail-nav";
+} from "@/app/(app)/[emailAccountId]/mail/MailSidebar";
 import type {
   MailboxItem,
   MailboxItemEdit,
@@ -365,17 +365,6 @@ export const MailShellSidebar = memo(function MailShellSidebar({
         isOutlook ? OUTLOOK_LABEL_COLOR_OPTIONS : GMAIL_LABEL_COLORS
       }
       unified={isAllAccounts}
-      account={
-        <MailAccountSwitcher
-          isDesktopApp={isDesktopApp}
-          isAllAccounts={isAllAccounts}
-          onSelectAccount={inSheet ? selectAccountFromSheet : onSelectAccount}
-          onSelectAll={
-            inSheet ? selectAllAccountsFromSheet : onSelectAllAccounts
-          }
-          collapsed={collapsed}
-        />
-      }
       team={
         hasTeam ? { href: TEAM_HREF, unreadCount: teamUnreadCount } : undefined
       }
@@ -389,6 +378,15 @@ export const MailShellSidebar = memo(function MailShellSidebar({
             />
           )}
           <DesktopUpdateMenuItem />
+          <MailAccountSwitcher
+            isDesktopApp={isDesktopApp}
+            isAllAccounts={isAllAccounts}
+            onSelectAccount={inSheet ? selectAccountFromSheet : onSelectAccount}
+            onSelectAll={
+              inSheet ? selectAllAccountsFromSheet : onSelectAllAccounts
+            }
+            collapsed={collapsed}
+          />
         </>
       }
     />
