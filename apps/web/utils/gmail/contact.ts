@@ -14,6 +14,7 @@ import {
 import { extractErrorInfo } from "@/utils/gmail/retry";
 import type { Logger } from "@/utils/logger";
 import { sleep } from "@/utils/sleep";
+import { isPeopleServiceNotEnabled } from "@/utils/engine/address-books/google";
 
 const CONTACT_READ_MASK = "names,emailAddresses,photos";
 const PHOTO_READ_MASK = "emailAddresses,photos";
@@ -149,6 +150,12 @@ async function loadContactSource<T>(
   try {
     return { contacts: await load(), deniedError: undefined };
   } catch (error) {
+    // The People API switched off in the project is no missing permission:
+    // nothing is found, and nobody is asked to reconnect.
+    if (isPeopleServiceNotEnabled(error)) {
+      logger.warn("Google People API is not enabled", { source });
+      return { contacts: [] as T[], deniedError: undefined };
+    }
     if (!isContactSourceDenied(error)) throw error;
 
     logger.info("Gmail contact source not permitted", { source });
