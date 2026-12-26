@@ -266,6 +266,11 @@ msgstr "{0, plural, one {Mettre # e-mail à la corbeille} other {Mettre # e-mail
 msgid "{0, plural, one {Opened # time · Last opened {lastOpened}} other {Opened # times · Last opened {lastOpened}}}"
 msgstr "{0, plural, one {Ouvert # fois · Dernière ouverture {lastOpened}} other {Ouvert # fois · Dernière ouverture {lastOpened}}}"
 
+#. placeholder {0}: open.openCount
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{0, plural, one {Opened by someone # time · Last opened {lastOpened}} other {Opened by someone # times · Last opened {lastOpened}}}"
+msgstr "{0, plural, one {Ouvert par quelqu’un # fois · Dernière ouverture {lastOpened}} other {Ouvert par quelqu’un # fois · Dernière ouverture {lastOpened}}}"
+
 #. placeholder {0}: data.updated
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
@@ -4998,6 +5003,10 @@ msgstr "Suppression..."
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Deliver to <0>{deliverySummaryText}</0>"
 msgstr "Envoyer à <0>{deliverySummaryText}</0>"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Delivered. Can't tell if it was read"
+msgstr "Remis. Impossible de savoir s’il a été lu"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Delivery"
@@ -10224,6 +10233,10 @@ msgstr "Aucun nouvel expéditeur à archiver"
 msgid "No new signatures found"
 msgstr "Aucune nouvelle signature trouvée"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "No open seen"
+msgstr "Aucune ouverture constatée"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "No organization rules yet."
 msgstr "Pas encore de règles de l'organisation."
@@ -10443,10 +10456,6 @@ msgstr "Non configuré"
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
 msgstr "non publié"
-
-#: components/email-list/SentMessageOpenStatus.tsx
-msgid "Not opened yet"
-msgstr "Pas encore ouvert"
 
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Not recorded"
@@ -10808,6 +10817,10 @@ msgstr "Ouvre ta boîte de réception dans le client de messagerie Inbox Zero."
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Opened {firstOpened}"
 msgstr "Ouvert {firstOpened}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Opened by someone {firstOpened}"
+msgstr "Ouvert par quelqu’un {firstOpened}"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Opening the email on screen"
@@ -13539,6 +13552,10 @@ msgstr "Réseaux sociaux"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Software Engineer"
 msgstr "Ingénieur logiciel"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Some mail apps don't report it"
+msgstr "Certaines applis de messagerie ne le signalent pas"
 
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."

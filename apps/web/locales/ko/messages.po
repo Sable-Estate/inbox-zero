@@ -266,6 +266,11 @@ msgstr "{0, plural, one {이메일 #개를 휴지통으로 이동} other {이메
 msgid "{0, plural, one {Opened # time · Last opened {lastOpened}} other {Opened # times · Last opened {lastOpened}}}"
 msgstr "{0, plural, one {#번 열람 · 마지막 열람 {lastOpened}} other {#번 열람 · 마지막 열람 {lastOpened}}}"
 
+#. placeholder {0}: open.openCount
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{0, plural, one {Opened by someone # time · Last opened {lastOpened}} other {Opened by someone # times · Last opened {lastOpened}}}"
+msgstr "{0, plural, other {누군가 #회 열람 · 마지막 열람 {lastOpened}}}"
+
 #. placeholder {0}: data.updated
 #: app/(app)/[emailAccountId]/settings/ResetLabelColorsSection.tsx
 msgid "{0, plural, one {Reset # label to the default colors.} other {Reset # labels to the default colors.}}"
@@ -4998,6 +5003,10 @@ msgstr "삭제 중..."
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Deliver to <0>{deliverySummaryText}</0>"
 msgstr "<0>{deliverySummaryText}</0>(으)로 전달"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Delivered. Can't tell if it was read"
+msgstr "전달됨. 읽었는지는 알 수 없습니다"
 
 #: app/(app)/[emailAccountId]/drive/page.tsx
 msgid "Delivery"
@@ -10224,6 +10233,10 @@ msgstr "보관할 새 발신자가 없어요"
 msgid "No new signatures found"
 msgstr "새 서명을 찾을 수 없어요"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "No open seen"
+msgstr "열람 기록 없음"
+
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
 msgid "No organization rules yet."
 msgstr "아직 조직 규칙이 없어요."
@@ -10443,10 +10456,6 @@ msgstr "설정되지 않음"
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
 msgstr "게시되지 않음"
-
-#: components/email-list/SentMessageOpenStatus.tsx
-msgid "Not opened yet"
-msgstr "아직 열람하지 않음"
 
 #: app/(app)/[emailAccountId]/meetings/recording-status.ts
 msgid "Not recorded"
@@ -10808,6 +10817,10 @@ msgstr "Inbox Zero 메일 클라이언트에서 받은편지함을 열어 보세
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Opened {firstOpened}"
 msgstr "{firstOpened}에 열람함"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Opened by someone {firstOpened}"
+msgstr "누군가 열람 {firstOpened}"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Opening the email on screen"
@@ -13539,6 +13552,10 @@ msgstr "소셜"
 #: app/(app)/[emailAccountId]/onboarding/StepWho.tsx
 msgid "Software Engineer"
 msgstr "소프트웨어 엔지니어"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Some mail apps don't report it"
+msgstr "일부 메일 앱은 열람을 알리지 않습니다"
 
 #: app/(app)/[emailAccountId]/assistant/LearnedPatternExclusionHint.tsx
 msgid "Some rules were excluded by learned patterns."

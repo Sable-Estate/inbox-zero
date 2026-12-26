@@ -21,7 +21,41 @@ describe("SentMessageOpenStatus", () => {
         open={{ firstOpenedAt: null, lastOpenedAt: null, openCount: 0 }}
       />,
     );
-    expect(screen.getByText("Not opened yet")).toBeTruthy();
+    expect(screen.getByText("No open seen")).toBeTruthy();
+    expect(screen.getByText("Some mail apps don't report it")).toBeTruthy();
+    expect(screen.queryByText(/Not opened yet/)).toBeNull();
+  });
+
+  it("says delivery only when just an automatic load was seen", () => {
+    render(
+      <SentMessageOpenStatus
+        open={{
+          firstOpenedAt: null,
+          lastOpenedAt: null,
+          openCount: 0,
+          autoLoadedAt: "2026-09-11T12:00:00.000Z",
+        }}
+      />,
+    );
+    expect(
+      screen.getByText("Delivered. Can't tell if it was read"),
+    ).toBeTruthy();
+  });
+
+  it("says opened by someone with more than one recipient", () => {
+    render(
+      <SentMessageOpenStatus
+        recipientCount={2}
+        open={{
+          firstOpenedAt: "2026-09-11T12:00:00.000Z",
+          lastOpenedAt: "2026-09-11T12:00:00.000Z",
+          openCount: 1,
+        }}
+      />,
+    );
+    expect(
+      screen.getByText("Opened by someone about 2 hours ago"),
+    ).toBeTruthy();
   });
 
   it("describes a single open", () => {

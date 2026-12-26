@@ -59,6 +59,7 @@ import {
   SentMessageOpenStatus,
   type SentMessageOpenState,
 } from "@/components/email-list/SentMessageOpenStatus";
+import { countSentMessageRecipients } from "@/utils/email/sent-message-open/sent-message-open";
 import {
   getMessageTranslation,
   useThreadTranslation,
@@ -838,7 +839,12 @@ function MessageHeader({
         )}
         {isSent &&
           !message.labelIds?.includes(GmailLabel.DRAFT) &&
-          sentMessageOpen && <SentMessageOpenStatus open={sentMessageOpen} />}
+          sentMessageOpen && (
+            <SentMessageOpenStatus
+              open={sentMessageOpen}
+              recipientCount={countSentMessageRecipients(message.headers)}
+            />
+          )}
         <time
           className="shrink-0 whitespace-nowrap text-muted-foreground text-xs"
           dateTime={message.headers.date}
