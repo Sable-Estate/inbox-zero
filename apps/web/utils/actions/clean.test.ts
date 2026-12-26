@@ -126,9 +126,9 @@ describe("cleanInboxAction", () => {
     });
     await Promise.all(pendingWork);
 
-    expect(
-      mockGetThreadsWithQuery.mock.calls[0][0].query.excludeLabelNames,
-    ).toEqual(systemLabelNames("processed"));
+    expect(mockGetThreadsWithQuery.mock.calls[0][0].query.excludeLabelNames).toEqual(
+      systemLabelNames("processed"),
+    );
     expect(systemLabelNames("processed")).toContain("Inbox Zero/Processed");
   });
 });
