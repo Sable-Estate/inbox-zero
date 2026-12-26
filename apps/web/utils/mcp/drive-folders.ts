@@ -333,7 +333,9 @@ export async function listDriveFilesForMcp({
   marker?: string;
   spaceId?: string;
 }) {
-  const unavailable = await driveListUnavailable(rest, spaceId);
+  const unavailable = spaceId
+    ? null
+    : await driveListUnavailable(rest, spaceId);
   if (unavailable)
     return { ...unavailable, items: [], folderId: folderId || "root" };
   const { emailAccount, driveConfig, driveId, fetchFn } =
@@ -441,19 +443,28 @@ export async function createDriveFolderForMcp({
       )
     )
       throw error;
-    const existing = await pdsCall<{ items?: DriveItem[] }>(
-      driveConfig,
-      "/v2/file/list",
-      {
-        drive_id: driveId,
-        parent_file_id: parentFolderId || "root",
-        limit: 100,
-      },
-      fetchFn,
-    );
-    const match = existing.items?.find(
-      (item) => item.type === "folder" && item.name === name,
-    );
+    let marker: string | undefined;
+    let match: DriveItem | undefined;
+    do {
+      const existing = await pdsCall<{
+        items?: DriveItem[];
+        next_marker?: string;
+      }>(
+        driveConfig,
+        "/v2/file/list",
+        {
+          drive_id: driveId,
+          parent_file_id: parentFolderId || "root",
+          limit: 100,
+          ...(marker ? { marker } : {}),
+        },
+        fetchFn,
+      );
+      match = existing.items?.find(
+        (item) => item.type === "folder" && item.name === name,
+      );
+      marker = existing.next_marker;
+    } while (!match && marker);
     if (!match)
       throw new Error("Raven Drive could not open the existing folder.");
     created = match;
@@ -668,7 +679,9 @@ export async function listRecycleBinForMcp({
   logger,
   ...rest
 }: Base & { limit?: number; marker?: string; spaceId?: string }) {
-  const unavailable = await driveListUnavailable(rest, spaceId);
+  const unavailable = spaceId
+    ? null
+    : await driveListUnavailable(rest, spaceId);
   if (unavailable) return { ...unavailable, items: [] };
   const { emailAccount, driveConfig, driveId, fetchFn } =
     await resolveDriveSpace({ ...rest, spaceId });

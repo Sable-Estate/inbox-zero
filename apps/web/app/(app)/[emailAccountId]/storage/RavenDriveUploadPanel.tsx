@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Button } from "@/components/ui/button";
-import { cancelAllUploads, useUploadJobs } from "./raven-drive/upload-client";
+import { cancelUpload, useUploadJobs } from "./raven-drive/upload-client";
 
 export function RavenDriveUploadPanel() {
   const { t } = useLingui();
@@ -24,13 +24,10 @@ export function RavenDriveUploadPanel() {
   if (jobs.length === 0) return null;
   return (
     <div className="fixed bottom-4 right-4 z-40 w-80 rounded-lg border bg-background p-3 shadow-lg">
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-2">
         <strong>
           <Trans>Uploads</Trans>
         </strong>
-        <Button variant="ghost" size="sm" onClick={cancelAllUploads}>
-          <Trans>Cancel</Trans>
-        </Button>
       </div>
       {jobs.map((job) => (
         <div key={job.id} className="py-1 text-sm">
@@ -43,6 +40,16 @@ export function RavenDriveUploadPanel() {
             </span>
           </div>
           <progress className="w-full" max={100} value={job.progress} />
+          {(job.status === "hashing" || job.status === "uploading") && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="min-h-[44px]"
+              onClick={() => cancelUpload(job.id)}
+            >
+              <Trans>Cancel</Trans>
+            </Button>
+          )}
           {job.status === "failed" && (
             <Button variant="outline" size="sm" onClick={job.retry}>
               <Trans>Try again</Trans>

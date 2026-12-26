@@ -35,47 +35,77 @@ export async function listRavenDriveSpaces({
     teamId?: string;
     organizationId?: string;
     canShare: boolean;
+    unavailable?: boolean;
   }[] = [];
   const seen = new Set<string>();
 
   if (ownAvailability.ready) {
-    const own = await ownDrive({ userId, emailAccountId, fetchFn });
-    const usage = await driveUsage(own.driveConfig, own.driveId, own.fetchFn);
-    spaces.push({
-      id: own.driveId,
-      name: "My Raven Drive",
-      kind: "own",
-      emailAccountId: own.emailAccount.id,
-      ...usage,
-      canShare: true,
-    });
-    seen.add(own.driveId);
+    try {
+      const own = await ownDrive({ userId, emailAccountId, fetchFn });
+      const usage = await driveUsage(own.driveConfig, own.driveId, own.fetchFn);
+      spaces.push({
+        id: own.driveId,
+        name: "My Raven Drive",
+        kind: "own",
+        emailAccountId: own.emailAccount.id,
+        ...usage,
+        canShare: true,
+      });
+      seen.add(own.driveId);
+    } catch {
+      logger.warn("Could not load the personal Raven Drive space");
+    }
+  }
+
+  if (!ownAvailability.ready && ownAvailability.reason === "off") {
+    return { spaces, availability: ownAvailability.reason };
   }
 
   for (const account of accounts) {
-    for (const team of await listTeamSpaces(account.id)) {
+    let teams: Awaited<ReturnType<typeof listTeamSpaces>>;
+    try {
+      teams = await listTeamSpaces(account.id);
+    } catch {
+      continue;
+    }
+    for (const team of teams) {
       if (seen.has(team.id)) continue;
-      const resolved = await resolveDriveSpace({
-        userId,
-        emailAccountId: account.id,
-        spaceId: team.id,
-        fetchFn,
-      });
-      const usage = await driveUsage(
-        resolved.driveConfig,
-        resolved.driveId,
-        resolved.fetchFn,
-      );
-      spaces.push({
-        id: team.id,
-        name: team.name,
-        kind: "team",
-        emailAccountId: account.id,
-        ...usage,
-        teamId: team.teamId,
-        organizationId: team.organizationId,
-        canShare: Boolean(resolved.driveConfig.userId),
-      });
+      try {
+        const resolved = await resolveDriveSpace({
+          userId,
+          emailAccountId: account.id,
+          spaceId: team.id,
+          fetchFn,
+        });
+        const usage = await driveUsage(
+          resolved.driveConfig,
+          resolved.driveId,
+          resolved.fetchFn,
+        );
+        spaces.push({
+          id: team.id,
+          name: team.name,
+          kind: "team",
+          emailAccountId: account.id,
+          ...usage,
+          teamId: team.teamId,
+          organizationId: team.organizationId,
+          canShare: Boolean(resolved.driveConfig.userId),
+        });
+      } catch {
+        spaces.push({
+          id: team.id,
+          name: team.name,
+          kind: "team",
+          emailAccountId: account.id,
+          usedBytes: null,
+          totalBytes: null,
+          teamId: team.teamId,
+          organizationId: team.organizationId,
+          canShare: false,
+          unavailable: true,
+        });
+      }
       seen.add(team.id);
     }
   }

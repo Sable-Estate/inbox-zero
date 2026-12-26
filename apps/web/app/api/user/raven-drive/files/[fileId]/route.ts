@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withAuth } from "@/utils/middleware";
 import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
-import { DRIVE_SETUP_MESSAGE } from "@/utils/mcp/drive-access";
+import { getEmailAccount } from "@/utils/redis/account-validation";
+import {
+  DRIVE_OFF_MESSAGE,
+  DRIVE_SETUP_MESSAGE,
+} from "@/utils/mcp/drive-access";
+import { getPersonalRavenDriveAvailability } from "@/utils/mcp/drive-folders";
 import {
   DriveFileError,
   getDriveFileMetadata,
@@ -32,6 +37,38 @@ export const GET = withAuth(
         { status: 400 },
       );
     const spaceId = request.nextUrl.searchParams.get("spaceId") || undefined;
+    if (!spaceId) {
+      const email = await getEmailAccount({ emailAccountId, userId });
+      if (!email)
+        return NextResponse.json(
+          { error: "Not found." },
+          { status: 404, headers: NO_STORE_HEADERS },
+        );
+      const availability = await getPersonalRavenDriveAvailability({
+        userId,
+        email,
+      });
+      if (!availability.ready) {
+        const unavailable =
+          availability.reason === "off"
+            ? { error: DRIVE_OFF_MESSAGE, status: 403 }
+            : availability.reason === "link_ended"
+              ? {
+                  error: "Raven Drive is not available for this account.",
+                  status: 403,
+                }
+              : availability.reason === "not_linked"
+                ? { error: DRIVE_SETUP_MESSAGE, status: 503 }
+                : {
+                    error: "Raven Drive is not set up on this server.",
+                    status: 503,
+                  };
+        return NextResponse.json(
+          { error: unavailable.error },
+          { status: unavailable.status, headers: NO_STORE_HEADERS },
+        );
+      }
+    }
 
     try {
       if (request.nextUrl.searchParams.get("metadata") === "1") {

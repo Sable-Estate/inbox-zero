@@ -1,9 +1,24 @@
 // @vitest-environment jsdom
 
+import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { uploadFiles } from "./upload-client";
+import { cancelUpload, uploadFiles, useUploadJobs } from "./upload-client";
 
 const fetchMock = vi.fn();
+
+if (!Blob.prototype.arrayBuffer) {
+  Object.defineProperty(Blob.prototype, "arrayBuffer", {
+    configurable: true,
+    value(this: Blob) {
+      return new Promise<ArrayBuffer>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as ArrayBuffer);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(this);
+      });
+    },
+  });
+}
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -58,9 +73,68 @@ describe("browser upload client", () => {
       "top",
       "nested",
     ]);
+    const createCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).endsWith("/uploads"),
+    );
+    expect(createCalls).toHaveLength(4);
     expect(
-      fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/uploads")),
-    ).toHaveLength(4);
+      createCalls.map(([, init]) => JSON.parse(String(init?.body)).folderId),
+    ).toEqual([
+      "folder-nested",
+      "folder-nested",
+      "folder-nested",
+      "folder-nested",
+    ]);
+  });
+
+  it("cancels only its own requests and never completes the cancelled file", async () => {
+    const file = new File(["made-up"], "example.txt");
+    fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
+      if (url.endsWith("/uploads"))
+        return json({
+          uploadId: crypto.randomUUID(),
+          completedParts: [],
+          status: "uploading",
+        });
+      if (init.method === "PUT")
+        return new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Cancelled", "AbortError")),
+          );
+        });
+      return json({ fileId: "unexpected" });
+    });
+    const { result } = renderHook(() => useUploadJobs());
+    const uploading = uploadFiles(base([file]));
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/uploads\//),
+        expect.objectContaining({ method: "PUT" }),
+      ),
+    );
+    cancelUpload(result.current.at(-1)!.id);
+    await uploading;
+    expect(result.current.at(-1)?.status).toBe("cancelled");
+    expect(
+      fetchMock.mock.calls.some(
+        ([, init]) =>
+          init?.method === "POST" && !String(init.body).includes("partHashes"),
+      ),
+    ).toBe(false);
+  });
+
+  it("names several loose files by their count", async () => {
+    const files = [new File(["a"], "a.txt"), new File(["b"], "b.txt")];
+    fetchMock.mockImplementation(async () =>
+      json({
+        uploadId: crypto.randomUUID(),
+        completedParts: [1],
+        status: "uploaded",
+      }),
+    );
+    const { result } = renderHook(() => useUploadJobs());
+    await uploadFiles(base(files));
+    expect(result.current.at(-1)?.name).toBe("2 files");
   });
 });
 

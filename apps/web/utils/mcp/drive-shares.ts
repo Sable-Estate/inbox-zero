@@ -26,29 +26,34 @@ export async function createDriveShare(
   const space = await resolveDriveSpace(input);
   if (space.spaceKind === "team" && !space.driveConfig.userId)
     throw new Error("Sharing needs your Raven Drive user to be set up.");
-  const days = Math.max(
-    1,
-    Math.ceil(
-      (Date.parse(`${input.expiresAt}T23:59:59.999Z`) - Date.now()) /
-        86_400_000,
-    ),
-  );
   const link = await createPdsShareLink({
     config: space.driveConfig,
     driveId: space.driveId,
     fileId: input.itemId,
-    expiresInDays: days,
+    expiresInDays: 1,
+    expiration: `${input.expiresAt}T23:59:59.999Z`,
     fetchFn: space.fetchFn,
   });
-  await prisma.ravenDriveLink.create({
-    data: {
-      userId: input.userId,
-      spaceId: space.driveId,
-      itemId: input.itemId,
-      shareId: link.shareId,
-      expiresAt: new Date(link.expiresAt),
-    },
-  });
+  try {
+    await prisma.ravenDriveLink.create({
+      data: {
+        userId: input.userId,
+        spaceId: space.driveId,
+        itemId: input.itemId,
+        shareId: link.shareId,
+        expiresAt: new Date(link.expiresAt),
+      },
+    });
+  } catch {
+    await pdsCall(
+      space.driveConfig,
+      "/v2/share_link/cancel",
+      { drive_id: space.driveId, share_id: link.shareId },
+      space.fetchFn,
+      { retryable: false, logger: input.logger },
+    ).catch(() => undefined);
+    throw new Error("No share link was made. Try again.");
+  }
   input.logger.info("Created Raven Drive share link");
   return link;
 }

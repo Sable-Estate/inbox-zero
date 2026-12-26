@@ -1,7 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { redis } from "@/utils/redis";
 import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
-import { pdsCall, putPart, renewPartUploadUrl } from "@/utils/mcp/pds";
+import {
+  findExistingFile,
+  pdsCall,
+  putPart,
+  renewPartUploadUrl,
+} from "@/utils/mcp/pds";
 import {
   clearUploadLedgerEntry,
   getUploadLedgerEntry,
@@ -55,13 +60,27 @@ export async function createBrowserUpload(input: CreateBrowserUploadInput) {
   if (entry?.status === "creating")
     throw new Error("This file is already being uploaded. Try again shortly.");
   if (entry?.status === "uploaded") {
-    const existing = await pdsCall<{ file_id?: string; status?: string }>(
+    const existing = await pdsCall<{
+      file_id?: string;
+      status?: string;
+      size?: number;
+      parent_file_id?: string;
+      trashed?: boolean;
+    }>(
       space.driveConfig,
       "/v2/file/get",
       { drive_id: space.driveId, file_id: entry.fileId },
       space.fetchFn,
     );
-    if (existing.file_id && existing.status !== "uploading")
+    if (
+      existing.file_id &&
+      existing.status !== "uploading" &&
+      existing.status !== "trashed" &&
+      existing.status !== "recycled" &&
+      !existing.trashed &&
+      existing.size === input.size &&
+      (existing.parent_file_id || "root") === (input.folderId || "root")
+    )
       return resultFor(randomUUID(), space.driveId, entry, input.partHashes);
     entry = null;
   }
@@ -205,17 +224,29 @@ export async function completeBrowserUpload(
   if (entry.status !== "uploaded") {
     if (entry.completedParts.length !== record.partHashes.length)
       throw new Error("Some file parts are still missing.");
-    await pdsCall(
-      space.driveConfig,
-      "/v2/file/complete",
-      {
-        drive_id: space.driveId,
-        file_id: entry.fileId,
-        upload_id: entry.uploadId,
-      },
-      space.fetchFn,
-      { retryable: false, logger: input.logger },
-    );
+    try {
+      await pdsCall(
+        space.driveConfig,
+        "/v2/file/complete",
+        {
+          drive_id: space.driveId,
+          file_id: entry.fileId,
+          upload_id: entry.uploadId,
+        },
+        space.fetchFn,
+        { retryable: false, logger: input.logger },
+      );
+    } catch (error) {
+      const existing = await findExistingFile({
+        config: space.driveConfig,
+        driveId: space.driveId,
+        fileId: entry.fileId,
+        expectedSize: record.size,
+        fetchFn: space.fetchFn,
+        logger: input.logger,
+      });
+      if (!existing) throw error;
+    }
     entry.status = "uploaded";
     await saveUploadLedgerEntry(record.ledgerKey, entry);
   }

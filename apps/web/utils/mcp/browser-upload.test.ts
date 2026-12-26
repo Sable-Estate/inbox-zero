@@ -1,14 +1,20 @@
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { redisStore, pdsCall, putPart, renewPartUploadUrl, resolveDriveSpace } =
-  vi.hoisted(() => ({
-    redisStore: new Map<string, unknown>(),
-    pdsCall: vi.fn(),
-    putPart: vi.fn(),
-    renewPartUploadUrl: vi.fn(),
-    resolveDriveSpace: vi.fn(),
-  }));
+const {
+  redisStore,
+  pdsCall,
+  putPart,
+  renewPartUploadUrl,
+  resolveDriveSpace,
+  findExistingFile,
+} = vi.hoisted(() => ({
+  redisStore: new Map<string, unknown>(),
+  pdsCall: vi.fn(),
+  putPart: vi.fn(),
+  renewPartUploadUrl: vi.fn(),
+  resolveDriveSpace: vi.fn(),
+}));
 
 vi.mock("@/utils/redis", () => ({
   redis: {
@@ -181,6 +187,76 @@ describe("browser uploads", () => {
     await expect(
       createBrowserUpload({ ...input, size: 5, partHashes: ["a".repeat(64)] }),
     ).rejects.toThrow("not enough room");
+  });
+
+  it("recovers a completed file when the complete response is lost", async () => {
+    const created = await createBrowserUpload(input);
+    for (let partNumber = 1; partNumber <= testParts.length; partNumber++) {
+      await uploadBrowserPart({
+        ...input,
+        uploadId: created.uploadId,
+        partNumber,
+        content: testParts[partNumber - 1],
+        partHash: testHashes[partNumber - 1],
+      });
+    }
+    pdsCall.mockImplementation(async (_config, path) => {
+      if (path === "/v2/file/complete") throw new Error("response lost");
+      if (path === "/v2/file/get")
+        return { file_id: "file-one", size: input.size, status: "available" };
+      return {};
+    });
+
+    await expect(
+      completeBrowserUpload({ ...input, uploadId: created.uploadId }),
+    ).resolves.toMatchObject({ fileId: "file-one" });
+    await expect(
+      completeBrowserUpload({ ...input, uploadId: created.uploadId }),
+    ).resolves.toMatchObject({ fileId: "file-one" });
+  });
+
+  it("uploads anew when the previous file was moved, trashed, or has the wrong size", async () => {
+    const small = { ...input, size: 5, partHashes: [testHashes[4]] };
+    const first = await createBrowserUpload(small);
+    await uploadBrowserPart({
+      ...small,
+      uploadId: first.uploadId,
+      partNumber: 1,
+      content: testParts[4],
+      partHash: testHashes[4],
+    });
+    await completeBrowserUpload({ ...small, uploadId: first.uploadId });
+
+    for (const existing of [
+      { file_id: "file-one", size: 5, parent_file_id: "other" },
+      { file_id: "file-one", size: 5, parent_file_id: "root", trashed: true },
+      { file_id: "file-one", size: 4, parent_file_id: "root" },
+      {
+        file_id: "file-one",
+        size: 5,
+        parent_file_id: "root",
+        status: "uploading",
+      },
+    ]) {
+      pdsCall.mockImplementation(async (_config, path) => {
+        if (path === "/v2/file/get") return existing;
+        if (path === "/v2/drive/get")
+          return { used_size: 0, total_size: 100 * 1024 * 1024 };
+        if (path === "/v2/file/create")
+          return { file_id: "file-new", upload_id: "provider-upload-new" };
+        return {};
+      });
+      await expect(createBrowserUpload(small)).resolves.toMatchObject({
+        status: "uploading",
+        completedParts: [],
+      });
+      const next = await createBrowserUpload(small);
+      const record = redisStore.get(`pds-browser-upload:${next.uploadId}`) as {
+        ledgerKey: string;
+      };
+      const ledger = redisStore.get(record.ledgerKey) as { status: string };
+      ledger.status = "uploaded";
+    }
   });
 
   it("hashes the ordered part digest list", () => {

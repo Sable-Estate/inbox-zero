@@ -5,7 +5,12 @@ import {
   resolveUserDriveConfig,
   saveToDriveForMcp,
 } from "@/utils/mcp/save-to-drive";
-import { createPdsShareLink, getPdsConfig, uploadToPds } from "@/utils/mcp/pds";
+import {
+  createPdsShareLink,
+  getPdsConfig,
+  pdsCall,
+  uploadToPds,
+} from "@/utils/mcp/pds";
 import {
   loadAttachmentSource,
   openUrlPartSource,
@@ -52,6 +57,7 @@ vi.mock("@/utils/mcp/pds", async (importOriginal) => ({
   getPdsConfig: vi.fn(),
   uploadToPds: vi.fn(),
   createPdsShareLink: vi.fn(),
+  pdsCall: vi.fn(),
 }));
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
@@ -200,6 +206,23 @@ describe("saveToDriveForMcp links", () => {
     expect(result.link).toBeUndefined();
     expect(result.linkError).toMatch(/file was saved/i);
     expect(result.linkError).toMatch(/call save_to_drive again/i);
+  });
+
+  it("cancels an unrecorded link and never returns both a link and an error", async () => {
+    mockSource(10);
+    prisma.ravenDriveLink.create.mockRejectedValueOnce(
+      new Error("made-up database failure"),
+    );
+    const result = await save({ createLink: true });
+    expect(result.link).toBeUndefined();
+    expect(result.linkError).toMatch(/could not be created/i);
+    expect(pdsCall).toHaveBeenCalledWith(
+      expect.anything(),
+      "/v2/share_link/cancel",
+      { drive_id: "d1", share_id: "s1" },
+      expect.anything(),
+      expect.anything(),
+    );
   });
 
   it("logs only the error's name and status for a failed share link, never its message (outcome 5)", async () => {

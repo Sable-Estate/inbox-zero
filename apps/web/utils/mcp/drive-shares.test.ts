@@ -91,6 +91,26 @@ describe("Raven Drive sharing", () => {
     );
   });
 
+  it("cancels a provider link when its creator-owned record cannot be saved", async () => {
+    vi.mocked(prisma.ravenDriveLink.create).mockRejectedValueOnce(
+      new Error("made-up database failure"),
+    );
+    await expect(
+      createDriveShare({
+        ...base,
+        itemId: "item-one",
+        expiresAt: "2027-01-02",
+      }),
+    ).rejects.toThrow("No share link was made");
+    expect(pdsCall).toHaveBeenCalledWith(
+      expect.anything(),
+      "/v2/share_link/cancel",
+      { drive_id: "own-space", share_id: "share-one" },
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
   it("uses the maker's drive user id in a team space and hides sharing without one", async () => {
     vi.mocked(resolveDriveSpace).mockResolvedValue(teamSpace as never);
     await createDriveShare({
@@ -116,6 +136,17 @@ describe("Raven Drive sharing", () => {
         expiresAt: "2027-01-02",
       }),
     ).rejects.toThrow("needs your Raven Drive user");
+  });
+
+  it("ends links at the end of the chosen last day", async () => {
+    await createDriveShare({
+      ...base,
+      itemId: "item-one",
+      expiresAt: "2027-01-25",
+    });
+    expect(createPdsShareLink).toHaveBeenCalledWith(
+      expect.objectContaining({ expiration: "2027-01-25T23:59:59.999Z" }),
+    );
   });
 
   it("rejects dates beyond the maximum", async () => {

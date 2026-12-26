@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import "@testing-library/jest-dom/vitest";
 import {
   cleanup,
   fireEvent,
@@ -16,11 +15,21 @@ const mocks = vi.hoisted(() => ({
   isPhone: false,
   fetch: vi.fn(),
   remove: vi.fn(async () => ({ data: {} })),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
 }));
+vi.mock("@/components/Toast", () => ({
+  toastSuccess: mocks.toastSuccess,
+  toastError: mocks.toastError,
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock("@/utils/actions/email-account-cookie", () => ({}));
 vi.mock("@/providers/EmailAccountProvider", () => ({
   useAccount: () => ({ emailAccountId: "mailbox-one" }),
 }));
-vi.mock("./use-is-phone", () => ({ useIsPhone: () => mocks.isPhone }));
+vi.mock("../use-is-phone", () => ({ useIsPhone: () => mocks.isPhone }));
 vi.mock("@/components/email-list/AttachmentPreview", () => ({
   AttachmentPreviewProvider: ({ children }: { children: React.ReactNode }) =>
     children,
@@ -75,6 +84,8 @@ const files = {
 
 beforeEach(() => {
   mocks.isPhone = false;
+  mocks.fetch.mockClear();
+  mocks.remove.mockClear();
   mocks.fetch.mockImplementation(async (url: string) => {
     const value = url.includes("/spaces")
       ? spaces
@@ -108,28 +119,24 @@ describe("Raven Drive screen", () => {
       .getAllByRole("button", { name: /Alpha|Beta|Zed/ })
       .map((row) => row.textContent);
     expect(rows[0]).toContain("Alpha");
-    expect(
-      screen.queryByRole("button", { name: "Open" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Zed.html/ }));
     expect(
-      await screen.findByRole("link", { name: /Download/ }),
-    ).toHaveAttribute("download", "Zed.html");
-    expect(
-      screen.queryByRole("button", { name: "Open" }),
-    ).not.toBeInTheDocument();
+      (await screen.findByRole("link", { name: /Download/ })).getAttribute(
+        "download",
+      ),
+    ).toBe("Zed.html");
+    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
   });
 
   it("uses the full width for phone details and returns with Back", async () => {
     mocks.isPhone = true;
     renderScreen();
     fireEvent.click(await screen.findByRole("button", { name: /Zed.html/ }));
-    expect(
-      await screen.findByRole("button", { name: "Back" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId("raven-drive-list")).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Back" })).not.toBeNull();
+    expect(screen.queryByTestId("raven-drive-list")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByTestId("raven-drive-list")).toBeInTheDocument();
+    expect(screen.getByTestId("raven-drive-list")).not.toBeNull();
   });
 
   it("supports arrows, Enter, F2 and Delete outside text inputs", async () => {
@@ -146,10 +153,66 @@ describe("Raven Drive screen", () => {
       ),
     );
     fireEvent.keyDown(list, { key: "F2" });
-    expect(await screen.findByDisplayValue("Zed.html")).toBeInTheDocument();
+    expect(await screen.findByDisplayValue("Zed.html")).not.toBeNull();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     fireEvent.keyDown(list, { key: "Delete" });
-    await waitFor(() => expect(mocks.remove).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.remove).toHaveBeenCalledWith(
+        expect.objectContaining({ itemIds: ["z-file"] }),
+      ),
+    );
+  });
+
+  it("polls a pending delete with the same task before reporting Done", async () => {
+    mocks.remove
+      .mockResolvedValueOnce({
+        data: {
+          results: [
+            {
+              completed: false,
+              item: { id: "z-file", taskId: "task-one" },
+            },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          results: [
+            { completed: true, item: { id: "z-file", taskId: "task-one" } },
+          ],
+        },
+      });
+    renderScreen();
+    fireEvent.click(await screen.findByRole("button", { name: /Zed.html/ }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByText("Delete"));
+    await waitFor(
+      () => {
+        expect(mocks.remove).toHaveBeenCalledTimes(2);
+        expect(mocks.remove).toHaveBeenLastCalledWith(
+          expect.objectContaining({ taskIds: { "z-file": "task-one" } }),
+        );
+        expect(mocks.toastSuccess).toHaveBeenCalled();
+      },
+      { timeout: 2500 },
+    );
+  });
+
+  it("loads another page with a keyboard-accessible button", async () => {
+    mocks.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/spaces")) return Response.json(spaces);
+      if (url.includes("marker=page-2"))
+        return Response.json({
+          ...files,
+          items: [{ id: "file-a", name: "Aardvark.pdf", kind: "file" }],
+          nextMarker: null,
+        });
+      return Response.json({ ...files, nextMarker: "page-2" });
+    });
+    renderScreen();
+    fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("Aardvark.pdf")).not.toBeNull();
+    expect(screen.getByText("Alpha")).not.toBeNull();
   });
 
   it("shows setup state without creating a drive", async () => {
@@ -161,7 +224,7 @@ describe("Raven Drive screen", () => {
         ),
     );
     renderScreen();
-    expect(await screen.findByText(/being set up/)).toBeInTheDocument();
+    expect(await screen.findByText(/being set up/)).not.toBeNull();
     expect(mocks.fetch).toHaveBeenCalledWith("/api/user/raven-drive/spaces");
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });

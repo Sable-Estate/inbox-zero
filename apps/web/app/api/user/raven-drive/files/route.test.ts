@@ -175,17 +175,20 @@ describe("GET /api/user/raven-drive/files", () => {
           id: "folder-1",
           name: "Invoices",
           kind: "folder",
+          parentId: "root",
           updatedAt: "2026-12-01T10:00:00Z",
         },
         {
           id: "file-1",
           name: "report.pdf",
           kind: "file",
+          parentId: "root",
           size: 4096,
           updatedAt: "2026-12-02T12:30:00Z",
         },
       ],
       nextMarker: "page-2",
+      path: [{ id: "sub-1", name: "Folder" }],
     });
 
     const listCall = calls.find((c) => c.url.endsWith("/v2/file/list"));

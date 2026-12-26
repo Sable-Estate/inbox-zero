@@ -32,10 +32,14 @@ export function useUploadJobs() {
   );
 }
 
-let uploadGeneration = 0;
+const uploadControllers = new Map<string, AbortController>();
+
+export function cancelUpload(id: string) {
+  uploadControllers.get(id)?.abort();
+}
 
 export function cancelAllUploads() {
-  uploadGeneration++;
+  uploadControllers.forEach((controller) => controller.abort());
 }
 
 export async function uploadFiles({
@@ -51,10 +55,17 @@ export async function uploadFiles({
   emailAccountId: string;
   onFolder: (name: string, parentFolderId: string) => Promise<string>;
 }) {
-  const generation = uploadGeneration;
+  const id = crypto.randomUUID();
+  const controller = new AbortController();
+  uploadControllers.set(id, controller);
   const job: UploadJob = {
-    id: crypto.randomUUID(),
-    name: files.length === 1 ? files[0].name : "Folder upload",
+    id,
+    name:
+      files.length === 1
+        ? files[0].name
+        : files.some((file) => file.webkitRelativePath)
+          ? "Folder upload"
+          : `${files.length} files`,
     files,
     status: "hashing",
     progress: 0,
@@ -66,18 +77,27 @@ export async function uploadFiles({
   const publish = () => publishJobs();
   job.retry = () =>
     uploadFiles({ files, folderId, spaceId, emailAccountId, onFolder });
-  const folderCache = new Map<string, string>();
+  const folderCache = new Map<string, Promise<string>>();
   publish();
   let next = 0;
   const worker = async () => {
     while (next < files.length) {
-      if (generation !== uploadGeneration) {
+      if (controller.signal.aborted) {
         job.status = "cancelled";
         publish();
         return;
       }
       const file = files[next++];
-      await uploadOne(file);
+      try {
+        await uploadOne(file);
+      } catch (error) {
+        if (controller.signal.aborted) {
+          job.status = "cancelled";
+          publish();
+          return;
+        }
+        throw error;
+      }
       job.completedFiles++;
       publish();
     }
@@ -102,6 +122,7 @@ export async function uploadFiles({
       completedParts: number[];
       status: string;
     }>("/api/user/raven-drive/uploads", {
+      signal: controller.signal,
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -120,10 +141,11 @@ export async function uploadFiles({
       const done = new Set(started.completedParts);
       for (let index = 0; index < partHashes.length; index++) {
         if (done.has(index + 1)) continue;
-        if (generation !== uploadGeneration)
-          throw new Error("Upload cancelled");
+        if (controller.signal.aborted)
+          throw new DOMException("Upload cancelled", "AbortError");
         await withRetry(() =>
           request(`/api/user/raven-drive/uploads/${started.uploadId}`, {
+            signal: controller.signal,
             method: "PUT",
             headers: {
               "x-part-number": String(index + 1),
@@ -143,8 +165,11 @@ export async function uploadFiles({
         );
         publish();
       }
+      if (controller.signal.aborted)
+        throw new DOMException("Upload cancelled", "AbortError");
       await withRetry(() =>
         request(`/api/user/raven-drive/uploads/${started.uploadId}`, {
+          signal: controller.signal,
           method: "POST",
           headers: { [EMAIL_ACCOUNT_HEADER]: emailAccountId },
         }),
@@ -152,24 +177,26 @@ export async function uploadFiles({
     }
   };
   try {
-    await Promise.all(
+    const results = await Promise.allSettled(
       Array.from({ length: Math.min(3, files.length) }, worker),
     );
-    if (job.status !== "cancelled") {
+    if (controller.signal.aborted) job.status = "cancelled";
+    else if (results.some((result) => result.status === "rejected"))
+      job.status = "failed";
+    else {
       job.status = "done";
       job.progress = 100;
     }
     publish();
-  } catch {
-    if (job.status !== "cancelled") job.status = "failed";
-    publish();
+  } finally {
+    uploadControllers.delete(id);
   }
 }
 
 async function parentFor(
   file: File,
   root: string,
-  cache: Map<string, string>,
+  cache: Map<string, Promise<string>>,
   onFolder: (name: string, parentFolderId: string) => Promise<string>,
 ) {
   const relative = (file as File & { webkitRelativePath?: string })
@@ -180,10 +207,11 @@ async function parentFor(
   for (const name of parts) {
     path += `/${name}`;
     const existing = cache.get(path);
-    if (existing) parent = existing;
+    if (existing) parent = await existing;
     else {
-      parent = await onFolder(name, parent);
-      cache.set(path, parent);
+      const creating = onFolder(name, parent);
+      cache.set(path, creating);
+      parent = await creating;
     }
   }
   return parent;
@@ -200,7 +228,11 @@ async function withRetry(run: () => Promise<unknown>) {
     try {
       return await run();
     } catch (error) {
-      if (attempt >= 3) throw error;
+      if (
+        (error instanceof DOMException && error.name === "AbortError") ||
+        attempt >= 3
+      )
+        throw error;
       await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
     }
   }

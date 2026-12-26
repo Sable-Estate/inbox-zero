@@ -26,12 +26,21 @@ export const PUT = withEmailAccount(
           { error: "Invalid file part." },
           { status: 400 },
         );
-      const content = Buffer.from(await request.arrayBuffer());
-      if (content.length > PDS_PART_BYTES)
+      const declaredBytes = Number(request.headers.get("content-length"));
+      if (Number.isFinite(declaredBytes) && declaredBytes > PDS_PART_BYTES)
         return NextResponse.json(
           { error: "File part is too large." },
           { status: 413 },
         );
+      let content: Buffer;
+      try {
+        content = await readPart(request);
+      } catch {
+        return NextResponse.json(
+          { error: "File part is too large." },
+          { status: 413 },
+        );
+      }
       const result = await uploadBrowserPart({
         uploadId,
         partNumber,
@@ -77,3 +86,20 @@ export const POST = withEmailAccount(
     }
   },
 );
+
+async function readPart(request: Request) {
+  if (!request.body) return Buffer.alloc(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks);
+    size += value.byteLength;
+    if (size > PDS_PART_BYTES) {
+      await reader.cancel();
+      throw new Error("File part is too large.");
+    }
+    chunks.push(value);
+  }
+}

@@ -400,6 +400,7 @@ export async function createPdsShareLink({
   fileId,
   driveId,
   expiresInDays,
+  expiration,
   password,
   fetchFn = fetch,
   now = new Date(),
@@ -408,12 +409,15 @@ export async function createPdsShareLink({
   fileId: string;
   driveId?: string;
   expiresInDays: number;
+  expiration?: string;
   password?: string;
   fetchFn?: FetchLike;
   now?: Date;
 }) {
   const resolvedDriveId = driveId ?? (await resolvePdsDriveId(config, fetchFn));
-  const expiresAt = new Date(now.getTime() + expiresInDays * 86_400_000);
+  const expiresAt = expiration
+    ? new Date(expiration)
+    : new Date(now.getTime() + expiresInDays * 86_400_000);
   const share = await pdsCall<{ share_id: string; share_pwd?: string }>(
     config,
     "/v2/share_link/create",
@@ -683,7 +687,7 @@ async function claimOrWaitForEntry({
  * complete ends it; a missing status means it already finished), or not yet
  * the full `expectedSize`. Other errors are passed on.
  */
-async function findExistingFile({
+export async function findExistingFile({
   config,
   driveId,
   fileId,

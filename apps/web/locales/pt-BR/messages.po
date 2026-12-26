@@ -650,6 +650,10 @@ msgstr "{folders, plural, one {# pasta} other {# pastas}}, {files, plural, one {
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/mês"
 
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} resultados"
+
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
 msgstr "{hiddenCount, plural, one {+ # remetente não exibido} other {+ # remetentes não exibidos}}"
@@ -915,6 +919,10 @@ msgstr "{unhandledCount, plural, one {Você tem # e-mail não lido na sua caixa 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "{userEmail} connected"
 msgstr "{userEmail} conectado"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# resultado} other {# resultados}}"
 
 #. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -6854,6 +6862,11 @@ msgstr "Rascunho de acompanhamento criado para você"
 msgid "Follow-up reminders"
 msgstr "Lembretes de acompanhamento"
 
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "para “{0}”"
+
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "Para desenvolvedores: acione integrações externas enviando dados de e-mail para uma URL personalizada"
@@ -11350,6 +11363,10 @@ msgid "Raven Drive"
 msgstr "Raven Drive"
 
 #: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
+msgid "Raven Drive could not finish this."
+msgstr "O Raven Drive não conseguiu concluir esta ação."
+
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Raven Drive is being set up. This page will check again."
 msgstr "O Raven Drive está sendo configurado. Esta página verificará novamente."
 
@@ -11369,10 +11386,6 @@ msgstr "O Raven Drive não está disponível."
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is not set up on this server."
 msgstr "O Raven Drive não está configurado neste servidor."
-
-#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
-msgid "Raven Drive is still working on this. Try again shortly."
-msgstr "O Raven Drive ainda está trabalhando. Tente novamente em breve."
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is turned off. You can turn it on in settings."
@@ -13179,6 +13192,7 @@ msgstr "Mostrar os e-mails correspondentes no resumo."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Show more"
 msgstr "Mostrar mais"
 
@@ -14796,6 +14810,7 @@ msgid "Unarchived"
 msgstr "Desarquivado"
 
 #: app/(app)/[emailAccountId]/calendars/WeeklyHoursEditor.tsx
+#: app/(app)/[emailAccountId]/storage/raven-drive/RavenDriveScreen.tsx
 msgid "Unavailable"
 msgstr "Indisponível"
 
@@ -16179,16 +16194,3 @@ msgstr "Sua voz"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "seu-nome"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {# resultado} other {# resultados}}"
-
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "para “{0}”"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{headingCount} results"
-msgstr "{headingCount} resultados"

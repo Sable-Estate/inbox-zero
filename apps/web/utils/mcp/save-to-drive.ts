@@ -302,15 +302,27 @@ export async function saveToDriveForMcp({
         password: linkPassword,
         fetchFn,
       });
-      await prisma.ravenDriveLink.create({
-        data: {
-          userId,
-          spaceId: file.driveId,
-          itemId: file.fileId,
-          shareId: link.shareId,
-          expiresAt: new Date(link.expiresAt),
-        },
-      });
+      try {
+        await prisma.ravenDriveLink.create({
+          data: {
+            userId,
+            spaceId: file.driveId,
+            itemId: file.fileId,
+            shareId: link.shareId,
+            expiresAt: new Date(link.expiresAt),
+          },
+        });
+      } catch (error) {
+        await pdsCall(
+          driveConfig,
+          "/v2/share_link/cancel",
+          { drive_id: file.driveId, share_id: link.shareId },
+          fetchFn,
+          { retryable: false, logger },
+        ).catch(() => undefined);
+        link = undefined;
+        throw error;
+      }
     } catch (err) {
       logger.warn("Could not create a share link for a saved file", {
         errorName: err instanceof Error ? err.name : typeof err,
