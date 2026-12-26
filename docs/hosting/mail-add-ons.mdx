@@ -16,7 +16,7 @@ It needs a paid plan with AI access.
 
 Use a test mailbox, not a real one.
 
-1. Set `MICROSOFT_ADDIN_CLIENT_ID` (Outlook) and check that `NEXT_PUBLIC_BASE_URL` is your public address.
+1. Check that `NEXT_PUBLIC_BASE_URL` is your public address, set `MICROSOFT_ADDIN_CLIENT_ID` (Outlook) and redeploy. Then sign in, connect the test mailbox and turn on read status in Settings.
 2. Outlook: upload `/outlook-addin/manifest.xml` as in the Outlook part below, for the test mailbox only.
 3. Outlook: write a mail to a second test mailbox and send it.
 4. Open it in the second mailbox. The sent mail in the first one shows as read.
@@ -92,7 +92,9 @@ person is not signed in, nothing happens and nothing is shown. At the moment of
 sending (pressing the Send button, click, Ctrl or Cmd+Enter, or the last click
 of a scheduled send) it adds the picture, but only if the address is already
 there. In a pop-out window it uses the mailbox that a Gmail page of the same
-account number in the address has already told it, and otherwise adds nothing. It never waits, cancels or repeats a send, and
+account number in the address has already told it, and otherwise adds nothing.
+Chrome stops an idle extension worker after about 30 seconds, and it then forgets
+the mailbox, so a pop-out opened long after the compose window may get no picture. It never waits, cancels or repeats a send, and
 after "Undo" it does not add a second picture.
 
 The extension has a content script on `mail.google.com` and host permission for
@@ -132,7 +134,7 @@ header the app sends would block the file, so this is not used.
 
 The extension was only tried against a made-up page, not the real Gmail. Before
 it is given to everyone, check scheduled send (the time menu and the button that
-confirms a time), pop-out windows, plain-text mode, confidential mode and the
+confirms a time; for now only time-menu choices that contain "morning" or "afternoon" count), pop-out windows, plain-text mode, confidential mode and the
 labels in `selectors.ts` (English only for now) in the real Gmail.
 
 ### Gmail's page can change

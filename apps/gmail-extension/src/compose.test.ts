@@ -150,6 +150,63 @@ describe("compose watcher", () => {
     expect(search).not.toHaveBeenCalled();
   });
 
+  it("puts a scheduled send into the window whose send options were opened last, without moving focus", async () => {
+    const first = await open();
+    const second = addCompose();
+    await flush();
+    first.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    second.moreOptions.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(first.body.querySelectorAll("img")).toHaveLength(0);
+    expect(second.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("does not take another button whose label starts with Send for Send", async () => {
+    const page = await open();
+    const other = document.createElement("div");
+    other.setAttribute("role", "button");
+    other.setAttribute("aria-label", "Send message");
+    document.body.appendChild(other);
+    other.click();
+    page.send.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
+    );
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+    page.body.querySelector("img")?.remove();
+    other.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
+    );
+    other.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("finds a window whose attributes come after it was added, when it is focused", async () => {
+    await open();
+    const root = document.createElement("div");
+    const body = document.createElement("div");
+    root.appendChild(body);
+    document.body.appendChild(root);
+    await flush();
+    requestAddress.mockClear();
+    body.setAttribute("role", "textbox");
+    body.setAttribute("aria-label", "Message Body");
+    body.setAttribute("contenteditable", "true");
+    body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(requestAddress).toHaveBeenCalledTimes(1);
+  });
+
+  it("scans once when a hidden tab becomes visible instead of keeping every change", async () => {
+    await open();
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    addCompose();
+    await flush();
+    expect(requestAddress).toHaveBeenCalledTimes(1);
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await flush();
+    expect(requestAddress).toHaveBeenCalledTimes(2);
+  });
+
   it("does not add it when the send options are opened", async () => {
     const page = await open();
     page.moreOptions.click();
@@ -389,5 +446,26 @@ describe("pop-out window", () => {
     });
     await flush();
     expect(requestAddress).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("pop-out window, mailbox found late", () => {
+  it("asks again a few times while no answer comes, with the mailbox once the page says it", async () => {
+    requestAddress.mockResolvedValue(null);
+    buildGmailPage({ mailbox: null });
+    stop = startComposeWatcher({
+      document,
+      origin: ORIGIN,
+      requestAddress,
+      popOut: true,
+      isTrusted: () => true,
+    });
+    await flush();
+    expect(requestAddress).toHaveBeenCalledTimes(1);
+
+    document.title = "Inbox - person@example.com - Gmail";
+    document.body.appendChild(document.createElement("span"));
+    await flush();
+    expect(requestAddress).toHaveBeenLastCalledWith("person@example.com");
   });
 });

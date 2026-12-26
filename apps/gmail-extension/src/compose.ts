@@ -5,6 +5,8 @@ import { readMailboxAddress, SELECTORS } from "./selectors";
  * if the address is already there. It never waits for anything, never cancels
  * or repeats a send, and leaves the page alone when anything is missing.
  */
+const MAX_POP_OUT_ASKS = 5;
+
 export function startComposeWatcher({
   document: doc,
   origin,
@@ -22,14 +24,16 @@ export function startComposeWatcher({
   const seen = new WeakSet<Element>();
   const addresses = new WeakMap<Element, string>();
   // Windows that opened before the mailbox address could be read.
-  const waiting = new Set<Element>();
+  const waiting = new Map<Element, number>();
   let added: Node[] = [];
   let frame: number | null = null;
   let lastBody: Element | null = null;
   const anyBody = `${SELECTORS.composeBody}, ${SELECTORS.plainTextBody}`;
-  const sendOrSchedule = `${SELECTORS.sendButton}, ${SELECTORS.scheduleChoice}, ${SELECTORS.scheduleConfirm}`;
+  const sendOrSchedule = `${SELECTORS.sendButton}, ${SELECTORS.sendOptions}, ${SELECTORS.scheduleChoice}, ${SELECTORS.scheduleConfirm}`;
 
   const observer = new MutationObserver((records) => {
+    // A hidden tab gets no frames; it is scanned once when shown again.
+    if (doc.hidden) return;
     for (const record of records) added.push(...record.addedNodes);
     frame ??= requestFrame(scanAdded);
   });
@@ -38,6 +42,7 @@ export function startComposeWatcher({
   doc.addEventListener("click", onClick, true);
   doc.addEventListener("keydown", onKeydown, true);
   doc.addEventListener("focusin", onFocusIn, true);
+  doc.addEventListener("visibilitychange", onVisible);
   scanAll();
 
   return () => {
@@ -47,6 +52,7 @@ export function startComposeWatcher({
     doc.removeEventListener("click", onClick, true);
     doc.removeEventListener("keydown", onKeydown, true);
     doc.removeEventListener("focusin", onFocusIn, true);
+    doc.removeEventListener("visibilitychange", onVisible);
   };
 
   function requestFrame(callback: () => void) {
@@ -77,7 +83,7 @@ export function startComposeWatcher({
         }
       }
     }
-    for (const body of [...waiting]) {
+    for (const body of [...waiting.keys()]) {
       if (body.isConnected) register(body);
       else waiting.delete(body);
     }
@@ -87,19 +93,28 @@ export function startComposeWatcher({
     if (seen.has(body)) return;
     const mailbox = readMailboxAddress(doc);
     if (!mailbox && !popOut) {
-      waiting.add(body);
+      waiting.set(body, 0);
       return;
     }
+    const asked = (waiting.get(body) ?? 0) + 1;
     waiting.delete(body);
     seen.add(body);
     requestAddress(mailbox).then(
       (address) => {
         if (address && isOurAddress(address, origin)) {
           addresses.set(body, address);
+        } else if (!mailbox && asked < MAX_POP_OUT_ASKS) {
+          // A pop-out window may learn its mailbox a moment later.
+          seen.delete(body);
+          waiting.set(body, asked);
         }
       },
       () => {},
     );
+  }
+
+  function onVisible() {
+    if (!doc.hidden) scanAll();
   }
 
   // Before Gmail's own handler reads the mail, which may be before the click.
@@ -116,7 +131,9 @@ export function startComposeWatcher({
     if (!isTrusted(event) || !(target instanceof Element)) return;
     if (!target.closest(sendOrSchedule)) return;
     const body = findBody(target);
-    if (target.closest(SELECTORS.sendButton)) addPicture(body);
+    if (target.closest(SELECTORS.sendOptions)) {
+      if (body) lastBody = body;
+    } else if (target.closest(SELECTORS.sendButton)) addPicture(body);
     else addPicture(body ?? lastBody);
   }
 
@@ -132,7 +149,9 @@ export function startComposeWatcher({
 
   function onFocusIn(event: FocusEvent) {
     const body = event.target instanceof Element && findBody(event.target);
-    if (body) lastBody = body;
+    if (!body) return;
+    lastBody = body;
+    if (body.matches(SELECTORS.composeBody)) register(body);
   }
 
   // The message body of the window that holds this element: the nearest

@@ -8,6 +8,7 @@ import { processHistoryItem as processHistoryItemShared } from "@/utils/webhook/
 import { withMessageProcessingLock } from "@/utils/redis/message-processing";
 import { GmailLabel } from "@/utils/gmail/label";
 import type { Logger } from "@/utils/logger";
+import { isMessageNotFoundError } from "@/utils/email/is-message-not-found-error";
 import type { ParsedMessage } from "@/utils/types";
 
 /** `lock-held`: another run has the message, and may have stopped with it. */
@@ -84,7 +85,13 @@ export async function processHistoryItem(
     if (labelIds?.includes(GmailLabel.SENT)) return lockAndProcessShared();
     if (labelIds) return "handled";
 
-    const message = await provider.getMessage(messageId);
+    let message: ParsedMessage;
+    try {
+      message = await provider.getMessage(messageId);
+    } catch (error) {
+      if (isMessageNotFoundError(error)) return "handled";
+      throw error;
+    }
     return provider.isSentMessage(message)
       ? lockAndProcessShared(message)
       : "handled";

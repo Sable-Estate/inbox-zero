@@ -321,7 +321,7 @@ async function processHistory(
   options: ProcessHistoryOptions,
   logger: Logger,
 ): Promise<boolean> {
-  const { history, emailAccount } = options;
+  const { history, emailAccount, matchingOnly } = options;
   const { email: userEmail, id: emailAccountId } = emailAccount;
 
   if (!history?.length) return true;
@@ -346,7 +346,10 @@ async function processHistory(
     const allEvents = [
       ...(h.messagesAdded || [])
         .filter((m) => {
-          const isRelevant = isInboxOrSentMessage(m);
+          // Without rules a message that came without labels is read once to
+          // see whether it is a sent one.
+          const isRelevant =
+            isInboxOrSentMessage(m) || (matchingOnly && !m.message?.labelIds);
           if (!isRelevant) {
             logger.info("Skipping message not in inbox or sent", {
               messageId: m.message?.id,

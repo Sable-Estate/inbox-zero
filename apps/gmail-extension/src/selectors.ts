@@ -11,7 +11,11 @@ export const SELECTORS = {
   plainTextBody: 'textarea[aria-label="Message Body"], textarea[name="body"]',
   // Send. "More send options" does not start with "Send". To be checked in the
   // real Gmail.
-  sendButton: '[role="button"][aria-label^="Send"]',
+  sendButton:
+    '[role="button"][aria-label="Send"], [role="button"][aria-label^="Send ("], [role="button"][aria-label^="Send \u202a("]',
+  // The arrow beside Send, which opens the menu with "Schedule send". Clicking
+  // it only notes which window is meant. To be checked in the real Gmail.
+  sendOptions: '[role="button"][aria-label="More send options"]',
   // Scheduled send: the picture is added only with the last confirming click,
   // never when the menus open. English labels only for now.
   // A choice in the time menu, such as "Tomorrow morning". "Pick date & time"
