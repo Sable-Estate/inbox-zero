@@ -403,7 +403,7 @@ describe("recordSentMessageOpen", () => {
     const { createSentMessageOpenToken } = await import(
       "./sent-message-open.server"
     );
-    return createSentMessageOpenToken();
+    return createSentMessageOpenToken("account-1");
   }
 
   function sentSecondsAgo(seconds: number) {
@@ -571,9 +571,9 @@ describe("isAuthenticSentMessageOpenToken", () => {
     const { createSentMessageOpenToken, isAuthenticSentMessageOpenToken } =
       await import("./sent-message-open.server");
 
-    expect(isAuthenticSentMessageOpenToken(createSentMessageOpenToken())).toBe(
-      true,
-    );
+    expect(
+      isAuthenticSentMessageOpenToken(createSentMessageOpenToken("account-1")),
+    ).toBe(true);
   });
 
   it("rejects random format-valid tokens", async () => {
