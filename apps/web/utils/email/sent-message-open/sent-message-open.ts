@@ -129,7 +129,9 @@ export function countSentMessageRecipients(
   for (const header of [headers.to, headers.cc, headers.bcc]) {
     if (!header) continue;
     for (const recipient of splitRecipientList(header)) {
-      addresses.add(extractEmailAddress(recipient).toLowerCase());
+      addresses.add(
+        (extractEmailAddress(recipient) || recipient).toLowerCase(),
+      );
     }
   }
   return addresses.size;

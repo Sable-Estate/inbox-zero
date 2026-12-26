@@ -37,6 +37,7 @@ export async function GET(
       const load = {
         method: request.method,
         userAgent: request.headers.get("user-agent"),
+        loadedAt: new Date(),
       };
       after(() => recordSentMessageOpen(token, load));
     }

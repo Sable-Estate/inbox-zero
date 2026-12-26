@@ -148,7 +148,7 @@ export async function associateSentMessageOpen({
 
 export async function recordSentMessageOpen(
   token: string,
-  load: { method: string; userAgent: string | null },
+  load: { method: string; userAgent: string | null; loadedAt: Date },
 ) {
   if (!isAuthenticSentMessageOpenToken(token)) return;
   const row = await prisma.sentMessageOpen.findUnique({
@@ -156,7 +156,7 @@ export async function recordSentMessageOpen(
     select: { createdAt: true },
   });
   if (!row) return;
-  const now = new Date();
+  const now = load.loadedAt;
   // The row is created just before the provider is asked to send.
   const kind = classifySentMessageOpenLoad({
     method: load.method,

@@ -34,6 +34,12 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
     if (data) event.request.data = redactPii(data);
     if (headers) event.request.headers = redactPii(headers);
     if (cookies) event.request.cookies = redactPii(cookies);
+    // The tracking picture is loaded by mail apps of other people; what they
+    // send (user agent, address) is read for sorting and never kept.
+    if (isTrackingPictureUrl(event.request.url)) {
+      event.request.headers = undefined;
+      if (event.user) event.user.ip_address = undefined;
+    }
   }
   return event;
 }
@@ -45,6 +51,15 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
 // which @sentry/nextjs does not re-export.
 export const beforeSend = scrubSentryEvent;
 export const beforeSendTransaction = scrubSentryEvent;
+
+function isTrackingPictureUrl(url: string | undefined) {
+  if (!url) return false;
+  try {
+    return new URL(url, "https://example.invalid").pathname.startsWith("/t/");
+  } catch {
+    return false;
+  }
+}
 
 function redactPii<T>(value: T, depth = 0): T {
   if (depth > MAX_DEPTH) return REDACTED as T;

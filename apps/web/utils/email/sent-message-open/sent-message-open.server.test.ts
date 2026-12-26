@@ -195,6 +195,7 @@ describe("withSentMessageOpenTracking", () => {
 
 describe("recordSentMessageOpen", () => {
   const PERSON = { method: "GET", userAgent: "Mozilla/5.0 (X11) Browser/1.0" };
+  const at = () => ({ loadedAt: new Date() });
   const APPLE = { method: "GET", userAgent: "Mozilla/5.0" };
   const GMAIL_PROXY = {
     method: "GET",
@@ -221,7 +222,7 @@ describe("recordSentMessageOpen", () => {
       "./sent-message-open.server"
     );
 
-    await recordSentMessageOpen(token, PERSON);
+    await recordSentMessageOpen(token, { ...PERSON, ...at() });
 
     expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledOnce();
     expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith({
@@ -243,7 +244,7 @@ describe("recordSentMessageOpen", () => {
       "./sent-message-open.server"
     );
 
-    await recordSentMessageOpen(token, PERSON);
+    await recordSentMessageOpen(token, { ...PERSON, ...at() });
 
     expect(prisma.sentMessageOpen.updateMany).toHaveBeenNthCalledWith(2, {
       where: { token, lastOpenedAt: { lt: expect.any(Date) } },
@@ -262,7 +263,7 @@ describe("recordSentMessageOpen", () => {
       "./sent-message-open.server"
     );
 
-    await recordSentMessageOpen(token, load);
+    await recordSentMessageOpen(token, { ...load, ...at() });
 
     expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledOnce();
     expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith({
@@ -279,7 +280,7 @@ describe("recordSentMessageOpen", () => {
       "./sent-message-open.server"
     );
 
-    await recordSentMessageOpen(token, PERSON);
+    await recordSentMessageOpen(token, { ...PERSON, ...at() });
 
     expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith({
       where: { token, firstOpenedAt: null },
@@ -298,7 +299,7 @@ describe("recordSentMessageOpen", () => {
       vi.clearAllMocks();
       sentSecondsAgo(60);
       prisma.sentMessageOpen.updateMany.mockResolvedValueOnce({ count: 1 });
-      await recordSentMessageOpen(await newToken(), load);
+      await recordSentMessageOpen(await newToken(), { ...load, ...at() });
       expect(prisma.sentMessageOpen.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ openCount: 1 }),
@@ -312,10 +313,10 @@ describe("recordSentMessageOpen", () => {
     const { recordSentMessageOpen } = await import(
       "./sent-message-open.server"
     );
-    await recordSentMessageOpen(token, APPLE);
+    await recordSentMessageOpen(token, { ...APPLE, ...at() });
     prisma.sentMessageOpen.updateMany.mockResolvedValueOnce({ count: 1 });
 
-    await recordSentMessageOpen(token, PERSON);
+    await recordSentMessageOpen(token, { ...PERSON, ...at() });
 
     expect(prisma.sentMessageOpen.updateMany).toHaveBeenLastCalledWith({
       where: { token, firstOpenedAt: null },
@@ -330,7 +331,7 @@ describe("recordSentMessageOpen", () => {
       "./sent-message-open.server"
     );
 
-    await recordSentMessageOpen(token, APPLE);
+    await recordSentMessageOpen(token, { ...APPLE, ...at() });
 
     const call = prisma.sentMessageOpen.updateMany.mock.calls[0][0];
     expect(call?.where).toEqual({ token, firstOpenedAt: null });
@@ -344,8 +345,8 @@ describe("recordSentMessageOpen", () => {
       "./sent-message-open.server"
     );
 
-    await recordSentMessageOpen(token, GMAIL_PROXY);
-    await recordSentMessageOpen(token, APPLE);
+    await recordSentMessageOpen(token, { ...GMAIL_PROXY, ...at() });
+    await recordSentMessageOpen(token, { ...APPLE, ...at() });
 
     const written = JSON.stringify(
       prisma.sentMessageOpen.updateMany.mock.calls,
@@ -359,7 +360,7 @@ describe("recordSentMessageOpen", () => {
       "./sent-message-open.server"
     );
 
-    await recordSentMessageOpen("nope", PERSON);
+    await recordSentMessageOpen("nope", { ...PERSON, ...at() });
 
     expect(prisma.sentMessageOpen.updateMany).not.toHaveBeenCalled();
   });
@@ -369,7 +370,10 @@ describe("recordSentMessageOpen", () => {
       "./sent-message-open.server"
     );
 
-    await recordSentMessageOpen("abcdefghijklmnopqrstuvwxyz012345", PERSON);
+    await recordSentMessageOpen("abcdefghijklmnopqrstuvwxyz012345", {
+      ...PERSON,
+      ...at(),
+    });
 
     expect(prisma.sentMessageOpen.updateMany).not.toHaveBeenCalled();
   });

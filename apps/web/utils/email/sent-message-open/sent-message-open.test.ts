@@ -191,6 +191,10 @@ describe("countSentMessageRecipients", () => {
     ).toBe(2);
   });
 
+  it("keeps recipients it cannot parse apart", () => {
+    expect(countSentMessageRecipients({ to: "Team A;, Team B;" })).toBe(2);
+  });
+
   it("is 1 for one recipient and 0 for none", () => {
     expect(countSentMessageRecipients({ to: "a@example.com" })).toBe(1);
     expect(countSentMessageRecipients(undefined)).toBe(0);

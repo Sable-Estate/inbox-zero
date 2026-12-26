@@ -28,6 +28,7 @@ describe("tracking picture route", () => {
     expect(recordSentMessageOpen).toHaveBeenCalledWith(token, {
       method: "GET",
       userAgent: "Mozilla/5.0",
+      loadedAt: expect.any(Date),
     });
   });
 
@@ -42,6 +43,7 @@ describe("tracking picture route", () => {
     expect(recordSentMessageOpen).toHaveBeenCalledWith(token, {
       method: "HEAD",
       userAgent: null,
+      loadedAt: expect.any(Date),
     });
   });
 

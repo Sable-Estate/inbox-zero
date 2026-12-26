@@ -134,3 +134,20 @@ describe("scrubSentryEvent", () => {
     expect(result.user.email).toBe("me@own.com");
   });
 });
+
+describe("scrubSentryEvent on the tracking picture", () => {
+  it("drops request headers and the address", () => {
+    const event = scrubSentryEvent({
+      request: {
+        url: "https://app.example.com/t/abcdefghijklmnopqrstuvwxyz012345",
+        headers: {
+          "user-agent": "Some Agent/1.0",
+          "x-forwarded-for": "203.0.113.9",
+        },
+      },
+      user: { ip_address: "203.0.113.9" },
+    });
+    expect(JSON.stringify(event)).not.toContain("Some Agent");
+    expect(JSON.stringify(event)).not.toContain("203.0.113.9");
+  });
+});
