@@ -15,12 +15,8 @@ const PREVIEW_HTML_LENGTH = 32_000;
 const PREVIEW_STYLE_LENGTH = 300_000;
 const LINK_IN_TEXT = /<?\bhttps?:\/\/[^\s>]*>?/gi;
 const MIN_MATCHED_LINE_LENGTH = 4;
-const COMMENT = /<!--[\s\S]*?-->/g;
-const UNCLOSED_COMMENT = /<!--[\s\S]*$/;
-const SCRIPT_BLOCK = /<script\b[\s\S]*?(?:<\/script\s*>|$)/gi;
-const DATA_URI = /data:[^"')\s]{200,}/gi;
-const STYLE_BLOCK = /<style\b[\s\S]*?<\/style\s*>/gi;
 const EMPTY_HTML = "<p></p>";
+const DATA_URI = /data:[^"')\s]{200,}/gi;
 const TAG_OR_COMMENT =
   /<(?:\/?([a-z][a-z0-9-]*)(?:\s[^<>]*)?\/?>|!--|!doctype\b)/gi;
 const HTML_TAG_NAMES = new Set(
@@ -114,20 +110,60 @@ export function readableDescription(text: string): string {
   );
 }
 
-// A preview needs the style rules and the start of the page, not all of it.
-function previewHtml(html: string) {
-  if (html.length <= PREVIEW_HTML_LENGTH) return html;
-  const markup = html
-    .replace(COMMENT, " ")
-    .replace(UNCLOSED_COMMENT, " ")
-    .replace(SCRIPT_BLOCK, " ")
-    .replace(DATA_URI, "data:");
+// A preview needs the style rules and the start of the page, not all of it:
+// comments and scripts are left out, and the style blocks come first.
+function previewHtml(source: string) {
+  if (source.length <= PREVIEW_HTML_LENGTH) return source;
+  const html = source.replace(DATA_URI, "data:");
+  const lower = html.toLowerCase();
   let styles = "";
-  const rest = markup.replace(STYLE_BLOCK, (block) => {
-    if (styles.length < PREVIEW_STYLE_LENGTH) styles += block;
-    return "";
-  });
+  let rest = "";
+  let position = 0;
+  const next = { comment: -2, script: -2, style: -2 };
+
+  while (position < html.length && rest.length < PREVIEW_HTML_LENGTH) {
+    next.comment = nextIndex(lower, "<!--", position, next.comment);
+    next.script = nextIndex(lower, "<script", position, next.script);
+    next.style = nextIndex(lower, "<style", position, next.style);
+    const found = (Object.keys(next) as Array<keyof typeof next>)
+      .filter((kind) => next[kind] !== -1)
+      .sort((a, b) => next[a] - next[b])[0];
+    if (!found) {
+      rest += html.slice(position, position + PREVIEW_HTML_LENGTH);
+      break;
+    }
+    const start = next[found];
+    rest += html.slice(
+      position,
+      Math.min(start, position + PREVIEW_HTML_LENGTH),
+    );
+
+    if (found === "comment") {
+      const end = lower.indexOf("-->", start + 2);
+      position = end === -1 ? html.length : end + 3;
+      continue;
+    }
+    const end = lower.indexOf(`</${found}`, start);
+    const close = end === -1 ? -1 : lower.indexOf(">", end);
+    if (close === -1) {
+      // Never closed: the rest of the page is part of it.
+      if (found === "style") {
+        rest += html.slice(start, start + PREVIEW_HTML_LENGTH);
+      }
+      break;
+    }
+    if (found === "style" && styles.length < PREVIEW_STYLE_LENGTH) {
+      styles += html.slice(start, close + 1);
+    }
+    position = close + 1;
+  }
   return styles + rest.slice(0, PREVIEW_HTML_LENGTH);
+}
+
+// Searches again only when the last hit lies behind the position.
+function nextIndex(text: string, search: string, from: number, last: number) {
+  if (last === -1 || last >= from) return last;
+  return text.indexOf(search, from);
 }
 
 // A name between angle brackets is a tag only when html has a tag of that name.
@@ -185,7 +221,10 @@ function dropHiddenLines(plain: string, hiddenText: string[]) {
       const text = normalizeForMatch(line.replace(LINK_IN_TEXT, " "));
       if (text.length < MIN_MATCHED_LINE_LENGTH) return true;
       return !(
-        hidden.includes(text) || pieces.some((piece) => text.includes(piece))
+        hidden.includes(text) ||
+        pieces.some(
+          (piece) => text.includes(piece) && piece.length * 2 >= text.length,
+        )
       );
     })
     .join("\n");

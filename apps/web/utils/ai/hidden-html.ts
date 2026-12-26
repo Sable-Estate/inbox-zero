@@ -71,7 +71,9 @@ const MAX_STYLE_RULES = 5000;
 const MAX_RULE_COMPARISONS = [3_000_000, 1_000_000, 1_000_000];
 const MAX_SIMPLE_CHECKS = [2_000_000, 1_500_000, 1_500_000];
 const MAX_MATCH_STEPS = 1000;
+const MAX_ATTRIBUTE_LENGTH = 1000;
 const MAX_SELECTOR_PARTS = 8;
+const MAX_SELECTOR_LENGTH = 1000;
 const MAX_NESTING = 300;
 const MAX_HIDDEN_PIECES = 1000;
 const MAX_HIDDEN_PIECE_LENGTH = 50_000;
@@ -300,7 +302,6 @@ const ATTRIBUTE_SELECTOR =
   /\[\s*([\w-]+)\s*(?:([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]*)))?\s*(?:[is]\s*)?\]/g;
 const SIMPLE_COMPOUND = /^(\*|[a-z][a-z0-9-]*)?((?:[.#][\w-]+)*)$/i;
 const IGNORED_PSEUDO = /:(?:hover|active|focus|visited|target)|::/i;
-const AFFECTS_COLOR = /(?:^|[\s;{])(?:background|color)[\w-]*\s*:/i;
 const FUNCTION_VALUE = /\b(?:calc|var|min|max|clamp|env)\(/;
 const LENGTH_VALUE =
   /^(?:-?\d*\.?\d+(?:[a-z%]+)?|auto|none|inherit|initial|unset|revert|normal|fit-content|max-content|min-content)$/;
@@ -319,16 +320,23 @@ export function removeHiddenHtml(html: string): {
   const stack: StackItem[] = [];
   const root = $.root().get(0) as unknown as ParentNode | undefined;
   if (root) {
+    const page: Paint = {
+      color: null,
+      background: null,
+      tinyText: false,
+      invisible: false,
+      colorDoubt: sheet.rootDoubt,
+    };
     pushChildren(
       stack,
       root as unknown as AnyNode,
-      {
-        color: null,
-        background: null,
-        tinyText: false,
-        invisible: false,
-        colorDoubt: sheet.rootDoubt,
-      },
+      sheet.pageDeclarations.size > 0
+        ? paintFor(
+            { name: "body", attribs: {} } as ElementNode,
+            sheet.pageDeclarations,
+            page,
+          )
+        : page,
       0,
       root,
     );
@@ -343,15 +351,7 @@ export function removeHiddenHtml(html: string): {
     }
 
     if (node.type === "text") {
-      node.data = readableText(
-        node.data.includes("\u200B")
-          ? node.data
-              .replace(/^\u200B+/, " ")
-              .replace(/(\S*)\u200B+$/, (_run, word: string) =>
-                /[/@]/.test(word) ? word : `${word} `,
-              )
-          : node.data,
-      );
+      node.data = readableText(withEdgeSpaces(node.data));
       if (
         node.data.trim() &&
         (paint.tinyText || paint.invisible || isSameAsBackground(paint))
@@ -417,6 +417,21 @@ export function removeHiddenHtml(html: string): {
   for (const anchor of anchorsToFlatten) flatten(anchor, unwraps);
 
   return { html: $.root().html() ?? "", hiddenText };
+}
+
+// A zero-width space at the edge of a text sits between two elements, where a
+// reader sees a space, unless it follows part of an address.
+function withEdgeSpaces(data: string) {
+  if (!data.includes("\u200B")) return data;
+  let start = 0;
+  while (data[start] === "\u200B") start++;
+  let end = data.length;
+  while (end > start && data[end - 1] === "\u200B") end--;
+  const lead = start > 0 ? " " : "";
+  if (end === data.length) return lead + data.slice(start);
+  const tail = data.slice(Math.max(start, end - 80), end);
+  const insideAddress = /[/@]\S*$/.test(tail);
+  return lead + data.slice(start, end) + (insideAddress ? "" : " ");
 }
 
 function pushChildren(
@@ -603,6 +618,7 @@ function collectStyleSheet($: CheerioAPI) {
   }
 
   const candidates: StyleRule[] = [];
+  const pageRules: StyleRule[] = [];
   // The same rule written twice decides nothing the later one does not.
   const lastOfKind = new Map<string, number>();
   parsedRules.forEach((parsed, order) => {
@@ -611,9 +627,15 @@ function collectStyleSheet($: CheerioAPI) {
   parsedRules.forEach((parsed, order) => {
     if (lastOfKind.get(ruleKey(parsed)) !== order) return;
     const source = parsed.selector.replace(/:(?:any-)?link\b/g, "[href]");
+    if (source.length > MAX_SELECTOR_LENGTH) {
+      noteLeftOut([{ ...parsed, selector: "*" }], touched, colored);
+      return;
+    }
     if (IGNORED_PSEUDO.test(source)) return;
     const paints = hasPaintProperty(parsed.declarations);
-    const mayShow = mayShowAgain(parsed.declarations);
+    const mayShow = parsed.maybe
+      ? !isPaintOnly(parsed)
+      : mayShowAgain(parsed.declarations);
     // A rule that may not apply matters only where it shows or colours.
     if (parsed.maybe && !paints && !mayShow) return;
     const selector = parseSelector(source);
@@ -625,33 +647,37 @@ function collectStyleSheet($: CheerioAPI) {
     if (!canApply(selector, document)) return;
     // A rule for a page or table body that the markup leaves out.
     const last = selector.compounds[selector.compounds.length - 1];
-    if (
-      paints &&
+    const forAbsentPage =
+      selector.compounds.length === 1 &&
       isPlainTag(last, ["html", "body"]) &&
-      !document.tags.has(last.tag)
-    ) {
-      colored.add("<*>");
-    }
-    candidates.push({
+      !document.tags.has(last.tag);
+    if (forAbsentPage && paints && parsed.maybe) colored.add("<*>");
+    const rule: StyleRule = {
       declarations: parsed.declarations,
       important: parsed.important,
-      specificity: specificityOf(source),
+      specificity: 0,
       order,
       selector,
       paints,
       mayShow,
       maybe: Boolean(parsed.maybe),
-      tier: tierOf(parsed, paints, mayShow),
+      tier: tierOf(parsed, paints),
       source,
-    });
+    };
+    if (forAbsentPage && !parsed.maybe) pageRules.push(rule);
+    candidates.push(rule);
   });
 
   // Rules that can hide come first, so rules that only colour use what is
   // left of the limit.
   const ranked = [...candidates].sort(
-    (a, b) => a.tier - b.tier || a.order - b.order,
+    (a, b) =>
+      a.tier - b.tier ||
+      Number(namesTag(a)) - Number(namesTag(b)) ||
+      a.order - b.order,
   );
   const kept = ranked.slice(0, MAX_STYLE_RULES);
+  for (const rule of kept) rule.specificity = specificityOf(rule.source);
   noteLeftOut(
     ranked.slice(MAX_STYLE_RULES).map((rule) => ({
       selector: rule.source,
@@ -679,8 +705,8 @@ function collectStyleSheet($: CheerioAPI) {
   }
 
   const inlineStyles = new Map<string, ParsedDeclarations>();
-  const comparisons = [0, 0, 0];
-  const simpleChecks = [0, 0, 0];
+  const comparisons = [0, 0, 0, 0, 0, 0];
+  const simpleChecks = [0, 0, 0, 0, 0, 0];
 
   function keysOf(element: ElementNode) {
     const keys = [`<${element.name}>`, "<*>"];
@@ -711,12 +737,13 @@ function collectStyleSheet($: CheerioAPI) {
     let colorDoubt = isNamedBy(keys, colored);
     let skippedShow = false;
 
-    const consider = (bucket: Bucket | undefined, tier: number) => {
+    const consider = (bucket: Bucket | undefined, slot: number) => {
       if (!bucket) return;
+      const tier = slot >> 1;
       for (const rule of bucket) {
         const { compounds } = rule.selector;
         if (compounds.length === 1) {
-          if (++simpleChecks[tier] > MAX_SIMPLE_CHECKS[tier]) {
+          if (++simpleChecks[slot] > MAX_SIMPLE_CHECKS[tier]) {
             skippedShow ||= rule.mayShow;
             colorDoubt ||= rule.paints;
           } else if (matchesCompound(element, compounds[0])) {
@@ -724,7 +751,7 @@ function collectStyleSheet($: CheerioAPI) {
           }
           continue;
         }
-        if (comparisons[tier] > MAX_RULE_COMPARISONS[tier]) {
+        if (comparisons[slot] > MAX_RULE_COMPARISONS[tier]) {
           skippedShow ||= rule.mayShow;
           colorDoubt ||= rule.paints;
           continue;
@@ -733,12 +760,18 @@ function collectStyleSheet($: CheerioAPI) {
         if (matchesSelector(element, rule.selector, budget)) {
           matching.push(rule);
         }
-        comparisons[tier] += 1 + MAX_MATCH_STEPS - budget.steps;
+        comparisons[slot] += 1 + MAX_MATCH_STEPS - budget.steps;
       }
     };
     buckets.forEach((tierBuckets, tier) => {
       if (tierBuckets.size === 0) return;
-      for (const key of keys) consider(tierBuckets.get(key), tier);
+      // Rules for a class or an id are counted apart from rules for a tag.
+      for (const key of keys) {
+        consider(
+          tierBuckets.get(key),
+          tier * 2 + (key.startsWith("<") ? 0 : 1),
+        );
+      }
     });
 
     if (matching.length === 0) {
@@ -760,7 +793,10 @@ function collectStyleSheet($: CheerioAPI) {
         inline,
         uncertain,
       );
-      for (const property of STYLESHEET_HIDING_PROPERTIES) {
+      for (const property of new Set([
+        ...declarations.keys(),
+        ...wider.keys(),
+      ])) {
         if (wider.get(property) !== declarations.get(property)) {
           declarations.delete(property);
         }
@@ -769,7 +805,12 @@ function collectStyleSheet($: CheerioAPI) {
     return { declarations, colorDoubt };
   }
 
-  return { declarationsFor, rootDoubt: colored.has("<*>") };
+  return {
+    declarationsFor,
+    rootDoubt: colored.has("<*>"),
+    // What the page itself sets when the markup has no html or body element.
+    pageDeclarations: cascade(pageRules, null, false),
+  };
 }
 
 function cascade(
@@ -813,8 +854,15 @@ function noteLeftOut(
   }
 }
 
+const bodyKeys = new WeakMap<Declarations, string>();
+
 function ruleKey(rule: ParsedRule) {
-  return `${rule.maybe ? "?" : ""}${rule.selector}{${[...rule.declarations].join(";")}|${[...rule.important].join(",")}}`;
+  let body = bodyKeys.get(rule.declarations);
+  if (body === undefined) {
+    body = `${[...rule.declarations].join(";")}|${[...rule.important].join(",")}`;
+    bodyKeys.set(rule.declarations, body);
+  }
+  return `${rule.maybe ? "?" : ""}${rule.selector}{${body}}`;
 }
 
 function splitSelectorList(text: string) {
@@ -837,6 +885,8 @@ function splitSelectorList(text: string) {
 // The class, id or tag that the last part of a selector names; "<*>" when it
 // cannot be told.
 function keyOfLastCompound(selector: string) {
+  if (selector.length > MAX_SELECTOR_LENGTH) return "<*>";
+  if (selector.trim() === ":root") return "<html>";
   const stripped = selector
     .replace(/\[[^\]]*\]/g, "")
     .replace(/::?[\w-]+\((?:[^()]|\([^()]*\))*\)/g, "")
@@ -857,10 +907,14 @@ function keyOfLastCompound(selector: string) {
 
 // 0: a rule with a value that hides; 1: other rules that are not only about
 // colour; 2: rules about colour only.
-function tierOf(rule: ParsedRule, paints: boolean, mayShow: boolean) {
-  if (!rule.maybe && canHideByValue(rule.declarations)) return 0;
-  if (paints && isPaintOnly(rule) && !mayShow) return 2;
-  return 1;
+function namesTag(rule: StyleRule) {
+  const last = rule.selector.compounds[rule.selector.compounds.length - 1];
+  return !last.id && last.classes.length === 0;
+}
+
+function tierOf(rule: ParsedRule, paints: boolean) {
+  if (paints && isPaintOnly(rule)) return 2;
+  return !rule.maybe && canHideByValue(rule.declarations) ? 0 : 1;
 }
 
 function canHideByValue(declarations: Declarations) {
@@ -911,17 +965,6 @@ function mayShowAgain(declarations: Declarations) {
   return false;
 }
 
-const NON_SCREEN_TYPES = new Set([
-  "print",
-  "speech",
-  "tty",
-  "tv",
-  "projection",
-  "handheld",
-  "braille",
-  "embossed",
-  "aural",
-]);
 const MEDIA_PART =
   /^(?:(only|not)\s+)?(all|screen|print|speech|tty|tv|projection|handheld|braille|embossed|aural)\b(.*)$/;
 
@@ -950,21 +993,33 @@ function classifyMediaPart(part: string): "always" | "never" | "maybe" {
   } else if (!part.startsWith("(")) {
     return "maybe";
   }
-  const onScreen = type === "all" || type === "screen";
-  if (negated) {
-    if (type === "all" || type === "screen") return "never";
-    return NON_SCREEN_TYPES.has(type) && !rest.trim() ? "always" : "maybe";
-  }
-  if (!onScreen) return "never";
   if (/\b(?:or|not)\b/.test(rest)) return "maybe";
-
-  let always = true;
-  for (const condition of rest.matchAll(/\(([^()]*)\)/g)) {
-    const result = classifyCondition(condition[1]);
-    if (result === "never") return "never";
-    if (result !== "always") always = false;
+  // Only conditions joined by "and" are read; anything else is left to doubt.
+  const conditions = [...rest.matchAll(/\(([^()]*)\)/g)];
+  const joiners = rest
+    .replace(/\([^()]*\)/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const expected = Math.max(0, conditions.length - (typed ? 0 : 1));
+  if (joiners.length !== expected || joiners.some((word) => word !== "and")) {
+    return "maybe";
   }
-  return always ? "always" : "maybe";
+
+  const onScreen = type === "all" || type === "screen";
+  let result: "always" | "never" | "maybe" = onScreen ? "always" : "never";
+  if (onScreen) {
+    for (const condition of conditions) {
+      const outcome = classifyCondition(condition[1]);
+      if (outcome === "never") {
+        result = "never";
+        break;
+      }
+      if (outcome !== "always") result = "maybe";
+    }
+  }
+  if (!negated) return result;
+  if (result === "maybe") return "maybe";
+  return result === "always" ? "never" : "always";
 }
 
 function classifyCondition(condition: string): "always" | "never" | "unknown" {
@@ -997,10 +1052,31 @@ function classifyCondition(condition: string): "always" | "never" | "unknown" {
   return pixels > 20_000 ? "never" : pixels <= 200 ? "always" : "unknown";
 }
 
-// A single `(property: value)` test whose value no browser knows.
-function isUnsupportedFeature(query: string) {
-  const match = /^\s*\(\s*([\w-]+)\s*:\s*([^()]+?)\s*\)\s*$/.exec(query);
-  return match ? !isValidValue(match[1], match[2].trim()) : false;
+const CERTAIN_SUPPORTS_PROPERTIES = new Set([
+  "display",
+  "visibility",
+  "opacity",
+  "font-size",
+  "color",
+  "background-color",
+]);
+
+// A single `(property: value)` test: whether the browser knows the value, or
+// null when the test is more than that.
+function supportsOutcome(query: string): "yes" | "no" | "maybe" {
+  const text = query.trim();
+  if (text.length > 200 || !text.startsWith("(") || !text.endsWith(")"))
+    return "maybe";
+  const inner = text.slice(1, -1);
+  const separator = inner.indexOf(":");
+  if (separator === -1 || /[()]/.test(inner)) return "maybe";
+  const property = inner.slice(0, separator).trim().toLowerCase();
+  const value = inner
+    .slice(separator + 1)
+    .trim()
+    .toLowerCase();
+  if (!CERTAIN_SUPPORTS_PROPERTIES.has(property) || !value) return "maybe";
+  return isValidValue(property, value) ? "yes" : "no";
 }
 
 function parseStyleRules(
@@ -1008,7 +1084,7 @@ function parseStyleRules(
   depth: number,
   maybe: boolean,
 ): ParsedRule[] {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/<!--|-->/g, " ");
+  const text = stripCssComments(css).replace(/<!--|-->/g, " ");
   const rules: ParsedRule[] = [];
   let position = 0;
 
@@ -1033,8 +1109,9 @@ function parseStyleRules(
         if (applies === "never") continue;
         conditional = applies === "maybe";
       } else if (name === "supports") {
-        if (isUnsupportedFeature(query)) continue;
-        conditional = true;
+        const outcome = supportsOutcome(query);
+        if (outcome === "no") continue;
+        conditional = outcome === "maybe";
       } else if (name !== "layer") {
         continue;
       }
@@ -1077,10 +1154,22 @@ function parseStyleRules(
 // The rules of a block that is not read as a whole.
 function looseRules(text: string): ParsedRule[] {
   const rules: ParsedRule[] = [];
-  for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const { declarations, important } = parseDeclarations(match[2], true);
+  let position = 0;
+  while (position < text.length) {
+    const open = text.indexOf("{", position);
+    if (open === -1) break;
+    const close = text.indexOf("}", open);
+    if (close === -1) break;
+    const inner = text.slice(open + 1, close);
+    if (inner.includes("{")) {
+      position = open + 1;
+      continue;
+    }
+    const selectors = text.slice(position, open);
+    position = close + 1;
+    const { declarations, important } = parseDeclarations(inner, true);
     if (declarations.size === 0) continue;
-    for (const selector of splitSelectorList(match[1])) {
+    for (const selector of splitSelectorList(selectors)) {
       if (selector.trim()) {
         rules.push({
           selector: encodeSelectorEscapes(selector.trim()),
@@ -1092,6 +1181,24 @@ function looseRules(text: string): ParsedRule[] {
     }
   }
   return rules;
+}
+
+function stripCssComments(css: string) {
+  if (!css.includes("/*")) return css;
+  let result = "";
+  let position = 0;
+  while (position < css.length) {
+    const start = css.indexOf("/*", position);
+    if (start === -1) {
+      result += css.slice(position);
+      break;
+    }
+    result += css.slice(position, start);
+    const end = css.indexOf("*/", start + 2);
+    if (end === -1) break;
+    position = end + 2;
+  }
+  return result;
 }
 
 function skipBlock(text: string, open: number) {
@@ -1113,7 +1220,7 @@ function parseDeclarations(
   const declarations: Declarations = new Map();
   const important = new Set<string>();
 
-  for (const declaration of style.replace(/\/\*[\s\S]*?\*\//g, "").split(";")) {
+  for (const declaration of stripCssComments(style).split(";")) {
     const separator = declaration.indexOf(":");
     if (separator === -1) continue;
     const property = unescapeCss(
@@ -1183,12 +1290,6 @@ function isValidValue(property: string, value: string) {
 function hasPaintProperty(declarations: Declarations) {
   return [...declarations.keys()].some(
     (property) => property.startsWith("background") || property === "color",
-  );
-}
-
-function hasHidingProperty(declarations: Declarations) {
-  return [...declarations.keys()].some((property) =>
-    STYLESHEET_HIDING_PROPERTIES.has(property),
   );
 }
 
@@ -1295,7 +1396,7 @@ function matchesAttribute(
   operator: string | undefined,
   expected: string,
 ) {
-  const text = actual.toLowerCase();
+  const text = actual.slice(0, MAX_ATTRIBUTE_LENGTH).toLowerCase();
   const value = expected.toLowerCase();
   switch (operator) {
     case "^=":
@@ -1354,7 +1455,7 @@ function matchesAncestors(
   const compound = selector.compounds[index];
   const combinator = selector.combinators[index];
   if (combinator === "+" || combinator === "~") {
-    let sibling = previousElement(element);
+    let sibling = previousElement(element, budget);
     while (sibling) {
       if (--budget.steps < 0) return false;
       if (
@@ -1364,7 +1465,7 @@ function matchesAncestors(
         return true;
       }
       if (combinator === "+") return false;
-      sibling = previousElement(sibling);
+      sibling = previousElement(sibling, budget);
     }
     return false;
   }
@@ -1389,9 +1490,12 @@ function matchesAncestors(
     .every((part) => isPlainTag(part, ["html", "body"]));
 }
 
-function previousElement(element: ElementNode) {
+function previousElement(element: ElementNode, budget: { steps: number }) {
   let node = (element as unknown as Linked).prev;
-  while (node && !isElement(node)) node = (node as unknown as Linked).prev;
+  while (node && !isElement(node)) {
+    if (--budget.steps < 0) return null;
+    node = (node as unknown as Linked).prev;
+  }
   return node as ElementNode | null;
 }
 

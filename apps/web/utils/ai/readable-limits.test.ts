@@ -263,6 +263,140 @@ describe("colour rules that cannot match", () => {
   });
 });
 
+describe("media queries that are inverted, broken or true", () => {
+  it("a query with not and a condition is not never true", () => {
+    const html = `<style>.x{display:none}@media not all and (max-width:479px){.x{display:block!important}}</style><div class="x">Visible</div>`;
+    expect(read(html)).toContain("Visible");
+  });
+
+  it("an inverted query that always holds hides", () => {
+    const html = `<style>@media not all and (max-width:1px){.x{display:none}}</style><p>Hello</p><div class="x">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+
+  it.each([
+    "@media only screen and max-width:600px",
+    "@media (max-width:600px",
+    "@media screen and",
+  ])("a broken query %s does not hide visible text", (query) => {
+    const html = `<style>${query}{.x{display:none}}</style><div class="x">Visible</div>`;
+    expect(read(html)).toContain("Visible");
+  });
+
+  it("a feature test the browser meets hides", () => {
+    const html = `<style>@supports (display:grid){.x{display:none}}</style><p>Hello</p><div class="x">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+});
+
+describe("a rule that may not apply can restore more than display", () => {
+  it.each([
+    [
+      "a height",
+      ".x{display:none;max-height:0;overflow:hidden}@media (min-width:600px){.x{display:block!important;max-height:none!important}}",
+    ],
+    [
+      "a font size",
+      ".x{font-size:0}@media (min-width:600px){.x{font-size:16px!important}}",
+    ],
+  ])("%s", (_name, css) => {
+    const html = `<style>${css}</style><div class="x">Visible</div>`;
+    expect(read(html)).toContain("Visible");
+  });
+});
+
+describe("the page rules of html without a body tag", () => {
+  it("compares the colours the rule sets", () => {
+    const html = `<style>body{color:#333}</style><p>Lunch</p><span style="color:#fff">${SECRET}</span>`;
+    expect(read(html)).not.toContain(SECRET);
+    expect(read(html)).toContain("Lunch");
+  });
+});
+
+describe("rules for a class are counted apart from rules for a tag", () => {
+  it("decides a class after many rules with attributes", () => {
+    const rules = Array.from(
+      { length: 4500 },
+      (_, index) => `p[data-a${index}]{display:none}`,
+    ).join("");
+    const html = `<style>${rules}.x{display:none}</style>${"<p>Hello</p>".repeat(600)}<div class="x">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+});
+
+describe("the plain text line that repeats one hidden word", () => {
+  it("keeps a visible line that holds a short hidden word", () => {
+    expect(
+      read("<div hidden>News</div>", "Good news Anna, meeting moved to 3pm"),
+    ).toBe("Good news Anna, meeting moved to 3pm");
+  });
+});
+
+describe("a preview with a style written inside a comment", () => {
+  it("uses the rules of a style that is wrapped in a comment", () => {
+    const html = `<style><!-- .x{display:none} --></style><div class="x">${SECRET} hidden preheader</div><p>Hello</p>${"<p>filler</p>".repeat(4000)}`;
+    expect(
+      readablePreview({
+        textHtml: html,
+        textPlain: "",
+        snippet: `${SECRET} hidden preheader Hello`,
+      }),
+    ).toBe("Hello");
+  });
+});
+
+describe("small mails that are built to be slow", () => {
+  const slow = 1500;
+  it.each([
+    [
+      "a feature test with spaces",
+      `<style>@supports (a:${" ".repeat(4000)}b{.x{color:red}}</style>`,
+    ],
+    ["many unclosed comments", "<!--".repeat(100_000)],
+    ["many unclosed styles", "<style ".repeat(100_000)],
+    [
+      "many brackets in a selector",
+      `<style>${"[".repeat(100_000)}{color:red}</style>`,
+    ],
+    [
+      "a long word before a zero-width space",
+      `<p>${"a".repeat(100_000)}\u200B<b>b</b></p>`,
+    ],
+    [
+      "no braces in a nested query",
+      `<style>@media screen{@media screen{@media screen{@media screen{${"x ".repeat(50_000)}}}}}</style>`,
+    ],
+    ["many comment openers in css", `<style>${"/*".repeat(100_000)}</style>`],
+  ])("reads %s quickly", (_name, html) => {
+    const start = performance.now();
+    read(html);
+    readablePreview({ textHtml: html, textPlain: "", snippet: "x" });
+    expect(performance.now() - start).toBeLessThan(slow);
+  });
+
+  it("reads rules with attribute tests on long values quickly", () => {
+    const rules = Array.from(
+      { length: 300 },
+      (_, index) => `div[title~=a${index}] i{display:none}`,
+    ).join("");
+    const html = `<style>${rules}</style><div title="${"b ".repeat(25_000)}">${"<i>x</i>".repeat(100)}</div>`;
+    const start = performance.now();
+    read(html);
+    expect(performance.now() - start).toBeLessThan(slow);
+  });
+
+  it("reads sibling rules with many comments in between quickly", () => {
+    const rules = Array.from(
+      { length: 300 },
+      (_, index) => `b.y${index} + p i{display:none}`,
+    ).join("");
+    const html = `<style>${rules}</style><b class="y1"></b>${"<!---->".repeat(20_000)}<p><i>x</i></p>`;
+    const start = performance.now();
+    read(html);
+    expect(performance.now() - start).toBeLessThan(slow);
+  });
+});
+
 describe("class names written with escapes", () => {
   it("applies a rule for an escaped class", () => {
     const html = `<style>.hidden{display:none}.sm\\:block{display:block}.sm\\:none{display:none}</style><div class="sm:none">${SECRET}</div><div class="hidden sm:block">Visible</div>`;
