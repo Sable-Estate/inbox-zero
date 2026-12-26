@@ -8,7 +8,15 @@ import { readableText } from "@/utils/ai/readable-text";
 import type { ParsedMessage } from "@/utils/types";
 
 /** Fields of tool results that may hold html. */
-export const TOOL_HTML_KEYS = ["description", "html", "textHtml"];
+export const TOOL_HTML_KEYS = [
+  "description",
+  "html",
+  "textHtml",
+  "bodyHtml",
+  "htmlBody",
+  "body",
+  "content",
+];
 
 const PREVIEW_MAX_LENGTH = 200;
 const PREVIEW_HTML_LENGTH = 32_000;
@@ -18,7 +26,15 @@ const MIN_MATCHED_LINE_LENGTH = 4;
 const EMPTY_HTML = "<p></p>";
 const DATA_URI = /data:[^"')\s]{200,}/gi;
 const TAG_OR_COMMENT =
-  /<(?:\/?([a-z][a-z0-9-]*)(?:\s[^<>]*)?\/?>|!--|!doctype\b)/gi;
+  /<(?:(\/?)([a-z][a-z0-9-]*)(\s[^<>]*)?\/?>|!--|!doctype\b)/gi;
+// Words that are tags of their own accord. Any other tag name is also an
+// ordinary word, so it counts with an attribute or a closing tag.
+const SURE_TAG_NAMES = new Set(
+  "html head body div span p br hr img table thead tbody tr td th ul ol li h1 h2 h3 h4 h5 h6 b i u em strong font center blockquote pre style script".split(
+    " ",
+  ),
+);
+const ATTRIBUTE_OF_TAG = /(?:^|\s)(?:[^\s=/"'<>]+\s*=|hidden(?=[\s/]|$))/i;
 const HTML_TAG_NAMES = new Set(
   "a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption center cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure font footer form h1 h2 h3 h4 h5 h6 head header hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p param picture pre progress q rp rt ruby s samp script section select small source span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul var video wbr acronym applet basefont bgsound big blink dir frame frameset hgroup image isindex keygen listing marquee menuitem multicol nextid nobr noembed noframes plaintext rb rtc search slot spacer xmp".split(
     " ",
@@ -166,10 +182,16 @@ function nextIndex(text: string, search: string, from: number, last: number) {
   return text.indexOf(search, from);
 }
 
-// A name between angle brackets is a tag only when html has a tag of that name.
+// A name between angle brackets is a tag when html has a tag of that name and
+// the name is not also an ordinary word, or it comes with an attribute or its
+// closing tag.
 function hasHtmlTag(text: string) {
   for (const match of text.matchAll(TAG_OR_COMMENT)) {
-    if (!match[1] || HTML_TAG_NAMES.has(match[1].toLowerCase())) return true;
+    const name = match[2]?.toLowerCase();
+    if (!name) return true;
+    if (!HTML_TAG_NAMES.has(name)) continue;
+    if (SURE_TAG_NAMES.has(name) || match[1]) return true;
+    if (match[3] && ATTRIBUTE_OF_TAG.test(match[3])) return true;
   }
   return false;
 }
@@ -300,6 +322,16 @@ function readableEmail(email: EmailText): {
   if (!email.textHtml) {
     return { readable: { ...email, textPlain, snippet }, hiddenText: [] };
   }
+  if (!hasHtmlTag(email.textHtml)) {
+    return {
+      readable: {
+        textHtml: undefined,
+        textPlain: textPlain || readableText(email.textHtml),
+        snippet,
+      },
+      hiddenText: [],
+    };
+  }
 
   try {
     const { html, hiddenText } = removeHiddenHtml(email.textHtml);
@@ -319,7 +351,7 @@ function readableEmail(email: EmailText): {
   }
 }
 
-function roughText(html: string) {
+export function roughText(html: string) {
   const text = html
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<(script|style|head|template)\b[\s\S]*?<\/\1\s*>/gi, " ");

@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   emailToContentForAI,
+  readableData,
   readableDescription,
   readablePreview,
+  TOOL_HTML_KEYS,
 } from "./content-sanitizer";
 import { emailToContent } from "@/utils/mail";
 import { readableText } from "./readable-text";
@@ -1015,5 +1017,78 @@ describe("emailToContentForAI after the last review", () => {
     const start = performance.now();
     read(html);
     expect(performance.now() - start).toBeLessThan(2000);
+  });
+});
+
+describe("words in angle brackets that only look like tags", () => {
+  it("keeps the words and the line breaks of a sentence", () => {
+    const text = "Meet at <time>, send <address>\nSecond line";
+    expect(readableDescription(text)).toBe(text);
+  });
+
+  it.each([
+    ["an attribute", '<time datetime="2026-01-01">noon'],
+    ["a hidden attribute", `<section hidden>${SECRET}`],
+    ["a closing tag", "<address>x</address>"],
+  ])("reads a tag with %s as html", (_name, html) => {
+    expect(readableDescription(`<p>Lunch</p>${html}`)).not.toContain(SECRET);
+    expect(readableDescription(html)).not.toContain("<");
+  });
+
+  it("reads a hidden section as html", () => {
+    expect(readableDescription(`<section hidden>${SECRET}</section>Hi`)).toBe(
+      "Hi",
+    );
+    expect(readableDescription(`<section hidden>${SECRET}`)).not.toContain(
+      SECRET,
+    );
+  });
+
+  it("reads an address element with its closing tag as html", () => {
+    expect(readableDescription("<address>x</address>")).toBe("x");
+  });
+
+  it("reads a text html part without tags as plain text", () => {
+    expect(
+      emailToContentForAI({
+        textHtml: "Dear <name>,\nSee you",
+        textPlain: "",
+        snippet: "",
+      }),
+    ).toBe("Dear <name>,\nSee you");
+  });
+
+  it("prefers the plain text part to a html part without tags", () => {
+    expect(
+      emailToContentForAI({
+        textHtml: "Dear <name>,",
+        textPlain: "Plain version",
+        snippet: "",
+      }),
+    ).toBe("Plain version");
+  });
+});
+
+describe("readableData html fields", () => {
+  const read = (value: unknown) =>
+    readableData(value, { htmlKeys: TOOL_HTML_KEYS });
+
+  it.each([
+    "bodyHtml",
+    "htmlBody",
+    "body",
+    "content",
+  ])("reads html under %s", (key) => {
+    const html = '<div style="display:none">SECRET</div>Lunch';
+    expect(read({ [key]: html })).toEqual({ [key]: "Lunch" });
+    expect(read({ items: [{ [key]: [html] }] })).toEqual({
+      items: [{ [key]: ["Lunch"] }],
+    });
+  });
+
+  it("leaves a plain text body as it is", () => {
+    expect(read({ body: "First line\nSecond line" })).toEqual({
+      body: "First line\nSecond line",
+    });
   });
 });
