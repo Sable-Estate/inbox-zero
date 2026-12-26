@@ -16,11 +16,16 @@ const logger = createTestLogger();
 const getToken = vi.fn();
 const verifyIdToken = vi.fn();
 
-vi.mock("@/utils/calendar/client", () => ({
-  fetchGoogleCalendars: vi.fn(),
-  getCalendarClientWithRefresh: vi.fn(),
-  getCalendarOAuth2Client: vi.fn(),
-}));
+vi.mock("@/utils/calendar/client", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/utils/calendar/client")>();
+  return {
+    ...actual,
+    fetchGoogleCalendars: vi.fn(),
+    getCalendarClientWithRefresh: vi.fn(),
+    getCalendarOAuth2Client: vi.fn(),
+  };
+});
 
 vi.mock("@/utils/gmail/oauth", () => ({
   fetchGoogleOpenIdProfile: vi.fn(),

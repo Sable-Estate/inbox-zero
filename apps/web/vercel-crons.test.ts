@@ -22,9 +22,12 @@ describe("engine crons", () => {
     "docs/hosting/self-hosting.mdx",
   ];
 
-  it.each(files)("%s names engine-mail and engine-sync", (file) => {
+  it.each(
+    files,
+  )("%s names engine-mail, engine-sync and engine-calendar", (file) => {
     const text = readFileSync(join(root, file), "utf8");
     expect(text).toContain("/api/cron/engine-mail");
     expect(text).toContain("/api/cron/engine-sync");
+    expect(text).toContain("/api/cron/engine-calendar");
   });
 });

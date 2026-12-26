@@ -54,6 +54,7 @@ import type {
   SearchRequest,
 } from "@/utils/engine/types";
 import {
+  type CalendarAccount,
   type EngineRowContext,
   type EngineSearchRow,
   fileLedgerKey,
@@ -77,11 +78,16 @@ const CONVERSATION_BUDGET_MS = 8000;
 const FRESHNESS_WAIT_MS = 500;
 const INDEX_MAX_ROWS = 200;
 const DEFAULT_BUSY_RETRY_SECONDS = 30;
-const ALL_SOURCES: readonly SearchSourceKind[] = ["mail", "chats", "files"];
+const ALL_SOURCES: readonly SearchSourceKind[] = [
+  "mail",
+  "chats",
+  "files",
+  "events",
+];
 const EXCLUDED_MAIL_ROLES = new Set(["draft", "spam", "trash"]);
 const EXCLUDED_MAIL_LABELS = new Set(["DRAFT", "SPAM", "TRASH"]);
 
-export type SearchSourceKind = "mail" | "chats" | "files" | "index";
+export type SearchSourceKind = "mail" | "chats" | "files" | "events" | "index";
 
 export type SearchSourceState =
   | "ok"
@@ -105,7 +111,7 @@ export type SearchSourceStatus = {
   // Only the index source sets this: per screen group, how many rows are shown
   // and what the engine counts in total (null when it cannot be trusted).
   indexGroups?: {
-    kind: "email" | "chat" | "file";
+    kind: "email" | "chat" | "file" | "event";
     shown: number;
     total: number | null;
     more: boolean;
@@ -148,6 +154,11 @@ export type SearchItemOpen =
       url: string | null;
       folder: string | null;
       sourceMessageId?: string | null;
+    }
+  | {
+      kind: "event";
+      emailAccountId: string;
+      url: string | null;
     };
 
 export type SearchItemWhy =
@@ -158,7 +169,7 @@ export type SearchItemWhy =
   | { kind: "inside" };
 
 export type SearchItem = {
-  kind: "email" | "chat" | "file";
+  kind: "email" | "chat" | "file" | "event";
   id: string;
   account: string;
   accounts: string[];
@@ -172,6 +183,13 @@ export type SearchItem = {
   why?: SearchItemWhy;
   // The conversation key for the whole-conversation button, exactly as written.
   conversation?: string;
+  // An event's own window and place; only an event row carries it.
+  event?: {
+    start: string | null;
+    end: string | null;
+    allDay: boolean;
+    place: string | null;
+  };
 };
 
 export type SearchItemMerge = {
@@ -333,7 +351,11 @@ export async function searchEverything(
   const mergedByKey = new Map<string, IndexedSearchEntry[]>();
   let itemsSoFar = 0;
   let sourcesDone = 0;
-  let sourcesTotal = requestedSources.length;
+  // Events have no live source of their own: the index answers for them, and
+  // runIndex counts that one source below.
+  let sourcesTotal = requestedSources.filter(
+    (source) => source !== "events",
+  ).length;
 
   let mailStatuses: SearchSourceStatus[] = [];
   let chatStatuses: SearchSourceStatus[] = [];
@@ -1044,14 +1066,18 @@ async function searchIndexSource({
     entries: [],
   };
 
-  const groups: { kind: EngineItemKind; group: "email" | "chat" | "file" }[] =
-    [];
+  const groups: {
+    kind: EngineItemKind;
+    group: "email" | "chat" | "file" | "event";
+  }[] = [];
   if (requestedSources.includes("mail"))
     groups.push({ kind: "email", group: "email" });
   if (requestedSources.includes("files"))
     groups.push({ kind: "file", group: "file" });
   if (requestedSources.includes("chats"))
     groups.push({ kind: "message", group: "chat" });
+  if (requestedSources.includes("events"))
+    groups.push({ kind: "event", group: "event" });
   const active = groups.filter((g) => sourcesForKind(g.kind).length > 0);
   if (active.length === 0) return off;
 
@@ -1081,6 +1107,7 @@ async function searchIndexSource({
   parentSignal?.addEventListener("abort", onParentAbort, { once: true });
 
   const accounts = new Map<string, string>();
+  const calendars = new Map<string, CalendarAccount>();
   const indexGroups: NonNullable<SearchSourceStatus["indexGroups"]> = [];
   const entries: SourceExecutionResult["entries"] = [];
   let failed = false;
@@ -1106,6 +1133,21 @@ async function searchIndexSource({
       controller.signal,
     );
     for (const row of accountRows) accounts.set(row.id, row.email);
+    if (active.some((group) => group.group === "event")) {
+      const calendarRows = await raceIndexDeadline(
+        prisma.calendarConnection.findMany({
+          where: { emailAccount: { userId } },
+          select: { id: true, email: true, emailAccountId: true },
+        }),
+        deadlineAt,
+        controller.signal,
+      );
+      for (const row of calendarRows)
+        calendars.set(row.id, {
+          emailAccountId: row.emailAccountId,
+          email: row.email,
+        });
+    }
 
     await Promise.all(
       active.map(async ({ kind, group }) => {
@@ -1155,10 +1197,21 @@ async function searchIndexSource({
                 dropped = true;
                 continue;
               }
+              // A calendar row lives on a CalendarConnection, so its mailbox is
+              // the one that connection belongs to. A connection of this
+              // person's that is gone takes its events with it.
+              const mailboxId =
+                item.source === "calendar"
+                  ? calendars.get(sourceRowId)?.emailAccountId
+                  : sourceRowId;
+              if (!mailboxId) {
+                dropped = true;
+                continue;
+              }
               if (
                 requestedAccountIds &&
                 !isDriveRow(item) &&
-                !requestedAccountIds.has(sourceRowId)
+                !requestedAccountIds.has(mailboxId)
               ) {
                 dropped = true;
                 continue;
@@ -1217,6 +1270,7 @@ async function searchIndexSource({
         const page = kept.slice(0, cap);
         const ctx: EngineRowContext = {
           accounts,
+          calendars,
           files,
           person,
           phrase,
@@ -1230,12 +1284,19 @@ async function searchIndexSource({
         entries.push(...groupEntries);
         // Every page was read: the count is exactly what is shown and kept.
         const exhausted = !cursor && !failed;
-        const capped = kept.length > page.length;
+        // One meeting held in two accounts is one row on screen, so the event
+        // group counts and caps meetings, not the copies each account returned.
+        const meetings = (rows: EngineSearchRow[]) =>
+          new Set(rows.map((row) => row.item_id)).size;
+        const shown = group === "event" ? meetings(page) : groupEntries.length;
+        const keptCount = group === "event" ? meetings(kept) : kept.length;
+        const capped =
+          group === "event" ? keptCount > shown : kept.length > page.length;
         indexGroups.push({
           kind: group,
-          shown: groupEntries.length,
+          shown,
           total: exhausted
-            ? kept.length
+            ? keptCount
             : dropped ||
                 engineTotal === null ||
                 requestedAccountIds ||
@@ -1503,9 +1564,14 @@ function parseSearchDate(
 }
 
 function normalizeSources(sources?: SearchSourceKind[]): SearchSourceKind[] {
-  if (sources === undefined) return [...ALL_SOURCES];
-  // The index is never a caller-requested source; it joins on its own.
-  return [...new Set(sources)].filter((source) => source !== "index");
+  const asked =
+    sources === undefined ? [...ALL_SOURCES] : [...new Set(sources)];
+  // The index is never a caller-requested source; it joins on its own. Events
+  // live only in the index, so without it they are not asked for at all.
+  const engineOn = Boolean(getEngineConfig());
+  return asked.filter(
+    (source) => source !== "index" && (source !== "events" || engineOn),
+  );
 }
 
 function normalizeAccountIds(
