@@ -25,7 +25,7 @@ export const searchEverythingInputShape = {
     ),
   from: z
     .string()
-    .refine(isFullSearchDate, {
+    .refine((value) => value === "" || isFullSearchDate(value), {
       message: "Must be a full day or full time (ISO 8601)",
     })
     .optional()
@@ -34,7 +34,7 @@ export const searchEverythingInputShape = {
     ),
   to: z
     .string()
-    .refine(isFullSearchDate, {
+    .refine((value) => value === "" || isFullSearchDate(value), {
       message: "Must be a full day or full time (ISO 8601)",
     })
     .optional()

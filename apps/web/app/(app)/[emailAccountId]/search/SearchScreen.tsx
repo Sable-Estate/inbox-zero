@@ -77,7 +77,16 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
       ),
     [qParam, kindParam, accountsParam, threadParam],
   );
-  const updatePageState = (next: SearchPageState) => {
+  const updatePageState = (changed: SearchPageState) => {
+    // A conversation stays only while nothing else on the page changes.
+    const sameSearch =
+      changed.q === pageState.q &&
+      changed.kind === pageState.kind &&
+      changed.accountIds.join(",") === pageState.accountIds.join(",");
+    const next =
+      changed.thread && changed.thread === pageState.thread && !sameSearch
+        ? { ...changed, thread: undefined }
+        : changed;
     const params = writeSearchPageState(next);
     setQParam(params.get("q"));
     setKindParam(params.get("kind"));
@@ -202,31 +211,49 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
 
   const indexGroups =
     state.sources.find((source) => source.id === "index")?.indexGroups ?? [];
+  // A live source that has more than it gave makes the group's count a floor.
+  const liveHasMore = (kind: SearchGroupKind) =>
+    state.sources.some(
+      (source) =>
+        source.id !== "index" &&
+        source.hasMore &&
+        source.kind === (kind === "email" ? "mail" : `${kind}s`),
+    );
   const groupCountLabel = (kind: SearchGroupKind, shown: number) => {
     const group = indexGroups.find((candidate) => candidate.kind === kind);
-    if (!group?.more) return `${shown}`;
-    if (group.total === null || group.total <= shown) return `${shown}+`;
+    if (!group?.more) return liveHasMore(kind) ? `${shown}+` : `${shown}`;
+    if (group.total === null || group.total <= shown || liveHasMore(kind)) {
+      return `${shown}+`;
+    }
     return t`${shown} of about ${group.total.toLocaleString()}`;
   };
   // Only the groups on screen count; a group the index has more of adds its
   // own total, any other adds its rows.
-  const visibleGroups = groups.filter((group) => group.items.length > 0);
-  const headingGroups = visibleGroups.map((group) => ({
-    shown: group.items.length,
-    index: indexGroups.find((candidate) => candidate.kind === group.kind),
-  }));
-  const headingMore = headingGroups.filter(({ index }) => index?.more);
-  const headingTotals = headingGroups.map(({ shown, index }) =>
-    index?.more && index.total !== null ? Math.max(index.total, shown) : shown,
+  const headingGroups = groups
+    .filter((group) => group.items.length > 0)
+    .map((group) => ({
+      kind: group.kind,
+      shown: group.items.length,
+      index: indexGroups.find((candidate) => candidate.kind === group.kind),
+    }));
+  const headingFloor = headingGroups.some(
+    ({ kind, index }) =>
+      liveHasMore(kind) || (index?.more && index.total === null),
   );
-  const headingCount =
-    headingMore.length === 0
-      ? `${visibleCount}`
-      : headingMore.some(({ index }) => index?.total === null)
-        ? `${visibleCount}+`
-        : t`${visibleCount} of about ${headingTotals
-            .reduce((sum, total) => sum + total, 0)
-            .toLocaleString()}`;
+  const headingMore = headingGroups.some(({ index }) => index?.more);
+  const headingTotal = headingGroups.reduce(
+    (sum, { shown, index }) =>
+      sum +
+      (index?.more && index.total !== null
+        ? Math.max(index.total, shown)
+        : shown),
+    0,
+  );
+  const headingCount = headingFloor
+    ? `${visibleCount}+`
+    : headingMore
+      ? t`${visibleCount} of about ${headingTotal.toLocaleString()}`
+      : `${visibleCount}`;
 
   return (
     <div className="mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6">

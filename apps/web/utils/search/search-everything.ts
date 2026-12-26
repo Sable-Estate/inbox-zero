@@ -48,7 +48,11 @@ import { getEngineConfig } from "@/utils/engine/config";
 import { EngineHttpError } from "@/utils/engine/client";
 import { type IndexFreshness, indexFreshness } from "@/utils/engine/freshness";
 import { searchEngine } from "@/utils/engine/search";
-import type { EngineItemKind, SearchRequest } from "@/utils/engine/types";
+import type {
+  EngineItem,
+  EngineItemKind,
+  SearchRequest,
+} from "@/utils/engine/types";
 import {
   type EngineRowContext,
   type EngineSearchRow,
@@ -176,6 +180,7 @@ export type SearchItemMerge = {
   open: SearchItemOpen;
   why?: SearchItemWhy;
   conversation?: string;
+  snippet?: string;
 };
 
 export type SearchSourceEvent = {
@@ -255,12 +260,15 @@ export async function searchEverything(
   input: SearchEverythingInput,
 ): Promise<SearchEverythingResult> {
   input.signal?.throwIfAborted();
-  if (input.thread) {
+  if (input.thread && getEngineConfig()) {
     return searchConversation(
       input.userId,
       input.thread,
       input.signal,
       input.logger,
+      input.createProvider
+        ? Math.max(1, Math.trunc(input.limit ?? DEFAULT_SEARCH_LIMIT))
+        : undefined,
     );
   }
   const textPredicate = buildTextPredicate(input.text);
@@ -1142,8 +1150,10 @@ async function searchIndexSource({
               }
               if (
                 personWords.length > 0 &&
-                !personWords.every((w) =>
-                  item.matched.includes(`query:${w}:person`),
+                !(
+                  personWords.every((w) =>
+                    item.matched.includes(`query:${w}:person`),
+                  ) && oneEntryHasWords(item, personWords)
                 )
               ) {
                 dropped = true;
@@ -1240,12 +1250,23 @@ async function searchIndexSource({
       ...baseStatus,
       state: "ok",
       count: entries.length,
-      hasMore: false,
+      hasMore: indexGroups.some((g) => g.more),
       indexGroups,
       freshness,
     },
     entries,
   };
+}
+
+// Each word may match a different entry in the engine's answer; a person is
+// one entry that has all the words.
+function oneEntryHasWords(row: Pick<EngineItem, "people">, words: string[]) {
+  return (row.people ?? []).some((entry) => {
+    const text = searchFold(
+      [entry.name, entry.address, entry.handle].filter(Boolean).join(" "),
+    );
+    return words.every((w) => text.includes(w));
+  });
 }
 
 function isDriveRow(row: { kind: string; source: string }) {
@@ -1315,6 +1336,7 @@ async function searchConversation(
   thread: string,
   signal: AbortSignal | undefined,
   logger: Logger,
+  limit?: number,
 ): Promise<SearchEverythingResult> {
   const rows: EngineSearchRow[] = [];
   let cursor: string | undefined;
@@ -1352,7 +1374,9 @@ async function searchConversation(
   const byKey = new Map<string, IndexedSearchEntry[]>();
   recordArrivedEntries(byKey, arrived, 0, false, ctx);
   const entries = [...byKey.values()].flat();
-  const items = sortEntriesNewestFirst(entries).map((entry) => entry.item);
+  const sorted = sortEntriesNewestFirst(entries).map((entry) => entry.item);
+  const items = limit ? sorted.slice(0, limit) : sorted;
+  if (items.length < sorted.length) hasMore = true;
   logger.trace("Conversation search", { count: items.length });
   return {
     items,
@@ -1706,6 +1730,7 @@ function recordArrivedEntries(
       updated.accounts.length !== existing.item.accounts.length ||
       updated.why !== existing.item.why ||
       updated.conversation !== existing.item.conversation ||
+      updated.snippet !== existing.item.snippet ||
       (updated.open.kind === "email" &&
         existing.item.open.kind === "email" &&
         updated.open.locations.length !== existing.item.open.locations.length);
@@ -1718,6 +1743,7 @@ function recordArrivedEntries(
         open: updated.open,
         why: updated.why,
         conversation: updated.conversation,
+        snippet: updated.snippet,
       });
     }
   });

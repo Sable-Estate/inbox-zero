@@ -658,6 +658,81 @@ describe("searchEverything with the index on", () => {
     expect(await askedWith({ from: "2026-03-01" }, [])).toBeUndefined();
   });
 
+  it("two words of a name must be one person, not two", async () => {
+    liveMail([]);
+    const base = indexResult().items[0];
+    vi.mocked(searchEngine).mockResolvedValue(
+      indexResult({
+        items: [
+          {
+            ...base,
+            people: [
+              { address: "dana@jones.example", name: "Dana Jones" },
+              { address: "bob@smith.example", name: "Bob Smith" },
+            ],
+            matched: [
+              "query:harbor",
+              "query:dana",
+              "query:smith",
+              "query:dana:person",
+              "query:smith:person",
+            ],
+          },
+        ],
+      }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      person: "Dana Smith",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items).toHaveLength(0);
+  });
+
+  it("a conversation asked while the engine is off runs the ordinary search", async () => {
+    vi.mocked(getEngineConfig).mockReturnValue(null);
+    liveMail([makeMessage()]);
+
+    const result = await searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      thread: "<x@harbor.example>",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(searchEngine).not.toHaveBeenCalled();
+    expect(result.items).toHaveLength(1);
+  });
+
+  it("the AI tool's conversation honours its limit", async () => {
+    const base = indexResult().items[0];
+    vi.mocked(searchEngine).mockResolvedValue(
+      indexResult({
+        items: Array.from({ length: 6 }, (_, i) => ({
+          ...base,
+          item_id: `c${i}`,
+          links: { message_id: `<c${i}@harbor.example>` },
+        })),
+      }),
+    );
+
+    const result = await searchEverything({
+      userId: "user_1",
+      thread: "<x@harbor.example>",
+      limit: 3,
+      createProvider: vi.fn() as never,
+      logger,
+    });
+
+    expect(result.items).toHaveLength(3);
+    expect(result.totals.hasMore).toBe(true);
+  });
+
   it("many files don't push mail out", async () => {
     liveMail([]);
     const base = indexResult().items[0];

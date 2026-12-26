@@ -86,7 +86,12 @@ function sourceStatus(
 function sourceLine(
   source: SearchSourceStatus,
   items: SearchItem[],
-  merged: { id: string; accounts: string[]; open: SearchItem["open"] }[] = [],
+  merged: {
+    id: string;
+    accounts: string[];
+    open: SearchItem["open"];
+    snippet?: string;
+  }[] = [],
   totals = { itemsSoFar: items.length, sourcesDone: 1, sourcesTotal: 3 },
 ): SearchStreamLine {
   return { type: "source", source, items, merged, totals };
@@ -283,6 +288,28 @@ describe("applySearchStreamLine", () => {
     ]);
     expect(state.items[0].open).toEqual(mergedOpen);
     expect(state.items[1].accounts).toEqual(["work@example.com"]);
+  });
+
+  it("a merge brings the live preview text to a row the index added without one", () => {
+    let state = initialSearchStreamState();
+    const a1 = { ...emailItem("a1"), snippet: "" };
+    state = applySearchStreamLine(state, sourceLine(sourceStatus(), [a1]));
+    state = applySearchStreamLine(
+      state,
+      sourceLine(
+        sourceStatus(),
+        [],
+        [
+          {
+            id: "a1",
+            accounts: a1.accounts,
+            open: a1.open,
+            snippet: "Lease ends in June",
+          },
+        ],
+      ),
+    );
+    expect(state.items[0].snippet).toBe("Lease ends in June");
   });
 
   it("corrects counts on the final line without reordering rows", () => {

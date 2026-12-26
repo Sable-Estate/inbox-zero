@@ -63,6 +63,7 @@ function applyMerge(items: SearchItem[], merge: SearchItemMerge): SearchItem[] {
           open: merge.open,
           why: merge.why ?? item.why,
           conversation: merge.conversation ?? item.conversation,
+          snippet: item.snippet || merge.snippet || "",
         }
       : item,
   );
@@ -122,6 +123,7 @@ export function applySearchStreamLine(
             open: final.open,
             why: final.why ?? item.why,
             conversation: final.conversation ?? item.conversation,
+            snippet: item.snippet || final.snippet,
           }
         : item;
     });
