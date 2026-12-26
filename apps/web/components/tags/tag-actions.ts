@@ -268,6 +268,7 @@ async function undo(ctx: TagContext, before: Before) {
       }),
     );
     if (!undone?.data) {
+      if (cantUndo) toastError({ description: ctx.text.cantUndo });
       // What is not put back yet stays on offer: nothing else holds it.
       toastUndo({
         message: ctx.text.failed,
