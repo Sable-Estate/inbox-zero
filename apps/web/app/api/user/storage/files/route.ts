@@ -4,10 +4,11 @@ import {
   searchStorageFiles,
   storageSearchSchema,
 } from "@/utils/storage-ledger/search";
+import { readTagsWithin } from "@/utils/engine/tags/read-within";
+import { placeKey } from "@/utils/engine/tags/places";
+import { engineErrorResponse } from "@/utils/engine/tags/http";
 
-export type GetStorageFilesResponse = Awaited<
-  ReturnType<typeof searchStorageFiles>
->;
+export type GetStorageFilesResponse = Awaited<ReturnType<typeof getFiles>>;
 
 export const GET = withEmailAccount("user/storage/files", async (request) => {
   const { userId, emailAccountId } = request.auth;
@@ -15,6 +16,28 @@ export const GET = withEmailAccount("user/storage/files", async (request) => {
   const filters = storageSearchSchema.parse(Object.fromEntries(params));
   // scope=all lists every mailbox the user owns; the DB where still pins userId.
   const allAccounts = params.get("scope") === "all";
+  try {
+    return NextResponse.json(
+      await getFiles({ userId, emailAccountId, allAccounts, filters }),
+    );
+  } catch (error) {
+    // A tag that cannot be filtered by is an error, never an unfiltered list.
+    if (filters.tag) return engineErrorResponse(error);
+    throw error;
+  }
+});
+
+async function getFiles({
+  userId,
+  emailAccountId,
+  allAccounts,
+  filters,
+}: {
+  userId: string;
+  emailAccountId: string;
+  allAccounts: boolean;
+  filters: Parameters<typeof searchStorageFiles>[0]["filters"];
+}) {
   const result = await searchStorageFiles({
     userId,
     ...(allAccounts ? {} : { emailAccountId }),
@@ -22,5 +45,20 @@ export const GET = withEmailAccount("user/storage/files", async (request) => {
     withSources: true,
     withSenders: true,
   });
-  return NextResponse.json(result);
-});
+  const read = await readTagsWithin(
+    userId,
+    result.files.map((f) => ({ kind: "file" as const, fileId: f.id })),
+  );
+  return {
+    ...result,
+    files: result.files.map((f) => {
+      const key = placeKey({ kind: "file", fileId: f.id });
+      return {
+        ...f,
+        // Absent when the engine is off or did not answer in time.
+        tags: read?.enabled ? (read.tags[key] ?? []) : undefined,
+        tagsAvailable: read?.enabled ? !read.unavailable.includes(key) : false,
+      };
+    }),
+  };
+}

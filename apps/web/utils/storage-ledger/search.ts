@@ -1,5 +1,6 @@
 import { z } from "zod";
 import prisma from "@/utils/prisma";
+import { taggedFileKeys } from "@/utils/engine/tags/tagged-files";
 import type { Prisma } from "@/generated/prisma/client";
 
 export const storageSourceLabels = {
@@ -22,6 +23,8 @@ export const storageSearchSchema = z.object({
   modifiedTo: z.coerce.date().optional(),
   senderEmail: z.string().trim().max(320).optional(),
   folder: z.string().trim().max(500).optional(),
+  /** An engine tag id; only files that carry it. */
+  tag: z.string().trim().min(1).max(128).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().max(128).optional(),
 });
@@ -69,12 +72,18 @@ export async function searchStorageFiles({
       })
     : undefined;
   signal?.throwIfAborted();
+  // Never an unfiltered list: a failing engine fails the search.
+  const taggedFiles = filters.tag
+    ? await taggedFileKeys(userId, filters.tag)
+    : undefined;
+  signal?.throwIfAborted();
   const where = buildWhere({
     userId,
     emailAccountId,
     emailAccountIds,
     filters,
     senderMessageIds,
+    taggedFiles,
   });
   const rows = await prisma.storageFile.findMany({
     where,
@@ -185,12 +194,14 @@ function buildWhere({
   emailAccountIds,
   filters,
   senderMessageIds,
+  taggedFiles,
 }: {
   userId: string;
   emailAccountId?: string;
   emailAccountIds?: string[];
   filters: StorageSearchFilters;
   senderMessageIds?: string[];
+  taggedFiles?: { connectionKey: string; fileIds: string[] }[];
 }): Prisma.StorageFileWhereInput {
   const and: Prisma.StorageFileWhereInput[] = [];
   if (filters.query)
@@ -203,6 +214,13 @@ function buildWhere({
   if (filters.type) and.push(typeFilter(filters.type));
   if (filters.folder) and.push({ folderPath: filters.folder });
   if (senderMessageIds) and.push({ sourceMessageId: { in: senderMessageIds } });
+  if (taggedFiles)
+    and.push({
+      OR: taggedFiles.map((t) => ({
+        connectionKey: t.connectionKey,
+        fileId: { in: t.fileIds },
+      })),
+    });
   return {
     deletedAt: null,
     emailAccount: buildEmailAccountScope({

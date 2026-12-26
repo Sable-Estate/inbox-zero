@@ -149,6 +149,17 @@ export function threadsQueryToPredicate(
       beforeMs: query.before ? query.before.getTime() : null,
     });
   }
+  if (query.tagMessageIds) {
+    // Any email of the conversation with the tag, also when only an untagged
+    // reply is in the folder shown.
+    clauses.push({
+      kind: "not",
+      predicate: {
+        kind: "no_matching_message",
+        predicate: { kind: "message", ids: query.tagMessageIds },
+      },
+    });
+  }
   if (query.anyOf?.length) {
     clauses.push({
       kind: "any",

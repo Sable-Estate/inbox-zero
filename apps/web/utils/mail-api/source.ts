@@ -755,6 +755,12 @@ function compileMailboxSearch(
       case "not":
         // Providers can't search by message id, so it only filters results.
         if (child.predicate.kind === "message") break;
+        // The same for "a conversation with one of these messages".
+        if (
+          child.predicate.kind === "no_matching_message" &&
+          child.predicate.predicate.kind === "message"
+        )
+          break;
         if (child.predicate.kind !== "role") return null;
         compiled.excludedRoles ??= [];
         compiled.excludedRoles.push(child.predicate.role);

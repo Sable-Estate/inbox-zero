@@ -44,6 +44,11 @@ import { sendDueTagChanges } from "@/utils/engine/tags/changes";
 import { readPlaceTags } from "@/utils/engine/tags/read";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/places";
 import { searchEngine } from "@/utils/engine/search";
+import {
+  searchStorageFiles,
+  storageSearchSchema,
+} from "@/utils/storage-ledger/search";
+import { taggedEmailIds } from "@/utils/engine/tags/tagged-emails";
 
 const users = ["tags-a", "tags-b"];
 const mailboxes = ["tags-a", "tags-a2", "tags-b"];
@@ -408,6 +413,64 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
       state: "off",
     });
     expect(engine.tagUses.size).toBe(0);
+  });
+
+  it("tag, folder and search together (files)", async () => {
+    const t = await tag("tags-a", "Filed", "project");
+    await prisma.storageFile.update({
+      where: { id: "sf-a-0" },
+      data: { folderPath: "/inbox-docs" },
+    });
+    await prisma.storageFile.update({
+      where: { id: "sf-a-1" },
+      data: { folderPath: "/elsewhere" },
+    });
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [{ kind: "file", fileId: "sf-a-0" }],
+      tagId: t.id,
+      state: "on",
+    });
+    const find = async (extra: Record<string, string>) =>
+      (
+        await searchStorageFiles({
+          userId: "tags-a",
+          filters: storageSearchSchema.parse({ tag: t.id, ...extra }),
+        })
+      ).files.map((f) => f.id);
+    expect((await find({})).sort()).toEqual(["sf-a-0", "sf-a-1"]);
+    expect(await find({ folder: "/inbox-docs" })).toEqual(["sf-a-0"]);
+    expect(await find({ folder: "/inbox-docs", query: "nothing" })).toEqual([]);
+    expect(await find({ query: "made-up" })).toHaveLength(2);
+  });
+
+  it("the tagged emails: ids of every page, only the person's own", async () => {
+    const t = await tag("tags-a", "Mail tag", "topic");
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [thread("tags-a", 1), thread("tags-a2", 2)],
+      tagId: t.id,
+      state: "on",
+    });
+    const { ids } = await taggedEmailIds("tags-a", t.id);
+    expect(ids.sort()).toEqual(["tags-a-m-1", "tags-a2-m-2"]);
+    await expect(taggedEmailIds("tags-b", t.id)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it("filter fails: no unfiltered list", async () => {
+    const t = await tag("tags-a", "Fails", "project");
+    engine.down = 503;
+    await expect(
+      searchStorageFiles({
+        userId: "tags-a",
+        filters: storageSearchSchema.parse({ tag: t.id }),
+      }),
+    ).rejects.toMatchObject({ status: 503 });
+    await expect(taggedEmailIds("tags-a", t.id)).rejects.toMatchObject({
+      status: 503,
+    });
   });
 
   it("no tag name, title or address in a log line", async () => {
