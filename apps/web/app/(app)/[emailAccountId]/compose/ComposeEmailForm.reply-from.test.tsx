@@ -269,7 +269,7 @@ const identity = {
   threadId: "t1",
   messageId: "reply:m1",
 };
-const accounts = (disconnectedAt: string | null = null) =>
+const accounts = (disconnectedAt: string | null = null): never[] =>
   [
     {
       id: "acc-1",
@@ -283,7 +283,7 @@ const accounts = (disconnectedAt: string | null = null) =>
       name: "B",
       account: { provider: "microsoft", disconnectedAt },
     },
-  ] as never;
+  ] as never[];
 const replyingToEmail = {
   threadId: "t1",
   messageId: "m1",

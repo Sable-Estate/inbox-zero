@@ -102,11 +102,10 @@ describe("getReplyFromAccounts", () => {
 
   it("offers none for a forward", () => {
     expect(
-      getReplyFromAccounts(
-        { forwardedMessageId: "m" },
-        [{ id: "a" }, { id: "b" }],
-        "a",
-      ),
+      getReplyFromAccounts({ forwardedMessageId: "m" }, [
+        { id: "a" },
+        { id: "b" },
+      ]),
     ).toBe(undefined);
   });
 });

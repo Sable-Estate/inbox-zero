@@ -71,10 +71,9 @@ async function readDraftFiles(
   const listed = await source.getDraftAttachments(draftId);
   if (!listed) throw new SafeError(MISSING_DRAFT_MESSAGE);
   const files: DraftFile[] = [];
-  for (const attachment of listed.attachments)
+  for (const attachment of listed.attachments) {
     try {
       files.push(await readDraftFile(source, attachment));
-      await onProgress?.();
     } catch (error) {
       // An expired sign-in is told as itself, not blamed on the file.
       if (
@@ -86,6 +85,9 @@ async function readDraftFiles(
         `Could not read ${attachment.filename}. Nothing was sent.`,
       );
     }
+    // Outside the try: a lost lease must reach the caller as itself.
+    await onProgress?.();
+  }
   if (files.length)
     assertDraftAttachmentLimits(
       files.slice(1).map((file) => ({ size: file.meta.size })),

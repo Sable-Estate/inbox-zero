@@ -212,4 +212,21 @@ describe("the lease is renewed while the copy is made", () => {
       "create",
     ]);
   });
+
+  it("lets a lost lease through as itself, not as an unreadable file", async () => {
+    const { source, target } = setup({ files: ["a.txt"] });
+    const lost = new Error("lease lost");
+    await expect(
+      copyDraftToMailbox({
+        source,
+        target,
+        draftId: "d1",
+        content,
+        onProgress: async () => {
+          throw lost;
+        },
+      }),
+    ).rejects.toMatchObject({ cause: lost });
+    expect(target.createDraft).not.toHaveBeenCalled();
+  });
 });

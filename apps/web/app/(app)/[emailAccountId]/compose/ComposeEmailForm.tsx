@@ -295,6 +295,7 @@ function ComposeEmailFormWithEngine(props: ComposeEmailFormProps) {
           <ComposeEmailFormContent
             {...props}
             fromAccounts={fromAccounts}
+            allAccounts={props.fromAccounts ?? accountsData?.emailAccounts}
             localDraftIdentity={localDraftIdentity}
             providerDraftMessageId={props.providerDraftMessageId}
             storedDraft={localDraft.draft}
@@ -333,6 +334,7 @@ function ComposeEmailFormContent({
   draftLoadError,
   replyingToEmail,
   fromAccounts,
+  allAccounts,
   accountProvider,
   accountSignatureHtml,
   sendingAddress,
@@ -362,6 +364,7 @@ function ComposeEmailFormContent({
 }: ComposeEmailFormProps & {
   localDraftIdentity?: ReplyDraftIdentity;
   storedDraft?: StoredReplyDraft;
+  allAccounts?: GetEmailAccountsResponse["emailAccounts"];
   initialAttachments: ComposeAttachment[];
   initialProviderDraftId?: string;
   initialDraftMissing: boolean;
@@ -850,7 +853,10 @@ function ComposeEmailFormContent({
         isComposeWindow={isComposeWindow}
         isInlineReply={isInlineReply}
         replyingToEmail={replyingToEmail}
-        fromAccounts={fromAccounts}
+        fromAccounts={
+          // A kept choice must stay changeable, e.g. after its mailbox was unlinked.
+          replyingToEmail && sendFrom ? allAccounts : fromAccounts
+        }
         accountProvider={accountProvider}
         selectedEmailAccountId={selectedEmailAccountId}
         senderAccountId={senderAccountId}
