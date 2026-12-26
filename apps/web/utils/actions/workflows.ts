@@ -153,8 +153,8 @@ export const cleanUpGoneWorkflowAction = actionClient
       ctx: { userId, emailAccountId, logger },
       parsedInput: { id },
     }): Promise<Outcome<boolean>> => {
-      const now = await service.loadWorkflow(userId, id, emailAccountId);
-      if (now.ok || now.problem !== "gone") return { ok: true, value: false };
+      if (!(await service.isDeleted(userId, id)))
+        return { ok: true, value: false };
       await cleanUpGone({
         userId,
         emailAccountId,

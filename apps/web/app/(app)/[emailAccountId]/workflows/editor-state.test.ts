@@ -142,6 +142,27 @@ describe("mailboxes of the steps when saving", () => {
     expect(result.steps).toEqual(found);
   });
 
+  it("gives a drive step that became a send step the only mailbox, or asks", () => {
+    const turned = [
+      {
+        id: "a",
+        do: "send",
+        instruction: "x",
+        to: ["me"],
+        source: "drive",
+        connection_id: "d1",
+      },
+    ] as DraftWorkflow["steps"];
+    const one = settleMailboxes(turned, [box("one")]);
+    expect(one.steps[0]).toMatchObject({
+      source: "gmail",
+      connection_id: "one",
+    });
+    expect(settleMailboxes(turned, [box("one"), box("two")]).ask).toEqual([
+      "a",
+    ]);
+  });
+
   it("asks nothing when only a find step has an old mailbox", () => {
     const result = settleMailboxes([steps[0]], [box("one"), box("two")]);
     expect(result.ask).toEqual([]);

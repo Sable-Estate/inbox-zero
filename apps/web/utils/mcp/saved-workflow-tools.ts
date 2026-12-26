@@ -534,10 +534,16 @@ async function buildSteps(
     };
     if (action === "send" || action === "forward") {
       const linked =
+        !step.mailbox &&
         out.connection_id &&
         (await linkedMailbox(subject.personId, out.connection_id));
-      if (!linked && kept?.connection_id) {
-        const mailbox = await chooseGoneMailbox(userId, subject, step.mailbox);
+      if (step.mailbox || (!linked && kept?.connection_id)) {
+        const mailbox = await chooseMailbox(
+          userId,
+          subject,
+          number,
+          step.mailbox,
+        );
         out.connection_id = mailbox.id;
         out.source = mailbox.source;
       } else if (!linked) {
@@ -552,11 +558,13 @@ async function buildSteps(
   return result;
 }
 
-// A step that sent from a mailbox that is not linked any more: with one
-// linked mailbox that is the one; with several the person chooses.
-async function chooseGoneMailbox(
+// The address the person chose, checked to be one of their own. Without one,
+// a step whose mailbox is gone gets the only linked mailbox; with several the
+// person chooses.
+async function chooseMailbox(
   userId: string,
   subject: EngineClaimSubject,
+  number: number,
   named: string | undefined,
 ) {
   const mailboxes = await listLinkedMailboxes(userId, subject.personId);
@@ -568,8 +576,11 @@ async function chooseGoneMailbox(
     if (found) return found;
   } else if (mailboxes.length === 1) return mailboxes[0];
   const addresses = mailboxes.map((m) => m.email).join(", ");
+  const reason = named
+    ? `"${named}" is not one of the person's mailboxes.`
+    : "It sent from a mailbox that is not linked any more.";
   throw new WorkflowToolError(
-    `${named ? `"${named}" is not one of the person's mailboxes. ` : ""}A step that sends was using a mailbox that is not linked any more. The person's mailboxes are: ${addresses}. Ask the person which one it should send from, then save again with that address as "mailbox" on the step.`,
+    `Step ${number}: ${reason} The person's mailboxes are: ${addresses}. Ask the person which one it should send from, then save again with that address as "mailbox" on the step.`,
   );
 }
 

@@ -871,6 +871,31 @@ describe("what the input gets wrong", () => {
         expect(engine.saveRequests()).toHaveLength(1);
       });
 
+      it("names the step in the question", async () => {
+        own.push({
+          id: "conn-second",
+          source: "microsoft_mail",
+          sourceRowId: "ea-second",
+        });
+        addresses["ea-second"] = "second@mail.example.test";
+        expect(await refusal(saveAgain())).toMatch(/^Step 2:/);
+      });
+
+      it("uses an address given on a step whose mailbox is still linked, and refuses an unknown one", async () => {
+        own.push({
+          id: "conn-second",
+          source: "microsoft_mail",
+          sourceRowId: "ea-second",
+        });
+        addresses["ea-second"] = "second@mail.example.test";
+        linked["conn-gone"] = { id: "conn-gone", source: "gmail" };
+        expect(await refusal(saveAgain("stranger@mail.example.test"))).toMatch(
+          /^Step 2:/,
+        );
+        await saveAgain("second@mail.example.test");
+        expect(savedStep()).toMatchObject({ connection_id: "conn-second" });
+      });
+
       it("only looks for mailboxes of the signed-in person", async () => {
         await saveAgain();
         expect(prisma.engineConnection.findMany).toHaveBeenCalledWith(

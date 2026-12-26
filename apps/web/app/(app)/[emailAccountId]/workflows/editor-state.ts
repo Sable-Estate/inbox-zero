@@ -85,13 +85,13 @@ export function settleMailboxes(
 ) {
   const ask: string[] = [];
   const settled = steps.map((step) => {
+    const sends = step.do === "send" || step.do === "forward";
     if (
       !step.connection_id ||
-      (step.source && !MAIL_SOURCES.includes(step.source)) ||
+      (!sends && step.source && !MAIL_SOURCES.includes(step.source)) ||
       mailboxes.some((m) => m.connectionId === step.connection_id)
     )
       return step;
-    const sends = step.do === "send" || step.do === "forward";
     if (sends && mailboxes.length > 1) ask.push(step.id);
     const { source: _s, connection_id: _c, ...rest } = step;
     const use = mailboxes[0];
