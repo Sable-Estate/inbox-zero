@@ -296,6 +296,43 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect([reads("s1"), reads("r1")]).toEqual([2, 1]);
     });
 
+    it("an engine that blips does not take the Bcc of sent mail away", async () => {
+      const sentFolder = a.folderId("sentitems");
+      a.add({
+        id: "s1",
+        parentFolderId: sentFolder,
+        bcc: ["bcc1@example.invalid"],
+      });
+      await step();
+      await step();
+      await step();
+      const conn = await link();
+      expect((await readerOf("engine-a")).bccDone).toBe(true);
+      const sends = () =>
+        engine
+          .ingestRequests()
+          .flatMap((r) => r.body.items)
+          .filter((i: { item_id: string }) => i.item_id === "s1");
+      const before = sends().length;
+      forgetAddressBookSupport();
+      engine.down = 503;
+      // the permanent-deletion check and a change meet an engine that is not answering
+      await step(2 * 24 * 60 * MINUTE);
+      engine.down = null;
+      forgetAddressBookSupport();
+      await step();
+      await step();
+      const people = engine
+        .visibleItems(conn.id)
+        .filter((i) => i.item_id === "s1")
+        .flatMap((i) => (i.people ?? []) as { role: string }[]);
+      expect(people.some((p) => p.role === "bcc")).toBe(true);
+      // not sent again without its Bcc
+      const last = sends().at(-1) as { people?: { role: string }[] };
+      expect(last.people?.some((p) => p.role === "bcc")).toBe(true);
+      expect(sends().length).toBeLessThanOrEqual(before + 1);
+    });
+
     it("words planted in body, preview and attachment data are never requested, stored, sent or logged; no address or subject in logs", async () => {
       a.add({
         id: "p1",

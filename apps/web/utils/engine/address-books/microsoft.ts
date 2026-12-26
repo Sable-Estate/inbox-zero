@@ -89,6 +89,21 @@ export function microsoftBookSource({
         throw error;
       }
 
+      async function folderExists(id: string) {
+        try {
+          await get((signal) =>
+            api(`/me/contactFolders/${encodeURIComponent(id)}`, signal)
+              .select("id")
+              .get(),
+          );
+          return true;
+        } catch (error) {
+          if (error instanceof BookReadError && error.failure.kind === "gone")
+            return false;
+          throw error;
+        }
+      }
+
       async function discoverFolders() {
         const ids = new Set<string>();
         // The default folder is the parent of any contact in it.
@@ -98,14 +113,15 @@ export function microsoftBookSource({
         );
         const parent = first.value?.[0]?.parentFolderId;
         if (parent) ids.add(parent);
-        else
-          for (const b of known)
-            if (b.book.startsWith(PREFIX) && ids.size === 0) {
-              // An empty default folder gives no id; a known one is kept.
-              ids.add(b.book.slice(PREFIX.length));
-            }
         const state = { complete: true };
         await listFolders(null, 0, ids, get, api, state);
+        // A folder known from before that the lists did not show (an empty
+        // default folder gives no id): kept only if it still exists.
+        for (const b of known) {
+          const id = b.book.slice(PREFIX.length);
+          if (!b.book.startsWith(PREFIX) || ids.has(id)) continue;
+          if (await folderExists(id)) ids.add(id);
+        }
         return {
           books: [...ids].map((id) => ({
             book: `${PREFIX}${id}`,

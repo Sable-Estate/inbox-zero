@@ -32,6 +32,7 @@ export type ReaderState = {
   checkNextAt: Date | null;
   bccCursor: string | null;
   bccDone: boolean;
+  bccOn: boolean;
 };
 
 export type MappedMail = {

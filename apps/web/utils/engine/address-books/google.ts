@@ -42,7 +42,10 @@ export function googleBookSource({
       return { books, denied };
     },
     // Changes when the person links again with another choice.
-    grantKey: (kind) => `${kind}:${grantedScope ?? ""}:${grantSecret}`,
+    // The setting for other contacts is part of it: switched on again, the
+    // book comes back.
+    grantKey: (kind) =>
+      `${kind}:${grantedScope ?? ""}:${grantSecret}${kind === "other" ? `:${otherEnabled}` : ""}`,
 
     async readPage({ book, mode, syncToken, cursor }) {
       try {

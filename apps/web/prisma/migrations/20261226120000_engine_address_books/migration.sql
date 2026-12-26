@@ -3,7 +3,8 @@ ALTER TABLE "EnginePerson" ADD COLUMN "nextLinkAt" TIMESTAMP(3);
 
 -- AlterTable
 ALTER TABLE "EngineMailReader" ADD COLUMN "bccCursor" TEXT,
-ADD COLUMN "bccDone" BOOLEAN NOT NULL DEFAULT false;
+ADD COLUMN "bccDone" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN "bccOn" BOOLEAN NOT NULL DEFAULT false;
 
 -- CreateTable
 CREATE TABLE "EngineBookSync" (

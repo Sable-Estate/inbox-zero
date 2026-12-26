@@ -3508,6 +3508,7 @@ model EngineMailReader {
   checkNextAt   DateTime?
   bccCursor     String? // sent mail read once more with its Bcc: where the list of it is
   bccDone       Boolean   @default(false)
+  bccOn         Boolean   @default(false) // the last sure answer: the engine takes the Bcc
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 

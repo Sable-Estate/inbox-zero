@@ -25,6 +25,9 @@ const HOUR_MS = 60 * 60 * 1000;
 // Our choice: a contact again after a week at the earliest, and only when a
 // newer email came.
 export const REREAD_AFTER_MS = 7 * 24 * HOUR_MS;
+// A contact whose email could not be read, or whose address was not taken,
+// is looked at again after a day.
+const RETRY_AFTER_MS = 24 * HOUR_MS;
 const PEOPLE_PER_RUN = 20;
 const CONTACTS_PER_PERSON = 10;
 const CANDIDATES = 200;
@@ -129,11 +132,38 @@ async function linkPerson(
 
   const wanted: ContactLinkRequest["links"] = [];
   // Marked as read only once the engine has taken what was found.
-  const afterSend: (() => Promise<void>)[] = [];
+  const afterSend: {
+    remember: () => Promise<void>;
+    key: string;
+    previous: { connectionId: string; itemId: string | null } | undefined;
+  }[] = [];
   for (const contact of due) {
     if (clock.expired()) break;
     const key = keys.get(contact.id) as string;
     const previous = lastRead.get(key);
+    try {
+      await lookAt(contact, key, previous);
+    } catch (error) {
+      // One contact must not hold up the others: it waits a day, behind them.
+      logger.warn("Signature of a contact not read", {
+        error: error instanceof Error ? error.name : "error",
+      });
+      await rememberRead(
+        previous?.connectionId ?? anchor?.id,
+        key,
+        previous?.itemId ?? null,
+        clock,
+        previous,
+        RETRY_AFTER_MS,
+      ).catch(() => undefined);
+    }
+  }
+
+  async function lookAt(
+    contact: (typeof due)[number],
+    key: string,
+    previous: { connectionId: string; itemId: string | null } | undefined,
+  ) {
     const { items } = await readTimeline(subject, { contact: contact.id });
     const newest = items.find((i) => i.direction === "from" && !i.shared);
     const connection = newest
@@ -155,26 +185,17 @@ async function linkPerson(
         previous?.itemId ?? null,
         clock,
       );
-      continue;
+      return;
     }
-    let linkedin: string | null = null;
-    try {
-      const body = await readBody(connection, newest.item_id);
-      if (body && !body.list) linkedin = linkedinFromSignature(body);
-    } catch (error) {
-      // Not read now; tried again with the next run.
-      logger.warn("Mail body not read for a signature", {
-        error: error instanceof Error ? error.name : "error",
-      });
-      continue;
-    }
+    const body = await readBody(connection, newest.item_id);
+    const linkedin = body && !body.list ? linkedinFromSignature(body) : null;
     const remember = () =>
       rememberRead(connection.id, key, newest.item_id, clock, previous);
     if (!linkedin) {
       await remember();
-      continue;
+      return;
     }
-    afterSend.push(remember);
+    afterSend.push({ remember, key, previous });
     wanted.push({
       connection_id: connection.id,
       item_id: newest.item_id,
@@ -183,8 +204,23 @@ async function linkPerson(
     });
   }
   if (wanted.length === 0) return 0;
-  const answer = await sendContactLinks(subject, { links: wanted });
-  for (const remember of afterSend) await remember();
+  let answer: Awaited<ReturnType<typeof sendContactLinks>>;
+  try {
+    answer = await sendContactLinks(subject, { links: wanted });
+  } catch (error) {
+    // Not taken: these contacts are looked at again tomorrow, behind the others.
+    for (const { key, previous } of afterSend)
+      await rememberRead(
+        previous?.connectionId ?? anchor?.id,
+        key,
+        previous?.itemId ?? null,
+        clock,
+        previous,
+        RETRY_AFTER_MS,
+      ).catch(() => undefined);
+    throw error;
+  }
+  for (const { remember } of afterSend) await remember();
   return answer.saved;
 }
 
@@ -194,16 +230,21 @@ async function rememberRead(
   itemId: string | null,
   clock: RunClock,
   previous?: { connectionId: string } | undefined,
+  retryAfterMs?: number,
 ) {
   if (!connectionId) return;
+  // Marked as read a week less the wait before it is looked at again.
+  const readAt = retryAfterMs
+    ? new Date(clock.now().getTime() - REREAD_AFTER_MS + retryAfterMs)
+    : clock.now();
   if (previous && previous.connectionId !== connectionId)
     await prisma.engineContactLinkRead.deleteMany({
       where: { connectionId: previous.connectionId, contactKey },
     });
   await prisma.engineContactLinkRead.upsert({
     where: { connectionId_contactKey: { connectionId, contactKey } },
-    create: { connectionId, contactKey, itemId, readAt: clock.now() },
-    update: { itemId, readAt: clock.now() },
+    create: { connectionId, contactKey, itemId, readAt },
+    update: { itemId, readAt },
   });
   // Unlinked while the email was read: nothing of it stays.
   await dropRowsIfUnlinked(connectionId);

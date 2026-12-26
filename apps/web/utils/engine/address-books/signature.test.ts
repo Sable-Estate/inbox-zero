@@ -128,4 +128,18 @@ describe("linkedinFromSignature", () => {
     const own = `<div>FYI</div><div class="gmail_signature"><a href="${mia}">in</a></div><div>---------- Forwarded message ---------</div><div><a href="${other}">in</a></div>`;
     expect(linkedinFromSignature({ html: own })).toBe(mia);
   });
+
+  it("a look-alike host is no LinkedIn", () => {
+    expect(
+      linkedinFromSignature({ text: "Best\nfakelinkedin.com/in/bob\n" }),
+    ).toBeNull();
+    expect(
+      linkedinFromSignature({
+        text: "Best\nhttps://fakelinkedin.com/in/bob\n",
+      }),
+    ).toBeNull();
+    expect(linkedinFromSignature({ text: "Best\nlinkedin.com/in/bob\n" })).toBe(
+      "https://www.linkedin.com/in/bob",
+    );
+  });
 });

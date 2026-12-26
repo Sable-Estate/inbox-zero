@@ -230,17 +230,128 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("LinkedIn from signatures", () => {
     await run();
     expect(engine.books.links).toEqual([]);
     engine.forced.length = 0;
+    // not at once: the contact waits a day, behind the others
     await run();
+    expect(engine.books.links).toEqual([]);
+    await run(DAY);
     expect(engine.books.links).toHaveLength(1);
   });
 
-  it("a body that cannot be read now is tried again with the next run", async () => {
-    bodies.set("from-2", new Error("made-up outage"));
+  it("a body that cannot be read now is tried again the next day, and does not hold up the others", async () => {
+    const stuck = Array.from({ length: 11 }, (_, i) =>
+      contact(`stuck${i}`, {
+        written_to: true,
+        newest_date: "2026-12-20T10:00:00Z",
+      }),
+    );
+    engine.people.contacts.set(personId, [
+      ...stuck,
+      contact("mia", { written_to: true, newest_date: "2026-12-01T10:00:00Z" }),
+    ]);
+    for (const c of stuck) {
+      engine.people.timeline.set(c.id, [
+        {
+          connection_id: connectionId,
+          item_id: `gone-${c.id}`,
+          direction: "from",
+        },
+      ]);
+      bodies.set(`gone-${c.id}`, new Error("made-up: message deleted"));
+    }
+    await run();
+    await run();
+    await run();
+    // mia was reached although ten others always fail
+    expect(reads).toContain("from-2");
+    expect(engine.books.links).toHaveLength(1);
+    // the failed ones come back a day later
+    const before = reads.filter((r) => r.startsWith("gone-")).length;
+    await run(DAY);
+    expect(reads.filter((r) => r.startsWith("gone-")).length).toBeGreaterThan(
+      before,
+    );
+  });
+
+  it("a timeline that fails for one contact does not stop the others", async () => {
+    engine.people.contacts.set(personId, [
+      contact("broken", {
+        written_to: true,
+        newest_date: "2026-12-20T10:00:00Z",
+      }),
+      contact("mia", { written_to: true, newest_date: "2026-12-01T10:00:00Z" }),
+    ]);
+    engine.people.timeline.set("broken", []);
+    engine.forced.push({
+      status: 500,
+      code: "storage_unavailable",
+      match: (r) => r.path === "/v1/timeline" && r.body.contact === "broken",
+    });
+    await run();
+    expect(reads).toContain("from-2");
+    expect(engine.books.links).toHaveLength(1);
+  });
+
+  it("a link the engine did not take is sent again with the next run", async () => {
+    engine.forced.push({
+      status: 503,
+      code: "storage_unavailable",
+      match: (r) => r.path === "/v1/contact-links",
+    });
     await run();
     expect(engine.books.links).toEqual([]);
-    expect(await prisma.engineContactLinkRead.count()).toBe(0);
-    bodies.set("from-2", signed());
+    engine.forced.length = 0;
+    // not at once: the contact waits a day, behind the others
     await run();
+    expect(engine.books.links).toEqual([]);
+    await run(DAY);
+    expect(engine.books.links).toHaveLength(1);
+  });
+
+  it("a body that cannot be read now is tried again the next day, and does not hold up the others", async () => {
+    const stuck = Array.from({ length: 11 }, (_, i) =>
+      contact(`stuck${i}`, {
+        written_to: true,
+        newest_date: "2026-12-20T10:00:00Z",
+      }),
+    );
+    engine.people.contacts.set(personId, [
+      ...stuck,
+      contact("mia", { written_to: true, newest_date: "2026-12-01T10:00:00Z" }),
+    ]);
+    for (const c of stuck) {
+      engine.people.timeline.set(c.id, [
+        {
+          connection_id: connectionId,
+          item_id: `gone-${c.id}`,
+          direction: "from",
+        },
+      ]);
+      bodies.set(`gone-${c.id}`, new Error("made-up: message deleted"));
+    }
+    await run();
+    await run();
+    await run();
+    // mia was reached although ten others always fail
+    expect(reads).toContain("from-2");
+    expect(engine.books.links).toHaveLength(1);
+    // the failed ones come back a day later
+    const before = reads.filter((r) => r.startsWith("gone-")).length;
+    await run(DAY);
+    expect(reads.filter((r) => r.startsWith("gone-")).length).toBeGreaterThan(
+      before,
+    );
+  });
+
+  it("a timeline that fails for one contact does not stop the others", async () => {
+    engine.people.contacts.set(personId, [
+      contact("broken", { written_to: true }),
+      contact("mia", { written_to: true }),
+    ]);
+    // the stand-in answers 404 for a contact it does not know
+    engine.people.timeline.delete("broken");
+    engine.people.contacts.get(personId)![0].id = "unknown-to-timeline";
+    await run();
+    expect(reads).toContain("from-2");
     expect(engine.books.links).toHaveLength(1);
   });
 

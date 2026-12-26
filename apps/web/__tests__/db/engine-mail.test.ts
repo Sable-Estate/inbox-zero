@@ -318,11 +318,15 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     await step();
     await step();
     const conn = await connectionOf("engine-a");
+    // versions, not requests: a refused batch is sent again as it was
     const sends = () =>
-      engine
-        .ingestRequests()
-        .flatMap((r) => r.body.items)
-        .filter((i: { item_id: string }) => i.item_id === "s1").length;
+      new Set(
+        engine
+          .ingestRequests()
+          .flatMap((r) => r.body.items)
+          .filter((i: { item_id: string }) => i.item_id === "s1")
+          .map((i: { version: number }) => i.version),
+      ).size;
     expect(
       (
         await prisma.engineMailReader.findFirstOrThrow({
@@ -334,6 +338,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     // the answer to the question is lost, not "no"
     forgetAddressBookSupport();
     engine.down = 503;
+    // the message changes while the answer is not known: it keeps its Bcc
+    a.setLabels("s1", ["SENT", "Label_1"]);
     await step();
     engine.down = null;
     expect(
@@ -346,7 +352,13 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     forgetAddressBookSupport();
     await step();
     await step();
-    expect(sends()).toBe(before);
+    const items = engine
+      .visibleItems(conn)
+      .filter((i) => i.item_id === "s1")
+      .flatMap((i) => (i.people ?? []) as { role: string }[]);
+    expect(items.some((p) => p.role === "bcc")).toBe(true);
+    // the change itself was sent once, with its Bcc
+    expect(sends()).toBe(before + 1);
   });
 
   it("two people: the same message id in both mailboxes, each finds only their own, a failing mailbox holds up no one", async () => {

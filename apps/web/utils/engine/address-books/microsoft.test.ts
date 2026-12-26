@@ -211,6 +211,30 @@ describe("Microsoft book source", () => {
     ]);
   });
 
+  it("a known folder that no longer exists is not kept; one that does is", async () => {
+    const notFound = () => {
+      throw Object.assign(new Error("not found"), { statusCode: 404 });
+    };
+    const { client: c } = client({
+      "/me/contacts": { value: [] },
+      "/me/contactFolders/OLD": notFound,
+      "/me/contactFolders/DEFAULT": { id: "DEFAULT" },
+      "/me/contactFolders/DEFAULT/childFolders": { value: [] },
+      "/me/contactFolders/OLD/childFolders": { value: [] },
+      "/me/contactFolders": { value: [] },
+    });
+    const source = microsoftBookSource({
+      client: c,
+      emailAccountId: "e",
+      grantedScope: "Contacts.Read",
+    });
+    const found = await source.discover([
+      { book: "folder:OLD", kind: "saved" },
+      { book: "folder:DEFAULT", kind: "saved" },
+    ]);
+    expect(found.books.map((b) => b.book)).toEqual(["folder:DEFAULT"]);
+  });
+
   it("without Contacts.Read nothing is read", async () => {
     const { client: c, calls } = client({});
     const source = microsoftBookSource({

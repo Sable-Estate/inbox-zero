@@ -79,22 +79,28 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
 
   let next: Prisma.EngineMailReaderUpdateManyMutationInput;
   try {
-    // Only while the engine has the address-book routes; an unreachable
-    // engine counts as not having them for this run.
+    // Only while the engine has the address-book routes. A sure answer is
+    // kept; when there is none (the engine did not answer), the last sure
+    // answer holds, so that the marks of sent mail do not change.
     const support = await addressBookSupport({
       personId: link.personId,
       orgId: link.orgId,
     }).catch(() => ({ supported: false, definitive: false }));
-    const bcc = support.supported;
-    // Only a sure "no" starts the list of sent mail over; a blip does not.
-    if (!support.supported && support.definitive && reader.bccDone) {
-      // Mail read without its Bcc meanwhile: the sent list goes once more later.
+    const bcc = support.definitive ? support.supported : reader.bccOn;
+    if (support.definitive && support.supported !== reader.bccOn) {
+      // A sure "no" also starts the list of sent mail over, for the next "yes".
       await prisma.engineMailReader.updateMany({
         where: { connectionId, leaseUntil: lease.until },
-        data: { bccDone: false, bccCursor: null },
+        data: {
+          bccOn: support.supported,
+          ...(support.supported ? {} : { bccDone: false, bccCursor: null }),
+        },
       });
-      reader.bccDone = false;
-      reader.bccCursor = null;
+      reader.bccOn = support.supported;
+      if (!support.supported) {
+        reader.bccDone = false;
+        reader.bccCursor = null;
+      }
     }
     const outcome = await new Pass({
       connectionId,

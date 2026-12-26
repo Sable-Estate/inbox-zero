@@ -215,4 +215,18 @@ describe("Google book source", () => {
     expect(make("a").grantKey("saved")).toBe(make("a").grantKey("saved"));
     expect(make("a").grantKey("saved")).not.toBe(make("b").grantKey("saved"));
   });
+
+  it("the book of other contacts comes back when its setting does", () => {
+    const make = (otherEnabled: boolean) =>
+      googleBookSource({
+        people: people(vi.fn()),
+        grantedScope:
+          "https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly",
+        otherEnabled,
+      });
+    expect(make(true).grantKey("other")).not.toBe(
+      make(false).grantKey("other"),
+    );
+    expect(make(true).grantKey("saved")).toBe(make(false).grantKey("saved"));
+  });
 });

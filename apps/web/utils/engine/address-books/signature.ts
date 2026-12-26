@@ -6,7 +6,7 @@ import { getOwnSignatureHtml } from "@/utils/email/signature-normalization";
 // Our choice: with no marked signature, the last lines of what they wrote.
 const LAST_LINES = 12;
 const URL_PATTERN =
-  /(?:https?:\/\/|(?:[a-z]{2,3}\.)?(?:www\.)?linkedin\.com\/)[^\s<>"')\]]+/gi;
+  /(?:https?:\/\/|(?<![\w.-])(?:[a-z]{2,3}\.)?(?:www\.)?linkedin\.com\/)[^\s<>"')\]]+/gi;
 
 const QUOTE_SELECTORS = [
   ".gmail_quote_container",
