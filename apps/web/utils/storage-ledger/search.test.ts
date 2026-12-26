@@ -66,6 +66,7 @@ describe("searchStorageFiles", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    prisma.orgTeamMember.findMany.mockResolvedValue([]);
     prisma.storageFile.findMany.mockImplementation((async (args?: {
       where?: {
         deletedAt?: null;

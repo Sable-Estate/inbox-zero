@@ -1,6 +1,11 @@
 import { z } from "zod";
 import prisma from "@/utils/prisma";
 import type { Prisma, StorageFile } from "@/generated/prisma/client";
+import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
+import {
+  storageSpaceLabel,
+  teamSpaceAccessWhere,
+} from "@/utils/storage-ledger/space-access";
 
 export const storageSourceLabels = {
   raven_drive: "Raven Drive",
@@ -22,6 +27,8 @@ export const storageSearchSchema = z.object({
   modifiedTo: z.coerce.date().optional(),
   senderEmail: z.string().trim().max(320).optional(),
   folder: z.string().trim().max(500).optional(),
+  // "" pins the person's own files; a space id pins that team space / Shared Drive.
+  space: z.string().max(128).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().max(128).optional(),
 });
@@ -69,12 +76,20 @@ export async function searchStorageFiles({
       })
     : undefined;
   signal?.throwIfAborted();
+  const scope = buildEmailAccountScope({
+    userId,
+    emailAccountId,
+    emailAccountIds,
+  });
+  const access = await teamSpaceAccessWhere(scope);
+  signal?.throwIfAborted();
   const where = buildWhere({
     userId,
     emailAccountId,
     emailAccountIds,
     filters,
     senderMessageIds,
+    access,
   });
   const rows = await prisma.storageFile.findMany({
     where,
@@ -113,11 +128,20 @@ export function storageFileToSearchFile(row: StorageFile) {
     sourceLabel:
       storageSourceLabels[row.source as keyof typeof storageSourceLabels] ??
       row.source,
+    spaceId: row.spaceId,
+    spaceName: storageSpaceLabel(row.source, row.spaceId, row.spaceName),
     mimeType: row.mimeType,
     folder: row.folderPath,
     sizeBytes: row.sizeBytes === null ? null : Number(row.sizeBytes),
     modifiedAt: row.providerModifiedAt,
     link: row.webUrl,
+    // Raven Drive files have no address of their own; this route asks the
+    // file's space for a short-lived one.
+    openUrl:
+      row.webUrl ??
+      (row.source === "raven_drive"
+        ? `/api/user/storage/open?id=${encodeURIComponent(row.id)}`
+        : null),
     sourceMessageId: row.sourceMessageId,
     fileId: row.fileId,
     owner: row.ownerEmail,
@@ -178,6 +202,11 @@ async function listSourcesWithFiles({
         emailAccountId,
         emailAccountIds,
       }),
+      AND: [
+        await teamSpaceAccessWhere(
+          buildEmailAccountScope({ userId, emailAccountId, emailAccountIds }),
+        ),
+      ],
     },
   });
   const order = Object.keys(storageSourceLabels);
@@ -192,14 +221,16 @@ function buildWhere({
   emailAccountIds,
   filters,
   senderMessageIds,
+  access,
 }: {
   userId: string;
   emailAccountId?: string;
   emailAccountIds?: string[];
   filters: StorageSearchFilters;
   senderMessageIds?: string[];
+  access: Prisma.StorageFileWhereInput;
 }): Prisma.StorageFileWhereInput {
-  const and: Prisma.StorageFileWhereInput[] = [];
+  const and: Prisma.StorageFileWhereInput[] = [access];
   if (filters.query)
     and.push({ name: { contains: filters.query, mode: "insensitive" } });
   if (filters.source) and.push({ source: filters.source });
@@ -209,6 +240,8 @@ function buildWhere({
     and.push({ providerModifiedAt: { lte: filters.modifiedTo } });
   if (filters.type) and.push(typeFilter(filters.type));
   if (filters.folder) and.push({ folderPath: filters.folder });
+  if (filters.space !== undefined)
+    and.push({ spaceId: filters.space === "" ? null : filters.space });
   if (senderMessageIds) and.push({ sourceMessageId: { in: senderMessageIds } });
   return {
     deletedAt: null,
@@ -298,9 +331,9 @@ export function storageFilesToCsv(
     "Modified",
     "Link",
   ];
-  const rows = files.map((file) => [
+  const rows = dedupeStorageFiles(files).map((file) => [
     file.name,
-    file.sourceLabel,
+    sourceWithSpace(file),
     file.folder ?? "",
     file.mimeType ?? "",
     file.sizeBytes ?? "",
@@ -317,4 +350,17 @@ function csvCell(value: string | number) {
   let text = String(value);
   if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** One file shown once: the same file reached through two mailboxes has two rows. */
+export function dedupeStorageFiles<
+  T extends { source: string; fileId: string },
+>(files: T[]): T[] {
+  const seen = new Set<string>();
+  return files.filter((file) => {
+    const key = `${file.source}:${file.fileId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

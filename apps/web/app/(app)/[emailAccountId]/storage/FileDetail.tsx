@@ -23,6 +23,7 @@ import { prefixPath } from "@/utils/path";
 import type { GetStorageSourceMessageResponse } from "@/app/api/user/storage/source-message/route";
 import type { EngineSource } from "@/utils/engine/types";
 import { formatFileSize, formatWhen, type StorageFileItem } from "./file-list";
+import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
 
 const ENGINE_SOURCE_OF_FILE: Record<string, EngineSource> = {
   raven_drive: "raven_drive",
@@ -39,7 +40,7 @@ export function FileDetail({
   file: StorageFileItem;
   isPhone: boolean;
   onBack: () => void;
-  onShowFolder: (folder: string) => void;
+  onShowFolder: (folder: string, spaceId: string | null) => void;
 }) {
   const { t } = useLingui();
   const folder = file.folder;
@@ -51,7 +52,7 @@ export function FileDetail({
   };
 
   const meta = [
-    file.sourceLabel,
+    sourceWithSpace(file),
     folder,
     formatFileSize(file.sizeBytes),
     file.modifiedAt ? formatWhen(file.modifiedAt) : null,
@@ -99,7 +100,9 @@ export function FileDetail({
               canAdd={file.source in ENGINE_SOURCE_OF_FILE}
             />
             {folder && (
-              <DropdownMenuItem onSelect={() => onShowFolder(folder)}>
+              <DropdownMenuItem
+                onSelect={() => onShowFolder(folder, file.spaceId)}
+              >
                 <FolderOpenIcon className="size-4" />
                 <Trans>Show the folder&apos;s files</Trans>
               </DropdownMenuItem>
@@ -112,9 +115,9 @@ export function FileDetail({
         <p className="text-sm text-muted-foreground">{meta.join(" · ")}</p>
 
         <div className="mt-4">
-          {file.link ? (
+          {file.openUrl ? (
             <Button asChild className="min-h-[44px]">
-              <a href={file.link} target="_blank" rel="noreferrer">
+              <a href={file.openUrl} target="_blank" rel="noreferrer">
                 <ExternalLinkIcon className="mr-2 size-4" />
                 <Trans>Open</Trans>
               </a>

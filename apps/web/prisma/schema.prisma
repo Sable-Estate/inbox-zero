@@ -2315,6 +2315,10 @@ model StorageFile {
   webUrl             String?
   checksum           String?
 
+  // The team space / Shared Drive a file lives in; null for a person's own files.
+  spaceId    String?
+  spaceName  String?
+
   sourceMessageId    String?
   sourceAttachmentId String?
 
@@ -2332,6 +2336,7 @@ model StorageFile {
   @@index([emailAccountId, deletedAt, providerModifiedAt])
   @@index([emailAccountId, name])
   @@index([emailAccountId, sourceMessageId])
+  @@index([connectionKey, spaceId, deletedAt, lastSeenAt])
 }
 
 enum StorageProvider {
@@ -2374,9 +2379,14 @@ model StorageSyncState {
   cursor         String? // Graph deltaLink / Google pageToken / Dropbox list_folder cursor / Box stream_position
   lastFullSyncAt DateTime?
   lastSyncAt     DateTime?
+  lastAttemptAt  DateTime?
   lastError      String?
   leaseToken     String?
   leaseExpiresAt DateTime?
+
+  // The team space / Shared Drive this state reads; null for the link's own pass.
+  spaceId    String?
+  spaceName  String?
 
   driveConnectionId String?
   driveConnection   DriveConnection? @relation(fields: [driveConnectionId], references: [id], onDelete: Cascade)

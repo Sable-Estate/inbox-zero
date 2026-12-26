@@ -8,6 +8,8 @@ export type StorageSourceName =
 export type LedgerEntry = {
   checksum?: string;
   createdAt?: Date;
+  /** The Shared Drive the provider says the file is in; the person's own pass uses it to leave rows of a drive pass alone. */
+  driveId?: string;
   fileId: string;
   folderPath?: string;
   mimeType?: string;
@@ -37,10 +39,13 @@ export class StorageSyncHttpError extends Error {
   readonly status: number;
   /** Start of the provider's error body; never shown to users or stored. */
   readonly detail: string;
+  /** The provider's short error reason (Google's `errors[0].reason`), read before the body was cut. */
+  readonly reason: string;
 
-  constructor(status: number, message: string, detail = "") {
+  constructor(status: number, message: string, detail = "", reason = "") {
     super(message);
     this.status = status;
     this.detail = detail;
+    this.reason = reason;
   }
 }
