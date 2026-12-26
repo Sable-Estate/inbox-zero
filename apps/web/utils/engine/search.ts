@@ -3,7 +3,10 @@ import { EngineHttpError, search } from "@/utils/engine/client";
 import { requireEngineConfig } from "@/utils/engine/config";
 import { LIVE_SOURCES_SQL } from "@/utils/engine/identity";
 import { runLane } from "@/utils/engine/outbox";
-import { fileConnectionKey } from "@/utils/engine/store-feeds/files";
+import {
+  FILE_SOURCES,
+  fileConnectionKey,
+} from "@/utils/engine/store-feeds/files";
 import { teamSpaceAccessWhere } from "@/utils/storage-ledger/space-access";
 import type {
   EngineSource,
@@ -51,7 +54,10 @@ export async function searchEngine(
 
   // A file item is kept only while a live, allowed StorageFile row stands behind
   // it; a team-space file whose member was taken off the team goes at once.
-  const fileItems = response.items.filter((i) => i.kind === "file");
+  // Attachments of mail are file items too, but no StorageFile row stands behind them.
+  const isStoredFile = (i: { kind: string; source: EngineSource }) =>
+    i.kind === "file" && FILE_SOURCES.some((source) => source === i.source);
+  const fileItems = response.items.filter(isStoredFile);
   const allowedFiles = await liveFileKeys({
     userId,
     fileItems,
@@ -59,7 +65,7 @@ export async function searchEngine(
   });
   const keptItems = response.items.filter((i) => {
     if (!connectionIds.has(i.connection_id)) return false;
-    if (i.kind !== "file") return true;
+    if (!isStoredFile(i)) return true;
     const rowId = rowIdByConnection.get(i.connection_id);
     return (
       rowId !== undefined &&
