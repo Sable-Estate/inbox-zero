@@ -49,7 +49,8 @@ vi.mock("@/utils/actions/projects", () => ({
 vi.mock("@/utils/actions/contact-linkedin", () => ({
   undoContactDecisionAction: (...args: unknown[]) => mocks.undo(...args),
 }));
-vi.mock("@/components/tags/use-tags", () => ({
+vi.mock("@/components/tags/use-tags", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/tags/use-tags")>()),
   refreshAllTags: (...args: unknown[]) => mocks.refresh(...args),
 }));
 vi.mock("@/utils/error", () => ({
@@ -122,6 +123,24 @@ describe("suggested tags", () => {
     expect(container.querySelector("[data-suggested]")?.className).toContain(
       "before:border-dashed",
     );
+  });
+
+  it("works out the suggestions again only for its own place after its answers", async () => {
+    mocks.decideTag.mockResolvedValue({ data: { decisionId: "d1" } });
+    renderFor(mail, [tag]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Accept Acme/ }),
+    );
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+    expect(mocks.refresh.mock.calls[0][1]).toEqual([mail]);
+  });
+
+  it("gives both buttons of a chip a larger tap area on a phone", async () => {
+    renderFor(mail, [tag]);
+    const accept = await screen.findByRole("button", { name: /^Accept Acme/ });
+    const refuse = screen.getByRole("button", { name: "Refuse tag Acme" });
+    expect(accept.className).toContain("max-sm:after:-inset-");
+    expect(refuse.className).toContain("max-sm:after:-inset-");
   });
 
   it("Yes hides the chip at once, sends the decision for the place and offers Undo", async () => {

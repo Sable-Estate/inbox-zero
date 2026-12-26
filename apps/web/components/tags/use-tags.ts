@@ -110,13 +110,20 @@ export function confirmPlaceChange(
 }
 
 // Everything that shows a tag is read again: rows, the picker, the filter's
-// emails, the menu, and the lists that hold their own rows.
-export async function refreshAllTags(mutate: ScopedMutator) {
-  // The suggestions can be slow: they come when they come, and what shows a
-  // tag does not wait for them.
-  mutate(
-    (key) => typeof key === "string" && key.startsWith(SUGGESTIONS_PREFIX),
-  ).catch(() => undefined);
+// emails, the menu, and the lists that hold their own rows. The suggestions
+// are worked out again only for the places that changed ("all" for a change of
+// a tag itself, such as its name): they are slow and no other place needs them.
+export async function refreshAllTags(
+  mutate: ScopedMutator,
+  suggestionsOf: TagPlace[] | "all",
+) {
+  const changed =
+    suggestionsOf === "all"
+      ? null
+      : new Set(suggestionsOf.map((place) => placeKey(place)));
+  // The suggestions come when they come, and what shows a tag does not wait
+  // for them.
+  mutate((key) => isSuggestionsKey(key, changed)).catch(() => undefined);
   await mutate(
     (key) =>
       typeof key === "string" &&
@@ -124,6 +131,22 @@ export async function refreshAllTags(mutate: ScopedMutator) {
       (key.startsWith(PLACE_PREFIX) || key.startsWith(MENU_KEY)),
   );
   window.dispatchEvent(new Event(TAGS_CHANGED_EVENT));
+}
+
+export function suggestionsKey(place: TagPlace) {
+  return `${SUGGESTIONS_PREFIX}?place=${encodeURIComponent(JSON.stringify(place))}`;
+}
+
+function isSuggestionsKey(key: unknown, changed: Set<string> | null) {
+  if (typeof key !== "string" || !key.startsWith(SUGGESTIONS_PREFIX))
+    return false;
+  if (!changed) return true;
+  try {
+    const raw = new URL(key, "http://local").searchParams.get("place");
+    return raw !== null && changed.has(placeKey(JSON.parse(raw) as TagPlace));
+  } catch {
+    return false;
+  }
 }
 
 export function useTagsMutate() {

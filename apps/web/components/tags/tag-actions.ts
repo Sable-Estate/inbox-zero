@@ -91,7 +91,7 @@ export async function pressTag({
   if (settled)
     for (const place of places) confirmPlaceChange(place, tag, state);
   offerUndo(ctx, state, before);
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, places);
 }
 
 // An unknown name: one press makes the tag and puts it on.
@@ -142,7 +142,7 @@ export async function pressNewTag({
   }
   if (settled) for (const place of places) confirmPlaceChange(place, tag, "on");
   offerNewTagUndo(ctx, all, tag.id, created);
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, places);
   return tag;
 }
 
@@ -187,7 +187,7 @@ export async function acceptOrRefuse({
     message: state === "on" ? ctx.text.accepted : ctx.text.refused,
     onUndo: () => undo(ctx, before),
   });
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, [place]);
 }
 
 export async function renameTag(ctx: TagContext, tagId: string, name: string) {
@@ -196,7 +196,7 @@ export async function renameTag(ctx: TagContext, tagId: string, name: string) {
     await failed(ctx, result);
     return false;
   }
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, "all");
   return true;
 }
 
@@ -205,7 +205,7 @@ export async function deleteTag(ctx: TagContext, tagId: string) {
   if (!result?.data) return await failed(ctx, result);
   const { tag, uses, truncated } = result.data;
   offerDeleteUndo(ctx, { tag, uses, truncated });
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, "all");
 }
 
 type DeletedTag = {
@@ -232,7 +232,7 @@ function offerDeleteUndo(ctx: TagContext, deleted: DeletedTag) {
         await failed(ctx, undone);
         return;
       }
-      await refreshAllTags(ctx.mutate);
+      await refreshAllTags(ctx.mutate, "all");
     },
   });
 }
@@ -249,7 +249,7 @@ function offerNewTagUndo(
       await undo(ctx, all);
       // Also deleted when nothing else has it.
       if (created) await attempt(() => deleteTagIfUnusedAction({ tagId }));
-      await refreshAllTags(ctx.mutate);
+      await refreshAllTags(ctx.mutate, "all");
     },
   });
 }
@@ -288,7 +288,10 @@ async function undo(ctx: TagContext, before: Before) {
           confirmPlaceChange(entry.place, { id: entry.tagId }, entry.state);
   }
   if (cantUndo) toastError({ description: ctx.text.cantUndo });
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(
+    ctx.mutate,
+    before.map((entry) => entry.place),
+  );
 }
 
 // The place keeps its other tags; a place whose tags are not known yet is
@@ -328,7 +331,7 @@ async function failed(ctx: TagContext, result: Result) {
             ctx.text.failed,
           ),
   });
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, []);
 }
 
 // A call that never reached the server (offline) is a failed press like any

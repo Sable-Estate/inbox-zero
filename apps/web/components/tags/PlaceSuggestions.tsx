@@ -9,7 +9,7 @@ import { watch } from "@/components/AddToProject";
 import { toastError, toastUndo } from "@/components/Toast";
 import { TagChip } from "@/components/tags/TagChips";
 import { useTagContext } from "@/components/tags/use-tag-text";
-import { refreshAllTags } from "@/components/tags/use-tags";
+import { refreshAllTags, suggestionsKey } from "@/components/tags/use-tags";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { undoContactDecisionAction } from "@/utils/actions/contact-linkedin";
 import {
@@ -40,9 +40,7 @@ export function PlaceSuggestions({
   const ctx = useTagContext();
   const { emailAccountId } = useAccount();
   const { data } = useSWR<GetEngineTagSuggestionsResponse>(
-    enabled && place.kind !== "conversation"
-      ? `/api/engine/tags/suggestions?place=${encodeURIComponent(JSON.stringify(place))}`
-      : null,
+    enabled && place.kind !== "conversation" ? suggestionsKey(place) : null,
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
   // Answered and not yet read back: hidden at once, shown again if not saved.
@@ -62,7 +60,7 @@ export function PlaceSuggestions({
     const kept = await work().catch(() => false);
     if (!kept) setAnswered(without(key));
     busy.current.delete(key);
-    await refreshAllTags(ctx.mutate);
+    await refreshAllTags(ctx.mutate, [place]);
   };
 
   // Gone from the screen only while the answer is on its way; whatever the
@@ -75,7 +73,7 @@ export function PlaceSuggestions({
     );
     if (failed(undone)) return toastFailure(undone);
     showAgain(s);
-    await refreshAllTags(ctx.mutate);
+    await refreshAllTags(ctx.mutate, [place]);
   };
 
   const decide = (s: Suggestion, action: "accept" | "refuse") => {
@@ -138,7 +136,7 @@ export function PlaceSuggestions({
           if (failed(undone)) return toastFailure(undone);
         }
         showAgain(s);
-        await refreshAllTags(ctx.mutate);
+        await refreshAllTags(ctx.mutate, [place]);
       },
     });
     watch(
