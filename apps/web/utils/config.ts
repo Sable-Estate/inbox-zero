@@ -1,9 +1,12 @@
 import { env } from "@/env";
+import {
+  EMAIL_ACCOUNT_HEADER,
+  SIGNED_OUT_ELSEWHERE_HEADER,
+} from "@/utils/http-headers";
 
 export const AI_GENERATED_FIELD_VALUE = "___AI_GENERATE___";
 
-export const EMAIL_ACCOUNT_HEADER = "X-Email-Account-ID";
-export const SIGNED_OUT_ELSEWHERE_HEADER = "X-Signed-Out-Elsewhere";
+export { EMAIL_ACCOUNT_HEADER, SIGNED_OUT_ELSEWHERE_HEADER };
 // Set on the first refused request: the session cookie is cleared by that
 // same response, and later page loads still need to know to wipe the device.
 export const SIGNED_OUT_ELSEWHERE_COOKIE = "signed-out-elsewhere";

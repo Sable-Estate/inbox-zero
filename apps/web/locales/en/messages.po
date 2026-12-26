@@ -4164,8 +4164,8 @@ msgid "Connect Slack in Settings"
 msgstr "Connect Slack in Settings"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here."
-msgstr "Connect Slack or Teams in Settings to see your conversations here."
+msgid "Connect Slack or Teams in <0>Settings</0> to see your conversations here."
+msgstr "Connect Slack or Teams in <0>Settings</0> to see your conversations here."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -8741,6 +8741,10 @@ msgstr "Is starred"
 msgid "Is unread"
 msgstr "Is unread"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "It can't be added again yet: the earlier copy is still being taken back."
+msgstr "It can't be added again yet: the earlier copy is still being taken back."
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It can't be shared here."
 msgstr "It can't be shared here."
@@ -10331,6 +10335,10 @@ msgstr "More"
 msgid "More actions"
 msgstr "More actions"
 
+#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+msgid "More folders"
+msgstr "More folders"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "More message actions"
 msgstr "More message actions"
@@ -10886,6 +10894,10 @@ msgstr "No executed rules found for this period."
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "No expiry"
 msgstr "No expiry"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files here yet."
+msgstr "No files here yet."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "No files match."
@@ -11608,6 +11620,10 @@ msgstr "Only calls I organize"
 #: app/(app)/[emailAccountId]/meetings/join-rule-options.ts
 msgid "Only calls with people outside my company"
 msgstr "Only calls with people outside my company"
+
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Only colleagues of this organization can be added."
+msgstr "Only colleagues of this organization can be added."
 
 #: app/(app)/[emailAccountId]/assistant/settings/DraftConfidenceSetting.tsx
 msgid "Only draft when the AI is very sure of the right reply. Many emails will get no draft."
@@ -12369,6 +12385,7 @@ msgstr "Projects"
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 #: components/AddToProject.tsx
 msgid "Projects can't be reached right now"
 msgstr "Projects can't be reached right now"
@@ -15370,6 +15387,10 @@ msgstr "The answer broke off."
 msgid "The authentication request was invalid. Please try again."
 msgstr "The authentication request was invalid. Please try again."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "The change was not accepted."
+msgstr "The change was not accepted."
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "the channel"
 msgstr "the channel"
@@ -15709,6 +15730,10 @@ msgstr "This calendar authorization request was invalid. Please try again."
 msgid "This can take up to a minute after an app update."
 msgstr "This can take up to a minute after an app update."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "This can't be added to a project."
+msgstr "This can't be added to a project."
+
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "This can't be changed for this rule type."
 msgstr "This can't be changed for this rule type."
@@ -15864,6 +15889,7 @@ msgstr "This member has not allowed org admin analytics."
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "This page isn't available"
 msgstr "This page isn't available"
 
@@ -17853,6 +17879,10 @@ msgstr "Your inbox, automatically sorted"
 #: app/(app)/license/page.tsx
 msgid "Your license is activated"
 msgstr "Your license is activated"
+
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Your mailbox is busy. Try again in a moment."
+msgstr "Your mailbox is busy. Try again in a moment."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "Your meeting notetaker is still enabled. Connect a calendar so it can find upcoming meetings."

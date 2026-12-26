@@ -219,6 +219,17 @@ describe("getAddAccountBillingText", () => {
     );
   });
 
+  it("says nothing about billing when premium checks are bypassed", async () => {
+    const { env } = await import("@/env");
+    const bypass = env as { NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS?: boolean };
+    bypass.NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS = true;
+    try {
+      expect(getAddAccountBillingText(null)).toBeNull();
+    } finally {
+      bypass.NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS = undefined;
+    }
+  });
+
   it("does not promise included accounts on per-account legacy plans", () => {
     expect(
       getAddAccountBillingText({

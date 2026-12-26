@@ -3,6 +3,8 @@ import {
   getAppNavigation,
   getMoreItems,
   isAppNavigationActive,
+  markActiveItems,
+  showsMobileCompose,
 } from "./app-navigation";
 
 const flags = {
@@ -187,7 +189,7 @@ describe("shared app navigation", () => {
     expect(
       withoutUnread.find((item) => item.name === "Discussions"),
     ).toMatchObject({
-      href: "/account-1/shared",
+      href: "/shared",
       count: 0,
     });
     expect(
@@ -203,7 +205,7 @@ describe("shared app navigation", () => {
     expect(
       withUnread.find((item) => item.name === "Discussions"),
     ).toMatchObject({
-      href: "/account-1/shared",
+      href: "/shared",
       count: 3,
     });
     expect(
@@ -233,5 +235,61 @@ describe("shared app navigation", () => {
         .filter((item) => isAppNavigationActive(item, path))
         .map((item) => item.name),
     ).toEqual(expected ? [expected] : []);
+  });
+
+  it("highlights exactly one item on a page that is in the menu and under More", () => {
+    const items = getAppNavigation("account-1", flags);
+    for (const path of [
+      "/account-1/projects",
+      "/account-1/projects/p1",
+      "/account-1/mail",
+      "/account-1/storage",
+    ])
+      expect(
+        items.filter((item) => isAppNavigationActive(item, path)).length,
+      ).toBe(1);
+    expect(
+      items.find((item) => isAppNavigationActive(item, "/account-1/projects"))
+        ?.name,
+    ).toBe("Projects");
+  });
+
+  it("gives a page to More when the bar drawn has no item for it", () => {
+    const bar = getAppNavigation("account-1", flags).filter(
+      (item) => item.name !== "Projects",
+    );
+    const names = bar.map((item) => item.name);
+    expect(
+      bar
+        .filter((item) =>
+          isAppNavigationActive(item, "/account-1/projects", names),
+        )
+        .map((item) => item.name),
+    ).toEqual(["More"]);
+  });
+
+  it.each([
+    ["/account-1/today", true],
+    ["/account-1/mail", true],
+    ["/account-1/mail?type=sent", true],
+    ["/account-1/mail/chats", false],
+    ["/account-1/more", false],
+    ["/account-1/settings", false],
+    ["/account-1/storage", false],
+    ["/account-1/projects", false],
+  ])("shows the phone compose button on %s: %s", (path, expected) => {
+    expect(showsMobileCompose(path)).toBe(expected);
+  });
+
+  it("marks only the more specific row when a screen has its own menu", () => {
+    const items = getAppNavigation("account-1", flags);
+    expect(
+      markActiveItems(items, "/account-1/mail", ["Emails"]).filter(
+        (item) => item.active,
+      ),
+    ).toEqual([]);
+    expect(
+      markActiveItems(items, "/account-1/mail").filter((item) => item.active),
+    ).toHaveLength(1);
   });
 });

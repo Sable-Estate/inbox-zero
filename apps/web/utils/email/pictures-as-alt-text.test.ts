@@ -326,6 +326,31 @@ describe("picturesAsAltText definitions under text", () => {
     expect(picturesAsAltText(text)).toBe(text);
   });
 
+  it("measures a list item in a quote from the end of the quote marks", () => {
+    expect(
+      picturesAsAltText(`> - a\n>\n>       code\n> [a]: ${PIC}\n> ![a]`),
+    ).toBe("> - a\n>\n>       code\n> \n> a");
+  });
+
+  it("measures a quote inside a list item from the line start", () => {
+    const text = `- > a\n\n    text\n[x]: ${PIC}\n![x]`;
+    expect(picturesAsAltText(text)).toBe(text);
+  });
+
+  it("takes a definition after code inside a list item", () => {
+    expect(picturesAsAltText(`- a\n\n      code\n[a]: ${PIC}\n![a]`)).toBe(
+      "- a\n\n      code\n\na",
+    );
+    expect(picturesAsAltText(`1. a\n\n        code\n[a]: ${PIC}\n![a]`)).toBe(
+      "1. a\n\n        code\n\na",
+    );
+  });
+
+  it("reads a line less than four columns past the item's text as the item's own", () => {
+    const text = `1. a\n\n      para\n[a]: ${PIC}\n\n![a]`;
+    expect(picturesAsAltText(text)).toBe(text);
+  });
+
   it.each([
     ["the start of the text", `[a]: ${PIC}\n![a]`, "\na"],
     ["a blank line", `Notes\n\n[a]: ${PIC}\n\n![a]`, "Notes\n\n\n\na"],

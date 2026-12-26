@@ -1,5 +1,12 @@
 import { SafeError } from "@/utils/error";
 import {
+  NOT_ACCEPTED,
+  NOT_SUPPORTED,
+  OTHER_ORGANIZATION,
+  PROJECT_UNAVAILABLE,
+  PROJECTS_UNREACHABLE,
+} from "@/utils/projects/messages";
+import {
   ProjectRefusedError,
   ProjectsUnreachableError,
   ProjectUnavailableError,
@@ -11,9 +18,9 @@ export async function plain<T>(run: () => Promise<T>): Promise<T> {
     return await run();
   } catch (error) {
     if (error instanceof ProjectUnavailableError)
-      throw new SafeError("This page isn't available");
+      throw new SafeError(PROJECT_UNAVAILABLE);
     if (error instanceof ProjectsUnreachableError)
-      throw new SafeError("Projects can't be reached right now");
+      throw new SafeError(PROJECTS_UNREACHABLE);
     if (error instanceof ProjectRefusedError)
       throw new SafeError(refusalText(error));
     throw error;
@@ -21,11 +28,9 @@ export async function plain<T>(run: () => Promise<T>): Promise<T> {
 }
 
 function refusalText(error: ProjectRefusedError) {
-  if (error.code === "other_organization")
-    return "Only colleagues of this organization can be added.";
-  if (error.code === "not_supported")
-    return "This can't be added to a project.";
+  if (error.code === "other_organization") return OTHER_ORGANIZATION;
+  if (error.code === "not_supported") return NOT_SUPPORTED;
   if (error.code === "mailbox_busy" || error.code === "share_standing")
     return error.message;
-  return "The change was not accepted.";
+  return NOT_ACCEPTED;
 }

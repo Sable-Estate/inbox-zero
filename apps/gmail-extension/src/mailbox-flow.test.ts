@@ -97,6 +97,50 @@ describe("content and background script together", () => {
   });
 });
 
+describe("what the worker answers", () => {
+  const ask = (message: Record<string, unknown>) =>
+    chrome.runtime.sendMessage({ type: "address", popOut: true, ...message });
+
+  it("says to ask again only while the mailbox is not known and there is an account number", async () => {
+    expect(await ask({ mailbox: null, account: "2" })).toEqual({
+      address: null,
+      retry: true,
+    });
+    expect(await ask({ mailbox: null, account: null })).toEqual({
+      address: null,
+      retry: false,
+    });
+  });
+
+  it("does not say to ask again when the server said no", async () => {
+    await openPage("/mail/u/1/", "Inbox - person@example.com - Gmail");
+    vi.stubGlobal("fetch", async () => new Response("no", { status: 403 }));
+    expect(await ask({ mailbox: null, account: "1" })).toEqual({
+      address: null,
+    });
+  });
+
+  it("treats a window with its own view address as a pop-out, whatever its title says", async () => {
+    await openPage("/mail/u/1/", "Inbox - person@example.com - Gmail");
+    await openPage("/mail/u/1/?view=cm", "Offer - someone@example.net - Gmail");
+    expect(asked).toEqual(["person@example.com", "person@example.com"]);
+  });
+
+  it("gives a pop-out nothing once the main page spoke more than two minutes ago", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      await openPage("/mail/u/1/", "Inbox - person@example.com - Gmail");
+      vi.setSystemTime(Date.now() + 121_000);
+      expect(await ask({ mailbox: null, account: "1" })).toEqual({
+        address: null,
+        retry: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 async function openPage(url: string, title: string) {
   for (const stop of stops.splice(0)) stop();
   document.body.innerHTML = "";

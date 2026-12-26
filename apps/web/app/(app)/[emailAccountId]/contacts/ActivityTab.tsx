@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
-  BriefcaseIcon,
   CalendarIcon,
   FileIcon,
   MailIcon,
@@ -142,9 +141,8 @@ function Row({
   indent?: boolean;
 }) {
   const { t } = useLingui();
-  const Icon = row.inProject
-    ? BriefcaseIcon
-    : row.kind === "file"
+  const Icon =
+    row.kind === "file"
       ? FileIcon
       : row.kind === "chat"
         ? MessageSquareIcon
@@ -197,7 +195,7 @@ function Row({
         {body}
       </Link>
     );
-  if (row.open.type === "external")
+  if (row.open.type === "external" && isWebAddress(row.open.href))
     return (
       <a
         href={row.open.href}
@@ -218,4 +216,12 @@ function byConversation(rows: ActivityRow[]) {
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups.values()];
+}
+
+function isWebAddress(href: string) {
+  try {
+    return ["http:", "https:"].includes(new URL(href).protocol);
+  } catch {
+    return false;
+  }
 }

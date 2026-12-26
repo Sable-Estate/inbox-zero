@@ -188,7 +188,12 @@ export function MailSidebar({
     >
       <AppSidebarHeader collapsed={collapsed} hideToggle={hideToggle} />
       {account}
-      <AppNavigation collapsed={collapsed} onCompose={onCompose} />
+      {/* Emails is where this sidebar already is; its own rows say which view. */}
+      <AppNavigation
+        collapsed={collapsed}
+        onCompose={onCompose}
+        quietNames={["Emails"]}
+      />
 
       {/* The negative margin lets the scrollbar sit in the sidebar's own
           padding, so a platform-width bar can't crowd the unread counts. */}
@@ -218,7 +223,7 @@ export function MailSidebar({
               expanded={showMailboxes}
               onToggle={() => setShowMailboxes((open) => !open)}
             >
-              <Trans>More</Trans>
+              <Trans>More folders</Trans>
             </GroupHeading>
             <SidebarGroupContent open={showMailboxRows}>
               <nav className="flex flex-col gap-px">

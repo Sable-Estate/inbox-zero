@@ -226,7 +226,9 @@ export function getAddAccountBillingText(
       }
     | null
     | undefined,
-): string {
+): string | null {
+  // Nothing is billed here, so there is nothing to say about price.
+  if (env.NEXT_PUBLIC_BYPASS_PREMIUM_CHECKS) return null;
   const seatModel = getStripeSeatModel(premium?.stripePriceId);
 
   if (seatModel === "per_person" && premium?.tier) {

@@ -12,10 +12,20 @@ It needs a paid plan with AI access or an own AI key.
 
 In a pop-out window it never reads the page title: the mailbox comes from a main
 Gmail page of the same account number, which the background worker remembers. A
-pop-out asks at most five times in all, about half a second apart.
+pop-out counts every page whose address has a `view` (a pop-out, or a window
+opened from a mailto link); only a page without one is a main page. A pop-out
+asks again, at most five times in all and about half a second apart, only while
+the worker does not know the mailbox yet and the address has an account number;
+when the server says no it stops.
 
-The worker forgets the mailbox when Chrome stops it after it has been idle for
-about 30 seconds. A pop-out opened after that may get no picture.
+The worker keeps the mailbox of an account number for two minutes after a main
+page last reported it, because Google renumbers accounts after a sign-out. It
+also forgets it when Chrome stops the worker after it has been idle for about 30
+seconds. A pop-out opened after that gets no picture, and the mail goes out as
+always.
+
+After the extension is switched off or updated, a page that is still open adds
+no more pictures.
 
 It reads only the address of the open mailbox and the compose window, and sends
 nothing else. See `docs/hosting/mail-add-ons.mdx` for installing it.

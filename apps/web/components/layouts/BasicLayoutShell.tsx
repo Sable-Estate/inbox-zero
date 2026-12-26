@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
-import { BasicFooterLine } from "@/components/layouts/BasicFooterLine";
 import { cn } from "@/utils";
 
 const LAYOUT_CLASSNAME = "max-w-6xl mx-auto px-6 lg:px-8 xl:px-0";
@@ -14,7 +13,6 @@ export function BasicLayoutShell({ children }: { children: React.ReactNode }) {
         </Link>
       </header>
       <main className={cn("isolate", LAYOUT_CLASSNAME)}>{children}</main>
-      <BasicFooterLine className={LAYOUT_CLASSNAME} />
     </div>
   );
 }
