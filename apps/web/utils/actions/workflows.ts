@@ -1,0 +1,270 @@
+"use server";
+
+import { after } from "next/server";
+import { actionClient } from "@/utils/actions/safe-action";
+import {
+  confirmWorkflowBody,
+  copyWorkflowBody,
+  draftFromOutputBody,
+  draftFromRuleBody,
+  draftFromWordsBody,
+  restoreWorkflowBody,
+  saveWorkflowBody,
+  shareWorkflowBody,
+  startRunBody,
+  switchWorkflowBody,
+  undoSendBody,
+  workflowIdBody,
+} from "@/utils/actions/workflows.validation";
+import { isEngineOn, type Outcome } from "@/utils/workflows/service";
+import * as service from "@/utils/workflows/service";
+import {
+  draftFromOutput,
+  draftFromRule,
+  draftFromWords,
+} from "@/utils/workflows/draft/draft";
+import type { DraftResult } from "@/utils/workflows/draft/types";
+import {
+  copyWorkflowToDrive,
+  joined,
+  startWorkflowByHand,
+  stopWorkflow,
+  trashWorkflowCopy,
+  undoWorkflowSend,
+} from "@/utils/workflows/joined";
+import { getEmailAccountWithAi } from "@/utils/user/get";
+import type { Logger } from "@/utils/logger";
+
+export const saveWorkflowAction = actionClient
+  .metadata({ name: "saveWorkflow" })
+  .inputSchema(saveWorkflowBody)
+  .action(
+    async ({
+      ctx: { userId, emailAccountId, logger },
+      parsedInput: { id, from, content, requestId, confirm },
+    }) => {
+      const result = await service.save({
+        userId,
+        id,
+        from,
+        content,
+        requestId,
+        confirm,
+        openEmailAccountId: emailAccountId,
+      });
+      if (result.ok) {
+        if (id) await takeBackWaitingMail({ userId, workflowId: id, logger });
+        copyToDriveLater({
+          userId,
+          emailAccountId,
+          workflowId: result.value.id,
+        });
+      }
+      return result;
+    },
+  );
+
+export const restoreWorkflowAction = actionClient
+  .metadata({ name: "restoreWorkflow" })
+  .inputSchema(restoreWorkflowBody)
+  .action(
+    async ({
+      ctx: { userId, emailAccountId, logger },
+      parsedInput: { id, version, from },
+    }) => {
+      const result = await service.restore({ userId, id, version, from });
+      if (result.ok) {
+        await takeBackWaitingMail({ userId, workflowId: id, logger });
+        copyToDriveLater({ userId, emailAccountId, workflowId: id });
+      }
+      return result;
+    },
+  );
+
+export const switchWorkflowAction = actionClient
+  .metadata({ name: "switchWorkflow" })
+  .inputSchema(switchWorkflowBody)
+  .action(async ({ ctx: { userId, logger }, parsedInput: { id, on } }) => {
+    const result = await service.switchOnOff({ userId, id, on });
+    if (result.ok && !on)
+      await takeBackWaitingMail({ userId, workflowId: id, logger });
+    return result;
+  });
+
+export const confirmWorkflowAction = actionClient
+  .metadata({ name: "confirmWorkflow" })
+  .inputSchema(confirmWorkflowBody)
+  .action(async ({ ctx: { userId }, parsedInput: { id, outgoingHash } }) =>
+    service.confirm({ userId, id, hash: outgoingHash }),
+  );
+
+export const shareWorkflowAction = actionClient
+  .metadata({ name: "shareWorkflow" })
+  .inputSchema(shareWorkflowBody)
+  .action(async ({ ctx: { userId }, parsedInput: { id, shared } }) =>
+    service.share({ userId, id, shared }),
+  );
+
+// Delete is final in the engine: this only switches it off, so the screen can
+// hide it and offer Undo. removeWorkflowAction sends the real delete.
+export const hideWorkflowAction = actionClient
+  .metadata({ name: "hideWorkflow" })
+  .inputSchema(workflowIdBody)
+  .action(async ({ ctx: { userId, logger }, parsedInput: { id } }) => {
+    const result = await service.switchOnOff({ userId, id, on: false });
+    if (result.ok)
+      await takeBackWaitingMail({ userId, workflowId: id, logger });
+    return result;
+  });
+
+export const removeWorkflowAction = actionClient
+  .metadata({ name: "removeWorkflow" })
+  .inputSchema(workflowIdBody)
+  .action(
+    async ({
+      ctx: { userId, emailAccountId, logger },
+      parsedInput: { id },
+    }) => {
+      await takeBackWaitingMail({ userId, workflowId: id, logger });
+      const result = await service.remove(userId, id);
+      if (result.ok) {
+        after(async () => {
+          try {
+            await trashWorkflowCopy({ userId, emailAccountId, workflowId: id });
+          } catch {
+            logger.warn("The Raven Drive copy could not be removed");
+          }
+        });
+      }
+      return result;
+    },
+  );
+
+export const copyWorkflowAction = actionClient
+  .metadata({ name: "copyWorkflow" })
+  .inputSchema(copyWorkflowBody)
+  .action(
+    async ({
+      ctx: { userId, emailAccountId },
+      parsedInput: { id, requestId, name },
+    }) => {
+      const result = await service.makeCopy({ userId, id, requestId, name });
+      if (result.ok)
+        copyToDriveLater({
+          userId,
+          emailAccountId,
+          workflowId: result.value.id,
+        });
+      return result;
+    },
+  );
+
+export const draftFromWordsAction = actionClient
+  .metadata({ name: "draftWorkflowFromWords" })
+  .inputSchema(draftFromWordsBody)
+  .action(async ({ ctx: { emailAccountId }, parsedInput }) =>
+    drafting(emailAccountId, (emailAccount) =>
+      draftFromWords({ emailAccount, ...parsedInput }),
+    ),
+  );
+
+export const draftFromRuleAction = actionClient
+  .metadata({ name: "draftWorkflowFromRule" })
+  .inputSchema(draftFromRuleBody)
+  .action(async ({ ctx: { emailAccountId }, parsedInput }) =>
+    drafting(emailAccountId, (emailAccount) =>
+      draftFromRule({ emailAccount, ...parsedInput }),
+    ),
+  );
+
+export const draftFromOutputAction = actionClient
+  .metadata({ name: "draftWorkflowFromOutput" })
+  .inputSchema(draftFromOutputBody)
+  .action(async ({ ctx: { emailAccountId }, parsedInput }) =>
+    drafting(emailAccountId, (emailAccount) =>
+      draftFromOutput({ emailAccount, ...parsedInput }),
+    ),
+  );
+
+export const startRunAction = actionClient
+  .metadata({ name: "startWorkflowRun" })
+  .inputSchema(startRunBody)
+  .action(async ({ ctx: { userId }, parsedInput: { id, clickId } }) => {
+    if (!joined.runner)
+      return { ok: false as const, problem: "unreachable" as const };
+    try {
+      const started = await startWorkflowByHand({
+        userId,
+        workflowId: id,
+        clickId,
+      });
+      return started
+        ? { ok: true as const, value: started }
+        : { ok: false as const, problem: "unreachable" as const };
+    } catch {
+      return { ok: false as const, problem: "unreachable" as const };
+    }
+  });
+
+export const undoSendAction = actionClient
+  .metadata({ name: "undoWorkflowSend" })
+  .inputSchema(undoSendBody)
+  .action(async ({ ctx: { userId }, parsedInput: { runId, stepId } }) => {
+    if (!joined.runner) return "too_late" as const;
+    try {
+      return await undoWorkflowSend({ userId, runId, stepId });
+    } catch {
+      return "too_late" as const;
+    }
+  });
+
+async function drafting(
+  emailAccountId: string,
+  run: (
+    emailAccount: NonNullable<
+      Awaited<ReturnType<typeof getEmailAccountWithAi>>
+    >,
+  ) => Promise<DraftResult | null>,
+): Promise<Outcome<DraftResult>> {
+  if (!isEngineOn()) return { ok: false, problem: "off" };
+  const emailAccount = await getEmailAccountWithAi({ emailAccountId });
+  if (!emailAccount) return { ok: false, problem: "gone" };
+  const result = await run(emailAccount);
+  return result ? { ok: true, value: result } : { ok: false, problem: "gone" };
+}
+
+// Mail waiting for a workflow that was switched off, changed or deleted is
+// taken back. When that fails the change stays.
+async function takeBackWaitingMail({
+  userId,
+  workflowId,
+  logger,
+}: {
+  userId: string;
+  workflowId: string;
+  logger: Logger;
+}) {
+  try {
+    await stopWorkflow({ userId, workflowId });
+  } catch {
+    logger.warn("Waiting mail could not be taken back");
+  }
+}
+
+function copyToDriveLater({
+  userId,
+  emailAccountId,
+  workflowId,
+}: {
+  userId: string;
+  emailAccountId: string;
+  workflowId: string;
+}) {
+  after(async () => {
+    try {
+      await copyWorkflowToDrive({ userId, emailAccountId, workflowId });
+    } catch {
+      // The copy is never a reason to fail or wait.
+    }
+  });
+}
