@@ -147,10 +147,14 @@ export async function processFilingReply({
   if (reply) {
     const filebotReplyTo = getFilebotReplyTo({ userEmail });
     const filebotFrom = getFilebotFrom({ userEmail });
-    await emailProvider.replyToEmail(message, escapeHtml(picturesAsAltText(reply)), {
-      replyTo: filebotReplyTo,
-      from: filebotFrom,
-    });
+    await emailProvider.replyToEmail(
+      message,
+      escapeHtml(picturesAsAltText(reply)),
+      {
+        replyTo: filebotReplyTo,
+        from: filebotFrom,
+      },
+    );
   }
 }
 

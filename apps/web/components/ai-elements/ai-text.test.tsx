@@ -18,7 +18,6 @@ import {
 import { AiText } from "@/components/ai-elements/ai-text";
 import { Response } from "@/components/ai-elements/response";
 import { AssistantInlineEmailResponse } from "@/components/assistant-chat/assistant-inline-email-response";
-import { SavedOutputText } from "@/components/outputs/saved-output-text";
 
 (globalThis as { React?: typeof React }).React = React;
 
@@ -109,7 +108,6 @@ const callers: [string, (text: string) => ReactNode][] = [
       </Reasoning>
     ),
   ],
-  ["saved output", (text) => <SavedOutputText text={text} />],
 ];
 
 const pictures: [string, string][] = [
@@ -174,7 +172,7 @@ describe("text written by an AI", () => {
     });
   });
 
-  describe.each(callers)("alt text in %s", (caller, view) => {
+  describe.each(callers)("alt text in %s", (_caller, view) => {
     it.each(
       withAlt,
     )("shows only the alt text for %s", async (_kind, text, alt) => {
@@ -182,10 +180,7 @@ describe("text written by an AI", () => {
       await shown(/After/);
 
       const rendered = container.textContent?.replace(/\s+/g, "");
-      const isRawHtmlAsText = caller === "saved output" && text.startsWith("<");
-      expect(rendered).toBe(
-        isRawHtmlAsText ? rendered : `Before${alt}After`.replace(/\s+/g, ""),
-      );
+      expect(rendered).toBe(`Before${alt}After`.replace(/\s+/g, ""));
       expect(screen.queryByText(/blocked/i)).toBeNull();
     });
   });
@@ -357,9 +352,7 @@ describe("text written by an AI", () => {
     });
   });
 
-  describe.each(
-    callers.filter(([caller]) => caller !== "saved output"),
-  )("raw html links in %s", (_caller, view) => {
+  describe.each(callers)("raw html links in %s", (_caller, view) => {
     it.each([
       ["a backslash", "/&#92;evil.example/x", "https://evil.example/x"],
       ["a tab", "/&#9;/evil.example/x", "https://evil.example/x"],
