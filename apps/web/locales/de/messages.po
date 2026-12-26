@@ -493,7 +493,7 @@ msgstr "{created, plural, one {# erstellt} other {# erstellt}}"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "{current} of {total}"
-msgstr ""
+msgstr "{current} von {total}"
 
 #: utils/date.ts
 msgid "{day} at {time}"
@@ -697,7 +697,7 @@ msgstr "{name} (benutzerdefiniert)"
 
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 msgid "{name} couldn't be loaded"
-msgstr ""
+msgstr "{name} konnte nicht geladen werden"
 
 #: components/tags/TagChips.tsx
 msgid "{name}, {kindLabel} tag"
@@ -2433,7 +2433,7 @@ msgstr "Zurück"
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Back in your inbox"
-msgstr ""
+msgstr "Zurück im Posteingang"
 
 #: components/AccountCommandList.tsx
 msgid "Back to commands"
@@ -2446,7 +2446,7 @@ msgstr "Zurück zum Posteingang"
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 msgid "Back to inbox now"
-msgstr ""
+msgstr "Jetzt zurück in den Posteingang"
 
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Back to personas"
@@ -2524,7 +2524,7 @@ msgstr "Zugriff auf Abrechnung eingeschränkt"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Bin"
-msgstr ""
+msgstr "Papierkorb"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SensitiveDataPolicySetting.tsx
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkActions.tsx
@@ -3422,7 +3422,7 @@ msgstr "Wähle, wie dich Updates zur Ablage erreichen sollen"
 
 #: app/(app)/[emailAccountId]/mail/MailboxPicker.tsx
 msgid "Choose mailboxes"
-msgstr ""
+msgstr "Postfächer wählen"
 
 #: components/assistant-chat/examples-dialog.tsx
 msgid "Choose persona"
@@ -3504,6 +3504,7 @@ msgstr "Aufgeräumt mit {BRAND_NAME}"
 msgid "Clear"
 msgstr "Leeren"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Clear filters"
@@ -3973,7 +3974,7 @@ msgstr "Weiter"
 
 #: components/email-list/ThreadReplyBar.tsx
 msgid "Continue draft"
-msgstr ""
+msgstr "Entwurf fortsetzen"
 
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Contracts go to Transactions by property address.\n"
@@ -4294,6 +4295,7 @@ msgstr "Automatisches Archivieren für {senderName} konnte nicht deaktiviert wer
 msgid "Couldn't enable auto archive for {senderName}"
 msgstr "Automatisches Archivieren für {senderName} konnte nicht aktiviert werden"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Couldn't filter by tag. Try again."
@@ -4311,7 +4313,7 @@ msgstr "Öffentlicher Kontext konnte nicht geladen werden"
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Couldn't load scheduled emails of: {0}"
-msgstr ""
+msgstr "Geplante E-Mails konnten nicht geladen werden von: {0}"
 
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files"
@@ -4339,7 +4341,7 @@ msgstr "Unterhaltungen konnten nicht verschoben werden. Bitte versuch es erneut.
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't move it back to the inbox"
-msgstr ""
+msgstr "Konnte nicht in den Posteingang zurückgelegt werden"
 
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 msgid "Couldn't open this conversation"
@@ -4389,7 +4391,7 @@ msgstr "Server zum Rückgängigmachen nicht erreichbar. Versuch es erneut."
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Couldn't read the snooze times of: {0}"
-msgstr ""
+msgstr "Die Schlummerzeiten konnten nicht gelesen werden von: {0}"
 
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 msgid "Couldn't refresh search results. Showing previously loaded emails."
@@ -4420,7 +4422,7 @@ msgstr "Diese Antwort konnte nicht gespeichert werden"
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
-msgstr ""
+msgstr "Konnte nicht erneut zurückgestellt werden"
 
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "Couldn't sync this draft to your mailbox. It's saved on this device and we'll keep trying."
@@ -6739,7 +6741,7 @@ msgstr "{0, plural, one {Dein neuester Anhang wird} other {Deine # neuesten Anh�
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Filter"
-msgstr ""
+msgstr "Filter"
 
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Filter this folder"
@@ -7906,7 +7908,7 @@ msgstr "Inbox Zero funktioniert in Gmail oder Outlook, du musst also nicht wechs
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Inbox:"
-msgstr ""
+msgstr "Posteingang:"
 
 #: components/assistant-chat/tools.tsx
 msgid "Include"
@@ -8984,11 +8986,11 @@ msgstr "Mail-Einrichtung"
 
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox name"
-msgstr ""
+msgstr "Postfachname"
 
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Mailbox saved"
-msgstr ""
+msgstr "Postfach gespeichert"
 
 #: components/tags/TagPicker.tsx
 msgid "Make “{name}” as"
@@ -9643,7 +9645,7 @@ msgstr "Name (optional)"
 
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 msgid "Name and colour in lists"
-msgstr ""
+msgstr "Name und Farbe in Listen"
 
 #: app/(app)/[emailAccountId]/assistant/settings/SignaturesSetting.tsx
 msgid "Name the signature and set its content."
@@ -9781,7 +9783,7 @@ msgstr "Nächste Zustellung gegen {0}."
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Next email"
-msgstr ""
+msgstr "Nächste E-Mail"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Next email from chat"
@@ -10394,6 +10396,7 @@ msgstr "Hier ist noch nichts – diese Tabs brauchen Labels, die dieses Konto ni
 msgid "Nothing left to review"
 msgstr "Nichts mehr zu prüfen"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Nothing matches"
@@ -10405,7 +10408,7 @@ msgstr "Noch nichts gespeichert. Frag den Assistenten etwas und klicke auf Speic
 
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Nothing scheduled."
-msgstr ""
+msgstr "Nichts geplant."
 
 #: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
 msgid "Nothing scheduled. Emails you send later show up here until they're on their way."
@@ -11157,7 +11160,7 @@ msgstr "Vorschau mit meinen letzten E-Mails"
 
 #: app/(app)/[emailAccountId]/mail/ReaderToolbar.tsx
 msgid "Previous email"
-msgstr ""
+msgstr "Vorherige E-Mail"
 
 #: app/(app)/[emailAccountId]/mail/MailPreviewOverlay.tsx
 msgid "Previous email from chat"
@@ -12020,7 +12023,7 @@ msgstr "Vor dem Aktivieren prüfen"
 
 #: components/email-list/ThreadReplyBar.tsx
 msgid "Review draft reply"
-msgstr ""
+msgstr "Antwortentwurf prüfen"
 
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "Review Recommended"
@@ -13208,7 +13211,7 @@ msgstr "Zeigt jede Datei auf der Speicherseite. Liest nur Dateidetails, nie Inha
 
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Shows what was snoozed here, with the time it comes back."
-msgstr ""
+msgstr "Zeigt, was hier zurückgestellt wurde, mit der Zeit, zu der es zurückkommt."
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Sign in again"
@@ -13387,7 +13390,7 @@ msgstr "Zurückstellen bis {0}"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 msgid "Snoozed"
-msgstr ""
+msgstr "Zurückgestellt"
 
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "so far"
@@ -13783,6 +13786,10 @@ msgid "Tag deleted"
 msgstr "Tag gelöscht"
 
 #: components/tags/use-tag-text.ts
+msgid "Tag deleted. Undo brings back its first 10,000 uses."
+msgstr "Tag gelöscht. Rückgängig bringt die ersten 10.000 Verwendungen zurück."
+
+#: components/tags/use-tag-text.ts
 msgid "Tag made and added"
 msgstr "Tag angelegt und hinzugefügt"
 
@@ -13794,6 +13801,7 @@ msgstr "Tag-Optionen für {name}"
 msgid "Tag removed"
 msgstr "Tag entfernt"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
@@ -13801,6 +13809,10 @@ msgstr "Tag entfernt"
 #: lib/shortcuts/registry.ts
 msgid "Tags"
 msgstr "Tags"
+
+#: components/tags/TagPicker.tsx
+msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
+msgstr "Tags {covered} von {selectedCount}: Ältere E-Mails können noch keine Tags haben"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"
@@ -14051,7 +14063,7 @@ msgstr "Die Absenderbenachrichtigung konnte nicht gesendet werden."
 #. placeholder {0}: outcome.failedAttachments.join(", ")
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "The sender was not changed. This file could not be moved: {0}"
-msgstr ""
+msgstr "Der Absender wurde nicht geändert. Diese Datei konnte nicht verschoben werden: {0}"
 
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 msgid "The service returned an authorization error. Please try again."
@@ -14679,6 +14691,7 @@ msgstr "Probier einen anderen Filter oder Zeitraum."
 
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
@@ -14995,7 +15008,7 @@ msgstr "Abmeldung von Absendern"
 
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Until {snoozedUntilLabel}"
-msgstr ""
+msgstr "Bis {snoozedUntilLabel}"
 
 #: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Untitled"

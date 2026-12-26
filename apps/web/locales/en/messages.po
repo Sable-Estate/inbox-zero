@@ -3504,6 +3504,7 @@ msgstr "Cleaned up with {BRAND_NAME}"
 msgid "Clear"
 msgstr "Clear"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Clear filters"
@@ -4294,6 +4295,7 @@ msgstr "Couldn't disable auto archive for {senderName}"
 msgid "Couldn't enable auto archive for {senderName}"
 msgstr "Couldn't enable auto archive for {senderName}"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Couldn't filter by tag. Try again."
@@ -10394,6 +10396,7 @@ msgstr "Nothing here yet — these splits need labels this account doesn't have.
 msgid "Nothing left to review"
 msgstr "Nothing left to review"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "Nothing matches"
@@ -13783,6 +13786,10 @@ msgid "Tag deleted"
 msgstr "Tag deleted"
 
 #: components/tags/use-tag-text.ts
+msgid "Tag deleted. Undo brings back its first 10,000 uses."
+msgstr "Tag deleted. Undo brings back its first 10,000 uses."
+
+#: components/tags/use-tag-text.ts
 msgid "Tag made and added"
 msgstr "Tag made and added"
 
@@ -13794,6 +13801,7 @@ msgstr "Tag options for {name}"
 msgid "Tag removed"
 msgstr "Tag removed"
 
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
@@ -13801,6 +13809,10 @@ msgstr "Tag removed"
 #: lib/shortcuts/registry.ts
 msgid "Tags"
 msgstr "Tags"
+
+#: components/tags/TagPicker.tsx
+msgid "Tags {covered} of {selectedCount}: older emails can't have tags yet"
+msgstr "Tags {covered} of {selectedCount}: older emails can't have tags yet"
 
 #: components/app-navigation.ts
 msgid "Talk with your team"
@@ -14679,6 +14691,7 @@ msgstr "Try a different filter or date range."
 
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
+#: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/MailShell.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx

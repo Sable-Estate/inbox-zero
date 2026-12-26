@@ -100,6 +100,7 @@ function TagPickerBody({
   const { t } = useLingui();
   const kindLabel = useKindLabel();
   const ctx = useTagContext();
+  const covered = places.length;
   const { tags } = useTagMenu();
   const [search, setSearch] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -153,7 +154,7 @@ function TagPickerBody({
       />
       {selectedCount !== undefined && selectedCount > places.length ? (
         <p className="px-3 py-1.5 text-xs text-muted-foreground">
-          {t`Tags ${places.length} of ${selectedCount}: older emails can't have tags yet`}
+          {t`Tags ${covered} of ${selectedCount}: older emails can't have tags yet`}
         </p>
       ) : null}
       <CommandList className="max-h-[60dvh]">
