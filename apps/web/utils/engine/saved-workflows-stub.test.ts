@@ -28,7 +28,7 @@ const body = (name: string, requestId: string) => ({
   name,
   kind: "workflow" as const,
   trigger: { type: "hand" as const },
-  steps: [{ id: "a", do: "find", instruction: "Find something." }],
+  steps: [{ id: "a", do: "find" as const, instruction: "Find something." }],
   app: "Test AI app",
   request_id: requestId,
 });

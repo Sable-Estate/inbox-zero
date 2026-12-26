@@ -11,6 +11,7 @@ import {
   restoreDeletedTagBody,
   restoreTagStatesBody,
   setTagBody,
+  undoSuggestionDecisionsBody,
 } from "@/utils/actions/engine-tags.validation";
 import {
   applyTagStates,
@@ -25,7 +26,9 @@ import {
 import {
   decideSuggestedTag,
   refuseSuggestedProject,
+  undoSuggestionDecisions,
 } from "@/utils/engine/tags/suggestions";
+import { engineSubjectOfUser } from "@/utils/engine/contacts";
 import { PARTLY_CHANGED_MESSAGE } from "@/utils/engine/tags/partly-changed";
 import { EngineOffError } from "@/utils/engine/config";
 import { EngineHttpError } from "@/utils/engine/client";
@@ -98,6 +101,22 @@ export const refuseProjectSuggestionAction = actionClientUser
   .action(async ({ ctx: { userId }, parsedInput }) =>
     suggestion(() => refuseSuggestedProject({ userId, ...parsedInput })),
   );
+
+// Undo of Yes or No: all the decisions of one answer in one call.
+export const undoSuggestionDecisionsAction = actionClientUser
+  .metadata({ name: "undoSuggestionDecisions" })
+  .inputSchema(undoSuggestionDecisionsBody)
+  .action(async ({ ctx: { userId }, parsedInput }) => {
+    const subject = await engineSubjectOfUser(userId);
+    if (!subject) throw new SafeError("Tags are off.");
+    try {
+      return await undoSuggestionDecisions(subject, parsedInput.decisionIds);
+    } catch (error) {
+      if (error instanceof EngineHttpError && error.status === 409)
+        throw new SafeError("This has changed since; it cannot be undone.");
+      throw new SafeError("This could not be undone. Try again in a moment.");
+    }
+  });
 
 // The same, in the words of a suggestion: it is a tag or a project.
 async function suggestion<T>(work: () => Promise<T>) {

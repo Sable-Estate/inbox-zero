@@ -14,11 +14,10 @@ import {
   suggestionsKey,
   useSuggestionsRefreshing,
 } from "@/components/tags/use-tags";
-import { useAccount } from "@/providers/EmailAccountProvider";
-import { undoContactDecisionAction } from "@/utils/actions/contact-linkedin";
 import {
   decideTagSuggestionAction,
   refuseProjectSuggestionAction,
+  undoSuggestionDecisionsAction,
 } from "@/utils/actions/engine-tags";
 import {
   addToProjectAction,
@@ -42,7 +41,6 @@ export function PlaceSuggestions({
 }) {
   const { t } = useLingui();
   const ctx = useTagContext();
-  const { emailAccountId } = useAccount();
   const { data } = useSWR<GetEngineTagSuggestionsResponse>(
     enabled && place.kind !== "conversation" ? suggestionsKey(place) : null,
     { revalidateOnFocus: false, shouldRetryOnError: false },
@@ -89,16 +87,12 @@ export function PlaceSuggestions({
   const showAgain = (s: Suggestion) => setAnswered(without(keyOf(place, s)));
 
   const undoDecision = (s: Suggestion, decisionIds: string[]) => async () => {
-    const results = await Promise.all(
-      decisionIds.map((decisionId) =>
-        attempt(() =>
-          undoContactDecisionAction(emailAccountId, { decisionId }),
-        ),
-      ),
+    const result = await attempt(() =>
+      undoSuggestionDecisionsAction({ decisionIds }),
     );
-    const undone = results.find(failed);
-    if (undone) toastFailure(undone);
-    if (results.every(failed)) return;
+    if (failed(result)) return toastFailure(result);
+    if (result?.data?.complete === false)
+      toastError({ description: t`Only a part was undone.` });
     showAgain(s);
     await refreshAllTags(ctx.mutate, [place]);
   };
@@ -120,8 +114,15 @@ export function PlaceSuggestions({
         toastFailure(result);
         return false;
       }
+      const partly =
+        (result as { data?: { complete?: boolean } } | undefined)?.data
+          ?.complete === false;
       toastUndo({
-        message: action === "accept" ? ctx.text.accepted : ctx.text.refused,
+        message: partly
+          ? t`Only a part was saved. It may be suggested again.`
+          : action === "accept"
+            ? ctx.text.accepted
+            : ctx.text.refused,
         onUndo: undoDecision(s, decisionIds),
       });
       return true;

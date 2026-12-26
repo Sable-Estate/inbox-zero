@@ -11714,6 +11714,14 @@ msgstr "Een van de inline afbeeldingen kon niet worden ingevoegd."
 msgid "One-time passwords, 2FA codes, and sign-in links"
 msgstr "Eenmalige wachtwoorden, 2FA-codes en inloglinks"
 
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was saved. It may be suggested again."
+msgstr "Slechts een deel is opgeslagen. Het kan opnieuw worden voorgesteld."
+
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was undone."
+msgstr "Slechts een deel is ongedaan gemaakt."
+
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "Only apply this rule from emails from this address. Supports multiple addresses separated by comma, pipe, or OR. e.g. \"@company.com\", \"hello@example.com OR support@test.com\""
 msgstr "Pas deze regel alleen toe op e-mails van dit adres. Ondersteunt meerdere adressen gescheiden door een komma, een verticale streep of OR. Bijvoorbeeld \"@company.com\", \"hello@example.com OR support@test.com\""

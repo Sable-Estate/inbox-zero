@@ -762,6 +762,33 @@ describe("SearchScreen", () => {
     ).toEqual(["Emails (1)", "Files (1)"]);
   });
 
+  it.each([
+    "switched_off",
+    "failed",
+    "timed_out",
+  ] as const)("index %s: no Events chip and no Events group", async (state) => {
+    const email = emailItem("a1", "Harbor lease");
+    const file = fileItem("f1");
+    const sources = [
+      status(),
+      { ...indexStatus(), state, count: 0 } as SearchSourceStatus,
+    ];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [email, file]),
+        doneLine([email, file], sources),
+      ]),
+    );
+    renderScreen("?q=lease");
+    await waitFor(() => {
+      expect(screen.getByText("Lease.pdf")).toBeTruthy();
+    });
+    expect(screen.queryByRole("button", { name: /Events/ })).toBeNull();
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual(["Emails (1)", "Files (1)"]);
+  });
+
   it("an event without a safe link is a row, not a link", async () => {
     const linked = eventItem("ev1");
     const unlinked = eventItem("ev2", {

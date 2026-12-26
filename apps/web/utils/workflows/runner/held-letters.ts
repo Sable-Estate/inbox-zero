@@ -13,18 +13,38 @@ const MAX_OPEN_RUNS = 1000;
 // yet held is taken too: the cancelled mark keeps the runner from holding it
 // afterwards. With mailboxIds, only the letters of those mailboxes.
 // Never throws: ending the link goes on, and the runner takes back a letter
-// that was missed.
+// that was missed. Returns how many letters could not be taken back: each
+// error counts, open runs that cannot be read count as one. A letter that has
+// left or whose mailbox is gone does not count.
 export async function cancelHeldLetters({
   personId,
   mailboxIds,
 }: {
   personId: string;
   mailboxIds?: string[];
-}): Promise<void> {
+}): Promise<number> {
   let runs: { id: string; state: unknown }[];
   try {
     runs = await prisma.workflowRun.findMany({
-      where: { personId, finishedAt: null },
+      where: {
+        personId,
+        finishedAt: null,
+        AND: [
+          { state: { path: ["phase"], equals: "sending" } },
+          ...(mailboxIds
+            ? [
+                {
+                  OR: mailboxIds.map((id) => ({
+                    state: {
+                      path: ["send", "letter", "emailAccountId"],
+                      equals: id,
+                    },
+                  })),
+                },
+              ]
+            : []),
+        ],
+      },
       select: { id: true, state: true },
       orderBy: { createdAt: "desc" },
       take: MAX_OPEN_RUNS,
@@ -34,7 +54,7 @@ export async function cancelHeldLetters({
       personId,
       error: errorName(error),
     });
-    return;
+    return 1;
   }
   if (runs.length === MAX_OPEN_RUNS) {
     logger.warn("Open runs reached the cap, older letters are left", {
@@ -42,12 +62,12 @@ export async function cancelHeldLetters({
       cap: MAX_OPEN_RUNS,
     });
   }
+  let failed = 0;
   for (const run of runs) {
     const state = runStateSchema.safeParse(run.state);
     if (!state.success || state.data.phase !== "sending") continue;
     const { send } = state.data;
     const { emailAccountId } = send.letter;
-    if (mailboxIds && !mailboxIds.includes(emailAccountId)) continue;
     try {
       const mailbox = await prisma.emailAccount.findUnique({
         where: { id: emailAccountId },
@@ -56,6 +76,7 @@ export async function cancelHeldLetters({
       if (!mailbox) continue;
       await cancelHeldEmail(emailAccountId, send.id);
     } catch (error) {
+      failed++;
       logger.warn("Could not take back a letter", {
         personId,
         runId: run.id,
@@ -63,6 +84,7 @@ export async function cancelHeldLetters({
       });
     }
   }
+  return failed;
 }
 
 function errorName(error: unknown) {

@@ -11714,6 +11714,14 @@ msgstr "いずれかのインライン画像を挿入できませんでした。
 msgid "One-time passwords, 2FA codes, and sign-in links"
 msgstr "ワンタイムパスワード、2FAコード、ログインリンク"
 
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was saved. It may be suggested again."
+msgstr "一部のみ保存されました。再び提案される場合があります。"
+
+#: components/tags/PlaceSuggestions.tsx
+msgid "Only a part was undone."
+msgstr "一部のみ元に戻されました。"
+
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "Only apply this rule from emails from this address. Supports multiple addresses separated by comma, pipe, or OR. e.g. \"@company.com\", \"hello@example.com OR support@test.com\""
 msgstr "このアドレスからのメールにのみこのルールを適用します。カンマ、パイプ、ORで区切って複数のアドレスを指定できます。例:「@company.com」「hello@example.com OR support@test.com」"

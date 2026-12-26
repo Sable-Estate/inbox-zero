@@ -255,8 +255,8 @@ describe("from an output", () => {
         ],
       }),
     }));
-    const { draft } = await draftFromOutput({ ...args, outputId: "o1" });
-    expect(draft.steps[0].to).toEqual(["me"]);
+    const result = await draftFromOutput({ ...args, outputId: "o1" });
+    expect(result?.draft.steps[0]?.to).toEqual(["me"]);
   });
 
   it("cuts the text at 20,000 characters", async () => {
@@ -312,13 +312,13 @@ describe("from a rule", () => {
       }),
     });
     const r = await draftFromRule({ ...args, ruleId: "rule-1" });
-    expect(r.fromRule).toBe(true);
-    expect(r.draft.kind).toBe("rule");
-    expect(r.draft.steps[0].to).toEqual([
+    expect(r?.fromRule).toBe(true);
+    expect(r?.draft.kind).toBe("rule");
+    expect(r?.draft.steps[0]?.to).toEqual([
       "acct@example.com",
       "boss@example.com",
     ]);
-    expect(prisma.rule.findFirst.mock.calls[0][0].where).toMatchObject({
+    expect(prisma.rule.findFirst.mock.calls[0]?.[0]?.where).toMatchObject({
       emailAccountId: "acc-1",
     });
   });

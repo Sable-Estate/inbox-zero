@@ -16,6 +16,11 @@ import { loadLedgerFiles } from "@/utils/search/search-everything";
 import { prefixPath } from "@/utils/path";
 import type { CopyPlaces, ProjectCopyPlace } from "@/utils/people/projects";
 import { createScopedLogger } from "@/utils/logger";
+import {
+  originalRef,
+  type OwnShares,
+  ownShares,
+} from "@/utils/people/own-shares";
 
 const logger = createScopedLogger("people");
 
@@ -69,17 +74,28 @@ export async function activityRows({
   personId: string;
   items: EngineRow[];
   copyPlaces: (keys: PlaceKeys) => Promise<CopyPlaces>;
-  originalsOf: (copies: EngineRow[]) => Promise<Set<string>>;
+  originalsOf: (copies: EngineRow[], own: OwnShares) => Promise<Set<string>>;
 }): Promise<ActivityRows> {
   const live = await keepLiveItems(userId, personId, items);
   const { existing } = live;
   const keptItems = live.keptItems.filter((i) => !i.shared);
   const keptKeys = new Set(keptItems.map(keyOf));
+  const sharedCopies = items.filter((i) => i.shared && i.op !== "delete");
+  const own = await ownShares(userId, {
+    copies: sharedCopies,
+    originals: keptItems,
+  });
+  // Only the reader's own copies can have an original of theirs to find.
+  const liveCopies = new Set(live.keptItems);
   const copiesWithOriginKeys = await copiesWithOrigin(
-    live.keptItems.filter((i) => i.shared),
-    keptKeys,
+    sharedCopies,
+    (c) => liveCopies.has(c) || own.originalOf.has(keyOf(c)),
+    keptItems,
+    own,
     originalsOf,
   );
+  const aliasesOf = (item: EngineRow) =>
+    own.copiesOf.get(originalRef(item)) ?? [];
   const rowIdOf = new Map(existing.map((c) => [c.id, c.sourceRowId]));
 
   const withRow = (i: EngineRow): EngineSearchRow => ({
@@ -114,7 +130,10 @@ export async function activityRows({
     (i) => i.shared && i.op !== "delete" && !copiesWithOriginKeys.has(keyOf(i)),
   );
   const { places, complete } = await placesOf(
-    { standing: standing.map(keyOf), originals: [...keptKeys] },
+    {
+      standing: standing.map(keyOf),
+      originals: [...new Set([...keptKeys, ...keptItems.flatMap(aliasesOf)])],
+    },
     copyPlaces,
   );
   let omitted = 0;
@@ -187,25 +206,41 @@ export async function activityRows({
         kind,
         conversation: kind === "email" ? (conversationKey(row) ?? null) : null,
         open,
-        inProject: projectOf(places.get(keyOf(item))),
+        inProject: projectOf(
+          [keyOf(item), ...aliasesOf(item)]
+            .map((key) => places.get(key))
+            .find(Boolean),
+        ),
       },
     ];
   });
   return { rows, omitted };
 }
 
-// Keys of the copies whose original is really there. A look-up that fails
-// leaves the copies standing alone: a row twice is better than a row gone.
+// Keys of the copies whose original is really there: on this page, as the
+// reader's item of the same connection, or by a copy of their own through a
+// link they have made anew since, or found by originalsOf. A look-up that
+// fails leaves the copies standing alone: a row twice is better than a row gone.
 async function copiesWithOrigin(
   copies: EngineRow[],
-  keptKeys: Set<string>,
-  originalsOf: (copies: EngineRow[]) => Promise<Set<string>>,
+  isOwn: (copy: EngineRow) => boolean,
+  keptItems: EngineRow[],
+  own: OwnShares,
+  originalsOf: (copies: EngineRow[], own: OwnShares) => Promise<Set<string>>,
 ) {
-  const withOrigin = new Set(copies.map(keyOf).filter((k) => keptKeys.has(k)));
-  const missing = copies.filter((c) => !withOrigin.has(keyOf(c)));
+  const keptKeys = new Set(keptItems.map(keyOf));
+  const keptRefs = new Set(keptItems.map(originalRef));
+  const withOrigin = new Set(
+    copies
+      .map(keyOf)
+      .filter(
+        (k) => keptKeys.has(k) || keptRefs.has(own.originalOf.get(k) ?? ""),
+      ),
+  );
+  const missing = copies.filter((c) => isOwn(c) && !withOrigin.has(keyOf(c)));
   if (!missing.length) return withOrigin;
   try {
-    for (const key of await originalsOf(missing)) withOrigin.add(key);
+    for (const key of await originalsOf(missing, own)) withOrigin.add(key);
   } catch (error) {
     logger.warn("Look-up of originals failed", { error });
   }
