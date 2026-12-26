@@ -14588,8 +14588,8 @@ msgid "The split has been deleted."
 msgstr "分割を削除しました。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
-msgid "The summary and transcript will be permanently deleted from{BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
-msgstr ""
+msgid "The summary and transcript will be permanently deleted from {BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
+msgstr "\"要約と文字起こしは {BRAND_NAME} から完全に削除されます。送信済みの要約メールと、メールボックス内のフォローアップ下書きは残ります。"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."
