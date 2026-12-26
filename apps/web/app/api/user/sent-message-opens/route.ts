@@ -56,6 +56,15 @@ async function getData(emailAccountId: string, threadIds: string[]) {
       lastOpenedAt: true,
       openCount: true,
       autoLoadedAt: true,
+      // Only this person's own links that still belong to one conversation.
+      fileLinks: {
+        where: {
+          leftConversationAt: null,
+          firstOpenedAt: { not: null },
+          user: { emailAccounts: { some: { id: emailAccountId } } },
+        },
+        select: { firstOpenedAt: true, lastOpenedAt: true, openCount: true },
+      },
     },
   });
 
@@ -68,11 +77,17 @@ async function getData(emailAccountId: string, threadIds: string[]) {
       lastOpenedAt: string | null;
       openCount: number;
       autoLoadedAt: string | null;
+      fileFirstOpenedAt: string | null;
+      fileLastOpenedAt: string | null;
+      fileOpenCount: number;
     }
   > = {};
 
   for (const row of rows) {
     if (!row.messageId) continue;
+    const files = row.fileLinks.filter((link) => link.firstOpenedAt);
+    const fileFirst = minDate(files.map((link) => link.firstOpenedAt));
+    const fileLast = maxDate(files.map((link) => link.lastOpenedAt));
     opens[row.messageId] = {
       messageId: row.messageId,
       threadId: row.threadId,
@@ -80,8 +95,25 @@ async function getData(emailAccountId: string, threadIds: string[]) {
       lastOpenedAt: row.lastOpenedAt?.toISOString() ?? null,
       openCount: row.openCount,
       autoLoadedAt: row.autoLoadedAt?.toISOString() ?? null,
+      fileFirstOpenedAt: fileFirst?.toISOString() ?? null,
+      fileLastOpenedAt: fileLast?.toISOString() ?? null,
+      fileOpenCount: files.reduce((sum, link) => sum + link.openCount, 0),
     };
   }
 
   return { opens };
+}
+
+function minDate(dates: Array<Date | null>) {
+  const present = dates.filter((date): date is Date => Boolean(date));
+  return present.length
+    ? new Date(Math.min(...present.map((date) => date.getTime())))
+    : null;
+}
+
+function maxDate(dates: Array<Date | null>) {
+  const present = dates.filter((date): date is Date => Boolean(date));
+  return present.length
+    ? new Date(Math.max(...present.map((date) => date.getTime())))
+    : null;
 }

@@ -491,6 +491,14 @@ msgstr "{count, plural, =1 {已归档} other {已归档 # 个对话}}"
 msgid "{count, plural, one {Deleted} other {Deleted # conversations}}"
 msgstr "{count, plural, =1 {已删除} other {已删除 # 个对话}}"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened # time · Last opened {lastOpened}} other {File opened # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, other {文件已打开 # 次 · 上次打开 {lastOpened}}}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "{count, plural, one {File opened by someone # time · Last opened {lastOpened}} other {File opened by someone # times · Last opened {lastOpened}}}"
+msgstr "{count, plural, other {有人打开了文件 # 次 · 最近打开 {lastOpened}}}"
+
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
 msgid "{count, plural, one {Label applied} other {Label applied to # conversations}}"
 msgstr "{count, plural, =1 {已应用标签} other {已将标签应用于 # 个对话}}"
@@ -6888,6 +6896,14 @@ msgstr "正在获取邮件..."
 msgid "File"
 msgstr "归档文件"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened {firstOpened}"
+msgstr "文件已于 {firstOpened} 打开"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "File opened by someone {firstOpened}"
+msgstr "有人打开了文件 {firstOpened}"
+
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Filed {filedCount, plural, one {# attachment} other {# attachments}}, {skippedCount, plural, one {skipped #} other {skipped #}}:"
 msgstr "已归档 {filedCount, plural, other {# 个附件}}，{skippedCount, plural, other {跳过 #}}："
@@ -10645,6 +10661,23 @@ msgstr "未配置"
 msgid "Not configured"
 msgstr "未配置"
 
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered"
+msgstr "未送达"
+
+#. placeholder {0}: formatRelative(notDeliveredAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered {0}"
+msgstr "未送达 {0}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to {address}"
+msgstr "未送达 {address}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to everyone"
+msgstr "未送达所有人"
+
 #: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Not every email was checked."
 msgstr "并非所有邮件都已检查。"
@@ -10960,6 +10993,10 @@ msgstr "打开邮件"
 #: components/ai-elements/ai-text.tsx
 msgid "Open external link?"
 msgstr "打开外部链接？"
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "Open file"
+msgstr "打开文件"
 
 #: components/assistant-chat/tools.tsx
 msgid "Open in {providerName}"
@@ -12183,6 +12220,11 @@ msgstr "重命名聊天"
 #: components/PremiumCard.tsx
 msgid "Renew your subscription to continue"
 msgstr "续订订阅以继续使用"
+
+#. placeholder {0}: formatRelative(repliedAt)
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Replied {0}"
+msgstr "已回复 {0}"
 
 #: components/assistant-chat/tools.tsx
 msgid "Replied to {recipient}"
@@ -14773,6 +14815,10 @@ msgstr "用于帮助助手起草回复。"
 #: app/(app)/[emailAccountId]/settings/ApiKeysCreateForm.tsx
 msgid "This key will only work for the selected inbox account."
 msgstr "此密钥仅适用于所选的收件箱账号。"
+
+#: utils/email/sent-file-link/sent-file-link-page.ts
+msgid "This link doesn't work"
+msgstr "此链接无法使用"
 
 #: app/(app)/[emailAccountId]/assistant/settings/FollowUpRemindersSetting.tsx
 msgid "This may take a few minutes depending on how many emails need to be checked."

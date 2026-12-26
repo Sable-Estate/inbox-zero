@@ -51,6 +51,36 @@ describe("conversationViewToThreadResponse", () => {
     expect(thread.thread.messages[0]?.isMeetingInvitation).toBe(true);
   });
 
+  it("hands the stored signals to the reader, and nothing when they are not known", () => {
+    const thread = conversationViewToThreadResponse(
+      view({
+        messages: [
+          message({
+            messageId: "m-known",
+            signals: {
+              automatic: true,
+              deliveryFailed: true,
+              messageId: "<a@example.com>",
+              inReplyTo: "<b@example.com>",
+            },
+          }),
+          message({ messageId: "m-old" }),
+        ],
+      }),
+    );
+    const [known, old] = thread.thread.messages;
+    expect(known).toMatchObject({
+      automatic: true,
+      deliveryFailed: true,
+      headers: {
+        "message-id": "<a@example.com>",
+        "in-reply-to": "<b@example.com>",
+      },
+    });
+    expect(old.automatic).toBeUndefined();
+    expect(old.deliveryFailed).toBeUndefined();
+  });
+
   it("hides draft messages unless includeDrafts is set", () => {
     const draftView = view({
       messages: [
@@ -197,6 +227,12 @@ function message(
     html?: string | null;
     attachments?: MessageAttachmentDescriptor[];
     isMeetingInvitation?: boolean;
+    signals?: {
+      deliveryFailed?: boolean;
+      automatic?: boolean;
+      messageId?: string;
+      inReplyTo?: string;
+    };
   } = {},
 ): ConversationView["messages"][number] {
   return {
@@ -228,6 +264,7 @@ function message(
       text: "Hi there",
       attachments: overrides.attachments ?? [],
       isMeetingInvitation: overrides.isMeetingInvitation ?? false,
+      signals: overrides.signals,
     },
     pendingOperationIds: [],
   };

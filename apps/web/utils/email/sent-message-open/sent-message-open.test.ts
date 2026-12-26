@@ -154,8 +154,9 @@ describe("classifySentMessageOpenLoad", () => {
     ["no user agent", "GET", null, 60, "automatic"],
     ["empty user agent", "GET", "", 60, "automatic"],
     ["after 2 seconds", "GET", browser, 2, "automatic"],
-    ["exactly 5 seconds", "GET", browser, 5, "automatic"],
-    ["after 6 seconds", "GET", browser, 6, "person"],
+    ["after 9 seconds", "GET", browser, 9, "automatic"],
+    ["exactly 10 seconds", "GET", browser, 10, "automatic"],
+    ["after 11 seconds", "GET", browser, 11, "person"],
     [
       "Gmail picture proxy",
       "GET",

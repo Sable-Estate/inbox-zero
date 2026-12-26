@@ -39,6 +39,7 @@ import type {
   BodyObservation,
   ConversationMembershipPage,
   ProviderChange,
+  MessageSignals,
   SyncPage,
 } from "../sync";
 import type { MessageAttachmentDescriptor, MessageMetadata } from "../messages";
@@ -57,6 +58,8 @@ export type ConversationView = {
           text: string | null;
           attachments: MessageAttachmentDescriptor[];
           isMeetingInvitation: boolean;
+          /** Absent for a message stored before this was kept: not known. */
+          signals?: MessageSignals;
         };
     pendingOperationIds: string[];
     /** The send operation that produced this message, once it is confirmed. */

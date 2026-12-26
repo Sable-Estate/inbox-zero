@@ -8,6 +8,8 @@ import { SafeError } from "@/utils/error";
 import { createEmailProvider } from "@/utils/email/provider";
 import { getFormattedSenderAddress } from "@/utils/email/get-formatted-sender-address";
 import { forwardMessage } from "@/utils/email/forward-message";
+import { sendHtmlEmailWithOpenTracking } from "@/utils/email/sent-message-open/sent-message-open.server";
+import { sendWithOpenTracking } from "@/utils/email/sent-message-open/tracked-send.server";
 import type { Logger } from "@/utils/logger";
 import prisma from "@/utils/prisma";
 import { sleep } from "@/utils/sleep";
@@ -153,6 +155,7 @@ export async function confirmAssistantEmailActionForAccount({
       emailProvider,
       emailAccountId,
       contentOverride,
+      logger,
     });
   } catch (error) {
     await clearPendingPartProcessing({
@@ -878,11 +881,13 @@ async function executeAssistantEmailAction({
   emailProvider,
   emailAccountId,
   contentOverride,
+  logger,
 }: {
   output: AssistantPendingEmailToolOutput;
   emailProvider: Awaited<ReturnType<typeof createEmailProvider>>;
   emailAccountId: string;
   contentOverride?: string;
+  logger: Logger;
 }): Promise<AssistantEmailConfirmationResult> {
   const confirmedAt = new Date().toISOString();
 
@@ -894,6 +899,7 @@ async function executeAssistantEmailAction({
         emailAccountId,
         confirmedAt,
         contentOverride,
+        logger,
       });
     case "reply_email":
       return confirmPendingReplyEmailAction({
@@ -902,6 +908,7 @@ async function executeAssistantEmailAction({
         emailAccountId,
         confirmedAt,
         contentOverride,
+        logger,
       });
     case "forward_email":
       return confirmPendingForwardEmailAction({
@@ -910,6 +917,7 @@ async function executeAssistantEmailAction({
         emailAccountId,
         confirmedAt,
         contentOverride,
+        logger,
       });
   }
 }
@@ -920,12 +928,14 @@ async function confirmPendingSendEmailAction({
   emailAccountId,
   confirmedAt,
   contentOverride,
+  logger,
 }: {
   output: PendingSendEmailToolOutput;
   emailProvider: Awaited<ReturnType<typeof createEmailProvider>>;
   emailAccountId: string;
   confirmedAt: string;
   contentOverride?: string;
+  logger: Logger;
 }) {
   const from =
     output.pendingAction.from ||
@@ -936,24 +946,29 @@ async function confirmPendingSendEmailAction({
     : output.pendingAction.messageHtml;
   const sentAfter = new Date();
 
-  const result = await emailProvider.sendEmailWithHtml({
-    to: output.pendingAction.to,
-    cc: output.pendingAction.cc || undefined,
-    bcc: output.pendingAction.bcc || undefined,
-    subject: output.pendingAction.subject,
-    messageHtml,
-    ...(from ? { from } : {}),
-  });
-  const messageId = await resolveSentMessageId({
+  const result = await sendHtmlEmailWithOpenTracking({
+    emailAccountId,
+    email: {
+      to: output.pendingAction.to,
+      cc: output.pendingAction.cc || undefined,
+      bcc: output.pendingAction.bcc || undefined,
+      subject: output.pendingAction.subject,
+      messageHtml,
+      ...(from ? { from } : {}),
+    },
     emailProvider,
-    messageId: result.messageId,
-    threadId: result.threadId,
-    sentAfter,
+    logger,
+    resolveMessageId: (sent) =>
+      resolveSentMessageId({
+        emailProvider,
+        messageId: sent.messageId,
+        threadId: sent.threadId,
+        sentAfter,
+      }),
   });
-
   return {
     actionType: output.actionType,
-    messageId,
+    messageId: result.messageId || null,
     threadId: result.threadId || null,
     to: output.pendingAction.to,
     subject: output.pendingAction.subject,
@@ -967,12 +982,14 @@ async function confirmPendingReplyEmailAction({
   emailAccountId,
   confirmedAt,
   contentOverride,
+  logger,
 }: {
   output: PendingReplyEmailToolOutput;
   emailProvider: Awaited<ReturnType<typeof createEmailProvider>>;
   emailAccountId: string;
   confirmedAt: string;
   contentOverride?: string;
+  logger: Logger;
 }) {
   const sourceMessage = await emailProvider.getMessage(
     output.pendingAction.messageId,
@@ -984,21 +1001,27 @@ async function confirmPendingReplyEmailAction({
   const from = await getFormattedSenderAddress({ emailAccountId });
   const replyOptions = from ? { from } : undefined;
   const sentAfter = new Date();
-  await emailProvider.replyToEmail(
-    message,
-    escapeHtml(contentOverride || output.pendingAction.content),
-    replyOptions,
-  );
-
-  const messageId = await resolveSentMessageId({
-    emailProvider,
+  const sent = await sendWithOpenTracking({
+    emailAccountId,
     threadId: message.threadId,
-    sentAfter,
+    logger,
+    resolveMessageId: () =>
+      resolveSentMessageId({
+        emailProvider,
+        threadId: message.threadId,
+        sentAfter,
+      }),
+    send: (finishHtml) =>
+      emailProvider.replyToEmail(
+        message,
+        escapeHtml(contentOverride || output.pendingAction.content),
+        { ...replyOptions, finishHtml },
+      ),
   });
 
   return {
     actionType: output.actionType,
-    messageId,
+    messageId: sent.messageId || null,
     threadId: message.threadId || null,
     to: message.headers["reply-to"] || message.headers.from || null,
     subject: message.subject || message.headers.subject || null,
@@ -1012,12 +1035,14 @@ async function confirmPendingForwardEmailAction({
   emailAccountId,
   confirmedAt,
   contentOverride,
+  logger,
 }: {
   output: PendingForwardEmailToolOutput;
   emailProvider: Awaited<ReturnType<typeof createEmailProvider>>;
   emailAccountId: string;
   confirmedAt: string;
   contentOverride?: string;
+  logger: Logger;
 }) {
   const sourceMessage = await emailProvider.getMessage(
     output.pendingAction.messageId,
@@ -1027,7 +1052,7 @@ async function confirmPendingForwardEmailAction({
     output.reference?.threadId,
   );
   const sentAfter = new Date();
-  await forwardMessage({
+  const sent = await forwardMessage({
     emailProvider,
     emailAccountId,
     message,
@@ -1035,17 +1060,18 @@ async function confirmPendingForwardEmailAction({
     cc: output.pendingAction.cc,
     bcc: output.pendingAction.bcc,
     content: contentOverride || output.pendingAction.content,
-  });
-
-  const messageId = await resolveSentMessageId({
-    emailProvider,
-    threadId: message.threadId,
-    sentAfter,
+    logger,
+    resolveMessageId: () =>
+      resolveSentMessageId({
+        emailProvider,
+        threadId: message.threadId,
+        sentAfter,
+      }),
   });
 
   return {
     actionType: output.actionType,
-    messageId,
+    messageId: sent.messageId || null,
     threadId: message.threadId || null,
     to: output.pendingAction.to,
     subject: message.subject || message.headers.subject || null,

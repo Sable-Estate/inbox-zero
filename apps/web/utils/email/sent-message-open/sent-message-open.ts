@@ -104,9 +104,9 @@ function getImgSrc(tag: string) {
   return tag.match(/\bsrc\s*=\s*([^\s>]+)/i)?.[1];
 }
 
-// Loads this close after the provider accepted the mail come from the receiving
-// server's scanner, not from someone reading. Our choice, not a standard.
-export const SENT_MESSAGE_OPEN_SCAN_WINDOW_MS = 5000;
+// Loads this close after the provider accepted the mail (picture or file link)
+// come from the receiving server's scanner, not from someone reading. Our choice, not a standard.
+export const SENT_MESSAGE_OPEN_SCAN_WINDOW_MS = 10_000;
 
 // Until the provider has answered, any load is a scanner or a probe: nobody can
 // have the mail yet. Past this age a row whose sent time was never written is
@@ -138,7 +138,7 @@ export function isMachineSentMessageOpenLoad({
  *
  * - A machine by method or user agent (see isMachineSentMessageOpenLoad).
  * - Before the provider accepted the mail (sentAt empty, row younger than 60
- *   seconds), or within 5 seconds after it: security scanners.
+ *   seconds), or within 10 seconds after it: security scanners.
  * - Everything else is a person, also Gmail's picture proxy
  *   ("... (via ggpht.com GoogleImageProxy)"), which loads when a person opens
  *   the mail, and Outlook after "download pictures" (a normal Office or browser
