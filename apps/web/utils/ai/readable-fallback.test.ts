@@ -40,4 +40,37 @@ describe("the rough reading of html", () => {
     expect(text).toContain("Half");
     expect(text).not.toMatch(/Zero/);
   });
+
+  it.each([
+    ["title", "<title>SECRETWORDS</title>"],
+    ["noframes", "<noframes>SECRETWORDS</noframes>"],
+    ["noembed", "<noembed>SECRETWORDS</noembed>"],
+    ["datalist", "<datalist><option>SECRETWORDS</option></datalist>"],
+    ["iframe", "<iframe>SECRETWORDS</iframe>"],
+    ["desc", "<svg><desc>SECRETWORDS</desc></svg>"],
+    ["noscript", "<noscript>SECRETWORDS</noscript>"],
+    ["rp", "<ruby>x<rp>SECRETWORDS</rp></ruby>"],
+    ["dialog without open", "<dialog><p>SECRETWORDS</p></dialog>"],
+    ["script without an end", "<script>SECRETWORDS"],
+    ["template without an end", "<template><p>SECRETWORDS"],
+  ])("takes out an element a browser does not show: %s", (_name, hidden) => {
+    const text = emailToContentForAI({
+      textHtml: `<p>Hello</p>${hidden}`,
+      textPlain: "",
+      snippet: "",
+    });
+    expect(text).toContain("Hello");
+    expect(text).not.toContain("SECRETWORDS");
+  });
+
+  it("keeps the text of a dialog that is open and of what follows an element with an end", () => {
+    const text = emailToContentForAI({
+      textHtml:
+        "<dialog open><p>Shown</p></dialog><script>x</script><p>After</p>",
+      textPlain: "",
+      snippet: "",
+    });
+    expect(text).toContain("Shown");
+    expect(text).toContain("After");
+  });
 });

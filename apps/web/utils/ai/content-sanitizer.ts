@@ -46,6 +46,21 @@ const HTML_TAG_NAMES = new Set([
   ...SURE_TAG_NAMES,
 ]);
 const ROUGH_HIDDEN_SCAN_LIMIT = 1_000_000;
+// The elements without content of their own (meta, link) need no removing: the
+// tags are taken out with all others.
+const INVISIBLE_ELEMENT_OPEN = new RegExp(
+  `<(${[...REMOVED_TAGS, "dialog"].filter((name) => name !== "meta" && name !== "link").join("|")})\\b([^>]*)>`,
+  "gi",
+);
+const RAW_TEXT_TAGS = new Set([
+  "script",
+  "style",
+  "title",
+  "iframe",
+  "noframes",
+  "noembed",
+  "noscript",
+]);
 const VOID_TAGS = new Set(["br", "hr", "img", "input", "meta", "link", "wbr"]);
 const HIDDEN_STYLE =
   /display\s*:\s*none|visibility\s*:\s*hidden|(?:font-size|opacity)\s*:\s*(?:0+(?:\.0*)?|\.0+)(?:[a-z]+|%)?(?![\w.%])/i;
@@ -368,12 +383,42 @@ function readableEmail(email: EmailText): {
 }
 
 export function roughText(html: string) {
-  const text = html
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(script|style|head|template)\b[\s\S]*?<\/\1\s*>/gi, " ");
+  const text = removeInvisibleElements(html.replace(/<!--[\s\S]*?-->/g, " "));
   const visible =
     text.length < ROUGH_HIDDEN_SCAN_LIMIT ? removeHiddenElements(text) : text;
   return readableText(visible.replace(/<[^>]*>/g, " "));
+}
+
+// Every element whose content a browser does not show, and a dialog that is not
+// open. One without an end takes the rest of the text with it.
+function removeInvisibleElements(html: string) {
+  const open = INVISIBLE_ELEMENT_OPEN;
+  open.lastIndex = 0;
+  let result = "";
+  let kept = 0;
+  let match = open.exec(html);
+  while (match) {
+    const name = match[1].toLowerCase();
+    if (name === "dialog" && /(?:^|[\s"'/])open(?=[\s=/>]|$)/i.test(match[2])) {
+      match = open.exec(html);
+      continue;
+    }
+    const end = RAW_TEXT_TAGS.has(name)
+      ? closeOfRawText(html, name, open.lastIndex)
+      : findClosingTag(html, name, open.lastIndex);
+    result += `${html.slice(kept, match.index)} `;
+    kept = end;
+    open.lastIndex = end;
+    match = open.exec(html);
+  }
+  return result + html.slice(kept);
+}
+
+function closeOfRawText(html: string, name: string, from: number) {
+  const close = new RegExp(`</${name}\\s*>`, "gi");
+  close.lastIndex = from;
+  const match = close.exec(html);
+  return match ? close.lastIndex : html.length;
 }
 
 function removeHiddenElements(html: string) {

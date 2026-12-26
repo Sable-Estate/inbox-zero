@@ -95,6 +95,8 @@ export const REMOVED_TAGS = new Set([
   "noembed",
   "meta",
   "link",
+  "noscript",
+  "rp",
 ]);
 // Elements a browser does not show unless the page asks for it.
 export const HIDDEN_BY_DEFAULT = new Set(
