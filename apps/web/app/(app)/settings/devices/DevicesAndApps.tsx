@@ -98,8 +98,8 @@ function Lists({
       return;
     }
     setMessage(done);
+    // Stays hidden: a removed row never comes back, even from stale data.
     await refresh();
-    show(key);
     toastSuccess({
       description: done,
       action: undo
@@ -108,6 +108,7 @@ function Lists({
             onClick: async () => {
               const restored = await undo.onUndo();
               if (restored) {
+                show(key);
                 await refresh();
                 setMessage(t`Connected again`);
               } else {
@@ -354,7 +355,6 @@ function Lists({
                       onDone={async () => {
                         setMessage(t`Mailbox removed`);
                         await refresh();
-                        show(row.key);
                       }}
                     />
                   ) : (
@@ -484,9 +484,9 @@ async function isDone(result: Promise<ActionResult>) {
 
 // Focus goes to the next row after one is gone, or to the heading of the list.
 function moveFocusToNeighbour(root: HTMLElement | null, key: string) {
-  const row = root?.querySelector<HTMLElement>(
-    `[data-row-key="${CSS.escape(key)}"]`,
-  );
+  const row = Array.from(
+    root?.querySelectorAll<HTMLElement>("[data-row-key]") ?? [],
+  ).find((element) => element.dataset.rowKey === key);
   if (!row) return;
   const target =
     row.nextElementSibling?.querySelector<HTMLElement>("button, a") ??
