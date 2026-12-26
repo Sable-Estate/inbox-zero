@@ -11,18 +11,23 @@ type Walk = {
   replacedImages: Set<string>;
   keptReferences: Set<string>;
   definitions: { start: number; end: number; tag: string }[];
+  // Some text was not read, so a definition might still be used there.
+  partial?: boolean;
 };
 
 // Reading time grows with the length of the text and with how markup is nested.
 const MAX_LENGTH = 250_000;
-// A paragraph longer than this, or with more brackets, stays as written.
-const MAX_PARAGRAPH_LENGTH = 4000;
-const MAX_PARAGRAPH_BRACKETS = 200;
-// Reading a paragraph costs about its length times its brackets; paragraphs
-// past this total in one text stay as written.
-const MAX_TOTAL_COST = 20_000_000;
+// A piece of text longer than this, or with too much markup, stays as written.
+const MAX_CHUNK_LENGTH = 6000;
+const MAX_CHUNK_WEIGHT = 400;
+// A chunk is cut at the first line start after this many characters.
+const CHUNK_TARGET = 1500;
+// Reading a chunk costs about its length times its markup; chunks past this
+// total in one text stay as written.
+const MAX_TOTAL_COST = 4_000_000;
 // How far past the end of the previous token the next one may start.
 const MAX_GAP = 256;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
 /**
  * Shows each markdown picture, `![alt](address)` and `![alt][name]`, as its
@@ -41,12 +46,27 @@ export function picturesAsAltText(input: string): string {
     keptReferences: new Set(),
     definitions: [],
   };
-  visitAll(lexParagraphs(source), walk);
+  try {
+    const { chunks, partial } = lexChunks(source);
+    for (const chunk of chunks) {
+      walk.cursor = chunk.start;
+      visitAll(chunk.tokens, walk);
+    }
+    walk.partial = partial;
+  } catch (error) {
+    // Nesting deeper than the stack allows: the text stays as written.
+    if (error instanceof RangeError) return input;
+    throw error;
+  }
   if (!walk.edits.length) return input;
 
   for (const definition of walk.definitions) {
     const stillUsed = walk.keptReferences.has(definition.tag);
-    if (walk.replacedImages.has(definition.tag) && !stillUsed) {
+    if (
+      !walk.partial &&
+      walk.replacedImages.has(definition.tag) &&
+      !stillUsed
+    ) {
       walk.edits.push({ ...definition, text: "", definition: true });
     }
   }
@@ -54,32 +74,83 @@ export function picturesAsAltText(input: string): string {
   return applyEdits(input, walk.edits, originalOffsets);
 }
 
-function lexParagraphs(source: string) {
+function lexChunks(source: string) {
   const lexer = new Lexer();
-  lexer.blockTokens(source, lexer.tokens);
-
+  const chunks: { start: number; tokens: Token[] }[] = [];
   let totalCost = 0;
+  let partial = false;
+
+  for (const { start, end } of splitChunks(source)) {
+    const text = source.slice(start, end);
+    if (!text.includes("[")) continue;
+
+    const cost = readingCost(text);
+    if (cost === null || totalCost + cost > MAX_TOTAL_COST) {
+      partial = true;
+      continue;
+    }
+    totalCost += cost;
+    const tokens: Token[] = [];
+    lexer.blockTokens(text, tokens);
+    chunks.push({ start, tokens });
+  }
+
+  // Inline reading comes last so a definition counts wherever it stands.
   for (const paragraph of lexer.inlineQueue) {
     const cost = readingCost(paragraph.src);
-    if (cost === null || totalCost + cost > MAX_TOTAL_COST) continue;
+    if (cost === null || totalCost + cost > MAX_TOTAL_COST) {
+      partial = true;
+      continue;
+    }
     totalCost += cost;
     lexer.inlineTokens(paragraph.src, paragraph.tokens);
   }
-  return lexer.tokens;
+  return { chunks, partial };
 }
 
-function readingCost(paragraph: string) {
-  if (paragraph.length > MAX_PARAGRAPH_LENGTH) return null;
-  let brackets = 0;
-  for (
-    let i = paragraph.indexOf("[");
-    i !== -1;
-    i = paragraph.indexOf("[", i + 1)
-  ) {
-    brackets++;
+// Cuts only where a line starts without indentation and outside a code fence,
+// so what belongs together (an item and its continuation, code) stays together.
+function splitChunks(source: string) {
+  const chunks: { start: number; end: number }[] = [];
+  let chunkStart = 0;
+  let fence: string | null = null;
+  let previousBlank = false;
+
+  for (let lineStart = 0; lineStart < source.length; ) {
+    let lineEnd = source.indexOf("\n", lineStart);
+    if (lineEnd === -1) lineEnd = source.length;
+    const line = source.slice(lineStart, lineEnd);
+    const blank = !line.trim();
+
+    if (fence) {
+      const closing = FENCE.exec(line)?.[1];
+      if (closing?.[0] === fence[0] && closing.length >= fence.length) {
+        fence = null;
+      }
+    } else {
+      const opening = FENCE.exec(line)?.[1];
+      const canCut = !blank && !/^\s/.test(line) && lineStart > chunkStart;
+      if (canCut && (previousBlank || lineStart - chunkStart >= CHUNK_TARGET)) {
+        chunks.push({ start: chunkStart, end: lineStart });
+        chunkStart = lineStart;
+      }
+      if (opening) fence = opening;
+    }
+    previousBlank = blank;
+    lineStart = lineEnd + 1;
   }
-  if (brackets > MAX_PARAGRAPH_BRACKETS) return null;
-  return paragraph.length * Math.max(brackets, 1);
+  chunks.push({ start: chunkStart, end: source.length });
+  return chunks;
+}
+
+function readingCost(text: string) {
+  if (text.length > MAX_CHUNK_LENGTH) return null;
+  let weight = 0;
+  for (const character of text) {
+    if ("[*_~>\n".includes(character)) weight++;
+  }
+  if (weight > MAX_CHUNK_WEIGHT) return null;
+  return text.length * (1 + weight);
 }
 
 function visitAll(tokens: Token[], walk: Walk) {

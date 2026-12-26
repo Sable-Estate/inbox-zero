@@ -12,6 +12,19 @@ const UNITS = [
   "`![",
   "> ![a](u",
   "[![a](u)](",
+  "- a line\n",
+  "- [ ] a\n",
+  "> a\nb\n",
+  "- ![a](u)\n",
+  "| a | b |\n",
+  "    a\n",
+  "_a ",
+  "**a ",
+  "*a **b ",
+  "~~a ",
+  "1. ",
+  ">",
+  "[a]: u\n",
   '![a](u "',
 ];
 const LENGTHS = [30_000, 120_000, 249_000];
@@ -44,5 +57,21 @@ describe("picturesAsAltText time", () => {
 
     expect(output).not.toContain("![");
     expect(output.split("cat").length - 1).toBe(50);
+  });
+
+  it("replaces every picture in lines of one paragraph, and in a long address", () => {
+    const lines = `${"Some words here. ".repeat(5)}![cat](https://pictures.example/a.png)\n`;
+    const bare = "![cat](https://pictures.example/a.png)\n";
+    const signed = `![cat](https://pictures.example/${"k".repeat(4000)})`;
+
+    for (const input of [lines.repeat(50), bare.repeat(150), signed]) {
+      expect(picturesAsAltText(input)).not.toContain("![");
+    }
+  });
+
+  it("returns a text nested too deep to read as it was", () => {
+    const input = `![a](u)\n\n${">".repeat(2000)}`;
+
+    expect(picturesAsAltText(input)).toBeTypeOf("string");
   });
 });

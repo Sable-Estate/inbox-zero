@@ -154,6 +154,19 @@ describe("sanitizeAiHtml", () => {
     expect(sanitizeAiHtml(`<p>a ${html} b</p>`)).toBe("<p>a  b</p>");
   });
 
+  it.each([
+    [
+      "spaces around the picture",
+      `<a href="https://x.example/">\n<img src="${OUTSIDE}">\n</a>`,
+    ],
+    [
+      "a tag around the picture",
+      `<a href="https://x.example/"><b><img src="${OUTSIDE}"></b></a>`,
+    ],
+  ])("leaves nothing of a link with %s", (_kind, html) => {
+    expect(sanitizeAiHtml(`<p>a ${html} b</p>`)).toBe("<p>a  b</p>");
+  });
+
   it("keeps a link whose picture has alt text", () => {
     expect(
       sanitizeAiHtml(

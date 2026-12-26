@@ -125,7 +125,8 @@ export function sanitizeAiHtml(html: string): string {
   const closers: {
     text: string;
     ends?: "table" | "list";
-    emptyIfDirectlyAfter?: string;
+    // Where a link starts in the output; it is dropped when it holds no text.
+    linkStart?: number;
   }[] = [];
   const open = { table: 0, list: 0 };
   const stack: { nodes: AnyNode[]; index: number }[] = [
@@ -140,11 +141,10 @@ export function sanitizeAiHtml(html: string): string {
       stack.pop();
       const closer = closers.pop();
       if (closer?.ends) open[closer.ends]--;
-      if (
-        closer?.emptyIfDirectlyAfter &&
-        output.endsWith(closer.emptyIfDirectlyAfter)
-      ) {
-        output = output.slice(0, -closer.emptyIfDirectlyAfter.length);
+      if (closer?.linkStart !== undefined) {
+        const link = output.slice(closer.linkStart);
+        if (hasText(link)) output += closer.text;
+        else output = output.slice(0, closer.linkStart);
       } else if (closer?.text === BREAK) {
         if (output && !BLOCK_END.test(output)) output += BREAK;
       } else {
@@ -185,10 +185,9 @@ export function sanitizeAiHtml(html: string): string {
         output += `<${tag}>`;
         continue;
       } else {
-        const opening = `<${tag}${attributes}>`;
-        output += opening;
         closer = { text: `</${tag}>` };
-        if (tag === "a") closer.emptyIfDirectlyAfter = opening;
+        if (tag === "a") closer.linkStart = output.length;
+        output += `<${tag}${attributes}>`;
         if (tag === "table") closer.ends = "table";
         if (tag === "ul" || tag === "ol") closer.ends = "list";
         if (closer.ends) open[closer.ends]++;
@@ -209,6 +208,10 @@ function isKept(tag: string, open: { table: number; list: number }) {
   if (TABLE_PART_TAGS.has(tag)) return open.table > 0;
   if (tag === "li") return open.list > 0;
   return true;
+}
+
+function hasText(html: string) {
+  return html.replace(/<[^>]*>/g, "").trim() !== "";
 }
 
 function isImageInput(tag: string, attribs: Record<string, string>) {
