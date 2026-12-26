@@ -1,5 +1,6 @@
 const ALWAYS_INVISIBLE =
-  /\u034F|[\u00AD\u115F\u1160\u17B4\u17B5\u180E\u200B\u202A-\u202E\u2060-\u2064\u2066-\u206F\u3164\uFEFF\uFFA0\uFFF9-\uFFFB\u{E0000}-\u{E007F}]/gu;
+  /\u034F|\u17B4|\u17B5|\u180F|[\u00AD\u115F\u1160\u180E\u200B\u202A-\u202E\u2060-\u2065\u2066-\u206F\u3164\uFEFF\uFFA0\uFFF9-\uFFFB\u{1D173}-\u{1D17A}\u{E0000}-\u{E00FF}\u{E01F0}-\u{E0FFF}]/gu;
+const SELECTOR_OR_MARK_RUN = /[\uFE0E\uFE0F]{2,}|[\u200E\u200F\u061C]{3,}/g;
 const VARIATION_SELECTOR_RUN =
   /[\u180B-\u180D\uFE00-\uFE0D\u{E0100}-\u{E01EF}]+/gu;
 const JOINER_RUN = /[\u200C\u200D]+/g;
@@ -20,8 +21,10 @@ export function readableText(text: string): string {
 
   return text
     .replace(ALWAYS_INVISIBLE, "")
+    .replace(SELECTOR_OR_MARK_RUN, "")
     .replace(VARIATION_SELECTOR_RUN, (run, offset: number, whole: string) =>
-      run.length === 1 && CARRIES_VARIATION.test(lastCharBefore(whole, offset))
+      Array.from(run).length === 1 &&
+      CARRIES_VARIATION.test(lastCharBefore(whole, offset))
         ? run
         : "",
     )

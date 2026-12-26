@@ -196,6 +196,22 @@ describe("connector tools hand over the text a reader sees", () => {
     expect(result.text).toBe("Invoice total 40");
   });
 
+  it("a web page attachment is read as the text a reader sees", async () => {
+    const result = await readContent({
+      content: Buffer.from(
+        `<p>Invoice</p><div style="display:none">${SECRET}</div>`,
+      ),
+      filename: "invoice.html",
+      mimeType: "text/html",
+      maxChars: 1000,
+      depth: 0,
+      logger,
+    });
+
+    expect(result.text).toContain("Invoice");
+    expect(result.text).not.toContain(SECRET);
+  });
+
   it("chat messages: text, sender and conversation", async () => {
     vi.mocked(searchChatMessages).mockResolvedValue([
       {

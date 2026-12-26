@@ -1,4 +1,9 @@
 import { load, type CheerioAPI } from "cheerio";
+import {
+  parseAttributeColor,
+  parseColor,
+  type Rgba,
+} from "@/utils/ai/css-color";
 import { readableText } from "@/utils/ai/readable-text";
 
 type AnyNode = Parameters<CheerioAPI["contains"]>[0];
@@ -7,23 +12,40 @@ type ElementNode = Extract<
   { name: string; attribs: Record<string, string> }
 >;
 type Declarations = Map<string, string>;
-type Rgba = { r: number; g: number; b: number; a: number };
 // null: not set. "unknown": set to something we cannot compare (image,
 // gradient, variable, partial transparency), so text on it always stays.
 type PaintState = Rgba | "unknown" | null;
-type Paint = { color: PaintState; background: PaintState };
+type Paint = {
+  color: PaintState;
+  background: PaintState;
+  tinyText: boolean;
+  invisible: boolean;
+};
+type Compound = { tag: string; classes: string[]; id?: string };
+type Selector = { compounds: Compound[]; combinators: Array<" " | ">"> };
 type StyleRule = {
   declarations: Declarations;
   important: Set<string>;
   specificity: number;
   order: number;
+  selector: Selector;
 };
+type ParsedRule = {
+  selector: string;
+  declarations: Declarations;
+  important: Set<string>;
+};
+type ParentNode = { children: AnyNode[] };
+type Linked = { prev: AnyNode | null; next: AnyNode | null };
 
+const NO_DECLARATIONS: Declarations = new Map();
 const MAX_STYLE_LENGTH = 300_000;
-const MAX_STYLE_RULES = 2000;
-const MAX_COMPLEX_SELECTORS = 40;
-const OFF_SCREEN_PX = -1000;
+const MAX_STYLE_RULES = 5000;
+const MAX_HIDDEN_PIECES = 100;
+const MAX_HIDDEN_PIECE_LENGTH = 2000;
+const MAX_AT_RULE_DEPTH = 3;
 const SAME_COLOR_TOLERANCE = 10;
+const INVISIBLE_ALPHA = 0.02;
 const REMOVED_TAGS = new Set([
   "script",
   "style",
@@ -44,6 +66,8 @@ const RELEVANT_PROPERTIES = new Set([
   "right",
   "top",
   "bottom",
+  "inset",
+  "margin",
   "margin-left",
   "margin-top",
   "text-indent",
@@ -54,6 +78,8 @@ const RELEVANT_PROPERTIES = new Set([
   "width",
   "max-height",
   "max-width",
+  "min-height",
+  "min-width",
   "overflow",
   "overflow-x",
   "overflow-y",
@@ -63,37 +89,70 @@ const RELEVANT_PROPERTIES = new Set([
   "background-color",
   "background-image",
 ]);
-const SIMPLE_SELECTOR = /^(\*|[a-z][a-z0-9-]*)?((?:[.#][\w-]+)*)$/i;
+const DISPLAY_VALUES = new Set([
+  "none",
+  "block",
+  "inline",
+  "inline-block",
+  "flex",
+  "inline-flex",
+  "grid",
+  "inline-grid",
+  "table",
+  "inline-table",
+  "table-row",
+  "table-cell",
+  "table-row-group",
+  "table-header-group",
+  "table-footer-group",
+  "table-column",
+  "table-column-group",
+  "table-caption",
+  "list-item",
+  "contents",
+  "flow-root",
+  "run-in",
+  "inherit",
+  "initial",
+  "unset",
+  "revert",
+]);
+const VISIBILITY_VALUES = new Set([
+  "visible",
+  "hidden",
+  "collapse",
+  "inherit",
+  "initial",
+  "unset",
+  "revert",
+]);
+const BACKGROUND_KEYWORDS = new Set([
+  "repeat",
+  "no-repeat",
+  "repeat-x",
+  "repeat-y",
+  "space",
+  "round",
+  "left",
+  "right",
+  "top",
+  "bottom",
+  "center",
+  "scroll",
+  "fixed",
+  "local",
+  "cover",
+  "contain",
+  "auto",
+  "none",
+  "border-box",
+  "padding-box",
+  "content-box",
+  "text",
+]);
+const SIMPLE_COMPOUND = /^(\*|[a-z][a-z0-9-]*)?((?:[.#][\w-]+)*)$/i;
 const IGNORED_PSEUDO = /:(?:hover|active|focus|visited|link|target)|::/i;
-const NAMED_COLORS: Record<string, [number, number, number]> = {
-  white: [255, 255, 255],
-  black: [0, 0, 0],
-  silver: [192, 192, 192],
-  gray: [128, 128, 128],
-  grey: [128, 128, 128],
-  red: [255, 0, 0],
-  maroon: [128, 0, 0],
-  yellow: [255, 255, 0],
-  olive: [128, 128, 0],
-  lime: [0, 255, 0],
-  green: [0, 128, 0],
-  aqua: [0, 255, 255],
-  cyan: [0, 255, 255],
-  teal: [0, 128, 128],
-  blue: [0, 0, 255],
-  navy: [0, 0, 128],
-  fuchsia: [255, 0, 255],
-  magenta: [255, 0, 255],
-  purple: [128, 0, 128],
-  orange: [255, 165, 0],
-  whitesmoke: [245, 245, 245],
-  snow: [255, 250, 250],
-  ivory: [255, 255, 240],
-  gainsboro: [220, 220, 220],
-};
-
-const MAX_HIDDEN_PIECES = 100;
-const MAX_HIDDEN_PIECE_LENGTH = 2000;
+const AFFECTS_COLOR = /(?:^|[\s;{])(?:background|color)[\w-]*\s*:/i;
 
 /** The html without what a reader never sees, and the text that was taken out. */
 export function removeHiddenHtml(html: string): {
@@ -105,10 +164,12 @@ export function removeHiddenHtml(html: string): {
 
   const removals: AnyNode[] = [];
   const stack: Array<{ node: AnyNode; paint: Paint }> = [];
-  const rootPaint: Paint = { color: null, background: null };
-  for (const child of childrenOf($.root().get(0))) {
-    stack.push({ node: child, paint: rootPaint });
-  }
+  pushChildren(stack, $.root().get(0), {
+    color: null,
+    background: null,
+    tinyText: false,
+    invisible: false,
+  });
 
   while (stack.length > 0) {
     const { node, paint } = stack.pop()!;
@@ -120,7 +181,12 @@ export function removeHiddenHtml(html: string): {
 
     if (node.type === "text") {
       node.data = readableText(node.data);
-      if (node.data.trim() && isSameAsBackground(paint, sheet.knowsEveryRule)) {
+      if (
+        node.data.trim() &&
+        (paint.tinyText ||
+          paint.invisible ||
+          isSameAsBackground(paint, sheet.knowsEveryRule))
+      ) {
         removals.push(node);
       }
       continue;
@@ -137,129 +203,238 @@ export function removeHiddenHtml(html: string): {
     if (
       isHiddenByDeclarations(declarations) ||
       isHiddenImage(node) ||
-      isHiddenByAttributes(node)
+      (node.name === "input" && node.attribs.type === "hidden")
     ) {
       removals.push(node);
       continue;
     }
 
-    const childPaint = paintFor(node, declarations, paint);
-    for (const child of childrenOf(node)) {
-      stack.push({ node: child, paint: childPaint });
-    }
-  }
-
-  const hiddenText: string[] = [];
-  for (const node of removals) {
-    if (node.type === "comment" || hiddenText.length >= MAX_HIDDEN_PIECES) {
+    const childPaint = changesPaint(node, declarations, paint)
+      ? paintFor(node, declarations, paint)
+      : paint;
+    if (
+      (childPaint.tinyText || childPaint.invisible) &&
+      (node.name === "img" || node.name === "a")
+    ) {
+      removals.push(node);
       continue;
     }
-    const text = $(node).text().replace(/\s+/g, " ").trim();
-    if (isElement(node) && REMOVED_TAGS.has(node.name)) continue;
-    if (text) hiddenText.push(text.slice(0, MAX_HIDDEN_PIECE_LENGTH));
+    pushChildren(stack, node, childPaint);
   }
-  for (const node of removals) $(node).remove();
+
+  const hiddenText = collectHiddenText(removals);
+  detach(removals);
 
   return { html: $.root().html() ?? "", hiddenText };
 }
 
-function childrenOf(node: AnyNode | undefined): AnyNode[] {
-  if (!node || !("children" in node)) return [];
-  return node.children as AnyNode[];
+function pushChildren(
+  stack: Array<{ node: AnyNode; paint: Paint }>,
+  parent: AnyNode | undefined,
+  paint: Paint,
+) {
+  if (!parent || !("children" in parent)) return;
+  const children = parent.children as AnyNode[];
+  // Reversed, so nodes are visited in document order.
+  for (let index = children.length - 1; index >= 0; index--) {
+    stack.push({ node: children[index], paint });
+  }
 }
 
 function isElement(node: AnyNode): node is ElementNode {
   return node.type === "tag" || node.type === "script" || node.type === "style";
 }
 
-function collectStyleSheet($: CheerioAPI) {
-  const rules: Array<{ selector: string; rule: StyleRule }> = [];
-  let order = 0;
+function collectHiddenText(removals: AnyNode[]) {
+  const pieces: string[] = [];
+  for (const node of removals) {
+    if (pieces.length >= MAX_HIDDEN_PIECES) break;
+    if (node.type === "comment") continue;
+    if (isElement(node) && REMOVED_TAGS.has(node.name)) continue;
+    const text = textOf(node).replace(/\s+/g, " ").trim();
+    if (text) pieces.push(text.slice(0, MAX_HIDDEN_PIECE_LENGTH));
+  }
+  return pieces;
+}
 
-  $("style").each((_index, element) => {
-    const media = $(element).attr("media")?.toLowerCase().trim();
-    if (media && media !== "all" && media !== "screen") return;
-    const css = $(element).text().slice(0, MAX_STYLE_LENGTH);
-    for (const parsed of parseStyleRules(css)) {
-      if (rules.length >= MAX_STYLE_RULES) return;
-      rules.push({
-        selector: parsed.selector,
-        rule: {
-          declarations: parsed.declarations,
-          important: parsed.important,
-          specificity: specificityOf(parsed.selector),
-          order: order++,
-        },
-      });
+function findStyleElements(root: AnyNode | undefined) {
+  const found: ElementNode[] = [];
+  const stack: AnyNode[] = root ? [root] : [];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (isElement(node) && node.name === "style") found.push(node);
+    else if ("children" in node) {
+      const children = node.children as AnyNode[];
+      for (let index = children.length - 1; index >= 0; index--) {
+        stack.push(children[index]);
+      }
     }
-  });
+  }
+  return found;
+}
 
-  const byKey = new Map<string, StyleRule[]>();
-  const compounds = new Map<StyleRule, ReturnType<typeof parseCompound>>();
-  const complexMatches = new Map<AnyNode, StyleRule[]>();
-  let complexCount = 0;
+function collectClassesAndIds(root: AnyNode | undefined) {
+  const classes = new Set<string>();
+  const ids = new Set<string>();
+  const stack: AnyNode[] = root ? [root] : [];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (isElement(node)) {
+      if (node.attribs.id) ids.add(node.attribs.id);
+      if (node.attribs.class) {
+        for (const name of node.attribs.class.split(/\s+/)) classes.add(name);
+      }
+    }
+    if ("children" in node) {
+      for (const child of node.children as AnyNode[]) stack.push(child);
+    }
+  }
+  return { classes, ids };
+}
+
+function canApply(
+  selector: Selector,
+  present: { classes: Set<string>; ids: Set<string> },
+) {
+  return selector.compounds.every(
+    (compound) =>
+      compound.classes.every((name) => present.classes.has(name)) &&
+      (!compound.id || present.ids.has(compound.id)),
+  );
+}
+
+function textOf(root: AnyNode, maxLength = MAX_HIDDEN_PIECE_LENGTH) {
+  const parts: string[] = [];
+  const stack: AnyNode[] = [root];
+  let length = 0;
+  while (stack.length > 0 && length < maxLength) {
+    const node = stack.pop()!;
+    if (node.type === "text") {
+      parts.push(node.data);
+      length += node.data.length;
+    } else if ("children" in node) {
+      const children = node.children as AnyNode[];
+      for (let index = children.length - 1; index >= 0; index--) {
+        stack.push(children[index]);
+      }
+    }
+  }
+  return parts.join(" ");
+}
+
+// One pass per parent: removing nodes one by one is quadratic on flat markup.
+function detach(removals: AnyNode[]) {
+  const byParent = new Map<ParentNode, Set<AnyNode>>();
+  for (const node of removals) {
+    const parent = node.parent as unknown as ParentNode | null;
+    if (!parent) continue;
+    const set = byParent.get(parent) ?? new Set<AnyNode>();
+    set.add(node);
+    byParent.set(parent, set);
+  }
+
+  for (const [parent, removed] of byParent) {
+    const kept = parent.children.filter((child) => !removed.has(child));
+    parent.children = kept;
+    kept.forEach((child, index) => {
+      const linked = child as unknown as Linked;
+      linked.prev = kept[index - 1] ?? null;
+      linked.next = kept[index + 1] ?? null;
+    });
+  }
+}
+
+function collectStyleSheet($: CheerioAPI) {
+  const parsedRules: ParsedRule[] = [];
   let knowsEveryRule = true;
 
-  for (const { selector, rule } of rules) {
-    if (IGNORED_PSEUDO.test(selector)) continue;
-    const compound = parseCompound(selector);
-    if (compound) {
-      compounds.set(rule, compound);
-      const key = compound.id
-        ? `#${compound.id}`
-        : compound.classes[0]
-          ? `.${compound.classes[0]}`
-          : `<${compound.tag}>`;
-      byKey.set(key, [...(byKey.get(key) ?? []), rule]);
+  for (const element of findStyleElements($.root().get(0))) {
+    const applies = appliesToScreen(element.attribs.media?.toLowerCase());
+    if (applies === "never") continue;
+    const css = textOf(element, MAX_STYLE_LENGTH);
+    if (applies === "maybe") {
+      if (AFFECTS_COLOR.test(css)) knowsEveryRule = false;
       continue;
     }
+    const parsed = parseStyleRules(css, 0);
+    parsedRules.push(...parsed.rules);
+    if (parsed.uncertain) knowsEveryRule = false;
+  }
 
-    if (complexCount >= MAX_COMPLEX_SELECTORS) {
+  const byKey = new Map<string, StyleRule[]>();
+  const present =
+    parsedRules.length > 0 ? collectClassesAndIds($.root().get(0)) : null;
+  let order = 0;
+  for (const parsed of parsedRules) {
+    if (order >= MAX_STYLE_RULES) {
       knowsEveryRule = false;
+      break;
+    }
+    if (IGNORED_PSEUDO.test(parsed.selector)) continue;
+    const selector = parseSelector(parsed.selector);
+    if (!selector) {
+      if (hasPaintProperty(parsed.declarations)) knowsEveryRule = false;
       continue;
     }
-    complexCount++;
-    try {
-      $(selector).each((_index, matched) => {
-        complexMatches.set(matched, [
-          ...(complexMatches.get(matched) ?? []),
-          rule,
-        ]);
-      });
-    } catch {
-      knowsEveryRule = false;
-    }
+    // A rule that names a class or id the email never uses cannot apply.
+    if (present && !canApply(selector, present)) continue;
+    const rule: StyleRule = {
+      declarations: parsed.declarations,
+      important: parsed.important,
+      specificity: specificityOf(parsed.selector),
+      order: order++,
+      selector,
+    };
+    const last = selector.compounds[selector.compounds.length - 1];
+    const key = last.id
+      ? `#${last.id}`
+      : last.classes[0]
+        ? `.${last.classes[0]}`
+        : `<${last.tag}>`;
+    const bucket = byKey.get(key);
+    if (bucket) bucket.push(rule);
+    else byKey.set(key, [rule]);
   }
 
   function declarationsFor(element: ElementNode): Declarations {
-    const matching: StyleRule[] = [...(complexMatches.get(element) ?? [])];
-    const keys = [`<${element.name}>`, "<*>"];
-    const id = element.attribs.id;
-    if (id) keys.push(`#${id}`);
-    for (const className of element.attribs.class?.split(/\s+/) ?? []) {
-      if (className) keys.push(`.${className}`);
-    }
-    for (const key of keys) {
-      for (const rule of byKey.get(key) ?? []) {
-        if (matchesCompound(element, compounds.get(rule))) matching.push(rule);
+    const matching: StyleRule[] = [];
+    if (byKey.size > 0) {
+      const consider = (key: string) => {
+        for (const rule of byKey.get(key) ?? []) {
+          if (matchesSelector(element, rule.selector)) matching.push(rule);
+        }
+      };
+      consider(`<${element.name}>`);
+      consider("<*>");
+      if (element.attribs.id) consider(`#${element.attribs.id}`);
+      if (element.attribs.class) {
+        for (const className of element.attribs.class.split(/\s+/)) {
+          if (className) consider(`.${className}`);
+        }
       }
+      matching.sort(
+        (a, b) => a.specificity - b.specificity || a.order - b.order,
+      );
     }
-    matching.sort((a, b) => a.specificity - b.specificity || a.order - b.order);
+    if (matching.length === 0 && !element.attribs.style) return NO_DECLARATIONS;
 
     const result: Declarations = new Map();
     const important = new Set<string>();
+    const apply = (property: string, value: string, isImportant: boolean) => {
+      if (important.has(property) && !isImportant) return;
+      result.delete(property);
+      result.set(property, value);
+      if (isImportant) important.add(property);
+    };
+
     for (const rule of matching) {
       for (const [property, value] of rule.declarations) {
-        if (important.has(property) && !rule.important.has(property)) continue;
-        result.set(property, value);
-        if (rule.important.has(property)) important.add(property);
+        apply(property, value, rule.important.has(property));
       }
     }
-
     const inline = parseDeclarations(element.attribs.style);
     for (const [property, value] of inline.declarations) {
-      if (important.has(property) && !inline.important.has(property)) continue;
-      result.set(property, value);
+      apply(property, value, inline.important.has(property));
     }
     return result;
   }
@@ -267,13 +442,21 @@ function collectStyleSheet($: CheerioAPI) {
   return { declarationsFor, knowsEveryRule };
 }
 
-function parseStyleRules(css: string) {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  const parsed: Array<{
-    selector: string;
-    declarations: Declarations;
-    important: Set<string>;
-  }> = [];
+function appliesToScreen(media: string | undefined) {
+  const query = media?.trim();
+  if (!query) return "always";
+  if (/^(?:only\s+)?(?:screen|all)$/.test(query)) return "always";
+  if (/^(?:only\s+)?(?:print|speech)$/.test(query)) return "never";
+  return "maybe";
+}
+
+function parseStyleRules(
+  css: string,
+  depth: number,
+): { rules: ParsedRule[]; uncertain: boolean } {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/<!--|-->/g, " ");
+  const rules: ParsedRule[] = [];
+  let uncertain = false;
   let position = 0;
 
   while (position < text.length) {
@@ -286,7 +469,29 @@ function parseStyleRules(css: string) {
     ).trim();
 
     if (selectorText.startsWith("@")) {
-      position = skipBlock(text, open);
+      const end = skipBlock(text, open);
+      const inner = text.slice(open + 1, Math.max(open + 1, end - 1));
+      const name = /^@([\w-]+)/.exec(selectorText)?.[1]?.toLowerCase();
+      const query = selectorText.replace(/^@[\w-]+/, "").toLowerCase();
+      position = end;
+
+      if (name === "media") {
+        const applies = appliesToScreen(query);
+        if (applies === "never") continue;
+        if (applies === "maybe") {
+          if (AFFECTS_COLOR.test(inner)) uncertain = true;
+          continue;
+        }
+      } else if (name !== "supports" && name !== "layer") {
+        continue;
+      }
+      if (depth >= MAX_AT_RULE_DEPTH) {
+        uncertain = true;
+        continue;
+      }
+      const nested = parseStyleRules(inner, depth + 1);
+      rules.push(...nested.rules);
+      uncertain = uncertain || nested.uncertain;
       continue;
     }
 
@@ -299,7 +504,7 @@ function parseStyleRules(css: string) {
     for (const selector of selectorText.split(",")) {
       const trimmed = selector.trim();
       if (!trimmed) continue;
-      parsed.push({
+      rules.push({
         selector: trimmed,
         declarations: body.declarations,
         important: body.important,
@@ -307,7 +512,7 @@ function parseStyleRules(css: string) {
     }
   }
 
-  return parsed;
+  return { rules, uncertain };
 }
 
 function skipBlock(text: string, open: number) {
@@ -327,7 +532,7 @@ function parseDeclarations(style: string | undefined, onlyRelevant = false) {
   const important = new Set<string>();
   if (!style) return { declarations, important };
 
-  for (const declaration of style.split(";")) {
+  for (const declaration of style.replace(/\/\*[\s\S]*?\*\//g, "").split(";")) {
     const separator = declaration.indexOf(":");
     if (separator === -1) continue;
     const property = declaration.slice(0, separator).trim().toLowerCase();
@@ -337,37 +542,120 @@ function parseDeclarations(style: string | undefined, onlyRelevant = false) {
       .trim()
       .toLowerCase();
     if (!value) continue;
-    if (/!\s*important\s*$/.test(value)) {
-      value = value.replace(/\s*!\s*important\s*$/, "");
-      important.add(property);
-    }
+    const isImportant = /!\s*important\s*$/.test(value);
+    if (isImportant) value = value.replace(/\s*!\s*important\s*$/, "");
+    if (!isValidValue(property, value)) continue;
+    if (important.has(property) && !isImportant) continue;
+    declarations.delete(property);
     declarations.set(property, value);
+    if (isImportant) important.add(property);
   }
 
   return { declarations, important };
 }
 
-function parseCompound(selector: string) {
-  const match = SIMPLE_SELECTOR.exec(selector);
-  if (!match || !selector) return null;
-  const tag = (match[1] ?? "*").toLowerCase();
-  const rest = match[2] ?? "";
-  const classes = [...rest.matchAll(/\.([\w-]+)/g)].map((part) => part[1]);
-  const ids = [...rest.matchAll(/#([\w-]+)/g)].map((part) => part[1]);
-  if (ids.length > 1) return null;
-  return { tag, classes, id: ids[0] };
+// A browser ignores a declaration with a value it does not know and keeps the
+// one before it.
+function isValidValue(property: string, value: string) {
+  if (property === "display") return DISPLAY_VALUES.has(value.split(/\s+/)[0]);
+  if (property === "visibility") return VISIBILITY_VALUES.has(value);
+  return true;
 }
 
-function matchesCompound(
-  element: ElementNode,
-  compound: ReturnType<typeof parseCompound> | undefined,
+function hasPaintProperty(declarations: Declarations) {
+  return [...declarations.keys()].some(
+    (property) => property.startsWith("background") || property === "color",
+  );
+}
+
+function parseSelector(text: string): Selector | null {
+  const tokens = text
+    .replace(/\s*>\s*/g, " > ")
+    .trim()
+    .split(/\s+/);
+  const compounds: Compound[] = [];
+  const combinators: Array<" " | ">"> = [];
+  let pending: " " | ">" | null = null;
+
+  for (const token of tokens) {
+    if (token === ">") {
+      if (compounds.length === 0 || pending) return null;
+      pending = ">";
+      continue;
+    }
+    const compound = parseCompound(token);
+    if (!compound) return null;
+    if (compounds.length > 0) combinators.push(pending ?? " ");
+    pending = null;
+    compounds.push(compound);
+  }
+
+  if (compounds.length === 0 || pending) return null;
+  dropImpliedTableBody(compounds, combinators);
+  return { compounds, combinators };
+}
+
+// Markup without a tbody still has one in a browser, so a plain tbody in a
+// selector says nothing about the markup.
+function dropImpliedTableBody(
+  compounds: Compound[],
+  combinators: Array<" " | ">">,
 ) {
-  if (!compound) return false;
+  for (let index = compounds.length - 2; index > 0; index--) {
+    const { tag, classes, id } = compounds[index];
+    if (tag !== "tbody" || classes.length > 0 || id) continue;
+    compounds.splice(index, 1);
+    combinators.splice(index, 1);
+  }
+}
+
+function parseCompound(token: string): Compound | null {
+  const match = SIMPLE_COMPOUND.exec(token);
+  if (!match || !token) return null;
+  const rest = match[2] ?? "";
+  const ids = [...rest.matchAll(/#([\w-]+)/g)].map((part) => part[1]);
+  if (ids.length > 1) return null;
+  return {
+    tag: (match[1] ?? "*").toLowerCase(),
+    classes: [...rest.matchAll(/\.([\w-]+)/g)].map((part) => part[1]),
+    id: ids[0],
+  };
+}
+
+function matchesCompound(element: ElementNode, compound: Compound) {
   if (compound.tag !== "*" && compound.tag !== element.name) return false;
   if (compound.id && element.attribs.id !== compound.id) return false;
   if (compound.classes.length === 0) return true;
   const present = new Set(element.attribs.class?.split(/\s+/));
   return compound.classes.every((className) => present.has(className));
+}
+
+function matchesSelector(element: ElementNode, selector: Selector) {
+  const last = selector.compounds.length - 1;
+  if (!matchesCompound(element, selector.compounds[last])) return false;
+  return last === 0 || matchesAncestors(element, selector, last - 1);
+}
+
+function matchesAncestors(
+  element: ElementNode,
+  selector: Selector,
+  index: number,
+): boolean {
+  const compound = selector.compounds[index];
+  const direct = selector.combinators[index] === ">";
+  let ancestor = element.parent as AnyNode | null;
+
+  while (ancestor && isElement(ancestor)) {
+    if (
+      matchesCompound(ancestor, compound) &&
+      (index === 0 || matchesAncestors(ancestor, selector, index - 1))
+    ) {
+      return true;
+    }
+    if (direct && ancestor.name !== "tbody") return false;
+    ancestor = ancestor.parent as AnyNode | null;
+  }
+  return false;
 }
 
 function specificityOf(selector: string) {
@@ -380,88 +668,123 @@ function specificityOf(selector: string) {
 function isHiddenByDeclarations(declarations: Declarations) {
   if (declarations.size === 0) return false;
 
-  const value = (property: string) => firstToken(declarations.get(property));
-
-  if (value("display") === "none") return true;
-  const visibility = value("visibility");
-  if (visibility === "hidden" || visibility === "collapse") return true;
-  if (isTinyFontSize(declarations)) return true;
-  if (isZeroOpacity(value("opacity"))) return true;
-  if (isFarOffScreen(declarations)) return true;
-  if (isClippedAway(declarations)) return true;
-  if (isCollapsedBox(declarations)) return true;
-  return false;
+  if (firstToken(declarations.get("display")) === "none") return true;
+  const opacity = Number.parseFloat(declarations.get("opacity") ?? "");
+  if (Number.isFinite(opacity) && opacity <= INVISIBLE_ALPHA) return true;
+  return (
+    isFarOffScreen(declarations) ||
+    isClippedAway(declarations) ||
+    isCollapsedBox(declarations)
+  );
 }
 
 function firstToken(value: string | undefined) {
   return value?.trim().split(/\s+/, 1)[0] ?? "";
 }
 
+function splitValues(value: string | undefined) {
+  return value?.match(/[^\s(]+\([^)]*\)|\S+/g) ?? [];
+}
+
 function toPixels(value: string | undefined): number | null {
-  const match = /^(-?\d*\.?\d+)(px|pt|em|rem|vw|vh|%)?$/.exec(
-    value?.trim() ?? "",
-  );
+  let text = value?.trim() ?? "";
+  const calc = /^calc\(\s*([^()]*?)\s*\)$/.exec(text);
+  if (calc) text = calc[1];
+  const match = /^(-?\d*\.?\d+)(px|pt|em|rem|vw|vh|vmin|vmax)?$/.exec(text);
   if (!match) return null;
   const amount = Number.parseFloat(match[1]);
-  if (match[2] === "em" || match[2] === "rem") return amount * 16;
-  if (match[2] === "pt") return amount * (4 / 3);
-  if (match[2] === "vw" || match[2] === "vh" || match[2] === "%") return null;
-  return amount;
-}
-
-function isTinyFontSize(declarations: Declarations) {
-  const fontSize = firstToken(declarations.get("font-size"));
-  if (fontSize) {
-    const unit = /[a-z%]+$/.exec(fontSize)?.[0];
-    const amount = Number.parseFloat(fontSize);
-    if (Number.isFinite(amount) && /^-?\d*\.?\d+[a-z%]*$/.test(fontSize)) {
-      if (amount <= 0) return true;
-      if (unit === "px" || unit === "pt") return amount <= 1;
-      if (unit === "em" || unit === "rem") return amount <= 0.1;
-      if (unit === "%") return amount <= 5;
-    }
+  switch (match[2]) {
+    case "em":
+    case "rem":
+      return amount * 16;
+    case "pt":
+      return amount * (4 / 3);
+    case "vw":
+    case "vh":
+    case "vmin":
+    case "vmax":
+      return amount * 10;
+    default:
+      return amount;
   }
-
-  const font = declarations.get("font");
-  return !!font && /^(?:[a-z-]+\s+)*0(?:px|pt|em|rem)?(?:\/|\s|$)/.test(font);
 }
 
-function isZeroOpacity(value: string) {
-  if (!value) return false;
-  const amount = Number.parseFloat(value);
-  return Number.isFinite(amount) && amount <= 0;
+// null: the size follows the parent's, so nothing changes.
+function isTinyFontSize(value: string): boolean | null {
+  const token = firstToken(value);
+  const match = /^(-?\d*\.?\d+)(px|pt|em|rem|%)?$/.exec(token);
+  if (!match) {
+    return /^(?:inherit|smaller|larger|initial|unset)$/.test(token)
+      ? null
+      : false;
+  }
+  const amount = Number.parseFloat(match[1]);
+  const unit = match[2];
+  if (amount <= 0) return true;
+  if (unit === "px" || unit === "pt") return amount <= 1;
+  if (unit === "rem") return amount <= 0.1;
+  if (unit === "em" || unit === "%") return null;
+  return false;
+}
+
+function fontShorthandIsTiny(value: string): boolean | null {
+  for (const token of splitValues(value)) {
+    const size = /^(-?\d*\.?\d+(?:px|pt|em|rem|%))(?:\/.*)?$/.exec(token);
+    if (size) return isTinyFontSize(size[1]);
+  }
+  return /^0(?:\/|\s|$)/.test(value) ? true : null;
+}
+
+function isOffScreen(pixels: number | null) {
+  return pixels !== null && (pixels <= -1000 || pixels >= 5000);
 }
 
 function isFarOffScreen(declarations: Declarations) {
   const positioned = ["absolute", "fixed", "relative", "sticky"].includes(
     firstToken(declarations.get("position")),
   );
-  const offsets = ["text-indent", "margin-left", "margin-top"];
-  if (positioned) offsets.push("left", "right", "top", "bottom");
+  const single = ["text-indent", "margin-left", "margin-top"];
+  if (positioned) single.push("left", "right", "top", "bottom");
+  for (const property of single) {
+    if (isOffScreen(toPixels(firstToken(declarations.get(property)))))
+      return true;
+  }
 
-  for (const property of offsets) {
-    const pixels = toPixels(firstToken(declarations.get(property)));
-    if (pixels !== null && pixels <= OFF_SCREEN_PX) return true;
+  const shorthands = positioned ? ["margin", "inset"] : ["margin"];
+  for (const property of shorthands) {
+    if (
+      splitValues(declarations.get(property)).some((part) =>
+        isOffScreen(toPixels(part)),
+      )
+    )
+      return true;
   }
 
   const transform = declarations.get("transform");
-  if (transform) {
-    for (const match of transform.matchAll(
-      /translate[xy3d]*\(\s*([^),]+)(?:,\s*([^),]+))?/g,
-    )) {
-      for (const part of [match[1], match[2]]) {
-        const pixels = toPixels(part?.trim());
-        if (pixels !== null && pixels <= OFF_SCREEN_PX) return true;
+  if (!transform) return false;
+  for (const match of transform.matchAll(/(\w+)\(([^)]*)\)/g)) {
+    const args = match[2].split(",").map((part) => part.trim());
+    if (match[1].startsWith("translate")) {
+      for (const arg of args) {
+        if (arg.endsWith("%")) {
+          if (Math.abs(Number.parseFloat(arg)) >= 500) return true;
+        } else if (isOffScreen(toPixels(arg))) return true;
       }
     }
+    if (
+      match[1].startsWith("scale") &&
+      args.every((arg) => Number.parseFloat(arg) === 0)
+    )
+      return true;
   }
   return false;
 }
 
 function isClippedAway(declarations: Declarations) {
+  const position = firstToken(declarations.get("position"));
   const clip = declarations.get("clip");
   const rect = clip && /^rect\(([^)]*)\)/.exec(clip);
-  if (rect) {
+  if (rect && (position === "absolute" || position === "fixed")) {
     const sides = rect[1]
       .split(/[\s,]+/)
       .filter(Boolean)
@@ -476,13 +799,25 @@ function isClippedAway(declarations: Declarations) {
   if (!clipPath) return false;
   const inset = /^inset\(([^)]*)\)/.exec(clipPath);
   if (inset) {
-    const [top, right = top, bottom = top, left = right] = inset[1]
+    const sides = inset[1]
       .split(/\s+round\s+/)[0]
       .split(/\s+/)
-      .filter(Boolean)
-      .map((side) => (side.endsWith("%") ? Number.parseFloat(side) : null));
+      .filter(Boolean);
+    if (sides.some((side) => (toPixels(side) ?? 0) >= 1000)) return true;
+    const [top, right = top, bottom = top, left = right] = sides.map((side) =>
+      side.endsWith("%") ? Number.parseFloat(side) : null,
+    );
     if (top !== null && bottom !== null && top + bottom >= 100) return true;
     if (left !== null && right !== null && left + right >= 100) return true;
+  }
+  const polygon = /^polygon\(([^)]*)\)/.exec(clipPath);
+  if (polygon) {
+    const points = polygon[1]
+      .split(",")
+      .map((point) => point.trim().replace(/\s+/g, " "))
+      .filter((point) => !/^(?:nonzero|evenodd)$/.test(point));
+    if (points.length > 0 && points.every((point) => point === points[0]))
+      return true;
   }
   return /^(?:circle|ellipse)\(\s*0(?:px|%)?\s*(?:0(?:px|%)?\s*)?(?:at|\))/.test(
     clipPath,
@@ -490,19 +825,33 @@ function isClippedAway(declarations: Declarations) {
 }
 
 function isCollapsedBox(declarations: Declarations) {
-  const overflow = ["overflow", "overflow-x", "overflow-y"].some((property) =>
-    /^(?:hidden|clip)$/.test(firstToken(declarations.get(property))),
+  const clipsOverflow = ["overflow", "overflow-x", "overflow-y"].some(
+    (property) =>
+      /^(?:hidden|clip)$/.test(firstToken(declarations.get(property))),
   );
-  if (!overflow) return false;
+  if (!clipsOverflow) return false;
 
   const size = (property: string) =>
     toPixels(firstToken(declarations.get(property)));
-  const dimensions = ["height", "max-height", "width", "max-width"].map(size);
-  if (dimensions.some((pixels) => pixels !== null && pixels <= 0)) return true;
+  const height = size("height");
+  const maxHeight = size("max-height");
+  const width = size("width");
+  const maxWidth = size("max-width");
 
-  const height = size("height") ?? size("max-height");
-  const width = size("width") ?? size("max-width");
-  return height !== null && width !== null && height <= 1 && width <= 1;
+  const flat =
+    (size("min-height") ?? 0) <= 0 &&
+    ((height !== null && height <= 0) ||
+      (maxHeight !== null && maxHeight <= 0));
+  const narrow =
+    (size("min-width") ?? 0) <= 0 &&
+    ((width !== null && width <= 0) || (maxWidth !== null && maxWidth <= 0));
+  if (flat || narrow) return true;
+
+  const boxHeight = height ?? maxHeight;
+  const boxWidth = width ?? maxWidth;
+  return (
+    boxHeight !== null && boxWidth !== null && boxHeight <= 1 && boxWidth <= 1
+  );
 }
 
 function isHiddenImage(element: ElementNode) {
@@ -510,8 +859,19 @@ function isHiddenImage(element: ElementNode) {
   return element.attribs.width === "0" || element.attribs.height === "0";
 }
 
-function isHiddenByAttributes(element: ElementNode) {
-  return element.name === "input" && element.attribs.type === "hidden";
+function changesPaint(
+  element: ElementNode,
+  declarations: Declarations,
+  inherited: Paint,
+) {
+  if (declarations.size > 0) return true;
+  const { attribs } = element;
+  if (attribs.bgcolor || attribs.background) return true;
+  if (element.name === "font" && attribs.color) return true;
+  if (element.name === "body" && attribs.text) return true;
+  return (
+    element.name === "a" && Boolean(attribs.href) && inherited.color !== null
+  );
 }
 
 function paintFor(
@@ -519,7 +879,7 @@ function paintFor(
   declarations: Declarations,
   inherited: Paint,
 ): Paint {
-  let { color, background } = inherited;
+  let { color, background, tinyText, invisible } = inherited;
 
   const attributeColor =
     element.name === "font"
@@ -527,58 +887,82 @@ function paintFor(
       : element.name === "body"
         ? element.attribs.text
         : undefined;
-  if (attributeColor && !declarations.has("color")) {
-    color = toPaintState(parseColor(attributeColor));
-  }
-  if (element.name === "a" && !declarations.has("color")) color = null;
-  if (element.attribs.bgcolor) {
-    background = toBackgroundState(parseColor(element.attribs.bgcolor));
-  }
-  if (element.attribs.background) background = "unknown";
+  if (attributeColor) color = toPaintState(parseAttributeColor(attributeColor));
+  // Only a link with a destination takes the browser's link colour.
+  if (element.name === "a" && element.attribs.href) color = null;
 
-  const textFill = declarations.get("-webkit-text-fill-color");
-  const colorValue = textFill ?? declarations.get("color");
-  if (colorValue && colorValue !== "inherit") {
-    color = toPaintState(parseColor(colorValue));
+  let layerImage = Boolean(element.attribs.background);
+  let layerColor: PaintState = element.attribs.bgcolor
+    ? toBackgroundState(parseAttributeColor(element.attribs.bgcolor))
+    : null;
+  const hasTextFill = declarations.has("-webkit-text-fill-color");
+
+  for (const [property, value] of declarations) {
+    switch (property) {
+      case "color":
+        if (value !== "inherit" && !hasTextFill)
+          color = toPaintState(parseColor(value));
+        break;
+      case "-webkit-text-fill-color":
+        color = toPaintState(parseColor(value));
+        break;
+      case "background-image":
+        layerImage = value !== "none";
+        break;
+      case "background-color":
+        if (value !== "inherit")
+          layerColor = toBackgroundState(parseColor(value));
+        break;
+      case "background": {
+        const parsed = parseBackground(value);
+        layerImage = parsed.hasImage;
+        if (parsed.unknown) layerColor = "unknown";
+        else layerColor = parsed.color ? toBackgroundState(parsed.color) : null;
+        break;
+      }
+      case "font-size": {
+        const tiny = isTinyFontSize(value);
+        if (tiny !== null) tinyText = tiny;
+        break;
+      }
+      case "font": {
+        const tiny = fontShorthandIsTiny(value);
+        if (tiny !== null) tinyText = tiny;
+        break;
+      }
+      case "visibility":
+        if (value === "hidden" || value === "collapse") invisible = true;
+        else if (value === "visible") invisible = false;
+        break;
+      default:
+        break;
+    }
   }
 
-  const backgroundColor = declarations.get("background-color");
-  const shorthand = declarations.get("background");
-  const image = declarations.get("background-image");
-  if (shorthand) {
-    const parsed = parseBackground(shorthand);
-    if (parsed.hasImage) background = "unknown";
-    else if (parsed.color) background = toBackgroundState(parsed.color);
-    else if (parsed.unknownColor) background = "unknown";
-  }
-  if (backgroundColor && backgroundColor !== "inherit") {
-    background = toBackgroundState(parseColor(backgroundColor));
-  }
-  if (image && image !== "none") background = "unknown";
+  if (layerImage) background = "unknown";
+  else if (layerColor !== null) background = layerColor;
 
-  return { color, background };
+  return { color, background, tinyText, invisible };
 }
 
 function toPaintState(color: Rgba | null): PaintState {
-  if (!color) return "unknown";
-  return color;
+  return color ?? "unknown";
 }
 
-// A background that does not paint (transparent) leaves the one behind it.
+// A background that does not paint leaves the one behind it showing.
 function toBackgroundState(color: Rgba | null): PaintState {
   if (!color) return "unknown";
-  if (color.a === 0) return null;
+  if (color.a <= INVISIBLE_ALPHA) return null;
   if (color.a < 1) return "unknown";
   return color;
 }
 
 function isSameAsBackground(paint: Paint, knowsEveryRule: boolean) {
   const { color, background } = paint;
-  if (!color || color === "unknown") return false;
-  if (color.a === 0) return true;
+  if (!color || color === "unknown" || background === "unknown") return false;
+  if (color.a <= INVISIBLE_ALPHA) return true;
   if (color.a < 1) return false;
 
-  if (background === "unknown") return false;
   if (background === null) {
     if (!knowsEveryRule) return false;
     return (
@@ -597,96 +981,24 @@ function distance(a: Rgba, b: Rgba) {
 }
 
 function parseBackground(value: string) {
-  const tokens = value.match(/(?:[^\s(]+\([^)]*\)|\S+)/g) ?? [];
   let color: Rgba | null = null;
-  let unknownColor = false;
+  let unknown = false;
   let hasImage = false;
 
-  for (const token of tokens) {
+  for (const token of splitValues(value)) {
     if (
-      /^(?:url|(?:repeating-)?(?:linear|radial|conic)-gradient|image-set)\(/.test(
+      /^(?:url|image-set|(?:-[a-z]+-)?(?:repeating-)?(?:linear|radial|conic)-gradient)\(/.test(
         token,
       )
     ) {
       hasImage = true;
       continue;
     }
-    if (/^var\(|^currentcolor$/.test(token)) {
-      unknownColor = true;
-      continue;
-    }
+    if (BACKGROUND_KEYWORDS.has(token) || token === "/") continue;
+    if (/^-?\d*\.?\d+(?:[a-z%]+)?$/.test(token)) continue;
     const parsed = parseColor(token);
     if (parsed) color = parsed;
+    else unknown = true;
   }
-  return { color, unknownColor, hasImage };
-}
-
-function parseColor(value: string): Rgba | null {
-  const text = value
-    .trim()
-    .toLowerCase()
-    .replace(/\s*!important$/, "");
-
-  if (text === "transparent") return { r: 0, g: 0, b: 0, a: 0 };
-
-  const named = NAMED_COLORS[text];
-  if (named) return { r: named[0], g: named[1], b: named[2], a: 1 };
-
-  const hex = /^#([0-9a-f]{3,8})$/.exec(text)?.[1];
-  if (hex) {
-    if (hex.length === 3 || hex.length === 4) {
-      const [r, g, b, a = "ff"] = hex.split("").map((digit) => digit + digit);
-      return {
-        r: Number.parseInt(r, 16),
-        g: Number.parseInt(g, 16),
-        b: Number.parseInt(b, 16),
-        a: Number.parseInt(a, 16) / 255,
-      };
-    }
-    if (hex.length === 6 || hex.length === 8) {
-      return {
-        r: Number.parseInt(hex.slice(0, 2), 16),
-        g: Number.parseInt(hex.slice(2, 4), 16),
-        b: Number.parseInt(hex.slice(4, 6), 16),
-        a: hex.length === 8 ? Number.parseInt(hex.slice(6, 8), 16) / 255 : 1,
-      };
-    }
-    return null;
-  }
-
-  const functional = /^(rgba?|hsla?)\(([^)]*)\)$/.exec(text);
-  if (!functional) return null;
-  const parts = functional[2].split(/[\s,/]+/).filter(Boolean);
-  if (parts.length < 3) return null;
-  const alpha = parts[3] === undefined ? 1 : parseAlpha(parts[3]);
-  if (alpha === null) return null;
-
-  if (functional[1].startsWith("rgb")) {
-    const channels = parts.slice(0, 3).map((part) => {
-      const amount = Number.parseFloat(part);
-      return part.endsWith("%") ? (amount / 100) * 255 : amount;
-    });
-    if (channels.some((channel) => !Number.isFinite(channel))) return null;
-    return { r: channels[0], g: channels[1], b: channels[2], a: alpha };
-  }
-
-  const hue = Number.parseFloat(parts[0]);
-  const saturation = Number.parseFloat(parts[1]) / 100;
-  const lightness = Number.parseFloat(parts[2]) / 100;
-  if (![hue, saturation, lightness].every(Number.isFinite)) return null;
-  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
-  const channel = (offset: number) => {
-    const k = (offset + hue / 30) % 12;
-    return (
-      (lightness - (chroma / 2) * Math.max(-1, Math.min(k - 3, 9 - k, 1)) + 0) *
-      255
-    );
-  };
-  return { r: channel(0), g: channel(8), b: channel(4), a: alpha };
-}
-
-function parseAlpha(value: string) {
-  const amount = Number.parseFloat(value);
-  if (!Number.isFinite(amount)) return null;
-  return value.endsWith("%") ? amount / 100 : amount;
+  return { color, unknown, hasImage };
 }

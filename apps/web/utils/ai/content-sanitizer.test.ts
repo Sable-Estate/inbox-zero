@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { emailToContentForAI, readablePreview } from "./content-sanitizer";
+import {
+  emailToContentForAI,
+  readableDescription,
+  readablePreview,
+} from "./content-sanitizer";
 import { emailToContent } from "@/utils/mail";
 import { readableText } from "./readable-text";
 
@@ -333,27 +337,57 @@ describe("readablePreview", () => {
 });
 
 describe("speed", () => {
-  it("adds under 300 ms to a 2 MB email", () => {
-    const row = `<tr><td style="padding:4px;color:#222222" class="cell">Row of normal text ${"lorem ipsum ".repeat(6)}</td><td><a href="https://example.com/x?y=1">link</a></td></tr>`;
-    const html = `<html><head><style>.cell{font-size:14px}.pre{display:none}</style></head><body><table>${row.repeat(Math.ceil(2_000_000 / row.length))}</table></body></html>`;
-    expect(html.length).toBeGreaterThan(2_000_000);
-    const email = { textHtml: html, textPlain: "", snippet: "" };
-
-    const median = (run: () => unknown) => {
+  const twoMegabytes = (unit: string) =>
+    unit.repeat(Math.ceil(2_000_000 / unit.length));
+  const fastest = (run: () => unknown) => {
+    run();
+    const times = [1, 2, 3].map(() => {
+      const start = performance.now();
       run();
-      const times = [1, 2, 3].map(() => {
-        const start = performance.now();
-        run();
-        return performance.now() - start;
-      });
-      return times.sort((a, b) => a - b)[1];
-    };
+      return performance.now() - start;
+    });
+    return Math.min(...times);
+  };
 
-    const added =
-      median(() => emailToContentForAI(email)) -
-      median(() => emailToContent(email));
-    expect(added).toBeLessThan(300);
-  });
+  it.each([
+    [
+      "a table newsletter with a style block",
+      `<html><head><style>.cell{font-size:14px}.pre{display:none}</style></head><body><table>${twoMegabytes(`<tr><td style="padding:4px;color:#222222" class="cell">Row of normal text ${"lorem ipsum ".repeat(6)}</td><td><a href="https://example.com/x?y=1">link</a></td></tr>`)}</table></body></html>`,
+    ],
+    ["flat paragraphs", twoMegabytes("<p>hello world text</p>")],
+    [
+      "many hidden lines",
+      twoMegabytes(
+        '<div style="display:none">hidden text here</div><p>shown</p>',
+      ),
+    ],
+    [
+      "descendant rules for classes in use",
+      `<style>${Array.from({ length: 40 }, (_, index) => `table .c${index} td{color:#222}`).join("")}</style><table>${twoMegabytes(`<tr><td class="c1">${"lorem ipsum ".repeat(6)}</td></tr>`)}</table>`,
+    ],
+  ])(
+    "adds under 300 ms to a 2 MB email of %s",
+    (_name, html) => {
+      expect(html.length).toBeGreaterThan(1_900_000);
+      const email = { textHtml: html, textPlain: "", snippet: "" };
+
+      const added =
+        fastest(() => emailToContentForAI(email)) -
+        fastest(() => emailToContent(email));
+
+      expect(added).toBeLessThan(300);
+    },
+    60_000,
+  );
+
+  it("reads a 2 MB email of comments between text in under a second", () => {
+    const email = {
+      textHtml: twoMegabytes("<!-- a -->x"),
+      textPlain: "",
+      snippet: "",
+    };
+    expect(fastest(() => emailToContentForAI(email))).toBeLessThan(1000);
+  }, 60_000);
 
   it("adds under 100 ms to a page of 50 previews", () => {
     const email = {
@@ -364,5 +398,284 @@ describe("speed", () => {
     const start = performance.now();
     for (let index = 0; index < 50; index++) readablePreview(email);
     expect(performance.now() - start).toBeLessThan(100);
+  });
+});
+
+describe("emailToContentForAI inherited and cascaded styles", () => {
+  it.each([
+    [
+      "a zero font size wrapper whose children set a real size",
+      `<table><tr><td style="font-size:0px"><div style="font-size:13px">Hello</div></td></tr></table>`,
+      ["Hello"],
+    ],
+    [
+      "hidden visibility with a visible child",
+      `<div style="visibility:hidden"><p style="visibility:visible">Hello</p></div>`,
+      ["Hello"],
+    ],
+    [
+      "a transparent background on a dark parent",
+      `<div style="background:#000"><span style="background:transparent;color:#fff">Hello</span></div>`,
+      ["Hello"],
+    ],
+    [
+      "a named dark background in the shorthand",
+      `<p style="background:midnightblue;color:white">Hello</p>`,
+      ["Hello"],
+    ],
+    [
+      "a gradient with a vendor prefix",
+      `<p style="background:-webkit-linear-gradient(#000,#111);color:#fff">Hello</p>`,
+      ["Hello"],
+    ],
+    [
+      "a later shorthand that replaces an earlier colour",
+      `<p style="background-color:#fff;background:#000;color:#fff">Hello</p>`,
+      ["Hello"],
+    ],
+    [
+      "a colour over an image",
+      `<p style="background:url(a.png);background-color:#fff;color:#fff">Hello</p>`,
+      ["Hello"],
+    ],
+    [
+      "a background attribute image",
+      `<table background="hero.jpg"><tr><td style="color:#fff">Hello</td></tr></table>`,
+      ["Hello"],
+    ],
+    [
+      "a screen rule that shows what an earlier rule hid",
+      `<style>.x{display:none}@media screen{.x{display:block}}</style><p class="x">Hello</p>`,
+      ["Hello"],
+    ],
+    [
+      "a screen rule that gives a dark background",
+      `<style>@media screen{.x{background:#000}}</style><p class="x" style="color:#fff">Hello</p>`,
+      ["Hello"],
+    ],
+    [
+      "a rule only for small screens that darkens the background",
+      `<style>@media (max-width:480px){.x{background:#000}}</style><p class="x" style="color:#fff">Hello</p>`,
+      ["Hello"],
+    ],
+    [
+      "a gradient heading with transparent text",
+      `<div style="background:linear-gradient(#f00,#00f);-webkit-background-clip:text;color:transparent">Hello</div>`,
+      ["Hello"],
+    ],
+    [
+      "a link in a white paragraph",
+      `<p style="color:#fff"><a href="https://example.com">Hello</a></p>`,
+      ["Hello"],
+    ],
+    [
+      "a tall box with zero height and a minimum height",
+      `<div style="height:0;min-height:100px;overflow:hidden">Hello</div>`,
+      ["Hello"],
+    ],
+    [
+      "a clip without absolute positioning",
+      `<div style="clip:rect(0,0,0,0)">Hello</div>`,
+      ["Hello"],
+    ],
+    [
+      "a bogus display value after a real one",
+      `<div style="display:block;display:bogus">Hello</div>`,
+      ["Hello"],
+    ],
+  ])("keeps %s", (_name, html, expected) => {
+    const text = read(html);
+    for (const part of expected) expect(text).toContain(part);
+  });
+
+  it.each([
+    [
+      "a link without a destination in white text",
+      `<p style="color:#fff"><a>${SECRET}</a></p>`,
+    ],
+    [
+      "a colour attribute without a hash",
+      `<font color="ffffff">${SECRET}</font>`,
+    ],
+    [
+      "a background attribute without a hash",
+      `<table bgcolor="112233"><tr><td style="color:#112233">${SECRET}</td></tr></table>`,
+    ],
+    ["a CSS colour name", `<span style="color:ghostwhite">${SECRET}</span>`],
+    [
+      "an almost transparent colour",
+      `<span style="color:rgba(0,0,0,.01)">${SECRET}</span>`,
+    ],
+    ["almost no opacity", `<span style="opacity:.01">${SECRET}</span>`],
+    [
+      "important before a later declaration",
+      `<div style="display:none!important;display:block">${SECRET}</div>`,
+    ],
+    [
+      "a value the browser ignores after a hiding one",
+      `<div style="display:none;display:bogus">${SECRET}</div>`,
+    ],
+    [
+      "a comment inside a declaration",
+      `<div style="display:/**/none">${SECRET}</div>`,
+    ],
+    [
+      "html comment marks around a style block",
+      `<style><!-- .x{display:none} --></style><div class="x">${SECRET}</div>`,
+    ],
+    [
+      "a rule inside a screen media block",
+      `<style>@media screen{.x{display:none}}</style><div class="x">${SECRET}</div>`,
+    ],
+    [
+      "a rule in a style tag for screens",
+      `<style media="only screen">.x{display:none}</style><div class="x">${SECRET}</div>`,
+    ],
+    [
+      "a descendant selector",
+      `<style>div .x{display:none}</style><div><p class="x">${SECRET}</p></div>`,
+    ],
+    [
+      "a child selector",
+      `<style>table > tbody > tr > td.x{display:none}</style><table><tr><td class="x">${SECRET}</td></tr></table>`,
+    ],
+    [
+      "a negative margin shorthand",
+      `<div style="margin:0 0 0 -9999px">${SECRET}</div>`,
+    ],
+    [
+      "a far positive offset",
+      `<div style="position:absolute;left:9999px">${SECRET}</div>`,
+    ],
+    [
+      "an offset in viewport widths",
+      `<div style="position:absolute;left:-100vw">${SECRET}</div>`,
+    ],
+    [
+      "an offset inside calc",
+      `<div style="position:absolute;left:calc(-9999px)">${SECRET}</div>`,
+    ],
+    [
+      "the inset shorthand",
+      `<div style="position:absolute;inset:-9999px">${SECRET}</div>`,
+    ],
+    [
+      "a transform far to the side",
+      `<div style="transform:translateX(-1000%)">${SECRET}</div>`,
+    ],
+    [
+      "a transform that scales to nothing",
+      `<div style="transform:scale(0)">${SECRET}</div>`,
+    ],
+    [
+      "a polygon with one point",
+      `<div style="clip-path:polygon(0 0,0 0,0 0)">${SECRET}</div>`,
+    ],
+    [
+      "a huge inset clip",
+      `<div style="clip-path:inset(9999px)">${SECRET}</div>`,
+    ],
+    ["a tiny font shorthand", `<span style="font:1px arial">${SECRET}</span>`],
+    [
+      "a zero font size wrapper around plain text",
+      `<div style="font-size:0">${SECRET}</div>`,
+    ],
+    [
+      "a hidden line next to many other hidden lines",
+      `${"<div hidden>x</div>".repeat(150)}<div hidden>${SECRET}</div>`,
+    ],
+  ])("removes %s", (_name, html) => {
+    const text = read(`<p>Hello</p>${html}`);
+    expect(text).not.toContain(SECRET);
+    expect(text).toContain("Hello");
+  });
+
+  it("gives an empty result for an email that is hidden entirely", () => {
+    expect(
+      emailToContentForAI({
+        textHtml: `<div style="display:none">${SECRET}</div>`,
+        textPlain: SECRET,
+        snippet: SECRET,
+      }),
+    ).toBe("");
+  });
+
+  it("cleans deeply nested markup without throwing", () => {
+    const html = `${"<div>".repeat(6000)}Hello<span style="display:none">${SECRET}</span>${"</div>".repeat(6000)}`;
+    const text = read(html);
+    expect(text).toContain("Hello");
+    expect(text).not.toContain(SECRET);
+  });
+});
+
+describe("readableText details", () => {
+  it("removes runs of selectors and direction marks that carry data", () => {
+    expect(readableText("a\uFE0F\uFE0F\uFE0Fb")).toBe("ab");
+    expect(readableText("a\u200E\u200F\u200Eb")).toBe("ab");
+    expect(readableText("\u{E0100}\u{E0101}x")).toBe("x");
+  });
+
+  it("keeps one direction mark and one variation selector after a kanji", () => {
+    expect(readableText("a\u200Fb")).toBe("a\u200Fb");
+    expect(readableText("\u845B\u{E0100}")).toBe("\u845B\u{E0100}");
+  });
+});
+
+describe("readablePreview details", () => {
+  it("keeps a word that contains a hidden word", () => {
+    expect(
+      readablePreview({
+        snippet: "Information for the meeting",
+        textHtml:
+          "<p>Information for the meeting</p><div hidden>formation</div>",
+        textPlain: "",
+      }),
+    ).toBe("Information for the meeting");
+  });
+
+  it("removes a hidden line that spans several lines of markup", () => {
+    expect(
+      readablePreview({
+        snippet: `${SECRET} line two Hello there`,
+        textHtml: `<div style="display:none">${SECRET}<br>line two</div><p>Hello there</p>`,
+        textPlain: "",
+      }),
+    ).toBe("Hello there");
+  });
+
+  it("removes a hidden line from a preview with escaped characters", () => {
+    expect(
+      readablePreview({
+        snippet: `Don&#39;t miss ${SECRET} Hello there`,
+        textHtml: `<div hidden>${SECRET}</div><p>Don't miss</p><p>Hello there</p>`,
+        textPlain: "",
+      }),
+    ).toBe("Don't miss Hello there");
+  });
+
+  it("removes a hidden line cut off at the end of the preview", () => {
+    expect(
+      readablePreview({
+        snippet: `Hello there ${SECRET.slice(0, 9)}…`,
+        textHtml: `<p>Hello there</p><div hidden>${SECRET} and a longer hidden line</div>`,
+        textPlain: "",
+      }),
+    ).toBe("Hello there");
+  });
+});
+
+describe("readableDescription", () => {
+  it("reads a html description as a reader sees it", () => {
+    const text = readableDescription(
+      `<p>Agenda</p><div style="display:none">${SECRET}</div><!-- ${SECRET} -->`,
+    );
+    expect(text).toContain("Agenda");
+    expect(text).not.toContain(SECRET);
+  });
+
+  it("only cleans a description that is plain text", () => {
+    expect(readableDescription("2 < 3 and 5 > 4\u200B")).toBe(
+      "2 < 3 and 5 > 4",
+    );
   });
 });

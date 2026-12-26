@@ -18,7 +18,10 @@ import { SystemType } from "@/generated/prisma/enums";
 import type { EmailProvider } from "@/utils/email/types";
 import type { ParsedMessage } from "@/utils/types";
 import { getEmailForLLM } from "@/utils/get-email-from-message";
-import { readablePreview } from "@/utils/ai/content-sanitizer";
+import {
+  readableDescription,
+  readablePreview,
+} from "@/utils/ai/content-sanitizer";
 import { getFormattedSenderAddress } from "@/utils/email/get-formatted-sender-address";
 import { runWithBoundedConcurrency } from "@/utils/async";
 import { findNestedLabelMatches } from "@/utils/label/find-nested-label-matches";
@@ -2198,11 +2201,7 @@ async function extractAttachmentText(
   }
 
   if (mimeType === "text/html") {
-    const { htmlToText } = await import("html-to-text");
-    const text = htmlToText(buffer.toString("utf-8"), {
-      wordwrap: false,
-      selectors: [{ selector: "img", format: "skip" }],
-    });
+    const text = readableDescription(buffer.toString("utf-8"));
     const truncated = text.length > MAX_ATTACHMENT_TEXT_LENGTH;
     return {
       text: truncated

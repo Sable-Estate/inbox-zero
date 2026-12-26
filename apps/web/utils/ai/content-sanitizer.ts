@@ -1,9 +1,16 @@
+import * as he from "he";
 import { emailToContent, type EmailToContentOptions } from "@/utils/mail";
 import { removeHiddenHtml } from "@/utils/ai/hidden-html";
 import { readableText } from "@/utils/ai/readable-text";
 import type { ParsedMessage } from "@/utils/types";
 
 const PREVIEW_MAX_LENGTH = 200;
+const EMPTY_HTML = "<p></p>";
+const MIN_HIDDEN_PIECE_LENGTH = 8;
+const ROUGH_HIDDEN_SCAN_LIMIT = 1_000_000;
+const VOID_TAGS = new Set(["br", "hr", "img", "input", "meta", "link", "wbr"]);
+const HIDDEN_ATTRIBUTES =
+  /\shidden\b|display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|opacity\s*:\s*0/i;
 
 type EmailText = Pick<ParsedMessage, "textHtml" | "textPlain" | "snippet">;
 
@@ -25,12 +32,13 @@ export function readablePreview(email: EmailText): string {
 
   try {
     const { html, hiddenText } = removeHiddenHtml(email.textHtml);
+    if (hiddenText.length === 0) return snippet;
     const preview = dropHiddenPieces(snippet, hiddenText);
-    if (preview === snippet) return snippet;
+    if (preview === null) return snippet;
     return (
       preview ||
       emailToContent(
-        { textHtml: html, textPlain: "", snippet: "" },
+        { textHtml: html || EMPTY_HTML, textPlain: "", snippet: "" },
         { maxLength: PREVIEW_MAX_LENGTH },
       )
     );
@@ -39,17 +47,51 @@ export function readablePreview(email: EmailText): string {
   }
 }
 
+/** A description that may be html, such as a calendar entry's, as a reader sees it. */
+export function readableDescription(text: string): string {
+  if (!/<[a-z][\s\S]*>/i.test(text)) return readableText(text);
+  return emailToContentForAI(
+    { textHtml: text, textPlain: "", snippet: "" },
+    { maxLength: 0 },
+  );
+}
+
+// Null when the preview holds none of the hidden text.
 function dropHiddenPieces(snippet: string, hiddenText: string[]) {
-  let preview = collapseSpaces(snippet);
-  for (const piece of hiddenText.map((text) =>
-    collapseSpaces(readableText(text)),
-  )) {
-    if (piece.length < 3) continue;
+  const original = collapseSpaces(he.decode(snippet));
+  let preview = original;
+
+  for (const piece of hiddenText) {
+    const text = collapseSpaces(readableText(piece));
+    if (text.length < MIN_HIDDEN_PIECE_LENGTH) continue;
+
+    const shown = stripEllipsis(preview);
     // A preview cut off inside the hidden line is hidden text all the way.
-    if (piece.startsWith(preview)) return "";
-    preview = collapseSpaces(preview.replace(piece, " "));
+    if (shown.length >= MIN_HIDDEN_PIECE_LENGTH && text.startsWith(shown))
+      return "";
+
+    const spaced = Array.from(text.slice(0, 300).replace(/\s/g, ""))
+      .map((char) => char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("\\s*");
+    preview = collapseSpaces(
+      preview.replace(
+        new RegExp(`(?<![\\p{L}\\p{N}])${spaced}(?![\\p{L}\\p{N}])`, "u"),
+        " ",
+      ),
+    );
+
+    const start = text.slice(0, 8);
+    const index = preview.lastIndexOf(start);
+    if (index !== -1 && text.startsWith(stripEllipsis(preview.slice(index)))) {
+      preview = collapseSpaces(preview.slice(0, index));
+    }
   }
-  return preview;
+
+  return preview === original ? null : preview;
+}
+
+function stripEllipsis(text: string) {
+  return text.replace(/\s*(?:…|\.{3})$/, "");
 }
 
 function collapseSpaces(text: string) {
@@ -92,7 +134,7 @@ function readableEmail(email: EmailText): EmailText {
 
   try {
     return {
-      textHtml: removeHiddenHtml(email.textHtml).html,
+      textHtml: removeHiddenHtml(email.textHtml).html || EMPTY_HTML,
       textPlain,
       snippet,
     };
@@ -106,10 +148,44 @@ function readableEmail(email: EmailText): EmailText {
 }
 
 function roughText(html: string) {
-  return readableText(
-    html
-      .replace(/<!--[\s\S]*?-->/g, " ")
-      .replace(/<(script|style|head|template)[\s\S]*?<\/\1\s*>/gi, " ")
-      .replace(/<[^>]*>/g, " "),
-  );
+  const text = html
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|head|template)\b[\s\S]*?<\/\1\s*>/gi, " ");
+  const visible =
+    text.length < ROUGH_HIDDEN_SCAN_LIMIT ? removeHiddenElements(text) : text;
+  return readableText(visible.replace(/<[^>]*>/g, " "));
+}
+
+function removeHiddenElements(html: string) {
+  const open = /<([a-z][a-z0-9]*)\b([^>]{0,2000})>/gi;
+  let result = "";
+  let kept = 0;
+  let match = open.exec(html);
+
+  while (match) {
+    if (HIDDEN_ATTRIBUTES.test(match[2])) {
+      const end = VOID_TAGS.has(match[1].toLowerCase())
+        ? open.lastIndex
+        : findClosingTag(html, match[1], open.lastIndex);
+      result += `${html.slice(kept, match.index)} `;
+      kept = end;
+      open.lastIndex = end;
+    }
+    match = open.exec(html);
+  }
+  return result + html.slice(kept);
+}
+
+function findClosingTag(html: string, name: string, from: number) {
+  const tag = new RegExp(`<(/?)${name}\\b[^>]*>`, "gi");
+  tag.lastIndex = from;
+  let depth = 1;
+  let match = tag.exec(html);
+  while (match) {
+    if (match[1]) depth--;
+    else if (!match[0].endsWith("/>")) depth++;
+    if (depth === 0) return tag.lastIndex;
+    match = tag.exec(html);
+  }
+  return html.length;
 }
