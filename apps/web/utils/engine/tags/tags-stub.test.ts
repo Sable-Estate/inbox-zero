@@ -158,4 +158,50 @@ describe.skipIf(!stub.url)("tags against the engine stand-in", () => {
     expect((await putTagOn(person, back.id, targets)).tagged).toBe(3);
     await deleteTag(person, back.id);
   });
+
+  it("undo of a tag refusal puts the suggestion back", async () => {
+    const connection = `tu-${run}`;
+    await ingest({
+      person_id: person.personId,
+      org_id: person.orgId,
+      connection_id: connection,
+      source: "google_drive",
+      epoch: `e-${run}`,
+      batch_id: `b-${connection}`,
+      items: [
+        {
+          item_id: "file-1",
+          kind: "file",
+          version: 1,
+          op: "upsert",
+          title: `Made-up file ${run}`,
+        },
+      ],
+    });
+    const targets = {
+      items: [{ connection_id: connection, item_id: "file-1" }],
+    };
+    const tag = await createTag(person, { name: `Undo ${run}`, kind: "topic" });
+    await putTagOn(person, tag.id, { ...targets, suggested: true });
+    const refusal = await decideTagSuggestion(
+      person,
+      tag.id,
+      "refuse",
+      targets,
+    );
+    expect(
+      (await readTags(person, targets)).items[0].tags.some(
+        (t) => t.id === tag.id,
+      ),
+    ).toBe(false);
+    await expect(undoDecision(person, refusal.decision.id)).resolves.toEqual({
+      undone: true,
+    });
+    expect(
+      (await readTags(person, targets)).items[0].tags.find(
+        (t) => t.id === tag.id,
+      ),
+    ).toMatchObject({ suggested: true });
+    await deleteTag(person, tag.id);
+  });
 });

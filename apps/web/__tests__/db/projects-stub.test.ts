@@ -57,12 +57,15 @@ vi.mock("@/utils/email-account-client", () => ({
 import {
   addSubjectMember,
   confirmRemovedCopies,
+  createShare,
   createSubject,
+  ingest,
   deleteSubject,
   getSubject,
   listSubjects,
   personLeft,
   removedCopies,
+  removeShare,
   removeSubjectMember,
   sharesMine,
   updateSubject,
@@ -223,6 +226,40 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.ENGINE_STUB_URL)(
       await expect(
         personLeft(colleague.personId, colleague.orgId),
       ).resolves.toEqual({ hidden: true });
+    });
+
+    it("a mail shared into a project and taken out again", async () => {
+      const owner = { personId: `pj-s-a-${tag}`, orgId: `pj-s-org-${tag}` };
+      await ingest({
+        person_id: owner.personId,
+        org_id: owner.orgId,
+        connection_id: `pj-s-c-${tag}`,
+        source: "gmail",
+        epoch: `e-${tag}`,
+        batch_id: `b-${tag}`,
+        items: [
+          {
+            item_id: "mail-1",
+            kind: "email",
+            version: 1,
+            op: "upsert",
+            title: `Made-up mail ${tag}`,
+          },
+        ],
+      });
+      const made = await createSubject(owner, {
+        name: "Made-up share case",
+        type: "project",
+      });
+      const share = await createShare(owner, made.id, {
+        connection_id: `pj-s-c-${tag}`,
+        item_id: "mail-1",
+      });
+      expect(share).toMatchObject({ subject_id: made.id, item_id: "mail-1" });
+      await expect(removeShare(owner, share.id)).resolves.toEqual({
+        removed: true,
+      });
+      await deleteSubject(owner, made.id);
     });
   },
 );
