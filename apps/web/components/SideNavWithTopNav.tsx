@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/sidebar";
 import { SearchEverythingBox } from "@/components/SearchEverythingBox";
 import { SideNav } from "@/components/SideNav";
+import { showsMobileCompose } from "@/components/app-navigation";
 import { MobileAppNavigation } from "@/components/MobileAppNavigation";
 import { SidebarRight } from "@/components/SidebarRight";
 import { chatSidebarWidthCss } from "@/components/chat-sidebar-width";
@@ -52,7 +53,11 @@ function ContentWrapper({ children }: { children: React.ReactNode }) {
         className={cn(
           // clip, not hidden: hidden makes this a scroll container, which
           // stops sticky descendants from sticking to the page scroll
-          "overflow-clip bg-background max-w-full max-[820px]:pb-24",
+          "overflow-clip bg-background max-w-full",
+          // Room for the bottom bar, and for the compose button where it floats.
+          pathname && showsMobileCompose(pathname)
+            ? "max-[820px]:pb-[calc(9rem+env(safe-area-inset-bottom))]"
+            : "max-[820px]:pb-[calc(6rem+env(safe-area-inset-bottom))]",
           hasMobileHeader && "pt-9",
           // The mail page fills the viewport and scrolls its thread list
           // internally, so layout banners shrink it instead of overflowing

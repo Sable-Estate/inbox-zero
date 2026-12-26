@@ -99,9 +99,16 @@ export function getMoreItems(
     }));
 }
 
+/**
+ * `shownNames` are the destinations the bar being drawn really has. A page that
+ * is in the bar belongs to that item, so More only claims pages the bar lacks.
+ */
 export function isAppNavigationActive(
   item: { name: string; href: string },
   pathname: string,
+  shownNames: readonly string[] = APP_NAVIGATION.filter(
+    (navItem) => navItem.built,
+  ).map((navItem) => navItem.name),
 ) {
   const path = pathname.split("?")[0];
   if (item.name === "Emails")
@@ -112,6 +119,7 @@ export function isAppNavigationActive(
     if (isPathOrChild(path, item.href)) return true;
     const accountPath = item.href.slice(0, -"/more".length);
     return MORE_ITEMS.some((moreItem) => {
+      if (shownNames.includes(moreItem.name)) return false;
       const href = moreItem.path
         ? `${accountPath}${moreItem.path}`
         : moreItem.href;
@@ -119,6 +127,28 @@ export function isAppNavigationActive(
     });
   }
   return isPathOrChild(path, item.href);
+}
+
+/**
+ * `quietNames` are items a screen with its own, more specific menu keeps from
+ * showing as chosen, so only one row of the whole sidebar is.
+ */
+export function markActiveItems<T extends { name: string; href: string }>(
+  items: T[],
+  pathname: string,
+  quietNames: readonly string[] = [],
+) {
+  return items.map((item) => ({
+    ...item,
+    active:
+      !quietNames.includes(item.name) && isAppNavigationActive(item, pathname),
+  }));
+}
+
+/** The round compose button belongs to the two screens where writing starts. */
+export function showsMobileCompose(pathname: string) {
+  const [, , page, child] = pathname.split("?")[0].split("/");
+  return page === "today" || (page === "mail" && child !== "chats");
 }
 
 const APP_NAVIGATION: Array<

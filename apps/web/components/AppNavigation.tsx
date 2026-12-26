@@ -37,7 +37,7 @@ import { useWorkflowsEnabled } from "@/hooks/useWorkflowsEnabled";
 import {
   getAppNavigation,
   getMoreItems,
-  isAppNavigationActive,
+  markActiveItems,
   type NavigationFlags,
 } from "./app-navigation";
 
@@ -75,9 +75,11 @@ export function useAppNavigation() {
 export function AppNavigation({
   collapsed = false,
   onCompose,
+  quietNames,
 }: {
   collapsed?: boolean;
   onCompose?: () => void;
+  quietNames?: readonly string[];
 }) {
   const { t } = useLingui();
   const { onOpen } = useComposeModal();
@@ -120,23 +122,24 @@ export function AppNavigation({
         </SidebarMenu>
       </SidebarGroup>
       <SidebarGroup className="py-0">
-        <AppNavigationLinks />
+        <AppNavigationLinks quietNames={quietNames} />
       </SidebarGroup>
     </>
   );
 }
 
-export function AppNavigationLinks() {
+export function AppNavigationLinks({
+  quietNames,
+}: {
+  quietNames?: readonly string[];
+}) {
   const { t } = useLingui();
   const { pathname, items } = useNavigationItems();
   return (
     <nav aria-label={t`Primary navigation`}>
       <SideNavMenu
         aria-label="Primary"
-        items={items.map((item) => ({
-          ...item,
-          active: isAppNavigationActive(item, pathname),
-        }))}
+        items={markActiveItems(items, pathname, quietNames)}
         activeHref={pathname}
       />
     </nav>

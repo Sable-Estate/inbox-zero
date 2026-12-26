@@ -23,7 +23,9 @@ vi.mock("next/link", () => ({
 }));
 
 vi.mock("@/components/AppNavigation", () => ({
-  AppNavigation: () => <div data-testid="app-navigation" />,
+  AppNavigation: ({ quietNames }: { quietNames?: string[] }) => (
+    <div data-testid="app-navigation" data-quiet={quietNames?.join(",")} />
+  ),
 }));
 
 vi.mock("@/components/AppSidebarHeader", () => ({
@@ -88,7 +90,7 @@ describe("MailSidebar", () => {
     );
     expect(screen.queryByText("Sent")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "More folders" }));
 
     expect(
       [
@@ -111,6 +113,22 @@ describe("MailSidebar", () => {
       "/mail?type=spam",
       "/mail?type=trash",
     ]);
+  });
+
+  it("names its own group differently from the app menu's More", () => {
+    renderSidebar();
+
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(screen.getByRole("button", { name: "More folders" })).toBeDefined();
+  });
+
+  it("leaves Emails out of the chosen rows, because Inbox is the chosen one", () => {
+    renderSidebar();
+
+    expect(screen.getByTestId("app-navigation").dataset.quiet).toBe("Emails");
+    expect(
+      screen.getByText("Inbox").closest("a")?.getAttribute("aria-current"),
+    ).toBe("page");
   });
 
   it("keeps Discussions and Settings out of the mailbox rows", () => {
@@ -200,7 +218,7 @@ describe("MailSidebar", () => {
   it("leaves the extra views out of the combined inbox", () => {
     renderSidebar({ unified: true });
 
-    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More folders" })).toBeNull();
     expect(screen.getByText("All inboxes")).toBeDefined();
   });
 });

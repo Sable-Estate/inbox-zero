@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
-  BriefcaseIcon,
   CalendarIcon,
   FileIcon,
   MailIcon,
@@ -142,9 +141,8 @@ function Row({
   indent?: boolean;
 }) {
   const { t } = useLingui();
-  const Icon = row.inProject
-    ? BriefcaseIcon
-    : row.kind === "file"
+  const Icon =
+    row.kind === "file"
       ? FileIcon
       : row.kind === "chat"
         ? MessageSquareIcon

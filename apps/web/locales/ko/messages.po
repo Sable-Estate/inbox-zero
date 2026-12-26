@@ -4188,8 +4188,8 @@ msgid "Connect Slack in Settings"
 msgstr "설정에서 Slack 연결"
 
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
-msgid "Connect Slack or Teams in Settings to see your conversations here."
-msgstr "설정에서 Slack 또는 Teams를 연결하면 여기에서 대화를 볼 수 있습니다."
+msgid "Connect Slack or Teams in <0>Settings</0> to see your conversations here."
+msgstr "<0>설정</0>에서 Slack 또는 Teams를 연결하면 대화가 여기에 표시됩니다."
 
 #: app/(app)/[emailAccountId]/assistant/ActionSteps.tsx
 msgid "Connect Slack, Telegram, or Teams to deliver outside email."
@@ -10373,6 +10373,10 @@ msgstr "더 보기"
 msgid "More actions"
 msgstr "더 많은 작업"
 
+#: app/(app)/[emailAccountId]/mail/MailSidebar.tsx
+msgid "More folders"
+msgstr "더 많은 폴더"
+
 #: app/(app)/[emailAccountId]/mail/MessageActionsMenu.tsx
 msgid "More message actions"
 msgstr "메시지 작업 더 보기"
@@ -10929,6 +10933,10 @@ msgstr "이 기간에 실행된 규칙이 없어요."
 #: app/(app)/[emailAccountId]/settings/api-key-messages.ts
 msgid "No expiry"
 msgstr "만료 없음"
+
+#: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
+msgid "No files here yet."
+msgstr "여기에는 아직 파일이 없습니다."
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "No files match."

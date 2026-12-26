@@ -12,11 +12,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { cn } from "@/utils";
 import { feedbackDialogOpenAtom } from "@/store/command-palette";
 
 export default function MorePage() {
   const { t, i18n } = useLingui();
-  const { moreItems } = useAppNavigation();
+  const { items, moreItems } = useAppNavigation();
+  const sideMenuNames = items.map((item) => item.name);
   const setFeedbackOpen = useSetAtom(feedbackDialogOpenAtom);
 
   return (
@@ -44,7 +46,12 @@ export default function MorePage() {
           return (
             <Card
               key={item.name}
-              className="h-full transition-colors hover:bg-accent/50"
+              // The phone bar has no room for it, so only the desktop menu's
+              // own entries drop out of this page.
+              className={cn(
+                "h-full transition-colors hover:bg-accent/50",
+                sideMenuNames.includes(item.name) && "min-[821px]:hidden",
+              )}
             >
               {item.action ? (
                 <button
