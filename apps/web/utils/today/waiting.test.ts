@@ -1,0 +1,145 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import prisma from "@/utils/__mocks__/prisma";
+import { createTestLogger } from "@/__tests__/helpers";
+import { loadWaitingThreads } from "@/utils/today/waiting";
+
+vi.mock("@/utils/prisma");
+
+const getThread = vi.fn();
+vi.mock("@/utils/email/provider", () => ({
+  createEmailProvider: vi.fn(async () => ({ getThread })),
+}));
+
+const NOW = new Date("2026-12-26T10:00:00Z");
+const accounts = [
+  { id: "box-a", email: "a@example.com", provider: "google" },
+  { id: "box-b", email: "b@example.com", provider: "google" },
+];
+
+function tracker(threadId: string, daysAgo: number, emailAccountId = "box-a") {
+  return {
+    threadId,
+    messageId: `${threadId}-m`,
+    emailAccountId,
+    sentAt: new Date(NOW.getTime() - daysAgo * 86_400_000),
+  };
+}
+
+function thread(id: string, subject: string) {
+  return {
+    id,
+    snippet: "first words",
+    messages: [
+      {
+        id: `${id}-m`,
+        date: "2026-12-20T09:00:00Z",
+        internalDate: String(new Date("2026-12-20T09:00:00Z").getTime()),
+        snippet: "first words",
+        subject,
+        labelIds: ["SENT"],
+        headers: {
+          from: "me@example.com",
+          to: "Sam Example <sam@example.com>",
+          subject,
+          date: "2026-12-20T09:00:00Z",
+        },
+      },
+    ],
+  };
+}
+
+describe("waiting on others", () => {
+  beforeEach(() => {
+    getThread.mockReset();
+    getThread.mockImplementation(async (id: string) =>
+      thread(id, `Subject ${id}`),
+    );
+  });
+
+  it("asks only for open, awaiting, newest, within 30 days", async () => {
+    prisma.threadTracker.findMany.mockResolvedValue([]);
+    await loadWaitingThreads({
+      accounts,
+      now: NOW,
+      logger: createTestLogger(),
+    });
+    const call = prisma.threadTracker.findMany.mock.calls[0][0];
+    expect(call?.where).toMatchObject({
+      emailAccountId: "box-a",
+      type: "AWAITING",
+      resolved: false,
+    });
+    const gte = (call?.where?.sentAt as { gte: Date }).gte;
+    expect(NOW.getTime() - gte.getTime()).toBe(30 * 86_400_000);
+    expect(call?.orderBy).toEqual({ sentAt: "desc" });
+  });
+
+  it("waiting: archived shown, answered gone, deleted left out, 31 days old left out", async () => {
+    // The database does the answered / 31 days filtering; what it returns is shown.
+    prisma.threadTracker.findMany.mockImplementation((async (args: {
+      where: { emailAccountId: string };
+    }) =>
+      args.where.emailAccountId === "box-a"
+        ? [tracker("archived", 2), tracker("deleted", 1), tracker("fresh", 0.5)]
+        : []) as never);
+    getThread.mockImplementation(async (id: string) => {
+      if (id === "deleted") throw new Error("Requested entity was not found");
+      return thread(id, `Subject ${id}`);
+    });
+
+    const { rows, failedAccountIds } = await loadWaitingThreads({
+      accounts,
+      now: NOW,
+      logger: createTestLogger(),
+    });
+
+    expect(rows.map((row) => row.threadId)).toEqual(["fresh", "archived"]);
+    expect(rows[0]).toMatchObject({
+      emailAccountId: "box-a",
+      name: "Sam Example",
+      subject: "Subject fresh",
+    });
+    expect(failedAccountIds).toEqual([]);
+  });
+
+  it("keeps five rows, newest first across mailboxes, one per thread", async () => {
+    prisma.threadTracker.findMany.mockImplementation((async (args: {
+      where: { emailAccountId: string };
+    }) =>
+      args.where.emailAccountId === "box-a"
+        ? [tracker("a1", 1), tracker("a2", 3), tracker("a3", 5)]
+        : [
+            tracker("b1", 2, "box-b"),
+            tracker("b2", 4, "box-b"),
+            tracker("b3", 6, "box-b"),
+          ]) as never);
+    const { rows } = await loadWaitingThreads({
+      accounts,
+      now: NOW,
+      logger: createTestLogger(),
+    });
+    expect(rows.map((row) => row.threadId)).toEqual([
+      "a1",
+      "b1",
+      "a2",
+      "b2",
+      "a3",
+    ]);
+  });
+
+  it("names a mailbox that fails and still shows the other", async () => {
+    prisma.threadTracker.findMany.mockImplementation((async (args: {
+      where: { emailAccountId: string };
+    }) => {
+      if (args.where.emailAccountId === "box-a") throw new Error("down");
+      return [tracker("b1", 1, "box-b")];
+    }) as never);
+    const { rows, failedAccountIds } = await loadWaitingThreads({
+      accounts,
+      now: NOW,
+      logger: createTestLogger(),
+    });
+    expect(rows.map((row) => row.threadId)).toEqual(["b1"]);
+    expect(failedAccountIds).toEqual(["box-a"]);
+  });
+});
