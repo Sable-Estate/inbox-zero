@@ -56,7 +56,8 @@ export async function ensureEmailAccountsWatched({
   return results;
 }
 
-const START_RULES_PER_RUN = 25;
+// Looking at the first mails costs AI calls, so each run takes only a few.
+const START_RULES_PER_RUN = 5;
 
 // Linking and the hourly run both pass here, so a mailbox whose start failed
 // is tried again on the next run. It never throws: the watch result stands.
@@ -85,19 +86,19 @@ async function startRulesForNewMailboxes({
           },
         },
       },
-      orderBy: { createdAt: "asc" },
-      take: START_RULES_PER_RUN,
+      orderBy: { createdAt: "desc" },
     });
 
-    for (const emailAccount of emailAccounts) {
-      if (
-        !hasAiAccess(
+    const withAiAccess = emailAccounts
+      .filter((emailAccount) =>
+        hasAiAccess(
           getUserTier(emailAccount.user.premium),
           !!emailAccount.user.aiApiKey,
-        )
+        ),
       )
-        continue;
+      .slice(0, START_RULES_PER_RUN);
 
+    for (const emailAccount of withAiAccess) {
       const log = logger.with({ emailAccountId: emailAccount.id });
       try {
         await startRulesForMailbox({

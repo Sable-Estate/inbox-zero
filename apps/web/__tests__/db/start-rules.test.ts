@@ -27,11 +27,17 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
   { timeout: 60_000 },
   () => {
     let failLabels = false;
+    let failLabelsAfter = Number.POSITIVE_INFINITY;
+    let onFirstLabel: (() => Promise<void>) | null = null;
+    let labelCalls = 0;
     const watchEmails = vi.fn();
 
     beforeEach(async () => {
       await cleanup();
       failLabels = false;
+      failLabelsAfter = Number.POSITIVE_INFINITY;
+      onFirstLabel = null;
+      labelCalls = 0;
       vi.mocked(bulkProcessInboxEmails).mockReset();
       watchEmails.mockReset();
       watchEmails.mockResolvedValue({
@@ -45,7 +51,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
             watchEmails,
             getLabelByName: async () => null,
             createLabel: async (name: string) => {
-              if (failLabels) throw new Error("provider is down");
+              labelCalls++;
+              if (labelCalls === 1) await onFirstLabel?.();
+              if (failLabels || labelCalls > failLabelsAfter)
+                throw new Error("provider is down");
               return { id: `label-${name}`, name };
             },
           }) as never,
@@ -170,6 +179,37 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
       expect(await getRules(id)).toHaveLength(4);
       expect((await getMailbox(id)).startRulesAt).not.toBeNull();
+    });
+
+    it("writes no rule when a label fails half-way, then makes all four", async () => {
+      const id = await createMailbox("k", null);
+      failLabelsAfter = 2;
+      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+
+      expect(await getRules(id)).toHaveLength(0);
+      expect((await getMailbox(id)).startRulesAt).toBeNull();
+
+      failLabelsAfter = Number.POSITIVE_INFINITY;
+      await ensureEmailAccountsWatched({ userIds: [userId], logger });
+      expect(await getRules(id)).toHaveLength(4);
+    });
+
+    it("writes nothing when the onboarding settles the mailbox meanwhile", async () => {
+      const id = await createMailbox("l", null);
+      onFirstLabel = async () => {
+        await prisma.emailAccount.update({
+          where: { id },
+          data: { startRulesAt: new Date() },
+        });
+      };
+      await startRulesForMailbox({
+        emailAccountId: id,
+        provider: "google",
+        logger,
+      });
+
+      expect(await getRules(id)).toHaveLength(0);
+      expect(bulkProcessInboxEmails).not.toHaveBeenCalled();
     });
 
     it("keeps the rules made before a failure and makes only the rest", async () => {

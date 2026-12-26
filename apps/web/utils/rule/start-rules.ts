@@ -1,4 +1,4 @@
-import { ActionType } from "@/generated/prisma/enums";
+import { ActionType, type SystemType } from "@/generated/prisma/enums";
 import prisma from "@/utils/prisma";
 import { createEmailProvider } from "@/utils/email/provider";
 import type { Logger } from "@/utils/logger";
@@ -48,26 +48,15 @@ export async function startRulesForMailbox({
     ...getRuleConfig(systemType),
   }));
 
-  const existing = await prisma.rule.findMany({
-    where: {
-      emailAccountId,
-      OR: [
-        { systemType: { in: configs.map((c) => c.systemType) } },
-        { name: { in: configs.map((c) => c.name) } },
-      ],
-    },
-    select: { systemType: true, name: true },
-  });
-
-  let createdCount = 0;
-
+  const missing = [];
   for (const config of configs) {
-    const hasRule = existing.some(
-      (rule) =>
-        rule.systemType === config.systemType || rule.name === config.name,
-    );
-    if (hasRule) continue;
+    if (!(await hasRule(emailAccountId, config))) missing.push(config);
+  }
 
+  // Every label is resolved before the first rule is written, so a provider
+  // error leaves no half-made set behind for the person to delete.
+  const prepared = [];
+  for (const config of missing) {
     const actions = await getActionsFromCategoryAction({
       ruleName: config.name,
       categoryAction: getCategoryAction(config.systemType, provider),
@@ -84,6 +73,14 @@ export async function startRulesForMailbox({
     if (actions.some((a) => a.type === ActionType.LABEL && !a.labelId))
       throw new Error(`Label for ${config.name} could not be created`);
 
+    prepared.push({ config, actions });
+  }
+
+  for (const { config, actions } of prepared) {
+    // Onboarding or another run may have settled the mailbox meanwhile; what
+    // they left must stay, so look again right before each write.
+    if (await isSettledOrHasRule(emailAccountId, config)) continue;
+
     await upsertSystemRule({
       name: config.name,
       instructions: config.instructions,
@@ -94,7 +91,6 @@ export async function startRulesForMailbox({
       enabled: true,
       logger,
     });
-    createdCount++;
   }
 
   // Only the run that sets the mark looks at the inbox, so two runs at once
@@ -104,7 +100,7 @@ export async function startRulesForMailbox({
     data: { startRulesAt: new Date() },
   });
 
-  if (count === 1 && createdCount > 0) {
+  if (count === 1) {
     await bulkProcessInboxEmails({
       emailAccount,
       provider,
@@ -115,4 +111,30 @@ export async function startRulesForMailbox({
   }
 
   return "started";
+}
+
+async function hasRule(
+  emailAccountId: string,
+  config: { systemType: SystemType; name: string },
+) {
+  const rule = await prisma.rule.findFirst({
+    where: {
+      emailAccountId,
+      OR: [{ systemType: config.systemType }, { name: config.name }],
+    },
+    select: { id: true },
+  });
+  return !!rule;
+}
+
+async function isSettledOrHasRule(
+  emailAccountId: string,
+  config: { systemType: SystemType; name: string },
+) {
+  const mailbox = await prisma.emailAccount.findUnique({
+    where: { id: emailAccountId },
+    select: { startRulesAt: true },
+  });
+  if (mailbox?.startRulesAt) return true;
+  return hasRule(emailAccountId, config);
 }

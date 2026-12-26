@@ -330,16 +330,16 @@ export const createRulesOnboardingAction = actionClient
       });
       if (!emailAccount) throw new SafeError("User not found");
 
-      // Whatever is chosen here settles the mailbox's rules for good.
-      await prisma.emailAccount.updateMany({
-        where: { id: emailAccountId, startRulesAt: null },
-        data: { startRulesAt: new Date() },
-      });
-
       const emailProvider = await createEmailProvider({
         emailAccountId,
         provider,
         logger,
+      });
+
+      // Whatever is chosen here settles the mailbox's rules for good.
+      await prisma.emailAccount.updateMany({
+        where: { id: emailAccountId, startRulesAt: null },
+        data: { startRulesAt: new Date() },
       });
 
       const promises: Promise<unknown>[] = [];
