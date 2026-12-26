@@ -98,6 +98,7 @@ export function EmailMessage({
   onNavigateMessage,
   sentMessageOpen,
   notDeliveredAt,
+  notDeliveredToSome,
   repliedAt,
   replyAnchor,
   composerSessionMessageId,
@@ -144,6 +145,7 @@ export function EmailMessage({
   onNavigateMessage?: (direction: -1 | 1) => void;
   sentMessageOpen?: SentMessageOpenState;
   notDeliveredAt?: string;
+  notDeliveredToSome?: { address?: string };
   repliedAt?: string;
   /** For a reply the provider hasn't sent yet: the message replies thread on. */
   replyAnchor?: ThreadMessage;
@@ -484,6 +486,7 @@ export function EmailMessage({
         hasDraft={hasDraft || visibleDrafts.length > 0}
         sentMessageOpen={sentMessageOpen}
         notDeliveredAt={notDeliveredAt}
+        notDeliveredToSome={notDeliveredToSome}
         repliedAt={repliedAt}
       />
 
@@ -632,6 +635,7 @@ function MessageHeader({
   hasDraft,
   sentMessageOpen,
   notDeliveredAt,
+  notDeliveredToSome,
   repliedAt,
 }: {
   message: ParsedMessage;
@@ -649,6 +653,7 @@ function MessageHeader({
   hasDraft: boolean;
   sentMessageOpen?: SentMessageOpenState;
   notDeliveredAt?: string;
+  notDeliveredToSome?: { address?: string };
   repliedAt?: string;
 }) {
   const { t, i18n } = useLingui();
@@ -851,6 +856,7 @@ function MessageHeader({
           <SentMessageOpenStatus
             open={sentMessageOpen}
             notDeliveredAt={notDeliveredAt}
+            notDeliveredToSome={notDeliveredToSome}
             repliedAt={repliedAt}
             recipientCount={countSentMessageRecipients(message.headers)}
           />

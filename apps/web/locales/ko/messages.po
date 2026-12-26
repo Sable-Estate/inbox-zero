@@ -2321,10 +2321,6 @@ msgstr "어시스턴트 설정"
 msgid "at"
 msgstr "에"
 
-#: components/email-list/SentMessageOpenStatus.tsx
-msgid "At least one recipient didn't get it"
-msgstr "수신자 중 적어도 한 명은 받지 못했습니다"
-
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
 msgstr "현재 속도라면 연간 이메일이 약 {yearlyEmails, plural, one {#개} other {#개}} 줄어들어요."
@@ -10606,6 +10602,14 @@ msgstr "전달되지 않음"
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Not delivered {0}"
 msgstr "전달되지 않음 {0}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to {address}"
+msgstr "{address}에게 전달되지 않음"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to everyone"
+msgstr "모든 사람에게 전달되지 않음"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"

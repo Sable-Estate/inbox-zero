@@ -5,6 +5,12 @@ import type { ParsedMessage } from "@/utils/types";
 export type SentThreadFacts = {
   repliedAt?: string;
   notDeliveredAt?: string;
+  /**
+   * Set when the email has several recipients and the notices do not cover all
+   * of them. The address is there only when exactly one of the email's own
+   * recipients is named.
+   */
+  notDeliveredToSome?: { address?: string };
 };
 
 /**
@@ -57,6 +63,7 @@ export function sentThreadFacts({
   const byMessageId = new Map(
     sent.flatMap((item) => (item.id ? [[item.id, item] as const] : [])),
   );
+  const namedInNotices = new Map<string, Set<string>>();
   const remember = (
     target: (typeof sent)[number],
     key: keyof SentThreadFacts,
@@ -82,7 +89,15 @@ export function sentThreadFacts({
         : earlier.length === 1
           ? earlier[0]
           : undefined;
-      if (target && target.at <= at) remember(target, "notDeliveredAt", at);
+      if (target && target.at <= at) {
+        remember(target, "notDeliveredAt", at);
+        const text = noticeText(message);
+        const failed = namedInNotices.get(target.message.id) ?? new Set();
+        for (const address of target.recipients) {
+          if (text.includes(address)) failed.add(address);
+        }
+        namedInNotices.set(target.message.id, failed);
+      }
       continue;
     }
 
@@ -99,7 +114,27 @@ export function sentThreadFacts({
       remember(target, "repliedAt", at);
     }
   }
+  for (const item of sent) {
+    const current = facts.get(item.message.id);
+    const failed = namedInNotices.get(item.message.id);
+    if (!current?.notDeliveredAt || !failed) continue;
+    if (item.recipients.size <= 1 || failed.size >= item.recipients.size)
+      continue;
+    current.notDeliveredToSome =
+      failed.size === 1 ? { address: [...failed][0] } : {};
+  }
   return facts;
+}
+
+function noticeText(message: ParsedMessage) {
+  return [
+    message.headers["x-failed-recipients" as keyof typeof message.headers],
+    message.snippet,
+    message.textPlain,
+    message.textHtml,
+  ]
+    .join(" ")
+    .toLowerCase();
 }
 
 function messageTime(message: ParsedMessage) {

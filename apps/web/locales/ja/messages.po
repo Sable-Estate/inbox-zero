@@ -2321,10 +2321,6 @@ msgstr "アシスタントの設定"
 msgid "at"
 msgstr "時刻"
 
-#: components/email-list/SentMessageOpenStatus.tsx
-msgid "At least one recipient didn't get it"
-msgstr "少なくとも 1 人の受信者には届きませんでした"
-
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
 msgstr "現在のペースだと、年間で約{yearlyEmails, plural, other {# 通のメールが減る}}計算になります。"
@@ -10606,6 +10602,14 @@ msgstr "未配信"
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Not delivered {0}"
 msgstr "未配信 {0}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to {address}"
+msgstr "{address} に配信されませんでした"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to everyone"
+msgstr "全員に配信されませんでした"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"

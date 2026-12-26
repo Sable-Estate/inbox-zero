@@ -255,7 +255,63 @@ describe("sentThreadFacts: not delivered", () => {
     ]);
     expect(result.get("s1")).toEqual({
       notDeliveredAt: "2026-12-26T12:02:00.000Z",
+      notDeliveredToSome: {},
       repliedAt: "2026-12-26T12:06:00.000Z",
     });
+  });
+
+  describe("with several recipients", () => {
+    const both = "ann@example.com, bob@example.com";
+    const run = (body: string) =>
+      facts([
+        sent("s1", 0, both),
+        notice({ inReplyTo: "<s1@example.com>", textPlain: body }),
+      ]).get("s1");
+
+    it("names the one recipient the notice names", () => {
+      expect(run("Delivery to Bob@Example.com failed")).toMatchObject({
+        notDeliveredToSome: { address: "bob@example.com" },
+      });
+    });
+
+    it("does not name an address that is not one of the email's recipients", () => {
+      expect(run("Delivery to stranger@example.com failed")).toMatchObject({
+        notDeliveredToSome: {},
+      });
+      expect(run("Delivery to stranger@example.com failed")).not.toHaveProperty(
+        "notDeliveredToSome.address",
+      );
+    });
+
+    it("stands for the whole email when the notices name every recipient", () => {
+      expect(
+        run("ann@example.com and bob@example.com failed"),
+      ).not.toHaveProperty("notDeliveredToSome");
+    });
+
+    it("adds up the notices of several recipients", () => {
+      const result = facts([
+        sent("s1", 0, "ann@example.com, bob@example.com, cy@example.com"),
+        notice({ inReplyTo: "<s1@example.com>", textPlain: "ann@example.com" }),
+        {
+          ...notice({
+            inReplyTo: "<s1@example.com>",
+            textPlain: "bob@example.com",
+          }),
+          id: "n2",
+        },
+      ]).get("s1");
+      expect(result).toMatchObject({ notDeliveredToSome: {} });
+      expect(result).not.toHaveProperty("notDeliveredToSome.address");
+    });
+  });
+
+  it("stands for the whole email with one recipient, named or not", () => {
+    expect(
+      facts([
+        sent("s1", 0, "ann@example.com"),
+        notice({ inReplyTo: "<s1@example.com>" }),
+      ]).get("s1"),
+    ).not.toHaveProperty("notDeliveredToSome");
   });
 });

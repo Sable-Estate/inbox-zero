@@ -104,16 +104,43 @@ describe("SentMessageOpenStatus", () => {
     expect(screen.getByText("Replied about 1 hour ago")).toBeTruthy();
   });
 
-  it("says at least one recipient missed it when there are several", () => {
+  it("says plain Not delivered when every recipient failed", () => {
     render(
       <SentMessageOpenStatus
         recipientCount={2}
         notDeliveredAt="2026-09-11T12:00:00.000Z"
       />,
     );
+    expect(screen.getAllByText("Not delivered").length).toBeGreaterThan(0);
+  });
+
+  it("names the failed address and shows the answer beside it in one line", () => {
+    render(
+      <SentMessageOpenStatus
+        recipientCount={2}
+        notDeliveredAt="2026-09-11T12:00:00.000Z"
+        notDeliveredToSome={{ address: "ann@example.com" }}
+        repliedAt="2026-09-11T13:00:00.000Z"
+      />,
+    );
     expect(
-      screen.getByText("At least one recipient didn't get it"),
-    ).toBeTruthy();
+      screen.getAllByText(
+        "Not delivered to ann@example.com · Replied about 1 hour ago",
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("says Not delivered to everyone when the failed address is not known", () => {
+    render(
+      <SentMessageOpenStatus
+        recipientCount={2}
+        notDeliveredAt="2026-09-11T12:00:00.000Z"
+        notDeliveredToSome={{}}
+      />,
+    );
+    expect(
+      screen.getAllByText("Not delivered to everyone").length,
+    ).toBeGreaterThan(0);
   });
 
   it("shows replied without any picture row", () => {

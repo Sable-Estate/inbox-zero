@@ -2321,10 +2321,6 @@ msgstr "Impostazioni dell'assistente"
 msgid "at"
 msgstr "alle"
 
-#: components/email-list/SentMessageOpenStatus.tsx
-msgid "At least one recipient didn't get it"
-msgstr "Almeno un destinatario non l’ha ricevuto"
-
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
 msgstr "Al ritmo attuale, sono circa {yearlyEmails, plural, one {# email in meno} other {# email in meno}} all'anno."
@@ -10606,6 +10602,14 @@ msgstr "Non consegnato"
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Not delivered {0}"
 msgstr "Non consegnato {0}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to {address}"
+msgstr "Non consegnato a {address}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to everyone"
+msgstr "Non consegnato a tutti"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"

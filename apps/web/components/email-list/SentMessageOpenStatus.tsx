@@ -27,6 +27,7 @@ export function SentMessageOpenStatus({
   compact = false,
   open,
   notDeliveredAt,
+  notDeliveredToSome,
   repliedAt,
   recipientCount = 1,
 }: {
@@ -34,6 +35,8 @@ export function SentMessageOpenStatus({
   open?: SentMessageOpenState | null;
   /** Known from the conversation, so also shown with read status off. */
   notDeliveredAt?: string | null;
+  /** Set when only some recipients failed; the address is there when it is known. */
+  notDeliveredToSome?: { address?: string } | null;
   repliedAt?: string | null;
   /** The picture is the same for every recipient, so with more than one we never say who. */
   recipientCount?: number;
@@ -45,14 +48,27 @@ export function SentMessageOpenStatus({
     return null;
   }
 
-  const context = { open, recipientCount, notDeliveredAt, repliedAt, i18n };
-  const { text, hint } = describeSign(status.sign, context);
+  const context = {
+    open,
+    recipientCount,
+    notDeliveredAt,
+    notDeliveredToSome,
+    repliedAt,
+    i18n,
+  };
+  const partial = status.sign === "notDelivered" && Boolean(notDeliveredToSome);
+  const described = describeSign(status.sign, context);
   const others = status.others.map(
     (other) => describeSign(other.sign, context, true).text,
   );
-  const hints = [hint, ...others].filter((line): line is string =>
-    Boolean(line),
-  );
+  // With only some recipients failed, the answers of the others sit beside it.
+  const text = partial
+    ? [described.text, ...others].join(" · ")
+    : described.text;
+  const hint = described.hint;
+  const hints = partial
+    ? []
+    : [hint, ...others].filter((line): line is string => Boolean(line));
   const detail = (
     <>
       {text}
@@ -90,6 +106,7 @@ export function SentMessageOpenStatus({
 type DescribeContext = {
   open?: SentMessageOpenState | null;
   notDeliveredAt?: string | null;
+  notDeliveredToSome?: { address?: string } | null;
   repliedAt?: string | null;
   recipientCount: number;
   i18n: I18n;
@@ -97,7 +114,14 @@ type DescribeContext = {
 
 function describeSign(
   sign: SentSign,
-  { open, notDeliveredAt, repliedAt, recipientCount, i18n }: DescribeContext,
+  {
+    open,
+    notDeliveredAt,
+    notDeliveredToSome,
+    repliedAt,
+    recipientCount,
+    i18n,
+  }: DescribeContext,
   inHint = false,
 ): { text: string; hint?: string } {
   const formatRelative = (value: string | null | undefined) => {
@@ -117,12 +141,15 @@ function describeSign(
         text: i18n._(msg`Not delivered ${formatRelative(notDeliveredAt)}`),
       };
     }
-    return {
-      text: i18n._(msg`Not delivered`),
-      hint: multiple
-        ? i18n._(msg`At least one recipient didn't get it`)
-        : undefined,
-    };
+    if (notDeliveredToSome) {
+      const address = notDeliveredToSome.address;
+      return {
+        text: address
+          ? i18n._(msg`Not delivered to ${address}`)
+          : i18n._(msg`Not delivered to everyone`),
+      };
+    }
+    return { text: i18n._(msg`Not delivered`) };
   }
   if (sign === "replied") {
     return { text: i18n._(msg`Replied ${formatRelative(repliedAt)}`) };

@@ -641,6 +641,9 @@ export function EmailThread({
                 refetch={refetch}
                 sentMessageOpen={sentMessageOpens?.opens[message.id]}
                 notDeliveredAt={sentFacts.get(message.id)?.notDeliveredAt}
+                notDeliveredToSome={
+                  sentFacts.get(message.id)?.notDeliveredToSome
+                }
                 repliedAt={sentFacts.get(message.id)?.repliedAt}
                 showReplyButton={
                   showReplyButton &&

@@ -2321,10 +2321,6 @@ msgstr "Assistent-Einstellungen"
 msgid "at"
 msgstr "um"
 
-#: components/email-list/SentMessageOpenStatus.tsx
-msgid "At least one recipient didn't get it"
-msgstr "Mindestens ein Empfänger hat sie nicht erhalten"
-
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/share.ts
 msgid "At their current pace, that's about {yearlyEmails, plural, one {# fewer email} other {# fewer emails}} a year."
 msgstr "Bei ihrem aktuellen Tempo sind das etwa {yearlyEmails, plural, one {# E-Mail} other {# E-Mails}} weniger pro Jahr."
@@ -10606,6 +10602,14 @@ msgstr "Nicht zugestellt"
 #: components/email-list/SentMessageOpenStatus.tsx
 msgid "Not delivered {0}"
 msgstr "Nicht zugestellt {0}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to {address}"
+msgstr "Nicht zugestellt an {address}"
+
+#: components/email-list/SentMessageOpenStatus.tsx
+msgid "Not delivered to everyone"
+msgstr "Nicht an alle zugestellt"
 
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
