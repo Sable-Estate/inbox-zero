@@ -3,6 +3,7 @@ import {
   removeExcessiveWhitespace,
   truncate,
 } from "@/utils/string";
+import { readableText } from "@/utils/ai/readable-text";
 import type { EmailForLLM } from "@/utils/types";
 
 // Email fields are attacker-controlled. Escape them before interpolating into
@@ -11,21 +12,21 @@ import type { EmailForLLM } from "@/utils/types";
 export function stringifyEmail(email: EmailForLLM, maxLength: number) {
   // not sure we need to do truncate/removeExcessiveWhitespace here as `emailToContent` will do this. but need to make sure it's always called
   const emailParts = [
-    `<from>${escapeHtml(email.from)}</from>`,
-    email.replyTo && `<replyTo>${escapeHtml(email.replyTo)}</replyTo>`,
-    email.to && `<to>${escapeHtml(email.to)}</to>`,
-    email.cc && `<cc>${escapeHtml(email.cc)}</cc>`,
+    `<from>${cleanForPrompt(email.from)}</from>`,
+    email.replyTo && `<replyTo>${cleanForPrompt(email.replyTo)}</replyTo>`,
+    email.to && `<to>${cleanForPrompt(email.to)}</to>`,
+    email.cc && `<cc>${cleanForPrompt(email.cc)}</cc>`,
     email.date && `<date>${email.date.toISOString()}</date>`,
-    `<subject>${escapeHtml(email.subject)}</subject>`,
+    `<subject>${cleanForPrompt(email.subject)}</subject>`,
     // Escape last, after truncation, so an entity is never split mid-sequence.
-    `<body>${escapeHtml(truncate(removeExcessiveWhitespace(email.content), maxLength))}</body>`,
+    `<body>${cleanForPrompt(truncate(removeExcessiveWhitespace(email.content), maxLength))}</body>`,
   ];
 
   if (email.attachments && email.attachments.length > 0) {
     const attachmentsXml = email.attachments
       .map(
         (att) =>
-          `<attachment filename="${escapeHtml(att.filename)}" type="${escapeHtml(att.mimeType)}" size="${att.size}" />`,
+          `<attachment filename="${cleanForPrompt(att.filename)}" type="${cleanForPrompt(att.mimeType)}" size="${att.size}" />`,
       )
       .join("\n");
     emailParts.push(`<attachments>\n${attachmentsXml}\n</attachments>`);
@@ -36,9 +37,9 @@ export function stringifyEmail(email: EmailForLLM, maxLength: number) {
 
 export function stringifyEmailSimple(email: EmailForLLM) {
   const emailParts = [
-    `<from>${escapeHtml(email.from)}</from>`,
-    `<subject>${escapeHtml(email.subject)}</subject>`,
-    `<body>${escapeHtml(email.content)}</body>`,
+    `<from>${cleanForPrompt(email.from)}</from>`,
+    `<subject>${cleanForPrompt(email.subject)}</subject>`,
+    `<body>${cleanForPrompt(email.content)}</body>`,
   ];
 
   return emailParts.filter(Boolean).join("\n");
@@ -46,9 +47,13 @@ export function stringifyEmailSimple(email: EmailForLLM) {
 
 export function stringifyEmailFromBody(email: EmailForLLM) {
   const emailParts = [
-    `<from>${escapeHtml(email.from)}</from>`,
-    `<body>${escapeHtml(email.content)}</body>`,
+    `<from>${cleanForPrompt(email.from)}</from>`,
+    `<body>${cleanForPrompt(email.content)}</body>`,
   ];
 
   return emailParts.filter(Boolean).join("\n");
+}
+
+function cleanForPrompt(text: string) {
+  return escapeHtml(readableText(text));
 }

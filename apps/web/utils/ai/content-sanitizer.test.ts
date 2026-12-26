@@ -305,6 +305,26 @@ describe("readablePreview", () => {
     ).toBe("Hi there");
   });
 
+  it("keeps the provider's preview when nothing in the body is hidden", () => {
+    expect(
+      readablePreview({
+        snippet: "Can we meet Thursday?",
+        textHtml: "<p>Something else entirely</p>",
+        textPlain: "",
+      }),
+    ).toBe("Can we meet Thursday?");
+  });
+
+  it("falls back to the visible start when the whole preview was hidden", () => {
+    expect(
+      readablePreview({
+        snippet: `${SECRET} and more padding text`,
+        textHtml: `<div style="display:none">${SECRET} and more padding text that goes on</div><p>Hello visible</p>`,
+        textPlain: "",
+      }),
+    ).toBe("Hello visible");
+  });
+
   it("returns an empty string without a snippet or body", () => {
     expect(readablePreview({ snippet: "", textHtml: "", textPlain: "" })).toBe(
       "",

@@ -18,6 +18,8 @@ import {
 import { env } from "@/env";
 import { isMcpSendAvailable } from "@/utils/mcp/config";
 import type { Logger } from "@/utils/logger";
+import { CONTENT_OF_OTHERS_NOTICE } from "@/utils/mcp/content-notice";
+import { readableData } from "@/utils/ai/content-sanitizer";
 import {
   getMailClientResourceUri,
   mailClientSupportsTwoCallSend,
@@ -105,8 +107,7 @@ export function registerMailClient(
   register({
     name: "browse_mail",
     title: "Browse mailbox",
-    description:
-      "List paginated mailbox threads and sidebar navigation. Browse a system view or a provider label/folder ID returned in navigation. Search uses the mailbox provider's syntax. Account ID comes from list_email_accounts.",
+    description: `List paginated mailbox threads and sidebar navigation. Browse a system view or a provider label/folder ID returned in navigation. Search uses the mailbox provider's syntax. Account ID comes from list_email_accounts. ${CONTENT_OF_OTHERS_NOTICE}`,
     schema: browseMailSchema,
     scope: "mcp:read",
     handler: browseMailForMcp,
@@ -117,8 +118,7 @@ export function registerMailClient(
   register({
     name: "read_mail",
     title: "Read mail in client",
-    description:
-      "Read a complete thread for the mail interface, including mailbox draft references. Use browse_mail to obtain its thread ID.",
+    description: `Read a complete thread for the mail interface, including mailbox draft references. Use browse_mail to obtain its thread ID. ${CONTENT_OF_OTHERS_NOTICE}`,
     schema: readMailSchema,
     scope: "mcp:read",
     handler: readMailForMcp,
@@ -233,8 +233,10 @@ function result(data: Record<string, unknown>, scopes: string[]) {
     ...data,
     permissions: getMailPermissions(scopes),
   };
+  // The screen reads the full payload; the text an AI reads has no html.
+  const readable = readableData(payload, { dropKeys: ["html"] });
   return {
-    content: [{ type: "text" as const, text: JSON.stringify(payload) }],
+    content: [{ type: "text" as const, text: JSON.stringify(readable) }],
     structuredContent: payload,
   };
 }

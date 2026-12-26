@@ -91,7 +91,14 @@ const NAMED_COLORS: Record<string, [number, number, number]> = {
   gainsboro: [220, 220, 220],
 };
 
-export function removeHiddenHtml(html: string): string {
+const MAX_HIDDEN_PIECES = 100;
+const MAX_HIDDEN_PIECE_LENGTH = 2000;
+
+/** The html without what a reader never sees, and the text that was taken out. */
+export function removeHiddenHtml(html: string): {
+  html: string;
+  hiddenText: string[];
+} {
   const $ = load(html, { _useHtmlParser2: true });
   const sheet = collectStyleSheet($);
 
@@ -141,9 +148,18 @@ export function removeHiddenHtml(html: string): string {
     }
   }
 
+  const hiddenText: string[] = [];
+  for (const node of removals) {
+    if (node.type === "comment" || hiddenText.length >= MAX_HIDDEN_PIECES) {
+      continue;
+    }
+    const text = $(node).text().replace(/\s+/g, " ").trim();
+    if (isElement(node) && REMOVED_TAGS.has(node.name)) continue;
+    if (text) hiddenText.push(text.slice(0, MAX_HIDDEN_PIECE_LENGTH));
+  }
   for (const node of removals) $(node).remove();
 
-  return $.root().html() ?? "";
+  return { html: $.root().html() ?? "", hiddenText };
 }
 
 function childrenOf(node: AnyNode | undefined): AnyNode[] {

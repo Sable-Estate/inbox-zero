@@ -16,6 +16,8 @@ import { toRuleWriteInput } from "@/app/api/v1/rules/request";
 import { apiRuleSelect, serializeRule } from "@/app/api/v1/rules/serializers";
 import { ruleRequestBodySchema } from "@/app/api/v1/rules/validation";
 import { env } from "@/env";
+import { CONTENT_OF_OTHERS_NOTICE } from "@/utils/mcp/content-notice";
+import { readableData } from "@/utils/ai/content-sanitizer";
 import { BRAND_NAME } from "@/utils/branding";
 import {
   createMcpEmailProvider,
@@ -260,8 +262,7 @@ export async function handleMcpServerRequest(
       "search_chats",
       {
         title: "Search chats",
-        description:
-          "Search one account's synced Slack conversations and Microsoft Teams chats, from the separate read-only chat connection the signed-in person opted into. Filter by source (SLACK, TEAMS or ALL), person (sender display name or provider id), text substring and from/to dates. Returns message text, sender, time, conversation name and a permalink to open it in Slack or Teams. Read-only: it cannot post, edit, react to or delete anything. Teams channel messages are not included, only 1:1 and group chats. Use search_everything instead to search across all linked accounts, mail, chats and files at once.",
+        description: `Search one account's synced Slack conversations and Microsoft Teams chats, from the separate read-only chat connection the signed-in person opted into. Filter by source (SLACK, TEAMS or ALL), person (sender display name or provider id), text substring and from/to dates. Returns message text, sender, time, conversation name and a permalink to open it in Slack or Teams. Read-only: it cannot post, edit, react to or delete anything. Teams channel messages are not included, only 1:1 and group chats. Use search_everything instead to search across all linked accounts, mail, chats and files at once. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: searchChatsInputShape,
         annotations: { ...readOnlyAnnotations, title: "Search chats" },
       },
@@ -298,8 +299,7 @@ export async function handleMcpServerRequest(
       "search_everything",
       {
         title: "Search everything",
-        description:
-          "Search across all of the signed-in person's linked mailboxes, synced Slack and Teams chats, and stored files at once. Accepts text (wrap the whole string in double quotes for an exact phrase; otherwise each word is matched literally in any order), optional person, from/to ISO 8601 dates, sources (mail, chats, files; all by default) and per-source limit. Returns short deduplicated results newest first (never full message bodies) plus per-source states (ok, slow, link_expired, switched_off, busy with retryAt) so you can report any mailbox or app that did not answer. Read-only: does not send or modify anything.",
+        description: `Search across all of the signed-in person's linked mailboxes, synced Slack and Teams chats, and stored files at once. Accepts text (wrap the whole string in double quotes for an exact phrase; otherwise each word is matched literally in any order), optional person, from/to ISO 8601 dates, sources (mail, chats, files; all by default) and per-source limit. Returns short deduplicated results newest first (never full message bodies) plus per-source states (ok, slow, link_expired, switched_off, busy with retryAt) so you can report any mailbox or app that did not answer. Read-only: does not send or modify anything. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: searchEverythingInputShape,
         annotations: {
           ...mailboxReadAnnotations,
@@ -330,8 +330,7 @@ export async function handleMcpServerRequest(
       "search_inbox",
       {
         title: "Search inbox",
-        description:
-          "Search one inbox and return message metadata and snippets. Does not return full message bodies, send email, or change mail. Use search_everything instead to search across all linked accounts, mail, chats and files at once.",
+        description: `Search one inbox and return message metadata and snippets. Does not return full message bodies, send email, or change mail. Use search_everything instead to search across all linked accounts, mail, chats and files at once. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: searchInboxInputShape,
         annotations: { ...mailboxReadAnnotations, title: "Search inbox" },
       },
@@ -360,8 +359,7 @@ export async function handleMcpServerRequest(
       "read_thread",
       {
         title: "Read thread",
-        description:
-          "Read messages from one inbox thread by thread ID. Returns plain-text bodies truncated per message.",
+        description: `Read messages from one inbox thread by thread ID. Returns plain-text bodies truncated per message. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: readThreadInputShape,
         annotations: { ...mailboxReadAnnotations, title: "Read thread" },
       },
@@ -416,8 +414,7 @@ export async function handleMcpServerRequest(
       "list_threads",
       {
         title: "List threads",
-        description:
-          "List paginated email threads in a system view (inbox, unread, starred, sent, draft, archive, all, spam, trash) or a provider label/folder from list_labels.",
+        description: `List paginated email threads in a system view (inbox, unread, starred, sent, draft, archive, all, spam, trash) or a provider label/folder from list_labels. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: listThreadsInputShape,
         annotations: { ...mailboxReadAnnotations, title: "List threads" },
       },
@@ -520,7 +517,7 @@ export async function handleMcpServerRequest(
       "list_drafts",
       {
         title: "List drafts",
-        description: "List saved email drafts in one inbox account.",
+        description: `List saved email drafts in one inbox account. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: listDraftsInputShape,
         annotations: { ...mailboxReadAnnotations, title: "List drafts" },
       },
@@ -582,8 +579,7 @@ export async function handleMcpServerRequest(
         "search_contacts",
         {
           title: "Search contacts",
-          description:
-            "Search contacts by name or email address for one inbox.",
+          description: `Search contacts by name or email address for one inbox. ${CONTENT_OF_OTHERS_NOTICE}`,
           inputSchema: searchContactsInputShape,
           annotations: { ...mailboxReadAnnotations, title: "Search contacts" },
         },
@@ -602,8 +598,7 @@ export async function handleMcpServerRequest(
       "get_attachment",
       {
         title: "Get attachment",
-        description:
-          "Read the text of a PDF or plain-text email attachment (up to 5 MB). Get messageId and attachmentId from read_thread.",
+        description: `Read the text of a PDF or plain-text email attachment (up to 5 MB). Get messageId and attachmentId from read_thread. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: getAttachmentInputShape,
         annotations: { ...mailboxReadAnnotations, title: "Get attachment" },
       },
@@ -1046,8 +1041,7 @@ export async function handleMcpServerRequest(
       "read_attachment",
       {
         title: "Read attachment",
-        description:
-          "Open an email attachment and read it: PDF, Word (.docx), Excel (.xlsx, returned sheet by sheet), PowerPoint (.pptx), CSV/text/JSON/HTML files, and pictures (PNG, JPEG, GIF, WebP up to 4 MB, returned as an image). Get messageId and attachmentId from read_thread. Archives (zip, tar, tar.gz, gz) are listed with a preview of the readable files inside; pass entryPath to open one file in full. 7z, rar and old .xls/.doc/.ppt cannot be opened; use save_to_drive for a link instead.",
+        description: `Open an email attachment and read it: PDF, Word (.docx), Excel (.xlsx, returned sheet by sheet), PowerPoint (.pptx), CSV/text/JSON/HTML files, and pictures (PNG, JPEG, GIF, WebP up to 4 MB, returned as an image). Get messageId and attachmentId from read_thread. Archives (zip, tar, tar.gz, gz) are listed with a preview of the readable files inside; pass entryPath to open one file in full. 7z, rar and old .xls/.doc/.ppt cannot be opened; use save_to_drive for a link instead. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: readAttachmentInputShape,
         annotations: { ...mailboxReadAnnotations, title: "Read attachment" },
       },
@@ -1072,8 +1066,7 @@ export async function handleMcpServerRequest(
       "search_storage_files",
       {
         title: "Search storage files",
-        description:
-          "Search the ledger of files across the signed-in person's linked drives (Raven Drive, Google Drive, OneDrive, Dropbox, Box) by name, type, source, modified date range and the sender of the email the file was saved from. Returns name, source, folder, modified date, size, link and the source email subject. It lists file details only, never file contents, and only the person's own files. Files in Google Drive connected with limited access are only those Elite made or opened. Use search_everything instead to search across all linked accounts, mail, chats and files at once.",
+        description: `Search the ledger of files across the signed-in person's linked drives (Raven Drive, Google Drive, OneDrive, Dropbox, Box) by name, type, source, modified date range and the sender of the email the file was saved from. Returns name, source, folder, modified date, size, link and the source email subject. It lists file details only, never file contents, and only the person's own files. Files in Google Drive connected with limited access are only those Elite made or opened. Use search_everything instead to search across all linked accounts, mail, chats and files at once. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: searchStorageFilesInputShape,
         annotations: {
           ...mailboxReadAnnotations,
@@ -1237,8 +1230,7 @@ export async function handleMcpServerRequest(
       "read_drive_file",
       {
         title: "Read drive file",
-        description:
-          "Open a file already saved in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given (from list_drive_spaces), and read it: PDF, Word, Excel, PowerPoint, CSV/text files, pictures (up to 4 MB) and zip/tar archives (pass entryPath to open one file inside). Get itemId from list_drive_files. Files over 100 MB cannot be opened.",
+        description: `Open a file already saved in the signed-in person's own Raven Drive space, or in one of their Raven Drive team spaces when spaceId is given (from list_drive_spaces), and read it: PDF, Word, Excel, PowerPoint, CSV/text files, pictures (up to 4 MB) and zip/tar archives (pass entryPath to open one file inside). Get itemId from list_drive_files. Files over 100 MB cannot be opened. ${CONTENT_OF_OTHERS_NOTICE}`,
         inputSchema: readDriveFileInputShape,
         annotations: { ...mailboxReadAnnotations, title: "Read drive file" },
       },
@@ -1730,6 +1722,7 @@ async function withSupportedProtocolVersion(request: Request) {
 function createToolResult(data: ToolResultData) {
   // Pictures go back as an image block so the AI can look at them.
   const { imageBase64, imageMimeType, ...rest } = data;
+  const readable = readableData(rest);
   const image =
     typeof imageBase64 === "string" && typeof imageMimeType === "string"
       ? [
@@ -1742,10 +1735,10 @@ function createToolResult(data: ToolResultData) {
       : [];
   return {
     content: [
-      { type: "text" as const, text: JSON.stringify(rest, null, 2) },
+      { type: "text" as const, text: JSON.stringify(readable, null, 2) },
       ...image,
     ],
-    structuredContent: rest,
+    structuredContent: readable,
   };
 }
 

@@ -4,6 +4,7 @@ import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import { loadAttachmentSource } from "@/utils/mcp/attach-draft";
 import { archiveKindFor, listArchive } from "@/utils/mcp/archive";
+import { readableText } from "@/utils/ai/readable-text";
 import { extractPptxText, extractXlsxText } from "@/utils/mcp/office-text";
 import { extractTextFromDocument } from "@/utils/drive/document-extraction";
 import type { Logger } from "@/utils/logger";
@@ -111,7 +112,24 @@ const MAX_LISTED = 200;
 const PREVIEW_ENTRY_BYTES = 5 * 1024 * 1024;
 
 /** Reads one file's bytes (or lists an archive), whatever its type. */
-export async function readContent({
+export async function readContent(
+  input: Parameters<typeof readContentAsFound>[0],
+): Promise<Content> {
+  const found = await readContentAsFound(input);
+  return {
+    ...found,
+    text: found.text === undefined ? undefined : readableText(found.text),
+    archive: found.archive && {
+      ...found.archive,
+      entries: found.archive.entries.map((entry) => ({
+        ...entry,
+        path: readableText(entry.path),
+      })),
+    },
+  };
+}
+
+async function readContentAsFound({
   content,
   filename,
   mimeType,

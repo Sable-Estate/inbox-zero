@@ -9,6 +9,8 @@ import {
 } from "@/utils/mcp/mailbox-budget";
 import type { EmailProvider, EmailThread } from "@/utils/email/types";
 import { getEmailForLLM } from "@/utils/get-email-from-message";
+import { readablePreview } from "@/utils/ai/content-sanitizer";
+import { readableText } from "@/utils/ai/readable-text";
 import { parsedMessageMetadata } from "@/utils/mail-api/observations";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { textToHtmlParagraphs } from "@/utils/string";
@@ -718,11 +720,11 @@ export async function listDraftsForMcp({
           (await emailProvider.getDraftReferenceForMessage(draft.id))?.id ??
           draft.id,
         threadId: draft.threadId,
-        to: draft.headers.to,
-        cc: draft.headers.cc,
-        subject: draft.subject,
+        to: readableText(draft.headers.to),
+        cc: readableText(draft.headers.cc),
+        subject: readableText(draft.subject),
         date: draft.date,
-        snippet: draft.snippet,
+        snippet: readablePreview(draft),
       }),
     ),
   };
@@ -1010,11 +1012,11 @@ function toThreadSummary(thread: EmailThread) {
     messageCount: thread.messages.length,
     unread,
     latestMessageId: latest?.id ?? null,
-    subject: latest?.subject ?? "",
-    from: latest?.headers.from ?? "",
-    to: latest?.headers.to ?? "",
+    subject: readableText(latest?.subject ?? ""),
+    from: readableText(latest?.headers.from ?? ""),
+    to: readableText(latest?.headers.to ?? ""),
     date: latest?.date ?? "",
-    snippet: latest?.snippet ?? "",
+    snippet: latest ? readablePreview(latest) : "",
   };
 }
 
@@ -1022,11 +1024,11 @@ function toSearchResultMessage(message: ParsedMessage) {
   return {
     messageId: message.id,
     threadId: message.threadId,
-    subject: message.subject,
-    from: message.headers.from,
-    to: message.headers.to,
+    subject: readableText(message.subject),
+    from: readableText(message.headers.from),
+    to: readableText(message.headers.to),
     date: message.date,
-    snippet: message.snippet,
+    snippet: readablePreview(message),
   };
 }
 
@@ -1044,7 +1046,7 @@ function toThreadMessage(message: ParsedMessage) {
     attachments: [...(message.attachments ?? []), ...message.inline].map(
       (attachment) => ({
         attachmentId: attachment.attachmentId,
-        filename: attachment.filename,
+        filename: readableText(attachment.filename),
         mimeType: attachment.mimeType,
         size: attachment.size,
       }),

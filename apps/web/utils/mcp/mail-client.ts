@@ -15,7 +15,12 @@ import { parsedMessageMetadata } from "@/utils/mail-api/observations";
 import { validateRecipients } from "@/utils/mcp/recipients";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { textToHtmlParagraphs } from "@/utils/string";
-import { emailToContent, ensureEmailSendingEnabled } from "@/utils/mail";
+import { ensureEmailSendingEnabled } from "@/utils/mail";
+import {
+  emailToContentForAI,
+  readablePreview,
+} from "@/utils/ai/content-sanitizer";
+import { readableText } from "@/utils/ai/readable-text";
 import type { Logger } from "@/utils/logger";
 import type { ParsedMessage } from "@/utils/types";
 
@@ -321,16 +326,16 @@ function serializeMail(
   return {
     id: message.id,
     threadId: message.threadId,
-    subject: message.subject,
-    from: message.headers.from ?? "",
-    to: message.headers.to ?? "",
-    cc: message.headers.cc ?? "",
-    replyTo: message.headers["reply-to"] ?? "",
+    subject: readableText(message.subject),
+    from: readableText(message.headers.from ?? ""),
+    to: readableText(message.headers.to ?? ""),
+    cc: readableText(message.headers.cc ?? ""),
+    replyTo: readableText(message.headers["reply-to"] ?? ""),
     date: message.date,
-    snippet: message.snippet,
+    snippet: readablePreview(message),
     html: includeBody ? message.textHtml || null : null,
     body: includeBody
-      ? emailToContent(message, {
+      ? emailToContentForAI(message, {
           maxLength: Number.MAX_SAFE_INTEGER,
           includeLinkUrls: true,
           includeImageAltText: true,
