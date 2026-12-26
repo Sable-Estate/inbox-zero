@@ -174,6 +174,7 @@ beforeEach(() => {
   vi.mocked(searchStorageFiles).mockResolvedValue({
     files: [],
     nextCursor: undefined,
+    sources: [],
   });
 });
 
@@ -254,7 +255,6 @@ describe("search_everything mailbox budget", () => {
           emailAccountId: workAccount.id,
           name: "Harbor-Lease.pdf",
           source: "google",
-          fileId: "file-1",
           sourceLabel: "Google Drive",
           spaceId: null,
           spaceName: null,
@@ -264,6 +264,9 @@ describe("search_everything mailbox budget", () => {
           modifiedAt: new Date("2026-03-11T09:00:00.000Z"),
           link: "https://drive.google.com/file/d/file-1/view",
           openUrl: "https://drive.google.com/file/d/file-1/view",
+          fileId: "file-1",
+          owner: null,
+          sourceSenderName: null,
           sourceMessageId: null,
         },
       ],

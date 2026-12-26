@@ -37,17 +37,26 @@ describe("shared app navigation", () => {
         "Calendar",
         "Projects",
         "Contacts",
-        "Outputs",
         "Workflows",
         "Iris",
       ]),
     );
   });
 
+  it("puts Outputs under More, not in the main menu", () => {
+    expect(
+      getAppNavigation("account-1", flags).map((item) => item.name),
+    ).not.toContain("Outputs");
+    expect(
+      getMoreItems("account-1", flags).find((item) => item.name === "Outputs"),
+    ).toMatchObject({ href: "/account-1/outputs" });
+  });
+
   it("moves existing destinations to More without losing feature conditions", () => {
     const names = getMoreItems("account-1", flags).map((item) => item.name);
     expect(names).toEqual(
       expect.arrayContaining([
+        "Outputs",
         "Rules and assistant",
         "Clean up",
         "Email habits",

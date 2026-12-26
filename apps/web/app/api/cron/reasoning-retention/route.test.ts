@@ -5,6 +5,7 @@ const {
   captureExceptionMock,
   enforceRetentionMock,
   enforceDraftSentTextRetentionMock,
+  enforceSavedOutputRetentionMock,
 } = vi.hoisted(() => ({
   envMock: {
     CRON_SECRET: "cron-secret",
@@ -14,6 +15,7 @@ const {
   captureExceptionMock: vi.fn(),
   enforceRetentionMock: vi.fn(),
   enforceDraftSentTextRetentionMock: vi.fn(),
+  enforceSavedOutputRetentionMock: vi.fn(),
 }));
 
 vi.mock("@/env", () => ({
@@ -29,6 +31,11 @@ vi.mock("@/utils/privacy/reasoning-retention", () => ({
     enforceRetentionMock(...args),
   enforceDraftSentTextRetention: (...args: unknown[]) =>
     enforceDraftSentTextRetentionMock(...args),
+}));
+
+vi.mock("@/utils/outputs/retention", () => ({
+  enforceSavedOutputRetention: (...args: unknown[]) =>
+    enforceSavedOutputRetentionMock(...args),
 }));
 
 vi.mock("@/utils/middleware", async () => {
@@ -54,6 +61,7 @@ describe("reasoning retention cron route", () => {
     enforceDraftSentTextRetentionMock.mockResolvedValue({
       draftSendLogs: 4,
     });
+    enforceSavedOutputRetentionMock.mockResolvedValue(undefined);
   });
 
   it("rejects GET requests without the cron bearer token", async () => {
@@ -65,6 +73,7 @@ describe("reasoning retention cron route", () => {
     await expect(response.text()).resolves.toBe("Unauthorized");
     expect(enforceRetentionMock).not.toHaveBeenCalled();
     expect(enforceDraftSentTextRetentionMock).not.toHaveBeenCalled();
+    expect(enforceSavedOutputRetentionMock).not.toHaveBeenCalled();
     expect(captureExceptionMock).toHaveBeenCalledTimes(1);
   });
 
@@ -93,6 +102,9 @@ describe("reasoning retention cron route", () => {
       days: 14,
       logger: expect.anything(),
     });
+    expect(enforceSavedOutputRetentionMock).toHaveBeenCalledWith({
+      logger: expect.anything(),
+    });
     expect(captureExceptionMock).not.toHaveBeenCalled();
   });
 
@@ -108,6 +120,7 @@ describe("reasoning retention cron route", () => {
     await expect(response.text()).resolves.toBe("Unauthorized");
     expect(enforceRetentionMock).not.toHaveBeenCalled();
     expect(enforceDraftSentTextRetentionMock).not.toHaveBeenCalled();
+    expect(enforceSavedOutputRetentionMock).not.toHaveBeenCalled();
     expect(captureExceptionMock).toHaveBeenCalledTimes(1);
   });
 
@@ -135,6 +148,9 @@ describe("reasoning retention cron route", () => {
     });
     expect(enforceDraftSentTextRetentionMock).toHaveBeenCalledWith({
       days: 14,
+      logger: expect.anything(),
+    });
+    expect(enforceSavedOutputRetentionMock).toHaveBeenCalledWith({
       logger: expect.anything(),
     });
     expect(captureExceptionMock).not.toHaveBeenCalled();

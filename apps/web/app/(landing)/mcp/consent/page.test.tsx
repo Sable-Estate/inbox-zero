@@ -73,7 +73,7 @@ describe("MCP consent page", () => {
     [
       true,
       "Read and search your mail, messages and files (required)",
-      "Create drafts, organize mail and files, and manage rules",
+      "Create drafts, save answers, organize mail and files, and manage rules",
     ],
     [
       false,

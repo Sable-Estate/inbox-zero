@@ -62,7 +62,25 @@ export async function upsertChatReadConnection(input: {
   refreshToken: string | null;
   expiresAt: Date | null;
   scopes: string;
+  logger: Logger;
 }): Promise<{ id: string }> {
+  const existing = await prisma.chatReadConnection.findUnique({
+    where: {
+      emailAccountId_provider: {
+        emailAccountId: input.emailAccountId,
+        provider: input.provider,
+      },
+    },
+    select: { workspaceId: true, providerUserId: true },
+  });
+  if (
+    existing &&
+    (existing.workspaceId !== input.workspaceId ||
+      existing.providerUserId !== input.providerUserId)
+  ) {
+    await disconnectChatReadConnection(input);
+  }
+
   const connection = await prisma.chatReadConnection.upsert({
     where: {
       emailAccountId_provider: {

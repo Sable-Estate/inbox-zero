@@ -6,6 +6,7 @@ import {
 import { batchRows } from "@/utils/engine/outbox";
 import type { RunClock } from "@/utils/engine/run-clock";
 import type { EngineItem, EngineSource } from "@/utils/engine/types";
+import { chatDifferencesQuery } from "@/utils/engine/store-feeds/chats";
 import {
   fileConnectionKey,
   fileDifferencesQuery,
@@ -63,41 +64,48 @@ async function compareStep(
       FOR NO KEY UPDATE SKIP LOCKED`;
     if (locked.length === 0) return false;
 
+    const isChat = link.source === "slack" || link.source === "teams";
     const differences = await tx.$queryRaw<Difference[]>(
-      fileDifferencesQuery(
-        link.connectionId,
-        fileConnectionKey(link.source, sourceRowId),
-      ),
+      isChat
+        ? chatDifferencesQuery(link.connectionId, sourceRowId)
+        : fileDifferencesQuery(
+            link.connectionId,
+            fileConnectionKey(link.source, sourceRowId),
+          ),
     );
     if (differences.length === 0) return false;
 
     const now = clock.now();
     const version = now.getTime();
-    const items = differences.map((row): EngineItem => {
+    const compared = differences.map((row) => {
       const next = Math.max(version, Number(row.previous_version ?? 0) + 1);
-      if (row.is_delete) {
-        return {
-          item_id: row.item_id,
-          kind: "file",
-          version: next,
-          op: "delete",
-        };
-      }
-      return {
-        ...row.payload!,
-        version: next,
-        op: "upsert",
-      };
+      const item: EngineItem = row.is_delete
+        ? {
+            item_id: row.item_id,
+            kind: isChat ? "message" : "file",
+            version: next,
+            op: "delete",
+          }
+        : {
+            ...row.payload!,
+            version: next,
+            op: "upsert",
+          };
+      return { row, item };
     });
     await tx.engineOutbox.createMany({
-      data: batchRows(link, items, now),
+      data: batchRows(
+        link,
+        compared.map(({ item }) => item),
+        now,
+      ),
     });
 
-    const upserts = differences.filter((row) => !row.is_delete);
+    const upserts = compared.filter(({ row }) => !row.is_delete);
     if (upserts.length > 0) {
-      const rows = upserts.map((row, i) => ({
+      const rows = upserts.map(({ row, item }) => ({
         message_id: row.item_id,
-        version: items[i].version,
+        version: item.version,
         mark: row.mark,
       }));
       await tx.$executeRaw`

@@ -851,6 +851,7 @@ describe("searchEverything — chats and files", () => {
     vi.mocked(searchStorageFiles).mockResolvedValue({
       files: [],
       nextCursor: undefined,
+      sources: [],
     });
   });
 
@@ -915,7 +916,6 @@ describe("searchEverything — chats and files", () => {
           emailAccountId: workAccount.id,
           name: "Harbor-Lease-2026.pdf",
           source: "google",
-          fileId: "file-1",
           sourceLabel: "Google Drive",
           spaceId: null,
           spaceName: null,
@@ -925,6 +925,9 @@ describe("searchEverything — chats and files", () => {
           modifiedAt: new Date("2026-03-11T14:00:00.000Z"),
           link: "https://drive.google.com/file/d/file-1/view",
           openUrl: "https://drive.google.com/file/d/file-1/view",
+          fileId: "file-1",
+          owner: null,
+          sourceSenderName: null,
           sourceMessageId: "mail-1",
         },
       ],
@@ -1279,6 +1282,8 @@ describe("searchEverything — chats and files", () => {
     const allFiles: Awaited<ReturnType<typeof searchStorageFiles>>["files"] = [
       {
         id: "third-newest-1",
+        owner: null,
+        sourceSenderName: null,
         emailAccountId: thirdAccount.id,
         name: "Lease-third-1.pdf",
         source: "google",
@@ -1296,6 +1301,8 @@ describe("searchEverything — chats and files", () => {
       },
       {
         id: "third-newest-2",
+        owner: null,
+        sourceSenderName: null,
         emailAccountId: thirdAccount.id,
         name: "Lease-third-2.pdf",
         source: "google",
@@ -1313,6 +1320,8 @@ describe("searchEverything — chats and files", () => {
       },
       {
         id: "work-file-1",
+        owner: null,
+        sourceSenderName: null,
         emailAccountId: workAccount.id,
         name: "Lease-work.pdf",
         source: "google",
@@ -1330,6 +1339,8 @@ describe("searchEverything — chats and files", () => {
       },
       {
         id: "home-file-1",
+        owner: null,
+        sourceSenderName: null,
         emailAccountId: homeAccount.id,
         name: "Lease-home.pdf",
         source: "microsoft",
@@ -1427,6 +1438,7 @@ describe("searchEverything — timeouts and source states", () => {
     vi.mocked(searchStorageFiles).mockResolvedValue({
       files: [],
       nextCursor: undefined,
+      sources: [],
     });
   });
 
@@ -1469,6 +1481,8 @@ describe("searchEverything — timeouts and source states", () => {
       files: [
         {
           id: "fast-file",
+          owner: null,
+          sourceSenderName: null,
           emailAccountId: workAccount.id,
           name: "Lease.pdf",
           source: "raven_drive",
@@ -1706,6 +1720,8 @@ describe("searchEverything — timeouts and source states", () => {
       files: [
         {
           id: "file-early",
+          owner: null,
+          sourceSenderName: null,
           emailAccountId: workAccount.id,
           name: "Lease.pdf",
           source: "google",
