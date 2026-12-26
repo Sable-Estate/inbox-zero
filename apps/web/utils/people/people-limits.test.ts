@@ -304,8 +304,8 @@ describe("colleagues' rows after the page's time is over", () => {
       async ({
         copyPlaces,
       }: {
-        copyPlaces: () => Promise<Map<string, unknown>>;
-      }) => [{ places: (await copyPlaces()).size }],
+        copyPlaces: () => Promise<{ places: Map<string, unknown> }>;
+      }) => [{ places: (await copyPlaces()).places.size }],
     );
     const page = AbortSignal.timeout(1);
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -320,10 +320,71 @@ describe("where colleagues' copies stand", () => {
     mocks.listSubjects.mockImplementation((_c, options) =>
       slow(options?.signal),
     );
-    const places = await copyPlacesOf("u1", AbortSignal.timeout(100));
+    const { places, complete } = await copyPlacesOf(
+      "u1",
+      AbortSignal.timeout(100),
+    );
     expect(places.size).toBe(0);
+    expect(complete).toBe(false);
     expect(mocks.listSubjects.mock.calls[0][1]?.signal).toBeInstanceOf(
       AbortSignal,
     );
   }, 3000);
+
+  it("says it is incomplete when the limit ended with part of the projects", async () => {
+    const page = AbortSignal.timeout(100);
+    mocks.listSubjects.mockResolvedValue({
+      subjects: Array.from({ length: 8 }, (_, n) => ({
+        id: `pr${n}`,
+        name: `Project ${n}`,
+      })),
+    });
+    mocks.getSubject.mockImplementation(async (_c, id, options) => {
+      if (id !== "pr0") return slow(options?.signal);
+      return { copies: [{ id: "s1", connection_id: "c", item_id: "i" }] };
+    });
+    const { places, complete } = await copyPlacesOf("u1", page);
+    expect(complete).toBe(false);
+    expect(places.size).toBe(1);
+  }, 3000);
+
+  it("is complete when every project answered", async () => {
+    mocks.listSubjects.mockResolvedValue({
+      subjects: [{ id: "pr1", name: "Harbor" }],
+    });
+    mocks.getSubject.mockResolvedValue({
+      copies: [{ id: "s1", connection_id: "c", item_id: "i" }],
+    });
+    const { complete } = await copyPlacesOf("u1", AbortSignal.timeout(1000));
+    expect(complete).toBe(true);
+  });
+
+  it("names the same project every time for a mail in two projects: by name, then id", async () => {
+    const copies = [{ id: "s1", connection_id: "c", item_id: "i" }];
+    mocks.getSubject.mockResolvedValue({ copies });
+    for (const order of [
+      [
+        { id: "b", name: "Harbor" },
+        { id: "a", name: "Harbor" },
+        { id: "z", name: "Anchor" },
+      ],
+      [
+        { id: "z", name: "Anchor" },
+        { id: "a", name: "Harbor" },
+        { id: "b", name: "Harbor" },
+      ],
+    ]) {
+      mocks.listSubjects.mockResolvedValue({ subjects: order });
+      const { places } = await copyPlacesOf("u1", AbortSignal.timeout(1000));
+      expect(places.get("c|i")?.projectId).toBe("z");
+    }
+    mocks.listSubjects.mockResolvedValue({
+      subjects: [
+        { id: "b", name: "Harbor" },
+        { id: "a", name: "Harbor" },
+      ],
+    });
+    const { places } = await copyPlacesOf("u1", AbortSignal.timeout(1000));
+    expect(places.get("c|i")?.projectId).toBe("a");
+  });
 });

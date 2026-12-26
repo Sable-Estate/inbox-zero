@@ -15,6 +15,7 @@ vi.mock("@/utils/search/search-everything", () => ({
 }));
 
 import { activityRows } from "@/utils/people/rows";
+import { ProjectsUnreachableError } from "@/utils/projects/access";
 
 const place = {
   projectId: "p1",
@@ -38,7 +39,12 @@ function mail(id: string, connection: string, over = {}) {
 function ask(
   items: unknown[],
   places = new Map([["mine|m1", place]]),
-  copyPlaces = async () => places,
+  copyPlaces: () => Promise<{
+    places: typeof places;
+    complete: boolean;
+  }> = async () => ({ places, complete: true }),
+  originalsOf: (copies: unknown[]) => Promise<Set<string>> = async () =>
+    new Set(["mine|m1"]),
 ) {
   return activityRows({
     userId: "u1",
@@ -46,6 +52,7 @@ function ask(
     personId: "person-1",
     items: items as never[],
     copyPlaces,
+    originalsOf: originalsOf as never,
   });
 }
 
@@ -97,6 +104,86 @@ describe("Everything on a person's page", () => {
     const rows = await ask([mail("m1", "mine")], undefined, async () => {
       throw new Error("engine down");
     });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].inProject).toBeNull();
+  });
+});
+
+describe("a copy whose original is gone", () => {
+  it("stands alone, in its project, when the original is not in the index", async () => {
+    const rows = await ask(
+      [mail("m1", "mine", { shared: true })],
+      undefined,
+      undefined,
+      async () => new Set(),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].inProject).toEqual({ id: "p1", name: "Harbor" });
+    expect(rows[0].open).toMatchObject({ type: "internal" });
+  });
+
+  it("asks for the originals of all copies of the page in one look-up", async () => {
+    const originalsOf = vi.fn(async () => new Set(["mine|m1"]));
+    const places = new Map([
+      ["mine|m1", place],
+      ["mine|m2", { ...place, shareId: "share-2" }],
+    ]);
+    const rows = await ask(
+      [
+        mail("m1", "mine", { shared: true }),
+        mail("m2", "mine", { shared: true }),
+      ],
+      places,
+      undefined,
+      originalsOf,
+    );
+    expect(originalsOf).toHaveBeenCalledTimes(1);
+    expect(originalsOf.mock.calls[0][0]).toHaveLength(2);
+    expect(rows.map((r) => r.title)).toEqual(["Mail m2"]);
+  });
+
+  it("does not look up an original that is on the page", async () => {
+    const originalsOf = vi.fn(async () => new Set<string>());
+    const rows = await ask(
+      [mail("m1", "mine"), mail("m1", "mine", { shared: true })],
+      undefined,
+      undefined,
+      originalsOf,
+    );
+    expect(originalsOf).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(1);
+  });
+
+  it("keeps the copy alone when the look-up fails", async () => {
+    const rows = await ask(
+      [mail("m1", "mine", { shared: true })],
+      undefined,
+      undefined,
+      async () => {
+        throw new Error("engine down");
+      },
+    );
+    expect(rows).toHaveLength(1);
+  });
+});
+
+describe("places that are incomplete", () => {
+  const incomplete = async () => ({
+    places: new Map([["mine|m1", place]]),
+    complete: false,
+  });
+
+  it("answers 'try again' instead of leaving a copy out", async () => {
+    await expect(
+      ask([mail("c1", "colleague", { shared: true })], undefined, incomplete),
+    ).rejects.toBeInstanceOf(ProjectsUnreachableError);
+  });
+
+  it("still lists a page without a copy, without the project's name", async () => {
+    const rows = await ask([mail("m2", "mine")], undefined, async () => ({
+      places: new Map(),
+      complete: false,
+    }));
     expect(rows).toHaveLength(1);
     expect(rows[0].inProject).toBeNull();
   });

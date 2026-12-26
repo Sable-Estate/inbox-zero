@@ -14,9 +14,10 @@ import {
 import { searchItemOpenTarget } from "@/utils/search/search-open";
 import { loadLedgerFiles } from "@/utils/search/search-everything";
 import { prefixPath } from "@/utils/path";
-import type { ProjectCopyPlace } from "@/utils/people/projects";
+import type { CopyPlaces, ProjectCopyPlace } from "@/utils/people/projects";
+import { ProjectsUnreachableError } from "@/utils/projects/access";
 
-type EngineRow = SearchResponse["items"][number] & {
+export type EngineRow = SearchResponse["items"][number] & {
   direction?: TimelineDirection;
   shared?: boolean;
 };
@@ -41,27 +42,33 @@ const CHAT_SOURCES: EngineSource[] = ["slack", "teams"];
 // A colleague's copy shows only where it stands in a project the person still
 // has, and opens in that project, never in a mailbox. A copy whose original the
 // person may see is not a row of its own: the original shows the project's
-// name instead, on whichever page the original comes.
+// name instead, on whichever page the original comes. The original counts only
+// when it is really there: on this page, or found by originalsOf, one look-up
+// for all copies of the page together. Otherwise the copy stands alone.
 export async function activityRows({
   userId,
   emailAccountId,
   personId,
   items,
   copyPlaces,
+  originalsOf,
 }: {
   userId: string;
   emailAccountId: string;
   personId: string;
   items: EngineRow[];
-  copyPlaces: () => Promise<Map<string, ProjectCopyPlace>>;
+  copyPlaces: () => Promise<CopyPlaces>;
+  originalsOf: (copies: EngineRow[]) => Promise<Set<string>>;
 }): Promise<ActivityRow[]> {
   const live = await keepLiveItems(userId, personId, items);
   const { existing } = live;
   const keptItems = live.keptItems.filter((i) => !i.shared);
-  const copiesWithOriginKeys = new Set(
-    live.keptItems.filter((i) => i.shared).map(keyOf),
-  );
   const keptKeys = new Set(keptItems.map(keyOf));
+  const copiesWithOriginKeys = await copiesWithOrigin(
+    live.keptItems.filter((i) => i.shared),
+    keptKeys,
+    originalsOf,
+  );
   const rowIdOf = new Map(existing.map((c) => [c.id, c.sourceRowId]));
 
   const withRow = (i: EngineRow): EngineSearchRow => ({
@@ -164,16 +171,36 @@ export async function activityRows({
   });
 }
 
-// A page with no copy loses only the project's name when the lookup fails.
+// Keys of the copies whose original is really there. A look-up that fails
+// leaves the copies standing alone: a row twice is better than a row gone.
+async function copiesWithOrigin(
+  copies: EngineRow[],
+  keptKeys: Set<string>,
+  originalsOf: (copies: EngineRow[]) => Promise<Set<string>>,
+) {
+  const withOrigin = new Set(copies.map(keyOf).filter((k) => keptKeys.has(k)));
+  const missing = copies.filter((c) => !withOrigin.has(keyOf(c)));
+  if (!missing.length) return withOrigin;
+  try {
+    for (const key of await originalsOf(missing)) withOrigin.add(key);
+  } catch {}
+  return withOrigin;
+}
+
+// A page with no copy loses only the project's name when the lookup fails. A
+// page with a copy never leaves rows out: an incomplete answer is "try again".
 async function placesOf(
   items: EngineRow[],
-  copyPlaces: () => Promise<Map<string, ProjectCopyPlace>>,
+  copyPlaces: () => Promise<CopyPlaces>,
 ) {
   if (!items.length) return new Map<string, ProjectCopyPlace>();
-  if (items.some((i) => i.shared)) return copyPlaces();
+  const hasCopy = items.some((i) => i.shared);
   try {
-    return await copyPlaces();
-  } catch {
+    const { places, complete } = await copyPlaces();
+    if (hasCopy && !complete) throw new ProjectsUnreachableError();
+    return places;
+  } catch (error) {
+    if (hasCopy) throw error;
     return new Map<string, ProjectCopyPlace>();
   }
 }

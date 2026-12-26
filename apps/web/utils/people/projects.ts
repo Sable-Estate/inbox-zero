@@ -19,6 +19,12 @@ export type ProjectCopyPlace = {
   shareId: string;
 };
 
+// complete is false when the time limit or a failed call left projects unread.
+export type CopyPlaces = {
+  places: Map<string, ProjectCopyPlace>;
+  complete: boolean;
+};
+
 export type PersonProject = {
   id: string;
   name: string;
@@ -99,21 +105,24 @@ export async function projectsWithPerson(
 
 // Where each colleague's copy stands in the projects the person still has:
 // by the engine's connection and item, as the timeline names them.
-// Shares the request's limit: when it is over, the places found so far.
+// Shares the request's limit: when it is over, the places found so far, and
+// complete says they are not all. A mail in two projects stands in the first
+// by name, then id.
 export async function copyPlacesOf(
   userId: string,
   signal: AbortSignal = requestLimit(),
-): Promise<Map<string, ProjectCopyPlace>> {
+): Promise<CopyPlaces> {
   const places = new Map<string, ProjectCopyPlace>();
+  let complete = true;
   const person = await getProjectPerson(userId);
-  if (!person) return places;
+  if (!person) return { places, complete };
   const listed = await viaPeople(() =>
     listSubjects(person.claim, { signal }).catch((error) => {
       if (wasStopped(error, signal)) return null;
       throw error;
     }),
   );
-  if (!listed) return places;
+  if (!listed) return { places, complete: false };
   const { subjects } = listed;
   const hidden = await prisma.projectHidden.findMany({
     where: { projectId: { in: subjects.map((s) => s.id) } },
@@ -121,7 +130,8 @@ export async function copyPlacesOf(
   });
   const hiddenIds = new Set(hidden.map((h) => h.projectId));
   const visible = subjects.filter((s) => !hiddenIds.has(s.id));
-  for (let at = 0; at < visible.length && !signal.aborted; at += PARALLEL) {
+  let at = 0;
+  for (; at < visible.length && !signal.aborted; at += PARALLEL) {
     await Promise.all(
       visible.slice(at, at + PARALLEL).map(async (subject) => {
         let detail: Awaited<ReturnType<typeof getSubject>> | null;
@@ -136,7 +146,10 @@ export async function copyPlacesOf(
           if (error instanceof ProjectUnavailableError) return;
           throw error;
         }
-        if (!detail) return;
+        if (!detail) {
+          complete = false;
+          return;
+        }
         // Only copies that are ready here: the project page opens no other.
         const ready = await prisma.projectItem.findMany({
           where: {
@@ -149,14 +162,26 @@ export async function copyPlacesOf(
         });
         const readyIds = new Set(ready.map((r) => r.shareId));
         for (const copy of detail.copies)
-          if (readyIds.has(copy.id))
-            places.set(`${copy.connection_id}|${copy.item_id}`, {
+          if (readyIds.has(copy.id)) {
+            const key = `${copy.connection_id}|${copy.item_id}`;
+            const place = {
               projectId: subject.id,
               projectName: subject.name,
               shareId: copy.id,
-            });
+            };
+            const held = places.get(key);
+            if (!held || placeBefore(place, held)) places.set(key, place);
+          }
       }),
     );
   }
-  return places;
+  if (at < visible.length) complete = false;
+  return { places, complete };
+}
+
+function placeBefore(a: ProjectCopyPlace, b: ProjectCopyPlace) {
+  return (
+    (a.projectName.localeCompare(b.projectName) ||
+      a.projectId.localeCompare(b.projectId)) < 0
+  );
 }

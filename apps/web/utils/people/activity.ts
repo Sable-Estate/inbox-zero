@@ -1,12 +1,19 @@
+import { keepLiveItems } from "@/utils/engine/search";
+import type { EngineClaimSubject } from "@/utils/engine/claim";
 import { readTimeline, search } from "@/utils/engine/client";
 import type { SearchResponse } from "@/utils/engine/types";
 import { requestLimit, viaPeople, wasStopped } from "@/utils/people/access";
 import { identitiesOf, readContact } from "@/utils/people/person";
 import { copyPlacesOf } from "@/utils/people/projects";
-import { type ActivityRow, activityRows } from "@/utils/people/rows";
+import {
+  type ActivityRow,
+  activityRows,
+  type EngineRow,
+} from "@/utils/people/rows";
 
 const PAGE = 50;
 const MAX_READS = 5;
+const LOOKUP_LIMIT = 100;
 
 type Page = { rows: ActivityRow[]; nextCursor: string | null };
 
@@ -34,6 +41,13 @@ export async function readEverything(
     // Its own limit: what is left of the page's time may be none, and the
     // colleagues' rows would be gone for good.
     copyPlaces: () => copyPlacesOf(userId),
+    originalsOf: (copies) =>
+      originalsOfCopies({
+        userId,
+        subject,
+        identities: identitiesOf(contact),
+        copies,
+      }),
   });
   return { rows, nextCursor: answer.next_cursor };
 }
@@ -140,7 +154,53 @@ async function readKind({
     emailAccountId,
     personId: subject.personId,
     items: kept,
-    copyPlaces: async () => new Map(),
+    copyPlaces: async () => ({ places: new Map(), complete: true }),
+    originalsOf: async () => new Set(),
   });
   return { rows, nextCursor: next };
+}
+
+// One look-up for all copies of the page: the person's own items in the dates
+// the copies span. Gives the keys of the originals that are there and live.
+async function originalsOfCopies({
+  userId,
+  subject,
+  identities,
+  copies,
+}: {
+  userId: string;
+  subject: EngineClaimSubject;
+  identities: string[];
+  copies: EngineRow[];
+}) {
+  const dates = copies
+    .map((c) => c.dates?.sent_at ?? c.dates?.created_at ?? c.dates?.start_at)
+    .filter((d): d is string => Boolean(d))
+    .sort();
+  const answer = await viaPeople(() =>
+    search(
+      subject,
+      {
+        filters: {
+          people: [identities],
+          ...(dates.length && {
+            dates: { from: dates[0], to: dates[dates.length - 1] },
+          }),
+        },
+        limit: LOOKUP_LIMIT,
+      },
+      { signal: requestLimit() },
+    ),
+  );
+  const wanted = new Set(copies.map((c) => `${c.connection_id}|${c.item_id}`));
+  const { keptItems } = await keepLiveItems(
+    userId,
+    subject.personId,
+    answer.items.filter((i) => i.op !== "delete"),
+  );
+  return new Set(
+    keptItems
+      .map((i) => `${i.connection_id}|${i.item_id}`)
+      .filter((key) => wanted.has(key)),
+  );
 }
