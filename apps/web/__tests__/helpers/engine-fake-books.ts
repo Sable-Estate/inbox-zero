@@ -274,3 +274,111 @@ export class FakeBooks {
 function fail(status: number, code: string): BookReply {
   return { status, body: { error: { code, message: "made up" } } };
 }
+
+export type FakeContact = {
+  id: string;
+  address: string;
+  name?: string;
+  item_count: number;
+  newest_date: string | null;
+  written_to: boolean;
+  saved: boolean;
+  automatic?: boolean;
+  me?: boolean;
+  linkedin: { url: string; from: string } | null;
+  refused?: string[];
+};
+
+// Contacts, the timeline and the LinkedIn decisions of the engine stand-in.
+export class FakeContacts {
+  // person id -> contacts
+  contacts = new Map<string, FakeContact[]>();
+  // contact id -> mails of the person, newest first
+  timeline = new Map<
+    string,
+    {
+      connection_id: string;
+      item_id: string;
+      direction: string;
+      shared?: boolean;
+      sent_at?: string;
+    }[]
+  >();
+  decisions: { person: string; body: any }[] = [];
+
+  list(body: any, person: string): BookReply {
+    const allowed = new Set([
+      "query",
+      "limit",
+      "address",
+      "written_to",
+      "linkedin",
+    ]);
+    if (!body || Object.keys(body).some((k) => !allowed.has(k)))
+      return fail(400, "invalid_request");
+    if (body.linkedin !== undefined && body.linkedin !== "none")
+      return fail(400, "invalid_request");
+    if (body.written_to !== undefined && body.written_to !== true)
+      return fail(400, "invalid_request");
+    const query = String(body.query ?? "").toLowerCase();
+    const address =
+      body.address === undefined ? null : String(body.address).toLowerCase();
+    const found = (this.contacts.get(person) ?? [])
+      .filter((c) => address === null || c.address.toLowerCase() === address)
+      .filter(
+        (c) =>
+          !query ||
+          c.address.toLowerCase().includes(query) ||
+          (c.name ?? "").toLowerCase().includes(query),
+      )
+      .filter((c) => !body.written_to || c.written_to)
+      .filter((c) => body.linkedin !== "none" || c.linkedin === null)
+      .sort(
+        (a, b) =>
+          Number(b.item_count > 0) - Number(a.item_count > 0) ||
+          (b.newest_date ?? "").localeCompare(a.newest_date ?? ""),
+      )
+      .slice(0, body.limit ?? 50)
+      .map(({ refused: _refused, ...c }) => c);
+    return { status: 200, body: { contacts: found } };
+  }
+
+  readTimeline(body: any, person: string): BookReply {
+    if (!body || Object.keys(body).join() !== "contact")
+      return fail(400, "invalid_request");
+    const own = (this.contacts.get(person) ?? []).some(
+      (c) => c.id === body.contact,
+    );
+    if (!own) return fail(404, "not_found");
+    return {
+      status: 200,
+      body: { items: this.timeline.get(body.contact) ?? [] },
+    };
+  }
+
+  decide(body: any, person: string): BookReply {
+    if (
+      !body ||
+      Object.keys(body).sort().join() !== "action,contact,kind,url" ||
+      body.kind !== "linkedin" ||
+      !["refuse", "set"].includes(body.action) ||
+      typeof body.url !== "string" ||
+      !LINKEDIN.test(body.url)
+    )
+      return fail(400, "invalid_request");
+    const contact = (this.contacts.get(person) ?? []).find(
+      (c) => c.id === body.contact,
+    );
+    if (!contact) return fail(404, "not_found");
+    this.decisions.push({ person, body });
+    contact.refused ??= [];
+    if (body.action === "refuse") {
+      contact.refused.push(body.url);
+      if (contact.linkedin?.url === body.url) contact.linkedin = null;
+    } else {
+      contact.refused = contact.refused.filter((u) => u !== body.url);
+      contact.linkedin = { url: body.url, from: "hand" };
+    }
+    return { status: 200, body: { ok: true } };
+  }
+}

@@ -217,3 +217,47 @@ export type ContactLinkRequest = {
 };
 
 export type ContactLinkResponse = { saved: number; skipped: number };
+
+export type LinkedinSource = "hand" | "address_book" | "signature";
+
+export type EngineContact = {
+  id: string;
+  address: string;
+  name?: string;
+  item_count: number;
+  newest_date: string | null;
+  written_to: boolean;
+  saved: boolean;
+  automatic?: boolean;
+  me?: boolean;
+  linkedin: { url: string; from: LinkedinSource } | null;
+};
+
+export type ContactsRequest = {
+  query?: string;
+  limit?: number;
+  address?: string;
+  written_to?: true;
+  linkedin?: "none";
+};
+
+export type ContactsResponse = { contacts: EngineContact[] };
+
+export type LinkedinDecisionRequest = {
+  kind: "linkedin";
+  action: "refuse" | "set";
+  contact: string;
+  url: string;
+};
+
+export type TimelineRequest = { contact: string };
+
+export type TimelineResponse = {
+  items: {
+    connection_id: string;
+    item_id: string;
+    direction: "from" | "to";
+    shared?: boolean;
+    sent_at?: string;
+  }[];
+};

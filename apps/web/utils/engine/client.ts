@@ -9,6 +9,11 @@ import type {
   AddressBookPageResponse,
   ContactLinkRequest,
   ContactLinkResponse,
+  ContactsRequest,
+  ContactsResponse,
+  LinkedinDecisionRequest,
+  TimelineRequest,
+  TimelineResponse,
   FeedHealthResponse,
   IngestRequest,
   IngestResponse,
@@ -131,6 +136,45 @@ export function sendContactLinks(
   return call<ContactLinkResponse>({
     method: "POST",
     path: "/v1/contact-links",
+    body: request,
+    subject,
+  });
+}
+
+export function findContacts(
+  subject: EngineClaimSubject,
+  request: ContactsRequest,
+  options?: { signal?: AbortSignal; timeoutMs?: number },
+) {
+  return call<ContactsResponse>({
+    method: "POST",
+    path: "/v1/contacts",
+    body: request,
+    subject,
+    timeoutMs: options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    signal: options?.signal,
+  });
+}
+
+export function readTimeline(
+  subject: EngineClaimSubject,
+  request: TimelineRequest,
+) {
+  return call<TimelineResponse>({
+    method: "POST",
+    path: "/v1/timeline",
+    body: request,
+    subject,
+  });
+}
+
+export function sendLinkedinDecision(
+  subject: EngineClaimSubject,
+  request: LinkedinDecisionRequest,
+) {
+  return call<{ ok: true }>({
+    method: "POST",
+    path: "/v1/decisions",
     body: request,
     subject,
   });
