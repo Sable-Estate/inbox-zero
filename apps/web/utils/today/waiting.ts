@@ -10,13 +10,15 @@ import {
 import { isThreadNotFoundError } from "@/utils/email/thread-not-found";
 import { internalDateToDate } from "@/utils/date";
 import type { Logger } from "@/utils/logger";
+import { withTimeout } from "@/utils/today/with-timeout";
 import type { EmailThread } from "@/utils/email/types";
 
 export const WAITING_WINDOW_DAYS = 30;
 export const TODAY_BLOCK_ROWS = 5;
-const READ_CONCURRENCY = 5;
+const READ_CONCURRENCY = 4;
 const CANDIDATES_PER_ACCOUNT = 12;
-const MAX_THREAD_READS = 25;
+// Provider reads for this block, all mailboxes together.
+const MAX_THREAD_READS = 12;
 
 type WaitingAccount = { id: string; provider: string; email: string };
 
@@ -68,10 +70,13 @@ export async function loadWaitingThreads({
     }),
   );
 
-  const candidates = perAccount
-    .flat()
-    .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime())
-    .slice(0, MAX_THREAD_READS);
+  // The newest of every mailbox first, then the second of each, so one busy
+  // mailbox cannot use up the reads.
+  const candidates = interleave(
+    perAccount.map((list) =>
+      [...list].sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime()),
+    ),
+  );
 
   const providers = new Map<
     string,
@@ -98,21 +103,33 @@ export async function loadWaitingThreads({
     return provider;
   };
 
-  const rows: WaitingRow[] = [];
-  for (let i = 0; i < candidates.length; i += READ_CONCURRENCY) {
-    if (rows.length >= TODAY_BLOCK_ROWS) break;
-    const batch = candidates.slice(i, i + READ_CONCURRENCY);
+  const found: Array<{ row: WaitingRow; sentAt: number }> = [];
+  let attempted = 0;
+  let skipped = 0;
+  for (let i = 0; i < candidates.length; ) {
+    if (found.length >= TODAY_BLOCK_ROWS || attempted >= MAX_THREAD_READS)
+      break;
+    const batch = candidates
+      .slice(i, i + READ_CONCURRENCY)
+      .filter((candidate) => {
+        const failed = failedAccountIds.includes(candidate.account.id);
+        if (failed) skipped++;
+        return !failed;
+      })
+      .slice(0, MAX_THREAD_READS - attempted);
+    i += READ_CONCURRENCY;
+    attempted += batch.length;
     const results = await runWithBoundedConcurrency({
       items: batch,
       concurrency: READ_CONCURRENCY,
       run: async (candidate) => {
         const provider = await providerFor(candidate.account);
         if (!provider) return null;
-        return provider.getThread(candidate.threadId);
+        return withTimeout(provider.getThread(candidate.threadId));
       },
     });
     for (const { item, result } of results) {
-      if (rows.length >= TODAY_BLOCK_ROWS) break;
+      if (found.length >= TODAY_BLOCK_ROWS) break;
       if (result.status === "rejected") {
         // Only a thread that is gone is left out; any other failure must not
         // look like "you are waiting on no one".
@@ -128,11 +145,28 @@ export async function loadWaitingThreads({
       }
       if (!result.value) continue;
       const row = toWaitingRow(result.value, item);
-      if (row) rows.push(row);
+      if (row) found.push({ row, sentAt: item.sentAt.getTime() });
     }
   }
 
-  return { rows, failedAccountIds };
+  const rows = found.sort((a, b) => b.sentAt - a.sentAt).map(({ row }) => row);
+  // Threads a limit left unread: "nobody is waited on" cannot be said of them.
+  const unchecked =
+    rows.length >= TODAY_BLOCK_ROWS
+      ? 0
+      : Math.max(0, candidates.length - attempted - skipped);
+  return { rows, failedAccountIds, unchecked };
+}
+
+function interleave<T>(lists: T[][]) {
+  const merged: T[] = [];
+  const longest = Math.max(0, ...lists.map((list) => list.length));
+  for (let rank = 0; rank < longest; rank++) {
+    for (const list of lists) {
+      if (rank < list.length) merged.push(list[rank]);
+    }
+  }
+  return merged;
 }
 
 function toWaitingRow(

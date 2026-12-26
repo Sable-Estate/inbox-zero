@@ -162,8 +162,8 @@ describe("Today read budget", () => {
     }
     const byKind = (kind: string) =>
       reads.list.filter((read) => read.endsWith(`:${kind}`)).length;
-    console.log(
-      `reads: labels ${byKind("labels")}, lists ${byKind("list")}, thread details ${byKind("hydrate")}, waiting threads ${byKind("thread")}, calendars ${byKind("calendar")}, total ${reads.list.length}`,
+    process.stderr.write(
+      `reads: labels ${byKind("labels")}, lists ${byKind("list")}, thread details ${byKind("hydrate")}, waiting threads ${byKind("thread")}, calendars ${byKind("calendar")}, total ${reads.list.length}\n`,
     );
     expect(reads.list.length).toBeLessThanOrEqual(100);
   });

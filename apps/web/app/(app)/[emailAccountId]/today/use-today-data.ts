@@ -9,12 +9,14 @@ import type { GetTodayMessagesResponse } from "@/app/api/user/today/messages/rou
 import type { GetTodayWaitingResponse } from "@/app/api/user/today/waiting/route";
 import { getDayWindow, toLocalDate } from "./today-time";
 
-// Read again when the person comes back, at most once a minute, never on a timer.
-const ONCE_A_MINUTE: SWRConfiguration = {
+// Read again when the person comes back, at most once in five minutes, never on
+// a timer: every read is a call to the mailbox provider.
+const FIVE_MINUTES = 5 * 60_000;
+const ONCE_IN_FIVE_MINUTES: SWRConfiguration = {
   revalidateOnFocus: true,
   revalidateOnReconnect: false,
-  focusThrottleInterval: 60_000,
-  dedupingInterval: 60_000,
+  focusThrottleInterval: FIVE_MINUTES,
+  dedupingInterval: FIVE_MINUTES,
   refreshInterval: 0,
   shouldRetryOnError: false,
 };
@@ -22,24 +24,26 @@ const ONCE_A_MINUTE: SWRConfiguration = {
 const NEEDS_ANSWER_URL = `/api/threads/all?${new URLSearchParams({
   labelNames: "To Reply",
   limit: "5",
+  spread: "2",
 })}`;
 const NEW_EMAILS_URL = `/api/threads/all?${new URLSearchParams({
   isUnread: "true",
-  limit: "50",
+  limit: "8",
+  spread: "1",
 })}`;
 
 export function useNeedsAnswerEmails() {
-  return useSWR<GetAllThreadsResponse>(NEEDS_ANSWER_URL, ONCE_A_MINUTE);
+  return useSWR<GetAllThreadsResponse>(NEEDS_ANSWER_URL, ONCE_IN_FIVE_MINUTES);
 }
 
 export function useNewEmails() {
-  return useSWR<GetAllThreadsResponse>(NEW_EMAILS_URL, ONCE_A_MINUTE);
+  return useSWR<GetAllThreadsResponse>(NEW_EMAILS_URL, ONCE_IN_FIVE_MINUTES);
 }
 
 export function useWaiting() {
   return useSWR<GetTodayWaitingResponse>(
     "/api/user/today/waiting",
-    ONCE_A_MINUTE,
+    ONCE_IN_FIVE_MINUTES,
   );
 }
 
@@ -47,7 +51,7 @@ export function useUnansweredChats() {
   const enabled = useChatReadEnabled();
   return useSWR<GetTodayMessagesResponse>(
     enabled ? "/api/user/today/messages" : null,
-    ONCE_A_MINUTE,
+    ONCE_IN_FIVE_MINUTES,
   );
 }
 
@@ -60,13 +64,14 @@ export function useMeetings(now: Date) {
     const params = new URLSearchParams({
       start: dayStart.toISOString(),
       end: windowEnd.toISOString(),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
     return `/api/user/today/meetings?${params}`;
   }, [day]);
-  return useSWR<GetTodayMeetingsResponse>(key, ONCE_A_MINUTE);
+  return useSWR<GetTodayMeetingsResponse>(key, ONCE_IN_FIVE_MINUTES);
 }
 
-/** The clock of the page: renewed when the person comes back, never by a timer. */
+/** The clock of the page: renewed every half minute while visible, and on return. */
 export function useNowOnReturn() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -75,7 +80,10 @@ export function useNowOnReturn() {
     };
     window.addEventListener("focus", renew);
     document.addEventListener("visibilitychange", renew);
+    // Only the clock moves: no provider is asked.
+    const timer = setInterval(renew, 30_000);
     return () => {
+      clearInterval(timer);
       window.removeEventListener("focus", renew);
       document.removeEventListener("visibilitychange", renew);
     };

@@ -3,6 +3,8 @@ import { getConnectedCalendarConnections } from "@/utils/calendar/event-provider
 import { fetchCalendarEventsInWindow } from "@/utils/calendar/fetch-events-in-window";
 import type { CalendarEvent } from "@/utils/calendar/event-types";
 import type { Logger } from "@/utils/logger";
+import { withTimeout } from "@/utils/today/with-timeout";
+import { isMicrosoftProvider } from "@/utils/email/provider-types";
 
 const MAX_WINDOW_MS = 8 * 86_400_000;
 const MAX_EVENTS_PER_CALENDAR = 100;
@@ -45,23 +47,41 @@ export function toHttpsUrl(value: string | undefined): string | undefined {
   }
 }
 
+export function isValidTimeZone(value: string | null): value is string {
+  if (!value) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function loadMeetings({
   accounts,
   timeMin,
   timeMax,
+  timeZone = "UTC",
   logger,
 }: {
   accounts: { id: string }[];
   timeMin: Date;
   timeMax: Date;
+  /** The viewer's zone: all-day events belong to a date in it. */
+  timeZone?: string;
   logger: Logger;
 }) {
   let hasCalendar = false;
   let someUnreadable = false;
+  const failedCalendars: { emailAccountId: string; provider: string }[] = [];
   const rows: MeetingRow[] = [];
 
   await Promise.all(
     accounts.map(async (account) => {
+      const fail = (provider: string) => {
+        someUnreadable = true;
+        failedCalendars.push({ emailAccountId: account.id, provider });
+      };
       try {
         const [connections, expired] = await Promise.all([
           getConnectedCalendarConnections(account.id),
@@ -73,35 +93,59 @@ export async function loadMeetings({
         ]);
         if (expired > 0) {
           hasCalendar = true;
-          someUnreadable = true;
+          fail("");
         }
         if (!connections.length) return;
         hasCalendar = true;
-        const result = await fetchCalendarEventsInWindow({
-          connections,
-          emailAccountId: account.id,
-          timeMin,
-          timeMax,
-          maxResultsPerProvider: MAX_EVENTS_PER_CALENDAR,
-          logger: logger.with({ emailAccountId: account.id }),
-        });
-        if (!result.complete) someUnreadable = true;
-        for (const event of result.events) {
-          if (isDeclined(event)) continue;
-          rows.push(toMeetingRow(event, account.id));
-        }
+        // Each calendar has its own 8 seconds and its own name if it fails.
+        await Promise.all(
+          connections.map(async (connection) => {
+            try {
+              const result = await withTimeout(
+                fetchCalendarEventsInWindow({
+                  connections: [connection],
+                  emailAccountId: account.id,
+                  timeMin,
+                  timeMax,
+                  maxResultsPerProvider: MAX_EVENTS_PER_CALENDAR,
+                  logger: logger.with({ emailAccountId: account.id }),
+                }),
+              );
+              if (!result.complete) fail(connection.provider);
+              for (const event of result.events) {
+                if (isDeclined(event)) continue;
+                rows.push(
+                  toMeetingRow(
+                    event,
+                    account.id,
+                    connection.provider,
+                    timeZone,
+                  ),
+                );
+              }
+            } catch (error) {
+              logger.error("Failed to read a calendar for today", {
+                error,
+                emailAccountId: account.id,
+              });
+              fail(connection.provider);
+            }
+          }),
+        );
       } catch (error) {
         logger.error("Failed to read calendars for today", {
           error,
           emailAccountId: account.id,
         });
         hasCalendar = true;
-        someUnreadable = true;
+        fail("");
       }
     }),
   );
 
-  const seen = new Set<string>();
+  // The same event can sit in two connected mailboxes: the first mailbox keeps
+  // it. Two events of one calendar that look alike are both real.
+  const owner = new Map<string, string>();
   const events = rows
     // Accounts answer in any order; the copy kept must not depend on it.
     .sort(
@@ -111,9 +155,9 @@ export async function loadMeetings({
     )
     .filter((row) => {
       const key = `${row.title}|${row.start}|${row.end}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
+      const first = owner.get(key);
+      if (first === undefined) owner.set(key, row.emailAccountId);
+      return first === undefined || first === row.emailAccountId;
     })
     .sort(
       (a, b) =>
@@ -122,7 +166,10 @@ export async function loadMeetings({
         a.title.localeCompare(b.title),
     );
 
-  return { events, hasCalendar, someUnreadable };
+  failedCalendars.sort((a, b) =>
+    a.emailAccountId.localeCompare(b.emailAccountId),
+  );
+  return { events, hasCalendar, someUnreadable, failedCalendars };
 }
 
 function isDeclined(event: CalendarEvent) {
@@ -132,8 +179,15 @@ function isDeclined(event: CalendarEvent) {
   );
 }
 
-function toMeetingRow(event: CalendarEvent, emailAccountId: string) {
+function toMeetingRow(
+  rawEvent: CalendarEvent,
+  emailAccountId: string,
+  provider: string,
+  timeZone: string,
+) {
+  const event = isMicrosoftProvider(provider) ? fromGraph(rawEvent) : rawEvent;
   const isAllDay = event.isAllDay === true;
+  const outlookAllDay = isAllDay && isMicrosoftProvider(provider);
   return {
     id: event.id,
     emailAccountId,
@@ -143,11 +197,58 @@ function toMeetingRow(event: CalendarEvent, emailAccountId: string) {
     isAllDay,
     ...(isAllDay
       ? {
-          allDayStart: event.startTime.toISOString().slice(0, 10),
-          allDayEnd: event.endTime.toISOString().slice(0, 10),
+          allDayStart: outlookAllDay
+            ? dateInZone(event.startTime, timeZone)
+            : event.startTime.toISOString().slice(0, 10),
+          allDayEnd: outlookAllDay
+            ? dateInZone(event.endTime, timeZone)
+            : event.endTime.toISOString().slice(0, 10),
         }
       : {}),
     url: toHttpsUrl(event.eventUrl),
     joinUrl: toHttpsUrl(event.videoConferenceLink),
   } satisfies MeetingRow;
+}
+
+// Graph answers in UTC without a zone suffix, and the calendar code reads that
+// text as the server's own local time. Reading the wall clock back as UTC gives
+// the instant Graph meant, on a server in any zone.
+function fromGraph(event: CalendarEvent): CalendarEvent {
+  return {
+    ...event,
+    startTime: wallClockAsUtc(event.startTime),
+    endTime: wallClockAsUtc(event.endTime),
+  };
+}
+
+function wallClockAsUtc(date: Date) {
+  return new Date(
+    Date.UTC(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      date.getHours(),
+      date.getMinutes(),
+      date.getSeconds(),
+      date.getMilliseconds(),
+    ),
+  );
+}
+
+// An all-day event starts at midnight in its own calendar's zone, which Graph
+// gives as a UTC instant. The nearest midnight of the viewer's zone is its date.
+function dateInZone(instant: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(instant);
+  const part = (type: string) =>
+    Number(parts.find((item) => item.type === type)?.value);
+  const day = Date.UTC(part("year"), part("month") - 1, part("day"));
+  const nearest = part("hour") >= 12 ? day + 86_400_000 : day;
+  return new Date(nearest).toISOString().slice(0, 10);
 }
