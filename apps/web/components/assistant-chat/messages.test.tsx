@@ -113,6 +113,18 @@ describe("Messages", () => {
     expect(screen.queryByTestId("save-reply-button")).toBeNull();
   });
 
+  it("shows no Save button for a reply of cards only, which can't be saved", () => {
+    renderMessages([
+      {
+        type: "text",
+        text: '<emails>\n<email threadid="t1"></email>\n</emails>',
+        state: "done",
+      },
+    ]);
+
+    expect(screen.queryByTestId("save-reply-button")).toBeNull();
+  });
+
   it("shows no Save button for a reply with no text", () => {
     renderMessages([
       finishedTool("tool-getUserRulesAndSettings", { rules: [] }),

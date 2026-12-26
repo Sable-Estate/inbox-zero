@@ -22,6 +22,7 @@ import { Message, MessageContent } from "@/components/ai-elements/message";
 import { Loader } from "@/components/ai-elements/loader";
 import { SearchInboxResult } from "@/components/assistant-chat/tools";
 import { isToolErrorHiddenFromUser } from "@/utils/ai/assistant/tool-error-visibility";
+import { stripAssistantMarkup } from "@/utils/outputs/sanitize-text";
 
 interface MessagesProps {
   footer?: ReactNode;
@@ -70,7 +71,7 @@ export function Messages({
                   message.role === "assistant" &&
                   isPersistedMessage &&
                   !(isLastMessage && status === "streaming") &&
-                  hasVisibleText(message);
+                  hasTextToSave(message);
                 return (
                   <Fragment key={message.id}>
                     <Message from={message.role}>
@@ -378,11 +379,11 @@ function isSuccessfulToolPart(part: ChatMessage["parts"][number]) {
   return !(output && typeof output === "object" && "error" in output);
 }
 
-function hasVisibleText(message: ChatMessage): boolean {
+function hasTextToSave(message: ChatMessage): boolean {
   return (message.parts ?? []).some(
     (part) =>
       part.type === "text" &&
       typeof part.text === "string" &&
-      part.text.trim().length > 0,
+      stripAssistantMarkup(part.text).length > 0,
   );
 }
