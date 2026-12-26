@@ -222,6 +222,8 @@ describe("removeLoadingHtml compared with a parser that follows the standard", (
       "a CDATA section in math",
       "<math><![CDATA[ > </math> ]]><textarea><img src=u></textarea>",
     ],
+    ["a style after a select", "<select><xmp><style><input type=image src=u>"],
+    ["a closing tag with a quoted >", '</a b=">"><image href=u>">'],
     ["a comment in a raw text bogus tag", "</ x><!-- </x> --><img src=u>"],
   ])("leaves nothing that loads for %s", (_name, html) => {
     const output = removeLoadingHtml(html);
@@ -274,6 +276,11 @@ describe("removeLoadingHtml compared with a parser that follows the standard", (
       ["<![CDATA[", "<![CDATA["],
       ["<!--[if mso]>", "<!--[if mso]>x<![endif]-->"],
       ["<![if x]>", "<![if x]>"],
+      ["<noscript>", "<noscript>"],
+      ["<xmp>", "<xmp>"],
+      ["<plaintext>", "<plaintext>"],
+      ["<select><style>", "<select><style>"],
+      ["</a b='", "</a b='"],
     ];
     it.each(cases)("grows with the length of %s", (_name, unit) => {
       const small = unit.repeat(2000);
@@ -285,7 +292,13 @@ describe("removeLoadingHtml compared with a parser that follows the standard", (
     });
 
     it("reads 100 KB of comment starts quickly", () => {
-      for (const unit of ["<!--", "<!-->", "<div>", "<!--[if x]>"]) {
+      for (const unit of [
+        "<!--",
+        "<!-->",
+        "<div>",
+        "<!--[if x]>",
+        "<noscript>",
+      ]) {
         const html = unit.repeat(Math.ceil(100_000 / unit.length));
         const start = performance.now();
         removeLoadingHtml(html);
@@ -363,9 +376,14 @@ function* generate(
   maxPieces: number,
 ) {
   let state = seed;
+  // mulberry32: a small seeded generator.
   const next = (limit: number) => {
-    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
-    return Math.floor(state / 65_536) % limit;
+    state = (state + 0x6d_2b_79_f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed);
+    return Math.floor(
+      (((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296) * limit,
+    );
   };
   for (let index = 0; index < count; index++) {
     let body = "";

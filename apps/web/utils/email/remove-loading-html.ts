@@ -6,6 +6,13 @@ import {
 
 type Edit = { start: number; end: number; text: string };
 type Comment = { start: number; end: number };
+type TextRegion = Comment & {
+  // Whether the parser gets it blank: some a browser reads as markup after a
+  // select, so the parser reads them as they are and each is also cleaned alone.
+  blank: boolean;
+  afterSelect: boolean;
+};
+type Context = { depth: number; afterSelect: boolean };
 type BrowserComment = Comment & {
   ended: boolean;
 };
@@ -45,6 +52,10 @@ const RAW_TEXT_TAGS = new Set([
   "noframes",
   "noscript",
 ]);
+// Raw text for a browser, markup for the parser.
+const MARKUP_AS_TEXT_TAGS = new Set(["xmp", "noembed", "noframes", "noscript"]);
+const MAX_TEXT_DEPTH = 3;
+const START: Context = { depth: 0, afterSelect: false };
 const LOADING_ATTRIBUTES = new Set([
   "src",
   "srcset",
@@ -59,17 +70,50 @@ const LOADING_ATTRIBUTES = new Set([
  * Everything else stays letter for letter; a body with none of it comes back as
  * the same string.
  */
-export function removeLoadingHtml(html: string): string {
+export function removeLoadingHtml(html: string, inside = START): string {
   let current = html;
   // Taking something out can join the text around it into new markup.
   for (;;) {
-    const next = removeLoadingHtmlOnce(current);
+    const next = removeLoadingHtmlOnce(current, inside);
     if (next === current) return current;
     current = next;
   }
 }
 
-function removeLoadingHtmlOnce(html: string): string {
+// A browser with scripts on reads what is in noscript as text, and one with
+// them off as markup, so both readings are cleaned.
+function removeLoadingHtmlOnce(html: string, inside: Context): string {
+  const edits = [
+    ...loadingEdits(html, inside, true),
+    ...loadingEdits(html, inside, false),
+  ];
+  if (!edits.length) return html;
+
+  edits.sort((a, b) => a.start - b.start || b.end - a.end);
+  const parts: string[] = [];
+  let position = 0;
+  for (const edit of edits) {
+    if (edit.start < position) continue;
+    parts.push(html.slice(position, edit.start), edit.text);
+    position = edit.end;
+  }
+  parts.push(html.slice(position));
+  return parts.join("");
+}
+
+function loadingEdits(
+  html: string,
+  inside: Context,
+  scripting: boolean,
+): Edit[] {
+  const {
+    comments: browserComments,
+    textRegions,
+    unevenEndTags,
+  } = scanBrowserText(html, inside.afterSelect, scripting);
+  // The parser reads these as markup and a browser reads them as text, so it
+  // gets them blank and each is cleaned as a body of its own.
+  const text = blank(html, textRegions);
   const edits: Edit[] = [];
   const parserComments: Comment[] = [];
   const stack: OpenElement[] = [];
@@ -82,16 +126,16 @@ function removeLoadingHtmlOnce(html: string): string {
   const parser: Parser = new Parser({
     onopentagname() {
       // The parser reports the end of the name; the tag starts at the `<` before it.
-      tagStart = html.lastIndexOf("<", parser.endIndex - 1);
+      tagStart = text.lastIndexOf("<", parser.endIndex - 1);
       attributeEdits = [];
     },
     onattribute(name, value) {
       if (removedAt !== -1) return;
       // `endIndex` of an attribute is the position after it.
-      const start = withLeadingSpace(html, parser.startIndex);
+      const start = withLeadingSpace(text, parser.startIndex);
       const end = parser.endIndex;
       if (LOADING_ATTRIBUTES.has(name)) {
-        attributeEdits.push({ start, end, text: separator(html, end) });
+        attributeEdits.push({ start, end, text: separator(text, end) });
       } else if (name === "style") {
         const kept = withoutLoadingDeclarations(value);
         if (kept !== value) {
@@ -99,8 +143,8 @@ function removeLoadingHtmlOnce(html: string): string {
             start,
             end,
             text: kept.trim()
-              ? ` style="${escapeAttribute(kept)}"${separator(html, end)}`
-              : separator(html, end),
+              ? ` style="${escapeAttribute(kept)}"${separator(text, end)}`
+              : separator(text, end),
           });
         }
       }
@@ -162,11 +206,11 @@ function removeLoadingHtmlOnce(html: string): string {
       const element = stack.pop();
       if (!element) return;
       const closedByTag = !implied;
-      const closeStart = html.lastIndexOf("<", parser.endIndex - 1);
-      const closeEnd = closedByTag ? tagEnd(html, parser.endIndex) : closeStart;
+      const closeStart = text.lastIndexOf("<", parser.endIndex - 1);
+      const closeEnd = closedByTag ? tagEnd(text, parser.endIndex) : closeStart;
       let end: number;
       if (parser.startIndex === element.reportedStart) end = element.openEnd;
-      else if (ended) end = html.length;
+      else if (ended) end = text.length;
       else end = closedByTag ? closeEnd : closeStart;
 
       if (element.removed) {
@@ -182,23 +226,26 @@ function removeLoadingHtmlOnce(html: string): string {
     },
   });
   keepOpenElementsTopLast(parser);
-  parser.write(html);
+  parser.write(text);
   ended = true;
   parser.end();
 
-  edits.push(...commentEdits(html, findBrowserComments(html), parserComments));
-  if (!edits.length) return html;
-
-  edits.sort((a, b) => a.start - b.start || b.end - a.end);
-  const parts: string[] = [];
-  let position = 0;
-  for (const edit of edits) {
-    if (edit.start < position) continue;
-    parts.push(html.slice(position, edit.start), edit.text);
-    position = edit.end;
+  edits.push(...commentEdits(html, browserComments, parserComments, inside));
+  for (const tag of unevenEndTags) edits.push({ ...tag, text: "" });
+  for (const region of textRegions) {
+    const content = html.slice(region.start, region.end);
+    const cleaned =
+      inside.depth >= MAX_TEXT_DEPTH
+        ? ""
+        : removeLoadingHtml(content, {
+            depth: inside.depth + 1,
+            afterSelect: region.afterSelect,
+          });
+    if (cleaned !== content) {
+      edits.push({ start: region.start, end: region.end, text: cleaned });
+    }
   }
-  parts.push(html.slice(position));
-  return parts.join("");
+  return edits;
 }
 
 function isImageInput(name: string, attributes: Record<string, string>) {
@@ -244,6 +291,7 @@ function commentEdits(
   html: string,
   browserComments: BrowserComment[],
   parserComments: Comment[],
+  inside: Context,
 ) {
   const edits: Edit[] = [];
   const parserEnds = new Map(parserComments.map((c) => [c.start, c.end]));
@@ -255,7 +303,7 @@ function commentEdits(
     if (
       !comment.ended ||
       parserEnd !== comment.end ||
-      conditionalCommentLoads(html.slice(comment.start, comment.end))
+      conditionalCommentLoads(html.slice(comment.start, comment.end), inside)
     ) {
       edits.push({ start: comment.start, end, text: "" });
     }
@@ -268,7 +316,7 @@ function commentEdits(
   return edits;
 }
 
-function conditionalCommentLoads(comment: string) {
+function conditionalCommentLoads(comment: string, inside: Context) {
   let content: string;
   if (/^<!--\[if/i.test(comment)) {
     const afterCondition = comment.indexOf("]>");
@@ -280,13 +328,23 @@ function conditionalCommentLoads(comment: string) {
   } else {
     return false;
   }
-  return removeLoadingHtml(content) !== content;
+  return (
+    removeLoadingHtml(content, { ...inside, depth: inside.depth + 1 }) !==
+    content
+  );
 }
 
 // Finds comments the way the HTML standard reads them: text of a raw text
 // element, and attribute values, hold none.
-function findBrowserComments(html: string) {
+function scanBrowserText(
+  html: string,
+  startsAfterSelect: boolean,
+  scripting: boolean,
+) {
   const comments: BrowserComment[] = [];
+  const textRegions: TextRegion[] = [];
+  const unevenEndTags: Comment[] = [];
+  let afterSelect = startsAfterSelect;
   const find = createFinder(html);
   let foreign = false;
   let at = 0;
@@ -324,6 +382,11 @@ function findBrowserComments(html: string) {
       if (isLetter(afterSlash)) {
         const end = readTagEnd(html, start + 2);
         if (end === -1) break;
+        // The parser ends a closing tag at the first `>`, quoted or not.
+        const parserEnd = afterGreaterThan(html, start + 2);
+        if (parserEnd !== end) {
+          unevenEndTags.push({ start, end: Math.max(end, parserEnd) });
+        }
         at = end;
       } else if (afterSlash === ">") {
         at = start + 3;
@@ -337,13 +400,44 @@ function findBrowserComments(html: string) {
       if (end === -1) break;
       const name = tagNameAt(html, start + 1);
       if (name === "svg" || name === "math") foreign = true;
-      if (name === "plaintext") break;
-      at = RAW_TEXT_TAGS.has(name) ? rawTextEnd(html, name, end) : end;
+      if (name === "select") afterSelect = true;
+      if (name === "plaintext") {
+        textRegions.push({
+          start: end,
+          end: html.length,
+          blank: true,
+          afterSelect,
+        });
+        break;
+      }
+      if (RAW_TEXT_TAGS.has(name) && (scripting || name !== "noscript")) {
+        at = rawTextEnd(html, name, end);
+        if (MARKUP_AS_TEXT_TAGS.has(name)) {
+          textRegions.push({ start: end, end: at, blank: true, afterSelect });
+        } else if (afterSelect && (name === "style" || name === "title")) {
+          textRegions.push({ start: end, end: at, blank: false, afterSelect });
+        }
+      } else {
+        at = end;
+      }
     } else {
       at = start + 1;
     }
   }
-  return comments;
+  return { comments, textRegions, unevenEndTags };
+}
+
+function blank(html: string, regions: TextRegion[]) {
+  if (!regions.length) return html;
+  let text = "";
+  let position = 0;
+  for (const region of regions) {
+    if (!region.blank) continue;
+    text += html.slice(position, region.start);
+    text += " ".repeat(region.end - region.start);
+    position = region.end;
+  }
+  return text + html.slice(position);
 }
 
 function readComment(
