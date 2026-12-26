@@ -471,6 +471,36 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     expect(deleted?.uses).toEqual([]);
   });
 
+  it("a removal of an email that waits is not brought back by Undo of a deleted tag; another tagged email is", async () => {
+    const t = await tag("tags-a", "Removed mail", "project");
+    const places = [thread("tags-a", 1), thread("tags-a", 2)];
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places,
+      tagId: t.id,
+      state: "on",
+    });
+    engine.down = 503;
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [places[0]],
+      tagId: t.id,
+      state: "off",
+    });
+    engine.down = null;
+    expect(await rows()).toBeGreaterThan(0);
+    const deleted = await deletePersonTag("tags-a", t.id);
+    const back = await restoreDeletedTag({
+      userId: "tags-a",
+      name: deleted!.tag.name,
+      kind: deleted!.tag.kind,
+      uses: deleted!.uses,
+    });
+    const read = (await readPlaceTags("tags-a", places)).tags;
+    expect(read[placeKey(places[0])] ?? []).toEqual([]);
+    expect(read[placeKey(places[1])]?.map((u) => u.id)).toEqual([back!.id]);
+  });
+
   it("a send that runs keeps a second sender away; a press that comes meanwhile is sent after it", async () => {
     const t = await tag("tags-a", "Lease", "topic");
     const place = thread("tags-a", 6);

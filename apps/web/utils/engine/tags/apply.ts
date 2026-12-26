@@ -212,18 +212,30 @@ export async function deletePersonTag(userId: string, tagId: string) {
     take: MAX_USES,
   });
   const waiting = pressed.filter((w) => w.state === "on");
-  // A removal that has not gone yet: the person no longer had it there.
+  // A removal that has not gone yet: the person no longer had it there. An
+  // email's removal waits by conversation, so it also hides the single emails
+  // of that conversation.
   const removed = new Set(
     pressed
-      .filter((w) => w.state === "off" && w.refKind === "item")
-      .map((w) => `${w.connectionId}|item|${w.ref}`),
+      .filter((w) => w.state === "off")
+      .map((w) => `${w.connectionId}|${w.refKind}|${w.ref}`),
   );
   await deleteTag(subject, tagId);
   await prisma.engineTagChange.deleteMany({
     where: { personId: subject.personId, tagId },
   });
   const all = [
-    ...uses.filter((u) => !removed.has(`${u.connectionId}|item|${u.ref}`)),
+    ...uses
+      .filter(
+        (u) =>
+          !removed.has(`${u.connectionId}|item|${u.ref}`) &&
+          !(u.thread && removed.has(`${u.connectionId}|thread|${u.thread}`)),
+      )
+      .map(({ connectionId, refKind, ref }) => ({
+        connectionId,
+        refKind,
+        ref,
+      })),
     ...waiting.map((w) => ({
       connectionId: w.connectionId,
       refKind: w.refKind as TagRef["refKind"],
@@ -313,7 +325,7 @@ const MAX_USES = 10_000;
 const UNUSED_CHECK_PAGES = 20;
 
 async function taggedItems(userId: string, tagId: string) {
-  const uses: TagUseRef[] = [];
+  const uses: (TagUseRef & { thread?: string })[] = [];
   let cursor: string | undefined;
   do {
     const page = await searchEngine(userId, {
@@ -326,6 +338,7 @@ async function taggedItems(userId: string, tagId: string) {
         connectionId: i.connection_id,
         refKind: "item",
         ref: i.item_id,
+        thread: i.container?.thread ?? i.links?.provider_thread_id,
       });
     cursor = page.next_cursor ?? undefined;
   } while (cursor && uses.length < MAX_USES);

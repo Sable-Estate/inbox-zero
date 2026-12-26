@@ -1,5 +1,5 @@
 import prisma from "@/utils/prisma";
-import { LIVE_SOURCES_SQL } from "@/utils/engine/identity";
+import { liveSourcesSql } from "@/utils/engine/identity";
 import type { EngineClaimSubject } from "@/utils/engine/claim";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
 import type { EngineSource } from "@/utils/engine/types";
@@ -150,7 +150,7 @@ export async function activeConnections(userId: string, personId: string) {
     SELECT c.id, c.source, c."sourceRowId" FROM "EngineConnection" c
     WHERE c."personId" = ${personId} AND c."retiredAt" IS NULL
       AND EXISTS (
-        SELECT 1 FROM (${LIVE_SOURCES_SQL}) l
+        SELECT 1 FROM (${liveSourcesSql()}) l
         WHERE l.source = c.source AND l.row_id = c."sourceRowId"
           AND l.account_hash = c."accountHash" AND l.user_id = ${userId})`;
 }
