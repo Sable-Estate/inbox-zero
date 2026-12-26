@@ -110,10 +110,14 @@ function iconFor(mimeType: string | null) {
 
 function settleFileTags(file: StorageFileItem) {
   if (!file.tags) return [];
-  return settlePlaceValue(`file:${file.id}`, {
-    tags: file.tags,
-    available: file.tagsAvailable ?? false,
-    stale: file.tagsStale,
-    waiting: file.tagsWaiting,
-  }).tags;
+  return settlePlaceValue(
+    `file:${file.id}`,
+    {
+      tags: file.tags,
+      available: file.tagsAvailable ?? false,
+      stale: file.tagsStale,
+      waiting: file.tagsWaiting,
+    },
+    { remember: false },
+  ).tags;
 }

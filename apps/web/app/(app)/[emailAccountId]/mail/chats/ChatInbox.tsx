@@ -420,12 +420,16 @@ function ConversationRow({
   const menu = useTagMenu();
   const tags = withNames(
     conversation.tags
-      ? settlePlaceValue(`conversation:${conversation.id}`, {
-          tags: conversation.tags,
-          available: conversation.tagsAvailable ?? false,
-          stale: conversation.tagsStale,
-          waiting: conversation.tagsWaiting,
-        }).tags
+      ? settlePlaceValue(
+          `conversation:${conversation.id}`,
+          {
+            tags: conversation.tags,
+            available: conversation.tagsAvailable ?? false,
+            stale: conversation.tagsStale,
+            waiting: conversation.tagsWaiting,
+          },
+          { remember: false },
+        ).tags
       : [],
     menu.tags,
   );

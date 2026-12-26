@@ -4,7 +4,7 @@ import useSWR, { type ScopedMutator, useSWRConfig } from "swr";
 import type { GetEngineTagsResponse } from "@/app/api/engine/tags/route";
 import type { GetEngineTagReadResponse } from "@/app/api/engine/tags/read/route";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
-import type { TagUse } from "@/utils/engine/types";
+import type { TagKind, TagUse } from "@/utils/engine/types";
 
 const GROUP = 20;
 const GROUP_DELAY_MS = 20;
@@ -25,8 +25,6 @@ export const TAGS_CHANGED_EVENT = "raven:tags-changed";
 // empty the tags the page already holds.
 let lastMenuTags: GetEngineTagsResponse["tags"] = [];
 const lastPlaceValues = new Map<string, PlaceTagsValue>();
-// What a press showed before anything confirmed it.
-const pressedValues = new Map<string, PlaceTagsValue>();
 
 export function useTagMenu() {
   const {
@@ -78,15 +76,36 @@ export function setPlaceTagsLocally(
 ) {
   // Not "last known" yet: a press nothing has confirmed must not be what a
   // stale answer falls back to (an Undo drops the waiting press).
-  pressedValues.set(placeKey(place), value);
   return mutate(tagKey(place), value, { revalidate: false });
 }
 
 // The engine has the press (nothing waits any more): it is what a stale answer
 // falls back to from now on.
-export function confirmPlaceTags(place: TagPlace) {
-  const value = pressedValues.get(placeKey(place));
-  if (value) lastPlaceValues.set(placeKey(place), { ...value, stale: false });
+export function confirmPlaceChange(
+  place: TagPlace,
+  tag: { id: string; name?: string; kind?: TagKind },
+  state: "on" | "suggested" | "off",
+) {
+  const key = placeKey(place);
+  const last = lastPlaceValues.get(key) ?? { tags: [], available: true };
+  const others = last.tags.filter((t) => t.id !== tag.id);
+  const known = last.tags.find((t) => t.id === tag.id);
+  lastPlaceValues.set(key, {
+    ...last,
+    stale: false,
+    tags:
+      state === "off"
+        ? others
+        : [
+            ...others,
+            {
+              id: tag.id,
+              name: tag.name ?? known?.name ?? "",
+              kind: tag.kind ?? known?.kind ?? "topic",
+              ...(state === "suggested" && { suggested: true }),
+            },
+          ],
+  });
 }
 
 // Everything that shows a tag is read again: rows, the picker, the filter's
@@ -164,7 +183,12 @@ export async function fetchPlaceValues(places: TagPlace[]) {
 
 // A stale answer (the engine did not answer) holds only what waits to be sent:
 // it is laid over the last tags known to be right, so nothing known goes.
-export function settlePlaceValue(key: string, value: PlaceTagsValue) {
+export function settlePlaceValue(
+  key: string,
+  value: PlaceTagsValue,
+  // A row that settles while it renders only reads; an answer is remembered.
+  { remember = true }: { remember?: boolean } = {},
+) {
   const last = lastPlaceValues.get(key);
   if (value.stale && last) {
     const waitingIds = new Set(Object.keys(value.waiting ?? {}));
@@ -176,7 +200,7 @@ export function settlePlaceValue(key: string, value: PlaceTagsValue) {
       ],
     };
   }
-  if (!value.stale) lastPlaceValues.set(key, value);
+  if (!value.stale && remember) lastPlaceValues.set(key, value);
   return value;
 }
 

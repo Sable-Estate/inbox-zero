@@ -53,12 +53,16 @@ export function FileDetail({
   const canTag = tagMenu.enabled && file.tagsAvailable;
   const tags = withNames(
     file.tags
-      ? settlePlaceValue(`file:${file.id}`, {
-          tags: file.tags,
-          available: file.tagsAvailable ?? false,
-          stale: file.tagsStale,
-          waiting: file.tagsWaiting,
-        }).tags
+      ? settlePlaceValue(
+          `file:${file.id}`,
+          {
+            tags: file.tags,
+            available: file.tagsAvailable ?? false,
+            stale: file.tagsStale,
+            waiting: file.tagsWaiting,
+          },
+          { remember: false },
+        ).tags
       : [],
     tagMenu.tags,
   );

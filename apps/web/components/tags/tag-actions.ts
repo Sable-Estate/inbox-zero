@@ -4,7 +4,7 @@ import type { ScopedMutator } from "swr";
 import { toastError, toastUndo } from "@/components/Toast";
 import {
   refreshAllTags,
-  confirmPlaceTags,
+  confirmPlaceChange,
   setPlaceTagsLocally,
   type PlaceTagsValue,
 } from "@/components/tags/use-tags";
@@ -85,7 +85,8 @@ export async function pressTag({
     before.push(...result.data.before);
     settled &&= result.data.settled;
   }
-  if (settled) for (const place of places) confirmPlaceTags(place);
+  if (settled)
+    for (const place of places) confirmPlaceChange(place, tag, state);
   offerUndo(ctx, state, before);
   await refreshAllTags(ctx.mutate);
 }
@@ -136,7 +137,7 @@ export async function pressNewTag({
     all.push(...more.data.before);
     settled &&= more.data.settled;
   }
-  if (settled) for (const place of places) confirmPlaceTags(place);
+  if (settled) for (const place of places) confirmPlaceChange(place, tag, "on");
   offerNewTagUndo(ctx, all, tag.id, created);
   await refreshAllTags(ctx.mutate);
   return tag;
@@ -177,7 +178,8 @@ export async function acceptOrRefuse({
   );
   if (!result?.data) return await failed(ctx, result);
   const before = result.data.before;
-  if (result.data.settled) confirmPlaceTags(place);
+  if (result.data.settled)
+    confirmPlaceChange(place, { ...tag, id: tagId }, state);
   toastUndo({
     message: state === "on" ? ctx.text.accepted : ctx.text.refused,
     onUndo: () => undo(ctx, before),
@@ -264,6 +266,12 @@ async function undo(ctx: TagContext, before: Before) {
       }),
     );
     if (!undone?.data) return await failed(ctx, undone);
+    // What the engine has again is what a stale read falls back to; an entry
+    // whose state was not known leaves it alone.
+    if (undone.data.settled)
+      for (const entry of before.slice(i, i + PLACES_PER_CALL))
+        if (entry.state !== "unknown")
+          confirmPlaceChange(entry.place, { id: entry.tagId }, entry.state);
   }
   await refreshAllTags(ctx.mutate);
 }

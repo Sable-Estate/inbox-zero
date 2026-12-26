@@ -4,12 +4,16 @@ const mocks = vi.hoisted(() => ({
   toastUndo: vi.fn(),
   deleteTagAction: vi.fn(),
   restoreDeletedTagAction: vi.fn(),
+  confirmPlaceChange: vi.fn(),
+  setTagAction: vi.fn(),
+  restoreTagStatesAction: vi.fn(),
 }));
 vi.mock("@/components/Toast", () => ({
   toastUndo: mocks.toastUndo,
   toastError: vi.fn(),
 }));
 vi.mock("@/components/tags/use-tags", () => ({
+  confirmPlaceChange: mocks.confirmPlaceChange,
   refreshAllTags: vi.fn(),
   setPlaceTagsLocally: vi.fn(),
 }));
@@ -19,11 +23,15 @@ vi.mock("@/utils/actions/engine-tags", () => ({
   deleteTagIfUnusedAction: vi.fn(),
   renameTagAction: vi.fn(),
   restoreDeletedTagAction: mocks.restoreDeletedTagAction,
-  restoreTagStatesAction: vi.fn(),
-  setTagAction: vi.fn(),
+  restoreTagStatesAction: mocks.restoreTagStatesAction,
+  setTagAction: mocks.setTagAction,
 }));
 
-import { deleteTag, type TagContext } from "@/components/tags/tag-actions";
+import {
+  deleteTag,
+  pressTag,
+  type TagContext,
+} from "@/components/tags/tag-actions";
 
 const ctx = {
   mutate: vi.fn(),
@@ -69,5 +77,23 @@ describe("deleteTag", () => {
       kind: "topic",
       uses: [{ connectionId: "c", refKind: "thread", ref: "t" }],
     });
+  });
+
+  it("a press is confirmed as what the engine has only when nothing waits", async () => {
+    const place = { kind: "file" as const, fileId: "f1" };
+    const tag = { id: "t1", name: "Acme", kind: "company" as const };
+    const press = () =>
+      pressTag({ ctx, places: [place], current: new Map(), tag, state: "on" });
+    mocks.setTagAction.mockResolvedValue({
+      data: { before: [], settled: true },
+    });
+    await press();
+    expect(mocks.confirmPlaceChange).toHaveBeenCalledWith(place, tag, "on");
+    mocks.confirmPlaceChange.mockClear();
+    mocks.setTagAction.mockResolvedValue({
+      data: { before: [], settled: false },
+    });
+    await press();
+    expect(mocks.confirmPlaceChange).not.toHaveBeenCalled();
   });
 });

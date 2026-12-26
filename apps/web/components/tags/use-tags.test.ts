@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  confirmPlaceTags,
+  confirmPlaceChange,
   fetchPlaceValues,
   setPlaceTagsLocally,
   withNames,
@@ -97,7 +97,7 @@ describe("tags of places when the engine does not answer", () => {
       ],
       available: true,
     });
-    confirmPlaceTags(place);
+    confirmPlaceChange(place, { id: "b", name: "Plan", kind: "project" }, "on");
     answer({
       enabled: true,
       stale: true,
@@ -107,6 +107,37 @@ describe("tags of places when the engine does not answer", () => {
     });
     const down = await fetchPlaceValues([place]);
     expect(down[key].tags.map((t) => t.id)).toEqual(["a", "b"]);
+  });
+
+  it("confirming a removal and an undone press changes only that tag of the last known tags", async () => {
+    answer({
+      enabled: true,
+      stale: false,
+      unavailable: [],
+      waiting: {},
+      tags: {
+        [key]: [
+          { id: "a", name: "Acme", kind: "company" },
+          { id: "b", name: "Plan", kind: "project" },
+        ],
+      },
+    });
+    await fetchPlaceValues([place]);
+    confirmPlaceChange(place, { id: "b" }, "off");
+    answer({
+      enabled: true,
+      stale: true,
+      unavailable: [],
+      waiting: {},
+      tags: { [key]: [] },
+    });
+    expect(
+      (await fetchPlaceValues([place]))[key].tags.map((t) => t.id),
+    ).toEqual(["a"]);
+    confirmPlaceChange(place, { id: "b" }, "on");
+    expect(
+      (await fetchPlaceValues([place]))[key].tags.map((t) => t.id),
+    ).toEqual(["a", "b"]);
   });
 
   it("a chip whose name is not known yet is left out until the menu gives it", () => {
