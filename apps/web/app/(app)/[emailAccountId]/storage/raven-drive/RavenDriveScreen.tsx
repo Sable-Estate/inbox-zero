@@ -267,7 +267,19 @@ function RavenDriveInner() {
       | ((taskIds?: Record<string, string>) => Promise<DriveActionResult>),
     undo?: () => Promise<void>,
     onFailure?: (failures: DriveResult[]) => void,
+    itemIds: string[] = [],
   ) => {
+    if (itemIds.length > 0)
+      setMoving((current) => ({
+        ...current,
+        ...Object.fromEntries(itemIds.map((id) => [id, true])),
+      }));
+    const clearMoving = () =>
+      setMoving((current) => {
+        const next = { ...current };
+        for (const id of itemIds) delete next[id];
+        return next;
+      });
     let taskIds: Record<string, string> | undefined;
     const failures: DriveResult[] = [];
     for (;;) {
@@ -275,7 +287,7 @@ function RavenDriveInner() {
         ? action(taskIds)
         : action);
       if (result.serverError || result.validationErrors) {
-        setMoving({});
+        clearMoving();
         toastError({ description: getActionErrorMessage(result) });
         onFailure?.([]);
         refresh();
@@ -294,13 +306,14 @@ function RavenDriveInner() {
         taskIds = Object.fromEntries(
           pending.map((entry) => [entry.item!.id, entry.item!.taskId!]),
         );
-        setMoving(
-          Object.fromEntries(Object.keys(taskIds).map((id) => [id, true])),
-        );
+        setMoving((current) => ({
+          ...current,
+          ...Object.fromEntries(Object.keys(taskIds!).map((id) => [id, true])),
+        }));
         await new Promise((resolve) => setTimeout(resolve, 1000));
         continue;
       }
-      setMoving({});
+      clearMoving();
       const failed =
         entries.find((entry) => entry.completed === false) ?? failures[0];
       if (failed) {
@@ -309,7 +322,7 @@ function RavenDriveInner() {
         });
         onFailure?.(failures);
         refresh();
-        return result.data;
+        return null;
       }
       resetLoadedPages();
       if (undo)
@@ -324,23 +337,7 @@ function RavenDriveInner() {
   const remove = async (ids: string[]) => {
     if (!space) return;
     const previous = items.filter((item) => ids.includes(item.id));
-    setMoreItems((current) => ({
-      ...current,
-      [listKey]: (current[listKey] ?? []).filter(
-        (item) => !ids.includes(item.id),
-      ),
-    }));
-    await mutate(
-      (current) =>
-        current
-          ? {
-              ...current,
-              items: current.items.filter((item) => !ids.includes(item.id)),
-            }
-          : current,
-      false,
-    );
-    await run(
+    const result = await run(
       (taskIds) =>
         deleteRavenDriveItemsAction.bind(
           null,
@@ -364,22 +361,27 @@ function RavenDriveInner() {
           );
         refresh();
       },
-      (failures) =>
-        setMoreItems((current) => {
-          const failedIds = new Set(
-            failures.map((failure) => failure.item?.id).filter(Boolean),
-          );
-          return {
-            ...current,
-            [listKey]: [
-              ...(current[listKey] ?? []),
-              ...previous.filter(
-                (item) => failures.length === 0 || failedIds.has(item.id),
-              ),
-            ],
-          };
-        }),
+      undefined,
+      ids,
     );
+    if (result !== null) {
+      setMoreItems((current) => ({
+        ...current,
+        [listKey]: (current[listKey] ?? []).filter(
+          (item) => !ids.includes(item.id),
+        ),
+      }));
+      await mutate(
+        (current) =>
+          current
+            ? {
+                ...current,
+                items: current.items.filter((item) => !ids.includes(item.id)),
+              }
+            : current,
+        false,
+      );
+    }
     setSelected(new Set());
   };
   const move = async (ids: string[], toFolderId: string) => {

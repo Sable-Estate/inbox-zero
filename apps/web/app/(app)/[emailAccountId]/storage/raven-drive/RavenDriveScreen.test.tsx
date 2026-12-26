@@ -214,6 +214,41 @@ describe("Raven Drive screen", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("keeps deleting rows visible and preserves another row's pending state", async () => {
+    let finishFirst!: (value: { data: unknown }) => void;
+    let finishSecond!: (value: { data: unknown }) => void;
+    mocks.remove
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishFirst = resolve)),
+      )
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishSecond = resolve)),
+      );
+    renderScreen();
+    fireEvent.keyDown(await screen.findByTestId("raven-drive-list"), {
+      key: "Delete",
+    });
+    expect(await screen.findByText("Moving...")).not.toBeNull();
+    expect(screen.getByText("Alpha")).not.toBeNull();
+    fireEvent.keyDown(screen.getByTestId("raven-drive-list"), {
+      key: "ArrowDown",
+    });
+    fireEvent.keyDown(screen.getByTestId("raven-drive-list"), {
+      key: "Delete",
+    });
+    await waitFor(() => expect(mocks.remove).toHaveBeenCalledTimes(2));
+    finishFirst({ data: { completed: true, item: { id: "folder-a" } } });
+    await waitFor(() => expect(screen.queryByText("Alpha")).toBeNull());
+    expect(screen.getByText("Beta")).not.toBeNull();
+    expect(screen.getByText("Moving...")).not.toBeNull();
+    finishSecond({
+      data: { completed: false, item: { id: "folder-b" }, note: "Not deleted" },
+    });
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+    expect(screen.getByText("Beta")).not.toBeNull();
+    expect(screen.queryByText("Moving...")).toBeNull();
+  });
+
   it("polls only pending rows with the same task before reporting Done", async () => {
     mocks.remove
       .mockResolvedValueOnce({
