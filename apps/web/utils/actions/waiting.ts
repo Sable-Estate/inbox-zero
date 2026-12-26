@@ -97,7 +97,12 @@ export const undoFinishWaitingAction = actionClient
       if (!waiting || waiting.fromOthers || waiting.message.id !== messageId)
         throw new SafeError("An answer has come in since, so this stays done.");
 
-      const scope = { emailAccountId, threadId, resolved: true };
+      const scope = {
+        emailAccountId,
+        threadId,
+        type: ThreadTrackerType.AWAITING,
+        resolved: true,
+      };
       const filled = changes.filter((change) => change.followUpAppliedAt);
       const untouched = changes.filter((change) => !change.followUpAppliedAt);
       // All or nothing: an entry that can't be restored undoes the others.
@@ -124,7 +129,21 @@ export const undoFinishWaitingAction = actionClient
           });
           restored += result.count;
         }
-        if (changes.length && restored < changes.length)
+        if (!changes.length || restored === changes.length) return;
+        // A second tab may have put all of them back already.
+        const open =
+          restored === 0
+            ? await tx.threadTracker.count({
+                where: {
+                  emailAccountId,
+                  threadId,
+                  type: ThreadTrackerType.AWAITING,
+                  resolved: false,
+                  id: { in: changes.map((change) => change.id) },
+                },
+              })
+            : 0;
+        if (open !== changes.length)
           throw new SafeError("This could not be undone any more.");
       });
     },

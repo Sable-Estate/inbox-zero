@@ -397,7 +397,9 @@ export function createEmailProviderMailboxSource(input: {
         const messages =
           thread.messages.length > 0
             ? thread.messages
-            : await provider.getThreadMessages(conversation.conversationId);
+            : await provider.getThreadMessages(conversation.conversationId, {
+                includeMessageClass: true,
+              });
         const start = page ? Number(page) || 0 : 0;
         const changes = messages
           .slice(start, start + pageSize)

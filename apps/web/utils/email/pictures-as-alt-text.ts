@@ -157,8 +157,11 @@ function readStructure(source: string): Scan {
       continue;
     }
 
+    const indentedCode = !paragraph && indentWidth(source, content) >= 4;
     paragraph =
-      !blankInContainers && !isHeadingOrRule(source, content, lineEnd);
+      !blankInContainers &&
+      !indentedCode &&
+      !isHeadingOrRule(source, content, lineEnd);
     if (nextBacktick !== -1 && nextBacktick < lineStart) {
       nextBacktick = source.indexOf("`", lineStart);
     }
@@ -169,6 +172,17 @@ function readStructure(source: string): Scan {
     lineStart = nextLine;
   }
   return scan;
+}
+
+function indentWidth(source: string, from: number) {
+  let width = 0;
+  for (let at = from; at < source.length; at++) {
+    const code = source.charCodeAt(at);
+    if (code === SPACE) width++;
+    else if (code === TAB) width += 4 - (width % 4);
+    else break;
+  }
+  return width;
 }
 
 function pairLine(scan: Scan, start: number, end: number, brackets: number[]) {

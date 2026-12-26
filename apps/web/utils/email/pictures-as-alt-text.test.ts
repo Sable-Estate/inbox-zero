@@ -328,6 +328,7 @@ describe("picturesAsAltText definitions under text", () => {
     ["a heading", `# Notes\n[a]: ${PIC}\n![a]`, "# Notes\n\na"],
     ["a rule", `---\n[a]: ${PIC}\n![a]`, "---\n\na"],
     ["a code block", "```\ncode\n```\n[a]: x\n![a]", "```\ncode\n```\n\na"],
+    ["an indented code line", `    code\n[a]: ${PIC}\n![a]`, "    code\n\na"],
     ["a quote start", `Notes\n> [a]: ${PIC}\n> ![a]`, "Notes\n> \n> a"],
     ["a list item", `- one\n- [a]: ${PIC}\n\n![a]`, "- one\n- \n\na"],
   ])("takes a definition after %s", (_name, text, expected) => {

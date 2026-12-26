@@ -1044,6 +1044,30 @@ describe("words in angle brackets that only look like tags", () => {
     );
   });
 
+  it.each([
+    "dialog",
+    "template",
+    "iframe",
+    "datalist",
+    "title",
+    "noembed",
+    "noframes",
+    "desc",
+  ])("reads <%s> without an end as html on every path", (name) => {
+    const html = `<${name}>${SECRET}`;
+    expect(readableDescription(`Hi ${html}`)).not.toContain(SECRET);
+    expect(
+      emailToContentForAI({
+        textHtml: `Hi ${html}`,
+        textPlain: "",
+        snippet: "",
+      }),
+    ).not.toContain(SECRET);
+    expect(
+      readableData({ bodyHtml: `Hi ${html}` }, { htmlKeys: TOOL_HTML_KEYS }),
+    ).toEqual({ bodyHtml: "Hi" });
+  });
+
   it("reads an address element with its closing tag as html", () => {
     expect(readableDescription("<address>x</address>")).toBe("x");
   });
@@ -1101,17 +1125,20 @@ describe("readableData html fields", () => {
   const read = (value: unknown) =>
     readableData(value, { htmlKeys: TOOL_HTML_KEYS });
 
-  it.each([
-    "bodyHtml",
-    "htmlBody",
-    "body",
-    "content",
-  ])("reads html under %s", (key) => {
+  it.each(["bodyHtml", "htmlBody"])("reads html under %s", (key) => {
     const html = '<div style="display:none">SECRET</div>Lunch';
     expect(read({ [key]: html })).toEqual({ [key]: "Lunch" });
     expect(read({ items: [{ [key]: [html] }] })).toEqual({
       items: [{ [key]: ["Lunch"] }],
     });
+  });
+
+  it.each([
+    "body",
+    "content",
+  ])("keeps code and notes under %s complete", (key) => {
+    const code = "<div>x</div> and <dialog>note";
+    expect(read({ [key]: code })).toEqual({ [key]: code });
   });
 
   it("leaves a plain text body as it is", () => {
