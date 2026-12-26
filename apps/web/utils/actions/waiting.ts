@@ -40,19 +40,20 @@ export const finishWaitingAction = actionClient
       .filter((tracker) => !tracker.followUpAppliedAt)
       .map((tracker) => tracker.id);
     // One step: a half-finished "Done" would hide the row with no way back.
-    const [resolved, marked] = await prisma.$transaction([
-      prisma.threadTracker.updateManyAndReturn({
-        where: { id: { in: ids }, emailAccountId, resolved: false },
-        data: { resolved: true },
-        select: { id: true },
-      }),
+    const [marked, resolved] = await prisma.$transaction([
       prisma.threadTracker.updateManyAndReturn({
         where: {
           id: { in: unmarked },
           emailAccountId,
+          resolved: false,
           followUpAppliedAt: null,
         },
         data: { followUpAppliedAt: now },
+        select: { id: true },
+      }),
+      prisma.threadTracker.updateManyAndReturn({
+        where: { id: { in: ids }, emailAccountId, resolved: false },
+        data: { resolved: true },
         select: { id: true },
       }),
     ]);

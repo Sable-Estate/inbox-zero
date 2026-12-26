@@ -34,6 +34,12 @@ const SURE_TAG_NAMES = new Set(
     " ",
   ),
 );
+const BRACKET_START = /<[a-z!/?][^<>]*>?/gi;
+const HIDDEN_BY_DEFAULT = new Set(
+  "area base datalist dialog link meta noembed noframes noscript param rp source template title track".split(
+    " ",
+  ),
+);
 const ATTRIBUTE_OF_TAG = /(?:^|\s)(?:[^\s=/"'<>]+\s*=|hidden(?=[\s/]|$))/i;
 const HTML_TAG_NAMES = new Set(
   "a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption center cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure font footer form h1 h2 h3 h4 h5 h6 head header hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p param picture pre progress q rp rt ruby s samp script section select small source span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul var video wbr acronym applet basefont bgsound big blink dir frame frameset hgroup image isindex keygen listing marquee menuitem multicol nextid nobr noembed noframes plaintext rb rtc search slot spacer xmp".split(
@@ -196,6 +202,18 @@ function hasHtmlTag(text: string) {
   return false;
 }
 
+// A html part is read as text only when nothing in it can hide words from a
+// reader: every bracket is a bare word like `<name>`, and not one of the
+// elements a reader never sees.
+function isPlainText(text: string) {
+  if (hasHtmlTag(text)) return false;
+  for (const match of text.matchAll(BRACKET_START)) {
+    const name = /^<([a-z][a-z0-9]*)>$/i.exec(match[0])?.[1]?.toLowerCase();
+    if (!name || HIDDEN_BY_DEFAULT.has(name)) return false;
+  }
+  return true;
+}
+
 // Null when the preview holds none of the hidden text.
 function dropHiddenPieces(snippet: string, hiddenText: string[]) {
   const original = collapseSpaces(he.decode(snippet));
@@ -322,11 +340,11 @@ function readableEmail(email: EmailText): {
   if (!email.textHtml) {
     return { readable: { ...email, textPlain, snippet }, hiddenText: [] };
   }
-  if (!hasHtmlTag(email.textHtml)) {
+  if (isPlainText(email.textHtml)) {
     return {
       readable: {
         textHtml: undefined,
-        textPlain: textPlain || readableText(email.textHtml),
+        textPlain: textPlain || readableText(he.decode(email.textHtml)),
         snippet,
       },
       hiddenText: [],

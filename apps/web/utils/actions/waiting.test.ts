@@ -84,8 +84,8 @@ describe("waiting actions", () => {
         { id: "b", followUpAppliedAt: new Date("2026-12-23T00:00:00Z") },
       ] as never);
       prisma.threadTracker.updateManyAndReturn
-        .mockResolvedValueOnce([{ id: "a" }, { id: "b" }] as never)
-        .mockResolvedValueOnce([{ id: "a" }] as never);
+        .mockResolvedValueOnce([{ id: "a" }] as never)
+        .mockResolvedValueOnce([{ id: "a" }, { id: "b" }] as never);
       const result = await finishWaitingAction("box-1", { threadId: "t1" });
 
       expect(prisma.threadTracker.findMany).toHaveBeenCalledWith(
@@ -100,20 +100,21 @@ describe("waiting actions", () => {
       );
       expect(prisma.threadTracker.updateManyAndReturn).toHaveBeenCalledWith({
         where: {
+          id: { in: ["a"] },
+          emailAccountId: "box-1",
+          resolved: false,
+          followUpAppliedAt: null,
+        },
+        data: { followUpAppliedAt: expect.any(Date) },
+        select: { id: true },
+      });
+      expect(prisma.threadTracker.updateManyAndReturn).toHaveBeenCalledWith({
+        where: {
           id: { in: ["a", "b"] },
           emailAccountId: "box-1",
           resolved: false,
         },
         data: { resolved: true },
-        select: { id: true },
-      });
-      expect(prisma.threadTracker.updateManyAndReturn).toHaveBeenCalledWith({
-        where: {
-          id: { in: ["a"] },
-          emailAccountId: "box-1",
-          followUpAppliedAt: null,
-        },
-        data: { followUpAppliedAt: expect.any(Date) },
         select: { id: true },
       });
       expect(result?.data?.changes).toEqual([

@@ -1058,6 +1058,34 @@ describe("words in angle brackets that only look like tags", () => {
     ).toBe("Dear <name>,\nSee you");
   });
 
+  it("decodes the entities of a html part without tags", () => {
+    expect(
+      emailToContentForAI({
+        textHtml: "Tom &amp; Jerry",
+        textPlain: "",
+        snippet: "",
+      }),
+    ).toBe("Tom & Jerry");
+  });
+
+  it.each([
+    ["a custom element", `<x-foo style="display:none">${SECRET}</x-foo>Hello`],
+    ["a slash for a space", `Hello <div/style="display:none">${SECRET}`],
+    [
+      "a bracket in a value",
+      `Hello <div title="a<b" style="display:none">${SECRET}`,
+    ],
+    ["an element hidden by default", `Hello <dialog>${SECRET}`],
+  ])("still cleans a html part with %s", (_name, html) => {
+    const text = emailToContentForAI({
+      textHtml: html,
+      textPlain: `${SECRET}\nHello`,
+      snippet: "",
+    });
+    expect(text).toContain("Hello");
+    expect(text).not.toContain(SECRET);
+  });
+
   it("prefers the plain text part to a html part without tags", () => {
     expect(
       emailToContentForAI({

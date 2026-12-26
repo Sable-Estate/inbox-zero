@@ -136,6 +136,7 @@ function readStructure(source: string): Scan {
       continue;
     }
 
+    const blankInContainers = isBlank(source, content, lineEnd);
     const startsBlock =
       !paragraph || containers.quotes > previousQuotes || containers.lists > 0;
     previousQuotes = containers.quotes;
@@ -156,7 +157,8 @@ function readStructure(source: string): Scan {
       continue;
     }
 
-    paragraph = !isHeadingOrRule(source, content, lineEnd);
+    paragraph =
+      !blankInContainers && !isHeadingOrRule(source, content, lineEnd);
     if (nextBacktick !== -1 && nextBacktick < lineStart) {
       nextBacktick = source.indexOf("`", lineStart);
     }

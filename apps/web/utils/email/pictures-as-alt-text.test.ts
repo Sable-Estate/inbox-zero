@@ -75,6 +75,11 @@ describe("picturesAsAltText", () => {
   });
 
   it.each([
+    [
+      "a blank quoted line",
+      `> Hi\n>\n> [a]: ${PIC}\n>\n> ![a]`,
+      "> Hi\n>\n> \n>\n> a",
+    ],
     ["a list item", `- a\n  ![x](${PIC})\n  b`, "- a\n  x\n  b"],
     ["a quote", `> a\n> ![x](${PIC})`, "> a\n> x"],
     ["a numbered item", `1. a\n   ![x][p]\n\n[p]: ${PIC}`, "1. a\n   x"],
