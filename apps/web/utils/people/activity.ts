@@ -6,6 +6,7 @@ import { copyPlacesOf } from "@/utils/people/projects";
 import { type ActivityRow, activityRows } from "@/utils/people/rows";
 
 const PAGE = 50;
+const MAX_READS = 5;
 
 type Page = { rows: ActivityRow[]; nextCursor: string | null };
 
@@ -98,19 +99,29 @@ async function readKind({
   const identities = identitiesOf(contact);
   if (!identities.length) return { rows: [], nextCursor: null };
   const lowered = identities.map((v) => v.toLowerCase());
-  const result = await viaPeople(() =>
-    search(subject, {
-      filters: { people: [identities], kinds: [kind] },
-      limit: PAGE,
-      ...(cursor && { cursor }),
-    }),
-  );
+  // The engine cannot filter by who wrote or owns: it is read on, at most
+  // five pages, until the page is full or the cursor ends.
+  const kept: SearchResponse["items"] = [];
+  let next: string | null = cursor ?? null;
+  let reads = 0;
+  do {
+    const result = await viaPeople(() =>
+      search(subject, {
+        filters: { people: [identities], kinds: [kind] },
+        limit: PAGE,
+        ...(next && { cursor: next }),
+      }),
+    );
+    reads++;
+    next = result.next_cursor;
+    kept.push(...result.items.filter((i) => keep(i, lowered)));
+  } while (next && kept.length < PAGE && reads < MAX_READS);
   const rows = await activityRows({
     userId,
     emailAccountId,
     personId: subject.personId,
-    items: result.items.filter((i) => keep(i, lowered)),
+    items: kept,
     copyPlaces: async () => new Map(),
   });
-  return { rows, nextCursor: result.next_cursor };
+  return { rows, nextCursor: next };
 }

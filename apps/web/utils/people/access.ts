@@ -14,6 +14,13 @@ export type PeopleOutcome<T> = Outcome<T> | { status: "restart" };
 
 const logger = createScopedLogger("people");
 
+// All engine calls of one request share this one limit.
+const REQUEST_LIMIT_MS = 8000;
+
+export function requestLimit() {
+  return AbortSignal.timeout(REQUEST_LIMIT_MS);
+}
+
 class CursorExpiredError extends Error {}
 
 export async function peopleOutcome<T>(

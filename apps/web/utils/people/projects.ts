@@ -3,9 +3,10 @@ import { getSubject, listSubjects, search } from "@/utils/engine/client";
 import { keepLiveItems } from "@/utils/engine/search";
 import type { EngineClaimSubject } from "@/utils/engine/claim";
 import type { ProjectKind } from "@/utils/engine/types";
-import { viaPeople } from "@/utils/people/access";
+import { requestLimit, viaPeople } from "@/utils/people/access";
 import {
   getProjectPerson,
+  ProjectsUnreachableError,
   ProjectUnavailableError,
 } from "@/utils/projects/access";
 import { listProjectsFor } from "@/utils/projects/read";
@@ -26,10 +27,13 @@ export type PersonProject = {
 
 // Your projects (hidden ones never) that hold an item with this person on it.
 // Without an organization there are no projects at all: the answer is empty.
+// All searches share one time limit: when it is over, what was found so far
+// is the answer, and only when no search answered at all it can't be reached.
 export async function projectsWithPerson(
   userId: string,
   subject: EngineClaimSubject,
   identities: string[],
+  signal: AbortSignal = requestLimit(),
 ): Promise<PersonProject[]> {
   if (!identities.length || !(await getProjectPerson(userId))) return [];
   const projects = await viaPeople(() => listProjectsFor(userId));
@@ -44,16 +48,22 @@ export async function projectsWithPerson(
       })
     ).map((c) => c.id),
   );
-  for (let at = 0; at < projects.length; at += PARALLEL) {
+  let answered = 0;
+  for (let at = 0; at < projects.length && !signal.aborted; at += PARALLEL) {
     const results = await Promise.all(
       projects.slice(at, at + PARALLEL).map(async (project) => {
         try {
           const answer = await viaPeople(() =>
-            search(subject, {
-              filters: { people: [identities], project: project.id },
-              limit: 20,
-            }),
+            search(
+              subject,
+              {
+                filters: { people: [identities], project: project.id },
+                limit: 20,
+              },
+              { signal },
+            ),
           );
+          answered++;
           const { keptItems } = await keepLiveItems(
             userId,
             subject.personId,
@@ -69,12 +79,15 @@ export async function projectsWithPerson(
         } catch (error) {
           // Left or deleted a moment ago: no row, and the others still show.
           if (error instanceof ProjectUnavailableError) return [];
+          if (signal.aborted) return [];
           throw error;
         }
       }),
     );
     found.push(...results.flat());
   }
+  if (signal.aborted && projects.length && !answered)
+    throw new ProjectsUnreachableError();
   return found;
 }
 

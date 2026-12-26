@@ -3,7 +3,7 @@
 import { actionClient } from "@/utils/actions/safe-action";
 import {
   contactLinkedinBody,
-  undoContactLinkedinBody,
+  undoContactDecisionBody,
 } from "@/utils/actions/contact-linkedin.validation";
 import { normalizeLinkedinUrl } from "@/utils/engine/address-books/linkedin";
 import {
@@ -33,10 +33,11 @@ export const setContactLinkedinAction = actionClient
     return { url, decisionId };
   });
 
-// Undo of "Not this person" or of a hand-set address, by the decision's id.
-export const undoContactLinkedinAction = actionClient
-  .metadata({ name: "undoContactLinkedin" })
-  .inputSchema(undoContactLinkedinBody)
+// Undo of any decision ("Not this person", a hand-set address, an open item),
+// by the decision's id.
+export const undoContactDecisionAction = actionClient
+  .metadata({ name: "undoContactDecision" })
+  .inputSchema(undoContactDecisionBody)
   .action(async ({ ctx: { userId }, parsedInput }) => {
     const subject = await engineSubjectOfUser(userId);
     if (!subject) throw new SafeError("Contacts are not available.");

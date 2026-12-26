@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toastError, toastUndo } from "@/components/Toast";
 import { useAccount } from "@/providers/EmailAccountProvider";
-import { undoContactLinkedinAction } from "@/utils/actions/contact-linkedin";
+import { undoContactDecisionAction } from "@/utils/actions/contact-linkedin";
 import { decideOpenItemAction } from "@/utils/actions/people";
 import type { OpenItemDecisionBody } from "@/utils/actions/people.validation";
 import { getActionErrorMessage } from "@/utils/error";
@@ -89,9 +89,9 @@ export function OpenItemsTab({
             ? t`Kept in the list`
             : t`You are waiting for ${first}`,
       onUndo: async () => {
-        let undone: Awaited<ReturnType<typeof undoContactLinkedinAction>>;
+        let undone: Awaited<ReturnType<typeof undoContactDecisionAction>>;
         try {
-          undone = await undoContactLinkedinAction(emailAccountId, {
+          undone = await undoContactDecisionAction(emailAccountId, {
             decisionId,
           });
         } catch {
@@ -198,6 +198,7 @@ export function OpenItemsTab({
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={Boolean(pending[item.thread])}
                   onClick={() => decide(item, "done")}
                   className={cn(isPhone && "min-h-[44px]")}
                 >
@@ -209,6 +210,7 @@ export function OpenItemsTab({
                       variant="ghost"
                       size="icon"
                       aria-label={t`More actions`}
+                      disabled={Boolean(pending[item.thread])}
                       className="min-h-[44px] min-w-[44px]"
                     >
                       <MoreHorizontalIcon className="size-5" />

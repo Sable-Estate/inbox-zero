@@ -23,7 +23,7 @@ vi.mock("@/utils/auth", () => ({
 import {
   refuseContactLinkedinAction,
   setContactLinkedinAction,
-  undoContactLinkedinAction,
+  undoContactDecisionAction,
 } from "@/utils/actions/contact-linkedin";
 
 let engine: FakeEngine;
@@ -69,7 +69,7 @@ describe("Linkedin decisions", () => {
 
     expect(refused?.data?.decisionId).toBeTruthy();
 
-    const undone = await undoContactLinkedinAction("account-1", {
+    const undone = await undoContactDecisionAction("account-1", {
       decisionId: refused!.data!.decisionId,
     });
     expect(undone?.serverError).toBeUndefined();
@@ -89,7 +89,7 @@ describe("Linkedin decisions", () => {
     });
     expect(set?.data?.url).toBe(other);
     expect(set?.data?.decisionId).toBeTruthy();
-    await undoContactLinkedinAction("account-1", {
+    await undoContactDecisionAction("account-1", {
       decisionId: set!.data!.decisionId,
     });
     expect(engine.people.contacts.get("person-a")![0].linkedin?.url).toBe(url);
@@ -104,7 +104,7 @@ describe("Linkedin decisions", () => {
       contactId: "c1",
       url: "https://www.linkedin.com/in/mia-second",
     });
-    const undone = await undoContactLinkedinAction("account-1", {
+    const undone = await undoContactDecisionAction("account-1", {
       decisionId: first!.data!.decisionId,
     });
     expect(undone?.serverError).toBe(
