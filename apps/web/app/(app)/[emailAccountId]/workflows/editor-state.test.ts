@@ -126,6 +126,22 @@ describe("mailboxes of the steps when saving", () => {
     expect(result.steps[0]).not.toHaveProperty("connection_id");
   });
 
+  it("keeps the source and connection of a find step that is not a mailbox", () => {
+    const found = [
+      {
+        id: "a",
+        do: "find",
+        instruction: "x",
+        source: "drive",
+        connection_id: "d1",
+      },
+      { id: "b", do: "find", instruction: "y", source: "chat" },
+    ] as DraftWorkflow["steps"];
+    const result = settleMailboxes(found, [box("one"), box("two")]);
+    expect(result.ask).toEqual([]);
+    expect(result.steps).toEqual(found);
+  });
+
   it("asks nothing when only a find step has an old mailbox", () => {
     const result = settleMailboxes([steps[0]], [box("one"), box("two")]);
     expect(result.ask).toEqual([]);

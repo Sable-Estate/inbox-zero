@@ -14,6 +14,8 @@ import {
 import type { DraftWorkflow } from "@/utils/workflows/draft/types";
 import type { WorkflowView } from "@/utils/workflows/view";
 
+const MAIL_SOURCES = ["gmail", "microsoft_mail"];
+
 export type Problem =
   | { field: "name" }
   | { field: "steps" }
@@ -85,6 +87,7 @@ export function settleMailboxes(
   const settled = steps.map((step) => {
     if (
       !step.connection_id ||
+      (step.source && !MAIL_SOURCES.includes(step.source)) ||
       mailboxes.some((m) => m.connectionId === step.connection_id)
     )
       return step;

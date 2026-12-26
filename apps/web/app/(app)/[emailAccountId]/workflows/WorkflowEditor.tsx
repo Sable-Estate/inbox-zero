@@ -572,6 +572,7 @@ export function WorkflowEditor({
         <Button
           size="lg"
           loading={busy}
+          disabled={!options}
           className="max-[820px]:min-h-11"
           onClick={() => save()}
         >
