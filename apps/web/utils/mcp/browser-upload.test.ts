@@ -147,6 +147,23 @@ describe("browser uploads", () => {
     expect(other.uploadId).not.toBe(first.uploadId);
   });
 
+  it("merges concurrently finished parts without losing either one", async () => {
+    const created = await createBrowserUpload(input);
+    await Promise.all(
+      [1, 2].map((partNumber) =>
+        uploadBrowserPart({
+          ...input,
+          uploadId: created.uploadId,
+          partNumber,
+          content: testParts[partNumber - 1],
+          partHash: testHashes[partNumber - 1],
+        }),
+      ),
+    );
+    const resumed = await createBrowserUpload(input);
+    expect(resumed.completedParts).toEqual([1, 2]);
+  });
+
   it("checks ownership and space again for every request", async () => {
     const created = await createBrowserUpload(input);
     await expect(
@@ -192,6 +209,20 @@ describe("browser uploads", () => {
       (await completeBrowserUpload({ ...input, uploadId: empty.uploadId }))
         .fileId,
     ).toBe("file-one");
+    pdsCall.mockImplementation(async (_config, path) => {
+      if (path === "/v2/file/get")
+        return { file_id: "file-one", size: 0, parent_file_id: "root" };
+      return {};
+    });
+    const repeated = await createBrowserUpload({
+      ...input,
+      size: 0,
+      partHashes: empty.partHashes,
+    });
+    expect(repeated.status).toBe("uploaded");
+    await expect(
+      completeBrowserUpload({ ...input, uploadId: repeated.uploadId }),
+    ).resolves.toMatchObject({ fileId: "file-one" });
 
     pdsCall.mockImplementationOnce(async () => ({
       used_size: 1000,

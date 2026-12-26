@@ -74,22 +74,22 @@ export async function createBrowserUpload(input: CreateBrowserUploadInput) {
       { drive_id: space.driveId, file_id: entry.fileId },
       space.fetchFn,
     );
-    if (
+    const available =
       existing.file_id &&
       existing.status !== "uploading" &&
       existing.status !== "trashed" &&
       existing.status !== "recycled" &&
       !existing.trashed &&
       existing.size === input.size &&
-      (existing.parent_file_id || "root") === (input.folderId || "root")
-    )
-      return resultFor(randomUUID(), space.driveId, entry, input.partHashes);
-    if (!(await replaceUploadedWithReservation(ledgerKey)))
-      throw new Error(
-        "This file is already being uploaded. Try again shortly.",
-      );
-    reserved = true;
-    entry = null;
+      (existing.parent_file_id || "root") === (input.folderId || "root");
+    if (!available) {
+      if (!(await replaceUploadedWithReservation(ledgerKey)))
+        throw new Error(
+          "This file is already being uploaded. Try again shortly.",
+        );
+      reserved = true;
+      entry = null;
+    }
   }
   if (!entry) {
     if (!reserved && !(await reserveUploadSlot(ledgerKey)))
@@ -213,9 +213,13 @@ export async function uploadBrowserPart(
     sleepFn: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   });
   if (!response.ok) throw new Error("Raven Drive refused this file part.");
-  entry.completedParts = [...entry.completedParts, input.partNumber].sort(
-    (a, b) => a - b,
-  );
+  const latest = await getUploadLedgerEntry(record.ledgerKey);
+  if (!latest || latest.status === "creating")
+    throw new Error("Upload not found.");
+  entry.completedParts = [
+    ...new Set([...latest.completedParts, input.partNumber]),
+  ].sort((a, b) => a - b);
+  entry.status = latest.status;
   await saveUploadLedgerEntry(record.ledgerKey, entry);
   input.logger.info("Uploaded browser drive part", {
     completed: entry.completedParts.length,
