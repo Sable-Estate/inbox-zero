@@ -134,10 +134,14 @@ describe("removeLoadingHtml", () => {
     expect(removeLoadingHtml(html)).toBe(expected);
   });
 
-  it("keeps a conditional comment, a script and a link as written", () => {
-    const html = `<!--[if mso]><img src="${ADDRESS}"><![endif]--><script>go()</script><a href="${ADDRESS}">x</a>`;
+  it("keeps a script and a link as written and takes out a conditional comment with a picture", () => {
+    const html = `<script>go()</script><a href="${ADDRESS}">x</a>`;
 
-    expect(removeLoadingHtml(html)).toBe(html);
+    expect(
+      removeLoadingHtml(
+        `<!--[if mso]><img src="${ADDRESS}"><![endif]-->${html}`,
+      ),
+    ).toBe(html);
   });
 
   it("shows pictures nested in other elements as their text", () => {
