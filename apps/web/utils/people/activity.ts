@@ -206,11 +206,10 @@ async function originalsOfCopies({
     : undefined;
   const wanted = new Set(copies.map((c) => `${c.connection_id}|${c.item_id}`));
   const found = new Set<string>();
-  let next: string | null = null;
+  let next = null as string | null;
   let reads = 0;
   do {
-    const cursor: string | null = next;
-    const answer = await viaPeople(() =>
+    const answer: SearchResponse | null = await viaPeople(() =>
       search(
         subject,
         {
@@ -219,7 +218,7 @@ async function originalsOfCopies({
             ...(range && { dates: range }),
           },
           limit: LOOKUP_LIMIT,
-          ...(cursor && { cursor }),
+          ...(next && { cursor: next }),
         },
         { signal },
       ).catch((error) => {
