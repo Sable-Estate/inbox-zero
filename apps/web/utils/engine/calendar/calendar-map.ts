@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { TZDate } from "@date-fns/tz";
 import type { EngineItem } from "@/utils/engine/types";
 
 // Only the fields outcome 3 asks for. Nothing here carries a description, a
@@ -25,8 +26,8 @@ export type MicrosoftEvent = {
   type?: string;
   seriesMasterId?: string;
   subject?: string;
-  start?: { dateTime?: string };
-  end?: { dateTime?: string };
+  start?: { dateTime?: string; timeZone?: string };
+  end?: { dateTime?: string; timeZone?: string };
   isAllDay?: boolean;
   isCancelled?: boolean;
   location?: { displayName?: string };
@@ -147,8 +148,16 @@ export function mapMicrosoftEvent(
       })),
     ),
     dates: {
-      start_at: microsoftTime(event.start?.dateTime, event.isAllDay),
-      end_at: microsoftTime(event.end?.dateTime, event.isAllDay),
+      start_at: microsoftTime(
+        event.start?.dateTime,
+        event.isAllDay,
+        event.start?.timeZone,
+      ),
+      end_at: microsoftTime(
+        event.end?.dateTime,
+        event.isAllDay,
+        event.end?.timeZone,
+      ),
     },
     ...(thread
       ? { container: { thread }, links: { provider_thread_id: thread } }
@@ -223,19 +232,43 @@ function googleTime(time?: {
   return;
 }
 
-// Graph returns UTC wall time with no zone mark when Prefer UTC is set, so add
-// Z; reading it as local (parseEvent) would shift it. All day is midnight UTC of
-// the calendar's own dates.
+// Graph answers in the asked zone. With Prefer UTC the wall time is UTC with no
+// zone mark, so add Z. When the answer names another zone, the wall time is in
+// that zone and is converted to the instant it names, never taken as UTC. All
+// day is midnight UTC of the calendar's own dates.
 function microsoftTime(
   dateTime: string | undefined,
   isAllDay: boolean | undefined,
+  timeZone?: string,
 ): string | undefined {
   if (!dateTime) return;
   if (isAllDay) return `${dateTime.slice(0, 10)}T00:00:00.000Z`;
-  const zoned = /(?:Z|[+-]\d{2}:?\d{2})$/.test(dateTime)
-    ? dateTime
-    : `${dateTime}Z`;
-  return iso(zoned);
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/.test(dateTime)) return iso(dateTime);
+  if (timeZone && timeZone !== "UTC") {
+    const converted = zonedWallToUtc(dateTime, timeZone);
+    if (converted) return converted;
+  }
+  return iso(`${dateTime}Z`);
+}
+
+// The instant a wall clock in a named zone stands for. A zone the runtime cannot
+// resolve leaves the time as it came (Graph names IANA zones with Prefer UTC).
+function zonedWallToUtc(dateTime: string, zone: string): string | undefined {
+  const m = dateTime.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?$/,
+  );
+  if (!m) return;
+  const zoned = new TZDate(
+    Number(m[1]),
+    Number(m[2]) - 1,
+    Number(m[3]),
+    Number(m[4]),
+    Number(m[5]),
+    Number(m[6]),
+    zone,
+  );
+  const ms = zoned.getTime();
+  return Number.isNaN(ms) ? undefined : new Date(ms).toISOString();
 }
 
 function iso(value: string): string | undefined {

@@ -187,6 +187,94 @@ describe("mapMicrosoftEvent", () => {
     expect(mapped.item.labels).toEqual(["Room 4"]);
   });
 
+  it("converts a named zone to the instant it names, across a clock change", () => {
+    // America/Los_Angeles is UTC-8 in winter and UTC-7 after the spring change.
+    const winter = mapMicrosoftEvent(
+      {
+        ...base,
+        start: {
+          dateTime: "2026-01-15T09:00:00.0000000",
+          timeZone: "America/Los_Angeles",
+        },
+        end: {
+          dateTime: "2026-01-15T10:00:00.0000000",
+          timeZone: "America/Los_Angeles",
+        },
+      },
+      1,
+      scope,
+    )!;
+    expect(winter.item.dates).toEqual({
+      start_at: "2026-01-15T17:00:00.000Z",
+      end_at: "2026-01-15T18:00:00.000Z",
+    });
+    const summer = mapMicrosoftEvent(
+      {
+        ...base,
+        start: {
+          dateTime: "2026-07-15T09:00:00.0000000",
+          timeZone: "America/Los_Angeles",
+        },
+        end: {
+          dateTime: "2026-07-15T10:00:00.0000000",
+          timeZone: "America/Los_Angeles",
+        },
+      },
+      1,
+      scope,
+    )!;
+    expect(summer.item.dates?.start_at).toBe("2026-07-15T16:00:00.000Z");
+    // The day before and the day after the 2026-03-08 spring change.
+    const before = mapMicrosoftEvent(
+      {
+        ...base,
+        start: {
+          dateTime: "2026-03-07T09:00:00.0000000",
+          timeZone: "America/Los_Angeles",
+        },
+      },
+      1,
+      scope,
+    )!;
+    const after = mapMicrosoftEvent(
+      {
+        ...base,
+        start: {
+          dateTime: "2026-03-08T09:00:00.0000000",
+          timeZone: "America/Los_Angeles",
+        },
+      },
+      1,
+      scope,
+    )!;
+    expect(before.item.dates?.start_at).toBe("2026-03-07T17:00:00.000Z");
+    expect(after.item.dates?.start_at).toBe("2026-03-08T16:00:00.000Z");
+  });
+
+  it("never takes a named zone's wall time as UTC, and still reads UTC as UTC", () => {
+    const named = mapMicrosoftEvent(
+      {
+        ...base,
+        start: {
+          dateTime: "2026-01-15T09:00:00.0000000",
+          timeZone: "America/Los_Angeles",
+        },
+      },
+      1,
+      scope,
+    )!;
+    expect(named.item.dates?.start_at).not.toBe("2026-01-15T09:00:00.000Z");
+    const utc = mapMicrosoftEvent(
+      {
+        ...base,
+        start: { dateTime: "2026-01-15T09:00:00.0000000", timeZone: "UTC" },
+      },
+      1,
+      scope,
+    )!;
+    expect(utc.item.dates?.start_at).toBe("2026-01-15T09:00:00.000Z");
+  });
+
   it("gives each repeat its own item from its own iCalUId", () => {
     expect(microsoftEventItemId({ ...base, iCalUId: "a" }, scope)).not.toBe(
       microsoftEventItemId({ ...base, iCalUId: "b" }, scope),
