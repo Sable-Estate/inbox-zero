@@ -15,7 +15,8 @@ const hooks = vi.hoisted(() => ({
   fresh: vi.fn(),
 }));
 
-vi.mock("./use-today-data", () => ({
+vi.mock("./use-today-data", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-today-data")>()),
   useNeedsAnswerEmails: hooks.needs,
   useUnansweredChats: hooks.chats,
   useWaiting: hooks.waiting,
@@ -143,7 +144,7 @@ beforeEach(() => {
   hooks.needs.mockReturnValue(ok(threads(0)));
   hooks.chats.mockReturnValue(ok(undefined));
   hooks.waiting.mockReturnValue(
-    ok({ rows: [], failedAccountIds: [], rules: rulesOn }),
+    ok({ rows: [], failedAccountIds: [], moreAccountIds: [], rules: rulesOn }),
   );
   hooks.meetings.mockReturnValue(meetingsOk());
   hooks.fresh.mockReturnValue(ok(threads(0)));
@@ -185,6 +186,7 @@ describe("Today page", () => {
       ok({
         rows: [],
         failedAccountIds: [],
+        moreAccountIds: [],
         rules: { toReply: false, awaitingReply: false },
       }),
     );
@@ -426,7 +428,12 @@ describe("Today page", () => {
 
   it("a failed mailbox is not followed by 'You aren't waiting on anyone.'", () => {
     hooks.waiting.mockReturnValue(
-      ok({ rows: [], failedAccountIds: ["box-b"], rules: rulesOn }),
+      ok({
+        rows: [],
+        failedAccountIds: ["box-b"],
+        moreAccountIds: [],
+        rules: rulesOn,
+      }),
     );
     renderPage();
     expect(screen.queryByText("You aren't waiting on anyone.")).toBeNull();

@@ -17,6 +17,7 @@ export const GET = withAuth("user/today/messages", async (request) => {
     return NextResponse.json({
       rows: [],
       total: 0,
+      totalByAccount: {},
       failedAccountIds: [],
     } satisfies GetTodayMessagesResponse);
   }

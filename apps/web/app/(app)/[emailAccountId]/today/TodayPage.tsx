@@ -37,6 +37,18 @@ import {
   type MeetingView,
 } from "@/app/(app)/[emailAccountId]/today/today-time";
 import {
+  mergeChats,
+  mergeMeetings,
+  mergeThreads,
+  mergeWaiting,
+} from "@/app/(app)/[emailAccountId]/today/today-merge";
+import {
+  CHATS_URL,
+  meetingsUrl,
+  NEEDS_ANSWER_URL,
+  NEW_EMAILS_URL,
+  useMailboxRetry,
+  WAITING_URL,
   useMeetings,
   useNowOnReturn,
   useNeedsAnswerEmails,
@@ -82,6 +94,32 @@ export function TodayPage() {
   const waiting = useWaiting();
   const meetings = useMeetings(now);
   const newEmails = useNewEmails();
+
+  const needsRetry = useMailboxRetry({
+    mutate: needsEmails.mutate,
+    url: NEEDS_ANSWER_URL,
+    merge: mergeThreads,
+  });
+  const chatsRetry = useMailboxRetry({
+    mutate: chats.mutate,
+    url: CHATS_URL,
+    merge: mergeChats,
+  });
+  const waitingRetry = useMailboxRetry({
+    mutate: waiting.mutate,
+    url: WAITING_URL,
+    merge: mergeWaiting,
+  });
+  const meetingsRetry = useMailboxRetry({
+    mutate: meetings.mutate,
+    url: meetingsUrl(now),
+    merge: mergeMeetings,
+  });
+  const newRetry = useMailboxRetry({
+    mutate: newEmails.mutate,
+    url: NEW_EMAILS_URL,
+    merge: mergeThreads,
+  });
 
   const toRow = (data: TodayRowData): TodayRowProps => ({
     href: data.href,
@@ -167,6 +205,13 @@ export function TodayPage() {
   const allInboxes = prefixPath(emailAccountId, "/mail?accountScope=all");
   const rulesHref = prefixPath(emailAccountId, "/automation");
 
+  const retryCalendars = () => {
+    const failed = meetings.data?.failedCalendars ?? [];
+    if (!failed.length) return meetings.mutate();
+    for (const id of new Set(failed.map((item) => item.emailAccountId)))
+      meetingsRetry.retry(id);
+  };
+
   const failedNames = (ids: string[] | undefined) =>
     (ids ?? []).map((id) => displays[id]?.name ?? id).join(", ");
 
@@ -193,9 +238,21 @@ export function TodayPage() {
         title={<Trans>Needs an answer</Trans>}
       >
         <FailedNote
+          busy={[...needsRetry.busy, ...chatsRetry.busy]}
           ids={needsFailedIds}
           names={failedNames}
-          onRetry={() => needsEmails.mutate()}
+          onRetry={(id) => {
+            // A mailbox whose access is lost has nothing to read again.
+            if (needsEmails.data?.failedAccountIds.includes(id))
+              needsRetry.retry(id);
+            if (chats.data?.failedAccountIds.includes(id)) chatsRetry.retry(id);
+          }}
+          retryable={(id) =>
+            Boolean(
+              needsEmails.data?.failedAccountIds.includes(id) ||
+                chats.data?.failedAccountIds.includes(id),
+            )
+          }
         />
         {needsEmails.error && chatRows.length ? (
           <BlockError onRetry={() => needsEmails.mutate()} />
@@ -237,9 +294,10 @@ export function TodayPage() {
         title={<Trans>Waiting on others</Trans>}
       >
         <FailedNote
+          busy={waitingRetry.busy}
           ids={waiting.data?.failedAccountIds}
           names={failedNames}
-          onRetry={() => waiting.mutate()}
+          onRetry={waitingRetry.retry}
         />
         {waiting.data?.rows.length ? (
           <RowList>
@@ -254,14 +312,7 @@ export function TodayPage() {
               );
             })}
           </RowList>
-        ) : waiting.data?.unchecked ? (
-          <BlockNote>
-            <Trans>Not every email was checked.</Trans>{" "}
-            <Button onClick={() => waiting.mutate()} size="sm" variant="ghost">
-              <Trans>Try again</Trans>
-            </Button>
-          </BlockNote>
-        ) : (
+        ) : waiting.data?.moreAccountIds.length ? null : (
           <ReplyEmpty
             hasRule={waiting.data?.rules.awaitingReply}
             nothing={<Trans>You aren&apos;t waiting on anyone.</Trans>}
@@ -273,6 +324,17 @@ export function TodayPage() {
             }
           />
         )}
+        {waiting.data?.moreAccountIds.length ? (
+          <BlockNote>
+            <Trans>Not every email was checked.</Trans>{" "}
+            <Link
+              className="underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              href={allInboxes}
+            >
+              <Trans>See all</Trans>
+            </Link>
+          </BlockNote>
+        ) : null}
       </TodayBlock>
 
       <TodayBlock
@@ -299,7 +361,8 @@ export function TodayPage() {
                   names={failedNames}
                 />{" "}
                 <Button
-                  onClick={() => meetings.mutate()}
+                  disabled={meetingsRetry.busy.length > 0}
+                  onClick={() => retryCalendars()}
                   size="sm"
                   variant="ghost"
                 >
@@ -350,9 +413,10 @@ export function TodayPage() {
         title={<Trans>New emails</Trans>}
       >
         <FailedNote
+          busy={newRetry.busy}
           ids={newEmails.data?.failedAccountIds}
           names={failedNames}
-          onRetry={() => newEmails.mutate()}
+          onRetry={newRetry.retry}
         />
         {newPick?.shown.length ? (
           <RowList>
@@ -439,22 +503,36 @@ function ReplyEmpty({
 }
 
 function FailedNote({
+  busy,
   ids,
   names,
   onRetry,
+  retryable = () => true,
 }: {
+  busy: string[];
   ids: string[] | undefined;
   names: (ids: string[] | undefined) => string;
-  onRetry: () => void;
+  onRetry: (id: string) => void;
+  retryable?: (id: string) => boolean;
 }) {
   if (!ids?.length) return null;
   const list = names(ids);
+  const again = ids.filter(retryable);
   return (
     <BlockNote>
       <Trans>Couldn&apos;t read {list}. The others are shown.</Trans>{" "}
-      <Button onClick={onRetry} size="sm" variant="ghost">
-        <Trans>Try again</Trans>
-      </Button>
+      {again.length ? (
+        <Button
+          disabled={again.some((id) => busy.includes(id))}
+          onClick={() => {
+            for (const id of again) onRetry(id);
+          }}
+          size="sm"
+          variant="ghost"
+        >
+          <Trans>Try again</Trans>
+        </Button>
+      ) : null}
     </BlockNote>
   );
 }

@@ -112,7 +112,7 @@ beforeEach(() => {
   i18n.loadAndActivate({ locale: "en", messages: {} });
   hooks.needs.mockReturnValue(ok(threads(2)));
   hooks.waiting.mockReturnValue(
-    ok({ rows: [], failedAccountIds: [], unchecked: 0, rules: rulesOn }),
+    ok({ rows: [], failedAccountIds: [], moreAccountIds: [], rules: rulesOn }),
   );
   hooks.meetings.mockReturnValue(
     ok({
@@ -130,15 +130,83 @@ afterEach(() => {
 });
 
 describe("Today page repairs", () => {
-  it("does not say nobody is waited on when part of the list was not read", () => {
+  it("does not say nobody is waited on when part of the list was not read, and offers the mail list, not Try again", () => {
     hooks.waiting.mockReturnValue(
-      ok({ rows: [], failedAccountIds: [], unchecked: 7, rules: rulesOn }),
+      ok({
+        rows: [],
+        failedAccountIds: [],
+        moreAccountIds: ["box-a"],
+        rules: rulesOn,
+      }),
     );
     renderPage();
     expect(screen.queryByText("You aren't waiting on anyone.")).toBeNull();
-    expect(
-      screen.getAllByRole("button", { name: "Try again" }),
-    ).not.toHaveLength(0);
+    expect(screen.getByText("Not every email was checked.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    const link = screen.getAllByRole("link", { name: "See all" })[0];
+    expect(link.getAttribute("href")).toContain("/mail");
+  });
+
+  it("says so in one line also when rows are shown", () => {
+    hooks.waiting.mockReturnValue(
+      ok({
+        rows: [
+          {
+            threadId: "w1",
+            emailAccountId: "box-a",
+            name: "Pat",
+            subject: "Quote",
+            snippet: "hello",
+            date: new Date().toISOString(),
+          },
+        ],
+        failedAccountIds: [],
+        moreAccountIds: ["box-a"],
+        rules: rulesOn,
+      }),
+    );
+    renderPage();
+    expect(screen.getByText("Quote — hello")).toBeTruthy();
+    expect(screen.getAllByText("Not every email was checked.")).toHaveLength(1);
+  });
+
+  it("reads only the mailbox that failed and keeps the others", async () => {
+    const mutate = vi.fn();
+    hooks.waiting.mockReturnValue({
+      ...ok({
+        rows: [],
+        failedAccountIds: ["box-b"],
+        moreAccountIds: [],
+        rules: rulesOn,
+      }),
+      mutate,
+    });
+    const fetched: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        fetched.push(url);
+        return {
+          ok: true,
+          json: async () => ({
+            rows: [],
+            failedAccountIds: [],
+            moreAccountIds: [],
+            rules: rulesOn,
+          }),
+        };
+      }),
+    );
+    renderPage();
+    const button = screen.getAllByRole("button", { name: "Try again" })[0];
+    await act(async () => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    // A second click while the read runs starts no second read.
+    expect(fetched).toEqual(["/api/user/today/waiting?emailAccountId=box-b"]);
+    expect(mutate).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 
   it("names the mailbox that was too slow, with Try again", () => {
@@ -146,7 +214,7 @@ describe("Today page repairs", () => {
       ok({
         rows: [],
         failedAccountIds: ["box-b"],
-        unchecked: 0,
+        moreAccountIds: [],
         rules: rulesOn,
       }),
     );
@@ -185,7 +253,7 @@ describe("Today page repairs", () => {
           },
         ],
         failedAccountIds: [],
-        unchecked: 0,
+        moreAccountIds: [],
         rules: rulesOn,
       }),
     );

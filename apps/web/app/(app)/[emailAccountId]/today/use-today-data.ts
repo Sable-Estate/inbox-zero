@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR, { type SWRConfiguration } from "swr";
 import { useChatReadEnabled } from "@/hooks/useFeatureFlags";
 import type { GetAllThreadsResponse } from "@/app/api/threads/all/route";
@@ -21,16 +21,19 @@ const ONCE_IN_FIVE_MINUTES: SWRConfiguration = {
   shouldRetryOnError: false,
 };
 
-const NEEDS_ANSWER_URL = `/api/threads/all?${new URLSearchParams({
+export const NEEDS_ANSWER_URL = `/api/threads/all?${new URLSearchParams({
   labelNames: "To Reply",
   limit: "5",
   spread: "2",
 })}`;
-const NEW_EMAILS_URL = `/api/threads/all?${new URLSearchParams({
+export const NEW_EMAILS_URL = `/api/threads/all?${new URLSearchParams({
   isUnread: "true",
   limit: "8",
   spread: "1",
 })}`;
+
+export const WAITING_URL = "/api/user/today/waiting";
+export const CHATS_URL = "/api/user/today/messages";
 
 export function useNeedsAnswerEmails() {
   return useSWR<GetAllThreadsResponse>(NEEDS_ANSWER_URL, ONCE_IN_FIVE_MINUTES);
@@ -41,34 +44,81 @@ export function useNewEmails() {
 }
 
 export function useWaiting() {
-  return useSWR<GetTodayWaitingResponse>(
-    "/api/user/today/waiting",
-    ONCE_IN_FIVE_MINUTES,
-  );
+  return useSWR<GetTodayWaitingResponse>(WAITING_URL, ONCE_IN_FIVE_MINUTES);
 }
 
 export function useUnansweredChats() {
   const enabled = useChatReadEnabled();
   return useSWR<GetTodayMessagesResponse>(
-    enabled ? "/api/user/today/messages" : null,
+    enabled ? CHATS_URL : null,
     ONCE_IN_FIVE_MINUTES,
   );
+}
+
+export function meetingsUrl(now: Date) {
+  const { dayStart, windowEnd } = getDayWindow(now);
+  const params = new URLSearchParams({
+    start: dayStart.toISOString(),
+    end: windowEnd.toISOString(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+  return `/api/user/today/meetings?${params}`;
 }
 
 export function useMeetings(now: Date) {
   const day = toLocalDate(now);
   // The window follows the device's day; it only changes when the date does.
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by date on purpose
-  const key = useMemo(() => {
-    const { dayStart, windowEnd } = getDayWindow(now);
-    const params = new URLSearchParams({
-      start: dayStart.toISOString(),
-      end: windowEnd.toISOString(),
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    });
-    return `/api/user/today/meetings?${params}`;
-  }, [day]);
+  const key = useMemo(() => meetingsUrl(now), [day]);
   return useSWR<GetTodayMeetingsResponse>(key, ONCE_IN_FIVE_MINUTES);
+}
+
+/**
+ * Reads one mailbox (or its calendar) again and puts the answer in place of
+ * what was shown for it; the others stay as they are. While a read of a
+ * mailbox runs, asking again does nothing.
+ */
+export function useMailboxRetry<T>({
+  mutate,
+  url,
+  merge,
+}: {
+  mutate: (
+    updater: (current: T | undefined) => T | undefined,
+    options: { revalidate: false },
+  ) => unknown;
+  url: string | null;
+  merge: (old: T, fresh: T, emailAccountId: string) => T;
+}) {
+  const running = useRef(new Set<string>());
+  const [busy, setBusy] = useState<string[]>([]);
+  const retry = useCallback(
+    async (emailAccountId: string) => {
+      if (!url || running.current.has(emailAccountId)) return;
+      running.current.add(emailAccountId);
+      setBusy([...running.current]);
+      try {
+        const joiner = url.includes("?") ? "&" : "?";
+        const response = await fetch(
+          `${url}${joiner}${new URLSearchParams({ emailAccountId })}`,
+        );
+        if (!response.ok) return;
+        const fresh = (await response.json()) as T;
+        await mutate(
+          (current) =>
+            current ? merge(current, fresh, emailAccountId) : current,
+          { revalidate: false },
+        );
+      } catch {
+        // The note stays, so the person can try again.
+      } finally {
+        running.current.delete(emailAccountId);
+        setBusy([...running.current]);
+      }
+    },
+    [mutate, url, merge],
+  );
+  return { retry, busy };
 }
 
 /** The clock of the page: renewed every half minute while visible, and on return. */

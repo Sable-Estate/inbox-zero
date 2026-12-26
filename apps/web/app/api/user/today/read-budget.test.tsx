@@ -10,7 +10,8 @@ const { reads, urls } = vi.hoisted(() => ({
   reads: { list: [] as string[] },
   urls: [] as string[],
 }));
-const accounts = Array.from({ length: 8 }, (_, i) => ({
+const setup = vi.hoisted(() => ({ calendars: 1, mailboxes: 8 }));
+const allAccounts = Array.from({ length: 8 }, (_, i) => ({
   id: `box-${i + 1}`,
   email: `box${i + 1}@example.com`,
   name: `Box ${i + 1}`,
@@ -19,7 +20,9 @@ const accounts = Array.from({ length: 8 }, (_, i) => ({
 }));
 
 vi.mock("@/utils/email/connected-accounts", () => ({
-  getConnectedEmailAccounts: vi.fn(async () => accounts),
+  getConnectedEmailAccounts: vi.fn(async () =>
+    allAccounts.slice(0, setup.mailboxes),
+  ),
 }));
 vi.mock("@/utils/redis/thread-page-buffer", () => ({
   createPageBuffer: vi.fn(() => undefined),
@@ -91,9 +94,12 @@ vi.mock("@/utils/email/provider", () => ({
   })),
 }));
 vi.mock("@/utils/calendar/event-provider", () => ({
-  getConnectedCalendarConnections: vi.fn(async () => [
-    { id: "cal", provider: "google" },
-  ]),
+  getConnectedCalendarConnections: vi.fn(async () =>
+    Array.from({ length: setup.calendars }, (_, i) => ({
+      id: `cal-${i}`,
+      provider: "google",
+    })),
+  ),
   createCalendarEventProvidersFromConnections: ({
     connections,
     emailAccountId,
@@ -127,6 +133,8 @@ import {
 
 describe("Today read budget", () => {
   beforeEach(() => {
+    setup.calendars = 1;
+    setup.mailboxes = 8;
     reads.list = [];
     urls.length = 0;
     prisma.executedRule.findMany.mockResolvedValue([] as never);
@@ -143,28 +151,36 @@ describe("Today read budget", () => {
   });
 
   it("one opening with eight mailboxes makes at most 100 provider reads", async () => {
-    const now = new Date(2026, 11, 26, 9, 0);
-    function Page() {
-      useNeedsAnswerEmails();
-      useNewEmails();
-      useWaiting();
-      useMeetings(now);
-      return null;
-    }
-    renderToString(createElement(Page));
-    expect(urls).toHaveLength(4);
-    for (const url of urls) {
-      const request = new NextRequest(`http://localhost${url}`);
-      if (url.startsWith("/api/threads/all"))
-        await getAll(request, {} as never);
-      else if (url.includes("waiting")) await getWaiting(request, {} as never);
-      else await getMeetings(request, {} as never);
-    }
-    const byKind = (kind: string) =>
-      reads.list.filter((read) => read.endsWith(`:${kind}`)).length;
-    process.stderr.write(
-      `reads: labels ${byKind("labels")}, lists ${byKind("list")}, thread details ${byKind("hydrate")}, waiting threads ${byKind("thread")}, calendars ${byKind("calendar")}, total ${reads.list.length}\n`,
-    );
+    await openPage();
     expect(reads.list.length).toBeLessThanOrEqual(100);
   });
+
+  it("one mailbox with three calendars makes at most 110 provider reads", async () => {
+    setup.mailboxes = 1;
+    setup.calendars = 3;
+    await openPage();
+    expect(
+      reads.list.filter((read) => read.endsWith(":calendar")),
+    ).toHaveLength(3);
+    expect(reads.list.length).toBeLessThanOrEqual(110);
+  });
 });
+
+async function openPage() {
+  const now = new Date(2026, 11, 26, 9, 0);
+  function Page() {
+    useNeedsAnswerEmails();
+    useNewEmails();
+    useWaiting();
+    useMeetings(now);
+    return null;
+  }
+  renderToString(createElement(Page));
+  expect(urls).toHaveLength(4);
+  for (const url of urls) {
+    const request = new NextRequest(`http://localhost${url}`);
+    if (url.startsWith("/api/threads/all")) await getAll(request, {} as never);
+    else if (url.includes("waiting")) await getWaiting(request, {} as never);
+    else await getMeetings(request, {} as never);
+  }
+}

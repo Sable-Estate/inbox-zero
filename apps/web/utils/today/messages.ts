@@ -64,9 +64,14 @@ export async function loadUnansweredChats({
     if (!failedAccountIds.includes(id)) failedAccountIds.push(id);
   }
   found.sort((a, b) => b.at - a.at);
+  const totalByAccount: Record<string, number> = {};
+  for (const row of found)
+    totalByAccount[row.emailAccountId] =
+      (totalByAccount[row.emailAccountId] ?? 0) + 1;
   return {
     rows: found.slice(0, TODAY_BLOCK_ROWS).map(({ at: _at, ...row }) => row),
     total: found.length,
+    totalByAccount,
     failedAccountIds,
   };
 }
