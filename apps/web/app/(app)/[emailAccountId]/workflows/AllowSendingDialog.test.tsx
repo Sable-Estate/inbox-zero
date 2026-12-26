@@ -41,6 +41,7 @@ function open(
     match: { sources: ["gmail"], people: ["boss@example.com"] },
   },
   filtersHidden = false,
+  mine = true,
 ) {
   const workflow = {
     id: "wf-1",
@@ -48,12 +49,30 @@ function open(
     name: "Plan",
     trigger,
     outgoing_hash: "hash",
-    mine: true,
+    mine,
     filtersHidden,
     outgoingLines: lines,
   } as unknown as WorkflowView;
   render(
-    <SWRConfig value={{ provider: () => new Map() }}>
+    <SWRConfig
+      value={{
+        provider: () =>
+          new Map([
+            [
+              "/api/user/workflows/options?emailAccountId=account-1",
+              {
+                data: {
+                  tags: [
+                    { id: "t1", name: "Invoices" },
+                    { id: "t2", name: "Urgent" },
+                  ],
+                  projects: [{ id: "p1", name: "Move" }],
+                },
+              },
+            ],
+          ]),
+      }}
+    >
       <AllowSendingDialog
         workflow={workflow}
         onDone={vi.fn()}
@@ -126,6 +145,30 @@ describe("the question before sending", () => {
       [line({ do: "reply", to: ["sender"] })],
       { type: "new_item", match: {} },
       true,
+    );
+    expect(
+      within(items[0]).getByText("Runs when a new item arrives with its tags."),
+    ).toBeTruthy();
+  });
+
+  it("names the tags and the project of the condition for the owner's own workflow", () => {
+    const items = open([line({ do: "reply", to: ["sender"] })], {
+      type: "new_item",
+      match: { tags: ["t1", "t2"], subject_id: "p1" },
+    });
+    expect(
+      within(items[0]).getByText(
+        "Runs when a new item arrives with the tags Invoices, Urgent, in the project Move.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("keeps 'with its tags' for a colleague's workflow", () => {
+    const items = open(
+      [line({ do: "reply", to: ["sender"] })],
+      { type: "new_item", match: {} },
+      true,
+      false,
     );
     expect(
       within(items[0]).getByText("Runs when a new item arrives with its tags."),

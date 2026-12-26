@@ -1,3 +1,4 @@
+import { listSubjects } from "@/utils/engine/client";
 import { getEngineConfig } from "@/utils/engine/config";
 import { getSubject, listPersonTags } from "@/utils/engine/tags/apply";
 import prisma from "@/utils/prisma";
@@ -13,6 +14,7 @@ export type WorkflowOptions = {
   // The open mailbox first.
   mailboxes: Mailbox[];
   tags: { id: string; name: string }[];
+  projects: { id: string; name: string }[];
   sources: string[];
   hasOrganization: boolean;
 };
@@ -83,15 +85,21 @@ export async function getWorkflowOptions(
   openEmailAccountId?: string,
 ): Promise<WorkflowOptions> {
   const subject = getEngineConfig() ? await getSubject(userId) : null;
-  const [mailboxes, sources, tags] = await Promise.all([
+  const [mailboxes, sources, tags, projects] = await Promise.all([
     listMailboxes(userId, openEmailAccountId),
     listLinkedSources(userId),
     listPersonTags(userId).catch(() => []),
+    subject
+      ? listSubjects(subject)
+          .then((r) => r.subjects.filter((s) => !s.archived))
+          .catch(() => [])
+      : [],
   ]);
   return {
     mailboxes,
     sources,
     tags: tags.map(({ id, name }) => ({ id, name })),
+    projects: projects.map(({ id, name }) => ({ id, name })),
     hasOrganization: !!subject && !subject.orgId.startsWith("private-"),
   };
 }

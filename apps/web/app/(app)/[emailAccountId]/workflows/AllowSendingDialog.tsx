@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAccount } from "@/providers/EmailAccountProvider";
+import type { GetWorkflowOptionsResponse } from "@/app/api/user/workflows/options/route";
 import type { GetWorkflowResponse } from "@/app/api/user/workflows/[workflowId]/route";
 import { confirmWorkflowAction } from "@/utils/actions/workflows";
 import type { WorkflowTrigger } from "@/utils/engine/workflow-types";
@@ -42,6 +43,9 @@ export function AllowSendingDialog({
   // can't be told; the question is asked about the workflow read in full.
   const { data: loaded } = useSWR<GetWorkflowResponse>(
     workflow.mine === null ? workflowKey(workflow.id, emailAccountId) : null,
+  );
+  const { data: options } = useSWR<GetWorkflowOptionsResponse>(
+    `/api/user/workflows/options?emailAccountId=${encodeURIComponent(emailAccountId)}`,
   );
   const [reread, setReread] = useState<WorkflowView | null>(null);
   const full =
@@ -116,6 +120,7 @@ export function AllowSendingDialog({
               line={line}
               trigger={current.trigger}
               filtersHidden={current.filtersHidden}
+              options={current.mine ? options : undefined}
             />
           ))}
         </ul>
@@ -150,10 +155,12 @@ function StepCard({
   line,
   trigger,
   filtersHidden,
+  options,
 }: {
   line: OutgoingLine;
   trigger: WorkflowTrigger;
   filtersHidden: boolean;
+  options: GetWorkflowOptionsResponse | undefined;
 }) {
   const { t } = useLingui();
   const gives = line.to.some((to) => to === "sender" || to === "thread");
@@ -165,14 +172,37 @@ function StepCard({
       ? t`the mailbox the item arrived in`
       : t`the mailbox it runs in`;
   };
+  // Names are only known for the owner's own workflow; otherwise, or when a
+  // name can't be found, the question says the items are narrowed by tags.
+  const tagAndProjectFilters = (match: ItemMatch) => {
+    const tags = (match.tags ?? []).map(
+      (id) => options?.tags?.find((tag) => tag.id === id)?.name,
+    );
+    const project = match.subject_id
+      ? options?.projects?.find((p) => p.id === match.subject_id)?.name
+      : undefined;
+    const namedTags = tags.every(Boolean);
+    const namedProject = !match.subject_id || Boolean(project);
+    if (
+      !filtersHidden &&
+      namedTags &&
+      namedProject &&
+      (tags.length || match.subject_id)
+    )
+      return [
+        tags.length ? t`with the tags ${tags.join(", ")}` : "",
+        project ? t`in the project ${project}` : "",
+      ];
+    return match.tags?.length || match.subject_id || filtersHidden
+      ? [t`with its tags`]
+      : [];
+  };
   const whenItRuns = (match: ItemMatch) => {
     const filters = [
       match.sources?.length ? t`in ${match.sources.join(", ")}` : "",
       match.people?.length ? t`from ${match.people.join(", ")}` : "",
       match.words?.length ? t`with the words ${match.words.join(", ")}` : "",
-      match.tags?.length || match.subject_id || filtersHidden
-        ? t`with its tags`
-        : "",
+      ...tagAndProjectFilters(match),
     ].filter(Boolean);
     return filters.length
       ? t`Runs when a new item arrives ${filters.join(", ")}.`
