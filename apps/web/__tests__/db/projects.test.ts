@@ -109,6 +109,7 @@ import {
 import { listProjectsFor, openCopy, readProject } from "@/utils/projects/read";
 import { runProjectWorker } from "@/utils/projects/worker";
 import { listProjectOutputs } from "@/utils/projects/outputs";
+import { readFileBytes, readItemDetail } from "@/utils/projects/item";
 import { runEngineSync } from "@/utils/engine/run";
 import { mergeAccount } from "@/utils/user/merge-account";
 import { createScopedLogger } from "@/utils/logger";
@@ -591,6 +592,103 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     await prisma.savedOutput.deleteMany({
       where: { userId: { startsWith: "pj-" } },
     });
+  });
+
+  it("a thread added again adds only what is new; archive hides it from the main list", async () => {
+    await indexMail("pj-ana", ["m1"]);
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "legal",
+    });
+    const first = await addItems("pj-ana", id, {
+      kind: "thread",
+      emailAccountId: "pj-ana",
+      id: "t-m1",
+    });
+    expect(first).toEqual({ added: 1, known: 0 });
+    await finish();
+    // A new mail arrives in the same conversation, and a draft in it.
+    ana.add({ id: "m1b", threadId: "t-m1" });
+    ana.add({ id: "m1d", threadId: "t-m1", labelIds: ["DRAFT"] });
+    ana.add({ id: "m1s", threadId: "t-m1", labelIds: ["SPAM"] });
+    const again = await addItems("pj-ana", id, {
+      kind: "thread",
+      emailAccountId: "pj-ana",
+      id: "t-m1",
+    });
+    expect(again).toEqual({ added: 1, known: 1 });
+    await finish();
+    expect((await readProject("pj-ana", id)).items).toHaveLength(2);
+    expect(engine.projects.copiesOf(id)).toHaveLength(2);
+
+    expect(
+      (await listProjectsFor("pj-ana")).map((p) => [
+        p.name,
+        p.kind,
+        p.archived,
+        p.items,
+      ]),
+    ).toEqual([["Harbor", "legal", false, 2]]);
+    await changeProject("pj-ana", id, { archived: true });
+    expect((await listProjectsFor("pj-ana"))[0].archived).toBe(true);
+    await changeProject("pj-ana", id, { archived: false });
+    expect((await listProjectsFor("pj-ana"))[0].archived).toBe(false);
+    await expect(
+      changeProject("pj-ben", id, { archived: true }),
+    ).rejects.toThrow(ProjectUnavailableError);
+  });
+
+  it("attachments come along as items of their own; inline pictures stay with the mail", async () => {
+    ana.add({
+      id: "att1",
+      threadId: "t-att1",
+      attachments: [{ name: "plan.pdf" }, { name: "logo.png", inline: true }],
+      html: '<p>Hi</p><img src="cid:x"><script>alert(1)</script>',
+    });
+    await enqueueEngineItems({
+      source: "gmail",
+      sourceRowId: "pj-ana",
+      items: [
+        {
+          item_id: "att1",
+          kind: "email",
+          version: 1,
+          op: "upsert",
+          title: "t",
+        },
+        {
+          item_id: "att1/file/1",
+          kind: "file",
+          version: 1,
+          op: "upsert",
+          title: "plan.pdf",
+        },
+      ],
+    });
+    await sendAll("pj-ana", "gmail");
+    const { id } = await createProject("pj-ana", {
+      name: "Harbor",
+      kind: "project",
+    });
+    await addPerson("pj-ana", id, "pj-ben");
+    await addThread("pj-ana", id, "att1");
+    await finish();
+    const shown = await readProject("pj-ben", id);
+    expect(shown.items.map((i) => [i.kind, i.parentOf])).toEqual(
+      expect.arrayContaining([
+        ["email", null],
+        ["file", "att1"],
+      ]),
+    );
+    const mail = shown.items.find((i) => i.kind === "email")!;
+    const detail = await readItemDetail("pj-ben", id, mail.id);
+    expect(
+      detail.kind === "email" && detail.attachments.map((a) => a.name),
+    ).toEqual(["plan.pdf"]);
+    expect(detail.kind === "email" && detail.html).toContain("data:image/");
+    const file = shown.items.find((i) => i.kind === "file")!;
+    const bytes = await readFileBytes("pj-ben", id, file.id);
+    expect(bytes.data.toString()).toContain("ATTACHMENTBYTES");
   });
 
   it("no title, name or address in logs", async () => {

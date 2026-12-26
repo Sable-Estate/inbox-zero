@@ -104,7 +104,13 @@ export class FakeEngine {
       return response;
     }
     const projectAnswer = this.projects.handle(method, path, claim, body);
-    if (projectAnswer) return reply(projectAnswer.status, projectAnswer.body);
+    if (projectAnswer) {
+      const left = path.match(/^\/v1\/people\/([^/]+)\/left$/);
+      if (left)
+        for (const c of this.connections.values())
+          if (c.personId === decodeURIComponent(left[1])) c.hidden = true;
+      return reply(projectAnswer.status, projectAnswer.body);
+    }
     if (path === "/v1/reconcile") return this.reconcile(claim!, body);
     if (path === "/v1/search") return this.search(claim!, body);
     const conn = path.match(/^\/v1\/connections\/(.+)$/);

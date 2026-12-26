@@ -170,7 +170,7 @@ export class FakeMailbox {
   private render(mail: Mail, masked: boolean) {
     const parts = mail.attachments.map((a, i) => ({
       partId: String(i + 1),
-      mimeType: "application/pdf",
+      mimeType: a.inline ? "image/png" : "application/pdf",
       filename: a.name,
       headers: a.inline
         ? [
