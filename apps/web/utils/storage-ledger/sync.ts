@@ -64,6 +64,8 @@ export async function syncStorageConnection({
     return { status: "skipped" };
   }
 
+  await refreshSpaceName(target, connectionKey);
+
   const heartbeat = setInterval(() => {
     renewLease(stateKey, leaseToken).catch(() => undefined);
   }, LEASE_DURATION_MS / 3);
@@ -194,6 +196,29 @@ async function claimLease({
     },
   });
   return claim.count === 1;
+}
+
+// A renamed space shows its new name at once, also when the pass only reads a
+// change list and so rewrites no file.
+async function refreshSpaceName(
+  target: StorageSyncTarget,
+  connectionKey: string,
+) {
+  if (!target.spaceId || !target.spaceName) return;
+  await prisma.$transaction([
+    prisma.storageSyncState.updateMany({
+      where: { connectionKey: getSyncStateKey(target) },
+      data: { spaceName: target.spaceName },
+    }),
+    prisma.storageFile.updateMany({
+      where: {
+        connectionKey,
+        spaceId: target.spaceId,
+        OR: [{ spaceName: null }, { spaceName: { not: target.spaceName } }],
+      },
+      data: { spaceName: target.spaceName },
+    }),
+  ]);
 }
 
 async function renewLease(stateKey: string, leaseToken: string) {
