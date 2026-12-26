@@ -4,6 +4,7 @@ import { ProjectUnavailableError } from "@/utils/projects/access";
 import type { Person } from "@/utils/projects/content";
 
 const INLINE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const INLINE_TOTAL_MAX_CHARS = 20 * 1024 * 1024;
 
 export type ProjectItemDetail =
   | {
@@ -35,7 +36,7 @@ export async function readItemDetail(
   projectId: string,
   shareId: string,
 ): Promise<ProjectItemDetail> {
-  const { row, copy } = await openCopy(userId, projectId, shareId);
+  const { row, copy, visibleRows } = await openCopy(userId, projectId, shareId);
   const names = await personNames([row.personId]);
   const sharedBy = names.get(row.personId) ?? "Former colleague";
   const meta = copy.meta as Record<string, unknown>;
@@ -49,18 +50,14 @@ export async function readItemDetail(
       size: Number(meta.size ?? 0),
     };
   }
-  const children = await prisma.projectItem.findMany({
-    where: {
-      projectId,
-      personId: row.personId,
-      connectionId: row.connectionId,
-      itemId: { startsWith: `${row.itemId}/file/` },
-      state: "ready",
-      hiddenAt: null,
-      shareId: { not: null },
-    },
-    select: { shareId: true, title: true, size: true },
-  });
+  // Only attachments the engine still lists and that are ready here.
+  const children = visibleRows.filter(
+    (r) =>
+      r.state === "ready" &&
+      r.personId === row.personId &&
+      r.connectionId === row.connectionId &&
+      r.itemId.startsWith(`${row.itemId}/file/`),
+  );
   return {
     kind: "email",
     title: String(meta.subject ?? ""),
@@ -99,18 +96,35 @@ export async function readFileBytes(
   };
 }
 
+// The pictures of one email together stay under a fixed size, however often
+// a mail names them.
 async function withInlinePictures(html: string, shareId: string) {
   if (!/cid:/i.test(html)) return html;
   const parts = await prisma.projectCopyPart.findMany({
     where: { shareId, kind: "inline" },
   });
   const byCid = new Map(parts.map((p) => [p.name, p]));
+  const uris = new Map<string, string | null>();
+  let total = 0;
   return html.replace(/cid:([^"'\s>)]+)/gi, (whole, raw: string) => {
-    const part = byCid.get(safeDecode(raw));
-    if (!part?.mime?.startsWith("image/")) return whole;
-    if (part.data.length > INLINE_IMAGE_MAX_BYTES) return whole;
-    if (!/^image\/(png|jpe?g|gif|webp)$/i.test(part.mime)) return whole;
-    return `data:${part.mime};base64,${Buffer.from(part.data).toString("base64")}`;
+    const cid = safeDecode(raw);
+    if (!uris.has(cid)) {
+      const part = byCid.get(cid);
+      const allowed =
+        part?.mime &&
+        /^image\/(png|jpe?g|gif|webp)$/i.test(part.mime) &&
+        part.data.length <= INLINE_IMAGE_MAX_BYTES;
+      uris.set(
+        cid,
+        allowed
+          ? `data:${part.mime};base64,${Buffer.from(part.data).toString("base64")}`
+          : null,
+      );
+    }
+    const uri = uris.get(cid);
+    if (!uri || total + uri.length > INLINE_TOTAL_MAX_CHARS) return whole;
+    total += uri.length;
+    return uri;
   });
 }
 

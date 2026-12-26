@@ -207,12 +207,12 @@ export async function retireConnection(connectionId: string, now = new Date()) {
 
 // "remove_person" erases the person and all they shared (a deleted user);
 // "person_left" only ends their index and memberships, shared copies stay.
-export async function retirePerson(
+export function personRetirementOperations(
   personId: string,
-  now = new Date(),
-  kind: "remove_person" | "person_left" = "remove_person",
+  now: Date,
+  kind: "remove_person" | "person_left",
 ) {
-  await prisma.$transaction([
+  return [
     prisma.enginePerson.updateMany({
       where: { id: personId, retiredAt: null },
       data: { retiredAt: now },
@@ -228,7 +228,15 @@ export async function retirePerson(
     prisma.engineOutbox.create({
       data: { personId, kind, nextTryAt: now },
     }),
-  ]);
+  ];
+}
+
+export async function retirePerson(
+  personId: string,
+  now = new Date(),
+  kind: "remove_person" | "person_left" = "remove_person",
+) {
+  await prisma.$transaction(personRetirementOperations(personId, now, kind));
 }
 
 function isUniqueViolation(error: unknown) {

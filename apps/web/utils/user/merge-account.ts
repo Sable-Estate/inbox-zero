@@ -3,7 +3,7 @@ import prisma from "@/utils/prisma";
 import { getPremiumTransferOperations } from "@/utils/user/merge-premium";
 import type { Logger } from "@/utils/logger";
 import { invalidateAccountValidation } from "@/utils/redis/account-validation";
-import { carryProjectsOver } from "@/utils/projects/merge";
+import { prepareProjectsForMerge } from "@/utils/projects/merge";
 
 interface MergeAccountOptions {
   email: string;
@@ -96,7 +96,10 @@ export async function mergeAccount({
     return "partial_reassign";
   }
 
-  await carryProjectsOver({ sourceUserId, targetUserId });
+  const projectOperations = await prepareProjectsForMerge({
+    sourceUserId,
+    targetUserId,
+  });
 
   const premiumOperations = await getPremiumTransferOperations({
     sourceUserId,
@@ -109,6 +112,7 @@ export async function mergeAccount({
     // or wait until this transaction has committed.
     prisma.$queryRaw`SELECT id FROM "User" WHERE id = ${sourceUserId} FOR UPDATE`,
     ...premiumOperations,
+    ...projectOperations,
     prisma.account.update({
       where: { id: sourceAccountId },
       data: { userId: targetUserId },

@@ -161,6 +161,13 @@ async function findWork(now: Date): Promise<Work[]> {
         OR (po.org_id IS NOT NULL AND po.org_id <> p."orgId"))
       LIMIT ${WORK_LIMIT})
     UNION ALL
+    (SELECT 'retire_person', p.id
+      FROM "EnginePerson" p
+      WHERE p."retiredAt" IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM "User" u WHERE u.id = p."userId")
+        AND NOT EXISTS (SELECT 1 FROM "EngineOutbox" o WHERE o."personId" = p.id)
+      LIMIT ${WORK_LIMIT})
+    UNION ALL
     (SELECT 'retire_connection', c.id
       FROM "EngineConnection" c JOIN "EnginePerson" p ON p.id = c."personId"
       WHERE c."retiredAt" IS NULL AND p."retiredAt" IS NULL

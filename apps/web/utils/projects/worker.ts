@@ -9,6 +9,7 @@ import {
   getSubject,
   removedCopies,
   removeShare,
+  sharesMine,
 } from "@/utils/engine/client";
 import { getEngineConfig } from "@/utils/engine/config";
 import { runLane } from "@/utils/engine/outbox";
@@ -108,7 +109,7 @@ async function advanceItems(clock: RunClock, deps: WorkerDeps) {
   return advanced;
 }
 
-const GONE_REASONS = ["deleted", "too_large", "unlinked"] as const;
+const GONE_REASONS = ["deleted", "too_large", "unlinked", "timeout"] as const;
 
 async function advance(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
   const now = clock.now();
@@ -132,10 +133,7 @@ async function advance(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
     const person = await prisma.enginePerson.findFirst({
       where: { id: row.personId, retiredAt: null },
     });
-    if (!person) {
-      await prisma.projectItem.deleteMany({ where: { id: row.id } });
-      return false;
-    }
+    if (!person) return await adderIsGone(row);
     const claim = { personId: person.id, orgId: person.orgId };
     switch (row.state) {
       case "waiting":
@@ -146,12 +144,33 @@ async function advance(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
         return await stepCheck(row, claim, clock);
     }
     return false;
+  } catch (error) {
+    // One row that cannot be done must never hold up the others.
+    logger.warn("Adding stopped; it will be tried again", {
+      error: error instanceof Error ? error.name : "error",
+    });
+    await later(row, clock);
+    return false;
   } finally {
     await prisma.projectItem.updateMany({
       where: { id: row.id, leaseUntil },
       data: { leaseUntil: null },
     });
   }
+}
+
+// The person left the company or was erased. A copy that is stored stays as it
+// is (the engine keeps or erases the share itself, and the sweep follows);
+// what was not finished is dropped.
+async function adderIsGone(row: ProjectItem) {
+  if (row.state === "stored") {
+    await moveTo(row, "ready", {});
+    return true;
+  }
+  if (row.shareId)
+    await prisma.projectCopy.deleteMany({ where: { shareId: row.shareId } });
+  await prisma.projectItem.deleteMany({ where: { id: row.id } });
+  return false;
 }
 
 type Claim = { personId: string; orgId: string };
@@ -170,7 +189,15 @@ async function stepShare(
         connection_id: row.connectionId,
         item_id: row.itemId,
       });
-      await moveTo(row, "shared", { shareId: share.id, tries: 0 });
+      const moved = await moveTo(row, "shared", {
+        shareId: share.id,
+        tries: 0,
+      });
+      if (moved === 0) {
+        // The row went meanwhile: nobody must be left with a share.
+        await removeShare(claim, share.id).catch(() => undefined);
+        return false;
+      }
       return true;
     } catch (error) {
       if (!(error instanceof EngineHttpError)) throw error;
@@ -212,15 +239,20 @@ async function stepStore(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
     await later(row, clock);
     return false;
   }
+  const fresh = await prisma.projectItem.findUnique({ where: { id: row.id } });
+  // Removed while the content was read: removing finishes it, nothing is stored.
+  if (!fresh || fresh.hiddenAt) return false;
   await writeCopy(shareId, content);
-  const shown = displayFields(content);
+  if (content.kind === "email") await addAttachmentRows(row, content);
   // The row is gone when the share was removed and confirmed meanwhile.
-  const moved = await moveTo(row, "stored", { ...shown, tries: 0 });
+  const moved = await moveTo(row, "stored", {
+    ...displayFields(content),
+    tries: 0,
+  });
   if (moved === 0) {
     await prisma.projectCopy.deleteMany({ where: { shareId } });
     return false;
   }
-  if (content.kind === "email") await addAttachmentRows(row, content);
   return true;
 }
 
@@ -228,21 +260,36 @@ async function stepStore(row: ProjectItem, clock: RunClock, deps: WorkerDeps) {
 async function stepCheck(row: ProjectItem, claim: Claim, clock: RunClock) {
   const shareId = row.shareId as string;
   try {
-    const detail = await getSubject(claim, row.projectId);
-    if (detail.copies.some((c) => c.id === shareId)) {
+    if (await shareStillExists(claim, row.projectId, shareId)) {
       await moveTo(row, "ready", {});
       return true;
     }
   } catch (error) {
     if (!(error instanceof EngineHttpError)) throw error;
-    if (error.status !== 404) {
-      await later(row, clock);
-      return false;
-    }
+    await later(row, clock);
+    return false;
   }
   await prisma.projectCopy.deleteMany({ where: { shareId } });
   await prisma.projectItem.deleteMany({ where: { id: row.id } });
   return false;
+}
+
+// A person who has left the project cannot read it any more, but still sees
+// their own shares.
+async function shareStillExists(
+  claim: Claim,
+  projectId: string,
+  shareId: string,
+) {
+  try {
+    const detail = await getSubject(claim, projectId);
+    if (detail.copies.some((c) => c.id === shareId)) return true;
+  } catch (error) {
+    if (!(error instanceof EngineHttpError) || error.status !== 404)
+      throw error;
+  }
+  const mine = await sharesMine(claim);
+  return mine.copies.some((c) => c.id === shareId);
 }
 
 // A share whose content cannot be had is withdrawn; the adder is told why.
@@ -280,9 +327,9 @@ async function writeCopy(shareId: string, content: Content) {
     data: {
       shareId,
       kind: content.kind,
-      meta: content.meta as Prisma.InputJsonValue,
-      html: content.kind === "email" ? content.html : null,
-      text: content.kind === "email" ? content.text : null,
+      meta: withoutNul(content.meta) as Prisma.InputJsonValue,
+      html: content.kind === "email" ? withoutNul(content.html) : null,
+      text: content.kind === "email" ? withoutNul(content.text) : null,
     },
   });
   if (content.kind === "email") {
@@ -323,6 +370,17 @@ async function writeCopy(shareId: string, content: Content) {
   });
 }
 
+// Postgres refuses a NUL character in text; an email may carry one.
+function withoutNul<T>(value: T): T {
+  if (typeof value === "string") return value.replaceAll("\u0000", "") as T;
+  if (value === null || typeof value !== "object") return value;
+  return JSON.parse(
+    JSON.stringify(value, (_key, v) =>
+      typeof v === "string" ? v.replaceAll("\u0000", "") : v,
+    ),
+  );
+}
+
 function displayFields(content: Content) {
   if (content.kind === "email") {
     return {
@@ -341,6 +399,11 @@ function displayFields(content: Content) {
 // Attachments come along as items of their own, named after the mail.
 async function addAttachmentRows(row: ProjectItem, content: Content) {
   if (content.kind !== "email" || content.attachments.length === 0) return;
+  const parent = await prisma.projectItem.findFirst({
+    where: { id: row.id, hiddenAt: null },
+    select: { id: true },
+  });
+  if (!parent) return;
   await prisma.projectItem.createMany({
     data: content.attachments.map((a, i) => ({
       personId: row.personId,
@@ -425,36 +488,63 @@ async function finishRemovals(clock: RunClock) {
   let done = 0;
   const now = clock.now();
   const rows = await prisma.projectItem.findMany({
-    where: { hiddenAt: { not: null }, removeAt: { lte: now } },
+    where: {
+      hiddenAt: { not: null },
+      removeAt: { lte: now },
+      nextTryAt: { lte: now },
+    },
+    orderBy: { removeAt: "asc" },
     take: 100,
   });
-  for (const row of rows) {
+  for (const found of rows) {
     if (clock.expired()) return done;
     const leaseUntil = new Date(now.getTime() + LEASE_MS);
+    // The lease is taken only while the row is still hidden: an Undo that came
+    // first wins, and one that comes after is refused.
     const { count } = await prisma.projectItem.updateMany({
       where: {
-        id: row.id,
+        id: found.id,
         hiddenAt: { not: null },
         OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }],
       },
       data: { leaseUntil },
     });
     if (count === 0) continue;
-    if (!row.shareId || (await withdraw(row))) {
-      await prisma.projectItem.deleteMany({
-        where: { id: row.id, hiddenAt: { not: null } },
-      });
-      done++;
-    } else {
+    // Read again: the share may have been saved after the first look.
+    const row = await prisma.projectItem.findUnique({
+      where: { id: found.id },
+    });
+    if (!row) continue;
+    const outcome = await settleRemoval(row);
+    if (outcome === "retry") {
       await prisma.projectItem.updateMany({
         where: { id: row.id },
         data: { leaseUntil: null, nextTryAt: new Date(now.getTime() + 30_000) },
       });
+      continue;
     }
+    await prisma.projectItem.deleteMany({
+      where: { id: row.id, hiddenAt: { not: null } },
+    });
+    done++;
   }
+  return done + (await finishProjectRemovals(clock));
+}
 
+async function settleRemoval(row: ProjectItem): Promise<"done" | "retry"> {
+  if (!row.shareId) return "done";
+  // The item was added again and has the same share: only this row goes.
+  const sameShare = await prisma.projectItem.count({
+    where: { shareId: row.shareId, id: { not: row.id }, hiddenAt: null },
+  });
+  if (sameShare > 0) return "done";
+  return await withdraw(row);
+}
+
+async function finishProjectRemovals(clock: RunClock) {
+  let done = 0;
   const projects = await prisma.projectHidden.findMany({
-    where: { removeAt: { lte: now } },
+    where: { removeAt: { lte: clock.now() } },
     take: 20,
   });
   for (const hidden of projects) {
@@ -462,16 +552,24 @@ async function finishRemovals(clock: RunClock) {
     const person = await prisma.enginePerson.findFirst({
       where: { id: hidden.personId, retiredAt: null },
     });
-    if (person) {
-      try {
-        await deleteSubject(
-          { personId: person.id, orgId: person.orgId },
-          hidden.projectId,
-        );
-      } catch (error) {
-        if (!(error instanceof EngineHttpError) || error.status !== 404)
-          continue;
+    // Nobody can delete it now: it stays hidden, and nothing is lost.
+    if (!person) continue;
+    try {
+      await deleteSubject(
+        { personId: person.id, orgId: person.orgId },
+        hidden.projectId,
+      );
+    } catch (error) {
+      if (!(error instanceof EngineHttpError)) throw error;
+      // No longer the owner: the project is shown again as it was.
+      if (error.status === 403) {
+        await prisma.projectHidden.deleteMany({
+          where: { projectId: hidden.projectId },
+        });
+        done++;
+        continue;
       }
+      if (error.status !== 404) continue;
     }
     await prisma.projectItem.deleteMany({
       where: { projectId: hidden.projectId, hiddenAt: null, shareId: null },
@@ -484,20 +582,31 @@ async function finishRemovals(clock: RunClock) {
   return done;
 }
 
-async function withdraw(row: ProjectItem) {
-  const person = await prisma.enginePerson.findFirst({
-    where: { id: row.removedBy ?? row.personId, retiredAt: null },
-  });
-  if (!person) return false;
-  try {
-    await removeShare(
-      { personId: person.id, orgId: person.orgId },
-      row.shareId as string,
-    );
-    return true;
-  } catch (error) {
-    return error instanceof EngineHttpError && error.status === 404;
+// The one who removed it asks first; if the engine does not take that, the
+// adder does. When nobody is left to ask, the row goes and the engine keeps
+// or erases the share itself.
+async function withdraw(row: ProjectItem): Promise<"done" | "retry"> {
+  const candidates = [...new Set([row.removedBy, row.personId])].filter(
+    (id): id is string => Boolean(id),
+  );
+  for (const id of candidates) {
+    const person = await prisma.enginePerson.findFirst({
+      where: { id, retiredAt: null },
+    });
+    if (!person) continue;
+    try {
+      await removeShare(
+        { personId: person.id, orgId: person.orgId },
+        row.shareId as string,
+      );
+      return "done";
+    } catch (error) {
+      if (!(error instanceof EngineHttpError)) throw error;
+      if (error.status === 404 || error.status === 403) continue;
+      return "retry";
+    }
   }
+  return "done";
 }
 
 // Step 9: delete the bytes of every removed copy, and only then confirm.

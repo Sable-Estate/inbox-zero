@@ -303,7 +303,7 @@ async function finishRow(row: EngineOutbox) {
       where: { id: row.connectionId, retiredAt: { not: null } },
     });
   }
-  if (row.kind === "remove_person" || row.kind === "person_left") {
+  if (row.kind === "remove_person") {
     await prisma.$transaction([
       prisma.engineConnection.deleteMany({
         where: { personId: row.personId, retiredAt: { not: null } },
@@ -312,6 +312,13 @@ async function finishRow(row: EngineOutbox) {
         where: { id: row.personId, retiredAt: { not: null } },
       }),
     ]);
+  }
+  // Who left keeps the retired row: if the user is deleted later, the sweep
+  // asks the engine to erase them and what they shared.
+  if (row.kind === "person_left") {
+    await prisma.engineConnection.deleteMany({
+      where: { personId: row.personId, retiredAt: { not: null } },
+    });
   }
 }
 

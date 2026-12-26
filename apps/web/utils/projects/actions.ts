@@ -29,6 +29,14 @@ const logger = createScopedLogger("projects-actions");
 
 export const UNDO_MS = 60 * 1000;
 
+// A project its owner has deleted is gone for everybody, whatever they ask.
+async function assertNotHidden(projectId: string) {
+  const hidden = await prisma.projectHidden.findUnique({
+    where: { projectId },
+  });
+  if (hidden) throw new ProjectUnavailableError();
+}
+
 export async function createProject(
   userId: string,
   input: { name: string; kind: ProjectKind },
@@ -48,6 +56,7 @@ export async function changeProject(
   change: { name?: string; archived?: boolean },
 ) {
   const person = await requireProjectPerson(userId);
+  await assertNotHidden(projectId);
   await viaEngine(() => updateSubject(person.claim, projectId, change));
 }
 
@@ -91,6 +100,7 @@ export async function addPerson(
   colleagueUserId: string,
 ) {
   const person = await requireProjectPerson(userId);
+  await assertNotHidden(projectId);
   const detail = await viaEngine(() => getSubject(person.claim, projectId));
   const [org] = await prisma.$queryRaw<{ org_id: string }[]>`
     SELECT org_id FROM (${PERSON_ORG_SQL}) o WHERE user_id = ${colleagueUserId}`;
@@ -129,7 +139,8 @@ export async function removePerson(
   await viaEngine(() => removeSubjectMember(person.claim, projectId, personId));
 }
 
-// What the person added stays, unless they take it out too.
+// What the person added stays, unless they take it out too. Their items are
+// only taken out once the engine has accepted that they left.
 export async function leaveProject(
   userId: string,
   projectId: string,
@@ -137,22 +148,20 @@ export async function leaveProject(
 ) {
   const person = await requireProjectPerson(userId);
   await viaEngine(() => getSubject(person.claim, projectId));
-  if (takeOut) {
-    await prisma.projectItem.updateMany({
-      where: { projectId, personId: person.personId, hiddenAt: null },
-      data: {
-        hiddenAt: new Date(),
-        removeAt: new Date(),
-        removedBy: person.personId,
-      },
-    });
-  }
   await viaEngine(() =>
     removeSubjectMember(person.claim, projectId, person.personId),
   );
+  if (takeOut) {
+    const at = new Date();
+    await prisma.projectItem.updateMany({
+      where: { projectId, personId: person.personId, hiddenAt: null },
+      data: { hiddenAt: at, removeAt: at, removedBy: person.personId },
+    });
+  }
 }
 
-// Hidden for everybody now; the engine is told when the minute is over.
+// Hidden for everybody now; the engine is told when the minute is over, so
+// Undo loses nothing. The attachments of an email go with it.
 export async function removeItem(
   userId: string,
   projectId: string,
@@ -172,35 +181,54 @@ export async function removeItem(
     row &&
     (row.personId === person.personId || detail.owner_id === person.personId);
   if (!row || !mayRemove) throw new ProjectUnavailableError();
-  if (!row.shareId) {
-    await prisma.projectItem.deleteMany({ where: { id: row.id } });
-    return { undoId: null };
-  }
+  // A row that has no share yet is hidden too, never deleted: a worker may be
+  // asking for its share right now, and the removal then finishes it.
+  const removeAt = row.shareId ? new Date(now.getTime() + UNDO_MS) : now;
   await prisma.projectItem.updateMany({
-    where: { id: row.id },
-    data: {
-      hiddenAt: now,
-      removeAt: new Date(now.getTime() + UNDO_MS),
-      removedBy: person.personId,
-    },
+    where: { id: row.id, hiddenAt: null },
+    data: { hiddenAt: now, removeAt, removedBy: person.personId },
   });
-  return { undoId: row.id };
+  if (row.kind === "email") {
+    await prisma.projectItem.updateMany({
+      where: {
+        projectId,
+        personId: row.personId,
+        connectionId: row.connectionId,
+        itemId: { startsWith: `${row.itemId}/file/` },
+        hiddenAt: null,
+      },
+      data: { hiddenAt: now, removeAt, removedBy: person.personId },
+    });
+  }
+  return { undoId: row.shareId ? row.id : null };
 }
 
+// Refused once the worker has the item or the minute is over; the answer says so.
 export async function undoRemoveItem(
   userId: string,
   projectId: string,
   rowId: string,
-  now = new Date(),
+  now?: Date,
 ) {
   const person = await requireProjectPerson(userId);
   await viaEngine(() => getSubject(person.claim, projectId));
+  const at = now ?? new Date();
+  const row = await prisma.projectItem.findFirst({
+    where: { id: rowId, projectId, removedBy: person.personId },
+  });
+  if (!row) return { restored: false };
   const { count } = await prisma.projectItem.updateMany({
     where: {
-      id: rowId,
       projectId,
+      personId: row.personId,
+      connectionId: row.connectionId,
       removedBy: person.personId,
-      removeAt: { gt: now },
+      removeAt: { gt: at },
+      OR: [
+        { id: row.id },
+        { itemId: { startsWith: `${row.itemId}/file/` }, kind: "file" },
+      ],
+      AND: [{ OR: [{ leaseUntil: null }, { leaseUntil: { lt: at } }] }],
     },
     data: { hiddenAt: null, removeAt: null, removedBy: null },
   });
@@ -301,6 +329,7 @@ export async function addItems(
   target: AddTarget,
 ) {
   const person = await requireProjectPerson(userId);
+  await assertNotHidden(projectId);
   await viaEngine(() => getSubject(person.claim, projectId));
   const resolved = await resolveTarget(userId, target);
   const link = await ensureEngineConnection({
@@ -316,11 +345,30 @@ export async function addItems(
     source: resolved.source,
     kind: resolved.kind,
   }));
+  // An item removed a moment ago is brought back, while its minute lasts.
+  const at = new Date();
+  const restored = await prisma.projectItem.updateMany({
+    where: {
+      personId: person.personId,
+      projectId,
+      connectionId: link.connectionId,
+      itemId: { in: resolved.itemIds },
+      hiddenAt: { not: null },
+      removeAt: { gt: at },
+      OR: [{ leaseUntil: null }, { leaseUntil: { lt: at } }],
+    },
+    data: { hiddenAt: null, removeAt: null, removedBy: null },
+  });
   const { count } = await prisma.projectItem.createMany({
     data,
     skipDuplicates: true,
   });
-  return { added: count, known: data.length - count };
+  const added = count + restored.count;
+  return {
+    added,
+    known: Math.max(data.length - added, 0),
+    itemIds: resolved.itemIds,
+  };
 }
 
 async function resolveTarget(userId: string, target: AddTarget) {

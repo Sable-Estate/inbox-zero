@@ -65,7 +65,7 @@ CREATE TABLE "ProjectHidden" (
 CREATE INDEX "ProjectItem_projectId_idx" ON "ProjectItem"("projectId");
 CREATE INDEX "ProjectItem_state_nextTryAt_idx" ON "ProjectItem"("state", "nextTryAt");
 CREATE INDEX "ProjectItem_shareId_idx" ON "ProjectItem"("shareId");
-CREATE UNIQUE INDEX "ProjectItem_personId_projectId_connectionId_itemId_key" ON "ProjectItem"("personId", "projectId", "connectionId", "itemId");
+CREATE UNIQUE INDEX "ProjectItem_active_key" ON "ProjectItem"("personId", "projectId", "connectionId", "itemId") WHERE "hiddenAt" IS NULL;
 
 -- AddForeignKey
 ALTER TABLE "ProjectCopyPart" ADD CONSTRAINT "ProjectCopyPart_shareId_fkey" FOREIGN KEY ("shareId") REFERENCES "ProjectCopy"("shareId") ON DELETE CASCADE ON UPDATE CASCADE;

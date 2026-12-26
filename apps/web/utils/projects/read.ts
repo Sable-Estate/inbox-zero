@@ -29,6 +29,8 @@ export type ProjectItemView = {
   failReason: string | null;
   openInEmails: { emailAccountId: string; messageId: string } | null;
   parentOf: string | null;
+  // The provider's own id of what the person added; only for their own items.
+  itemRef: string | null;
 };
 
 export type ProjectView = {
@@ -169,6 +171,7 @@ export async function readProject(
               messageId: row.itemId.split("/file/")[0],
             }
           : null,
+      itemRef: isMine ? row.itemId : null,
       parentOf: row.itemId.includes("/file/")
         ? row.itemId.split("/file/")[0]
         : null,
@@ -230,7 +233,7 @@ export async function openCopy(
       })
     : null;
   if (!row || !copy) throw new ProjectUnavailableError();
-  return { row, copy };
+  return { row, copy, visibleRows: rows };
 }
 
 export async function personNames(personIds: string[]) {

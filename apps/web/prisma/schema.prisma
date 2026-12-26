@@ -3557,7 +3557,8 @@ model ProjectItem {
   removeAt     DateTime? // the engine is told then
   removedBy    String? // engine person id who removed it
 
-  @@unique([personId, projectId, connectionId, itemId])
+  // A hidden row (waiting for its removal) does not stop the same item being added again.
+  @@unique([personId, projectId, connectionId, itemId], map: "ProjectItem_active_key", where: raw("\"hiddenAt\" IS NULL"))
   @@index([projectId])
   @@index([state, nextTryAt])
   @@index([shareId])

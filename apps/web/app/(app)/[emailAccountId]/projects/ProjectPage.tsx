@@ -98,7 +98,12 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   });
   const { executeAsync: removeItem } = useAction(removeProjectItemAction);
   const { execute: undoItem } = useAction(undoRemoveProjectItemAction, {
-    onSuccess: () => mutate(),
+    onSuccess: ({ data }) => {
+      if (data?.restored) mutate();
+      else toastError({ description: t`It is too late to undo this` });
+    },
+    onError: ({ error }) =>
+      toastError({ description: getActionErrorMessage(error) }),
   });
   const { execute: retry } = useAction(retryProjectItemAction, {
     onSuccess: () => mutate(),
@@ -113,10 +118,14 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   });
   const { executeAsync: deleteProject } = useAction(deleteProjectAction);
   const { execute: undoDelete } = useAction(undoDeleteProjectAction, {
-    onSuccess: () => {
-      mutate();
-      refreshList();
+    onSuccess: ({ data }) => {
+      if (data?.restored) {
+        mutate();
+        refreshList();
+      } else toastError({ description: t`It is too late to undo this` });
     },
+    onError: ({ error }) =>
+      toastError({ description: getActionErrorMessage(error) }),
   });
   const { execute: leave, isExecuting: leaving } = useAction(
     leaveProjectAction,
@@ -218,8 +227,12 @@ export function ProjectPage({ projectId }: { projectId: string }) {
 
   const remove = async (item: ProjectItemView) => {
     const result = await removeItem({ projectId, itemId: item.id });
+    if (!result?.data) {
+      toastError({ description: failureOf(result) });
+      return;
+    }
     mutate();
-    const undoId = result?.data?.undoId;
+    const undoId = result.data.undoId;
     if (undoId) {
       toastUndo({
         message: t`Removed from this project`,
@@ -228,7 +241,11 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     }
   };
   const removeMember = async (personId: string, name: string) => {
-    await removePerson({ projectId, personId });
+    const result = await removePerson({ projectId, personId });
+    if (result?.serverError || result?.validationErrors) {
+      toastError({ description: failureOf(result) });
+      return;
+    }
     mutate();
     toastUndo({
       message: t`${name} was removed`,
@@ -236,7 +253,11 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     });
   };
   const deleteIt = async () => {
-    await deleteProject({ projectId });
+    const result = await deleteProject({ projectId });
+    if (result?.serverError || result?.validationErrors) {
+      toastError({ description: failureOf(result) });
+      return;
+    }
     refreshList();
     router.push(listHref);
     toastUndo({
@@ -472,6 +493,16 @@ const TAB_LABELS = {
   outputs: msg`Outputs`,
   people: msg`People`,
 };
+
+// What a finished action says when it did not work.
+function failureOf(
+  result: { serverError?: string; validationErrors?: unknown } | undefined,
+) {
+  return getActionErrorMessage({
+    serverError: result?.serverError,
+    validationErrors: result?.validationErrors,
+  } as Parameters<typeof getActionErrorMessage>[0]);
+}
 
 function EmptyProject() {
   return (

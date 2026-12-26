@@ -114,6 +114,7 @@ import { runEngineSync } from "@/utils/engine/run";
 import { mergeAccount } from "@/utils/user/merge-account";
 import { createScopedLogger } from "@/utils/logger";
 import { getProjectPerson } from "@/utils/projects/access";
+import { ensurePerson } from "@/utils/engine/identity";
 
 vi.setConfig({ testTimeout: 120_000 });
 
@@ -551,6 +552,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     await sync();
     // Dana is in Ben's projects and owns the one Ben owned; Ben left.
     expect((await readProject("pj-dana", id)).items).toHaveLength(1);
+    expect(
+      await prisma.projectItem.count({ where: { personId: ben!.personId } }),
+    ).toBe(0);
     expect((await readProject("pj-dana", other)).ownerId).toBe(dana!.personId);
     expect(engine.projects.leftPeople.has(ben!.personId)).toBe(true);
   });
@@ -691,6 +695,477 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
     expect(bytes.data.toString()).toContain("ATTACHMENTBYTES");
   });
 
+  describe("repairs after the first review", () => {
+    it("merging into a sign-in without an organization moves the old one's projects over", async () => {
+      await seedUser("pj-pia", null);
+      await ensurePerson("pj-pia", new Date());
+      const { id } = await createProject("pj-ben", {
+        name: "Alone",
+        kind: "legal",
+      });
+      const ben = await getProjectPerson("pj-ben");
+      await merge("pj-ben", "pj-pia");
+      await sync();
+      expect(engine.projects.subjects.has(id)).toBe(true);
+      const pia = await getProjectPerson("pj-pia");
+      expect(pia!.personId).toBe(ben!.personId);
+      expect((await readProject("pj-pia", id)).ownerId).toBe(ben!.personId);
+    });
+
+    it("merging that fails in the database leaves the old sign-in as it was", async () => {
+      const { id } = await createProject("pj-ben", {
+        name: "Mine",
+        kind: "project",
+      });
+      const before = await getProjectPerson("pj-ben");
+      await expect(
+        mergeAccount({
+          sourceAccountId: "no-such-account",
+          sourceUserId: "pj-ben",
+          targetUserId: "pj-dana",
+          email: "x@example.invalid",
+          name: null,
+          logger: createScopedLogger("test"),
+        }),
+      ).rejects.toThrow();
+      const after = await prisma.enginePerson.findFirst({
+        where: { userId: "pj-ben", retiredAt: null },
+      });
+      expect(after?.id).toBe(before!.personId);
+      expect((await readProject("pj-ben", id)).name).toBe("Mine");
+    });
+
+    it("one row that cannot be written does not hold up the others", async () => {
+      await indexMail("pj-ana", ["m1", "m2"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      await addThread("pj-ana", id, "m2");
+      const real = prisma.projectCopy.create.bind(prisma.projectCopy);
+      let failed = 0;
+      const spy = vi.spyOn(prisma.projectCopy, "create").mockImplementation(((
+        args: never,
+      ) => {
+        failed++;
+        if (failed === 1)
+          return Promise.reject(new Error("made-up database refusal"));
+        return real(args);
+      }) as never);
+      await runProjectWorker({ budgetMs: 20_000 });
+      spy.mockRestore();
+      expect(
+        await prisma.projectItem.count({ where: { state: "ready" } }),
+      ).toBe(1);
+      await finish();
+      expect(
+        await prisma.projectItem.count({ where: { state: "ready" } }),
+      ).toBe(2);
+    });
+
+    it("a NUL character in an email does not make the copy fail", async () => {
+      ana.add({ id: "nul", threadId: "t-nul", bodyText: "before\u0000after" });
+      await enqueueEngineItems({
+        source: "gmail",
+        sourceRowId: "pj-ana",
+        items: [
+          {
+            item_id: "nul",
+            kind: "email",
+            version: 1,
+            op: "upsert",
+            title: "t",
+          },
+        ],
+      });
+      await sendAll("pj-ana", "gmail");
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "nul");
+      await finish();
+      const copy = await prisma.projectCopy.findFirstOrThrow({
+        where: { kind: "email" },
+      });
+      expect(copy.text).toBe("beforeafter");
+    });
+
+    it("leaving while an item is being added: the share stays and the copy is kept", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await addThread("pj-ana", id, "m1");
+      let left = false;
+      await runProjectWorker({
+        budgetMs: 20_000,
+        readContent: async (row) => {
+          if (!left) {
+            left = true;
+            await leaveProject("pj-ana", id, { takeOut: false });
+          }
+          const { readItemContent } = await import("@/utils/projects/content");
+          return await readItemContent(row);
+        },
+      });
+      await finish();
+      expect(engine.projects.copiesOf(id)).toHaveLength(1);
+      expect(
+        (await readProject("pj-ben", id)).items.map((i) => i.state),
+      ).toEqual(["ready"]);
+      expect(await prisma.projectCopy.count()).toBe(1);
+    });
+
+    it("a deleted project stays hidden when its owner is gone before the minute is over", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      await deleteProject("pj-ana", id, new Date(Date.now() - 61_000));
+      await prisma.member.deleteMany({ where: { emailAccountId: "pj-ana" } });
+      await sync();
+      await finish();
+      await expect(readProject("pj-ben", id)).rejects.toThrow(
+        ProjectUnavailableError,
+      );
+      expect(await prisma.projectHidden.count()).toBe(1);
+      expect(engine.projects.subjects.has(id)).toBe(true);
+    });
+
+    it("removing an item while its share is being asked for leaves no share behind", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      const row = await prisma.projectItem.findFirstOrThrow();
+      let removed = false;
+      engine.onRequest = async (r) => {
+        if (!removed && r.path.endsWith("/shares") && r.method === "POST") {
+          removed = true;
+          await removeItem("pj-ana", id, row.id, new Date(Date.now() - 61_000));
+        }
+      };
+      await runProjectWorker({ budgetMs: 20_000 });
+      engine.onRequest = null;
+      await finish();
+      expect(engine.projects.copiesOf(id)).toHaveLength(0);
+      expect(await prisma.projectItem.count()).toBe(0);
+      expect(await prisma.projectCopy.count()).toBe(0);
+    });
+
+    it("adding an item again within the minute of Undo keeps it", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      const [item] = (await readProject("pj-ana", id)).items;
+      await removeItem("pj-ana", id, item.id);
+      const again = await addThread("pj-ana", id, "m1");
+      expect(again.added).toBe(1);
+      await prisma.projectItem.updateMany({
+        data: { removeAt: new Date(Date.now() - 1000) },
+      });
+      await finish();
+      expect(
+        (await readProject("pj-ana", id)).items.map((i) => i.state),
+      ).toEqual(["ready"]);
+      expect(engine.projects.copiesOf(id)).toHaveLength(1);
+    });
+
+    it("an item added again after its removal was due, but before it was told, gets a new life", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      const [item] = (await readProject("pj-ana", id)).items;
+      await removeItem("pj-ana", id, item.id, new Date(Date.now() - 120_000));
+      const again = await addThread("pj-ana", id, "m1");
+      expect(again.added).toBe(1);
+      await finish();
+      expect(
+        (await readProject("pj-ana", id)).items.map((i) => i.state),
+      ).toEqual(["ready"]);
+      expect(engine.projects.copiesOf(id)).toHaveLength(1);
+    });
+
+    it("a person who left the company and is deleted later is erased with what they shared", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await addPerson("pj-ana", id, "pj-dana");
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      const person = await getProjectPerson("pj-ana");
+      await prisma.member.deleteMany({ where: { emailAccountId: "pj-ana" } });
+      await sync();
+      expect(engine.projects.leftPeople.has(person!.personId)).toBe(true);
+      expect(await prisma.projectCopy.count()).toBe(1);
+      await prisma.emailAccount.deleteMany({ where: { id: "pj-ana" } });
+      await prisma.user.delete({ where: { id: "pj-ana" } });
+      await sync();
+      await finish();
+      expect(engine.removedPeople.has(person!.personId)).toBe(true);
+      expect(await prisma.projectCopy.count()).toBe(0);
+      expect((await readProject("pj-ben", id)).items).toEqual([]);
+    });
+
+    it("attachments are made for an email that is still there, and not for one removed meanwhile", async () => {
+      ana.add({
+        id: "att2",
+        threadId: "t-att2",
+        attachments: [{ name: "a.pdf" }],
+      });
+      await enqueueEngineItems({
+        source: "gmail",
+        sourceRowId: "pj-ana",
+        items: [
+          {
+            item_id: "att2",
+            kind: "email",
+            version: 1,
+            op: "upsert",
+            title: "t",
+          },
+          {
+            item_id: "att2/file/1",
+            kind: "file",
+            version: 1,
+            op: "upsert",
+            title: "a.pdf",
+          },
+        ],
+      });
+      await sendAll("pj-ana", "gmail");
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "att2");
+      let removed = false;
+      await runProjectWorker({
+        budgetMs: 20_000,
+        readContent: async (row) => {
+          if (!removed && row.itemId === "att2") {
+            removed = true;
+            await removeItem(
+              "pj-ana",
+              id,
+              row.id,
+              new Date(Date.now() - 61_000),
+            );
+          }
+          const { readItemContent } = await import("@/utils/projects/content");
+          return await readItemContent(row);
+        },
+      });
+      await finish();
+      expect(await prisma.projectItem.count()).toBe(0);
+      expect(engine.projects.copiesOf(id)).toHaveLength(0);
+    });
+
+    it("removing an email takes its attachments with it, and Undo brings both back", async () => {
+      ana.add({
+        id: "att3",
+        threadId: "t-att3",
+        attachments: [{ name: "b.pdf" }],
+      });
+      await enqueueEngineItems({
+        source: "gmail",
+        sourceRowId: "pj-ana",
+        items: [
+          {
+            item_id: "att3",
+            kind: "email",
+            version: 1,
+            op: "upsert",
+            title: "t",
+          },
+          {
+            item_id: "att3/file/1",
+            kind: "file",
+            version: 1,
+            op: "upsert",
+            title: "b.pdf",
+          },
+        ],
+      });
+      await sendAll("pj-ana", "gmail");
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "att3");
+      await finish();
+      const mailItem = (await readProject("pj-ana", id)).items.find(
+        (i) => i.kind === "email",
+      )!;
+      const t0 = new Date();
+      const removal = await removeItem("pj-ana", id, mailItem.id, t0);
+      expect((await readProject("pj-ana", id)).items).toEqual([]);
+      expect(
+        (await undoRemoveItem("pj-ana", id, removal.undoId!, t0)).restored,
+      ).toBe(true);
+      expect((await readProject("pj-ana", id)).items).toHaveLength(2);
+    });
+
+    it("Undo fails, and says so, once the worker holds the item", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      const [item] = (await readProject("pj-ana", id)).items;
+      const t0 = new Date(Date.now() - 59_900);
+      const removal = await removeItem("pj-ana", id, item.id, t0);
+      await prisma.projectItem.updateMany({
+        data: { leaseUntil: new Date(Date.now() + 60_000) },
+      });
+      expect(
+        (await undoRemoveItem("pj-ana", id, removal.undoId!, new Date()))
+          .restored,
+      ).toBe(false);
+    });
+
+    it("leaving that the engine refuses takes nothing out", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ana", id, "pj-ben");
+      await addThread("pj-ana", id, "m1");
+      await finish();
+      engine.forced.push({
+        status: 503,
+        code: "storage_unavailable",
+        match: (r) => r.method === "DELETE" && r.path.includes("/members/"),
+      });
+      await expect(
+        leaveProject("pj-ana", id, { takeOut: true }),
+      ).rejects.toThrow();
+      engine.forced.length = 0;
+      await prisma.projectItem.updateMany({ data: { removeAt: new Date(0) } });
+      await finish();
+      expect((await readProject("pj-ana", id)).items).toHaveLength(1);
+      expect(engine.projects.copiesOf(id)).toHaveLength(1);
+    });
+
+    it("a removal whose person has left the company does not block the others", async () => {
+      await indexMail("pj-ana", ["m1"]);
+      await indexMail("pj-ben", ["b1"]);
+      const { id } = await createProject("pj-ben", {
+        name: "Harbor",
+        kind: "project",
+      });
+      await addPerson("pj-ben", id, "pj-ana");
+      await addThread("pj-ana", id, "m1");
+      await addItems("pj-ben", id, {
+        kind: "thread",
+        emailAccountId: "pj-ben",
+        id: "t-b1",
+      });
+      await finish();
+      const items = (await readProject("pj-ben", id)).items;
+      const anas = items.find((i) => i.sharedBy.name === "pj-ana")!;
+      const bens = items.find((i) => i.sharedBy.name === "pj-ben")!;
+      await removeItem("pj-ana", id, anas.id, new Date(Date.now() - 61_000));
+      await prisma.member.deleteMany({ where: { emailAccountId: "pj-ana" } });
+      await sync();
+      await removeItem("pj-ben", id, bens.id, new Date(Date.now() - 61_000));
+      await finish();
+      expect(engine.projects.copiesOf(id).map((c) => c.itemId)).not.toContain(
+        "b1",
+      );
+      expect(
+        await prisma.projectCopy.count({ where: { shareId: bens.id } }),
+      ).toBe(0);
+    });
+
+    it("a picture used a thousand times does not swell the page past a fixed limit", async () => {
+      await prisma.projectCopy.create({
+        data: {
+          shareId: "big-share",
+          kind: "email",
+          complete: true,
+          meta: {
+            subject: "s",
+            from: [],
+            to: [],
+            cc: [],
+            date: new Date().toISOString(),
+          },
+          html: '<img src="cid:p">'.repeat(1000),
+        },
+      });
+      await prisma.projectCopyPart.create({
+        data: {
+          shareId: "big-share",
+          kind: "inline",
+          name: "p",
+          seq: 0,
+          mime: "image/png",
+          data: Buffer.alloc(4 * 1024 * 1024),
+        },
+      });
+      const { id } = await createProject("pj-ana", {
+        name: "Harbor",
+        kind: "project",
+      });
+      const link = await ensureEngineConnection({
+        source: "gmail",
+        sourceRowId: "pj-ana",
+      });
+      const person = await getProjectPerson("pj-ana");
+      await prisma.projectItem.create({
+        data: {
+          personId: person!.personId,
+          projectId: id,
+          connectionId: link!.connectionId,
+          itemId: "x",
+          source: "gmail",
+          kind: "email",
+          state: "ready",
+          shareId: "big-share",
+        },
+      });
+      engine.projects.shares.set("big-share", {
+        id: "big-share",
+        subjectId: id,
+        orgId: "org-one",
+        sharerId: person!.personId,
+        connectionId: link!.connectionId,
+        itemId: "x",
+        sharedAt: new Date().toISOString(),
+        removed: false,
+      } as never);
+      const detail = await readItemDetail("pj-ana", id, "big-share");
+      expect(
+        detail.kind === "email" && (detail.html ?? "").length,
+      ).toBeLessThan(40 * 1024 * 1024);
+    });
+  });
+
   it("no title, name or address in logs", async () => {
     ana.add({
       id: "secret",
@@ -812,7 +1287,7 @@ async function sendAll(userId: string, source: "gmail" | "raven_drive") {
   await runLane(link!.connectionId, createRunClock(new Date()));
 }
 
-async function seedUser(id: string, orgId: string) {
+async function seedUser(id: string, orgId: string | null) {
   await prisma.user.create({
     data: { id, email: `${id}@example.invalid`, name: id },
   });
@@ -827,6 +1302,7 @@ async function seedUser(id: string, orgId: string) {
       accountId: account.id,
     },
   });
+  if (!orgId) return;
   await prisma.organization.upsert({
     where: { id: orgId },
     create: { id: orgId, name: orgId, slug: orgId },
