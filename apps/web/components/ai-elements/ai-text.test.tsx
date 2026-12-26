@@ -303,6 +303,34 @@ describe("text written by an AI", () => {
     });
   });
 
+  it("gives each text its own footnote ids", async () => {
+    const { container } = render(
+      <>
+        <Response>{"First[^1]\n\n[^1]: One."}</Response>
+        <Response>{"Second[^1]\n\n[^1]: Two."}</Response>
+      </>,
+    );
+    await shown(/Two\./);
+
+    const ids = [...container.querySelectorAll("[id]")].map((node) => node.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const node of container.querySelectorAll("[aria-describedby]")) {
+      expect(
+        container.querySelector(
+          `[id="${node.getAttribute("aria-describedby")}"]`,
+        ),
+      ).not.toBeNull();
+    }
+    for (const link of container.querySelectorAll("a[href^='#']")) {
+      const target = container.querySelector(
+        `[id="${link.getAttribute("href")?.slice(1)}"]`,
+      );
+      expect(target?.closest("div[class*='size-full']")).toBe(
+        link.closest("div[class*='size-full']"),
+      );
+    }
+  });
+
   it.each([
     ["plugins", { plugins: {} }],
     ["rehypePlugins", { rehypePlugins: [] }],

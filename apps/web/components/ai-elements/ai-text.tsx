@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, type ComponentProps } from "react";
+import { memo, useId, useMemo, type ComponentProps } from "react";
 import { useLingui } from "@lingui/react/macro";
 import {
   defaultComponents,
@@ -91,9 +91,10 @@ export const AiText = memo(
     ...props
   }: AiTextProps) => {
     const { t } = useLingui();
+    const idPrefix = useId().replace(/:/g, "");
     const rehypePlugins = useMemo(
-      () => buildRehypePlugins({ rawHtml, allowedTags }),
-      [rawHtml, allowedTags],
+      () => buildRehypePlugins({ rawHtml, allowedTags, idPrefix }),
+      [rawHtml, allowedTags, idPrefix],
     );
     const windowTexts = useMemo(
       () => ({
@@ -133,9 +134,11 @@ AiText.displayName = "AiText";
 function buildRehypePlugins({
   rawHtml,
   allowedTags,
+  idPrefix,
 }: {
   rawHtml: boolean;
   allowedTags: Record<string, string[]> | undefined;
+  idPrefix: string;
 }) {
   const schema = allowedTags
     ? {
@@ -150,16 +153,59 @@ function buildRehypePlugins({
   return [
     ...(rawHtml ? [defaultRehypePlugins.raw] : []),
     [sanitizePlugin, schema],
-    [picturesAsText, { customTags: Object.keys(allowedTags ?? {}) }],
+    [picturesAsText, { customTags: Object.keys(allowedTags ?? {}), idPrefix }],
     defaultRehypePlugins.harden,
   ] as ComponentProps<typeof Streamdown>["rehypePlugins"];
 }
 
-function picturesAsText({ customTags }: { customTags: string[] }) {
+function picturesAsText({
+  customTags,
+  idPrefix,
+}: {
+  customTags: string[];
+  idPrefix: string;
+}) {
   const custom = new Set(customTags);
   return (tree: HastNode) => {
     showPicturesAsText(tree, custom);
+    prefixIds(tree, idPrefix);
   };
+}
+
+// Every answer on a page numbers its footnotes the same way, so each one gets
+// ids of its own and its links stay inside it.
+function prefixIds(tree: HastNode, prefix: string) {
+  const ids = new Set<string>();
+  visit(tree, (node) => {
+    const id = node.properties?.id;
+    if (typeof id === "string") ids.add(id);
+  });
+  if (!ids.size) return;
+
+  const prefixed = (id: string) => `${prefix}-${id}`;
+  visit(tree, (node) => {
+    const properties = node.properties;
+    if (!properties) return;
+
+    if (typeof properties.id === "string") {
+      properties.id = prefixed(properties.id);
+    }
+    const href = properties.href;
+    if (typeof href === "string" && ids.has(href.slice(1)) && href[0] === "#") {
+      properties.href = `#${prefixed(href.slice(1))}`;
+    }
+    const describedBy = properties.ariaDescribedBy;
+    if (Array.isArray(describedBy)) {
+      properties.ariaDescribedBy = describedBy.map((id) =>
+        typeof id === "string" && ids.has(id) ? prefixed(id) : id,
+      );
+    }
+  });
+}
+
+function visit(node: HastNode, visitor: (node: HastNode) => void) {
+  visitor(node);
+  for (const child of node.children ?? []) visit(child, visitor);
 }
 
 function showPicturesAsText(parent: HastNode, customTags: Set<string>) {

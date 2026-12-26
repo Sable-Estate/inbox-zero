@@ -26,6 +26,7 @@ import { posthogCaptureEvent } from "@/utils/posthog";
 import { checkHasAccess } from "@/utils/premium/server";
 import prisma from "@/utils/prisma";
 import { textToHtmlParagraphs } from "@/utils/string";
+import { picturesAsAltText } from "@/utils/email/pictures-as-alt-text";
 import { getEmailAccountWithAi, getWritingStyle } from "@/utils/user/get";
 
 /**
@@ -297,7 +298,7 @@ async function createFollowUpDraft({
   const { id } = await emailProvider.createDraft({
     to: recipients.map((recipient) => recipient.email).join(", "),
     subject: draft.subject,
-    messageHtml: textToHtmlParagraphs(draft.body),
+    messageHtml: textToHtmlParagraphs(picturesAsAltText(draft.body, "text")),
   });
 
   await prisma.meeting.update({

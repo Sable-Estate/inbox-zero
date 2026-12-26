@@ -117,3 +117,60 @@ describe("picturesAsAltText in html", () => {
     expect(picturesAsAltText(input, "html")).toBe(expected);
   });
 });
+
+describe("picturesAsAltText edge cases", () => {
+  it.each([
+    ["text", "text"],
+    ["html", "html"],
+  ] as const)("leaves no picture when removing one joins a new one in %s", (_name, mode) => {
+    const input = `<im<img src="https://pictures.example/x.png" alt="">g src=https://pictures.example/a.png alt="a cat">`;
+
+    expect(picturesAsAltText(input, mode)).not.toMatch(
+      /<img|pictures\.example/,
+    );
+  });
+
+  it("removes a picture whose address has an apostrophe", () => {
+    expect(
+      picturesAsAltText(
+        "Hi <img src=https://p.example/o'x.png alt=cat> bye",
+        "html",
+      ),
+    ).toBe("Hi cat bye");
+  });
+
+  it("reads alt and not data-alt", () => {
+    expect(
+      picturesAsAltText(
+        '<img data-alt="no" src="https://p.example/a.png" alt="yes">',
+        "text",
+      ),
+    ).toBe("yes");
+  });
+
+  it("keeps an entity in markdown alt text as it is in html", () => {
+    expect(picturesAsAltText(`![a &amp; b](${PIC})`, "html")).toBe("a &amp; b");
+  });
+
+  it("finds a reference definition in text with CRLF line endings", () => {
+    expect(
+      picturesAsAltText(`Hi ![cat][p]\r\n\r\n[p]: ${PIC}\r\n`, "text"),
+    ).toBe("Hi cat");
+  });
+
+  it.each([
+    ["a title in parentheses", `![cat](${PIC} (the cat))`],
+    ["a title with an escaped quote", `![cat](${PIC} "the \\"cat\\"")`],
+  ])("reads a picture with %s", (_name, input) => {
+    expect(picturesAsAltText(input, "text")).toBe("cat");
+  });
+
+  it("drops a reference link that is empty once its picture is gone", () => {
+    expect(
+      picturesAsAltText(
+        `See [![][p]][s] now\n\n[p]: ${PIC}\n[s]: https://site.example`,
+        "text",
+      ),
+    ).toBe("See  now");
+  });
+});

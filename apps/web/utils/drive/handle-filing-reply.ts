@@ -26,6 +26,7 @@ import {
 } from "@/utils/redis/message-processing";
 import { clearOwnedLock } from "@/utils/redis/owned-lock";
 import { escapeHtml } from "@/utils/string";
+import { picturesAsAltText } from "@/utils/email/pictures-as-alt-text";
 
 interface ProcessFilingReplyArgs {
   emailAccount: EmailAccountWithAI;
@@ -158,10 +159,14 @@ export async function processFilingReply({
     const filebotReplyTo = getFilebotReplyTo({ userEmail });
     const filebotFrom = getFilebotFrom({ userEmail });
     try {
-      await emailProvider.replyToEmail(message, escapeHtml(reply), {
-        replyTo: filebotReplyTo,
-        from: filebotFrom,
-      });
+      await emailProvider.replyToEmail(
+        message,
+        escapeHtml(picturesAsAltText(reply, "text")),
+        {
+          replyTo: filebotReplyTo,
+          from: filebotFrom,
+        },
+      );
     } catch (error) {
       if (wasRejectedByProvider(error)) {
         try {
