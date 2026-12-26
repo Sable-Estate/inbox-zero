@@ -26,6 +26,6 @@ export function getMcpPermissionLabel(
     return msg`Manage rules, including rules that act on your mail`;
   }
   return driveChangeTools
-    ? msg`Create drafts, organize mail and files, and manage rules`
-    : msg`Create drafts, organize mail, and manage rules`;
+    ? msg`Create drafts, save answers, organize mail and files, and manage rules`
+    : msg`Create drafts, save answers, organize mail, and manage rules`;
 }

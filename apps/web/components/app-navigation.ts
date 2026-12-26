@@ -173,13 +173,6 @@ const APP_NAVIGATION: Array<
     built: false,
   },
   {
-    name: "Outputs",
-    label: msg`Outputs`,
-    path: "/outputs",
-    icon: FileTextIcon,
-    built: false,
-  },
-  {
     name: "Workflows",
     label: msg`Workflows`,
     path: "/workflows",
@@ -205,6 +198,13 @@ function moreItem(
 }
 
 const MORE_ITEMS = [
+  moreItem({
+    name: "Outputs",
+    label: msg`Outputs`,
+    description: msg`Answers from the assistant that you saved`,
+    path: "/outputs",
+    icon: FileTextIcon,
+  }),
   moreItem({
     name: "Rules and assistant",
     label: msg`Rules and assistant`,

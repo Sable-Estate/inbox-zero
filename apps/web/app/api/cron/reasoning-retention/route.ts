@@ -3,6 +3,7 @@ import { env } from "@/env";
 import { hasCronSecret, hasPostCronSecret } from "@/utils/cron";
 import { captureException } from "@/utils/error";
 import { type RequestWithLogger, withError } from "@/utils/middleware";
+import { enforceSavedOutputRetention } from "@/utils/outputs/retention";
 import {
   enforceConfiguredReasoningRetention,
   enforceDraftSentTextRetention,
@@ -42,6 +43,7 @@ async function runReasoningRetention(request: RequestWithLogger) {
       days: env.DRAFT_SENT_TEXT_RETENTION_DAYS,
       logger: request.logger,
     }),
+    enforceSavedOutputRetention({ logger: request.logger }),
   ]);
 
   return NextResponse.json({ reasoning, draftSentText });

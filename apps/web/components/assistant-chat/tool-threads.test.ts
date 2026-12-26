@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { collectToolThreadIds } from "@/components/assistant-chat/email-lookup-context";
+import { collectToolThreads } from "@/components/assistant-chat/tool-threads";
 
-describe("collectToolThreadIds", () => {
+describe("collectToolThreads", () => {
   it("collects thread IDs from successful tool outputs only", () => {
     const parts = [
       {
         type: "tool-searchInbox",
         state: "output-available",
-        output: { messages: [{ threadId: "thread-1", messageId: "m-1" }] },
+        output: {
+          messages: [{ threadId: "thread-1", messageId: "m-1", subject: "Hi" }],
+        },
       },
       {
         type: "tool-moveThreadsToFolder",
@@ -27,8 +29,12 @@ describe("collectToolThreadIds", () => {
       { type: "text", text: 'threadid="thread-text"' },
     ];
 
-    const threadIds = collectToolThreadIds([{ parts }]);
+    const threads = collectToolThreads([{ parts }]);
 
-    expect([...threadIds].sort()).toEqual(["thread-1", "thread-2", "thread-3"]);
+    expect(Object.fromEntries(threads)).toEqual({
+      "thread-1": { messageId: "m-1", subject: "Hi" },
+      "thread-2": { messageId: null, subject: null },
+      "thread-3": { messageId: null, subject: null },
+    });
   });
 });
