@@ -11,7 +11,6 @@ import { clearLocalReplyDrafts } from "@/utils/mail-engine/reply-drafts";
 import { clearPersistedSwrCache } from "@/utils/swr-persistence";
 
 export async function logOut(callbackUrl?: string) {
-  document.cookie = `${SIGNED_OUT_ELSEWHERE_COOKIE}=; Max-Age=0; path=/`;
   await closeActiveMailEngine();
   clearLastEmailAccountAction();
   clearPersistedSwrCache();
@@ -22,11 +21,18 @@ export async function logOut(callbackUrl?: string) {
   await signOut({
     fetchOptions: {
       onSuccess: () => {
+        clearSignedOutMarker();
         redirectToSafeUrl(callbackUrl);
       },
       onError: () => {
+        clearSignedOutMarker();
         redirectToSafeUrl(callbackUrl);
       },
     },
   });
+}
+
+// Last, just before leaving: an action still in flight could set it again.
+function clearSignedOutMarker() {
+  document.cookie = `${SIGNED_OUT_ELSEWHERE_COOKIE}=; Max-Age=0; path=/`;
 }

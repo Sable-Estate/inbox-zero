@@ -20,6 +20,7 @@ describe("swrFetcher after a refused request", () => {
   });
 
   it("an open tab signed out elsewhere goes to /logout", async () => {
+    vi.stubGlobal("window", {});
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>

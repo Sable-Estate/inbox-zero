@@ -53,6 +53,7 @@ export default async function AuthenticationPage(props: {
   if (
     !session?.user &&
     !searchParams?.error &&
+    !searchParams?.signedOut &&
     (await wasSignedOutElsewhere(cookieStore.getAll()))
   ) {
     redirect("/logout");

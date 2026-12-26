@@ -7,7 +7,7 @@ export const SIGNED_OUT_ELSEWHERE_HEADER = "X-Signed-Out-Elsewhere";
 export const SIGNED_OUT_ELSEWHERE_COOKIE = "signed-out-elsewhere";
 // Not secret, and readable by the page so that finishing /logout can clear it.
 export const SIGNED_OUT_ELSEWHERE_COOKIE_OPTIONS = {
-  maxAge: 60 * 60 * 24 * 30,
+  maxAge: 60 * 60 * 24,
   path: "/",
   sameSite: "lax",
 } as const;
