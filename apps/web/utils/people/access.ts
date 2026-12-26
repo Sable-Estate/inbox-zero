@@ -21,6 +21,23 @@ export function requestLimit() {
   return AbortSignal.timeout(REQUEST_LIMIT_MS);
 }
 
+// Every step after the first gets what is left of the request's time, and at
+// least this long, so that a slow timeline doesn't leave the later steps none.
+const STEP_MINIMUM_MS = 1500;
+
+export function stepLimit(requestSignal: AbortSignal) {
+  const step = new AbortController();
+  const startedAt = Date.now();
+  const stop = () =>
+    setTimeout(
+      () => step.abort(),
+      Math.max(0, startedAt + STEP_MINIMUM_MS - Date.now()),
+    );
+  if (requestSignal.aborted) stop();
+  else requestSignal.addEventListener("abort", stop, { once: true });
+  return step.signal;
+}
+
 // A call that ran out with the request's limit; any other error is a real one.
 export function wasStopped(error: unknown, signal: AbortSignal) {
   return (

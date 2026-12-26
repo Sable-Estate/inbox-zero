@@ -522,9 +522,108 @@ describe("the look-up for the originals of copies on a page", () => {
     expect([...found]).toEqual(["conn|m1"]);
   });
 
-  it("leaves the dates open when a copy has none", async () => {
+  it("leaves out the date of a copy that has none or can't be read, and only that date", async () => {
     mocks.search.mockResolvedValue({ items: [], next_cursor: null });
-    await lookUp([copy("m1", "2026-12-10T10:00:00Z"), copy("m2")]);
+    await lookUp([
+      copy("m1", "2026-12-10T10:00:00Z"),
+      copy("m2"),
+      copy("m3", "not a date"),
+    ]);
+    expect(mocks.search.mock.calls[0][1].filters.dates).toEqual({
+      from: "2026-12-09T10:00:00.000Z",
+      to: "2026-12-11T10:00:00.000Z",
+    });
+  });
+
+  it("leaves the dates open when no copy has a date that can be read", async () => {
+    mocks.search.mockResolvedValue({ items: [], next_cursor: null });
+    await lookUp([copy("m2"), copy("m3", "not a date")]);
     expect(mocks.search.mock.calls[0][1].filters.dates).toBeUndefined();
   });
+
+  it("compares dates as times, not as text", async () => {
+    mocks.search.mockResolvedValue({ items: [], next_cursor: null });
+    await lookUp([
+      copy("m1", "2026-12-10T12:00:00+05:00"),
+      copy("m2", "2026-12-10T10:00:00Z"),
+    ]);
+    expect(mocks.search.mock.calls[0][1].filters.dates).toEqual({
+      from: "2026-12-09T07:00:00.000Z",
+      to: "2026-12-11T10:00:00.000Z",
+    });
+  });
+
+  it("follows the cursor until every wanted original is found", async () => {
+    mocks.search
+      .mockResolvedValueOnce({
+        items: [{ item_id: "m1", connection_id: "conn", op: "upsert" }],
+        next_cursor: "c2",
+      })
+      .mockResolvedValueOnce({
+        items: [{ item_id: "m2", connection_id: "conn", op: "upsert" }],
+        next_cursor: "c3",
+      });
+    const found = await lookUp([copy("m1"), copy("m2")]);
+    expect(mocks.search).toHaveBeenCalledTimes(2);
+    expect(mocks.search.mock.calls[1][1].cursor).toBe("c2");
+    expect([...found].sort()).toEqual(["conn|m1", "conn|m2"]);
+  });
+
+  it("reads at most five pages and stops when the list ends", async () => {
+    mocks.search.mockResolvedValue({ items: [], next_cursor: "more" });
+    await lookUp([copy("m1")]);
+    expect(mocks.search).toHaveBeenCalledTimes(5);
+    mocks.search.mockReset();
+    mocks.search
+      .mockResolvedValueOnce({ items: [], next_cursor: "c2" })
+      .mockResolvedValueOnce({ items: [], next_cursor: null });
+    await lookUp([copy("m1")]);
+    expect(mocks.search).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("one limit for the timeline, the look-up and the places", () => {
+  const readNothing = () =>
+    mocks.rows.mockImplementation(
+      async (input: {
+        originalsOf: (c: unknown[]) => Promise<unknown>;
+        copyPlaces: (k: unknown) => Promise<unknown>;
+      }) => {
+        await input.originalsOf([
+          { item_id: "m1", connection_id: "conn", shared: true },
+        ]);
+        await input.copyPlaces(KEYS);
+        return [];
+      },
+    );
+
+  it("gives the look-up and the places what is left of the page's time, and at least 1.5 seconds when none is", async () => {
+    readNothing();
+    mocks.readTimeline.mockResolvedValue({ items: [], next_cursor: null });
+    mocks.search.mockResolvedValue({ items: [], next_cursor: null });
+    mocks.listSubjects.mockResolvedValue({ subjects: [] });
+    const page = AbortSignal.timeout(30);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await readEverything("u1", "acc", "c1", undefined, page);
+    const lookup = mocks.search.mock.calls[0][2].signal as AbortSignal;
+    const places = mocks.listSubjects.mock.calls[0][1].signal as AbortSignal;
+    for (const given of [lookup, places]) {
+      expect(given).not.toBe(page);
+      expect(given.aborted).toBe(false);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1700));
+    for (const given of [lookup, places]) expect(given.aborted).toBe(true);
+  }, 6000);
+
+  it("does not give a fresh 8 seconds to each step", async () => {
+    readNothing();
+    mocks.readTimeline.mockResolvedValue({ items: [], next_cursor: null });
+    mocks.search.mockResolvedValue({ items: [], next_cursor: null });
+    mocks.listSubjects.mockResolvedValue({ subjects: [] });
+    const page = AbortSignal.timeout(100);
+    await readEverything("u1", "acc", "c1", undefined, page);
+    const lookup = mocks.search.mock.calls[0][2].signal as AbortSignal;
+    await new Promise((resolve) => setTimeout(resolve, 1700));
+    expect(lookup.aborted).toBe(true);
+  }, 6000);
 });
