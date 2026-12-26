@@ -79,10 +79,6 @@ const ALLOW_LIST: [RegExp, string, RegExp?][] = [
     "legacy drive folder names are recognised so existing folders keep working",
   ],
   [
-    /apps\/web\/utils\/filebot\/is-filebot-email\.ts$/,
-    "matches mail already sent under the old assistant display name",
-  ],
-  [
     /apps\/desktop\/src\/desktop\.ts$/,
     "DEFAULT_APP_URL is the address the installed app already talks to",
     /DEFAULT_APP_URL =/,
@@ -146,7 +142,7 @@ const EMPTY_INBOX_ALLOW_LIST: [RegExp, string][] = [
   ],
 ];
 
-const OLD_NAME = /\bInbox Zero\b/;
+const OLD_NAME = /\bInbox[ -]Zero\b/;
 /** Catalogues spell the old name with a space, hyphen, underscore or joined. */
 const CATALOGUE_OLD_NAME = /\binbox[ _-]?zero\b/i;
 /** Domains, mail addresses and package ids of the old product. */

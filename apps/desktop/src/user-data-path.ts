@@ -11,6 +11,6 @@ export function keepLegacyUserDataFolder(
   app: Pick<App, "getPath" | "setPath">,
   argv: string[],
 ) {
-  if (argv.some((arg) => /^--user-data-dir(=|$)/.test(arg))) return;
+  if (argv.some((arg) => /^--user-data-dir=/.test(arg))) return;
   app.setPath("userData", path.join(app.getPath("appData"), "Inbox Zero"));
 }

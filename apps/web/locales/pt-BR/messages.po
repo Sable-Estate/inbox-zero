@@ -14589,7 +14589,7 @@ msgstr "A aba foi excluída."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary and transcript will be permanently deleted from {BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
-msgstr "\"O resumo e a transcrição serão excluídos permanentemente do {BRAND_NAME}. Os e-mails de resumo já enviados e os rascunhos de acompanhamento na sua caixa de entrada serão mantidos."
+msgstr "O resumo e a transcrição serão excluídos permanentemente do {BRAND_NAME}. Os e-mails de resumo já enviados e os rascunhos de acompanhamento na sua caixa de entrada serão mantidos."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."

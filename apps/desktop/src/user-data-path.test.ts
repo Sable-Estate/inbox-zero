@@ -22,12 +22,13 @@ describe("keepLegacyUserDataFolder", () => {
     );
   });
 
-  it.each([
-    ["--user-data-dir=/tmp/made-up"],
-    ["--user-data-dir", "/tmp/made-up"],
-  ])("leaves the folder alone when %s is given", (...argv) => {
+  it("leaves the folder alone when --user-data-dir is given", () => {
     const app = fakeApp();
-    keepLegacyUserDataFolder(app, ["electron", ".", ...argv]);
+    keepLegacyUserDataFolder(app, [
+      "electron",
+      ".",
+      "--user-data-dir=/tmp/made-up",
+    ]);
     expect(app.setPath).not.toHaveBeenCalled();
   });
 });

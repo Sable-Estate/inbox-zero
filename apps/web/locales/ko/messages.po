@@ -14589,7 +14589,7 @@ msgstr "분할을 삭제했어요."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary and transcript will be permanently deleted from {BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
-msgstr "\"요약과 녹취록이 {BRAND_NAME}에서 영구적으로 삭제됩니다. 이미 보낸 요약 이메일과 메일함의 후속 초안은 그대로 유지됩니다."
+msgstr "요약과 녹취록이 {BRAND_NAME}에서 영구적으로 삭제됩니다. 이미 보낸 요약 이메일과 메일함의 후속 초안은 그대로 유지됩니다."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."

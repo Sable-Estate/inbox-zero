@@ -35,4 +35,12 @@ describe("product name", () => {
     expect(packageJson.author).toBe("Inbox Zero");
     expect(builderConfig).toContain("copyright: Copyright © Inbox Zero");
   });
+
+  it("is the page title of the mail window", () => {
+    const html = fs.readFileSync(
+      path.join(ROOT, "src/renderer/index.html"),
+      "utf8",
+    );
+    expect(html).toContain(`<title>${PRODUCT_NAME} Mail</title>`);
+  });
 });

@@ -37,6 +37,9 @@ describe("meeting delete confirmation", () => {
       const translated = entry(locale, SPACED);
       expect(translated, `${locale} is empty`).toBeTruthy();
       expect(translated, locale).toContain("{BRAND_NAME}");
+      expect(translated, `${locale} starts with a stray quote`).not.toMatch(
+        /^["\\]/,
+      );
     }
   });
 });
