@@ -108,6 +108,7 @@ import type {
   GetThreadOptions,
   SendEmailOptions,
   DraftAttachmentUploadStart,
+  FinishOutgoingHtml,
 } from "@/utils/email/types";
 import type { SendAsAddress } from "@/utils/email/send-as";
 import type { DraftAttachmentMetadata } from "@/utils/actions/draft-attachments.validation";
@@ -1074,6 +1075,7 @@ export class OutlookProvider implements EmailProvider {
       cc?: string;
       bcc?: string;
       attachments?: MailAttachment[];
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }> {
     const result = await replyToEmail(
@@ -1122,6 +1124,7 @@ export class OutlookProvider implements EmailProvider {
       bcc?: string;
       content?: string;
       from?: string;
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }> {
     const result = await forwardEmail(

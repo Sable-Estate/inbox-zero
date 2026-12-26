@@ -58,7 +58,36 @@ export async function withSentMessageOpenTracking({
   email: SendEmailBody;
   logger: Logger;
 }): Promise<{ email: SendEmailBody; token: string | null }> {
-  const messageHtml = stripSentMessageOpenPixels(email.messageHtml);
+  const tracked = await trackSentMessageHtml({
+    emailAccountId,
+    threadId,
+    html: email.messageHtml,
+    logger,
+  });
+  return {
+    email: { ...email, messageHtml: tracked.html },
+    token: tracked.token,
+  };
+}
+
+/**
+ * The finished HTML of an outgoing email with the tracking picture added, and
+ * the token of the row that was stored for it. An older picture of ours in the
+ * HTML (a quote) is removed first. Without the switch, or when storing fails,
+ * the HTML comes back without a picture and the token is null.
+ */
+export async function trackSentMessageHtml({
+  emailAccountId,
+  threadId,
+  html: originalHtml,
+  logger,
+}: {
+  emailAccountId: string;
+  threadId?: string | null;
+  html: string;
+  logger: Logger;
+}): Promise<{ html: string; token: string | null }> {
+  const messageHtml = stripSentMessageOpenPixels(originalHtml);
   let account: {
     sentMessageOpenTrackingChoice: boolean | null;
     user: { email: string };
@@ -75,7 +104,7 @@ export async function withSentMessageOpenTracking({
     logger.error("Failed to read sent-message open tracking setting", {
       error,
     });
-    return { email: { ...email, messageHtml }, token: null };
+    return { html: messageHtml, token: null };
   }
   if (
     !account ||
@@ -84,16 +113,13 @@ export async function withSentMessageOpenTracking({
       userEmail: account.user?.email,
     })
   ) {
-    return {
-      email: { ...email, messageHtml },
-      token: null,
-    };
+    return { html: messageHtml, token: null };
   }
 
   const token = createSentMessageOpenToken();
   if (!isSentMessageOpenToken(token)) {
     logger.error("Generated an invalid sent-message open token");
-    return { email: { ...email, messageHtml }, token: null };
+    return { html: messageHtml, token: null };
   }
 
   try {
@@ -106,19 +132,47 @@ export async function withSentMessageOpenTracking({
     });
   } catch (error) {
     logger.error("Failed to create sent-message open tracking", { error });
-    return { email: { ...email, messageHtml }, token: null };
+    return { html: messageHtml, token: null };
   }
 
   return {
-    email: {
-      ...email,
-      messageHtml: appendSentMessageOpenPixel(
-        messageHtml,
-        toAbsoluteUrl(sentMessageOpenPath(token)),
-      ),
-    },
+    html: appendSentMessageOpenPixel(
+      messageHtml,
+      toAbsoluteUrl(sentMessageOpenPath(token)),
+    ),
     token,
   };
+}
+
+/**
+ * After the provider accepted an email: counts the scan window from now and ties
+ * the email to its row and file links. Never throws, so a confirmed send stays
+ * confirmed.
+ */
+export async function finishTrackedSend({
+  token,
+  sentAt = new Date(),
+  messageId,
+  threadId,
+  html,
+  logger,
+}: {
+  token: string | null;
+  /** When the provider accepted the email. */
+  sentAt?: Date;
+  messageId?: string | null;
+  threadId?: string | null;
+  html?: string;
+  logger: Logger;
+}) {
+  try {
+    await Promise.all([
+      markSentMessageOpenSent({ token, sentAt, logger }),
+      associateSentMessageOpen({ token, messageId, threadId, html, logger }),
+    ]);
+  } catch (error) {
+    logger.error("Failed to finish sent-message open tracking", { error });
+  }
 }
 
 export async function associateSentMessageOpen({
@@ -195,6 +249,7 @@ export async function sendHtmlEmailWithOpenTracking({
   emailProvider,
   logger,
   beforeSend,
+  resolveMessageId,
 }: {
   emailAccountId: string;
   threadId?: string | null;
@@ -203,6 +258,10 @@ export async function sendHtmlEmailWithOpenTracking({
   logger: Logger;
   /** Runs directly before the provider is asked to send. */
   beforeSend?: () => Promise<void>;
+  /** Finds the message id when the provider did not give one. Its failure is ignored. */
+  resolveMessageId?: (
+    result: Awaited<ReturnType<EmailProvider["sendEmailWithHtml"]>>,
+  ) => Promise<string | null | undefined>;
 }) {
   if (email.sendFrom)
     throw new SafeError(
@@ -227,17 +286,20 @@ export async function sendHtmlEmailWithOpenTracking({
     result = await emailProvider.sendEmailWithHtml(prepared.email);
   }
   const sentAt = new Date();
-  await Promise.all([
-    markSentMessageOpenSent({ token: prepared.token, sentAt, logger }),
-    associateSentMessageOpen({
-      token: prepared.token,
-      messageId: result.messageId,
-      threadId: result.threadId,
-      html: prepared.email.messageHtml,
-      logger,
-    }),
-  ]);
-  return result;
+  let messageId = result.messageId;
+  if (!messageId && resolveMessageId) {
+    messageId =
+      (await resolveMessageId(result).catch(() => null)) || result.messageId;
+  }
+  await finishTrackedSend({
+    token: prepared.token,
+    sentAt,
+    messageId,
+    threadId: result.threadId,
+    html: prepared.email.messageHtml,
+    logger,
+  });
+  return messageId === result.messageId ? result : { ...result, messageId };
 }
 
 // Counted from here, not from the row's creation: sending can take many

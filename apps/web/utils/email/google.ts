@@ -125,6 +125,7 @@ import type {
   EmailLabelUpdate,
   GetThreadOptions,
   DraftAttachmentUploadStart,
+  FinishOutgoingHtml,
 } from "@/utils/email/types";
 import type { DraftAttachmentMetadata } from "@/utils/actions/draft-attachments.validation";
 import {
@@ -1318,6 +1319,7 @@ export class GmailProvider implements EmailProvider {
       cc?: string;
       bcc?: string;
       attachments?: MailAttachment[];
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }> {
     const result = await replyToEmail(
@@ -1365,6 +1367,7 @@ export class GmailProvider implements EmailProvider {
       bcc?: string;
       content?: string;
       from?: string;
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }> {
     const parsedMessage = await this.getMessage(email.id);
