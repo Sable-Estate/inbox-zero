@@ -7,3 +7,9 @@ export const openItemDecisionBody = z.object({
   contactId: z.string().trim().min(1).max(200).optional(),
 });
 export type OpenItemDecisionBody = z.infer<typeof openItemDecisionBody>;
+
+export const samePersonDecisionBody = z.object({
+  action: z.enum(["accept", "refuse"]),
+  contactId: z.string().trim().min(1).max(200),
+  otherId: z.string().trim().min(1).max(200),
+});

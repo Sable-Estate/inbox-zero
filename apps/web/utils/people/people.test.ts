@@ -191,3 +191,76 @@ describe("a person's page", () => {
     expect(lines.join("\n")).not.toMatch(/ann@one|Quill/i);
   });
 });
+
+describe("the same-person question on a person's page", () => {
+  const pair = (other: string) => ({
+    kind: "same_person",
+    contacts: ["ann", other],
+    name: other,
+    // Not in the order of `contacts`, and one is a chat id.
+    addresses: ["U12345", `${other}@example.test`],
+  });
+  const read = () => peopleOutcome(() => readPerson("u1", "ann"));
+
+  function answers(
+    others: Record<string, Record<string, unknown>>,
+    ann: unknown,
+  ) {
+    mocks.getContact.mockImplementation(async (_s, id: string) =>
+      id === "ann"
+        ? ann
+        : id in others
+          ? contact(id, others[id])
+          : Promise.reject(new EngineHttpError(404, "not_found")),
+    );
+  }
+
+  it("names the first other person that has an address, read as itself", async () => {
+    answers(
+      { bare: { addresses: [] }, bob: { name: "Bob Reed" } },
+      contact("ann", { suggestions: [pair("bare"), pair("bob")] }),
+    );
+    const result = await read();
+    expect(result).toMatchObject({
+      status: "ok",
+      data: {
+        samePerson: {
+          contactId: "bob",
+          name: "Bob Reed",
+          address: "bob@example.test",
+        },
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain("U12345");
+  });
+
+  it("asks nothing when this person has no email address", async () => {
+    answers(
+      { bob: {} },
+      contact("ann", { addresses: [], suggestions: [pair("bob")] }),
+    );
+    expect(await read()).toMatchObject({ data: { samePerson: null } });
+    expect(mocks.getContact).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads at most five others, all with the one limit of the request", async () => {
+    const ids = ["a", "b", "c", "d", "e", "f", "g"];
+    answers(
+      Object.fromEntries(ids.map((id) => [id, { addresses: [] }])),
+      contact("ann", { suggestions: ids.map(pair) }),
+    );
+    expect(await read()).toMatchObject({ data: { samePerson: null } });
+    expect(mocks.getContact).toHaveBeenCalledTimes(1 + 5);
+    const signals = mocks.getContact.mock.calls.map(([, , o]) => o?.signal);
+    expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+    expect(new Set(signals).size).toBe(1);
+  });
+
+  it("still opens the page when the other person can't be read", async () => {
+    answers({}, contact("ann", { suggestions: [pair("gone")] }));
+    expect(await read()).toMatchObject({
+      status: "ok",
+      data: { id: "ann", samePerson: null },
+    });
+  });
+});

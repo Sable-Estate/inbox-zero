@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   decide: vi.fn(),
+  samePerson: vi.fn(),
   undo: vi.fn(),
   toastUndo: vi.fn(),
   toastError: vi.fn(),
@@ -48,6 +49,7 @@ vi.mock("next-safe-action/hooks", () => ({
 }));
 vi.mock("@/utils/actions/people", () => ({
   decideOpenItemAction: (...args: unknown[]) => mocks.decide(...args),
+  decideSamePersonAction: (...args: unknown[]) => mocks.samePerson(...args),
 }));
 vi.mock("@/utils/actions/contact-linkedin", () => ({
   refuseContactLinkedinAction: () => undefined,
@@ -116,6 +118,7 @@ beforeEach(() => {
     mocks.push,
     mocks.replace,
     mocks.decide,
+    mocks.samePerson,
     mocks.undo,
     mocks.toastUndo,
     mocks.toastError,
@@ -658,5 +661,149 @@ describe("open items", () => {
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
     expect(await screen.findByText("Send the plan")).toBeTruthy();
     expect(mocks.toastUndo).not.toHaveBeenCalled();
+  });
+});
+
+describe("is this the same person", () => {
+  const other = {
+    contactId: "c9",
+    name: "Ana Q. Quill",
+    address: "ana.q@example.test",
+  };
+  async function openPage(samePerson: unknown = other, id = "c1") {
+    mocks.answers["/api/user/people/c1"] = person({ samePerson });
+    mocks.answers[`/api/user/people/${id}/timeline`] = ok({
+      rows: [],
+      nextCursor: null,
+    });
+    const view = renderIn(<ContactPage contactId="c1" />);
+    await screen.findByText("Ana Quill");
+    return view;
+  }
+
+  it("shows the other name and address under the details, with Yes and No", async () => {
+    await openPage();
+    expect(screen.getByText("Is this the same person?")).toBeTruthy();
+    expect(
+      screen.getByText(/Ana Q\. Quill · ana\.q@example\.test/),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Yes, same person" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "No" })).toBeTruthy();
+  });
+
+  it("shows nothing without a suggestion", async () => {
+    await openPage(null);
+    expect(screen.queryByText("Is this the same person?")).toBeNull();
+  });
+
+  it("Yes hides the card at once, sends the decision, offers Undo and reads the page again", async () => {
+    mocks.samePerson.mockResolvedValue({ data: { decisionId: "d1" } });
+    await openPage();
+    const before = mocks.requested.filter(
+      (u) => u === "/api/user/people/c1",
+    ).length;
+    fireEvent.click(screen.getByRole("button", { name: "Yes, same person" }));
+    await waitFor(() =>
+      expect(screen.queryByText("Is this the same person?")).toBeNull(),
+    );
+    expect(mocks.samePerson).toHaveBeenCalledWith("acc_1", {
+      action: "accept",
+      contactId: "c1",
+      otherId: "c9",
+    });
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        mocks.requested.filter((u) => u === "/api/user/people/c1").length,
+      ).toBeGreaterThan(before),
+    );
+  });
+
+  it("No sends a refusal", async () => {
+    mocks.samePerson.mockResolvedValue({ data: { decisionId: "d2" } });
+    await openPage();
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    await waitFor(() => expect(mocks.samePerson).toHaveBeenCalled());
+    expect(mocks.samePerson.mock.calls[0][1].action).toBe("refuse");
+  });
+
+  it("two presses send one decision", async () => {
+    mocks.samePerson.mockResolvedValue({ data: { decisionId: "d1" } });
+    await openPage();
+    const yes = screen.getByRole("button", { name: "Yes, same person" });
+    fireEvent.click(yes);
+    fireEvent.click(yes);
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
+    expect(mocks.samePerson).toHaveBeenCalledTimes(1);
+  });
+
+  it("brings the card back with the error when the answer is not saved", async () => {
+    mocks.samePerson.mockResolvedValue({
+      serverError: "This could not be saved.",
+    });
+    await openPage();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, same person" }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+    expect(mocks.toastError).toHaveBeenCalledWith({
+      description: "This could not be saved.",
+    });
+    expect(await screen.findByText("Is this the same person?")).toBeTruthy();
+    expect(mocks.toastUndo).not.toHaveBeenCalled();
+  });
+
+  it("Undo brings the card back and goes to the id the page was on", async () => {
+    mocks.samePerson.mockResolvedValue({ data: { decisionId: "d1" } });
+    mocks.undo.mockResolvedValue({ data: undefined });
+    const view = await openPage();
+    // The page is joined into another id, so the address changes to it.
+    mocks.answers["/api/user/people/c1"] = person({ id: "c9" });
+    mocks.answers["/api/user/people/c9/timeline"] = ok({
+      rows: [],
+      nextCursor: null,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Yes, same person" }));
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith("/acc_1/contacts/c9"),
+    );
+    // The address really changed.
+    window.history.pushState({}, "", "/acc_1/contacts/c9");
+    view.rerender(
+      <NuqsTestingAdapter>
+        <SWRConfig
+          value={{ fetcher, dedupingInterval: 0, provider: () => new Map() }}
+        >
+          <ContactPage contactId="c9" />
+        </SWRConfig>
+      </NuqsTestingAdapter>,
+    );
+    await mocks.toastUndo.mock.calls[0][0].onUndo();
+    expect(mocks.undo).toHaveBeenCalledWith("acc_1", { decisionId: "d1" });
+    expect(mocks.replace).toHaveBeenCalledWith("/acc_1/contacts/c1");
+  });
+
+  it("an Undo that comes too late says so", async () => {
+    mocks.samePerson.mockResolvedValue({ data: { decisionId: "d1" } });
+    mocks.undo.mockResolvedValue({
+      serverError: "This has changed since; it cannot be undone.",
+    });
+    await openPage();
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
+    await mocks.toastUndo.mock.calls[0][0].onUndo();
+    expect(mocks.toastError).toHaveBeenCalledWith({
+      description: "This has changed since; it cannot be undone.",
+    });
+  });
+
+  it("keeps the buttons 44 px high on a phone", async () => {
+    mocks.isPhone.value = true;
+    await openPage();
+    for (const name of ["Yes, same person", "No"])
+      expect(screen.getByRole("button", { name }).className).toContain(
+        "min-h-[44px]",
+      );
   });
 });

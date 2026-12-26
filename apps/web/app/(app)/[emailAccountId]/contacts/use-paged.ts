@@ -1,8 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ScopedMutator } from "swr";
 import useSWRInfinite from "swr/infinite";
 import type { PeopleOutcome } from "@/utils/people/access";
+
+// useSWRInfinite lists are skipped by a filtered mutate, so they listen for this.
+const PEOPLE_CHANGED_EVENT = "raven:people-changed";
+
+// After a decision about people: every page and list of them is read again.
+export function refreshPeople(mutate: ScopedMutator) {
+  window.dispatchEvent(new Event(PEOPLE_CHANGED_EVENT));
+  return mutate(
+    (key) => typeof key === "string" && key.startsWith("/api/user/people"),
+  );
+}
 
 type Page<Row> = PeopleOutcome<{ rows: Row[]; nextCursor: string | null }>;
 
@@ -26,6 +38,13 @@ export function usePaged<Row>(base: string | null) {
         revalidateOnFocus: false,
       },
     );
+  useEffect(() => {
+    const onChanged = () => {
+      if (base) mutate();
+    };
+    window.addEventListener(PEOPLE_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(PEOPLE_CHANGED_EVENT, onChanged);
+  }, [base, mutate]);
   const pages = data ?? [];
   const restart = pages.some((page) => page.status === "restart");
   const [restarting, setRestarting] = useState(false);

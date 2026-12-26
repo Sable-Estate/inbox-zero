@@ -36,11 +36,14 @@ export function TagChip({
   onAccept,
   onRemove,
   className,
+  labels,
 }: {
   tag: TagUse;
   onAccept?: () => void;
   onRemove?: () => void;
   className?: string;
+  // Spoken words for a chip that is not a plain tag, such as a project to add to.
+  labels?: { accept: string; refuse: string };
 }) {
   const { t } = useLingui();
   const kindLabel = useKindLabel()(tag.kind);
@@ -66,7 +69,9 @@ export function TagChip({
     >
       {suggested && onAccept ? (
         <button
-          aria-label={t`Accept ${name}, ${kindLabel} tag, suggested`}
+          aria-label={
+            labels?.accept ?? t`Accept ${name}, ${kindLabel} tag, suggested`
+          }
           className="relative min-w-0 truncate hover:underline max-sm:after:absolute max-sm:after:-inset-2 max-sm:after:content-['']"
           onKeyDown={(event) => event.stopPropagation()}
           onClick={(event) => {
@@ -86,7 +91,10 @@ export function TagChip({
       )}
       {canRemove ? (
         <button
-          aria-label={suggested ? t`Refuse tag ${name}` : t`Remove tag ${name}`}
+          aria-label={
+            labels?.refuse ??
+            (suggested ? t`Refuse tag ${name}` : t`Remove tag ${name}`)
+          }
           className="relative -mr-0.5 shrink-0 rounded-sm max-sm:after:absolute max-sm:after:-inset-3 max-sm:after:content-['']"
           onKeyDown={(event) => event.stopPropagation()}
           onClick={(event) => {

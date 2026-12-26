@@ -1662,6 +1662,17 @@ msgstr "添加以下规则："
 msgid "Add this URL in ChatGPT, Claude, or Cursor. You'll be asked to allow access."
 msgstr "在 ChatGPT、Claude 或 Cursor 中添加此 URL，系统会请你授权访问。"
 
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Add to {0}"
+msgstr "添加到{0}"
+
+#. placeholder {0}: s.name
+#. placeholder {1}: s.people
+#: components/tags/PlaceSuggestions.tsx
+msgid "Add to {0} · {1, plural, one {only you see it} other {# people see it}}"
+msgstr "添加到{0} · {1, plural, =1 {只有你能看到} other {#人能看到}}"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Add to calendar"
 msgstr "添加到日历"
@@ -1707,7 +1718,9 @@ msgid "Added by {0}"
 msgstr "由{0}添加"
 
 #. placeholder {0}: project.name
+#. placeholder {0}: s.name
 #: components/AddToProject.tsx
+#: components/tags/PlaceSuggestions.tsx
 msgid "Added to {0}"
 msgstr "已添加到{0}"
 
@@ -1718,6 +1731,16 @@ msgstr "已添加到知识库"
 #: app/(app)/[emailAccountId]/mail/SplitPickerDialog.tsx
 msgid "Adding senders…"
 msgstr "正在添加发件人…"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Adding this conversation to {0}"
+msgstr "正在将此对话添加到{0}"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Adding to {0}"
+msgstr "正在添加到{0}"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Adding to knowledge base..."
@@ -4657,6 +4680,7 @@ msgstr "无法应用标签。请重试。"
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: components/AddToProject.tsx
+#: components/tags/PlaceSuggestions.tsx
 msgid "Couldn't be added"
 msgstr "无法添加"
 
@@ -5726,6 +5750,11 @@ msgstr "不包含聊天"
 #: components/SlackNotificationTargetSelect.tsx
 msgid "Don't see your channel?"
 msgstr "没有看到你的频道？"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Don't suggest {0}"
+msgstr "不再推荐{0}"
 
 #: app/(app)/[emailAccountId]/assistant/settings/ProactiveUpdatesSetting.tsx
 msgid "done"
@@ -8746,6 +8775,10 @@ msgstr "Iris"
 msgid "Is starred"
 msgstr "已加星标"
 
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Is this the same person?"
+msgstr "是同一个人吗？"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Is unread"
 msgstr "未读"
@@ -8893,6 +8926,10 @@ msgstr "正在保留 {count, plural, other {# 个发件人}}..."
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "Kept"
 msgstr "已保留"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Kept as two people"
+msgstr "保留为两个人"
 
 #: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 msgid "Kept in the list"
@@ -10723,6 +10760,7 @@ msgstr "下周"
 msgid "Next, open Channels to choose where Slack messages go."
 msgstr "接下来，打开“频道”选择 Slack 消息的发送位置。"
 
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
 #: app/(app)/config/page.tsx
 #: components/email-list/CalendarInvitation.tsx
 msgid "No"
@@ -11512,6 +11550,10 @@ msgstr "通知发件人"
 #: app/(app)/[emailAccountId]/today/TodayRow.tsx
 msgid "Now"
 msgstr "进行中"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Now one person"
+msgstr "现在是同一个人"
 
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 msgid "Now that you have some categories, our AI can categorize senders."
@@ -17654,6 +17696,10 @@ msgstr "是"
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "Yes, please"
 msgstr "好的，请"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Yes, same person"
+msgstr "是，同一个人"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/EmailsSortedIllustration.tsx

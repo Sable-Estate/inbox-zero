@@ -1661,6 +1661,17 @@ msgstr "Add the following rules:"
 msgid "Add this URL in ChatGPT, Claude, or Cursor. You'll be asked to allow access."
 msgstr "Add this URL in ChatGPT, Claude, or Cursor. You'll be asked to allow access."
 
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Add to {0}"
+msgstr "Add to {0}"
+
+#. placeholder {0}: s.name
+#. placeholder {1}: s.people
+#: components/tags/PlaceSuggestions.tsx
+msgid "Add to {0} · {1, plural, one {only you see it} other {# people see it}}"
+msgstr "Add to {0} · {1, plural, one {only you see it} other {# people see it}}"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Add to calendar"
 msgstr "Add to calendar"
@@ -1706,7 +1717,9 @@ msgid "Added by {0}"
 msgstr "Added by {0}"
 
 #. placeholder {0}: project.name
+#. placeholder {0}: s.name
 #: components/AddToProject.tsx
+#: components/tags/PlaceSuggestions.tsx
 msgid "Added to {0}"
 msgstr "Added to {0}"
 
@@ -1717,6 +1730,16 @@ msgstr "Added to Knowledge Base"
 #: app/(app)/[emailAccountId]/mail/SplitPickerDialog.tsx
 msgid "Adding senders…"
 msgstr "Adding senders…"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Adding this conversation to {0}"
+msgstr "Adding this conversation to {0}"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Adding to {0}"
+msgstr "Adding to {0}"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Adding to knowledge base..."
@@ -4656,6 +4679,7 @@ msgstr "Couldn't apply label. Please try again."
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: components/AddToProject.tsx
+#: components/tags/PlaceSuggestions.tsx
 msgid "Couldn't be added"
 msgstr "Couldn't be added"
 
@@ -5725,6 +5749,11 @@ msgstr "Don't include chats"
 #: components/SlackNotificationTargetSelect.tsx
 msgid "Don't see your channel?"
 msgstr "Don't see your channel?"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Don't suggest {0}"
+msgstr "Don't suggest {0}"
 
 #: app/(app)/[emailAccountId]/assistant/settings/ProactiveUpdatesSetting.tsx
 msgid "done"
@@ -8745,6 +8774,10 @@ msgstr "Iris"
 msgid "Is starred"
 msgstr "Is starred"
 
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Is this the same person?"
+msgstr "Is this the same person?"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Is unread"
 msgstr "Is unread"
@@ -8892,6 +8925,10 @@ msgstr "Keeping {count, plural, one {# sender} other {# senders}}..."
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "Kept"
 msgstr "Kept"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Kept as two people"
+msgstr "Kept as two people"
 
 #: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 msgid "Kept in the list"
@@ -10722,6 +10759,7 @@ msgstr "Next week"
 msgid "Next, open Channels to choose where Slack messages go."
 msgstr "Next, open Channels to choose where Slack messages go."
 
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
 #: app/(app)/config/page.tsx
 #: components/email-list/CalendarInvitation.tsx
 msgid "No"
@@ -11511,6 +11549,10 @@ msgstr "Notify Sender"
 #: app/(app)/[emailAccountId]/today/TodayRow.tsx
 msgid "Now"
 msgstr "Now"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Now one person"
+msgstr "Now one person"
 
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 msgid "Now that you have some categories, our AI can categorize senders."
@@ -17653,6 +17695,10 @@ msgstr "Yes"
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "Yes, please"
 msgstr "Yes, please"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Yes, same person"
+msgstr "Yes, same person"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/EmailsSortedIllustration.tsx

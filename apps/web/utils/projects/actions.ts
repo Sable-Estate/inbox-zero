@@ -464,6 +464,7 @@ export async function addItems(
     },
   });
   let restoredCount = 0;
+  const restoredRowIds: string[] = [];
   for (const row of hidden) {
     try {
       const { count: back } = await prisma.projectItem.updateMany({
@@ -482,21 +483,48 @@ export async function addItems(
         data: { hiddenAt: null, removeAt: null, removedBy: null },
       });
       restoredCount += back > 0 ? 1 : 0;
+      if (back > 0) restoredRowIds.push(row.id);
     } catch (error) {
       // Another click added the same item first: it is already added.
       if (!isUniqueViolation(error)) throw error;
     }
   }
-  const { count } = await prisma.projectItem.createMany({
+  const made = await prisma.projectItem.createManyAndReturn({
     data,
     skipDuplicates: true,
+    select: { id: true },
   });
-  const added = count + restoredCount;
+  const added = made.length + restoredCount;
   return {
     added,
     known: Math.max(data.length - added, 0),
     itemIds: resolved.itemIds,
+    // Only the rows this adding made or brought back: what was in the project
+    // before is not theirs to take out again.
+    rowIds: [...made.map((row) => row.id), ...restoredRowIds],
   };
+}
+
+// Takes out what one adding put in. A row that is already gone is no error.
+export async function undoAddItems(
+  userId: string,
+  projectId: string,
+  rowIds: string[],
+) {
+  // A person who is no longer in the project is told so, not given a silent
+  // "done" for rows that stay shared.
+  const person = await requireProjectPerson(userId);
+  await viaEngine(() => getSubject(person.claim, projectId));
+  let failure: unknown;
+  for (const rowId of rowIds) {
+    try {
+      await removeItem(userId, projectId, rowId);
+    } catch (error) {
+      // One row that fails does not keep the others in.
+      if (!(error instanceof ProjectUnavailableError)) failure ??= error;
+    }
+  }
+  if (failure) throw failure;
 }
 
 async function resolveTarget(userId: string, target: AddTarget) {

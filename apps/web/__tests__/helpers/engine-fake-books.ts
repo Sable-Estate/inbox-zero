@@ -295,6 +295,10 @@ export type FakeContact = {
   refused?: string[];
 };
 
+// Two contacts the engine suggests are one person; the address lists come in
+// the other order than `contacts`, as the engine gives them.
+type SamePair = { person: string; a: string; b: string };
+
 // Contacts, the timeline and the LinkedIn decisions of the engine stand-in.
 export class FakeContacts {
   // person id -> contacts
@@ -312,6 +316,18 @@ export class FakeContacts {
     }[]
   >();
   decisions: { id: string; person: string; body: any; undone: boolean }[] = [];
+  samePairs: SamePair[] = [];
+  // person|address|address (sorted): a "no" on two people is kept by address.
+  private readonly refusedPairs = new Set<string>();
+  private readonly joinedFrom = new Map<
+    string,
+    {
+      kept: FakeContact;
+      keptAddresses: string[];
+      keptNames: string[];
+      gone: FakeContact;
+    }
+  >();
   // contact id -> id of the newest decision made about it: an undo is only
   // right while its decision is that one.
   private readonly newest = new Map<string, string>();
@@ -377,7 +393,106 @@ export class FakeContacts {
     const contact = this.find(person, id);
     if (!contact) return fail(404, "not_found");
     const { refused: _refused, ...rest } = contact;
-    return { status: 200, body: rest };
+    return {
+      status: 200,
+      body: { ...rest, suggestions: this.suggestionsFor(contact, person) },
+    };
+  }
+
+  private suggestionsFor(contact: FakeContact, person: string) {
+    const all = this.contacts.get(person) ?? [];
+    return this.samePairs
+      .filter((p) => p.person === person && [p.a, p.b].includes(contact.id))
+      .flatMap((p) => {
+        const other = all.find(
+          (c) => c.id === (p.a === contact.id ? p.b : p.a),
+        );
+        if (!other || other.id === contact.id) return [];
+        if (this.refusedPairs.has(pairKey(person, contact, other))) return [];
+        return [
+          {
+            kind: "same_person" as const,
+            contacts: [contact.id, other.id],
+            name: other.name,
+            addresses: [
+              ...other.addresses.slice(0, 1),
+              ...contact.addresses.slice(0, 1),
+            ],
+          },
+        ];
+      });
+  }
+
+  private decideSamePerson(body: any, person: string): BookReply {
+    if (
+      Object.keys(body).sort().join() !== "action,contacts,kind" ||
+      !["accept", "refuse"].includes(body.action) ||
+      !Array.isArray(body.contacts) ||
+      body.contacts.length !== 2 ||
+      body.contacts.some((c: unknown) => typeof c !== "string") ||
+      body.contacts[0] === body.contacts[1]
+    )
+      return fail(400, "invalid_request");
+    const first = this.find(person, body.contacts[0]);
+    const second = this.find(person, body.contacts[1]);
+    if (!first || !second) return fail(404, "not_found");
+    if (first.id === second.id) return fail(400, "invalid_request");
+    const id = `same-decision-${this.decisions.length + 1}`;
+    this.decisions.push({ id, person, body, undone: false });
+    this.newest.set(`${person}|${first.id}`, id);
+    this.newest.set(`${person}|${second.id}`, id);
+    if (body.action === "refuse") {
+      this.refusedPairs.add(pairKey(person, first, second));
+      return { status: 200, body: { decision: { id } } };
+    }
+    this.joinedFrom.set(id, {
+      kept: first,
+      keptAddresses: [...first.addresses],
+      keptNames: [...first.names],
+      gone: second,
+    });
+    first.addresses = [...first.addresses, ...second.addresses];
+    first.names = [...new Set([...first.names, ...second.names])];
+    first.item_count += second.item_count;
+    first.name ??= second.name;
+    const list = this.contacts.get(person) ?? [];
+    this.contacts.set(
+      person,
+      list.filter((c) => c.id !== second.id),
+    );
+    this.joined.set(second.id, first.id);
+    return { status: 200, body: { decision: { id } } };
+  }
+
+  private undoSamePerson(
+    id: string,
+    person: string,
+    decision: { body: any },
+  ): BookReply {
+    const [x, y] = decision.body.contacts as string[];
+    const joined = this.joinedFrom.get(id);
+    if (
+      this.newest.get(`${person}|${joined?.kept.id ?? x}`) !== id ||
+      this.newest.get(`${person}|${joined?.gone.id ?? y}`) !== id
+    )
+      return fail(409, "undo_outdated");
+    if (decision.body.action === "refuse") {
+      const first = this.find(person, x);
+      const second = this.find(person, y);
+      if (first && second)
+        this.refusedPairs.delete(pairKey(person, first, second));
+      return { status: 200, body: { undone: true } };
+    }
+    if (!joined) return fail(404, "not_found");
+    joined.kept.addresses = joined.keptAddresses;
+    joined.kept.names = joined.keptNames;
+    joined.kept.item_count -= joined.gone.item_count;
+    this.contacts.set(person, [
+      ...(this.contacts.get(person) ?? []),
+      joined.gone,
+    ]);
+    this.joined.delete(joined.gone.id);
+    return { status: 200, body: { undone: true } };
   }
 
   // The id is compared literally, as the real engine does.
@@ -429,6 +544,8 @@ export class FakeContacts {
 
   decide(body: any, person: string): BookReply {
     if (body?.kind === "open_item") return this.decideOpenItem(body, person);
+    if (body?.kind === "same_person")
+      return this.decideSamePerson(body, person);
     if (
       !body ||
       Object.keys(body).sort().join() !== "action,contact,kind,url" ||
@@ -488,6 +605,11 @@ export class FakeContacts {
     if (!decision || decision.person !== person) return fail(404, "not_found");
     // A repeated undo is answered as done.
     if (decision.undone) return { status: 200, body: { undone: true } };
+    if (decision.body.kind === "same_person") {
+      const answer = this.undoSamePerson(id, person, decision);
+      if (answer.status === 200) decision.undone = true;
+      return answer;
+    }
     if (decision.body.kind === "open_item") {
       const key = `${person}|${decision.body.thread}`;
       if (this.newest.get(key) !== id) return fail(409, "undo_outdated");
@@ -506,6 +628,11 @@ export class FakeContacts {
     decision.undone = true;
     return { status: 200, body: { undone: true } };
   }
+}
+
+function pairKey(person: string, a: FakeContact, b: FakeContact) {
+  const key = (c: FakeContact) => [...c.addresses].sort().join(",");
+  return `${person}|${[key(a), key(b)].sort().join("|")}`;
 }
 
 export function fakeContact(

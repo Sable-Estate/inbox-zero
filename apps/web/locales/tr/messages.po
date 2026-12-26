@@ -1662,6 +1662,17 @@ msgstr "Şu kuralları ekleyin:"
 msgid "Add this URL in ChatGPT, Claude, or Cursor. You'll be asked to allow access."
 msgstr "Bu URL'yi ChatGPT, Claude veya Cursor içine ekleyin. Erişime izin vermeniz istenecek."
 
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Add to {0}"
+msgstr "{0} içine ekle"
+
+#. placeholder {0}: s.name
+#. placeholder {1}: s.people
+#: components/tags/PlaceSuggestions.tsx
+msgid "Add to {0} · {1, plural, one {only you see it} other {# people see it}}"
+msgstr "{0} içine ekle · {1, plural, one {yalnızca siz görürsünüz} other {# kişi görür}}"
+
 #: app/(app)/[emailAccountId]/workflows/workflow-words.ts
 msgid "Add to calendar"
 msgstr "Takvime ekle"
@@ -1707,7 +1718,9 @@ msgid "Added by {0}"
 msgstr "Ekleyen: {0}"
 
 #. placeholder {0}: project.name
+#. placeholder {0}: s.name
 #: components/AddToProject.tsx
+#: components/tags/PlaceSuggestions.tsx
 msgid "Added to {0}"
 msgstr "{0} projesine eklendi"
 
@@ -1718,6 +1731,16 @@ msgstr "Bilgi tabanına eklendi"
 #: app/(app)/[emailAccountId]/mail/SplitPickerDialog.tsx
 msgid "Adding senders…"
 msgstr "Göndericiler ekleniyor…"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Adding this conversation to {0}"
+msgstr "Bu konuşma {0} içine ekleniyor"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Adding to {0}"
+msgstr "{0} içine ekleniyor"
 
 #: components/assistant-chat/message-part.tsx
 msgid "Adding to knowledge base..."
@@ -4657,6 +4680,7 @@ msgstr "Etiket uygulanamadı. Lütfen tekrar deneyin."
 
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 #: components/AddToProject.tsx
+#: components/tags/PlaceSuggestions.tsx
 msgid "Couldn't be added"
 msgstr "Eklenemedi"
 
@@ -5726,6 +5750,11 @@ msgstr "Sohbetleri dahil etme"
 #: components/SlackNotificationTargetSelect.tsx
 msgid "Don't see your channel?"
 msgstr "Kanalınızı görmüyor musunuz?"
+
+#. placeholder {0}: s.name
+#: components/tags/PlaceSuggestions.tsx
+msgid "Don't suggest {0}"
+msgstr "{0} önerilmesin"
 
 #: app/(app)/[emailAccountId]/assistant/settings/ProactiveUpdatesSetting.tsx
 msgid "done"
@@ -8746,6 +8775,10 @@ msgstr "Iris"
 msgid "Is starred"
 msgstr "Yıldızlı"
 
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Is this the same person?"
+msgstr "Bu aynı kişi mi?"
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "Is unread"
 msgstr "Okunmamış"
@@ -8893,6 +8926,10 @@ msgstr "{count, plural, one {# gönderen} other {# gönderen}} korunuyor..."
 #: app/(app)/[emailAccountId]/clean/EmailFirehose.tsx
 msgid "Kept"
 msgstr "Korundu"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Kept as two people"
+msgstr "İki kişi olarak bırakıldı"
 
 #: app/(app)/[emailAccountId]/contacts/OpenItemsTab.tsx
 msgid "Kept in the list"
@@ -10723,6 +10760,7 @@ msgstr "Gelecek hafta"
 msgid "Next, open Channels to choose where Slack messages go."
 msgstr "Ardından, Slack mesajlarının nereye gideceğini seçmek için Kanallar'ı açın."
 
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
 #: app/(app)/config/page.tsx
 #: components/email-list/CalendarInvitation.tsx
 msgid "No"
@@ -11512,6 +11550,10 @@ msgstr "Göndereni bilgilendir"
 #: app/(app)/[emailAccountId]/today/TodayRow.tsx
 msgid "Now"
 msgstr "Şimdi"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Now one person"
+msgstr "Artık tek kişi"
 
 #: app/(app)/[emailAccountId]/smart-categories/page.tsx
 msgid "Now that you have some categories, our AI can categorize senders."
@@ -17654,6 +17696,10 @@ msgstr "Evet"
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "Yes, please"
 msgstr "Evet, lütfen"
+
+#: app/(app)/[emailAccountId]/contacts/SamePersonCard.tsx
+msgid "Yes, same person"
+msgstr "Evet, aynı kişi"
 
 #: app/(app)/[emailAccountId]/assistant/History.tsx
 #: app/(app)/[emailAccountId]/onboarding/illustrations/EmailsSortedIllustration.tsx

@@ -3,6 +3,7 @@
 import { type ComponentProps, memo, useCallback, useState } from "react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { OpenTagChips } from "@/components/tags/OpenTagChips";
+import { PlaceSuggestions } from "@/components/tags/PlaceSuggestions";
 import type { TagPlace } from "@/utils/engine/tags/place-types";
 import { BufferedThreadReader } from "@/app/(app)/[emailAccountId]/mail/BufferedThreadReader";
 import { MailPanelErrorBoundary } from "@/app/(app)/[emailAccountId]/mail/MailPanelErrorBoundary";
@@ -148,6 +149,9 @@ export const MailReaderPane = memo(function MailReaderPane({
             menu={
               <>
                 {tagPlace ? <OpenTagChips enabled place={tagPlace} /> : null}
+                {tagPlace ? (
+                  <PlaceSuggestions enabled place={tagPlace} />
+                ) : null}
                 <ThreadActionsMenu
                   showActionShortcuts={readerProps.showActionShortcuts}
                   message={lastMessage}

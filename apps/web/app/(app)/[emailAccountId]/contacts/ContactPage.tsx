@@ -17,6 +17,7 @@ import { useIsPhone } from "../storage/use-is-phone";
 import { ActivityTab } from "./ActivityTab";
 import { OpenItemsTab } from "./OpenItemsTab";
 import { ProjectsTab } from "./ProjectsTab";
+import { SamePersonCard } from "./SamePersonCard";
 
 const TABS = ["everything", "emails", "files", "projects", "open"] as const;
 type Tab = (typeof TABS)[number];
@@ -165,6 +166,13 @@ export function ContactPage({ contactId }: { contactId: string }) {
             />
           </div>
         </div>
+        {person.samePerson && (
+          <SamePersonCard
+            contactId={person.id}
+            suggestion={person.samePerson}
+            isPhone={isPhone}
+          />
+        )}
       </div>
 
       <div
