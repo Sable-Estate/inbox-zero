@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   engineOn: true,
   found: new Map<string, Record<string, unknown>[]>(),
   listFails: new Set<string>(),
+  listWaitMs: 0,
   engine: null as null | {
     api: Record<string, (...args: never[]) => Promise<unknown>>;
   },
@@ -58,7 +59,10 @@ vi.mock("@/utils/engine/client", async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import("@/utils/engine/client")>()),
     listWorkflows: async (subject: { personId: string }) => {
-      if (h.listFails.has(subject.personId)) throw new Error("boom");
+      if (h.listFails.has(subject.personId)) {
+        vi.setSystemTime(new Date(Date.now() + h.listWaitMs));
+        throw new Error("boom");
+      }
       return h.engine?.api.listWorkflows(subject as never);
     },
     startWorkflowRun: call("startWorkflowRun"),
@@ -289,6 +293,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
     h.pushes = [];
     h.found.clear();
     h.listFails.clear();
+    h.listWaitMs = 0;
     h.redis.clear();
     h.mails = new Map();
     runnerHooks.after = () => undefined;
@@ -338,7 +343,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
     const after = await prisma.workflowPass.findUniqueOrThrow({
       where: { personId: p.personId },
     });
-    expect(after.checkedAt).toEqual(before.checkedAt);
+    expect(after.lookFrom).toEqual(before.checkedAt);
     engine.hooks.down = false;
     move(MINUTE);
     expect((await pass()).started).toBe(1);
@@ -353,6 +358,51 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow minute pass", () => {
     expect(result.failed).toBeGreaterThan(0);
     expect(await runsOf(a)).toHaveLength(0);
     expect(await runsOf(b)).toHaveLength(1);
+  });
+
+  it("moves a person whose list failed to the back and starts next time what arrived meanwhile", async () => {
+    const p = await ready(engine);
+    const before = await prisma.workflowPass.findUniqueOrThrow({
+      where: { personId: p.personId },
+    });
+    h.listFails.add(p.personId);
+    move(10 * SECOND);
+    const failed = await pass();
+    expect(failed.failed).toBeGreaterThan(0);
+    expect(await runsOf(p)).toHaveLength(0);
+    const after = await prisma.workflowPass.findUniqueOrThrow({
+      where: { personId: p.personId },
+    });
+    expect(after.checkedAt.getTime()).toBeGreaterThan(
+      before.checkedAt.getTime(),
+    );
+    expect(after.since).toEqual(before.since);
+    expect(after.leaseUntil).toBeNull();
+    h.listFails.clear();
+    move(MINUTE);
+    expect((await pass()).started).toBe(1);
+  });
+
+  it("goes on with an open run when thirty people with a failing list use up the time", async () => {
+    const p = await ready(engine);
+    await pass();
+    await untilHeld(p);
+    for (let i = 0; i < 30; i++) {
+      const other = await addPerson(engine);
+      h.listFails.add(other.personId);
+    }
+    h.listWaitMs = 10 * SECOND;
+    const [open] = await runsOf(p);
+    await prisma.workflowRun.update({
+      where: { id: open.id },
+      data: { nextTryAt: new Date(Date.now() - SECOND) },
+    });
+    const result = await runWorkflowPass({
+      now: new Date(),
+      logger,
+      budgetMs: 60 * SECOND,
+    });
+    expect(result.advanced).toBeGreaterThan(0);
   });
 
   it("with 20 passes at once makes one run and one letter", async () => {

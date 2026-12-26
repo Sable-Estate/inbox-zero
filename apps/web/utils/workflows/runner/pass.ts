@@ -59,16 +59,28 @@ export async function runWorkflowPass({
   };
   if (!getEngineConfig()) return summary;
 
-  const clock = createRunClock(now, undefined, budgetMs);
+  // The runs that are open keep the last third of the time for themselves.
+  const began = Date.now();
+  const elapsed = () => Date.now() - began;
+  const clock = createRunClock(now, elapsed, budgetMs);
+  const lookClock = createRunClock(
+    now,
+    elapsed,
+    Math.floor((budgetMs * 2) / 3),
+  );
 
   await prisma.workflowRun.deleteMany({
     where: { finishedAt: { lt: new Date(now.getTime() - FINISHED_KEPT_MS) } },
   });
 
   const people = await peopleToLook();
-  await inGroups(people, PEOPLE_AT_ONCE, clock, async (person) => {
+  await inGroups(people, PEOPLE_AT_ONCE, lookClock, async (person) => {
     try {
-      const result = await lookAtPerson({ ...person, clock, logger });
+      const result = await lookAtPerson({
+        ...person,
+        clock: lookClock,
+        logger,
+      });
       if (!result) return;
       summary.people += 1;
       summary.started += result.started;
@@ -151,8 +163,12 @@ async function lookAtPerson({
     const row = await prisma.workflowPass.findUniqueOrThrow({
       where: { personId },
     });
+    const from = row.lookFrom ?? row.checkedAt;
     const person = await loadPerson(personId);
-    if (!person) return { started: 0, failed: false };
+    if (!person) {
+      await markChecked(ours, clock.now());
+      return { started: 0, failed: false };
+    }
 
     let list: Workflow[];
     try {
@@ -160,11 +176,25 @@ async function lookAtPerson({
     } catch (error) {
       // No workflows for this person: nothing to look at, nothing to move.
       if (error instanceof EngineHttpError && error.status === 403) {
+        await markChecked(ours, clock.now());
         return { started: 0, failed: false };
       }
       logger.warn("Could not list workflows", {
         personId,
         status: error instanceof EngineHttpError ? error.status : undefined,
+      });
+      // Moves on in the order, but what arrives meanwhile is looked for next time.
+      const failedAt = clock.now();
+      await prisma.workflowPass.updateMany({
+        where: ours,
+        data: {
+          checkedAt: failedAt,
+          lookFrom: movedCheckedAt({
+            now: failedAt,
+            held: from,
+            previous: from,
+          }),
+        },
       });
       return { started: 0, failed: true };
     }
@@ -179,12 +209,12 @@ async function lookAtPerson({
     if (!first.count) {
       const daily = await countLast24Hours(personId, now);
       let runsLeft = Math.max(0, RUNS_PER_DAY - daily.runs);
-      const ctx = { person, row: row.checkedAt, seen, now, logger };
+      const ctx = { person, row: from, seen, now, logger };
 
       for (const workflow of list) {
         if (clock.expired()) {
           // Not looked at: the next pass starts from the same time.
-          holdAt = row.checkedAt;
+          holdAt = from;
           break;
         }
         await noticeIfNeeded({ workflow, seen, person, logger });
@@ -205,7 +235,7 @@ async function lookAtPerson({
           }
         } catch (error) {
           failed = true;
-          holdAt = earliest(holdAt, row.checkedAt);
+          holdAt = earliest(holdAt, from);
           logger.warn("Could not start workflows", {
             personId,
             workflowId: workflow.id,
@@ -218,11 +248,11 @@ async function lookAtPerson({
     const checkedAt = movedCheckedAt({
       now,
       held: holdAt,
-      previous: row.checkedAt,
+      previous: from,
     });
     await prisma.workflowPass.updateMany({
       where: ours,
-      data: { checkedAt, since },
+      data: { checkedAt, since, lookFrom: null },
     });
     return { started, failed };
   } finally {
@@ -231,6 +261,13 @@ async function lookAtPerson({
       data: { leaseUntil: null },
     });
   }
+}
+
+async function markChecked(
+  ours: { personId: string; leaseUntil: Date },
+  checkedAt: Date,
+) {
+  await prisma.workflowPass.updateMany({ where: ours, data: { checkedAt } });
 }
 
 async function startDue({

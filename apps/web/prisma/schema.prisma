@@ -3810,6 +3810,9 @@ model WorkflowPass {
   checkedAt  DateTime
   since      Json      @default("{}") // workflow id -> ISO time it was first seen ready
   leaseUntil DateTime?
+  // Set while the workflow list could not be read: where the next look starts,
+  // so checkedAt can still move on and the person is not first every minute.
+  lookFrom   DateTime?
 }
 
 // One run of one workflow for one person. The state holds the steps between
