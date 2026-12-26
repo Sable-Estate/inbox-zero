@@ -67,9 +67,14 @@ describe("waiting actions", () => {
     envMock.NEXT_PUBLIC_AUTO_DRAFT_DISABLED = false;
     ownMailbox();
     getThread.mockResolvedValue({ id: "t1", messages: [own] });
-    prisma.$transaction.mockImplementation((async (steps: Promise<unknown>[]) =>
-      Promise.all(steps)) as never);
+    prisma.$transaction.mockImplementation((async (
+      steps: Promise<unknown>[] | ((tx: typeof prisma) => Promise<unknown>),
+    ) =>
+      typeof steps === "function"
+        ? steps(prisma)
+        : Promise.all(steps)) as never);
     prisma.threadTracker.updateMany.mockResolvedValue({ count: 1 } as never);
+    prisma.threadTracker.updateManyAndReturn.mockResolvedValue([] as never);
   });
 
   describe("finish", () => {
@@ -78,6 +83,9 @@ describe("waiting actions", () => {
         { id: "a", followUpAppliedAt: null },
         { id: "b", followUpAppliedAt: new Date("2026-12-23T00:00:00Z") },
       ] as never);
+      prisma.threadTracker.updateManyAndReturn
+        .mockResolvedValueOnce([{ id: "a" }, { id: "b" }] as never)
+        .mockResolvedValueOnce([{ id: "a" }] as never);
       const result = await finishWaitingAction("box-1", { threadId: "t1" });
 
       expect(prisma.threadTracker.findMany).toHaveBeenCalledWith(
@@ -90,25 +98,41 @@ describe("waiting actions", () => {
           }),
         }),
       );
-      expect(prisma.threadTracker.updateMany).toHaveBeenCalledWith({
+      expect(prisma.threadTracker.updateManyAndReturn).toHaveBeenCalledWith({
         where: {
           id: { in: ["a", "b"] },
           emailAccountId: "box-1",
           resolved: false,
         },
         data: { resolved: true },
+        select: { id: true },
       });
-      expect(prisma.threadTracker.updateMany).toHaveBeenCalledWith({
+      expect(prisma.threadTracker.updateManyAndReturn).toHaveBeenCalledWith({
         where: {
           id: { in: ["a"] },
           emailAccountId: "box-1",
           followUpAppliedAt: null,
         },
         data: { followUpAppliedAt: expect.any(Date) },
+        select: { id: true },
       });
       expect(result?.data?.changes).toEqual([
         { id: "a", followUpAppliedAt: expect.any(String) },
         { id: "b", followUpAppliedAt: null },
+      ]);
+    });
+
+    it("lists only the entries this call closed", async () => {
+      prisma.threadTracker.findMany.mockResolvedValue([
+        { id: "a", followUpAppliedAt: null },
+        { id: "b", followUpAppliedAt: null },
+      ] as never);
+      prisma.threadTracker.updateManyAndReturn
+        .mockResolvedValueOnce([{ id: "a" }] as never)
+        .mockResolvedValueOnce([{ id: "a" }] as never);
+      const result = await finishWaitingAction("box-1", { threadId: "t1" });
+      expect(result?.data?.changes).toEqual([
+        { id: "a", followUpAppliedAt: expect.any(String) },
       ]);
     });
 
@@ -123,7 +147,6 @@ describe("waiting actions", () => {
       prisma.threadTracker.findMany.mockResolvedValue([
         { id: "a", followUpAppliedAt: null },
       ] as never);
-      prisma.threadTracker.updateMany.mockResolvedValue({ count: 0 } as never);
       const result = await finishWaitingAction("box-1", { threadId: "t1" });
       expect(result?.data?.changes).toEqual([]);
     });
@@ -135,7 +158,7 @@ describe("waiting actions", () => {
       });
       expect(result?.serverError).toBeTruthy();
       expect(prisma.threadTracker.findMany).not.toHaveBeenCalled();
-      expect(prisma.threadTracker.updateMany).not.toHaveBeenCalled();
+      expect(prisma.threadTracker.updateManyAndReturn).not.toHaveBeenCalled();
     });
   });
 
@@ -213,40 +236,11 @@ describe("waiting actions", () => {
     });
   });
 
-  describe("undo with a failing entry", () => {
-    it("restores nothing when the second entry fails", async () => {
-      const entries = new Map([
-        ["a", { resolved: true }],
-        ["b", { resolved: true }],
-      ]);
-      // Like Prisma's promises, a step runs only when it is awaited.
-      prisma.threadTracker.updateMany.mockImplementation(((args: {
-        where: { id: string | { in: string[] } };
-      }) => ({
-        // biome-ignore lint/suspicious/noThenProperty: a step runs only when awaited, like Prisma's promises
-        then: (
-          resolve: (value: unknown) => void,
-          reject: (e: unknown) => void,
-        ) => {
-          const id = args.where.id;
-          if (typeof id !== "string")
-            return reject(new Error("database failed"));
-          entries.set(id, { resolved: false });
-          return resolve({ count: 1 });
-        },
-      })) as never);
-      prisma.$transaction.mockImplementation((async (steps: unknown[]) => {
-        const before = new Map(
-          [...entries].map(([id, entry]) => [id, { ...entry }]),
-        );
-        try {
-          return await Promise.all(steps);
-        } catch (error) {
-          for (const [id, entry] of before) entries.set(id, entry);
-          throw error;
-        }
-      }) as never);
-
+  describe("undo with an entry that can't be restored", () => {
+    it("throws inside the transaction so nothing stays written", async () => {
+      prisma.threadTracker.updateMany
+        .mockResolvedValueOnce({ count: 1 } as never)
+        .mockResolvedValueOnce({ count: 0 } as never);
       const result = await undoFinishWaitingAction("box-1", {
         threadId: "t1",
         messageId: "m1",
@@ -255,9 +249,8 @@ describe("waiting actions", () => {
           { id: "b", followUpAppliedAt: null },
         ],
       });
-      expect(result?.serverError).toBeTruthy();
-      expect(entries.get("a")).toEqual({ resolved: true });
-      expect(entries.get("b")).toEqual({ resolved: true });
+      expect(result?.serverError).toBe("This could not be undone any more.");
+      expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function));
     });
   });
 

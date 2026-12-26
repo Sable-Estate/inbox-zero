@@ -40,28 +40,36 @@ export const finishWaitingAction = actionClient
       .filter((tracker) => !tracker.followUpAppliedAt)
       .map((tracker) => tracker.id);
     // One step: a half-finished "Done" would hide the row with no way back.
-    const [resolved] = await prisma.$transaction([
-      prisma.threadTracker.updateMany({
+    const [resolved, marked] = await prisma.$transaction([
+      prisma.threadTracker.updateManyAndReturn({
         where: { id: { in: ids }, emailAccountId, resolved: false },
         data: { resolved: true },
+        select: { id: true },
       }),
-      prisma.threadTracker.updateMany({
+      prisma.threadTracker.updateManyAndReturn({
         where: {
           id: { in: unmarked },
           emailAccountId,
           followUpAppliedAt: null,
         },
         data: { followUpAppliedAt: now },
+        select: { id: true },
       }),
     ]);
-    // Another press or tab finished it between the read and the write.
-    if (!resolved?.count) return { changes: [] };
 
+    // Only what this call changed: an answer or another tab may have closed
+    // an entry since the read.
+    const resolvedIds = new Set(resolved.map((tracker) => tracker.id));
+    const markedIds = new Set(marked.map((tracker) => tracker.id));
     return {
-      changes: open.map((tracker) => ({
-        id: tracker.id,
-        followUpAppliedAt: tracker.followUpAppliedAt ? null : now.toISOString(),
-      })),
+      changes: open
+        .filter((tracker) => resolvedIds.has(tracker.id))
+        .map((tracker) => ({
+          id: tracker.id,
+          followUpAppliedAt: markedIds.has(tracker.id)
+            ? now.toISOString()
+            : null,
+        })),
     };
   });
 
@@ -91,36 +99,33 @@ export const undoFinishWaitingAction = actionClient
       const scope = { emailAccountId, threadId, resolved: true };
       const filled = changes.filter((change) => change.followUpAppliedAt);
       const untouched = changes.filter((change) => !change.followUpAppliedAt);
-      // One step: a failing entry must not leave the others half restored.
-      const results = await prisma.$transaction([
-        ...filled.map((change) =>
-          prisma.threadTracker.updateMany({
+      // All or nothing: an entry that can't be restored undoes the others.
+      await prisma.$transaction(async (tx) => {
+        let restored = 0;
+        for (const change of filled) {
+          const result = await tx.threadTracker.updateMany({
             where: {
               ...scope,
               id: change.id,
               followUpAppliedAt: new Date(change.followUpAppliedAt as string),
             },
             data: { resolved: false, followUpAppliedAt: null },
-          }),
-        ),
-        ...(untouched.length
-          ? [
-              prisma.threadTracker.updateMany({
-                where: {
-                  ...scope,
-                  id: { in: untouched.map((change) => change.id) },
-                },
-                data: { resolved: false },
-              }),
-            ]
-          : []),
-      ]);
-      const restored = results.reduce(
-        (sum, result) => sum + (result?.count ?? 0),
-        0,
-      );
-      if (changes.length && restored < changes.length)
-        throw new SafeError("This could not be undone any more.");
+          });
+          restored += result.count;
+        }
+        if (untouched.length) {
+          const result = await tx.threadTracker.updateMany({
+            where: {
+              ...scope,
+              id: { in: untouched.map((change) => change.id) },
+            },
+            data: { resolved: false },
+          });
+          restored += result.count;
+        }
+        if (changes.length && restored < changes.length)
+          throw new SafeError("This could not be undone any more.");
+      });
     },
   );
 
