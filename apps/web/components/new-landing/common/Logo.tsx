@@ -25,11 +25,15 @@ interface LogoProps {
 export function Logo({ variant = "default" }: LogoProps) {
   const router = useRouter();
   const { t, i18n } = useLingui();
-  const sizeClass = variant === "mobile" ? "h-4 w-auto" : "h-5 w-auto";
+  const imageClass = variant === "mobile" ? "h-4 w-auto" : "h-5 w-auto";
+  const textClass = variant === "mobile" ? "text-base" : "text-xl";
 
   const link = (
     <LandingLink href="/">
-      <Wordmark className={cn(sizeClass, "text-gray-900")} />
+      <Wordmark
+        className={cn(textClass, "text-gray-900")}
+        imageClassName={imageClass}
+      />
     </LandingLink>
   );
 
