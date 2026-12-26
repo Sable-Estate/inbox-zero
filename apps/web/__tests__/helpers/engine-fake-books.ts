@@ -415,10 +415,9 @@ export class FakeContacts {
   undo(id: string, person: string): BookReply {
     const decision = this.decisions.find((d) => d.id === id);
     if (!decision || decision.person !== person) return fail(404, "not_found");
-    if (
-      decision.undone ||
-      this.newest.get(`${person}|${decision.body.contact}`) !== id
-    )
+    // A repeated undo is answered as done.
+    if (decision.undone) return { status: 200, body: { undone: true } };
+    if (this.newest.get(`${person}|${decision.body.contact}`) !== id)
       return fail(409, "undo_outdated");
     const contact = (this.contacts.get(person) ?? []).find(
       (c) => c.id === decision.body.contact,

@@ -28,6 +28,7 @@ vi.mock("@/utils/actions/engine-tags", () => ({
   setTagAction: mocks.setTagAction,
 }));
 
+import { PARTLY_CHANGED_MESSAGE } from "@/utils/engine/tags/partly-changed";
 import {
   deleteTag,
   pressTag,
@@ -40,6 +41,8 @@ const ctx = {
     deleted: "Tag deleted",
     deletedPartly: "Only the first 10,000",
     cantUndo: "Can't undo",
+    failed: "Failed",
+    partlyChanged: "Some of them may have been changed",
   },
 } as unknown as TagContext;
 
@@ -149,5 +152,21 @@ describe("deleteTag", () => {
       description: "Can't undo",
     });
     expect(mocks.toastUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it("a press that was partly changed says so", async () => {
+    mocks.setTagAction.mockResolvedValue({
+      serverError: PARTLY_CHANGED_MESSAGE,
+    });
+    await pressTag({
+      ctx,
+      places: [{ kind: "file" as const, fileId: "f1" }],
+      current: new Map(),
+      tag: { id: "t1", name: "Acme", kind: "company" as const },
+      state: "on",
+    });
+    expect(mocks.toastError).toHaveBeenCalledWith({
+      description: "Some of them may have been changed",
+    });
   });
 });

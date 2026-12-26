@@ -104,6 +104,21 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
   });
   afterAll(cleanup);
 
+  it("an Undo for a person the engine has none of says it cannot be undone", async () => {
+    const result = await applyTagStates({
+      userId: "tags-nobody",
+      entries: [
+        {
+          place: thread("tags-nobody", 0),
+          tagId: "t-none",
+          state: "suggested",
+          decisionIds: ["d-none"],
+        },
+      ],
+    });
+    expect(result).toEqual({ applied: 0, settled: false, outdated: true });
+  });
+
   it("two people: neither sees, puts on, filters by or deletes the other's tag, also with the other's mailbox, file, conversation or tag id", async () => {
     const mine = await tag("tags-a", "Secret plan", "project");
     // B points at A's tag id and A's mailbox with B's own session.
@@ -866,7 +881,46 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
       expect(warnings).toHaveLength(1);
       expect(warnings[0]).toContain("internal_error");
       expect(warnings[0]).toContain("partsLeft");
+      expect(warnings[0]).toMatch(/partsLeft\W+1\b/);
+      expect(
+        [...engine.decisions.values()].filter((d) => !d.undone),
+      ).toHaveLength(1);
+      expect(logged.some((l) => l.includes("Tag decision not sent"))).toBe(
+        false,
+      );
       expect(logged.join("\n")).not.toContain("Secret many");
+    });
+
+    it.each([
+      [404, "not_found"],
+      [409, "undo_outdated"],
+    ])("the second part fails and taking back the first answers %s: the plain failure, no partly done", async (status, code) => {
+      const { t, places } = await setup(`Secret many ${status}`);
+      engine.forced = [
+        { status: 500, code: "internal_error", match: secondPart },
+        {
+          status,
+          code,
+          match: (r) => /^\/v1\/decisions\/[^/]+\/undo$/.test(r.path),
+        },
+      ];
+      await expect(
+        setTagOnPlaces({
+          userId: "tags-a",
+          places,
+          tagId: t.id,
+          state: "off",
+        }),
+      ).rejects.toMatchObject({ status: 500, code: "internal_error" });
+      engine.forced = [];
+      expect(
+        logged.some((l) =>
+          l.includes("Tag decision partly done and not taken back"),
+        ),
+      ).toBe(false);
+      expect(
+        logged.filter((l) => l.includes("Tag decision not sent")),
+      ).toHaveLength(1);
     });
 
     it("Undo pressed twice, the second part failing the first time: the second press ends well", async () => {
