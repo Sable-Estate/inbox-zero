@@ -306,7 +306,10 @@ export function useWorkflowOperations() {
   const goneAfterNoAnswer = async (id: string, problem: Problem) => {
     if (problem === "gone") return true;
     if (!(await isGoneNow(id, emailAccountId, problem))) return false;
-    await run(() => cleanUpGoneWorkflowAction(emailAccountId, { id }));
+    const cleanUp = () =>
+      run(() => cleanUpGoneWorkflowAction(emailAccountId, { id }));
+    if (!(await cleanUp()).ok && !(await cleanUp()).ok)
+      console.warn("Workflow clean-up failed", id);
     return true;
   };
 

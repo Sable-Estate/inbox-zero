@@ -262,6 +262,59 @@ describe("a final delete that does not work", () => {
     }
   });
 
+  it("tries a failed clean-up once more, then logs the id only and shows no message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({ ok: false, problem: "gone" }),
+      })),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      server.cleanUp.mockResolvedValue({
+        data: { ok: false, problem: "unreachable" },
+      });
+      await deleteIt();
+      server.remove.mockResolvedValue({
+        data: { ok: false, problem: "unreachable" },
+      });
+      fireEvent.click(screen.getByLabelText("Close toast"));
+      await waitFor(() => expect(server.cleanUp).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+      expect(JSON.stringify(warn.mock.calls[0])).toContain("wf-1");
+      expect(warn.mock.calls[0]).toHaveLength(2);
+      expect(screen.queryByText(/Couldn't delete it/)).toBeNull();
+    } finally {
+      warn.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not try a clean-up again when the second try works", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({ ok: false, problem: "gone" }),
+      })),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      server.cleanUp
+        .mockResolvedValueOnce({ data: { ok: false, problem: "unreachable" } })
+        .mockResolvedValue({ data: { ok: true, value: true } });
+      await deleteIt();
+      server.remove.mockResolvedValue({
+        data: { ok: false, problem: "unreachable" },
+      });
+      fireEvent.click(screen.getByLabelText("Close toast"));
+      await waitFor(() => expect(server.cleanUp).toHaveBeenCalledTimes(2));
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("does not clean up when the delete got no answer and the workflow is still there", async () => {
     vi.stubGlobal(
       "fetch",
