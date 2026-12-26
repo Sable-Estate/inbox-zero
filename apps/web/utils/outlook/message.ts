@@ -1351,6 +1351,8 @@ export function convertMessage(
       precedence: getInternetHeader(message, "precedence") ?? undefined,
       "x-autoreply": getInternetHeader(message, "x-autoreply") ?? undefined,
       "x-autorespond": getInternetHeader(message, "x-autorespond") ?? undefined,
+      "x-failed-recipients":
+        getInternetHeader(message, "x-failed-recipients") ?? undefined,
       "list-unsubscribe":
         getInternetHeader(message, "list-unsubscribe") ?? undefined,
       "list-unsubscribe-post":

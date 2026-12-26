@@ -203,6 +203,19 @@ describe("late waiting emails", () => {
     });
   });
 
+  describe("across the end of a month", () => {
+    it.each([
+      ["2026-12-31T22:00:00Z", "2027-01-03T08:00:00Z", 3],
+      ["2027-01-31T22:00:00Z", "2027-02-03T08:00:00Z", 3],
+      ["2027-02-28T22:00:00Z", "2027-03-03T08:00:00Z", 3],
+      ["2026-11-30T09:00:00Z", "2026-12-01T09:00:00Z", null],
+    ])("from %s to %s the number of days is %s", async (sent, now, days) => {
+      addThread("t", new Date(sent));
+      const { rows } = await load(now, "UTC");
+      expect(rows[0].lateDays).toBe(days);
+    });
+  });
+
   describe("what the conversation says", () => {
     const now = new Date("2026-12-26T10:00:00Z");
     const sentAt = new Date(now.getTime() - 5 * day);
@@ -236,21 +249,65 @@ describe("late waiting emails", () => {
       expect(rows[0]).toMatchObject({ name: "Sam", lateDays: null });
     });
 
-    it("a failed delivery notice: no row", async () => {
-      const notice = message("f", plusHours(1), {
+    const notice = (
+      headers: Record<string, string>,
+      subject = "Undeliverable",
+    ) =>
+      message("f", plusHours(1), {
         own: false,
         from: "Mail Delivery <mailer-daemon@example.com>",
+        subject,
+        headers,
       });
-      expect(await run([notice])).toEqual([]);
+
+    it("a failed notice naming the To recipient: no row", async () => {
+      expect(
+        await run([notice({ "x-failed-recipients": "SAM@example.com" })]),
+      ).toEqual([]);
     });
 
-    it("a delay notice is automatic: the wait goes on", async () => {
-      const notice = message("d", plusHours(1), {
-        own: false,
-        from: "mailer-daemon@example.com",
-        subject: "Delivery Status Notification (Delay)",
-      });
-      expect((await run([notice]))[0].lateDays).toBe(5);
+    it("a failed notice in another language is told by its header", async () => {
+      expect(
+        await run([
+          notice(
+            { "x-failed-recipients": "sam@example.com" },
+            "Zustellung fehlgeschlagen",
+          ),
+        ]),
+      ).toEqual([]);
+    });
+
+    it("a failed notice for a copy recipient leaves the row", async () => {
+      expect(
+        (
+          await run([
+            notice({
+              "x-failed-recipients": "kim@example.com",
+            }),
+          ])
+        )[0].lateDays,
+      ).toBe(5);
+    });
+
+    it("a notice from the mail system without the header is unclear: the wait goes on", async () => {
+      expect((await run([notice({})]))[0].lateDays).toBe(5);
+    });
+
+    it("a notice with a German delay subject and no header: the wait goes on", async () => {
+      expect(
+        (await run([notice({}, "Zustellung verzögert")]))[0].lateDays,
+      ).toBe(5);
+    });
+
+    it("a person's reply marked as bulk ends the wait", async () => {
+      expect(
+        await run([
+          message("r", plusHours(2), {
+            own: false,
+            headers: { precedence: "bulk" },
+          }),
+        ]),
+      ).toEqual([]);
     });
 
     it("an automatic answer is not an answer (Gmail headers)", async () => {

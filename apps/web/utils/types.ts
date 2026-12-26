@@ -117,6 +117,7 @@ export interface ParsedMessageHeaders {
   to: string;
   "x-autoreply"?: string;
   "x-autorespond"?: string;
+  "x-failed-recipients"?: string;
 }
 
 // Note: use `getEmailForLLM(message)` to convert a `ParsedMessage` to an `EmailForLLM`

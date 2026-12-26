@@ -604,16 +604,15 @@ async function executeMatchedRule(
         provider: client,
         logger,
       }),
-      // An out-of-office reply is not an answer: the trackers stay as they are.
-      isAutomaticAnswer(message)
-        ? undefined
-        : updateThreadTrackers({
-            emailAccountId: emailAccount.id,
-            threadId: message.threadId,
-            messageId: message.id,
-            sentAt: internalDateToDate(message.internalDate),
-            status: rule.systemType,
-          }),
+      updateThreadTrackers({
+        emailAccountId: emailAccount.id,
+        threadId: message.threadId,
+        messageId: message.id,
+        sentAt: internalDateToDate(message.internalDate),
+        status: rule.systemType,
+        // An out-of-office reply is not an answer: the wait goes on.
+        keepAwaiting: isAutomaticAnswer(message),
+      }),
     ]);
   }
 

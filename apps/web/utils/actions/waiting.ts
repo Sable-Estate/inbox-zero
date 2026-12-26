@@ -40,9 +40,9 @@ export const finishWaitingAction = actionClient
       .filter((tracker) => !tracker.followUpAppliedAt)
       .map((tracker) => tracker.id);
     // One step: a half-finished "Done" would hide the row with no way back.
-    await prisma.$transaction([
+    const [resolved] = await prisma.$transaction([
       prisma.threadTracker.updateMany({
-        where: { id: { in: ids }, emailAccountId },
+        where: { id: { in: ids }, emailAccountId, resolved: false },
         data: { resolved: true },
       }),
       prisma.threadTracker.updateMany({
@@ -54,6 +54,8 @@ export const finishWaitingAction = actionClient
         data: { followUpAppliedAt: now },
       }),
     ]);
+    // Another press or tab finished it between the read and the write.
+    if (!resolved?.count) return { changes: [] };
 
     return {
       changes: open.map((tracker) => ({
@@ -89,25 +91,34 @@ export const undoFinishWaitingAction = actionClient
       const scope = { emailAccountId, threadId, resolved: true };
       const filled = changes.filter((change) => change.followUpAppliedAt);
       const untouched = changes.filter((change) => !change.followUpAppliedAt);
-      let restored = 0;
-      for (const change of filled) {
-        const result = await prisma.threadTracker.updateMany({
-          where: {
-            ...scope,
-            id: change.id,
-            followUpAppliedAt: new Date(change.followUpAppliedAt as string),
-          },
-          data: { resolved: false, followUpAppliedAt: null },
-        });
-        restored += result?.count ?? 0;
-      }
-      if (untouched.length) {
-        const result = await prisma.threadTracker.updateMany({
-          where: { ...scope, id: { in: untouched.map((change) => change.id) } },
-          data: { resolved: false },
-        });
-        restored += result?.count ?? 0;
-      }
+      // One step: a failing entry must not leave the others half restored.
+      const results = await prisma.$transaction([
+        ...filled.map((change) =>
+          prisma.threadTracker.updateMany({
+            where: {
+              ...scope,
+              id: change.id,
+              followUpAppliedAt: new Date(change.followUpAppliedAt as string),
+            },
+            data: { resolved: false, followUpAppliedAt: null },
+          }),
+        ),
+        ...(untouched.length
+          ? [
+              prisma.threadTracker.updateMany({
+                where: {
+                  ...scope,
+                  id: { in: untouched.map((change) => change.id) },
+                },
+                data: { resolved: false },
+              }),
+            ]
+          : []),
+      ]);
+      const restored = results.reduce(
+        (sum, result) => sum + (result?.count ?? 0),
+        0,
+      );
       if (changes.length && !restored)
         throw new SafeError("This could not be undone any more.");
     },

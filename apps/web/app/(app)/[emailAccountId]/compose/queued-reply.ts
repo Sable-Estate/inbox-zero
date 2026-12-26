@@ -9,6 +9,7 @@ import { sendEmailToDraftContent } from "@/utils/mail-engine/draft-content";
 import type { ComposeAttachmentReference } from "@/utils/mail-engine/reply-drafts";
 import { admissionRejectionCopy } from "@/utils/mail-engine/admission-notice";
 import { getUndoSendHoldUntil } from "./undo-send";
+import { unmarkThreadAnswered } from "@/store/answered-threads";
 
 export const READER_EMAIL_SETTLEMENT_TIMEOUT_MS = 15_000;
 
@@ -226,6 +227,19 @@ export async function waitForQueuedSendToEnd(options: {
       await new Promise((resolve) => setTimeout(resolve, QUEUED_WATCH_STEP_MS));
   }
   return outcome;
+}
+
+/**
+ * Follows a queued answer to its end. Any end but "sent" (failed, uncertain,
+ * or still waiting when the watch is over) takes the answered mark away, so
+ * the next read of the mailbox decides.
+ */
+export async function unmarkWhenQueuedSendDoesNotSend(
+  options: Parameters<typeof waitForQueuedSendToEnd>[0],
+) {
+  const outcome = await waitForQueuedSendToEnd(options).catch(() => undefined);
+  if (outcome?.status !== "sent")
+    unmarkThreadAnswered(options.accountId, options.threadId);
 }
 
 class ConflictingSendError extends Error {

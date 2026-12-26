@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OperationState } from "@inboxzero/mail-core/operations";
 import type { QueryHandle } from "@inboxzero/mail-core/queries";
-import { queueReaderEmail, waitForQueuedSendToEnd } from "./queued-reply";
+import {
+  queueReaderEmail,
+  unmarkWhenQueuedSendDoesNotSend,
+  waitForQueuedSendToEnd,
+} from "./queued-reply";
+import {
+  clearAnsweredThreads,
+  getAnsweredThreads,
+  markThreadAnswered,
+} from "@/store/answered-threads";
 import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
 import { admissionRejectionCopy } from "@/utils/mail-engine/admission-notice";
 
@@ -465,6 +474,49 @@ describe("queueReaderEmail", () => {
         accountId: "account",
         operationId: "mutation-retry-1",
       });
+    });
+  });
+
+  describe("the watcher of a queued answer", () => {
+    const watch = (client: ReturnType<typeof createClient>) =>
+      unmarkWhenQueuedSendDoesNotSend({
+        client,
+        accountId: "account",
+        operationId: "op",
+        threadId: "thread",
+      });
+    const isMarked = () => getAnsweredThreads().marks.has("account:thread");
+
+    beforeEach(() => {
+      clearAnsweredThreads();
+      markThreadAnswered("account", "thread");
+    });
+
+    it("keeps the mark when the send went out", async () => {
+      await watch(
+        createClient({ handle: createHandle({ status: "succeeded" }) }),
+      );
+      expect(isMarked()).toBe(true);
+    });
+
+    it.each([
+      "failed",
+      "uncertain",
+      "cancelled",
+    ] as const)("takes the mark away when the send ends %s", async (status) => {
+      await watch(createClient({ handle: createHandle({ status }) }));
+      expect(isMarked()).toBe(false);
+    });
+
+    it("takes the mark away after its last try", async () => {
+      vi.useFakeTimers();
+      const pending = watch(
+        createClient({ handle: createHandle({ status: "queued" }) }),
+      );
+      await vi.advanceTimersByTimeAsync(61 * 60_000);
+      await pending;
+      vi.useRealTimers();
+      expect(isMarked()).toBe(false);
     });
   });
 

@@ -425,22 +425,42 @@ describe("runRules conversation trackers", () => {
     });
   }
 
-  it("updates the trackers for a real answer", async () => {
+  it("updates the trackers for a real answer, open waits included", async () => {
     await runStatusRule({});
-    expect(updateThreadTrackers).toHaveBeenCalledTimes(1);
+    expect(updateThreadTrackers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: SystemType.TO_REPLY,
+        keepAwaiting: false,
+      }),
+    );
   });
 
-  it("leaves the trackers alone for an automatic answer", async () => {
+  it("a person's reply marked as bulk is a real answer", async () => {
+    await runStatusRule({ precedence: "bulk" });
+    expect(updateThreadTrackers).toHaveBeenCalledWith(
+      expect.objectContaining({ keepAwaiting: false }),
+    );
+  });
+
+  it("automatic mail still updates the trackers but keeps open waits", async () => {
     await runStatusRule({ "auto-submitted": "auto-replied" });
-    expect(updateThreadTrackers).not.toHaveBeenCalled();
+    expect(updateThreadTrackers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: SystemType.TO_REPLY,
+        keepAwaiting: true,
+      }),
+    );
   });
 
-  it("still updates the trackers for a failed delivery notice", async () => {
+  it("a failed delivery notice with the failure header counts as a real mail", async () => {
     await runStatusRule({
       from: "mailer-daemon@example.com",
       "auto-submitted": "auto-replied",
+      "x-failed-recipients": "pat@example.com",
     });
-    expect(updateThreadTrackers).toHaveBeenCalledTimes(1);
+    expect(updateThreadTrackers).toHaveBeenCalledWith(
+      expect.objectContaining({ keepAwaiting: false }),
+    );
   });
 });
 

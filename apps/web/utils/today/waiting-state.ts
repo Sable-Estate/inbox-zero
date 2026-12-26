@@ -1,6 +1,9 @@
 import { extractEmailAddress, isSameEmailAddress } from "@/utils/email";
 import { internalDateToDate } from "@/utils/date";
-import { getAutomaticKind } from "@/utils/reply-tracker/automatic-message";
+import {
+  failedNoticeNamesRecipient,
+  getAutomaticKind,
+} from "@/utils/reply-tracker/automatic-message";
 import type { ParsedMessageHeaders } from "@/utils/types";
 
 type ThreadMessage = {
@@ -41,19 +44,26 @@ export function decideWaiting({
       ownEmail,
     );
 
-  const real = messages.filter(
-    (message) =>
-      !isBinned(message.labelIds) && getAutomaticKind(message) !== "automatic",
-  );
+  const unbinned = messages.filter((message) => !isBinned(message.labelIds));
+  const real = unbinned.filter((message) => !getAutomaticKind(message));
   const newestFirst = real
     .map((message, index) => ({ message, index }))
     .sort((a, b) => timeOf(b.message) - timeOf(a.message) || b.index - a.index)
     .map(({ message }) => message);
   const newest = newestFirst[0];
   if (!newest) return null;
-  if (getAutomaticKind(newest) === "failed-delivery") return null;
 
-  if (isOwn(newest)) return { message: newest, fromOthers: false };
+  if (isOwn(newest)) {
+    // A notice that finally failed for a main recipient ends the wait. One for
+    // a copy recipient, or without the failure header, leaves it as it is.
+    const failed = unbinned.some(
+      (message) =>
+        getAutomaticKind(message) === "failed-delivery" &&
+        timeOf(message) >= timeOf(newest) &&
+        failedNoticeNamesRecipient({ notice: message, sent: newest }),
+    );
+    return failed ? null : { message: newest, fromOthers: false };
+  }
 
   // Someone else wrote last: an answer, unless it is the mail we track (a promise).
   if (newest.id === trackedMessageId)

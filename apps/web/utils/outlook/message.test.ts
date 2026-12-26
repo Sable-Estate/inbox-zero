@@ -243,6 +243,7 @@ describe("convertMessage", () => {
           { name: "Precedence", value: "auto_reply" },
           { name: "X-Autoreply", value: "yes" },
           { name: "X-Autorespond", value: "yes" },
+          { name: "X-Failed-Recipients", value: "pat@example.com" },
         ],
       },
       {},
@@ -253,6 +254,7 @@ describe("convertMessage", () => {
       precedence: "auto_reply",
       "x-autoreply": "yes",
       "x-autorespond": "yes",
+      "x-failed-recipients": "pat@example.com",
     });
   });
 

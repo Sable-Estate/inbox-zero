@@ -48,13 +48,10 @@ import type { createInitialComposeContent } from "./initial-compose-content";
 import {
   queueReaderEmail,
   READER_EMAIL_SETTLEMENT_TIMEOUT_MS,
-  waitForQueuedSendToEnd,
+  unmarkWhenQueuedSendDoesNotSend,
   waitForReaderEmailSettlement,
 } from "./queued-reply";
-import {
-  markThreadAnswered,
-  unmarkThreadAnswered,
-} from "@/store/answered-threads";
+import { markThreadAnswered } from "@/store/answered-threads";
 import { getReplyToEmailPayload } from "./reply-to-email-payload";
 import { resolveSendDraftId } from "./send-draft-reference";
 import { getComposeErrorMessage } from "./compose-error-messages";
@@ -716,18 +713,13 @@ export function useComposeSend({
             });
           if (markDoneAfterSend) onMarkDone?.();
           markThreadAnswered(selectedEmailAccountId, outcome.threadId);
-          // A send that fails or is cancelled later was no answer.
-          waitForQueuedSendToEnd({
+          // A send that does not end as sent was no answer.
+          unmarkWhenQueuedSendDoesNotSend({
             client,
             accountId: selectedEmailAccountId,
             operationId: outcome.operationId,
             threadId: outcome.threadId,
-          })
-            .then((settled) => {
-              if (settled.status === "failed" || settled.status === "cancelled")
-                unmarkThreadAnswered(selectedEmailAccountId, outcome.threadId);
-            })
-            .catch(() => undefined);
+          }).catch(() => undefined);
           onClose?.();
         } else if (outcome.status === "uncertain") {
           if (outcome.ownsNotification) showMaybeSent();

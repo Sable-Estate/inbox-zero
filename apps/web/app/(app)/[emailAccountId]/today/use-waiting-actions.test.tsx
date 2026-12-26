@@ -158,6 +158,32 @@ describe("Today actions on a late row", () => {
       expect(mocks.text).toHaveBeenCalledTimes(1);
     });
 
+    it("clears the ten second timer once the text is there", async () => {
+      vi.useFakeTimers();
+      const { result } = setup();
+      await act(() => result.current.followUp(row));
+      expect(lastReply().replyingToEmail.draftHtml).toBe("Hi Pat, any news?");
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("a second press while the text is still being written starts nothing", async () => {
+      vi.useFakeTimers();
+      mocks.text.mockReturnValueOnce(new Promise(() => undefined));
+      const { result } = setup();
+      let pressed: Promise<void> = Promise.resolve();
+      act(() => {
+        pressed = result.current.followUp(row);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+        await pressed;
+      });
+      expect(mocks.popOutReply).toHaveBeenCalledTimes(1);
+      await act(() => result.current.followUp(row));
+      expect(mocks.text).toHaveBeenCalledTimes(1);
+      expect(mocks.popOutReply).toHaveBeenCalledTimes(1);
+    });
+
     it("shows that it is working, and a second press meanwhile does nothing", async () => {
       let finishPrepare: (value: unknown) => void = () => undefined;
       mocks.prepare.mockReturnValueOnce(
@@ -230,6 +256,36 @@ describe("Today actions on a late row", () => {
       expect(mocks.toastUndo).toHaveBeenCalledTimes(1);
       // The list is read again, so rows left behind the five shown come up.
       expect(onChanged).toHaveBeenCalledTimes(1);
+    });
+
+    it("a second press while one runs does nothing", async () => {
+      let finishRunning: (value: unknown) => void = () => undefined;
+      mocks.finish.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishRunning = resolve;
+        }),
+      );
+      const { result } = setup();
+      let first: Promise<void> = Promise.resolve();
+      act(() => {
+        first = result.current.finish(row);
+      });
+      await act(() => result.current.finish(row));
+      expect(mocks.finish).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        finishRunning({ data: { changes } });
+        await first;
+      });
+      expect(mocks.toastUndo).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows no undo and lets the row leave quietly when the server changed nothing", async () => {
+      mocks.finish.mockResolvedValue({ data: { changes: [] } });
+      const { result } = setup();
+      await act(() => result.current.finish(row));
+      expect(hidden()).toBe(true);
+      expect(mocks.toastUndo).not.toHaveBeenCalled();
+      expect(mocks.toastError).not.toHaveBeenCalled();
     });
 
     it("undo puts back what was changed and shows the row", async () => {

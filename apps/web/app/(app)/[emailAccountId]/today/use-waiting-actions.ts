@@ -40,6 +40,7 @@ export function useWaitingActions({
   const { popOutReply } = useComposeModal();
   // Text written for a press, kept for the next press on the same email.
   const texts = useRef(new Map<string, string>());
+  const writing = useRef(new Set<string>());
   const running = useRef(new Set<string>());
   const [busy, setBusy] = useState<string[]>([]);
 
@@ -56,39 +57,44 @@ export function useWaitingActions({
   }, []);
 
   const finish = useCallback(
-    async (row: LateRow) => {
-      const { emailAccountId, threadId, messageId } = row;
-      hideWaitingThread(emailAccountId, threadId);
-      const result = await finishWaitingAction(emailAccountId, {
-        threadId,
-      }).catch(() => undefined);
-      if (!result?.data) {
-        showWaitingThread(emailAccountId, threadId);
-        toastError({ description: t`Couldn't mark this as done. Try again.` });
-        return;
-      }
-      const { changes } = result.data;
-      onChanged();
-      toastUndo({
-        message: t`Marked as done`,
-        onUndo: async () => {
-          const undone = await undoFinishWaitingAction(emailAccountId, {
-            threadId,
-            messageId,
-            changes,
-          }).catch(() => undefined);
-          if (undone && !undone.serverError && !undone.validationErrors) {
-            showWaitingThread(emailAccountId, threadId);
-            onChanged();
-            return;
-          }
+    (row: LateRow) =>
+      track(`finish:${row.emailAccountId}:${row.threadId}`, async () => {
+        const { emailAccountId, threadId, messageId } = row;
+        hideWaitingThread(emailAccountId, threadId);
+        const result = await finishWaitingAction(emailAccountId, {
+          threadId,
+        }).catch(() => undefined);
+        if (!result?.data) {
+          showWaitingThread(emailAccountId, threadId);
           toastError({
-            description: t`Couldn't undo this. An answer may have come in, so it stays done.`,
+            description: t`Couldn't mark this as done. Try again.`,
           });
-        },
-      });
-    },
-    [onChanged, t],
+          return;
+        }
+        const { changes } = result.data;
+        onChanged();
+        // Another press or tab finished it first: nothing changed here to undo.
+        if (!changes.length) return;
+        toastUndo({
+          message: t`Marked as done`,
+          onUndo: async () => {
+            const undone = await undoFinishWaitingAction(emailAccountId, {
+              threadId,
+              messageId,
+              changes,
+            }).catch(() => undefined);
+            if (undone && !undone.serverError && !undone.validationErrors) {
+              showWaitingThread(emailAccountId, threadId);
+              onChanged();
+              return;
+            }
+            toastError({
+              description: t`Couldn't undo this. An answer may have come in, so it stays done.`,
+            });
+          },
+        });
+      }),
+    [onChanged, t, track],
   );
 
   const followUp = useCallback(
@@ -117,8 +123,11 @@ export function useWaitingActions({
         }
         const { message } = data;
         const textKey = `${emailAccountId}:${threadId}:${message.id}`;
+        // A text still being written for this email: a second press starts nothing.
+        if (writing.current.has(textKey) && !texts.current.has(textKey)) return;
         const html = await getText({
           texts: texts.current,
+          writing: writing.current,
           key: textKey,
           emailAccountId,
           threadId,
@@ -144,12 +153,14 @@ export function useWaitingActions({
 
 async function getText({
   texts,
+  writing,
   key,
   emailAccountId,
   threadId,
   messageId,
 }: {
   texts: Map<string, string>;
+  writing: Set<string>;
   key: string;
   emailAccountId: string;
   threadId: string;
@@ -157,7 +168,8 @@ async function getText({
 }) {
   const known = texts.get(key);
   if (known !== undefined) return known;
-  const writing = draftFollowUpTextAction(emailAccountId, {
+  writing.add(key);
+  const written = draftFollowUpTextAction(emailAccountId, {
     threadId,
     messageId,
   })
@@ -167,9 +179,15 @@ async function getText({
       if (html) texts.set(key, html);
       return html;
     })
-    .catch(() => undefined);
-  const timeout = new Promise<undefined>((resolve) =>
-    setTimeout(() => resolve(undefined), TEXT_WAIT_MS),
-  );
-  return Promise.race([writing, timeout]);
+    .catch(() => undefined)
+    .finally(() => writing.delete(key));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), TEXT_WAIT_MS);
+  });
+  try {
+    return await Promise.race([written, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

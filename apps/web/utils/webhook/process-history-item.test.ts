@@ -147,10 +147,20 @@ describe("Provider Edge Cases", () => {
   it.each([
     ["a real answer", {}, 1],
     ["an automatic answer", { "auto-submitted": "auto-replied" }, 0],
+    ["a person's reply marked as bulk", { precedence: "bulk" }, 1],
     [
       "a failed delivery notice",
-      { from: "mailer-daemon@example.com", "auto-submitted": "auto-replied" },
+      {
+        from: "mailer-daemon@example.com",
+        "auto-submitted": "auto-replied",
+        "x-failed-recipients": "pat@example.com",
+      },
       1,
+    ],
+    [
+      "a notice from the mail system without the failure header",
+      { from: "mailer-daemon@example.com", "auto-submitted": "auto-replied" },
+      0,
     ],
   ])("clears the follow-up for %s: %s time(s)", async (_name, headers, times) => {
     const base = getMockParsedMessage();
