@@ -73,11 +73,12 @@ const MAX_STYLE_RULES = 5000;
 const MAX_RULE_COMPARISONS = 3_000_000;
 const MAX_PAINT_COMPARISONS = 1_000_000;
 const MAX_SIMPLE_CHECKS = 3_000_000;
+const MAX_PAINT_SIMPLE_CHECKS = 1_500_000;
 const MAX_MATCH_STEPS = 200;
 const MAX_SELECTOR_PARTS = 8;
 const MAX_NESTING = 300;
 const MAX_HIDDEN_PIECES = 100;
-const MAX_HIDDEN_PIECE_LENGTH = 2000;
+const MAX_HIDDEN_PIECE_LENGTH = 50_000;
 const MAX_AT_RULE_DEPTH = 3;
 const SAME_COLOR_CONTRAST = 1.1;
 const SAME_COLOR_DISTANCE = 40;
@@ -346,7 +347,11 @@ export function removeHiddenHtml(html: string): {
     }
 
     if (node.type === "text") {
-      node.data = readableText(node.data);
+      node.data = readableText(
+        node.data.includes("\u200B")
+          ? node.data.replace(/^\u200B+|\u200B+$/g, " ")
+          : node.data,
+      );
       if (
         node.data.trim() &&
         (paint.tinyText || paint.invisible || isSameAsBackground(paint))
@@ -440,11 +445,35 @@ function collectHiddenText(removals: AnyNode[]) {
     if (node.type === "comment") continue;
     if (isElement(node) && REMOVED_TAGS.has(node.name)) continue;
     const text = textOf(node).replace(/\s+/g, " ").trim();
-    if (text.length >= MIN_HIDDEN_PIECE_LENGTH) {
+    if (text.length > 0) {
       pieces.push(text.slice(0, MAX_HIDDEN_PIECE_LENGTH));
     }
   }
   return pieces;
+}
+
+// Class and id names with characters that a selector can only write escaped
+// are compared in one spelling.
+function encodeName(name: string) {
+  return /[^\w-]/.test(name)
+    ? name.replace(
+        /[^\w-]/gu,
+        (character) => `__x${character.codePointAt(0)}__`,
+      )
+    : name;
+}
+
+function encodeSelectorEscapes(selector: string) {
+  if (!selector.includes("\\")) return selector;
+  return selector.replace(
+    /\\(?:([0-9a-f]{1,6})\s?|([\s\S]))/gi,
+    (_match, hex: string | undefined, character: string | undefined) => {
+      const code = hex ? Number.parseInt(hex, 16) : character?.codePointAt(0);
+      if (!code || code > 0x10_ff_ff) return "";
+      const text = String.fromCodePoint(code);
+      return /^[\w-]$/.test(text) ? text : `__x${code}__`;
+    },
+  );
 }
 
 function scanDocument(root: AnyNode | undefined) {
@@ -459,9 +488,10 @@ function scanDocument(root: AnyNode | undefined) {
     if (isElement(node)) {
       tags.add(node.name);
       if (node.name === "style") styles.push(node);
-      if (node.attribs.id) ids.add(node.attribs.id);
+      if (node.attribs.id) ids.add(encodeName(node.attribs.id));
       if (node.attribs.class) {
-        for (const name of node.attribs.class.split(/\s+/)) classes.add(name);
+        for (const name of node.attribs.class.split(/\s+/))
+          classes.add(encodeName(name));
       }
     }
     if ("children" in node) {
@@ -582,7 +612,12 @@ function collectStyleSheet($: CheerioAPI) {
   });
   parsedRules.forEach((parsed, order) => {
     if (lastOfKind.get(ruleKey(parsed)) !== order) return;
-    if (IGNORED_PSEUDO.test(parsed.selector)) return;
+    if (IGNORED_PSEUDO.test(parsed.selector)) {
+      if (/:(?:any-)?link\b/.test(parsed.selector)) {
+        noteLeftOut([parsed], touched, colored);
+      }
+      return;
+    }
     const paints = hasPaintProperty(parsed.declarations);
     const selector = parseSelector(parsed.selector);
     if (!selector) {
@@ -612,22 +647,23 @@ function collectStyleSheet($: CheerioAPI) {
     });
   });
 
-  // Rules that can hide come first, so rules that only colour use what is left.
-  const hidingRules = candidates.filter((rule) => !isPaintOnly(rule));
-  const paintRules = candidates.filter(isPaintOnly);
-  const kept = hidingRules.slice(0, MAX_STYLE_RULES);
-  kept.push(...paintRules.slice(0, MAX_STYLE_RULES - kept.length));
-  const keptSet = new Set(kept);
+  // Rules that can hide come first, so rules that only colour use what is
+  // left of the limit.
+  const ranked = [...candidates].sort(
+    (a, b) => tierOf(a) - tierOf(b) || a.order - b.order,
+  );
+  const kept = ranked.slice(0, MAX_STYLE_RULES);
   noteLeftOut(
-    candidates
-      .filter((rule) => !keptSet.has(rule))
-      .map((rule) => ({
-        selector: rule.source,
-        declarations: rule.declarations,
-      })),
+    ranked.slice(MAX_STYLE_RULES).map((rule) => ({
+      selector: rule.source,
+      declarations: rule.declarations,
+    })),
     touched,
     colored,
   );
+  for (const tag of ["html", "body"]) {
+    if (colored.has(`<${tag}>`) && !document.tags.has(tag)) colored.add("<*>");
+  }
 
   const hidingBuckets = new Map<string, Bucket>();
   const paintBuckets = new Map<string, Bucket>();
@@ -647,13 +683,14 @@ function collectStyleSheet($: CheerioAPI) {
   const inlineStyles = new Map<string, ParsedDeclarations>();
   let hidingComparisons = 0;
   let paintComparisons = 0;
-  let simpleChecks = 0;
+  let hidingSimpleChecks = 0;
+  let paintSimpleChecks = 0;
 
   function keysOf(element: ElementNode) {
     const keys = [`<${element.name}>`, "<*>"];
-    if (element.attribs.id) keys.push(`#${element.attribs.id}`);
+    if (element.attribs.id) keys.push(`#${encodeName(element.attribs.id)}`);
     for (const name of element.attribs.class?.split(/\s+/) ?? []) {
-      if (name) keys.push(`.${name}`);
+      if (name) keys.push(`.${encodeName(name)}`);
     }
     return keys;
   }
@@ -683,7 +720,8 @@ function collectStyleSheet($: CheerioAPI) {
       for (const rule of bucket) {
         const { compounds } = rule.selector;
         if (compounds.length === 1) {
-          if (++simpleChecks > MAX_SIMPLE_CHECKS) {
+          const checks = hiding ? ++hidingSimpleChecks : ++paintSimpleChecks;
+          if (checks > (hiding ? MAX_SIMPLE_CHECKS : MAX_PAINT_SIMPLE_CHECKS)) {
             skippedShow ||= rule.mayShow;
             colorDoubt ||= rule.paints;
           } else if (matchesCompound(element, compounds[0])) {
@@ -756,39 +794,57 @@ function noteLeftOut(
   colored: Set<string>,
 ) {
   for (const { selector, declarations } of rules) {
-    if (hasHidingProperty(declarations)) {
-      if (selector.includes("*")) touched.add("<*>");
-      for (const match of selector.matchAll(/([.#]?)([a-z_][\w-]*)/gi)) {
-        touched.add(
-          match[1] ? `${match[1]}${match[2]}` : `<${match[2].toLowerCase()}>`,
-        );
-      }
-    }
+    if (mayShowAgain(declarations)) touched.add(keyOfLastCompound(selector));
     if (hasPaintProperty(declarations))
       colored.add(keyOfLastCompound(selector));
   }
 }
 
-// The class, id or tag that the last part of a selector names; "<*>" when it
-// cannot be told.
 function ruleKey(rule: ParsedRule) {
   return `${rule.selector}{${[...rule.declarations].join(";")}|${[...rule.important].join(",")}}`;
 }
 
+// The class, id or tag that the last part of a selector names; "<*>" when it
+// cannot be told.
+function splitSelectorList(text: string) {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (character === "(" || character === "[") depth++;
+    else if ((character === ")" || character === "]") && depth > 0) depth--;
+    else if (character === "," && depth === 0) {
+      parts.push(text.slice(start, index));
+      start = index + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts;
+}
+
 function keyOfLastCompound(selector: string) {
-  if (selector.includes("(")) return "<*>";
+  const stripped = selector
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/::?[\w-]+\((?:[^()]|\([^()]*\))*\)/g, "")
+    .replace(/::?[\w-]+/g, "");
+  if (/[()*]/.test(stripped)) return "<*>";
   const tail =
-    selector
+    stripped
       .trim()
       .split(/[\s>+~]+/)
       .pop() ?? "";
-  const plain = tail.replace(/\[[^\]]*\]/g, "").replace(/::?[\w-]+/g, "");
-  const id = /#([\w-]+)/.exec(plain);
+  const id = /#([\w-]+)/.exec(tail);
   if (id) return `#${id[1]}`;
-  const name = /\.([\w-]+)/.exec(plain);
+  const name = /\.([\w-]+)/.exec(tail);
   if (name) return `.${name[1]}`;
-  const tag = /^[a-z][\w-]*/i.exec(plain);
+  const tag = /^[a-z][\w-]*/i.exec(tail);
   return tag ? `<${tag[0].toLowerCase()}>` : "<*>";
+}
+
+function tierOf(rule: StyleRule) {
+  if (isPaintOnly(rule)) return 2;
+  return hasHidingProperty(rule.declarations) ? 0 : 1;
 }
 
 function isPaintOnly(rule: { declarations: Declarations }) {
@@ -902,11 +958,11 @@ function parseStyleRules(css: string, depth: number): ParsedStyleRules {
     position = end + 1;
     if (body.declarations.size === 0) continue;
 
-    for (const selector of new Set(selectorText.split(","))) {
+    for (const selector of new Set(splitSelectorList(selectorText))) {
       const trimmed = selector.trim();
       if (!trimmed) continue;
       rules.push({
-        selector: trimmed,
+        selector: encodeSelectorEscapes(trimmed),
         declarations: body.declarations,
         important: body.important,
       });
@@ -922,7 +978,7 @@ function looseRules(text: string) {
   for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const { declarations } = parseDeclarations(match[2], true);
     if (declarations.size === 0) continue;
-    for (const selector of match[1].split(",")) {
+    for (const selector of splitSelectorList(match[1])) {
       if (selector.trim())
         rules.push({ selector: selector.trim(), declarations });
     }
@@ -1094,7 +1150,8 @@ function parseCompound(token: string): Compound | null {
 
 function matchesCompound(element: ElementNode, compound: Compound) {
   if (compound.tag !== "*" && compound.tag !== element.name) return false;
-  if (compound.id && element.attribs.id !== compound.id) return false;
+  if (compound.id && encodeName(element.attribs.id ?? "") !== compound.id)
+    return false;
   for (const { name, value } of compound.attributes) {
     const actual = element.attribs[name];
     if (actual === undefined) return false;
@@ -1113,7 +1170,8 @@ const classTexts = new WeakMap<ElementNode, string>();
 function classText(element: ElementNode) {
   let text = classTexts.get(element);
   if (text === undefined) {
-    text = ` ${(element.attribs.class ?? "").trim().replace(/\s+/g, " ")} `;
+    const names = (element.attribs.class ?? "").split(/\s+/).filter(Boolean);
+    text = ` ${names.map(encodeName).join(" ")} `;
     classTexts.set(element, text);
   }
   return text;

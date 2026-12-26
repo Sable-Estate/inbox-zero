@@ -1,5 +1,5 @@
 import type { ToolSet } from "ai";
-import { readableData } from "@/utils/ai/content-sanitizer";
+import { readableData, TOOL_HTML_KEYS } from "@/utils/ai/content-sanitizer";
 
 /** What an AI is sent: the text a reader sees, in the prompt and in tool results. */
 export function readableRequest<T extends object>(options: T): T {
@@ -31,7 +31,9 @@ export function readableTools<TTools extends ToolSet | undefined>(
           ) {
             const output = execute.call(definition, input, options);
             if (isAsyncIterable(output)) return readableStream(output);
-            return Promise.resolve(output).then((value) => readableData(value));
+            return Promise.resolve(output).then((value) =>
+              readableData(value, { htmlKeys: TOOL_HTML_KEYS }),
+            );
           },
         }
       : definition;
@@ -40,7 +42,8 @@ export function readableTools<TTools extends ToolSet | undefined>(
 }
 
 async function* readableStream(output: AsyncIterable<unknown>) {
-  for await (const chunk of output) yield readableData(chunk);
+  for await (const chunk of output)
+    yield readableData(chunk, { htmlKeys: TOOL_HTML_KEYS });
 }
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {

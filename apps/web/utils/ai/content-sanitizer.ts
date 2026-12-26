@@ -7,20 +7,28 @@ import {
 import { readableText } from "@/utils/ai/readable-text";
 import type { ParsedMessage } from "@/utils/types";
 
+/** Fields of tool results that may hold html. */
+export const TOOL_HTML_KEYS = ["description", "html", "textHtml"];
+
 const PREVIEW_MAX_LENGTH = 200;
 const PREVIEW_HTML_LENGTH = 32_000;
+const PREVIEW_STYLE_LENGTH = 300_000;
+const LINK_IN_TEXT = /<?\bhttps?:\/\/[^\s>]*>?/gi;
+const MIN_MATCHED_LINE_LENGTH = 4;
+const STYLE_BLOCK = /<style\b[\s\S]*?<\/style\s*>/gi;
 const EMPTY_HTML = "<p></p>";
 const TAG_OR_COMMENT =
   /<(?:\/?([a-z][a-z0-9-]*)(?:\s[^<>]*)?\/?>|!--|!doctype\b)/gi;
 const HTML_TAG_NAMES = new Set(
-  "a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption center cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure font footer form h1 h2 h3 h4 h5 h6 head header hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p param picture pre progress q rp rt ruby s samp script section select small source span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul var video wbr".split(
+  "a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption center cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure font footer form h1 h2 h3 h4 h5 h6 head header hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p param picture pre progress q rp rt ruby s samp script section select small source span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul var video wbr acronym applet basefont bgsound big blink dir frame frameset hgroup image isindex keygen listing marquee menuitem multicol nextid nobr noembed noframes plaintext rb rtc search slot spacer xmp".split(
     " ",
   ),
 );
 const ROUGH_HIDDEN_SCAN_LIMIT = 1_000_000;
 const VOID_TAGS = new Set(["br", "hr", "img", "input", "meta", "link", "wbr"]);
-const HIDDEN_ATTRIBUTES =
-  /\shidden\b|display\s*:\s*none|visibility\s*:\s*hidden|(?:font-size|opacity)\s*:\s*0(?:\.0+)?(?:px|%)?(?![\w.%])/i;
+const HIDDEN_STYLE =
+  /display\s*:\s*none|visibility\s*:\s*hidden|(?:font-size|opacity)\s*:\s*(?:0+(?:\.0*)?|\.0+)(?:[a-z]+|%)?(?![\w.%])/i;
+const ATTRIBUTE = /([^\s=/"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g;
 
 type EmailText = Pick<ParsedMessage, "textHtml" | "textPlain" | "snippet">;
 
@@ -37,17 +45,13 @@ export function emailToContentForAI(
     if (content.trim() || !readable.textHtml || !readable.textPlain) {
       return content;
     }
-    const plain =
-      hiddenText.length > 0
-        ? dropHiddenPieces(readable.textPlain, hiddenText)
-        : null;
     return readableText(
       emailToContent(
         {
           ...readable,
           textHtml: undefined,
           snippet: "",
-          textPlain: plain ?? readable.textPlain,
+          textPlain: dropHiddenLines(readable.textPlain, hiddenText),
         },
         contentOptions,
       ),
@@ -75,9 +79,7 @@ export function readablePreview(email: EmailText): string {
   if (!snippet || !email.textHtml) return snippet;
 
   try {
-    const { html, hiddenText } = removeHiddenHtml(
-      email.textHtml.slice(0, PREVIEW_HTML_LENGTH),
-    );
+    const { html, hiddenText } = removeHiddenHtml(previewHtml(email.textHtml));
     if (hiddenText.length === 0) return snippet;
     const preview = dropHiddenPieces(snippet, hiddenText);
     if (preview === null) return snippet;
@@ -100,6 +102,17 @@ export function readableDescription(text: string): string {
     { textHtml: text, textPlain: "", snippet: "" },
     { maxLength: 0 },
   );
+}
+
+// A preview needs the style rules and the start of the page, not all of it.
+function previewHtml(html: string) {
+  if (html.length <= PREVIEW_HTML_LENGTH) return html;
+  let styles = "";
+  const rest = html.replace(STYLE_BLOCK, (block) => {
+    if (styles.length < PREVIEW_STYLE_LENGTH) styles += block;
+    return "";
+  });
+  return styles + rest.slice(0, PREVIEW_HTML_LENGTH);
 }
 
 // A name between angle brackets is a tag only when html has a tag of that name.
@@ -142,6 +155,26 @@ function dropHiddenPieces(snippet: string, hiddenText: string[]) {
   }
 
   return preview === original ? null : preview;
+}
+
+// The lines of a plain text part that only repeat what the html part hides.
+function dropHiddenLines(plain: string, hiddenText: string[]) {
+  if (hiddenText.length === 0) return plain;
+  const hidden = normalizeForMatch(hiddenText.join(" "));
+  return plain
+    .split("\n")
+    .filter((line) => {
+      const text = normalizeForMatch(line.replace(LINK_IN_TEXT, " "));
+      return text.length < MIN_MATCHED_LINE_LENGTH || !hidden.includes(text);
+    })
+    .join("\n");
+}
+
+function normalizeForMatch(text: string) {
+  return he
+    .decode(text)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
 function stripEllipsis(text: string) {
@@ -231,7 +264,7 @@ function removeHiddenElements(html: string) {
   let match = open.exec(html);
 
   while (match) {
-    if (HIDDEN_ATTRIBUTES.test(match[2])) {
+    if (hasHiddenAttribute(match[2])) {
       const end = VOID_TAGS.has(match[1].toLowerCase())
         ? open.lastIndex
         : findClosingTag(html, match[1], open.lastIndex);
@@ -242,6 +275,19 @@ function removeHiddenElements(html: string) {
     match = open.exec(html);
   }
   return result + html.slice(kept);
+}
+
+function hasHiddenAttribute(attributes: string) {
+  for (const match of attributes.matchAll(ATTRIBUTE)) {
+    const name = match[1].toLowerCase();
+    if (name === "hidden") return true;
+    if (
+      name === "style" &&
+      HIDDEN_STYLE.test(match[2] ?? match[3] ?? match[4] ?? "")
+    )
+      return true;
+  }
+  return false;
 }
 
 function findClosingTag(html: string, name: string, from: number) {

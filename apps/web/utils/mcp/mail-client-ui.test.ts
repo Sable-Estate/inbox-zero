@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmailProvider } from "@/utils/email/provider";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
@@ -71,6 +72,37 @@ describe("mail screen tool results", () => {
     expect(result.content[0].text).not.toContain("SECRETWORDS");
     expect(result.content[0].text).not.toContain("<p>");
     expect(result.content[0].text).toContain("Visible");
+  });
+
+  it("keeps the output schema open to every field the answer carries", async () => {
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getThread: vi.fn().mockResolvedValue({
+        messages: [getMockMessage({ id: "m", threadId: "t", textHtml: html })],
+      }),
+    } as never);
+    const tools = new Map<
+      string,
+      { config: { outputSchema?: Record<string, never> }; handler: never }
+    >();
+    registerMailClient(
+      {
+        registerResource: vi.fn(),
+        registerTool: (name: string, config: never, handler: never) =>
+          tools.set(name, { config, handler }),
+      } as never,
+      { userId: "user", scopes: ["mcp:read"] },
+      createTestLogger(),
+    );
+    const read = tools.get("read_mail");
+    const result = (await (
+      read?.handler as unknown as (args: unknown) => Promise<unknown>
+    )({ emailAccountId: "account", threadId: "t" })) as {
+      structuredContent: unknown;
+    };
+
+    expect(() =>
+      z.object(read?.config.outputSchema ?? {}).parse(result.structuredContent),
+    ).not.toThrow();
   });
 
   it("says that the html is for display and the readable text is in the text part", () => {

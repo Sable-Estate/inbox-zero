@@ -232,7 +232,9 @@ export function registerMailClient(
   }
 }
 
-const readMailOutputSchema = z.looseObject({
+const readMailOutputSchema = z.object({
+  emailAccount: z.unknown(),
+  threadId: z.string(),
   messages: z.array(
     z.looseObject({
       html: z
@@ -241,6 +243,7 @@ const readMailOutputSchema = z.looseObject({
         .describe("For display; the readable text is in body."),
     }),
   ),
+  permissions: z.unknown(),
 });
 
 function result(data: Record<string, unknown>, scopes: string[]) {

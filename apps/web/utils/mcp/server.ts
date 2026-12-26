@@ -17,7 +17,7 @@ import { apiRuleSelect, serializeRule } from "@/app/api/v1/rules/serializers";
 import { ruleRequestBodySchema } from "@/app/api/v1/rules/validation";
 import { env } from "@/env";
 import { CONTENT_OF_OTHERS_NOTICE } from "@/utils/mcp/content-notice";
-import { readableData } from "@/utils/ai/content-sanitizer";
+import { readableData, TOOL_HTML_KEYS } from "@/utils/ai/content-sanitizer";
 import { BRAND_NAME } from "@/utils/branding";
 import {
   createMcpEmailProvider,
@@ -1723,7 +1723,7 @@ function createToolResult(data: ToolResultData) {
   // Pictures go back as an image block so the AI can look at them.
   const { imageBase64, imageMimeType, ...rest } = data;
   const readable = readableData(rest, {
-    htmlKeys: ["description", "html", "textHtml"],
+    htmlKeys: TOOL_HTML_KEYS,
   });
   const image =
     typeof imageBase64 === "string" && typeof imageMimeType === "string"

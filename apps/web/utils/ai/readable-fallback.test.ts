@@ -10,6 +10,17 @@ vi.mock("@/utils/ai/hidden-html", () => ({
 }));
 
 describe("the rough reading of html", () => {
+  it("keeps text whose attributes only mention hidden", () => {
+    const text = emailToContentForAI({
+      textHtml: `<p style="overflow: hidden">Clipped</p><p title="a hidden gem">Gem</p><p hidden>Gone</p>`,
+      textPlain: "",
+      snippet: "",
+    });
+    expect(text).toContain("Clipped");
+    expect(text).toContain("Gem");
+    expect(text).not.toContain("Gone");
+  });
+
   it("drops text with a size or opacity of a real zero", () => {
     const text = emailToContentForAI({
       textHtml: [
@@ -20,6 +31,7 @@ describe("the rough reading of html", () => {
         `<p style="font-size:0px">ZeroPixel</p>`,
         `<p style="opacity:0%">ZeroPercent</p>`,
         `<p style="opacity:0">ZeroOpacity</p>`,
+        `<p style="font-size:0em">ZeroEm</p>`,
       ].join(""),
       textPlain: "",
       snippet: "",

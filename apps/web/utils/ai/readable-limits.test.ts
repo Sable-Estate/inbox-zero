@@ -57,6 +57,17 @@ describe("zero-width characters between words", () => {
     expect(readableText("Hello,\u200Bworld")).toBe("Hello, world");
   });
 
+  it("does not open a gap inside an address", () => {
+    expect(readableText("https://example.com/\u200Bpath")).toBe(
+      "https://example.com/path",
+    );
+    expect(readableText("john@\u200Bexample.com")).toBe("john@example.com");
+  });
+
+  it("keeps words in separate tags apart", () => {
+    expect(read("<b>Hello</b>\u200B<b>world</b>")).toBe("Hello world");
+  });
+
   it("keeps a word whole when the character sits inside it", () => {
     expect(readableText("Hel\u200Blo")).toBe("Hello");
     expect(readableText("你好\u200B世界")).toBe("你好世界");
@@ -101,6 +112,124 @@ describe("a limit leaves out one rule, not the whole sheet", () => {
   it("E: a width query no screen meets does not show the element again", () => {
     const html = `<style>.x{display:none}@media (max-width:1px){.x{display:block}}</style><p>Hello</p><div class="x">${SECRET}</div>`;
     expect(read(html)).not.toContain(SECRET);
+  });
+});
+
+describe("rules that are left out do not undo the rules that hide", () => {
+  it.each([
+    [
+      "a later rule that hides too",
+      ".x{display:none}@media (max-width:600px){.x{display:none!important}}",
+    ],
+    ["a sibling selector", ".x{display:none}p+.x{display:none}"],
+    [
+      "a rule for another element",
+      ".x{display:none}@media (max-width:600px){div.stack{display:block}}",
+    ],
+    [
+      "an attribute selector",
+      `.x{display:none}@media (max-width:600px){td[class*="col"]{display:block}}`,
+    ],
+    [
+      "the same rule inside a block nested too deep",
+      ".x{display:none}@media screen{@media screen{@media screen{@media screen{.x{display:none}}}}}",
+    ],
+  ])("%s", (_name, css) => {
+    const html = `<style>${css}</style><p>Hello</p><div class="x">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+
+  it("counts rules that hide before rules that do not", () => {
+    const widths = Array.from(
+      { length: 5001 },
+      (_, index) => `p{width:${index + 1}px}`,
+    ).join("");
+    const html = `<style>${widths}.x{display:none}</style><p>Hello</p><div class="x">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+
+  it("B: still decides a class after a thousand paragraphs", () => {
+    const html = `<style>${distinctRules("p", 5001)}.x{display:none}#y{display:none}</style>${"<p>Hello</p>".repeat(1000)}<div class="x">${SECRET}</div><div id="y">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+});
+
+describe("class names written with escapes", () => {
+  it("applies a rule for an escaped class", () => {
+    const html = `<style>.hidden{display:none}.sm\\:block{display:block}.sm\\:none{display:none}</style><div class="sm:none">${SECRET}</div><div class="hidden sm:block">Visible</div>`;
+    const text = read(html);
+    expect(text).not.toContain(SECRET);
+    expect(text).toContain("Visible");
+  });
+
+  it("keeps text on a background that an escaped class paints", () => {
+    const html = `<style>@media (min-width:1px){.md\\:bg{background:#000}}</style><div class="md:bg" style="color:#fff">Visible</div>`;
+    expect(read(html)).toContain("Visible");
+  });
+});
+
+describe("colour rules for elements the markup leaves out", () => {
+  it("keeps white text when a conditional rule paints the page", () => {
+    const html = `<style>@media (prefers-color-scheme:dark){body{background:#000}}</style><p style="color:#fff">Visible</p>`;
+    expect(read(html)).toContain("Visible");
+  });
+
+  it("keeps the colour check on for a rule with a pseudo-class function", () => {
+    const html = `<style>p:nth-child(2){color:red}</style><p>Hello</p><div style="color:#fff">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+
+  it("keeps button text under a link rule", () => {
+    const html = `<style>a{color:#fff}a:link{background:#06c}</style><a href="https://example.com/">Visible</a>`;
+    expect(read(html)).toContain("Visible");
+  });
+});
+
+describe("a preview", () => {
+  it("drops a hidden preheader behind a large style block", () => {
+    const html = `<style>${"td.a{color:#333}".repeat(3000)}</style><div style="display:none">${SECRET} hidden preheader</div><p>Hello</p>`;
+    expect(
+      readablePreview({
+        textHtml: html,
+        textPlain: "",
+        snippet: `${SECRET} hidden preheader Hello`,
+      }),
+    ).toBe("Hello");
+  });
+});
+
+describe("the plain text part after a hidden html part", () => {
+  it.each([
+    ["a long text", "word ".repeat(120).trim()],
+    ["a very long text", "another word ".repeat(400).trim()],
+    ["a short text", "PIN 42"],
+  ])("does not bring back %s", (_name, hidden) => {
+    expect(read(`<div hidden>${hidden}</div>`, `${hidden}\nVisible end`)).toBe(
+      "Visible end",
+    );
+  });
+
+  it("does not bring back a hidden line that has a link written after it", () => {
+    expect(
+      read(
+        "<div hidden>Click here</div>",
+        "Click here <https://example.com/a>\nVisible end",
+      ),
+    ).toBe("Visible end");
+  });
+
+  it("keeps the line breaks of the visible text", () => {
+    expect(
+      read(`<div hidden>${SECRET}</div>`, `${SECRET}\nline one\nline two`),
+    ).toBe("line one\nline two");
+  });
+});
+
+describe("tags html knows", () => {
+  it("reads an old tag as html", () => {
+    expect(
+      readableDescription(`<nobr style="display:none">${SECRET}</nobr>Lunch`),
+    ).toBe("Lunch");
   });
 });
 

@@ -6,6 +6,8 @@ const MAY_NEED_CLEANING =
 const WORD_CHARACTER = /^[\p{L}\p{N}]$/u;
 const WRITTEN_WITHOUT_SPACES =
   /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}]$/u;
+const CLOSING_MARK = /^[.,;:!?)\]}…"'”’»]$/u;
+const OPENING_MARK = /^[([{"'“‘«]$/u;
 const SELECTOR_OR_MARK_RUN = /[\uFE0E\uFE0F]{2,}|[\u200E\u200F\u061C]{3,}/g;
 const VARIATION_SELECTOR_RUN =
   /[\u180B-\u180D\uFE00-\uFE0D\u{E0100}-\u{E01EF}]+/gu;
@@ -61,8 +63,8 @@ export function readableText(text: string): string {
     });
 }
 
-// A zero-width space ends a word when it follows or precedes punctuation, or
-// when whole words of four letters or more stand on both sides; a shorter
+// A zero-width space ends a word when it follows closing punctuation or
+// precedes opening punctuation, or when whole words of four letters or more stand on both sides; a shorter
 // piece is read as part of one word. Scripts written without spaces are not
 // split.
 function separatesWords(
@@ -77,8 +79,7 @@ function separatesWords(
   const beforeIsWord = WORD_CHARACTER.test(before);
   const afterIsWord = WORD_CHARACTER.test(after);
   if (beforeIsWord !== afterIsWord) {
-    const other = beforeIsWord ? after : before;
-    return /^[\p{P}\p{S}]$/u.test(other);
+    return beforeIsWord ? OPENING_MARK.test(after) : CLOSING_MARK.test(before);
   }
   if (!beforeIsWord) return false;
   return (

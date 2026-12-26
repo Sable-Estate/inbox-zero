@@ -49,6 +49,27 @@ describe("readableTools", () => {
     expect(output).toEqual({ text: "Note", count: 2 });
   });
 
+  it("reads a description or html from a tool as the text a reader sees", async () => {
+    const tools = {
+      lookup: {
+        description: "x",
+        inputSchema: {},
+        execute: async () => ({
+          description:
+            '<div style="display:none">SECRETWORDS</div>Lunch at noon',
+          html: "<p hidden>SECRETWORDS</p><p>Shown</p>",
+        }),
+      },
+    } as unknown as ToolSet;
+
+    const output = await readableTools(tools).lookup.execute?.({}, {
+      toolCallId: "1",
+      messages: [],
+    } as never);
+
+    expect(output).toEqual({ description: "Lunch at noon", html: "Shown" });
+  });
+
   it("returns undefined tools unchanged", () => {
     expect(readableTools(undefined)).toBeUndefined();
   });
