@@ -94,6 +94,9 @@ const sendProgress = z.object({
   letter: letterSchema,
   stage: z.enum(["saved", "held"]),
   waitUntil: z.string().nullable(),
+  // When the letter was saved; runs that wait for the same conversation give
+  // way to the earlier one. Missing in a state written before.
+  savedAt: z.string().optional(),
 });
 export type SendProgress = z.infer<typeof sendProgress>;
 

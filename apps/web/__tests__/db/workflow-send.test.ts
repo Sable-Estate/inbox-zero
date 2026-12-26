@@ -247,6 +247,7 @@ async function saved(f: Fixture) {
     letter: prepared.letter,
     stage: "saved",
     waitUntil: null,
+    savedAt: new Date().toISOString(),
   };
   return progress;
 }
@@ -466,6 +467,67 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow sending", () => {
       ).toMatchObject({
         ok: false,
         result: { report: { code: "answered_already" } },
+      });
+    });
+
+    it("gives way to a letter of another run that was saved earlier, whatever the run ids", async () => {
+      const f = await setup([reply()]);
+      const key = `${f.workflowId}:${f.box.emailAccountId}:t1`;
+      const progress = await saved(f);
+      const other = (id: string, savedAt: string, stage: string) =>
+        prisma.workflowRun.create({
+          data: {
+            id,
+            personId: f.person.personId,
+            userId: f.box.userId,
+            workflowId: f.workflowId,
+            runKey: id,
+            nextTryAt: new Date(),
+            state: {
+              phase: "sending",
+              ctx: { letters: 0, answered: [] },
+              send: { stage, savedAt, letter: { conversationKey: key } },
+            },
+          },
+        });
+      // A later letter of a run with a higher id does not stop this one.
+      await other(
+        "z-later",
+        new Date(Date.now() + 60_000).toISOString(),
+        "saved",
+      );
+      const first = await drive(f, progress);
+      expect(first.signal).toMatchObject({
+        kind: "settled",
+        report: { status: "done" },
+      });
+
+      const g = await setup([reply()], { label: "lg" });
+      const keyG = `${g.workflowId}:${g.box.emailAccountId}:t1`;
+      const progressG = await saved(g);
+      await prisma.workflowRun.create({
+        data: {
+          id: "z-earlier",
+          personId: g.person.personId,
+          userId: g.box.userId,
+          workflowId: g.workflowId,
+          runKey: "z-earlier",
+          nextTryAt: new Date(),
+          state: {
+            phase: "sending",
+            ctx: { letters: 0, answered: [] },
+            send: {
+              stage: "saved",
+              savedAt: new Date(Date.now() - 60_000).toISOString(),
+              letter: { conversationKey: keyG },
+            },
+          },
+        },
+      });
+      const second = await drive(g, progressG);
+      expect(second.signal).toMatchObject({
+        kind: "settled",
+        report: { status: "skipped", code: "answered_already" },
       });
     });
 

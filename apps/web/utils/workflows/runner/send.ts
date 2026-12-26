@@ -315,7 +315,7 @@ export async function continueSend({
       env.workflowId,
       letter.conversationKey,
       env.runRowId,
-      true,
+      { savedAt: send.savedAt ?? "" },
     ))
   ) {
     await dropForwardDraft(env, letter);
@@ -644,15 +644,16 @@ function prefixed(prefix: string, subject: string) {
 }
 
 // One workflow answers the same conversation at most once in 24 hours. A
-// letter that waits in another run counts as an answer while it waits: before
-// this run has a letter of its own every waiting one counts, afterwards only
-// those of runs that come first, so two runs can't both give way.
+// letter that waits in another run counts as an answer while it waits. Before
+// this run has a letter of its own every waiting one counts; afterwards a
+// letter that is held counts, and one that is only saved counts when it was
+// saved earlier (then by run id), so of two runs the later one gives way.
 async function answeredRecently(
   personId: string,
   workflowId: string,
   key: string,
   exceptRowId?: string,
-  hasOwnLetter = false,
+  own?: { savedAt: string },
 ) {
   const since = new Date(Date.now() - ANSWERED_WITHIN_MS);
   const rows = await prisma.$queryRaw<{ n: bigint }[]>`
@@ -665,7 +666,15 @@ async function answeredRecently(
         OR (
           "finishedAt" IS NULL AND state->>'phase' = 'sending'
           AND state->'send'->'letter'->>'conversationKey' = ${key}
-          AND (NOT ${hasOwnLetter}::boolean OR "id" < ${exceptRowId ?? ""})
+          AND (
+            NOT ${!!own}::boolean
+            OR state->'send'->>'stage' = 'held'
+            OR COALESCE(state->'send'->>'savedAt', '') < ${own?.savedAt ?? ""}
+            OR (
+              COALESCE(state->'send'->>'savedAt', '') = ${own?.savedAt ?? ""}
+              AND "id" < ${exceptRowId ?? ""}
+            )
+          )
         )
       )`;
   return Number(rows[0]?.n ?? 0) > 0;

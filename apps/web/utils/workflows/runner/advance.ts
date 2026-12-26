@@ -244,7 +244,12 @@ export async function advanceRun({
         await persist(
           transition(withCalls, {
             type: "send_saved",
-            send: { stepId: step.id, id: prepared.id, letter: prepared.letter },
+            send: {
+              stepId: step.id,
+              id: prepared.id,
+              letter: prepared.letter,
+              savedAt: now.toISOString(),
+            },
           }),
         );
         await runnerHooks.after("letter_saved");
