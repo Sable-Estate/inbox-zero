@@ -736,7 +736,7 @@ function RavenDriveInner() {
               className="min-h-0 flex-1 overflow-y-auto"
             >
               <LoadingContent loading={isLoading && !shownBin} error={error}>
-                {shownItems.map((item, index) => (
+                {shownItems.map((item) => (
                   <div
                     key={item.id}
                     className="group relative flex items-center"
