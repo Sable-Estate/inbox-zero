@@ -782,6 +782,7 @@ export function useComposeSend({
       setSubmissionError,
       t,
       i18n,
+      emailAccountId,
     ],
   );
 
