@@ -145,15 +145,21 @@ function toWaitingRow(
   },
 ): WaitingRow | null {
   if (!thread.messages.length) return null;
+  // A deleted conversation sits in Trash (or Spam) until it is purged.
+  if (thread.messages.every((message) => isBinned(message.labelIds)))
+    return null;
   const sent =
     thread.messages.find((message) => message.id === candidate.messageId) ??
     thread.messages[thread.messages.length - 1];
   // A tracker can also come from an incoming promise ("I'll send it Friday"):
   // then the person we wait on is the sender, not the recipient.
-  const fromOthers = !isSameEmailAddress(
-    extractEmailAddress(sent.headers.from ?? ""),
-    candidate.account.email,
-  );
+  // A send-as alias is not the mailbox address, so the SENT label counts first.
+  const fromOthers =
+    !sent.labelIds?.includes("SENT") &&
+    !isSameEmailAddress(
+      extractEmailAddress(sent.headers.from ?? ""),
+      candidate.account.email,
+    );
   const recipient = fromOthers
     ? (sent.headers.from ?? "")
     : (splitRecipientList(sent.headers.to ?? "")[0] ?? "");
@@ -171,4 +177,8 @@ function toWaitingRow(
       : sentDate
     ).toISOString(),
   };
+}
+
+function isBinned(labelIds: string[] | undefined) {
+  return Boolean(labelIds?.some((id) => id === "TRASH" || id === "SPAM"));
 }

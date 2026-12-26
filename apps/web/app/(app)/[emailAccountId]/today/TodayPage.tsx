@@ -21,7 +21,6 @@ import {
   chatToRow,
   countNeedsAnswer,
   pickNewEmails,
-  threadKey,
   threadToRow,
   waitingToRow,
   type TodayRowData,
@@ -48,15 +47,27 @@ export function TodayPage() {
   const now = useNowOnReturn();
   const { data: accountsData } = useAccounts();
 
-  const { displays, ownAddresses } = useMemo(() => {
+  const { displays, ownAddresses, lostIds } = useMemo(() => {
     const connected = (accountsData?.emailAccounts ?? []).filter(
       (account) => account.account.disconnectedAt === null,
     );
     return {
       displays: Object.fromEntries(
-        getMailboxDisplays(connected).map((display) => [display.id, display]),
+        getMailboxDisplays(accountsData?.emailAccounts ?? []).map((display) => [
+          display.id,
+          display,
+        ]),
       ),
       ownAddresses: connected.map((account) => account.email),
+      // Access lost for good: the server no longer reads these, so nothing can
+      // be said about them, least of all an all clear.
+      lostIds: (accountsData?.emailAccounts ?? [])
+        .filter(
+          (account) =>
+            account.includeInAllAccounts &&
+            account.account.disconnectedAt !== null,
+        )
+        .map((account) => account.id),
     };
   }, [accountsData?.emailAccounts]);
 
@@ -82,8 +93,11 @@ export function TodayPage() {
     .sort((a, b) => (b.time?.getTime() ?? 0) - (a.time?.getTime() ?? 0))
     .slice(0, BLOCK_ROWS);
   const needsFailedIds = [
-    ...(needsEmails.data?.failedAccountIds ?? []),
-    ...(chats.data?.failedAccountIds ?? []),
+    ...new Set([
+      ...lostIds,
+      ...(needsEmails.data?.failedAccountIds ?? []),
+      ...(chats.data?.failedAccountIds ?? []),
+    ]),
   ];
   // A mailbox that failed keeps its page token open, so "more" proves nothing then.
   const hasMoreEmails =
@@ -113,7 +127,9 @@ export function TodayPage() {
         : "loading";
 
   const shownAbove = new Set([
-    ...(needsEmails.data?.threads ?? []).map(threadKey),
+    ...needsRows.flatMap((row) =>
+      row.key.startsWith("mail:") ? [row.key.slice("mail:".length)] : [],
+    ),
     ...(waiting.data?.rows ?? []).map(
       (row) => `${row.emailAccountId}:${row.threadId}`,
     ),
@@ -214,7 +230,10 @@ export function TodayPage() {
             onRetry={() => waiting.mutate()}
             ruleError={false}
             rulesHref={rulesHref}
-            suppress={Boolean(waiting.data?.failedAccountIds.length)}
+            suppress={
+              Boolean(waiting.data?.failedAccountIds.length) ||
+              lostIds.length > 0
+            }
           />
         )}
       </TodayBlock>
@@ -247,7 +266,7 @@ export function TodayPage() {
                 now={now}
                 displays={displays}
               />
-            ) : meetings.data?.someUnreadable ? null : (
+            ) : meetings.data?.someUnreadable || lostIds.length > 0 ? null : (
               <BlockNote>
                 <Trans>No meetings today.</Trans>
               </BlockNote>
@@ -269,7 +288,7 @@ export function TodayPage() {
               now={now}
               displays={displays}
             />
-          ) : meetings.data.someUnreadable ? null : (
+          ) : meetings.data.someUnreadable || lostIds.length > 0 ? null : (
             <BlockNote>
               <Trans>Nothing in the next week.</Trans>
             </BlockNote>
@@ -295,6 +314,7 @@ export function TodayPage() {
             })}
           </RowList>
         ) : newEmails.data?.failedAccountIds.length ||
+          lostIds.length > 0 ||
           newPick?.canWaitIsAtLeast ? null : (
           <BlockNote>
             <Trans>No new emails.</Trans>

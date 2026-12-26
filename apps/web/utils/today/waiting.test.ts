@@ -113,6 +113,7 @@ describe("waiting on others", () => {
       const base = thread(id, "Promise");
       base.messages[0].headers.from = "Pat Promiser <pat@example.com>";
       base.messages[0].headers.to = "a@example.com";
+      base.messages[0].labelIds = ["INBOX"];
       return base;
     });
     const { rows } = await loadWaitingThreads({
@@ -138,6 +139,47 @@ describe("waiting on others", () => {
     });
     expect(rows).toEqual([]);
     expect(failedAccountIds).toEqual(["box-a"]);
+  });
+
+  it("a thread moved to Trash is left out like a deleted one", async () => {
+    prisma.threadTracker.findMany.mockImplementation((async (args: {
+      where: { emailAccountId: string };
+    }) =>
+      args.where.emailAccountId === "box-a"
+        ? [tracker("binned", 1), tracker("live", 2)]
+        : []) as never);
+    getThread.mockImplementation(async (id: string) => {
+      const base = thread(id, id);
+      if (id === "binned") base.messages[0].labelIds = ["TRASH"];
+      return base;
+    });
+    const { rows } = await loadWaitingThreads({
+      accounts,
+      now: NOW,
+      logger: createTestLogger(),
+    });
+    expect(rows.map((row) => row.threadId)).toEqual(["live"]);
+  });
+
+  it("a mail sent from an alias still names the recipient", async () => {
+    prisma.threadTracker.findMany.mockImplementation((async (args: {
+      where: { emailAccountId: string };
+    }) =>
+      args.where.emailAccountId === "box-a"
+        ? [tracker("alias", 1)]
+        : []) as never);
+    getThread.mockImplementation(async (id: string) => {
+      const base = thread(id, id);
+      base.messages[0].headers.from = "sales@alias.example.com";
+      base.messages[0].labelIds = ["SENT"];
+      return base;
+    });
+    const { rows } = await loadWaitingThreads({
+      accounts,
+      now: NOW,
+      logger: createTestLogger(),
+    });
+    expect(rows[0].name).toBe("Sam Example");
   });
 
   it("keeps five rows, newest first across mailboxes, one per thread", async () => {

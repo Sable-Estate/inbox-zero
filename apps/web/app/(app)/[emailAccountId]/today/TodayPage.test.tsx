@@ -31,6 +31,7 @@ vi.mock("next/link", () => ({
 vi.mock("@/providers/EmailAccountProvider", () => ({
   useAccount: () => ({ emailAccountId: "box-a" }),
 }));
+const accountState = vi.hoisted(() => ({ homeLost: false }));
 vi.mock("@/hooks/useAccounts", () => ({
   useAccounts: () => ({
     data: {
@@ -47,7 +48,12 @@ vi.mock("@/hooks/useAccounts", () => ({
           email: "b@example.com",
           mailboxName: "Home",
           mailboxColor: "green",
-          account: { disconnectedAt: null },
+          includeInAllAccounts: true,
+          account: {
+            disconnectedAt: accountState.homeLost
+              ? "2026-12-20T00:00:00Z"
+              : null,
+          },
         },
       ],
     },
@@ -120,6 +126,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  accountState.homeLost = false;
   i18n.loadAndActivate({ locale: "en", messages: {} });
   hooks.needs.mockReturnValue(ok(threads(0)));
   hooks.chats.mockReturnValue(ok(undefined));
@@ -466,5 +473,45 @@ describe("Today page", () => {
     renderPage();
     expect(screen.queryByRole("link", { name: /Planning/ })).toBeNull();
     expect(screen.getByText("Planning")).toBeTruthy();
+  });
+
+  it("a mailbox that lost its access is named and nothing is called all clear", () => {
+    accountState.homeLost = true;
+    renderPage();
+    expect(screen.getByText(/Couldn't read Home/)).toBeTruthy();
+    expect(screen.queryByText("Nothing needs you right now.")).toBeNull();
+    expect(
+      screen.queryByText("Nothing is waiting for your answer."),
+    ).toBeNull();
+    expect(screen.queryByText("You aren't waiting on anyone.")).toBeNull();
+    expect(screen.queryByText("No meetings today.")).toBeNull();
+    expect(screen.queryByText("No new emails.")).toBeNull();
+  });
+
+  it("an email cut from Needs an answer is not lost: it can show under New emails", () => {
+    hooks.needs.mockReturnValue(ok(threads(5)));
+    hooks.chats.mockReturnValue(
+      ok({
+        rows: [
+          {
+            conversationId: "c1",
+            emailAccountId: "box-a",
+            name: "Pat",
+            text: "ping",
+            workspace: null,
+            date: new Date(Date.now() + 60_000).toISOString(),
+          },
+        ],
+        total: 1,
+        failedAccountIds: [],
+      }),
+    );
+    hooks.fresh.mockReturnValue(ok(threads(5)));
+    renderPage();
+    const fresh = screen.getByRole("region", { name: "New emails" });
+    // t0 was cut (the chat is newer than the mails), so it is still shown here.
+    expect(
+      within(fresh).getAllByRole("listitem").length,
+    ).toBeGreaterThanOrEqual(1);
   });
 });
