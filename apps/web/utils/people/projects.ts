@@ -10,6 +10,7 @@ import {
   ProjectUnavailableError,
 } from "@/utils/projects/access";
 import { listProjectsFor } from "@/utils/projects/read";
+import type { PlaceKeys } from "@/utils/people/rows";
 
 const PARALLEL = 5;
 
@@ -103,13 +104,16 @@ export async function projectsWithPerson(
   return found;
 }
 
-// Where each colleague's copy stands in the projects the person still has:
-// by the engine's connection and item, as the timeline names them.
-// Shares the request's limit: when it is over, the places found so far, and
-// complete says they are not all. A mail in two projects stands in the first
-// by name, then id.
+// Where the wanted copies stand in the projects the person still has: by the
+// engine's connection and item, as the timeline names them. Shares the
+// request's limit: when it is over, the places found so far, and complete says
+// they are not all. A mail in two projects stands in the first by name, then
+// id. Projects that hold a wanted key by our own records are read first, and
+// the scan stops as soon as every standing copy has its place; the person's
+// own items (originals) are named only when found on the way.
 export async function copyPlacesOf(
   userId: string,
+  keys: PlaceKeys,
   signal: AbortSignal = requestLimit(),
 ): Promise<CopyPlaces> {
   const places = new Map<string, ProjectCopyPlace>();
@@ -123,15 +127,29 @@ export async function copyPlacesOf(
     }),
   );
   if (!listed) return { places, complete: false };
+  const wanted = new Set([...keys.standing, ...keys.originals]);
+  const needed = new Set(keys.standing);
   const { subjects } = listed;
   const hidden = await prisma.projectHidden.findMany({
     where: { projectId: { in: subjects.map((s) => s.id) } },
     select: { projectId: true },
   });
   const hiddenIds = new Set(hidden.map((h) => h.projectId));
-  const visible = subjects.filter((s) => !hiddenIds.has(s.id));
+  const named = await projectsHolding(keys.standing);
+  const visible = subjects
+    .filter((s) => !hiddenIds.has(s.id))
+    .sort(
+      (a, b) =>
+        Number(named.has(b.id)) - Number(named.has(a.id)) ||
+        a.name.localeCompare(b.name) ||
+        a.id.localeCompare(b.id),
+    );
   let at = 0;
-  for (; at < visible.length && !signal.aborted; at += PARALLEL) {
+  for (
+    ;
+    at < visible.length && !signal.aborted && !allFound(needed, places);
+    at += PARALLEL
+  ) {
     await Promise.all(
       visible.slice(at, at + PARALLEL).map(async (subject) => {
         let detail: Awaited<ReturnType<typeof getSubject>> | null;
@@ -150,18 +168,22 @@ export async function copyPlacesOf(
           complete = false;
           return;
         }
+        const here = detail.copies.filter((c) =>
+          wanted.has(`${c.connection_id}|${c.item_id}`),
+        );
+        if (!here.length) return;
         // Only copies that are ready here: the project page opens no other.
         const ready = await prisma.projectItem.findMany({
           where: {
             projectId: subject.id,
             hiddenAt: null,
             state: "ready",
-            shareId: { in: detail.copies.map((c) => c.id) },
+            shareId: { in: here.map((c) => c.id) },
           },
           select: { shareId: true },
         });
         const readyIds = new Set(ready.map((r) => r.shareId));
-        for (const copy of detail.copies)
+        for (const copy of here)
           if (readyIds.has(copy.id)) {
             const key = `${copy.connection_id}|${copy.item_id}`;
             const place = {
@@ -175,8 +197,26 @@ export async function copyPlacesOf(
       }),
     );
   }
-  if (at < visible.length) complete = false;
+  if (at < visible.length && !allFound(needed, places)) complete = false;
   return { places, complete };
+}
+
+function allFound(needed: Set<string>, places: Map<string, unknown>) {
+  return needed.size > 0 && [...needed].every((k) => places.has(k));
+}
+
+// Projects where our own records hold one of these items as ready.
+async function projectsHolding(keys: string[]) {
+  if (!keys.length) return new Set<string>();
+  const pairs = keys.map((key) => {
+    const at = key.indexOf("|");
+    return { connectionId: key.slice(0, at), itemId: key.slice(at + 1) };
+  });
+  const held = await prisma.projectItem.findMany({
+    where: { OR: pairs, hiddenAt: null, state: "ready" },
+    select: { projectId: true },
+  });
+  return new Set(held.map((h) => h.projectId));
 }
 
 function placeBefore(a: ProjectCopyPlace, b: ProjectCopyPlace) {

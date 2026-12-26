@@ -16,7 +16,12 @@ const MAX_READS = 5;
 const LOOKUP_LIMIT = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type Page = { rows: ActivityRow[]; nextCursor: string | null };
+// omitted: shared items that could not be placed or shown on this page.
+type Page = {
+  rows: ActivityRow[];
+  omitted: number;
+  nextCursor: string | null;
+};
 
 // Everything with this person, newest first, as the engine orders it.
 export async function readEverything(
@@ -34,14 +39,14 @@ export async function readEverything(
       { signal },
     ),
   );
-  const rows = await activityRows({
+  const { rows, omitted } = await activityRows({
     userId,
     emailAccountId,
     personId: subject.personId,
     items: answer.items,
     // Its own limit: what is left of the page's time may be none, and the
     // colleagues' rows would be gone for good.
-    copyPlaces: () => copyPlacesOf(userId),
+    copyPlaces: (keys) => copyPlacesOf(userId, keys),
     originalsOf: (copies) =>
       originalsOfCopies({
         userId,
@@ -50,7 +55,7 @@ export async function readEverything(
         copies,
       }),
   });
-  return { rows, nextCursor: answer.next_cursor };
+  return { rows, omitted, nextCursor: answer.next_cursor };
 }
 
 // Emails with them, newest first; the page groups them by conversation.
@@ -121,7 +126,7 @@ async function readKind({
 }): Promise<Page> {
   const { subject, contact } = await readContact(userId, contactId, signal);
   const identities = identitiesOf(contact);
-  if (!identities.length) return { rows: [], nextCursor: null };
+  if (!identities.length) return { rows: [], omitted: 0, nextCursor: null };
   const lowered = identities.map((v) => v.toLowerCase());
   // The engine cannot filter by who wrote or owns: it is read on, at most
   // five pages, until the page is full or the cursor ends. All reads share the
@@ -150,7 +155,7 @@ async function readKind({
     next = result.next_cursor;
     kept.push(...result.items.filter((i) => keep(i, lowered)));
   } while (next && kept.length < PAGE && reads < MAX_READS && !signal.aborted);
-  const rows = await activityRows({
+  const { rows } = await activityRows({
     userId,
     emailAccountId,
     personId: subject.personId,
@@ -158,7 +163,7 @@ async function readKind({
     copyPlaces: async () => ({ places: new Map(), complete: true }),
     originalsOf: async () => new Set(),
   });
-  return { rows, nextCursor: next };
+  return { rows, omitted: 0, nextCursor: next };
 }
 
 // One look-up for all copies of the page: the person's own items in the dates

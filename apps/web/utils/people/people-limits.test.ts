@@ -9,12 +9,16 @@ const mocks = vi.hoisted(() => ({
   listSubjects: vi.fn(),
   getSubject: vi.fn(),
   rows: vi.fn(),
+  projectItems: vi.fn(),
 }));
 vi.mock("@/utils/prisma", () => ({
   default: {
     engineConnection: { findMany: async () => [] },
     projectHidden: { findMany: async () => [] },
-    projectItem: { findMany: async () => [{ shareId: "s1" }] },
+    projectItem: {
+      findMany: async (args: { where: { OR?: unknown } }) =>
+        args.where.OR ? mocks.projectItems() : [{ shareId: "s1" }],
+    },
   },
 }));
 vi.mock("@/utils/engine/contacts", () => ({
@@ -43,7 +47,10 @@ vi.mock("@/utils/projects/read", () => ({
   listProjectsFor: (...args: unknown[]) => mocks.listProjectsFor(...args),
 }));
 vi.mock("@/utils/people/rows", () => ({
-  activityRows: (input: { items: unknown[] }) => mocks.rows(input),
+  activityRows: async (input: { items: unknown[] }) => ({
+    rows: await mocks.rows(input),
+    omitted: 0,
+  }),
 }));
 
 import { EngineHttpError } from "@/utils/engine/client";
@@ -53,6 +60,7 @@ import { copyPlacesOf, projectsWithPerson } from "@/utils/people/projects";
 import { ProjectsUnreachableError } from "@/utils/projects/access";
 
 const subject = { personId: "p1", orgId: "o1" };
+const KEYS = { standing: ["c|i"], originals: [] as string[] };
 const contact = {
   id: "c1",
   me: false,
@@ -71,6 +79,7 @@ function slow(signal: AbortSignal | undefined) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.projectItems.mockResolvedValue([]);
   mocks.getContact.mockResolvedValue(contact);
 });
 
@@ -304,8 +313,15 @@ describe("colleagues' rows after the page's time is over", () => {
       async ({
         copyPlaces,
       }: {
-        copyPlaces: () => Promise<{ places: Map<string, unknown> }>;
-      }) => [{ places: (await copyPlaces()).places.size }],
+        copyPlaces: (
+          keys: unknown,
+        ) => Promise<{ places: Map<string, unknown> }>;
+      }) => [
+        {
+          places: (await copyPlaces({ standing: ["other|i1"], originals: [] }))
+            .places.size,
+        },
+      ],
     );
     const page = AbortSignal.timeout(1);
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -322,6 +338,7 @@ describe("where colleagues' copies stand", () => {
     );
     const { places, complete } = await copyPlacesOf(
       "u1",
+      KEYS,
       AbortSignal.timeout(100),
     );
     expect(places.size).toBe(0);
@@ -343,7 +360,7 @@ describe("where colleagues' copies stand", () => {
       if (id !== "pr0") return slow(options?.signal);
       return { copies: [{ id: "s1", connection_id: "c", item_id: "i" }] };
     });
-    const { places, complete } = await copyPlacesOf("u1", page);
+    const { places, complete } = await copyPlacesOf("u1", KEYS, page);
     expect(complete).toBe(false);
     expect(places.size).toBe(1);
   }, 3000);
@@ -355,7 +372,11 @@ describe("where colleagues' copies stand", () => {
     mocks.getSubject.mockResolvedValue({
       copies: [{ id: "s1", connection_id: "c", item_id: "i" }],
     });
-    const { complete } = await copyPlacesOf("u1", AbortSignal.timeout(1000));
+    const { complete } = await copyPlacesOf(
+      "u1",
+      KEYS,
+      AbortSignal.timeout(1000),
+    );
     expect(complete).toBe(true);
   });
 
@@ -375,7 +396,11 @@ describe("where colleagues' copies stand", () => {
       ],
     ]) {
       mocks.listSubjects.mockResolvedValue({ subjects: order });
-      const { places } = await copyPlacesOf("u1", AbortSignal.timeout(1000));
+      const { places } = await copyPlacesOf(
+        "u1",
+        KEYS,
+        AbortSignal.timeout(1000),
+      );
       expect(places.get("c|i")?.projectId).toBe("z");
     }
     mocks.listSubjects.mockResolvedValue({
@@ -384,8 +409,72 @@ describe("where colleagues' copies stand", () => {
         { id: "a", name: "Harbor" },
       ],
     });
-    const { places } = await copyPlacesOf("u1", AbortSignal.timeout(1000));
+    const { places } = await copyPlacesOf(
+      "u1",
+      KEYS,
+      AbortSignal.timeout(1000),
+    );
     expect(places.get("c|i")?.projectId).toBe("a");
+  });
+});
+
+describe("the scan for places of copies that stand alone", () => {
+  const subjects = Array.from({ length: 12 }, (_, n) => ({
+    id: `pr${String(n).padStart(2, "0")}`,
+    name: `Project ${String(n).padStart(2, "0")}`,
+  }));
+  const copy = { id: "s1", connection_id: "c", item_id: "i" };
+
+  it("stops reading projects as soon as every wanted key has its place", async () => {
+    mocks.listSubjects.mockResolvedValue({ subjects });
+    mocks.getSubject.mockResolvedValue({ copies: [copy] });
+    const { places, complete } = await copyPlacesOf(
+      "u1",
+      KEYS,
+      AbortSignal.timeout(1000),
+    );
+    expect(places.size).toBe(1);
+    expect(complete).toBe(true);
+    expect(mocks.getSubject).toHaveBeenCalledTimes(5);
+  });
+
+  it("is complete when the keys were found, though later projects were never read", async () => {
+    mocks.listSubjects.mockResolvedValue({ subjects });
+    mocks.getSubject.mockImplementation(async (_c, id) =>
+      id === "pr00" ? { copies: [copy] } : { copies: [] },
+    );
+    const { complete } = await copyPlacesOf(
+      "u1",
+      KEYS,
+      AbortSignal.timeout(1000),
+    );
+    expect(complete).toBe(true);
+  });
+
+  it("is incomplete when a wanted key was not found and projects were left unread", async () => {
+    const page = AbortSignal.timeout(100);
+    mocks.listSubjects.mockResolvedValue({ subjects });
+    mocks.getSubject.mockImplementation((_c, _id, options) =>
+      slow(options?.signal),
+    );
+    const { complete } = await copyPlacesOf("u1", KEYS, page);
+    expect(complete).toBe(false);
+  }, 3000);
+
+  it("reads first the projects that hold the wanted item by our own records", async () => {
+    mocks.listSubjects.mockResolvedValue({ subjects });
+    mocks.projectItems.mockResolvedValueOnce([{ projectId: "pr11" }]);
+    mocks.getSubject.mockImplementation(async (_c, id) =>
+      id === "pr11" ? { copies: [copy] } : { copies: [] },
+    );
+    const { places } = await copyPlacesOf(
+      "u1",
+      KEYS,
+      AbortSignal.timeout(1000),
+    );
+    expect(places.get("c|i")?.projectId).toBe("pr11");
+    expect(mocks.getSubject.mock.calls[0][1]).toBe("pr11");
+    expect(mocks.getSubject.mock.calls.length).toBeLessThanOrEqual(5);
   });
 });
 

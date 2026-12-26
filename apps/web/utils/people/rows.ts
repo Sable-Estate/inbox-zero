@@ -16,7 +16,6 @@ import { loadLedgerFiles } from "@/utils/search/search-everything";
 import { prefixPath } from "@/utils/path";
 import type { CopyPlaces, ProjectCopyPlace } from "@/utils/people/projects";
 import { createScopedLogger } from "@/utils/logger";
-import { ProjectsUnreachableError } from "@/utils/projects/access";
 
 const logger = createScopedLogger("people");
 
@@ -24,6 +23,12 @@ export type EngineRow = SearchResponse["items"][number] & {
   direction?: TimelineDirection;
   shared?: boolean;
 };
+
+// standing: copies that need a place to show at all. originals: the person's
+// own items on the page, which only get a project name when found.
+export type PlaceKeys = { standing: string[]; originals: string[] };
+
+export type ActivityRows = { rows: ActivityRow[]; omitted: number };
 
 export type ActivityRow = {
   key: string;
@@ -47,7 +52,11 @@ const CHAT_SOURCES: EngineSource[] = ["slack", "teams"];
 // person may see is not a row of its own: the original shows the project's
 // name instead, on whichever page the original comes. The original counts only
 // when it is really there: on this page, or found by originalsOf, one look-up
-// for all copies of the page together. Otherwise the copy stands alone.
+// for all copies of the page together. Otherwise the copy stands alone, and
+// copyPlaces is asked by keys, and only these copies need to be found. When their place
+// can't be found after an incomplete scan, the copy shows with its own title
+// and no project when the engine named it for this person, else it is left out
+// and counted in omitted.
 export async function activityRows({
   userId,
   emailAccountId,
@@ -60,9 +69,9 @@ export async function activityRows({
   emailAccountId: string;
   personId: string;
   items: EngineRow[];
-  copyPlaces: () => Promise<CopyPlaces>;
+  copyPlaces: (keys: PlaceKeys) => Promise<CopyPlaces>;
   originalsOf: (copies: EngineRow[]) => Promise<Set<string>>;
-}): Promise<ActivityRow[]> {
+}): Promise<ActivityRows> {
   const live = await keepLiveItems(userId, personId, items);
   const { existing } = live;
   const keptItems = live.keptItems.filter((i) => !i.shared);
@@ -102,9 +111,16 @@ export async function activityRows({
     userId,
     keptItems.filter((i) => CHAT_SOURCES.includes(i.source)).map(withRow),
   );
-  const places = await placesOf(items, copyPlaces);
+  const standing = items.filter(
+    (i) => i.shared && !copiesWithOriginKeys.has(keyOf(i)),
+  );
+  const { places, complete } = await placesOf(
+    { standing: standing.map(keyOf), originals: [...keptKeys] },
+    copyPlaces,
+  );
+  let omitted = 0;
 
-  return items.flatMap((item): ActivityRow[] => {
+  const rows = items.flatMap((item): ActivityRow[] => {
     const base = {
       key: opaqueKey(item),
       title: item.title ?? "",
@@ -118,7 +134,22 @@ export async function activityRows({
     if (item.shared) {
       if (copiesWithOriginKeys.has(keyOf(item))) return [];
       const place = places.get(keyOf(item));
-      if (!place) return [];
+      if (!place) {
+        if (complete) return [];
+        if (item.op === "delete") {
+          omitted++;
+          return [];
+        }
+        return [
+          {
+            ...base,
+            kind: item.kind === "file" ? "file" : "email",
+            conversation: null,
+            open: { type: "none" },
+            inProject: null,
+          },
+        ];
+      }
       return [
         {
           ...base,
@@ -172,6 +203,7 @@ export async function activityRows({
       },
     ];
   });
+  return { rows, omitted };
 }
 
 // Keys of the copies whose original is really there. A look-up that fails
@@ -192,21 +224,19 @@ async function copiesWithOrigin(
   return withOrigin;
 }
 
-// A page with no copy loses only the project's name when the lookup fails. A
-// page with a copy never leaves rows out: an incomplete answer is "try again".
+// A failed or unfinished look-up never fails the page: the copies that stand
+// alone are then shown without a project name or left out by the caller.
 async function placesOf(
-  items: EngineRow[],
-  copyPlaces: () => Promise<CopyPlaces>,
-) {
-  if (!items.length) return new Map<string, ProjectCopyPlace>();
-  const hasCopy = items.some((i) => i.shared);
+  keys: PlaceKeys,
+  copyPlaces: (keys: PlaceKeys) => Promise<CopyPlaces>,
+): Promise<CopyPlaces> {
+  if (!keys.standing.length && !keys.originals.length)
+    return { places: new Map(), complete: true };
   try {
-    const { places, complete } = await copyPlaces();
-    if (hasCopy && !complete) throw new ProjectsUnreachableError();
-    return places;
+    return await copyPlaces(keys);
   } catch (error) {
-    if (hasCopy) throw error;
-    return new Map<string, ProjectCopyPlace>();
+    logger.warn("Look-up of project places failed", { error });
+    return { places: new Map(), complete: false };
   }
 }
 
