@@ -36,7 +36,7 @@ describe("GET /api/user/email-account", () => {
     for (const { chosen, user, shown } of cases) {
       prisma.emailAccount.findUnique.mockResolvedValue({
         id: "account-1",
-        sentMessageOpenTrackingEnabled: chosen,
+        sentMessageOpenTrackingChoice: chosen,
         user: { email: user },
       } as never);
 

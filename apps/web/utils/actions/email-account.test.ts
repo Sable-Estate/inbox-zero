@@ -109,7 +109,10 @@ describe("updateSentMessageOpenTrackingAction", () => {
       await updateSentMessageOpenTrackingAction("email-account-1", { enabled });
       expect(prisma.emailAccount.update).toHaveBeenLastCalledWith({
         where: { id: "email-account-1" },
-        data: { sentMessageOpenTrackingEnabled: enabled },
+        data: {
+          sentMessageOpenTrackingChoice: enabled,
+          sentMessageOpenTrackingEnabled: enabled,
+        },
       });
     }
   });

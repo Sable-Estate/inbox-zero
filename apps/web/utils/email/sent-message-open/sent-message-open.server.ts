@@ -55,14 +55,14 @@ export async function withSentMessageOpenTracking({
 }): Promise<{ email: SendEmailBody; token: string | null }> {
   const messageHtml = stripSentMessageOpenPixels(email.messageHtml);
   let account: {
-    sentMessageOpenTrackingEnabled: boolean | null;
+    sentMessageOpenTrackingChoice: boolean | null;
     user: { email: string };
   } | null = null;
   try {
     account = await prisma.emailAccount.findUnique({
       where: { id: emailAccountId },
       select: {
-        sentMessageOpenTrackingEnabled: true,
+        sentMessageOpenTrackingChoice: true,
         user: { select: { email: true } },
       },
     });
@@ -75,7 +75,7 @@ export async function withSentMessageOpenTracking({
   if (
     !account ||
     !isSentMessageOpenTrackingOn({
-      chosen: account.sentMessageOpenTrackingEnabled,
+      chosen: account.sentMessageOpenTrackingChoice,
       userEmail: account.user?.email,
     })
   ) {

@@ -33,26 +33,48 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       await client.end();
     });
 
-    it("turns stored true into empty, keeps false, and a new mailbox is empty", async () => {
+    it("copies false into the new column, leaves true empty, and keeps the old column as it was", async () => {
+      await migrate();
+      await client.query(`INSERT INTO "EmailAccount" ("id") VALUES ('new')`);
+
+      const rows = await client.query(
+        'SELECT "id", "sentMessageOpenTrackingChoice" AS choice, "sentMessageOpenTrackingEnabled" AS old FROM "EmailAccount" ORDER BY "id"',
+      );
+      expect(rows.rows).toEqual([
+        { id: "new", choice: null, old: true },
+        { id: "was-default", choice: null, old: true },
+        { id: "was-false", choice: false, old: false },
+        { id: "was-true", choice: null, old: true },
+      ]);
+    });
+
+    it("keeps the old column required with its default, so an older version still reads a value", async () => {
+      await migrate();
+
+      const column = await client.query(
+        `SELECT is_nullable, column_default FROM information_schema.columns
+         WHERE table_schema = $1 AND table_name = 'EmailAccount' AND column_name = 'sentMessageOpenTrackingEnabled'`,
+        [schema],
+      );
+      expect(column.rows).toEqual([
+        { is_nullable: "NO", column_default: "true" },
+      ]);
+      await expect(
+        client.query(
+          `INSERT INTO "EmailAccount" ("id", "sentMessageOpenTrackingEnabled") VALUES ('x', NULL)`,
+        ),
+      ).rejects.toThrow();
+    });
+
+    async function migrate() {
       const migration = await readFile(
         new URL(
-          "../../prisma/migrations/20261226040000_open_tracking_choice/migration.sql",
+          "../../prisma/migrations/20261226040000_open_tracking_choice_column/migration.sql",
           import.meta.url,
         ),
         "utf8",
       );
       await client.query(migration);
-      await client.query(`INSERT INTO "EmailAccount" ("id") VALUES ('new')`);
-
-      const rows = await client.query(
-        'SELECT "id", "sentMessageOpenTrackingEnabled" AS v FROM "EmailAccount" ORDER BY "id"',
-      );
-      expect(rows.rows).toEqual([
-        { id: "new", v: null },
-        { id: "was-default", v: null },
-        { id: "was-false", v: false },
-        { id: "was-true", v: null },
-      ]);
-    });
+    }
   },
 );

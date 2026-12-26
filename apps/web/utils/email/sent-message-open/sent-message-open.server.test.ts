@@ -30,7 +30,7 @@ describe("withSentMessageOpenTracking", () => {
     vi.clearAllMocks();
     settings.OPEN_TRACKING_DEFAULT_ON_USERS = undefined;
     prisma.emailAccount.findUnique.mockResolvedValue({
-      sentMessageOpenTrackingEnabled: true,
+      sentMessageOpenTrackingChoice: true,
       user: { email: "owner@example.com" },
     } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
     prisma.sentMessageOpen.create.mockResolvedValue({
@@ -65,7 +65,7 @@ describe("withSentMessageOpenTracking", () => {
 
   it("leaves the email unchanged when tracking is disabled", async () => {
     prisma.emailAccount.findUnique.mockResolvedValue({
-      sentMessageOpenTrackingEnabled: false,
+      sentMessageOpenTrackingChoice: false,
       user: { email: "owner@example.com" },
     } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
     const { withSentMessageOpenTracking } = await import(
@@ -90,7 +90,7 @@ describe("withSentMessageOpenTracking", () => {
   it("a sent email from a mailbox that is off holds no tracking picture", async () => {
     settings.OPEN_TRACKING_DEFAULT_ON_USERS = "owner@example.com";
     prisma.emailAccount.findUnique.mockResolvedValue({
-      sentMessageOpenTrackingEnabled: null,
+      sentMessageOpenTrackingChoice: null,
       user: { email: "someone-else@example.com" },
     } as never);
     const { withSentMessageOpenTracking } = await import(
@@ -108,7 +108,7 @@ describe("withSentMessageOpenTracking", () => {
     expect(prisma.sentMessageOpen.create).not.toHaveBeenCalled();
 
     prisma.emailAccount.findUnique.mockResolvedValue({
-      sentMessageOpenTrackingEnabled: null,
+      sentMessageOpenTrackingChoice: null,
       user: { email: "Owner@Example.com" },
     } as never);
     const named = await withSentMessageOpenTracking({
@@ -122,7 +122,7 @@ describe("withSentMessageOpenTracking", () => {
 
   it("strips quoted tracking pixels when tracking is disabled", async () => {
     prisma.emailAccount.findUnique.mockResolvedValue({
-      sentMessageOpenTrackingEnabled: false,
+      sentMessageOpenTrackingChoice: false,
       user: { email: "owner@example.com" },
     } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
     const { withSentMessageOpenTracking } = await import(
@@ -291,7 +291,7 @@ describe("sendHtmlEmailWithOpenTracking", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.emailAccount.findUnique.mockResolvedValue({
-      sentMessageOpenTrackingEnabled: true,
+      sentMessageOpenTrackingChoice: true,
       user: { email: "owner@example.com" },
     } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
     prisma.sentMessageOpen.create.mockResolvedValue({

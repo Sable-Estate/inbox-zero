@@ -38,7 +38,7 @@ async function getEmailAccount({
       signature: true,
       includeReferralSignature: true,
       includeSentWithSignature: true,
-      sentMessageOpenTrackingEnabled: true,
+      sentMessageOpenTrackingChoice: true,
       user: { select: { email: true } },
       writingStyle: true,
       filingEnabled: true,
@@ -61,7 +61,7 @@ async function getEmailAccount({
   return {
     ...rest,
     sentMessageOpenTrackingEnabled: isSentMessageOpenTrackingOn({
-      chosen: emailAccount.sentMessageOpenTrackingEnabled,
+      chosen: emailAccount.sentMessageOpenTrackingChoice,
       userEmail: user.email,
     }),
     sensitiveDataPolicy: resolveSensitiveDataPolicy(
