@@ -126,4 +126,11 @@ describe("indexFreshness", () => {
       new Date(NOW.getTime() - 40 * MINUTE).toISOString(),
     );
   });
+
+  it("asks for Outlook connections as well as Gmail", async () => {
+    prisma.engineMailReader.findUnique.mockResolvedValue(reader() as never);
+    await indexFreshness("user_1", NOW);
+    const where = prisma.engineConnection.findMany.mock.calls[0][0]?.where;
+    expect(where?.source).toEqual({ in: ["gmail", "microsoft_mail"] });
+  });
 });

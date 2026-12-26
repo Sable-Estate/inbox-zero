@@ -15,7 +15,11 @@ import {
   requestMicrosoftToken,
 } from "@/utils/outlook/oauth";
 import { SCOPES } from "@/utils/outlook/scopes";
-import { isInvalidGrantError, SafeError } from "@/utils/error";
+import {
+  isInvalidGrantError,
+  MicrosoftAuthExpiredError,
+  SafeError,
+} from "@/utils/error";
 import { invalidateCachedOutlookCategoryMap } from "@/utils/redis/outlook-metadata-cache";
 
 // Add buffer time to prevent token expiry during long-running operations
@@ -300,9 +304,7 @@ export const getOutlookClientWithRefresh = async ({
           }),
         );
 
-        throw new SafeError(
-          "Your Microsoft authorization has expired. Please sign out and log in again to reconnect your account.",
-        );
+        throw new MicrosoftAuthExpiredError();
       }
 
       throw new Error(errorMessage);

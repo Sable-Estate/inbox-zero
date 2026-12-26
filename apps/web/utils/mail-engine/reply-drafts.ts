@@ -764,6 +764,7 @@ export async function restoreUnsentReplyDraft(input: {
     composeMode: "reply",
     values: {
       ...(stored.content.from ? { from: stored.content.from } : {}),
+      ...(stored.content.sendFrom ? { sendFrom: stored.content.sendFrom } : {}),
       to: stored.content.to.join(", "),
       cc: stored.content.cc.join(", "),
       bcc: stored.content.bcc.join(", "),

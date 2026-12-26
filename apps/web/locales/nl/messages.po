@@ -1,11 +1,12 @@
+#
 msgid ""
 msgstr ""
 "POT-Creation-Date: 2026-11-13 04:21+0200\n"
+"Language: nl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: @lingui/cli\n"
-"Language: nl\n"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/EmailsSortedIllustration.tsx
 msgid "- Hi! Just wanted to check in on..."
@@ -3342,10 +3343,18 @@ msgstr "Bekijk hoe je regels presteren op eerdere e-mails"
 msgid "Check how your the cold email blocker performs against previous emails."
 msgstr "Bekijk hoe de cold-emailblokkering presteert op eerdere e-mails."
 
-#: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Check Sent"
 msgstr "Verzonden controleren"
+
+#: components/email-list/ThreadDeliveryStatus.tsx
+msgid "Check Sent in {address}"
+msgstr "Verzonden van {address} controleren"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Check Sent in {address} before retrying."
+msgstr "Controleer Verzonden van {address} voordat je het opnieuw probeert."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
@@ -4214,8 +4223,16 @@ msgid "Could not move these emails to trash."
 msgstr "Kan deze e-mails niet naar de prullenbak verplaatsen."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Could not prepare the letter in the other mailbox. Nothing was sent."
+msgstr "De brief kon niet worden voorbereid in de andere mailbox. Er is niets verzonden."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not queue this email. Try again."
 msgstr "Deze e-mail kon niet in de wachtrij worden gezet. Probeer het opnieuw."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Could not read {filename}. Nothing was sent."
+msgstr "{filename} kon niet worden gelezen. Er is niets verzonden."
 
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Could not refresh. Showing the last known status."
@@ -4335,15 +4352,15 @@ msgstr "Geplande e-mails konden niet worden geladen van: {0}"
 
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files"
-msgstr "Bestanden laden is mislukt"
+msgstr "De bestanden konden niet worden geladen"
 
 #: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 msgid "Couldn't load the files."
-msgstr "Bestanden laden is mislukt."
+msgstr "De bestanden konden niet worden geladen."
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "Couldn't load the files. Try again before sending."
-msgstr "Bestanden laden is mislukt. Probeer het opnieuw voordat je verzendt."
+msgstr "De bestanden konden niet worden geladen. Probeer het opnieuw voordat je verzendt."
 
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
@@ -7033,7 +7050,7 @@ msgstr "van"
 msgid "From"
 msgstr "Van"
 
-#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
+#. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "van {0}"
@@ -11630,6 +11647,10 @@ msgstr "Verbind je account opnieuw om dit antwoord te versturen"
 msgid "Reconnect your calendar"
 msgstr "Verbind je agenda opnieuw"
 
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Reconnect your email account to send this reply."
+msgstr "Verbind je e-mailaccount opnieuw om dit antwoord te verzenden."
+
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
 msgstr "Opnieuw verbinden..."
@@ -11699,6 +11720,10 @@ msgstr "Geheim opnieuw genereren"
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "Rejected"
 msgstr "Afgewezen"
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Reload your other tabs, then send again."
+msgstr "Laad je andere tabbladen opnieuw en verzend dan opnieuw."
 
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
 #: lib/shortcuts/registry.ts
@@ -11879,6 +11904,10 @@ msgstr "Beantwoorden"
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "Allen beantwoorden"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Reply could not be kept on this device. Copy your text before closing it."
+msgstr "Het antwoord kon niet op dit apparaat worden bewaard. Kopieer je tekst voordat je het sluit."
 
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: utils/mail-engine/engine-delivery.ts
@@ -12932,6 +12961,11 @@ msgstr "Verzonden 1-24 uur van tevoren (jij kiest)"
 msgid "Sent email to {recipient}"
 msgstr "E-mail verzonden naar {recipient}"
 
+#: app/(app)/[emailAccountId]/compose/undo-send.ts
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Sent from {address}"
+msgstr "Verzonden vanaf {address}"
+
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 msgid "Sent Mail"
 msgstr "Verzonden e-mail"
@@ -13265,6 +13299,11 @@ msgstr "Toont wat hier is uitgesteld, met de tijd waarop het terugkomt."
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Sign in again"
 msgstr "Opnieuw aanmelden"
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Sign in to {address} again to send from it."
+msgstr "Meld je opnieuw aan bij {address} om vanuit die mailbox te verzenden."
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -14007,10 +14046,6 @@ msgstr "Het antwoord is afgebroken."
 msgid "The authentication request was invalid. Please try again."
 msgstr "Het authenticatieverzoek was ongeldig. Probeer het opnieuw."
 
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
-msgid "The draft could not be moved to that mailbox. It stays where it is."
-msgstr "Het concept kon niet naar die mailbox worden verplaatst. Het blijft waar het is."
-
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "De actie voor conceptantwoord kon niet worden voltooid."
@@ -14022,6 +14057,10 @@ msgstr "De actie voor conceptantwoord heeft een berichtenkanaal nodig."
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply could not be sent to the messaging channel."
 msgstr "Het conceptantwoord kon niet naar het berichtenkanaal worden verzonden."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "The draft this letter was written in is gone. Nothing was sent."
+msgstr "Het concept waarin deze brief is geschreven bestaat niet meer. Er is niets verzonden."
 
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
@@ -14054,6 +14093,10 @@ msgstr "De laatste lezing is mislukt. Opgeslagen berichten worden weergegeven."
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "Het lokale concept wordt verwijderd. Mogelijk bestaat er nog een concept in je mailbox; controleer Concepten in Gmail of Outlook."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "The mailbox you chose to send from is no longer linked. Choose another From."
+msgstr "De mailbox waarvan je wilde verzenden is niet meer gekoppeld. Kies een andere afzender."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "The meeting notetaker is turned off on this server. Set NEXT_PUBLIC_MEETING_RECORDER_ENABLED=true and see the self-hosting docs to configure it."
@@ -14108,11 +14151,6 @@ msgstr "De melding aan de afzender kon niet worden verzonden omdat het e-mailadr
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be sent."
 msgstr "De melding aan de afzender kon niet worden verzonden."
-
-#. placeholder {0}: outcome.failedAttachments.join(", ")
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
-msgid "The sender was not changed. This file could not be moved: {0}"
-msgstr "De afzender is niet gewijzigd. Dit bestand kon niet worden verplaatst: {0}"
 
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 msgid "The service returned an authorization error. Please try again."
@@ -14304,6 +14342,14 @@ msgstr "Deze e-mail heeft geen onderwerp."
 msgid "This email history is incomplete."
 msgstr "Deze e-mailgeschiedenis is onvolledig."
 
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "This email may have been sent. Check Sent before sending again."
+msgstr "Deze e-mail is mogelijk verzonden. Controleer Verzonden voordat je opnieuw verzendt."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "This email may have been sent. Check Sent in {address} before sending again."
+msgstr "Deze e-mail is mogelijk verzonden. Controleer Verzonden van {address} voordat je opnieuw verzendt."
+
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
 msgid "This feature is disabled. Contact your admin to enable it."
 msgstr "Deze functie is uitgeschakeld. Neem contact op met je beheerder om hem in te schakelen."
@@ -14391,6 +14437,10 @@ msgstr "Deze persoon heeft je eerder gemaild. Dit is geen cold e-mail!"
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This reply is already queued with different content. Check the thread delivery status."
 msgstr "Dit antwoord staat al in de wachtrij met andere inhoud. Controleer de bezorgstatus van de thread."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "This reply may have been sent."
+msgstr "Dit antwoord is mogelijk verzonden."
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "This reply may have been sent. Check Sent before retrying."

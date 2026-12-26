@@ -36,6 +36,7 @@ const world = vi.hoisted(() => ({
   }[],
   pauseMs: 0,
   slowMs: 0,
+  thrownInside: [] as number[],
 }));
 vi.mock("@/utils/email/local-mail-sync-budget", async (importOriginal) => {
   const actual =
@@ -53,7 +54,12 @@ vi.mock("@/utils/email/local-mail-sync-budget", async (importOriginal) => {
         throw new actual.LocalMailSyncPausedError(world.pauseMs);
       if (world.slowMs)
         await new Promise((resolve) => setTimeout(resolve, world.slowMs));
-      return await operation(new AbortController().signal);
+      try {
+        return await operation(new AbortController().signal);
+      } catch (error) {
+        world.thrownInside.push((error as { code?: number }).code ?? 0);
+        throw error;
+      }
     },
   };
 });
@@ -78,8 +84,8 @@ import {
   retireConnection,
 } from "@/utils/engine/identity";
 import { unregisterEngineFeed } from "@/utils/engine/feed";
-import { gmailMailFeed } from "@/utils/engine/mail/mail-feed";
-import { runEngineMail } from "@/utils/engine/mail/run";
+import { mailFeed } from "@/utils/engine/mail/mail-feed";
+import { findDue, runEngineMail } from "@/utils/engine/mail/run";
 import { runMailReader } from "@/utils/engine/mail/reader";
 import "@/utils/engine/mail/register";
 import { registerEngineFeed } from "@/utils/engine/feed";
@@ -122,7 +128,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
       });
     }
     clock = new Date("2026-12-25T10:00:00Z");
-    registerEngineFeed("gmail", gmailMailFeed);
+    registerEngineFeed("gmail", mailFeed);
     a = new FakeMailbox();
     b = new FakeMailbox();
     world.boxes = new Map([
@@ -367,10 +373,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     });
     engine.connections.get(connection.id)!.items.delete("m005");
     const calls = a.calls.length;
-    const page = await gmailMailFeed.listItems(
-      feedConnection(connection),
-      null,
-    );
+    const page = await mailFeed.listItems(feedConnection(connection), null);
     expect(page.items.map((i) => i.itemId)).toContain("m005");
     expect(a.calls.length).toBe(calls);
     await step(DAY + MINUTE); // the daily list finds it missing
@@ -483,6 +486,172 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     expect(world.budgetCalls.length).toBeGreaterThan(0);
     expect(world.budgetCalls.every((c) => c.cost <= 200)).toBe(true);
     expect(world.budgetCalls.some((c) => c.priority === "current")).toBe(true);
+  });
+
+  it("one unreadable message among ten holds up nobody; a long 5xx outage gives up on no message; a 429 is thrown inside the budget", async () => {
+    for (let i = 1; i <= 10; i++) a.add({ id: `t${i}` });
+    a.beforeCall = (name) => {
+      if (name === "get" && a.calls.at(-1)?.params.id === "t5")
+        throw Object.assign(new Error("bad"), { code: 400 });
+    };
+    await step();
+    await step();
+    expect((await engineIds()).sort()).toEqual(
+      ["t1", "t2", "t3", "t4", "t6", "t7", "t8", "t9", "t10"].sort(),
+    );
+    const bad = await prisma.engineMailItem.findFirstOrThrow({
+      where: { messageId: "t5" },
+    });
+    expect(bad.tries).toBeGreaterThan(0);
+    expect(bad.nextTryAt).not.toBeNull();
+    expect((await readerOf("engine-a")).tries).toBe(0);
+
+    // Every read fails with 503 for a long time: the mailbox, not a message.
+    a.beforeCall = (name) => {
+      if (name === "get") throw Object.assign(new Error("down"), { code: 503 });
+    };
+    a.add({ id: "t11" });
+    for (let i = 0; i < 12; i++) await step(2 * HOUR());
+    expect(
+      await prisma.engineMailItem.count({
+        where: { messageId: "t11", tries: { gt: 0 } },
+      }),
+    ).toBe(0);
+    expect((await readerOf("engine-a")).tries).toBeGreaterThan(0);
+
+    a.beforeCall = (name) => {
+      if (name === "get") throw Object.assign(new Error("slow"), { code: 429 });
+    };
+    world.thrownInside = [];
+    await step(2 * HOUR());
+    expect(world.thrownInside).toContain(429);
+  });
+
+  const reset = () =>
+    Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("read ECONNRESET"), {
+        code: "ECONNRESET",
+      }),
+    });
+
+  it("connection reset in the middle: the messages read before it are sent", async () => {
+    for (let i = 1; i <= 30; i++) a.add({ id: `n${i}` });
+    let reads = 0;
+    a.beforeCall = (name) => {
+      if (name === "get" && ++reads > 5) throw reset();
+    };
+    await step();
+    await step();
+    expect((await engineIds()).length).toBe(5);
+    expect(
+      await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
+    ).toBe(0);
+  });
+
+  it("only network errors, five runs long: no message is given up", async () => {
+    for (let i = 1; i <= 10; i++) a.add({ id: `n${i}` });
+    await step();
+    await step();
+    await prisma.engineMailItem.updateMany({ data: { due: 1 } });
+    a.beforeCall = (name) => {
+      if (name === "get") throw reset();
+    };
+    for (let i = 0; i < 6; i++) await step(3 * HOUR());
+    expect(
+      await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
+    ).toBe(0);
+    a.beforeCall = null;
+    for (let i = 0; i < 4; i++) await step(3 * HOUR());
+    expect(await prisma.engineMailItem.count({ where: { due: 1 } })).toBe(0);
+    expect((await engineIds()).length).toBe(10);
+  });
+
+  it("one message that always resets among ten is given up after five tries, the nine are sent", async () => {
+    a.add({ id: "bad" });
+    for (let i = 1; i <= 9; i++) a.add({ id: `u${i}` });
+    a.beforeCall = (name) => {
+      if (name === "get" && a.calls.at(-1)?.params.id === "bad") throw reset();
+    };
+    for (let i = 0; i < 45; i++) {
+      await prisma.engineMailItem.updateMany({
+        where: { messageId: { startsWith: "u" } },
+        data: { due: 1 },
+      });
+      await step(5 * MINUTE);
+    }
+    const bad = await prisma.engineMailItem.findFirstOrThrow({
+      where: { messageId: "bad" },
+    });
+    expect(bad.tries).toBe(5);
+    expect(bad.due).toBe(0);
+    expect((await engineIds()).filter((id) => id.startsWith("u"))).toHaveLength(
+      9,
+    );
+  });
+
+  it("a repair request that comes while the message is read is not lost", async () => {
+    a.add({ id: "r1" });
+    await step();
+    await step();
+    const connection = await prisma.engineConnection.findFirstOrThrow({
+      where: { sourceRowId: "engine-a", retiredAt: null },
+    });
+    const sentBefore = await outboxItemsSent();
+    await prisma.engineMailItem.updateMany({
+      where: { messageId: "r1" },
+      data: { due: 1 },
+    });
+    a.beforeCall = async (name) => {
+      if (name !== "get") return;
+      a.beforeCall = null;
+      await mailFeed.readItems(feedConnection(connection), ["r1"]);
+    };
+    await step();
+    // Not saved as unchanged: it is read again and sent again.
+    expect(await outboxItemsSent()).toBeGreaterThan(sentBefore);
+    const row = await prisma.engineMailItem.findFirstOrThrow({
+      where: { messageId: "r1" },
+    });
+    expect(row.due).toBe(0);
+    expect(row.mark).not.toBeNull();
+  });
+
+  it("250 due mailboxes: those without a reader first, then the longest waiting, before the limit of 200", async () => {
+    const now = new Date("2026-12-25T10:00:00Z");
+    await prisma.enginePerson.create({
+      data: { id: "p-many", userId: "engine-a", orgId: "o" },
+    });
+    const ids = Array.from(
+      { length: 250 },
+      (_, i) => `many-${String(i).padStart(3, "0")}`,
+    );
+    await prisma.engineConnection.createMany({
+      data: ids.map((id, i) => ({
+        id,
+        personId: "p-many",
+        source: i % 2 ? "gmail" : "microsoft_mail",
+        sourceRowId: `row-${id}`,
+        accountHash: id,
+        epoch: id,
+        nextFullListAt: now,
+      })),
+    });
+    // 70 have no reader; 180 have one, the later the id the longer waiting.
+    await prisma.engineMailReader.createMany({
+      data: ids.slice(70).map((id, i) => ({
+        connectionId: id,
+        after: now,
+        before: now,
+        nextReadAt: new Date(now.getTime() - (i + 1) * MINUTE),
+      })),
+    });
+    const found = await findDue(now);
+    expect(found).toHaveLength(200);
+    expect([...found.slice(0, 70)].sort()).toEqual(ids.slice(0, 70));
+    expect(found[70]).toBe(ids[249]);
+    expect(found[199]).toBe(ids[249 - 129]);
+    await prisma.engineConnection.deleteMany({ where: { id: { in: ids } } });
+    await prisma.enginePerson.deleteMany({ where: { id: "p-many" } });
   });
 });
 

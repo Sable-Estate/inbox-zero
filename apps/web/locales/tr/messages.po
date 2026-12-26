@@ -1,11 +1,12 @@
+#
 msgid ""
 msgstr ""
 "POT-Creation-Date: 2026-11-13 04:21+0200\n"
+"Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: @lingui/cli\n"
-"Language: tr\n"
 
 #: app/(app)/[emailAccountId]/onboarding/illustrations/EmailsSortedIllustration.tsx
 msgid "- Hi! Just wanted to check in on..."
@@ -3342,10 +3343,18 @@ msgstr "Kurallarınızın önceki e-postalarda nasıl performans gösterdiğini 
 msgid "Check how your the cold email blocker performs against previous emails."
 msgstr "Soğuk e-posta engelleyicinin önceki e-postalarda nasıl performans gösterdiğini kontrol edin."
 
-#: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Check Sent"
 msgstr "Gönderilenleri kontrol et"
+
+#: components/email-list/ThreadDeliveryStatus.tsx
+msgid "Check Sent in {address}"
+msgstr "{address} Gönderilenler'i kontrol et"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Check Sent in {address} before retrying."
+msgstr "Tekrar denemeden önce {address} Gönderilenler'i kontrol edin."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
@@ -4214,8 +4223,16 @@ msgid "Could not move these emails to trash."
 msgstr "Bu e-postalar çöp kutusuna taşınamadı."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Could not prepare the letter in the other mailbox. Nothing was sent."
+msgstr "Mektup diğer posta kutusunda hazırlanamadı. Hiçbir şey gönderilmedi."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not queue this email. Try again."
 msgstr "Bu e-posta sıraya alınamadı. Tekrar deneyin."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Could not read {filename}. Nothing was sent."
+msgstr "{filename} okunamadı. Hiçbir şey gönderilmedi."
 
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Could not refresh. Showing the last known status."
@@ -7033,7 +7050,7 @@ msgstr "gönderen"
 msgid "From"
 msgstr "Kimden"
 
-#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
+#. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "gönderen: {0}"
@@ -11630,6 +11647,10 @@ msgstr "Bu yanıtı göndermek için hesabınızı yeniden bağlayın"
 msgid "Reconnect your calendar"
 msgstr "Takviminizi yeniden bağlayın"
 
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Reconnect your email account to send this reply."
+msgstr "Bu yanıtı göndermek için e-posta hesabınızı yeniden bağlayın."
+
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
 msgstr "Yeniden bağlanıyor..."
@@ -11699,6 +11720,10 @@ msgstr "Gizli anahtarı yeniden oluştur"
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "Rejected"
 msgstr "Reddedildi"
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Reload your other tabs, then send again."
+msgstr "Diğer sekmelerinizi yenileyin, sonra tekrar gönderin."
 
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
 #: lib/shortcuts/registry.ts
@@ -11879,6 +11904,10 @@ msgstr "Yanıtla"
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "Tümünü yanıtla"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Reply could not be kept on this device. Copy your text before closing it."
+msgstr "Yanıt bu cihazda saklanamadı. Kapatmadan önce metninizi kopyalayın."
 
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: utils/mail-engine/engine-delivery.ts
@@ -12932,6 +12961,11 @@ msgstr "1-24 saat önce gönderilir (siz seçersiniz)"
 msgid "Sent email to {recipient}"
 msgstr "E-posta gönderildi: {recipient}"
 
+#: app/(app)/[emailAccountId]/compose/undo-send.ts
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Sent from {address}"
+msgstr "{address} adresinden gönderildi"
+
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 msgid "Sent Mail"
 msgstr "Gönderilenler"
@@ -13265,6 +13299,11 @@ msgstr "Burada nelerin ertelendiğini ve ne zaman geri geleceğini gösterir."
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Sign in again"
 msgstr "Tekrar oturum aç"
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Sign in to {address} again to send from it."
+msgstr "O posta kutusundan göndermek için {address} hesabında yeniden oturum açın."
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -14007,10 +14046,6 @@ msgstr "Yanıt yarıda kesildi."
 msgid "The authentication request was invalid. Please try again."
 msgstr "Kimlik doğrulama isteği geçersizdi. Lütfen tekrar deneyin."
 
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
-msgid "The draft could not be moved to that mailbox. It stays where it is."
-msgstr "Taslak bu posta kutusuna taşınamadı. Olduğu yerde kalıyor."
-
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "Taslak yanıt eylemi tamamlanamadı."
@@ -14022,6 +14057,10 @@ msgstr "Taslak yanıt eylemi için bir mesajlaşma kanalı gerekir."
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply could not be sent to the messaging channel."
 msgstr "Taslak yanıt mesajlaşma kanalına gönderilemedi."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "The draft this letter was written in is gone. Nothing was sent."
+msgstr "Bu mektubun yazıldığı taslak artık yok. Hiçbir şey gönderilmedi."
 
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
@@ -14054,6 +14093,10 @@ msgstr "Son okuma başarısız oldu. Kayıtlı mesajlar gösteriliyor."
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "Yerel taslak silinecek. Posta kutusunda bir taslak hâlâ bulunuyor olabilir; Gmail veya Outlook'taki Taslaklar klasörünü kontrol edin."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "The mailbox you chose to send from is no longer linked. Choose another From."
+msgstr "Göndermek için seçtiğiniz posta kutusu artık bağlı değil. Başka bir gönderen seçin."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "The meeting notetaker is turned off on this server. Set NEXT_PUBLIC_MEETING_RECORDER_ENABLED=true and see the self-hosting docs to configure it."
@@ -14108,11 +14151,6 @@ msgstr "Gönderenin e-posta adresi bulunamadığı için gönderen bildirimi gö
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be sent."
 msgstr "Gönderen bildirimi gönderilemedi."
-
-#. placeholder {0}: outcome.failedAttachments.join(", ")
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
-msgid "The sender was not changed. This file could not be moved: {0}"
-msgstr "Gönderen değiştirilmedi. Bu dosya taşınamadı: {0}"
 
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 msgid "The service returned an authorization error. Please try again."
@@ -14304,6 +14342,14 @@ msgstr "Bu e-postanın konusu yok."
 msgid "This email history is incomplete."
 msgstr "Bu e-posta geçmişi eksik."
 
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "This email may have been sent. Check Sent before sending again."
+msgstr "Bu e-posta gönderilmiş olabilir. Tekrar göndermeden önce Gönderilenler'i kontrol edin."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "This email may have been sent. Check Sent in {address} before sending again."
+msgstr "Bu e-posta gönderilmiş olabilir. Tekrar göndermeden önce {address} Gönderilenler'i kontrol edin."
+
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
 msgid "This feature is disabled. Contact your admin to enable it."
 msgstr "Bu özellik devre dışı. Etkinleştirmek için yöneticinizle iletişime geçin."
@@ -14391,6 +14437,10 @@ msgstr "Bu kişi daha önce size e-posta gönderdi. Bu bir soğuk e-posta değil
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This reply is already queued with different content. Check the thread delivery status."
 msgstr "Bu yanıt zaten farklı bir içerikle sıraya alınmış. Konuşmanın gönderim durumunu kontrol edin."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "This reply may have been sent."
+msgstr "Bu yanıt gönderilmiş olabilir."
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "This reply may have been sent. Check Sent before retrying."

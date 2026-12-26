@@ -6,7 +6,7 @@ const LIST_PAGE = 500;
 
 // The daily list comes from our own table: no Gmail request. Its cursor holds
 // the time of the first page; versions after it are still in the outbox.
-export const gmailMailFeed: EngineFeed = {
+export const mailFeed: EngineFeed = {
   async listItems(connection, cursor) {
     const place = cursor ? decode(cursor) : { at: Date.now(), after: "" };
     const rows = await prisma.engineMailItem.findMany({
@@ -46,7 +46,10 @@ export const gmailMailFeed: EngineFeed = {
         in: [...new Set(itemIds.map((id) => id.split("/file/")[0]))],
       },
     };
-    await prisma.engineMailItem.updateMany({ where, data: { mark: null } });
+    await prisma.engineMailItem.updateMany({
+      where,
+      data: { mark: null, tries: 0, nextTryAt: null },
+    });
     await prisma.engineMailItem.updateMany({
       where: { ...where, due: 0 },
       data: { due: 1 },
