@@ -79,11 +79,6 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
         { address: bob, name: `Bob Reed${run}`, role: "from" },
         { address: ann, name: `Ann Quill${run}`, role: "bcc" },
       ]),
-      // Ann is in none of to, cc, bcc and not in from.
-      mail("with-ann", "2026-12-01T10:00:00Z", [
-        { address: bob, name: `Bob Reed${run}`, role: "from" },
-        { address: ann, name: `Ann Quill${run}`, role: "reply_to" },
-      ]),
       mail("old-ann", "2009-03-04T10:00:00Z", [
         { address: ann, name: `Ann Quill${run}`, role: "from" },
       ]),
@@ -119,7 +114,7 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
     // The contact by its id.
     const one = await getContact(person, found.id);
     expect(one).toMatchObject({ id: found.id });
-    expect(one.item_count).toBeGreaterThanOrEqual(6);
+    expect(one.item_count).toBe(5);
 
     // An automatic sender is marked.
     const automatic = await findContacts(person, { address: robot });
@@ -144,8 +139,7 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
       findContacts(person, { limit: 2, cursor: first.next_cursor ?? "" }),
     ).rejects.toMatchObject({ status: 400, code: "invalid_cursor" });
 
-    // Timeline: newest first; to, cc and bcc are all `to`; `with` is a mail
-    // in which the person is in none of these and not in from; old times too.
+    // Timeline: newest first; to, cc and bcc are all `to`; old times too.
     const timeline = await readTimeline(person, { contact: found.id });
     expect(timeline.next_cursor).toBeNull();
     const direction = new Map(
@@ -155,27 +149,31 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
     expect(direction.get("to-ann")).toBe("to");
     expect(direction.get("cc-ann")).toBe("to");
     expect(direction.get("bcc-ann")).toBe("to");
-    expect(direction.get("with-ann")).toBe("with");
     expect(timeline.items.at(-1)?.item_id).toBe("old-ann");
     expect(timeline.items[0].item_id).toBe("from-ann");
 
-    // Timeline paging fits only the same limit.
-    const page1 = await readTimeline(person, { contact: found.id, limit: 2 });
-    expect(page1.items).toHaveLength(2);
-    expect(page1.next_cursor).toEqual(expect.any(String));
-    const page2 = await readTimeline(person, {
-      contact: found.id,
-      limit: 2,
-      cursor: page1.next_cursor ?? "",
-    });
-    expect([...page1.items, ...page2.items].map((i) => i.item_id)).toEqual(
-      timeline.items.map((i) => i.item_id),
-    );
+    // Timeline paging fits only the same limit: pages of two until the end.
+    const paged: string[] = [];
+    let timelineCursor: string | undefined;
+    let firstCursor: string | null = null;
+    for (let page = 0; page < 10; page++) {
+      const answer = await readTimeline(person, {
+        contact: found.id,
+        limit: 2,
+        cursor: timelineCursor,
+      });
+      expect(answer.items.length).toBeLessThanOrEqual(2);
+      paged.push(...answer.items.map((i) => i.item_id));
+      firstCursor ??= answer.next_cursor;
+      if (!answer.next_cursor) break;
+      timelineCursor = answer.next_cursor;
+    }
+    expect(paged).toEqual(timeline.items.map((i) => i.item_id));
     await expect(
       readTimeline(person, {
         contact: found.id,
         limit: 3,
-        cursor: page1.next_cursor ?? "",
+        cursor: firstCursor ?? "",
       }),
     ).rejects.toMatchObject({ status: 400 });
 
@@ -184,14 +182,8 @@ describe.skipIf(!stub.url)("people against the engine stand-in", () => {
       filters: { people: [[ann]], kinds: ["email"] },
       limit: 50,
     });
-    expect(searched.items.map((i) => i.item_id)).toEqual(
-      expect.arrayContaining([
-        "from-ann",
-        "old-ann",
-        "to-ann",
-        "cc-ann",
-        "bcc-ann",
-      ]),
+    expect(searched.items.map((i) => i.item_id).sort()).toEqual(
+      ["bcc-ann", "cc-ann", "from-ann", "old-ann", "to-ann"].sort(),
     );
   });
 

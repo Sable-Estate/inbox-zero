@@ -249,6 +249,15 @@ describe("engine client", () => {
     expect(error).toMatchObject({ status: 0, code: "unreachable" });
     expect(error.message).not.toContain("engine.invalid");
   });
+
+  it("reports an answer that can't be read as no answer", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("<html>not json", { status: 200 }),
+    );
+    const error = await listSubjects(subject).catch((e) => e);
+    expect(error).toBeInstanceOf(EngineHttpError);
+    expect(error).toMatchObject({ status: 0, code: "unreachable" });
+  });
 });
 
 function json(body: unknown, status = 200) {
