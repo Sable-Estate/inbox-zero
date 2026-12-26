@@ -9,13 +9,13 @@ import { LoadingContent } from "@/components/LoadingContent";
 import { Button } from "@/components/ui/button";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { prefixPath } from "@/utils/path";
+import { getOutputsPageKey } from "./outputs-list-key";
 
 export function OutputsList() {
   const { emailAccountId } = useAccount();
-  const outputs = useSWRInfinite<GetOutputsResponse>((index, previousPage) => {
-    if (index > 0 && !previousPage?.nextCursor) return null;
-    const cursor = previousPage?.nextCursor;
-    return `/api/user/outputs${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`;
+  const outputs = useSWRInfinite<GetOutputsResponse>(getOutputsPageKey, {
+    // A deleted or restored output can stand on any page, not only the first.
+    revalidateAll: true,
   });
 
   const items = outputs.data?.flatMap((page) => page.outputs) ?? [];

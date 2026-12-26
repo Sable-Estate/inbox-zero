@@ -5,7 +5,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { useAction } from "next-safe-action/hooks";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import type { GetOutputResponse } from "@/app/api/user/outputs/[outputId]/route";
 import { toastError, toastSuccess, toastUndo } from "@/components/Toast";
 import { LoadingContent } from "@/components/LoadingContent";
@@ -27,27 +27,44 @@ import {
   type SourceForOpen,
 } from "@/utils/outputs/source-open-target";
 import { prefixPath } from "@/utils/path";
+import { OUTPUTS_LIST_KEY } from "../outputs-list-key";
 
 export function OutputDetail({ outputId }: { outputId: string }) {
   const { t } = useLingui();
   const { emailAccountId } = useAccount();
   const router = useRouter();
 
-  const { data, error, isLoading } = useSWR<GetOutputResponse>(
-    `/api/user/outputs/${outputId}`,
-  );
+  const { mutate } = useSWRConfig();
+  const outputKey = `/api/user/outputs/${outputId}`;
 
-  const { execute: executeRestore } = useAction(
-    restoreOutputAction.bind(null, emailAccountId),
-  );
+  const { data, error, isLoading } = useSWR<GetOutputResponse>(outputKey);
+
+  // Undo is pressed after this screen has closed, so it can't rely on
+  // useAction, whose callbacks end with the component.
+  const undoDelete = async () => {
+    const result = await restoreOutputAction(emailAccountId, {
+      outputId,
+    }).catch(() => null);
+    const problem = result
+      ? getActionErrorMessage(result, "")
+      : t`Please try again`;
+    if (problem) {
+      toastError({ title: t`Couldn't restore`, description: problem });
+      return;
+    }
+    await Promise.all([mutate(OUTPUTS_LIST_KEY), mutate(outputKey)]);
+  };
+
   const { execute: executeDelete, isExecuting: isDeleting } = useAction(
     deleteOutputAction.bind(null, emailAccountId),
     {
       onSuccess: () => {
+        // The list would otherwise reuse an answer it got a moment ago.
+        mutate(OUTPUTS_LIST_KEY);
         router.push(prefixPath(emailAccountId, "/outputs"));
         toastUndo({
           message: t`Output deleted`,
-          onUndo: () => executeRestore({ outputId }),
+          onUndo: undoDelete,
         });
       },
       onError: (actionError) => {

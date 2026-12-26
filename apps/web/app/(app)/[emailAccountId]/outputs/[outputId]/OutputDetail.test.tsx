@@ -6,77 +6,46 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const {
-  mockUseSwr,
-  mockUseSWRConfig,
-  mockScopedMutate,
-  mockPush,
-  mockExecuteDelete,
-  mockRestoreOutputAction,
-  mockUseAction,
-  mockToastUndo,
-  mockToastSuccess,
-  mockToastError,
-} = vi.hoisted(() => ({
-  mockUseSwr: vi.fn(),
-  mockUseSWRConfig: vi.fn(),
-  mockScopedMutate: vi.fn(),
-  mockPush: vi.fn(),
-  mockExecuteDelete: vi.fn(),
-  mockRestoreOutputAction: vi.fn(),
-  mockUseAction: vi.fn(),
-  mockToastUndo: vi.fn(),
-  mockToastSuccess: vi.fn(),
-  mockToastError: vi.fn(),
+const server = vi.hoisted(() => ({
+  deleteOutput: vi.fn(),
+  restoreOutput: vi.fn(),
+  push: vi.fn(),
 }));
 
-vi.mock("swr", () => ({
-  default: mockUseSwr,
-  useSWRConfig: mockUseSWRConfig,
-}));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: server.push }),
 }));
 vi.mock("@/providers/EmailAccountProvider", () => ({
   useAccount: () => ({ emailAccountId: "account-1" }),
 }));
-vi.mock("next-safe-action/hooks", () => ({
-  useAction: mockUseAction,
-}));
 vi.mock("@/utils/actions/outputs", () => ({
-  deleteOutputAction: { bind: () => "bound-delete" },
-  restoreOutputAction: mockRestoreOutputAction,
-}));
-vi.mock("@/components/Toast", () => ({
-  toastUndo: mockToastUndo,
-  toastSuccess: mockToastSuccess,
-  toastError: mockToastError,
+  deleteOutputAction: (_emailAccountId: string, input: { outputId: string }) =>
+    server.deleteOutput(input),
+  restoreOutputAction: (_emailAccountId: string, input: { outputId: string }) =>
+    server.restoreOutput(input),
 }));
 vi.mock("@/components/outputs/saved-output-text", () => ({
   SavedOutputText: ({ text }: { text: string }) => <div>{text}</div>,
 }));
 vi.mock("@/utils/actions/email-account-cookie", () => ({}));
 
+import { Toaster } from "@/components/Toast";
+import { OutputsList } from "../OutputsList";
 import { OutputDetail } from "./OutputDetail";
-
-afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
-});
-
-beforeEach(() => {
-  mockUseSWRConfig.mockReturnValue({ mutate: mockScopedMutate });
-});
 
 const baseOutput = {
   id: "out_1",
   title: "Harbor lease: what is still open",
   text: "Two points are open: notice period and the roof.",
-  appName: null,
-  madeAt: new Date("2026-12-20T10:00:00Z").toISOString(),
+  appName: null as string | null,
+  madeAt: "2026-12-20T10:00:00.000Z",
   sources: [
     {
       id: "src_1",
@@ -105,152 +74,150 @@ const baseOutput = {
   ],
 };
 
+let output = baseOutput;
+let isDeleted = false;
+
+beforeEach(() => {
+  output = baseOutput;
+  isDeleted = false;
+  server.deleteOutput.mockImplementation(async () => {
+    isDeleted = true;
+    return {};
+  });
+  server.restoreOutput.mockImplementation(async () => {
+    isDeleted = false;
+    return {};
+  });
+});
+
+afterEach(() => {
+  toast.dismiss();
+  cleanup();
+  vi.clearAllMocks();
+});
+
 describe("OutputDetail", () => {
-  it("renders the title, text and sources, with an unavailable one marked", () => {
-    mockUseSwr.mockReturnValue({
-      data: baseOutput,
-      error: undefined,
-      isLoading: false,
-    });
-    mockUseAction.mockReturnValue({
-      execute: mockExecuteDelete,
-      isExecuting: false,
-    });
+  it("renders the title, text and sources, with an unavailable one marked", async () => {
+    renderScreens("detail");
 
-    render(<OutputDetail outputId="out_1" />);
-
-    expect(screen.getByText(baseOutput.title)).toBeTruthy();
+    expect(await screen.findByText(baseOutput.title)).toBeTruthy();
     expect(screen.getByText(baseOutput.text)).toBeTruthy();
     expect(screen.getByText(/From the assistant/)).toBeTruthy();
     expect(screen.getByText("Harbor lease: draft 3 attached")).toBeTruthy();
     expect(screen.getByText("No longer available")).toBeTruthy();
   });
 
-  it("shows From <app> for an output saved by an AI app", () => {
-    mockUseSwr.mockReturnValue({
-      data: { ...baseOutput, appName: "Acme Bot" },
-      error: undefined,
-      isLoading: false,
-    });
-    mockUseAction.mockReturnValue({
-      execute: mockExecuteDelete,
-      isExecuting: false,
-    });
+  it("shows From <app> for an output saved by an AI app", async () => {
+    output = { ...baseOutput, appName: "Acme Bot" };
+    renderScreens("detail");
 
-    render(<OutputDetail outputId="out_1" />);
-
-    expect(screen.getByText(/From Acme Bot/)).toBeTruthy();
+    expect(await screen.findByText(/From Acme Bot/)).toBeTruthy();
   });
 
-  it("deletes, navigates to the list, and offers Undo", () => {
-    mockUseSwr.mockReturnValue({
-      data: baseOutput,
-      error: undefined,
-      isLoading: false,
-    });
-    let onDeleteSuccess: (() => void) | undefined;
-    mockUseAction.mockImplementation((_action: string, options) => {
-      onDeleteSuccess = options?.onSuccess;
-      return { execute: mockExecuteDelete, isExecuting: false };
-    });
+  it("Delete, Undo: the output is in the list again without a reload", async () => {
+    renderScreens("list");
+    // The second page is open too: the output stands on it.
+    fireEvent.click(await screen.findByText("Show more"));
+    await screen.findByText(baseOutput.title);
 
-    render(<OutputDetail outputId="out_1" />);
-    fireEvent.click(screen.getByText("Delete"));
+    act(() => openScreen("detail"));
+    fireEvent.click(await screen.findByText("Delete"));
 
-    expect(mockExecuteDelete).toHaveBeenCalledWith({ outputId: "out_1" });
+    await screen.findByText("Newer answer");
+    await waitFor(() =>
+      expect(screen.queryByText(baseOutput.title)).toBeNull(),
+    );
+    expect(server.deleteOutput).toHaveBeenCalledWith({ outputId: "out_1" });
+    expect(server.push).toHaveBeenCalledWith("/account-1/outputs");
 
-    act(() => {
-      onDeleteSuccess?.();
-    });
+    fireEvent.click(await screen.findByText("Undo"));
 
-    expect(mockPush).toHaveBeenCalledWith("/account-1/outputs");
-    expect(mockToastUndo).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(baseOutput.title)).toBeTruthy();
+    expect(server.restoreOutput).toHaveBeenCalledWith({ outputId: "out_1" });
   });
 
-  it("restores and refreshes the outputs list and detail cache without a reload", async () => {
-    mockUseSwr.mockReturnValue({
-      data: baseOutput,
-      error: undefined,
-      isLoading: false,
-    });
-    mockUseAction.mockReturnValue({
-      execute: mockExecuteDelete,
-      isExecuting: false,
-    });
-    mockRestoreOutputAction.mockResolvedValue({ data: undefined });
+  it.each([
+    [
+      "refused",
+      async () => ({ serverError: "Output not found." }),
+      "Output not found.",
+    ],
+    [
+      "not reached",
+      async () => {
+        throw new Error("Failed to fetch");
+      },
+      "Couldn't restore",
+    ],
+  ])("a failed Undo tells the person (%s)", async (_name, restore, message) => {
+    server.restoreOutput.mockImplementation(restore);
+    renderScreens("detail");
+    fireEvent.click(await screen.findByText("Delete"));
+    await screen.findByText("Newer answer");
 
-    render(<OutputDetail outputId="out_1" />);
-    fireEvent.click(screen.getByText("Delete"));
-    const onSuccess = mockUseAction.mock.calls[0][1]?.onSuccess;
-    act(() => {
-      onSuccess?.();
-    });
+    fireEvent.click(await screen.findByText("Undo"));
 
-    const undoOptions = mockToastUndo.mock.calls[0][0];
-    await act(async () => {
-      await undoOptions.onUndo();
-    });
-
-    expect(mockRestoreOutputAction).toHaveBeenCalledWith({
-      outputId: "out_1",
-    });
-    expect(mockScopedMutate).toHaveBeenCalledTimes(1);
-    const keyMatcher = mockScopedMutate.mock.calls[0][0];
-    expect(keyMatcher("/api/user/outputs")).toBe(true);
-    expect(keyMatcher("/api/user/outputs?cursor=abc")).toBe(true);
-    expect(keyMatcher("/api/user/outputs/out_1")).toBe(true);
-    expect(keyMatcher("/api/user/other")).toBe(false);
-  });
-
-  it("tells the person when Undo fails", async () => {
-    mockUseSwr.mockReturnValue({
-      data: baseOutput,
-      error: undefined,
-      isLoading: false,
-    });
-    mockUseAction.mockReturnValue({
-      execute: mockExecuteDelete,
-      isExecuting: false,
-    });
-    mockRestoreOutputAction.mockResolvedValue({
-      serverError: "Output not found.",
-    });
-
-    render(<OutputDetail outputId="out_1" />);
-    fireEvent.click(screen.getByText("Delete"));
-    const onSuccess = mockUseAction.mock.calls[0][1]?.onSuccess;
-    act(() => {
-      onSuccess?.();
-    });
-
-    const undoOptions = mockToastUndo.mock.calls[0][0];
-    await act(async () => {
-      await undoOptions.onUndo();
-    });
-
-    expect(mockToastError).toHaveBeenCalledTimes(1);
-    expect(mockScopedMutate).not.toHaveBeenCalled();
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByText(baseOutput.title)).toBeNull();
   });
 
   it("copies the text to the clipboard", async () => {
-    mockUseSwr.mockReturnValue({
-      data: baseOutput,
-      error: undefined,
-      isLoading: false,
-    });
-    mockUseAction.mockReturnValue({
-      execute: mockExecuteDelete,
-      isExecuting: false,
-    });
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
+    renderScreens("detail");
 
-    render(<OutputDetail outputId="out_1" />);
-    await act(async () => {
-      fireEvent.click(screen.getByText("Copy"));
-    });
+    fireEvent.click(await screen.findByText("Copy"));
 
+    expect(await screen.findByText("Copied to clipboard")).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith(baseOutput.text);
-    expect(mockToastSuccess).toHaveBeenCalledTimes(1);
   });
 });
+
+let openScreen: (name: "list" | "detail") => void;
+
+function Screens({ first }: { first: "list" | "detail" }) {
+  const [name, setName] = useState(first);
+  openScreen = setName;
+  return name === "list" ? <OutputsList /> : <OutputDetail outputId="out_1" />;
+}
+
+/** Both screens over one cache of their own, as in the app. */
+function renderScreens(first: "list" | "detail") {
+  server.push.mockImplementation(() => openScreen("list"));
+  const cache = new Map();
+  render(
+    <SWRConfig
+      value={{
+        provider: () => cache,
+        fetcher: async (url: string) => respond(url),
+      }}
+    >
+      <Toaster />
+      <Screens first={first} />
+    </SWRConfig>,
+  );
+}
+
+function respond(url: string) {
+  if (url === "/api/user/outputs") {
+    return { outputs: [listItem("out_0", "Newer answer")], nextCursor: "next" };
+  }
+  if (url === "/api/user/outputs?cursor=next") {
+    return {
+      outputs: isDeleted ? [] : [listItem(output.id, output.title)],
+      nextCursor: null,
+    };
+  }
+  if (url === "/api/user/outputs/out_1" && !isDeleted) return output;
+  throw new Error("Output not found.");
+}
+
+function listItem(id: string, title: string) {
+  return {
+    id,
+    title,
+    appName: null,
+    madeAt: baseOutput.madeAt,
+    sourceCount: 2,
+  };
+}
