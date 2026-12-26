@@ -1,4 +1,6 @@
-import { load, type AnyNode } from "cheerio";
+import { load, type CheerioAPI } from "cheerio";
+
+type AnyNode = ReturnType<CheerioAPI["root"]>[number]["children"][number];
 
 const KEPT_TAGS = new Set([
   "p",
@@ -59,7 +61,9 @@ export function sanitizeAiHtml(html: string): string {
     return escapeText(html);
   }
 
-  const root = load(html, { _useHtmlParser2: true }, false).root().get(0);
+  const root = load(html, { xml: { xmlMode: false } }, false)
+    .root()
+    .get(0);
   if (!root) return "";
 
   // Nesting can be as deep as the input is long, so this is not recursive.
