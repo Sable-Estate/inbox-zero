@@ -6,6 +6,7 @@ import {
   getCalendarOAuth2Client,
   fetchGoogleCalendars,
   getCalendarClientWithRefresh,
+  googleCalendarEnabled,
 } from "@/utils/calendar/client";
 import {
   fetchGoogleOpenIdProfile,
@@ -78,6 +79,7 @@ export function createGoogleCalendarProvider(
             description: calendar.description,
             timezone: calendar.timeZone,
             primary: calendar.primary,
+            isEnabled: googleCalendarEnabled(calendar),
           })),
           mode,
         );

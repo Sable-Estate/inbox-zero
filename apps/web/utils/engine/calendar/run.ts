@@ -44,15 +44,21 @@ async function findDue(now: Date) {
     where: {
       source: "calendar",
       retiredAt: null,
-      signedOut: false,
       OR: [
-        { mailReader: null },
         {
-          mailReader: {
-            nextReadAt: { lte: now },
-            OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }],
-          },
+          signedOut: false,
+          OR: [
+            { mailReader: null },
+            {
+              mailReader: {
+                nextReadAt: { lte: now },
+                OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }],
+              },
+            },
+          ],
         },
+        // A signed-out account still holding events: take them out of the index.
+        { signedOut: true, mailItems: { some: {} } },
       ],
     },
     select: { id: true, mailReader: { select: { nextReadAt: true } } },

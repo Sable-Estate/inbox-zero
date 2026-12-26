@@ -294,17 +294,20 @@ export class FakeCalendarAccount {
             const skip = url
               ? Number(url.searchParams.get("$skiptoken") ?? "0")
               : 0;
-            const events = this.kept(
-              calendarId,
-              state.query.startDateTime,
-              state.query.endDateTime,
-            );
+            // A followed next link carries the window in its own query, as
+            // Graph's does; the first request carries it in the builder query.
+            const startDateTime =
+              url?.searchParams.get("startDateTime") ??
+              state.query.startDateTime;
+            const endDateTime =
+              url?.searchParams.get("endDateTime") ?? state.query.endDateTime;
+            const events = this.kept(calendarId, startDateTime, endDateTime);
             const end = skip + (state.top ?? 500);
             const nextLink =
               end < events.length
                 ? this.evilNextLink
                   ? "https://attacker.example.invalid/me/calendars/x/calendarView"
-                  : `${this.graphBase}/v1.0/me/calendars/${encodeURIComponent(calendarId)}/calendarView?$skiptoken=${end}`
+                  : `${this.graphBase}/v1.0/me/calendars/${encodeURIComponent(calendarId)}/calendarView?startDateTime=${encodeURIComponent(startDateTime)}&endDateTime=${encodeURIComponent(endDateTime)}&$skiptoken=${end}`
                 : undefined;
             const askedUtc = /outlook\.timezone="UTC"/.test(
               state.headers.Prefer ?? "",

@@ -7,6 +7,9 @@ type CalendarMetadata = {
   description?: string | null;
   timezone?: string | null;
   primary?: boolean | null;
+  // Only sets the default for a newly found calendar; a refresh never changes
+  // isEnabled, so a calendar switched on by hand stays read.
+  isEnabled?: boolean;
 };
 
 export async function syncCalendarMetadata(
@@ -23,12 +26,14 @@ export async function syncCalendarMetadata(
       timezone?: string | null;
     }
   >();
+  const enabled = new Map<string, boolean>();
   for (const {
     calendarId,
     name,
     description,
     timezone,
     primary,
+    isEnabled,
   } of calendars) {
     if (!calendarId) continue;
     // An omitted field leaves its previous value intact, while null clears it.
@@ -39,6 +44,7 @@ export async function syncCalendarMetadata(
       ...(description !== undefined && { description }),
       ...(timezone !== undefined && { timezone }),
     });
+    if (isEnabled !== undefined) enabled.set(calendarId, isEnabled);
   }
   if (!incoming.size) return;
   const rows = [...incoming].map(([calendarId, update]) => ({
@@ -49,7 +55,7 @@ export async function syncCalendarMetadata(
       calendarId,
       name: "Untitled Calendar",
       primary: false,
-      isEnabled: true,
+      isEnabled: enabled.get(calendarId) ?? true,
       ...update,
     },
   }));

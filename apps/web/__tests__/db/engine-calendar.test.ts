@@ -488,8 +488,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine calendar reader", () => {
     expect(await held("engine-cal-a")).toHaveLength(1);
   });
 
-  it("expired sign-in keeps the events, linking again goes on, disconnecting removes them", async () => {
-    const { account } = await seed("engine-cal-a", "google", ["cal-1"]);
+  it("an unlinked account takes its events out of the index; linking again re-reads them", async () => {
+    const { account, connectionId } = await seed("engine-cal-a", "google", [
+      "cal-1",
+    ]);
     account.add({ id: "e1", calendarId: "cal-1" });
     await step();
     expect(await held("engine-cal-a")).toHaveLength(1);
@@ -500,7 +502,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine calendar reader", () => {
       data: { isConnected: false },
     });
     await step();
-    expect(await held("engine-cal-a")).toHaveLength(1);
+    // The events leave the index and the stored rows go with them.
+    expect(await held("engine-cal-a")).toHaveLength(0);
+    expect(await prisma.engineMailItem.count({ where: { connectionId } })).toBe(
+      0,
+    );
     const conn = await prisma.engineConnection.findFirstOrThrow({
       where: { sourceRowId: calConnId },
     });
@@ -603,6 +609,177 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine calendar reader", () => {
     expect(raw).not.toHaveBeenCalled();
     expect(find).not.toHaveBeenCalled();
   });
+
+  it("the whole Google calendar list is read: 130 calendars across pages", async () => {
+    const ids = Array.from({ length: 130 }, (_, i) => `cal-${i}`);
+    const { account } = await seed("engine-cal-a", "google", ids);
+    // Events only beyond the first page: a truncated list would treat these
+    // calendars as removed and never read them.
+    account.add({ id: "e-100", calendarId: "cal-100" });
+    account.add({ id: "e-129", calendarId: "cal-129" });
+    await step();
+    const heldIds = await held("engine-cal-a");
+    expect(heldIds).toHaveLength(2);
+    expect(heldIds).toContain(itemId(account, "e-100"));
+    expect(heldIds).toContain(itemId(account, "e-129"));
+  });
+
+  it("the whole Microsoft calendar list is read: 25 calendars across pages", async () => {
+    const ids = Array.from({ length: 25 }, (_, i) => `cal-${i}`);
+    const { account } = await seed("engine-cal-a", "microsoft", ids);
+    account.add({ id: "e-10", calendarId: "cal-10" });
+    account.add({ id: "e-24", calendarId: "cal-24" });
+    await step();
+    const heldIds = await held("engine-cal-a");
+    expect(heldIds).toHaveLength(2);
+    expect(heldIds).toContain(itemId(account, "e-10"));
+    expect(heldIds).toContain(itemId(account, "e-24"));
+  });
+
+  it("a failing second calendar-list page deletes nothing", async () => {
+    const ids = Array.from({ length: 130 }, (_, i) => `cal-${i}`);
+    const { account, connectionId } = await seed("engine-cal-a", "google", ids);
+    account.add({ id: "e-100", calendarId: "cal-100" });
+    account.add({ id: "e-129", calendarId: "cal-129" });
+    await step();
+    expect(await held("engine-cal-a")).toHaveLength(2);
+
+    // The daily list refresh fails on its second page: the list is unknown, so
+    // no calendar counts as removed and nothing is deleted.
+    account.beforeCall = (name, count) => {
+      if (name === "calendarList.list" && count === 2) throw new Crash();
+    };
+    clock = new Date(clock.getTime() + DAY);
+    await step(0);
+    account.beforeCall = null;
+    expect(await prisma.engineMailItem.count({ where: { connectionId } })).toBe(
+      2,
+    );
+    expect(await held("engine-cal-a")).toHaveLength(2);
+  });
+
+  it("600 events in a UTC-8 mailbox keep their true instants on every page, across a clock change", async () => {
+    const { account, connectionId } = await seed("engine-cal-a", "microsoft", [
+      "cal-1",
+    ]);
+    account.microsoftTimeZone = "America/Los_Angeles";
+    const base = Date.parse("2026-03-07T00:00:00Z");
+    const expected = new Map<string, string>();
+    for (let i = 0; i < 600; i++) {
+      const start = new Date(base + i * 30 * MINUTE);
+      const end = new Date(start.getTime() + HOUR());
+      account.add({
+        id: `e${i}`,
+        calendarId: "cal-1",
+        start: start.toISOString(),
+        end: end.toISOString(),
+      });
+      expected.set(itemId(account, `e${i}`), start.toISOString());
+    }
+    await step();
+
+    // Every calendarView page asked for UTC, not just the first.
+    const viewCalls = account.calls.filter(
+      (c) =>
+        c.name === "graph.get" &&
+        String(c.params.path).includes("calendarView"),
+    );
+    expect(viewCalls.length).toBeGreaterThan(1);
+    for (const c of viewCalls)
+      expect(c.params.headers.Prefer).toContain('outlook.timezone="UTC"');
+
+    const items = (await searchEngine("engine-cal-a", { limit: 5000 })).items;
+    expect(items).toHaveLength(600);
+    for (const it of items)
+      expect(it.dates?.start_at).toBe(expected.get(it.item_id));
+
+    // Even when the answer names the mailbox zone instead of UTC, the instants
+    // are converted, never taken as UTC.
+    account.honorPreferUtc = false;
+    await prisma.engineMailItem.updateMany({
+      where: { connectionId },
+      data: { mark: null },
+    });
+    await step();
+    const again = (await searchEngine("engine-cal-a", { limit: 5000 })).items;
+    expect(again).toHaveLength(600);
+    for (const it of again)
+      expect(it.dates?.start_at).toBe(expected.get(it.item_id));
+  });
+
+  it("one calendar with a lasting error is skipped, its events kept, the others go on", async () => {
+    const { account, connectionId } = await seed("engine-cal-a", "google", [
+      "cal-1",
+      "cal-2",
+      "cal-3",
+    ]);
+    account.add({ id: "keep-1", calendarId: "cal-1" });
+    account.add({ id: "bad-1", calendarId: "cal-2" });
+    account.add({ id: "keep-3", calendarId: "cal-3" });
+    await step();
+    expect(await held("engine-cal-a")).toHaveLength(3);
+
+    // cal-2 answers 403 from now on; cal-3 sorts after it.
+    account.calendars.find((c) => c.calendarId === "cal-2")!.forbidden = true;
+    account.add({ id: "new-1", calendarId: "cal-1" });
+    account.add({ id: "new-3", calendarId: "cal-3" });
+    account.remove("keep-3");
+    await step();
+
+    const heldIds = await held("engine-cal-a");
+    // The bad calendar's stored event stays, and the calendars after it go on.
+    expect(heldIds).toContain(itemId(account, "bad-1"));
+    expect(heldIds).toContain(itemId(account, "new-1"));
+    expect(heldIds).toContain(itemId(account, "new-3"));
+    // A partial pass deletes nothing: the removed event waits for a full list.
+    expect(heldIds).toContain(itemId(account, "keep-3"));
+    expect(await prisma.engineMailItem.count({ where: { connectionId } })).toBe(
+      5,
+    );
+    // The pass completed, so the bad calendar is tried again on the next pass.
+    const reader = await prisma.engineMailReader.findUniqueOrThrow({
+      where: { connectionId },
+    });
+    expect(reader.tries).toBe(0);
+
+    account.calendars.find((c) => c.calendarId === "cal-2")!.forbidden = false;
+    await step();
+    const after = await held("engine-cal-a");
+    expect(after).toContain(itemId(account, "bad-1"));
+    expect(after).not.toContain(itemId(account, "keep-3"));
+  });
+
+  it("a hidden or free/busy Google calendar is not read; one switched on by hand stays read", async () => {
+    const { account } = await seed("engine-cal-a", "google", ["cal-visible"]);
+    account.addCalendar({
+      calendarId: "cal-hidden",
+      name: "cal-hidden",
+      hidden: true,
+    });
+    account.addCalendar({
+      calendarId: "cal-freebusy",
+      name: "cal-freebusy",
+      accessRole: "freeBusyReader",
+    });
+    account.add({ id: "v", calendarId: "cal-visible" });
+    account.add({ id: "h", calendarId: "cal-hidden" });
+    account.add({ id: "f", calendarId: "cal-freebusy" });
+    await step();
+
+    const heldIds = await held("engine-cal-a");
+    expect(heldIds).toContain(itemId(account, "v"));
+    expect(heldIds).not.toContain(itemId(account, "h"));
+    expect(heldIds).not.toContain(itemId(account, "f"));
+
+    // Switching the hidden one on by hand in settings reads it.
+    const calConnId = await calendarConnectionId("engine-cal-a");
+    await prisma.calendar.updateMany({
+      where: { connectionId: calConnId, calendarId: "cal-hidden" },
+      data: { isEnabled: true },
+    });
+    await step();
+    expect(await held("engine-cal-a")).toContain(itemId(account, "h"));
+  });
 });
 
 function HOUR() {
@@ -687,9 +864,7 @@ function itemId(account: FakeCalendarAccount, id: string) {
   const event = account.events.find((e) => e.id === id);
   if (!event) {
     // Removed events keep their id in the engine until deleted; recompute.
-    return account.provider === "google"
-      ? sha(`uid-${id}@example.invalid`)
-      : sha(`uid-${id}@example.invalid`);
+    return sha(`uid-${id}@example.invalid`);
   }
   return account.provider === "google"
     ? googleId(event)

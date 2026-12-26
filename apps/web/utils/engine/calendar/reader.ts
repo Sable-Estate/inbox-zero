@@ -6,6 +6,7 @@ import { createScopedLogger } from "@/utils/logger";
 import {
   fetchGoogleCalendars,
   getCalendarClientWithRefresh as getGoogleCalendarClient,
+  googleCalendarEnabled,
 } from "@/utils/calendar/client";
 import {
   fetchMicrosoftCalendars,
@@ -20,6 +21,7 @@ import {
   claimReader,
   failureWaitMs,
   isLeaseGuardFailure,
+  LEASE_MS,
   leaseGuard,
   LeaseLost,
   nextVersion,
@@ -81,7 +83,9 @@ export async function runCalendarReader(connectionId: string, clock: RunClock) {
       id: connectionId,
       source: "calendar",
       retiredAt: null,
-      signedOut: false,
+      // A signed-out connection still runs once to take its events out of the
+      // index; with nothing stored there is nothing to do.
+      OR: [{ signedOut: false }, { mailItems: { some: {} } }],
     },
   });
   if (!connection) return { ran: false };
@@ -163,6 +167,9 @@ class Pass {
   private readonly seen = new Set<string>();
   private stored = new Map<string, EngineMailItem>();
   private listStartMs = 0;
+  // A calendar skipped after a lasting error leaves the pass partial: deletes
+  // wait until every calendar was listed to its last page.
+  private skipped = false;
 
   constructor(context: PassContext) {
     this.c = context;
@@ -172,7 +179,13 @@ class Pass {
     const account = await prisma.calendarConnection.findFirst({
       where: { id: this.c.sourceRowId },
     });
-    if (!account?.isConnected) return { kind: "done" };
+    // An unlinked account takes its events out of the index; linking again
+    // re-reads them.
+    if (!account?.isConnected) {
+      await this.loadStored();
+      await this.deleteUnseen();
+      return { kind: "done" };
+    }
 
     const client = await this.client(account);
     const providerIds = await this.refreshCalendarList(account, client);
@@ -180,13 +193,7 @@ class Pass {
       where: { connectionId: account.id, isEnabled: true },
       orderBy: [{ primary: "desc" }, { id: "asc" }],
     });
-    this.stored = new Map(
-      (
-        await prisma.engineMailItem.findMany({
-          where: { connectionId: this.c.connectionId },
-        })
-      ).map((row) => [row.messageId, row]),
-    );
+    await this.loadStored();
     this.listStartMs = this.c.clock.now().getTime();
     await this.commit({ reader: { ...this.c.bounds } });
 
@@ -201,7 +208,7 @@ class Pass {
         );
       }
       if (await this.outboxFull()) return { kind: "waiting" };
-      await this.deleteUnseen();
+      if (!this.skipped) await this.deleteUnseen();
       return { kind: "done" };
     } catch (error) {
       if (error instanceof RateLimited) {
@@ -277,6 +284,7 @@ class Pass {
           description: calendar.description,
           timezone: calendar.timeZone,
           primary: calendar.primary,
+          isEnabled: googleCalendarEnabled(calendar),
         })),
         "refresh",
       );
@@ -338,11 +346,30 @@ class Pass {
       );
       // 404/410: the calendar is gone and counts as empty.
       if (failure.kind === "gone") return;
+      // 429 and the like: the whole account waits, the pass stops.
       if (failure.kind === "rate-limit") {
         throw new RateLimited(failure.retryAfterMs);
       }
-      throw error;
+      // A lasting error on this one calendar (403, a revoked share): skip it
+      // with its stored events left as they are, let the others go on, and try
+      // it again on a later pass.
+      this.skipped = true;
+      logger.warn("Calendar skipped after a lasting error", {
+        connectionId: this.c.connectionId,
+        error: error instanceof Error ? error.name : "error",
+      });
+      return;
     }
+  }
+
+  private async loadStored() {
+    this.stored = new Map(
+      (
+        await prisma.engineMailItem.findMany({
+          where: { connectionId: this.c.connectionId },
+        })
+      ).map((row) => [row.messageId, row]),
+    );
   }
 
   private async consumePage(
@@ -469,7 +496,7 @@ class Pass {
 
   private async keepLease() {
     const { lease, clock } = this.c;
-    const until = new Date(clock.now().getTime() + 5 * MINUTE_MS);
+    const until = new Date(clock.now().getTime() + LEASE_MS);
     const { count } = await prisma.engineMailReader.updateMany({
       where: { connectionId: lease.connectionId, leaseUntil: lease.until },
       data: { leaseUntil: until },
