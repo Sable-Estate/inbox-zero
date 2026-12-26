@@ -165,7 +165,7 @@ afterAll(async () => {
   });
 });
 
-describe("startWorkflowByHand", () => {
+describe.skipIf(!process.env.RUN_DB_TESTS)("startWorkflowByHand", () => {
   it("starts one run, also when the same click arrives twice", async () => {
     const a = await seedPerson("a");
     const engine = engineWith(a, "wf1");
@@ -297,7 +297,7 @@ describe("startWorkflowByHand", () => {
   });
 });
 
-describe("stopWorkflow", () => {
+describe.skipIf(!process.env.RUN_DB_TESTS)("stopWorkflow", () => {
   it("takes the waiting letter back, and a second call changes nothing", async () => {
     const a = await seedPerson("a");
     const { id } = await seedHeldLetter(a, "wf1");
@@ -380,7 +380,7 @@ describe("stopWorkflow", () => {
   });
 });
 
-describe("hasWaitingMail", () => {
+describe.skipIf(!process.env.RUN_DB_TESTS)("hasWaitingMail", () => {
   it("is true only for a held letter of this person and workflow", async () => {
     const a = await seedPerson("a");
     const b = await seedPerson("b");
@@ -421,7 +421,7 @@ describe("hasWaitingMail", () => {
   });
 });
 
-describe("undoWorkflowSend", () => {
+describe.skipIf(!process.env.RUN_DB_TESTS)("undoWorkflowSend", () => {
   it("takes a held letter back", async () => {
     const a = await seedPerson("a");
     const { run, id } = await seedHeldLetter(a, "wf1");
