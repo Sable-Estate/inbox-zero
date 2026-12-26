@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   listOpenItems: vi.fn(),
   search: vi.fn(),
   listProjectsFor: vi.fn(),
+  listSubjects: vi.fn(),
   rows: vi.fn(),
 }));
 vi.mock("@/utils/prisma", () => ({
@@ -20,6 +21,7 @@ vi.mock("@/utils/engine/client", async (importOriginal) => ({
   readTimeline: (...args: unknown[]) => mocks.readTimeline(...args),
   listOpenItems: (...args: unknown[]) => mocks.listOpenItems(...args),
   search: (...args: unknown[]) => mocks.search(...args),
+  listSubjects: (...args: unknown[]) => mocks.listSubjects(...args),
 }));
 vi.mock("@/utils/engine/search", () => ({
   liveConnections: async () => [{ id: "conn" }],
@@ -41,7 +43,7 @@ vi.mock("@/utils/people/rows", () => ({
 import { EngineHttpError } from "@/utils/engine/client";
 import { readEmails, readEverything, readFiles } from "@/utils/people/activity";
 import { readOpenItems } from "@/utils/people/open-items";
-import { projectsWithPerson } from "@/utils/people/projects";
+import { copyPlacesOf, projectsWithPerson } from "@/utils/people/projects";
 import { ProjectsUnreachableError } from "@/utils/projects/access";
 
 const subject = { personId: "p1", orgId: "o1" };
@@ -277,4 +279,17 @@ describe("what counts as an answer", () => {
       readOpenItems("u1", "c1", AbortSignal.abort()),
     ).rejects.toBeInstanceOf(ProjectsUnreachableError);
   });
+});
+
+describe("where colleagues' copies stand", () => {
+  it("gives what it has when the limit is over", async () => {
+    mocks.listSubjects.mockImplementation((_c, options) =>
+      slow(options?.signal),
+    );
+    const places = await copyPlacesOf("u1", AbortSignal.timeout(100));
+    expect(places.size).toBe(0);
+    expect(mocks.listSubjects.mock.calls[0][1]?.signal).toBeInstanceOf(
+      AbortSignal,
+    );
+  }, 3000);
 });

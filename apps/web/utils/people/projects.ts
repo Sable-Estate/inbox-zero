@@ -99,29 +99,44 @@ export async function projectsWithPerson(
 
 // Where each colleague's copy stands in the projects the person still has:
 // by the engine's connection and item, as the timeline names them.
+// Shares the request's limit: when it is over, the places found so far.
 export async function copyPlacesOf(
   userId: string,
+  signal: AbortSignal = requestLimit(),
 ): Promise<Map<string, ProjectCopyPlace>> {
   const places = new Map<string, ProjectCopyPlace>();
   const person = await getProjectPerson(userId);
   if (!person) return places;
-  const { subjects } = await viaPeople(() => listSubjects(person.claim));
+  const listed = await viaPeople(() =>
+    listSubjects(person.claim, { signal }).catch((error) => {
+      if (wasStopped(error, signal)) return null;
+      throw error;
+    }),
+  );
+  if (!listed) return places;
+  const { subjects } = listed;
   const hidden = await prisma.projectHidden.findMany({
     where: { projectId: { in: subjects.map((s) => s.id) } },
     select: { projectId: true },
   });
   const hiddenIds = new Set(hidden.map((h) => h.projectId));
   const visible = subjects.filter((s) => !hiddenIds.has(s.id));
-  for (let at = 0; at < visible.length; at += PARALLEL) {
+  for (let at = 0; at < visible.length && !signal.aborted; at += PARALLEL) {
     await Promise.all(
       visible.slice(at, at + PARALLEL).map(async (subject) => {
-        let detail: Awaited<ReturnType<typeof getSubject>>;
+        let detail: Awaited<ReturnType<typeof getSubject>> | null;
         try {
-          detail = await viaPeople(() => getSubject(person.claim, subject.id));
+          detail = await viaPeople(() =>
+            getSubject(person.claim, subject.id, { signal }).catch((error) => {
+              if (wasStopped(error, signal)) return null;
+              throw error;
+            }),
+          );
         } catch (error) {
           if (error instanceof ProjectUnavailableError) return;
           throw error;
         }
+        if (!detail) return;
         // Only copies that are ready here: the project page opens no other.
         const ready = await prisma.projectItem.findMany({
           where: {

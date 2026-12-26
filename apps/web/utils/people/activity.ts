@@ -31,7 +31,7 @@ export async function readEverything(
     emailAccountId,
     personId: subject.personId,
     items: answer.items,
-    copyPlaces: () => copyPlacesOf(userId),
+    copyPlaces: () => copyPlacesOf(userId, signal),
   });
   return { rows, nextCursor: answer.next_cursor };
 }
