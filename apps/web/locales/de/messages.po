@@ -4464,6 +4464,10 @@ msgstr "Server zum Rückgängigmachen nicht erreichbar. Versuch es erneut."
 msgid "Couldn't read {list}. The others are shown."
 msgstr "{list} konnte nicht gelesen werden. Die anderen werden angezeigt."
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Couldn't read the calendar of {list}."
+msgstr ""
+
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Couldn't read the snooze times of: {0}"
@@ -10500,6 +10504,10 @@ msgstr "nicht konfiguriert"
 msgid "Not configured"
 msgstr "Nicht konfiguriert"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Not every email was checked."
+msgstr ""
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
 msgstr "nicht live"
@@ -14949,6 +14957,7 @@ msgstr "Probier einen anderen Filter oder Zeitraum."
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Try again"
 msgstr "Erneut versuchen"
 

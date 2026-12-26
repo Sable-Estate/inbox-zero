@@ -4464,6 +4464,10 @@ msgstr "De server kon niet worden bereikt om ongedaan te maken. Probeer het opni
 msgid "Couldn't read {list}. The others are shown."
 msgstr "{list} kon niet worden gelezen. De rest wordt getoond."
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Couldn't read the calendar of {list}."
+msgstr ""
+
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Couldn't read the snooze times of: {0}"
@@ -10500,6 +10504,10 @@ msgstr "niet geconfigureerd"
 msgid "Not configured"
 msgstr "Niet geconfigureerd"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Not every email was checked."
+msgstr ""
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
 msgstr "niet live"
@@ -14949,6 +14957,7 @@ msgstr "Probeer een ander filter of een ander datumbereik."
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Try again"
 msgstr "Opnieuw proberen"
 

@@ -4464,6 +4464,10 @@ msgstr "Impossibile raggiungere il server per annullare. Riprova."
 msgid "Couldn't read {list}. The others are shown."
 msgstr "Impossibile leggere {list}. Gli altri sono mostrati."
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Couldn't read the calendar of {list}."
+msgstr ""
+
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Couldn't read the snooze times of: {0}"
@@ -10500,6 +10504,10 @@ msgstr "non configurato"
 msgid "Not configured"
 msgstr "Non configurato"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Not every email was checked."
+msgstr ""
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
 msgstr "non attivo"
@@ -14949,6 +14957,7 @@ msgstr "Prova con un altro filtro o intervallo di date."
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Try again"
 msgstr "Riprova"
 

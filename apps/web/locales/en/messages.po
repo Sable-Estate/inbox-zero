@@ -4463,6 +4463,10 @@ msgstr "Couldn't reach the server to undo. Try again."
 msgid "Couldn't read {list}. The others are shown."
 msgstr "Couldn't read {list}. The others are shown."
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Couldn't read the calendar of {list}."
+msgstr "Couldn't read the calendar of {list}."
+
 #. placeholder {0}: failedNames.join(", ")
 #: app/(app)/[emailAccountId]/mail/SnoozedListNote.tsx
 msgid "Couldn't read the snooze times of: {0}"
@@ -10499,6 +10503,10 @@ msgstr "not configured"
 msgid "Not configured"
 msgstr "Not configured"
 
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
+msgid "Not every email was checked."
+msgstr "Not every email was checked."
+
 #: app/(app)/[emailAccountId]/calendars/BookingLinksSection.tsx
 msgid "not live"
 msgstr "not live"
@@ -14948,6 +14956,7 @@ msgstr "Try a different filter or date range."
 #: app/(app)/[emailAccountId]/mail/ThreadReader.tsx
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 #: app/(app)/[emailAccountId]/today/TodayBlock.tsx
+#: app/(app)/[emailAccountId]/today/TodayPage.tsx
 msgid "Try again"
 msgstr "Try again"
 
