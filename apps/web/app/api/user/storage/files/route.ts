@@ -4,6 +4,7 @@ import {
   searchStorageFiles,
   storageSearchSchema,
 } from "@/utils/storage-ledger/search";
+import { readPlaceTags } from "@/utils/engine/tags/read";
 import { readTagsWithin } from "@/utils/engine/tags/read-within";
 import { placeKey } from "@/utils/engine/tags/place-types";
 import { engineErrorResponse } from "@/utils/engine/tags/http";
@@ -45,10 +46,15 @@ async function getFiles({
     withSources: true,
     withSenders: true,
   });
-  const read = await readTagsWithin(
-    userId,
-    result.files.map((f) => ({ kind: "file" as const, fileId: f.id })),
-  );
+  const filePlaces = result.files.map((f) => ({
+    kind: "file" as const,
+    fileId: f.id,
+  }));
+  // Late or failing: what waits to be sent still shows, and the rows keep their
+  // Tags button (it depends on our own data, not on the engine).
+  const read =
+    (await readTagsWithin(userId, filePlaces)) ??
+    (await readPlaceTags(userId, filePlaces, { offline: true }));
   return {
     ...result,
     files: result.files.map((f) => {
@@ -57,6 +63,8 @@ async function getFiles({
         ...f,
         // Absent when the engine is off or did not answer in time.
         tags: read?.enabled ? (read.tags[key] ?? []) : undefined,
+        tagsStale: read?.enabled ? read.stale : undefined,
+        tagsWaiting: read?.enabled ? read.waiting[key] : undefined,
         tagsAvailable: read?.enabled ? !read.unavailable.includes(key) : false,
       };
     }),

@@ -9,7 +9,11 @@ import {
   PresentationIcon,
 } from "lucide-react";
 import { tagChipElements } from "@/components/tags/TagChips";
-import { useTagMenu, withNames } from "@/components/tags/use-tags";
+import {
+  settlePlaceValue,
+  useTagMenu,
+  withNames,
+} from "@/components/tags/use-tags";
 import { cn } from "@/utils";
 import { formatWhen, type StorageFileItem } from "./file-list";
 
@@ -30,7 +34,7 @@ export function FileRow({
 }) {
   const Icon = iconFor(file.mimeType);
   const menu = useTagMenu();
-  const tags = withNames(file.tags ?? [], menu.tags);
+  const tags = withNames(settleFileTags(file), menu.tags);
   const subtitle = file.sourceMessageId ? (
     file.sourceSenderName ? (
       <Trans>From {file.sourceSenderName}</Trans>
@@ -102,4 +106,14 @@ function iconFor(mimeType: string | null) {
   )
     return FileTextIcon;
   return FileIcon;
+}
+
+function settleFileTags(file: StorageFileItem) {
+  if (!file.tags) return [];
+  return settlePlaceValue(`file:${file.id}`, {
+    tags: file.tags,
+    available: file.tagsAvailable ?? false,
+    stale: file.tagsStale,
+    waiting: file.tagsWaiting,
+  }).tags;
 }

@@ -432,6 +432,23 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     expect(await rows()).toBe(0);
   });
 
+  it("the same place twice in one press is stored once, the last wish winning", async () => {
+    const t = await tag("tags-a", "Twice", "topic");
+    const place = thread("tags-a", 3);
+    const resolved = await resolvePlaces("tags-a", [place]);
+    const target = resolved!.targets.get(placeKey(place))![0];
+    await queueTagChanges({
+      personId: resolved!.subject.personId,
+      wishes: [
+        { target, tagId: t.id, state: "on" },
+        { target, tagId: t.id, state: "off" },
+      ],
+    });
+    const stored = await prisma.engineTagChange.findMany({});
+    expect(stored).toHaveLength(1);
+    expect(stored[0].state).toBe("off");
+  });
+
   it("a removal that waits is not brought back by Undo of a deleted tag", async () => {
     const t = await tag("tags-a", "Removed", "project");
     const file: TagPlace = { kind: "file", fileId: "sf-a-0" };

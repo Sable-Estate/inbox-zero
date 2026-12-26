@@ -50,8 +50,19 @@ export async function queueTagChanges({
 }) {
   const now = readClock(clock);
   const due = new Date(now.getTime() + delayMs);
-  for (let i = 0; i < wishes.length; i += 300) {
-    const rows = wishes
+  // One statement cannot change a row twice (two copies of one file), and a
+  // fixed order keeps two presses from locking rows against each other.
+  const last = new Map<string, TagWish>();
+  for (const w of wishes)
+    last.set(
+      `${w.target.connectionId}|${w.target.refKind}|${w.target.ref}|${w.tagId}`,
+      w,
+    );
+  const unique = [...last]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([, w]) => w);
+  for (let i = 0; i < unique.length; i += 300) {
+    const rows = unique
       .slice(i, i + 300)
       .map(
         (w) =>

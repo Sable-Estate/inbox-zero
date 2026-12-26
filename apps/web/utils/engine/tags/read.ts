@@ -91,7 +91,7 @@ export async function readPlaceTags(
       for (const t of (await listTags(subject)).tags)
         known.set(t.id, { id: t.id, name: t.name, kind: t.kind });
     } catch {
-      stale = true;
+      // Only the names are missing: the page fills them from the tags it holds.
     }
   }
 

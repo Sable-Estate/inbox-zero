@@ -4,8 +4,13 @@ import type { GetStorageFilesResponse } from "@/app/api/user/storage/files/route
 // The tags come only when the engine is on and answered in time.
 export type StorageFileItem = Omit<
   GetStorageFilesResponse["files"][number],
-  "tags" | "tagsAvailable"
-> & { tags?: TagUse[]; tagsAvailable?: boolean };
+  "tags" | "tagsAvailable" | "tagsStale" | "tagsWaiting"
+> & {
+  tags?: TagUse[];
+  tagsAvailable?: boolean;
+  tagsStale?: boolean;
+  tagsWaiting?: Record<string, "on" | "suggested" | "off">;
+};
 
 /** Drive display names for the picker; brand names are not translated. */
 export const STORAGE_SOURCE_LABELS: Record<string, string> = {

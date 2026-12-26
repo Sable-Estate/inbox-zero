@@ -24,7 +24,11 @@ import { tagChipElements } from "@/components/tags/TagChips";
 import { acceptOrRefuse } from "@/components/tags/tag-actions";
 import { TagPicker } from "@/components/tags/TagPicker";
 import { useTagContext } from "@/components/tags/use-tag-text";
-import { useTagMenu, withNames } from "@/components/tags/use-tags";
+import {
+  settlePlaceValue,
+  useTagMenu,
+  withNames,
+} from "@/components/tags/use-tags";
 import { prefixPath } from "@/utils/path";
 import type { GetStorageSourceMessageResponse } from "@/app/api/user/storage/source-message/route";
 import { formatFileSize, formatWhen, type StorageFileItem } from "./file-list";
@@ -47,7 +51,17 @@ export function FileDetail({
   const place = { kind: "file" as const, fileId: file.id };
   // Offered where an item can come: the engine is on and the file has a feed.
   const canTag = tagMenu.enabled && file.tagsAvailable;
-  const tags = withNames(file.tags ?? [], tagMenu.tags);
+  const tags = withNames(
+    file.tags
+      ? settlePlaceValue(`file:${file.id}`, {
+          tags: file.tags,
+          available: file.tagsAvailable ?? false,
+          stale: file.tagsStale,
+          waiting: file.tagsWaiting,
+        }).tags
+      : [],
+    tagMenu.tags,
+  );
   const folder = file.folder;
 
   const copyLink = async () => {

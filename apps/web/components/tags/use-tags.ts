@@ -74,6 +74,8 @@ export function setPlaceTagsLocally(
   place: TagPlace,
   value: PlaceTagsValue,
 ) {
+  // What the person last saw confirmed is what a stale answer is laid over.
+  lastPlaceValues.set(placeKey(place), { ...value, stale: false });
   return mutate(tagKey(place), value, { revalidate: false });
 }
 
@@ -145,19 +147,27 @@ export async function fetchPlaceValues(places: TagPlace[]) {
       stale: body.stale,
       waiting: body.waiting[key],
     };
-    const last = lastPlaceValues.get(key);
-    if (body.stale && last) {
-      const waitingIds = new Set(Object.keys(value.waiting ?? {}));
-      value.tags = [
-        ...last.tags.filter((t) => !t.id || !waitingIds.has(t.id)),
-        ...value.tags.filter((t) => t.id && waitingIds.has(t.id)),
-      ];
-    } else if (!body.stale) {
-      lastPlaceValues.set(key, value);
-    }
-    values[key] = value;
+    values[key] = settlePlaceValue(key, value);
   }
   return values;
+}
+
+// A stale answer (the engine did not answer) holds only what waits to be sent:
+// it is laid over the last tags known to be right, so nothing known goes.
+export function settlePlaceValue(key: string, value: PlaceTagsValue) {
+  const last = lastPlaceValues.get(key);
+  if (value.stale && last) {
+    const waitingIds = new Set(Object.keys(value.waiting ?? {}));
+    return {
+      ...value,
+      tags: [
+        ...last.tags.filter((t) => !t.id || !waitingIds.has(t.id)),
+        ...value.tags.filter((t) => t.id && waitingIds.has(t.id)),
+      ],
+    };
+  }
+  if (!value.stale) lastPlaceValues.set(key, value);
+  return value;
 }
 
 export async function fetchTags(places: TagPlace[]) {

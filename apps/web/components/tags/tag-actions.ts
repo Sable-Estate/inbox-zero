@@ -66,11 +66,13 @@ export async function pressTag({
   await changeLocally(ctx, places, current, tag, state);
   const before: Before = [];
   for (let i = 0; i < places.length; i += PLACES_PER_CALL) {
-    const result = await setTagAction({
-      places: places.slice(i, i + PLACES_PER_CALL),
-      tagId: tag.id,
-      state,
-    });
+    const result = await attempt(() =>
+      setTagAction({
+        places: places.slice(i, i + PLACES_PER_CALL),
+        tagId: tag.id,
+        state,
+      }),
+    );
     if (!result?.data) {
       await failed(ctx, result);
       // What went through can still be undone.
@@ -105,28 +107,29 @@ export async function pressNewTag({
     "on",
   );
   const first = places.slice(0, PLACES_PER_CALL);
-  const result = await createTagAction({ name, kind, places: first });
+  const result = await attempt(() =>
+    createTagAction({ name, kind, places: first }),
+  );
   if (!result?.data) return await failed(ctx, result);
   const { tag, created, before } = result.data;
   const all: Before = [...before];
   for (let i = PLACES_PER_CALL; i < places.length; i += PLACES_PER_CALL) {
-    const more = await setTagAction({
-      places: places.slice(i, i + PLACES_PER_CALL),
-      tagId: tag.id,
-      state: "on",
-    });
-    if (!more?.data) return await failed(ctx, more);
+    const more = await attempt(() =>
+      setTagAction({
+        places: places.slice(i, i + PLACES_PER_CALL),
+        tagId: tag.id,
+        state: "on",
+      }),
+    );
+    if (!more?.data) {
+      await failed(ctx, more);
+      // What went through can still be undone, and the tag taken away again.
+      offerNewTagUndo(ctx, all, tag.id, created);
+      return;
+    }
     all.push(...more.data.before);
   }
-  toastUndo({
-    message: ctx.text.madeAndAdded,
-    onUndo: async () => {
-      await undo(ctx, all);
-      // Also deleted when nothing else has it.
-      if (created) await deleteTagIfUnusedAction({ tagId: tag.id });
-      await refreshAllTags(ctx.mutate);
-    },
-  });
+  offerNewTagUndo(ctx, all, tag.id, created);
   await refreshAllTags(ctx.mutate);
   return tag;
 }
@@ -156,11 +159,13 @@ export async function acceptOrRefuse({
             )
           : current.tags.filter((t) => t.id !== tag.id),
     });
-  const result = await setTagAction({
-    places: [place],
-    tagId: tag.id,
-    state,
-  });
+  const result = await attempt(() =>
+    setTagAction({
+      places: [place],
+      tagId: tag.id,
+      state,
+    }),
+  );
   if (!result?.data) return await failed(ctx, result);
   const before = result.data.before;
   toastUndo({
@@ -171,7 +176,7 @@ export async function acceptOrRefuse({
 }
 
 export async function renameTag(ctx: TagContext, tagId: string, name: string) {
-  const result = await renameTagAction({ tagId, name });
+  const result = await attempt(() => renameTagAction({ tagId, name }));
   if (!result?.data) {
     await failed(ctx, result);
     return false;
@@ -181,22 +186,41 @@ export async function renameTag(ctx: TagContext, tagId: string, name: string) {
 }
 
 export async function deleteTag(ctx: TagContext, tagId: string) {
-  const result = await deleteTagAction({ tagId });
+  const result = await attempt(() => deleteTagAction({ tagId }));
   if (!result?.data) return await failed(ctx, result);
   const { tag, uses } = result.data;
   toastUndo({
     message: ctx.text.deleted,
     onUndo: async () => {
-      const undone = await restoreDeletedTagAction({
-        name: tag.name,
-        kind: tag.kind,
-        uses,
-      });
+      const undone = await attempt(() =>
+        restoreDeletedTagAction({
+          name: tag.name,
+          kind: tag.kind,
+          uses,
+        }),
+      );
       if (!undone?.data) await failed(ctx, undone);
       await refreshAllTags(ctx.mutate);
     },
   });
   await refreshAllTags(ctx.mutate);
+}
+
+function offerNewTagUndo(
+  ctx: TagContext,
+  all: Before,
+  tagId: string,
+  created: boolean,
+) {
+  toastUndo({
+    message: ctx.text.madeAndAdded,
+    onUndo: async () => {
+      await undo(ctx, all);
+      // Also deleted when nothing else has it.
+      if (created) await attempt(() => deleteTagIfUnusedAction({ tagId }));
+      await refreshAllTags(ctx.mutate);
+    },
+  });
 }
 
 function offerUndo(ctx: TagContext, state: "on" | "off", before: Before) {
@@ -208,9 +232,11 @@ function offerUndo(ctx: TagContext, state: "on" | "off", before: Before) {
 
 async function undo(ctx: TagContext, before: Before) {
   for (let i = 0; i < before.length; i += PLACES_PER_CALL) {
-    const undone = await restoreTagStatesAction({
-      entries: before.slice(i, i + PLACES_PER_CALL),
-    });
+    const undone = await attempt(() =>
+      restoreTagStatesAction({
+        entries: before.slice(i, i + PLACES_PER_CALL),
+      }),
+    );
     if (!undone?.data) return await failed(ctx, undone);
   }
   await refreshAllTags(ctx.mutate);
@@ -251,4 +277,14 @@ async function failed(ctx: TagContext, result: Result) {
     ),
   });
   await refreshAllTags(ctx.mutate);
+}
+
+// A call that never reached the server (offline) is a failed press like any
+// other: the caller shows the error and reads the places again.
+async function attempt<T>(call: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await call();
+  } catch {
+    return;
+  }
 }
