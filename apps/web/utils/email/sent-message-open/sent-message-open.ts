@@ -39,6 +39,28 @@ export function stripSentMessageOpenPixels(html: string) {
   });
 }
 
+/** Tokens of our picture addresses on our own origin, in order, without repeats. */
+export function extractSentMessageOpenTokens(
+  html: string | undefined,
+  origin: string,
+) {
+  if (!html) return [];
+  const tokens = new Set<string>();
+  for (const tag of html.match(/<img\b[^>]*\/?>/gi) ?? []) {
+    const src = getImgSrc(tag);
+    if (!src) continue;
+    try {
+      const url = new URL(src.replace(/&amp;/g, "&"));
+      if (url.origin !== origin) continue;
+      const token = url.pathname.match(/^\/t\/([A-Za-z0-9_-]{32})$/)?.[1];
+      if (token) tokens.add(token);
+    } catch {
+      // Not an absolute address, so not ours.
+    }
+  }
+  return [...tokens];
+}
+
 export function isSameOriginSentMessageOpenRequest({
   requestUrl,
   referer,

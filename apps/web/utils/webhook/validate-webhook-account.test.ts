@@ -85,7 +85,9 @@ describe("validateWebhookAccount", () => {
           promptText: null,
         },
       ],
+      sentMessageOpenTrackingChoice: null,
       user: {
+        email: "owner@test.com",
         aiProvider: null,
         aiModel: null,
         aiApiKey: null,
@@ -122,6 +124,7 @@ describe("validateWebhookAccount", () => {
     it("unwatches non-premium accounts even while rate-limited", async () => {
       const emailAccount = createMockEmailAccount({
         user: {
+          email: "owner@test.com",
           aiProvider: null,
           aiModel: null,
           aiApiKey: null,
@@ -172,6 +175,7 @@ describe("validateWebhookAccount", () => {
     it("should unwatch emails and return failure", async () => {
       const emailAccount = createMockEmailAccount({
         user: {
+          email: "owner@test.com",
           aiProvider: null,
           aiModel: null,
           aiApiKey: null,
@@ -261,6 +265,48 @@ describe("validateWebhookAccount", () => {
         expect(result.data.emailAccount).toEqual(emailAccount);
       }
     });
+
+    it("lets a mailbox with read status on through for matching only", async () => {
+      const emailAccount = createMockEmailAccount({
+        rules: [],
+        sentMessageOpenTrackingChoice: true,
+      });
+      vi.mocked(isPremiumRecord).mockReturnValue(true);
+      vi.mocked(hasAiAccess).mockReturnValue(true);
+
+      const result = await validateWebhookAccount(emailAccount, logger);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.hasAutomationRules).toBe(false);
+        expect(result.data.matchingOnly).toBe(true);
+      }
+    });
+
+    it("stops a mailbox with read status off", async () => {
+      const emailAccount = createMockEmailAccount({
+        rules: [],
+        sentMessageOpenTrackingChoice: false,
+      });
+      vi.mocked(isPremiumRecord).mockReturnValue(true);
+      vi.mocked(hasAiAccess).mockReturnValue(true);
+
+      const result = await validateWebhookAccount(emailAccount, logger);
+
+      expect(result.success).toBe(false);
+    });
+
+    it("does not set matching only when there are rules", async () => {
+      const emailAccount = createMockEmailAccount({
+        sentMessageOpenTrackingChoice: true,
+      });
+      vi.mocked(isPremiumRecord).mockReturnValue(true);
+      vi.mocked(hasAiAccess).mockReturnValue(true);
+
+      const result = await validateWebhookAccount(emailAccount, logger);
+
+      expect(result.success && result.data.matchingOnly).toBe(false);
+    });
   });
 
   describe("when access_token is missing", () => {
@@ -347,6 +393,7 @@ describe("validateWebhookAccount", () => {
           emailAccount,
           hasAutomationRules: true,
           hasAiAccess: true,
+          matchingOnly: false,
         });
       }
     });

@@ -25,26 +25,41 @@ const recordLogger = createScopedLogger("sent-message-open");
 
 const SENT_MESSAGE_OPEN_TOKEN_PAYLOAD_BYTES = 18;
 const SENT_MESSAGE_OPEN_TOKEN_MAC_BYTES = 6;
+const SENT_MESSAGE_OPEN_TOKEN_RANDOM_BYTES = 10;
+const SENT_MESSAGE_OPEN_TOKEN_MAILBOX_BYTES = 8;
+const SENT_MESSAGE_OPEN_MAILBOX_LABEL = "sent-message-open-mailbox-v1";
 
-export function createSentMessageOpenToken() {
-  const payload = randomBytes(SENT_MESSAGE_OPEN_TOKEN_PAYLOAD_BYTES);
+/**
+ * The first 10 bytes are random, the next 8 tie the token to its mailbox, so a
+ * sent mail proves whose token it carries without a row saved while writing.
+ */
+export function createSentMessageOpenToken(emailAccountId: string) {
+  const random = randomBytes(SENT_MESSAGE_OPEN_TOKEN_RANDOM_BYTES);
+  const payload = Buffer.concat([
+    random,
+    sentMessageOpenTokenMailboxTag(random, emailAccountId),
+  ]);
   return Buffer.concat([payload, sentMessageOpenTokenMac(payload)]).toString(
     "base64url",
   );
 }
 
 export function isAuthenticSentMessageOpenToken(token: string) {
-  if (!isSentMessageOpenToken(token)) return false;
-  const bytes = Buffer.from(token, "base64url");
-  if (
-    bytes.length !==
-    SENT_MESSAGE_OPEN_TOKEN_PAYLOAD_BYTES + SENT_MESSAGE_OPEN_TOKEN_MAC_BYTES
-  ) {
-    return false;
-  }
-  const payload = bytes.subarray(0, SENT_MESSAGE_OPEN_TOKEN_PAYLOAD_BYTES);
-  const mac = bytes.subarray(SENT_MESSAGE_OPEN_TOKEN_PAYLOAD_BYTES);
-  return secureCompareBuffers(mac, sentMessageOpenTokenMac(payload));
+  return decodeAuthenticToken(token) !== null;
+}
+
+export function isSentMessageOpenTokenOfMailbox(
+  token: string,
+  emailAccountId: string,
+) {
+  const payload = decodeAuthenticToken(token);
+  if (!payload) return false;
+  const random = payload.subarray(0, SENT_MESSAGE_OPEN_TOKEN_RANDOM_BYTES);
+  const tag = payload.subarray(SENT_MESSAGE_OPEN_TOKEN_RANDOM_BYTES);
+  return secureCompareBuffers(
+    tag,
+    sentMessageOpenTokenMailboxTag(random, emailAccountId),
+  );
 }
 
 export async function withSentMessageOpenTracking({
@@ -116,7 +131,7 @@ export async function trackSentMessageHtml({
     return { html: messageHtml, token: null };
   }
 
-  const token = createSentMessageOpenToken();
+  const token = createSentMessageOpenToken(emailAccountId);
   if (!isSentMessageOpenToken(token)) {
     logger.error("Generated an invalid sent-message open token");
     return { html: messageHtml, token: null };
@@ -380,9 +395,38 @@ async function recordPersonLoad(token: string, now: Date) {
   });
 }
 
+function decodeAuthenticToken(token: string) {
+  if (!isSentMessageOpenToken(token)) return null;
+  const bytes = Buffer.from(token, "base64url");
+  if (
+    bytes.length !==
+    SENT_MESSAGE_OPEN_TOKEN_PAYLOAD_BYTES + SENT_MESSAGE_OPEN_TOKEN_MAC_BYTES
+  ) {
+    return null;
+  }
+  const payload = bytes.subarray(0, SENT_MESSAGE_OPEN_TOKEN_PAYLOAD_BYTES);
+  const mac = bytes.subarray(SENT_MESSAGE_OPEN_TOKEN_PAYLOAD_BYTES);
+  return secureCompareBuffers(mac, sentMessageOpenTokenMac(payload))
+    ? payload
+    : null;
+}
+
 function sentMessageOpenTokenMac(payload: Buffer) {
   return createHmac("sha256", env.EMAIL_ENCRYPT_SALT)
     .update(payload)
     .digest()
     .subarray(0, SENT_MESSAGE_OPEN_TOKEN_MAC_BYTES);
+}
+
+function sentMessageOpenTokenMailboxTag(
+  random: Buffer,
+  emailAccountId: string,
+) {
+  return createHmac("sha256", env.EMAIL_ENCRYPT_SALT)
+    .update(SENT_MESSAGE_OPEN_MAILBOX_LABEL)
+    .update("\0")
+    .update(random)
+    .update(emailAccountId)
+    .digest()
+    .subarray(0, SENT_MESSAGE_OPEN_TOKEN_MAILBOX_BYTES);
 }
