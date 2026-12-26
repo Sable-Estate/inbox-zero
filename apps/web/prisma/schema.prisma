@@ -3446,7 +3446,7 @@ model EngineMailItem {
   messageId    String
   seq          Int     @default(autoincrement())
   version      BigInt? // empty until sent
-  mark         String? // what was sent: store or file MD5, Gmail historyId, Outlook changeKey and folder, or the event content hash
+  mark         String? // provider history id or stored-feed payload hash: store or file MD5, Gmail historyId, Outlook changeKey and folder, or event content hash
   files        Int     @default(0)
   due          Int     @default(0)
   checkSeen    Int? // the check for permanent deletions that last named it
