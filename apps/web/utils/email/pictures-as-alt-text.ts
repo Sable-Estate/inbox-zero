@@ -92,6 +92,8 @@ function readStructure(source: string): Scan {
   let paragraph = false;
   let previousQuotes = 0;
   let inList = false;
+  // The column where the text of the last list item starts.
+  let itemColumn = 0;
   let nextBacktick = -2;
 
   for (let lineStart = 0; lineStart < length; ) {
@@ -159,10 +161,14 @@ function readStructure(source: string): Scan {
     }
 
     const indent = indentWidth(source, content);
-    if (containers.lists > 0) inList = true;
-    else if (indent === 0) inList = false;
-    // Inside a list item an indented line continues the item.
-    const indentedCode: boolean = !paragraph && !inList && indent >= 4;
+    if (containers.lists > 0) {
+      inList = true;
+      itemColumn = content - lineStart;
+    } else if (indent === 0) inList = false;
+    // Inside a list item an indented line continues the item, and is code only
+    // four or more columns past the item's own text.
+    const indentedCode: boolean =
+      !paragraph && indent >= (inList ? itemColumn + 4 : 4);
     paragraph =
       !blankInContainers &&
       !indentedCode &&
