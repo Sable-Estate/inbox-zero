@@ -1,5 +1,6 @@
 "use client";
 
+import { useProjectError } from "./useProjectError";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,7 +19,6 @@ import { toastError, toastSuccess } from "@/components/Toast";
 import { useAction } from "next-safe-action/hooks";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { removeLeftShareAction } from "@/utils/actions/projects";
-import { getActionErrorMessage } from "@/utils/error";
 import { prefixPath } from "@/utils/path";
 import { cn } from "@/utils";
 import type { GetLeftSharesResponse } from "@/app/api/user/projects/left-shares/route";
@@ -35,6 +35,7 @@ export function ProjectList({
   isPhone: boolean;
 }) {
   const { t } = useLingui();
+  const projectError = useProjectError();
   const router = useRouter();
   const { emailAccountId } = useAccount();
   const [filter, setFilter] = useState<Filter>("all");
@@ -49,8 +50,7 @@ export function ProjectList({
       mutateLeft();
       toastSuccess({ description: t`Removed` });
     },
-    onError: ({ error }) =>
-      toastError({ description: getActionErrorMessage(error) }),
+    onError: ({ error }) => toastError({ description: projectError(error) }),
   });
 
   const projects = data?.status === "ok" ? data.data : [];

@@ -95,6 +95,18 @@ describe("Linkedin decisions", () => {
     expect(engine.people.contacts.get("person-a")![0].linkedin?.url).toBe(url);
   });
 
+  it("Undo pressed twice: the second answers done", async () => {
+    const set = await setContactLinkedinAction("account-1", {
+      contactId: "c1",
+      url: "https://www.linkedin.com/in/mia-twice",
+    });
+    const input = { decisionId: set!.data!.decisionId };
+    const first = await undoContactDecisionAction("account-1", input);
+    const second = await undoContactDecisionAction("account-1", input);
+    expect(first?.serverError).toBeUndefined();
+    expect(second?.serverError).toBeUndefined();
+  });
+
   it("Undo after a later change says it cannot be undone", async () => {
     const first = await setContactLinkedinAction("account-1", {
       contactId: "c1",

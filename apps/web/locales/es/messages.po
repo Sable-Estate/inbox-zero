@@ -8742,6 +8742,10 @@ msgstr "Está destacado"
 msgid "Is unread"
 msgstr "No está leído"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "It can't be added again yet: the earlier copy is still being taken back."
+msgstr "Todavía no se puede añadir de nuevo: la copia anterior aún se está retirando."
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It can't be shared here."
 msgstr "No se puede compartir aquí."
@@ -11610,6 +11614,10 @@ msgstr "Solo las llamadas que organizo"
 msgid "Only calls with people outside my company"
 msgstr "Solo las llamadas con personas de fuera de mi empresa"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Only colleagues of this organization can be added."
+msgstr "Solo se pueden añadir compañeros de esta organización."
+
 #: app/(app)/[emailAccountId]/assistant/settings/DraftConfidenceSetting.tsx
 msgid "Only draft when the AI is very sure of the right reply. Many emails will get no draft."
 msgstr "Redacta solo cuando la IA esté muy segura de la respuesta correcta. Muchos correos no recibirán borrador."
@@ -12370,6 +12378,7 @@ msgstr "Projects"
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 #: components/AddToProject.tsx
 msgid "Projects can't be reached right now"
 msgstr "No se puede acceder a los proyectos ahora mismo"
@@ -15371,6 +15380,10 @@ msgstr "La respuesta se interrumpió."
 msgid "The authentication request was invalid. Please try again."
 msgstr "La solicitud de autenticación no era válida. Inténtalo de nuevo."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "The change was not accepted."
+msgstr "No se aceptó el cambio."
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "the channel"
 msgstr "el canal"
@@ -15710,6 +15723,10 @@ msgstr "Esta solicitud de autorización del calendario no era válida. Inténtal
 msgid "This can take up to a minute after an app update."
 msgstr "Esto puede tardar hasta un minuto después de actualizar la app."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "This can't be added to a project."
+msgstr "Esto no se puede añadir a un proyecto."
+
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "This can't be changed for this rule type."
 msgstr "Esto no se puede cambiar para este tipo de regla."
@@ -15865,6 +15882,7 @@ msgstr "Este miembro no ha permitido que los administradores de la organización
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "This page isn't available"
 msgstr "Esta página no está disponible"
 
@@ -17854,6 +17872,10 @@ msgstr "Tu bandeja de entrada, ordenada automáticamente"
 #: app/(app)/license/page.tsx
 msgid "Your license is activated"
 msgstr "Tu licencia está activada"
+
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Your mailbox is busy. Try again in a moment."
+msgstr "Tu buzón está ocupado. Inténtalo de nuevo en un momento."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "Your meeting notetaker is still enabled. Connect a calendar so it can find upcoming meetings."

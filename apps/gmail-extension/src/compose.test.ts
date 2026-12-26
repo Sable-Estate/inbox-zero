@@ -14,11 +14,12 @@ const ORIGIN = "https://app.example.com";
 const ADDRESS = `${ORIGIN}/t/abcdefghijklmnopqrstuvwxyz012345`;
 
 let stop: () => void;
-let requestAddress: Mock<(mailbox: string | null) => Promise<string | null>>;
+type Reply = { address: string | null; retry?: boolean };
+let requestAddress: Mock<(mailbox: string | null) => Promise<Reply>>;
 
 beforeEach(() => {
   requestAddress = vi.fn(
-    async (_mailbox: string | null) => ADDRESS as string | null,
+    async (_mailbox: string | null): Promise<Reply> => ({ address: ADDRESS }),
   );
 });
 
@@ -250,22 +251,22 @@ describe("compose watcher", () => {
   });
 
   it("adds nothing when the address comes only after the click", async () => {
-    let answer: (value: string) => void = () => {};
+    let answer: (value: Reply) => void = () => {};
     requestAddress.mockReturnValue(
-      new Promise<string>((resolve) => {
+      new Promise<Reply>((resolve) => {
         answer = resolve;
       }),
     );
     const page = await open();
     page.send.click();
-    answer(ADDRESS);
+    answer({ address: ADDRESS });
     await flush();
     expect(page.body.querySelectorAll("img")).toHaveLength(0);
   });
 
   it.each([
     ["the server is down", () => Promise.reject(new Error("down"))],
-    ["nobody is signed in", async () => null],
+    ["nobody is signed in", async () => ({ address: null })],
   ])("changes nothing on the page when %s", async (_name, answer) => {
     requestAddress.mockImplementation(answer);
     const page = await open();
@@ -296,7 +297,7 @@ describe("compose watcher", () => {
   });
 
   it("ignores an old picture in the quoted text", async () => {
-    requestAddress.mockResolvedValue(ADDRESS);
+    requestAddress.mockResolvedValue({ address: ADDRESS });
     const page = await open();
     page.body.insertAdjacentHTML(
       "beforeend",
@@ -310,9 +311,10 @@ describe("compose watcher", () => {
   });
 
   it("ignores an address on another origin", async () => {
-    requestAddress.mockResolvedValue(
-      "https://elsewhere.example.net/t/abcdefghijklmnopqrstuvwxyz012345",
-    );
+    requestAddress.mockResolvedValue({
+      address:
+        "https://elsewhere.example.net/t/abcdefghijklmnopqrstuvwxyz012345",
+    });
     const page = await open();
     page.send.click();
     expect(page.body.querySelectorAll("img")).toHaveLength(0);
@@ -417,7 +419,7 @@ describe("compose watcher", () => {
     expect(page.body.querySelectorAll("img")).toHaveLength(0);
   });
 
-  it("leaves at most one picture after a press that is cancelled, and the next send has one", async () => {
+  it("leaves one picture after a press that is cancelled, and still one after the next send", async () => {
     const page = await open();
     page.send.dispatchEvent(
       new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
@@ -426,13 +428,100 @@ describe("compose watcher", () => {
     document.body.dispatchEvent(
       new MouseEvent("pointerup", { bubbles: true, button: 0 }),
     );
-    expect(page.body.querySelectorAll("img").length).toBeLessThanOrEqual(1);
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
 
     page.send.dispatchEvent(
       new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
     );
     page.send.click();
     expect(page.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("counts the arrow beside Send pressed while its menu is open as closing it", async () => {
+    const page = await open();
+    page.moreOptions.click();
+    page.moreOptions.setAttribute("aria-expanded", "true");
+    page.moreOptions.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+
+    page.moreOptions.setAttribute("aria-expanded", "false");
+    page.moreOptions.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("reads the state of the menu from the press when Gmail changes it before the click", async () => {
+    const page = await open();
+    const press = () =>
+      page.moreOptions.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
+      );
+    // Opening: Gmail marks the menu open at the press, before the click.
+    press();
+    page.moreOptions.setAttribute("aria-expanded", "true");
+    page.moreOptions.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+
+    // Closing: Gmail marks it closed at the press.
+    page.body.querySelector("img")?.remove();
+    press();
+    page.moreOptions.setAttribute("aria-expanded", "false");
+    page.moreOptions.click();
+    page.moreOptions.setAttribute("aria-expanded", "true");
+    press();
+    page.moreOptions.setAttribute("aria-expanded", "false");
+    page.moreOptions.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("counts a click in a list or grid of Gmail as outside the send options", async () => {
+    const page = await open();
+    const grid = document.createElement("div");
+    grid.setAttribute("role", "grid");
+    const cell = document.createElement("div");
+    cell.setAttribute("role", "option");
+    grid.appendChild(cell);
+    document.body.appendChild(grid);
+    page.moreOptions.click();
+    cell.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it.each([
+    "Enter",
+    " ",
+  ])("counts %j on a choice or on the confirm button in the schedule menu once, after the send options were opened", async (key) => {
+    const page = await open();
+    const press = (selector: string) =>
+      document
+        .querySelector<HTMLElement>(selector)
+        ?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    page.moreOptions.click();
+    press("#schedule-choice");
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+    // The click that follows adds nothing.
+    page.body.querySelector("img")?.remove();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+
+    page.moreOptions.click();
+    press("#schedule-confirm");
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+
+    // Without opened send options it counts for nothing.
+    page.body.querySelector("img")?.remove();
+    press("#schedule-confirm");
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("adds nothing once the extension is no longer active", async () => {
+    const page = await open({ active: () => false });
+    page.send.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
   });
 
   it("adds it at Ctrl+Enter pressed in another field of the window", async () => {
@@ -489,10 +578,12 @@ async function open({
   mailbox,
   richText,
   trusted = true,
+  active = () => true,
 }: {
   mailbox?: string | null;
   richText?: boolean;
   trusted?: boolean;
+  active?: () => boolean;
 } = {}) {
   const page = buildGmailPage({ mailbox, richText });
   stop = startComposeWatcher({
@@ -500,6 +591,7 @@ async function open({
     origin: ORIGIN,
     requestAddress,
     isTrusted: () => trusted,
+    isActive: active,
   });
   await flush();
   return page;
@@ -531,7 +623,7 @@ describe("pop-out window, no answer yet", () => {
   afterEach(() => vi.useRealTimers());
 
   it("asks again every half second, five times at most, and then stops", async () => {
-    requestAddress.mockResolvedValue(null);
+    requestAddress.mockResolvedValue({ address: null, retry: true });
     buildGmailPage({ mailbox: null });
     stop = startComposeWatcher({
       document,
@@ -551,8 +643,22 @@ describe("pop-out window, no answer yet", () => {
     expect(requestAddress).toHaveBeenLastCalledWith(null);
   });
 
+  it("does not ask again when the server said no", async () => {
+    requestAddress.mockResolvedValue({ address: null });
+    buildGmailPage({ mailbox: null });
+    stop = startComposeWatcher({
+      document,
+      origin: ORIGIN,
+      requestAddress,
+      popOut: true,
+      isTrusted: () => true,
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(requestAddress).toHaveBeenCalledTimes(1);
+  });
+
   it("asks nothing more after it was stopped", async () => {
-    requestAddress.mockResolvedValue(null);
+    requestAddress.mockResolvedValue({ address: null, retry: true });
     buildGmailPage({ mailbox: null });
     stop = startComposeWatcher({
       document,

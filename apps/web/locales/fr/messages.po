@@ -1782,7 +1782,7 @@ msgstr "IA"
 
 #: app/(app)/settings/devices/device-text.ts
 msgid "AI app"
-msgstr "Appli d'IA"
+msgstr "Application IA"
 
 #: app/(app)/settings/devices/device-text.ts
 msgid "AI app connected"
@@ -8742,6 +8742,10 @@ msgstr "Est suivi"
 msgid "Is unread"
 msgstr "Est non lu"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "It can't be added again yet: the earlier copy is still being taken back."
+msgstr "Impossible de l'ajouter à nouveau pour le moment : la copie précédente est encore en cours de retrait."
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It can't be shared here."
 msgstr "Cela ne peut pas être partagé ici."
@@ -11610,6 +11614,10 @@ msgstr "Uniquement les appels que j'organise"
 msgid "Only calls with people outside my company"
 msgstr "Uniquement les appels avec des personnes extérieures à mon entreprise"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Only colleagues of this organization can be added."
+msgstr "Seuls les collègues de cette organisation peuvent être ajoutés."
+
 #: app/(app)/[emailAccountId]/assistant/settings/DraftConfidenceSetting.tsx
 msgid "Only draft when the AI is very sure of the right reply. Many emails will get no draft."
 msgstr "Ne rédiger un brouillon que lorsque l'IA est très sûre de la bonne réponse. Beaucoup d'e-mails n'auront pas de brouillon."
@@ -12370,6 +12378,7 @@ msgstr "Projects"
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 #: components/AddToProject.tsx
 msgid "Projects can't be reached right now"
 msgstr "Les projets sont inaccessibles pour le moment"
@@ -15371,6 +15380,10 @@ msgstr "La réponse s'est interrompue."
 msgid "The authentication request was invalid. Please try again."
 msgstr "La demande d'authentification n'était pas valide. Réessaie."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "The change was not accepted."
+msgstr "La modification n'a pas été acceptée."
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "the channel"
 msgstr "le canal"
@@ -15710,6 +15723,10 @@ msgstr "Cette demande d'autorisation du calendrier n'était pas valide. Réessai
 msgid "This can take up to a minute after an app update."
 msgstr "Cela peut prendre jusqu'à une minute après une mise à jour de l'app."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "This can't be added to a project."
+msgstr "Cela ne peut pas être ajouté à un projet."
+
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "This can't be changed for this rule type."
 msgstr "Ce paramètre ne peut pas être modifié pour ce type de règle."
@@ -15865,6 +15882,7 @@ msgstr "Ce membre n'a pas autorisé les statistiques pour les administrateurs de
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "This page isn't available"
 msgstr "Cette page n'est pas disponible"
 
@@ -17854,6 +17872,10 @@ msgstr "Ta boîte de réception, triée automatiquement"
 #: app/(app)/license/page.tsx
 msgid "Your license is activated"
 msgstr "Ta licence est activée"
+
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Your mailbox is busy. Try again in a moment."
+msgstr "Votre boîte mail est occupée. Réessayez dans un instant."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "Your meeting notetaker is still enabled. Connect a calendar so it can find upcoming meetings."

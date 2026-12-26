@@ -486,17 +486,18 @@ export class FakeContacts {
   undo(id: string, person: string): BookReply {
     const decision = this.decisions.find((d) => d.id === id);
     if (!decision || decision.person !== person) return fail(404, "not_found");
+    // A repeated undo is answered as done.
+    if (decision.undone) return { status: 200, body: { undone: true } };
     if (decision.body.kind === "open_item") {
       const key = `${person}|${decision.body.thread}`;
-      if (decision.undone || this.newest.get(key) !== id)
-        return fail(409, "undo_outdated");
+      if (this.newest.get(key) !== id) return fail(409, "undo_outdated");
       if (this.openBefore.get(id)) this.settled.add(key);
       else this.settled.delete(key);
       decision.undone = true;
       return { status: 200, body: { undone: true } };
     }
     const contact = this.find(person, decision.body.contact);
-    if (decision.undone || this.newest.get(`${person}|${contact?.id}`) !== id)
+    if (this.newest.get(`${person}|${contact?.id}`) !== id)
       return fail(409, "undo_outdated");
     const before = this.before.get(id);
     if (!contact || !before) return fail(404, "not_found");
