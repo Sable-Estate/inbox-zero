@@ -102,7 +102,7 @@ describe("updateSentMessageOpenTrackingAction", () => {
       id: "email-account-1",
       email: "user@example.com",
       account: { userId: "user-1", provider: "google" },
-    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
+    } as never);
     prisma.emailAccount.update.mockResolvedValue({} as never);
 
     for (const enabled of [true, false]) {

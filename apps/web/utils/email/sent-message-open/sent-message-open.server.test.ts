@@ -32,7 +32,7 @@ describe("withSentMessageOpenTracking", () => {
     prisma.emailAccount.findUnique.mockResolvedValue({
       sentMessageOpenTrackingChoice: true,
       user: { email: "owner@example.com" },
-    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
+    } as never);
     prisma.sentMessageOpen.create.mockResolvedValue({
       id: "open-1",
       token: "token",
@@ -67,7 +67,7 @@ describe("withSentMessageOpenTracking", () => {
     prisma.emailAccount.findUnique.mockResolvedValue({
       sentMessageOpenTrackingChoice: false,
       user: { email: "owner@example.com" },
-    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
+    } as never);
     const { withSentMessageOpenTracking } = await import(
       "./sent-message-open.server"
     );
@@ -124,7 +124,7 @@ describe("withSentMessageOpenTracking", () => {
     prisma.emailAccount.findUnique.mockResolvedValue({
       sentMessageOpenTrackingChoice: false,
       user: { email: "owner@example.com" },
-    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
+    } as never);
     const { withSentMessageOpenTracking } = await import(
       "./sent-message-open.server"
     );
@@ -293,7 +293,7 @@ describe("sendHtmlEmailWithOpenTracking", () => {
     prisma.emailAccount.findUnique.mockResolvedValue({
       sentMessageOpenTrackingChoice: true,
       user: { email: "owner@example.com" },
-    } as Awaited<ReturnType<typeof prisma.emailAccount.findUnique>>);
+    } as never);
     prisma.sentMessageOpen.create.mockResolvedValue({
       id: "open-1",
     } as Awaited<ReturnType<typeof prisma.sentMessageOpen.create>>);
