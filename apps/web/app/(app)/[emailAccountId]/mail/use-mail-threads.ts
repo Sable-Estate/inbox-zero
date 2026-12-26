@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type { MailPredicate } from "@inboxzero/mail-core/queries";
+import { useServerFolderThreads } from "@/app/(app)/[emailAccountId]/mail/use-server-folder-threads";
 import { useEngineMailThreads } from "@/app/(app)/[emailAccountId]/mail/use-engine-mail-threads";
 import { useHiddenDraftMessageIds } from "@/hooks/useHiddenDraftMessageIds";
 import {
@@ -31,10 +32,26 @@ export function useMailThreads({
         : undefined,
     [query, hiddenDraftMessageIds],
   );
-  return useEngineMailThreads({
+  const serverFolder = getServerFolder(query);
+  const engineState = useEngineMailThreads({
     emailAccountId,
     query,
     predicate,
-    enabled,
+    enabled: enabled && !serverFolder,
   });
+  const folderState = useServerFolderThreads({
+    accountIds: [emailAccountId],
+    folder: serverFolder ?? "trash",
+    enabled: enabled && Boolean(serverFolder),
+  });
+  return serverFolder
+    ? { ...engineState, ...folderState, isSyncing: false }
+    : engineState;
+}
+
+function getServerFolder(query: ThreadsQuery) {
+  if (query.q) return;
+  return query.type === "trash" || query.type === "spam"
+    ? query.type
+    : undefined;
 }

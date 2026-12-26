@@ -1,0 +1,89 @@
+/** @vitest-environment jsdom */
+
+import React from "react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { SWRConfig } from "swr";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useServerFolderThreads } from "./use-server-folder-threads";
+
+(globalThis as { React?: typeof React }).React = React;
+
+afterEach(cleanup);
+
+function row(id: string, internalDate: string) {
+  return {
+    id,
+    messageIds: [`${id}-m`],
+    snippet: "",
+    plans: [],
+    messages: [
+      {
+        id: `${id}-m`,
+        threadId: id,
+        snippet: "",
+        subject: `Subject ${id}`,
+        date: "",
+        internalDate,
+        labelIds: ["TRASH"],
+        headers: { from: "a@example.test", to: "b@example.test", date: "" },
+      },
+    ],
+  };
+}
+
+function Probe({
+  enabled = true,
+  folder = "trash",
+}: {
+  enabled?: boolean;
+  folder?: "trash" | "spam";
+}) {
+  const state = useServerFolderThreads({
+    accountIds: ["acc1"],
+    folder,
+    enabled,
+  });
+  return (
+    <div>
+      <span>loading:{String(state.isLoading)}</span>
+      <span>rows:{state.threads.map((thread) => thread.id).join(",")}</span>
+      <span>more:{String(state.hasMore)}</span>
+    </div>
+  );
+}
+
+function renderProbe(fetcher: ReturnType<typeof vi.fn>, props = {}) {
+  return render(
+    <SWRConfig
+      value={{ provider: () => new Map(), fetcher, dedupingInterval: 0 }}
+    >
+      <Probe {...props} />
+    </SWRConfig>,
+  );
+}
+
+describe("useServerFolderThreads", () => {
+  it("asks the server for the folder and is loading until it answers", async () => {
+    let answer: (value: unknown) => void = () => {};
+    const fetcher = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    renderProbe(fetcher);
+    expect(screen.getByText("loading:true")).toBeTruthy();
+    expect(screen.getByText("rows:")).toBeTruthy();
+    expect(String(fetcher.mock.calls[0][0][0])).toContain("type=trash");
+    expect(fetcher.mock.calls[0][0][1]).toBe("acc1");
+
+    answer({ threads: [row("t1", "1000")], nextPageToken: "next" });
+    await waitFor(() => screen.getByText("loading:false"));
+    expect(screen.getByText("rows:t1")).toBeTruthy();
+    expect(screen.getByText("more:true")).toBeTruthy();
+  });
+
+  it("asks for spam when the folder is spam and not at all when disabled", () => {
+    const fetcher = vi.fn(() => new Promise(() => {}));
+    renderProbe(fetcher, { enabled: false });
+    expect(fetcher).not.toHaveBeenCalled();
+    cleanup();
+    renderProbe(fetcher, { folder: "spam" });
+    expect(String(fetcher.mock.calls[0][0][0])).toContain("type=spam");
+  });
+});

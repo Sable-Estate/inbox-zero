@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { MailPredicate } from "@inboxzero/mail-core/queries";
 import useSWR from "swr";
 import { useSWRConfig } from "swr";
+import { useServerFolderThreads } from "@/app/(app)/[emailAccountId]/mail/use-server-folder-threads";
 import { useEngineMailThreads } from "@/app/(app)/[emailAccountId]/mail/use-engine-mail-threads";
 import type { LabelsResponse } from "@/app/api/labels/route";
 import type { EmailLabels } from "@/providers/email-label-types";
@@ -67,7 +68,17 @@ export function useCombinedMailThreads({
     if (isUnread) return { type: "unread", ...tag };
     return { type: "inbox", ...tag };
   }, [folder, isUnread, labelNames, searchQuery, tagMessageIds]);
-  const state = useEngineMailThreads({
+  const serverFolder =
+    !searchQuery && (folder === "trash" || folder === "spam")
+      ? folder
+      : undefined;
+  const folderState = useServerFolderThreads({
+    accountIds,
+    accounts: accountsById,
+    folder: serverFolder ?? "trash",
+    enabled: enabled && Boolean(serverFolder),
+  });
+  const engineState = useEngineMailThreads({
     emailAccountId,
     accountIds: accountIds.length ? accountIds : [emailAccountId],
     accounts: accountsById,
@@ -76,8 +87,11 @@ export function useCombinedMailThreads({
       searchQuery || isFolder(folder)
         ? undefined
         : withTagFilter(predicate, tagMessageIds),
-    enabled,
+    enabled: enabled && !serverFolder,
   });
+  const state = serverFolder
+    ? { ...engineState, ...folderState, isSyncing: false }
+    : engineState;
   return {
     ...state,
     labelsByAccount,
