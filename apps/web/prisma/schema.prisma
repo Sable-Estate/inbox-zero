@@ -1151,6 +1151,10 @@ model SentMessageOpen {
   firstOpenedAt DateTime?
   lastOpenedAt  DateTime?
   openCount     Int       @default(0)
+  // Set when only a machine loaded the picture (probe, privacy fetch, scanner).
+  autoLoadedAt  DateTime?
+  // Set when the provider accepted the mail; loads are sorted from here.
+  sentAt        DateTime?
 
   @@unique([emailAccountId, messageId])
   @@index([emailAccountId, threadId])

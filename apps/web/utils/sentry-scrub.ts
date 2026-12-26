@@ -34,6 +34,12 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
     if (data) event.request.data = redactPii(data);
     if (headers) event.request.headers = redactPii(headers);
     if (cookies) event.request.cookies = redactPii(cookies);
+    // The tracking picture is loaded by mail apps of other people; what they
+    // send (user agent, address) is read for sorting and never kept.
+    if (isTrackingPictureUrl(event.request.url)) {
+      event.request.headers = undefined;
+      if (event.user) event.user.ip_address = undefined;
+    }
   }
   return event;
 }
@@ -44,7 +50,53 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
 // fields). Aliased rather than re-typed to avoid importing TransactionEvent,
 // which @sentry/nextjs does not re-export.
 export const beforeSend = scrubSentryEvent;
-export const beforeSendTransaction = scrubSentryEvent;
+
+// A load of the tracking picture is made by a stranger's mail app. Its trace
+// data and spans hold their user agent and address, so the transaction is not
+// sent at all.
+export function beforeSendTransaction<T extends Event>(event: T): T | null {
+  if (isTrackingPictureTransaction(event)) return null;
+  return scrubSentryEvent(event);
+}
+
+function isTrackingPictureTransaction(event: Event) {
+  const traceData = event.contexts?.trace?.data;
+  const candidates = [
+    event.transaction,
+    event.request?.url,
+    ...TRACE_URL_KEYS.map((key) => traceData?.[key]),
+    ...(event.spans ?? []).flatMap((span) => [
+      span.description,
+      ...TRACE_URL_KEYS.map((key) => span.data?.[key]),
+    ]),
+  ];
+  return candidates.some(
+    (value) => typeof value === "string" && isTrackingPictureUrl(value),
+  );
+}
+
+const TRACE_URL_KEYS = [
+  "url.full",
+  "url.path",
+  "http.url",
+  "http.target",
+  "http.route",
+  "next.route",
+];
+
+// Takes a URL, a path, or a transaction name such as "GET /t/[token]".
+function isTrackingPictureUrl(url: string | undefined) {
+  if (!url) return false;
+  try {
+    const withoutMethod = url.replace(/^[A-Za-z]+\s+(?=\/|https?:)/, "");
+    return new URL(
+      withoutMethod,
+      "https://example.invalid",
+    ).pathname.startsWith("/t/");
+  } catch {
+    return false;
+  }
+}
 
 function redactPii<T>(value: T, depth = 0): T {
   if (depth > MAX_DEPTH) return REDACTED as T;

@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { suppressTracing } from "@sentry/nextjs";
 import { isSameOriginSentMessageOpenRequest } from "@/utils/email/sent-message-open/sent-message-open";
 import {
   isAuthenticSentMessageOpenToken,
@@ -34,7 +35,14 @@ export async function GET(
         referer: request.headers.get("referer"),
       })
     ) {
-      after(() => recordSentMessageOpen(token));
+      const load = {
+        method: request.method,
+        userAgent: request.headers.get("user-agent"),
+        loadedAt: new Date(),
+      };
+      // Its database spans can end after the request transaction was sent and
+      // would then be reported on their own, without the path to match on.
+      after(() => suppressTracing(() => recordSentMessageOpen(token, load)));
     }
   } catch {
     // Always return the pixel so the response does not reveal whether a token exists.
