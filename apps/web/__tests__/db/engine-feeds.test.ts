@@ -128,6 +128,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
   });
 
   it("a stop before the commit, a replay and two runs at once: 1,200 rows arrive exactly once", async () => {
+    // One connection only: the stop must hit the connection that has the rows,
+    // whatever order the feed picks them in.
+    await prisma.driveConnection.delete({ where: { id: "drive-b" } });
     await files("drive-a", 1200);
     const transaction = vi
       .spyOn(prisma, "$transaction")
