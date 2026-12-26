@@ -34,6 +34,8 @@ export type RunSummary =
   | { state: "none" }
   | { state: "running" }
   | { state: "done"; at: string }
+  | { state: "needs_ok"; at: string }
+  | { state: "nothing"; at: string }
   | { state: "problem"; at: string; code: string | null; uncertain: boolean };
 
 export type RunStepView = {
@@ -42,6 +44,8 @@ export type RunStepView = {
   instruction: string;
   status: string;
   code: string | null;
+  // How many a Find step found; null for any other step.
+  found: number | null;
 };
 
 export type RunView = {
@@ -50,6 +54,7 @@ export type RunView = {
   byHand: boolean;
   createdAt: string;
   finished: boolean;
+  summary: RunSummary;
   steps: RunStepView[];
 };
 
@@ -96,6 +101,10 @@ export function toView({
   };
 }
 
+// Codes of a skipped step that only mean there was nothing to work on.
+const QUIET_CODES = new Set(["nothing_to_do", "not_reached", "draft_exists"]);
+
+// The one reading of a run, for the list of workflows and for the page.
 export function summarizeRun(run: WorkflowRun | undefined): RunSummary {
   if (!run) return { state: "none" };
   const bad = run.reports.find((r) => r.status === "failed");
@@ -107,8 +116,28 @@ export function summarizeRun(run: WorkflowRun | undefined): RunSummary {
       code: bad?.code ?? null,
       uncertain: !bad && uncertain,
     };
+  if (run.reports.some((r) => r.code === "needs_confirmation"))
+    return { state: "needs_ok", at: run.created_at };
   if (!run.finished) return { state: "running" };
-  return { state: "done", at: run.created_at };
+  const didSomething = run.steps.some((step) => {
+    const report = run.reports.find((r) => r.id === step.id);
+    const status =
+      run.step_states.find((s) => s.id === step.id)?.status ?? report?.status;
+    if (status !== "done") return false;
+    return !(step.do === "find" && report?.item_ids?.length === 0);
+  });
+  if (didSomething) return { state: "done", at: run.created_at };
+  const other = run.reports.find(
+    (r) => r.status === "skipped" && r.code && !QUIET_CODES.has(r.code),
+  );
+  if (other)
+    return {
+      state: "problem",
+      at: run.created_at,
+      code: other.code ?? null,
+      uncertain: false,
+    };
+  return { state: "nothing", at: run.created_at };
 }
 
 export function toRunView(run: WorkflowRun): RunView {
@@ -118,6 +147,7 @@ export function toRunView(run: WorkflowRun): RunView {
     byHand: run.by_hand,
     createdAt: run.created_at,
     finished: run.finished,
+    summary: summarizeRun(run),
     steps: run.steps.map((step) => {
       const report = run.reports.find((r) => r.id === step.id);
       const state = run.step_states.find((s) => s.id === step.id);
@@ -127,6 +157,10 @@ export function toRunView(run: WorkflowRun): RunView {
         instruction: step.instruction,
         status: state?.status ?? report?.status ?? "pending",
         code: report?.code ?? null,
+        found:
+          step.do === "find" && report?.item_ids
+            ? report.item_ids.length
+            : null,
       };
     }),
   };

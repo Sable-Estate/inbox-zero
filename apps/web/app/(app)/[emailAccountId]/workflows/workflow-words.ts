@@ -53,6 +53,7 @@ const RUN_CODE_WORDS: Record<string, MessageDescriptor> = {
   gave_up: msg`It was tried several times and given up`,
   daily_limit: msg`The limit for today was reached`,
   no_ai_access: msg`There is no AI access`,
+  draft_exists: msg`There is a draft for it already`,
 };
 
 const UNKNOWN_PROBLEM = msg`This step didn't work`;
@@ -64,11 +65,17 @@ export function runCodeWords(i18n: I18n, code: string | null | undefined) {
 
 export function stepStateWords(
   i18n: I18n,
-  step: { status: string; code: string | null },
+  step: { status: string; code: string | null; found?: number | null },
 ) {
   switch (step.status) {
+    case "undone":
+      return i18n._(msg`Undone`);
     case "done":
-      return i18n._(msg`Done`);
+      if (step.found === null || step.found === undefined)
+        return i18n._(msg`Done`);
+      return step.found === 0
+        ? i18n._(msg`Found nothing`)
+        : i18n._(msg`Found ${step.found}`);
     case "pending":
       return i18n._(msg`Waiting`);
     case "claimed":
@@ -86,6 +93,8 @@ export function runSummaryWords(i18n: I18n, summary: RunSummary | null) {
   if (!summary || summary.state === "none") return i18n._(msg`Not run yet`);
   if (summary.state === "running") return i18n._(msg`Running`);
   if (summary.state === "done") return i18n._(msg`Done`);
+  if (summary.state === "needs_ok") return i18n._(msg`Needs your OK`);
+  if (summary.state === "nothing") return i18n._(msg`Nothing to do`);
   const time = formatTime(i18n, summary.at);
   const what = summary.uncertain
     ? i18n._(NOT_SURE_SENT)

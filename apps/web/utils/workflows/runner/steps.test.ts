@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   provider: {
     name: "google",
     createDraft: vi.fn(),
+    getDrafts: vi.fn(),
     moveThreadToFolder: vi.fn(),
     archiveThread: vi.fn(),
     trashThread: vi.fn(),
@@ -195,6 +196,7 @@ beforeEach(() => {
   h.messages = new Map([["m1", parsed()]]);
   left = 100;
   h.provider.createDraft.mockResolvedValue({ id: "draft1" });
+  h.provider.getDrafts.mockResolvedValue([]);
   h.provider.getLabels.mockResolvedValue([{ name: "Bills" }, { name: "Misc" }]);
   h.provider.getFolders.mockResolvedValue([]);
   vi.mocked(listTags).mockResolvedValue({
@@ -348,6 +350,117 @@ describe("draft", () => {
     expect(result.report).toEqual({ status: "done" });
     expect(h.prompts).toHaveLength(0);
     expect(h.provider.createDraft).not.toHaveBeenCalled();
+  });
+});
+
+describe("draft without a found item, with a later save, or with several conversations", () => {
+  const noItems = () => ctxOf({ trigger: null, items: [] });
+
+  it("writes from the person's words alone when nothing was found, and keeps the text as an output", async () => {
+    h.answer = () => ({ subject: "Plan for Monday", text: "Call Anna." });
+    const result = await run(
+      step({ do: "draft", instruction: "my words" }),
+      noItems(),
+    );
+    expect(h.prompts).toHaveLength(1);
+    expect(h.prompts[0].prompt).toContain("my words");
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(saveOutput).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestKey: "workflow:run1:s1",
+        text: "Call Anna.",
+        title: "Plan for Monday",
+        sources: [],
+      }),
+    );
+    expect(result.report).toEqual({ status: "done", output_ids: ["out1"] });
+  });
+
+  it("hands the text to a later Send", async () => {
+    h.answer = () => ({ subject: "S", text: "Words." });
+    const ctx = ctxOf({
+      trigger: null,
+      items: [],
+      steps: [step({ id: "s2", do: "send", to: ["me"] })],
+    });
+    const result = await run(step({ do: "draft" }), ctx);
+    expect(result.patch?.draft).toEqual({ subject: "S", text: "Words." });
+    expect(saveOutput).not.toHaveBeenCalled();
+  });
+
+  it("makes no mail draft when a Save step follows: the text goes there only", async () => {
+    h.answer = () => ({ subject: "Re: Invoice", text: "Thanks." });
+    const ctx = ctxOf({ steps: [step({ id: "s2", do: "save_output" })] });
+    const result = await run(step({ do: "draft" }), ctx);
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(saveOutput).not.toHaveBeenCalled();
+    expect(result.patch?.draft?.text).toBe("Thanks.");
+    expect(result.patch?.draft?.draftId).toBeUndefined();
+  });
+
+  it("makes no reply draft when the items are several conversations", async () => {
+    h.answer = () => ({ subject: "S", text: "Summary." });
+    h.messages.set("m2", parsed({ id: "m2", threadId: "t2" }));
+    const other: ItemRef = { ...mailRef, itemId: "m2", threadId: "t2" };
+    const result = await run(
+      step({ do: "draft" }),
+      ctxOf({ items: [mailRef, other] }),
+    );
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(saveOutput).toHaveBeenCalledTimes(1);
+    expect(result.report).toEqual({ status: "done", output_ids: ["out1"] });
+  });
+
+  it("does not add a second draft for a conversation that has one", async () => {
+    h.provider.getDrafts.mockResolvedValue([{ id: "d0", threadId: "t1" }]);
+    const result = await run(step({ do: "draft" }));
+    expect(h.provider.createDraft).not.toHaveBeenCalled();
+    expect(h.prompts).toHaveLength(0);
+    expect(result.report).toEqual({ status: "skipped", code: "draft_exists" });
+  });
+
+  it("makes the draft when the drafts are of other conversations", async () => {
+    h.answer = () => ({ subject: "S", text: "T" });
+    h.provider.getDrafts.mockResolvedValue([{ id: "d0", threadId: "t9" }]);
+    await run(step({ do: "draft" }));
+    expect(h.provider.createDraft).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("saved results", () => {
+  it("carry the found items as sources and a title of their own", async () => {
+    const ctx = ctxOf({ texts: { a: "Line one of the result\nmore" } });
+    await run(
+      step({ do: "save_output", instruction: "Save what you found" }),
+      ctx,
+    );
+    const saved = vi.mocked(saveOutput).mock.calls[0][0];
+    expect(saved.title).toBe("Line one of the result");
+    expect(saved.sources).toEqual([
+      expect.objectContaining({
+        kind: "EMAIL",
+        emailAccountId: "acc1",
+        messageId: "m1",
+        threadId: "t1",
+        title: "Invoice",
+      }),
+    ]);
+  });
+
+  it("have no sources when nothing was found", async () => {
+    await run(
+      step({ do: "save_output" }),
+      ctxOf({ trigger: null, items: [], texts: { a: "x" } }),
+    );
+    expect(vi.mocked(saveOutput).mock.calls[0][0].sources).toEqual([]);
+  });
+
+  it("use the subject of a written text as the title", async () => {
+    await run(
+      step({ do: "save_output" }),
+      ctxOf({ draft: { subject: "Weekly list", text: "body" } }),
+    );
+    expect(vi.mocked(saveOutput).mock.calls[0][0].title).toBe("Weekly list");
   });
 });
 

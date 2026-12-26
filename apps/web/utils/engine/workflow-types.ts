@@ -99,7 +99,12 @@ export type WorkflowRun = {
   by_hand: boolean;
   created_at: string;
   steps: WorkflowStep[];
-  reports: { id: string; status: string; code?: string }[];
+  reports: {
+    id: string;
+    status: string;
+    code?: string;
+    item_ids?: string[];
+  }[];
   finished: boolean;
   step_states: { id: string; status: WorkflowRunStatus }[];
 };
