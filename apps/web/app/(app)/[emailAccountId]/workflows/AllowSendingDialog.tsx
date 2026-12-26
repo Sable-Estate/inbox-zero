@@ -14,7 +14,8 @@ import {
 } from "@/components/ui/dialog";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { confirmWorkflowAction } from "@/utils/actions/workflows";
-import type { WorkflowView } from "@/utils/workflows/view";
+import type { WorkflowTrigger } from "@/utils/engine/workflow-types";
+import type { OutgoingLine, WorkflowView } from "@/utils/workflows/view";
 import { readNow, run, useWorkflowOperations } from "./workflow-operations";
 
 // The one question: who gets something, from which mailbox, and what.
@@ -91,21 +92,7 @@ export function AllowSendingDialog({
         </DialogHeader>
         <ul className="space-y-3 text-sm">
           {current.outgoingLines.map((line) => (
-            <li key={line.stepId} className="rounded-md border p-3">
-              <p>
-                <Trans>
-                  To: {line.to.length ? line.to.join(", ") : t`nobody yet`}
-                </Trans>
-              </p>
-              <p className="text-muted-foreground">
-                {line.from ? (
-                  <Trans>From: {line.from}</Trans>
-                ) : (
-                  <Trans>From: your mailbox</Trans>
-                )}
-              </p>
-              <p className="mt-1 whitespace-pre-wrap">{line.text}</p>
-            </li>
+            <StepCard key={line.stepId} line={line} trigger={current.trigger} />
           ))}
         </ul>
         <DialogFooter className="max-[820px]:flex-col-reverse">
@@ -126,5 +113,80 @@ export function AllowSendingDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Not possible yet: these two are only kept as they are, and nothing is sent.
+type ItemMatch = Extract<WorkflowTrigger, { type: "new_item" }>["match"];
+
+const NOT_POSSIBLE = ["post", "invite"];
+
+function StepCard({
+  line,
+  trigger,
+}: {
+  line: OutgoingLine;
+  trigger: WorkflowTrigger;
+}) {
+  const { t } = useLingui();
+  const gives = line.to.some((to) => to === "sender" || to === "thread");
+  const mailboxText = () => {
+    if (line.mailbox.state === "linked") return line.mailbox.email;
+    if (line.mailbox.state === "unlinked")
+      return t`a mailbox that isn't linked any more`;
+    return line.do === "reply"
+      ? t`the mailbox the item arrived in`
+      : t`the mailbox it runs in`;
+  };
+  const whenItRuns = (match: ItemMatch) => {
+    const filters = [
+      match.sources?.length ? t`in ${match.sources.join(", ")}` : "",
+      match.people?.length ? t`from ${match.people.join(", ")}` : "",
+      match.words?.length ? t`with the words ${match.words.join(", ")}` : "",
+      match.tags?.length || match.subject_id ? t`with its tags` : "",
+    ].filter(Boolean);
+    return filters.length
+      ? t`Runs when a new item arrives ${filters.join(", ")}.`
+      : t`Runs when any new item arrives.`;
+  };
+  const does = {
+    send: t`Sends a message`,
+    reply: t`Replies`,
+    forward: t`Forwards the message`,
+    post: t`Posts a message`,
+    invite: t`Sends an invite`,
+  }[line.do as "send"];
+  const recipients = line.to.length
+    ? line.to
+        .map(
+          (to) =>
+            ({
+              me: t`you`,
+              sender: t`the sender`,
+              thread: t`everyone in the conversation`,
+              channel: t`the channel`,
+            })[to] ?? to,
+        )
+        .join(", ")
+    : t`nobody yet`;
+  return (
+    <li className="rounded-md border p-3">
+      <p className="font-medium">{does}</p>
+      {NOT_POSSIBLE.includes(line.do) && (
+        <p className="text-muted-foreground">
+          <Trans>Not possible yet</Trans>
+        </p>
+      )}
+      <p>
+        <Trans>To: {recipients}</Trans>
+      </p>
+      <p className="text-muted-foreground">
+        <Trans>From: {mailboxText()}</Trans>
+      </p>
+      {gives && trigger.type === "new_item" && (
+        <p className="text-muted-foreground">{whenItRuns(trigger.match)}</p>
+      )}
+      <p className="mt-1 whitespace-pre-wrap">{line.text}</p>
+    </li>
   );
 }

@@ -10,8 +10,13 @@ export type OutgoingLine = {
   stepId: string;
   do: WorkflowStep["do"];
   to: string[];
-  // The address of the mailbox it leaves from; null when it isn't known here.
-  from: string | null;
+  // Where it leaves from: one of the person's linked mailboxes, one that is
+  // not linked any more, or none named (the item's own mailbox, or a
+  // colleague's workflow that uses the colleague's).
+  mailbox:
+    | { state: "linked"; email: string }
+    | { state: "unlinked" }
+    | { state: "none" };
   text: string;
 };
 
@@ -81,9 +86,7 @@ export function toView({
         stepId: step.id,
         do: step.do,
         to: step.to ?? [],
-        from:
-          mailboxes.find((m) => m.connectionId === step.connection_id)?.email ??
-          null,
+        mailbox: mailboxOf(step, mailboxes, own),
         text: step.instruction,
       })),
   };
@@ -129,4 +132,16 @@ function withoutOwnersTags(trigger: Workflow["trigger"]): Workflow["trigger"] {
   if (trigger.type !== "new_item") return trigger;
   const { tags: _tags, subject_id: _subject, ...match } = trigger.match;
   return { ...trigger, match };
+}
+
+function mailboxOf(
+  step: WorkflowStep,
+  mailboxes: Mailbox[],
+  own: boolean,
+): OutgoingLine["mailbox"] {
+  if (!own || !step.connection_id) return { state: "none" };
+  const found = mailboxes.find((m) => m.connectionId === step.connection_id);
+  return found
+    ? { state: "linked", email: found.email }
+    : { state: "unlinked" };
 }

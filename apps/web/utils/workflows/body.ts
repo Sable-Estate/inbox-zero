@@ -28,7 +28,11 @@ const triggerSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("hand") }),
   z.object({
     type: z.literal("schedule"),
-    days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    days: z
+      .array(z.number().int().min(0).max(6))
+      .min(1)
+      .max(7)
+      .refine((days) => new Set(days).size === days.length, "A day twice"),
     time: z.string().regex(TIME),
     time_zone: z.string().min(1).max(100),
   }),
@@ -85,6 +89,13 @@ export const workflowContentSchema = z
       if (ids.has(step.id))
         ctx.addIssue({ code: "custom", message: "Duplicate step id" });
       ids.add(step.id);
+      // Post and invite steps are only kept as they are; they have no words.
+      if (!step.instruction && step.do !== "post" && step.do !== "invite")
+        ctx.addIssue({
+          code: "custom",
+          path: ["steps", index, "instruction"],
+          message: "Words are needed",
+        });
       if (isOutgoing(step.do) !== (step.to !== undefined)) {
         ctx.addIssue({
           code: "custom",

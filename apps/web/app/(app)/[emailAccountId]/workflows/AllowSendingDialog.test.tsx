@@ -1,0 +1,142 @@
+/** @vitest-environment jsdom */
+
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { SWRConfig } from "swr";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/providers/EmailAccountProvider", () => ({
+  useAccount: () => ({ emailAccountId: "account-1" }),
+}));
+vi.mock("@/utils/actions/workflows", () => ({
+  hideWorkflowAction: vi.fn(),
+  removeWorkflowAction: vi.fn(),
+  switchWorkflowAction: vi.fn(),
+  restoreWorkflowAction: vi.fn(),
+  shareWorkflowAction: vi.fn(),
+  copyWorkflowAction: vi.fn(),
+  confirmWorkflowAction: vi.fn(),
+}));
+vi.mock("@/utils/actions/email-account-cookie", () => ({}));
+
+import type { WorkflowView } from "@/utils/workflows/view";
+import { AllowSendingDialog } from "./AllowSendingDialog";
+
+afterEach(cleanup);
+
+type Line = WorkflowView["outgoingLines"][number];
+
+const line = (over: Partial<Line>): Line => ({
+  stepId: "s1",
+  do: "send",
+  to: ["me"],
+  mailbox: { state: "linked", email: "first@example.com" },
+  text: "Here is the list",
+  ...over,
+});
+
+function open(
+  lines: Line[],
+  trigger: WorkflowView["trigger"] = {
+    type: "new_item",
+    match: { sources: ["gmail"], people: ["boss@example.com"] },
+  },
+) {
+  const workflow = {
+    id: "wf-1",
+    version: 1,
+    name: "Plan",
+    trigger,
+    outgoing_hash: "hash",
+    outgoingLines: lines,
+  } as unknown as WorkflowView;
+  render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <AllowSendingDialog
+        workflow={workflow}
+        onDone={vi.fn()}
+        onNotNow={vi.fn()}
+      />
+    </SWRConfig>,
+  );
+  return screen.getAllByRole("listitem");
+}
+
+describe("the question before sending", () => {
+  it("names what each step does, its words, to whom and from which mailbox", () => {
+    const items = open([
+      line({ stepId: "s1", do: "send", to: ["me"] }),
+      line({
+        stepId: "s2",
+        do: "reply",
+        to: ["sender"],
+        text: "Thanks, got it",
+        mailbox: { state: "linked", email: "second@example.com" },
+      }),
+      line({
+        stepId: "s3",
+        do: "forward",
+        to: ["thread", "friend@example.com"],
+        text: "For your eyes",
+      }),
+    ]);
+    expect(items).toHaveLength(3);
+    expect(within(items[0]).getByText("Sends a message")).toBeTruthy();
+    expect(within(items[0]).getByText("To: you")).toBeTruthy();
+    expect(within(items[0]).getByText("From: first@example.com")).toBeTruthy();
+    expect(within(items[0]).getByText("Here is the list")).toBeTruthy();
+    expect(within(items[1]).getByText("Replies")).toBeTruthy();
+    expect(within(items[1]).getByText("To: the sender")).toBeTruthy();
+    expect(within(items[1]).getByText("From: second@example.com")).toBeTruthy();
+    expect(within(items[2]).getByText("Forwards the message")).toBeTruthy();
+    expect(
+      within(items[2]).getByText(
+        "To: everyone in the conversation, friend@example.com",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("says when it runs and for which items when the sender or the conversation gets something", () => {
+    const items = open([
+      line({ do: "reply", to: ["sender"] }),
+      line({ stepId: "s2", to: ["me"] }),
+    ]);
+    expect(
+      within(items[0]).getByText(
+        "Runs when a new item arrives in gmail, from boss@example.com.",
+      ),
+    ).toBeTruthy();
+    expect(within(items[1]).queryByText(/Runs when/)).toBeNull();
+  });
+
+  it("says the same for the conversation, and for any new item", () => {
+    const items = open([line({ do: "reply", to: ["thread"] })], {
+      type: "new_item",
+      match: {},
+    });
+    expect(
+      within(items[0]).getByText("Runs when any new item arrives."),
+    ).toBeTruthy();
+  });
+
+  it("never calls a mailbox that isn't linked 'your mailbox'", () => {
+    const items = open([
+      line({ mailbox: { state: "unlinked" } }),
+      line({ stepId: "s2", mailbox: { state: "none" } }),
+    ]);
+    expect(
+      within(items[0]).getByText("From: a mailbox that isn't linked any more"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/your mailbox/)).toBeNull();
+  });
+
+  it("names a post or invite step with 'Not possible yet'", () => {
+    const items = open([
+      line({ do: "post", to: ["channel"], mailbox: { state: "none" } }),
+      line({ stepId: "s2", do: "invite", mailbox: { state: "none" } }),
+    ]);
+    expect(within(items[0]).getByText("Posts a message")).toBeTruthy();
+    expect(within(items[0]).getAllByText("Not possible yet")).toHaveLength(1);
+    expect(within(items[1]).getByText("Sends an invite")).toBeTruthy();
+    expect(within(items[1]).getAllByText("Not possible yet")).toHaveLength(1);
+  });
+});

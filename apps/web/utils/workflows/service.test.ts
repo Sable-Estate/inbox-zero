@@ -104,7 +104,7 @@ describe("saving and consent", () => {
         stepId: "s2",
         do: "send",
         to: ["x@example.com"],
-        from: "ann@example.com",
+        mailbox: { state: "linked", email: "ann@example.com" },
         text: "Mail the list",
       },
     ]);

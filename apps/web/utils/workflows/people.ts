@@ -30,6 +30,7 @@ export async function listMailboxes(
     where: {
       personId: person.id,
       retiredAt: null,
+      signedOut: false,
       source: { in: ["gmail", "microsoft_mail"] },
     },
     select: { id: true, source: true, sourceRowId: true },
