@@ -26,7 +26,13 @@ import {
 import { readPlaceTags } from "@/utils/engine/tags/read";
 import { searchEngine } from "@/utils/engine/search";
 import prisma from "@/utils/prisma";
-import type { EngineTag, TagKind } from "@/utils/engine/types";
+import type { EngineTag, TagKind, TagTargets } from "@/utils/engine/types";
+import { createScopedLogger } from "@/utils/logger";
+
+const logger = createScopedLogger("engine-tags");
+const DECISION_PART_SIZE = 500;
+
+class NoDecisionError extends Error {}
 
 // A press answers within seconds even when the engine hangs: the state before
 // is read for a moment at most, and one send is tried for a moment at most.
@@ -44,7 +50,7 @@ export type TagBefore = {
   prelude?: "on,off";
   // The engine's decision for a refused suggestion: undoing it is the one way
   // back that the engine keeps right.
-  decisionId?: string;
+  decisionIds?: string[];
 };
 
 export type TagStateEntry = TagBefore;
@@ -101,7 +107,7 @@ export async function setTagOnPlaces({
       : null;
   for (const entry of before)
     if (refused?.has(placeKey(entry.place)))
-      entry.decisionId = refused.get(placeKey(entry.place));
+      entry.decisionIds = refused.get(placeKey(entry.place));
   const rest = places.filter((place) => !refused?.has(placeKey(place)));
   if (rest.length === 0) return { before, settled: true };
   // When the state before is not known, an Undo can only take back a press that
@@ -132,7 +138,7 @@ export async function applyTagStates({
   if (!resolved) return { applied: 0, settled: true, outdated: false };
   const wishes: TagWish[] = [];
   for (const entry of entries) {
-    if (entry.decisionId && entry.state === "suggested") continue;
+    if (entry.decisionIds && entry.state === "suggested") continue;
     const targets = resolved.targets.get(placeKey(entry.place)) ?? [];
     if (entry.state === "unknown") {
       await dropWaitingChanges({
@@ -191,8 +197,9 @@ export async function applyTagStates({
 
 // A suggestion refused or accepted as a decision, so that undoing the decision
 // puts the suggestion back. Returns the places it settled (place key to
-// decision id); the others go the plain way, as does everything when the
-// engine has no such route (an older one answers 404) or does not answer.
+// decision ids); the others go the plain way, as does everything when the
+// engine does not know the form (400 invalid_request) or does not answer in
+// time. Any other error is the person's to be told.
 // The same click twice is one decision, so a late first answer is asked again.
 async function decideSuggestions(
   userId: string,
@@ -234,33 +241,82 @@ async function decideSuggestions(
     },
   });
   if (waiting > 0) return null;
-  let id: string | undefined;
-  // An engine that does not know lists in a decision answers 400, one without
-  // the route 404: neither is asked again, the press goes the plain way.
-  let refused = false;
-  for (let attempt = 0; attempt < 2 && !id && !refused; attempt++) {
-    const decided = await within(
-      SEND_NOW_MS,
-      decideTagSuggestion(
-        resolved.subject,
-        tagId,
-        answer,
-        {
-          ...(items.length && { items }),
-          ...(threads.length && { threads }),
-        },
-        SEND_NOW_MS,
-      ).catch((error) => {
-        refused =
-          error instanceof EngineHttpError &&
-          (error.status === 400 || error.status === 404);
-        throw error;
-      }),
-    );
-    id = decided?.decision?.id;
+  // The engine takes at most this many items and as many threads in one
+  // decision; a larger click goes in parts that one undo takes back together.
+  const itemParts = chunks(items);
+  const threadParts = chunks(threads);
+  const parts: TagTargets[] = Array.from(
+    { length: Math.max(itemParts.length, threadParts.length) },
+    (_, i) => ({
+      ...(itemParts[i] && { items: itemParts[i] }),
+      ...(threadParts[i] && { threads: threadParts[i] }),
+    }),
+  );
+  const made: string[] = [];
+  try {
+    for (const part of parts) {
+      let id: string | undefined;
+      for (let attempt = 0; attempt < 2 && !id; attempt++) {
+        let failure: unknown;
+        const decided = await within(
+          SEND_NOW_MS,
+          decideTagSuggestion(
+            resolved.subject,
+            tagId,
+            answer,
+            part,
+            SEND_NOW_MS,
+          ).catch((error) => {
+            failure = error;
+            throw error;
+          }),
+        );
+        if (failure) throw failure;
+        id = decided?.decision?.id;
+      }
+      // No answer in time, twice: the press goes the plain way.
+      if (!id) throw new NoDecisionError();
+      made.push(id);
+    }
+  } catch (error) {
+    for (const id of made)
+      await undoDecision(resolved.subject, id).catch(() => undefined);
+    if (error instanceof NoDecisionError) return null;
+    // Only an engine that does not know the new form is asked the old way.
+    if (
+      error instanceof EngineHttpError &&
+      error.status === 400 &&
+      error.code === "invalid_request"
+    )
+      return null;
+    logger.warn("Tag decision not sent", {
+      status: error instanceof EngineHttpError ? error.status : "error",
+      code: error instanceof EngineHttpError ? error.code : undefined,
+    });
+    throw error;
   }
-  if (!id) return null;
-  return new Map(handled.map((h) => [h.key, id]));
+  const partOf = new Map<string, number>();
+  parts.forEach((part, i) => {
+    for (const item of part.items ?? [])
+      partOf.set(`${item.connection_id}|item|${item.item_id}`, i);
+    for (const t of part.threads ?? [])
+      partOf.set(`${t.connection_id}|thread|${t.thread}`, i);
+  });
+  return new Map(
+    handled.map((h) => [
+      h.key,
+      [
+        ...new Set(
+          h.refs.map(
+            (t) =>
+              made[
+                partOf.get(`${t.connectionId}|${t.refKind}|${t.ref}`) as number
+              ],
+          ),
+        ),
+      ],
+    ]),
+  );
 }
 
 // Undo of a decision: it is undone. A decision that was decided again since
@@ -273,8 +329,8 @@ async function undoDecisions(
 ) {
   const ids = new Set(
     entries
-      .filter((e) => e.decisionId && e.state === "suggested")
-      .map((e) => e.decisionId as string),
+      .filter((e) => e.decisionIds && e.state === "suggested")
+      .flatMap((e) => e.decisionIds as string[]),
   );
   let allUndone = true;
   let failure: unknown;
@@ -534,4 +590,11 @@ async function within<T>(ms: number, work: Promise<T>): Promise<T | null> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+function chunks<T>(list: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += DECISION_PART_SIZE)
+    out.push(list.slice(i, i + DECISION_PART_SIZE));
+  return out;
 }

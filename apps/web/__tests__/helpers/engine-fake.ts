@@ -52,6 +52,23 @@ const SEARCH_FILTER_FIELDS = [
   "source",
   "thread",
 ];
+const DECISION_FIELDS = {
+  linkedin: ["kind", "action", "contact", "url"],
+  tag: ["kind", "action", "tag_id", "items", "threads"],
+};
+
+// Fields inside a list that are not the engine's, named with the list.
+function extraKeys(list: unknown, allowed: string[], name: string) {
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((entry) =>
+    entry && typeof entry === "object"
+      ? Object.keys(entry)
+          .filter((k) => !allowed.includes(k))
+          .map((k) => `${name}[].${k}`)
+      : [],
+  );
+}
+
 const KNOWN_FIELDS: { route: RegExp; method: string; fields: string[] }[] = [
   {
     route: /^\/v1\/ingest$/,
@@ -377,6 +394,30 @@ export class FakeEngine {
               !(path === "/v1/reconcile" && ["item_id", "version"].includes(k)),
           ),
         );
+    if (path === "/v1/decisions") {
+      const own =
+        body.kind === "linkedin"
+          ? DECISION_FIELDS.linkedin
+          : DECISION_FIELDS.tag;
+      unknown.push(...Object.keys(body).filter((k) => !own.includes(k)));
+    }
+    if (path === "/v1/contact-links")
+      unknown.push(
+        ...extraKeys(
+          body.links,
+          ["connection_id", "item_id", "address", "linkedin"],
+          "links",
+        ),
+      );
+    if (
+      path === "/v1/decisions" ||
+      path === "/v1/tags/read" ||
+      /^\/v1\/tags\/[^/]+\/items(\/remove)?$/.test(path)
+    )
+      unknown.push(
+        ...extraKeys(body.items, ["connection_id", "item_id"], "items"),
+        ...extraKeys(body.threads, ["connection_id", "thread"], "threads"),
+      );
     if (path === "/v1/search")
       unknown.push(
         ...Object.keys(body.filters ?? {}).filter(
@@ -837,7 +878,15 @@ export class FakeEngine {
         !["refuse", "accept"].includes(b.action) ||
         typeof b.tag_id !== "string" ||
         lists.length === 0 ||
-        lists.some((l) => !Array.isArray(l)) ||
+        lists.some((l) => !Array.isArray(l) || l.length > 500) ||
+        lists
+          .flat()
+          .some(
+            (r) =>
+              !r ||
+              typeof r.connection_id !== "string" ||
+              (typeof r.item_id !== "string" && typeof r.thread !== "string"),
+          ) ||
         (!this.decisionListsOn && lists.length > 0)
       )
         return error(400, "invalid_request");

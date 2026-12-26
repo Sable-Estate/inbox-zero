@@ -95,6 +95,27 @@ describe("Linkedin decisions", () => {
     expect(engine.people.contacts.get("person-a")![0].linkedin?.url).toBe(url);
   });
 
+  it("Undo after a later change says it cannot be undone", async () => {
+    const first = await setContactLinkedinAction("account-1", {
+      contactId: "c1",
+      url: "https://www.linkedin.com/in/mia-first",
+    });
+    const second = await setContactLinkedinAction("account-1", {
+      contactId: "c1",
+      url: "https://www.linkedin.com/in/mia-second",
+    });
+    const undone = await undoContactLinkedinAction("account-1", {
+      decisionId: first!.data!.decisionId,
+    });
+    expect(undone?.serverError).toBe(
+      "This has changed since; it cannot be undone.",
+    );
+    expect(engine.people.contacts.get("person-a")![0].linkedin?.url).toContain(
+      "mia-second",
+    );
+    expect(second?.serverError).toBeUndefined();
+  });
+
   it("a wrong form is said so and nothing is sent", async () => {
     const result = await setContactLinkedinAction("account-1", {
       contactId: "c1",

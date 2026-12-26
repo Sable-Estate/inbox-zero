@@ -256,6 +256,9 @@ export class FakeBooks {
         .join();
       if (
         keys !== "address,connection_id,item_id,linkedin" ||
+        ["address", "connection_id", "item_id"].some(
+          (k) => typeof l[k] !== "string" || !l[k],
+        ) ||
         !LINKEDIN.test(l.linkedin)
       )
         return fail(400, "invalid_request");
@@ -305,9 +308,13 @@ export class FakeContacts {
       direction: string;
       shared?: boolean;
       sent_at?: string;
+      address?: string;
     }[]
   >();
   decisions: { id: string; person: string; body: any; undone: boolean }[] = [];
+  // contact id -> number of decisions made about it: an undo is only right
+  // while its decision is the newest one.
+  private readonly newest = new Map<string, string>();
   private readonly before = new Map<
     string,
     { refused: string[]; linkedin: FakeContact["linkedin"] }
@@ -385,6 +392,7 @@ export class FakeContacts {
     if (!contact) return fail(404, "not_found");
     const id = `linkedin-decision-${this.decisions.length + 1}`;
     this.decisions.push({ id, person, body, undone: false });
+    this.newest.set(`${person}|${body.contact}`, id);
     contact.refused ??= [];
     this.before.set(id, {
       refused: [...contact.refused],
@@ -407,7 +415,11 @@ export class FakeContacts {
   undo(id: string, person: string): BookReply {
     const decision = this.decisions.find((d) => d.id === id);
     if (!decision || decision.person !== person) return fail(404, "not_found");
-    if (decision.undone) return fail(409, "undo_outdated");
+    if (
+      decision.undone ||
+      this.newest.get(`${person}|${decision.body.contact}`) !== id
+    )
+      return fail(409, "undo_outdated");
     const contact = (this.contacts.get(person) ?? []).find(
       (c) => c.id === decision.body.contact,
     );
