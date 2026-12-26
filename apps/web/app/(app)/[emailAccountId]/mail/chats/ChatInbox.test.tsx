@@ -19,6 +19,9 @@ const mocks = vi.hoisted(() => ({
   onUrlUpdate: vi.fn(),
   toastUndo: vi.fn(),
   connections: [{ id: "connection-1", provider: "SLACK", isConnected: true }],
+  menu: { enabled: false } as { enabled: boolean },
+  rowTags: undefined as unknown[] | undefined,
+  listKeys: [] as unknown[],
 }));
 
 vi.mock("@/utils/actions/chat-read", () => ({
@@ -29,11 +32,35 @@ vi.mock("@/utils/actions/chat-read", () => ({
 vi.mock("@/components/Toast", () => ({ toastUndo: mocks.toastUndo }));
 vi.mock("@/utils/fetch", () => ({ fetchWithAccount: vi.fn() }));
 vi.mock("@/utils/actions/email-account-cookie", () => ({}));
+vi.mock("@/components/tags/use-tags", () => ({
+  TAGS_CHANGED_EVENT: "raven:tags-changed",
+  withNames: (tags: unknown[]) => tags,
+  settlePlaceValue: (_key: string, value: unknown) => value,
+  useTagMenu: () => ({
+    loaded: true,
+    enabled: mocks.menu.enabled,
+    stale: false,
+    tags: [{ id: "tag-1", name: "Customer", kind: "company" }],
+    mailAfter: {},
+    refresh: vi.fn(),
+  }),
+  usePlaceTags: () => ({ tags: [], available: true }),
+}));
+vi.mock("@/components/tags/TagPicker", () => ({
+  TagPicker: ({ places }: { places: unknown[] }) => (
+    <div data-testid="tag-picker">{JSON.stringify(places)}</div>
+  ),
+}));
+vi.mock("@/components/tags/OpenTagChips", () => ({
+  OpenTagChips: () => null,
+}));
 vi.mock("swr", () => ({
-  default: (key: string[]) => {
+  default: (key: string[] | null) => {
+    if (!key) return { data: undefined, isLoading: false, mutate: vi.fn() };
     if (key[0] === "chat-read-connections")
       return { data: { connections: mocks.connections } };
     if (key[0] === "chat-read-conversations") {
+      mocks.listKeys.push(key);
       return {
         data: {
           conversations: [
@@ -45,6 +72,8 @@ vi.mock("swr", () => ({
               kind: "CHANNEL",
               unreadCount: 2,
               isDone: false,
+              tags: mocks.rowTags,
+              tagsAvailable: true,
               lastMessageAt: "2026-12-25T09:30:00.000Z",
               lastMessage: {
                 id: "message-1",
@@ -113,6 +142,9 @@ describe("ChatInbox", () => {
     mocks.connections = [
       { id: "connection-1", provider: "SLACK", isConnected: true },
     ];
+    mocks.menu = { enabled: false };
+    mocks.rowTags = undefined;
+    mocks.listKeys = [];
     mocks.markChatReadAction.mockResolvedValue(undefined);
     mocks.markChatUnreadAction.mockResolvedValue(undefined);
     mocks.setChatDoneAction.mockResolvedValue(undefined);
@@ -218,5 +250,43 @@ describe("ChatInbox", () => {
       conversationId: "conversation-1",
       done: false,
     });
+  });
+
+  it("engine off: no chip, button, filter or picker, and key T does nothing", () => {
+    renderChatInbox("?conversationId=conversation-1");
+    expect(screen.queryByRole("button", { name: "Tags" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tag" })).toBeNull();
+    fireEvent.keyDown(document, { key: "t" });
+    expect(screen.queryByTestId("tag-picker")).toBeNull();
+  });
+
+  it("engine on: the row shows its tags, the open conversation has Tags, and T opens the picker for it", () => {
+    mocks.menu = { enabled: true };
+    mocks.rowTags = [{ id: "tag-1", name: "Customer", kind: "company" }];
+    renderChatInbox("?conversationId=conversation-1");
+    expect(screen.getByText("Customer")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tag" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tags" }));
+    expect(screen.getByTestId("tag-picker").textContent).toContain(
+      "conversation-1",
+    );
+    cleanup();
+    renderChatInbox("?conversationId=conversation-1");
+    fireEvent.keyDown(document, { key: "t" });
+    expect(screen.getByTestId("tag-picker").textContent).toContain(
+      '"kind":"conversation"',
+    );
+  });
+
+  it("filters the list by the tag in the address", () => {
+    mocks.menu = { enabled: true };
+    renderChatInbox("?tag=tag-1");
+    expect(mocks.listKeys.at(-1)).toEqual([
+      "chat-read-conversations",
+      "mailbox-1",
+      "ALL",
+      false,
+      "tag-1",
+    ]);
   });
 });

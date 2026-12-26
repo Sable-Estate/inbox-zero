@@ -6,6 +6,7 @@ import {
   CheckIcon,
   ExternalLinkIcon,
   MailIcon,
+  TagsIcon,
 } from "lucide-react";
 import { useQueryState } from "nuqs";
 import {
@@ -22,6 +23,18 @@ import type { GetChatReadConnectionsResponse } from "@/app/api/chat-read/connect
 import type { GetChatReadConversationsResponse } from "@/app/api/chat-read/conversations/route";
 import { LoadingContent } from "@/components/LoadingContent";
 import { toastUndo } from "@/components/Toast";
+import { OpenTagChips } from "@/components/tags/OpenTagChips";
+import { tagFilterStatus } from "@/components/tags/tag-model";
+import { TagFilterChip } from "@/components/tags/TagFilterChip";
+import { tagChipElements } from "@/components/tags/TagChips";
+import { TagPicker } from "@/components/tags/TagPicker";
+import {
+  settlePlaceValue,
+  TAGS_CHANGED_EVENT,
+  usePlaceTags,
+  useTagMenu,
+  withNames,
+} from "@/components/tags/use-tags";
 import { Button } from "@/components/ui/button";
 import {
   markChatReadAction,
@@ -47,6 +60,18 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
   const [showDone, setShowDone] = useState(false);
   const [selectedId, setSelectedId] = useQueryState("conversationId");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [tagParam, setTagParam] = useQueryState("tag");
+  const [tagsFor, setTagsFor] = useState<string | null>(null);
+  const tagMenu = useTagMenu();
+  // Engine off or a tag that is gone: no filter. A menu that does not answer:
+  // no list, never an unfiltered one.
+  const { activeTag, status: tagStatus } = tagFilterStatus({
+    tagParam,
+    menu: { ...tagMenu, failed: Boolean(tagMenu.error) },
+    ids: { loaded: true, failed: false },
+  });
+  const tag = tagStatus === "ready" ? (activeTag ?? "") : "";
+  const tagWaiting = tagStatus === "loading" || tagStatus === "failed";
 
   const { data: connections } = useSWR(
     ["chat-read-connections", emailAccountId],
@@ -60,12 +85,14 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
     },
   );
 
-  const listKey = ["chat-read-conversations", emailAccountId, source, showDone];
+  const listKey = tagWaiting
+    ? null
+    : ["chat-read-conversations", emailAccountId, source, showDone, tag];
   const { data, isLoading, error, mutate } = useSWR(
     listKey,
     async () => {
       const response = await fetchWithAccount({
-        url: `/api/chat-read/conversations?source=${source}&done=${showDone}`,
+        url: `/api/chat-read/conversations?source=${source}&done=${showDone}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}`,
         emailAccountId,
       });
       if (!response.ok) throw new Error("Failed to load chats");
@@ -83,6 +110,15 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
   );
   const providers = new Set(connected.map((connection) => connection.provider));
   const conversations = data?.conversations ?? [];
+
+  // The rows hold their tags: a change made anywhere reads them again.
+  useEffect(() => {
+    const onTagsChanged = () => {
+      mutate();
+    };
+    window.addEventListener(TAGS_CHANGED_EVENT, onTagsChanged);
+    return () => window.removeEventListener(TAGS_CHANGED_EVENT, onTagsChanged);
+  }, [mutate]);
 
   const openConversation = useCallback(
     (conversationId: string) => {
@@ -131,6 +167,20 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
       )
         return;
       if (event.key === "Escape") setSelectedId(null);
+      if (
+        event.key.toLowerCase() === "t" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey
+      ) {
+        const id = selectedId ?? conversations[activeIndex]?.id;
+        const row = conversations.find((c) => c.id === id);
+        if (id && tagMenu.enabled && (row ? row.tagsAvailable : true)) {
+          event.preventDefault();
+          setTagsFor(id);
+        }
+        return;
+      }
       if (selectedId && event.key.toLowerCase() === "e") {
         event.preventDefault();
         setDone(selectedId, !showDone);
@@ -169,6 +219,7 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
     setDone,
     setSelectedId,
     showDone,
+    tagMenu.enabled,
   ]);
 
   return (
@@ -219,46 +270,98 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
                 ))}
             </div>
           )}
+          <div className="mt-2 empty:hidden">
+            <TagFilterChip
+              onChange={(value) => {
+                setTagParam(value);
+                setSelectedId(null);
+                setActiveIndex(0);
+              }}
+              value={tag || null}
+            />
+          </div>
         </div>
-        <LoadingContent loading={isLoading} error={error}>
-          {connected.length === 0 ? (
-            <p className="px-4 py-6 text-sm text-muted-foreground">
-              <Trans>
-                Connect Slack or Teams in Settings to see your conversations
-                here.
-              </Trans>
+        {tagStatus === "failed" || (tag && error) ? (
+          <div className="px-4 py-6 text-sm" role="alert">
+            <p>
+              <Trans>Couldn&apos;t filter by tag. Try again.</Trans>
             </p>
-          ) : (
-            <div
-              className="min-h-0 flex-1 overflow-y-auto pb-24"
-              role="listbox"
-              aria-label={t`Conversations`}
+            <Button
+              className="mt-3 min-h-11"
+              onClick={() => {
+                tagMenu.refresh();
+                mutate();
+              }}
+              size="sm"
+              variant="outline"
             >
-              {conversations.map((conversation, index) => (
-                <ConversationRow
-                  key={conversation.id}
-                  conversation={conversation}
-                  selected={selectedId === conversation.id}
-                  active={activeIndex === index}
-                  showWorkspace={
-                    connected.filter(
-                      (item) => item.provider === conversation.provider,
-                    ).length > 1
-                  }
-                  onOpen={() => {
-                    setActiveIndex(index);
-                    openConversation(conversation.id);
-                  }}
-                />
-              ))}
-              {conversations.length === 0 && (
-                <p className="px-4 py-6 text-sm text-muted-foreground">
-                  <Trans>No conversations yet.</Trans>
-                </p>
-              )}
-            </div>
-          )}
-        </LoadingContent>
+              <Trans>Try again</Trans>
+            </Button>
+            <Button
+              className="mt-3 ml-2 min-h-11"
+              onClick={() => setTagParam(null)}
+              size="sm"
+              variant="outline"
+            >
+              <Trans>Clear filters</Trans>
+            </Button>
+          </div>
+        ) : (
+          <LoadingContent loading={isLoading} error={error}>
+            {connected.length === 0 ? (
+              <p className="px-4 py-6 text-sm text-muted-foreground">
+                <Trans>
+                  Connect Slack or Teams in Settings to see your conversations
+                  here.
+                </Trans>
+              </p>
+            ) : (
+              <div
+                className="min-h-0 flex-1 overflow-y-auto pb-24"
+                role="listbox"
+                aria-label={t`Conversations`}
+              >
+                {conversations.map((conversation, index) => (
+                  <ConversationRow
+                    key={conversation.id}
+                    conversation={conversation}
+                    selected={selectedId === conversation.id}
+                    active={activeIndex === index}
+                    showWorkspace={
+                      connected.filter(
+                        (item) => item.provider === conversation.provider,
+                      ).length > 1
+                    }
+                    onOpen={() => {
+                      setActiveIndex(index);
+                      openConversation(conversation.id);
+                    }}
+                  />
+                ))}
+                {conversations.length === 0 &&
+                  (tag ? (
+                    <div className="px-4 py-6 text-sm text-muted-foreground">
+                      <p>
+                        <Trans>Nothing matches</Trans>
+                      </p>
+                      <Button
+                        className="mt-3 min-h-11"
+                        onClick={() => setTagParam(null)}
+                        size="sm"
+                        variant="outline"
+                      >
+                        <Trans>Clear filters</Trans>
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="px-4 py-6 text-sm text-muted-foreground">
+                      <Trans>No conversations yet.</Trans>
+                    </p>
+                  ))}
+              </div>
+            )}
+          </LoadingContent>
+        )}
       </section>
       <section
         className={`${selectedId ? "flex" : "hidden"} min-w-0 flex-1 flex-col min-[821px]:flex`}
@@ -271,6 +374,7 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
             onBack={() => setSelectedId(null)}
             onDone={(done) => setDone(selectedId, done)}
             onUnread={() => markUnread(selectedId)}
+            onTags={() => setTagsFor(selectedId)}
           />
         ) : (
           <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
@@ -278,6 +382,12 @@ export function ChatInbox({ emailAccountId }: { emailAccountId: string }) {
           </div>
         )}
       </section>
+      {tagsFor ? (
+        <TagPicker
+          onClose={() => setTagsFor(null)}
+          places={[{ kind: "conversation", conversationId: tagsFor }]}
+        />
+      ) : null}
     </div>
   );
 }
@@ -296,6 +406,18 @@ function ConversationRow({
   onOpen: () => void;
 }) {
   const { t } = useLingui();
+  const menu = useTagMenu();
+  const tags = withNames(
+    conversation.tags
+      ? settlePlaceValue(`conversation:${conversation.id}`, {
+          tags: conversation.tags,
+          available: conversation.tagsAvailable ?? false,
+          stale: conversation.tagsStale,
+          waiting: conversation.tagsWaiting,
+        }).tags
+      : [],
+    menu.tags,
+  );
   const unread = conversation.unreadCount > 0;
   return (
     <button
@@ -334,6 +456,13 @@ function ConversationRow({
             : ""}
         </span>
       </span>
+      {tags.length ? (
+        // Inert here: a row is one button, so a chip is changed in the open
+        // conversation.
+        <span className="mt-1 flex min-w-0 items-center gap-1 pl-4 max-sm:max-w-full max-sm:overflow-hidden">
+          {tagChipElements(tags)}
+        </span>
+      ) : null}
       {conversation.syncError && (
         <span className="mt-1 block pl-4 text-xs text-amber-600">
           <Trans>The latest read failed. Showing stored messages.</Trans>
@@ -349,14 +478,21 @@ function ChatReader({
   onBack,
   onDone,
   onUnread,
+  onTags,
 }: {
   emailAccountId: string;
   conversationId: string;
   onBack: () => void;
   onDone: (done: boolean) => void;
   onUnread: () => void;
+  onTags: () => void;
 }) {
   const { t } = useLingui();
+  const tagMenu = useTagMenu();
+  const place = { kind: "conversation" as const, conversationId };
+  const placeTags = usePlaceTags(place, tagMenu.enabled);
+  // Offered where an item can come: the engine is on and the link has a feed.
+  const canTag = tagMenu.enabled && placeTags?.available === true;
   const [olderPages, setOlderPages] = useState<Message[][]>([]);
   const [nextBefore, setNextBefore] =
     useState<GetChatReadConversationResponse["position"]>(null);
@@ -457,6 +593,19 @@ function ChatReader({
                 <MailIcon className="size-4" />
                 <Trans>Mark unread</Trans>
               </Button>
+              {canTag ? (
+                <Button
+                  variant="ghost"
+                  className="min-h-11"
+                  aria-label={t`Tags`}
+                  onClick={onTags}
+                >
+                  <TagsIcon className="size-4" />
+                  <span className="max-sm:sr-only">
+                    <Trans>Tags</Trans>
+                  </span>
+                </Button>
+              ) : null}
             </>
           )}
           {conversation?.openUrl && (
@@ -469,6 +618,9 @@ function ChatReader({
               </a>
             </Button>
           )}
+        </div>
+        <div className="px-4 py-2 empty:hidden">
+          <OpenTagChips enabled={canTag} place={place} />
         </div>
         {conversation?.syncError && (
           <p className="border-b px-4 py-2 text-xs text-amber-600">
