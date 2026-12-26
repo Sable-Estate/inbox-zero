@@ -21,8 +21,11 @@ export function mergeThreads(
   return {
     threads,
     labelsByAccount: { ...old.labelsByAccount, ...fresh.labelsByAccount },
-    // The mailbox just read again has the newer continuation mark.
-    nextPageToken: fresh.nextPageToken ?? old.nextPageToken,
+    // The mailbox just read again has the newer continuation mark; one that
+    // failed gave none, so the old one stays.
+    nextPageToken: fresh.failedAccountIds.includes(emailAccountId)
+      ? old.nextPageToken
+      : fresh.nextPageToken,
     failedAccountIds: withoutId(old.failedAccountIds, emailAccountId).concat(
       fresh.failedAccountIds,
     ),
@@ -38,7 +41,11 @@ export function mergeWaiting(
     ...old.rows.filter((row) => row.emailAccountId !== emailAccountId),
     ...fresh.rows,
   ]
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort(
+      (a, b) =>
+        Number(b.lateDays !== null) - Number(a.lateDays !== null) ||
+        b.date.localeCompare(a.date),
+    )
     .slice(0, TODAY_BLOCK_ROWS);
   return {
     rows,

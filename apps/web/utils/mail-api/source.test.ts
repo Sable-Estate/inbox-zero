@@ -1155,6 +1155,48 @@ describe("createEmailProviderMailboxSource", () => {
     ]);
   });
 
+  it("reads an automatic Outlook message again on its own so its message class is known", async () => {
+    const source = createEmailProviderMailboxSource({
+      accountId: "acc-1",
+      provider: {
+        name: "microsoft",
+        async getMessagesWithPagination() {
+          return {
+            messages: ["auto", "normal"].map((id) => ({
+              id,
+              threadId: "t1",
+              historyId: "9",
+              headers: { from: "ada@example.com" },
+              labelIds: ["INBOX"],
+              snippet: "Hi",
+              textPlain: "Hello",
+              automatic: id === "auto",
+            })),
+            nextPageToken: "next",
+          };
+        },
+        async getMailboxSyncPage() {
+          throw new Error("unused");
+        },
+      } as unknown as EmailProvider,
+    });
+    const result = await source.enumerate({
+      session: { accountId: "acc-1", generation: "g1" },
+      requestId: "r1",
+      signal: new AbortController().signal,
+      bootstrapId: "mailbox",
+      page: "{}",
+      pageSize: 50,
+    });
+    if (result.status !== "ok") throw new Error("expected ok");
+    expect(result.value.requiredHydration).toEqual([
+      { accountId: "acc-1", messageId: "auto" },
+    ]);
+    expect(result.value.bodies.map((body) => body.key.messageId)).toEqual([
+      "normal",
+    ]);
+  });
+
   it("hydrates attachment descriptors and meeting invitations with the body", async () => {
     const source = createEmailProviderMailboxSource({
       accountId: "acc-1",

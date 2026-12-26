@@ -3,8 +3,12 @@ import {
   clearAnsweredThreads,
   getAnsweredThreads,
   isAnsweredSince,
+  hideWaitingThread,
+  ignoreWaitingRead,
+  isWaitingHidden,
   markThreadAnswered,
   noteThreadsRead,
+  noteWaitingRead,
   unmarkThreadAnswered,
 } from "@/store/answered-threads";
 
@@ -69,5 +73,42 @@ describe("answered threads", () => {
     markThreadAnswered("box", "t1");
     clearAnsweredThreads();
     expect(isHidden(1)).toBe(false);
+  });
+
+  describe("waiting on others", () => {
+    const hidden = () => isWaitingHidden(getAnsweredThreads(), "box:t1");
+
+    it("hides a row until the list is read again, with no clock involved", () => {
+      noteWaitingRead({});
+      hideWaitingThread("box", "t1");
+      expect(hidden()).toBe(true);
+      noteWaitingRead({});
+      expect(hidden()).toBe(false);
+    });
+
+    it("hides a conversation the person wrote on, and shows it again if that fails", () => {
+      noteWaitingRead({});
+      markThreadAnswered("box", "t1");
+      expect(hidden()).toBe(true);
+      unmarkThreadAnswered("box", "t1");
+      expect(hidden()).toBe(false);
+    });
+
+    it("a list made from one mailbox read again does not end what was hidden", () => {
+      noteWaitingRead({});
+      hideWaitingThread("box", "t1");
+      const merged = {};
+      ignoreWaitingRead(merged);
+      noteWaitingRead(merged);
+      expect(hidden()).toBe(true);
+    });
+
+    it("does not count the same read twice", () => {
+      const read = {};
+      noteWaitingRead(read);
+      hideWaitingThread("box", "t1");
+      noteWaitingRead(read);
+      expect(hidden()).toBe(true);
+    });
   });
 });

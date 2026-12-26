@@ -9,6 +9,7 @@ vi.mock("@/utils/redirect", () => ({
 }));
 
 import { swrFetcher } from "@/providers/swr-fetcher";
+import { BRAND_NAME } from "@/utils/branding";
 import { SIGNED_OUT_ELSEWHERE_HEADER } from "@/utils/config";
 
 describe("swrFetcher after a refused request", () => {
@@ -49,5 +50,29 @@ describe("swrFetcher after a refused request", () => {
 
     await expect(swrFetcher("/api/user/devices")).rejects.toThrow();
     expect(redirectToSafeUrlMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("swrFetcher", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("replaces the browser's opaque network error with a readable one", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    );
+
+    await expect(swrFetcher("/api/user/email-account")).rejects.toThrow(
+      `Couldn't connect to ${BRAND_NAME}. Check your internet connection and try again.`,
+    );
+  });
+
+  it("lets aborted requests through unchanged", async () => {
+    const abort = new DOMException("The operation was aborted.", "AbortError");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(abort));
+
+    await expect(swrFetcher("/api/user/email-account")).rejects.toBe(abort);
   });
 });

@@ -44,6 +44,7 @@ import {
   determineConversationStatus,
   updateThreadTrackers,
 } from "@/utils/reply-tracker/handle-conversation-status";
+import { getAutomaticKind } from "@/utils/reply-tracker/automatic-message";
 import { removeConflictingThreadStatusLabels } from "@/utils/reply-tracker/label-helpers";
 import { shouldLearnAiSenderPatterns } from "@/utils/rule/ai-sender-pattern-learning";
 import {
@@ -609,6 +610,10 @@ async function executeMatchedRule(
         messageId: message.id,
         sentAt: internalDateToDate(message.internalDate),
         status: rule.systemType,
+        // Neither an automatic answer nor a failed delivery notice is an answer:
+        // the wait goes on, and reading the conversation decides whether the
+        // notice names a main recipient.
+        keepAwaiting: getAutomaticKind(message) !== null,
       }),
     ]);
   }

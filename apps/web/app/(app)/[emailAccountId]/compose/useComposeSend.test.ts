@@ -65,6 +65,7 @@ vi.mock("./queued-reply", () => ({
     messageId: "sent-msg-1",
     threadId: "thread-1",
   })),
+  unmarkWhenQueuedSendDoesNotSend: vi.fn(async () => undefined),
   READER_EMAIL_SETTLEMENT_TIMEOUT_MS: 30_000,
 }));
 

@@ -201,11 +201,11 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       ];
 
       await recordSentMessageOpen(
-        createSentMessageOpenToken(),
+        createSentMessageOpenToken("account-1"),
         load("GET", PERSON, new Date()),
       );
       await recordSentMessageOpen(
-        createSentMessageOpenToken(),
+        createSentMessageOpenToken("account-1"),
         load("HEAD", PERSON, new Date()),
       );
 
@@ -222,7 +222,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       sentSecondsAgo: number | null;
       createdSecondsBeforeSent?: number;
     }) {
-      const token = createSentMessageOpenToken();
+      const token = createSentMessageOpenToken("account-1");
       const sentAt = new Date(Date.now() - (sentSecondsAgo ?? 0) * SECOND);
       const createdAt = new Date(
         (sentSecondsAgo === null ? Date.now() : sentAt.getTime()) -

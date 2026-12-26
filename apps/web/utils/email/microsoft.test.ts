@@ -595,6 +595,21 @@ describe("OutlookProvider.sendEmail", () => {
     ).resolves.toEqual({ messageId: "sent-message-1" });
   });
 
+  it("does not fail a reply the provider accepted without an id", async () => {
+    outlookMailMock.replyToEmail.mockResolvedValueOnce({});
+    const provider = new OutlookProvider(
+      createMockOutlookClient([]),
+      createTestLogger(),
+    );
+
+    await expect(
+      provider.replyToEmail(
+        { id: "m1", threadId: "t1", headers: {} } as any,
+        "Hi",
+      ),
+    ).resolves.toEqual({ messageId: "" });
+  });
+
   it("fails when the provider omits the message ID", async () => {
     outlookMailMock.sendEmailWithPlainText.mockResolvedValueOnce({});
     const provider = new OutlookProvider(

@@ -25,7 +25,7 @@ import {
 } from "@/utils/outlook/odata-escape";
 import { uploadResumableChunks } from "@/utils/outlook/upload-session";
 import type { Logger } from "@/utils/logger";
-import type { SendEmailOptions } from "@/utils/email/types";
+import type { FinishOutgoingHtml, SendEmailOptions } from "@/utils/email/types";
 import { redirectToEmailTestSink } from "@/utils/email/test-sink";
 
 type GraphRecipient = {
@@ -122,15 +122,20 @@ export async function replyToEmail(
     bcc?: string;
     attachments?: Attachment[];
     timeZone?: string;
+    finishHtml?: FinishOutgoingHtml;
   },
 ) {
   ensureEmailSendingEnabled();
 
-  const { html } = createOutlookReplyContent({
+  const { html: replyHtml } = createOutlookReplyContent({
     textContent: reply,
     message,
     timeZone: options?.timeZone,
   });
+
+  const html = options?.finishHtml
+    ? await options.finishHtml(replyHtml)
+    : replyHtml;
 
   // Use createReply to create a properly threaded draft
   // Microsoft Graph's sendMail doesn't support setting In-Reply-To/References headers
@@ -209,6 +214,7 @@ export async function forwardEmail(
     content?: string;
     from?: string;
     timeZone?: string;
+    finishHtml?: FinishOutgoingHtml;
   },
   logger: Logger,
 ) {
@@ -263,6 +269,15 @@ export async function forwardEmail(
     forwardDraft.from?.emailAddress?.address,
   );
 
+  const forwardHtml = forwardEmailHtml({
+    content: options.content ?? "",
+    message,
+    timeZone: options.timeZone,
+  });
+  const forwardedHtml = options.finishHtml
+    ? await options.finishHtml(forwardHtml)
+    : forwardHtml;
+
   await withMicrosoftGraphWriteRetry(
     () =>
       client
@@ -279,11 +294,7 @@ export async function forwardEmail(
           }).subject,
           body: {
             contentType: "html",
-            content: forwardEmailHtml({
-              content: options.content ?? "",
-              message,
-              timeZone: options.timeZone,
-            }),
+            content: forwardedHtml,
           },
         }),
     logger,
