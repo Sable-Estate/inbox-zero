@@ -539,6 +539,41 @@ describe("save_workflow", () => {
     });
   });
 
+  it("asks again for the person's OK when the mailbox of a sending step changes", async () => {
+    prisma.engineConnection.findFirst.mockImplementation((async ({
+      where,
+    }: {
+      where: { id?: string };
+    }) =>
+      where.id === "conn-old"
+        ? null
+        : { id: "conn-old", source: "gmail" }) as never);
+    const first = (await save("anna", {
+      name: "W",
+      trigger: newItem,
+      steps: [findStep, sendStep],
+    })) as { id: string };
+    engine.allowSending(first.id);
+
+    prisma.engineConnection.findMany.mockResolvedValue([
+      { id: "conn-new", source: "microsoft_mail", sourceRowId: "ea-new" },
+    ] as never);
+    prisma.emailAccount.findMany.mockResolvedValue([
+      { id: "ea-new", email: "new@mail.example.test" },
+    ] as never);
+    const moved = (await save("anna", {
+      workflowId: first.id,
+      version: 1,
+      name: "W",
+      trigger: newItem,
+      steps: [findStep, sendStep],
+    })) as Record<string, unknown>;
+    expect(engine.latest(first.id)!.steps[1]).toMatchObject({
+      connection_id: "conn-new",
+    });
+    expect(moved.needsYourOk).toBe(true);
+  });
+
   it("answers in sentences when the engine is down, and when setup is not done", async () => {
     engine.down = 503;
     const down = await refusal(

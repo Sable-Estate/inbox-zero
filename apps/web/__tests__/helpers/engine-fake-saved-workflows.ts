@@ -265,7 +265,14 @@ export class FakeSavedWorkflowsEngine {
       ? createHash("sha256")
           .update(
             JSON.stringify(
-              sending.map((s) => [s.id, s.do, s.to, s.instruction]),
+              sending.map((s) => [
+                s.id,
+                s.do,
+                s.to,
+                s.instruction,
+                s.source ?? null,
+                s.connection_id ?? null,
+              ]),
             ),
           )
           .digest("hex")
