@@ -1,4 +1,5 @@
 import { env } from "@/env";
+import { BRAND_NAME, LEGACY_BRAND_NAME } from "@/utils/branding";
 import {
   extractEmailAddress,
   extractEmailAddresses,
@@ -9,7 +10,9 @@ import {
 // In prod: hello+ai@example.com
 // In dev: hello+ai-test@example.com
 const FILEBOT_SUFFIX = `ai${env.NODE_ENV === "development" ? "-test" : ""}`;
-const FILEBOT_DISPLAY_NAME = "Inbox Zero Assistant";
+const FILEBOT_DISPLAY_NAME = `${BRAND_NAME} Assistant`;
+// Mail already sent under the old name keeps being recognised.
+const LEGACY_FILEBOT_DISPLAY_NAME = `${LEGACY_BRAND_NAME} Assistant`;
 // Subjects written by utils/drive/filing-notifications.ts. Matched as a fallback
 // because some providers drop the Reply-To and From display name on replies.
 const FILEBOT_NOTIFICATION_SUBJECT =
@@ -110,7 +113,9 @@ export function isFilebotNotificationMessage({
   if (!toEmails.includes(normalizedUserEmail)) return false;
 
   const fromName = extractNameFromEmail(from).trim().toLowerCase();
-  return fromName === FILEBOT_DISPLAY_NAME.toLowerCase();
+  return [FILEBOT_DISPLAY_NAME, LEGACY_FILEBOT_DISPLAY_NAME].some(
+    (name) => fromName === name.toLowerCase(),
+  );
 }
 
 /**
