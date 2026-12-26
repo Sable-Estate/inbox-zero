@@ -527,6 +527,68 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     expect(world.thrownInside).toContain(429);
   });
 
+  const reset = () =>
+    Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("read ECONNRESET"), {
+        code: "ECONNRESET",
+      }),
+    });
+
+  it("connection reset in the middle: the messages read before it are sent", async () => {
+    for (let i = 1; i <= 30; i++) a.add({ id: `n${i}` });
+    let reads = 0;
+    a.beforeCall = (name) => {
+      if (name === "get" && ++reads > 10) throw reset();
+    };
+    await step();
+    await step();
+    expect((await engineIds()).length).toBe(10);
+    expect(
+      await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
+    ).toBe(0);
+  });
+
+  it("only network errors, five runs long: no message is given up", async () => {
+    for (let i = 1; i <= 10; i++) a.add({ id: `n${i}` });
+    await step();
+    await step();
+    await prisma.engineMailItem.updateMany({ data: { due: 1 } });
+    a.beforeCall = (name) => {
+      if (name === "get") throw reset();
+    };
+    for (let i = 0; i < 6; i++) await step(3 * HOUR());
+    expect(
+      await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
+    ).toBe(0);
+    a.beforeCall = null;
+    for (let i = 0; i < 4; i++) await step(3 * HOUR());
+    expect(await prisma.engineMailItem.count({ where: { due: 1 } })).toBe(0);
+    expect((await engineIds()).length).toBe(10);
+  });
+
+  it("one message that always resets among ten is given up after five tries, the nine are sent", async () => {
+    a.add({ id: "bad" });
+    for (let i = 1; i <= 9; i++) a.add({ id: `u${i}` });
+    a.beforeCall = (name) => {
+      if (name === "get" && a.calls.at(-1)?.params.id === "bad") throw reset();
+    };
+    for (let i = 0; i < 45; i++) {
+      await prisma.engineMailItem.updateMany({
+        where: { messageId: { startsWith: "u" } },
+        data: { due: 1 },
+      });
+      await step(5 * MINUTE);
+    }
+    const bad = await prisma.engineMailItem.findFirstOrThrow({
+      where: { messageId: "bad" },
+    });
+    expect(bad.tries).toBe(5);
+    expect(bad.due).toBe(0);
+    expect((await engineIds()).filter((id) => id.startsWith("u"))).toHaveLength(
+      9,
+    );
+  });
+
   it("a repair request that comes while the message is read is not lost", async () => {
     a.add({ id: "r1" });
     await step();

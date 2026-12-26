@@ -1,5 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { EngineMailItem } from "@/generated/prisma/client";
+import { extractErrorInfo } from "@/utils/gmail/retry";
+import { LocalMailSyncPausedError } from "@/utils/email/local-mail-sync-budget";
 import type { RunClock } from "@/utils/engine/run-clock";
 import type { EngineItem } from "@/utils/engine/types";
 
@@ -72,7 +74,8 @@ export type MailRead<M> =
   | {
       id: string;
       gone: false;
-      failed: { status?: number; error: unknown };
+      // `network`: no answer came at all (reset, name not found, fetch failed).
+      failed: { status?: number; network?: true; error: unknown };
       message?: undefined;
     }
   | { id: string; gone: false; failed?: undefined; message: M };
@@ -110,3 +113,12 @@ export type PassTools = {
     save: Commit,
   ): Promise<void>;
 };
+
+// No answer from the provider at all: not a status, not the budget's own pause.
+// It is held against the message only once another message was read after it.
+export function isNetworkError(error: unknown) {
+  return (
+    !(error instanceof LocalMailSyncPausedError) &&
+    extractErrorInfo(error).status === undefined
+  );
+}

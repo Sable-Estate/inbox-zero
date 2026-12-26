@@ -30,6 +30,7 @@ import {
   DUE,
   GIVE_UP_TRIES,
   HOUR_MS,
+  isNetworkError,
   MessageError,
   MINUTE_MS,
   type MailAdapter,
@@ -120,6 +121,12 @@ export function outlookAdapter(
           // Only this message is at fault; the others are still read.
           else if (isOwnFault(error))
             reads.push({ id, gone: false, failed: { status, error } });
+          else if (isNetworkError(error))
+            reads.push({
+              id,
+              gone: false,
+              failed: { network: true, error },
+            });
           else throw error;
         }
       }
@@ -247,7 +254,11 @@ export function outlookAdapter(
       const number = running ? state.checkNumber : state.checkNumber + 1;
       const position: CheckCursor = state.checkCursor
         ? (JSON.parse(state.checkCursor) as CheckCursor)
-        : { t: now.getTime() + CHECK_MARGIN_MS, skip: 0, startedAt: now.getTime() };
+        : {
+            t: now.getTime() + CHECK_MARGIN_MS,
+            skip: 0,
+            startedAt: now.getTime(),
+          };
       await pass.keepLease();
       const page = await listPage(graph("backfill"), walks.check, position, {
         prop: "receivedDateTime",

@@ -207,7 +207,7 @@ class Pass implements PassTools {
     if (lastRead >= 0) await this.chargeHeld();
     const decided: MailRead<unknown>[] = [];
     reads.forEach((read, i) => {
-      if (read.failed && (read.failed.status ?? 0) >= 500 && i > lastRead)
+      if (read.failed && isHoldable(read.failed) && i > lastRead)
         this.held.set(read.id, {
           row: byId.get(read.id) as Row,
           error: read.failed.error,
@@ -592,4 +592,10 @@ function leaseGuard(lease: Lease) {
 
 function isLeaseGuardFailure(error: unknown) {
   return error instanceof Error && /division by zero/i.test(error.message);
+}
+
+// A 5xx or a missing answer says little about the message until another one
+// is read after it.
+function isHoldable(failed: { status?: number; network?: true }) {
+  return failed.network === true || (failed.status ?? 0) >= 500;
 }

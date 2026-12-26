@@ -675,6 +675,72 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       ).toHaveLength(9);
     });
 
+    const reset = () =>
+      Object.assign(new TypeError("fetch failed"), {
+        cause: Object.assign(new Error("read ECONNRESET"), {
+          code: "ECONNRESET",
+        }),
+      });
+    const isRead = (url: string) => /^\/me\/messages\/[^/?]+$/.test(url);
+
+    it("connection reset in the middle: the messages read before it are sent", async () => {
+      fill(a, 30);
+      let reads = 0;
+      a.beforeCall = ({ url }) => {
+        if (isRead(url) && ++reads > 10) throw reset();
+      };
+      await step();
+      await step();
+      expect((await engineIds()).length).toBeGreaterThanOrEqual(10);
+      expect(
+        await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
+      ).toBe(0);
+    });
+
+    it("only network errors, five runs long: no message is given up", async () => {
+      fill(a, 12);
+      await step();
+      await step();
+      await prisma.engineMailItem.updateMany({ data: { due: 1 } });
+      a.beforeCall = ({ url }) => {
+        if (isRead(url)) throw reset();
+      };
+      for (let i = 0; i < 6; i++) await step(3 * HOUR());
+      expect(
+        await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
+      ).toBe(0);
+      a.beforeCall = null;
+      for (let i = 0; i < 4; i++) await step(3 * HOUR());
+      expect(await prisma.engineMailItem.count({ where: { due: 1 } })).toBe(0);
+      expect(await engineIds()).toEqual(expectedIds(a));
+    });
+
+    it("one message that always resets among ten is given up after five tries, the nine are sent", async () => {
+      a.add({ id: "bad" });
+      for (let i = 1; i <= 9; i++) a.add({ id: `u${i}` });
+      await step();
+      await step();
+      a.beforeCall = ({ url }) => {
+        if (url === "/me/messages/bad") throw reset();
+      };
+      await prisma.engineMailItem.updateMany({
+        data: { due: 1, tries: 0, nextTryAt: null },
+      });
+      for (let i = 0; i < 45; i++) {
+        await prisma.engineMailItem.updateMany({
+          where: { messageId: { startsWith: "u" } },
+          data: { due: 1 },
+        });
+        await step(5 * MINUTE);
+      }
+      const bad = await prisma.engineMailItem.findFirstOrThrow({
+        where: { messageId: "bad" },
+      });
+      expect(bad.tries).toBe(5);
+      expect(bad.due).toBe(0);
+      expect(await engineIds()).toHaveLength(10);
+    });
+
     it("an error of the mailbox is not an error of a message: the folder list failing gives up on no message; a short page with a link is not the end; a 404 of the mailbox deletes nothing", async () => {
       fill(a, 12);
       a.failures.push({

@@ -4,7 +4,7 @@ import {
   withLocalMailSyncBudget,
 } from "@/utils/email/local-mail-sync-budget";
 import { extractErrorInfo } from "@/utils/gmail/retry";
-import type { MailRead } from "@/utils/engine/mail/pass-types";
+import { isNetworkError, type MailRead } from "@/utils/engine/mail/pass-types";
 
 export const MESSAGES_PER_RESERVATION = 10;
 const PART_DEPTH = 5;
@@ -56,6 +56,12 @@ export async function readGmailMessages({
           // Only this message is at fault; the others are still read.
           else if (status === 400 || (status !== undefined && status >= 500))
             reads.push({ id, gone: false, failed: { status, error } });
+          else if (isNetworkError(error))
+            reads.push({
+              id,
+              gone: false,
+              failed: { network: true, error },
+            });
           else throw error;
         }
       }
