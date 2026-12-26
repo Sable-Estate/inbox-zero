@@ -56,15 +56,14 @@ export function gmailAdapter(
       mapGmailMessage({ message, userLabels: labels, version }),
 
     async read(rows, priority) {
+      // Before the reads, so a failure of this call cannot lose messages read.
+      if (rows.length > 0) labels = await labelNames(priority);
       const reads = await readGmailMessages({
         gmail,
         emailAccountId,
         ids: rows.map((r) => r.messageId),
         priority,
       });
-      if (reads.some((r) => !r.gone && !r.failed)) {
-        labels = await labelNames(priority);
-      }
       return reads;
     },
 

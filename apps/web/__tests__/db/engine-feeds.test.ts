@@ -123,13 +123,44 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
 
   it("a stop before the commit, a replay and two runs at once: 1,200 rows arrive exactly once", async () => {
     await files("drive-a", 1200);
+    // The stop hits drive-a's commit only, whatever order the links run in.
+    const realTransaction = prisma.$transaction.bind(prisma) as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    let stopped = false;
     const transaction = vi
       .spyOn(prisma, "$transaction")
-      .mockImplementationOnce(async () => {
-        throw new Error("made-up stop");
-      });
+      .mockImplementation((async (...args: unknown[]) => {
+        const [work] = args;
+        if (typeof work !== "function") return await realTransaction(...args);
+        const driveA = await connection("drive-a");
+        return await realTransaction(async (tx: typeof prisma) => {
+          let lockedId: unknown;
+          const seen = new Proxy(tx, {
+            get(target, key, receiver) {
+              const value = Reflect.get(target, key, receiver);
+              if (key !== "$queryRaw") return value;
+              return (strings: unknown, ...values: unknown[]) => {
+                lockedId ??= values[0];
+                return (value as (...a: unknown[]) => unknown).call(
+                  target,
+                  strings,
+                  ...values,
+                );
+              };
+            },
+          });
+          const result = await work(seen);
+          if (!stopped && lockedId === driveA.id && result) {
+            stopped = true;
+            throw new Error("made-up stop");
+          }
+          return result;
+        });
+      }) as never);
     await runStoreFeeds(clock, frozenClock());
     transaction.mockRestore();
+    expect(stopped).toBe(true);
     expect(await prisma.engineOutbox.count()).toBe(0);
     expect(await prisma.engineMailItem.count()).toBe(0);
 

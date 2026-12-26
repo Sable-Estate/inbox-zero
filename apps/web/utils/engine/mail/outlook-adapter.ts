@@ -31,6 +31,7 @@ import {
   GIVE_UP_TRIES,
   HOUR_MS,
   isNetworkError,
+  MAX_NETWORK_STREAK,
   MessageError,
   MINUTE_MS,
   type MailAdapter,
@@ -100,7 +101,9 @@ export function outlookAdapter(
     async read(rows, p) {
       priority = p;
       const reads: MailRead<GraphMessage>[] = [];
+      let streak = 0;
       for (const row of rows) {
+        if (streak >= MAX_NETWORK_STREAK) break;
         const id = row.messageId;
         try {
           const message = await graphGet<GraphMessage>(graph(p), {
@@ -115,19 +118,21 @@ export function outlookAdapter(
               failed: { error: new Error("Outlook returned another message") },
             });
           else reads.push({ id, gone: false, message });
+          streak = 0;
         } catch (error) {
           const status = graphStatus(error);
           if (isItemNotFound(error)) reads.push({ id, gone: true });
           // Only this message is at fault; the others are still read.
           else if (isOwnFault(error))
             reads.push({ id, gone: false, failed: { status, error } });
-          else if (isNetworkError(error))
+          else if (isNetworkError(error, status)) {
+            streak++;
             reads.push({
               id,
               gone: false,
               failed: { network: true, error },
             });
-          else throw error;
+          } else throw error;
         }
       }
       return reads;

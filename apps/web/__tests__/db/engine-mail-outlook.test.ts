@@ -741,6 +741,22 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(await engineIds()).toHaveLength(10);
     });
 
+    it("an expired sign-in, a 403 and a 429 on a message stop the read at the first one", async () => {
+      fill(a, 12);
+      await step();
+      await step();
+      for (const status of [401, 403, 429]) {
+        await prisma.engineMailItem.updateMany({ data: { due: 1 } });
+        a.failures = [{ match: isRead, status, times: 1000 }];
+        const before = a.calls.filter((c) => isRead(c.url)).length;
+        await step(3 * HOUR());
+        expect(a.calls.filter((c) => isRead(c.url)).length - before).toBe(1);
+        expect(
+          await prisma.engineMailItem.count({ where: { tries: { gt: 0 } } }),
+        ).toBe(0);
+      }
+    });
+
     it("an error of the mailbox is not an error of a message: the folder list failing gives up on no message; a short page with a link is not the end; a 404 of the mailbox deletes nothing", async () => {
       fill(a, 12);
       a.failures.push({
