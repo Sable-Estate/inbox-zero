@@ -598,6 +598,30 @@ describe("MCP tool permissions and rule writes", () => {
     expect(prisma.savedOutput.upsert).not.toHaveBeenCalled();
   });
 
+  it("save_output stores the title and text as given, and says so", async () => {
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([]);
+    prisma.oauthClient.findUnique.mockResolvedValue(null);
+    prisma.savedOutput.upsert.mockResolvedValue({ id: "out_1" } as never);
+
+    const tool = await getTool("save_output", ["mcp:write"]);
+    await tool({ title: "My own title", text: "My own text", sources: [] });
+
+    expect(prisma.savedOutput.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          title: "My own title",
+          text: "My own text",
+        }),
+      }),
+    );
+    const registration = registerTool.mock.calls.find(
+      ([name]) => name === "save_output",
+    );
+    expect(registration?.[1].description).toContain(
+      "The title and text are stored as given",
+    );
+  });
+
   it("saves with one call when mcp:write is granted", async () => {
     vi.mocked(listMcpEmailAccounts).mockResolvedValue([
       { id: "ea_1", email: "a@example.com", name: null, provider: "google" },

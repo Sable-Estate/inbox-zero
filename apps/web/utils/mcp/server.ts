@@ -816,7 +816,7 @@ export async function handleMcpServerRequest(
       {
         title: "Save output",
         description:
-          "Save an answer to the signed-in person's Outputs so they can find it later, with the sources it's based on. Use when the user asks to save, keep or remember an answer. Title and source details are looked up and stored independently of what's given here, never taken as-is. Saving the same answer again updates it instead of duplicating it.",
+          "Save an answer to the signed-in person's Outputs so they can find it later, with the sources it's based on. Use when the user asks to save, keep or remember an answer. The title and text are stored as given; each source's title and link are looked up from its ids. Saving the same answer again updates it instead of duplicating it.",
         inputSchema: saveOutputInputShape,
         annotations: { ...mailboxWriteAnnotations, title: "Save output" },
       },
