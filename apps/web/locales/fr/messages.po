@@ -616,6 +616,10 @@ msgid "{filename} wasn't attached because Raven Drive is not available."
 msgstr "{filename} n'a pas été joint car Raven Drive n'est pas disponible."
 
 #: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
+msgid "{filename} wasn't attached because the download stopped. Try again."
+msgstr "{filename} n'a pas été joint car le téléchargement s'est arrêté. Réessayez."
+
+#: app/(app)/[emailAccountId]/compose/useComposeAttachments.ts
 msgid "{filename} wasn't attached because the file is no longer in Raven Drive."
 msgstr "{filename} n'a pas été joint car le fichier n'est plus dans Raven Drive."
 
@@ -639,6 +643,10 @@ msgstr "{folders, plural, one {# dossier} other {# dossiers}}, {files, plural, o
 #: app/(app)/premium/Pricing.tsx
 msgid "{formattedPrice}/mo"
 msgstr "{formattedPrice}/mois"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{headingCount} results"
+msgstr "{headingCount} résultats"
 
 #: components/assistant-chat/tools.tsx
 msgid "{hiddenCount, plural, one {+ # more sender not shown} other {+ # more senders not shown}}"
@@ -905,6 +913,10 @@ msgstr "{unhandledCount, plural, one {Tu as # e-mail non lu dans ta boîte de r�
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
 msgid "{userEmail} connected"
 msgstr "{userEmail} connecté"
+
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "{visibleCount, plural, one {# result} other {# results}}"
+msgstr "{visibleCount, plural, one {# résultat} other {# résultats}}"
 
 #. placeholder {0}: headingTotal.toLocaleString()
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
@@ -3318,10 +3330,18 @@ msgstr "Vérifie les performances de tes règles sur des e-mails précédents"
 msgid "Check how your the cold email blocker performs against previous emails."
 msgstr "Vérifie les performances du bloqueur d’e-mails de prospection sur des e-mails précédents."
 
-#: app/(app)/[emailAccountId]/mail/ScheduledEmailList.tsx
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Check Sent"
 msgstr "Vérifier les envoyés"
+
+#: components/email-list/ThreadDeliveryStatus.tsx
+msgid "Check Sent in {address}"
+msgstr "Vérifier les envoyés de {address}"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Check Sent in {address} before retrying."
+msgstr "Vérifiez les envoyés de {address} avant de réessayer."
 
 #: app/(app)/shared/[conversationId]/SharedConversationReader.tsx
 msgid "Checking access…"
@@ -4183,8 +4203,16 @@ msgid "Could not move these emails to trash."
 msgstr "Impossible de mettre ces e-mails à la corbeille."
 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Could not prepare the letter in the other mailbox. Nothing was sent."
+msgstr "Impossible de préparer la lettre dans l'autre boîte. Rien n'a été envoyé."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "Could not queue this email. Try again."
 msgstr "Impossible de mettre cet e-mail en file d’attente. Réessaie."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Could not read {filename}. Nothing was sent."
+msgstr "Impossible de lire {filename}. Rien n'a été envoyé."
 
 #: components/email-list/ThreadDeliveryStatus.tsx
 msgid "Could not refresh. Showing the last known status."
@@ -4291,6 +4319,18 @@ msgstr "Impossible de charger le contexte public"
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Couldn't load scheduled emails of: {0}"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files"
+msgstr "Impossible de charger les fichiers"
+
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
+msgid "Couldn't load the files."
+msgstr "Impossible de charger les fichiers."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Couldn't load the files. Try again before sending."
+msgstr "Impossible de charger les fichiers. Réessayez avant d'envoyer."
 
 #: components/email-list/AttachmentPreview.tsx
 msgid "Couldn't load this attachment."
@@ -4461,14 +4501,6 @@ msgstr "Créer des catégories"
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 msgid "Create Category"
 msgstr "Créer une catégorie"
-
-#: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail and files, and manage rules"
-#~ msgstr "Créer des brouillons, organiser les e-mails et les fichiers, et gérer les règles"
-
-#: utils/mcp/permission-label.ts
-#~ msgid "Create drafts, organize mail, and manage rules"
-#~ msgstr "Créer des brouillons, organiser les e-mails et gérer les règles"
 
 #: utils/mcp/permission-label.ts
 msgid "Create drafts, save answers, organize mail and files, and manage rules"
@@ -6819,6 +6851,11 @@ msgstr "Relance rédigée pour toi"
 msgid "Follow-up reminders"
 msgstr "Rappels de relance"
 
+#. placeholder {0}: pageState.q
+#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
+msgid "for “{0}”"
+msgstr "pour « {0} »"
+
 #: app/(app)/[emailAccountId]/assistant/AvailableActionsPanel.tsx
 msgid "For developers: trigger external integrations by sending email data to a custom URL"
 msgstr "Pour les développeurs : déclenche des intégrations externes en envoyant les données des e-mails à une URL personnalisée"
@@ -6974,7 +7011,7 @@ msgstr "expéditeur"
 msgid "From"
 msgstr "De"
 
-#. placeholder {0}: selectedSendAs?.email ?? sendingAddress
+#. placeholder {0}: selectedSendAs?.email ?? senderAddress
 #: app/(app)/[emailAccountId]/compose/ComposeHeaderFields.tsx
 msgid "from {0}"
 msgstr "de {0}"
@@ -6998,17 +7035,13 @@ msgstr "Depuis le chat"
 msgid "From chat · {0} of {1}"
 msgstr "Depuis le chat · {0} sur {1}"
 
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From Raven Drive"
-msgstr "Depuis Raven Drive"
-
-#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
-msgid "From this device"
-msgstr "Depuis cet appareil"
-
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From email"
 msgstr "Par e-mail"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From Raven Drive"
+msgstr "Depuis Raven Drive"
 
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
@@ -7018,6 +7051,10 @@ msgstr "De l'expéditeur"
 #: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "From the assistant"
 msgstr "De l'assistant"
+
+#: app/(app)/[emailAccountId]/compose/ComposeAttachButton.tsx
+msgid "From this device"
+msgstr "Depuis cet appareil"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -11541,6 +11578,10 @@ msgstr "Reconnecte ton compte pour envoyer cette réponse"
 msgid "Reconnect your calendar"
 msgstr "Reconnecte ton agenda"
 
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Reconnect your email account to send this reply."
+msgstr "Reconnectez votre compte de messagerie pour envoyer cette réponse."
+
 #: app/(app)/[emailAccountId]/integrations/IntegrationRow.tsx
 msgid "Reconnecting..."
 msgstr "Reconnexion..."
@@ -11606,6 +11647,10 @@ msgstr "Régénérer le secret"
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "Rejected"
 msgstr "Refusée"
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "Reload your other tabs, then send again."
+msgstr "Rechargez vos autres onglets, puis renvoyez."
 
 #: app/(app)/[emailAccountId]/compose/DeliveryOptions.tsx
 #: lib/shortcuts/registry.ts
@@ -11781,6 +11826,10 @@ msgstr "Répondre"
 #: lib/shortcuts/registry.ts
 msgid "Reply all"
 msgstr "Répondre à tous"
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Reply could not be kept on this device. Copy your text before closing it."
+msgstr "La réponse n'a pas pu être conservée sur cet appareil. Copiez votre texte avant de la fermer."
 
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: utils/mail-engine/engine-delivery.ts
@@ -12830,6 +12879,11 @@ msgstr "Envoyé de 1 à 24 heures avant (tu choisis)"
 msgid "Sent email to {recipient}"
 msgstr "E-mail envoyé à {recipient}"
 
+#: app/(app)/[emailAccountId]/compose/undo-send.ts
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Sent from {address}"
+msgstr "Envoyé depuis {address}"
+
 #: app/(app)/[emailAccountId]/mail/mail-search-query.ts
 msgid "Sent Mail"
 msgstr "Envoyés"
@@ -13167,6 +13221,11 @@ msgstr ""
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "Sign in again"
 msgstr "Se reconnecter"
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "Sign in to {address} again to send from it."
+msgstr "Reconnectez-vous à {address} pour envoyer depuis cette boîte."
 
 #. placeholder {0}: data.email
 #: app/(app)/settings/EmailOtpSection.tsx
@@ -13860,10 +13919,6 @@ msgstr "La réponse s'est interrompue."
 msgid "The authentication request was invalid. Please try again."
 msgstr "La demande d'authentification n'était pas valide. Réessaie."
 
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
-msgid "The draft could not be moved to that mailbox. It stays where it is."
-msgstr "Le brouillon n'a pas pu être déplacé vers cette boîte. Il reste où il est."
-
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply action could not be completed."
 msgstr "L'action de brouillon de réponse n'a pas pu être effectuée."
@@ -13875,6 +13930,10 @@ msgstr "L'action de brouillon de réponse nécessite un canal de messagerie."
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The draft reply could not be sent to the messaging channel."
 msgstr "Le brouillon de réponse n'a pas pu être envoyé au canal de messagerie."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "The draft this letter was written in is gone. Nothing was sent."
+msgstr "Le brouillon dans lequel cette lettre a été écrite n'existe plus. Rien n'a été envoyé."
 
 #: app/(app)/[emailAccountId]/onboarding/StepDraft.tsx
 msgid "The drafts will appear in your inbox, written in your tone.<0/>Our AI learns from your previous conversations to draft the best reply."
@@ -13907,6 +13966,10 @@ msgstr "Échec de la dernière lecture. Affichage des messages enregistrés."
 #: app/(app)/[emailAccountId]/compose/useComposeDraft.ts
 msgid "The local draft will be discarded. A mailbox draft may still exist; check Drafts in Gmail or Outlook."
 msgstr "Le brouillon local sera supprimé. Un brouillon peut encore exister dans ta messagerie ; vérifie les brouillons dans Gmail ou Outlook."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "The mailbox you chose to send from is no longer linked. Choose another From."
+msgstr "La boîte depuis laquelle vous avez choisi d'envoyer n'est plus liée. Choisissez un autre expéditeur."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "The meeting notetaker is turned off on this server. Set NEXT_PUBLIC_MEETING_RECORDER_ENABLED=true and see the self-hosting docs to configure it."
@@ -13961,11 +14024,6 @@ msgstr "La notification à l'expéditeur n'a pas pu être envoyée car l'adresse
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
 msgid "The sender notification could not be sent."
 msgstr "La notification à l'expéditeur n'a pas pu être envoyée."
-
-#. placeholder {0}: outcome.failedAttachments.join(", ")
-#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
-msgid "The sender was not changed. This file could not be moved: {0}"
-msgstr ""
 
 #: app/(app)/[emailAccountId]/integrations/Integrations.tsx
 msgid "The service returned an authorization error. Please try again."
@@ -14157,6 +14215,14 @@ msgstr "Cet e-mail n'a pas d'objet."
 msgid "This email history is incomplete."
 msgstr "L'historique de cet e-mail est incomplet."
 
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "This email may have been sent. Check Sent before sending again."
+msgstr "Cet e-mail a peut-être été envoyé. Vérifiez les envoyés avant de le renvoyer."
+
+#: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
+msgid "This email may have been sent. Check Sent in {address} before sending again."
+msgstr "Cet e-mail a peut-être été envoyé. Vérifiez les envoyés de {address} avant de le renvoyer."
+
 #: app/(app)/[emailAccountId]/stats/EmailActionsAnalytics.tsx
 msgid "This feature is disabled. Contact your admin to enable it."
 msgstr "Cette fonctionnalité est désactivée. Contacte ton administrateur pour l'activer."
@@ -14244,6 +14310,10 @@ msgstr "Cette personne t'a déjà écrit. Ce n'est pas un e-mail de prospection 
 #: app/(app)/[emailAccountId]/compose/compose-error-messages.ts
 msgid "This reply is already queued with different content. Check the thread delivery status."
 msgstr "Cette réponse est déjà en file d’attente avec un contenu différent. Vérifie le statut d’envoi de la conversation."
+
+#: app/(app)/[emailAccountId]/compose/useComposeSend.ts
+msgid "This reply may have been sent."
+msgstr "Cette réponse a peut-être été envoyée."
 
 #: app/(app)/[emailAccountId]/compose/useComposeSend.ts
 msgid "This reply may have been sent. Check Sent before retrying."
@@ -14583,6 +14653,7 @@ msgstr "Essaie une date comme demain à 15 h."
 msgid "Try a different filter or date range."
 msgstr "Essaie un autre filtre ou une autre période."
 
+#: app/(app)/[emailAccountId]/compose/ComposeEmailForm.tsx
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 #: app/(app)/[emailAccountId]/mail/FailedMailboxesNote.tsx
 #: app/(app)/[emailAccountId]/mail/SenderContextPanel.tsx
@@ -16097,16 +16168,3 @@ msgstr "Ta voix"
 #: app/(app)/[emailAccountId]/calendars/CreateBookingLinkDialog.tsx
 msgid "your-name"
 msgstr "ton-nom"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{visibleCount, plural, one {# result} other {# results}}"
-msgstr "{visibleCount, plural, one {# résultat} other {# résultats}}"
-
-#. placeholder {0}: pageState.q
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "for “{0}”"
-msgstr "pour « {0} »"
-
-#: app/(app)/[emailAccountId]/search/SearchScreen.tsx
-msgid "{headingCount} results"
-msgstr "{headingCount} résultats"

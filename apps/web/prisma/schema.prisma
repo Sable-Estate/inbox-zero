@@ -3497,6 +3497,9 @@ model EngineMailReader {
   nextReadAt    DateTime
   tries         Int       @default(0)
   leaseUntil    DateTime?
+  checkCursor   String? // Outlook: where the check for permanent deletions is
+  checkNumber   Int       @default(0) // the check now running or last finished
+  checkNextAt   DateTime?
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 
@@ -3511,9 +3514,12 @@ model EngineMailItem {
   messageId    String
   seq          Int     @default(autoincrement())
   version      BigInt? // empty until sent
-  mark         String? // provider history id or stored-feed payload hash
+  mark         String? // Gmail historyId, Outlook changeKey and folder, or stored-feed payload hash
   files        Int     @default(0)
   due          Int     @default(0)
+  checkSeen    Int? // the check for permanent deletions that last named it
+  tries        Int     @default(0) // failed reads of this message in a row
+  nextTryAt    DateTime?
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 

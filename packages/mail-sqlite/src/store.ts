@@ -1485,6 +1485,9 @@ export async function createSqliteMailStore(
               status: String(row.status) as OperationState["status"],
               kind: payload.kind,
               changeKind: payload.changeKind,
+              ...(payload.sendFromAccountId
+                ? { sendFromAccountId: payload.sendFromAccountId }
+                : {}),
               change: payload.change,
               messageIds: [
                 ...new Set([
@@ -4012,9 +4015,11 @@ function parseOperationPayload(value: import("./driver").SqlValue) {
       change?: Record<string, unknown> & { kind?: string };
       replyToConversationId?: string | null;
       replyToMessageId?: string | null;
+      sendFrom?: { emailAccountId?: string };
     };
     return {
       kind: payload.kind ?? "unknown",
+      sendFromAccountId: payload.sendFrom?.emailAccountId,
       changeKind: payload.change?.kind ?? null,
       change: payload.change ?? null,
       conversationIds: payload.replyToConversationId
@@ -4025,6 +4030,7 @@ function parseOperationPayload(value: import("./driver").SqlValue) {
   } catch {
     return {
       kind: "unknown",
+      sendFromAccountId: undefined,
       changeKind: null,
       change: null,
       conversationIds: [],
