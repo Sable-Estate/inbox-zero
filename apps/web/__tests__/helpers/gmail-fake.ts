@@ -8,6 +8,7 @@ type Mail = {
   from: string;
   to: string;
   cc?: string;
+  bcc?: string;
   attachments: { name: string; inline?: boolean; mime?: string }[];
   // Planted: never to be asked for, stored, sent or logged.
   bodyText: string;
@@ -85,10 +86,13 @@ export class FakeMailbox {
       messages: {
         list: (params: any) =>
           this.call("list", params, async () => {
-            const sorted = this.kept().sort(
-              (a, b) =>
-                b.internalDate - a.internalDate || (a.id < b.id ? 1 : -1),
-            );
+            const wanted = (params.labelIds ?? []) as string[];
+            const sorted = this.kept()
+              .filter((m) => wanted.every((l) => m.labelIds.includes(l)))
+              .sort(
+                (a, b) =>
+                  b.internalDate - a.internalDate || (a.id < b.id ? 1 : -1),
+              );
             const start = params.pageToken
               ? Number(String(params.pageToken).slice(1))
               : 0;
@@ -194,7 +198,7 @@ export class FakeMailbox {
       { name: "From", value: mail.from },
       { name: "To", value: mail.to },
       ...(mail.cc ? [{ name: "Cc", value: mail.cc }] : []),
-      { name: "Bcc", value: "hidden@example.invalid" },
+      { name: "Bcc", value: mail.bcc ?? "hidden@example.invalid" },
       { name: "Message-ID", value: `<${mail.id}@example.invalid>` },
     ];
     return {

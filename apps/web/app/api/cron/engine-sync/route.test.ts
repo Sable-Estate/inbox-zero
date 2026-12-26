@@ -1,17 +1,28 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { runEngineSyncMock, runStoreFeedsMock, sendDueTagChangesMock } =
-  vi.hoisted(() => ({
-    runEngineSyncMock: vi.fn(),
-    runStoreFeedsMock: vi.fn(),
-    sendDueTagChangesMock: vi.fn(),
-  }));
+const {
+  runEngineSyncMock,
+  runStoreFeedsMock,
+  sendDueTagChangesMock,
+  runAddressBooksMock,
+} = vi.hoisted(() => ({
+  runEngineSyncMock: vi.fn(),
+  runStoreFeedsMock: vi.fn(),
+  sendDueTagChangesMock: vi.fn(),
+  runAddressBooksMock: vi.fn(),
+}));
 
 vi.mock("@/env", () => ({ env: { CRON_SECRET: "cron-secret" } }));
 vi.mock("@/utils/error", () => ({ captureException: vi.fn() }));
 vi.mock("@/utils/engine/run", () => ({
   runEngineSync: (...args: unknown[]) => runEngineSyncMock(...args),
+}));
+vi.mock("@/utils/engine/address-books/run", () => ({
+  runAddressBooks: (...args: unknown[]) => runAddressBooksMock(...args),
+}));
+vi.mock("@/utils/engine/address-books/signature-links", () => ({
+  runSignatureLinks: vi.fn(),
 }));
 vi.mock("@/utils/engine/tags/changes", () => ({
   sendDueTagChanges: (...args: unknown[]) => sendDueTagChangesMock(...args),
@@ -105,5 +116,24 @@ describe("engine sync cron route", () => {
       {} as never,
     );
     expect(response.status).toBe(200);
+  });
+
+  it("address books come last and a crash there does not fail the run", async () => {
+    runEngineSyncMock.mockResolvedValue({ engine: "on" });
+    runAddressBooksMock.mockRejectedValue(new Error("made-up crash"));
+    const response = await GET(
+      new NextRequest(URL, {
+        headers: { authorization: "Bearer cron-secret" },
+      }),
+      {} as never,
+    );
+    expect(response.status).toBe(200);
+    expect(sendDueTagChangesMock.mock.invocationCallOrder[0]).toBeLessThan(
+      runAddressBooksMock.mock.invocationCallOrder[0],
+    );
+    // the same clock goes to the sync and to the books
+    expect(runEngineSyncMock.mock.calls.at(-1)?.[1]).toBe(
+      runAddressBooksMock.mock.calls.at(-1)?.[0],
+    );
   });
 });

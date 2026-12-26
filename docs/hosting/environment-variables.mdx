@@ -169,7 +169,8 @@ Reference for environment variables relevant to self-hosting Inbox Zero. Hosted-
 | `UNSUBSCRIBE_WORKER_SECRET` | No* | Shared secret (at least 32 characters). Required when `UNSUBSCRIBE_WORKER_URL` is set. | — |
 | `NEXT_PUBLIC_SELF_HOSTED_LOGIN_FOOTER_TEXT` | No | Self-hosted login footer notice. When unset, the default login footer notice is shown. Set to `none` to hide the notice. | Default notice |
 | **Feature Flags** ||||
-| `NEXT_PUBLIC_CONTACTS_ENABLED` | No | Enable Gmail and Outlook contact suggestions while composing | `false` |
+| `NEXT_PUBLIC_CONTACTS_ENABLED` | No | Ask for the address book on the consent screen when a mailbox is linked, and suggest contacts while composing | `true` |
+| `NEXT_PUBLIC_GMAIL_OTHER_CONTACTS_ENABLED` | No | Also ask for and read Gmail Other Contacts (people the person has written to) | `true` |
 | `NEXT_PUBLIC_COOKIE_CONSENT_ENABLED` | No | Show a cookie banner to visitors in EU, EEA, UK and Swiss time zones, and hold back ad tracking, attribution cookies and session recordings until they accept. Analytics keep running without storing anything on the device. | `false` |
 | `NEXT_PUBLIC_EMAIL_SEND_ENABLED` | No | Enable email sending | `true` |
 | `NEXT_PUBLIC_MAIL_APP_ENABLED` | No | Show the built-in email app (inbox, reading and compose). Set to `false` to hide it and keep only the AI assistant | `true` |

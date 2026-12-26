@@ -6,13 +6,15 @@ export function getAccountLinkingAuthorizationUrl({
   provider,
   state,
   loginHint,
+  requiredOnly,
 }: {
   provider: "google" | "microsoft";
   state: string;
   loginHint?: string;
+  requiredOnly?: boolean;
 }) {
   if (provider === "microsoft") {
-    const url = new URL(getLinkingOAuth2Url({ loginHint }));
+    const url = new URL(getLinkingOAuth2Url({ loginHint, requiredOnly }));
     url.searchParams.set("state", state);
     return url.toString();
   }

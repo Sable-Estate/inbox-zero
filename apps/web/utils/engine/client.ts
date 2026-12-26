@@ -7,6 +7,16 @@ import type {
   EngineSharedItem,
   EngineSubject,
   EngineSubjectDetail,
+  AddressBookListing,
+  AddressBookPageRequest,
+  AddressBookPageResponse,
+  ContactLinkRequest,
+  ContactLinkResponse,
+  ContactsRequest,
+  ContactsResponse,
+  LinkedinDecisionRequest,
+  TimelineRequest,
+  TimelineResponse,
   FeedHealthResponse,
   IngestRequest,
   IngestResponse,
@@ -99,6 +109,77 @@ export function feedHealth(subject: EngineClaimSubject) {
   return call<FeedHealthResponse>({
     method: "GET",
     path: "/v1/health/feeds",
+    subject,
+  });
+}
+
+export function sendAddressBookPage(
+  subject: EngineClaimSubject,
+  request: AddressBookPageRequest,
+) {
+  return call<AddressBookPageResponse>({
+    method: "POST",
+    path: "/v1/address-books",
+    body: request,
+    subject,
+  });
+}
+
+export function listAddressBooks(subject: EngineClaimSubject) {
+  return call<AddressBookListing>({
+    method: "GET",
+    path: "/v1/address-books",
+    subject,
+  });
+}
+
+export function sendContactLinks(
+  subject: EngineClaimSubject,
+  request: ContactLinkRequest,
+) {
+  return call<ContactLinkResponse>({
+    method: "POST",
+    path: "/v1/contact-links",
+    body: request,
+    subject,
+  });
+}
+
+export function findContacts(
+  subject: EngineClaimSubject,
+  request: ContactsRequest,
+  options?: { signal?: AbortSignal; timeoutMs?: number },
+) {
+  return call<ContactsResponse>({
+    method: "POST",
+    path: "/v1/contacts",
+    body: request,
+    subject,
+    timeoutMs: options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    signal: options?.signal,
+  });
+}
+
+export function readTimeline(
+  subject: EngineClaimSubject,
+  request: TimelineRequest,
+) {
+  return call<TimelineResponse>({
+    method: "POST",
+    path: "/v1/timeline",
+    body: request,
+    subject,
+  });
+}
+
+export function sendLinkedinDecision(
+  subject: EngineClaimSubject,
+  request: LinkedinDecisionRequest,
+) {
+  return call<{ ok: true }>({
+    method: "POST",
+    path: "/v1/decisions",
+    body: request,
     subject,
   });
 }

@@ -31,6 +31,7 @@ import {
 } from "./compose-recipients";
 import {
   mergeContactSuggestions,
+  useEngineContacts,
   useLocalContactSuggestions,
 } from "./contact-suggestions";
 
@@ -121,14 +122,26 @@ export function ComposeContactRecipientField({
     query: debouncedQuery,
     active: active && normalizedQuery === debouncedQuery,
   });
+  const engineContacts = useEngineContacts({
+    emailAccountId,
+    query: debouncedQuery,
+    active: active && normalizedQuery === debouncedQuery,
+  });
   const suggestions =
     normalizedQuery && normalizedQuery === debouncedQuery
       ? mergeContactSuggestions(
           localContacts,
+          engineContacts,
           contacts?.contacts ?? [],
           selectedAddresses,
         )
       : [];
+  // Asked for only when nothing else was found for what is typed.
+  const askToReconnect =
+    showReconnectPrompt &&
+    normalizedQuery !== "" &&
+    normalizedQuery === debouncedQuery &&
+    suggestions.length === 0;
 
   // The local input state resets on unmount (e.g. collapsing the recipient
   // fields), so the parent's pending entry must reset with it or hidden text
@@ -237,30 +250,28 @@ export function ComposeContactRecipientField({
             value={searchQuery}
           />
 
-          {active &&
-            env.NEXT_PUBLIC_CONTACTS_ENABLED &&
-            showReconnectPrompt && (
-              <div
-                className="absolute z-10 mt-1 flex w-80 items-center gap-3 rounded-md border bg-popover p-3 text-sm text-popover-foreground shadow-lg"
-                role="status"
+          {active && env.NEXT_PUBLIC_CONTACTS_ENABLED && askToReconnect && (
+            <div
+              className="absolute z-10 mt-1 flex w-80 items-center gap-3 rounded-md border bg-popover p-3 text-sm text-popover-foreground shadow-lg"
+              role="status"
+            >
+              <span className="flex-1">
+                <Trans>
+                  Reconnect this account to enable contact suggestions.
+                </Trans>
+              </span>
+              <Button
+                className="h-auto p-0"
+                disabled={isReconnectingContacts}
+                loading={isReconnectingContacts}
+                onClick={onReconnectContacts}
+                type="button"
+                variant="link"
               >
-                <span className="flex-1">
-                  <Trans>
-                    Reconnect this account to enable contact suggestions.
-                  </Trans>
-                </span>
-                <Button
-                  className="h-auto p-0"
-                  disabled={isReconnectingContacts}
-                  loading={isReconnectingContacts}
-                  onClick={onReconnectContacts}
-                  type="button"
-                  variant="link"
-                >
-                  <Trans>Reconnect</Trans>
-                </Button>
-              </div>
-            )}
+                <Trans>Reconnect</Trans>
+              </Button>
+            </div>
+          )}
 
           {active && !!suggestions.length && (
             <ComboboxOptions className="absolute z-20 mt-1 max-h-72 w-max min-w-full max-w-[min(28rem,calc(100vw-3rem))] overflow-auto rounded-md border bg-popover py-1 text-sm shadow-lg focus:outline-none">
