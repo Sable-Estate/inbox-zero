@@ -277,15 +277,18 @@ function fail(status: number, code: string): BookReply {
 
 export type FakeContact = {
   id: string;
-  address: string;
-  name?: string;
+  name: string | null;
+  names: string[];
+  addresses: string[];
+  handles: string[];
   item_count: number;
   newest_date: string | null;
-  written_to: boolean;
+  automatic: boolean;
+  me: boolean;
   saved: boolean;
-  automatic?: boolean;
-  me?: boolean;
+  written_to: boolean;
   linkedin: { url: string; from: string } | null;
+  suggestions: unknown[];
   refused?: string[];
 };
 
@@ -304,43 +307,53 @@ export class FakeContacts {
       sent_at?: string;
     }[]
   >();
-  decisions: { person: string; body: any }[] = [];
+  decisions: { id: string; person: string; body: any; undone: boolean }[] = [];
+  private readonly before = new Map<
+    string,
+    { refused: string[]; linkedin: FakeContact["linkedin"] }
+  >();
 
   list(body: any, person: string): BookReply {
-    const allowed = new Set([
-      "query",
-      "limit",
-      "address",
-      "written_to",
-      "linkedin",
-    ]);
-    if (!body || Object.keys(body).some((k) => !allowed.has(k)))
-      return fail(400, "invalid_request");
+    if (!body || typeof body !== "object") return fail(400, "invalid_json");
     if (body.linkedin !== undefined && body.linkedin !== "none")
       return fail(400, "invalid_request");
     if (body.written_to !== undefined && body.written_to !== true)
       return fail(400, "invalid_request");
-    const query = String(body.query ?? "").toLowerCase();
+    const words = String(body.words ?? "")
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
     const address =
       body.address === undefined ? null : String(body.address).toLowerCase();
+    const limit = body.limit ?? 50;
+    const start = body.cursor === undefined ? 0 : Number(body.cursor);
+    if (!Number.isInteger(start) || start < 0)
+      return fail(400, "invalid_request");
     const found = (this.contacts.get(person) ?? [])
-      .filter((c) => address === null || c.address.toLowerCase() === address)
       .filter(
         (c) =>
-          !query ||
-          c.address.toLowerCase().includes(query) ||
-          (c.name ?? "").toLowerCase().includes(query),
+          address === null ||
+          c.addresses.some((a) => a.toLowerCase() === address),
       )
+      .filter((c) => {
+        const text = [c.name ?? "", ...c.names, ...c.addresses]
+          .join(" ")
+          .toLowerCase();
+        return words.every((w) => text.includes(w));
+      })
       .filter((c) => !body.written_to || c.written_to)
       .filter((c) => body.linkedin !== "none" || c.linkedin === null)
       .sort(
         (a, b) =>
           Number(b.item_count > 0) - Number(a.item_count > 0) ||
           (b.newest_date ?? "").localeCompare(a.newest_date ?? ""),
-      )
-      .slice(0, body.limit ?? 50)
+      );
+    const page = found
+      .slice(start, start + limit)
       .map(({ refused: _refused, ...c }) => c);
-    return { status: 200, body: { contacts: found } };
+    const next_cursor =
+      start + limit < found.length ? String(start + limit) : null;
+    return { status: 200, body: { contacts: page, next_cursor } };
   }
 
   readTimeline(body: any, person: string): BookReply {
@@ -370,8 +383,13 @@ export class FakeContacts {
       (c) => c.id === body.contact,
     );
     if (!contact) return fail(404, "not_found");
-    this.decisions.push({ person, body });
+    const id = `linkedin-decision-${this.decisions.length + 1}`;
+    this.decisions.push({ id, person, body, undone: false });
     contact.refused ??= [];
+    this.before.set(id, {
+      refused: [...contact.refused],
+      linkedin: contact.linkedin,
+    });
     if (body.action === "refuse") {
       contact.refused.push(body.url);
       if (contact.linkedin?.url === body.url) contact.linkedin = null;
@@ -379,6 +397,45 @@ export class FakeContacts {
       contact.refused = contact.refused.filter((u) => u !== body.url);
       contact.linkedin = { url: body.url, from: "hand" };
     }
-    return { status: 200, body: { ok: true } };
+    return { status: 200, body: { decision: { id } } };
   }
+
+  hasDecision(id: string) {
+    return this.decisions.some((d) => d.id === id);
+  }
+
+  undo(id: string, person: string): BookReply {
+    const decision = this.decisions.find((d) => d.id === id);
+    if (!decision || decision.person !== person) return fail(404, "not_found");
+    if (decision.undone) return fail(409, "undo_outdated");
+    const contact = (this.contacts.get(person) ?? []).find(
+      (c) => c.id === decision.body.contact,
+    );
+    const before = this.before.get(id);
+    if (!contact || !before) return fail(404, "not_found");
+    contact.refused = before.refused;
+    contact.linkedin = before.linkedin;
+    decision.undone = true;
+    return { status: 200, body: { undone: true } };
+  }
+}
+
+export function fakeContact(
+  over: Partial<FakeContact> & { id: string },
+): FakeContact {
+  return {
+    name: null,
+    names: over.name ? [over.name] : [],
+    addresses: [],
+    handles: [],
+    item_count: 0,
+    newest_date: null,
+    automatic: false,
+    me: false,
+    saved: false,
+    written_to: false,
+    linkedin: null,
+    suggestions: [],
+    ...over,
+  };
 }

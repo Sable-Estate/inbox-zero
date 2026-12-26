@@ -10,10 +10,11 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadMessage } from "@/components/email-list/types";
 
-const { refuse, set, undoToast, toastError } = vi.hoisted(() => ({
+const { refuse, set, undo, undoToast, toastError } = vi.hoisted(() => ({
   toastError: vi.fn(),
   refuse: vi.fn(),
   set: vi.fn(),
+  undo: vi.fn(),
   undoToast: vi.fn(),
 }));
 vi.mock("@/providers/EmailAccountProvider", () => ({
@@ -22,6 +23,7 @@ vi.mock("@/providers/EmailAccountProvider", () => ({
 vi.mock("@/utils/actions/contact-linkedin", () => ({
   refuseContactLinkedinAction: { bind: () => refuse },
   setContactLinkedinAction: Object.assign(set, { bind: () => set }),
+  undoContactLinkedinAction: undo,
 }));
 vi.mock("next-safe-action/hooks", () => ({
   useAction: (
@@ -90,7 +92,8 @@ beforeEach(() => {
       "me@example.invalid": { contactId: "c2", linkedin: null },
     },
   });
-  refuse.mockResolvedValue({});
+  refuse.mockResolvedValue({ data: { decisionId: "d1" } });
+  undo.mockResolvedValue({});
   set.mockImplementation(async (...args: unknown[]) => {
     const input = (args.length > 1 ? args[1] : args[0]) as { url: string };
     // the action answers with the address in its one form
@@ -124,7 +127,7 @@ describe("LinkedIn in the details of an email", () => {
     );
     const { onUndo } = undoToast.mock.calls[0][0];
     await onUndo();
-    expect(set).toHaveBeenCalledWith("account-1", { contactId: "c1", url });
+    expect(undo).toHaveBeenCalledWith("account-1", { decisionId: "d1" });
     await screen.findByRole("link", { name: /LinkedIn profile of Mia/ });
   });
 
@@ -139,7 +142,7 @@ describe("LinkedIn in the details of an email", () => {
     });
     const { onUndo } = undoToast.mock.calls[0][0];
     await onUndo();
-    expect(set).not.toHaveBeenCalled();
+    expect(undo).not.toHaveBeenCalled();
   });
 
   it("Undo waits for the refusal before it lifts it", async () => {
@@ -151,10 +154,10 @@ describe("LinkedIn in the details of an email", () => {
     const { onUndo } = undoToast.mock.calls[0][0];
     const undone = onUndo();
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(set).not.toHaveBeenCalled();
-    settle({});
+    expect(undo).not.toHaveBeenCalled();
+    settle({ data: { decisionId: "d1" } });
     await undone;
-    expect(set).toHaveBeenCalledWith("account-1", { contactId: "c1", url });
+    expect(undo).toHaveBeenCalledWith("account-1", { decisionId: "d1" });
     await screen.findByRole("link", { name: /LinkedIn profile of Mia/ });
   });
 
@@ -162,7 +165,7 @@ describe("LinkedIn in the details of an email", () => {
     show();
     await screen.findByRole("link", { name: /LinkedIn profile of Mia/ });
     fireEvent.click(screen.getByText("Not this person"));
-    set.mockResolvedValue({ serverError: "This could not be saved." });
+    undo.mockResolvedValue({ serverError: "This could not be saved." });
     const { onUndo } = undoToast.mock.calls[0][0];
     await onUndo();
     expect(toastError).toHaveBeenCalledWith({

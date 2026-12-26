@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
+import { fakeContact } from "@/__tests__/helpers/engine-fake-books";
 
 const settings = vi.hoisted(() => ({
   ENGINE_URL: "http://engine.invalid" as string | undefined,
@@ -22,6 +23,7 @@ vi.mock("@/utils/auth", () => ({
 import {
   refuseContactLinkedinAction,
   setContactLinkedinAction,
+  undoContactLinkedinAction,
 } from "@/utils/actions/contact-linkedin";
 
 let engine: FakeEngine;
@@ -41,15 +43,13 @@ describe("Linkedin decisions", () => {
       orgId: "org-1",
     } as never);
     engine.people.contacts.set("person-a", [
-      {
+      fakeContact({
         id: "c1",
-        address: "mia@example.invalid",
+        addresses: ["mia@example.invalid"],
         item_count: 1,
-        newest_date: null,
         written_to: true,
-        saved: false,
         linkedin: { url, from: "signature" },
-      },
+      }),
     ]);
   });
 
@@ -67,17 +67,32 @@ describe("Linkedin decisions", () => {
     });
     expect(engine.people.contacts.get("person-a")![0].linkedin).toBeNull();
 
-    // Undo lifts the refusal of the same address
-    const undone = await setContactLinkedinAction("account-1", {
-      contactId: "c1",
-      url,
+    expect(refused?.data?.decisionId).toBeTruthy();
+
+    const undone = await undoContactLinkedinAction("account-1", {
+      decisionId: refused!.data!.decisionId,
     });
-    expect(undone?.data).toEqual({ url });
+    expect(undone?.serverError).toBeUndefined();
+    expect(engine.requests.at(-1)?.body).toEqual({});
     expect(engine.people.contacts.get("person-a")![0].linkedin).toEqual({
       url,
-      from: "hand",
+      from: "signature",
     });
     expect(engine.people.contacts.get("person-a")![0].refused).toEqual([]);
+  });
+
+  it("set by hand answers the decision's id, and Undo uses it", async () => {
+    const other = "https://www.linkedin.com/in/mia-by-hand";
+    const set = await setContactLinkedinAction("account-1", {
+      contactId: "c1",
+      url: other,
+    });
+    expect(set?.data?.url).toBe(other);
+    expect(set?.data?.decisionId).toBeTruthy();
+    await undoContactLinkedinAction("account-1", {
+      decisionId: set!.data!.decisionId,
+    });
+    expect(engine.people.contacts.get("person-a")![0].linkedin?.url).toBe(url);
   });
 
   it("a wrong form is said so and nothing is sent", async () => {

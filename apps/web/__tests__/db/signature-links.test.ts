@@ -28,7 +28,10 @@ vi.mock("@/env", async (importOriginal) => {
 
 import prisma from "@/utils/prisma";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
-import type { FakeContact } from "@/__tests__/helpers/engine-fake-books";
+import {
+  fakeContact,
+  type FakeContact,
+} from "@/__tests__/helpers/engine-fake-books";
 import { forgetAddressBookSupport } from "@/utils/engine/address-books/support";
 import {
   REREAD_AFTER_MS,
@@ -401,16 +404,13 @@ async function run(afterMs = 7 * HOUR) {
 }
 
 function contact(id: string, over: Partial<FakeContact> = {}): FakeContact {
-  return {
+  return fakeContact({
     id,
-    address: `${id}@example.invalid`,
+    addresses: [`${id}@example.invalid`],
     item_count: 2,
     newest_date: "2026-12-01T10:00:00Z",
-    written_to: false,
-    saved: false,
-    linkedin: null,
     ...over,
-  };
+  });
 }
 
 async function seedUser(id: string) {

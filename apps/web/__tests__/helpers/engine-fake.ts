@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { afterEach } from "vitest";
 import { FakeProjects } from "@/__tests__/helpers/engine-fake-projects";
 import { FakeBooks, FakeContacts } from "@/__tests__/helpers/engine-fake-books";
 
@@ -22,6 +23,140 @@ type Conn = {
   runs: Map<string, { generation: number; seen: Map<string, number> }>;
 };
 
+// What the engine reads of each request body; any other field is a mistake
+// of ours that the real engine would ignore, so the fake throws on it. The
+// names come from the engine's own definitions.
+const ITEM_FIELDS = [
+  "item_id",
+  "kind",
+  "version",
+  "op",
+  "title",
+  "people",
+  "dates",
+  "container",
+  "links",
+  "size",
+  "mime",
+  "labels",
+  "url",
+  "last_verified_at",
+];
+const SEARCH_FILTER_FIELDS = [
+  "kinds",
+  "people",
+  "tags",
+  "item_tags",
+  "subject",
+  "dates",
+  "source",
+  "thread",
+];
+const KNOWN_FIELDS: { route: RegExp; method: string; fields: string[] }[] = [
+  {
+    route: /^\/v1\/ingest$/,
+    method: "POST",
+    fields: [
+      "person_id",
+      "org_id",
+      "connection_id",
+      "source",
+      "epoch",
+      "batch_id",
+      "items",
+    ],
+  },
+  {
+    route: /^\/v1\/reconcile$/,
+    method: "POST",
+    fields: [
+      "connection_id",
+      "epoch",
+      "reconcile_id",
+      "page",
+      "final",
+      "items",
+    ],
+  },
+  {
+    route: /^\/v1\/search$/,
+    method: "POST",
+    fields: ["query", "filters", "cursor", "limit"],
+  },
+  {
+    route: /^\/v1\/address-books$/,
+    method: "POST",
+    fields: [
+      "connection_id",
+      "epoch",
+      "book",
+      "kind",
+      "mode",
+      "run_id",
+      "after",
+      "page",
+      "final",
+      "entries",
+      "removed",
+    ],
+  },
+  { route: /^\/v1\/contact-links$/, method: "POST", fields: ["links"] },
+  {
+    route: /^\/v1\/contacts$/,
+    method: "POST",
+    fields: ["words", "cursor", "limit", "address", "written_to", "linkedin"],
+  },
+  { route: /^\/v1\/timeline$/, method: "POST", fields: ["contact"] },
+  {
+    route: /^\/v1\/decisions$/,
+    method: "POST",
+    fields: ["kind", "action", "contact", "url", "tag_id", "items", "threads"],
+  },
+  { route: /^\/v1\/decisions\/[^/]+\/undo$/, method: "POST", fields: [] },
+  { route: /^\/v1\/tags$/, method: "POST", fields: ["name", "kind"] },
+  { route: /^\/v1\/tags\/read$/, method: "POST", fields: ["items", "threads"] },
+  { route: /^\/v1\/tags\/[^/]+$/, method: "POST", fields: ["name"] },
+  {
+    route: /^\/v1\/tags\/[^/]+\/items(\/remove)?$/,
+    method: "POST",
+    fields: ["items", "threads", "suggested"],
+  },
+  { route: /^\/v1\/subjects$/, method: "POST", fields: ["name", "type"] },
+  {
+    route: /^\/v1\/subjects\/[^/]+$/,
+    method: "POST",
+    fields: ["name", "archived", "owner_id"],
+  },
+  {
+    route: /^\/v1\/subjects\/[^/]+\/members$/,
+    method: "POST",
+    fields: ["person_id"],
+  },
+  {
+    route: /^\/v1\/subjects\/[^/]+\/shares$/,
+    method: "POST",
+    fields: ["connection_id", "item_id"],
+  },
+  { route: /^\/v1\/people\/[^/]+\/left$/, method: "POST", fields: ["org_id"] },
+  {
+    route: /^\/v1\/copies\/removed\/confirm$/,
+    method: "POST",
+    fields: ["share_ids"],
+  },
+];
+
+const created: FakeEngine[] = [];
+// A throw inside fetch is caught by the client as "unreachable"; this makes
+// the test itself fail.
+afterEach(() => {
+  const found = created.flatMap((e) => e.unknownFields);
+  created.length = 0;
+  if (found.length)
+    throw new Error(
+      `Request with a field the engine does not know: ${found.join("; ")}`,
+    );
+});
+
 export type FakeRequest = {
   method: string;
   path: string;
@@ -35,6 +170,7 @@ export class FakeEngine {
   readonly serviceKey: string;
   readonly claimKey: string;
   requests: FakeRequest[] = [];
+  unknownFields: string[] = [];
   connections = new Map<string, Conn>();
   removedPeople = new Set<string>();
   // Answer 503 (or any status) to everything while set.
@@ -92,6 +228,7 @@ export class FakeEngine {
   ) {
     this.serviceKey = serviceKey;
     this.claimKey = claimKey;
+    created.push(this);
   }
 
   fetch = async (
@@ -102,11 +239,14 @@ export class FakeEngine {
     const path = new URL(String(url)).pathname;
     const headers = init.headers as Record<string, string>;
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    const needsBody =
+      method === "POST" && /^\/v1\/decisions\/[^/]+\/undo$/.test(path);
     const claim = headers["x-user-claim"]
       ? this.verify(headers["x-user-claim"])
       : null;
     const request: FakeRequest = { method, path, body, person: claim?.sub };
     this.requests.push(request);
+    this.checkFields(method, path, body);
     await this.onRequest?.(request);
     if (this.slowMs)
       await new Promise<void>((resolve, reject) => {
@@ -117,6 +257,7 @@ export class FakeEngine {
         });
       });
 
+    if (needsBody && body === undefined) return error(400, "invalid_json");
     if (this.down !== null)
       return reply(this.down, {
         error: { code: "storage_unavailable", message: "x" },
@@ -187,6 +328,18 @@ export class FakeEngine {
       const r = this.people.readTimeline(body, claim!.sub);
       return reply(r.status, r.body);
     }
+    const linkedinUndo = path.match(/^\/v1\/decisions\/([^/]+)\/undo$/);
+    if (
+      linkedinUndo &&
+      method === "POST" &&
+      this.people.hasDecision(decodeURIComponent(linkedinUndo[1]))
+    ) {
+      const r = this.people.undo(
+        decodeURIComponent(linkedinUndo[1]),
+        claim!.sub,
+      );
+      return reply(r.status, r.body);
+    }
     // A tag decision shares the path with the LinkedIn one; its kind tells them apart.
     if (method === "POST" && path === "/v1/decisions" && body?.kind !== "tag") {
       const r = this.people.decide(body, claim!.sub);
@@ -206,6 +359,35 @@ export class FakeEngine {
       });
     return error(404, "not_found");
   };
+
+  private checkFields(method: string, path: string, body: any) {
+    if (body === undefined || body === null || typeof body !== "object") return;
+    const known = KNOWN_FIELDS.find(
+      (k) => k.method === method && k.route.test(path),
+    );
+    const unknown = known
+      ? Object.keys(body).filter((k) => !known.fields.includes(k))
+      : Object.keys(body);
+    if (path === "/v1/ingest" || path === "/v1/reconcile")
+      for (const item of body.items ?? [])
+        unknown.push(
+          ...Object.keys(item).filter(
+            (k) =>
+              !ITEM_FIELDS.includes(k) &&
+              !(path === "/v1/reconcile" && ["item_id", "version"].includes(k)),
+          ),
+        );
+    if (path === "/v1/search")
+      unknown.push(
+        ...Object.keys(body.filters ?? {}).filter(
+          (k) => !SEARCH_FILTER_FIELDS.includes(k),
+        ),
+      );
+    if (!unknown.length) return;
+    const message = `${method} ${path}: ${unknown.join(", ")}`;
+    this.unknownFields.push(message);
+    throw new Error(message);
+  }
 
   ingestRequests() {
     return this.requests.filter((r) => r.path === "/v1/ingest");

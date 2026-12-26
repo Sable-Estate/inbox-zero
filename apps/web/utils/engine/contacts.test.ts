@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
-import type { FakeContact } from "@/__tests__/helpers/engine-fake-books";
+import {
+  fakeContact,
+  type FakeContact,
+} from "@/__tests__/helpers/engine-fake-books";
 
 const settings = vi.hoisted(() => ({
   ENGINE_URL: "http://engine.invalid" as string | undefined,
@@ -18,16 +21,14 @@ import {
 
 let engine: FakeEngine;
 
-const contact = (over: Partial<FakeContact> & { id: string }): FakeContact => ({
-  address: `${over.id}@example.invalid`,
-  name: `Name ${over.id}`,
-  item_count: 3,
-  newest_date: "2026-12-01T10:00:00Z",
-  written_to: false,
-  saved: false,
-  linkedin: null,
-  ...over,
-});
+const contact = (over: Partial<FakeContact> & { id: string }): FakeContact =>
+  fakeContact({
+    addresses: [`${over.id}@example.invalid`],
+    name: `Name ${over.id}`,
+    item_count: 3,
+    newest_date: "2026-12-01T10:00:00Z",
+    ...over,
+  });
 
 describe("engine contacts", () => {
   beforeEach(() => {
@@ -69,6 +70,32 @@ describe("engine contacts", () => {
       "mia-saved@example.invalid",
       "mia-other@example.invalid",
     ]);
+  });
+
+  it("one line for each address of a contact, each address once", async () => {
+    engine.people.contacts.set("person-of-user-a", [
+      contact({
+        id: "dana",
+        name: "Dana Made-Up",
+        addresses: ["dana@one.example", "Dana@Two.example"],
+        written_to: true,
+      }),
+      contact({
+        id: "dana-again",
+        name: "Dana Made-Up",
+        addresses: ["DANA@one.example", "dana@three.example"],
+      }),
+    ]);
+    const found = await suggestEngineContacts({
+      userId: "user-a",
+      query: "dana",
+    });
+    expect(found).toEqual([
+      { emailAddress: "dana@one.example", name: "Dana Made-Up" },
+      { emailAddress: "Dana@Two.example", name: "Dana Made-Up" },
+      { emailAddress: "dana@three.example", name: "Dana Made-Up" },
+    ]);
+    expect(engine.requests.at(-1)?.body).toEqual({ words: "dana", limit: 20 });
   });
 
   it("a foreign mailbox id gives nothing: the person is the signed-in user's", async () => {
