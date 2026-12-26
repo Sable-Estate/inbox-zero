@@ -117,6 +117,13 @@ export async function searchStorageFiles({
       sizeBytes: row.sizeBytes === null ? null : Number(row.sizeBytes),
       modifiedAt: row.providerModifiedAt,
       link: row.webUrl,
+      // Raven Drive files have no address of their own; this route asks the
+      // file's space for a short-lived one.
+      openUrl:
+        row.webUrl ??
+        (row.source === "raven_drive"
+          ? `/api/user/storage/open?id=${encodeURIComponent(row.id)}`
+          : null),
       sourceMessageId: row.sourceMessageId,
       fileId: row.fileId,
       owner: row.ownerEmail,
