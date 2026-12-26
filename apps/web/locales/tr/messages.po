@@ -15968,6 +15968,10 @@ msgstr "Asistanınız gelen e-postaları bu kuralları kullanarak otomatik olara
 msgid "Your booking link for the AI to share when scheduling meetings"
 msgstr "Toplantı planlarken yapay zekanın paylaşacağı rezervasyon bağlantınız"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your drive isn't ready yet. Ask your administrator."
+msgstr "Sürücünüz henüz hazır değil. Yöneticinize danışın."
+
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Your email analytics are currently private. Enable access to let organization admins view your inbox statistics and usage data. This helps your team understand productivity and collaborate more effectively."
 msgstr "E-posta analizleriniz şu anda gizli. Kuruluş yöneticilerinin gelen kutusu istatistiklerinizi ve kullanım verilerinizi görüntülemesine izin vermek için erişimi etkinleştirin. Bu, ekibinizin verimliliği anlamasına ve daha etkili iş birliği yapmasına yardımcı olur."

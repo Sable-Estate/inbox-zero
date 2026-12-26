@@ -15968,6 +15968,10 @@ msgstr "你的助手会使用这些规则自动整理收到的邮件。"
 msgid "Your booking link for the AI to share when scheduling meetings"
 msgstr "供 AI 在安排会议时分享的你的预约链接"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your drive isn't ready yet. Ask your administrator."
+msgstr "你的云盘尚未就绪。请联系你的管理员。"
+
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Your email analytics are currently private. Enable access to let organization admins view your inbox statistics and usage data. This helps your team understand productivity and collaborate more effectively."
 msgstr "你的邮件分析数据目前为私密状态。启用访问后，组织管理员即可查看你的收件箱统计和使用数据。这有助于你的团队了解工作效率并更高效地协作。"

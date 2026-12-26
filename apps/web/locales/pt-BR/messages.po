@@ -15968,6 +15968,10 @@ msgstr "Seu assistente organiza automaticamente os e-mails recebidos usando esta
 msgid "Your booking link for the AI to share when scheduling meetings"
 msgstr "Seu link de agendamento para a IA compartilhar ao marcar reuniões"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your drive isn't ready yet. Ask your administrator."
+msgstr "Seu drive ainda não está pronto. Fale com seu administrador."
+
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Your email analytics are currently private. Enable access to let organization admins view your inbox statistics and usage data. This helps your team understand productivity and collaborate more effectively."
 msgstr "Suas estatísticas de e-mail estão privadas no momento. Ative o acesso para permitir que os administradores da organização vejam as estatísticas e os dados de uso da sua caixa de entrada. Isso ajuda sua equipe a entender a produtividade e colaborar de forma mais eficaz."

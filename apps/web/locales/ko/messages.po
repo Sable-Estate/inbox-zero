@@ -15968,6 +15968,10 @@ msgstr "어시스턴트가 이 규칙으로 받은 이메일을 자동으로 정
 msgid "Your booking link for the AI to share when scheduling meetings"
 msgstr "AI가 회의를 잡을 때 공유할 예약 링크"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your drive isn't ready yet. Ask your administrator."
+msgstr "드라이브가 아직 준비되지 않았습니다. 관리자에게 문의하세요."
+
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Your email analytics are currently private. Enable access to let organization admins view your inbox statistics and usage data. This helps your team understand productivity and collaborate more effectively."
 msgstr "이메일 분석은 현재 비공개예요. 액세스를 허용하면 조직 관리자가 받은편지함 통계와 사용 데이터를 볼 수 있어요. 팀이 생산성을 이해하고 더 효과적으로 협업하는 데 도움이 돼요."
