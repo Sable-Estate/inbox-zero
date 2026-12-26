@@ -1,7 +1,27 @@
 import type { gmail_v1 } from "@googleapis/gmail";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
-import { getGmailClientForEmail } from "@/utils/email-account-client";
+import {
+  getGmailClientForEmail,
+  getOutlookClientForEmail,
+} from "@/utils/email-account-client";
+import {
+  CHECK_SELECT,
+  graphGet,
+  isItemNotFound,
+  type GraphContext,
+  type GraphMessage,
+} from "@/utils/engine/mail/outlook-graph";
+import { folderTree } from "@/utils/engine/mail/outlook-folders";
+import {
+  isPictureInText,
+  outlookSentAt,
+} from "@/utils/engine/mail/outlook-map";
+import { createRunClock } from "@/utils/engine/run-clock";
+import {
+  getOutlookAttachment,
+  getOutlookAttachmentStream,
+} from "@/utils/outlook/attachment";
 import { createDriveProviderWithRefresh } from "@/utils/drive/provider";
 import { ensureEngineConnection } from "@/utils/engine/identity";
 import {
@@ -20,10 +40,13 @@ import type { EngineSource } from "@/utils/engine/types";
 
 const logger = createScopedLogger("projects-content");
 
-// Sources whose content we may read and keep: not Dropbox or Box (names only),
-// and Outlook only once its reader is registered.
+const INLINE_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
+
+// Sources whose content we may read and keep: not Dropbox or Box (names only).
+// A source is only offered once its feed is registered too.
 export const CONTENT_SOURCES: readonly EngineSource[] = [
   "gmail",
+  "microsoft_mail",
   "raven_drive",
   "google_drive",
   "onedrive",
@@ -100,6 +123,8 @@ export async function readItemContent(row: Row): Promise<Content> {
   switch (connection.source) {
     case "gmail":
       return await readGmail(connection.sourceRowId, row.itemId);
+    case "microsoft_mail":
+      return await readOutlook(connection.sourceRowId, row.itemId);
     case "raven_drive":
       return await readRavenFile(
         person.userId,
@@ -208,6 +233,112 @@ async function readGmail(
     inline,
   };
 }
+
+// Outlook: the same copy as for Gmail. Bcc is never selected, and a draft or a
+// message in Deleted Items or Junk is not readable here either.
+async function readOutlook(
+  emailAccountId: string,
+  itemId: string,
+): Promise<Content> {
+  const [messageId, fileNumber] = itemId.split("/file/");
+  const client = await getOutlookClientForEmail({ emailAccountId, logger });
+  const ctx: GraphContext = { client, emailAccountId, priority: "current" };
+  let message: OutlookBody;
+  try {
+    message = await graphGet<OutlookBody>(ctx, {
+      path: `/me/messages/${encodeURIComponent(messageId)}`,
+      select: `${CHECK_SELECT},conversationId,subject,from,toRecipients,ccRecipients,isDraft,body`,
+      expand:
+        "attachments($select=id,name,contentType,size,isInline,contentId)",
+    });
+  } catch (error) {
+    if (isItemNotFound(error)) throw new ContentUnavailableError("deleted");
+    throw error;
+  }
+  if (message.id !== messageId || message.isDraft)
+    throw new ContentUnavailableError("deleted");
+  const folders = folderTree({
+    client,
+    emailAccountId,
+    clock: createRunClock(new Date()),
+  });
+  if ((await folders.classify(message.parentFolderId, "current")).keptOut)
+    throw new ContentUnavailableError("deleted");
+
+  const attachments = message.attachments ?? [];
+  const real = attachments.filter((a) => !isPictureInText(a));
+  if (fileNumber !== undefined) {
+    const file = real[Number(fileNumber) - 1];
+    if (!file?.id) throw new ContentUnavailableError("deleted");
+    if ((file.size ?? 0) > PDS_MAX_FILE_BYTES)
+      throw new ContentUnavailableError("too_large");
+    try {
+      return {
+        kind: "file",
+        meta: {
+          name: file.name ?? "attachment",
+          mime: file.contentType ?? "application/octet-stream",
+          size: file.size ?? 0,
+        },
+        data: await getOutlookAttachmentStream(client, messageId, file.id),
+      };
+    } catch (error) {
+      if (isItemNotFound(error)) throw new ContentUnavailableError("deleted");
+      throw error;
+    }
+  }
+
+  const people = (list: OutlookBody["toRecipients"]) =>
+    (list ?? []).flatMap((r) => {
+      const address = r.emailAddress?.address?.trim().toLowerCase();
+      if (!address?.includes("@")) return [];
+      const name = r.emailAddress?.name?.trim();
+      return [{ address, name: name && name !== address ? name : null }];
+    });
+  const from = people(message.from ? [message.from] : []);
+  const to = people(message.toRecipients);
+  const cc = people(message.ccRecipients);
+  const isHtml = message.body?.contentType?.toLowerCase() === "html";
+  const inline: MailContent["inline"] = [];
+  for (const picture of attachments.filter(isPictureInText)) {
+    if (!picture.id || !picture.contentId) continue;
+    if ((picture.size ?? 0) > INLINE_PICTURE_MAX_BYTES) continue;
+    const full = await getOutlookAttachment(client, messageId, picture.id);
+    if (!full.contentBytes) continue;
+    inline.push({
+      cid: picture.contentId.replace(/^<|>$/g, "").trim(),
+      mime: picture.contentType ?? "application/octet-stream",
+      data: Buffer.from(full.contentBytes, "base64"),
+    });
+  }
+  return {
+    kind: "email",
+    meta: {
+      subject: message.subject ?? "",
+      from,
+      to,
+      cc,
+      date: new Date(outlookSentAt(message)).toISOString(),
+      people: [...from, ...to, ...cc],
+    },
+    threadId: message.conversationId ?? null,
+    attachments: real.map((a) => ({
+      name: a.name ?? "attachment",
+      mime: a.contentType ?? "application/octet-stream",
+      size: a.size ?? 0,
+    })),
+    html: isHtml ? (message.body?.content ?? null) : null,
+    text: isHtml ? null : (message.body?.content ?? null),
+    inline,
+  };
+}
+
+type OutlookBody = GraphMessage & {
+  body?: { contentType?: string | null; content?: string | null } | null;
+  attachments?: (NonNullable<GraphMessage["attachments"]>[number] & {
+    contentId?: string | null;
+  })[];
+};
 
 async function readRavenFile(
   userId: string,

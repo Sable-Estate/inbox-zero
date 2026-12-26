@@ -23,10 +23,23 @@ import {
   viaEngine,
 } from "@/utils/projects/access";
 import { addableSources } from "@/utils/projects/sources";
-import { getGmailClientForEmail } from "@/utils/email-account-client";
+import {
+  getGmailClientForEmail,
+  getOutlookClientForEmail,
+} from "@/utils/email-account-client";
+import {
+  graphGet,
+  isAllowedMessagesLink,
+  type GraphContext,
+  type GraphPage,
+} from "@/utils/engine/mail/outlook-graph";
+import { folderTree } from "@/utils/engine/mail/outlook-folders";
+import { createRunClock } from "@/utils/engine/run-clock";
 import { createScopedLogger } from "@/utils/logger";
 
 const logger = createScopedLogger("projects-actions");
+
+const MAX_CONVERSATION_PAGES = 10;
 
 export const UNDO_MS = 60 * 1000;
 
@@ -475,22 +488,63 @@ async function resolveTarget(userId: string, target: AddTarget) {
     where: {
       id: target.emailAccountId,
       userId,
-      account: { provider: "google" },
+      account: { provider: { in: ["google", "microsoft"] } },
     },
-    select: { id: true },
+    select: { id: true, account: { select: { provider: true } } },
   });
-  if (!account || !addable.includes("gmail"))
+  const source =
+    account?.account.provider === "google" ? "gmail" : "microsoft_mail";
+  if (!account || !addable.includes(source))
     throw new ProjectRefusedError("not_supported");
   const itemIds =
     target.kind === "thread"
-      ? await keptMessagesOfThread(account.id, target.id)
+      ? source === "gmail"
+        ? await keptMessagesOfThread(account.id, target.id)
+        : await keptMessagesOfConversation(account.id, target.id)
       : [target.id];
   return {
-    source: "gmail" as const,
+    source,
     sourceRowId: account.id,
     kind: "email" as const,
     itemIds,
   };
+}
+
+// The same for Outlook: the messages of one conversation, without drafts and
+// without what lies in Deleted Items or Junk.
+async function keptMessagesOfConversation(
+  emailAccountId: string,
+  conversationId: string,
+) {
+  const client = await getOutlookClientForEmail({ emailAccountId, logger });
+  const ctx: GraphContext = { client, emailAccountId, priority: "current" };
+  const folders = folderTree({
+    client,
+    emailAccountId,
+    clock: createRunClock(new Date()),
+  });
+  const kept: string[] = [];
+  let page = await graphGet<GraphPage>(ctx, {
+    path: "/me/messages",
+    select: "id,isDraft,parentFolderId",
+    filter: `conversationId eq '${conversationId.replaceAll("'", "''")}'`,
+    top: 50,
+  });
+  for (let pages = 0; ; pages++) {
+    for (const m of page.value) {
+      if (!m.id || m.isDraft) continue;
+      if ((await folders.classify(m.parentFolderId, "current")).keptOut)
+        continue;
+      kept.push(m.id);
+    }
+    const next = page["@odata.nextLink"];
+    if (!isAllowedMessagesLink(next) || pages >= MAX_CONVERSATION_PAGES) break;
+    page = await graphGet<GraphPage>(ctx, {
+      link: next as string,
+      top: 50,
+    });
+  }
+  return kept;
 }
 
 // All the emails of a conversation, without drafts, spam or trash.

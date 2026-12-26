@@ -99,7 +99,7 @@ import { ensureEngineConnection } from "@/utils/engine/identity";
 import { enqueueEngineItems } from "@/utils/engine/outbox";
 import { runLane } from "@/utils/engine/outbox";
 import { registerEngineFeed, unregisterEngineFeed } from "@/utils/engine/feed";
-import { gmailMailFeed } from "@/utils/engine/mail/mail-feed";
+import { mailFeed } from "@/utils/engine/mail/mail-feed";
 import { createRunClock } from "@/utils/engine/run-clock";
 import {
   ProjectUnavailableError,
@@ -155,7 +155,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Project pages", () => {
         logged.push(args.join(" "));
       });
     }
-    registerEngineFeed("gmail", gmailMailFeed);
+    registerEngineFeed("gmail", mailFeed);
     registerEngineFeed("raven_drive", {
       listItems: async () => ({ items: [], nextCursor: null }),
       readItems: async () => [],

@@ -57,7 +57,7 @@ vi.mock("@/utils/email-account-client", () => ({
 import prisma from "@/utils/prisma";
 import { FakeMailbox } from "@/__tests__/helpers/gmail-fake";
 import { registerEngineFeed, unregisterEngineFeed } from "@/utils/engine/feed";
-import { gmailMailFeed } from "@/utils/engine/mail/mail-feed";
+import { mailFeed } from "@/utils/engine/mail/mail-feed";
 import { ProjectUnavailableError } from "@/utils/projects/access";
 import {
   addItems,
@@ -82,7 +82,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.ENGINE_STUB_URL)(
     const box = new FakeMailbox();
     beforeEach(() => {
       world.boxes = new Map([[ana, box]]);
-      registerEngineFeed("gmail", gmailMailFeed);
+      registerEngineFeed("gmail", mailFeed);
     });
     afterEach(() => unregisterEngineFeed("gmail"));
     afterAll(async () => {

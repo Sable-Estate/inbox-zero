@@ -29,7 +29,8 @@ const target = { kind: "message", emailAccountId: "a", id: "m" } as const;
 function menu(
   enabled: boolean,
   canAdd: boolean,
-  source: "gmail" | "dropbox" = "gmail",
+  source: "gmail" | "dropbox" | "microsoft_mail" = "gmail",
+  offered: string[] = ["gmail", "raven_drive"],
 ) {
   const calls: string[] = [];
   render(
@@ -40,7 +41,7 @@ function menu(
             calls.push(url);
             return {
               enabled,
-              sources: enabled ? ["gmail", "raven_drive"] : [],
+              sources: enabled ? offered : [],
             };
           },
           dedupingInterval: 0,
@@ -85,5 +86,14 @@ describe("Add to project in a menu", () => {
   it("is there where projects exist and the content can be read", async () => {
     menu(true, true);
     expect(await screen.findByText("Add to project")).toBeDefined();
+  });
+
+  it("is there for Outlook mail once the server offers it, and not before", async () => {
+    menu(true, true, "microsoft_mail", ["microsoft_mail"]);
+    expect(await screen.findByText("Add to project")).toBeDefined();
+    cleanup();
+    menu(true, true, "microsoft_mail");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByText("Add to project")).toBeNull();
   });
 });

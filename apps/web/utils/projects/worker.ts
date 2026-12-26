@@ -14,6 +14,7 @@ import {
 import { getEngineConfig } from "@/utils/engine/config";
 import { PDS_MAX_FILE_BYTES } from "@/utils/mcp/pds";
 import { runLane } from "@/utils/engine/outbox";
+import { DUE } from "@/utils/engine/mail/pass-types";
 import { runMailReader } from "@/utils/engine/mail/reader";
 import { createRunClock, type RunClock } from "@/utils/engine/run-clock";
 import {
@@ -547,15 +548,15 @@ async function kickIndexing(row: ProjectItem, clock: RunClock) {
     where: { id: row.connectionId, retiredAt: null },
   });
   if (!connection) return;
-  if (connection.source === "gmail") {
+  if (connection.source === "gmail" || connection.source === "microsoft_mail") {
     const messageId = row.itemId.split("/file/")[0];
     await prisma.engineMailItem.createMany({
-      data: [{ connectionId: connection.id, messageId, due: 3 }],
+      data: [{ connectionId: connection.id, messageId, due: DUE.changed }],
       skipDuplicates: true,
     });
     await prisma.engineMailItem.updateMany({
       where: { connectionId: connection.id, messageId, version: null },
-      data: { due: 3 },
+      data: { due: DUE.changed },
     });
     await runMailReader(connection.id, clock);
   } else {

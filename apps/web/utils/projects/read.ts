@@ -125,7 +125,7 @@ export async function readProject(
       id: { in: [...new Set(rows.concat(mine).map((r) => r.connectionId))] },
       retiredAt: null,
       personId: person.personId,
-      source: "gmail",
+      source: { in: ["gmail", "microsoft_mail"] },
     },
     select: { id: true, sourceRowId: true },
   });
@@ -153,7 +153,9 @@ export async function readProject(
       state,
       failReason: row.failReason,
       openInEmails:
-        isMine && emailAccountId && row.source === "gmail"
+        isMine &&
+        emailAccountId &&
+        (row.source === "gmail" || row.source === "microsoft_mail")
           ? {
               emailAccountId,
               messageId: row.itemId.split("/file/")[0],
