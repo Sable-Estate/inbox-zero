@@ -1984,6 +1984,32 @@ describe("emails confirmed in the assistant chat get the read status", () => {
     expect(result?.data?.confirmationState).toBe("confirmed");
   });
 
+  it("confirms a reply the provider accepted without giving an id, and ties it to the id found afterwards", async () => {
+    pending(buildPendingReplyPart("Thanks!"));
+    const replyToEmail = vi
+      .fn()
+      .mockImplementation(async (_message, _content, options) => {
+        await options.finishHtml("<p>Thanks!</p>");
+        return { messageId: "" };
+      });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getMessage: vi.fn().mockResolvedValue(sourceMessage),
+      replyToEmail,
+      getSentMessageIds: vi.fn().mockResolvedValue({
+        messages: [{ id: "found-reply", threadId: "thread-1" }],
+      }),
+    } as any);
+
+    const result = await confirm("reply_email");
+
+    expect(replyToEmail).toHaveBeenCalledTimes(1);
+    expect(prisma.sentMessageOpen.update).toHaveBeenCalledWith({
+      where: { token: expect.any(String) },
+      data: { messageId: "found-reply", threadId: "thread-1" },
+    });
+    expect(result?.data?.confirmationState).toBe("confirmed");
+  });
+
   it("adds the picture to a forward", async () => {
     pending(buildPendingForwardPart());
     const forwardEmail = vi.fn().mockImplementation(async (_message, args) => {

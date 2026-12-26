@@ -20,6 +20,7 @@ export async function forwardMessage({
   bcc,
   content,
   logger,
+  resolveMessageId,
 }: {
   emailProvider: EmailProvider;
   emailAccountId: string;
@@ -29,13 +30,15 @@ export async function forwardMessage({
   bcc?: string | null;
   content?: string | null;
   logger: Logger;
+  resolveMessageId?: () => Promise<string | null | undefined>;
 }) {
   const from = await getFormattedSenderAddress({ emailAccountId });
 
-  await sendWithOpenTracking({
+  return sendWithOpenTracking({
     emailAccountId,
     threadId: message.threadId,
     logger,
+    resolveMessageId,
     send: (finishHtml) =>
       emailProvider.forwardEmail(message, {
         to,

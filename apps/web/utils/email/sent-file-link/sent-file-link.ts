@@ -1,8 +1,8 @@
 export const SENT_FILE_LINK_PATH_PREFIX = "/f/";
 
 const SHARE_ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
-const TOKEN_PATTERN = /^([A-Za-z0-9_-]{1,100})\.([A-Za-z0-9_-]{16})$/;
-const FILE_LINK_PATH_PATTERN = /^\/f\/([A-Za-z0-9_.-]{1,140})\/?$/;
+// The signature is hex so no mail app cuts it where a link ends.
+const TOKEN_PATTERN = /^([A-Za-z0-9_-]{1,100})\.([0-9a-f]{24})$/;
 
 // Only share ids that can stand in a path unchanged are wrapped; anything else
 // keeps the provider's own link.
@@ -32,8 +32,9 @@ export function providerShareUrl({
 }
 
 /**
- * The tokens of our own /f/ addresses in an email's HTML. Only links on our
- * own origin count; the same token twice is returned once.
+ * The tokens of our own /f/ addresses in an email's HTML, whether they sit in a
+ * link or were written as plain text. Only our own origin counts; the same
+ * token twice is returned once.
  */
 export function findSentFileLinkTokens({
   html,
@@ -42,18 +43,13 @@ export function findSentFileLinkTokens({
   html: string;
   appOrigin: string;
 }) {
-  const tokens = new Set<string>();
   if (!html) return [];
-  for (const match of html.matchAll(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
-    const href = (match[1] ?? match[2] ?? "").replace(/&amp;/g, "&");
-    try {
-      const url = new URL(href);
-      if (url.origin !== appOrigin) continue;
-      const token = FILE_LINK_PATH_PATTERN.exec(url.pathname)?.[1];
-      if (token && splitSentFileLinkToken(token)) tokens.add(token);
-    } catch {
-      // Not an absolute address; it cannot be ours.
-    }
-  }
+  const origin = appOrigin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(
+    `${origin}/f/([A-Za-z0-9_-]{1,100}\\.[0-9a-f]{24})(?![A-Za-z0-9_-])`,
+    "g",
+  );
+  const tokens = new Set<string>();
+  for (const match of html.matchAll(pattern)) tokens.add(match[1]);
   return [...tokens];
 }

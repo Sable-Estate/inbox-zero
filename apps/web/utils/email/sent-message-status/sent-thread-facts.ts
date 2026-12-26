@@ -46,6 +46,14 @@ export function sentThreadFacts({
     }));
   const facts = new Map<string, SentThreadFacts>();
   if (sent.length === 0) return facts;
+  const othersInConversation = new Set(
+    ordered
+      .filter(({ message }) => !fromUser(message))
+      .flatMap(({ message }) => {
+        const id = normalizeMessageId(message.headers["message-id"]);
+        return id ? [id] : [];
+      }),
+  );
   const byMessageId = new Map(
     sent.flatMap((item) => (item.id ? [[item.id, item] as const] : [])),
   );
@@ -81,9 +89,12 @@ export function sentThreadFacts({
     if (message.automatic !== false) continue;
     const sender = senderAddress(message);
     const earlier = sent.filter((item) => item.at < at);
-    const target =
-      (named ? byMessageId.get(named) : undefined) ??
-      [...earlier].reverse().find((item) => item.recipients.has(sender));
+    // A reply that names someone else's message answers that message.
+    const answersSomeoneElse = named ? othersInConversation.has(named) : false;
+    const target = answersSomeoneElse
+      ? undefined
+      : ((named ? byMessageId.get(named) : undefined) ??
+        [...earlier].reverse().find((item) => item.recipients.has(sender)));
     if (target && target.at < at && target.recipients.has(sender)) {
       remember(target, "repliedAt", at);
     }

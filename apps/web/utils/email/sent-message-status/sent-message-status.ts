@@ -63,7 +63,11 @@ export function pickSentMessageStatus(
   return {
     sign,
     others: ORDER.filter(
-      (other) => other !== sign && other !== "noOpenSeen" && known.has(other),
+      (other) =>
+        other !== sign &&
+        other !== "delivered" &&
+        other !== "noOpenSeen" &&
+        known.has(other),
     ).map((other) => ({ sign: other, at: known.get(other) ?? null })),
   };
 }

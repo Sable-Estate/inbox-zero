@@ -19,11 +19,14 @@ export async function sendWithOpenTracking<
   threadId,
   logger,
   send,
+  resolveMessageId,
 }: {
   emailAccountId: string;
   threadId?: string | null;
   logger: Logger;
   send: (finishHtml: FinishOutgoingHtml) => Promise<T>;
+  /** Finds the message id when the provider gave none. Its failure is ignored. */
+  resolveMessageId?: () => Promise<string | null | undefined>;
 }): Promise<T> {
   const tracked: { token: string | null; html?: string } = { token: null };
   const finishHtml: FinishOutgoingHtml = async (html) => {
@@ -40,13 +43,19 @@ export async function sendWithOpenTracking<
 
   const result = await send(finishHtml);
   const sentAt = new Date();
+  let messageId = result?.messageId;
+  if (!messageId && resolveMessageId) {
+    messageId = (await resolveMessageId().catch(() => null)) || undefined;
+  }
   await finishTrackedSend({
     token: tracked.token,
     sentAt,
-    messageId: result?.messageId,
+    messageId,
     threadId,
     html: tracked.html,
     logger,
   });
-  return result;
+  return messageId && messageId !== result?.messageId
+    ? ({ ...result, messageId } as T)
+    : result;
 }

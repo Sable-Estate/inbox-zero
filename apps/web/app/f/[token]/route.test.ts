@@ -85,7 +85,7 @@ describe("file link route", () => {
   });
 
   it.each([
-    ["a changed signature", `share1.${"A".repeat(16)}`],
+    ["a changed signature", `share1.${"a".repeat(24)}`],
     ["a changed share id", token.replace("share1", "share2")],
     ["a foreign address", "https%3A%2F%2Fevil.example.com"],
     ["extra parameters", `${token}&to=https://evil.example.com`],

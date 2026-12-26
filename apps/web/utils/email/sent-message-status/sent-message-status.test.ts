@@ -53,6 +53,13 @@ describe("pickSentMessageStatus", () => {
     ).toBe(stronger);
   });
 
+  it("never lists 'delivered' beside a stronger sign, even when a scanner loaded the picture", () => {
+    const result = pickSentMessageStatus({
+      open: { ...none, firstOpenedAt: T, openCount: 1, autoLoadedAt: T },
+    });
+    expect(result).toEqual({ sign: "opened", others: [] });
+  });
+
   it("lists the other known signs with their times, but never 'no open seen'", () => {
     const result = pickSentMessageStatus(
       combine(facts.notDelivered, facts.replied, {

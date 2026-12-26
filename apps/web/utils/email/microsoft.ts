@@ -1085,7 +1085,8 @@ export class OutlookProvider implements EmailProvider {
       this.logger,
       { ...options, timeZone: this.timeZone },
     );
-    return { messageId: requireSentMessageId(result.id) };
+    // The email is already sent: a missing id must not read as a failure.
+    return { messageId: result.id || "" };
   }
 
   async sendEmail(args: {
@@ -1132,7 +1133,7 @@ export class OutlookProvider implements EmailProvider {
       { messageId: email.id, ...args, timeZone: this.timeZone },
       this.logger,
     );
-    return { messageId: requireSentMessageId(result.id) };
+    return { messageId: result.id || "" };
   }
 
   async markSpam(threadId: string): Promise<void> {

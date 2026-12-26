@@ -6,17 +6,17 @@ import {
   splitSentFileLinkToken,
 } from "./sent-file-link";
 
-const token = "share_Id-1.abcdefghijklmnop";
+const token = "share_Id-1.0123456789abcdef01234567";
 const origin = "https://app.example.com";
 
 describe("sent file link addresses", () => {
   it("splits a token into the share id and the signature", () => {
     expect(splitSentFileLinkToken(token)).toEqual({
       shareId: "share_Id-1",
-      mac: "abcdefghijklmnop",
+      mac: "0123456789abcdef01234567",
     });
     expect(splitSentFileLinkToken("no-signature")).toBeNull();
-    expect(splitSentFileLinkToken("a/b.abcdefghijklmnop")).toBeNull();
+    expect(splitSentFileLinkToken("a/b.0123456789abcdef01234567")).toBeNull();
   });
 
   it("wraps only share ids that fit in a path unchanged", () => {

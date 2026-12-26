@@ -233,37 +233,55 @@ async function tieOne({
 }) {
   const link = await prisma.sentFileLink.findUnique({
     where: { shareId },
-    select: {
-      userId: true,
-      sentMessageOpenId: true,
-      leftConversationAt: true,
-      sentMessageOpen: { select: { threadId: true } },
-    },
+    select: LINK_SELECT,
   });
   // Another person's link in this person's email is just a link.
   if (!link || link.userId !== sentMessageOpen.userId) return;
   if (link.sentMessageOpenId === sentMessageOpen.id) return;
 
+  let current = link;
   if (!link.sentMessageOpenId) {
     const claimed = await prisma.sentFileLink.updateMany({
       where: { shareId, sentMessageOpenId: null },
       data: { sentMessageOpenId: sentMessageOpen.id },
     });
     if (claimed.count > 0) return;
+    // Another send took it first: judge against that one.
+    const reread = await prisma.sentFileLink.findUnique({
+      where: { shareId },
+      select: LINK_SELECT,
+    });
+    if (!reread || reread.sentMessageOpenId === sentMessageOpen.id) return;
+    current = reread;
   }
-  if (link.leftConversationAt) return;
-  const firstThread = link.sentMessageOpen?.threadId;
-  if (firstThread && firstThread === sentMessageOpen.threadId) return;
+  if (current.leftConversationAt) return;
+  // Only two known, different conversations mean the link has left: an unknown
+  // one would end the counting for a link that never moved.
+  const firstThread = current.sentMessageOpen?.threadId;
+  if (
+    !firstThread ||
+    !sentMessageOpen.threadId ||
+    firstThread === sentMessageOpen.threadId
+  ) {
+    return;
+  }
   await prisma.sentFileLink.updateMany({
     where: { shareId, leftConversationAt: null },
     data: { leftConversationAt: new Date() },
   });
 }
 
+const LINK_SELECT = {
+  userId: true,
+  sentMessageOpenId: true,
+  leftConversationAt: true,
+  sentMessageOpen: { select: { threadId: true } },
+} as const;
+
 function sentFileLinkMac(shareId: string) {
   return createHmac("sha256", env.EMAIL_ENCRYPT_SALT)
     .update(`sent-file-link:${shareId}`)
     .digest()
     .subarray(0, MAC_BYTES)
-    .toString("base64url");
+    .toString("hex");
 }

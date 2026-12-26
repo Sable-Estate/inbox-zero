@@ -1012,6 +1012,12 @@ async function confirmPendingReplyEmailAction({
     emailAccountId,
     threadId: message.threadId,
     logger,
+    resolveMessageId: () =>
+      resolveSentMessageId({
+        emailProvider,
+        threadId: message.threadId,
+        sentAfter,
+      }),
     send: (finishHtml) =>
       emailProvider.replyToEmail(
         message,
@@ -1068,6 +1074,12 @@ async function confirmPendingForwardEmailAction({
     bcc: output.pendingAction.bcc,
     content: contentOverride || output.pendingAction.content,
     logger,
+    resolveMessageId: () =>
+      resolveSentMessageId({
+        emailProvider,
+        threadId: message.threadId,
+        sentAfter,
+      }),
   });
 
   const messageId = await resolveSentMessageId({

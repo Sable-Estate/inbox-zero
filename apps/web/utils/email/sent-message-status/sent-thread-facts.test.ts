@@ -141,6 +141,27 @@ describe("sentThreadFacts: replied", () => {
     expect(result.has("s2")).toBe(false);
   });
 
+  it("does not give an answer to someone else's message to the user's email", () => {
+    const result = facts([
+      sent("s1", 0, "ann@example.com, bob@example.com"),
+      message({
+        id: "b1",
+        minute: 3,
+        from: "bob@example.com",
+        automatic: false,
+        inReplyTo: "<s1@example.com>",
+      }),
+      message({
+        id: "a1",
+        minute: 6,
+        from: "ann@example.com",
+        automatic: false,
+        inReplyTo: "<b1@example.com>",
+      }),
+    ]);
+    expect(result.get("s1")?.repliedAt).toBe("2026-12-26T12:03:00.000Z");
+  });
+
   it("keeps the first answer's time", () => {
     const result = facts([
       sent("s1", 0, "ann@example.com"),

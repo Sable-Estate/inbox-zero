@@ -1329,7 +1329,8 @@ export class GmailProvider implements EmailProvider {
       options?.from ?? (await this.getReplyFromAddress(email)),
       { ...options, timeZone: this.timeZone },
     );
-    return { messageId: requireSentMessageId(result.data.id) };
+    // The email is already sent: a missing id must not read as a failure.
+    return { messageId: result.data.id || "" };
   }
 
   async sendEmail(args: {
@@ -1376,7 +1377,7 @@ export class GmailProvider implements EmailProvider {
       ...args,
       timeZone: this.timeZone,
     });
-    return { messageId: requireSentMessageId(result.data.id) };
+    return { messageId: result.data.id || "" };
   }
 
   async markSpam(threadId: string): Promise<void> {

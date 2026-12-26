@@ -29,7 +29,7 @@ describe("sent file link tokens", () => {
     expect(readSentFileLinkToken(token.replace("share1", "share2"))).toBeNull();
     expect(readSentFileLinkToken(`${token}x`)).toBeNull();
     expect(readSentFileLinkToken(shareId)).toBeNull();
-    expect(readSentFileLinkToken(`${shareId}.${"A".repeat(16)}`)).toBeNull();
+    expect(readSentFileLinkToken(`${shareId}.${"a".repeat(24)}`)).toBeNull();
   });
 });
 
@@ -171,6 +171,40 @@ describe("tieSentFileLinks", () => {
     expect(prisma.sentFileLink.updateMany).toHaveBeenCalledWith({
       where: { shareId, leftConversationAt: null },
       data: { leftConversationAt: expect.any(Date) },
+    });
+  });
+
+  it("does not end the counting when a conversation is not known", async () => {
+    prisma.sentMessageOpen.findUnique.mockResolvedValue({
+      id: "open-2",
+      threadId: null,
+      emailAccount: { userId: "user-1" },
+    } as never);
+    prisma.sentFileLink.findUnique.mockResolvedValue({
+      userId: "user-1",
+      sentMessageOpenId: "open-1",
+      leftConversationAt: null,
+      sentMessageOpen: { threadId: "thread-1" },
+    } as never);
+    await tieSentFileLinks({ html, sentMessageOpenToken: "t", logger });
+    expect(prisma.sentFileLink.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("ties a link that was written as plain text", async () => {
+    prisma.sentFileLink.findUnique.mockResolvedValue({
+      userId: "user-1",
+      sentMessageOpenId: null,
+      leftConversationAt: null,
+      sentMessageOpen: null,
+    } as never);
+    await tieSentFileLinks({
+      html: `<p>Here: https://app.example.com/f/${token}.</p>`,
+      sentMessageOpenToken: "t",
+      logger,
+    });
+    expect(prisma.sentFileLink.updateMany).toHaveBeenCalledWith({
+      where: { shareId, sentMessageOpenId: null },
+      data: { sentMessageOpenId: "open-2" },
     });
   });
 
