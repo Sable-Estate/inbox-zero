@@ -243,7 +243,7 @@ describe("the same-person question on a person's page", () => {
     expect(mocks.getContact).toHaveBeenCalledTimes(1);
   });
 
-  it("reads at most five others, all with the one limit of the request", async () => {
+  it("reads at most five others, all with the one limit of their own", async () => {
     const ids = ["a", "b", "c", "d", "e", "f", "g"];
     answers(
       Object.fromEntries(ids.map((id) => [id, { addresses: [] }])),
@@ -251,10 +251,49 @@ describe("the same-person question on a person's page", () => {
     );
     expect(await read()).toMatchObject({ data: { samePerson: null } });
     expect(mocks.getContact).toHaveBeenCalledTimes(1 + 5);
-    const signals = mocks.getContact.mock.calls.map(([, , o]) => o?.signal);
+    const signals = mocks.getContact.mock.calls
+      .slice(1)
+      .map(([, , o]) => o?.signal);
     expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
     expect(new Set(signals).size).toBe(1);
   });
+
+  it("reads the others side by side and the first in the order of the suggestions wins", async () => {
+    const started: string[] = [];
+    mocks.getContact.mockImplementation(async (_s, id: string) => {
+      if (id === "ann")
+        return contact("ann", { suggestions: [pair("slow"), pair("fast")] });
+      started.push(id);
+      if (id === "slow") await new Promise((r) => setTimeout(r, 200));
+      return contact(id);
+    });
+    const began = Date.now();
+    const result = await read();
+    expect(started).toEqual(["slow", "fast"]);
+    expect(result).toMatchObject({
+      data: { samePerson: { contactId: "slow" } },
+    });
+    expect(Date.now() - began).toBeLessThan(1000);
+  });
+
+  it("asks no question, and opens the page, when the others come too late", async () => {
+    mocks.getContact.mockImplementation(
+      (_s, id: string, options?: { signal?: AbortSignal }) =>
+        id === "ann"
+          ? Promise.resolve(contact("ann", { suggestions: [pair("late")] }))
+          : new Promise((_resolve, reject) =>
+              options?.signal?.addEventListener("abort", () =>
+                reject(new EngineHttpError(0, "timeout")),
+              ),
+            ),
+    );
+    const began = Date.now();
+    expect(await read()).toMatchObject({
+      status: "ok",
+      data: { id: "ann", samePerson: null },
+    });
+    expect(Date.now() - began).toBeLessThan(2500);
+  }, 5000);
 
   it("still opens the page when the other person can't be read", async () => {
     answers({}, contact("ann", { suggestions: [pair("gone")] }));
