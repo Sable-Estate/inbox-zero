@@ -7,6 +7,10 @@ import { env } from "./env";
 import { isIndexingAllowed } from "./utils/indexing";
 import { LANDING_LOCALES } from "./utils/i18n/landing";
 import { SOURCE_REPOSITORY_URL } from "./utils/source-repository";
+import {
+  OUTLOOK_ADDIN_PAGE_PATH,
+  OUTLOOK_FRAME_ANCESTORS,
+} from "./utils/mail-add-ins/outlook-frame";
 import type { NextConfig } from "next";
 
 const withMDX = nextMdx({
@@ -107,11 +111,16 @@ const nextConfig: NextConfig = {
         },
   // Security headers: https://nextjs.org/docs/app/building-your-application/configuring/progressive-web-apps#8-securing-your-application
   async headers() {
-    const securityHeaders = [
-      {
-        key: "X-Frame-Options",
-        value: "DENY",
-      },
+    const getSecurityHeaders = (frameAncestors: string | null) => [
+      // The one framed page has no X-Frame-Options: it cannot name several origins.
+      ...(frameAncestors
+        ? []
+        : [
+            {
+              key: "X-Frame-Options",
+              value: "DENY",
+            },
+          ]),
       {
         key: "X-XSS-Protection",
         value: "1; mode=block",
@@ -150,7 +159,7 @@ const nextConfig: NextConfig = {
           // iframes for Mux player and PDF attachment previews
           "frame-src 'self' https: blob:",
           // Prevent embedding in iframes
-          "frame-ancestors 'none'",
+          `frame-ancestors ${frameAncestors ?? "'none'"}`,
         ].join("; "),
       },
       {
@@ -158,6 +167,8 @@ const nextConfig: NextConfig = {
         value: "max-age=31536000",
       },
     ];
+
+    const securityHeaders = getSecurityHeaders(null);
 
     return [
       ...(indexingAllowed
@@ -186,7 +197,18 @@ const nextConfig: NextConfig = {
           },
         ],
         // Apply all security headers + static CORS to non-auth routes
-        source: "/((?!api/auth).*)",
+        source: `/((?!api/auth|${OUTLOOK_ADDIN_PAGE_PATH.slice(1)}$).*)`,
+      },
+      {
+        // Outlook on the web opens the add-in page in a frame.
+        headers: [
+          ...getSecurityHeaders(OUTLOOK_FRAME_ANCESTORS),
+          {
+            key: "Access-Control-Allow-Origin",
+            value: env.NEXT_PUBLIC_BASE_URL,
+          },
+        ],
+        source: OUTLOOK_ADDIN_PAGE_PATH,
       },
       {
         headers: securityHeaders,
@@ -253,6 +275,7 @@ const nextConfig: NextConfig = {
   output: process.env.DOCKER_BUILD === "true" ? "standalone" : undefined,
   outputFileTracingIncludes: {
     "/mcp": ["./generated/mcp-app/*"],
+    "/outlook-addin/script": ["./outlook-addin/commands.js"],
   },
   pageExtensions: ["js", "jsx", "mdx", "ts", "tsx"],
   reactStrictMode: true,

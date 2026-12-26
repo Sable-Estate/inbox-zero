@@ -124,6 +124,11 @@ const parsedEnv = createEnv({
       optionalEnvValue,
       z.string().default("common"),
     ),
+    // App registration of the Outlook add-in; without it the add-in addresses answer 404.
+    MICROSOFT_ADDIN_CLIENT_ID: z.preprocess(
+      optionalEnvValue,
+      z.string().optional(),
+    ),
     APPLE_CLIENT_ID: z.string().optional(),
     APPLE_TEAM_ID: z.string().optional(),
     APPLE_KEY_ID: z.string().optional(),
