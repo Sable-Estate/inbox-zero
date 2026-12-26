@@ -41,14 +41,24 @@ export async function logAppConnected({
   );
   if (failed || !body?.accept || !userId || !clientId) return;
 
-  const client = await prisma.oauthClient
-    .findFirst({ where: { clientId }, select: { name: true } })
-    .catch(() => null);
+  const appName = await findAppName(clientId);
 
   await recordSignInEvent({
     userId,
     event: "APP_CONNECTED",
-    appName: client?.name || "AI app",
+    appName,
     ...getRequestDevice(headers),
   });
+}
+
+async function findAppName(clientId: string) {
+  try {
+    const client = await prisma.oauthClient.findFirst({
+      where: { clientId },
+      select: { name: true },
+    });
+    return client?.name || "AI app";
+  } catch {
+    return "AI app";
+  }
 }

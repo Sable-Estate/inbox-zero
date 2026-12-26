@@ -12,6 +12,9 @@ const { currentSession, mcpFlags } = vi.hoisted(() => ({
   mcpFlags: { enabled: true },
 }));
 vi.mock("@/utils/prisma");
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": "203.0.113.2" }),
+}));
 vi.mock("@/utils/auth", () => ({
   auth: vi.fn(async () => ({
     user: { id: "user-1", email: "owner@example.com" },
@@ -124,11 +127,20 @@ it("revokes one MCP client without disabling MCP for the user", async () => {
   vi.clearAllMocks();
   currentSession.emailOtp = false;
   prisma.oauthConsent.findFirst.mockResolvedValue({
-    clientId: "client-1",
+    client: { name: "Notes helper" },
   } as never);
   prisma.$transaction.mockResolvedValue([]);
   const result = await revokeMcpConnectionAction({ clientId: "client-1" });
   expect(result?.data).toEqual({ clientId: "client-1" });
+  expect(prisma.signInLog.createMany).toHaveBeenCalledWith({
+    data: [
+      expect.objectContaining({
+        userId: "user-1",
+        event: "APP_DISCONNECTED",
+        appName: "Notes helper",
+      }),
+    ],
+  });
   expect(prisma.oauthAccessToken.deleteMany).toHaveBeenCalledWith({
     where: { userId: "user-1", clientId: "client-1" },
   });
