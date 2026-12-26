@@ -49,6 +49,8 @@ describe("mobile review sign-in route", () => {
         }),
         headers: {
           "content-type": "application/json",
+          "x-forwarded-for": "203.0.113.5",
+          "user-agent": "InboxApp/1.2",
         },
         method: "POST",
       },
@@ -61,6 +63,7 @@ describe("mobile review sign-in route", () => {
       code: "review-code",
       email: "review@example.com",
       logger: expect.anything(),
+      device: { ipAddress: "203.0.113.5", userAgent: "InboxApp/1.2" },
     });
     expect(body).toEqual({ success: true });
     expect(body.setCookie).toBeUndefined();

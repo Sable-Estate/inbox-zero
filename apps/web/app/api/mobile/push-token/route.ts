@@ -121,11 +121,13 @@ export const POST = withAuth("mobile/push-token/register", async (request) => {
       platform,
       tokenType,
       userId: request.auth.userId,
+      sessionId: request.auth.sessionId ?? null,
     },
     update: {
       platform,
       tokenType,
       userId: request.auth.userId,
+      sessionId: request.auth.sessionId ?? null,
     },
   });
 
