@@ -36,20 +36,24 @@ export const finishWaitingAction = actionClient
 
     const now = new Date();
     const ids = open.map((tracker) => tracker.id);
-    await prisma.threadTracker.updateMany({
-      where: { id: { in: ids }, emailAccountId },
-      data: { resolved: true },
-    });
-    const unmarked = open.filter((tracker) => !tracker.followUpAppliedAt);
-    if (unmarked.length)
-      await prisma.threadTracker.updateMany({
+    const unmarked = open
+      .filter((tracker) => !tracker.followUpAppliedAt)
+      .map((tracker) => tracker.id);
+    // One step: a half-finished "Done" would hide the row with no way back.
+    await prisma.$transaction([
+      prisma.threadTracker.updateMany({
+        where: { id: { in: ids }, emailAccountId },
+        data: { resolved: true },
+      }),
+      prisma.threadTracker.updateMany({
         where: {
-          id: { in: unmarked.map((tracker) => tracker.id) },
+          id: { in: unmarked },
           emailAccountId,
           followUpAppliedAt: null,
         },
         data: { followUpAppliedAt: now },
-      });
+      }),
+    ]);
 
     return {
       changes: open.map((tracker) => ({
@@ -85,8 +89,9 @@ export const undoFinishWaitingAction = actionClient
       const scope = { emailAccountId, threadId, resolved: true };
       const filled = changes.filter((change) => change.followUpAppliedAt);
       const untouched = changes.filter((change) => !change.followUpAppliedAt);
-      for (const change of filled)
-        await prisma.threadTracker.updateMany({
+      let restored = 0;
+      for (const change of filled) {
+        const result = await prisma.threadTracker.updateMany({
           where: {
             ...scope,
             id: change.id,
@@ -94,11 +99,17 @@ export const undoFinishWaitingAction = actionClient
           },
           data: { resolved: false, followUpAppliedAt: null },
         });
-      if (untouched.length)
-        await prisma.threadTracker.updateMany({
+        restored += result?.count ?? 0;
+      }
+      if (untouched.length) {
+        const result = await prisma.threadTracker.updateMany({
           where: { ...scope, id: { in: untouched.map((change) => change.id) } },
           data: { resolved: false },
         });
+        restored += result?.count ?? 0;
+      }
+      if (changes.length && !restored)
+        throw new SafeError("This could not be undone any more.");
     },
   );
 
@@ -125,16 +136,9 @@ export const prepareFollowUpAction = actionClient
         select: { messageId: true, followUpDraftId: true },
       });
       if (!open.length) return { status: "answered" as const };
-      // The reminders already wrote a draft: it is opened with the conversation.
-      if (open.some((tracker) => tracker.followUpDraftId))
-        return { status: "draft-exists" as const };
 
-      const thread = await readThread({
-        emailAccountId,
-        provider,
-        threadId,
-        logger,
-      });
+      const client = await openProvider({ emailAccountId, provider, logger });
+      const thread = await client.getThread(threadId);
       const waiting = decideWaiting({
         messages: thread.messages,
         trackedMessageId: open[0].messageId,
@@ -142,6 +146,15 @@ export const prepareFollowUpAction = actionClient
       });
       if (!waiting || waiting.fromOthers)
         return { status: "answered" as const };
+
+      // The reminders already wrote a draft: it is opened with the conversation.
+      // A draft the person deleted since does not count.
+      const draftId = open.find(
+        (tracker) => tracker.followUpDraftId,
+      )?.followUpDraftId;
+      if (draftId && (await client.getDraft(draftId).catch(() => null)))
+        return { status: "draft-exists" as const };
+
       const message = thread.messages.find(
         (item) => item.id === waiting.message.id,
       );
@@ -193,21 +206,24 @@ export const draftFollowUpTextAction = actionClient
     },
   );
 
-async function readThread({
+async function openProvider({
   emailAccountId,
   provider,
-  threadId,
   logger,
 }: {
+  emailAccountId: string;
+  provider: string;
+  logger: Parameters<typeof createEmailProvider>[0]["logger"];
+}) {
+  return createEmailProvider({ emailAccountId, provider, logger });
+}
+
+async function readThread(options: {
   emailAccountId: string;
   provider: string;
   threadId: string;
   logger: Parameters<typeof createEmailProvider>[0]["logger"];
 }) {
-  const client = await createEmailProvider({
-    emailAccountId,
-    provider,
-    logger,
-  });
-  return client.getThread(threadId);
+  const client = await openProvider(options);
+  return client.getThread(options.threadId);
 }

@@ -48,6 +48,7 @@ import type { createInitialComposeContent } from "./initial-compose-content";
 import {
   queueReaderEmail,
   READER_EMAIL_SETTLEMENT_TIMEOUT_MS,
+  waitForQueuedSendToEnd,
   waitForReaderEmailSettlement,
 } from "./queued-reply";
 import {
@@ -476,7 +477,7 @@ export function useComposeSend({
           if (markDoneAfterSend) onMarkDone?.();
           if (scheduledThreadId)
             markThreadAnswered(selectedEmailAccountId, scheduledThreadId, {
-              scheduled: true,
+              scheduledEmailId: result.data.id,
             });
           // The Scheduled view stops polling once nothing is pending, so it
           // needs the new send pushed to it rather than waiting for a refresh.
@@ -716,10 +717,10 @@ export function useComposeSend({
           if (markDoneAfterSend) onMarkDone?.();
           markThreadAnswered(selectedEmailAccountId, outcome.threadId);
           // A send that fails or is cancelled later was no answer.
-          waitForReaderEmailSettlement({
+          waitForQueuedSendToEnd({
             client,
             accountId: selectedEmailAccountId,
-            mutationId: requestId,
+            operationId: outcome.operationId,
             threadId: outcome.threadId,
           })
             .then((settled) => {

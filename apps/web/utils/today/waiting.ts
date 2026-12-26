@@ -79,11 +79,10 @@ export async function loadWaitingThreads({
     .flatMap((item) => item.found)
     .sort(
       (a, b) =>
-        Number(b.row.lateDays !== null) - Number(a.row.lateDays !== null) ||
-        b.sentAt - a.sentAt,
+        Number(b.lateDays !== null) - Number(a.lateDays !== null) ||
+        b.date.localeCompare(a.date),
     )
-    .slice(0, TODAY_BLOCK_ROWS)
-    .map(({ row }) => row);
+    .slice(0, TODAY_BLOCK_ROWS);
   // Threads a limit left unread: "nobody is waited on" cannot be said of them.
   return { rows, failedAccountIds, moreAccountIds };
 }
@@ -105,7 +104,7 @@ async function readAccount({
   readsPerAccount: number;
   logger: Logger;
 }) {
-  const found: Array<{ row: WaitingRow; sentAt: number }> = [];
+  const found: WaitingRow[] = [];
   let failed = false;
   let hasMore = false;
   try {
@@ -172,7 +171,7 @@ async function readAccount({
         now,
         timeZone,
       });
-      if (row) found.push({ row, sentAt: candidate.sentAt.getTime() });
+      if (row) found.push(row);
     });
   } catch (error) {
     logger.error("Failed to read waiting threads", {

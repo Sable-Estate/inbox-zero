@@ -40,15 +40,29 @@ describe("a scheduled answer that fails", () => {
     "FAILED",
     "BLOCKED_AUTH",
   ])("shows the conversation again on %s", (status) => {
-    markThreadAnswered("box", "t1", { scheduled: true });
-    swr.data = { scheduledEmails: [{ threadId: "t1", status }] };
+    markThreadAnswered("box", "t1", { scheduledEmailId: "s1" });
+    swr.data = { scheduledEmails: [{ id: "s1", threadId: "t1", status }] };
     renderHook(() => useScheduledAnswerFailures("box"));
     expect(hidden()).toBe(false);
   });
 
+  it("ignores an older failed send of the same conversation", () => {
+    markThreadAnswered("box", "t1", { scheduledEmailId: "s2" });
+    swr.data = {
+      scheduledEmails: [
+        { id: "s1", threadId: "t1", status: "FAILED" },
+        { id: "s2", threadId: "t1", status: "PENDING" },
+      ],
+    };
+    renderHook(() => useScheduledAnswerFailures("box"));
+    expect(hidden()).toBe(true);
+  });
+
   it("keeps it away while the send is pending", () => {
-    markThreadAnswered("box", "t1", { scheduled: true });
-    swr.data = { scheduledEmails: [{ threadId: "t1", status: "PENDING" }] };
+    markThreadAnswered("box", "t1", { scheduledEmailId: "s1" });
+    swr.data = {
+      scheduledEmails: [{ id: "s1", threadId: "t1", status: "PENDING" }],
+    };
     act(() => {
       renderHook(() => useScheduledAnswerFailures("box"));
     });

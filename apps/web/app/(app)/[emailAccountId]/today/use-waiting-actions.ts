@@ -28,7 +28,12 @@ type LateRow = {
   messageId: string;
 };
 
-export function useWaitingActions() {
+export function useWaitingActions({
+  onChanged,
+}: {
+  /** Called once the person's mail changed under the list, to read it again. */
+  onChanged: () => void;
+}) {
   const { t } = useLingui();
   const router = useRouter();
   const { emailAccount } = useAccount();
@@ -63,6 +68,7 @@ export function useWaitingActions() {
         return;
       }
       const { changes } = result.data;
+      onChanged();
       toastUndo({
         message: t`Marked as done`,
         onUndo: async () => {
@@ -73,6 +79,7 @@ export function useWaitingActions() {
           }).catch(() => undefined);
           if (undone && !undone.serverError && !undone.validationErrors) {
             showWaitingThread(emailAccountId, threadId);
+            onChanged();
             return;
           }
           toastError({
@@ -81,7 +88,7 @@ export function useWaitingActions() {
         },
       });
     },
-    [t],
+    [onChanged, t],
   );
 
   const followUp = useCallback(

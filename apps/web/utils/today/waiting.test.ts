@@ -16,7 +16,11 @@ const accounts = [
   { id: "box-b", email: "b@example.com", provider: "google" },
 ];
 
+// A conversation's own mail is dated like its tracker.
+const sentAtByThread = new Map<string, Date>();
+
 function tracker(threadId: string, daysAgo: number, emailAccountId = "box-a") {
+  sentAtByThread.set(threadId, new Date(NOW.getTime() - daysAgo * 86_400_000));
   return {
     threadId,
     messageId: `${threadId}-m`,
@@ -26,14 +30,15 @@ function tracker(threadId: string, daysAgo: number, emailAccountId = "box-a") {
 }
 
 function thread(id: string, subject: string) {
+  const sentAt = sentAtByThread.get(id) ?? new Date("2026-12-20T09:00:00Z");
   return {
     id,
     snippet: "first words",
     messages: [
       {
         id: `${id}-m`,
-        date: "2026-12-20T09:00:00Z",
-        internalDate: String(new Date("2026-12-20T09:00:00Z").getTime()),
+        date: sentAt.toISOString(),
+        internalDate: String(sentAt.getTime()),
         snippet: "first words",
         subject,
         labelIds: ["SENT"],
@@ -41,7 +46,7 @@ function thread(id: string, subject: string) {
           from: "a@example.com",
           to: "Sam Example <sam@example.com>",
           subject,
-          date: "2026-12-20T09:00:00Z",
+          date: sentAt.toISOString(),
         },
       },
     ],
@@ -182,7 +187,7 @@ describe("waiting on others", () => {
     expect(rows[0].name).toBe("Sam Example");
   });
 
-  it("keeps five rows, newest first across mailboxes, one per thread", async () => {
+  it("keeps five rows, late first then newest first across mailboxes, one per thread", async () => {
     prisma.threadTracker.findMany.mockImplementation((async (args: {
       where: { emailAccountId: string };
     }) =>
@@ -199,11 +204,11 @@ describe("waiting on others", () => {
       logger: createTestLogger(),
     });
     expect(rows.map((row) => row.threadId)).toEqual([
-      "a1",
-      "b1",
       "a2",
       "b2",
       "a3",
+      "b3",
+      "a1",
     ]);
   });
 

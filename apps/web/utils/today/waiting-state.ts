@@ -53,15 +53,10 @@ export function decideWaiting({
   if (!newest) return null;
   if (getAutomaticKind(newest) === "failed-delivery") return null;
 
-  // A thread whose tracked mail is gone is read from its last message.
-  const tracked =
-    messages.find((message) => message.id === trackedMessageId) ??
-    messages[messages.length - 1];
-
   if (isOwn(newest)) return { message: newest, fromOthers: false };
 
   // Someone else wrote last: an answer, unless it is the mail we track (a promise).
-  if (tracked && newest.id === tracked.id)
+  if (newest.id === trackedMessageId)
     return { message: newest, fromOthers: true };
   return null;
 }

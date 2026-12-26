@@ -15,13 +15,14 @@ vi.mock("@/utils/auth", () => ({
   })),
 }));
 
-const { envMock, getThread } = vi.hoisted(() => ({
+const { envMock, getThread, getDraft } = vi.hoisted(() => ({
   envMock: { NODE_ENV: "test", NEXT_PUBLIC_AUTO_DRAFT_DISABLED: false },
   getThread: vi.fn(),
+  getDraft: vi.fn(),
 }));
 vi.mock("@/env", () => ({ env: envMock }));
 vi.mock("@/utils/email/provider", () => ({
-  createEmailProvider: vi.fn(async () => ({ getThread })),
+  createEmailProvider: vi.fn(async () => ({ getThread, getDraft })),
 }));
 vi.mock("@/utils/follow-up/generate-draft", () => ({
   writeFollowUpText: vi.fn(),
@@ -129,6 +130,7 @@ describe("waiting actions", () => {
     ];
 
     it("restores exactly what was changed", async () => {
+      prisma.threadTracker.updateMany.mockResolvedValue({ count: 1 } as never);
       await undoFinishWaitingAction("box-1", {
         threadId: "t1",
         messageId: "m1",
@@ -195,6 +197,18 @@ describe("waiting actions", () => {
     });
   });
 
+  describe("undo that restores nothing", () => {
+    it("says so instead of claiming success", async () => {
+      prisma.threadTracker.updateMany.mockResolvedValue({ count: 0 } as never);
+      const result = await undoFinishWaitingAction("box-1", {
+        threadId: "t1",
+        messageId: "m1",
+        changes: [{ id: "a", followUpAppliedAt: null }],
+      });
+      expect(result?.serverError).toBeTruthy();
+    });
+  });
+
   describe("follow up", () => {
     it("hands over the email to answer and asks no model", async () => {
       prisma.threadTracker.findMany.mockResolvedValue([
@@ -212,9 +226,27 @@ describe("waiting actions", () => {
       prisma.threadTracker.findMany.mockResolvedValue([
         { messageId: "m1", followUpDraftId: "draft-1" },
       ] as never);
+      getDraft.mockResolvedValue({ id: "draft-1" });
       const result = await prepareFollowUpAction("box-1", { threadId: "t1" });
       expect(result?.data).toEqual({ status: "draft-exists" });
-      expect(getThread).not.toHaveBeenCalled();
+    });
+
+    it("opens the window when the reminder draft was deleted since", async () => {
+      prisma.threadTracker.findMany.mockResolvedValue([
+        { messageId: "m1", followUpDraftId: "draft-1" },
+      ] as never);
+      getDraft.mockResolvedValue(null);
+      const result = await prepareFollowUpAction("box-1", { threadId: "t1" });
+      expect(result?.data).toMatchObject({ status: "ready" });
+    });
+
+    it("says an answer arrived even when the reminders wrote a draft", async () => {
+      prisma.threadTracker.findMany.mockResolvedValue([
+        { messageId: "m1", followUpDraftId: "draft-1" },
+      ] as never);
+      getThread.mockResolvedValue({ id: "t1", messages: [own, reply] });
+      const result = await prepareFollowUpAction("box-1", { threadId: "t1" });
+      expect(result?.data).toEqual({ status: "answered" });
     });
 
     it("says so when an answer has arrived", async () => {

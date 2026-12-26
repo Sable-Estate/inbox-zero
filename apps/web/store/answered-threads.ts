@@ -18,7 +18,7 @@ type AnsweredState = {
   waitingMarks: ReadonlyMap<string, number>;
   waitingReads: number;
   /** Answers handed to the scheduler, which can still fail after the mark. */
-  scheduledAnswers: ReadonlySet<string>;
+  scheduledAnswers: ReadonlyMap<string, { id: string; since: number }>;
 };
 
 const EMPTY: AnsweredState = {
@@ -26,7 +26,7 @@ const EMPTY: AnsweredState = {
   reads: 0,
   waitingMarks: new Map(),
   waitingReads: 0,
-  scheduledAnswers: new Set(),
+  scheduledAnswers: new Map(),
 };
 // Newest incoming time of each thread as of the latest read of the lists. Only
 // answers look at it, so a read that changes nothing else shows needs no render.
@@ -52,6 +52,14 @@ export function noteWaitingRead(source: object) {
   noted.add(source);
   state = { ...state, waitingReads: state.waitingReads + 1 };
   notify();
+}
+
+/**
+ * A list made from a read of one mailbox is not a new read of the list: it
+ * must not end what was hidden from the other mailboxes.
+ */
+export function ignoreWaitingRead(source: object) {
+  noted.add(source);
 }
 
 /** Hides a row of "Waiting on others" until that list is read again. */
@@ -84,7 +92,7 @@ export function isWaitingHidden(answers: AnsweredState, key: string) {
 export function markThreadAnswered(
   emailAccountId: string,
   threadId: string,
-  options?: { scheduled?: boolean },
+  options?: { scheduledEmailId?: string },
 ) {
   const key = `${emailAccountId}:${threadId}`;
   const incomingAt = known.get(key);
@@ -102,8 +110,11 @@ export function markThreadAnswered(
     ...state,
     marks: new Map(state.marks).set(key, mark),
     waitingMarks: new Map(state.waitingMarks).set(key, state.waitingReads),
-    scheduledAnswers: options?.scheduled
-      ? new Set(state.scheduledAnswers).add(key)
+    scheduledAnswers: options?.scheduledEmailId
+      ? new Map(state.scheduledAnswers).set(key, {
+          id: options.scheduledEmailId,
+          since: Date.now(),
+        })
       : state.scheduledAnswers,
   };
   notify();
@@ -113,11 +124,20 @@ export function unmarkThreadAnswered(emailAccountId: string, threadId: string) {
   const key = `${emailAccountId}:${threadId}`;
   const marks = new Map(state.marks);
   const waitingMarks = new Map(state.waitingMarks);
-  const scheduledAnswers = new Set(state.scheduledAnswers);
+  const scheduledAnswers = new Map(state.scheduledAnswers);
   scheduledAnswers.delete(key);
   const had = marks.delete(key);
   if (!waitingMarks.delete(key) && !had) return;
   state = { ...state, marks, waitingMarks, scheduledAnswers };
+  notify();
+}
+
+/** The scheduled send is no longer pending, so nothing is left to watch. */
+export function forgetScheduledAnswer(key: string) {
+  if (!state.scheduledAnswers.has(key)) return;
+  const scheduledAnswers = new Map(state.scheduledAnswers);
+  scheduledAnswers.delete(key);
+  state = { ...state, scheduledAnswers };
   notify();
 }
 

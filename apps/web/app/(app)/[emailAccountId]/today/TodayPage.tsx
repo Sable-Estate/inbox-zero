@@ -7,6 +7,7 @@ import { useAccount } from "@/providers/EmailAccountProvider";
 import { useAccounts } from "@/hooks/useAccounts";
 import {
   isAnsweredSince,
+  ignoreWaitingRead,
   isWaitingHidden,
   noteThreadsRead,
   noteWaitingRead,
@@ -103,7 +104,9 @@ export function TodayPage() {
   const waiting = useWaiting();
   const meetings = useMeetings(now);
   const newEmails = useNewEmails();
-  const waitingActions = useWaitingActions();
+  const waitingActions = useWaitingActions({
+    onChanged: () => waiting.mutate(),
+  });
   useScheduledAnswerFailures(emailAccountId);
 
   // What the lists know of each thread's newest incoming time is what an
@@ -137,7 +140,7 @@ export function TodayPage() {
   const waitingRetry = useMailboxRetry({
     mutate: waiting.mutate,
     url: waitingUrl(),
-    merge: mergeWaiting,
+    merge: mergeWaitingOfOne,
   });
   const meetingsRetry = useMailboxRetry({
     mutate: meetings.mutate,
@@ -503,6 +506,14 @@ export function TodayPage() {
       </TodayBlock>
     </main>
   );
+}
+
+function mergeWaitingOfOne(
+  ...args: Parameters<typeof mergeWaiting>
+): ReturnType<typeof mergeWaiting> {
+  const merged = mergeWaiting(...args);
+  ignoreWaitingRead(merged);
+  return merged;
 }
 
 function NeedsLine({ count }: { count: ReturnType<typeof countNeedsAnswer> }) {

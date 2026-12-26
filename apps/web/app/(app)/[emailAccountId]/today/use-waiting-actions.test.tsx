@@ -62,7 +62,9 @@ const message = {
 const wrapper = ({ children }: { children: ReactNode }) => (
   <I18nProvider i18n={i18n}>{children}</I18nProvider>
 );
-const setup = () => renderHook(() => useWaitingActions(), { wrapper });
+const onChanged = vi.fn();
+const setup = () =>
+  renderHook(() => useWaitingActions({ onChanged }), { wrapper });
 const lastReply = () => mocks.popOutReply.mock.calls.at(-1)?.[0];
 
 describe("Today actions on a late row", () => {
@@ -226,6 +228,8 @@ describe("Today actions on a late row", () => {
       await act(() => result.current.finish(row));
       expect(hidden()).toBe(true);
       expect(mocks.toastUndo).toHaveBeenCalledTimes(1);
+      // The list is read again, so rows left behind the five shown come up.
+      expect(onChanged).toHaveBeenCalledTimes(1);
     });
 
     it("undo puts back what was changed and shows the row", async () => {
@@ -240,6 +244,7 @@ describe("Today actions on a late row", () => {
         changes,
       });
       expect(hidden()).toBe(false);
+      expect(onChanged).toHaveBeenCalledTimes(2);
     });
 
     it("undo after an answer keeps the row away and says so", async () => {

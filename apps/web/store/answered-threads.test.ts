@@ -4,6 +4,7 @@ import {
   getAnsweredThreads,
   isAnsweredSince,
   hideWaitingThread,
+  ignoreWaitingRead,
   isWaitingHidden,
   markThreadAnswered,
   noteThreadsRead,
@@ -91,6 +92,15 @@ describe("answered threads", () => {
       expect(hidden()).toBe(true);
       unmarkThreadAnswered("box", "t1");
       expect(hidden()).toBe(false);
+    });
+
+    it("a list made from one mailbox read again does not end what was hidden", () => {
+      noteWaitingRead({});
+      hideWaitingThread("box", "t1");
+      const merged = {};
+      ignoreWaitingRead(merged);
+      noteWaitingRead(merged);
+      expect(hidden()).toBe(true);
     });
 
     it("does not count the same read twice", () => {

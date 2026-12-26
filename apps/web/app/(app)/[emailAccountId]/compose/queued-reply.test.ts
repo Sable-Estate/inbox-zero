@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OperationState } from "@inboxzero/mail-core/operations";
 import type { QueryHandle } from "@inboxzero/mail-core/queries";
-import { queueReaderEmail } from "./queued-reply";
+import { queueReaderEmail, waitForQueuedSendToEnd } from "./queued-reply";
 import { UNDO_SEND_DELAY_MS } from "@/utils/scheduled-email/undo-window";
 import { admissionRejectionCopy } from "@/utils/mail-engine/admission-notice";
 
@@ -35,6 +35,7 @@ describe("queueReaderEmail", () => {
       reason: "offline",
       status: "queued",
       threadId: "thread",
+      operationId: expect.any(String),
     });
     expect(client.observeOperation).not.toHaveBeenCalled();
   });
@@ -420,6 +421,7 @@ describe("queueReaderEmail", () => {
       reason: "blocked_auth",
       status: "queued",
       threadId: "thread",
+      operationId: expect.any(String),
     });
   });
 
@@ -442,8 +444,28 @@ describe("queueReaderEmail", () => {
       reason: "pending",
       status: "queued",
       threadId: "thread",
+      operationId: expect.any(String),
     });
     vi.useRealTimers();
+  });
+
+  describe("a send that stays queued", () => {
+    it("is followed until the mailbox settles it, with its real command id", async () => {
+      const client = createClient({
+        handle: createHandle({ status: "failed" }),
+      });
+      const outcome = await waitForQueuedSendToEnd({
+        client,
+        accountId: "account",
+        operationId: "mutation-retry-1",
+        threadId: "thread",
+      });
+      expect(outcome.status).toBe("failed");
+      expect(client.observeOperation).toHaveBeenCalledWith({
+        accountId: "account",
+        operationId: "mutation-retry-1",
+      });
+    });
   });
 
   describe("a letter sent from another mailbox", () => {
