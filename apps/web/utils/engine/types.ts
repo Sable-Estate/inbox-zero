@@ -322,6 +322,10 @@ export type TimelineDirection = "from" | "to" | "with";
 // The same items a search gives, plus how the person stands to each.
 export type TimelineItem = SearchResponse["items"][number] & {
   direction: TimelineDirection;
+  // A colleague's copy in a project of the person's.
+  shared?: boolean;
+  // The address of theirs this item came from, when the engine names it.
+  address?: string;
 };
 
 export type TimelineResponse = {

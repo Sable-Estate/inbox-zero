@@ -64,7 +64,9 @@ export function EmailDetails({
                             ].contactId,
                           )}`,
                         )}
-                        onClick={(event) => event.stopPropagation()}
+                        onClick={(event: React.MouseEvent) =>
+                          event.stopPropagation()
+                        }
                       >
                         <Trans>Open contact</Trans>
                       </Link>
