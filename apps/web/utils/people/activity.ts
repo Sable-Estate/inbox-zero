@@ -223,7 +223,8 @@ async function originalsOfCopies({
         },
         { signal },
       ).catch((error) => {
-        if (reads > 0 && wasStopped(error, signal)) return null;
+        // What earlier pages found stays: a copy twice beats a row gone.
+        if (reads > 0) return null;
         throw error;
       }),
     );

@@ -59,6 +59,7 @@ vi.mock("@/utils/error", () => ({
 }));
 
 import { PlaceSuggestions } from "@/components/tags/PlaceSuggestions";
+import { suggestionsKey } from "@/components/tags/use-tags";
 
 const mail = {
   kind: "email" as const,
@@ -197,6 +198,61 @@ describe("suggested tags", () => {
     await probed.mutate?.();
     mocks.answer.value = { suggestions: [tag] };
     await probed.mutate?.();
+    expect(await screen.findByText("Acme")).toBeTruthy();
+  });
+
+  it("keeps the answer for another place until that place's data says it is gone", async () => {
+    mocks.decideTag.mockResolvedValue({ data: { decisionId: "d4" } });
+    const view = renderFor(file, [tag]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Refuse tag Acme" }),
+    );
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
+    mocks.answer.value = { suggestions: [tag] };
+    view.rerender(
+      <SWRConfig
+        value={{
+          provider: () => new Map(),
+          dedupingInterval: 0,
+          fetcher: async () => mocks.answer.value,
+        }}
+      >
+        <PlaceSuggestions place={mail as never} enabled />
+      </SWRConfig>,
+    );
+    await screen.findByText("Acme");
+    view.rerender(
+      <SWRConfig
+        value={{
+          provider: () => new Map(),
+          dedupingInterval: 0,
+          fetcher: async () => mocks.answer.value,
+        }}
+      >
+        <PlaceSuggestions place={file as never} enabled />
+      </SWRConfig>,
+    );
+    expect(await screen.findByText("Acme")).toBeTruthy();
+  });
+
+  it("hides the chips of a place while its suggestions are read again", async () => {
+    renderFor(file, [tag]);
+    expect(await screen.findByText("Acme")).toBeTruthy();
+    const { refreshAllTags: real } = await vi.importActual<
+      typeof import("@/components/tags/use-tags")
+    >("@/components/tags/use-tags");
+    let finish = () => {};
+    const mutate = vi.fn((filter: (key: unknown) => boolean) =>
+      filter(suggestionsKey(file))
+        ? new Promise<void>((resolve) => {
+            finish = resolve;
+          })
+        : Promise.resolve(),
+    );
+    const refreshing = real(mutate as never, [file]);
+    await waitFor(() => expect(screen.queryByText("Acme")).toBeNull());
+    finish();
+    await refreshing;
     expect(await screen.findByText("Acme")).toBeTruthy();
   });
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import useSWR, { type ScopedMutator, useSWRConfig } from "swr";
 import type { GetEngineTagsResponse } from "@/app/api/engine/tags/route";
 import type { GetEngineTagReadResponse } from "@/app/api/engine/tags/read/route";
@@ -122,8 +123,13 @@ export async function refreshAllTags(
       ? null
       : new Set(suggestionsOf.map((place) => placeKey(place)));
   // The suggestions come when they come, and what shows a tag does not wait
-  // for them.
-  mutate((key) => isSuggestionsKey(key, changed)).catch(() => undefined);
+  // for them; the chips of a place that changed stay hidden until they are in.
+  if (changed) setRefreshing(changed, true);
+  mutate((key) => isSuggestionsKey(key, changed))
+    .catch(() => undefined)
+    .finally(() => {
+      if (changed) setRefreshing(changed, false);
+    });
   await mutate(
     (key) =>
       typeof key === "string" &&
@@ -131,6 +137,31 @@ export async function refreshAllTags(
       (key.startsWith(PLACE_PREFIX) || key.startsWith(MENU_KEY)),
   );
   window.dispatchEvent(new Event(TAGS_CHANGED_EVENT));
+}
+
+const refreshing = new Map<string, number>();
+const refreshingListeners = new Set<() => void>();
+
+function setRefreshing(keys: Set<string>, on: boolean) {
+  for (const key of keys) {
+    const count = (refreshing.get(key) ?? 0) + (on ? 1 : -1);
+    if (count > 0) refreshing.set(key, count);
+    else refreshing.delete(key);
+  }
+  for (const listener of refreshingListeners) listener();
+}
+
+// True while the suggestions of this place, which just changed, are read again.
+export function useSuggestionsRefreshing(place: TagPlace) {
+  const key = placeKey(place);
+  return useSyncExternalStore(
+    (listener) => {
+      refreshingListeners.add(listener);
+      return () => refreshingListeners.delete(listener);
+    },
+    () => refreshing.has(key),
+    () => false,
+  );
 }
 
 export function suggestionsKey(place: TagPlace) {

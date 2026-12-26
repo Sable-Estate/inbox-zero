@@ -478,6 +478,52 @@ describe("the scan for places of copies that stand alone", () => {
   });
 });
 
+describe("the scan for places: other cases", () => {
+  const subjects = Array.from({ length: 12 }, (_, n) => ({
+    id: `pr${String(n).padStart(2, "0")}`,
+    name: `Project ${String(n).padStart(2, "0")}`,
+  }));
+
+  it("keeps the places the other projects gave when one project fails", async () => {
+    mocks.listSubjects.mockResolvedValue({ subjects: subjects.slice(0, 3) });
+    mocks.getSubject.mockImplementation(async (_c, id) => {
+      if (id === "pr01") throw new EngineHttpError(500, "boom");
+      return { copies: [{ id: "s1", connection_id: "c", item_id: "i" }] };
+    });
+    const { places, complete } = await copyPlacesOf(
+      "u1",
+      { standing: ["c|i"], originals: [] },
+      AbortSignal.timeout(1000),
+    );
+    expect(places.get("c|i")?.projectId).toBe("pr00");
+    expect(complete).toBe(false);
+    const none = await copyPlacesOf(
+      "u1",
+      { standing: ["c|zzz"], originals: [] },
+      AbortSignal.timeout(1000),
+    );
+    expect(none.complete).toBe(false);
+  });
+
+  it("names the person's own item in a project our records hold, before it stops", async () => {
+    mocks.listSubjects.mockResolvedValue({ subjects });
+    mocks.projectItems.mockResolvedValueOnce([{ projectId: "pr11" }]);
+    mocks.getSubject.mockImplementation(async (_c, id) => ({
+      copies:
+        id === "pr11"
+          ? [{ id: "s1", connection_id: "mine", item_id: "m1" }]
+          : [{ id: "s1", connection_id: "c", item_id: "i" }],
+    }));
+    const { places } = await copyPlacesOf(
+      "u1",
+      { standing: ["c|i"], originals: ["mine|m1"] },
+      AbortSignal.timeout(1000),
+    );
+    expect(places.get("mine|m1")?.projectId).toBe("pr11");
+    expect(places.get("c|i")).toBeDefined();
+  });
+});
+
 describe("the look-up for the originals of copies on a page", () => {
   const copy = (id: string, sentAt?: string) => ({
     item_id: id,
@@ -567,6 +613,17 @@ describe("the look-up for the originals of copies on a page", () => {
     expect(mocks.search).toHaveBeenCalledTimes(2);
     expect(mocks.search.mock.calls[1][1].cursor).toBe("c2");
     expect([...found].sort()).toEqual(["conn|m1", "conn|m2"]);
+  });
+
+  it("keeps what the first pages found when a later page fails", async () => {
+    mocks.search
+      .mockResolvedValueOnce({
+        items: [{ item_id: "m1", connection_id: "conn", op: "upsert" }],
+        next_cursor: "c2",
+      })
+      .mockRejectedValueOnce(new EngineHttpError(500, "boom"));
+    const found = await lookUp([copy("m1"), copy("m2")]);
+    expect([...found]).toEqual(["conn|m1"]);
   });
 
   it("reads at most five pages and stops when the list ends", async () => {

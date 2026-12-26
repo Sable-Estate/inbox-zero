@@ -9,7 +9,11 @@ import { watch } from "@/components/AddToProject";
 import { toastError, toastUndo } from "@/components/Toast";
 import { TagChip } from "@/components/tags/TagChips";
 import { useTagContext } from "@/components/tags/use-tag-text";
-import { refreshAllTags, suggestionsKey } from "@/components/tags/use-tags";
+import {
+  refreshAllTags,
+  suggestionsKey,
+  useSuggestionsRefreshing,
+} from "@/components/tags/use-tags";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { undoContactDecisionAction } from "@/utils/actions/contact-linkedin";
 import {
@@ -46,13 +50,17 @@ export function PlaceSuggestions({
   // Answered and not yet read back: hidden at once, shown again if not saved.
   const [answered, setAnswered] = useState<Set<string>>(new Set());
   const busy = useRef(new Set<string>());
+  const refreshing = useSuggestionsRefreshing(place);
 
   // An answer is forgotten once fresh data no longer holds that suggestion, so
   // a later suggestion of the same tag or project shows again.
   if (data) {
     const held = new Set(data.suggestions.map((s) => keyOf(place, s)));
     const read = [...answered].filter(
-      (key) => !held.has(key) && !busy.current.has(key),
+      (key) =>
+        key.startsWith(`${placeKey(place)}|`) &&
+        !held.has(key) &&
+        !busy.current.has(key),
     );
     if (read.length)
       setAnswered(
@@ -63,7 +71,7 @@ export function PlaceSuggestions({
   const shown = (data?.suggestions ?? []).filter(
     (s) => !answered.has(keyOf(place, s)),
   );
-  if (shown.length === 0) return null;
+  if (shown.length === 0 || refreshing) return null;
 
   const run = async (s: Suggestion, work: () => Promise<boolean>) => {
     const key = keyOf(place, s);

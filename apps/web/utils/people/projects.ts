@@ -135,7 +135,7 @@ export async function copyPlacesOf(
     select: { projectId: true },
   });
   const hiddenIds = new Set(hidden.map((h) => h.projectId));
-  const named = await projectsHolding(keys.standing);
+  const named = await projectsHolding([...keys.standing, ...keys.originals]);
   const visible = subjects
     .filter((s) => !hiddenIds.has(s.id))
     .sort(
@@ -144,10 +144,15 @@ export async function copyPlacesOf(
         a.name.localeCompare(b.name) ||
         a.id.localeCompare(b.id),
     );
+  // The projects our own records name are all read before the scan may stop,
+  // so the person's own items get their project name on the way.
+  const priority = visible.filter((s) => named.has(s.id)).length;
   let at = 0;
   for (
     ;
-    at < visible.length && !signal.aborted && !allFound(needed, places);
+    at < visible.length &&
+    !signal.aborted &&
+    (at < priority || !allFound(needed, places));
     at += PARALLEL
   ) {
     await Promise.all(
@@ -162,6 +167,11 @@ export async function copyPlacesOf(
           );
         } catch (error) {
           if (error instanceof ProjectUnavailableError) return;
+          // One project that fails keeps the places the others gave.
+          if (error instanceof ProjectsUnreachableError) {
+            complete = false;
+            return;
+          }
           throw error;
         }
         if (!detail) {
