@@ -684,3 +684,57 @@ describe("sendHtmlEmailWithOpenTracking", () => {
     );
   });
 });
+
+describe("a send that fails before the provider accepted it", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prisma.emailAccount.findUnique.mockResolvedValue({
+      sentMessageOpenTrackingChoice: true,
+      user: { email: "owner@example.com" },
+    } as never);
+    prisma.sentMessageOpen.create.mockResolvedValue({
+      id: "open-1",
+    } as Awaited<ReturnType<typeof prisma.sentMessageOpen.create>>);
+    prisma.sentMessageOpen.deleteMany.mockResolvedValue({ count: 1 });
+  });
+
+  it("removes the row of a plain send", async () => {
+    await expect(
+      sendHtmlEmailWithOpenTracking({
+        emailAccountId: "account-1",
+        email: { to: "a@example.com", subject: "Hi", messageHtml: "<p>Hi</p>" },
+        emailProvider: {
+          sendEmailWithHtml: vi.fn().mockRejectedValue(new Error("refused")),
+        } as never,
+        logger: createTestLogger(),
+      }),
+    ).rejects.toThrow("refused");
+
+    const token = prisma.sentMessageOpen.create.mock.calls[0][0].data.token;
+    expect(prisma.sentMessageOpen.deleteMany).toHaveBeenCalledWith({
+      where: { token },
+    });
+  });
+
+  it("removes the row of a reply or forward and gives a second finish the first result", async () => {
+    const { sendWithOpenTracking } = await import("./tracked-send.server");
+    await expect(
+      sendWithOpenTracking({
+        emailAccountId: "account-1",
+        logger: createTestLogger(),
+        send: async (finishHtml) => {
+          const first = await finishHtml("<p>Hi</p>");
+          const second = await finishHtml("<p>Hi</p>");
+          expect(second).toBe(first);
+          throw new Error("refused");
+        },
+      }),
+    ).rejects.toThrow("refused");
+
+    expect(prisma.sentMessageOpen.create).toHaveBeenCalledTimes(1);
+    const token = prisma.sentMessageOpen.create.mock.calls[0][0].data.token;
+    expect(prisma.sentMessageOpen.deleteMany).toHaveBeenCalledWith({
+      where: { token },
+    });
+  });
+});

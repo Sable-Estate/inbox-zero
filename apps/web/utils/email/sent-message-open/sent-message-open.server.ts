@@ -175,6 +175,24 @@ export async function finishTrackedSend({
   }
 }
 
+/** Removes the row of an email the provider did not accept. Never throws. */
+export async function discardUnsentMessageOpen({
+  token,
+  logger,
+}: {
+  token: string | null;
+  logger: Logger;
+}) {
+  if (!token) return;
+  try {
+    await prisma.sentMessageOpen.deleteMany({ where: { token } });
+  } catch (error) {
+    logger.error("Failed to remove tracking of an email that was not sent", {
+      error,
+    });
+  }
+}
+
 export async function associateSentMessageOpen({
   token,
   messageId,
@@ -274,16 +292,21 @@ export async function sendHtmlEmailWithOpenTracking({
     logger,
   });
   let result: Awaited<ReturnType<EmailProvider["sendEmailWithHtml"]>>;
-  if (email.providerDraftId) {
-    result = await sendComposeDraft({
-      draftId: email.providerDraftId,
-      provider: emailProvider,
-      email: prepared.email,
-      beforeSend,
-    });
-  } else {
-    await beforeSend?.();
-    result = await emailProvider.sendEmailWithHtml(prepared.email);
+  try {
+    if (email.providerDraftId) {
+      result = await sendComposeDraft({
+        draftId: email.providerDraftId,
+        provider: emailProvider,
+        email: prepared.email,
+        beforeSend,
+      });
+    } else {
+      await beforeSend?.();
+      result = await emailProvider.sendEmailWithHtml(prepared.email);
+    }
+  } catch (error) {
+    await discardUnsentMessageOpen({ token: prepared.token, logger });
+    throw error;
   }
   const sentAt = new Date();
   let messageId = result.messageId;

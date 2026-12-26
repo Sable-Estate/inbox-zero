@@ -2,6 +2,7 @@ import "server-only";
 import type { FinishOutgoingHtml } from "@/utils/email/types";
 import type { Logger } from "@/utils/logger";
 import {
+  discardUnsentMessageOpen,
   finishTrackedSend,
   trackSentMessageHtml,
 } from "./sent-message-open.server";
@@ -29,19 +30,29 @@ export async function sendWithOpenTracking<
   resolveMessageId?: () => Promise<string | null | undefined>;
 }): Promise<T> {
   const tracked: { token: string | null; html?: string } = { token: null };
-  const finishHtml: FinishOutgoingHtml = async (html) => {
-    const result = await trackSentMessageHtml({
+  // A provider that asks twice gets the first answer, so only one row exists.
+  let finished: Promise<string> | undefined;
+  const finishHtml: FinishOutgoingHtml = (html) => {
+    finished ??= trackSentMessageHtml({
       emailAccountId,
       threadId,
       html,
       logger,
+    }).then((result) => {
+      tracked.token = result.token;
+      tracked.html = result.html;
+      return result.html;
     });
-    tracked.token = result.token;
-    tracked.html = result.html;
-    return result.html;
+    return finished;
   };
 
-  const result = await send(finishHtml);
+  let result: T;
+  try {
+    result = await send(finishHtml);
+  } catch (error) {
+    await discardUnsentMessageOpen({ token: tracked.token, logger });
+    throw error;
+  }
   const sentAt = new Date();
   let messageId = result?.messageId;
   if (!messageId && resolveMessageId) {
