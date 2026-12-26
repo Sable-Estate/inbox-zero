@@ -27,6 +27,13 @@ import type {
   TagReadResponse,
   TagTargets,
 } from "@/utils/engine/types";
+import type {
+  EngineWorkflow,
+  WorkflowFile,
+  WorkflowListResponse,
+  WorkflowSaveBody,
+  WorkflowVersionsResponse,
+} from "@/utils/engine/workflow-types";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const INGEST_TIMEOUT_MS = 60_000;
@@ -247,6 +254,53 @@ export function takeTagOff(
     method: "POST",
     path: `/v1/tags/${encodeURIComponent(tagId)}/items/remove`,
     body,
+    subject,
+  });
+}
+
+export function listWorkflows(subject: EngineClaimSubject) {
+  return call<WorkflowListResponse>({
+    method: "GET",
+    path: "/v1/workflows",
+    subject,
+  });
+}
+
+export function readWorkflow(subject: EngineClaimSubject, id: string) {
+  return call<EngineWorkflow>({
+    method: "GET",
+    path: `/v1/workflows/${encodeURIComponent(id)}`,
+    subject,
+  });
+}
+
+// Without an id a new workflow is made; with one the next version is saved.
+export function saveWorkflow(
+  subject: EngineClaimSubject,
+  body: WorkflowSaveBody,
+  id?: string,
+) {
+  return call<EngineWorkflow>({
+    method: "POST",
+    path: id ? `/v1/workflows/${encodeURIComponent(id)}` : "/v1/workflows",
+    body,
+    subject,
+  });
+}
+
+// Answers only for the owner; anyone else gets a 404.
+export function listWorkflowVersions(subject: EngineClaimSubject, id: string) {
+  return call<WorkflowVersionsResponse>({
+    method: "GET",
+    path: `/v1/workflows/${encodeURIComponent(id)}/versions`,
+    subject,
+  });
+}
+
+export function readWorkflowFile(subject: EngineClaimSubject, id: string) {
+  return call<WorkflowFile>({
+    method: "GET",
+    path: `/v1/workflows/${encodeURIComponent(id)}/file`,
     subject,
   });
 }
