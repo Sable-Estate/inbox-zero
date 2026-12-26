@@ -546,6 +546,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           expect((await letters(f)).map((s) => s.status)).toEqual([
             "CANCELLED",
           ]);
+          expect(readState(await rowOf(f))).toMatchObject({
+            phase: "done",
+            counts: { letters: 0, answered: [] },
+          });
         });
 
         it("keeps the run open while taking the letter back always throws, and ends it when it works", async () => {
@@ -580,6 +584,10 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           const row = await untilDone(f);
           expect(row?.finishedAt).not.toBeNull();
           expect((await letters(f)).map((s) => s.status)).toEqual(["SENT"]);
+          expect(readState(await rowOf(f))).toMatchObject({
+            phase: "done",
+            counts: { letters: 1 },
+          });
         });
       });
 

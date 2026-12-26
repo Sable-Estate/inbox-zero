@@ -46,6 +46,7 @@ import {
   type RunEvent,
   type SendProgress,
   type RunState,
+  countLetter,
   transition,
 } from "@/utils/workflows/runner/state";
 import {
@@ -360,13 +361,14 @@ async function stopRun({
         });
       }
       if (stop.deleted) {
+        const counted = countLetter(state.ctx, state.send, signal.report);
         await persist(
           {
             phase: "done",
             counts: {
-              letters: state.ctx.letters,
-              modelCalls: state.ctx.modelCalls,
-              answered: state.ctx.answered,
+              letters: counted.letters,
+              modelCalls: counted.modelCalls,
+              answered: counted.answered,
             },
           },
           { finishedAt: now },
@@ -743,12 +745,22 @@ async function endWithoutPerson({
   log: Logger;
 }) {
   const now = clock.now();
+  let counted = state;
   if (state.phase === "sending") {
-    const until = await takeBackWithoutPerson({ row, send: state.send, log });
-    if (await retryTakeBack({ row, until, lease, now })) return;
+    const taken = await takeBackWithoutPerson({
+      row,
+      send: state.send,
+      log,
+    });
+    if (await retryTakeBack({ row, until: taken.until, lease, now })) return;
+    // A letter that left (or may have) is part of the counts.
+    counted = {
+      ...state,
+      ctx: countLetter(state.ctx, state.send, taken.report),
+    };
   }
   await writeRun(lease, {
-    state: { phase: "done", counts: countsOf(state) },
+    state: { phase: "done", counts: countsOf(counted) },
     finishedAt: now,
   });
 }
@@ -769,8 +781,8 @@ async function endUnreadable({
   const now = clock.now();
   const send = looseSend(row.state);
   if (send) {
-    const until = await takeBackWithoutPerson({ row, send, log });
-    if (await retryTakeBack({ row, until, lease, now })) return;
+    const taken = await takeBackWithoutPerson({ row, send, log });
+    if (await retryTakeBack({ row, until: taken.until, lease, now })) return;
   }
   const person = await loadPerson(row.personId).catch(() => null);
   const closed = await writeRun(lease, {
@@ -863,6 +875,8 @@ async function retryTakeBack({
   return true;
 }
 
+type SettledReport = Extract<SendSignal, { kind: "settled" }>["report"];
+
 type RunRow = {
   id: string;
   personId: string;
@@ -881,7 +895,7 @@ async function takeBackWithoutPerson({
   row: RunRow;
   send: SendProgress;
   log: Logger;
-}): Promise<Date | null> {
+}): Promise<{ until: Date | null; report: SettledReport }> {
   const env = {
     person: { mailboxes: [] },
     runRowId: row.id,
@@ -903,12 +917,16 @@ async function takeBackWithoutPerson({
         status: "failed",
         now: new Date(),
       });
-      return signal.kind === "wait" ? signal.until : null;
+      if (signal.kind === "wait") return { until: signal.until, report: null };
+      return {
+        until: null,
+        report: signal.kind === "settled" ? signal.report : null,
+      };
     } catch {
       log.warn("Could not take back a waiting letter, trying again");
     }
   }
-  return new Date(Date.now() + GONE_FAST_WAIT_MS);
+  return { until: new Date(Date.now() + GONE_FAST_WAIT_MS), report: null };
 }
 
 function countsOf(state: RunState) {

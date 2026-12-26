@@ -96,6 +96,41 @@ describe("run state", () => {
     expect(s.phase === "running" && s.ctx.reports).toEqual([]);
   });
 
+  it("lets no mail text, draft or letter stay in the state once the run is ending", () => {
+    const withText = transition(running(), {
+      type: "step_done",
+      outcome: {
+        report: { status: "done" },
+        addTexts: { s1: "Secret summary" },
+        patch: { draft: { subject: "Secret", text: "Secret body" } },
+      },
+    });
+    const ended = [
+      transition(withText, { type: "end", code: "gave_up", notice: null }),
+      transition(withText, { type: "skip_all", code: "too_late" }),
+      transition(
+        transition(withText, {
+          type: "send_saved",
+          send: { stepId: "s2", id: "id2", letter },
+        }),
+        { type: "send_settled", report: null, ends: true, notice: null },
+      ),
+    ];
+    for (const s of ended) {
+      expect(s.phase).toBe("ending");
+      expect(JSON.stringify(s)).not.toContain("Secret");
+      expect(JSON.stringify(s)).not.toContain("a@example.com");
+    }
+    let last = withText;
+    for (const _rest of steps.slice(1)) {
+      last = transition(last, {
+        type: "step_done",
+        outcome: { report: { status: "done" } },
+      });
+    }
+    expect(JSON.stringify(last)).not.toContain("Secret");
+  });
+
   it("goes to ending after the last step", () => {
     let s = running();
     for (const _step of steps) {

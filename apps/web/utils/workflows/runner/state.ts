@@ -161,7 +161,16 @@ export type RunEvent =
   | { type: "reports_delivered" };
 
 // The only place a run changes state. A move that does not fit throws.
+// Mail texts and drafts are kept only while the steps need them: a run that
+// goes to ending keeps none.
 export function transition(state: RunState, event: RunEvent): RunState {
+  const next = move(state, event);
+  return next.phase === "ending"
+    ? { ...next, ctx: { ...next.ctx, texts: {}, draft: null } }
+    : next;
+}
+
+function move(state: RunState, event: RunEvent): RunState {
   switch (event.type) {
     case "started": {
       if (state.phase !== "starting") break;
