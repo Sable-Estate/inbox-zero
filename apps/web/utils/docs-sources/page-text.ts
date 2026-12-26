@@ -1,4 +1,6 @@
 import { convert, type FormatCallback } from "html-to-text";
+import { removeHiddenHtml } from "@/utils/ai/hidden-html";
+import { readableText } from "@/utils/ai/readable-text";
 import { isUrlInDocsSources } from "@/utils/docs-sources/url";
 
 const MAX_LINKS = 50;
@@ -24,7 +26,7 @@ export function docsHtmlToText(
     walk(elem.children, builder);
   };
 
-  const text = convert(html, {
+  const text = convert(visibleHtml(html), {
     wordwrap: false,
     baseElements: {
       selectors: ["main", "article", "[role=main]", "body"],
@@ -45,7 +47,10 @@ export function docsHtmlToText(
     ],
   });
 
-  return { text: text.trim(), links: [...links].slice(0, MAX_LINKS) };
+  return {
+    text: readableText(text).trim(),
+    links: [...links].slice(0, MAX_LINKS),
+  };
 }
 
 function resolveUrl(value: string, baseUrl: string) {
@@ -55,5 +60,13 @@ function resolveUrl(value: string, baseUrl: string) {
     return url.href;
   } catch {
     return null;
+  }
+}
+
+function visibleHtml(html: string) {
+  try {
+    return removeHiddenHtml(html).html;
+  } catch {
+    return html;
   }
 }
