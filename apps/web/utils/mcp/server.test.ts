@@ -684,6 +684,28 @@ describe("mailbox busy answers", () => {
     });
   });
 
+  it("save_output answers busy, not a missing source, and saves nothing", async () => {
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      { id: "ea_1", email: "a@example.com", name: null, provider: "google" },
+    ]);
+    vi.mocked(createEmailProvider).mockRejectedValueOnce(
+      new MailboxBusyError(30),
+    );
+    const tool = await getTool("save_output", ["mcp:write"]);
+
+    await expect(
+      tool({
+        title: "T",
+        text: "X",
+        sources: [{ kind: "email", emailAccountId: "ea_1", messageId: "m1" }],
+      }),
+    ).resolves.toMatchObject({
+      isError: true,
+      structuredContent: { retryAfterSeconds: 30 },
+    });
+    expect(prisma.savedOutput.upsert).not.toHaveBeenCalled();
+  });
+
   it("answers a recorded provider pause with the seconds left", async () => {
     vi.mocked(createEmailProvider).mockRejectedValueOnce(
       new ProviderRateLimitModeError({
