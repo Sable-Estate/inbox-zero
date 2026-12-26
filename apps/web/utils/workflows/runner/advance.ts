@@ -1,7 +1,6 @@
 import prisma from "@/utils/prisma";
 import { createScopedLogger, type Logger } from "@/utils/logger";
 import { EngineHttpError, reportWorkflowRun } from "@/utils/engine/client";
-import { cancelHeldEmail } from "@/utils/scheduled-email/service";
 import type {
   ReportWorkflowRunBody,
   Workflow,
@@ -53,6 +52,11 @@ import {
 const logger = createScopedLogger("workflow-runner");
 
 const MAX_ACTIONS_PER_ADVANCE = 100;
+// A letter leaves 10 seconds after it is held: taking it back is tried at once,
+// again after these waits, and the run is looked at again soon after that.
+const GONE_QUICK_WAITS_MS = [300, 1500];
+const GONE_FAST_TRIES = 2;
+const GONE_FAST_WAIT_MS = 4000;
 
 // Moves one open run forward as far as it can go now. It holds the lease; the
 // lease is renewed before each action and checked at each write.
@@ -72,7 +76,7 @@ export async function advanceRun({
   let state = readState(row);
 
   if (!person) {
-    await endWithoutPerson({ state, lease, clock, log });
+    await endWithoutPerson({ row, state, lease, clock, log });
     return;
   }
 
@@ -691,32 +695,100 @@ function minimalEnv(
 
 // The person is gone (retired, user left): a waiting letter is taken back and
 // the run ends. Nothing can be reported to an engine that no longer knows them.
+// The run ends only when no letter of it can leave any more; until then it is
+// tried again, the first times fast because the letter leaves after 10 seconds.
 async function endWithoutPerson({
+  row,
   state,
   lease,
   clock,
   log,
 }: {
+  row: {
+    id: string;
+    workflowId: string;
+    byHand: boolean;
+    createdAt: Date;
+    tries: number;
+  };
   state: RunState;
   lease: RunLease;
   clock: RunClock;
   log: Logger;
 }) {
+  const now = clock.now();
   if (state.phase === "sending") {
-    await cancelHeldEmail(
-      state.send.letter.emailAccountId,
-      state.send.id,
-    ).catch(() => {
-      log.warn("Could not take back a waiting letter");
-    });
+    const until = await takeBackWithoutPerson({ row, state, log });
+    const overdue = now.getTime() - row.createdAt.getTime() >= LOOK_BACK_MS;
+    if (until && !overdue) {
+      const tries = row.tries + 1;
+      const fallback =
+        tries <= GONE_FAST_TRIES
+          ? GONE_FAST_WAIT_MS
+          : RETRY_WAITS_MS[Math.min(tries - GONE_FAST_TRIES - 1, 2)];
+      const at = Math.max(until.getTime(), now.getTime() + fallback);
+      await writeRun(lease, { tries, nextTryAt: new Date(at) });
+      return;
+    }
   }
   await writeRun(lease, {
-    state: {
-      phase: "done",
-      counts: { letters: 0, modelCalls: 0, answered: [] },
-    },
-    finishedAt: clock.now(),
+    state: { phase: "done", counts: countsOf(state) },
+    finishedAt: now,
   });
 }
+
+// Null when the letter can no longer leave; otherwise when to look again.
+async function takeBackWithoutPerson({
+  row,
+  state,
+  log,
+}: {
+  row: { id: string; workflowId: string; byHand: boolean };
+  state: Extract<RunState, { phase: "sending" }>;
+  log: Logger;
+}): Promise<Date | null> {
+  const env = {
+    person: { mailboxes: [] },
+    runRowId: row.id,
+    engineRunId: "",
+    logger: log,
+    workflowId: row.workflowId,
+    byHand: row.byHand,
+    outgoingHash: state.ctx.outgoingHash,
+    modelCallsLeft: () => 0,
+    markStarted: async () => undefined,
+  } as unknown as SendEnv;
+  for (let attempt = 0; attempt <= GONE_QUICK_WAITS_MS.length; attempt++) {
+    if (attempt > 0) await sleep(GONE_QUICK_WAITS_MS[attempt - 1]);
+    try {
+      const signal = await stopSend({
+        send: state.send,
+        env,
+        code: "gave_up",
+        status: "failed",
+        now: new Date(),
+      });
+      return signal.kind === "wait" ? signal.until : null;
+    } catch {
+      log.warn("Could not take back a waiting letter, trying again");
+    }
+  }
+  return new Date(Date.now() + GONE_FAST_WAIT_MS);
+}
+
+function countsOf(state: RunState) {
+  if (state.phase === "starting" || state.phase === "done") {
+    return state.phase === "done"
+      ? state.counts
+      : { letters: 0, modelCalls: 0, answered: [] };
+  }
+  return {
+    letters: state.ctx.letters,
+    modelCalls: state.ctx.modelCalls,
+    answered: state.ctx.answered,
+  };
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export type { RunEvent };

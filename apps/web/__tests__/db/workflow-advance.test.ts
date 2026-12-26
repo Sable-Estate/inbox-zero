@@ -7,6 +7,8 @@ const h = vi.hoisted(() => ({
   mails: new Map<string, Record<string, unknown> | null>(),
   pushes: [] as { key: string; title: string; body: string }[],
   archived: 0,
+  cancelMode: null as null | "throw_once" | "throw" | "too_late",
+  cancelCalls: 0,
   engine: null as null | {
     api: Record<string, (...args: never[]) => Promise<unknown>>;
   },
@@ -47,6 +49,23 @@ vi.mock("@/utils/email/provider", () => ({
     getMessage: vi.fn(),
   })),
 }));
+vi.mock("@/utils/scheduled-email/service", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/utils/scheduled-email/service")>();
+  return {
+    ...actual,
+    cancelHeldEmail: vi.fn(async (...args: [string, string]) => {
+      if (h.cancelMode) h.cancelCalls += 1;
+      if (h.cancelMode === "throw_once") {
+        h.cancelMode = null;
+        throw new Error("database busy");
+      }
+      if (h.cancelMode === "throw") throw new Error("database busy");
+      if (h.cancelMode === "too_late") return "too_late" as const;
+      return actual.cancelHeldEmail(...args);
+    }),
+  };
+});
 vi.mock("@/utils/engine/client", async (importOriginal) => {
   const call =
     (name: string) =>
@@ -258,6 +277,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       h.sends = 0;
       h.archived = 0;
       h.failNextSend = null;
+      h.cancelMode = null;
+      h.cancelCalls = 0;
       h.pushes = [];
       h.redis.clear();
       h.mails = new Map([
@@ -475,6 +496,78 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
           where: { emailAccountId: f.emailAccountId },
         });
         expect(scheduled.every((s) => s.status === "CANCELLED")).toBe(true);
+      });
+
+      describe("the person is gone and taking the letter back fails", () => {
+        async function retireAtHold(f: Fixture) {
+          await begin(f);
+          runnerHooks.after = async (p) => {
+            if (p !== "hold") return;
+            await prisma.enginePerson.update({
+              where: { id: f.personId },
+              data: { retiredAt: new Date() },
+            });
+          };
+        }
+
+        async function passesAnHourApart(f: Fixture, count: number) {
+          for (let i = 0; i < count; i++) {
+            await pass(f).catch(() => undefined);
+            vi.setSystemTime(new Date(Date.now() + 61 * MINUTE));
+          }
+        }
+
+        const letters = (f: Fixture) =>
+          prisma.scheduledEmail.findMany({
+            where: { emailAccountId: f.emailAccountId },
+          });
+
+        it("tries again at once when taking the letter back throws once", async () => {
+          const f = await setup();
+          await retireAtHold(f);
+          await pass(f);
+          h.cancelMode = "throw_once";
+          const row = await untilDone(f);
+          expect(row?.finishedAt).not.toBeNull();
+          expect(h.sends).toBe(0);
+          expect((await letters(f)).map((s) => s.status)).toEqual([
+            "CANCELLED",
+          ]);
+        });
+
+        it("keeps the run open while taking the letter back always throws, and ends it when it works", async () => {
+          const f = await setup();
+          await retireAtHold(f);
+          await pass(f);
+          h.cancelMode = "throw";
+          await passesAnHourApart(f, 3);
+          expect((await rowOf(f)).finishedAt).toBeNull();
+          expect((await letters(f)).map((s) => s.status)).not.toContain(
+            "CANCELLED",
+          );
+          h.cancelMode = null;
+          const row = await untilDone(f);
+          expect(row?.finishedAt).not.toBeNull();
+          expect((await letters(f)).map((s) => s.status)).toEqual([
+            "CANCELLED",
+          ]);
+        });
+
+        it("keeps the run open while the answer is too late and the letter waits, and ends it once the letter has left", async () => {
+          const f = await setup();
+          await retireAtHold(f);
+          await pass(f);
+          h.cancelMode = "too_late";
+          await passesAnHourApart(f, 2);
+          expect((await rowOf(f)).finishedAt).toBeNull();
+          await prisma.scheduledEmail.updateMany({
+            where: { emailAccountId: f.emailAccountId },
+            data: { status: "SENT" },
+          });
+          const row = await untilDone(f);
+          expect(row?.finishedAt).not.toBeNull();
+          expect((await letters(f)).map((s) => s.status)).toEqual(["SENT"]);
+        });
       });
 
       it("sends no letter after an undo and reports undone", async () => {
