@@ -243,7 +243,13 @@ async function tieOne({
   if (!link.sentMessageOpenId) {
     const claimed = await prisma.sentFileLink.updateMany({
       where: { shareId, sentMessageOpenId: null },
-      data: { sentMessageOpenId: sentMessageOpen.id },
+      // Openings left over from an email that is gone are not this email's.
+      data: {
+        sentMessageOpenId: sentMessageOpen.id,
+        firstOpenedAt: null,
+        lastOpenedAt: null,
+        openCount: 0,
+      },
     });
     if (claimed.count > 0) return;
     // Another send took it first: judge against that one.

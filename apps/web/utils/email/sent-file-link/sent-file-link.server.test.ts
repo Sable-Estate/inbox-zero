@@ -115,7 +115,7 @@ describe("tieSentFileLinks", () => {
     prisma.sentFileLink.updateMany.mockResolvedValue({ count: 1 });
   });
 
-  it("ties a link that nothing has taken yet", async () => {
+  it("ties a link that nothing has taken yet and starts it without an earlier opening", async () => {
     prisma.sentFileLink.findUnique.mockResolvedValue({
       userId: "user-1",
       sentMessageOpenId: null,
@@ -125,7 +125,12 @@ describe("tieSentFileLinks", () => {
     await tieSentFileLinks({ html, sentMessageOpenToken: "t", logger });
     expect(prisma.sentFileLink.updateMany).toHaveBeenCalledWith({
       where: { shareId, sentMessageOpenId: null },
-      data: { sentMessageOpenId: "open-2" },
+      data: {
+        sentMessageOpenId: "open-2",
+        firstOpenedAt: null,
+        lastOpenedAt: null,
+        openCount: 0,
+      },
     });
   });
 
@@ -204,7 +209,12 @@ describe("tieSentFileLinks", () => {
     });
     expect(prisma.sentFileLink.updateMany).toHaveBeenCalledWith({
       where: { shareId, sentMessageOpenId: null },
-      data: { sentMessageOpenId: "open-2" },
+      data: {
+        sentMessageOpenId: "open-2",
+        firstOpenedAt: null,
+        lastOpenedAt: null,
+        openCount: 0,
+      },
     });
   });
 
