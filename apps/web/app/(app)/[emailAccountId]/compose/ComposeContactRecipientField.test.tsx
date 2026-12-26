@@ -53,7 +53,7 @@ beforeEach(() => {
 
 describe("compose contact suggestions", () => {
   it("suggests and selects local recipients with contacts disabled, without an API call", async () => {
-    env.NEXT_PUBLIC_CONTACTS_ENABLED = false;
+    setContactsEnabled(false);
     render(<Harness />);
     fireEvent.change(screen.getByRole("combobox", { name: "To" }), {
       target: { value: "jan" },
@@ -81,7 +81,7 @@ describe("compose contact suggestions", () => {
   });
 
   it("merges API and local results with the flag on", async () => {
-    env.NEXT_PUBLIC_CONTACTS_ENABLED = true;
+    setContactsEnabled(true);
     render(<Harness />);
     fireEvent.change(screen.getByRole("combobox", { name: "To" }), {
       target: { value: "jan" },
@@ -92,7 +92,7 @@ describe("compose contact suggestions", () => {
   });
 
   it("commits pasted recipient lists with names while the contacts flag is off", async () => {
-    env.NEXT_PUBLIC_CONTACTS_ENABLED = false;
+    setContactsEnabled(false);
     render(<Harness />);
     const input = screen.getByRole("combobox", { name: "To" });
     fireEvent.change(input, {
@@ -110,7 +110,7 @@ describe("compose contact suggestions", () => {
   });
 
   it("turns a typed address into a recipient when the user moves on or types a separator", async () => {
-    env.NEXT_PUBLIC_CONTACTS_ENABLED = false;
+    setContactsEnabled(false);
     render(<Harness />);
     const input = screen.getByRole("combobox", { name: "To" });
     fireEvent.change(input, { target: { value: "first@example.com" } });
@@ -132,7 +132,7 @@ describe("compose contact suggestions", () => {
   });
 
   it("keeps local suggestions available alongside the API reconnect-required prompt", async () => {
-    env.NEXT_PUBLIC_CONTACTS_ENABLED = true;
+    setContactsEnabled(true);
     render(<Harness reconnectRequired />);
     expect(screen.queryByRole("status")).toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "To" }), {
@@ -145,7 +145,7 @@ describe("compose contact suggestions", () => {
   });
 
   it("Reconnect shows only if nothing else was found", async () => {
-    env.NEXT_PUBLIC_CONTACTS_ENABLED = true;
+    setContactsEnabled(true);
     local.mockResolvedValue([]);
     render(<Harness reconnectRequired />);
     const input = screen.getByRole("combobox", { name: "To" });
@@ -163,7 +163,7 @@ describe("compose contact suggestions", () => {
   });
 
   it("engine contacts come after the local ones and before the live search", async () => {
-    env.NEXT_PUBLIC_CONTACTS_ENABLED = true;
+    setContactsEnabled(true);
     engineContacts.mockResolvedValue({
       contacts: [
         { name: "Jane Engine", emailAddress: "jane@example.com" },
@@ -184,7 +184,7 @@ describe("compose contact suggestions", () => {
   });
 
   it("discards stale queries and still accepts free-typed recipients when unavailable", async () => {
-    env.NEXT_PUBLIC_CONTACTS_ENABLED = false;
+    setContactsEnabled(false);
     let resolveOld: (value: unknown) => void = () => {};
     local.mockImplementationOnce(
       () =>
@@ -236,4 +236,8 @@ function Harness({
       </MailEngineProvider>
     </SWRConfig>
   );
+}
+
+function setContactsEnabled(enabled: boolean) {
+  Object.assign(env, { NEXT_PUBLIC_CONTACTS_ENABLED: enabled });
 }
