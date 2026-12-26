@@ -21,6 +21,7 @@ import {
   SparklesIcon,
   SunIcon,
   Users2Icon,
+  WorkflowIcon,
   ZapIcon,
 } from "lucide-react";
 import { prefixPath } from "@/utils/path";
@@ -35,6 +36,7 @@ export type NavigationFlags = {
   google: boolean;
   feedback: boolean;
   hasOrganization: boolean;
+  workflows: boolean;
 };
 
 export type AppNavigationItem = {
@@ -174,13 +176,6 @@ const APP_NAVIGATION: Array<
     built: false,
   },
   {
-    name: "Workflows",
-    label: msg`Workflows`,
-    path: "/workflows",
-    icon: ZapIcon,
-    built: false,
-  },
-  {
     name: "Iris",
     label: msg`Iris`,
     path: "/iris",
@@ -205,6 +200,14 @@ const MORE_ITEMS = [
     description: msg`Answers from the assistant that you saved`,
     path: "/outputs",
     icon: FileTextIcon,
+  }),
+  moreItem({
+    name: "Workflows",
+    label: msg`Workflows`,
+    description: msg`Steps that run for you, by hand or on a schedule`,
+    path: "/workflows",
+    icon: WorkflowIcon,
+    condition: false,
   }),
   moreItem({
     name: "Rules and assistant",
@@ -361,6 +364,7 @@ export function withNavigationFlags(
     if (item.name === "Filing rules") condition = flags.smartFiling;
     if (item.name === "Cold Email Blocker") condition = flags.google;
     if (item.name === "Feedback") condition = flags.feedback;
+    if (item.name === "Workflows") condition = flags.workflows;
     return { ...item, condition };
   });
 }

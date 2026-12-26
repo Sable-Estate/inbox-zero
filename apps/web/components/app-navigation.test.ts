@@ -15,6 +15,7 @@ const flags = {
   google: true,
   feedback: true,
   hasOrganization: true,
+  workflows: false,
 };
 
 describe("shared app navigation", () => {
@@ -40,6 +41,28 @@ describe("shared app navigation", () => {
         "Iris",
       ]),
     );
+  });
+
+  it("lists Workflows under More, never in the main menu, only while the engine is on", () => {
+    expect(getMoreItems("account-1", flags).map((i) => i.name)).not.toContain(
+      "Workflows",
+    );
+    const on = { ...flags, workflows: true };
+    expect(getMoreItems("account-1", on)).toContainEqual(
+      expect.objectContaining({
+        name: "Workflows",
+        href: "/account-1/workflows",
+      }),
+    );
+    expect(getAppNavigation("account-1", on).map((i) => i.name)).not.toContain(
+      "Workflows",
+    );
+    expect(
+      isAppNavigationActive(
+        getAppNavigation("account-1", on).at(-1)!,
+        "/account-1/workflows/abc",
+      ),
+    ).toBe(true);
   });
 
   it("opens Today at its own page and marks it active there only", () => {
