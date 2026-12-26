@@ -432,7 +432,6 @@ export async function aiDraftReplyWithConfidence(
   return {
     reply: picturesAsAltText(
       normalizeDraftReplyFormatting(result.object.reply),
-      "text",
     ),
     confidence: mapLlmDraftConfidence(result.object.confidence),
     attribution: attributionTracker.attribution,

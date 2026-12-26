@@ -298,7 +298,7 @@ async function createFollowUpDraft({
   const { id } = await emailProvider.createDraft({
     to: recipients.map((recipient) => recipient.email).join(", "),
     subject: draft.subject,
-    messageHtml: textToHtmlParagraphs(picturesAsAltText(draft.body, "text")),
+    messageHtml: textToHtmlParagraphs(picturesAsAltText(draft.body)),
   });
 
   await prisma.meeting.update({

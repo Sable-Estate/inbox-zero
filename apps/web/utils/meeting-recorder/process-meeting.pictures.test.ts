@@ -74,7 +74,7 @@ describe("meeting follow-up draft", () => {
     vi.mocked(createEmailProvider).mockResolvedValue({ createDraft } as never);
     vi.mocked(aiDraftMeetingFollowUp).mockResolvedValue({
       subject: "Notes",
-      body: 'See ![chart](https://pictures.example/a.png) and <img src="https://pictures.example/b.png" alt="graph">.',
+      body: "See ![chart](https://pictures.example/a.png) and ![graph](https://pictures.example/b.png).",
     } as never);
 
     await processMeetingForAccount({

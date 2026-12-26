@@ -26,7 +26,7 @@ export async function buildDraftReplyBody({
     },
   });
 
-  let body = renderEmailTextWithSafeLinks(picturesAsAltText(text, "text"), {
+  let body = renderEmailTextWithSafeLinks(picturesAsAltText(text), {
     allowHiddenLinks: emailAccount?.allowHiddenAiDraftLinks ?? false,
   });
 

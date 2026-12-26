@@ -3,174 +3,99 @@ import { picturesAsAltText } from "./pictures-as-alt-text";
 
 const PIC = "https://pictures.example/a.png";
 
-describe("picturesAsAltText in text", () => {
+describe("picturesAsAltText", () => {
   it.each([
-    ["markdown", `Hi ![a cat](${PIC}) bye`, "Hi a cat bye"],
+    ["inline", `Hi ![a cat](${PIC}) bye`, "Hi a cat bye"],
+    ["with a title", `Hi ![a cat](${PIC} "Title") bye`, "Hi a cat bye"],
+    ["in angle brackets", `Hi ![a cat](<${PIC}>) bye`, "Hi a cat bye"],
     [
-      "markdown with a title",
-      `Hi ![a cat](${PIC} "Title") bye`,
-      "Hi a cat bye",
-    ],
-    ["markdown in angle brackets", `Hi ![a cat](<${PIC}>) bye`, "Hi a cat bye"],
-    [
-      "markdown with parentheses in the address",
+      "with parentheses in the address",
       "Hi ![a cat](https://pictures.example/a_(1).png) bye",
       "Hi a cat bye",
     ],
-    ["reference", `Hi ![a cat][p] bye\n\n[p]: ${PIC}`, "Hi a cat bye"],
+    ["by reference", `Hi ![a cat][p] bye\n\n[p]: ${PIC}`, "Hi a cat bye"],
     [
-      "collapsed reference",
+      "by collapsed reference",
       `Hi ![a cat][] bye\n\n[a cat]: ${PIC}`,
       "Hi a cat bye",
     ],
     [
-      "shortcut reference",
+      "by shortcut reference",
       `Hi ![a cat] bye\n\n[a cat]: ${PIC}`,
       "Hi a cat bye",
     ],
-    ["html", `Hi <img src="${PIC}" alt="a cat"> bye`, "Hi a cat bye"],
+    ["without alt text", `Hi ![](${PIC}) bye`, "Hi  bye"],
+    ["with emphasis in the alt text", `![a *cat*](${PIC})`, "a *cat*"],
     [
-      "html with single quotes",
-      `Hi <img src='${PIC}' alt='a cat'/> bye`,
-      "Hi a cat bye",
+      "in a heading, a list, a quote and a table",
+      `# T ![h](${PIC})\n\n- ![l](${PIC})\n\n> ![q](${PIC})\n\n| a |\n|---|\n| ![c](${PIC}) t |\n`,
+      "# T h\n\n- l\n\n> q\n\n| a |\n|---|\n| c t |\n",
     ],
-    [
-      "html with alt first",
-      `Hi <IMG alt="a cat" src="${PIC}" /> bye`,
-      "Hi a cat bye",
-    ],
-    [
-      "html with an entity",
-      `Hi <img src="${PIC}" alt="cats &amp; dogs"> bye`,
-      "Hi cats & dogs bye",
-    ],
-    [
-      "html picture",
-      `Hi <picture><source srcset="${PIC}"><img src="${PIC}" alt="a cat"></picture> bye`,
-      "Hi a cat bye",
-    ],
-    ["html without alt text", `Hi <img src="${PIC}"> bye`, "Hi  bye"],
-  ])("turns a %s picture into its alt text", (_kind, input, expected) => {
-    expect(picturesAsAltText(input, "text")).toBe(expected);
+  ])("turns a picture %s into its alt text", (_kind, input, expected) => {
+    expect(picturesAsAltText(input)).toBe(expected);
   });
 
-  it("keeps links, text and a reference that a link uses", () => {
+  it("keeps links, a reference a link uses, and drops the one only a picture used", () => {
     const input = `[site][s] and ![cat][p]\n\n[s]: https://site.example\n[p]: ${PIC}`;
 
-    expect(picturesAsAltText(input, "text")).toBe(
+    expect(picturesAsAltText(input)).toBe(
       "[site][s] and cat\n\n[s]: https://site.example",
     );
   });
 
-  it("leaves a link that held a picture with the alt text as its label", () => {
-    expect(
-      picturesAsAltText(`[![logo](${PIC})](https://site.example)`, "text"),
-    ).toBe("[logo](https://site.example)");
+  it("keeps the label of a link that held a picture", () => {
+    expect(picturesAsAltText(`[![logo](${PIC})](https://site.example)`)).toBe(
+      "[logo](https://site.example)",
+    );
   });
 
   it("drops a link that is empty once its picture is gone", () => {
     expect(
-      picturesAsAltText(`See [![](${PIC})](https://site.example) now`, "text"),
+      picturesAsAltText(`See [![](${PIC})](https://site.example) now`),
     ).toBe("See  now");
-    expect(
-      picturesAsAltText(
-        `See <a href="https://site.example"><img src="${PIC}"></a> now`,
-        "text",
-      ),
-    ).toBe("See  now");
+  });
+
+  it("keeps code, escaped pictures and unusual forms as they are", () => {
+    const input = [
+      "`![code](a.png)`",
+      "```\n![fenced](a.png)\n```",
+      "\\![escaped](a.png)",
+      `<img src="${PIC}" alt="html">`,
+      "![unfinished](a.png",
+      "![no definition][missing]",
+    ].join("\n\n");
+
+    expect(picturesAsAltText(input)).toBe(input);
+  });
+
+  it("keeps the text around pictures letter for letter", () => {
+    const input = `  Dear  *Sam*,\t\n\n1. one ![a](${PIC})\n2. two\n\n    indented\n\nBye  \n`;
+
+    expect(picturesAsAltText(input)).toBe(input.replace(`![a](${PIC})`, "a"));
+  });
+
+  it("keeps CRLF line endings", () => {
+    expect(picturesAsAltText(`Hi\r\n![cat](${PIC})\r\nbye\r\n`)).toBe(
+      "Hi\r\ncat\r\nbye\r\n",
+    );
   });
 
   it("returns text without pictures as it was", () => {
     const input = "Plain *text*, a [link](https://site.example) and a ! mark.";
-    expect(picturesAsAltText(input, "text")).toBe(input);
-  });
-});
-
-describe("picturesAsAltText in html", () => {
-  it.each([
-    [
-      "an html picture",
-      `<p>Hi <img src="${PIC}" alt="a cat"></p>`,
-      "<p>Hi a cat</p>",
-    ],
-    [
-      "an html picture with an entity",
-      `<p><img src="${PIC}" alt="cats &amp; dogs"></p>`,
-      "<p>cats &amp; dogs</p>",
-    ],
-    [
-      "a markdown picture",
-      `<p>Hi ![a <b>cat</b>](${PIC})</p>`,
-      "<p>Hi a &lt;b&gt;cat&lt;/b&gt;</p>",
-    ],
-    [
-      "a picture in a link",
-      `<a href="https://site.example"><img src="${PIC}" alt="logo"></a>`,
-      '<a href="https://site.example">logo</a>',
-    ],
-    [
-      "a picture without alt text in a link",
-      `x<a href="https://site.example"><img src="${PIC}"></a>y`,
-      "xy",
-    ],
-  ])("turns %s into its alt text", (_kind, input, expected) => {
-    expect(picturesAsAltText(input, "html")).toBe(expected);
-  });
-});
-
-describe("picturesAsAltText edge cases", () => {
-  it.each([
-    ["text", "text"],
-    ["html", "html"],
-  ] as const)("leaves no picture when removing one joins a new one in %s", (_name, mode) => {
-    const input = `<im<img src="https://pictures.example/x.png" alt="">g src=https://pictures.example/a.png alt="a cat">`;
-
-    expect(picturesAsAltText(input, mode)).not.toMatch(
-      /<img|pictures\.example/,
-    );
-  });
-
-  it("removes a picture whose address has an apostrophe", () => {
-    expect(
-      picturesAsAltText(
-        "Hi <img src=https://p.example/o'x.png alt=cat> bye",
-        "html",
-      ),
-    ).toBe("Hi cat bye");
-  });
-
-  it("reads alt and not data-alt", () => {
-    expect(
-      picturesAsAltText(
-        '<img data-alt="no" src="https://p.example/a.png" alt="yes">',
-        "text",
-      ),
-    ).toBe("yes");
-  });
-
-  it("keeps an entity in markdown alt text as it is in html", () => {
-    expect(picturesAsAltText(`![a &amp; b](${PIC})`, "html")).toBe("a &amp; b");
-  });
-
-  it("finds a reference definition in text with CRLF line endings", () => {
-    expect(
-      picturesAsAltText(`Hi ![cat][p]\r\n\r\n[p]: ${PIC}\r\n`, "text"),
-    ).toBe("Hi cat");
+    expect(picturesAsAltText(input)).toBe(input);
   });
 
   it.each([
-    ["a title in parentheses", `![cat](${PIC} (the cat))`],
-    ["a title with an escaped quote", `![cat](${PIC} "the \\"cat\\"")`],
-  ])("reads a picture with %s", (_name, input) => {
-    expect(picturesAsAltText(input, "text")).toBe("cat");
-  });
+    "![",
+    "![a](",
+    "<a ",
+    "<img ",
+  ])("takes 1 MB of %s in under a second", (piece) => {
+    const input = piece.repeat(Math.floor(1_000_000 / piece.length));
 
-  it("drops a reference link that is empty once its picture is gone", () => {
-    expect(
-      picturesAsAltText(
-        `See [![][p]][s] now\n\n[p]: ${PIC}\n[s]: https://site.example`,
-        "text",
-      ),
-    ).toBe("See  now");
+    const start = performance.now();
+    picturesAsAltText(input);
+
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });

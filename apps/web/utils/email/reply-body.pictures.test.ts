@@ -22,7 +22,7 @@ describe("buildDraftReplyBody pictures", () => {
     } as never);
 
     const body = await buildDraftReplyBody({
-      text: 'Thanks ![chart](https://pictures.example/a.png) and <img src="https://pictures.example/b.png" alt="graph">.',
+      text: "Thanks ![chart](https://pictures.example/a.png) and ![graph](https://pictures.example/b.png).",
       emailAccountId: "account",
       userId: "user",
     });

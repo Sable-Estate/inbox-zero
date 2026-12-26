@@ -590,7 +590,7 @@ describe("pictures in AI-filled values", () => {
       }),
     ];
     const reply =
-      'See ![chart](https://pictures.example/a.png) <img src="https://pictures.example/b.png" alt="graph">';
+      "See ![chart](https://pictures.example/a.png) ![graph](https://pictures.example/b.png)";
 
     const result = combineActionsWithAiArgs(actions, {
       "DRAFT_EMAIL-1": { content: { var1: reply } },

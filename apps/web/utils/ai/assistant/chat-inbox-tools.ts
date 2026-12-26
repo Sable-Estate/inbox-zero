@@ -65,6 +65,7 @@ import { validateUserAndAiAccess } from "@/utils/user/validate";
 import { SafeError } from "@/utils/error";
 import { notifyMailboxChanged } from "@/utils/mailbox-push";
 import { picturesAsAltText } from "@/utils/email/pictures-as-alt-text";
+import { sanitizeAiHtml } from "@/utils/email/sanitize-ai-html";
 
 const SEARCH_INBOX_MAX_RESULTS = 20;
 const SEARCH_INBOX_PAGE_TOKEN_PREFIX = "search:";
@@ -1546,7 +1547,7 @@ function createPendingSendEmailOutput(
       cc: input.cc || null,
       bcc: input.bcc || null,
       subject: input.subject,
-      messageHtml: picturesAsAltText(input.messageHtml, "html"),
+      messageHtml: sanitizeAiHtml(input.messageHtml),
       from,
     },
   };
@@ -1565,7 +1566,7 @@ function createPendingReplyEmailOutput(
     confirmationState: "pending" as const,
     pendingAction: {
       messageId: input.messageId,
-      content: picturesAsAltText(input.content, "text"),
+      content: picturesAsAltText(input.content),
     },
     reference: {
       messageId: message.id,
@@ -1592,7 +1593,7 @@ function createPendingForwardEmailOutput(
       to: input.to,
       cc: input.cc || null,
       bcc: input.bcc || null,
-      content: input.content ? picturesAsAltText(input.content, "text") : null,
+      content: input.content ? picturesAsAltText(input.content) : null,
     },
     reference: {
       messageId: message.id,

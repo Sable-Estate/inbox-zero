@@ -161,7 +161,7 @@ export async function processFilingReply({
     try {
       await emailProvider.replyToEmail(
         message,
-        escapeHtml(picturesAsAltText(reply, "text")),
+        escapeHtml(picturesAsAltText(reply)),
         {
           replyTo: filebotReplyTo,
           from: filebotFrom,

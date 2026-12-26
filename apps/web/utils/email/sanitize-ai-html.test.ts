@@ -1,0 +1,125 @@
+/** @vitest-environment jsdom */
+
+import { describe, expect, it } from "vitest";
+import { sanitizeAiHtml } from "./sanitize-ai-html";
+
+const OUTSIDE = "https://pictures.example/a.png";
+const SIGNATURE = "<p>-- Sam</p>";
+
+describe("sanitizeAiHtml", () => {
+  it("keeps the short list of tags", () => {
+    const html =
+      '<h2>Title</h2><p>One<br>two <b>bold</b> <strong>s</strong> <i>it</i> <em>e</em> <u>un</u></p><ul><li>a</li></ul><ol><li>b</li></ol><blockquote>q</blockquote><table><tbody><tr><th>h</th><td colspan="2">c</td></tr></tbody></table><a href="https://site.example/x?a=1&amp;b=2">link</a><a href="mailto:a@site.example">mail</a>';
+
+    expect(sanitizeAiHtml(html)).toBe(
+      '<h2>Title</h2><p>One<br>two <b>bold</b> <strong>s</strong> <i>it</i> <em>e</em> <u>un</u></p><ul><li>a</li></ul><ol><li>b</li></ol><blockquote>q</blockquote><table><tbody><tr><th>h</th><td colspan="2">c</td></tr></tbody></table><a href="https://site.example/x?a=1&amp;b=2">link</a><a href="mailto:a@site.example">mail</a>',
+    );
+  });
+
+  it.each([
+    ["<img>", `<p>a <img src="${OUTSIDE}" alt="cat"> b</p>`, "<p>a cat b</p>"],
+    ["<image>", `<image src="${OUTSIDE}" alt="cat">`, "cat"],
+    [
+      "<input type=image>",
+      `<input type="image" src="${OUTSIDE}" alt="cat">`,
+      "cat",
+    ],
+    [
+      "<video poster>",
+      `<video poster="${OUTSIDE}" src="${OUTSIDE}">fallback</video>`,
+      "fallback",
+    ],
+    [
+      "<body background>",
+      `<body background="${OUTSIDE}"><p>text</p></body>`,
+      "<p>text</p>",
+    ],
+    [
+      "<table background>",
+      `<table background="${OUTSIDE}"><tr><td background="${OUTSIDE}" bgcolor="red">c</td></tr></table>`,
+      "<table><tr><td>c</td></tr></table>",
+    ],
+    [
+      "style with url(...)",
+      `<p style="background:url(${OUTSIDE})" class="x" id="y">text</p><style>p{background:url(${OUTSIDE})}</style>`,
+      "<p>text</p>",
+    ],
+    [
+      "<svg><image>",
+      `<svg><image href="${OUTSIDE}"></image><text>label</text></svg>`,
+      "label",
+    ],
+    [
+      "srcset",
+      `<picture><source srcset="${OUTSIDE} 2x"><img srcset="${OUTSIDE} 2x" alt="cat"></picture>`,
+      "cat",
+    ],
+    ["<img without end", `<p>a</p><img src="${OUTSIDE}" alt="cat"`, "<p>a</p>"],
+    [
+      "entities in the address",
+      `<img src="https&#58;//pictures.example/a.png" alt="cat"><img src="&#104;ttps://pictures.example/b.png">`,
+      "cat",
+    ],
+    ["an unfinished comment", `<p>a</p><!-- <img src="${OUTSIDE}"`, "<p>a</p>"],
+    [
+      "a link that is not http, https or mailto",
+      '<a href="javascript:alert(1)">js</a><a href="  java&#10;script:x">js2</a><a href="data:text/html,x">d</a><a href="/path">p</a>',
+      "jsjs2dp",
+    ],
+    [
+      "background and onerror attributes",
+      `<div onclick="x()"><p onmouseover="y()" background="${OUTSIDE}">t</p></div>`,
+      "<p>t</p>",
+    ],
+  ])("takes out what loads: %s", (_kind, html, expected) => {
+    const result = sanitizeAiHtml(html);
+
+    expect(result).toBe(expected);
+    expect(result).not.toContain("pictures.example");
+  });
+
+  it.each([
+    ["<img without end", `<p>a</p><img src="${OUTSIDE}" alt="cat"`],
+    ["an open comment", "<p>a</p><!-- note"],
+    ["open tags", "<p>a <b>bold <i>both"],
+    ["an open link", '<a href="https://site.example">link'],
+    ["an open table", "<table><tr><td>cell"],
+    ["an open attribute", `<a href="https://site.example`],
+    ["an open style", "<style>p{color:red"],
+  ])("keeps a signature outside after %s", (_kind, html) => {
+    const sanitized = sanitizeAiHtml(html);
+    const document = new DOMParser().parseFromString(
+      `<blockquote id="original">${sanitized}</blockquote>${SIGNATURE}`,
+      "text/html",
+    );
+
+    expect(document.body.lastElementChild?.outerHTML).toBe(SIGNATURE);
+    expect(
+      document.getElementById("original")?.nextElementSibling?.tagName,
+    ).toBe("P");
+    expect(document.querySelectorAll("blockquote")).toHaveLength(1);
+  });
+
+  it("escapes text so it can't open a tag", () => {
+    expect(sanitizeAiHtml('<img alt="&lt;b&gt;x&lt;/b&gt;">')).toBe(
+      "&lt;b&gt;x&lt;/b&gt;",
+    );
+    expect(sanitizeAiHtml("a &lt;script&gt; b")).toBe("a &lt;script&gt; b");
+  });
+
+  it.each([
+    "<a ",
+    "<img ",
+    "![",
+    "![a](",
+    "<b>",
+    "<div>",
+  ])("takes 1 MB of %s in under a second", (piece) => {
+    const input = piece.repeat(Math.floor(1_000_000 / piece.length));
+
+    const start = performance.now();
+    sanitizeAiHtml(input);
+
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});

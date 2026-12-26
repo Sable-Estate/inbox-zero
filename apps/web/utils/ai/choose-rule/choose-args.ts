@@ -526,10 +526,7 @@ export function mergeTemplateWithVars(
 
 function picturesAsAltTextInVars(vars: Record<`var${number}`, string>) {
   return Object.fromEntries(
-    Object.entries(vars).map(([key, value]) => [
-      key,
-      picturesAsAltText(value, "text"),
-    ]),
+    Object.entries(vars).map(([key, value]) => [key, picturesAsAltText(value)]),
   ) as Record<`var${number}`, string>;
 }
 

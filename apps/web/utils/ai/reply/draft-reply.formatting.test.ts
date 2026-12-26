@@ -200,7 +200,7 @@ describe("aiDraftReply formatting", () => {
     mockGenerateObject.mockResolvedValueOnce({
       object: {
         reply:
-          'Thanks ![chart](https://pictures.example/a.png) and <img src="https://pictures.example/b.png" alt="graph">.',
+          "Thanks ![chart](https://pictures.example/a.png) and ![graph](https://pictures.example/b.png).",
       },
     });
 

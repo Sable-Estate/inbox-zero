@@ -249,10 +249,10 @@ describe("chat inbox tools", () => {
       to: "recipient@example.com",
       subject: "Hello",
       messageHtml:
-        '<p>Hi <img src="https://pictures.example/a.png" alt="a cat"> ![dog](https://pictures.example/b.png)</p>',
+        '<p>Hi <img src="https://pictures.example/a.png" alt="a cat"> <image src="https://pictures.example/b.png" alt="a dog"><script>x()</script></p>',
     });
 
-    expect(send.pendingAction.messageHtml).toBe("<p>Hi a cat dog</p>");
+    expect(send.pendingAction.messageHtml).toBe("<p>Hi a cat a dog</p>");
   });
 
   it("rejects sendEmail input when recipient has no email address", async () => {
