@@ -97,4 +97,45 @@ describe("the rough reading of html", () => {
     expect(text).toContain("Shown");
     expect(text).toContain("After");
   });
+
+  it.each([
+    "<noscript/>",
+    "<title/>",
+    "<head/>",
+    "<rp/>",
+    "<style/>",
+    "<dialog/>",
+  ])("hides the text after %s up to its end tag, as a browser does", (open) => {
+    const name = open.slice(1, -2);
+    const text = emailToContentForAI({
+      textHtml: `<p>Hello</p>${open}SECRETWORDS</${name}><p>After</p>`,
+      textPlain: "",
+      snippet: "",
+    });
+    expect(text).toContain("Hello");
+    expect(text).toContain("After");
+    expect(text).not.toContain("SECRETWORDS");
+  });
+
+  it("keeps a slash that counts inside a picture and keeps an open dialog readable", () => {
+    const text = emailToContentForAI({
+      textHtml:
+        "<svg><title/><desc/></svg><p>Shown</p><dialog open/>Dialog text",
+      textPlain: "",
+      snippet: "",
+    });
+    expect(text).toContain("Shown");
+    expect(text).toContain("Dialog text");
+  });
+
+  it("reads 200 KB of style openers without an end in well under a second", () => {
+    const started = performance.now();
+    const text = emailToContentForAI({
+      textHtml: `<p>Hello</p>${"<style".repeat(33_500)}`,
+      textPlain: "",
+      snippet: "",
+    });
+    expect(text).toContain("Hello");
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
 });

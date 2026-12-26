@@ -326,6 +326,12 @@ describe("picturesAsAltText definitions under text", () => {
     expect(picturesAsAltText(text)).toBe(text);
   });
 
+  it("measures a list item in a quote from the end of the quote marks", () => {
+    expect(
+      picturesAsAltText(`> - a\n>\n>       code\n> [a]: ${PIC}\n> ![a]`),
+    ).toBe("> - a\n>\n>       code\n> \n> a");
+  });
+
   it("takes a definition after code inside a list item", () => {
     expect(picturesAsAltText(`- a\n\n      code\n[a]: ${PIC}\n![a]`)).toBe(
       "- a\n\n      code\n\na",
