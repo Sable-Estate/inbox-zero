@@ -18,6 +18,7 @@ const server = vi.hoisted(() => ({
   sw: vi.fn(),
   restore: vi.fn(),
   share: vi.fn(),
+  cleanUp: vi.fn(),
 }));
 vi.mock("@/providers/EmailAccountProvider", () => ({
   useAccount: () => ({ emailAccountId: "account-1" }),
@@ -29,6 +30,7 @@ vi.mock("@/utils/actions/workflows", () => ({
   restoreWorkflowAction: (_a: string, i: unknown) => server.restore(i),
   shareWorkflowAction: (_a: string, i: unknown) => server.share(i),
   copyWorkflowAction: vi.fn(),
+  cleanUpGoneWorkflowAction: (_a: string, i: unknown) => server.cleanUp(i),
 }));
 vi.mock("@/utils/actions/email-account-cookie", () => ({}));
 
@@ -94,6 +96,7 @@ beforeEach(() => {
   server.sw.mockResolvedValue(ok);
   server.restore.mockResolvedValue(ok);
   server.share.mockResolvedValue(ok);
+  server.cleanUp.mockResolvedValue({ data: { ok: true, value: true } });
 });
 afterEach(async () => {
   // While the screen is still there, so the pending Undo has its cache.
@@ -239,6 +242,55 @@ describe("a final delete that does not work", () => {
     }
   });
 
+  it("cleans up on the server when the delete got no answer and the workflow is gone", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({ ok: false, problem: "gone" }),
+      })),
+    );
+    try {
+      await deleteIt();
+      server.remove.mockResolvedValue({
+        data: { ok: false, problem: "unreachable" },
+      });
+      fireEvent.click(screen.getByLabelText("Close toast"));
+      await waitFor(() => expect(server.cleanUp).toHaveBeenCalledTimes(1));
+      expect(server.cleanUp).toHaveBeenCalledWith({ id: "wf-1" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not clean up when the delete got no answer and the workflow is still there", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({ ok: true, value: { workflow: { id: "wf-1" } } }),
+      })),
+    );
+    try {
+      await deleteIt();
+      server.remove.mockResolvedValue({
+        data: { ok: false, problem: "unreachable" },
+      });
+      fireEvent.click(screen.getByLabelText("Close toast"));
+      await screen.findByText(/Couldn't delete it/);
+      expect(server.cleanUp).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not clean up again when the engine answered that it is gone", async () => {
+    server.remove.mockResolvedValue({ data: { ok: false, problem: "gone" } });
+    await deleteIt();
+    fireEvent.click(screen.getByLabelText("Close toast"));
+    await waitFor(() => expect(server.remove).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(server.cleanUp).not.toHaveBeenCalled();
+  });
+
   it("ends the time for Undo when a newer notice comes, as everywhere in the app", async () => {
     await deleteIt();
     const newer = vi.fn();
@@ -315,6 +367,48 @@ describe("the notice after a first save", () => {
       expect(
         screen.queryByText("Couldn't undo. Look at the workflow."),
       ).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("cleans up on the server when the Undo got no answer and the workflow is gone", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({ ok: false, problem: "gone" }),
+      })),
+    );
+    try {
+      server.remove.mockResolvedValue({
+        data: { ok: false, problem: "unreachable" },
+      });
+      mountWith(saved());
+      fireEvent.click(screen.getByText("first save"));
+      fireEvent.click(await screen.findByText("Undo"));
+      await waitFor(() => expect(server.cleanUp).toHaveBeenCalledTimes(1));
+      expect(server.cleanUp).toHaveBeenCalledWith({ id: "wf-1" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not clean up when the Undo got no answer and the workflow is still there", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({ ok: true, value: { workflow: { id: "wf-1" } } }),
+      })),
+    );
+    try {
+      server.remove.mockResolvedValue({
+        data: { ok: false, problem: "unreachable" },
+      });
+      mountWith(saved());
+      fireEvent.click(screen.getByText("first save"));
+      fireEvent.click(await screen.findByText("Undo"));
+      await screen.findByText("Couldn't undo. Look at the workflow.");
+      expect(server.cleanUp).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }

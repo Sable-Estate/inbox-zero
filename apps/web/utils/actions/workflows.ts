@@ -130,19 +130,39 @@ export const removeWorkflowAction = actionClient
       if (ifVersion === undefined)
         await takeBackWaitingMail({ userId, workflowId: id, logger });
       const result = await service.remove(userId, id, ifVersion);
-      if ((result.ok || result.problem === "gone") && ifVersion !== undefined)
-        await takeBackWaitingMail({ userId, workflowId: id, logger });
       // A workflow that is gone already may have left its copy behind.
-      if (result.ok || result.problem === "gone") {
-        after(async () => {
-          try {
-            await trashWorkflowCopy({ userId, emailAccountId, workflowId: id });
-          } catch {
-            logger.warn("The Raven Drive copy could not be removed");
-          }
+      if (result.ok || result.problem === "gone")
+        await cleanUpGone({
+          userId,
+          emailAccountId,
+          workflowId: id,
+          logger,
+          takeBack: ifVersion !== undefined,
         });
-      }
       return result;
+    },
+  );
+
+// For a delete or an Undo that got no answer and was found gone afterwards.
+// The engine is asked again, so a workflow that is still there is not touched.
+export const cleanUpGoneWorkflowAction = actionClient
+  .metadata({ name: "cleanUpGoneWorkflow" })
+  .inputSchema(workflowIdBody)
+  .action(
+    async ({
+      ctx: { userId, emailAccountId, logger },
+      parsedInput: { id },
+    }): Promise<Outcome<boolean>> => {
+      const now = await service.loadWorkflow(userId, id, emailAccountId);
+      if (now.ok || now.problem !== "gone") return { ok: true, value: false };
+      await cleanUpGone({
+        userId,
+        emailAccountId,
+        workflowId: id,
+        logger,
+        takeBack: true,
+      });
+      return { ok: true, value: true };
     },
   );
 
@@ -255,6 +275,29 @@ async function takeBackWaitingMail({
   } catch {
     logger.warn("Waiting mail could not be taken back");
   }
+}
+
+async function cleanUpGone({
+  userId,
+  emailAccountId,
+  workflowId,
+  logger,
+  takeBack,
+}: {
+  userId: string;
+  emailAccountId: string;
+  workflowId: string;
+  logger: Logger;
+  takeBack: boolean;
+}) {
+  if (takeBack) await takeBackWaitingMail({ userId, workflowId, logger });
+  after(async () => {
+    try {
+      await trashWorkflowCopy({ userId, emailAccountId, workflowId });
+    } catch {
+      logger.warn("The Raven Drive copy could not be removed");
+    }
+  });
 }
 
 function copyToDriveLater({

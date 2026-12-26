@@ -29,6 +29,7 @@ const joinedMock = vi.hoisted(() => ({
 vi.mock("@/utils/workflows/joined", () => joinedMock);
 
 import {
+  cleanUpGoneWorkflowAction,
   hideWorkflowAction,
   removeWorkflowAction,
   restoreWorkflowAction,
@@ -180,6 +181,32 @@ describe("workflow actions and the other jobs", () => {
     const again = await removeWorkflowAction("acc-1", { id: w.id });
     expect(again?.data).toEqual({ ok: false, problem: "gone" });
     expect(joinedMock.trashWorkflowCopy).toHaveBeenCalledTimes(1);
+  });
+
+  it("after a lost delete answer, takes waiting mail back and removes the copy once when the workflow is gone", async () => {
+    const w = await created();
+    await removeWorkflowAction("acc-1", { id: w.id });
+    joinedMock.stopWorkflow.mockClear();
+    joinedMock.trashWorkflowCopy.mockClear();
+    const done = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
+    expect(done?.data).toEqual({ ok: true, value: true });
+    expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(1);
+    expect(joinedMock.trashWorkflowCopy).toHaveBeenCalledTimes(1);
+    expect(joinedMock.trashWorkflowCopy).toHaveBeenCalledWith({
+      userId: "ann",
+      emailAccountId: "acc-1",
+      workflowId: w.id,
+    });
+  });
+
+  it("touches nothing of a workflow that is still there", async () => {
+    const w = await created();
+    joinedMock.stopWorkflow.mockClear();
+    joinedMock.trashWorkflowCopy.mockClear();
+    const done = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
+    expect(done?.data).toEqual({ ok: true, value: false });
+    expect(joinedMock.stopWorkflow).not.toHaveBeenCalled();
+    expect(joinedMock.trashWorkflowCopy).not.toHaveBeenCalled();
   });
 
   it("keeps the change and goes on when stopping or copying fails", async () => {

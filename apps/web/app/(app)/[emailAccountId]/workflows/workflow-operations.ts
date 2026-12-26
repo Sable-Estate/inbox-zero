@@ -8,6 +8,7 @@ import type { GetWorkflowsResponse } from "@/app/api/user/workflows/route";
 import { toastError, toastSuccess, toastUndo } from "@/components/Toast";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import {
+  cleanUpGoneWorkflowAction,
   copyWorkflowAction,
   hideWorkflowAction,
   removeWorkflowAction,
@@ -229,7 +230,7 @@ export function useWorkflowOperations() {
         if (
           !removed.ok &&
           removed.problem !== "gone" &&
-          !(await isGoneNow(workflow.id, emailAccountId, removed.problem))
+          !(await goneAfterNoAnswer(workflow.id, removed.problem))
         )
           toastError({
             description: t`Couldn't delete it. It is still here, switched off.`,
@@ -285,7 +286,7 @@ export function useWorkflowOperations() {
           !back.ok &&
           !(
             restoreTo === undefined &&
-            (await isGoneNow(saved.id, emailAccountId, back.problem))
+            (await goneAfterNoAnswer(saved.id, back.problem))
           )
         )
           toastError({
@@ -297,6 +298,16 @@ export function useWorkflowOperations() {
         await refresh(saved.id);
       },
     });
+  };
+
+  // A delete that got no answer may still have gone through. When the
+  // workflow is found gone, the server takes back waiting mail and removes the
+  // Raven Drive copy, as it does after an answered delete.
+  const goneAfterNoAnswer = async (id: string, problem: Problem) => {
+    if (problem === "gone") return true;
+    if (!(await isGoneNow(id, emailAccountId, problem))) return false;
+    await run(() => cleanUpGoneWorkflowAction(emailAccountId, { id }));
+    return true;
   };
 
   const copyOne = async (workflow: WorkflowView, requestId: string) => {
