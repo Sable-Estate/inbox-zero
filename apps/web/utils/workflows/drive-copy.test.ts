@@ -46,6 +46,7 @@ import prisma from "@/utils/__mocks__/prisma";
 import { redis } from "@/utils/redis";
 import {
   copyWorkflowToDrive,
+  hasWorkflowCopy,
   trashWorkflowCopy,
 } from "@/utils/workflows/drive-copy";
 
@@ -315,6 +316,38 @@ describe("copy of a workflow in Raven Drive", () => {
       "My own file, version 1 (zzzzzzzz).md",
       "Someone else's notes.md",
     ]);
+  });
+
+  describe("looking for the copy of a workflow", () => {
+    const look = (id: string) =>
+      hasWorkflowCopy({
+        userId: "u1",
+        emailAccountId: "ea1",
+        workflowId: id,
+        fetchFn: drive.fetchFn,
+        sleepFn: noSleep,
+        logger,
+      });
+
+    it("finds the copy, and none for another workflow's id", async () => {
+      const id = await makeWorkflow();
+      await run(id);
+      expect(await look(id)).toBe(true);
+      expect(await look("somebody-elses-workflow")).toBe(false);
+    });
+
+    it("finds none when the person has no Workflows folder yet", async () => {
+      expect(await look("any-workflow")).toBe(false);
+    });
+
+    it("says true, so the clean-up still runs, when the listing fails", async () => {
+      const id = await makeWorkflow();
+      await run(id);
+      drive.onList = () => {
+        throw new Error("listing failed");
+      };
+      expect(await look(id)).toBe(true);
+    });
   });
 
   it("keeps the copies of two taken-over workflows apart, also after new versions", async () => {

@@ -159,16 +159,19 @@ export const cleanUpGoneWorkflowAction = actionClient
         (await hasWorkflowCopy({ userId, emailAccountId, workflowId: id })) ||
         (await hasWaitingMail({ userId, workflowId: id }));
       if (!leftovers) return { ok: true, value: false };
-      if (!(await service.isDeleted(userId, id)))
-        return { ok: true, value: false };
-      await cleanUpGone({
+      const deleted = await service.checkDeleted(userId, id);
+      if (deleted === "unknown") return { ok: false, problem: "unreachable" };
+      if (deleted === "there") return { ok: true, value: false };
+      const tookBack = await cleanUpGone({
         userId,
         emailAccountId,
         workflowId: id,
         logger,
         takeBack: true,
       });
-      return { ok: true, value: true };
+      return tookBack
+        ? { ok: true, value: true }
+        : { ok: false, problem: "unreachable" };
     },
   );
 
@@ -278,8 +281,10 @@ async function takeBackWaitingMail({
 }) {
   try {
     await stopWorkflow({ userId, workflowId });
+    return true;
   } catch {
     logger.warn("Waiting mail could not be taken back");
+    return false;
   }
 }
 
@@ -296,7 +301,9 @@ async function cleanUpGone({
   logger: Logger;
   takeBack: boolean;
 }) {
-  if (takeBack) await takeBackWaitingMail({ userId, workflowId, logger });
+  const tookBack = takeBack
+    ? await takeBackWaitingMail({ userId, workflowId, logger })
+    : true;
   after(async () => {
     try {
       await trashWorkflowCopy({ userId, emailAccountId, workflowId });
@@ -304,6 +311,7 @@ async function cleanUpGone({
       logger.warn("The Raven Drive copy could not be removed");
     }
   });
+  return tookBack;
 }
 
 function copyToDriveLater({

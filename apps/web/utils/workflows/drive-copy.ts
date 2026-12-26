@@ -104,10 +104,10 @@ export async function hasWorkflowCopy(input: CopyInput) {
   let answered = false;
   await guarded(logger, () =>
     withDrive(input, logger, async () => {
-      answered = true;
       const folderId = await findFolder(input, logger);
-      if (!folderId) return;
-      found = (await listCopies(input, folderId, logger)).length > 0;
+      if (folderId)
+        found = (await listCopies(input, folderId, logger)).length > 0;
+      answered = true;
     }),
   );
   return found || !answered;

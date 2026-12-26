@@ -230,6 +230,24 @@ describe("workflow actions and the other jobs", () => {
     expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(1);
   });
 
+  it("answers unreachable, so the screen tries again, when the engine gives no answer to the check", async () => {
+    const w = await created();
+    engine.down = 503;
+    const done = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
+    expect(done?.data).toEqual({ ok: false, problem: "unreachable" });
+    expect(joinedMock.trashWorkflowCopy).not.toHaveBeenCalled();
+  });
+
+  it("answers unreachable when waiting mail could not be taken back, and still removes the copy", async () => {
+    const w = await created();
+    await removeWorkflowAction("acc-1", { id: w.id });
+    joinedMock.trashWorkflowCopy.mockClear();
+    joinedMock.stopWorkflow.mockRejectedValue(new Error("down"));
+    const done = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
+    expect(done?.data).toEqual({ ok: false, problem: "unreachable" });
+    expect(joinedMock.trashWorkflowCopy).toHaveBeenCalledTimes(1);
+  });
+
   it("touches nothing of a workflow that is still there", async () => {
     const w = await created();
     joinedMock.stopWorkflow.mockClear();

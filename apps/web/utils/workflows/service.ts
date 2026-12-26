@@ -278,12 +278,14 @@ export async function share({
   });
 }
 
-// Only an answer of "not found" counts, so a refusal never reads as deleted.
-export async function isDeleted(userId: string, id: string) {
+// Only an answer of "not found" counts, so a refusal never reads as deleted;
+// no answer at all is "unknown".
+export async function checkDeleted(userId: string, id: string) {
   try {
-    return await isGone(await requireSubject(userId), id);
-  } catch {
-    return false;
+    await readWorkflow(await requireSubject(userId), id);
+    return "there";
+  } catch (error) {
+    return isNotFound(error) ? "gone" : "unknown";
   }
 }
 

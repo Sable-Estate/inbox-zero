@@ -34,9 +34,8 @@ describe("shared app navigation", () => {
       ...getAppNavigation("account-1", flags),
       ...getMoreItems("account-1", flags),
     ].map((item) => item.name);
-    expect(visibleNames).not.toEqual(
-      expect.arrayContaining(["Calendar", "Workflows", "Iris"]),
-    );
+    for (const name of ["Calendar", "Workflows", "Iris"])
+      expect(visibleNames).not.toContain(name);
   });
 
   it("lists Workflows under More, never in the main menu, only while the engine is on", () => {

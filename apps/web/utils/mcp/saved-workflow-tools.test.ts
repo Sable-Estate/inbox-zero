@@ -940,7 +940,7 @@ describe("what the input gets wrong", () => {
       expect(engine.saveRequests()).toHaveLength(0);
     });
 
-    it("takes the first linked mailbox when no step has one", async () => {
+    it("takes the only linked mailbox when no step has one", async () => {
       expect(await saveOldThenNew(null)).toMatchObject({
         connection_id: "conn-first",
         source: "gmail",
