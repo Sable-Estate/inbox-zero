@@ -2283,6 +2283,10 @@ msgstr "Bu sunucuyu kaldırmak istediğinizden emin misiniz? Bağlantısı, kiml
 msgid "Ask me anything"
 msgstr "Bana her şeyi sorun"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Ask your administrator"
+msgstr "Yöneticinize danışın"
+
 #: app/(app)/accounts/page.tsx
 msgid "Ask your Microsoft 365 admin to approve {BRAND_NAME} for the Microsoft Graph permissions below, then try again."
 msgstr "Microsoft 365 yöneticinizden {BRAND_NAME} uygulamasını aşağıdaki Microsoft Graph izinleri için onaylamasını isteyin, ardından yeniden deneyin."
@@ -11611,6 +11615,14 @@ msgstr "Kısa tanıtım"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "Eski e-postaları arşivleyerek gelen kutunuzu hızla temizleyin"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive"
+msgstr "Raven Drive"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive is being set up"
+msgstr "Raven Drive kuruluyor"
+
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is being set up. Try again in a minute."
 msgstr "Raven Drive kuruluyor. Bir dakika sonra tekrar deneyin."
@@ -13320,6 +13332,10 @@ msgstr "{count, plural, one {# gönderen} other {# gönderen}} için otomatik ar
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Setting up"
 msgstr "Kuruluyor"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Setting up is taking longer. It will finish on its own."
+msgstr "Kurulum beklenenden uzun sürüyor. Kendiliğinden tamamlanacak."
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -16457,6 +16473,10 @@ msgstr "Asistanınız gelen e-postaları bu kuralları kullanarak otomatik olara
 msgid "Your booking link for the AI to share when scheduling meetings"
 msgstr "Toplantı planlarken yapay zekanın paylaşacağı rezervasyon bağlantınız"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your drive isn't ready yet. Ask your administrator."
+msgstr "Sürücünüz henüz hazır değil. Yöneticinize danışın."
+
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Your email analytics are currently private. Enable access to let organization admins view your inbox statistics and usage data. This helps your team understand productivity and collaborate more effectively."
 msgstr "E-posta analizleriniz şu anda gizli. Kuruluş yöneticilerinin gelen kutusu istatistiklerinizi ve kullanım verilerinizi görüntülemesine izin vermek için erişimi etkinleştirin. Bu, ekibinizin verimliliği anlamasına ve daha etkili iş birliği yapmasına yardımcı olur."
@@ -16482,6 +16502,10 @@ msgstr "E-posta sağlayıcınız istekleri sınırlamaya devam ettiği için yü
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Your feedback helps us learn"
 msgstr "Geri bildiriminiz öğrenmemize yardımcı olur"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your files are kept."
+msgstr "Dosyalarınız saklanır."
 
 #: app/(app)/[emailAccountId]/onboarding/StepEmailsSorted.tsx
 msgid "Your inbox, automatically sorted"
@@ -16514,6 +16538,10 @@ msgstr "Microsoft hesabınız bağlı ancak {BRAND_NAME} için gerekli Microsoft
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "Yeni hesabınız bağlandı."
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your own space for files."
+msgstr "Dosyalarınız için size özel alan."
 
 #: components/EndTrialButton.tsx
 msgid "Your paid plan is active."

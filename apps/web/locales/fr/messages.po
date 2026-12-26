@@ -2283,6 +2283,10 @@ msgstr "Tu veux vraiment supprimer ce serveur ? Sa connexion, ses identifiants e
 msgid "Ask me anything"
 msgstr "Demande-moi n’importe quoi"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Ask your administrator"
+msgstr "Demandez à votre administrateur"
+
 #: app/(app)/accounts/page.tsx
 msgid "Ask your Microsoft 365 admin to approve {BRAND_NAME} for the Microsoft Graph permissions below, then try again."
 msgstr "Demande à ton administrateur Microsoft 365 d’approuver {BRAND_NAME} pour les autorisations Microsoft Graph ci-dessous, puis réessaie."
@@ -11611,6 +11615,14 @@ msgstr "Petite présentation"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "Nettoie rapidement ta boîte de réception en archivant les anciens e-mails"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive"
+msgstr "Raven Drive"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive is being set up"
+msgstr "Raven Drive est en cours de configuration"
+
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is being set up. Try again in a minute."
 msgstr "Raven Drive est en cours de configuration. Réessayez dans une minute."
@@ -13320,6 +13332,10 @@ msgstr "Configuration de l'archivage automatique pour {count, plural, one {# exp
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Setting up"
 msgstr "Configuration en cours"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Setting up is taking longer. It will finish on its own."
+msgstr "La configuration prend plus de temps. Elle se terminera d'elle-même."
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -16457,6 +16473,10 @@ msgstr "Ton assistant organise automatiquement les e-mails entrants avec ces rè
 msgid "Your booking link for the AI to share when scheduling meetings"
 msgstr "Ton lien de réservation que l'IA partagera pour planifier des réunions"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your drive isn't ready yet. Ask your administrator."
+msgstr "Votre drive n’est pas encore prêt. Demandez à votre administrateur."
+
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Your email analytics are currently private. Enable access to let organization admins view your inbox statistics and usage data. This helps your team understand productivity and collaborate more effectively."
 msgstr "Tes statistiques e-mail sont actuellement privées. Autorise l'accès pour permettre aux administrateurs de l'organisation de voir les statistiques et les données d'utilisation de ta boîte de réception. Cela aide ton équipe à comprendre la productivité et à mieux collaborer."
@@ -16482,6 +16502,10 @@ msgstr "Ton fournisseur de messagerie a continué de limiter les requêtes, donc
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Your feedback helps us learn"
 msgstr "Ton retour nous aide à apprendre"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your files are kept."
+msgstr "Vos fichiers sont conservés."
 
 #: app/(app)/[emailAccountId]/onboarding/StepEmailsSorted.tsx
 msgid "Your inbox, automatically sorted"
@@ -16514,6 +16538,10 @@ msgstr "Ton compte Microsoft est connecté, mais il manque à {BRAND_NAME} une o
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "Ton nouveau compte a été associé."
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your own space for files."
+msgstr "Votre propre espace pour vos fichiers."
 
 #: components/EndTrialButton.tsx
 msgid "Your paid plan is active."

@@ -2283,6 +2283,10 @@ msgstr "确定要移除此服务器吗？这会永久删除它的连接、凭据
 msgid "Ask me anything"
 msgstr "随便问我"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Ask your administrator"
+msgstr "请联系你的管理员"
+
 #: app/(app)/accounts/page.tsx
 msgid "Ask your Microsoft 365 admin to approve {BRAND_NAME} for the Microsoft Graph permissions below, then try again."
 msgstr "请让你的 Microsoft 365 管理员批准 {BRAND_NAME} 获取下列 Microsoft Graph 权限，然后重试。"
@@ -11612,6 +11616,14 @@ msgstr "简短介绍"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "归档旧邮件，快速清理你的收件箱"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive"
+msgstr "Raven Drive"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive is being set up"
+msgstr "正在设置 Raven Drive"
+
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is being set up. Try again in a minute."
 msgstr "正在设置 Raven Drive，请稍后再试。"
@@ -13321,6 +13333,10 @@ msgstr "正在为 {count, plural, other {# 位发件人}}设置自动归档..."
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Setting up"
 msgstr "设置中"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Setting up is taking longer. It will finish on its own."
+msgstr "设置耗时较长，将自动完成。"
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -16458,6 +16474,10 @@ msgstr "你的助手会使用这些规则自动整理收到的邮件。"
 msgid "Your booking link for the AI to share when scheduling meetings"
 msgstr "供 AI 在安排会议时分享的你的预约链接"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your drive isn't ready yet. Ask your administrator."
+msgstr "你的云盘尚未就绪。请联系你的管理员。"
+
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Your email analytics are currently private. Enable access to let organization admins view your inbox statistics and usage data. This helps your team understand productivity and collaborate more effectively."
 msgstr "你的邮件分析数据目前为私密状态。启用访问后，组织管理员即可查看你的收件箱统计和使用数据。这有助于你的团队了解工作效率并更高效地协作。"
@@ -16483,6 +16503,10 @@ msgstr "你的邮件服务商持续限制请求，因此加载已停止。请几
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Your feedback helps us learn"
 msgstr "你的反馈帮助我们不断学习"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your files are kept."
+msgstr "你的文件会保留。"
 
 #: app/(app)/[emailAccountId]/onboarding/StepEmailsSorted.tsx
 msgid "Your inbox, automatically sorted"
@@ -16515,6 +16539,10 @@ msgstr "你的 Microsoft 账号已连接，但 {BRAND_NAME} 缺少一项或多�
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "你的新账号已关联。"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your own space for files."
+msgstr "你自己的文件空间。"
 
 #: components/EndTrialButton.tsx
 msgid "Your paid plan is active."
