@@ -9,8 +9,7 @@ import type { ParsedMessage } from "@/utils/types";
 
 const PREVIEW_MAX_LENGTH = 200;
 const EMPTY_HTML = "<p></p>";
-const HTML_TAG =
-  /<\/?(?:p|div|br|span|a|b|i|u|em|strong|ul|ol|li|table|tr|td|th|h[1-6]|html|body|head|style|font|img|hr|blockquote|pre|center)\b[^>]*>/i;
+const HTML_TAG = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/i;
 const ROUGH_HIDDEN_SCAN_LIMIT = 1_000_000;
 const VOID_TAGS = new Set(["br", "hr", "img", "input", "meta", "link", "wbr"]);
 const HIDDEN_ATTRIBUTES =

@@ -898,3 +898,122 @@ describe("emailToContentForAI after review of nested and unusual styles", () => 
     );
   });
 });
+
+describe("emailToContentForAI after the last review", () => {
+  it("applies class hiding next to a rule for small screens", () => {
+    expect(
+      read(
+        `<style>.pre{display:none}@media(max-width:600px){.col{display:block}}</style><div class="pre">${SECRET}</div><p>Hello</p>`,
+      ),
+    ).not.toContain(SECRET);
+    expect(
+      read(
+        `<style>.pre{display:none}.a:first-child{display:block}</style><div class="pre">${SECRET}</div><p>Hello</p>`,
+      ),
+    ).not.toContain(SECRET);
+  });
+
+  it("keeps text that a rule for small screens may show again", () => {
+    expect(
+      read(
+        `<style>.col{display:none}@media(max-width:600px){.col{display:block}}</style><div class="col">Hello</div>`,
+      ),
+    ).toContain("Hello");
+    expect(
+      read(
+        `<style>.pre{display:none}@supports not (display:block){.pre{display:block}}</style><div class="pre">Hello</div>`,
+      ),
+    ).toContain("Hello");
+  });
+
+  it.each([
+    [
+      "grey on red",
+      `<td bgcolor="#808080"><font color="red">Hello</font></td>`,
+    ],
+    [
+      "teal on orange",
+      `<div style="background:#ff6600"><span style="color:#00a0a0">Hello</span></div>`,
+    ],
+    [
+      "white text over a picture",
+      `<div style="position:relative"><img src="a.png" alt=""><div style="position:absolute;color:#fff">Hello</div></div>`,
+    ],
+    [
+      "white text with a shadow",
+      `<p style="color:#fff;text-shadow:0 0 3px #000">Hello</p>`,
+    ],
+    [
+      "a system colour",
+      `<div style="color:white"><span style="color:windowtext">Hello</span></div>`,
+    ],
+    [
+      "a font shorthand with a size keyword",
+      `<div style="font-size:0"><span style="font:medium Arial">Hello</span></div>`,
+    ],
+    [
+      "a page background from a body rule",
+      `<style>body{background:#000}</style><p style="color:#fff">Hello</p>`,
+    ],
+    [
+      "a table cell background from a tbody rule",
+      `<style>tbody td{background:#000}</style><table><tr><td style="color:#fff">Hello</td></tr></table>`,
+    ],
+  ])("keeps %s", (_name, html) => {
+    expect(read(html)).toContain("Hello");
+  });
+
+  it.each([
+    [
+      "a rule that starts at the body",
+      `<style>body .pre{display:none}</style><div class="pre">${SECRET}</div>`,
+    ],
+    [
+      "a rule that starts at the table body",
+      `<style>tbody .pre{display:none}</style><table><tr><td class="pre">${SECRET}</td></tr></table>`,
+    ],
+    [
+      "an escaped property name",
+      `<div style="d\\69splay:none">${SECRET}</div>`,
+    ],
+    ["a frame fallback", `<iframe>${SECRET}</iframe>`],
+    [
+      "tag characters of a higher block",
+      `${String.fromCodePoint(0xe_04_01)}${SECRET}`.replace(SECRET, ""),
+    ],
+  ])("removes %s", (_name, html) => {
+    const text = read(`<p>Hello</p>${html}`);
+    expect(text).toBe("Hello");
+  });
+
+  it("reads a description that is html without a known tag name", () => {
+    expect(
+      readableDescription(
+        `<section style="display:none">${SECRET}</section><p>Agenda</p>`,
+      ),
+    ).not.toContain(SECRET);
+  });
+
+  it("stays fast when many rules meet nested markup", () => {
+    const rules = Array.from(
+      { length: 300 },
+      (_, index) => `.z .a .a .a .b${index % 3}{color:red}`,
+    ).join("");
+    const html = `<style>${rules}</style>${'<div class="a">'.repeat(250)}${'<b class="b1">x</b>'.repeat(2000)}${"</div>".repeat(250)}`;
+    const start = performance.now();
+    read(html);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it.each([
+    [
+      "many siblings below deep nesting",
+      `${"<div>".repeat(301)}${"<b>x</b>".repeat(20_000)}${"</div>".repeat(301)}`,
+    ],
+    ["many unclosed elements", "<span>x".repeat(20_000)],
+  ])("flattens %s quickly", (_name, html) => {
+    const start = performance.now();
+    read(html);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+});
