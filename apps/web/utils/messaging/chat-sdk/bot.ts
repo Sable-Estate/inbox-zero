@@ -79,6 +79,7 @@ import {
   FOLLOW_UP_REMINDER_ACTION_IDS,
   handleFollowUpReminderAction,
 } from "@/utils/follow-up/follow-up-actions";
+import { BRAND_NAME } from "@/utils/branding";
 import {
   handleRuleNotificationAction,
   handleSlackRuleNotificationModalSubmit,
@@ -531,7 +532,7 @@ function registerMessagingHandlers({
           channelId,
           threadTs,
           SLACK_ASSISTANT_SUGGESTED_PROMPTS,
-          "Try asking Inbox Zero",
+          `Try asking ${BRAND_NAME}`,
         );
       } catch (error) {
         logger.warn("Failed to set Slack assistant suggested prompts", {
@@ -1921,7 +1922,7 @@ async function handleMessagingLinkCommand({
 
   if (!linkedCode) {
     await thread.post(
-      "That connect code is invalid or expired. Generate a new code on the Inbox Zero Channels page and try again.",
+      `That connect code is invalid or expired. Generate a new code on the ${BRAND_NAME} Channels page and try again.`,
     );
     return true;
   }
@@ -1933,7 +1934,7 @@ async function handleMessagingLinkCommand({
 
   if (!emailAccount) {
     await thread.post(
-      "This connect code is no longer valid. Generate a new code on the Inbox Zero Channels page and try again.",
+      `This connect code is no longer valid. Generate a new code on the ${BRAND_NAME} Channels page and try again.`,
     );
     return true;
   }
@@ -1949,7 +1950,7 @@ async function handleMessagingLinkCommand({
   await postMessagingThreadMessage({
     thread,
     logger,
-    message: `Connected successfully. You can now chat with your Inbox Zero assistant in this ${provider === "teams" ? "Microsoft Teams" : "Telegram"} direct message. Type \`${provider === "teams" ? "" : "/"}help\` to see what I can do.`,
+    message: `Connected successfully. You can now chat with your ${BRAND_NAME} assistant in this ${provider === "teams" ? "Microsoft Teams" : "Telegram"} direct message. Type \`${provider === "teams" ? "" : "/"}help\` to see what I can do.`,
     errorLogMessage: "Failed to send messaging link confirmation",
     logMeta: {
       provider,
@@ -2018,7 +2019,7 @@ async function handleAccountCommand({
   if (disconnect) {
     if (!disconnect[1]) {
       await thread.post(
-        "This will unlink all your Inbox Zero accounts in this Teams organization, stop new notifications and reset the assistant conversation. Notifications already in transit may still arrive. Send disconnect confirm to continue. To keep your accounts connected, take no action.",
+        `This will unlink all your ${BRAND_NAME} accounts in this Teams organization, stop new notifications and reset the assistant conversation. Notifications already in transit may still arrive. Send disconnect confirm to continue. To keep your accounts connected, take no action.`,
       );
       return true;
     }
@@ -2031,7 +2032,7 @@ async function handleAccountCommand({
       return true;
     }
     await thread.post(
-      "Disconnected all your Inbox Zero accounts in this Teams organization. You are still signed in to Teams. Type connect to link again.",
+      `Disconnected all your ${BRAND_NAME} accounts in this Teams organization. You are still signed in to Teams. Type connect to link again.`,
     );
     return true;
   }
@@ -2572,7 +2573,7 @@ async function extractImagePartsFromMessage({
   const imageAttachments = message.attachments.filter(isImageAttachment);
   const downloadError =
     provider === "slack"
-      ? "I couldn't read the attachment. Please resend it. If this keeps happening, reconnect Slack in Inbox Zero to grant file access."
+      ? `I couldn't read the attachment. Please resend it. If this keeps happening, reconnect Slack in ${BRAND_NAME} to grant file access.`
       : "I couldn't download the image. Please resend it.";
   if (provider === "slack") {
     const event = message.raw as SlackEvent;
@@ -2819,8 +2820,7 @@ async function sendUnauthorizedMessage({
   await postMessagingThreadMessage({
     thread,
     logger,
-    message:
-      "To use this bot, connect your Inbox Zero account to this workspace from your settings page.",
+    message: `To use this bot, connect your ${BRAND_NAME} account to this workspace from your settings page.`,
     errorLogMessage: "Failed to send unauthorized messaging message",
     logMeta: { teamId },
   });
@@ -2846,8 +2846,8 @@ async function sendLinkRequiredMessage({
     thread,
     logger,
     message: [
-      `Welcome to Inbox Zero for ${providerName}. I can help you summarize, organize, and draft replies to email from this chat.`,
-      "An active Inbox Zero account is required.",
+      `Welcome to ${BRAND_NAME} for ${providerName}. I can help you summarize, organize, and draft replies to email from this chat.`,
+      `An active ${BRAND_NAME} account is required.`,
       "",
       "To get started:",
       `1. Sign in or create an account at ${baseUrl}.`,
@@ -2891,8 +2891,7 @@ async function sendUnlinkedChannelMessage({
   await postMessagingThreadMessage({
     thread,
     logger,
-    message:
-      "This channel isn't linked to an email account. Set one up in your Inbox Zero settings.",
+    message: `This channel isn't linked to an email account. Set one up in your ${BRAND_NAME} settings.`,
     errorLogMessage: "Failed to send unlinked channel message",
   });
 }

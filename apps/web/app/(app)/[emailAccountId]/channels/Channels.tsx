@@ -78,6 +78,7 @@ import {
   MessagingRoutePurpose,
 } from "@/generated/prisma/enums";
 import type { GetMessagingChannelsResponse } from "@/app/api/user/messaging-channels/route";
+import { BRAND_NAME } from "@/utils/branding";
 import type { RulesResponse } from "@/app/api/user/rules/route";
 import type { MessagingActionType } from "@/utils/actions/messaging-channels.validation";
 import { prefixPath } from "@/utils/path";
@@ -279,7 +280,7 @@ function ChannelsIntro({
       <h2 className="flex items-start gap-2 text-lg font-semibold tracking-tight">
         <BellIcon className="mt-1 size-5 shrink-0 text-blue-600 dark:text-blue-400" />
         <span>
-          <Trans>Inbox Zero where you work.</Trans>
+          <Trans>{BRAND_NAME} where you work.</Trans>
         </span>
       </h2>
       <MutedText className="mt-2 text-sm">
@@ -671,7 +672,7 @@ function LinkCodeDialog({
           </DialogTitle>
           <DialogDescription>
             <Trans>
-              Send this command in a direct message with the Inbox Zero bot on{" "}
+              Send this command in a direct message with the {BRAND_NAME} bot on{" "}
               {providerName}. The code is one-time use and expires in 10
               minutes.
             </Trans>

@@ -5,6 +5,7 @@ import prisma from "@/utils/prisma";
 import type { EmailProvider } from "@/utils/email/types";
 import type { SubscriptionHistoryEntry } from "@/utils/outlook/subscription-history";
 import { createTestLogger } from "@/__tests__/helpers";
+import { BRAND_NAME } from "@/utils/branding";
 import {
   addUserErrorMessage,
   mailboxFullErrorKey,
@@ -183,7 +184,7 @@ describe("OutlookSubscriptionManager", () => {
       expect(addUserErrorMessage).toHaveBeenCalledWith(
         "user-id",
         mailboxFullErrorKey(emailAccountId),
-        "The mailbox for user@example.com is full or can't accept changes, so Inbox Zero can't process new emails. Free up space or fix the mailbox in Microsoft 365. This message clears once it's working again.",
+        `The mailbox for user@example.com is full or can't accept changes, so ${BRAND_NAME} can't process new emails. Free up space or fix the mailbox in Microsoft 365. This message clears once it's working again.`,
         expect.anything(),
       );
     });

@@ -4,9 +4,13 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LoadingContent } from "@/components/LoadingContent";
 import { swrFetcher } from "@/providers/swr-fetcher";
+import { BRAND_NAME } from "@/utils/branding";
 
 vi.mock("@/env", () => ({
-  env: { NEXT_PUBLIC_SUPPORT_EMAIL: "support@example.com" },
+  env: {
+    NEXT_PUBLIC_SUPPORT_EMAIL: "support@example.com",
+    NEXT_PUBLIC_BRAND_NAME: "Raven Elite",
+  },
 }));
 
 describe("LoadingContent in development", () => {
@@ -103,6 +107,10 @@ describe("LoadingContent while offline", () => {
       </LoadingContent>,
     );
 
-    expect(screen.getByText(/Couldn't connect to Inbox Zero/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        `Couldn't connect to ${BRAND_NAME}. Check your internet connection and try again.`,
+      ),
+    ).toBeTruthy();
   });
 });
