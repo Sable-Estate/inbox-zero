@@ -1,7 +1,7 @@
 import { listOpenItems, search } from "@/utils/engine/client";
 import type { EngineClaimSubject } from "@/utils/engine/claim";
 import type { EngineOpenItem } from "@/utils/engine/types";
-import { viaPeople } from "@/utils/people/access";
+import { requestLimit, viaPeople, wasStopped } from "@/utils/people/access";
 import { identitiesOf, readContact } from "@/utils/people/person";
 import { keepLiveItems, liveConnections } from "@/utils/engine/search";
 
@@ -20,14 +20,16 @@ export type OpenItemView = {
 // What is open with this person, in two groups on the page. The engine gives no
 // title: it is looked for among the emails of the person first, then by the
 // conversation, at most 20 searches, five at a time. Always asked with the id
-// the contact call returned: after a join an old id gives an empty list.
+// the contact call returned: after a join an old id gives an empty list. All
+// calls share one time limit; when it is over the items come without titles.
 export async function readOpenItems(
   userId: string,
   contactId: string,
+  signal: AbortSignal = requestLimit(),
 ): Promise<OpenItemView[]> {
-  const { subject, contact } = await readContact(userId, contactId);
+  const { subject, contact } = await readContact(userId, contactId, signal);
   const { items } = await viaPeople(() =>
-    listOpenItems(subject, { contact: contact.id }),
+    listOpenItems(subject, { contact: contact.id }, { signal }),
   );
   // A mailbox unlinked a moment ago shows nothing.
   const live = new Set(
@@ -39,7 +41,7 @@ export async function readOpenItems(
   const titles = new Map<string, string>();
   const identities = identitiesOf(contact);
   if (identities.length)
-    await remember(userId, subject, titles, {
+    await remember(userId, subject, titles, signal, {
       filters: { people: [identities], kinds: ["email"] },
       limit: 50,
     });
@@ -47,10 +49,10 @@ export async function readOpenItems(
   const missing = open
     .filter((i) => !titles.has(`${i.item.connection_id}|${i.item.item_id}`))
     .slice(0, MAX_TITLE_SEARCHES);
-  for (let at = 0; at < missing.length; at += PARALLEL)
+  for (let at = 0; at < missing.length && !signal.aborted; at += PARALLEL)
     await Promise.all(
       missing.slice(at, at + PARALLEL).map((i) =>
-        remember(userId, subject, titles, {
+        remember(userId, subject, titles, signal, {
           filters: { thread: i.thread, kinds: ["email"] },
           limit: 50,
         }),
@@ -78,9 +80,16 @@ async function remember(
   userId: string,
   subject: EngineClaimSubject,
   titles: Map<string, string>,
+  signal: AbortSignal,
   request: Parameters<typeof search>[1],
 ) {
-  const answer = await viaPeople(() => search(subject, request));
+  const answer = await viaPeople(() =>
+    search(subject, request, { signal }).catch((error) => {
+      if (wasStopped(error, signal)) return null;
+      throw error;
+    }),
+  );
+  if (!answer) return;
   const { keptItems } = await keepLiveItems(
     userId,
     subject.personId,

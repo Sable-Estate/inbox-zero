@@ -18,9 +18,15 @@ export type PersonView = {
 
 // The contact as the engine has it now, as the signed-in person. Handles of
 // chats stay on the server.
-export async function readContact(userId: string, contactId: string) {
+export async function readContact(
+  userId: string,
+  contactId: string,
+  signal?: AbortSignal,
+) {
   const subject = await requireSubject(userId);
-  const contact = await viaPeople(() => getContact(subject, contactId));
+  const contact = await viaPeople(() =>
+    getContact(subject, contactId, { signal }),
+  );
   if (contact.me) throw new ProjectUnavailableError();
   return { subject, contact };
 }
