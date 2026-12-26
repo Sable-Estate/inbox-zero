@@ -75,6 +75,9 @@ beforeEach(() => {
   vi.mocked(assertDriveLinkActive).mockResolvedValue(undefined);
   vi.mocked(checkDriveAccountMatch).mockResolvedValue({ ok: true });
   vi.mocked(getPdsConfig).mockReturnValue(adminConfig);
+  vi.mocked(pdsCall).mockResolvedValue({
+    items: [{ drive_id: "d1" }],
+  } as never);
   vi.mocked(uploadToPds).mockResolvedValue({
     driveId: "d1",
     fileId: "f1",
