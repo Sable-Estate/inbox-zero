@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { runEngineMailMock, runProjectWorkerMock, order } = vi.hoisted(() => ({
@@ -49,7 +50,9 @@ describe("engine sync cron route", () => {
       return { engine: "on", mailboxes: 1 };
     });
     const response = await GET(
-      new Request(URL, { headers: { authorization: "Bearer cron-secret" } }),
+      new NextRequest(URL, {
+        headers: { authorization: "Bearer cron-secret" },
+      }),
       { params: Promise.resolve({}) },
     );
     expect(order).toEqual(["projects", "mail"]);
