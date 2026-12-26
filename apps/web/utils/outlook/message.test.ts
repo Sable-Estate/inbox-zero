@@ -9,7 +9,7 @@ import {
   getFolderIds,
   getMessage,
   getMessages,
-  MESSAGE_EXPAND_ATTACHMENTS,
+  createMessageRequest,
   queryBatchMessages,
   queryMessagesWithAttachments,
   queryMessagesWithFilters,
@@ -95,7 +95,20 @@ it.each(
     createTestLogger(),
   );
   expect(request.expand).toHaveBeenCalledTimes(1);
-  expect(request.expand).toHaveBeenCalledWith(MESSAGE_EXPAND_ATTACHMENTS);
+  expect(request.expand).toHaveBeenCalledWith(
+    "attachments($select=id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId)",
+  );
+});
+
+it("a single message request always asks for the message class", () => {
+  const request = createMockMessagesRequest();
+  const api = vi.fn().mockReturnValue(request);
+  createMessageRequest(createCachedOutlookClient(api), "message-1");
+  expect(api).toHaveBeenCalledWith("/me/messages/message-1");
+  expect(request.expand).toHaveBeenCalledWith([
+    "attachments($select=id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId)",
+    "singleValueExtendedProperties($filter=id eq 'String 0x001A')",
+  ]);
 });
 
 describe("convertMessage", () => {

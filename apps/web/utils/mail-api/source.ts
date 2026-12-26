@@ -392,6 +392,7 @@ export function createEmailProviderMailboxSource(input: {
       try {
         const thread = await provider.getThread(conversation.conversationId, {
           complete: true,
+          includeMessageClass: true,
         });
         const messages =
           thread.messages.length > 0

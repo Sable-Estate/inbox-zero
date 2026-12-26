@@ -15,6 +15,24 @@ it("enumerates more than100messages only for explicit complete reads", async () 
   ).toHaveLength(101);
   expect(get).toHaveBeenCalledTimes(2);
 });
+const attachmentsExpand =
+  "attachments($select=id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId)";
+const messageClassExpand =
+  "singleValueExtendedProperties($filter=id eq 'String 0x001A')";
+it.each([
+  [false, attachmentsExpand],
+  [true, [attachmentsExpand, messageClassExpand]],
+])("with the message class %s, both pages of a long conversation ask for %j", async (includeMessageClass, expanded) => {
+  const { client, request } = fixture([
+    { value: [message("a")], "@odata.nextLink": next },
+    { value: [message("b")] },
+  ]);
+  await getThread("thread", client, logger, {
+    complete: true,
+    includeMessageClass,
+  });
+  expect(request.expand.mock.calls).toEqual([[expanded], [expanded]]);
+});
 it("keeps the default first-page behavior", async () => {
   const { client, get } = fixture(
     [{ value: [message("a")], "@odata.nextLink": next }],
@@ -212,5 +230,6 @@ function fixture(pages: unknown[], raw = true) {
     client: { getClient: () => ({ api }) } as unknown as OutlookClient,
     api,
     get,
+    request,
   };
 }

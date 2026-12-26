@@ -121,6 +121,7 @@ describe("GET /api/threads/[id]", () => {
     expect(response.status).toBe(200);
     expect(mockGetThread).toHaveBeenCalledWith("thread-id", {
       includeDrafts: false,
+      includeMessageClass: true,
       complete: true,
       signal: request.signal,
     });
@@ -139,7 +140,10 @@ describe("GET /api/threads/[id]", () => {
     const response = await getThread(query);
 
     expect(response.status).toBe(200);
-    expect(mockGetThread).toHaveBeenCalledWith("thread-id", { includeDrafts });
+    expect(mockGetThread).toHaveBeenCalledWith("thread-id", {
+      includeDrafts,
+      includeMessageClass: true,
+    });
   });
 });
 

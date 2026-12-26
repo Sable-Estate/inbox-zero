@@ -170,6 +170,8 @@ export type GetThreadOptions = {
   complete?: boolean;
   signal?: AbortSignal;
   includeDrafts?: boolean;
+  /** Outlook: also read each message's class, for the status line of the open email. */
+  includeMessageClass?: boolean;
 };
 
 export type ProviderMailboxSearch = {
