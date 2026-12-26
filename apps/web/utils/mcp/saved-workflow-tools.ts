@@ -13,10 +13,12 @@ import {
 } from "@/utils/engine/client";
 import { EngineOffError } from "@/utils/engine/config";
 import { getSubject, listPersonTags } from "@/utils/engine/tags/apply";
-import type {
-  Workflow,
-  WorkflowStep,
-  WorkflowTrigger,
+import {
+  INSIDE_STEPS,
+  type Workflow,
+  type WorkflowStep,
+  type WorkflowStepKind,
+  type WorkflowTrigger,
 } from "@/utils/engine/workflow-types";
 import type { Logger } from "@/utils/logger";
 import { listMcpEmailAccounts } from "@/utils/mcp/account-selection";
@@ -48,17 +50,8 @@ export class WorkflowToolError extends Error {
 
 const LIST_CONCURRENCY = 5;
 const MAX_TEXT = 2000;
-const ALLOWED_ACTIONS = [
-  "find",
-  "ask",
-  "draft",
-  "save_output",
-  "tag",
-  "move",
-  "archive",
-  "delete",
-  "create_event",
-  "notify_me",
+const ALLOWED_ACTIONS: readonly string[] = [
+  ...INSIDE_STEPS,
   "send",
   "reply",
   "forward",
@@ -502,7 +495,7 @@ async function buildSteps(
       result.push({ ...before, instruction: step.instruction });
       continue;
     }
-    if (!ALLOWED_ACTIONS.includes(action))
+    if (!isStepKind(action))
       throw new WorkflowToolError(
         `Step ${number}: "${action}" is not an action. Use one of: ${ALLOWED_ACTIONS.join(", ")}.`,
       );
@@ -571,6 +564,10 @@ function checkRecipients(
         `Step ${number}: a recipient must be an email address, or me, sender or thread.`,
       );
   }
+}
+
+function isStepKind(action: string): action is WorkflowStepKind {
+  return ALLOWED_ACTIONS.includes(action);
 }
 
 function isSend(action: string | undefined) {
