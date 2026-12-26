@@ -28,16 +28,29 @@ export function sentAtMs(message: gmail_v1.Schema$Message) {
   return ms;
 }
 
+// Changes when the Bcc is taken along, so that sent mail already known is read
+// and sent once more, and only once.
+export function gmailMark(message: gmail_v1.Schema$Message, bcc: boolean) {
+  return `${message.historyId ?? ""}${bcc && isSent(message) ? "+b" : ""}`;
+}
+
+function isSent(message: gmail_v1.Schema$Message) {
+  return (message.labelIds ?? []).includes("SENT");
+}
+
 // The mail item and one item per real attachment. Never a body, a snippet,
-// Bcc, a url or headers beyond the ones the contract has a field for.
+// a url or headers beyond the ones the contract has a field for. The Bcc goes
+// only for mail the person sent, and only when the engine takes it.
 export function mapGmailMessage({
   message,
   userLabels,
   version,
+  bcc = false,
 }: {
   message: gmail_v1.Schema$Message;
   userLabels: Map<string, string>;
   version: number;
+  bcc?: boolean;
 }): MappedMail {
   const id = message.id as string;
   const headers = new Map<string, string>();
@@ -70,6 +83,7 @@ export function mapGmailMessage({
       ...from,
       ...people(headers.get("to"), "to"),
       ...people(headers.get("cc"), "cc"),
+      ...(bcc && isSent(message) ? people(headers.get("bcc"), "bcc") : []),
     ],
     dates: { sent_at: sentAt },
     container: { thread: threadId, folder },
@@ -99,7 +113,7 @@ export function mapGmailMessage({
     }),
   );
   return {
-    mark: message.historyId ?? "",
+    mark: gmailMark(message, bcc),
     files: files.length,
     items: [mail, ...files],
   };
@@ -120,7 +134,10 @@ export function deleteItems(messageId: string, files: number, version: number) {
   return items;
 }
 
-function people(header: string | undefined, role: "from" | "to" | "cc") {
+function people(
+  header: string | undefined,
+  role: "from" | "to" | "cc" | "bcc",
+) {
   return splitRecipientList(header ?? "")
     .map((part) => ({
       address: extractEmailAddress(part).toLowerCase(),

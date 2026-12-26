@@ -3505,6 +3505,8 @@ model EngineMailReader {
   checkCursor   String? // Outlook: where the check for permanent deletions is
   checkNumber   Int       @default(0) // the check now running or last finished
   checkNextAt   DateTime?
+  bccCursor     String? // sent mail read once more with its Bcc: where the list of it is
+  bccDone       Boolean   @default(false)
 
   connection EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 

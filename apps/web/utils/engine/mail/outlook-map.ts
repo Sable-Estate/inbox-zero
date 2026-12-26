@@ -4,8 +4,10 @@ import type { MappedMail } from "@/utils/engine/mail/pass-types";
 import { fileItemId } from "@/utils/engine/mail/gmail-map";
 import type { GraphMessage } from "@/utils/engine/mail/outlook-graph";
 
-export function outlookMark(message: GraphMessage) {
-  return `${message.changeKey ?? ""}|${message.parentFolderId ?? ""}`;
+// Changes for sent mail when the Bcc is taken along, so that it is read and
+// sent once more, and only once.
+export function outlookMark(message: GraphMessage, sentWithBcc = false) {
+  return `${message.changeKey ?? ""}|${message.parentFolderId ?? ""}${sentWithBcc ? "|b" : ""}`;
 }
 
 export function outlookSentAt(message: GraphMessage) {
@@ -20,11 +22,14 @@ export function mapOutlookMessage({
   message,
   folder,
   version,
+  bcc = false,
 }: {
   message: GraphMessage;
   folder: FolderInfo;
   version: number;
+  bcc?: boolean;
 }): MappedMail {
+  const withBcc = bcc && folder.folder === "sent";
   const id = message.id as string;
   const from = people(message.from ? [message.from] : [], "from");
   const sentAt = new Date(outlookSentAt(message)).toISOString();
@@ -43,6 +48,7 @@ export function mapOutlookMessage({
       ...from,
       ...people(message.toRecipients ?? [], "to"),
       ...people(message.ccRecipients ?? [], "cc"),
+      ...(withBcc ? people(message.bccRecipients ?? [], "bcc") : []),
     ],
     dates: { sent_at: sentAt },
     container: { thread: threadId, folder: folder.folder },
@@ -77,7 +83,7 @@ export function mapOutlookMessage({
       }),
     );
   return {
-    mark: outlookMark(message),
+    mark: outlookMark(message, withBcc),
     files: files.length,
     items: [mail, ...files],
   };
@@ -112,7 +118,7 @@ function people(
   recipients: {
     emailAddress?: { address?: string | null; name?: string | null } | null;
   }[],
-  role: "from" | "to" | "cc",
+  role: "from" | "to" | "cc" | "bcc",
 ) {
   return recipients.flatMap((r) => {
     const address = r.emailAddress?.address?.trim().toLowerCase();

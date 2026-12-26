@@ -1,3 +1,7 @@
+-- AlterTable
+ALTER TABLE "EngineMailReader" ADD COLUMN "bccCursor" TEXT,
+ADD COLUMN "bccDone" BOOLEAN NOT NULL DEFAULT false;
+
 -- CreateTable
 CREATE TABLE "EngineBookSync" (
     "connectionId" TEXT NOT NULL,

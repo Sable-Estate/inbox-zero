@@ -8,11 +8,16 @@ import {
 } from "@/utils/gmail/local-mail-sync";
 import { extractErrorInfo } from "@/utils/gmail/retry";
 import {
+  gmailMailSyncCosts,
+  withLocalMailSyncBudget,
+} from "@/utils/email/local-mail-sync-budget";
+import {
   readGmailMessages,
   readUserLabelNames,
 } from "@/utils/engine/mail/gmail-read";
 import {
   deleteItems,
+  gmailMark,
   isKeptOut,
   mapGmailMessage,
   sentAtMs,
@@ -49,11 +54,16 @@ export function gmailAdapter(
 
   return {
     source: "gmail",
-    mark: (message) => message.historyId ?? "",
+    mark: (message) => gmailMark(message, pass.bcc),
     sentAt: sentAtMs,
     keptOut: isKeptOut,
     map: (message, version) =>
-      mapGmailMessage({ message, userLabels: labels, version }),
+      mapGmailMessage({
+        message,
+        userLabels: labels,
+        version,
+        bcc: pass.bcc,
+      }),
 
     async read(rows, priority) {
       // Before the reads, so a failure of this call cannot lose messages read.
@@ -112,6 +122,43 @@ export function gmailAdapter(
         state.changeCursor = page.cursor;
         if (!page.hasMore) return;
       }
+    },
+
+    // Sent mail already known is read once more, now with its Bcc.
+    async sentPage() {
+      await pass.keepLease();
+      const { data } = await withLocalMailSyncBudget(
+        {
+          emailAccountId,
+          provider: "google",
+          priority: "backfill",
+          cost: gmailMailSyncCosts.list,
+        },
+        (signal) =>
+          gmail.users.messages.list(
+            {
+              userId: "me",
+              labelIds: ["SENT"],
+              maxResults: PAGE,
+              pageToken: state.bccCursor ?? undefined,
+              fields: "nextPageToken,messages/id",
+            },
+            { signal, retry: false, timeout: 30_000 },
+          ),
+      );
+      const bccCursor = data.nextPageToken ?? null;
+      const reader = { bccCursor, bccDone: !bccCursor };
+      await pass.commit({
+        reader,
+        due: [
+          {
+            ids: (data.messages ?? []).flatMap((m) => (m.id ? [m.id] : [])),
+            due: DUE.changed,
+            force: true,
+          },
+        ],
+      });
+      Object.assign(state, reader);
     },
 
     async catchUpPage() {

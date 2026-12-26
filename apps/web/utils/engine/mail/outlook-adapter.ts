@@ -10,7 +10,8 @@ import {
   isItemNotFound,
   isOwnFault,
   LIST_EXPAND,
-  LIST_SELECT,
+  isAllowedSentLink,
+  listSelect,
   PAGE,
   type GraphContext,
   type GraphMessage,
@@ -83,7 +84,11 @@ export function outlookAdapter(
   const adapter: MailAdapter<GraphMessage> = {
     source: "microsoft_mail",
     waitsForOutbox: true,
-    mark: outlookMark,
+    mark: (message) =>
+      outlookMark(
+        message,
+        pass.bcc && folderOf.get(message)?.folder === "sent",
+      ),
     sentAt: outlookSentAt,
     async keptOut(message) {
       if (message.isDraft) return true;
@@ -96,6 +101,7 @@ export function outlookAdapter(
         message,
         folder: folderOf.get(message) as FolderInfo,
         version,
+        bcc: pass.bcc,
       }),
 
     async read(rows, p) {
@@ -108,7 +114,7 @@ export function outlookAdapter(
         try {
           const message = await graphGet<GraphMessage>(graph(p), {
             path: `/me/messages/${encodeURIComponent(id)}`,
-            select: LIST_SELECT,
+            select: listSelect(pass.bcc),
             expand: LIST_EXPAND,
           });
           if (message.id !== id)
@@ -165,7 +171,7 @@ export function outlookAdapter(
           prop: "lastModifiedDateTime",
           direction: "asc",
           size: PAGE,
-          select: LIST_SELECT,
+          select: listSelect(pass.bcc),
           expand: LIST_EXPAND,
           priority: "current",
         });
@@ -215,7 +221,7 @@ export function outlookAdapter(
         direction: "desc",
         lowest: state.after.getTime(),
         size: PAGE,
-        select: LIST_SELECT,
+        select: listSelect(pass.bcc),
         expand: LIST_EXPAND,
         priority: "backfill",
       });
@@ -247,6 +253,45 @@ export function outlookAdapter(
       }
       Object.assign(state, { catchupCursor, catchupDone: page.end });
       if (page.end) state.checkNextAt = reader.checkNextAt ?? null;
+    },
+
+    // Sent mail already known is read once more, now with its Bcc.
+    async sentPage() {
+      priority = "backfill";
+      await pass.keepLease();
+      const link = state.bccCursor;
+      if (link && !isAllowedSentLink(link)) {
+        await pass.commit({ reader: { bccCursor: null } });
+        state.bccCursor = null;
+        return;
+      }
+      const page = await graphGet<{
+        value?: { id?: string }[];
+        "@odata.nextLink"?: string;
+      }>(
+        graph("backfill"),
+        link
+          ? { link, top: PAGE }
+          : {
+              path: "/me/mailFolders/sentitems/messages",
+              select: "id",
+              top: PAGE,
+            },
+      );
+      const next = page["@odata.nextLink"];
+      const bccCursor = next && isAllowedSentLink(next) ? next : null;
+      const reader = { bccCursor, bccDone: !bccCursor };
+      await pass.commit({
+        reader,
+        due: [
+          {
+            ids: (page.value ?? []).flatMap((m) => (m.id ? [m.id] : [])),
+            due: DUE.changed,
+            force: true,
+          },
+        ],
+      });
+      Object.assign(state, reader);
     },
 
     // The check for permanent deletions, one page at a time.
@@ -287,7 +332,8 @@ export function outlookAdapter(
       for (const item of page.items) {
         const id = item.id as string;
         const row = known.get(id);
-        const keptOut = await keptOutFolder(item.parentFolderId);
+        const folder = await classifyFolder(item.parentFolderId);
+        const keptOut = folder ? folder.keptOut : null;
         if (!row) {
           if (keptOut !== true) create.push(id);
         } else if (row.version === null) {
@@ -299,7 +345,7 @@ export function outlookAdapter(
         } else if (
           page.idsOnly ||
           keptOut !== false ||
-          row.mark !== outlookMark(item)
+          row.mark !== outlookMark(item, pass.bcc && folder?.folder === "sent")
         ) {
           promote.push(id);
         } else {
@@ -336,10 +382,10 @@ export function outlookAdapter(
   };
   return adapter;
 
-  // true or false; unknown when the folder is not found even after a reread.
-  async function keptOutFolder(folderId: string | null | undefined) {
+  // Unknown (null) when the folder is not found even after a reread.
+  async function classifyFolder(folderId: string | null | undefined) {
     try {
-      return (await tree.classify(folderId, "backfill")).keptOut;
+      return await tree.classify(folderId, "backfill");
     } catch (error) {
       if (!(error instanceof MessageError)) throw error;
       return null;

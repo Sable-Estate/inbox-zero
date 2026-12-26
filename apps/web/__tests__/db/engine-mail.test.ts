@@ -92,6 +92,7 @@ import { registerEngineFeed } from "@/utils/engine/feed";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { runEngineSync } from "@/utils/engine/run";
 import { searchEngine } from "@/utils/engine/search";
+import { forgetAddressBookSupport } from "@/utils/engine/address-books/support";
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -128,6 +129,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
       });
     }
     clock = new Date("2026-12-25T10:00:00Z");
+    forgetAddressBookSupport();
     registerEngineFeed("gmail", mailFeed);
     a = new FakeMailbox();
     b = new FakeMailbox();
@@ -214,6 +216,100 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     await step();
     expect(await engineIds()).toEqual(expectedIds(a));
     expect(await engineIds()).not.toContain("m020");
+  });
+
+  it("Bcc of sent mail goes, of received mail never", async () => {
+    a.add({
+      id: "sent1",
+      labelIds: ["SENT"],
+      to: "To One <to1@example.invalid>",
+      bcc: "Hidden One <bcc1@example.invalid>, bcc2@example.invalid",
+    });
+    a.add({
+      id: "recv1",
+      labelIds: ["INBOX"],
+      bcc: "stranger@example.invalid",
+    });
+    await step();
+    const stored = engine.visibleItems(await connectionOf("engine-a"));
+    const people = (id: string) =>
+      (stored.find((i) => i.item_id === id)?.people ?? []) as {
+        address: string;
+        role: string;
+      }[];
+    expect(
+      people("sent1")
+        .filter((p) => p.role === "bcc")
+        .map((p) => p.address),
+    ).toEqual(["bcc1@example.invalid", "bcc2@example.invalid"]);
+    expect(people("recv1").some((p) => p.role === "bcc")).toBe(false);
+    expect(JSON.stringify(engine.requests)).not.toContain("stranger@");
+    // never on a file of the mail
+    expect(
+      stored
+        .filter((i) => i.kind === "file")
+        .some((i) => JSON.stringify(i).includes("bcc")),
+    ).toBe(false);
+  });
+
+  it("engine without the routes: no Bcc", async () => {
+    engine.books.absent = true;
+    a.add({
+      id: "sent1",
+      labelIds: ["SENT"],
+      bcc: "bcc1@example.invalid",
+    });
+    await step();
+    expect(JSON.stringify(engine.requests)).not.toContain("bcc1@");
+    expect(engine.visibleItems(await connectionOf("engine-a"))).toHaveLength(1);
+    expect(a.count("list")).toBeGreaterThan(0);
+    expect(
+      a.calls.filter((c) => c.name === "list" && c.params.labelIds),
+    ).toHaveLength(0);
+  });
+
+  it("old sent mail once more, once only", async () => {
+    engine.books.absent = true;
+    a.add({ id: "old1", labelIds: ["SENT"], bcc: "bcc1@example.invalid" });
+    a.add({ id: "old2", labelIds: ["INBOX"] });
+    await step();
+    const conn = await connectionOf("engine-a");
+    expect(JSON.stringify(engine.visibleItems(conn))).not.toContain("bcc1@");
+    const reads = (id: string) =>
+      a.calls.filter((c) => c.name === "get" && c.params.id === id).length;
+    expect([reads("old1"), reads("old2")]).toEqual([1, 1]);
+
+    // the engine now has the routes
+    engine.books.absent = false;
+    forgetAddressBookSupport();
+    await step();
+    await step();
+    await step();
+    expect(JSON.stringify(engine.visibleItems(conn))).toContain("bcc1@");
+    // the sent mail was read once more, the received mail was not
+    expect([reads("old1"), reads("old2")]).toEqual([2, 1]);
+    const done = await prisma.engineMailReader.findFirstOrThrow({
+      where: { connectionId: conn },
+    });
+    expect(done.bccDone).toBe(true);
+
+    // and not again
+    await step();
+    await step();
+    expect([reads("old1"), reads("old2")]).toEqual([2, 1]);
+
+    // taken away and given back: the list goes once more
+    engine.books.absent = true;
+    forgetAddressBookSupport();
+    a.add({ id: "new1", labelIds: ["SENT"], bcc: "bcc9@example.invalid" });
+    await step();
+    expect(JSON.stringify(engine.visibleItems(conn))).not.toContain("bcc9@");
+    engine.books.absent = false;
+    forgetAddressBookSupport();
+    await step();
+    await step();
+    await step();
+    expect(JSON.stringify(engine.visibleItems(conn))).toContain("bcc9@");
   });
 
   it("two people: the same message id in both mailboxes, each finds only their own, a failing mailbox holds up no one", async () => {
@@ -759,4 +855,11 @@ async function cleanup() {
   await prisma.engineConnection.deleteMany();
   await prisma.enginePerson.deleteMany();
   await prisma.user.deleteMany({ where: { id: { startsWith: "engine-" } } });
+}
+
+async function connectionOf(user: string) {
+  const c = await prisma.engineConnection.findFirstOrThrow({
+    where: { sourceRowId: user, retiredAt: null },
+  });
+  return c.id;
 }
