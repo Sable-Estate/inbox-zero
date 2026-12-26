@@ -315,7 +315,7 @@ function findOpenRows(emailAccountId: string, now: Date) {
 async function workOnMessage({
   row,
   provider,
-  account: { emailAccount, hasAutomationRules, hasAiAccess },
+  account: { emailAccount, hasAutomationRules, hasAiAccess, matchingOnly },
   now,
   logger,
 }: {
@@ -356,7 +356,7 @@ async function workOnMessage({
   if (!isSent && !wasOld && isDayApart(receivedAt, now)) return "too-late";
 
   const result = await withMessageProcessingLock(lockKey, async () => {
-    await logCutOffRuleRun(row, logger);
+    if (!matchingOnly) await logCutOffRuleRun(row, logger);
     await processHistoryItem(
       {
         messageId: row.messageId,
@@ -372,6 +372,7 @@ async function workOnMessage({
         },
         hasAutomationRules,
         hasAiAccess,
+        matchingOnly,
         rules: emailAccount.rules,
         logger,
       },

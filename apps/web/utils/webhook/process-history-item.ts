@@ -32,6 +32,7 @@ import { logErrorWithDedupe } from "@/utils/log-error-with-dedupe";
 import { sendToReplyPushNotification } from "@/utils/to-reply-push";
 import { sendOtpPushNotification } from "@/utils/otp-push";
 import { internalDateToDate } from "@/utils/date";
+import { matchSentMessageOpen } from "@/utils/email/sent-message-open/sent-message-open-match.server";
 
 const MAX_WEBHOOK_MESSAGE_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -41,6 +42,11 @@ export type SharedProcessHistoryOptions = {
   rules: RuleWithActions[];
   hasAutomationRules: boolean;
   hasAiAccess: boolean;
+  /**
+   * The mailbox has no rules, so no step but the read-status match may run.
+   * Set by validateWebhookAccount; every caller passes it on unchanged.
+   */
+  matchingOnly?: boolean;
   emailAccount: EmailAccountForDrafting &
     Pick<
       EmailAccount,
@@ -72,6 +78,7 @@ export async function processHistoryItem(
     hasAiAccess,
     rules,
     logger,
+    matchingOnly,
   } = options;
 
   const emailAccountId = emailAccount.id;
@@ -82,6 +89,17 @@ export async function processHistoryItem(
 
     // Use pre-fetched message if provided, otherwise fetch it
     const parsedMessage = message ?? (await provider.getMessage(messageId));
+
+    if (matchingOnly) {
+      if (provider.isSentMessage(parsedMessage)) {
+        await matchSentOpen({
+          emailAccountId,
+          message: parsedMessage,
+          logger,
+        });
+      }
+      return;
+    }
 
     if (isIgnoredSender(parsedMessage.headers.from)) {
       logger.info("Skipping. Ignored sender.");
@@ -135,6 +153,8 @@ export async function processHistoryItem(
     });
 
     if (isOutbound) {
+      await matchSentOpen({ emailAccountId, message: parsedMessage, logger });
+
       if (
         isFilebotNotificationMessage({
           userEmail,
@@ -365,5 +385,18 @@ export async function processHistoryItem(
       },
     });
     throw error;
+  }
+}
+
+// A failed match is never a reason to skip the work a sent message already gets.
+async function matchSentOpen(
+  params: Parameters<typeof matchSentMessageOpen>[0],
+) {
+  try {
+    await matchSentMessageOpen(params);
+  } catch (error) {
+    params.logger.warn("Read-status match failed", {
+      errorName: error instanceof Error ? error.name : typeof error,
+    });
   }
 }

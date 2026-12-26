@@ -28,6 +28,7 @@ export async function processHistoryItem(
     emailAccount,
     hasAutomationRules,
     hasAiAccess,
+    matchingOnly,
     rules,
     spamLearnedThreadIds,
   } = options;
@@ -63,6 +64,7 @@ export async function processHistoryItem(
             emailAccount,
             hasAutomationRules,
             hasAiAccess,
+            matchingOnly,
             rules,
             logger,
           },
@@ -72,6 +74,16 @@ export async function processHistoryItem(
       logger.info("Skipping. Message already being processed.");
     return result.skipped && !result.alreadyDone ? "lock-held" : "handled";
   };
+
+  // Learning from label changes is a rule step.
+  if (matchingOnly && type !== HistoryEventType.MESSAGE_ADDED) {
+    const isSentLabel =
+      type === HistoryEventType.LABEL_ADDED &&
+      (item as gmail_v1.Schema$HistoryLabelAdded).labelIds?.includes(
+        GmailLabel.SENT,
+      );
+    return isSentLabel ? lockAndProcessShared() : "handled";
+  }
 
   // Handle Google-specific label events
   if (type === HistoryEventType.LABEL_REMOVED) {
