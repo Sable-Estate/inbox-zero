@@ -197,13 +197,13 @@ export function whyForLiveRow(
   return { kind: "inside" };
 }
 
-function gmailMailEntry(
+function mailEntry(
   row: EngineSearchRow,
   email: string,
   ctx: EngineRowContext,
 ): IndexEntry {
   const messageId = row.item_id;
-  const threadId = gmailThreadId(row);
+  const threadId = threadIdOf(row);
   const rfc822 = row.links?.message_id?.trim().replace(/^<|>$/g, "").trim();
   const dedupeKey = rfc822
     ? `email-msgid:${rfc822.toLowerCase()}`
@@ -241,18 +241,18 @@ function gmailMailEntry(
   return { dedupeKey, item, timestampMs: timestampOf(row) };
 }
 
-function gmailThreadId(row: EngineSearchRow): string {
+function threadIdOf(row: EngineSearchRow): string {
   return row.container?.thread ?? row.links?.provider_thread_id ?? "";
 }
 
-// A gmail attachment is a file row that opens its parent mail in the mailbox.
-function gmailAttachmentEntry(
+// An attachment (Gmail or Outlook) is a file row that opens its parent mail in the mailbox.
+function attachmentEntry(
   row: EngineSearchRow,
   email: string,
   ctx: EngineRowContext,
 ): IndexEntry | null {
   const parentMessageId = row.item_id.split("/file/")[0];
-  const threadId = gmailThreadId(row);
+  const threadId = threadIdOf(row);
   // Without a conversation the link would open nothing, so the row is left out.
   if (!threadId) return null;
   const item: SearchItem = {
@@ -307,22 +307,27 @@ function driveFileEntries(
   });
 }
 
+const MAIL_SOURCES = ["gmail", "microsoft_mail"] as const;
+
 export const ENGINE_SOURCE_LINES: EngineSourceLine[] = [
-  {
-    source: "gmail",
-    kinds: ["email", "file"],
-    group: "email",
-    toEntries: (rows, ctx) =>
-      rows.flatMap((row) => {
-        const email = ctx.accounts.get(row.source_row_id) ?? row.source_row_id;
-        if (row.kind === "email") return [gmailMailEntry(row, email, ctx)];
-        if (row.kind === "file") {
-          const entry = gmailAttachmentEntry(row, email, ctx);
-          return entry ? [entry] : [];
-        }
-        return [];
-      }),
-  },
+  ...MAIL_SOURCES.map(
+    (source): EngineSourceLine => ({
+      source,
+      kinds: ["email", "file"],
+      group: "email",
+      toEntries: (rows, ctx) =>
+        rows.flatMap((row) => {
+          const email =
+            ctx.accounts.get(row.source_row_id) ?? row.source_row_id;
+          if (row.kind === "email") return [mailEntry(row, email, ctx)];
+          if (row.kind === "file") {
+            const entry = attachmentEntry(row, email, ctx);
+            return entry ? [entry] : [];
+          }
+          return [];
+        }),
+    }),
+  ),
   ...FILE_SOURCES.map(
     (source): EngineSourceLine => ({
       source,

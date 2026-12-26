@@ -9,7 +9,7 @@ export type IndexFreshness = {
   catchingUp: boolean;
 };
 
-// How far behind the person's gmail indexing is, from the reader's own state
+// How far behind the person's mail indexing is, from the reader's own state
 // (not the engine's indexed_through, which would call a quiet mailbox late).
 // The oldest connection counts. A failing reader's nextReadAt lies ahead by
 // failureWaitMs(tries), so subtract that to find when it fell behind; otherwise
@@ -20,7 +20,7 @@ export async function indexFreshness(
 ): Promise<IndexFreshness> {
   const connections = await prisma.engineConnection.findMany({
     where: {
-      source: "gmail",
+      source: { in: ["gmail", "microsoft_mail"] },
       retiredAt: null,
       signedOut: false,
       person: { userId, retiredAt: null },

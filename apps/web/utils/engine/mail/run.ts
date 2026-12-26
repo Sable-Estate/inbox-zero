@@ -39,30 +39,16 @@ export async function runEngineMail(
   return { engine: "on" as const, mailboxes };
 }
 
-async function findDue(now: Date) {
-  const rows = await prisma.engineConnection.findMany({
-    where: {
-      source: "gmail",
-      retiredAt: null,
-      signedOut: false,
-      OR: [
-        { mailReader: null },
-        {
-          mailReader: {
-            nextReadAt: { lte: now },
-            OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }],
-          },
-        },
-      ],
-    },
-    select: { id: true, mailReader: { select: { nextReadAt: true } } },
-    take: FIND_LIMIT,
-  });
-  return rows
-    .sort(
-      (a, b) =>
-        (a.mailReader?.nextReadAt.getTime() ?? 0) -
-        (b.mailReader?.nextReadAt.getTime() ?? 0),
-    )
-    .map((r) => r.id);
+// Mailboxes without a reader first, then the longest waiting, before the limit.
+export async function findDue(now: Date) {
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT c.id FROM "EngineConnection" c
+    LEFT JOIN "EngineMailReader" r ON r."connectionId" = c.id
+    WHERE c.source IN ('gmail', 'microsoft_mail')
+      AND c."retiredAt" IS NULL AND NOT c."signedOut"
+      AND (r."connectionId" IS NULL
+        OR (r."nextReadAt" <= ${now.toISOString()}::timestamp AND (r."leaseUntil" IS NULL OR r."leaseUntil" < ${now.toISOString()}::timestamp)))
+    ORDER BY (r."connectionId" IS NOT NULL), r."nextReadAt" ASC, c.id
+    LIMIT ${FIND_LIMIT}`;
+  return rows.map((r) => r.id);
 }
