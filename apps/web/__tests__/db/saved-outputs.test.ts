@@ -291,6 +291,35 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       ]);
     });
 
+    it("Show more skips nothing when the last output shown was deleted meanwhile", async () => {
+      // Many share one moment, so the id has to decide between them.
+      await prisma.savedOutput.createMany({
+        data: Array.from({ length: 120 }, (_, index) => ({
+          userId: USER,
+          requestKey: `page-${index}`,
+          title: `Output ${index}`,
+          text: "X",
+          madeAt: new Date(Date.UTC(2026, 0, 1 + Math.floor(index / 40))),
+        })),
+      });
+      const all = await prisma.savedOutput.findMany({
+        where: { userId: USER },
+        orderBy: [{ madeAt: "desc" }, { id: "desc" }],
+        select: { id: true },
+      });
+
+      const shown: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await listSavedOutputs({ userId: USER, cursor });
+        shown.push(...page.outputs.map((output) => output.id));
+        cursor = page.nextCursor ?? undefined;
+        await deleteSavedOutput({ userId: USER, outputId: shown.at(-1)! });
+      } while (cursor);
+
+      expect(shown).toEqual(all.map((output) => output.id));
+    });
+
     it("delete, Undo, and gone for good after the daily run", async () => {
       const output = await saveOutput({
         userId: USER,
