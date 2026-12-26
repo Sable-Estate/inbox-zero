@@ -1,6 +1,7 @@
 import { mcpOAuthPlugins } from "@/utils/mcp/oauth-provider";
 import { INITIAL_MAIL_SPLITS } from "@/utils/split-inbox/initial-splits";
 import { adminSso } from "@/utils/auth/sso";
+import { takeRavenDriveChoice } from "@/utils/auth/drive-choice";
 import {
   aiAppSignInPlugin,
   assertAccountNotCreatedByAiApp,
@@ -369,6 +370,13 @@ export const betterAuthConfig = betterAuth({
         defaultValue: false,
         input: false,
       },
+      // Declared so the sign-up choice reaches the insert; undeclared fields
+      // returned by a hook are dropped before the row is written.
+      ravenDriveEnabled: {
+        type: "boolean",
+        defaultValue: true,
+        input: false,
+      },
     },
   },
   socialProviders,
@@ -392,7 +400,10 @@ export const betterAuthConfig = betterAuth({
           }
           await assertAccountNotCreatedByAiApp(context);
 
-          return dropInlineImage(user);
+          const driveChoice = takeRavenDriveChoice(context);
+          const cleaned = dropInlineImage(user);
+          if (!driveChoice) return cleaned;
+          return { data: { ...cleaned?.data, ...driveChoice } };
         },
         after: async (user, context) => {
           markAuthContextAsNewUser(context?.context);
