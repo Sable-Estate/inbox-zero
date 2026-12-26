@@ -388,3 +388,54 @@ describe("where colleagues' copies stand", () => {
     expect(places.get("c|i")?.projectId).toBe("a");
   });
 });
+
+describe("the look-up for the originals of copies on a page", () => {
+  const copy = (id: string, sentAt?: string) => ({
+    item_id: id,
+    connection_id: "conn",
+    shared: true,
+    ...(sentAt && { dates: { sent_at: sentAt } }),
+  });
+
+  async function lookUp(copies: unknown[]) {
+    mocks.readTimeline.mockResolvedValue({ items: [], next_cursor: null });
+    let originalsOf: (copies: unknown[]) => Promise<Set<string>> = async () =>
+      new Set();
+    mocks.rows.mockImplementation(async (input: { originalsOf: never }) => {
+      originalsOf = input.originalsOf;
+      return [];
+    });
+    await readEverything("u1", "acc", "c1");
+    return originalsOf(copies);
+  }
+
+  it("asks once for the person's items in the days the copies span, and keeps the originals that are there", async () => {
+    mocks.search.mockResolvedValue({
+      items: [
+        { item_id: "m1", connection_id: "conn", op: "upsert" },
+        { item_id: "m2", connection_id: "conn", op: "delete" },
+        { item_id: "other", connection_id: "conn", op: "upsert" },
+      ],
+      next_cursor: null,
+    });
+    const found = await lookUp([
+      copy("m1", "2026-12-10T10:00:00Z"),
+      copy("m2", "2026-12-12T10:00:00Z"),
+    ]);
+    expect(mocks.search).toHaveBeenCalledTimes(1);
+    expect(mocks.search.mock.calls[0][1].filters).toEqual({
+      people: [["ana@example.test"]],
+      dates: {
+        from: "2026-12-09T10:00:00.000Z",
+        to: "2026-12-13T10:00:00.000Z",
+      },
+    });
+    expect([...found]).toEqual(["conn|m1"]);
+  });
+
+  it("leaves the dates open when a copy has none", async () => {
+    mocks.search.mockResolvedValue({ items: [], next_cursor: null });
+    await lookUp([copy("m1", "2026-12-10T10:00:00Z"), copy("m2")]);
+    expect(mocks.search.mock.calls[0][1].filters.dates).toBeUndefined();
+  });
+});

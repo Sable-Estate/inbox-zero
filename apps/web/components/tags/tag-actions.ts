@@ -80,7 +80,7 @@ export async function pressTag({
       }),
     );
     if (!result?.data) {
-      await failed(ctx, result);
+      await failed(ctx, result, places);
       // What went through can still be undone.
       if (before.length) offerUndo(ctx, state, before);
       return;
@@ -119,7 +119,7 @@ export async function pressNewTag({
   const result = await attempt(() =>
     createTagAction({ name, kind, places: first }),
   );
-  if (!result?.data) return await failed(ctx, result);
+  if (!result?.data) return await failed(ctx, result, places);
   const { tag, created, before } = result.data;
   const all: Before = [...before];
   let settled = result.data.settled;
@@ -132,7 +132,7 @@ export async function pressNewTag({
       }),
     );
     if (!more?.data) {
-      await failed(ctx, more);
+      await failed(ctx, more, places);
       // What went through can still be undone, and the tag taken away again.
       offerNewTagUndo(ctx, all, tag.id, created);
       return;
@@ -179,7 +179,7 @@ export async function acceptOrRefuse({
       state,
     }),
   );
-  if (!result?.data) return await failed(ctx, result);
+  if (!result?.data) return await failed(ctx, result, [place]);
   const before = result.data.before;
   if (result.data.settled)
     confirmPlaceChange(place, { ...tag, id: tagId }, state);
@@ -276,7 +276,11 @@ async function undo(ctx: TagContext, before: Before) {
         message: ctx.text.failed,
         onUndo: () => undo(ctx, before.slice(i)),
       });
-      return await failed(ctx, undone);
+      return await failed(
+        ctx,
+        undone,
+        before.map((entry) => entry.place),
+      );
     }
     // Said once and not offered again: it cannot be done any more.
     if (undone.data.outdated) cantUndo = true;
@@ -318,7 +322,13 @@ async function changeLocally(
   );
 }
 
-async function failed(ctx: TagContext, result: Result) {
+// A press that partly went through changed some places: their suggestions are
+// read again with everything else.
+async function failed(
+  ctx: TagContext,
+  result: Result,
+  suggestionsOf: TagPlace[] | "all" = [],
+) {
   toastError({
     description:
       result?.serverError === PARTLY_CHANGED_MESSAGE
@@ -331,7 +341,7 @@ async function failed(ctx: TagContext, result: Result) {
             ctx.text.failed,
           ),
   });
-  await refreshAllTags(ctx.mutate, []);
+  await refreshAllTags(ctx.mutate, suggestionsOf);
 }
 
 // A call that never reached the server (offline) is a failed press like any

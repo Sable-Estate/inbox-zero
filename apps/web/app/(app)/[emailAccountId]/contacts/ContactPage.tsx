@@ -28,6 +28,11 @@ export function ContactPage({ contactId }: { contactId: string }) {
   const isPhone = useIsPhone();
   const { emailAccountId } = useAccount();
   const shownTab = useRef<string | null>(null);
+  // Another person's page has its own row to scroll.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the person changes
+  useEffect(() => {
+    shownTab.current = null;
+  }, [contactId]);
   const [params, setParams] = useQueryStates({
     tab: parseAsString.withDefault("everything"),
   });

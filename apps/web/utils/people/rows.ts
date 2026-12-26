@@ -15,7 +15,10 @@ import { searchItemOpenTarget } from "@/utils/search/search-open";
 import { loadLedgerFiles } from "@/utils/search/search-everything";
 import { prefixPath } from "@/utils/path";
 import type { CopyPlaces, ProjectCopyPlace } from "@/utils/people/projects";
+import { createScopedLogger } from "@/utils/logger";
 import { ProjectsUnreachableError } from "@/utils/projects/access";
+
+const logger = createScopedLogger("people");
 
 export type EngineRow = SearchResponse["items"][number] & {
   direction?: TimelineDirection;
@@ -183,7 +186,9 @@ async function copiesWithOrigin(
   if (!missing.length) return withOrigin;
   try {
     for (const key of await originalsOf(missing)) withOrigin.add(key);
-  } catch {}
+  } catch (error) {
+    logger.warn("Look-up of originals failed", { error });
+  }
   return withOrigin;
 }
 

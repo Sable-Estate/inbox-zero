@@ -168,11 +168,28 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   // unless the reader has scrolled, has the focus in the list or is touching it:
   // then they stay for this answer. A new search sorts again.
   const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const touching = useRef(false);
   const orderKept = useRef<boolean | null>(null);
+  // A finger that lifts anywhere, also off the list, is gone.
+  useEffect(() => {
+    const lift = () => {
+      touching.current = false;
+    };
+    window.addEventListener("touchend", lift);
+    window.addEventListener("touchcancel", lift);
+    return () => {
+      window.removeEventListener("touchend", lift);
+      window.removeEventListener("touchcancel", lift);
+    };
+  }, []);
   if (!done) orderKept.current = null;
   else if (orderKept.current === null)
-    orderKept.current = readerIsInList(rootRef.current, touching.current);
+    orderKept.current = readerIsInList(
+      rootRef.current,
+      listRef.current,
+      touching.current,
+    );
   const sorted = done && !orderKept.current;
   const items = sorted
     ? sortSearchItemsNewestFirst(arrivedItems)
@@ -268,15 +285,6 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     <div
       ref={rootRef}
       className="mx-auto w-full max-w-[1000px] min-w-0 px-4 py-6"
-      onTouchStart={() => {
-        touching.current = true;
-      }}
-      onTouchEnd={() => {
-        touching.current = false;
-      }}
-      onTouchCancel={() => {
-        touching.current = false;
-      }}
     >
       <div className="flex flex-wrap items-center gap-2">
         {(
@@ -531,35 +539,42 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                       <Trans>Newest first</Trans>
                     </p>
                   ) : null}
-                  {groups.map((group) =>
-                    group.items.length === 0 && !running ? null : (
-                      <section key={group.kind} className="mt-6">
-                        <h2 className="flex items-baseline gap-2 text-sm font-semibold">
-                          {groupLabel(group.kind)} (
-                          {groupCountLabel(group.kind, group.items.length)})
-                          {running ? (
-                            <span className="text-xs font-normal text-muted-foreground">
-                              <Trans>so far</Trans>
-                            </span>
-                          ) : null}
-                        </h2>
-                        <ul className="mt-2 overflow-hidden rounded-lg border">
-                          {group.items.map((item) => (
-                            <li key={`${item.kind}:${item.id}`}>
-                              <ResultRow
-                                item={item}
-                                activeEmailAccountId={emailAccountId}
-                                mailboxes={mailboxes}
-                                onOpenConversation={(thread) =>
-                                  updatePageState({ ...pageState, thread })
-                                }
-                              />
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    ),
-                  )}
+                  <div
+                    ref={listRef}
+                    onTouchStart={() => {
+                      touching.current = true;
+                    }}
+                  >
+                    {groups.map((group) =>
+                      group.items.length === 0 && !running ? null : (
+                        <section key={group.kind} className="mt-6">
+                          <h2 className="flex items-baseline gap-2 text-sm font-semibold">
+                            {groupLabel(group.kind)} (
+                            {groupCountLabel(group.kind, group.items.length)})
+                            {running ? (
+                              <span className="text-xs font-normal text-muted-foreground">
+                                <Trans>so far</Trans>
+                              </span>
+                            ) : null}
+                          </h2>
+                          <ul className="mt-2 overflow-hidden rounded-lg border">
+                            {group.items.map((item) => (
+                              <li key={`${item.kind}:${item.id}`}>
+                                <ResultRow
+                                  item={item}
+                                  activeEmailAccountId={emailAccountId}
+                                  mailboxes={mailboxes}
+                                  onOpenConversation={(thread) =>
+                                    updatePageState({ ...pageState, thread })
+                                  }
+                                />
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      ),
+                    )}
+                  </div>
                 </>
               )}
             </>
@@ -753,9 +768,15 @@ function peopleNames(people: string[]) {
   return [...byPerson.values()].join(", ");
 }
 
-function readerIsInList(root: HTMLElement | null, touching: boolean) {
+// Focus and finger count only in the results: a filter button that was just
+// pressed holds the focus too, and that is no reader.
+function readerIsInList(
+  root: HTMLElement | null,
+  list: HTMLElement | null,
+  touching: boolean,
+) {
   if (touching) return true;
-  if (root?.contains(document.activeElement)) return true;
+  if (list?.contains(document.activeElement)) return true;
   for (let el: HTMLElement | null = root; el; el = el.parentElement)
     if (el.scrollTop > 0) return true;
   return window.scrollY > 0;

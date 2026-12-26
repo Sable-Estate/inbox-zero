@@ -14,6 +14,7 @@ import {
 const PAGE = 50;
 const MAX_READS = 5;
 const LOOKUP_LIMIT = 100;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Page = { rows: ActivityRow[]; nextCursor: string | null };
 
@@ -173,19 +174,28 @@ async function originalsOfCopies({
   identities: string[];
   copies: EngineRow[];
 }) {
-  const dates = copies
-    .map((c) => c.dates?.sent_at ?? c.dates?.created_at ?? c.dates?.start_at)
-    .filter((d): d is string => Boolean(d))
-    .sort();
+  const dates = copies.map(
+    (c) => c.dates?.sent_at ?? c.dates?.created_at ?? c.dates?.start_at,
+  );
+  // A copy without a date leaves the range open; the ends are padded by a day
+  // so that no rounding of the engine's range can lose an original.
+  const known = dates.filter((d): d is string => Boolean(d)).sort();
+  const range =
+    known.length === dates.length && known.length > 0
+      ? {
+          from: new Date(Date.parse(known[0]) - DAY_MS).toISOString(),
+          to: new Date(
+            Date.parse(known[known.length - 1]) + DAY_MS,
+          ).toISOString(),
+        }
+      : undefined;
   const answer = await viaPeople(() =>
     search(
       subject,
       {
         filters: {
           people: [identities],
-          ...(dates.length && {
-            dates: { from: dates[0], to: dates[dates.length - 1] },
-          }),
+          ...(range && { dates: range }),
         },
         limit: LOOKUP_LIMIT,
       },

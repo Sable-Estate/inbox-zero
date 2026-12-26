@@ -78,20 +78,24 @@ async function readSamePerson(
     signal,
     AbortSignal.timeout(SAME_PERSON_LIMIT_MS),
   ]);
-  const found = await Promise.all(
-    otherIds.map(async (otherId) => {
-      try {
-        const other = await getContact(subject, otherId, { signal: limit });
-        const address = other.addresses[0];
-        // An id that was joined into this person since reads as this person.
-        if (other.me || other.id === contact.id || !address) return null;
-        return { contactId: other.id, name: other.name, address };
-      } catch {
-        return null;
-      }
-    }),
-  );
-  return found.find((f) => f !== null) ?? null;
+  const reads = otherIds.map(async (otherId) => {
+    try {
+      const other = await getContact(subject, otherId, { signal: limit });
+      const address = other.addresses[0];
+      // An id that was joined into this person since reads as this person.
+      if (other.me || other.id === contact.id || !address) return null;
+      return { contactId: other.id, name: other.name, address };
+    } catch {
+      return null;
+    }
+  });
+  // All run side by side; the first suggestion that matches wins as soon as it
+  // is known, without waiting for the ones after it.
+  for (const read of reads) {
+    const found = await read;
+    if (found) return found;
+  }
+  return null;
 }
 
 // Every address and chat id of the person, for the engine's people filter.

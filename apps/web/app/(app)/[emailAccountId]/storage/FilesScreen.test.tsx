@@ -33,18 +33,21 @@ vi.mock("@/utils/actions/projects", () => ({
 vi.mock("@/components/tags/PlaceSuggestions", () => ({
   PlaceSuggestions: () => null,
 }));
+const tagMenu = vi.hoisted(() => ({
+  value: {
+    loaded: true,
+    enabled: false,
+    tags: [] as { id: string }[],
+    mailAfter: {},
+  },
+}));
 vi.mock("@/components/tags/tag-actions", () => ({
   acceptOrRefuse: vi.fn(),
 }));
 vi.mock("@/components/tags/use-tags", () => ({
   TAGS_CHANGED_EVENT: "raven:tags-changed",
   withNames: (tags: unknown[]) => tags,
-  useTagMenu: () => ({
-    loaded: true,
-    enabled: false,
-    tags: [],
-    mailAfter: {},
-  }),
+  useTagMenu: () => tagMenu.value,
   usePlaceTags: () => undefined,
 }));
 vi.mock("@/providers/EmailAccountProvider", () => ({
@@ -280,6 +283,25 @@ describe("FilesScreen list", () => {
       expect(screen.queryByText(/Connect a drive/)).toBeNull();
       expect(screen.queryByText("No files here yet.")).toBeNull();
       view.unmount();
+    }
+  });
+
+  it("says Nothing matches, not Connect a drive, for a tag under the Raven Drive filter", async () => {
+    tagMenu.value = {
+      loaded: true,
+      enabled: true,
+      tags: [{ id: "t1" }],
+      mailAfter: {},
+    };
+    try {
+      net.files = { files: [], sources: [] };
+      renderScreen("?drive=raven_drive&tag=t1&q=lease");
+      await waitFor(() => {
+        expect(screen.getByText("Nothing matches")).toBeTruthy();
+      });
+      expect(screen.queryByText(/Connect a drive/)).toBeNull();
+    } finally {
+      tagMenu.value = { loaded: true, enabled: false, tags: [], mailAfter: {} };
     }
   });
 

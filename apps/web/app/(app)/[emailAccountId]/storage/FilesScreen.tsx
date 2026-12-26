@@ -460,7 +460,7 @@ export function FilesScreen() {
                             <Trans>No files here yet.</Trans>
                           )}
                         </p>
-                      ) : noDrives ? (
+                      ) : noDrives && !driveFiltered ? (
                         <>
                           <p>
                             <Trans>

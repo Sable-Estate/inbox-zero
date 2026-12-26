@@ -517,6 +517,14 @@ describe("SearchScreen", () => {
       expect(screen.queryByText("Newest first")).toBeNull();
     });
 
+    it("still sorts when the focus is on a filter button, not in the list", async () => {
+      const rows = await arriveThenFinish(() =>
+        screen.getByRole("button", { name: /^Emails/ }).focus(),
+      );
+      expect(rows[0]).toContain("Newer subject");
+      expect(screen.getByText("Newest first")).toBeTruthy();
+    });
+
     it("keeps the rows where they are while a finger is on the list", async () => {
       const rows = await arriveThenFinish(() =>
         fireEvent.touchStart(screen.getAllByRole("link")[0]),
