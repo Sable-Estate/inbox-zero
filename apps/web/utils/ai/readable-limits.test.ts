@@ -64,6 +64,15 @@ describe("zero-width characters between words", () => {
     expect(readableText("john@\u200Bexample.com")).toBe("john@example.com");
   });
 
+  it("does not open a gap inside an address in a tag", () => {
+    expect(read("<a>https://example.com/\u200B</a><b>path</b>")).not.toContain(
+      "/ path",
+    );
+    expect(readableText("billing\u200Bteam@example.com")).toBe(
+      "billingteam@example.com",
+    );
+  });
+
   it("keeps words in separate tags apart", () => {
     expect(read("<b>Hello</b>\u200B<b>world</b>")).toBe("Hello world");
   });
@@ -154,6 +163,106 @@ describe("rules that are left out do not undo the rules that hide", () => {
   });
 });
 
+describe("a rule that may not apply is tried against the element it names", () => {
+  it.each([
+    [
+      "an attribute selector for another tag",
+      `div[class*="col"]{display:block}`,
+    ],
+    ["an attribute selector for any tag", `[class*="mobile"]{display:block}`],
+    ["a rule for a plain tag", "td{display:block;width:100%}", "td"],
+    ["a sibling that does not exist", ".nope+.x{display:block}"],
+    ["an attribute that no element has", `[data-nope^="z"]{display:block}`],
+  ])("%s", (_name, show, tag = "div") => {
+    const html = `<style>.x{display:none}@media (max-width:600px){${show}}</style><p>Hello</p><${tag} class="x">${SECRET}</${tag}>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+
+  it("an important hiding rule stays hidden", () => {
+    const html = `<style>.x{display:none!important}@media (max-width:600px){.x{display:block}}</style><p>Hello</p><div class="x">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+
+  it("a later plain rule hides again", () => {
+    const html = `<style>@media (max-width:600px){.x{display:block}}.x{display:none}</style><p>Hello</p><div class="x">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+
+  it("keeps the element that the rule can show", () => {
+    const html = `<style>.x{display:none}@media (max-width:600px){div.x{display:block}}</style><div class="x">Visible</div>`;
+    expect(read(html)).toContain("Visible");
+  });
+});
+
+describe("media queries", () => {
+  it.each([
+    "@media print and (min-width:1px)",
+    "@media not all",
+    "@media (max-width:0)",
+    "@media (width<=1px)",
+    "@media tty",
+    "@supports (display:foo)",
+  ])("%s does not show the element again", (query) => {
+    const html = `<style>.x{display:none}${query}{.x{display:block}}</style><p>Hello</p><div class="x">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+
+  it("a query that every screen meets hides", () => {
+    const html = `<style>@media (min-width:1px){.x{display:none}}</style><p>Hello</p><div class="x">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+
+  it("a rule in an unknown feature query does not hide visible text", () => {
+    expect(
+      read(
+        "<style>@supports (display:foo){p{display:none}}</style><p>Visible</p>",
+      ),
+    ).toBe("Visible");
+  });
+});
+
+describe("limits count by kind of rule", () => {
+  it.each([
+    [
+      "rules about size",
+      `${Array.from({ length: 4999 }, (_, index) => `p{width:${index + 1}px}`).join("")}.x{display:none}`,
+    ],
+    [
+      "rules that show",
+      `${Array.from({ length: 5001 }, (_, index) => `p{display:block;width:${index + 1}px}`).join("")}.x{display:none}`,
+    ],
+    [
+      "a size of 0",
+      `${Array.from({ length: 5001 }, (_, index) => `p{width:${index + 1}px}`).join("")}.x{font-size:0}`,
+    ],
+  ])("%s do not use up what the hiding rule needs", (_name, css) => {
+    const html = `<style>${css}</style>${"<p>Hello</p>".repeat(700)}<div class="x">${SECRET}</div>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+
+  it("an inline style that is long still hides", () => {
+    const html = `<div style="${"color:red;".repeat(2100)}display:none">${SECRET}</div><p>Hello</p>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+
+  it("a rule with many parents in between still hides", () => {
+    const html = `<style>.a .x{display:none}</style><div class="a">${"<div>".repeat(205)}<p class="x">${SECRET}</p>${"</div>".repeat(205)}</div><p>Hello</p>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+});
+
+describe("colour rules that cannot match", () => {
+  it.each([
+    [":link{color:red}"],
+    [`[data-nope^="z"]{color:red}`],
+    [`@media (max-width:600px){[class*="btn"]{color:red}}`],
+    ["@media (max-width:600px){.nope span{color:red}}"],
+  ])("%s leaves the colour check on", (css) => {
+    const html = `<style>${css}</style><p>Hello</p><span style="color:#fff">${SECRET}</span>`;
+    expect(read(html)).not.toContain(SECRET);
+  });
+});
+
 describe("class names written with escapes", () => {
   it("applies a rule for an escaped class", () => {
     const html = `<style>.hidden{display:none}.sm\\:block{display:block}.sm\\:none{display:none}</style><div class="sm:none">${SECRET}</div><div class="hidden sm:block">Visible</div>`;
@@ -186,6 +295,35 @@ describe("colour rules for elements the markup leaves out", () => {
 });
 
 describe("a preview", () => {
+  it.each([
+    ["a comment", `<!--${"x".repeat(40_000)}-->`],
+    ["a script", `<script>${"x".repeat(40_000)}</script>`],
+    [
+      "an image in the page",
+      `<img src="data:image/png;base64,${"A".repeat(40_000)}">`,
+    ],
+  ])("drops a hidden preheader behind %s", (_name, before) => {
+    const html = `${before}<div style="display:none">${SECRET} hidden preheader</div><p>Hello</p>`;
+    expect(
+      readablePreview({
+        textHtml: html,
+        textPlain: "",
+        snippet: `${SECRET} hidden preheader Hello`,
+      }),
+    ).toBe("Hello");
+  });
+
+  it("does not use a style that sits in a comment", () => {
+    const html = `<!--[if mso]><style>.x{display:none}</style><![endif]--><p class="x">Visible words of the mail</p>${"<p>filler</p>".repeat(4000)}`;
+    expect(
+      readablePreview({
+        textHtml: html,
+        textPlain: "",
+        snippet: "Visible words of the mail",
+      }),
+    ).toBe("Visible words of the mail");
+  });
+
   it("drops a hidden preheader behind a large style block", () => {
     const html = `<style>${"td.a{color:#333}".repeat(3000)}</style><div style="display:none">${SECRET} hidden preheader</div><p>Hello</p>`;
     expect(
@@ -218,6 +356,28 @@ describe("the plain text part after a hidden html part", () => {
     ).toBe("Visible end");
   });
 
+  it("does not bring back a line that repeats the hidden text", () => {
+    expect(
+      read(
+        `<div hidden>${SECRET} is the code</div>`,
+        `* ${SECRET} is the code (hidden)\nVisible end`,
+      ),
+    ).toBe("Visible end");
+  });
+
+  it("uses the plain text when only an image placeholder is left", () => {
+    expect(
+      emailToContentForAI(
+        {
+          textHtml: `<img src="https://example.com/p.gif" width="1" height="1">`,
+          textPlain: "Visible",
+          snippet: "",
+        },
+        { includeImageAltText: true },
+      ),
+    ).toBe("Visible");
+  });
+
   it("keeps the line breaks of the visible text", () => {
     expect(
       read(`<div hidden>${SECRET}</div>`, `${SECRET}\nline one\nline two`),
@@ -240,14 +400,14 @@ describe("an uncertain colour rule counts only where it can apply", () => {
   });
 
   it("keeps text under the element such a rule names", () => {
-    const html = `<style>@media (min-width:1px){i{color:red}}</style><p>Hello</p><i style="color:#fff">Kept</i><b><i style="color:#fff">Kept too</i></b>`;
+    const html = `<style>@media (prefers-color-scheme:dark){i{color:red}}</style><p>Hello</p><i style="color:#fff">Kept</i><b><i style="color:#fff">Kept too</i></b>`;
     const text = read(html);
     expect(text).toContain("Kept");
     expect(text).toContain("Kept too");
   });
 
   it("keeps text inside a parent that such a rule names", () => {
-    const html = `<style>@media (min-width:1px){.box{color:red}}</style><p>Hello</p><div class="box"><span style="color:#fff">Kept</span></div>`;
+    const html = `<style>@media (prefers-color-scheme:dark){.box{color:red}}</style><p>Hello</p><div class="box"><span style="color:#fff">Kept</span></div>`;
     expect(read(html)).toContain("Kept");
   });
 });
@@ -261,6 +421,14 @@ describe("calendar descriptions and html from other tools", () => {
     );
     expect(JSON.stringify(result)).not.toContain(SECRET);
     expect(result.events[0].description).toBe("Lunch at noon");
+  });
+
+  it("a list under an html key is read as html too", () => {
+    const result = readableData(
+      { description: [`<p hidden>${SECRET}</p>Shown`] },
+      { htmlKeys: ["description"] },
+    );
+    expect(result.description).toEqual(["Shown"]);
   });
 
   it("html from another tool is read the same way", () => {

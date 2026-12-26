@@ -15,6 +15,10 @@ const PREVIEW_HTML_LENGTH = 32_000;
 const PREVIEW_STYLE_LENGTH = 300_000;
 const LINK_IN_TEXT = /<?\bhttps?:\/\/[^\s>]*>?/gi;
 const MIN_MATCHED_LINE_LENGTH = 4;
+const COMMENT = /<!--[\s\S]*?-->/g;
+const UNCLOSED_COMMENT = /<!--[\s\S]*$/;
+const SCRIPT_BLOCK = /<script\b[\s\S]*?(?:<\/script\s*>|$)/gi;
+const DATA_URI = /data:[^"')\s]{200,}/gi;
 const STYLE_BLOCK = /<style\b[\s\S]*?<\/style\s*>/gi;
 const EMPTY_HTML = "<p></p>";
 const TAG_OR_COMMENT =
@@ -42,9 +46,15 @@ export function emailToContentForAI(
     const content = readableText(emailToContent(readable, contentOptions));
     // A html part with nothing left in it gives way to the plain text part,
     // minus the text the html part hides.
-    if (content.trim() || !readable.textHtml || !readable.textPlain) {
-      return content;
-    }
+    if (!readable.textHtml || !readable.textPlain) return content;
+    const text = contentOptions?.includeImageAltText
+      ? emailToContent(readable, {
+          ...contentOptions,
+          includeImageAltText: false,
+          maxLength: 0,
+        })
+      : content;
+    if (text.trim()) return content;
     return readableText(
       emailToContent(
         {
@@ -107,8 +117,13 @@ export function readableDescription(text: string): string {
 // A preview needs the style rules and the start of the page, not all of it.
 function previewHtml(html: string) {
   if (html.length <= PREVIEW_HTML_LENGTH) return html;
+  const markup = html
+    .replace(COMMENT, " ")
+    .replace(UNCLOSED_COMMENT, " ")
+    .replace(SCRIPT_BLOCK, " ")
+    .replace(DATA_URI, "data:");
   let styles = "";
-  const rest = html.replace(STYLE_BLOCK, (block) => {
+  const rest = markup.replace(STYLE_BLOCK, (block) => {
     if (styles.length < PREVIEW_STYLE_LENGTH) styles += block;
     return "";
   });
@@ -160,12 +175,18 @@ function dropHiddenPieces(snippet: string, hiddenText: string[]) {
 // The lines of a plain text part that only repeat what the html part hides.
 function dropHiddenLines(plain: string, hiddenText: string[]) {
   if (hiddenText.length === 0) return plain;
-  const hidden = normalizeForMatch(hiddenText.join(" "));
+  const pieces = hiddenText
+    .map(normalizeForMatch)
+    .filter((piece) => piece.length >= MIN_MATCHED_LINE_LENGTH);
+  const hidden = pieces.join(" ");
   return plain
     .split("\n")
     .filter((line) => {
       const text = normalizeForMatch(line.replace(LINK_IN_TEXT, " "));
-      return text.length < MIN_MATCHED_LINE_LENGTH || !hidden.includes(text);
+      if (text.length < MIN_MATCHED_LINE_LENGTH) return true;
+      return !(
+        hidden.includes(text) || pieces.some((piece) => text.includes(piece))
+      );
     })
     .join("\n");
 }
@@ -204,13 +225,24 @@ export function readableData<T>(
         .filter(([key]) => !options.dropKeys?.includes(key))
         .map(([key, item]) => [
           key,
-          typeof item === "string" && options.htmlKeys?.includes(key)
-            ? readableDescription(item)
+          options.htmlKeys?.includes(key)
+            ? readableHtmlField(item, options)
             : readableData(item, options),
         ]),
     ) as T;
   }
   return value;
+}
+
+function readableHtmlField(
+  value: unknown,
+  options: { dropKeys?: string[]; htmlKeys?: string[] },
+): unknown {
+  if (typeof value === "string") return readableDescription(value);
+  if (Array.isArray(value)) {
+    return value.map((item) => readableHtmlField(item, options));
+  }
+  return readableData(value, options);
 }
 
 function isPlainObject(value: object) {

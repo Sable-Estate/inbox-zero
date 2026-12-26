@@ -76,6 +76,7 @@ function separatesWords(
 ) {
   if (WRITTEN_WITHOUT_SPACES.test(before) || WRITTEN_WITHOUT_SPACES.test(after))
     return false;
+  if (insideAddress(whole, offset, length)) return false;
   const beforeIsWord = WORD_CHARACTER.test(before);
   const afterIsWord = WORD_CHARACTER.test(after);
   if (beforeIsWord !== afterIsWord) {
@@ -88,6 +89,18 @@ function separatesWords(
     ) >= 4 &&
     wordLength(Array.from(whole.slice(offset + length, offset + length + 8))) >=
       4
+  );
+}
+
+// A web or mail address has no spaces in it.
+function insideAddress(whole: string, offset: number, length: number) {
+  const start = Math.max(0, offset - 80);
+  const lead = whole.slice(start, offset);
+  const tail = whole.slice(offset + length, offset + length + 80);
+  return (
+    /[/@]\S*$/.test(lead) ||
+    /^\S*[/@]/.test(tail) ||
+    /(?:^|\s)(?:https?|ftp|mailto):\S*$/i.test(lead)
   );
 }
 
