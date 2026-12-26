@@ -522,7 +522,13 @@ async function buildSteps(
         ? { subject_id: before.subject_id }
         : {}),
     };
-    if ((action === "send" || action === "forward") && !out.connection_id) {
+    if (
+      (action === "send" || action === "forward") &&
+      !(
+        out.connection_id &&
+        (await linkedMailbox(subject.personId, out.connection_id))
+      )
+    ) {
       const mailbox = await pickMailbox();
       if (!mailbox)
         throw new WorkflowToolError(

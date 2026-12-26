@@ -735,6 +735,25 @@ describe("what the input gets wrong", () => {
       );
     });
 
+    it("gives a kept sending step a linked mailbox when its own is not linked any more", async () => {
+      const first = (await save("anna", { ...base, steps: twoSteps })) as {
+        id: string;
+      };
+      const stored = engine.latest(first.id)!;
+      stored.steps[1].connection_id = "conn-gone";
+      stored.steps[1].source = "gmail";
+      linked["conn-gone"] = undefined as never;
+      await save("anna", {
+        workflowId: first.id,
+        version: 1,
+        ...base,
+        steps: twoSteps,
+      });
+      expect(
+        (engine.saveRequests()[1].body as { steps: object[] }).steps[1],
+      ).toMatchObject({ connection_id: "conn-first", source: "gmail" });
+    });
+
     it("goes on to the next step's mailbox when the first one is not linked any more", async () => {
       const first = (await save("anna", {
         ...base,
