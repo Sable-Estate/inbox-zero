@@ -22,8 +22,7 @@ describe("SavedOutputText", () => {
     const { container } = render(
       <SavedOutputText text={'<img src="x" onerror="alert(1)">'} />,
     );
-    expect(container.innerHTML).not.toContain("onerror");
-    expect(container.querySelector("img[onerror]")).toBeNull();
+    expect(container.querySelector("img, [onerror]")).toBeNull();
   });
 
   it("never loads a markdown image, showing only its alt text", () => {
@@ -55,5 +54,29 @@ describe("SavedOutputText", () => {
     expect(link.getAttribute("href")).toBe("https://google.com/");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it.each([
+    ["inline", 'Hi <b class="x">bold</b> <u>line</u>'],
+    ["a block", '<div style="position:fixed">over the page</div>'],
+    ["a form", '<form action="https://evil.example"><input name="q"></form>'],
+    ["a details block", "<details open><summary>More</summary>Text</details>"],
+  ])("makes no element of raw HTML: %s", (_name, text) => {
+    const { container } = render(<SavedOutputText text={text} />);
+
+    expect(
+      container.querySelector("b, u, form, input, details, summary, [style]"),
+    ).toBeNull();
+    expect(container.textContent?.trim()).toBe(text);
+  });
+
+  it("keeps List<String> readable", () => {
+    const { container } = render(
+      <SavedOutputText text="Return a List<String> or a Map<String, Foo> **here**." />,
+    );
+
+    expect(container.textContent?.trim()).toBe(
+      "Return a List<String> or a Map<String, Foo> here.",
+    );
   });
 });

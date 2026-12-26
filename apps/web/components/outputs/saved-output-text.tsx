@@ -1,8 +1,14 @@
 "use client";
 
 import { memo, type JSX } from "react";
-import { Streamdown, type ExtraProps } from "streamdown";
+import { defaultRehypePlugins, Streamdown, type ExtraProps } from "streamdown";
 import { cn } from "@/utils/index";
+
+// Without its `raw` plugin Streamdown shows HTML as the text it is.
+const REHYPE_PLUGINS = [
+  defaultRehypePlugins.sanitize,
+  defaultRehypePlugins.harden,
+];
 
 const SAFE_URL_SCHEMES = new Set(["http:", "https:", "mailto:"]);
 
@@ -18,15 +24,15 @@ function safeUrl(url: string): string | undefined {
 }
 
 /**
- * Renders saved-output text, which an AI app may have supplied: no raw HTML
- * runs, no javascript:/data: link works, and no picture is ever fetched —
+ * Renders saved-output text, which an AI app may have supplied: raw HTML
+ * stays visible text, no javascript:/data: link works, and no picture is ever fetched —
  * only its alt text shows. Other Streamdown callers (components/ai-elements/
  * response.tsx) are unrelated and keep their own settings.
  */
 export const SavedOutputText = memo(({ text }: { text: string }) => (
   <Streamdown
     className={cn("size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0")}
-    skipHtml
+    rehypePlugins={REHYPE_PLUGINS}
     urlTransform={(url: string) => safeUrl(url)}
     components={{
       a: ({
