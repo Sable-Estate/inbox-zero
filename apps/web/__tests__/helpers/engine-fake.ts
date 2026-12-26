@@ -2,6 +2,7 @@ import { createHash, createHmac } from "node:crypto";
 import { afterEach } from "vitest";
 import { FakeProjects } from "@/__tests__/helpers/engine-fake-projects";
 import { FakeBooks, FakeContacts } from "@/__tests__/helpers/engine-fake-books";
+import { FakeWorkflows } from "@/__tests__/helpers/engine-fake-workflows";
 
 type Item = {
   item_id: string;
@@ -251,6 +252,7 @@ export class FakeEngine {
   private readonly decisionVersions = new Map<string, Map<string, number>>();
   private tagSeq = 0;
   books = new FakeBooks();
+  workflows = new FakeWorkflows();
   people = new FakeContacts();
   // Called with every request before it is answered.
   onRequest: ((r: FakeRequest) => Promise<void> | void) | null = null;
@@ -391,7 +393,9 @@ export class FakeEngine {
       const r = this.books.contactLinks(body, claim!.sub, this.connections);
       return reply(r.status, r.body);
     }
-    const tagReply = this.tagRoute(method, path, body, claim!);
+    const tagReply =
+      this.tagRoute(method, path, body, claim!) ??
+      this.workflows.route(method, path, body, claim!);
     if (tagReply) return tagReply;
     if (path === "/v1/health/feeds")
       return reply(200, {
@@ -404,6 +408,8 @@ export class FakeEngine {
 
   private checkFields(method: string, path: string, body: any) {
     if (body === undefined || body === null || typeof body !== "object") return;
+    // The workflow routes check their own bodies and answer 400.
+    if (path.startsWith("/v1/workflows")) return;
     const known = KNOWN_FIELDS.find(
       (k) => k.method === method && k.route.test(path),
     );

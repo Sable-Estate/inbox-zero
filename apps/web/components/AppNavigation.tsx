@@ -33,6 +33,7 @@ import { useComposeModal } from "@/providers/ComposeModalProvider";
 import { isGoogleProvider } from "@/utils/email/provider-types";
 import { getShortcutHint } from "@/lib/shortcuts/registry";
 import { useTeamNav } from "@/components/team-comments/use-team-nav";
+import { useWorkflowsEnabled } from "@/hooks/useWorkflowsEnabled";
 import {
   getAppNavigation,
   getMoreItems,
@@ -160,6 +161,7 @@ export function useNavigationFlags(chatRead: boolean): NavigationFlags {
     google: isGoogleProvider(provider),
     feedback: true,
     hasOrganization: Boolean(useCurrentOrganization()),
+    workflows: useWorkflowsEnabled(),
     projects: useProjectsEnabled(),
     contacts: usePeopleEnabled(),
   };
