@@ -18,6 +18,7 @@ import { OutlookProvider } from "@/utils/email/microsoft";
 import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
 import { logErrorWithDedupe } from "@/utils/log-error-with-dedupe";
+import { isSentMessageOpenTrackingOn } from "@/utils/email/sent-message-open/sent-message-open-tracking";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   isGoogleProvider,
@@ -45,6 +46,7 @@ const webhookEmailAccountSelect = {
   filingConfirmationSendEmail: true,
   watchEmailsSubscriptionId: true,
   watchEmailsSubscriptionHistory: true,
+  sentMessageOpenTrackingChoice: true,
   account: {
     select: {
       provider: true,
@@ -62,6 +64,7 @@ const webhookEmailAccountSelect = {
   },
   user: {
     select: {
+      email: true,
       aiProvider: true,
       aiModel: true,
       aiApiKey: true,
@@ -205,6 +208,8 @@ export type ValidatedWebhookAccount = {
   emailAccount: NonNullable<ValidatedWebhookAccountData>;
   hasAutomationRules: boolean;
   hasAiAccess: boolean;
+  /** No rules or filing, so only the read-status match may run. */
+  matchingOnly: boolean;
 };
 
 type ValidationResult =
@@ -329,7 +334,15 @@ export async function validateWebhookAccount(
   const hasFilingEnabled =
     emailAccount.filingEnabled && !!emailAccount.filingPrompt;
 
-  if (!hasAutomationRules && !hasFilingEnabled) {
+  const matchingOnly =
+    !hasAutomationRules &&
+    !hasFilingEnabled &&
+    isSentMessageOpenTrackingOn({
+      chosen: emailAccount.sentMessageOpenTrackingChoice,
+      userEmail: emailAccount.user.email,
+    });
+
+  if (!hasAutomationRules && !hasFilingEnabled && !matchingOnly) {
     logger.info("Has no rules enabled and filing not configured");
     return { success: false, response: NextResponse.json({ ok: true }) };
   }
@@ -348,6 +361,7 @@ export async function validateWebhookAccount(
       emailAccount,
       hasAutomationRules,
       hasAiAccess: userHasAiAccess,
+      matchingOnly,
     },
   };
 }

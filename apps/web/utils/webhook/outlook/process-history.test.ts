@@ -100,6 +100,7 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
       data: {
         emailAccount: mockEmailAccount,
         hasAutomationRules: true,
+        matchingOnly: false,
         hasAiAccess: true,
       },
     } as any);
@@ -339,6 +340,71 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
     );
   });
 
+  it("matching only: a received mail costs no executedRule query and no lock", async () => {
+    const inboxMessage = getMockParsedMessage({
+      id: "message-123",
+      threadId: "thread-123",
+      labelIds: ["INBOX"],
+    });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getMessage: vi.fn().mockResolvedValue(inboxMessage),
+    } as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: mockEmailAccount,
+        hasAutomationRules: false,
+        matchingOnly: true,
+        hasAiAccess: true,
+      },
+    } as any);
+
+    const result = await processHistoryForUser({
+      subscriptionId: "sub-123",
+      resourceData: mockResourceData as any,
+      logger,
+    });
+
+    expect(await result.json()).toEqual({ ok: true });
+    expect(prisma.executedRule.findFirst).not.toHaveBeenCalled();
+    expect(redis.set).not.toHaveBeenCalled();
+    expect(processHistoryItem).not.toHaveBeenCalled();
+  });
+
+  it("matching only: a sent mail takes the lock, skips the executedRule query and hands the flag on", async () => {
+    const sentMessage = getMockParsedMessage({
+      id: "message-123",
+      threadId: "thread-123",
+      labelIds: ["SENT"],
+    });
+    vi.mocked(createEmailProvider).mockResolvedValue({
+      getMessage: vi.fn().mockResolvedValue(sentMessage),
+    } as any);
+    vi.mocked(validateWebhookAccount).mockResolvedValue({
+      success: true,
+      data: {
+        emailAccount: mockEmailAccount,
+        hasAutomationRules: false,
+        matchingOnly: true,
+        hasAiAccess: true,
+      },
+    } as any);
+
+    await processHistoryForUser({
+      subscriptionId: "sub-123",
+      resourceData: mockResourceData as any,
+      logger,
+    });
+
+    expect(redis.set).toHaveBeenCalled();
+    expect(prisma.executedRule.findFirst).not.toHaveBeenCalled();
+    expect(learnFromOutlookLabelRemoval).not.toHaveBeenCalled();
+    expect(processHistoryItem).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ matchingOnly: true }),
+    );
+  });
+
   it("learns from Outlook label removal and continues shared processing when rule already exists", async () => {
     const inboxMessage = getMockParsedMessage({
       id: "message-123",
@@ -516,6 +582,7 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
         data: {
           emailAccount: accountWithTokens,
           hasAutomationRules: true,
+          matchingOnly: false,
           hasAiAccess: true,
         },
       } as any);
@@ -566,6 +633,7 @@ describe("Outlook processHistoryForUser - Folder Filtering", () => {
         data: {
           emailAccount: accountWithExpiringTokens,
           hasAutomationRules: true,
+          matchingOnly: false,
           hasAiAccess: true,
         },
       } as any);

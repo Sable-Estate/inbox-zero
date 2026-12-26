@@ -24,6 +24,7 @@ export type ProcessHistoryOptions = {
   rules: RuleWithActions[];
   hasAutomationRules: boolean;
   hasAiAccess: boolean;
+  matchingOnly: boolean;
   emailAccount: Pick<
     EmailAccount,
     | "autoCategorizeSenders"

@@ -8,6 +8,8 @@ import { processHistoryItem as processHistoryItemShared } from "@/utils/webhook/
 import { withMessageProcessingLock } from "@/utils/redis/message-processing";
 import { GmailLabel } from "@/utils/gmail/label";
 import type { Logger } from "@/utils/logger";
+import { isMessageNotFoundError } from "@/utils/email/is-message-not-found-error";
+import type { ParsedMessage } from "@/utils/types";
 
 /** `lock-held`: another run has the message, and may have stopped with it. */
 type HistoryItemOutcome = "handled" | "lock-held";
@@ -28,6 +30,7 @@ export async function processHistoryItem(
     emailAccount,
     hasAutomationRules,
     hasAiAccess,
+    matchingOnly,
     rules,
     spamLearnedThreadIds,
   } = options;
@@ -51,18 +54,21 @@ export async function processHistoryItem(
       logger,
     }));
 
-  const lockAndProcessShared = async (): Promise<HistoryItemOutcome> => {
+  const lockAndProcessShared = async (
+    message?: ParsedMessage,
+  ): Promise<HistoryItemOutcome> => {
     const result = await withMessageProcessingLock(
       { userEmail: emailAccount.email, messageId },
       () =>
         processHistoryItemShared(
-          { messageId, threadId },
+          { messageId, threadId, message },
           {
             provider,
             isNewMessage: type === HistoryEventType.MESSAGE_ADDED,
             emailAccount,
             hasAutomationRules,
             hasAiAccess,
+            matchingOnly,
             rules,
             logger,
           },
@@ -72,6 +78,33 @@ export async function processHistoryItem(
       logger.info("Skipping. Message already being processed.");
     return result.skipped && !result.alreadyDone ? "lock-held" : "handled";
   };
+
+  // Learning from label changes is a rule step.
+  if (matchingOnly && type === HistoryEventType.MESSAGE_ADDED) {
+    const labelIds = item.message?.labelIds;
+    if (labelIds?.includes(GmailLabel.SENT)) return lockAndProcessShared();
+    if (labelIds) return "handled";
+
+    let message: ParsedMessage;
+    try {
+      message = await provider.getMessage(messageId);
+    } catch (error) {
+      if (isMessageNotFoundError(error)) return "handled";
+      throw error;
+    }
+    return provider.isSentMessage(message)
+      ? lockAndProcessShared(message)
+      : "handled";
+  }
+
+  if (matchingOnly && type !== HistoryEventType.MESSAGE_ADDED) {
+    const isSentLabel =
+      type === HistoryEventType.LABEL_ADDED &&
+      (item as gmail_v1.Schema$HistoryLabelAdded).labelIds?.includes(
+        GmailLabel.SENT,
+      );
+    return isSentLabel ? lockAndProcessShared() : "handled";
+  }
 
   // Handle Google-specific label events
   if (type === HistoryEventType.LABEL_REMOVED) {
