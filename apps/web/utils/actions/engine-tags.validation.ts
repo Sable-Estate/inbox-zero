@@ -59,3 +59,14 @@ export const restoreDeletedTagBody = z.object({
 });
 
 export const deleteTagIfUnusedBody = deleteTagBody;
+
+export const decideTagSuggestionBody = z.object({
+  place: tagPlaceSchema,
+  tagId: z.string().min(1).max(128),
+  action: z.enum(["accept", "refuse"]),
+});
+
+export const refuseProjectSuggestionBody = z.object({
+  place: tagPlaceSchema,
+  projectId: z.string().min(1).max(128),
+});

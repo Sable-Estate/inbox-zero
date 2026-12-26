@@ -3,6 +3,8 @@
 import { actionClientUser } from "@/utils/actions/safe-action";
 import {
   createTagBody,
+  decideTagSuggestionBody,
+  refuseProjectSuggestionBody,
   deleteTagBody,
   deleteTagIfUnusedBody,
   renameTagBody,
@@ -20,6 +22,10 @@ import {
   restoreDeletedTag,
   setTagOnPlaces,
 } from "@/utils/engine/tags/apply";
+import {
+  decideSuggestedTag,
+  refuseSuggestedProject,
+} from "@/utils/engine/tags/suggestions";
 import { PARTLY_CHANGED_MESSAGE } from "@/utils/engine/tags/partly-changed";
 import { EngineOffError } from "@/utils/engine/config";
 import { EngineHttpError } from "@/utils/engine/client";
@@ -75,6 +81,38 @@ export const deleteTagIfUnusedAction = actionClientUser
   .action(async ({ ctx: { userId }, parsedInput }) =>
     run(() => deleteTagIfUnused(userId, parsedInput.tagId)),
   );
+
+// Yes or No to a tag the engine suggested for an open email or a file. The
+// answer is the decision's id, which is what Undo uses.
+export const decideTagSuggestionAction = actionClientUser
+  .metadata({ name: "decideTagSuggestion" })
+  .inputSchema(decideTagSuggestionBody)
+  .action(async ({ ctx: { userId }, parsedInput }) =>
+    suggestion(() => decideSuggestedTag({ userId, ...parsedInput })),
+  );
+
+// No to a project the engine suggested for an open email or a file.
+export const refuseProjectSuggestionAction = actionClientUser
+  .metadata({ name: "refuseProjectSuggestion" })
+  .inputSchema(refuseProjectSuggestionBody)
+  .action(async ({ ctx: { userId }, parsedInput }) =>
+    suggestion(() => refuseSuggestedProject({ userId, ...parsedInput })),
+  );
+
+// The same, in the words of a suggestion: it is a tag or a project.
+async function suggestion<T>(work: () => Promise<T>) {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof EngineHttpError)
+      throw new SafeError(
+        error.status === 404
+          ? "This was not found."
+          : "This could not be saved. Try again in a moment.",
+      );
+    return run(() => Promise.reject(error));
+  }
+}
 
 // Only short messages reach the person: never a name, a title or an address.
 async function run<T>(work: () => Promise<T>) {

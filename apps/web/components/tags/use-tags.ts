@@ -18,6 +18,7 @@ export type PlaceTagsValue = {
 
 const MENU_KEY = "/api/engine/tags";
 const PLACE_PREFIX = "engine-tags:";
+const SUGGESTIONS_PREFIX = "/api/engine/tags/suggestions";
 // A list that holds the tags of its rows itself listens for this.
 export const TAGS_CHANGED_EVENT = "raven:tags-changed";
 
@@ -111,9 +112,15 @@ export function confirmPlaceChange(
 // Everything that shows a tag is read again: rows, the picker, the filter's
 // emails, the menu, and the lists that hold their own rows.
 export async function refreshAllTags(mutate: ScopedMutator) {
+  // The suggestions can be slow: they come when they come, and what shows a
+  // tag does not wait for them.
+  mutate(
+    (key) => typeof key === "string" && key.startsWith(SUGGESTIONS_PREFIX),
+  ).catch(() => undefined);
   await mutate(
     (key) =>
       typeof key === "string" &&
+      !key.startsWith(SUGGESTIONS_PREFIX) &&
       (key.startsWith(PLACE_PREFIX) || key.startsWith(MENU_KEY)),
   );
   window.dispatchEvent(new Event(TAGS_CHANGED_EVENT));

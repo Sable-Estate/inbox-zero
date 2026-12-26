@@ -82,7 +82,19 @@ import { GET as getProjectsRoute } from "@/app/api/user/people/[contactId]/proje
 import { GET as getPersonRoute } from "@/app/api/user/people/[contactId]/route";
 import { GET as getTimelineRoute } from "@/app/api/user/people/[contactId]/timeline/route";
 import { GET as getPeopleRoute } from "@/app/api/user/people/route";
-import { decideOpenItemAction } from "@/utils/actions/people";
+import { GET as getSuggestionsRoute } from "@/app/api/engine/tags/suggestions/route";
+import {
+  decideTagSuggestionAction,
+  refuseProjectSuggestionAction,
+} from "@/utils/actions/engine-tags";
+import {
+  addToProjectAction,
+  undoAddToProjectAction,
+} from "@/utils/actions/projects";
+import {
+  decideOpenItemAction,
+  decideSamePersonAction,
+} from "@/utils/actions/people";
 import {
   setContactLinkedinAction,
   undoContactDecisionAction,
@@ -92,6 +104,8 @@ import { FakeEngine } from "@/__tests__/helpers/engine-fake";
 import { fakeContact } from "@/__tests__/helpers/engine-fake-books";
 import { FakeMailbox } from "@/__tests__/helpers/gmail-fake";
 import {
+  createTag,
+  readTags,
   sendLinkedinDecision,
   sendOpenItemDecision,
   undoDecision,
@@ -113,6 +127,7 @@ import { ProjectUnavailableError } from "@/utils/projects/access";
 import {
   addItems,
   addPerson,
+  changeProject,
   createProject,
   deleteProject,
   leaveProject,
@@ -129,6 +144,31 @@ let anaMailbox: FakeMailbox;
 let benMailbox: FakeMailbox;
 
 describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
+  const place = (user: string) => ({
+    kind: "email" as const,
+    emailAccountId: user,
+    threadId: `t-${user}-m1`,
+  });
+
+  async function twoPeopleOfAna() {
+    const ana = await setUp("pp-ana", anaContact, "ann@one.example");
+    const second = "pp-ana-c2";
+    engine.people.contacts.get(ana.subject.personId)?.push(
+      fakeContact({
+        id: second,
+        name: "Made Up",
+        addresses: ["ann.work@one.example"],
+        item_count: 1,
+      }),
+    );
+    engine.people.samePairs.push({
+      person: ana.subject.personId,
+      a: anaContact,
+      b: second,
+    });
+    return { ana, second };
+  }
+
   beforeEach(async () => {
     await cleanup();
     settings.ENGINE_URL = "http://engine.invalid";
@@ -325,6 +365,252 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
     }
   });
 
+  it("same person: only the owner is asked, decides and undoes, by contact or decision id", async () => {
+    const { ana, second } = await twoPeopleOfAna();
+    await setUp("pp-ben", benContact, "bea@two.example");
+
+    world.signedIn = "pp-ana";
+    const view = await readPerson("pp-ana", anaContact);
+    expect(view.samePerson).toEqual({
+      contactId: second,
+      name: "Made Up",
+      address: "ann.work@one.example",
+    });
+    // A mailbox-less contact is never asked about.
+    expect(JSON.stringify(view)).not.toContain(ana.connectionId);
+
+    world.signedIn = "pp-ben";
+    await expect(readPerson("pp-ben", anaContact)).rejects.toThrow();
+    const stolen = await decideSamePersonAction("pp-ben", {
+      action: "accept",
+      contactId: anaContact,
+      otherId: second,
+    });
+    expect(stolen?.data).toBeUndefined();
+    expect(stolen?.serverError).toBe("This was not found.");
+
+    world.signedIn = "pp-ana";
+    const yes = await decideSamePersonAction("pp-ana", {
+      action: "accept",
+      contactId: anaContact,
+      otherId: second,
+    });
+    const decisionId = yes?.data?.decisionId as string;
+    expect(decisionId).toEqual(expect.any(String));
+    expect((await readPerson("pp-ana", anaContact)).addresses).toEqual([
+      "ann@one.example",
+      "ann.work@one.example",
+    ]);
+
+    world.signedIn = "pp-ben";
+    const refused = await undoContactDecisionAction("pp-ben", { decisionId });
+    expect(refused?.serverError).toBe(
+      "This could not be undone. Try again in a moment.",
+    );
+    world.signedIn = "pp-ana";
+    expect(
+      (await undoContactDecisionAction("pp-ana", { decisionId }))?.serverError,
+    ).toBeUndefined();
+    expect((await readPerson("pp-ana", anaContact)).addresses).toEqual([
+      "ann@one.example",
+    ]);
+    expect((await readPerson("pp-ana", anaContact)).samePerson).not.toBeNull();
+  });
+
+  it("a suggested tag and project: shown without ids, decided and undone by the owner only", async () => {
+    const ana = await setUp("pp-ana", anaContact, "ann@one.example");
+    const ben = await setUp("pp-ben", benContact, "bea@two.example");
+    engine.decisionsOn = true;
+    const tag = await createTag(ana.subject, { name: "Harbor", kind: "topic" });
+    const { id: projectId } = await createProject("pp-ana", {
+      name: "Quay",
+      kind: "project",
+    });
+    const suggestion = (over: Record<string, unknown>) => ({
+      name: "x",
+      reason: "thread",
+      strength: 0.5,
+      ...over,
+    });
+    engine.suggestForItem(
+      ana.subject.personId,
+      ana.connectionId,
+      "pp-ana-m1",
+      suggestion({
+        kind: "tag",
+        tag_id: tag.id,
+        tag_kind: "topic",
+        name: "Harbor",
+        strength: 0.9,
+      }),
+    );
+    engine.suggestForItem(
+      ana.subject.personId,
+      ana.connectionId,
+      "pp-ana-m1",
+      suggestion({
+        kind: "project",
+        project_id: projectId,
+        members_count: 1,
+        name: "Quay",
+        strength: 0.8,
+      }),
+    );
+
+    world.signedIn = "pp-ana";
+    const shown = await suggestionsOf("pp-ana", place("pp-ana"));
+    expect(shown).toEqual([
+      { kind: "tag", id: tag.id, name: "Harbor", tagKind: "topic" },
+      { kind: "project", id: projectId, name: "Quay", people: 1 },
+    ]);
+    expect(JSON.stringify(shown)).not.toContain(ana.connectionId);
+    expect(JSON.stringify(shown)).not.toContain("pp-ana-m1");
+
+    // Ben sees nothing of it, by place, tag id or project id.
+    world.signedIn = "pp-ben";
+    expect(await suggestionsOf("pp-ben", place("pp-ana"))).toEqual([]);
+    expect(await suggestionsOf("pp-ben", place("pp-ben"))).toEqual([]);
+    for (const p of [place("pp-ana"), place("pp-ben")]) {
+      for (const action of ["accept", "refuse"] as const) {
+        const answer = await decideTagSuggestionAction({
+          place: p,
+          tagId: tag.id,
+          action,
+        });
+        expect(answer?.data).toBeUndefined();
+      }
+      const project = await refuseProjectSuggestionAction({
+        place: p,
+        projectId,
+      });
+      expect(project?.data).toBeUndefined();
+      const added = await addToProjectAction({
+        projectId,
+        target: {
+          kind: "thread",
+          emailAccountId: p.emailAccountId,
+          id: p.threadId,
+        },
+      });
+      expect(added?.data).toBeUndefined();
+    }
+
+    // No on the tag, for the one item; Undo; Yes; Undo.
+    world.signedIn = "pp-ana";
+    const no = await decideTagSuggestionAction({
+      place: place("pp-ana"),
+      tagId: tag.id,
+      action: "refuse",
+    });
+    expect(no).toMatchObject({ data: { decisionId: expect.any(String) } });
+    expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([
+      expect.objectContaining({ kind: "project" }),
+    ]);
+    world.signedIn = "pp-ben";
+    expect(
+      (
+        await undoContactDecisionAction("pp-ben", {
+          decisionId: no?.data?.decisionId as string,
+        })
+      )?.serverError,
+    ).toBeDefined();
+    world.signedIn = "pp-ana";
+    await undoContactDecisionAction("pp-ana", {
+      decisionId: no?.data?.decisionId as string,
+    });
+    expect(await suggestionsOf("pp-ana", place("pp-ana"))).toHaveLength(2);
+
+    const yes = await decideTagSuggestionAction({
+      place: place("pp-ana"),
+      tagId: tag.id,
+      action: "accept",
+    });
+    expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([
+      expect.objectContaining({ kind: "project" }),
+    ]);
+    const read = await readTags(ana.subject, {
+      threads: [{ connection_id: ana.connectionId, thread: "t-pp-ana-m1" }],
+    });
+    expect(read.threads[0].tags).toEqual([
+      expect.objectContaining({ id: tag.id }),
+    ]);
+    await undoContactDecisionAction("pp-ana", {
+      decisionId: yes?.data?.decisionId as string,
+    });
+    expect(await suggestionsOf("pp-ana", place("pp-ana"))).toHaveLength(2);
+
+    // The project: Yes puts it in and Undo takes out only what was added.
+    const added = await addToProjectAction({
+      projectId,
+      target: {
+        kind: "thread",
+        emailAccountId: "pp-ana",
+        id: "t-pp-ana-m1",
+      },
+    });
+    const rowIds = added?.data?.rowIds as string[];
+    expect(rowIds).toHaveLength(1);
+    expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([
+      expect.objectContaining({ kind: "tag" }),
+    ]);
+    world.signedIn = "pp-ben";
+    const stranger = await undoAddToProjectAction({
+      projectId,
+      rowIds,
+    });
+    expect(stranger?.data).toBeUndefined();
+    expect(
+      await prisma.projectItem.count({
+        where: { id: { in: rowIds }, hiddenAt: null },
+      }),
+    ).toBe(1);
+    world.signedIn = "pp-ana";
+    await undoAddToProjectAction({ projectId, rowIds });
+    expect(
+      await prisma.projectItem.count({
+        where: { id: { in: rowIds }, hiddenAt: null },
+      }),
+    ).toBe(0);
+    // Gone already: no error.
+    expect(
+      (await undoAddToProjectAction({ projectId, rowIds }))?.serverError,
+    ).toBeUndefined();
+
+    // No on the project, for the one item.
+    const refusal = await refuseProjectSuggestionAction({
+      place: place("pp-ana"),
+      projectId,
+    });
+    expect(refusal?.data?.decisionId).toEqual(expect.any(String));
+    expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([
+      expect.objectContaining({ kind: "tag" }),
+    ]);
+
+    // Archived or hidden projects, and a mailbox unlinked, suggest nothing.
+    await undoContactDecisionAction("pp-ana", {
+      decisionId: refusal?.data?.decisionId as string,
+    });
+    await changeProject("pp-ana", projectId, { archived: true });
+    expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([
+      expect.objectContaining({ kind: "tag" }),
+    ]);
+    await changeProject("pp-ana", projectId, { archived: false });
+    await prisma.projectHidden.create({
+      data: {
+        projectId,
+        personId: ana.subject.personId,
+        removeAt: new Date(Date.now() + 60_000),
+      },
+    });
+    expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([
+      expect.objectContaining({ kind: "tag" }),
+    ]);
+    await prisma.projectHidden.deleteMany();
+    await retireConnection(ana.connectionId);
+    expect(await suggestionsOf("pp-ana", place("pp-ana"))).toEqual([]);
+    expect(ben.connectionId).not.toBe(ana.connectionId);
+  });
+
   it("a person who has left the organization is told this page isn't available", async () => {
     await setUp("pp-ana", anaContact, "ann@one.example");
     world.signedIn = "pp-ana";
@@ -438,6 +724,16 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("People pages", () => {
     );
   });
 });
+
+async function suggestionsOf(user: string, place: object) {
+  const request = new NextRequest(
+    `http://localhost/api/engine/tags/suggestions?place=${encodeURIComponent(JSON.stringify(place))}`,
+    { headers: { "X-Email-Account-ID": user } },
+  );
+  const response = await getSuggestionsRoute(request, {} as never);
+  expect(response.status).toBe(200);
+  return (await response.json()).suggestions;
+}
 
 // The JSON a page gets from one of the routes, as the signed-in person.
 async function answerOf(

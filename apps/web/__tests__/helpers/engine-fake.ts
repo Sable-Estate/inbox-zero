@@ -58,6 +58,8 @@ const DECISION_FIELDS = {
   linkedin: ["kind", "action", "contact", "url"],
   open_item: ["kind", "action", "thread", "contact"],
   tag: ["kind", "action", "tag_id", "items", "threads"],
+  same_person: ["kind", "action", "contacts"],
+  project: ["kind", "action", "item", "project_id"],
 };
 
 // Fields inside a list that are not the engine's, named with the list.
@@ -144,8 +146,12 @@ const KNOWN_FIELDS: { route: RegExp; method: string; fields: string[] }[] = [
       "items",
       "threads",
       "thread",
+      "contacts",
+      "item",
+      "project_id",
     ],
   },
+  { route: /^\/v1\/item-suggestions$/, method: "POST", fields: ["items"] },
   { route: /^\/v1\/decisions\/[^/]+\/undo$/, method: "POST", fields: [] },
   { route: /^\/v1\/tags$/, method: "POST", fields: ["name", "kind"] },
   { route: /^\/v1\/tags\/read$/, method: "POST", fields: ["items", "threads"] },
@@ -385,7 +391,11 @@ export class FakeEngine {
       return reply(r.status, r.body);
     }
     // A tag decision shares the path with the LinkedIn one; its kind tells them apart.
-    if (method === "POST" && path === "/v1/decisions" && body?.kind !== "tag") {
+    if (
+      method === "POST" &&
+      path === "/v1/decisions" &&
+      ["linkedin", "open_item", "same_person"].includes(body?.kind)
+    ) {
       const r = this.people.decide(body, claim!.sub);
       return reply(r.status, r.body);
     }
@@ -431,9 +441,19 @@ export class FakeEngine {
           ? DECISION_FIELDS.linkedin
           : body.kind === "open_item"
             ? DECISION_FIELDS.open_item
-            : DECISION_FIELDS.tag;
+            : body.kind === "same_person"
+              ? DECISION_FIELDS.same_person
+              : body.kind === "project"
+                ? DECISION_FIELDS.project
+                : DECISION_FIELDS.tag;
       unknown.push(...Object.keys(body).filter((k) => !own.includes(k)));
     }
+    if (path === "/v1/decisions" && body.kind === "project")
+      unknown.push(
+        ...Object.keys(body.item ?? {})
+          .filter((k) => !["connection_id", "item_id"].includes(k))
+          .map((k) => `item.${k}`),
+      );
     if (path === "/v1/contact-links")
       unknown.push(
         ...extraKeys(
@@ -444,6 +464,7 @@ export class FakeEngine {
       );
     if (
       path === "/v1/decisions" ||
+      path === "/v1/item-suggestions" ||
       path === "/v1/tags/read" ||
       /^\/v1\/tags\/[^/]+\/items(\/remove)?$/.test(path)
     )
@@ -908,6 +929,32 @@ export class FakeEngine {
       tag.name = String(b.name);
       return reply(200, shape(tag));
     }
+    if (path === "/v1/item-suggestions" && method === "POST")
+      return this.itemSuggestionReply(b, claim.sub);
+    if (
+      path === "/v1/decisions" &&
+      method === "POST" &&
+      b?.kind === "project"
+    ) {
+      if (!this.decisionsOn) return error(404, "not_found");
+      const ref = b.item;
+      if (
+        b.action !== "refuse" ||
+        typeof b.project_id !== "string" ||
+        typeof ref?.connection_id !== "string" ||
+        typeof ref?.item_id !== "string"
+      )
+        return error(400, "invalid_request");
+      const item = this.visible(claim.sub, ref.connection_id)?.items.get(
+        ref.item_id,
+      );
+      if (item?.op !== "upsert") return error(404, "not_found");
+      const key = `${claim.sub}|${ref.connection_id}|${ref.item_id}|${b.project_id}`;
+      this.projectRefusals.add(key);
+      const id = `project-decision-${this.projectDecisions.size + 1}`;
+      this.projectDecisions.set(id, { person: claim.sub, key, undone: false });
+      return reply(200, { decision: { id } });
+    }
     if (path === "/v1/decisions" && method === "POST") {
       if (!this.decisionsOn) return error(404, "not_found");
       // Strict like the engine: one field too many, or a field of another
@@ -984,6 +1031,13 @@ export class FakeEngine {
     if (undo && method === "POST") {
       if (!this.decisionsOn) return error(404, "not_found");
       const id = decodeURIComponent(undo[1]);
+      const refusal = this.projectDecisions.get(id);
+      if (refusal) {
+        if (refusal.person !== claim.sub) return error(404, "not_found");
+        this.projectRefusals.delete(refusal.key);
+        refusal.undone = true;
+        return reply(200, { undone: true });
+      }
       const d = this.decisions.get(id);
       if (!d || d.person !== claim.sub) return error(404, "not_found");
       // A repeated undo is answered as done.
@@ -1038,6 +1092,63 @@ export class FakeEngine {
       );
     }
     return null;
+  }
+
+  // What the engine would suggest, made up by the test: person|connection|item.
+  itemSuggestions = new Map<string, Record<string, unknown>[]>();
+  private readonly projectRefusals = new Set<string>();
+  private readonly projectDecisions = new Map<
+    string,
+    { person: string; key: string; undone: boolean }
+  >();
+
+  suggestForItem(
+    person: string,
+    connectionId: string,
+    itemId: string,
+    suggestion: Record<string, unknown>,
+  ) {
+    const key = `${person}|${connectionId}|${itemId}`;
+    this.itemSuggestions.set(key, [
+      ...(this.itemSuggestions.get(key) ?? []),
+      suggestion,
+    ]);
+  }
+
+  private itemSuggestionReply(b: any, person: string) {
+    const items = b?.items;
+    if (
+      !Array.isArray(items) ||
+      !items.length ||
+      items.some(
+        (r) =>
+          typeof r?.connection_id !== "string" ||
+          typeof r?.item_id !== "string",
+      )
+    )
+      return error(400, "invalid_request");
+    const suggestions = items.flatMap((r) => {
+      const item = this.visible(person, r.connection_id)?.items.get(r.item_id);
+      if (item?.op !== "upsert") return [];
+      const own = this.itemSuggestions.get(
+        `${person}|${r.connection_id}|${r.item_id}`,
+      );
+      return (own ?? [])
+        .filter((x) => {
+          if (x.kind === "project")
+            return !this.projectRefusals.has(
+              `${person}|${r.connection_id}|${r.item_id}|${x.project_id}`,
+            );
+          const use = this.tagUses.get(
+            `${r.connection_id}|${r.item_id}|${x.tag_id}`,
+          );
+          return !use;
+        })
+        .sort((m, n) => Number(n.strength) - Number(m.strength))
+        .slice(0, 2)
+        .map((x) => ({ ...x, item: r }));
+    });
+    return reply(200, { suggestions });
   }
 
   private touch(key: string) {

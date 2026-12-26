@@ -16,6 +16,9 @@ import type {
   ContactsResponse,
   EngineContact,
   DecisionResponse,
+  ItemSuggestionsResponse,
+  ProjectRefusalRequest,
+  SamePersonDecisionRequest,
   LinkedinDecisionRequest,
   OpenItemDecisionRequest,
   OpenItemsRequest,
@@ -239,6 +242,48 @@ export function sendLinkedinDecision(
     path: "/v1/decisions",
     body: request,
     subject,
+  });
+}
+
+export function sendSamePersonDecision(
+  subject: EngineClaimSubject,
+  request: SamePersonDecisionRequest,
+) {
+  return call<DecisionResponse>({
+    method: "POST",
+    path: "/v1/decisions",
+    body: request,
+    subject,
+  });
+}
+
+export function refuseProjectSuggestion(
+  subject: EngineClaimSubject,
+  request: ProjectRefusalRequest,
+  timeoutMs?: number,
+) {
+  return call<DecisionResponse>({
+    method: "POST",
+    path: "/v1/decisions",
+    body: request,
+    subject,
+    timeoutMs,
+  });
+}
+
+// What the engine suggests for these items: a tag, or a project to add them
+// to. Items the person can't see are left out without an error.
+export function itemSuggestions(
+  subject: EngineClaimSubject,
+  items: { connection_id: string; item_id: string }[],
+  options?: { signal?: AbortSignal },
+) {
+  return call<ItemSuggestionsResponse>({
+    method: "POST",
+    path: "/v1/item-suggestions",
+    body: { items },
+    subject,
+    signal: options?.signal,
   });
 }
 
