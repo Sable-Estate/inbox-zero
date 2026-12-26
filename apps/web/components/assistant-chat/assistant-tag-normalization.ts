@@ -33,6 +33,9 @@ const selfClosingTagPattern = new RegExp(
   `<(${tagNamesPattern})(?=[\\s/>])((?:${quotedValuePattern}|[^>"'“”‘’])*?)\\s*/>`,
   "gi",
 );
+const emailCardStartPattern = /^<email(?:-detail)?(?=[\s>])/i;
+const tagAttributePattern =
+  /([^\s=<>"']+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
 const smartDoubleQuotedAttributePattern = /=\s*[“”]([^“”]*)[“”]/g;
 const smartSingleQuotedAttributePattern = /=\s*[‘’]([^‘’]*)[‘’]/g;
 const tagWhitespacePattern = /("[^"]*"|'[^']*')|\s+/g;
@@ -51,6 +54,21 @@ export function normalizeAssistantTagMarkup(content: string) {
     .replace(backslashEscapedTagPattern, "$1")
     .replace(assistantTagPattern, normalizeTag)
     .replace(selfClosingTagPattern, "<$1$2></$1>");
+}
+
+/** Drops every tag the chat would render as a card, in any form it accepts. */
+export function stripAssistantTags(content: string) {
+  return normalizeAssistantTagMarkup(content).replace(assistantTagPattern, "");
+}
+
+/** The thread id each email card in a reply names, null for a card without one. */
+export function findEmailCardThreadIds(content: string): (string | null)[] {
+  const tags = normalizeAssistantTagMarkup(content).match(assistantTagPattern);
+  return (tags ?? [])
+    .filter((tag) => emailCardStartPattern.test(tag))
+    .map(
+      (tag) => getTagAttribute(tag, "threadid") || getTagAttribute(tag, "id"),
+    );
 }
 
 function decodeEntityEscapedTags(content: string) {
@@ -149,4 +167,13 @@ function startsWithIgnoreCase(content: string, cursor: number, value: string) {
     content.slice(cursor, cursor + value.length).toLowerCase() ===
     value.toLowerCase()
   );
+}
+
+function getTagAttribute(tag: string, name: string) {
+  for (const [, key, double, single, bare] of tag.matchAll(
+    tagAttributePattern,
+  )) {
+    if (key.toLowerCase() === name) return double ?? single ?? bare ?? null;
+  }
+  return null;
 }

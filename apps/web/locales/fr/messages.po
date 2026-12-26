@@ -159,6 +159,11 @@ msgstr "{0, plural, one {# peut être archivé sans risque} other {# peuvent êt
 msgid "{0, plural, one {# sender} other {# senders}}"
 msgstr "{0, plural, one {# expéditeur} other {# expéditeurs}}"
 
+#. placeholder {0}: output.sourceCount
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "{0, plural, one {# source} other {# sources}}"
+msgstr "{0, plural, one {# source} other {# sources}}"
+
 #. placeholder {0}: groupedByConfidence.low.length
 #: app/(app)/[emailAccountId]/quick-bulk-archive/BulkArchiveTab.tsx
 msgid "{0, plural, one {# to review} other {# to review}}"
@@ -1856,6 +1861,14 @@ msgstr "ET"
 msgid "Annually"
 msgstr "Annuellement"
 
+#: components/app-navigation.ts
+msgid "Answers from the assistant that you saved"
+msgstr "Réponses de l'assistant que vous avez enregistrées"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
+msgid "Answers you saved. Each one keeps its sources."
+msgstr "Réponses que vous avez enregistrées. Chacune conserve ses sources."
+
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
 msgid "any"
 msgstr "au moins une"
@@ -2392,6 +2405,7 @@ msgstr "Réponse moyenne"
 #: app/(app)/[emailAccountId]/mail/chats/ChatInbox.tsx
 #: app/(app)/[emailAccountId]/mail/MailSetupPanel.tsx
 #: app/(app)/[emailAccountId]/mail/NewSplitDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: components/SideNav.tsx
 msgid "Back"
@@ -3985,10 +3999,12 @@ msgid "Copied"
 msgstr "Copié"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Copied to clipboard"
 msgstr "Copié dans le presse-papiers"
 
 #: app/(app)/[emailAccountId]/mail/MessageSourceDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Copy"
 msgstr "Copier"
@@ -4236,6 +4252,10 @@ msgstr "Impossible de terminer cette recherche."
 msgid "Couldn't confirm delivery"
 msgstr "Impossible de confirmer l’envoi"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Couldn't copy to clipboard"
+msgstr "Impossible de copier dans le presse-papiers"
+
 #: app/(app)/[emailAccountId]/mail/use-unsubscribe-sender.ts
 msgid "Couldn't disable auto archive for {senderName}"
 msgstr "Impossible de désactiver l’archivage automatique pour {senderName}"
@@ -4337,6 +4357,7 @@ msgid "Couldn't research this sender right now."
 msgstr "Impossible de faire des recherches sur cet expéditeur pour le moment."
 
 #: app/(app)/[emailAccountId]/mail/use-thread-actions.ts
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 msgid "Couldn't restore"
 msgstr "Impossible de restaurer"
 
@@ -4345,6 +4366,10 @@ msgstr "Impossible de restaurer"
 #: app/(app)/[emailAccountId]/mail/MailSplitTabs.tsx
 msgid "Couldn't save that"
 msgstr "Impossible d’enregistrer"
+
+#: components/assistant-chat/save-reply-button.tsx
+msgid "Couldn't save this answer"
+msgstr "Impossible d'enregistrer cette réponse"
 
 #: app/(app)/[emailAccountId]/mail/use-end-snooze.ts
 msgid "Couldn't snooze it again"
@@ -4424,12 +4449,20 @@ msgid "Create Category"
 msgstr "Créer une catégorie"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail and files, and manage rules"
-msgstr "Créer des brouillons, organiser les e-mails et les fichiers, et gérer les règles"
+#~ msgid "Create drafts, organize mail and files, and manage rules"
+#~ msgstr "Créer des brouillons, organiser les e-mails et les fichiers, et gérer les règles"
 
 #: utils/mcp/permission-label.ts
-msgid "Create drafts, organize mail, and manage rules"
-msgstr "Créer des brouillons, organiser les e-mails et gérer les règles"
+#~ msgid "Create drafts, organize mail, and manage rules"
+#~ msgstr "Créer des brouillons, organiser les e-mails et gérer les règles"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, save answers, organize mail and files, and manage rules"
+msgstr "Créer des brouillons, enregistrer des réponses, organiser les e-mails et les fichiers, et gérer les règles"
+
+#: utils/mcp/permission-label.ts
+msgid "Create drafts, save answers, organize mail, and manage rules"
+msgstr "Créer des brouillons, enregistrer des réponses, organiser les e-mails, et gérer les règles"
 
 #: app/(app)/[emailAccountId]/drive/AllowedFolders.tsx
 msgid "Create folder"
@@ -4651,6 +4684,7 @@ msgstr "Définition"
 #: app/(app)/[emailAccountId]/mail/ThreadActionsMenu.tsx
 #: app/(app)/[emailAccountId]/mail/ThreadRowActions.tsx
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: app/(app)/[emailAccountId]/settings/DeleteSection.tsx
 #: app/(app)/accounts/page.tsx
 #: app/(app)/organization/[organizationId]/rules/OrgRules.tsx
@@ -6932,7 +6966,11 @@ msgstr "De"
 msgid "from {0}"
 msgstr "de {0}"
 
+#. placeholder {0}: data.appName
 #. placeholder {0}: file.sourceSenderName
+#. placeholder {0}: output.appName
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 #: app/(app)/[emailAccountId]/storage/FileRow.tsx
 msgid "From {0}"
 msgstr "De {0}"
@@ -6962,6 +7000,11 @@ msgstr "Par e-mail"
 #: app/(app)/[emailAccountId]/storage/FilesScreen.tsx
 msgid "From sender"
 msgstr "De l'expéditeur"
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "From the assistant"
+msgstr "De l'assistant"
 
 #. placeholder {0}: rule.from
 #: app/(app)/[emailAccountId]/assistant/ResultDisplay.tsx
@@ -9925,6 +9968,10 @@ msgstr "Aucun modèle appris trouvé pour l'instant."
 msgid "No learned patterns yet"
 msgstr "Pas encore de modèles appris"
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "No longer available"
+msgstr "N'est plus disponible"
+
 #: app/(app)/[emailAccountId]/search/SearchScreen.tsx
 msgid "No mailbox matches “{value}”."
 msgstr "Aucune boîte ne correspond à « {value} »."
@@ -10271,6 +10318,10 @@ msgstr "Rien ici pour l'instant : ces onglets ont besoin de libellés que ce com
 msgid "Nothing left to review"
 msgstr "Plus rien à examiner"
 
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
+msgid "Nothing saved yet. Ask the assistant something and press Save."
+msgstr "Rien d'enregistré pour l'instant. Demandez quelque chose à l'assistant et appuyez sur Enregistrer."
+
 #: app/(app)/[emailAccountId]/mail/ScheduledMailboxesList.tsx
 msgid "Nothing scheduled."
 msgstr ""
@@ -10476,6 +10527,7 @@ msgstr "Uniquement celles que j'active moi-même"
 #: app/(app)/[emailAccountId]/setup/SetupContent.tsx
 #: app/(app)/[emailAccountId]/storage/FileDetail.tsx
 #: app/(app)/settings/SettingsContent.tsx
+#: components/assistant-chat/save-reply-button.tsx
 msgid "Open"
 msgstr "Ouvrir"
 
@@ -10652,6 +10704,11 @@ msgstr "Notre IA identifie la prospection à froid d'expéditeurs avec qui tu n'
 msgid "Our email app with the AI assistant built in."
 msgstr "Notre app de messagerie avec l'assistant IA intégré."
 
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Output deleted"
+msgstr "Output supprimé"
+
+#: app/(app)/[emailAccountId]/outputs/page.tsx
 #: components/app-navigation.ts
 msgid "Outputs"
 msgstr "Outputs"
@@ -10875,6 +10932,7 @@ msgid "Please select at least one folder and describe how you organize files."
 msgstr "Sélectionne au moins un dossier et décris comment tu organises tes fichiers."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/UnsubscribeCelebrationDialog.tsx
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
 #: components/ReferralDialog.tsx
 msgid "Please try again"
 msgstr "Réessaie"
@@ -12053,6 +12111,7 @@ msgstr "Samedi"
 #: app/(app)/[emailAccountId]/smart-categories/setup/SetUpCategories.tsx
 #: app/(app)/settings/MailboxAppearanceSetting.tsx
 #: components/assistant-chat/RenameChatDialog.tsx
+#: components/assistant-chat/save-reply-button.tsx
 #: components/BulkArchiveCards.tsx
 msgid "Save"
 msgstr "Enregistrer"
@@ -12099,6 +12158,7 @@ msgstr "Enregistrer l'extrait"
 msgid "Save up to 20%"
 msgstr "Économise jusqu'à 20 %"
 
+#: components/assistant-chat/save-reply-button.tsx
 #: components/assistant-chat/tools.tsx
 msgid "Saved"
 msgstr "Enregistré"
@@ -12993,6 +13053,7 @@ msgid "Show matched emails in your digest summary."
 msgstr "Affiche les e-mails correspondants dans ton récapitulatif."
 
 #: app/(app)/[emailAccountId]/bulk-unsubscribe/BulkUnsubscribeSection.tsx
+#: app/(app)/[emailAccountId]/outputs/OutputsList.tsx
 msgid "Show more"
 msgstr "Afficher plus"
 
@@ -13266,6 +13327,10 @@ msgstr "Sort email in plain words"
 #: app/(app)/[emailAccountId]/bulk-archive/AutoCategorizationSetup.tsx
 msgid "Sorted automatically"
 msgstr "Trié automatiquement"
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Sources"
+msgstr "Sources"
 
 #: app/(app)/[emailAccountId]/mail/FolderPicker.tsx
 #: app/(app)/[emailAccountId]/mail/mail-nav.ts
@@ -14783,6 +14848,10 @@ msgstr "Désabonnement des expéditeurs"
 #: app/(app)/[emailAccountId]/mail/ThreadRow.tsx
 msgid "Until {snoozedUntilLabel}"
 msgstr ""
+
+#: app/(app)/[emailAccountId]/outputs/[outputId]/OutputDetail.tsx
+msgid "Untitled"
+msgstr "Sans titre"
 
 #: app/(app)/[emailAccountId]/meetings/UpcomingMeetingsToggleList.tsx
 msgid "Up next"
