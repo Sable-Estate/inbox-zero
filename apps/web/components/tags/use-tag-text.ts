@@ -17,6 +17,7 @@ export function useTagContext(): TagContext {
       accepted: t`Suggestion accepted`,
       refused: t`Suggestion refused`,
       deleted: t`Tag deleted`,
+      deletedPartly: t`Tag deleted. Undo brings back its first 10,000 uses.`,
       failed: t`Couldn't change tags. Try again.`,
     },
   };

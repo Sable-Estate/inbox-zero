@@ -28,6 +28,7 @@ export type TagText = {
   accepted: string;
   refused: string;
   deleted: string;
+  deletedPartly: string;
   failed: string;
 };
 
@@ -189,9 +190,9 @@ export async function renameTag(ctx: TagContext, tagId: string, name: string) {
 export async function deleteTag(ctx: TagContext, tagId: string) {
   const result = await attempt(() => deleteTagAction({ tagId }));
   if (!result?.data) return await failed(ctx, result);
-  const { tag, uses } = result.data;
+  const { tag, uses, truncated } = result.data;
   toastUndo({
-    message: ctx.text.deleted,
+    message: truncated ? ctx.text.deletedPartly : ctx.text.deleted,
     onUndo: async () => {
       const undone = await attempt(() =>
         restoreDeletedTagAction({
