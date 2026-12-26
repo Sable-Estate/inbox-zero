@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
   refuseProject: vi.fn(),
+  undoDecision: vi.fn(),
   itemSuggestions: vi.fn(),
   searchEngine: vi.fn(),
 }));
@@ -36,6 +37,7 @@ vi.mock("@/utils/engine/client", () => ({
     subjects: [{ id: "proj-1", name: "Harbor", archived: false }],
   }),
   refuseProjectSuggestion: (...args: unknown[]) => mocks.refuseProject(...args),
+  undoDecision: (...args: unknown[]) => mocks.undoDecision(...args),
 }));
 vi.mock("@/utils/engine/search", () => ({
   keepLiveItems: async () => ({ keptItems: [] }),
@@ -62,6 +64,7 @@ vi.mock("@/utils/projects/sources", () => ({
 import {
   decideSuggestedTag,
   refuseSuggestedProject,
+  undoSuggestionDecisions,
 } from "@/utils/engine/tags/suggestions";
 
 beforeEach(() => {
@@ -166,6 +169,7 @@ describe("refusing a suggested project for a place", () => {
         project_id: "proj-1",
       });
     expect(answer.decisionIds.sort()).toEqual(["r1", "r2"]);
+    expect(answer.complete).toBe(true);
   });
 
   it("keeps the ids of the refusals that were saved when another item's call fails", async () => {
@@ -178,6 +182,7 @@ describe("refusing a suggested project for a place", () => {
       projectId: "proj-1",
     });
     expect(answer.decisionIds).toEqual(["r1"]);
+    expect(answer.complete).toBe(false);
   });
 
   it("fails when no refusal was saved", async () => {
@@ -185,5 +190,66 @@ describe("refusing a suggested project for a place", () => {
     await expect(
       refuseSuggestedProject({ userId: "u1", place, projectId: "proj-1" }),
     ).rejects.toThrow("down");
+  });
+
+  it("refuses all 45 emails of a conversation, and Undo takes back exactly these", async () => {
+    const emails = Array.from({ length: 45 }, (_, i) => `m${i}`);
+    mocks.searchEngine.mockResolvedValue({
+      items: emails.map((id) => ({
+        connection_id: "conn",
+        item_id: id,
+        source: "gmail",
+      })),
+      next_cursor: null,
+    });
+    const answer = await refuseSuggestedProject({
+      userId: "u1",
+      place,
+      projectId: "proj-1",
+    });
+    expect(mocks.refuseProject).toHaveBeenCalledTimes(45);
+    expect(answer.decisionIds).toHaveLength(45);
+    expect(answer.complete).toBe(true);
+
+    mocks.undoDecision.mockResolvedValue({ undone: true });
+    const undone = await undoSuggestionDecisions(subject, answer.decisionIds);
+    expect(mocks.undoDecision.mock.calls.map((c) => c[1]).sort()).toEqual(
+      [...answer.decisionIds].sort(),
+    );
+    expect(undone).toEqual({ complete: true });
+  });
+
+  it("reads a long conversation page by page, at most 500 emails, and says it is not complete", async () => {
+    mocks.searchEngine.mockImplementation(
+      async (_u: string, request: { cursor?: string }) => {
+        const page = Number(request.cursor ?? 0);
+        return {
+          items: Array.from({ length: 100 }, (_, i) => ({
+            connection_id: "conn",
+            item_id: page === 0 && i === 0 ? "m1" : `p${page}-${i}`,
+            source: "gmail",
+          })),
+          next_cursor: String(page + 1),
+        };
+      },
+    );
+    const answer = await refuseSuggestedProject({
+      userId: "u1",
+      place,
+      projectId: "proj-1",
+    });
+    expect(mocks.searchEngine.mock.calls.length).toBeLessThanOrEqual(6);
+    expect(answer.decisionIds).toHaveLength(500);
+    expect(answer.complete).toBe(false);
+  });
+
+  it("an Undo where some calls fail keeps going and says it is not complete", async () => {
+    mocks.undoDecision
+      .mockResolvedValueOnce({ undone: true })
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce({ undone: true });
+    await expect(
+      undoSuggestionDecisions(subject, ["a", "b", "c"]),
+    ).resolves.toEqual({ complete: false });
   });
 });
