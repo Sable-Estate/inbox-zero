@@ -108,12 +108,33 @@ describe("run state", () => {
     expect(s.phase === "ending" && s.ctx.reports).toHaveLength(3);
   });
 
-  it("counts a letter and the conversation when it is saved", () => {
+  it("counts no letter and no conversation while the letter is only saved", () => {
     const s = sending();
     if (s.phase !== "sending") throw new Error("not sending");
-    expect(s.ctx.letters).toBe(1);
-    expect(s.ctx.answered).toEqual(["a1:t1"]);
+    expect(s.ctx.letters).toBe(0);
+    expect(s.ctx.answered).toEqual([]);
     expect(s.send).toMatchObject({ stage: "saved", waitUntil: null });
+  });
+
+  it.each([
+    [{ status: "done" as const }, 1],
+    [{ status: "failed" as const, code: "check_sent" }, 1],
+    [{ status: "skipped" as const, code: "undone" }, 0],
+    [{ status: "skipped" as const, code: "answered_already" }, 0],
+    [{ status: "failed" as const, code: "not_sent" }, 0],
+    [{ status: "failed" as const, code: "recipients_changed" }, 0],
+    [{ status: "failed" as const, code: "sign_in_needed" }, 0],
+  ])("counts a letter that settles as %j: %i", (report, count) => {
+    const s = transition(sending(), {
+      type: "send_settled",
+      report,
+      ends: false,
+      notice: null,
+    });
+    if (s.phase === "done") throw new Error("done");
+    const ctx = "ctx" in s ? s.ctx : null;
+    expect(ctx?.letters).toBe(count);
+    expect(ctx?.answered).toEqual(count ? ["a1:t1"] : []);
   });
 
   it("keeps the saved letter through the stages", () => {

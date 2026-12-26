@@ -434,6 +434,41 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow sending", () => {
       });
     });
 
+    it("counts a letter that waits in another run as an answer, but not one that was undone", async () => {
+      const f = await setup([reply()]);
+      const key = `${f.workflowId}:${f.box.emailAccountId}:t1`;
+      const other = (runKey: string, state: object) =>
+        prisma.workflowRun.create({
+          data: {
+            id: `a-${runKey}`,
+            personId: f.person.personId,
+            userId: f.box.userId,
+            workflowId: f.workflowId,
+            runKey,
+            nextTryAt: new Date(),
+            state,
+          },
+        });
+      await other("undone", {
+        phase: "done",
+        counts: { letters: 0, modelCalls: 1, answered: [] },
+      });
+      expect(
+        await prepareLetter({ step: f.step, ctx: f.ctx, env: f.env }),
+      ).toMatchObject({ ok: true });
+      await other("waits", {
+        phase: "sending",
+        ctx: { letters: 0, answered: [] },
+        send: { letter: { conversationKey: key } },
+      });
+      expect(
+        await prepareLetter({ step: f.step, ctx: f.ctx, env: f.env }),
+      ).toMatchObject({
+        ok: false,
+        result: { report: { code: "answered_already" } },
+      });
+    });
+
     it("lets two workflows of two people answer each other once each, then stop", async () => {
       const a = await setup([reply()], { label: "la" });
       const b = await setup([reply()], { label: "lb" });

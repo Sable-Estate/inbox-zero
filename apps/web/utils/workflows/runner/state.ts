@@ -215,13 +215,7 @@ export function transition(state: RunState, event: RunEvent): RunState {
       if (state.phase !== "running") break;
       return {
         phase: "sending",
-        ctx: {
-          ...state.ctx,
-          letters: state.ctx.letters + 1,
-          answered: event.send.letter.conversationKey
-            ? [...state.ctx.answered, event.send.letter.conversationKey]
-            : state.ctx.answered,
-        },
+        ctx: state.ctx,
         send: { ...event.send, stage: "saved", waitUntil: null },
       };
     }
@@ -235,7 +229,7 @@ export function transition(state: RunState, event: RunEvent): RunState {
     case "send_settled": {
       if (state.phase !== "sending") break;
       const ctx: RunContext = {
-        ...state.ctx,
+        ...countLetter(state.ctx, state.send, event.report),
         cursor: state.ctx.cursor + 1,
         reports: event.report
           ? [
@@ -327,6 +321,25 @@ export function transition(state: RunState, event: RunEvent): RunState {
     }
   }
   throw new Error(`state ${state.phase} cannot take ${event.type}`);
+}
+
+// A letter counts, and its conversation counts as answered, when it left or
+// may have left; an undone, refused or failed letter counts for nothing.
+export function countLetter(
+  ctx: RunContext,
+  send: SendProgress,
+  report: { status: string; code?: string } | null,
+): RunContext {
+  const left =
+    report?.status === "done" ||
+    (report?.status === "failed" && report.code === "check_sent");
+  if (!left) return ctx;
+  const key = send.letter.conversationKey;
+  return {
+    ...ctx,
+    letters: ctx.letters + 1,
+    answered: key ? [...ctx.answered, key] : ctx.answered,
+  };
 }
 
 // Every step that was not reached is reported skipped.

@@ -315,6 +315,7 @@ export async function continueSend({
       env.workflowId,
       letter.conversationKey,
       env.runRowId,
+      true,
     ))
   ) {
     await dropForwardDraft(env, letter);
@@ -642,12 +643,16 @@ function prefixed(prefix: string, subject: string) {
     : `${prefix} ${subject}`.trim();
 }
 
-// One workflow answers the same conversation at most once in 24 hours.
+// One workflow answers the same conversation at most once in 24 hours. A
+// letter that waits in another run counts as an answer while it waits: before
+// this run has a letter of its own every waiting one counts, afterwards only
+// those of runs that come first, so two runs can't both give way.
 async function answeredRecently(
   personId: string,
   workflowId: string,
   key: string,
   exceptRowId?: string,
+  hasOwnLetter = false,
 ) {
   const since = new Date(Date.now() - ANSWERED_WITHIN_MS);
   const rows = await prisma.$queryRaw<{ n: bigint }[]>`
@@ -655,6 +660,13 @@ async function answeredRecently(
     WHERE "personId" = ${personId} AND "workflowId" = ${workflowId}
       AND "createdAt" >= ${since}
       AND "id" IS DISTINCT FROM ${exceptRowId ?? null}
-      AND (COALESCE(state->'counts'->'answered', state->'ctx'->'answered', '[]'::jsonb)) @> to_jsonb(${key}::text)`;
+      AND (
+        (COALESCE(state->'counts'->'answered', state->'ctx'->'answered', '[]'::jsonb)) @> to_jsonb(${key}::text)
+        OR (
+          "finishedAt" IS NULL AND state->>'phase' = 'sending'
+          AND state->'send'->'letter'->>'conversationKey' = ${key}
+          AND (NOT ${hasOwnLetter}::boolean OR "id" < ${exceptRowId ?? ""})
+        )
+      )`;
   return Number(rows[0]?.n ?? 0) > 0;
 }
