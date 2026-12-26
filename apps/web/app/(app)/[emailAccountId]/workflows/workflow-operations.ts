@@ -309,6 +309,7 @@ export function useWorkflowOperations() {
     const cleanUp = () =>
       run(() => cleanUpGoneWorkflowAction(emailAccountId, { id }));
     if (!(await cleanUp()).ok && !(await cleanUp()).ok)
+      // biome-ignore lint/suspicious/noConsole: the browser has no logger; only the id is written
       console.warn("Workflow clean-up failed", id);
     return true;
   };
