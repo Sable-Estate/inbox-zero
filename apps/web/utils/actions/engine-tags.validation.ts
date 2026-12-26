@@ -20,6 +20,7 @@ export const restoreTagStatesBody = z.object({
         tagId: z.string().min(1).max(128),
         state: restoredState,
         prelude: z.literal("on,off").optional(),
+        decisionId: z.string().min(1).max(128).optional(),
       }),
     )
     .min(1)

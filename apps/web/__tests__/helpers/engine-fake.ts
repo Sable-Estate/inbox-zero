@@ -58,6 +58,24 @@ export class FakeEngine {
   >();
   // key: connection|item|tag
   tagUses = new Map<string, { suggested: boolean; refused: boolean }>();
+  // Decisions of the newest engine: off by default (an older engine answers 404).
+  decisionsOn = false;
+  // The newest engine keeps every taken-off tag as a refusal.
+  refusesTakeOff = false;
+  decisions = new Map<
+    string,
+    {
+      person: string;
+      tagId: string;
+      keys: string[];
+      before: Map<string, { suggested: boolean; refused: boolean } | null>;
+      undone: boolean;
+    }
+  >();
+  // key: connection|item|tag, counted up by every change: a decision is
+  // outdated when one of its keys changed after it.
+  private readonly useVersion = new Map<string, number>();
+  private readonly decisionVersions = new Map<string, Map<string, number>>();
   private tagSeq = 0;
   // Called with every request before it is answered.
   onRequest: ((r: FakeRequest) => Promise<void> | void) | null = null;
@@ -582,6 +600,71 @@ export class FakeEngine {
       tag.name = String(b.name);
       return reply(200, shape(tag));
     }
+    if (path === "/v1/decisions" && method === "POST") {
+      if (!this.decisionsOn) return error(404, "not_found");
+      const tag = own(String(b?.tag_id));
+      if (!tag || b.kind !== "tag" || b.answer !== "refuse")
+        return error(400, "invalid_request");
+      const { found } = this.resolveTargets(claim.sub, b);
+      const keys = found.map(
+        (r) => `${r.connection_id}|${r.item_id}|${tag.id}`,
+      );
+      // The same click twice is one decision.
+      for (const [id, d] of this.decisions)
+        if (
+          !d.undone &&
+          d.person === claim.sub &&
+          d.tagId === tag.id &&
+          d.keys.join() === keys.join()
+        )
+          return reply(200, { decision: { id } });
+      const before = new Map<
+        string,
+        { suggested: boolean; refused: boolean } | null
+      >();
+      for (const key of keys) {
+        const use = this.tagUses.get(key);
+        before.set(key, use ? { ...use } : null);
+        this.tagUses.set(key, {
+          suggested: use?.suggested ?? true,
+          refused: true,
+        });
+        this.touch(key);
+      }
+      const id = `decision-${this.decisions.size + 1}`;
+      this.decisions.set(id, {
+        person: claim.sub,
+        tagId: tag.id,
+        keys,
+        before,
+        undone: false,
+      });
+      this.decisionVersions.set(
+        id,
+        new Map(keys.map((k) => [k, this.useVersion.get(k) ?? 0])),
+      );
+      return reply(200, { decision: { id } });
+    }
+    const undo = path.match(/^\/v1\/decisions\/([^/]+)\/undo$/);
+    if (undo && method === "POST") {
+      if (!this.decisionsOn) return error(404, "not_found");
+      const id = decodeURIComponent(undo[1]);
+      const d = this.decisions.get(id);
+      if (!d || d.person !== claim.sub) return error(404, "not_found");
+      const seen = this.decisionVersions.get(id);
+      if (
+        d.undone ||
+        d.keys.some((k) => (this.useVersion.get(k) ?? 0) !== seen?.get(k))
+      )
+        return error(409, "undo_outdated");
+      for (const [key, was] of d.before) {
+        if (was) this.tagUses.set(key, was);
+        else this.tagUses.delete(key);
+        this.touch(key);
+      }
+      d.undone = true;
+      return reply(200, { undone: true });
+    }
     const act = path.match(/^\/v1\/tags\/([^/]+)\/items(\/remove)?$/);
     if (act) {
       const tag = own(decodeURIComponent(act[1]));
@@ -592,9 +675,10 @@ export class FakeEngine {
       for (const r of found) {
         const key = `${r.connection_id}|${r.item_id}|${tag.id}`;
         const use = this.tagUses.get(key);
+        this.touch(key);
         if (act[2]) {
           if (!use || use.refused) continue;
-          if (use.suggested) use.refused = true;
+          if (use.suggested || this.refusesTakeOff) use.refused = true;
           else this.tagUses.delete(key);
           n++;
         } else if (b.suggested) {
@@ -616,6 +700,10 @@ export class FakeEngine {
       );
     }
     return null;
+  }
+
+  private touch(key: string) {
+    this.useVersion.set(key, (this.useVersion.get(key) ?? 0) + 1);
   }
 
   private verify(token: string): { sub: string; org: string } | null {

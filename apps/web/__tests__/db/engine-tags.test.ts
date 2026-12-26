@@ -366,6 +366,105 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     ).toEqual([true]);
   });
 
+  it("newest engine: refuse a suggestion, undo, refuse again; the suggestion comes back each time", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Refuse twice", "topic");
+    const places: TagPlace[] = [
+      { kind: "file", fileId: "sf-a-0" },
+      thread("tags-a", 6),
+    ];
+    await applyTagStates({
+      userId: "tags-a",
+      entries: places.map((place) => ({
+        place,
+        tagId: t.id,
+        state: "suggested" as const,
+      })),
+    });
+    // The engine keeps a plain take-off as a refusal: only a decision comes back.
+    engine.refusesTakeOff = true;
+    const read = async () =>
+      Object.values((await readPlaceTags("tags-a", places)).tags).map((v) =>
+        v.map((u) => !!u.suggested),
+      );
+    for (let round = 0; round < 2; round++) {
+      const { before, settled } = await setTagOnPlaces({
+        userId: "tags-a",
+        places,
+        tagId: t.id,
+        state: "off",
+      });
+      expect(settled).toBe(true);
+      expect(before.every((b) => b.decisionId)).toBe(true);
+      expect(await read()).toEqual([[], []]);
+      expect(await rows()).toBe(0);
+      await applyTagStates({ userId: "tags-a", entries: before });
+      expect(await read()).toEqual([[true], [true]]);
+    }
+    expect(
+      engine.requests.filter((r) => r.path === "/v1/decisions"),
+    ).toHaveLength(2);
+  });
+
+  it("Undo after another change is outdated and the screen shows the tag as it is", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Outdated", "topic");
+    const place: TagPlace = { kind: "file", fileId: "sf-a-1" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    // Put on by hand meanwhile.
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    const undone = await applyTagStates({ userId: "tags-a", entries: before });
+    expect(undone.settled).toBe(true);
+    expect(
+      engine.requests.some(
+        (r) => r.path.endsWith("/undo") && r.method === "POST",
+      ),
+    ).toBe(true);
+    expect(
+      (await readPlaceTags("tags-a", [place])).tags[placeKey(place)].map(
+        (u) => !!u.suggested,
+      ),
+    ).toEqual([false]);
+  });
+
+  it("an older engine without the route: the refusal goes the plain way", async () => {
+    engine.decisionsOn = false;
+    const t = await tag("tags-a", "Older", "topic");
+    const place: TagPlace = { kind: "file", fileId: "sf-a-0" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    expect(before[0]).toMatchObject({ state: "suggested", prelude: "on,off" });
+    expect(before[0].decisionId).toBeUndefined();
+    await applyTagStates({ userId: "tags-a", entries: before });
+    expect(
+      (await readPlaceTags("tags-a", [place])).tags[placeKey(place)].map(
+        (u) => !!u.suggested,
+      ),
+    ).toEqual([true]);
+  });
+
   it("engine down: Undo does not take away the tags that were there before", async () => {
     const t = await tag("tags-a", "Before", "project");
     const places = Array.from({ length: 10 }, (_, n) => thread("tags-a", n));

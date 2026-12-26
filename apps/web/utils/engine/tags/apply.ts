@@ -1,8 +1,11 @@
 import {
   createTag,
   deleteTag,
+  EngineHttpError,
   listTags,
+  refuseTagSuggestion,
   renameTag,
+  undoDecision,
 } from "@/utils/engine/client";
 import { requireEngineConfig } from "@/utils/engine/config";
 import {
@@ -13,8 +16,13 @@ import {
   type TagState,
   type TagWish,
 } from "@/utils/engine/tags/changes";
+import type { EngineClaimSubject } from "@/utils/engine/claim";
 import { placeKey, type TagPlace } from "@/utils/engine/tags/place-types";
-import { activeConnections, resolvePlaces } from "@/utils/engine/tags/places";
+import {
+  activeConnections,
+  resolvePlaces,
+  type TagTarget,
+} from "@/utils/engine/tags/places";
 import { readPlaceTags } from "@/utils/engine/tags/read";
 import { searchEngine } from "@/utils/engine/search";
 import prisma from "@/utils/prisma";
@@ -34,6 +42,9 @@ export type TagBefore = {
   tagId: string;
   state: TagState | "unknown";
   prelude?: "on,off";
+  // The engine's decision for a refused suggestion: undoing it is the one way
+  // back that the engine keeps right.
+  decisionId?: string;
 };
 
 export type TagStateEntry = TagBefore;
@@ -79,11 +90,24 @@ export async function setTagOnPlaces({
         state !== "suggested" && { prelude: "on,off" as const }),
     };
   });
+  const refused =
+    state === "off"
+      ? await refuseSuggestions(
+          userId,
+          tagId,
+          before.filter((b) => b.state === "suggested").map((b) => b.place),
+        )
+      : null;
+  for (const entry of before)
+    if (refused?.has(placeKey(entry.place)))
+      entry.decisionId = refused.get(placeKey(entry.place));
+  const rest = places.filter((place) => !refused?.has(placeKey(place)));
+  if (rest.length === 0) return { before, settled: true };
   // When the state before is not known, an Undo can only take back a press that
   // has not gone yet: the send waits a moment for it.
   const { settled } = await applyTagStates({
     userId,
-    entries: places.map((place) => ({ place, tagId, state })),
+    entries: rest.map((place) => ({ place, tagId, state })),
     delaySend: before.some((b) => b.state === "unknown"),
   });
   return { before, settled };
@@ -105,8 +129,10 @@ export async function applyTagStates({
     entries.map((e) => e.place),
   );
   if (!resolved) return { applied: 0, settled: true };
+  await undoDecisions(resolved.subject, entries);
   const wishes: TagWish[] = [];
   for (const entry of entries) {
+    if (entry.decisionId && entry.state === "suggested") continue;
     const targets = resolved.targets.get(placeKey(entry.place)) ?? [];
     if (entry.state === "unknown") {
       await dropWaitingChanges({
@@ -153,6 +179,79 @@ export async function applyTagStates({
       })
     : 0;
   return { applied: wishes.length, settled: waiting === 0 };
+}
+
+// A suggestion refused as a decision, so that undoing the decision puts the
+// suggestion back. Returns the places it settled (place key to decision id);
+// the others go the plain way, as does everything when the engine has no such
+// route (an older one answers 404) or does not answer.
+async function refuseSuggestions(
+  userId: string,
+  tagId: string,
+  places: TagPlace[],
+) {
+  if (places.length === 0) return null;
+  const resolved = await resolvePlaces(userId, places);
+  if (!resolved) return null;
+  const targets = new Map<string, TagTarget>();
+  const handled: { key: string; refs: TagTarget[] }[] = [];
+  for (const place of places) {
+    const key = placeKey(place);
+    const refs = resolved.targets.get(key) ?? [];
+    if (refs.length === 0) continue;
+    handled.push({ key, refs });
+    for (const t of refs)
+      targets.set(`${t.connectionId}|${t.refKind}|${t.ref}`, t);
+  }
+  if (handled.length === 0) return null;
+  const all = [...targets.values()];
+  const items = all
+    .filter((t) => t.refKind === "item")
+    .map((t) => ({ connection_id: t.connectionId, item_id: t.ref }));
+  const threads = all
+    .filter((t) => t.refKind === "thread")
+    .map((t) => ({ connection_id: t.connectionId, thread: t.ref }));
+  const answer = await within(
+    SEND_NOW_MS,
+    refuseTagSuggestion(resolved.subject, tagId, {
+      ...(items.length && { items }),
+      ...(threads.length && { threads }),
+    }),
+  );
+  const id = answer?.decision?.id;
+  if (!id) return null;
+  await dropWaitingChanges({
+    personId: resolved.subject.personId,
+    targets: all,
+    tagId,
+  });
+  return new Map(handled.map((h) => [h.key, id]));
+}
+
+// Undo of a refusal: the decision is undone. A decision that was decided again
+// since answers undo_outdated and nothing changes (the screen reads the tags
+// as they really are); one the engine does not know is the same.
+async function undoDecisions(
+  subject: EngineClaimSubject,
+  entries: TagStateEntry[],
+) {
+  const ids = new Set(
+    entries
+      .filter((e) => e.decisionId && e.state === "suggested")
+      .map((e) => e.decisionId as string),
+  );
+  for (const id of ids) {
+    try {
+      await undoDecision(subject, id);
+    } catch (error) {
+      if (
+        error instanceof EngineHttpError &&
+        (error.status === 409 || error.status === 404)
+      )
+        continue;
+      throw error;
+    }
+  }
 }
 
 export async function getSubject(userId: string) {

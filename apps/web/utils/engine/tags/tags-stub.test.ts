@@ -18,9 +18,11 @@ import {
   listTags,
   putTagOn,
   readTags,
+  refuseTagSuggestion,
   renameTag,
   search,
   takeTagOff,
+  undoDecision,
 } from "@/utils/engine/client";
 import type { EngineItem } from "@/utils/engine/types";
 
@@ -105,21 +107,38 @@ describe.skipIf(!stub.url)("tags against the engine stand-in", () => {
       `Plan B ${run}`,
     );
 
-    // A refused suggestion: put on as suggested, take off, then on by hand
-    // and as suggested again (the undo the app sends).
+    // A refused suggestion: the engine keeps every taken-off tag as a refusal,
+    // so a plain take-off cannot be put back as suggested. The app refuses as a
+    // decision and undoes that; a second refusal works again.
+    const suggestedTag = await createTag(person, {
+      name: `Hint ${run}`,
+      kind: "topic",
+    });
     expect(
-      (await putTagOn(person, tag.id, { ...targets, suggested: true })).tagged,
+      (await putTagOn(person, suggestedTag.id, { ...targets, suggested: true }))
+        .tagged,
     ).toBe(3);
-    expect((await takeTagOff(person, tag.id, targets)).removed).toBe(3);
-    expect(
-      (await putTagOn(person, tag.id, { ...targets, suggested: true })).tagged,
-    ).toBe(0);
-    await putTagOn(person, tag.id, targets);
-    await putTagOn(person, tag.id, { ...targets, suggested: true });
-    const again = await readTags(person, targets);
-    // Reported for the one who runs this: whether the thread put back as a
-    // suggestion stays suggested or stays accepted.
-    expect(again.items.length).toBe(2);
+    const suggestedOf = async () =>
+      (await readTags(person, targets)).items.filter((i) =>
+        i.tags.some((t) => t.id === suggestedTag.id && t.suggested),
+      ).length;
+    for (let round = 0; round < 2; round++) {
+      const refusal = await refuseTagSuggestion(
+        person,
+        suggestedTag.id,
+        targets,
+      );
+      expect(await suggestedOf()).toBe(0);
+      await undoDecision(person, refusal.decision.id);
+      expect(await suggestedOf()).toBe(3);
+    }
+    // Decided again since: nothing changes.
+    const refusal = await refuseTagSuggestion(person, suggestedTag.id, targets);
+    await putTagOn(person, suggestedTag.id, targets);
+    await expect(
+      undoDecision(person, refusal.decision.id),
+    ).rejects.toMatchObject({ status: 409, code: "undo_outdated" });
+    await deleteTag(person, suggestedTag.id);
 
     await deleteTag(person, tag.id);
     await expect(deleteTag(person, tag.id)).rejects.toMatchObject({
