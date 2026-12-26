@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildManifest } from "./manifest";
 
@@ -35,6 +36,12 @@ describe("manifest", () => {
     ]) {
       expect(text).not.toContain(`"${name}"`);
     }
+  });
+
+  it("declares a 128 pixel icon, and the file is one", () => {
+    expect(manifest.icons).toEqual({ "128": "icon.png" });
+    const png = readFileSync("assets/icon-128.png");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([128, 128]);
   });
 
   it("uses only the origin, whatever address it is given", () => {

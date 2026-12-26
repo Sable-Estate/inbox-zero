@@ -40,7 +40,6 @@ describe("frame headers", () => {
       const csp = frameHeaders.filter(
         (h) => h.key === "Content-Security-Policy",
       );
-      if (path === "/sw.js") continue;
       expect(csp, path).toHaveLength(1);
       expect(csp[0].value, path).toContain("frame-ancestors 'none'");
       expect(

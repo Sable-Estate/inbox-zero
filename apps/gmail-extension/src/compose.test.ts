@@ -14,10 +14,12 @@ const ORIGIN = "https://app.example.com";
 const ADDRESS = `${ORIGIN}/t/abcdefghijklmnopqrstuvwxyz012345`;
 
 let stop: () => void;
-let requestAddress: Mock<(mailbox: string) => Promise<string | null>>;
+let requestAddress: Mock<(mailbox: string | null) => Promise<string | null>>;
 
 beforeEach(() => {
-  requestAddress = vi.fn(async (_mailbox: string) => ADDRESS as string | null);
+  requestAddress = vi.fn(
+    async (_mailbox: string | null) => ADDRESS as string | null,
+  );
 });
 
 afterEach(() => {
@@ -66,11 +68,89 @@ describe("compose watcher", () => {
   it("adds it when a send time is chosen in a menu outside the window", async () => {
     const page = await open();
     page.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
     expect(page.body.querySelectorAll("img")).toHaveLength(1);
   });
 
-  it("does not add it when only the send options are opened", async () => {
+  it("adds it with the button that confirms a chosen time", async () => {
+    const page = await open();
+    page.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    document.querySelector<HTMLElement>("#schedule-confirm")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it.each([
+    "#schedule-open",
+    "#schedule-pick",
+  ])("does not add it when the schedule menu is opened or a date is still to be picked (%s)", async (id) => {
+    const page = await open();
+    page.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    document.querySelector<HTMLElement>(id)?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("adds one picture at pointerdown on Send and the click after it", async () => {
+    const page = await open();
+    page.send.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
+    );
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+    page.send.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("ignores pointerdown of another button and pointerdown outside Send", async () => {
+    const page = await open();
+    page.send.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, button: 2 }),
+    );
+    page.moreOptions.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
+    );
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("counts only events the browser marks as trusted", async () => {
+    const page = await open({ trusted: false });
+    page.send.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, button: 0 }),
+    );
+    page.send.click();
+    page.body.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        ctrlKey: true,
+        bubbles: true,
+      }),
+    );
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("looks for windows only among what was added, once per frame", async () => {
+    await open();
+    const search = vi.spyOn(Element.prototype, "querySelectorAll");
+    const searchDocument = vi.spyOn(Document.prototype, "querySelectorAll");
+    for (let i = 0; i < 1000; i++) {
+      document.body.appendChild(document.createElement("span"));
+    }
+    await flush();
+
+    expect(
+      search.mock.calls.length + searchDocument.mock.calls.length,
+    ).toBeLessThan(10);
+    expect(searchDocument).not.toHaveBeenCalled();
+  });
+
+  it("looks for the mail only when the click is on a send or schedule element", async () => {
+    const page = await open();
+    const search = vi.spyOn(Element.prototype, "querySelectorAll");
+    page.root.click();
+    document.querySelector<HTMLElement>("#inbox")?.click();
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it("does not add it when the send options are opened", async () => {
     const page = await open();
     page.moreOptions.click();
     expect(page.body.querySelectorAll("img")).toHaveLength(0);
@@ -184,7 +264,12 @@ describe("compose watcher", () => {
   it("puts the picture only in the window that is sent, also next to a plain-text one", async () => {
     const plain = buildGmailPage({ richText: false });
     const rich = addCompose();
-    stop = startComposeWatcher({ document, origin: ORIGIN, requestAddress });
+    stop = startComposeWatcher({
+      document,
+      origin: ORIGIN,
+      requestAddress,
+      isTrusted: () => true,
+    });
     await flush();
 
     plain.send.click();
@@ -203,7 +288,7 @@ describe("compose watcher", () => {
 
     first.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     subject.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
 
     expect(first.body.querySelectorAll("img")).toHaveLength(0);
     expect(second.body.querySelectorAll("img")).toHaveLength(1);
@@ -213,7 +298,7 @@ describe("compose watcher", () => {
     const first = await open();
     const second = addCompose();
     await flush();
-    document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
     expect(first.body.querySelectorAll("img")).toHaveLength(0);
     expect(second.body.querySelectorAll("img")).toHaveLength(0);
   });
@@ -271,16 +356,38 @@ describe("compose watcher", () => {
 async function open({
   mailbox,
   richText,
+  trusted = true,
 }: {
   mailbox?: string | null;
   richText?: boolean;
+  trusted?: boolean;
 } = {}) {
   const page = buildGmailPage({ mailbox, richText });
-  stop = startComposeWatcher({ document, origin: ORIGIN, requestAddress });
+  stop = startComposeWatcher({
+    document,
+    origin: ORIGIN,
+    requestAddress,
+    isTrusted: () => trusted,
+  });
   await flush();
   return page;
 }
 
 async function flush() {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 50));
 }
+
+describe("pop-out window", () => {
+  it("asks with a null mailbox where the page does not say it", async () => {
+    buildGmailPage({ mailbox: null });
+    stop = startComposeWatcher({
+      document,
+      origin: ORIGIN,
+      requestAddress,
+      popOut: true,
+      isTrusted: () => true,
+    });
+    await flush();
+    expect(requestAddress).toHaveBeenCalledWith(null);
+  });
+});

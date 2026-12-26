@@ -48,4 +48,4 @@ await writeFile(
   "dist/manifest.json",
   `${JSON.stringify(buildManifest(origin), null, 2)}\n`,
 );
-await copyFile("../web/public/icons/icon-192x192.png", "dist/icon.png");
+await copyFile("assets/icon-128.png", "dist/icon.png");

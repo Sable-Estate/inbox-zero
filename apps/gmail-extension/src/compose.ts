@@ -9,62 +9,120 @@ export function startComposeWatcher({
   document: doc,
   origin,
   requestAddress,
+  popOut = false,
+  isTrusted = (event) => event.isTrusted,
 }: {
   document: Document;
   origin: string;
-  requestAddress: (mailbox: string) => Promise<string | null>;
+  /** The mailbox is null only in a pop-out window, where the page does not say. */
+  requestAddress: (mailbox: string | null) => Promise<string | null>;
+  popOut?: boolean;
+  isTrusted?: (event: Event) => boolean;
 }) {
   const seen = new WeakSet<Element>();
   const addresses = new WeakMap<Element, string>();
+  // Windows that opened before the mailbox address could be read.
+  const waiting = new Set<Element>();
+  let added: Node[] = [];
+  let frame: number | null = null;
   let lastBody: Element | null = null;
   const anyBody = `${SELECTORS.composeBody}, ${SELECTORS.plainTextBody}`;
+  const sendOrSchedule = `${SELECTORS.sendButton}, ${SELECTORS.scheduleChoice}, ${SELECTORS.scheduleConfirm}`;
 
-  const observer = new MutationObserver(scan);
+  const observer = new MutationObserver((records) => {
+    for (const record of records) added.push(...record.addedNodes);
+    frame ??= requestFrame(scanAdded);
+  });
   observer.observe(doc.body, { childList: true, subtree: true });
+  doc.addEventListener("pointerdown", onPointerDown, true);
   doc.addEventListener("click", onClick, true);
   doc.addEventListener("keydown", onKeydown, true);
   doc.addEventListener("focusin", onFocusIn, true);
-  scan();
+  scanAll();
 
   return () => {
     observer.disconnect();
+    if (frame !== null) cancelFrame(frame);
+    doc.removeEventListener("pointerdown", onPointerDown, true);
     doc.removeEventListener("click", onClick, true);
     doc.removeEventListener("keydown", onKeydown, true);
     doc.removeEventListener("focusin", onFocusIn, true);
   };
 
-  function scan() {
+  function requestFrame(callback: () => void) {
+    return (doc.defaultView ?? window).requestAnimationFrame(callback);
+  }
+
+  function cancelFrame(id: number) {
+    (doc.defaultView ?? window).cancelAnimationFrame(id);
+  }
+
+  function scanAll() {
     for (const body of doc.querySelectorAll(SELECTORS.composeBody)) {
-      if (seen.has(body)) continue;
-      const mailbox = readMailboxAddress(doc);
-      if (!mailbox) continue;
-      seen.add(body);
-      requestAddress(mailbox).then(
-        (address) => {
-          if (address && isOurAddress(address, origin)) {
-            addresses.set(body, address);
-          }
-        },
-        () => {},
-      );
+      register(body);
+    }
+  }
+
+  // Only what was added since the last frame is searched.
+  function scanAdded() {
+    frame = null;
+    const nodes = added;
+    added = [];
+    for (const node of nodes) {
+      if (!(node instanceof Element) || !node.isConnected) continue;
+      if (node.matches(SELECTORS.composeBody)) register(node);
+      else if (node.firstElementChild) {
+        for (const body of node.querySelectorAll(SELECTORS.composeBody)) {
+          register(body);
+        }
+      }
+    }
+    for (const body of [...waiting]) {
+      if (body.isConnected) register(body);
+      else waiting.delete(body);
+    }
+  }
+
+  function register(body: Element) {
+    if (seen.has(body)) return;
+    const mailbox = readMailboxAddress(doc);
+    if (!mailbox && !popOut) {
+      waiting.add(body);
+      return;
+    }
+    waiting.delete(body);
+    seen.add(body);
+    requestAddress(mailbox).then(
+      (address) => {
+        if (address && isOurAddress(address, origin)) {
+          addresses.set(body, address);
+        }
+      },
+      () => {},
+    );
+  }
+
+  // Before Gmail's own handler reads the mail, which may be before the click.
+  function onPointerDown(event: PointerEvent) {
+    const target = event.target;
+    if (!isTrusted(event) || event.button !== 0) return;
+    if (target instanceof Element && target.closest(SELECTORS.sendButton)) {
+      addPicture(findBody(target));
     }
   }
 
   function onClick(event: MouseEvent) {
     const target = event.target;
-    if (!(target instanceof Element)) return;
+    if (!isTrusted(event) || !(target instanceof Element)) return;
+    if (!target.closest(sendOrSchedule)) return;
     const body = findBody(target);
-    if (target.closest(SELECTORS.sendButton)) {
-      addPicture(body);
-    } else if (target.closest(SELECTORS.scheduleSend)) {
-      addPicture(body ?? lastBody);
-    }
-    if (body) lastBody = body;
+    if (target.closest(SELECTORS.sendButton)) addPicture(body);
+    else addPicture(body ?? lastBody);
   }
 
   function onKeydown(event: KeyboardEvent) {
     const target = event.target;
-    if (!(target instanceof Element)) return;
+    if (!isTrusted(event) || !(target instanceof Element)) return;
     const sends =
       (event.key === "Enter" && (event.ctrlKey || event.metaKey)) ||
       ((event.key === "Enter" || event.key === " ") &&

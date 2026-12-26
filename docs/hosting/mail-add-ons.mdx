@@ -10,6 +10,22 @@ is slow, down or does not know the person, the mail goes out at once without
 the picture.
 
 Read status follows the switch in Settings. When it is off, no picture is added.
+It needs a paid plan with AI access.
+
+## Try this first
+
+Use a test mailbox, not a real one.
+
+1. Set `MICROSOFT_ADDIN_CLIENT_ID` (Outlook) and check that `NEXT_PUBLIC_BASE_URL` is your public address.
+2. Outlook: upload `/outlook-addin/manifest.xml` as in the Outlook part below, for the test mailbox only.
+3. Outlook: write a mail to a second test mailbox and send it.
+4. Open it in the second mailbox. The sent mail in the first one shows as read.
+5. Gmail: build the extension with `RAVEN_ORIGIN` set to the same address as `NEXT_PUBLIC_BASE_URL`.
+6. Gmail: in Chrome, open `chrome://extensions`, turn on Developer mode, choose Load unpacked and pick `apps/gmail-extension/dist`.
+7. Gmail: stay signed in to Raven Elite in that browser, open Gmail with the test mailbox and send a mail to a second test mailbox.
+8. Open it there. The sent mail shows as read.
+9. Repeat step 7 with Ctrl or Cmd+Enter, with a pop-out window and with scheduled send, and check each one.
+10. Only then give the add-ons to everyone.
 
 This page is written for the administrator of an organization. The Outlook
 add-in is described first, then the Gmail extension.
@@ -73,8 +89,10 @@ browser extension for Chrome and Edge (Manifest V3, `apps/gmail-extension`).
 When a compose window opens, the extension asks the server for a picture
 address with the person's own Raven Elite sign-in in the same browser. If the
 person is not signed in, nothing happens and nothing is shown. At the moment of
-sending (click, Ctrl or Cmd+Enter, scheduled send) it adds the picture, but only
-if the address is already there. It never waits, cancels or repeats a send, and
+sending (pressing the Send button, click, Ctrl or Cmd+Enter, or the last click
+of a scheduled send) it adds the picture, but only if the address is already
+there. In a pop-out window it uses the mailbox that a Gmail page of the same
+account number in the address has already told it, and otherwise adds nothing. It never waits, cancels or repeats a send, and
 after "Undo" it does not add a second picture.
 
 The extension has a content script on `mail.google.com` and host permission for
@@ -88,6 +106,8 @@ and the compose window, and sends nothing else.
 ```bash
 RAVEN_ORIGIN=https://<your domain> pnpm --filter @inboxzero/gmail-extension build
 ```
+
+`RAVEN_ORIGIN` must be the same address as `NEXT_PUBLIC_BASE_URL`.
 
 Zip the contents of `apps/gmail-extension/dist`.
 
@@ -108,6 +128,13 @@ to unlisted. Google still reviews it.
 Hosting the file ourselves works only on managed computers, and the `nosniff`
 header the app sends would block the file, so this is not used.
 
+### To be checked in the real Gmail
+
+The extension was only tried against a made-up page, not the real Gmail. Before
+it is given to everyone, check scheduled send (the time menu and the button that
+confirms a time), pop-out windows, plain-text mode, confidential mode and the
+labels in `selectors.ts` (English only for now) in the real Gmail.
+
 ### Gmail's page can change
 
 Gmail's page is not a documented interface. All selectors are in one file
@@ -118,8 +145,7 @@ without the picture until the selectors are updated.
 
 **Works:** Outlook new and classic on Windows (classic version 2206 or later is
 safe), Outlook on the web, and the new Outlook for Mac. It needs Exchange Online
-with a Microsoft 365 Business, E or F3 licence. No extra Microsoft licence was
-found in the documents. Gmail in Chrome and Edge on a computer.
+with a Microsoft 365 Business, E or F3 licence. Gmail in Chrome and Edge on a computer.
 
 **Does not work:**
 

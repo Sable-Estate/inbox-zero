@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { readMailboxAddress } from "./selectors";
+import {
+  isPopOutWindow,
+  readAccountNumber,
+  readMailboxAddress,
+} from "./selectors";
 
 describe("readMailboxAddress", () => {
   it.each([
@@ -28,5 +32,18 @@ describe("readMailboxAddress", () => {
     document.title = "Invoice for client@other.example - Gmail";
     document.body.innerHTML = "";
     expect(readMailboxAddress(document)).toBeNull();
+  });
+});
+
+describe("pop-out windows", () => {
+  it("reads the account number from the address", () => {
+    expect(readAccountNumber("/mail/u/1/")).toBe("1");
+    expect(readAccountNumber("/mail/u/12")).toBe("12");
+    expect(readAccountNumber("/mail/")).toBeNull();
+  });
+
+  it("knows a pop-out window", () => {
+    expect(isPopOutWindow("?view=btop&ver=x")).toBe(true);
+    expect(isPopOutWindow("?view=pt")).toBe(false);
   });
 });

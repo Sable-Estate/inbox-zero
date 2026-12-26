@@ -1,12 +1,20 @@
-import { requestPictureAddress } from "./address";
+import { createMailboxMemory, requestPictureAddress } from "./address";
+
+// Kept only while the worker runs; a pop-out window after it slept gets nothing.
+const mailboxFor = createMailboxMemory();
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  const mailbox = readMailbox(message);
+  const request = readRequest(message);
   const fromGmail =
     sender.id === chrome.runtime.id &&
     sender.url?.startsWith("https://mail.google.com/");
-  if (!mailbox || !fromGmail) return;
+  if (!request || !fromGmail) return;
 
+  const mailbox = mailboxFor(request.mailbox, request.account);
+  if (!mailbox) {
+    sendResponse({ address: null });
+    return;
+  }
   requestPictureAddress({ origin: __RAVEN_ORIGIN__, mailbox }).then(
     (address) => sendResponse({ address }),
     () => sendResponse({ address: null }),
@@ -14,12 +22,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-function readMailbox(message: unknown) {
+function readRequest(message: unknown) {
   if (typeof message !== "object" || message === null) return null;
-  const { type, mailbox } = message as { type?: unknown; mailbox?: unknown };
-  return type === "address" &&
-    typeof mailbox === "string" &&
-    mailbox.length <= 320
-    ? mailbox
+  const { type, mailbox, account } = message as Record<string, unknown>;
+  const validMailbox =
+    mailbox === null || (typeof mailbox === "string" && mailbox.length <= 320);
+  const validAccount =
+    account === null ||
+    (typeof account === "string" && /^\d{1,3}$/.test(account));
+  return type === "address" && validMailbox && validAccount
+    ? { mailbox: mailbox as string | null, account: account as string | null }
     : null;
 }

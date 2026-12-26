@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { requestPictureAddress } from "./address";
+import { createMailboxMemory, requestPictureAddress } from "./address";
 
 const ORIGIN = "https://app.example.com";
 const ADDRESS = `${ORIGIN}/t/abcdefghijklmnopqrstuvwxyz012345`;
@@ -77,3 +77,18 @@ function ask(fetchFn: unknown) {
     fetchFn: fetchFn as typeof fetch,
   });
 }
+
+describe("createMailboxMemory", () => {
+  it("gives a pop-out window the mailbox its account number is known by", () => {
+    const mailboxFor = createMailboxMemory();
+    mailboxFor("person@example.com", "1");
+    expect(mailboxFor(null, "1")).toBe("person@example.com");
+  });
+
+  it("gives nothing for an account number it does not know", () => {
+    const mailboxFor = createMailboxMemory();
+    mailboxFor("person@example.com", "1");
+    expect(mailboxFor(null, "2")).toBeNull();
+    expect(mailboxFor(null, null)).toBeNull();
+  });
+});

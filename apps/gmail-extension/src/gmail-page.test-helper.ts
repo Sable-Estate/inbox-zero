@@ -11,7 +11,10 @@ export function buildGmailPage({
   document.body.innerHTML = `
     <div id="inbox">Inbox</div>
     <div id="schedule-menu">
-      <div role="menuitem" aria-label="Schedule send: tomorrow morning">Tomorrow</div>
+      <div id="schedule-open" role="menuitem" aria-label="Schedule send">Schedule send</div>
+      <div id="schedule-choice" role="menuitem" aria-label="Tomorrow morning">Tomorrow morning</div>
+      <div id="schedule-pick" role="menuitem" aria-label="Pick date &amp; time">Pick date &amp; time</div>
+      <div id="schedule-confirm" role="button" aria-label="Schedule send">Schedule send</div>
     </div>`;
   return addCompose({ richText });
 }

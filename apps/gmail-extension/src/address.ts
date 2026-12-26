@@ -36,3 +36,17 @@ export async function requestPictureAddress({
     clearTimeout(timer);
   }
 }
+
+/**
+ * The mailbox each account number in Gmail's address is known to have, from
+ * the pages that say it. A pop-out window does not say it and gets it here, or
+ * gets nothing.
+ */
+export function createMailboxMemory() {
+  const known = new Map<string, string>();
+  return (mailbox: string | null, account: string | null) => {
+    if (!account) return mailbox;
+    if (mailbox) known.set(account, mailbox);
+    return mailbox ?? known.get(account) ?? null;
+  };
+}

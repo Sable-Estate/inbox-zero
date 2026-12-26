@@ -4,16 +4,26 @@
 export const SELECTORS = {
   // The rich-text message body. Plain-text mode has a textarea instead, so it
   // never matches and plain-text mail gets nothing.
+  // To be checked in the real Gmail.
   composeBody:
     'div[role="textbox"][aria-label="Message Body"][contenteditable="true"]',
+  // To be checked in the real Gmail.
   plainTextBody: 'textarea[aria-label="Message Body"], textarea[name="body"]',
-  // Send. "More send options" does not start with "Send".
+  // Send. "More send options" does not start with "Send". To be checked in the
+  // real Gmail.
   sendButton: '[role="button"][aria-label^="Send"]',
-  // Choosing a time for a scheduled send.
-  scheduleSend:
-    '[role="menuitem"][aria-label^="Schedule send"], [role="button"][aria-label^="Schedule send"]',
+  // Scheduled send: the picture is added only with the last confirming click,
+  // never when the menus open. English labels only for now.
+  // A choice in the time menu, such as "Tomorrow morning". "Pick date & time"
+  // is not one: it only opens the date picker. To be checked in the real Gmail.
+  scheduleChoice:
+    '[role="menuitem"][aria-label*="morning"], [role="menuitem"][aria-label*="afternoon"]',
+  // The button that confirms a time chosen in the date picker. To be checked in
+  // the real Gmail.
+  scheduleConfirm: '[role="button"][aria-label="Schedule send"]',
   // Quoted earlier mail, which may hold an older picture.
   quote: ".gmail_quote, blockquote",
+  // To be checked in the real Gmail.
   accountButton: 'a[aria-label^="Google Account"]',
 } as const;
 
@@ -34,4 +44,15 @@ export function readMailboxAddress(doc: Document): string | null {
     .querySelector(SELECTORS.accountButton)
     ?.getAttribute("aria-label");
   return label?.match(BUTTON_PATTERN)?.[0]?.toLowerCase() ?? null;
+}
+
+/** The account number in the address: mail.google.com/mail/u/1/ gives "1". */
+export function readAccountNumber(pathname: string): string | null {
+  return pathname.match(/^\/mail\/u\/(\d{1,3})(?:\/|$)/)?.[1] ?? null;
+}
+
+// A compose window opened in its own browser window. To be checked in the real
+// Gmail.
+export function isPopOutWindow(search: string): boolean {
+  return new URLSearchParams(search).get("view") === "btop";
 }
