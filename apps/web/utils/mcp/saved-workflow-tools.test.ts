@@ -18,7 +18,8 @@ vi.mock("next/server", () => ({
 vi.mock("@/utils/mcp/account-selection", () => ({
   listMcpEmailAccounts: vi.fn(async () => [{ id: "ea1" }]),
 }));
-vi.mock("@/utils/workflows/drive-copy", () => ({
+vi.mock("@/utils/workflows/drive-copy", async (importActual) => ({
+  ...(await importActual<typeof import("@/utils/workflows/drive-copy")>()),
   copyWorkflowToDrive: vi.fn(async () => undefined),
   trashWorkflowCopy: vi.fn(async () => undefined),
 }));

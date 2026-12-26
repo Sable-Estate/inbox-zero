@@ -24,7 +24,10 @@ import { CONTENT_OF_OTHERS_NOTICE } from "@/utils/mcp/content-notice";
 import { resolveAppName } from "@/utils/outputs/save-output-from-mcp";
 import { prefixPath } from "@/utils/path";
 import prisma from "@/utils/prisma";
-import { copyWorkflowToDrive } from "@/utils/workflows/drive-copy";
+import {
+  copyWorkflowToDrive,
+  describeWorkflowStart,
+} from "@/utils/workflows/drive-copy";
 
 /**
  * Tools that let a connected AI list, read and save the person's workflows.
@@ -64,16 +67,6 @@ const SENDING_ACTIONS = ["send", "reply", "forward"];
 const NOT_POSSIBLE_YET_ACTIONS = ["post", "invite"];
 const WORD_RECIPIENTS = ["me", "sender", "thread"];
 const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const DAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-];
-
 const NEEDS_OK_MESSAGE =
   "Nothing is sent until you press Allow sending in Raven Elite.";
 
@@ -559,16 +552,7 @@ function scheduleCopy({
 
 function summarize(workflow: EngineWorkflow) {
   const actions = [...new Set(workflow.steps.map((step) => step.do))];
-  return `${describeStart(workflow.trigger)} Does: ${actions.join(", ")}.`;
-}
-
-function describeStart(trigger: WorkflowTrigger) {
-  if (trigger.type === "hand") return "Starts when you ask for it.";
-  if (trigger.type === "schedule") {
-    const days = trigger.days.map((day) => DAY_NAMES[day]).join(", ");
-    return `Starts ${days} at ${trigger.time} (${trigger.time_zone}).`;
-  }
-  return "Starts when a new item arrives that matches its filters.";
+  return `${describeWorkflowStart(workflow.trigger)} Does: ${actions.join(", ")}.`;
 }
 
 function hashRequest({
