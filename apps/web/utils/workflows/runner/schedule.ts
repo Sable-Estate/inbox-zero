@@ -10,15 +10,20 @@ export type DueTime = { runKey: string; at: Date; tooLate: boolean };
 
 // The newest chosen time that lies after `checkedAt` and not after `now`.
 // Days count from 0 = Sunday, as in JavaScript.
+// `since` is when the workflow was first seen ready: a time before it never runs.
 export function findDueTime({
   trigger,
-  checkedAt,
+  checkedAt: lastChecked,
+  since,
   now,
 }: {
   trigger: ScheduleTrigger;
   checkedAt: Date;
+  since?: Date;
   now: Date;
 }): DueTime | null {
+  const checkedAt =
+    since && since.getTime() > lastChecked.getTime() ? since : lastChecked;
   const minutes = parseTime(trigger.time);
   if (minutes === null || !isZone(trigger.time_zone)) return null;
   const zone = trigger.time_zone;
@@ -26,7 +31,11 @@ export function findDueTime({
   const last = localDate(now, zone);
   const first = localDate(checkedAt, zone);
   // Local dates are walked as plain calendar days, newest first.
-  const span = Math.round((last.getTime() - first.getTime()) / DAY_MS);
+  // A week back reaches every chosen weekday, so a long gap stays cheap.
+  const span = Math.min(
+    Math.round((last.getTime() - first.getTime()) / DAY_MS),
+    7,
+  );
   for (let back = 0; back <= span + 1; back++) {
     const day = new Date(last.getTime() - back * DAY_MS);
     if (!trigger.days.includes(day.getUTCDay())) continue;
