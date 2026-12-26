@@ -27,6 +27,8 @@ export function clearRavenDriveChoice(
   ctx.setCookie(RAVEN_DRIVE_CHOICE_COOKIE, "", {
     maxAge: 0,
     path: "/",
-    ...(ctx.context?.secureCookies ? { sameSite: "none", secure: true } : {}),
+    ...(ctx.context?.baseURL?.startsWith("https://")
+      ? { sameSite: "none", secure: true }
+      : {}),
   });
 }
