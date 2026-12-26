@@ -21,6 +21,9 @@ vi.mock("@/utils/engine/run", () => ({
 vi.mock("@/utils/engine/address-books/run", () => ({
   runAddressBooks: (...args: unknown[]) => runAddressBooksMock(...args),
 }));
+vi.mock("@/utils/engine/address-books/signature-links", () => ({
+  runSignatureLinks: vi.fn(),
+}));
 vi.mock("@/utils/engine/tags/changes", () => ({
   sendDueTagChanges: (...args: unknown[]) => sendDueTagChangesMock(...args),
 }));

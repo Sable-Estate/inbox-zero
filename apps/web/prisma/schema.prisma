@@ -3438,6 +3438,7 @@ model EnginePerson {
   retiredAt    DateTime?
   leaseUntil   DateTime?
   nextHealthAt DateTime?
+  nextLinkAt   DateTime? // when the signatures of their contacts are looked at next
   createdAt    DateTime  @default(now())
 
   @@unique([userId], map: "EnginePerson_active_userId_key", where: raw("\"retiredAt\" IS NULL"))

@@ -5,6 +5,7 @@ import { captureException } from "@/utils/error";
 import "@/utils/engine/mail/register";
 import { runEngineSync } from "@/utils/engine/run";
 import { runAddressBooks } from "@/utils/engine/address-books/run";
+import { runSignatureLinks } from "@/utils/engine/address-books/signature-links";
 import { createRunClock } from "@/utils/engine/run-clock";
 import { sendDueTagChanges } from "@/utils/engine/tags/changes";
 import { runStoreFeeds } from "@/utils/engine/store-feeds/run";
@@ -57,6 +58,13 @@ async function run() {
     await runAddressBooks(clock);
   } catch (error) {
     logger.error("Address books crashed", {
+      error: error instanceof Error ? error.name : "error",
+    });
+  }
+  try {
+    await runSignatureLinks(clock);
+  } catch (error) {
+    logger.error("Signature links crashed", {
       error: error instanceof Error ? error.name : "error",
     });
   }

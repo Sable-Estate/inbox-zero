@@ -1,0 +1,191 @@
+import { createHash } from "node:crypto";
+import prisma from "@/utils/prisma";
+import { createScopedLogger } from "@/utils/logger";
+import { addressBooksSupported } from "@/utils/engine/address-books/support";
+import {
+  readMailBody,
+  type ReadMailBody,
+} from "@/utils/engine/address-books/signature-mail";
+import { linkedinFromSignature } from "@/utils/engine/address-books/signature";
+import {
+  EngineHttpError,
+  findContacts,
+  readTimeline,
+  sendContactLinks,
+} from "@/utils/engine/client";
+import type { EngineClaimSubject } from "@/utils/engine/claim";
+import { getEngineConfig } from "@/utils/engine/config";
+import type { RunClock } from "@/utils/engine/run-clock";
+import type { ContactLinkRequest } from "@/utils/engine/types";
+
+const logger = createScopedLogger("engine-signatures");
+
+const HOUR_MS = 60 * 60 * 1000;
+// Our choice: a contact again after a week at the earliest, and only when a
+// newer email came.
+export const REREAD_AFTER_MS = 7 * 24 * HOUR_MS;
+const PEOPLE_PER_RUN = 20;
+const CONTACTS_PER_PERSON = 10;
+const CANDIDATES = 200;
+const NEXT_CHECK_MS = 6 * HOUR_MS;
+
+// The end of a cron run, after the address books. Background work: a few
+// contacts of each person, one email body each.
+export async function runSignatureLinks(
+  clock: RunClock,
+  readBody: ReadMailBody = readMailBody,
+) {
+  if (!getEngineConfig()) return { engine: "off" as const };
+  const now = clock.now();
+  const live = await prisma.engineConnection.findMany({
+    where: {
+      retiredAt: null,
+      signedOut: false,
+      source: { in: ["gmail", "microsoft_mail"] },
+    },
+    select: { personId: true },
+    distinct: ["personId"],
+  });
+  const people = await prisma.enginePerson.findMany({
+    where: {
+      id: { in: live.map((c) => c.personId) },
+      retiredAt: null,
+      OR: [{ nextLinkAt: null }, { nextLinkAt: { lte: now } }],
+    },
+    orderBy: { nextLinkAt: { sort: "asc", nulls: "first" } },
+    take: PEOPLE_PER_RUN,
+  });
+  let links = 0;
+  for (const person of people) {
+    if (clock.expired()) break;
+    try {
+      links += await linkPerson(
+        { personId: person.id, orgId: person.orgId },
+        clock,
+        readBody,
+      );
+    } catch (error) {
+      logger.error("Signature links failed", {
+        error:
+          error instanceof EngineHttpError
+            ? `${error.status} ${error.code}`
+            : error instanceof Error
+              ? error.name
+              : "error",
+      });
+    }
+    await prisma.enginePerson.updateMany({
+      where: { id: person.id },
+      data: { nextLinkAt: new Date(clock.now().getTime() + NEXT_CHECK_MS) },
+    });
+  }
+  return { engine: "on" as const, people: people.length, links };
+}
+
+async function linkPerson(
+  subject: EngineClaimSubject,
+  clock: RunClock,
+  readBody: ReadMailBody,
+) {
+  // Without the routes nothing of this is sent.
+  if (!(await addressBooksSupported(subject))) return 0;
+  const { contacts } = await findContacts(subject, {
+    written_to: true,
+    linkedin: "none",
+    limit: CANDIDATES,
+  });
+  const candidates = contacts.filter((c) => !c.automatic && !c.me);
+  if (candidates.length === 0) return 0;
+
+  const keys = new Map(candidates.map((c) => [c.id, contactKey(c.id)]));
+  const seen = await prisma.engineContactLinkRead.findMany({
+    where: {
+      contactKey: { in: [...keys.values()] },
+      connection: { personId: subject.personId },
+    },
+  });
+  const lastRead = new Map(seen.map((r) => [r.contactKey, r]));
+  const now = clock.now().getTime();
+  const due = candidates
+    .filter((c) => {
+      const read = lastRead.get(keys.get(c.id) as string);
+      return !read || now - read.readAt.getTime() >= REREAD_AFTER_MS;
+    })
+    .slice(0, CONTACTS_PER_PERSON);
+
+  const wanted: ContactLinkRequest["links"] = [];
+  for (const contact of due) {
+    if (clock.expired()) break;
+    const key = keys.get(contact.id) as string;
+    const previous = lastRead.get(key);
+    const { items } = await readTimeline(subject, { contact: contact.id });
+    const newest = items.find((i) => i.direction === "from" && !i.shared);
+    const connection = newest
+      ? await prisma.engineConnection.findFirst({
+          where: {
+            id: newest.connection_id,
+            personId: subject.personId,
+            retiredAt: null,
+            signedOut: false,
+            source: { in: ["gmail", "microsoft_mail"] },
+          },
+        })
+      : null;
+    // No email of theirs, or no newer one than the one read last: nothing.
+    if (!newest || !connection || previous?.itemId === newest.item_id) {
+      await rememberRead(
+        previous?.connectionId ?? connection?.id,
+        key,
+        previous?.itemId ?? null,
+        clock,
+      );
+      continue;
+    }
+    let linkedin: string | null = null;
+    try {
+      const body = await readBody(connection, newest.item_id);
+      if (body && !body.list) linkedin = linkedinFromSignature(body);
+    } catch (error) {
+      // Not read now; tried again with the next run.
+      logger.warn("Mail body not read for a signature", {
+        error: error instanceof Error ? error.name : "error",
+      });
+      continue;
+    }
+    await rememberRead(connection.id, key, newest.item_id, clock, previous);
+    if (linkedin)
+      wanted.push({
+        connection_id: connection.id,
+        item_id: newest.item_id,
+        address: contact.address,
+        linkedin,
+      });
+  }
+  if (wanted.length === 0) return 0;
+  const answer = await sendContactLinks(subject, { links: wanted });
+  return answer.saved;
+}
+
+async function rememberRead(
+  connectionId: string | undefined,
+  contactKey: string,
+  itemId: string | null,
+  clock: RunClock,
+  previous?: { connectionId: string } | undefined,
+) {
+  if (!connectionId) return;
+  if (previous && previous.connectionId !== connectionId)
+    await prisma.engineContactLinkRead.deleteMany({
+      where: { connectionId: previous.connectionId, contactKey },
+    });
+  await prisma.engineContactLinkRead.upsert({
+    where: { connectionId_contactKey: { connectionId, contactKey } },
+    create: { connectionId, contactKey, itemId, readAt: clock.now() },
+    update: { itemId, readAt: clock.now() },
+  });
+}
+
+// What is kept of a contact is a hash, never the address or the engine's id.
+function contactKey(contactId: string) {
+  return createHash("sha256").update(contactId).digest("hex");
+}
