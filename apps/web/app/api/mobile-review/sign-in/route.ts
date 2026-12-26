@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { NextResponse } from "next/server";
 import { withError } from "@/utils/middleware";
+import { getRequestDevice } from "@/utils/devices/request-device";
 import { createMobileReviewSession } from "@/utils/mobile-review";
 
 const signInSchema = z.object({
@@ -21,6 +22,7 @@ export const POST = withError("mobile-review/sign-in", async (request) => {
     code: body.code,
     email: body.email,
     logger: request.logger,
+    device: getRequestDevice(request.headers),
   });
 
   request.logger.info("Created mobile review session", {

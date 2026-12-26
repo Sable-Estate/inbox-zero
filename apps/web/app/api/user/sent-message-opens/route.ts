@@ -55,6 +55,7 @@ async function getData(emailAccountId: string, threadIds: string[]) {
       firstOpenedAt: true,
       lastOpenedAt: true,
       openCount: true,
+      autoLoadedAt: true,
     },
   });
 
@@ -66,6 +67,7 @@ async function getData(emailAccountId: string, threadIds: string[]) {
       firstOpenedAt: string | null;
       lastOpenedAt: string | null;
       openCount: number;
+      autoLoadedAt: string | null;
     }
   > = {};
 
@@ -77,6 +79,7 @@ async function getData(emailAccountId: string, threadIds: string[]) {
       firstOpenedAt: row.firstOpenedAt?.toISOString() ?? null,
       lastOpenedAt: row.lastOpenedAt?.toISOString() ?? null,
       openCount: row.openCount,
+      autoLoadedAt: row.autoLoadedAt?.toISOString() ?? null,
     };
   }
 

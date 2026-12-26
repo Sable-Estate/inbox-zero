@@ -20,6 +20,7 @@ import {
   ShieldCheckIcon,
   SmartphoneIcon,
   SparklesIcon,
+  SunIcon,
   Users2Icon,
   ZapIcon,
 } from "lucide-react";
@@ -123,8 +124,8 @@ const APP_NAVIGATION: Array<
     name: "Today",
     label: msg`Today`,
     path: "/today",
-    icon: CalendarIcon,
-    built: false,
+    icon: SunIcon,
+    built: true,
   },
   {
     name: "Emails",
