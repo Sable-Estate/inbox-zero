@@ -80,9 +80,19 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.ENGINE_STUB_URL)(
     });
     afterEach(() => unregisterEngineFeed("calendar"));
     afterAll(async () => {
-      await prisma.engineOutbox.deleteMany();
-      await prisma.engineConnection.deleteMany();
-      await prisma.enginePerson.deleteMany();
+      // Only this test's own rows: a shared database holds other tests' data.
+      const person = await prisma.enginePerson.findFirst({
+        where: { userId: user },
+      });
+      if (person) {
+        await prisma.engineOutbox.deleteMany({
+          where: { personId: person.id },
+        });
+        await prisma.engineConnection.deleteMany({
+          where: { personId: person.id },
+        });
+        await prisma.enginePerson.deleteMany({ where: { id: person.id } });
+      }
       await prisma.calendarConnection.deleteMany({
         where: { emailAccountId: user },
       });
@@ -148,8 +158,15 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.ENGINE_STUB_URL)(
       await step();
       expect(await held()).toHaveLength(600);
 
-      // A replay sends nothing new and loses nothing.
-      await prisma.engineMailItem.updateMany({ data: { mark: null } });
+      // A replay sends nothing new and loses nothing. Only this connection's
+      // marks are cleared, never another test's rows.
+      const engineConnection = await prisma.engineConnection.findFirstOrThrow({
+        where: { sourceRowId: connection.id },
+      });
+      await prisma.engineMailItem.updateMany({
+        where: { connectionId: engineConnection.id },
+        data: { mark: null },
+      });
       await step();
       expect(await held()).toHaveLength(600);
 

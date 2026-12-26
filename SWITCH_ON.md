@@ -5,3 +5,5 @@
 | `ENGINE_SLACK_WORKSPACES` | off (unset or empty: no Slack chat links are sent) | comma-separated Slack workspace ids, with optional spaces; Teams chat links are unaffected | engine identity, search, reconciliation and store feeds |
 | `OPEN_TRACKING_DEFAULT_ON_USERS` | off (unset or empty: nobody; read status stays off for a mailbox until its owner switches it on in Settings) | comma-separated sign-in addresses (the user's own address, not a mailbox address), spaces and capitals ignored; applies to every mailbox of those people that never chose; a choice in Settings wins | `utils/email/sent-message-open/sent-message-open-tracking.ts`, sent-mail tracking picture, Settings read status |
 | `EMAIL_TEST_SINK` | off (unset) | catch-all email address; logs a warning in production | Gmail, Outlook and Resend sends and drafts |
+
+The calendar reader stores an all-day event as midnight UTC of the provider's own date string (Google's `date`, Microsoft's `isAllDay`), so its day reads the same in every zone and is not shifted into the calendar's own zone.
