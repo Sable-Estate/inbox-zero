@@ -1,4 +1,4 @@
-import type { PrismaPromise } from "@/generated/prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import {
   addSubjectMember,
@@ -29,7 +29,7 @@ export async function prepareProjectsForMerge({
 }: {
   sourceUserId: string;
   targetUserId: string;
-}): Promise<PrismaPromise<unknown>[]> {
+}): Promise<Prisma.PrismaPromise<unknown>[]> {
   const persons = await prisma.enginePerson.findMany({
     where: { userId: sourceUserId },
   });

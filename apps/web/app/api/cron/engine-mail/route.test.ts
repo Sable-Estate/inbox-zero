@@ -50,6 +50,7 @@ describe("engine sync cron route", () => {
     });
     const response = await GET(
       new Request(URL, { headers: { authorization: "Bearer cron-secret" } }),
+      { params: Promise.resolve({}) },
     );
     expect(order).toEqual(["projects", "mail"]);
     expect(runProjectWorkerMock).toHaveBeenCalledWith({ budgetMs: 40_000 });
