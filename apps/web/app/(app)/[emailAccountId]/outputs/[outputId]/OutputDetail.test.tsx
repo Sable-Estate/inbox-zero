@@ -7,29 +7,36 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   mockUseSwr,
+  mockUseSWRConfig,
+  mockScopedMutate,
   mockPush,
   mockExecuteDelete,
-  mockExecuteRestore,
+  mockRestoreOutputAction,
   mockUseAction,
   mockToastUndo,
   mockToastSuccess,
   mockToastError,
 } = vi.hoisted(() => ({
   mockUseSwr: vi.fn(),
+  mockUseSWRConfig: vi.fn(),
+  mockScopedMutate: vi.fn(),
   mockPush: vi.fn(),
   mockExecuteDelete: vi.fn(),
-  mockExecuteRestore: vi.fn(),
+  mockRestoreOutputAction: vi.fn(),
   mockUseAction: vi.fn(),
   mockToastUndo: vi.fn(),
   mockToastSuccess: vi.fn(),
   mockToastError: vi.fn(),
 }));
 
-vi.mock("swr", () => ({ default: mockUseSwr }));
+vi.mock("swr", () => ({
+  default: mockUseSwr,
+  useSWRConfig: mockUseSWRConfig,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
 }));
@@ -41,7 +48,7 @@ vi.mock("next-safe-action/hooks", () => ({
 }));
 vi.mock("@/utils/actions/outputs", () => ({
   deleteOutputAction: { bind: () => "bound-delete" },
-  restoreOutputAction: { bind: () => "bound-restore" },
+  restoreOutputAction: mockRestoreOutputAction,
 }));
 vi.mock("@/components/Toast", () => ({
   toastUndo: mockToastUndo,
@@ -58,6 +65,10 @@ import { OutputDetail } from "./OutputDetail";
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+beforeEach(() => {
+  mockUseSWRConfig.mockReturnValue({ mutate: mockScopedMutate });
 });
 
 const baseOutput = {
@@ -138,12 +149,9 @@ describe("OutputDetail", () => {
       isLoading: false,
     });
     let onDeleteSuccess: (() => void) | undefined;
-    mockUseAction.mockImplementation((action: string, options) => {
-      if (action === "bound-delete") {
-        onDeleteSuccess = options?.onSuccess;
-        return { execute: mockExecuteDelete, isExecuting: false };
-      }
-      return { execute: mockExecuteRestore, isExecuting: false };
+    mockUseAction.mockImplementation((_action: string, options) => {
+      onDeleteSuccess = options?.onSuccess;
+      return { execute: mockExecuteDelete, isExecuting: false };
     });
 
     render(<OutputDetail outputId="out_1" />);
@@ -157,10 +165,71 @@ describe("OutputDetail", () => {
 
     expect(mockPush).toHaveBeenCalledWith("/account-1/outputs");
     expect(mockToastUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores and refreshes the outputs list and detail cache without a reload", async () => {
+    mockUseSwr.mockReturnValue({
+      data: baseOutput,
+      error: undefined,
+      isLoading: false,
+    });
+    mockUseAction.mockReturnValue({
+      execute: mockExecuteDelete,
+      isExecuting: false,
+    });
+    mockRestoreOutputAction.mockResolvedValue({ data: undefined });
+
+    render(<OutputDetail outputId="out_1" />);
+    fireEvent.click(screen.getByText("Delete"));
+    const onSuccess = mockUseAction.mock.calls[0][1]?.onSuccess;
+    act(() => {
+      onSuccess?.();
+    });
 
     const undoOptions = mockToastUndo.mock.calls[0][0];
-    undoOptions.onUndo();
-    expect(mockExecuteRestore).toHaveBeenCalledWith({ outputId: "out_1" });
+    await act(async () => {
+      await undoOptions.onUndo();
+    });
+
+    expect(mockRestoreOutputAction).toHaveBeenCalledWith({
+      outputId: "out_1",
+    });
+    expect(mockScopedMutate).toHaveBeenCalledTimes(1);
+    const keyMatcher = mockScopedMutate.mock.calls[0][0];
+    expect(keyMatcher("/api/user/outputs")).toBe(true);
+    expect(keyMatcher("/api/user/outputs?cursor=abc")).toBe(true);
+    expect(keyMatcher("/api/user/outputs/out_1")).toBe(true);
+    expect(keyMatcher("/api/user/other")).toBe(false);
+  });
+
+  it("tells the person when Undo fails", async () => {
+    mockUseSwr.mockReturnValue({
+      data: baseOutput,
+      error: undefined,
+      isLoading: false,
+    });
+    mockUseAction.mockReturnValue({
+      execute: mockExecuteDelete,
+      isExecuting: false,
+    });
+    mockRestoreOutputAction.mockResolvedValue({
+      serverError: "Output not found.",
+    });
+
+    render(<OutputDetail outputId="out_1" />);
+    fireEvent.click(screen.getByText("Delete"));
+    const onSuccess = mockUseAction.mock.calls[0][1]?.onSuccess;
+    act(() => {
+      onSuccess?.();
+    });
+
+    const undoOptions = mockToastUndo.mock.calls[0][0];
+    await act(async () => {
+      await undoOptions.onUndo();
+    });
+
+    expect(mockToastError).toHaveBeenCalledTimes(1);
+    expect(mockScopedMutate).not.toHaveBeenCalled();
   });
 
   it("copies the text to the clipboard", async () => {
