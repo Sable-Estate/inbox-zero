@@ -115,14 +115,22 @@ function RavenDriveInner() {
   const listKey = (params.bin ? binKey?.[0] : fileKey?.[0]) ?? "";
   const items = useMemo(
     () =>
-      [...(data?.items ?? []), ...(moreItems[listKey] ?? [])].sort((a, b) =>
-        a.kind === b.kind
-          ? a.name.localeCompare(b.name)
-          : a.kind === "folder"
-            ? -1
-            : 1,
-      ),
-    [data, moreItems, listKey],
+      [
+        ...((params.bin ? binData?.items : data?.items) ?? []),
+        ...(moreItems[listKey] ?? []),
+      ]
+        .filter(
+          (item, index, all) =>
+            all.findIndex((candidate) => candidate.id === item.id) === index,
+        )
+        .sort((a, b) =>
+          a.kind === b.kind
+            ? a.name.localeCompare(b.name)
+            : a.kind === "folder"
+              ? -1
+              : 1,
+        ),
+    [params.bin, binData, data, moreItems, listKey],
   );
   const listedOpenItem = items.find((item) => item.id === params.file) ?? null;
   const metadataKey =
@@ -148,9 +156,12 @@ function RavenDriveInner() {
   const folderInput = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const nextMarker = params.bin
-    ? (markers[listKey] ?? binData?.nextMarker)
-    : (markers[listKey] ?? data?.nextMarker);
+  const nextMarker =
+    listKey in markers
+      ? markers[listKey]
+      : params.bin
+        ? binData?.nextMarker
+        : data?.nextMarker;
   const loadMore = useCallback(async () => {
     if (!space || !listKey || !nextMarker || loadingMore) return;
     setLoadingMore(true);
@@ -199,6 +210,15 @@ function RavenDriveInner() {
     mutateBin();
     mutateSpaces();
   }, [mutate, mutateBin, mutateSpaces]);
+  const resetLoadedPages = useCallback(() => {
+    setMoreItems((current) => ({ ...current, [listKey]: [] }));
+    setMarkers((current) => {
+      const next = { ...current };
+      delete next[listKey];
+      return next;
+    });
+    setSelected(new Set());
+  }, [listKey]);
   const startUpload = useCallback(
     async (files: File[], folderId?: string) => {
       if (!space || files.length === 0) return;
@@ -221,13 +241,15 @@ function RavenDriveInner() {
           throw new Error(getActionErrorMessage(result));
         },
       });
+      resetLoadedPages();
       refresh();
     },
-    [space, params.folder, refresh],
+    [space, params.folder, resetLoadedPages, refresh],
   );
 
   useEffect(() => {
-    if (space && params.space !== space.id) setParams({ space: space.id });
+    if (space && params.space !== space.id)
+      setParams((current) => ({ ...current, space: space.id }));
   }, [space, params.space, setParams]);
   useEffect(() => {
     if (spaceData?.availability === "not_linked" && spaces.length === 0) {
@@ -244,8 +266,10 @@ function RavenDriveInner() {
       | Promise<DriveActionResult>
       | ((taskIds?: Record<string, string>) => Promise<DriveActionResult>),
     undo?: () => Promise<void>,
+    onFailure?: (failures: DriveResult[]) => void,
   ) => {
     let taskIds: Record<string, string> | undefined;
+    const failures: DriveResult[] = [];
     for (;;) {
       const result = await (typeof action === "function"
         ? action(taskIds)
@@ -253,10 +277,16 @@ function RavenDriveInner() {
       if (result.serverError || result.validationErrors) {
         setMoving({});
         toastError({ description: getActionErrorMessage(result) });
+        onFailure?.([]);
         refresh();
         return null;
       }
       const entries = driveResults(result.data);
+      failures.push(
+        ...entries.filter(
+          (entry) => entry.completed === false && !entry.item?.taskId,
+        ),
+      );
       const pending = entries.filter(
         (entry) => entry.completed === false && entry.item?.taskId,
       );
@@ -271,14 +301,17 @@ function RavenDriveInner() {
         continue;
       }
       setMoving({});
-      const failed = entries.find((entry) => entry.completed === false);
+      const failed =
+        entries.find((entry) => entry.completed === false) ?? failures[0];
       if (failed) {
         toastError({
           description: failed.note ?? t`Raven Drive could not finish this.`,
         });
+        onFailure?.(failures);
         refresh();
         return result.data;
       }
+      resetLoadedPages();
       if (undo)
         toastSuccess({
           description: t`Done`,
@@ -291,6 +324,12 @@ function RavenDriveInner() {
   const remove = async (ids: string[]) => {
     if (!space) return;
     const previous = items.filter((item) => ids.includes(item.id));
+    setMoreItems((current) => ({
+      ...current,
+      [listKey]: (current[listKey] ?? []).filter(
+        (item) => !ids.includes(item.id),
+      ),
+    }));
     await mutate(
       (current) =>
         current
@@ -307,7 +346,7 @@ function RavenDriveInner() {
           null,
           space.emailAccountId,
         )({
-          itemIds: ids,
+          itemIds: taskIds ? Object.keys(taskIds) : ids,
           taskIds,
           spaceId: space.kind === "team" ? space.id : undefined,
         }),
@@ -325,6 +364,21 @@ function RavenDriveInner() {
           );
         refresh();
       },
+      (failures) =>
+        setMoreItems((current) => {
+          const failedIds = new Set(
+            failures.map((failure) => failure.item?.id).filter(Boolean),
+          );
+          return {
+            ...current,
+            [listKey]: [
+              ...(current[listKey] ?? []),
+              ...previous.filter(
+                (item) => failures.length === 0 || failedIds.has(item.id),
+              ),
+            ],
+          };
+        }),
     );
     setSelected(new Set());
   };
@@ -338,7 +392,7 @@ function RavenDriveInner() {
           null,
           activeSpace.emailAccountId,
         )({
-          itemIds: ids,
+          itemIds: taskIds ? Object.keys(taskIds) : ids,
           toFolderId,
           taskIds,
           spaceId: activeSpace.kind === "team" ? activeSpace.id : undefined,
@@ -373,7 +427,8 @@ function RavenDriveInner() {
       : "";
   const canPreview =
     openItem &&
-    (openItem.size ?? 0) <= 50 * 1024 * 1024 &&
+    typeof openItem.size === "number" &&
+    openItem.size <= 50 * 1024 * 1024 &&
     isPreviewableAttachment({
       mimeType: mimeOf(openItem),
       filename: openItem.name,
@@ -415,9 +470,7 @@ function RavenDriveInner() {
   }
 
   const shownBin = Boolean(params.bin);
-  const shownItems = shownBin
-    ? [...(binData?.items ?? []), ...(moreItems[listKey] ?? [])]
-    : items;
+  const shownItems = items;
   const showList = !isPhone || !openItem;
   return (
     <div className="flex h-[calc(100svh-5rem)] max-[820px]:h-[calc(100svh-12rem)] flex-col">
@@ -453,7 +506,10 @@ function RavenDriveInner() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
-              <DropdownMenuItem onSelect={() => folderInput.current?.click()}>
+              <DropdownMenuItem
+                className="min-h-[44px]"
+                onSelect={() => folderInput.current?.click()}
+              >
                 <Trans>Upload a folder</Trans>
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -494,6 +550,7 @@ function RavenDriveInner() {
                 <DropdownMenuContent className="w-80">
                   {spaces.map((item) => (
                     <DropdownMenuItem
+                      className="min-h-[44px]"
                       key={item.id}
                       disabled={item.unavailable}
                       onSelect={() =>
@@ -524,6 +581,7 @@ function RavenDriveInner() {
                     <>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
+                        className="min-h-[44px]"
                         onSelect={() =>
                           setParams({
                             bin: params.bin ? null : "1",
@@ -537,6 +595,7 @@ function RavenDriveInner() {
                   )}
                   {space?.organizationId && (
                     <DropdownMenuItem
+                      className="min-h-[44px]"
                       onSelect={() =>
                         router.push(
                           `/organization/${space.organizationId}/teams`,
@@ -591,7 +650,7 @@ function RavenDriveInner() {
                     /
                     <button
                       type="button"
-                      className="min-h-[36px]"
+                      className="min-h-[44px]"
                       onClick={() =>
                         setParams({
                           folder: part.id === space?.id ? null : part.id,
@@ -811,6 +870,7 @@ function RavenDriveInner() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
                       <DropdownMenuItem
+                        className="min-h-[44px]"
                         onSelect={() => {
                           setText(openItem.name);
                           setDialog("rename");
@@ -819,6 +879,7 @@ function RavenDriveInner() {
                         <Trans>Rename</Trans>
                       </DropdownMenuItem>
                       <DropdownMenuItem
+                        className="min-h-[44px]"
                         onSelect={() => {
                           setSelected(new Set([openItem.id]));
                           setDialog("move");
@@ -827,11 +888,17 @@ function RavenDriveInner() {
                         <Trans>Move</Trans>
                       </DropdownMenuItem>
                       {space.canShare && (
-                        <DropdownMenuItem onSelect={() => setDialog("share")}>
+                        <DropdownMenuItem
+                          className="min-h-[44px]"
+                          onSelect={() => setDialog("share")}
+                        >
                           <Trans>Share</Trans>
                         </DropdownMenuItem>
                       )}
-                      <DropdownMenuItem onSelect={() => remove([openItem.id])}>
+                      <DropdownMenuItem
+                        className="min-h-[44px]"
+                        onSelect={() => remove([openItem.id])}
+                      >
                         <Trans>Delete</Trans>
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -1041,12 +1108,18 @@ function ShareDialog({
           <span className="flex-1">
             <Trans>Ends {formatWhen(link.expiresAt)}</Trans>
           </span>
-          <Button variant="outline" size="sm" onClick={() => copy(link.url)}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-[44px]"
+            onClick={() => copy(link.url)}
+          >
             <Trans>Copy</Trans>
           </Button>
           <Button
             variant="ghost"
             size="sm"
+            className="min-h-[44px]"
             onClick={async () => {
               await stopRavenDriveShareAction.bind(
                 null,
@@ -1093,7 +1166,7 @@ function toStorageFile(item: RavenDriveFileItem): StorageFileItem {
     mimeType: item.kind === "folder" ? null : mimeOf(item),
     folder: item.kind === "folder" ? "Folder" : null,
     sizeBytes: item.size ?? null,
-    modifiedAt: item.updatedAt ?? null,
+    modifiedAt: item.trashedAt ?? item.updatedAt ?? null,
     link: null,
     sourceMessageId: null,
     owner: null,

@@ -51,7 +51,12 @@ export function RavenDriveUploadPanel() {
             </Button>
           )}
           {job.status === "failed" && (
-            <Button variant="outline" size="sm" onClick={job.retry}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-[44px]"
+              onClick={job.retry}
+            >
               <Trans>Try again</Trans>
             </Button>
           )}

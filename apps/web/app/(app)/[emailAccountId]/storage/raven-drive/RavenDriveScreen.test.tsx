@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
@@ -14,7 +15,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   isPhone: false,
   fetch: vi.fn(),
-  remove: vi.fn(async () => ({ data: {} })),
+  remove: vi.fn(async (): Promise<{ data: unknown }> => ({ data: {} })),
+  move: vi.fn(
+    async (): Promise<{ data: unknown }> => ({
+      data: { results: [] },
+    }),
+  ),
+  restore: vi.fn(async (): Promise<{ data: unknown }> => ({ data: {} })),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }));
@@ -40,15 +47,16 @@ vi.mock("@/utils/actions/raven-drive", () => ({
     data: { folder: { id: "new-folder" } },
   }),
   deleteRavenDriveItemsAction: mocks.remove,
-  moveRavenDriveItemsAction: async () => ({ data: { results: [] } }),
+  moveRavenDriveItemsAction: mocks.move,
   renameRavenDriveItemAction: async () => ({ data: {} }),
-  restoreRavenDriveItemAction: async () => ({ data: {} }),
+  restoreRavenDriveItemAction: mocks.restore,
   shareRavenDriveItemAction: async () => ({ data: {} }),
   starRavenDriveItemAction: async () => ({ data: {} }),
   stopRavenDriveShareAction: async () => ({ data: {} }),
 }));
 
 import { RavenDriveScreen } from "./RavenDriveScreen";
+import { formatWhen } from "../file-list";
 
 const spaces = {
   availability: "ready",
@@ -86,6 +94,10 @@ beforeEach(() => {
   mocks.isPhone = false;
   mocks.fetch.mockClear();
   mocks.remove.mockClear();
+  mocks.move.mockClear();
+  mocks.restore.mockClear();
+  mocks.toastSuccess.mockClear();
+  mocks.toastError.mockClear();
   mocks.fetch.mockImplementation(async (url: string) => {
     const value = url.includes("/spaces")
       ? spaces
@@ -101,10 +113,10 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function renderScreen() {
+function renderScreen(searchParams?: string) {
   return render(
     <SWRConfig value={{ dedupingInterval: 0, provider: () => new Map() }}>
-      <NuqsTestingAdapter>
+      <NuqsTestingAdapter searchParams={searchParams} hasMemory>
         <RavenDriveScreen />
       </NuqsTestingAdapter>
     </SWRConfig>,
@@ -126,6 +138,34 @@ describe("Raven Drive screen", () => {
         "download",
       ),
     ).toBe("Zed.html");
+    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+  });
+
+  it("opens TIFF previews but does not offer preview above 50 MB", async () => {
+    mocks.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/spaces")) return Response.json(spaces);
+      return Response.json({
+        ...files,
+        items: [
+          { id: "image", name: "Scan.tiff", kind: "file", size: 20 },
+          {
+            id: "large",
+            name: "Large.pdf",
+            kind: "file",
+            size: 51 * 1024 * 1024,
+          },
+          { id: "unknown", name: "Unknown.png", kind: "file" },
+        ],
+      });
+    });
+    renderScreen();
+    fireEvent.click(await screen.findByRole("button", { name: /Scan.tiff/ }));
+    expect(await screen.findByRole("button", { name: "Open" })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Large.pdf/ }));
+    await screen.findByRole("heading", { name: "Large.pdf" });
+    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Unknown.png/ }));
+    await screen.findByRole("heading", { name: "Unknown.png" });
     expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
   });
 
@@ -158,12 +198,13 @@ describe("Raven Drive screen", () => {
     fireEvent.keyDown(list, { key: "Delete" });
     await waitFor(() =>
       expect(mocks.remove).toHaveBeenCalledWith(
+        "mailbox-one",
         expect.objectContaining({ itemIds: ["z-file"] }),
       ),
     );
   });
 
-  it("polls a pending delete with the same task before reporting Done", async () => {
+  it("polls only pending rows with the same task before reporting Done", async () => {
     mocks.remove
       .mockResolvedValueOnce({
         data: {
@@ -172,6 +213,7 @@ describe("Raven Drive screen", () => {
               completed: false,
               item: { id: "z-file", taskId: "task-one" },
             },
+            { completed: true, item: { id: "folder-a" } },
           ],
         },
       })
@@ -183,16 +225,64 @@ describe("Raven Drive screen", () => {
         },
       });
     renderScreen();
-    fireEvent.click(await screen.findByRole("button", { name: /Zed.html/ }));
-    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    fireEvent.click(await screen.findByText("Delete"));
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Select Zed.html" }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(
       () => {
         expect(mocks.remove).toHaveBeenCalledTimes(2);
-        expect(mocks.remove).toHaveBeenLastCalledWith(
-          expect.objectContaining({ taskIds: { "z-file": "task-one" } }),
-        );
+        expect(mocks.remove).toHaveBeenLastCalledWith("mailbox-one", {
+          itemIds: ["z-file"],
+          taskIds: { "z-file": "task-one" },
+          spaceId: undefined,
+        });
         expect(mocks.toastSuccess).toHaveBeenCalled();
+      },
+      { timeout: 2500 },
+    );
+  });
+
+  it("polls a pending move with the same task", async () => {
+    mocks.move
+      .mockResolvedValueOnce({
+        data: {
+          results: [
+            {
+              completed: false,
+              item: { id: "z-file", taskId: "move-one", moved: false },
+            },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          results: [
+            {
+              completed: true,
+              item: { id: "z-file", taskId: "move-one", moved: true },
+            },
+          ],
+        },
+      });
+    renderScreen();
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Select Zed.html" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
+    const moveDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(moveDialog).getByRole("button", { name: "Move" }));
+    await waitFor(
+      () => {
+        expect(mocks.move).toHaveBeenCalledTimes(2);
+        expect(mocks.move).toHaveBeenLastCalledWith(
+          "mailbox-one",
+          expect.objectContaining({
+            itemIds: ["z-file"],
+            taskIds: { "z-file": "move-one" },
+          }),
+        );
       },
       { timeout: 2500 },
     );
@@ -213,6 +303,101 @@ describe("Raven Drive screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
     expect(await screen.findByText("Aardvark.pdf")).not.toBeNull();
     expect(screen.getByText("Alpha")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+
+    mocks.remove.mockResolvedValueOnce({
+      data: {
+        results: [
+          { completed: false, item: { id: "file-a" }, note: "Not deleted" },
+        ],
+      },
+    });
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Select Aardvark.pdf" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith({
+        description: "Not deleted",
+      }),
+    );
+    expect(screen.getByText("Aardvark.pdf")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("shows recycle-bin deletion dates and loads another bin page", async () => {
+    const trashedAt = "2025-03-04T12:00:00Z";
+    mocks.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/spaces")) return Response.json(spaces);
+      if (url.includes("/recycle-bin")) {
+        return Response.json({
+          items: url.includes("marker=page-2")
+            ? [{ id: "old-two", name: "Second.txt", kind: "file" }]
+            : [
+                {
+                  id: "old-one",
+                  name: "First.txt",
+                  kind: "file",
+                  trashedAt,
+                },
+              ],
+          nextMarker: url.includes("marker=page-2") ? null : "page-2",
+        });
+      }
+      return Response.json(files);
+    });
+    renderScreen("space=space-one");
+    await screen.findByText("Alpha");
+    const trigger = (
+      await screen.findAllByRole("button", {
+        name: "My Raven Drive",
+      })
+    )[0];
+    fireEvent.pointerDown(trigger);
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByText("Recycle bin"));
+    expect(await screen.findByText(formatWhen(trashedAt))).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(() =>
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        expect.stringContaining("marker=page-2"),
+        expect.anything(),
+      ),
+    );
+    expect(await screen.findByText("Second.txt")).not.toBeNull();
+    expect(screen.getByText("First.txt")).not.toBeNull();
+  });
+
+  it("does not report Done when a single-item restore fails", async () => {
+    mocks.restore.mockResolvedValueOnce({
+      data: { completed: false, item: { id: "old-one" }, note: "Not restored" },
+    });
+    mocks.fetch.mockImplementation(async (url: string) => {
+      if (url.includes("/spaces")) return Response.json(spaces);
+      if (url.includes("/recycle-bin"))
+        return Response.json({
+          items: [{ id: "old-one", name: "First.txt", kind: "file" }],
+          nextMarker: null,
+        });
+      return Response.json(files);
+    });
+    renderScreen("space=space-one");
+    await screen.findByText("Alpha");
+    const trigger = (
+      await screen.findAllByRole("button", {
+        name: "My Raven Drive",
+      })
+    )[0];
+    fireEvent.pointerDown(trigger);
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByText("Recycle bin"));
+    fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
+    await waitFor(() =>
+      expect(mocks.toastError).toHaveBeenCalledWith({
+        description: "Not restored",
+      }),
+    );
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
   });
 
   it("shows setup state without creating a drive", async () => {
