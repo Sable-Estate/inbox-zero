@@ -1427,6 +1427,14 @@ msgstr "업무, 프로젝트 또는 선호도에 관한 정보를 추가하세�
 msgid "Add Knowledge"
 msgstr "지식 추가"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "Add LinkedIn"
+msgstr "LinkedIn 추가"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Add LinkedIn to {address}"
+msgstr "{address}에 LinkedIn 추가"
+
 #: app/(app)/accounts/AddAccount.tsx
 msgid "Add Microsoft"
 msgstr "Microsoft 추가"
@@ -2802,6 +2810,7 @@ msgstr "목요일 통화 일정을 옮길 수 있을까요?"
 #: components/assistant-chat/tools.tsx
 #: components/BulkArchiveCards.tsx
 #: components/ConfirmDialog.tsx
+#: components/email-list/ContactLinkedin.tsx
 #: components/email-list/ThreadDeliveryStatus.tsx
 #: components/FeedbackDialog.tsx
 #: components/InviteMemberModal.tsx
@@ -3279,8 +3288,13 @@ msgid "CC: {cc}"
 msgstr "참조: {cc}"
 
 #: app/(app)/[emailAccountId]/meetings/MeetingRecorderOnboarding.tsx
+#: components/email-list/ContactLinkedin.tsx
 msgid "Change"
 msgstr "변경"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Change LinkedIn of {address}"
+msgstr "{address}의 LinkedIn 변경"
 
 #: app/(app)/[emailAccountId]/settings/BillingSection.tsx
 msgid "Change plan"
@@ -8828,6 +8842,18 @@ msgstr "링크 URL"
 msgid "LinkedIn & web research"
 msgstr "LinkedIn 및 웹 조사"
 
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile address of {address}"
+msgstr "{address}의 LinkedIn 프로필 주소"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile of {name}"
+msgstr "{name}의 LinkedIn 프로필"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "LinkedIn profile removed from {name}"
+msgstr "{name}에서 LinkedIn 프로필을 제거했습니다"
+
 #: app/(app)/[emailAccountId]/settings/ConnectedAppsSection.tsx
 msgid "Linking..."
 msgstr "연결 중..."
@@ -10433,6 +10459,10 @@ msgstr "설정되지 않음"
 #: components/team-comments/CommentComposer.tsx
 msgid "Not shared yet"
 msgstr "아직 공유되지 않음"
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "Not this person"
+msgstr "이 사람이 아닙니다"
 
 #: app/(app)/[emailAccountId]/smart-categories/CreateCategoryButton.tsx
 msgid "Note: editing a category name/description only impacts future categorization. Existing email addresses in this category will not be affected."
@@ -12300,6 +12330,7 @@ msgstr "토요일"
 #: components/assistant-chat/RenameChatDialog.tsx
 #: components/assistant-chat/save-reply-button.tsx
 #: components/BulkArchiveCards.tsx
+#: components/email-list/ContactLinkedin.tsx
 msgid "Save"
 msgstr "저장"
 
@@ -14041,6 +14072,10 @@ msgstr "$49.00 결제해 주셔서 감사합니다. 영수증을 첨부했어요
 #: providers/ChatProvider.tsx
 msgid "That chat belongs to another email account, so we started a new one. Send your message again."
 msgstr "해당 채팅은 다른 이메일 계정에 속해 있어서 새 채팅을 시작했어요. 메시지를 다시 보내 주세요."
+
+#: components/email-list/ContactLinkedin.tsx
+msgid "That is not a LinkedIn profile address."
+msgstr "LinkedIn 프로필 주소가 아닙니다."
 
 #: app/(app)/[emailAccountId]/assistant/ConditionSteps.tsx
 msgid "That matches:"
