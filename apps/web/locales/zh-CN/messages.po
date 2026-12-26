@@ -8742,6 +8742,10 @@ msgstr "已加星标"
 msgid "Is unread"
 msgstr "未读"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "It can't be added again yet: the earlier copy is still being taken back."
+msgstr "暂时无法再次添加:之前的副本仍在撤回中。"
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It can't be shared here."
 msgstr "无法在此共享。"
@@ -11618,6 +11622,10 @@ msgstr "仅限我组织的通话"
 msgid "Only calls with people outside my company"
 msgstr "仅限与公司外部人员的通话"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Only colleagues of this organization can be added."
+msgstr "只能添加此组织的同事。"
+
 #: app/(app)/[emailAccountId]/assistant/settings/DraftConfidenceSetting.tsx
 msgid "Only draft when the AI is very sure of the right reply. Many emails will get no draft."
 msgstr "仅当 AI 非常确定正确回复时才起草。许多邮件不会生成草稿。"
@@ -12378,6 +12386,7 @@ msgstr "Projects"
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 #: components/AddToProject.tsx
 msgid "Projects can't be reached right now"
 msgstr "目前无法访问项目"
@@ -15379,6 +15388,10 @@ msgstr "回答中断。"
 msgid "The authentication request was invalid. Please try again."
 msgstr "身份验证请求无效。请重试。"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "The change was not accepted."
+msgstr "更改未被接受。"
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "the channel"
 msgstr "频道"
@@ -15718,6 +15731,10 @@ msgstr "此日历授权请求无效。请重试。"
 msgid "This can take up to a minute after an app update."
 msgstr "应用更新后，这可能需要长达一分钟。"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "This can't be added to a project."
+msgstr "这无法添加到项目中。"
+
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "This can't be changed for this rule type."
 msgstr "此规则类型无法更改。"
@@ -15873,6 +15890,7 @@ msgstr "该成员未允许组织管理员查看其分析数据。"
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "This page isn't available"
 msgstr "此页面不可用"
 
@@ -17862,6 +17880,10 @@ msgstr "你的收件箱，自动分类"
 #: app/(app)/license/page.tsx
 msgid "Your license is activated"
 msgstr "你的许可证已激活"
+
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Your mailbox is busy. Try again in a moment."
+msgstr "你的邮箱正忙。请稍后重试。"
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "Your meeting notetaker is still enabled. Connect a calendar so it can find upcoming meetings."

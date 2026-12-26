@@ -1782,7 +1782,7 @@ msgstr "YZ"
 
 #: app/(app)/settings/devices/device-text.ts
 msgid "AI app"
-msgstr "Yapay zekâ uygulaması"
+msgstr "Yapay zeka uygulaması"
 
 #: app/(app)/settings/devices/device-text.ts
 msgid "AI app connected"
@@ -8742,6 +8742,10 @@ msgstr "Yıldızlı"
 msgid "Is unread"
 msgstr "Okunmamış"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "It can't be added again yet: the earlier copy is still being taken back."
+msgstr "Henüz yeniden eklenemez: önceki kopya hâlâ geri alınıyor."
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It can't be shared here."
 msgstr "Burada paylaşılamaz."
@@ -11618,6 +11622,10 @@ msgstr "Yalnızca düzenlediğim görüşmeler"
 msgid "Only calls with people outside my company"
 msgstr "Yalnızca şirketim dışındaki kişilerle yapılan görüşmeler"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Only colleagues of this organization can be added."
+msgstr "Yalnızca bu kuruluşun çalışma arkadaşları eklenebilir."
+
 #: app/(app)/[emailAccountId]/assistant/settings/DraftConfidenceSetting.tsx
 msgid "Only draft when the AI is very sure of the right reply. Many emails will get no draft."
 msgstr "Yalnızca yapay zeka doğru yanıttan çok emin olduğunda taslak hazırla. Birçok e-posta için taslak hazırlanmaz."
@@ -12378,6 +12386,7 @@ msgstr "Projects"
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 #: components/AddToProject.tsx
 msgid "Projects can't be reached right now"
 msgstr "Projelere şu anda ulaşılamıyor"
@@ -15379,6 +15388,10 @@ msgstr "Yanıt yarıda kesildi."
 msgid "The authentication request was invalid. Please try again."
 msgstr "Kimlik doğrulama isteği geçersizdi. Lütfen tekrar deneyin."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "The change was not accepted."
+msgstr "Değişiklik kabul edilmedi."
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "the channel"
 msgstr "kanal"
@@ -15718,6 +15731,10 @@ msgstr "Bu takvim yetkilendirme isteği geçersizdi. Lütfen tekrar deneyin."
 msgid "This can take up to a minute after an app update."
 msgstr "Bir uygulama güncellemesinden sonra bu işlem bir dakikaya kadar sürebilir."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "This can't be added to a project."
+msgstr "Bu bir projeye eklenemez."
+
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "This can't be changed for this rule type."
 msgstr "Bu kural türü için değiştirilemez."
@@ -15873,6 +15890,7 @@ msgstr "Bu üye, kuruluş yöneticisi analizlerine izin vermedi."
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "This page isn't available"
 msgstr "Bu sayfa kullanılamıyor"
 
@@ -17862,6 +17880,10 @@ msgstr "Gelen kutunuz otomatik olarak düzenlenir"
 #: app/(app)/license/page.tsx
 msgid "Your license is activated"
 msgstr "Lisansınız etkinleştirildi"
+
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Your mailbox is busy. Try again in a moment."
+msgstr "Posta kutunuz meşgul. Biraz sonra tekrar deneyin."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "Your meeting notetaker is still enabled. Connect a calendar so it can find upcoming meetings."

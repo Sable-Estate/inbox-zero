@@ -5,12 +5,14 @@ import {
   SUPPORT_EMAIL,
 } from "@/utils/branding";
 
-// English only, like the pages that use it, so it needs no message catalog.
+// The open pages' line with the notices. The (landing) layout renders it once
+// for all of them. English only, like those pages, so it needs no message
+// catalog.
 export function BasicFooterLine({ className }: { className?: string }) {
   return (
     <footer
       className={cn(
-        "flex flex-wrap items-center justify-center gap-x-4 gap-y-1 py-8 text-sm text-muted-foreground",
+        "mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1 px-6 py-8 text-sm text-muted-foreground lg:px-8 xl:px-0",
         className,
       )}
     >

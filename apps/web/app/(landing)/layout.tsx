@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { BasicFooterLine } from "@/components/layouts/BasicFooterLine";
 import {
   ConversionAnalyticsScript,
   ConversionQueryParamEvents,
@@ -12,6 +13,7 @@ export default async function LandingLayout({
   return (
     <>
       {children}
+      <BasicFooterLine />
       <Suspense>
         <ConversionQueryParamEvents />
       </Suspense>

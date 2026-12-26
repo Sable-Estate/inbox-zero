@@ -49,22 +49,7 @@ describe("BasicLayoutShell", () => {
     );
   });
 
-  it("shows one quiet line with the year, the notices link and no marketing", () => {
-    const html = render();
-    const year = new Date().getFullYear();
-    expect(html).toContain(`© ${year} Made-Up Brand`);
-    expect(html).toContain('href="https://source.example.test/notices"');
-    expect(html).toContain("Open source notices");
-    expect(html).not.toContain("Contact us");
-    expect(html).not.toContain("Get started free");
-    expect(html).not.toContain("Powered by");
-    expect(html).not.toContain("<nav");
-  });
-
-  it("offers contact only when a support address is set", () => {
-    branding.SUPPORT_EMAIL = "help@example.test";
-    const html = render();
-    expect(html).toContain("Contact us");
-    expect(html).toContain("mailto:help@example.test");
+  it("leaves the line with the notices to the layout around it", () => {
+    expect(render()).not.toContain("Open source notices");
   });
 });

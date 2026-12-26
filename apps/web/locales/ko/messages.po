@@ -8742,6 +8742,10 @@ msgstr "별표 표시됨"
 msgid "Is unread"
 msgstr "읽지 않음"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "It can't be added again yet: the earlier copy is still being taken back."
+msgstr "아직 다시 추가할 수 없습니다. 이전 사본을 회수하는 중입니다."
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It can't be shared here."
 msgstr "여기에서는 공유할 수 없습니다."
@@ -11618,6 +11622,10 @@ msgstr "내가 주최하는 통화만"
 msgid "Only calls with people outside my company"
 msgstr "회사 외부 사람과의 통화만"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Only colleagues of this organization can be added."
+msgstr "이 조직의 동료만 추가할 수 있습니다."
+
 #: app/(app)/[emailAccountId]/assistant/settings/DraftConfidenceSetting.tsx
 msgid "Only draft when the AI is very sure of the right reply. Many emails will get no draft."
 msgstr "AI가 올바른 답장을 확신할 때만 초안을 작성해요. 많은 이메일에는 초안이 만들어지지 않아요."
@@ -12378,6 +12386,7 @@ msgstr "Projects"
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 #: components/AddToProject.tsx
 msgid "Projects can't be reached right now"
 msgstr "지금은 프로젝트에 연결할 수 없습니다"
@@ -15379,6 +15388,10 @@ msgstr "응답이 중단되었습니다."
 msgid "The authentication request was invalid. Please try again."
 msgstr "인증 요청이 유효하지 않았어요. 다시 시도해 주세요."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "The change was not accepted."
+msgstr "변경 사항이 수락되지 않았습니다."
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "the channel"
 msgstr "채널"
@@ -15718,6 +15731,10 @@ msgstr "이 캘린더 인증 요청이 유효하지 않았어요. 다시 시도�
 msgid "This can take up to a minute after an app update."
 msgstr "앱 업데이트 후 최대 1분 정도 걸릴 수 있어요."
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "This can't be added to a project."
+msgstr "프로젝트에 추가할 수 없습니다."
+
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "This can't be changed for this rule type."
 msgstr "이 규칙 유형에서는 변경할 수 없어요."
@@ -15873,6 +15890,7 @@ msgstr "이 구성원은 조직 관리자 분석을 허용하지 않았어요."
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "This page isn't available"
 msgstr "이 페이지를 사용할 수 없습니다"
 
@@ -17862,6 +17880,10 @@ msgstr "자동으로 정리되는 받은편지함"
 #: app/(app)/license/page.tsx
 msgid "Your license is activated"
 msgstr "라이선스가 활성화되었어요"
+
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Your mailbox is busy. Try again in a moment."
+msgstr "메일함이 사용 중입니다. 잠시 후 다시 시도하세요."
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "Your meeting notetaker is still enabled. Connect a calendar so it can find upcoming meetings."

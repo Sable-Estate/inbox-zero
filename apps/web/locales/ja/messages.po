@@ -8742,6 +8742,10 @@ msgstr "スター付き"
 msgid "Is unread"
 msgstr "未読"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "It can't be added again yet: the earlier copy is still being taken back."
+msgstr "まだ再追加できません。以前のコピーを取り下げている最中です。"
+
 #: app/(app)/[emailAccountId]/projects/ItemRow.tsx
 msgid "It can't be shared here."
 msgstr "ここでは共有できません。"
@@ -11618,6 +11622,10 @@ msgstr "自分が主催する通話のみ"
 msgid "Only calls with people outside my company"
 msgstr "社外の人との通話のみ"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Only colleagues of this organization can be added."
+msgstr "追加できるのは、この組織の同僚のみです。"
+
 #: app/(app)/[emailAccountId]/assistant/settings/DraftConfidenceSetting.tsx
 msgid "Only draft when the AI is very sure of the right reply. Many emails will get no draft."
 msgstr "AIが適切な返信に非常に確信が持てる場合のみ下書きを作成します。多くのメールには下書きが作成されません。"
@@ -12378,6 +12386,7 @@ msgstr "Projects"
 #: app/(app)/[emailAccountId]/projects/ProjectDialogs.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectList.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 #: components/AddToProject.tsx
 msgid "Projects can't be reached right now"
 msgstr "現在プロジェクトに接続できません"
@@ -15379,6 +15388,10 @@ msgstr "回答が中断されました。"
 msgid "The authentication request was invalid. Please try again."
 msgstr "認証リクエストが無効でした。もう一度お試しください。"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "The change was not accepted."
+msgstr "変更は受け付けられませんでした。"
+
 #: app/(app)/[emailAccountId]/workflows/AllowSendingDialog.tsx
 msgid "the channel"
 msgstr "チャンネル"
@@ -15718,6 +15731,10 @@ msgstr "このカレンダー認可リクエストは無効でした。もう一
 msgid "This can take up to a minute after an app update."
 msgstr "アプリの更新後、最大 1 分ほどかかることがあります。"
 
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "This can't be added to a project."
+msgstr "これはプロジェクトに追加できません。"
+
 #: app/(app)/[emailAccountId]/assistant/RuleForm.tsx
 msgid "This can't be changed for this rule type."
 msgstr "このルールタイプでは変更できません。"
@@ -15873,6 +15890,7 @@ msgstr "このメンバーは組織管理者による分析を許可していま
 #: app/(app)/[emailAccountId]/contacts/ProjectsTab.tsx
 #: app/(app)/[emailAccountId]/projects/ItemReader.tsx
 #: app/(app)/[emailAccountId]/projects/ProjectPage.tsx
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
 msgid "This page isn't available"
 msgstr "このページは利用できません"
 
@@ -17862,6 +17880,10 @@ msgstr "受信トレイを自動で仕分け"
 #: app/(app)/license/page.tsx
 msgid "Your license is activated"
 msgstr "ライセンスが有効になりました"
+
+#: app/(app)/[emailAccountId]/projects/useProjectError.ts
+msgid "Your mailbox is busy. Try again in a moment."
+msgstr "メールボックスが混み合っています。しばらくしてからもう一度お試しください。"
 
 #: app/(app)/[emailAccountId]/meetings/page.tsx
 msgid "Your meeting notetaker is still enabled. Connect a calendar so it can find upcoming meetings."

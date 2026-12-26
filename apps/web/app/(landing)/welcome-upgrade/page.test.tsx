@@ -12,9 +12,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/utils/auth", () => ({ auth: mocks.auth }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/utils/i18n/server", () => ({ initLingui: vi.fn() }));
-vi.mock("@/components/layouts/BasicFooterLine", () => ({
-  BasicFooterLine: () => null,
-}));
 vi.mock("@/app/(landing)/welcome-upgrade/WelcomeUpgradeNav", () => ({
   WelcomeUpgradeNav: () => null,
 }));

@@ -37,25 +37,36 @@ export async function requestPictureAddress({
   }
 }
 
+// Google renumbers accounts after a sign-out, so an entry is used for a short
+// time only.
+const MEMORY_MS = 2 * 60 * 1000;
+
 /**
  * The mailbox each account number in Gmail's address is known to have. Only a
  * main page that reports a mailbox sets an entry (and replaces an older one).
- * A pop-out window only looks it up: its title may be the subject of a mail,
- * so nothing it says is taken.
+ * A pop-out window only looks it up, and gets nothing once the entry is older
+ * than two minutes: its title may be the subject of a mail, so nothing it says
+ * is taken.
  */
 export function createMailboxMemory() {
-  const known = new Map<string, string>();
-  return ({
-    mailbox,
-    account,
-    popOut,
-  }: {
-    mailbox: string | null;
-    account: string | null;
-    popOut: boolean;
-  }) => {
-    if (popOut) return account ? (known.get(account) ?? null) : null;
-    if (account && mailbox) known.set(account, mailbox);
+  const known = new Map<string, { mailbox: string; at: number }>();
+  return (
+    {
+      mailbox,
+      account,
+      popOut,
+    }: {
+      mailbox: string | null;
+      account: string | null;
+      popOut: boolean;
+    },
+    now = Date.now(),
+  ) => {
+    if (popOut) {
+      const entry = account ? known.get(account) : undefined;
+      return entry && now - entry.at <= MEMORY_MS ? entry.mailbox : null;
+    }
+    if (account && mailbox) known.set(account, { mailbox, at: now });
     return mailbox;
   };
 }
