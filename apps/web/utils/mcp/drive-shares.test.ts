@@ -40,6 +40,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-26T12:00:00Z"));
   vi.mocked(resolveDriveSpace).mockResolvedValue(ownSpace as never);
+  vi.mocked(pdsCall).mockResolvedValue({} as never);
   vi.mocked(createPdsShareLink).mockResolvedValue({
     shareId: "share-one",
     url: "https://links.invalid/share-one",
