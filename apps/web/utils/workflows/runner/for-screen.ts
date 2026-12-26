@@ -16,6 +16,10 @@ const logger = createScopedLogger("workflow-for-screen");
 // Runs of one workflow that are not finished: a person has a handful at most.
 const MAX_OPEN_RUNS = 200;
 
+// A second press waits for the first at most 20 × 100 ms.
+const WAIT_LOOKS = 20;
+const WAIT_STEP_MS = 100;
+
 // The three calls the Workflows screen makes, and the question it asks before
 // it deletes a copy. Each one is for the signed-in person only: a workflow, run
 // or step of somebody else is the same as one that does not exist.
@@ -69,7 +73,7 @@ export async function startWorkflowByHand({
     },
   };
   let row = await prisma.workflowRun.findUnique({ where: key });
-  if (row && !row.engineRunId && result === "exists") {
+  if (result === "exists" && row && !row.engineRunId) {
     // The first press is still on its way, or died on the way: the engine
     // answers the same run key with the same run.
     const lease = await takeRunLease(row.id, now);
@@ -79,13 +83,18 @@ export async function startWorkflowByHand({
       } finally {
         await releaseRunLease(lease);
       }
+    }
+    for (let look = 0; look < WAIT_LOOKS; look++) {
       row = await prisma.workflowRun.findUnique({ where: key });
+      if (!row || row.engineRunId) break;
+      await sleep(WAIT_STEP_MS);
     }
   }
   if (row?.engineRunId) return { runId: row.engineRunId };
 
-  // Not started, and not to be started later behind the person's back.
-  if (row && !row.engineRunId && isStarting(row.state)) {
+  // Only the press that made the row may take it away again: not started, and
+  // not to be started later behind the person's back.
+  if (result !== "exists" && row && isStarting(row.state)) {
     await prisma.workflowRun.deleteMany({
       where: { id: row.id, engineRunId: null },
     });
@@ -182,4 +191,8 @@ function parseState(value: unknown): RunState | null {
 
 function isStarting(value: unknown) {
   return parseState(value)?.phase === "starting";
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
