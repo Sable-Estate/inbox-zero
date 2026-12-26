@@ -14,7 +14,7 @@ const target = {
 describe("syncStorageConnection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    prisma.storageSyncState.upsert.mockResolvedValue({} as never);
+    prisma.storageSyncState.createMany.mockResolvedValue({ count: 1 });
     prisma.storageSyncState.findUnique.mockResolvedValue({
       cursor: null,
     } as never);

@@ -94,12 +94,17 @@ export async function syncGoogleConnection({
     discover = true;
   }
 
-  const readDrive = async (driveId: string, name: string | null) => {
+  const readDrive = async (
+    driveId: string,
+    name: string | null,
+    fromScratch: boolean,
+  ) => {
     const result = await syncDrive({
       connection,
       emailAccountId,
       driveId,
       name,
+      fromScratch,
       logger,
     });
     outcomes.push({ source: "google", outcome: result.outcome });
@@ -112,57 +117,69 @@ export async function syncGoogleConnection({
   // Drives read before only need their change list; the person's own pass
   // follows, and drives with a first listing still to do come after it.
   for (const [driveId, name] of [...spaces]) {
-    if (listedBefore.has(driveId)) await readDrive(driveId, name);
+    if (listedBefore.has(driveId)) await readDrive(driveId, name, false);
   }
 
-  const seen = new Set<string>();
-  outcomes.push({
-    source: "google",
-    outcome: await syncStorageConnection({
-      target: {
-        source: "google",
-        emailAccountId,
-        driveConnectionId: connection.id,
-      },
-      run: async (cursor, onPage) =>
-        runGoogleSource({
-          token: await tokenOf(),
-          cursor,
-          skipDriveIds: listedBefore,
-          findDrives: discover,
-          onDriveSeen: (driveId) => seen.add(driveId),
-          onPage,
-        }),
-      logger,
-    }),
-  });
-
-  for (const [driveId, name] of [...spaces]) {
-    if (!listedBefore.has(driveId)) await readDrive(driveId, name);
-  }
-
-  if (discover) {
-    let incomplete = false;
-    for (const driveId of seen) {
-      if (spaces.has(driveId)) continue;
-      try {
-        const reachable =
-          (await probeGoogleDrive({ token: await tokenOf(), driveId })) ===
-          "reachable";
-        if (reachable) await readDrive(driveId, null);
-      } catch (error) {
-        incomplete = true;
-        logger.warn("Could not check a Shared Drive", {
-          error: describeFailure(error),
-        });
-      }
-    }
-    // A drive that could not be checked is looked for again with the next pass.
-    if (incomplete) {
-      await prisma.storageSyncState.updateMany({
-        where: { connectionKey: linkKey },
-        data: { cursor: null },
+  const found = new Map<string, string | null>();
+  const ownOutcome = await syncStorageConnection({
+    target: {
+      source: "google",
+      emailAccountId,
+      driveConnectionId: connection.id,
+    },
+    run: async (cursor, onPage) => {
+      const token = await tokenOf();
+      const seen = new Set<string>();
+      const result = await runGoogleSource({
+        token,
+        cursor,
+        skipDriveIds: listedBefore,
+        findDrives: discover,
+        onDriveSeen: (driveId) => seen.add(driveId),
+        onPage,
       });
+      if (!discover) return result;
+      // The drives found are checked and kept before the cursor is saved, so a
+      // stop after this pass cannot lose them.
+      let checked = true;
+      for (const driveId of seen) {
+        if (spaces.has(driveId)) continue;
+        try {
+          if ((await probeGoogleDrive({ token, driveId })) === "lost") continue;
+          await prisma.storageSyncState.createMany({
+            data: [
+              {
+                connectionKey: `${linkKey}:${driveId}`,
+                source: "google",
+                driveConnectionId: connection.id,
+                emailAccountId,
+                spaceId: driveId,
+              },
+            ],
+            skipDuplicates: true,
+          });
+          found.set(driveId, null);
+        } catch (error) {
+          checked = false;
+          logger.warn("Could not check a Shared Drive", {
+            error: describeFailure(error),
+          });
+        }
+      }
+      // A drive that could not be checked is looked for again with the next pass.
+      return checked ? result : { ...result, cursor: null };
+    },
+    logger,
+  });
+  outcomes.push({ source: "google", outcome: ownOutcome });
+
+  // Drives whose files the own pass did not leave alone are listed from
+  // scratch, so a stale cursor can never keep the own pass's rows in place. A
+  // pass that was skipped belongs to another run, which does these reads.
+  if (ownOutcome.status !== "skipped") {
+    for (const [driveId, name] of found) spaces.set(driveId, name);
+    for (const [driveId, name] of [...spaces]) {
+      if (!listedBefore.has(driveId)) await readDrive(driveId, name, true);
     }
   }
   return outcomes;
@@ -173,12 +190,14 @@ async function syncDrive({
   emailAccountId,
   driveId,
   name,
+  fromScratch,
   logger,
 }: {
   connection: DriveConnection;
   emailAccountId: string;
   driveId: string;
   name: string | null;
+  fromScratch: boolean;
   logger: Logger;
 }): Promise<{ outcome: StorageSyncOutcome; lost: boolean }> {
   let lost = false;
@@ -187,7 +206,12 @@ async function syncDrive({
       await createDriveProviderWithRefresh(connection, logger)
     ).getAccessToken();
     try {
-      return await runGoogleSource({ token, cursor, driveId, onPage });
+      return await runGoogleSource({
+        token,
+        cursor: fromScratch ? null : cursor,
+        driveId,
+        onPage,
+      });
     } catch (error) {
       if (!(error instanceof GoogleDriveLostError)) throw error;
       lost = true;
@@ -244,9 +268,10 @@ export async function removeGoogleSpace({
     prisma.storageSyncState.deleteMany({
       where: { connectionKey: `${linkKey}:${driveId}` },
     }),
+    // Ending a running own pass too, so it cannot save its cursor over this one.
     prisma.storageSyncState.updateMany({
       where: { connectionKey: linkKey },
-      data: { cursor: null },
+      data: { cursor: null, leaseToken: null, leaseExpiresAt: null },
     }),
   ]);
 }

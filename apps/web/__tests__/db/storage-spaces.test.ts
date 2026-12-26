@@ -330,6 +330,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage spaces", () => {
     const reason = (name: string) => () =>
       new Response(JSON.stringify({ error: { errors: [{ reason: name }] } }), {
         status: 403,
+        headers: { "retry-after": "0.001" },
       });
     // Every answer fails while the person has in truth left the drive: with no
     // answer to read, nothing may be removed.
@@ -795,6 +796,75 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage spaces", () => {
         where: { id: { startsWith: "sp-off-" } },
       });
     }
+  });
+
+  it("two overlapping runs: a drive listed by the second run keeps its space when the first run's own pass writes after it", async () => {
+    google.addDrive("drive-1", "Made-up drive", "sp-a");
+    google.put({ id: "g1", name: "shared.pdf", driveId: "drive-1" });
+    google.put({ id: "mine", name: "mine.pdf", owner: "sp-a" });
+    const first = syncGoogle("sp-a");
+    const second = syncGoogle("sp-a");
+    await Promise.all([first, second]);
+    await syncGoogle("sp-a");
+    // Whichever run won, a full own pass later must not hide the drive's files.
+    await prisma.storageSyncState.updateMany({
+      where: { connectionKey: "sp-conn-a" },
+      data: { cursor: null },
+    });
+    await syncGoogle("sp-a");
+    expect(await liveRows("g1")).toEqual(["drive-1"]);
+    expect(await liveRows("mine")).toEqual([null]);
+  });
+
+  it("a lost drive found while an own pass runs: the emptied own cursor is not saved over", async () => {
+    google.mode = "limited";
+    google.addDrive("drive-1", "Made-up drive", "sp-b", "sp-a");
+    google.put({
+      id: "s-in",
+      name: "single.pdf",
+      driveId: "drive-1",
+      viewers: new Set(["sp-a"]),
+    });
+    await syncGoogle("sp-a");
+    await syncGoogle("sp-a");
+    google.leave("drive-1", "sp-a");
+    await syncGoogle("sp-a");
+    const own = await prisma.storageSyncState.findUniqueOrThrow({
+      where: { connectionKey: "sp-conn-a" },
+    });
+    expect(own.leaseToken).toBeNull();
+    await syncGoogle("sp-a");
+    expect(await liveRows("s-in")).toEqual([null]);
+  });
+
+  it("a limited link's drives are kept before its cursor is saved, and an incomplete search never blocks the sweep", async () => {
+    google.mode = "limited";
+    google.addDrive("drive-1", "Made-up drive", "sp-a");
+    google.put({ id: "g1", name: "found.pdf", driveId: "drive-1" });
+    google.put({ id: "mine", name: "mine.pdf", owner: "sp-a" });
+    google.put({ id: "gone", name: "gone.pdf", owner: "sp-a" });
+    await syncGoogle("sp-a");
+    const state = await prisma.storageSyncState.findUnique({
+      where: { connectionKey: "sp-conn-a:drive-1" },
+    });
+    expect(state).not.toBeNull();
+
+    google.remove("gone");
+    google.incompleteSearch = true;
+    await prisma.storageSyncState.updateMany({
+      where: { connectionKey: "sp-conn-a" },
+      data: { cursor: null },
+    });
+    await syncGoogle("sp-a");
+    // The allDrives discovery may be incomplete; the own listing and sweep are not.
+    google.incompleteSearch = false;
+    await prisma.storageSyncState.updateMany({
+      where: { connectionKey: "sp-conn-a" },
+      data: { cursor: null },
+    });
+    await syncGoogle("sp-a");
+    expect(await liveRows("gone")).toEqual([]);
+    expect(await liveRows("mine")).toEqual([null]);
   });
 
   it("no file name, space name or address in a log line", async () => {

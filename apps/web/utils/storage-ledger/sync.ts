@@ -171,18 +171,20 @@ async function claimLease({
   startedAt: Date;
   leaseToken: string;
 }) {
-  await prisma.storageSyncState.upsert({
-    where: { connectionKey: stateKey },
-    create: {
-      connectionKey: stateKey,
-      source: target.source,
-      driveConnectionId: target.driveConnectionId,
-      storageConnectionId: target.storageConnectionId ?? null,
-      emailAccountId: target.emailAccountId,
-      spaceId: target.spaceId ?? null,
-      spaceName: target.spaceName ?? null,
-    },
-    update: {},
+  // Two runs may create the same state at once; the loser just goes on to claim.
+  await prisma.storageSyncState.createMany({
+    data: [
+      {
+        connectionKey: stateKey,
+        source: target.source,
+        driveConnectionId: target.driveConnectionId,
+        storageConnectionId: target.storageConnectionId ?? null,
+        emailAccountId: target.emailAccountId,
+        spaceId: target.spaceId ?? null,
+        spaceName: target.spaceName ?? null,
+      },
+    ],
+    skipDuplicates: true,
   });
   const claim = await prisma.storageSyncState.updateMany({
     where: {

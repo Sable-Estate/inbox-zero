@@ -171,6 +171,7 @@ export async function runGoogleSource({
         `${API}/changes/startPageToken?${startQuery}`,
       ),
     );
+    const discovered = findDrives && !driveId ? await discoverDrives() : true;
     let incomplete = false;
     let pageToken: string | undefined;
     do {
@@ -180,11 +181,7 @@ export async function runGoogleSource({
         pageSize: "200",
         supportsAllDrives: "true",
         includeItemsFromAllDrives: "true",
-        ...(driveId
-          ? { corpora: "drive", driveId }
-          : findDrives
-            ? { corpora: "allDrives" }
-            : {}),
+        ...(driveId ? { corpora: "drive", driveId } : {}),
         ...(pageToken ? { pageToken } : {}),
       });
       const list = await guard(() => get<FileList>(`${API}/files?${query}`));
@@ -198,9 +195,34 @@ export async function runGoogleSource({
       await onPage({ upserts, deletedIds: [] });
       pageToken = list.nextPageToken;
     } while (pageToken);
-    return incomplete
-      ? { cursor: null, full: false }
-      : { cursor: start.startPageToken, full: true };
+    if (incomplete) return { cursor: null, full: false };
+    // Drives that could not all be found are looked for again with the next
+    // pass, but the person's own listing was complete.
+    return { cursor: discovered ? start.startPageToken : null, full: true };
+  }
+
+  // corpora=allDrives may be incomplete, so it only finds drives; the person's
+  // own rows, unseen sweep and cursor come from the default listing.
+  async function discoverDrives() {
+    let complete = true;
+    let pageToken: string | undefined;
+    do {
+      const query = new URLSearchParams({
+        q: `trashed = false and mimeType != '${FOLDER_MIME}'`,
+        fields: "nextPageToken,incompleteSearch,files(driveId)",
+        pageSize: "200",
+        supportsAllDrives: "true",
+        includeItemsFromAllDrives: "true",
+        corpora: "allDrives",
+        ...(pageToken ? { pageToken } : {}),
+      });
+      const list = await get<FileList>(`${API}/files?${query}`);
+      if (list.incompleteSearch) complete = false;
+      for (const file of list.files ?? [])
+        if (file.driveId) onDriveSeen?.(file.driveId);
+      pageToken = list.nextPageToken;
+    } while (pageToken);
+    return complete;
   }
 
   async function runChanges(startToken: string): Promise<PassResult> {

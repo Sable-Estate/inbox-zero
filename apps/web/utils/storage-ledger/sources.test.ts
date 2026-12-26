@@ -445,7 +445,7 @@ describe("Google Shared Drives", () => {
       onPage,
     });
     expect(pages[0].upserts.map((e) => e.fileId)).toEqual(["single", "mine"]);
-    expect(seen).toEqual(["d1", "other"]);
+    expect([...new Set(seen)]).toEqual(["d1", "other"]);
   });
 
   it("lists every page of drives; a refusal that is no rate limit means a limited link", async () => {
@@ -484,8 +484,10 @@ describe("Google Shared Drives", () => {
         json({ error: { errors: [{ reason: "rateLimitExceeded" }] } }, 403),
     });
     await expect(
-      listGoogleDrives({ token: "t", fetchFn: rate.fetchFn }),
+      listGoogleDrives({ token: "t", fetchFn: rate.fetchFn, sleep: noSleep }),
     ).rejects.toMatchObject({ status: 403 });
+    // A 403 rate limit is retried like a 429.
+    expect(rate.calls).toHaveLength(4);
     const five = router({ "/drives": () => json({}, 500) });
     await expect(
       listGoogleDrives({ token: "t", fetchFn: five.fetchFn }),

@@ -2,6 +2,12 @@ import { StorageSyncHttpError } from "@/utils/storage-ledger/types";
 
 const MAX_TRIES = 4;
 const MAX_WAIT_MS = 60_000;
+const RATE_LIMIT_REASONS = new Set([
+  "rateLimitExceeded",
+  "userRateLimitExceeded",
+  "dailyLimitExceeded",
+  "sharingRateLimitExceeded",
+]);
 
 export async function getJsonWithBackoff<T>({
   url,
@@ -28,17 +34,22 @@ export async function getJsonWithBackoff<T>({
     });
     if (response.ok) return (await response.json()) as T;
 
-    const retryable = response.status === 429 || response.status === 503;
+    const text = await response.text().catch(() => "");
+    const reason = readErrorReason(text);
+    // Google also sends its rate limits as 403.
+    const retryable =
+      response.status === 429 ||
+      response.status === 503 ||
+      (response.status === 403 && RATE_LIMIT_REASONS.has(reason));
     if (retryable && attempt < MAX_TRIES) {
       await sleep(retryDelayMs(response.headers.get("retry-after"), attempt));
       continue;
     }
-    const text = await response.text().catch(() => "");
     throw new StorageSyncHttpError(
       response.status,
       `Storage sync request failed (${response.status})`,
       text.slice(0, 300),
-      readErrorReason(text),
+      reason,
     );
   }
 }
