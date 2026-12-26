@@ -12,7 +12,7 @@ It needs a paid plan with AI access or an own AI key.
 
 In a pop-out window it never reads the page title: the mailbox comes from a main
 Gmail page of the same account number, which the background worker remembers. A
-pop-out asks again about every half second, five times at most.
+pop-out asks at most five times in all, about half a second apart.
 
 The worker forgets the mailbox when Chrome stops it after it has been idle for
 about 30 seconds. A pop-out opened after that may get no picture.

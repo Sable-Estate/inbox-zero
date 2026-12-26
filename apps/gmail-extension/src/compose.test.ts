@@ -369,6 +369,43 @@ describe("compose watcher", () => {
     expect(page.body.querySelectorAll("img")).toHaveLength(0);
   });
 
+  it("adds nothing for a menu entry after the send options were dismissed with Escape or a click elsewhere", async () => {
+    const page = await open();
+    page.moreOptions.click();
+    page.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+
+    page.moreOptions.click();
+    document.querySelector<HTMLElement>("#inbox")?.click();
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("still counts a schedule click after a click inside a date picker", async () => {
+    const page = await open();
+    page.moreOptions.click();
+    document.querySelector<HTMLElement>("#schedule-pick")?.click();
+    document.querySelector<HTMLElement>("#date-field")?.click();
+    document.querySelector<HTMLElement>("#schedule-confirm")?.click();
+    expect(page.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("notes the window whose send options were opened with the keyboard", async () => {
+    const first = await open();
+    const second = addCompose();
+    await flush();
+    first.moreOptions.click();
+    second.moreOptions.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    document.querySelector<HTMLElement>("#schedule-choice")?.click();
+    expect(first.body.querySelectorAll("img")).toHaveLength(0);
+    expect(second.body.querySelectorAll("img")).toHaveLength(1);
+  });
+
   it("counts a schedule click once for the window whose send options were opened", async () => {
     const page = await open();
     page.moreOptions.click();
@@ -512,6 +549,21 @@ describe("pop-out window, no answer yet", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(requestAddress).toHaveBeenCalledTimes(5);
     expect(requestAddress).toHaveBeenLastCalledWith(null);
+  });
+
+  it("asks nothing more after it was stopped", async () => {
+    requestAddress.mockResolvedValue(null);
+    buildGmailPage({ mailbox: null });
+    stop = startComposeWatcher({
+      document,
+      origin: ORIGIN,
+      requestAddress,
+      popOut: true,
+      isTrusted: () => true,
+    });
+    stop();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(requestAddress).toHaveBeenCalledTimes(1);
   });
 
   it("never reads the page title for its mailbox", async () => {

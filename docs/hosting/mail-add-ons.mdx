@@ -95,8 +95,7 @@ there. A scheduled send counts only when the send options of that same window
 were opened last, and only once. In a pop-out window the extension never reads
 the page title, because it may be the subject of a mail. It uses the mailbox that
 a main Gmail page of the same account number in the address has already told it,
-and otherwise adds nothing. It asks again about every half second, five times at
-most.
+and otherwise adds nothing. It asks at most five times in all, about half a second apart.
 Chrome stops an idle extension worker after about 30 seconds. The worker then
 forgets the mailbox.
 A pop-out opened long after the compose window may therefore get no picture.

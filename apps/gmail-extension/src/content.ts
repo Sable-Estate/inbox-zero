@@ -2,7 +2,7 @@ import { startComposeWatcher } from "./compose";
 import { isPopOutWindow, readAccountNumber } from "./selectors";
 
 const account = readAccountNumber(location.pathname);
-const popOut = isPopOutWindow(location.search) && account !== null;
+const popOut = isPopOutWindow(location.search);
 
 startComposeWatcher({
   document,

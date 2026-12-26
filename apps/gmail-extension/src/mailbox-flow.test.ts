@@ -81,6 +81,11 @@ describe("content and background script together", () => {
     expect(asked).toEqual([]);
   });
 
+  it("does not read the title of a pop-out window without an account number", async () => {
+    await openPage("/mail/?view=btop", "Offer - someone@example.net - Gmail");
+    expect(asked).toEqual([]);
+  });
+
   it("lets a main page that reports a mailbox for the account number replace the entry", async () => {
     await openPage("/mail/u/1/", "Inbox - person@example.com - Gmail");
     await openPage("/mail/u/1/", "Inbox - other@example.com - Gmail");

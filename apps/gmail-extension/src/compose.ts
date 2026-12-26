@@ -7,6 +7,8 @@ import { readMailboxAddress, SELECTORS } from "./selectors";
  */
 const MAX_POP_OUT_ASKS = 5;
 const POP_OUT_RETRY_MS = 500;
+const MENU_PARTS =
+  '[role="menu"], [role="menuitem"], [role="listbox"], [role="option"], [role="grid"]';
 
 export function startComposeWatcher({
   document: doc,
@@ -27,6 +29,7 @@ export function startComposeWatcher({
   // Windows that opened before the mailbox address could be read.
   const waiting = new Set<Element>();
   const retryTimers = new Set<ReturnType<typeof setTimeout>>();
+  let stopped = false;
   let added: Node[] = [];
   let frame: number | null = null;
   // The window whose send options were opened last; one schedule click uses it.
@@ -49,6 +52,7 @@ export function startComposeWatcher({
   scanAll();
 
   return () => {
+    stopped = true;
     observer.disconnect();
     for (const timer of retryTimers) clearTimeout(timer);
     retryTimers.clear();
@@ -112,7 +116,7 @@ export function startComposeWatcher({
       (address) => {
         if (address && isOurAddress(address, origin)) {
           addresses.set(body, address);
-        } else if (popOut && attempt < MAX_POP_OUT_ASKS) {
+        } else if (popOut && !stopped && attempt < MAX_POP_OUT_ASKS) {
           // The worker may learn the mailbox from the main page a moment later.
           const timer = setTimeout(() => {
             retryTimers.delete(timer);
@@ -134,6 +138,7 @@ export function startComposeWatcher({
     const target = event.target;
     if (!isTrusted(event) || event.button !== 0) return;
     if (target instanceof Element && target.closest(SELECTORS.sendButton)) {
+      optionsBody = null;
       addPicture(findBody(target));
     }
   }
@@ -141,12 +146,18 @@ export function startComposeWatcher({
   function onClick(event: MouseEvent) {
     const target = event.target;
     if (!isTrusted(event) || !(target instanceof Element)) return;
-    if (!target.closest(sendOrSchedule)) return;
+    if (!target.closest(sendOrSchedule)) {
+      // The options menu was dismissed: a later menu entry is not a schedule.
+      if (!isInsideMenu(target)) optionsBody = null;
+      return;
+    }
     const body = findBody(target);
     if (target.closest(SELECTORS.sendOptions)) {
       optionsBody = body;
-    } else if (target.closest(SELECTORS.sendButton)) addPicture(body);
-    else {
+    } else if (target.closest(SELECTORS.sendButton)) {
+      optionsBody = null;
+      addPicture(body);
+    } else {
       // A menu entry counts once, and only after send options were opened.
       const scheduled = optionsBody;
       optionsBody = null;
@@ -157,11 +168,19 @@ export function startComposeWatcher({
   function onKeydown(event: KeyboardEvent) {
     const target = event.target;
     if (!isTrusted(event) || !(target instanceof Element)) return;
+    if (event.key === "Escape") optionsBody = null;
+    const opensOptions =
+      (event.key === "Enter" || event.key === " ") &&
+      target.closest(SELECTORS.sendOptions);
+    if (opensOptions) optionsBody = findBody(target);
     const sends =
       (event.key === "Enter" && (event.ctrlKey || event.metaKey)) ||
       ((event.key === "Enter" || event.key === " ") &&
         target.closest(SELECTORS.sendButton));
-    if (sends) addPicture(findBody(target));
+    if (sends) {
+      optionsBody = null;
+      addPicture(findBody(target));
+    }
   }
 
   function onFocusIn(event: FocusEvent) {
@@ -182,6 +201,13 @@ export function startComposeWatcher({
       if (bodies.length > 1) return null;
     }
     return null;
+  }
+
+  // A menu, or a dialog such as a date picker that is not a message window.
+  function isInsideMenu(target: Element) {
+    if (target.closest(MENU_PARTS)) return true;
+    const dialog = target.closest('[role="dialog"]');
+    return dialog !== null && !dialog.querySelector(anyBody);
   }
 
   function addPicture(body: Element | null) {
