@@ -292,6 +292,8 @@ export async function saveToDriveForMcp({
   let linkError: string | undefined;
   if (needsLink) {
     try {
+      if (spaceId && !driveConfig.userId)
+        throw new Error("Sharing needs your Raven Drive user to be set up.");
       link = await createPdsShareLink({
         config: driveConfig,
         fileId: file.fileId,
