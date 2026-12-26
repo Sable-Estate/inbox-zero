@@ -1,19 +1,17 @@
 import prisma from "@/utils/prisma";
 import { createEmailProvider } from "@/utils/email/provider";
-import {
-  extractEmailAddress,
-  extractNameFromEmail,
-  isSameEmailAddress,
-  splitRecipientList,
-} from "@/utils/email";
+import { extractNameFromEmail, splitRecipientList } from "@/utils/email";
 import { isThreadNotFoundError } from "@/utils/email/thread-not-found";
-import { internalDateToDate } from "@/utils/date";
+import { TZDate } from "@date-fns/tz";
 import type { Logger } from "@/utils/logger";
 import { withTimeout } from "@/utils/today/with-timeout";
+import { decideWaiting, messageDate } from "@/utils/today/waiting-state";
 import type { EmailThread } from "@/utils/email/types";
 
 export const WAITING_WINDOW_DAYS = 30;
 export const TODAY_BLOCK_ROWS = 5;
+/** An email without an answer is late from the third calendar day after it. */
+export const LATE_AFTER_DAYS = 3;
 // Accepted: with several mailboxes each gives its newest two or three, so
 // "newest" is by mailbox, not across all of them.
 // Provider reads for this block, all mailboxes together (at least two each).
@@ -29,20 +27,27 @@ export type WaitingRow = {
   subject: string;
   snippet: string;
   date: string;
+  messageId: string;
+  /** Calendar days without an answer; only set once the email is late. */
+  lateDays: number | null;
 };
 
 export async function loadWaitingThreads({
   accounts,
   mailboxCount = accounts.length,
   now,
+  timeZone = "UTC",
   logger,
 }: {
   accounts: WaitingAccount[];
   /** All the person's mailboxes, so reading one of them keeps its own share. */
   mailboxCount?: number;
   now: Date;
+  /** The zone of the person's device: days are counted on its calendar. */
+  timeZone?: string;
   logger: Logger;
 }) {
+  const lateBefore = getLateCutoff(now, timeZone);
   const since = new Date(now.getTime() - WAITING_WINDOW_DAYS * 86_400_000);
   const readsPerAccount = Math.max(
     MIN_READS_PER_ACCOUNT,
@@ -52,7 +57,15 @@ export async function loadWaitingThreads({
   // Every mailbox is asked side by side: a slow one holds up only itself.
   const perAccount = await Promise.all(
     accounts.map((account) =>
-      readAccount({ account, since, readsPerAccount, logger }),
+      readAccount({
+        account,
+        since,
+        lateBefore,
+        now,
+        timeZone,
+        readsPerAccount,
+        logger,
+      }),
     ),
   );
 
@@ -64,7 +77,11 @@ export async function loadWaitingThreads({
   );
   const rows = perAccount
     .flatMap((item) => item.found)
-    .sort((a, b) => b.sentAt - a.sentAt)
+    .sort(
+      (a, b) =>
+        Number(b.row.lateDays !== null) - Number(a.row.lateDays !== null) ||
+        b.sentAt - a.sentAt,
+    )
     .slice(0, TODAY_BLOCK_ROWS)
     .map(({ row }) => row);
   // Threads a limit left unread: "nobody is waited on" cannot be said of them.
@@ -74,11 +91,17 @@ export async function loadWaitingThreads({
 async function readAccount({
   account,
   since,
+  lateBefore,
+  now,
+  timeZone,
   readsPerAccount,
   logger,
 }: {
   account: WaitingAccount;
   since: Date;
+  lateBefore: Date;
+  now: Date;
+  timeZone: string;
   readsPerAccount: number;
   logger: Logger;
 }) {
@@ -86,19 +109,29 @@ async function readAccount({
   let failed = false;
   let hasMore = false;
   try {
+    // Late emails are asked for apart, so fresh ones cannot push them out.
     // One more than is read tells whether the mailbox holds more.
-    const tracked = await prisma.threadTracker.findMany({
-      where: {
-        emailAccountId: account.id,
-        type: "AWAITING",
-        resolved: false,
-        sentAt: { gte: since },
-      },
-      orderBy: { sentAt: "desc" },
-      distinct: ["threadId"],
-      take: MAX_THREAD_READS + 1,
-      select: { threadId: true, messageId: true, sentAt: true },
-    });
+    const [late, recent] = await Promise.all(
+      [{ gte: since, lt: lateBefore }, { gte: lateBefore }].map((sentAt) =>
+        prisma.threadTracker.findMany({
+          where: {
+            emailAccountId: account.id,
+            type: "AWAITING",
+            resolved: false,
+            sentAt,
+          },
+          orderBy: { sentAt: "desc" },
+          distinct: ["threadId"],
+          take: MAX_THREAD_READS + 1,
+          select: { threadId: true, messageId: true, sentAt: true },
+        }),
+      ),
+    );
+    const lateIds = new Set(late.map((item) => item.threadId));
+    const tracked = [
+      ...late,
+      ...recent.filter((item) => !lateIds.has(item.threadId)),
+    ];
     hasMore = tracked.length > readsPerAccount;
     const candidates = tracked.slice(0, readsPerAccount);
     if (!candidates.length) return { account, found, failed, hasMore };
@@ -132,7 +165,13 @@ async function readAccount({
         return;
       }
       const candidate = candidates[index];
-      const row = toWaitingRow(result.value, { ...candidate, account });
+      const row = toWaitingRow(result.value, {
+        ...candidate,
+        account,
+        lateBefore,
+        now,
+        timeZone,
+      });
       if (row) found.push({ row, sentAt: candidate.sentAt.getTime() });
     });
   } catch (error) {
@@ -152,43 +191,62 @@ function toWaitingRow(
     messageId: string;
     sentAt: Date;
     account: WaitingAccount;
+    lateBefore: Date;
+    now: Date;
+    timeZone: string;
   },
 ): WaitingRow | null {
   if (!thread.messages.length) return null;
-  // A deleted conversation sits in Trash (or Spam) until it is purged.
-  if (thread.messages.every((message) => isBinned(message.labelIds)))
-    return null;
-  const sent =
-    thread.messages.find((message) => message.id === candidate.messageId) ??
-    thread.messages[thread.messages.length - 1];
+  const waiting = decideWaiting({
+    messages: thread.messages,
+    trackedMessageId: candidate.messageId,
+    ownEmail: candidate.account.email,
+  });
+  if (!waiting) return null;
+  const sent = waiting.message;
   // A tracker can also come from an incoming promise ("I'll send it Friday"):
   // then the person we wait on is the sender, not the recipient.
-  // A send-as alias is not the mailbox address, so the SENT label counts first.
-  const fromOthers =
-    !sent.labelIds?.includes("SENT") &&
-    !isSameEmailAddress(
-      extractEmailAddress(sent.headers.from ?? ""),
-      candidate.account.email,
-    );
-  const recipient = fromOthers
+  const recipient = waiting.fromOthers
     ? (sent.headers.from ?? "")
     : (splitRecipientList(sent.headers.to ?? "")[0] ?? "");
-  const sentDate = internalDateToDate(sent.internalDate ?? sent.date, {
-    fallbackToNow: false,
-  });
+  const parsed = messageDate(sent);
+  const sentDate = Number.isNaN(parsed.getTime()) ? candidate.sentAt : parsed;
+  const late = !waiting.fromOthers && sentDate < candidate.lateBefore;
   return {
     threadId: candidate.threadId,
     emailAccountId: candidate.account.id,
+    messageId: sent.id,
     name: extractNameFromEmail(recipient) || recipient,
     subject: sent.subject || sent.headers.subject || "",
     snippet: sent.snippet || thread.snippet || "",
-    date: (Number.isNaN(sentDate.getTime())
-      ? candidate.sentAt
-      : sentDate
-    ).toISOString(),
+    date: sentDate.toISOString(),
+    lateDays: late
+      ? calendarDaysBetween(sentDate, candidate.now, candidate.timeZone)
+      : null,
   };
 }
 
-function isBinned(labelIds: string[] | undefined) {
-  return Boolean(labelIds?.some((id) => id === "TRASH" || id === "SPAM"));
+/** Sent before this moment means three calendar days have passed. */
+function getLateCutoff(now: Date, timeZone: string) {
+  const local = new TZDate(now, timeZone);
+  return new TZDate(
+    local.getFullYear(),
+    local.getMonth(),
+    local.getDate() - (LATE_AFTER_DAYS - 1),
+    0,
+    0,
+    0,
+    0,
+    timeZone,
+  );
+}
+
+function calendarDaysBetween(from: Date, to: Date, timeZone: string) {
+  const start = new TZDate(from, timeZone);
+  const end = new TZDate(to, timeZone);
+  return Math.round(
+    (Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) -
+      Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) /
+      86_400_000,
+  );
 }

@@ -6,6 +6,7 @@ import {
   NOT_YOUR_MAILBOX,
   pickRequestedAccount,
 } from "@/utils/today/own-account";
+import { isValidTimeZone } from "@/utils/today/meetings";
 import { getSwitchedOnReplyRules } from "@/utils/today/rules";
 
 export type GetTodayWaitingResponse = NonNullable<
@@ -32,11 +33,13 @@ async function getData(request: {
     new URL(request.url).searchParams.get("emailAccountId"),
   );
   if (!picked.ok) return null;
+  const requestedZone = new URL(request.url).searchParams.get("timeZone");
   const [waiting, rules] = await Promise.all([
     loadWaitingThreads({
       accounts: picked.accounts,
       mailboxCount: accounts.length,
       now: new Date(),
+      timeZone: isValidTimeZone(requestedZone) ? requestedZone : "UTC",
       logger: request.logger,
     }),
     getSwitchedOnReplyRules(picked.accounts.map((account) => account.id)),

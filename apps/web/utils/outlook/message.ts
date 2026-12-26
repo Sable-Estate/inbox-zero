@@ -1346,6 +1346,11 @@ export function convertMessage(
       // RFC 5322 Message-ID header, needed for cross-provider email threading (e.g., Outlook -> Gmail)
       "message-id": message.internetMessageId || "",
       "in-reply-to": getInternetHeader(message, "in-reply-to") ?? undefined,
+      "auto-submitted":
+        getInternetHeader(message, "auto-submitted") ?? undefined,
+      precedence: getInternetHeader(message, "precedence") ?? undefined,
+      "x-autoreply": getInternetHeader(message, "x-autoreply") ?? undefined,
+      "x-autorespond": getInternetHeader(message, "x-autorespond") ?? undefined,
       "list-unsubscribe":
         getInternetHeader(message, "list-unsubscribe") ?? undefined,
       "list-unsubscribe-post":
