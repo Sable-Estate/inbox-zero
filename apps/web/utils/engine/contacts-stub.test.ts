@@ -164,4 +164,62 @@ describe.skipIf(!stub.url)("contacts against the engine stand-in", () => {
       (await findContacts(person, { address: first })).contacts[0].linkedin,
     ).toMatchObject({ url: profile });
   });
+  it("an address taken out of a contact does not come back as a suggestion", async () => {
+    const kept = `kept.${run}@three.example`;
+    const gone = `gone.${run}@three.example`;
+    const page = (addresses: string[], mode: "full" | "changes", n: number) =>
+      sendAddressBookPage(person, {
+        connection_id: connection,
+        epoch: `e-${run}`,
+        book: "other",
+        kind: "other",
+        mode,
+        run_id: `r-out-${run}-${n}`,
+        page: 0,
+        final: true,
+        entries: [
+          {
+            entry_id: `people/out-${run}`,
+            name: `Nora Vale${run}`,
+            addresses,
+          },
+        ],
+        removed: [],
+      });
+    await page([kept, gone], "full", 1);
+    expect(
+      (await findContacts(person, { address: gone })).contacts,
+    ).toHaveLength(1);
+
+    await page([kept], "changes", 2);
+    expect((await findContacts(person, { address: gone })).contacts).toEqual(
+      [],
+    );
+    const offered = await suggestEngineContacts({
+      userId: "user-made-up",
+      query: `vale${run}`,
+    });
+    expect(offered.map((c) => c.emailAddress.toLowerCase())).toEqual([
+      kept.toLowerCase(),
+    ]);
+  });
+
+  it("another person's decision id cannot be undone", async () => {
+    const [mia] = (await findContacts(person, { address: first })).contacts;
+    const byHand = `https://www.linkedin.com/in/mia-not-yours-${run}`;
+    const set = await sendLinkedinDecision(person, {
+      kind: "linkedin",
+      action: "set",
+      contact: mia.id,
+      url: byHand,
+    });
+    const other = { personId: `cp-other-${run}`, orgId: person.orgId };
+    await expect(undoDecision(other, set.decision.id)).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(
+      (await findContacts(person, { address: first })).contacts[0].linkedin,
+    ).toMatchObject({ url: byHand });
+    await undoDecision(person, set.decision.id);
+  });
 });
