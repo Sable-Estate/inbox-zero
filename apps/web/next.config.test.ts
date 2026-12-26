@@ -1,4 +1,6 @@
+import { match } from "next/dist/compiled/path-to-regexp";
 import { describe, expect, it } from "vitest";
+import { LANDING_LOCALES } from "@/utils/i18n/landing";
 import { env } from "@/env";
 import { SOURCE_REPOSITORY_URL } from "@/utils/source-repository";
 import config from "./next.config";
@@ -68,5 +70,57 @@ describe("redirect list", () => {
     );
     expect(entry?.destination).toBe(SOURCE_REPOSITORY_URL);
     expect(entry?.permanent).toBe(false);
+  });
+});
+
+async function firstRedirectFor(pathname: string) {
+  return (await redirects()).find(({ source }) =>
+    match(source, { decode: decodeURIComponent })(pathname),
+  );
+}
+
+describe("hidden landing pages", () => {
+  const hiddenPaths = [
+    "/app",
+    "/home",
+    "/components",
+    "/components/chat",
+    ...LANDING_LOCALES.flatMap((locale) => [
+      `/${locale}`,
+      `/${locale}/pricing`,
+      `/l/${locale}`,
+      `/l/${locale}/about/team`,
+    ]),
+  ];
+
+  it.each(
+    hiddenPaths,
+  )("%s ends on the home screen, temporarily", async (pathname) => {
+    const entry = await firstRedirectFor(pathname);
+    expect(entry, `${pathname} is still reachable`).toBeDefined();
+    expect(entry?.destination).toBe(HOME_SCREEN);
+    expect(entry?.permanent).toBe(false);
+  });
+
+  const openPaths = [
+    "/clx9mailbox0001/automation",
+    "/clx9mailbox0001",
+    "/clx9mailbox0001/settings",
+    "/login",
+    "/login/error",
+    "/logout",
+    "/welcome",
+    "/welcome-redirect",
+    "/welcome-upgrade",
+    "/connect-mailbox",
+    "/mcp/login",
+    "/mcp/consent",
+    "/app-review/sign-in",
+    "/automation",
+  ];
+
+  it.each(openPaths)("%s stays open", async (pathname) => {
+    const entry = await firstRedirectFor(pathname);
+    expect(entry?.destination).not.toBe(HOME_SCREEN);
   });
 });

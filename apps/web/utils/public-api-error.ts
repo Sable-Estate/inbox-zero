@@ -4,7 +4,7 @@ import { env } from "@/env";
 import { SafeError } from "@/utils/error";
 import { BRAND_URL } from "@/utils/branding";
 
-export const PUBLIC_API_DOCS_URL = `${BRAND_URL}/openapi.json`;
+export const PUBLIC_API_DOCS_URL = `${BRAND_URL}/llms.txt`;
 export const PUBLIC_API_OPENAPI_PATH = "/openapi.json";
 
 export type PublicApiErrorCode =

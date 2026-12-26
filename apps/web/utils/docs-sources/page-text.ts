@@ -1,4 +1,5 @@
 import { convert, type FormatCallback } from "html-to-text";
+import { roughText } from "@/utils/ai/content-sanitizer";
 import { removeHiddenHtml } from "@/utils/ai/hidden-html";
 import { readableText } from "@/utils/ai/readable-text";
 import { isUrlInDocsSources } from "@/utils/docs-sources/url";
@@ -67,6 +68,6 @@ function visibleHtml(html: string) {
   try {
     return removeHiddenHtml(html).html;
   } catch {
-    return html;
+    return roughText(html);
   }
 }

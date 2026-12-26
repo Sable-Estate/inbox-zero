@@ -158,6 +158,47 @@ describe("Today actions on a late row", () => {
       expect(mocks.text).toHaveBeenCalledTimes(1);
     });
 
+    it("lets a press start a new request after a minute without an answer, and keeps a text that still comes", async () => {
+      vi.useFakeTimers();
+      let finishFirst: (value: unknown) => void = () => undefined;
+      mocks.text
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishFirst = resolve;
+          }),
+        )
+        .mockReturnValueOnce(new Promise(() => undefined));
+      const { result } = setup();
+      let pressed: Promise<void> = Promise.resolve();
+      act(() => {
+        pressed = result.current.followUp(row);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+        await pressed;
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50_000);
+      });
+      act(() => {
+        pressed = result.current.followUp(row);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+        await pressed;
+      });
+      expect(mocks.text).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        finishFirst({ data: { html: "Very late text" } });
+        await Promise.resolve();
+      });
+      await act(() => result.current.followUp(row));
+      expect(lastReply().replyingToEmail.draftHtml).toBe("Very late text");
+      expect(mocks.text).toHaveBeenCalledTimes(2);
+    });
+
     it("clears the ten second timer once the text is there", async () => {
       vi.useFakeTimers();
       const { result } = setup();

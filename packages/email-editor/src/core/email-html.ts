@@ -189,7 +189,7 @@ export function detectInlineImageMimeType(
   return null;
 }
 
-export function createInlineContentId(domain = "inboxzero.local") {
+export function createInlineContentId(domain = "ravenelite.local") {
   if (!/^[a-z\d.-]+$/iu.test(domain) || domain.length > 200) {
     throw new Error("Content-ID domain is invalid.");
   }

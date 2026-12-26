@@ -75,6 +75,11 @@ describe("picturesAsAltText", () => {
   });
 
   it.each([
+    [
+      "a blank quoted line",
+      `> Hi\n>\n> [a]: ${PIC}\n>\n> ![a]`,
+      "> Hi\n>\n> \n>\n> a",
+    ],
     ["a list item", `- a\n  ![x](${PIC})\n  b`, "- a\n  x\n  b"],
     ["a quote", `> a\n> ![x](${PIC})`, "> a\n> x"],
     ["a numbered item", `1. a\n   ![x][p]\n\n[p]: ${PIC}`, "1. a\n   x"],
@@ -309,3 +314,42 @@ function seeded(seed: number) {
     return state / 4_294_967_296;
   };
 }
+
+describe("picturesAsAltText definitions under text", () => {
+  it("reads a line under a paragraph line as text", () => {
+    const text = "Notes\n[a]: see-below\n\n![a]";
+    expect(picturesAsAltText(text)).toBe(text);
+  });
+
+  it("keeps text after an indented paragraph of a list item", () => {
+    const text = `- one\n\n    para\n[a]: ${PIC}\n\n![a]`;
+    expect(picturesAsAltText(text)).toBe(text);
+  });
+
+  it.each([
+    ["the start of the text", `[a]: ${PIC}\n![a]`, "\na"],
+    ["a blank line", `Notes\n\n[a]: ${PIC}\n\n![a]`, "Notes\n\n\n\na"],
+    ["another definition", `[b]: x\n[a]: ${PIC}\n![a]`, "[b]: x\n\na"],
+    ["a heading", `# Notes\n[a]: ${PIC}\n![a]`, "# Notes\n\na"],
+    ["a rule", `---\n[a]: ${PIC}\n![a]`, "---\n\na"],
+    ["a code block", "```\ncode\n```\n[a]: x\n![a]", "```\ncode\n```\n\na"],
+    ["an indented code line", `    code\n[a]: ${PIC}\n![a]`, "    code\n\na"],
+    ["a quote start", `Notes\n> [a]: ${PIC}\n> ![a]`, "Notes\n> \n> a"],
+    ["a list item", `- one\n- [a]: ${PIC}\n\n![a]`, "- one\n- \n\na"],
+  ])("takes a definition after %s", (_name, text, expected) => {
+    expect(picturesAsAltText(text)).toBe(expected);
+  });
+});
+
+describe("picturesAsAltText when the last definition goes", () => {
+  it("keeps the blanks at the end of the line before", () => {
+    expect(picturesAsAltText(`![a]  \n\n[a]: ${PIC}`)).toBe("a  ");
+    expect(picturesAsAltText(`Hi ![a]  \n\n[a]: ${PIC}\n`)).toBe("Hi a  ");
+    expect(picturesAsAltText(`![a]\t\n\n[a]: ${PIC}`)).toBe("a\t");
+  });
+
+  it("takes the line breaks that led to the definition", () => {
+    expect(picturesAsAltText(`![a]\n\n[a]: ${PIC}`)).toBe("a");
+    expect(picturesAsAltText(`- ![a]\n\n[a]: ${PIC}`)).toBe("- a");
+  });
+});

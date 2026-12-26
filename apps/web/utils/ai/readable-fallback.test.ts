@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { emailToContentForAI } from "./content-sanitizer";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/utils/ai/hidden-html", () => ({
-  MIN_HIDDEN_PIECE_LENGTH: 8,
+vi.mock("@/utils/ai/hidden-html", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/ai/hidden-html")>()),
   removeHiddenHtml: () => {
     throw new Error("cannot read");
   },

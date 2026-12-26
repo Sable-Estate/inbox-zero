@@ -32,6 +32,7 @@ import {
 } from "@/utils/actions/devices";
 import type { ConnectionRow } from "@/utils/devices/overview";
 import { BRAND_NAME } from "@/utils/branding";
+import { UNEXPECTED_ACTION_ERROR_MESSAGE } from "@/utils/error";
 
 type ActionResult =
   | { serverError?: unknown; validationErrors?: unknown }
@@ -499,7 +500,10 @@ async function undoOutcome(
     return {
       ok: false,
       reason:
-        typeof value.serverError === "string" ? value.serverError : undefined,
+        typeof value.serverError === "string" &&
+        value.serverError !== UNEXPECTED_ACTION_ERROR_MESSAGE
+          ? value.serverError
+          : undefined,
     };
   } catch {
     return { ok: false };

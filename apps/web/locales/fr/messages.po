@@ -15410,8 +15410,8 @@ msgid "The split has been deleted."
 msgstr "L'onglet a été supprimé."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
-msgid "The summary and transcript will be permanently deleted from{BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
-msgstr ""
+msgid "The summary and transcript will be permanently deleted from {BRAND_NAME}. Recap emails already sent and follow-up drafts in your mailbox will remain."
+msgstr "Le résumé et la transcription seront définitivement supprimés de {BRAND_NAME}. Les e-mails de récapitulatif déjà envoyés et les brouillons de suivi de votre boîte mail seront conservés."
 
 #: app/(app)/[emailAccountId]/meetings/MeetingDetail.tsx
 msgid "The summary is still being written."

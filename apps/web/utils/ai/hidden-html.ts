@@ -82,7 +82,7 @@ const SAME_COLOR_CONTRAST = 1.1;
 const SAME_COLOR_DISTANCE = 40;
 const INVISIBLE_ALPHA = 0.02;
 const WHITE: Rgba = { r: 255, g: 255, b: 255, a: 1 };
-const REMOVED_TAGS = new Set([
+export const REMOVED_TAGS = new Set([
   "script",
   "style",
   "head",
@@ -96,6 +96,12 @@ const REMOVED_TAGS = new Set([
   "meta",
   "link",
 ]);
+// Elements a browser does not show unless the page asks for it.
+export const HIDDEN_BY_DEFAULT = new Set(
+  "area base datalist dialog link meta noembed noframes noscript param rp source template title track".split(
+    " ",
+  ),
+);
 const IMPLIED_TAGS = new Set([
   "html",
   "head",
