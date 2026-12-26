@@ -233,6 +233,29 @@ describe("convertMessage", () => {
     });
   });
 
+  it("passes on the marks of automatic answers", () => {
+    const result = convertMessage(
+      {
+        id: "msg-123",
+        conversationId: "thread-456",
+        internetMessageHeaders: [
+          { name: "Auto-Submitted", value: "auto-replied" },
+          { name: "Precedence", value: "auto_reply" },
+          { name: "X-Autoreply", value: "yes" },
+          { name: "X-Autorespond", value: "yes" },
+        ],
+      },
+      {},
+    );
+
+    expect(result.headers).toMatchObject({
+      "auto-submitted": "auto-replied",
+      precedence: "auto_reply",
+      "x-autoreply": "yes",
+      "x-autorespond": "yes",
+    });
+  });
+
   it("normalizes null reply headers", () => {
     const result = convertMessage(
       {
