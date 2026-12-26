@@ -54,6 +54,19 @@ vi.mock("@/utils/email-account-client", () => ({
   },
 }));
 
+import {
+  addSubjectMember,
+  confirmRemovedCopies,
+  createSubject,
+  deleteSubject,
+  getSubject,
+  listSubjects,
+  personLeft,
+  removedCopies,
+  removeSubjectMember,
+  sharesMine,
+  updateSubject,
+} from "@/utils/engine/client";
 import prisma from "@/utils/prisma";
 import { FakeMailbox } from "@/__tests__/helpers/gmail-fake";
 import { registerEngineFeed, unregisterEngineFeed } from "@/utils/engine/feed";
@@ -164,6 +177,52 @@ describe.skipIf(!process.env.RUN_DB_TESTS || !process.env.ENGINE_STUB_URL)(
       await runProjectWorker({ budgetMs: 20_000 });
       await runProjectWorker({ budgetMs: 20_000 });
       expect(await prisma.projectCopy.count()).toBe(0);
+    });
+    // Every call the project pages make that the flow above does not reach,
+    // once, with the shapes of the types.
+    it("subjects, members, shares and copies: each call answers as the types say", async () => {
+      const owner = { personId: `pj-c-a-${tag}`, orgId: `pj-c-org-${tag}` };
+      const colleague = { personId: `pj-c-b-${tag}`, orgId: owner.orgId };
+      const made = await createSubject(owner, {
+        name: "Made-up case",
+        type: "legal",
+      });
+      expect(made).toMatchObject({
+        name: "Made-up case",
+        type: "legal",
+        archived: false,
+      });
+      expect((await listSubjects(owner)).subjects.map((s) => s.id)).toContain(
+        made.id,
+      );
+      await expect(
+        addSubjectMember(owner, made.id, colleague.personId),
+      ).resolves.toEqual({ added: true });
+      const detail = await getSubject(owner, made.id);
+      expect(detail.members.map((m) => m.person_id)).toContain(
+        colleague.personId,
+      );
+      expect(detail).toMatchObject({ copies: [], live_refs: [] });
+      await expect(
+        updateSubject(owner, made.id, { name: "Renamed case", archived: true }),
+      ).resolves.toMatchObject({ name: "Renamed case", archived: true });
+      await expect(
+        removeSubjectMember(owner, made.id, colleague.personId),
+      ).resolves.toEqual({ removed: true });
+      await expect(sharesMine(colleague)).resolves.toEqual({
+        copies: [],
+        live_refs: [],
+      });
+      expect(Array.isArray((await removedCopies()).share_ids)).toBe(true);
+      await expect(confirmRemovedCopies([])).resolves.toEqual({
+        confirmed: true,
+      });
+      await expect(deleteSubject(owner, made.id)).resolves.toEqual({
+        removed: true,
+      });
+      await expect(
+        personLeft(colleague.personId, colleague.orgId),
+      ).resolves.toEqual({ hidden: true });
     });
   },
 );

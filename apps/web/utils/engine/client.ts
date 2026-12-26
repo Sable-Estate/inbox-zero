@@ -261,14 +261,14 @@ export function takeTagOff(
 export function decideTagSuggestion(
   subject: EngineClaimSubject,
   tagId: string,
-  answer: "refuse" | "accept",
+  action: "refuse" | "accept",
   body: TagTargets,
   timeoutMs?: number,
 ) {
   return call<{ decision: { id: string } }>({
     method: "POST",
     path: "/v1/decisions",
-    body: { kind: "tag", answer, tag_id: tagId, ...body },
+    body: { kind: "tag", action, tag_id: tagId, ...body },
     subject,
     timeoutMs,
   });

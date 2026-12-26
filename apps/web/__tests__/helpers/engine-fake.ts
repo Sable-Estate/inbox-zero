@@ -61,6 +61,8 @@ export class FakeEngine {
   tagUses = new Map<string, { suggested: boolean; refused: boolean }>();
   // Decisions of the newest engine: off by default (an older engine answers 404).
   decisionsOn = false;
+  // An engine from before decisions took lists answers 400 to them.
+  decisionListsOn = true;
   // The newest engine keeps every taken-off tag as a refusal.
   refusesTakeOff = false;
   decisions = new Map<
@@ -68,7 +70,7 @@ export class FakeEngine {
     {
       person: string;
       tagId: string;
-      answer: string;
+      action: string;
       keys: string[];
       before: Map<string, { suggested: boolean; refused: boolean } | null>;
       undone: boolean;
@@ -641,9 +643,24 @@ export class FakeEngine {
     }
     if (path === "/v1/decisions" && method === "POST") {
       if (!this.decisionsOn) return error(404, "not_found");
-      const tag = own(String(b?.tag_id));
-      if (!tag || b.kind !== "tag" || !["refuse", "accept"].includes(b.answer))
+      // Strict like the engine: one field too many, or a field of another
+      // kind, is a 400.
+      const known = ["kind", "action", "tag_id", "items", "threads"];
+      const lists = [b?.items, b?.threads].filter((l) => l !== undefined);
+      if (
+        !b ||
+        typeof b !== "object" ||
+        Object.keys(b).some((k) => !known.includes(k)) ||
+        b.kind !== "tag" ||
+        !["refuse", "accept"].includes(b.action) ||
+        typeof b.tag_id !== "string" ||
+        lists.length === 0 ||
+        lists.some((l) => !Array.isArray(l)) ||
+        (!this.decisionListsOn && lists.length > 0)
+      )
         return error(400, "invalid_request");
+      const tag = own(b.tag_id);
+      if (!tag) return error(404, "not_found");
       const { found } = this.resolveTargets(claim.sub, b);
       const keys = found.map(
         (r) => `${r.connection_id}|${r.item_id}|${tag.id}`,
@@ -654,7 +671,7 @@ export class FakeEngine {
           !d.undone &&
           d.person === claim.sub &&
           d.tagId === tag.id &&
-          d.answer === b.answer &&
+          d.action === b.action &&
           d.keys.join() === keys.join()
         )
           return reply(200, { decision: { id } });
@@ -667,7 +684,7 @@ export class FakeEngine {
         before.set(key, use ? { ...use } : null);
         this.tagUses.set(
           key,
-          b.answer === "accept"
+          b.action === "accept"
             ? { suggested: false, refused: false }
             : { suggested: use?.suggested ?? true, refused: true },
         );
@@ -677,7 +694,7 @@ export class FakeEngine {
       this.decisions.set(id, {
         person: claim.sub,
         tagId: tag.id,
-        answer: b.answer,
+        action: b.action,
         keys,
         before,
         undone: false,
@@ -701,6 +718,10 @@ export class FakeEngine {
       )
         return error(409, "undo_outdated");
       for (const [key, was] of d.before) {
+        const [connectionId, itemId] = key.split("|");
+        // An item gone meanwhile is skipped.
+        const item = this.visible(claim.sub, connectionId)?.items.get(itemId);
+        if (item?.op !== "upsert") continue;
         if (was) this.tagUses.set(key, was);
         else this.tagUses.delete(key);
         this.touch(key);

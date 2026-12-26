@@ -235,7 +235,10 @@ async function decideSuggestions(
   });
   if (waiting > 0) return null;
   let id: string | undefined;
-  for (let attempt = 0; attempt < 2 && !id; attempt++) {
+  // An engine that does not know lists in a decision answers 400, one without
+  // the route 404: neither is asked again, the press goes the plain way.
+  let refused = false;
+  for (let attempt = 0; attempt < 2 && !id && !refused; attempt++) {
     const decided = await within(
       SEND_NOW_MS,
       decideTagSuggestion(
@@ -247,7 +250,12 @@ async function decideSuggestions(
           ...(threads.length && { threads }),
         },
         SEND_NOW_MS,
-      ),
+      ).catch((error) => {
+        refused =
+          error instanceof EngineHttpError &&
+          (error.status === 400 || error.status === 404);
+        throw error;
+      }),
     );
     id = decided?.decision?.id;
   }
