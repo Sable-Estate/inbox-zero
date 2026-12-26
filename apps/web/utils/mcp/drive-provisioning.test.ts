@@ -180,6 +180,17 @@ describe("Raven Drive provisioning", () => {
     expect(drive.calls).toHaveLength(0);
   });
 
+  it("turned off while the space is being made: the drive is not stored", async () => {
+    const drive = fakeDrive();
+    vi.mocked(prisma.user.findUnique)
+      .mockResolvedValueOnce(person() as never)
+      .mockResolvedValueOnce(person({ ravenDriveEnabled: false }) as never);
+    await expect(
+      provisionDriveForUser({ userId: "u1", fetchFn: drive.fetchFn, logger }),
+    ).resolves.toEqual({ status: "disabled" });
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
   it("makes nothing when the address check refuses the match", async () => {
     const drive = fakeDrive();
     drive.users.push({ user_id: "held", email: "person@example.invalid" });

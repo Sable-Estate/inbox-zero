@@ -2225,6 +2225,10 @@ msgstr "このサーバーを削除してもよろしいですか？接続、認
 msgid "Ask me anything"
 msgstr "何でも聞いてください"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Ask your administrator"
+msgstr "管理者に問い合わせてください"
+
 #: app/(app)/accounts/page.tsx
 msgid "Ask your Microsoft 365 admin to approve {BRAND_NAME} for the Microsoft Graph permissions below, then try again."
 msgstr "Microsoft 365 の管理者に、下記の Microsoft Graph 権限を {BRAND_NAME} に対して承認するよう依頼してから、もう一度お試しください。"
@@ -11402,6 +11406,14 @@ msgstr "簡単な自己紹介"
 msgid "Quickly clean up your inbox by archiving old emails"
 msgstr "古いメールをアーカイブして、受信トレイを素早く整理します"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive"
+msgstr "Raven Drive"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Raven Drive is being set up"
+msgstr "Raven Drive を設定しています"
+
 #: app/(app)/[emailAccountId]/compose/RavenDrivePickerDialog.tsx
 msgid "Raven Drive is being set up. Try again in a minute."
 msgstr "Raven Drive をセットアップしています。1 分ほど待ってからもう一度お試しください。"
@@ -13089,6 +13101,10 @@ msgstr "{count, plural, other {# 件の送信者}}の自動アーカイブを設
 #: app/(app)/organization/[organizationId]/teams/teamSpace.ts
 msgid "Setting up"
 msgstr "設定中"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Setting up is taking longer. It will finish on its own."
+msgstr "設定に時間がかかっています。自動的に完了します。"
 
 #: app/(app)/[emailAccountId]/automation/AutomationTabs.tsx
 #: app/(app)/[emailAccountId]/bulk-archive/BulkArchiveSettingsModal.tsx
@@ -16184,6 +16200,10 @@ msgstr "アシスタントは、これらのルールで受信メールを自動
 msgid "Your booking link for the AI to share when scheduling meetings"
 msgstr "ミーティングの調整時に AI が共有する予約リンク"
 
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your drive isn't ready yet. Ask your administrator."
+msgstr "ドライブの準備がまだできていません。管理者に問い合わせてください。"
+
 #: app/(app)/organization/[organizationId]/OrgAnalyticsConsentBanner.tsx
 msgid "Your email analytics are currently private. Enable access to let organization admins view your inbox statistics and usage data. This helps your team understand productivity and collaborate more effectively."
 msgstr "現在、メール分析は非公開です。アクセスを有効にすると、組織の管理者が受信トレイの統計や使用状況データを確認できます。チームが生産性を把握し、より効果的に連携するのに役立ちます。"
@@ -16209,6 +16229,10 @@ msgstr "メールプロバイダーによるリクエスト制限が続いたた
 #: app/(app)/[emailAccountId]/drive/DriveSetup.tsx
 msgid "Your feedback helps us learn"
 msgstr "フィードバックは私たちの学習に役立ちます"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your files are kept."
+msgstr "ファイルは保持されます。"
 
 #: app/(app)/[emailAccountId]/onboarding/StepEmailsSorted.tsx
 msgid "Your inbox, automatically sorted"
@@ -16241,6 +16265,10 @@ msgstr "Microsoft アカウントは接続されていますが、{BRAND_NAME} �
 #: app/(app)/accounts/page.tsx
 msgid "Your new account has been linked."
 msgstr "新しいアカウントをリンクしました。"
+
+#: app/(app)/settings/RavenDriveSection.tsx
+msgid "Your own space for files."
+msgstr "ファイル用のあなた専用スペースです。"
 
 #: components/EndTrialButton.tsx
 msgid "Your paid plan is active."
