@@ -10,7 +10,8 @@ import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadMessage } from "@/components/email-list/types";
 
-const { refuse, set, undoToast } = vi.hoisted(() => ({
+const { refuse, set, undoToast, toastError } = vi.hoisted(() => ({
+  toastError: vi.fn(),
   refuse: vi.fn(),
   set: vi.fn(),
   undoToast: vi.fn(),
@@ -24,18 +25,23 @@ vi.mock("@/utils/actions/contact-linkedin", () => ({
 }));
 vi.mock("next-safe-action/hooks", () => ({
   useAction: (
-    fn: (...a: unknown[]) => unknown,
-    opts?: { onSuccess?: (r: unknown) => void },
-  ) => ({
-    execute: async (input: unknown) => {
-      const data = await fn(input);
-      opts?.onSuccess?.({ data });
+    fn: (...a: unknown[]) => Promise<{ data?: unknown; serverError?: string }>,
+    opts?: {
+      onSuccess?: (r: unknown) => void;
+      onError?: (r: unknown) => void;
     },
-    isExecuting: false,
-  }),
+  ) => {
+    const executeAsync = async (input: unknown) => {
+      const result = await fn(input);
+      if (result.serverError) opts?.onError?.({ error: result });
+      else opts?.onSuccess?.({ data: result.data });
+      return result;
+    };
+    return { execute: executeAsync, executeAsync, isExecuting: false };
+  },
 }));
 vi.mock("@/components/Toast", () => ({
-  toastError: vi.fn(),
+  toastError,
   toastUndo: undoToast,
 }));
 vi.mock("@/components/ui/button", () => ({
@@ -84,11 +90,11 @@ beforeEach(() => {
       "me@example.invalid": { contactId: "c2", linkedin: null },
     },
   });
-  refuse.mockResolvedValue(undefined);
+  refuse.mockResolvedValue({});
   set.mockImplementation(async (...args: unknown[]) => {
     const input = (args.length > 1 ? args[1] : args[0]) as { url: string };
     // the action answers with the address in its one form
-    return { url: normalizeLinkedinUrl(input.url) };
+    return { data: { url: normalizeLinkedinUrl(input.url) } };
   });
 });
 afterEach(cleanup);
@@ -120,6 +126,51 @@ describe("LinkedIn in the details of an email", () => {
     await onUndo();
     expect(set).toHaveBeenCalledWith("account-1", { contactId: "c1", url });
     await screen.findByRole("link", { name: /LinkedIn profile of Mia/ });
+  });
+
+  it("Not this person: a refusal the engine did not take brings the address back", async () => {
+    refuse.mockResolvedValue({ serverError: "This could not be saved." });
+    show();
+    await screen.findByRole("link", { name: /LinkedIn profile of Mia/ });
+    fireEvent.click(screen.getByText("Not this person"));
+    await screen.findByRole("link", { name: /LinkedIn profile of Mia/ });
+    expect(toastError).toHaveBeenCalledWith({
+      description: "This could not be saved.",
+    });
+    const { onUndo } = undoToast.mock.calls[0][0];
+    await onUndo();
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it("Undo waits for the refusal before it lifts it", async () => {
+    let settle: (value: object) => void = () => {};
+    refuse.mockReturnValue(new Promise((resolve) => (settle = resolve)));
+    show();
+    await screen.findByRole("link", { name: /LinkedIn profile of Mia/ });
+    fireEvent.click(screen.getByText("Not this person"));
+    const { onUndo } = undoToast.mock.calls[0][0];
+    const undone = onUndo();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(set).not.toHaveBeenCalled();
+    settle({});
+    await undone;
+    expect(set).toHaveBeenCalledWith("account-1", { contactId: "c1", url });
+    await screen.findByRole("link", { name: /LinkedIn profile of Mia/ });
+  });
+
+  it("Undo that the engine did not take leaves the address gone and says so", async () => {
+    show();
+    await screen.findByRole("link", { name: /LinkedIn profile of Mia/ });
+    fireEvent.click(screen.getByText("Not this person"));
+    set.mockResolvedValue({ serverError: "This could not be saved." });
+    const { onUndo } = undoToast.mock.calls[0][0];
+    await onUndo();
+    expect(toastError).toHaveBeenCalledWith({
+      description: "This could not be saved.",
+    });
+    expect(
+      screen.queryByRole("link", { name: /LinkedIn profile of Mia/ }),
+    ).toBeNull();
   });
 
   it("a wrong form is said so and nothing is sent", async () => {

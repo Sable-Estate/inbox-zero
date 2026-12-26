@@ -63,13 +63,8 @@ export function ContactLinkedin({
     },
     onError: ({ error }) => setProblem(getActionErrorMessage(error)),
   });
-  const refuse = useAction(
+  const { executeAsync: refuse } = useAction(
     refuseContactLinkedinAction.bind(null, emailAccountId),
-    {
-      onError: ({ error }) => {
-        toastError({ description: getActionErrorMessage(error) });
-      },
-    },
   );
 
   if (!lookup) return null;
@@ -82,18 +77,43 @@ export function ContactLinkedin({
 
   const notThisPerson = () => {
     if (!current) return;
+    const before = lookup.linkedin;
     const { url } = current;
-    // Gone at once; Undo lifts the refusal again.
+    // Gone at once; put back if the engine did not take the refusal.
     onChanged(null);
-    refuse.execute({ contactId: lookup.contactId, url });
+    const refused = refuse({ contactId: lookup.contactId, url }).then(
+      (result) => {
+        if (!isFailure(result)) return true;
+        onChanged(before);
+        toastError({ description: getActionErrorMessage(result ?? {}) });
+        return false;
+      },
+      () => {
+        onChanged(before);
+        toastError({ description: getActionErrorMessage({}) });
+        return false;
+      },
+    );
     toastUndo({
       message: t`LinkedIn profile removed from ${name}`,
       onUndo: async () => {
-        onChanged({ url, from: "hand" });
-        await setContactLinkedinAction(emailAccountId, {
-          contactId: lookup.contactId,
-          url,
-        });
+        // A refusal that failed was already put back; there is nothing to lift.
+        if (!(await refused)) return;
+        let result: Awaited<ReturnType<typeof setContactLinkedinAction>>;
+        try {
+          result = await setContactLinkedinAction(emailAccountId, {
+            contactId: lookup.contactId,
+            url,
+          });
+        } catch {
+          toastError({ description: getActionErrorMessage({}) });
+          return;
+        }
+        if (isFailure(result) || !result?.data) {
+          toastError({ description: getActionErrorMessage(result ?? {}) });
+          return;
+        }
+        onChanged({ url: result.data.url, from: "hand" });
       },
     });
   };
@@ -190,4 +210,10 @@ export function ContactLinkedin({
       )}
     </span>
   );
+}
+
+function isFailure(
+  result: { serverError?: string; validationErrors?: unknown } | undefined,
+) {
+  return !result || !!result.serverError || !!result.validationErrors;
 }
