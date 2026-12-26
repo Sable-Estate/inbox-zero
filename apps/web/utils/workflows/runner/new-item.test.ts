@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EngineHttpError } from "@/utils/engine/client";
+import { EngineHttpError, findContacts } from "@/utils/engine/client";
 import { searchEngine } from "@/utils/engine/search";
 import {
   buildNewItemSearch,
@@ -10,6 +10,13 @@ import {
 } from "@/utils/workflows/runner/new-item";
 
 vi.mock("@/utils/engine/search", () => ({ searchEngine: vi.fn() }));
+vi.mock("@/utils/engine/contacts", () => ({
+  engineSubjectOfUser: vi.fn(async () => ({ personId: "p1", orgId: "o1" })),
+}));
+vi.mock("@/utils/engine/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/engine/client")>()),
+  findContacts: vi.fn(),
+}));
 
 const now = new Date("2026-12-26T12:00:00Z");
 const context: ItemFilterContext = {
@@ -162,6 +169,28 @@ describe("keepsAsTrigger", () => {
     expect(keeps(mail(), { people: ["carl@example.com"] })).toBe(false);
   });
 
+  it("lets a shown name count for mail only when the address is known under that name", () => {
+    const fake = mail({
+      people: [
+        { address: "somebody@else.example", name: "Anna", role: "from" },
+      ],
+    });
+    const named = { people: ["Anna"] };
+    expect(keeps(fake, named)).toBe(false);
+    const known = new Map([["anna", new Set(["anna@example.com"])]]);
+    const keepsKnown = (item: Item) =>
+      keepsAsTrigger({ item, match: named, context, namedAddresses: known });
+    expect(keepsKnown(fake)).toBe(false);
+    expect(keepsKnown(mail())).toBe(true);
+  });
+
+  it("lets an address match always, and a name match a chat as before", () => {
+    const fake = mail({
+      people: [{ address: "anna@example.com", name: "Someone", role: "from" }],
+    });
+    expect(keeps(fake, { people: ["anna@example.com"] })).toBe(true);
+  });
+
   it("matches the sender of a chat by handle", () => {
     const item = {
       item_id: "x",
@@ -285,5 +314,76 @@ describe("findNewItems", () => {
       for (const hit of await look()) keys.add(hit.runKey);
     }
     expect([...keys]).toEqual(["item:c1:m1"]);
+  });
+});
+
+describe("findNewItems with a named person", () => {
+  beforeEach(() => {
+    vi.mocked(searchEngine).mockReset();
+    vi.mocked(findContacts).mockReset();
+  });
+
+  const lookNamed = () =>
+    findNewItems({
+      userId: "u1",
+      match: { people: ["Anna"] },
+      since: new Date("2026-12-26T00:00:00Z"),
+      now,
+      context,
+    });
+  const annaContact = (extra: Record<string, unknown> = {}) => ({
+    contacts: [
+      {
+        id: "k1",
+        name: "Anna",
+        names: ["Anna"],
+        addresses: ["anna@example.com"],
+        handles: [],
+        automatic: false,
+        me: false,
+        saved: true,
+        written_to: true,
+        ...extra,
+      },
+    ],
+    next_cursor: null,
+  });
+
+  it("starts nothing for a wrong address with the right name", async () => {
+    vi.mocked(findContacts).mockResolvedValue(annaContact() as never);
+    vi.mocked(searchEngine).mockResolvedValue({
+      items: [
+        mail({
+          people: [
+            { address: "somebody@else.example", name: "Anna", role: "from" },
+          ],
+        }),
+      ],
+      next_cursor: null,
+    } as never);
+    expect(await lookNamed()).toEqual([]);
+  });
+
+  it("starts once for the known address of that name", async () => {
+    vi.mocked(findContacts).mockResolvedValue(annaContact() as never);
+    vi.mocked(searchEngine).mockResolvedValue({
+      items: [mail()],
+      next_cursor: null,
+    } as never);
+    expect((await lookNamed()).map((h) => h.runKey)).toEqual(["item:c1:m1"]);
+    expect(vi.mocked(findContacts).mock.calls[0][1]).toMatchObject({
+      written_to: true,
+    });
+  });
+
+  it("starts nothing when the contacts can't be read", async () => {
+    vi.mocked(findContacts).mockRejectedValue(
+      new EngineHttpError(0, "no_answer"),
+    );
+    vi.mocked(searchEngine).mockResolvedValue({
+      items: [mail()],
+      next_cursor: null,
+    } as never);
+    expect(await lookNamed()).toEqual([]);
   });
 });

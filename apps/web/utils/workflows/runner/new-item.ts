@@ -1,4 +1,5 @@
-import { EngineHttpError } from "@/utils/engine/client";
+import { EngineHttpError, findContacts } from "@/utils/engine/client";
+import { engineSubjectOfUser } from "@/utils/engine/contacts";
 import { searchEngine } from "@/utils/engine/search";
 import type { SearchRequest, SearchResponse } from "@/utils/engine/types";
 import type { WorkflowTrigger } from "@/utils/engine/workflow-types";
@@ -67,6 +68,7 @@ export async function findNewItems({
   context: ItemFilterContext;
 }): Promise<NewItemHit[]> {
   const request = buildNewItemSearch({ match, since, now });
+  const namedAddresses = await addressesOfNames(userId, match.people);
   const from = new Date(request.filters?.dates?.from ?? 0).getTime();
   const hits: NewItemHit[] = [];
   let cursor: string | undefined;
@@ -83,7 +85,7 @@ export async function findNewItems({
       throw error;
     }
     for (const item of result.items) {
-      if (!keepsAsTrigger({ item, match, context })) continue;
+      if (!keepsAsTrigger({ item, match, context, namedAddresses })) continue;
       const at = sentTime(item);
       if (!at || at.getTime() < from) continue;
       hits.push({
@@ -118,10 +120,14 @@ export function keepsAsTrigger({
   item,
   match,
   context,
+  namedAddresses = new Map(),
 }: {
   item: FoundItem;
   match: NewItemTrigger["match"];
   context: ItemFilterContext;
+  // Lowercase name to the lowercase addresses of that person's contact, for
+  // people the user has written to.
+  namedAddresses?: Map<string, Set<string>>;
 }) {
   if ((item as { shared?: boolean }).shared) return false;
   const isMail = item.source === "gmail" || item.source === "microsoft_mail";
@@ -140,12 +146,23 @@ export function keepsAsTrigger({
   }
 
   // For mail and chats a named person must be the sender, not only in copy.
+  // A shown name of a mail sender is free to choose, so it counts only for an
+  // address that belongs to that name already.
   if (match.people?.length && (isMail || item.kind === "message")) {
     const wanted = new Set(match.people.map((p) => p.toLowerCase()));
-    const senderIds = [sender?.address, sender?.handle, sender?.name]
-      .filter((v): v is string => !!v)
-      .map((v) => v.toLowerCase());
-    if (!senderIds.some((id) => wanted.has(id))) return false;
+    if (isMail) {
+      const address = sender?.address?.toLowerCase();
+      if (!address) return false;
+      const name = sender?.name?.toLowerCase();
+      const byName =
+        !!name && wanted.has(name) && !!namedAddresses.get(name)?.has(address);
+      if (!wanted.has(address) && !byName) return false;
+    } else {
+      const senderIds = [sender?.address, sender?.handle, sender?.name]
+        .filter((v): v is string => !!v)
+        .map((v) => v.toLowerCase());
+      if (!senderIds.some((id) => wanted.has(id))) return false;
+    }
   }
   return true;
 }
@@ -153,3 +170,39 @@ export function keepsAsTrigger({
 export function itemRunKey(item: { connection_id: string; item_id: string }) {
   return `item:${item.connection_id}:${item.item_id}`;
 }
+
+// For each name in match.people (an entry that is not an address), the
+// addresses of the contacts with that name to whom the person has written.
+// When the contacts can't be read, no name has an address and none starts a run.
+async function addressesOfNames(userId: string, people: string[] | undefined) {
+  const found = new Map<string, Set<string>>();
+  const names = [...new Set((people ?? []).filter((p) => !p.includes("@")))];
+  if (!names.length) return found;
+  try {
+    const subject = await engineSubjectOfUser(userId);
+    if (!subject) return found;
+    for (const name of names.slice(0, MAX_NAMES)) {
+      const key = name.toLowerCase();
+      const { contacts } = await findContacts(subject, {
+        words: name,
+        written_to: true,
+        limit: 20,
+      });
+      const addresses = new Set<string>();
+      for (const contact of contacts) {
+        if (contact.automatic || contact.me || !contact.written_to) continue;
+        const names = [contact.name, ...contact.names];
+        if (!names.some((n) => n?.toLowerCase() === key)) continue;
+        for (const address of contact.addresses) {
+          addresses.add(address.toLowerCase());
+        }
+      }
+      found.set(key, addresses);
+    }
+  } catch {
+    return new Map<string, Set<string>>();
+  }
+  return found;
+}
+
+const MAX_NAMES = 10;
