@@ -12,6 +12,7 @@ import {
   markCalendarConnectionDisconnected,
   saveCalendarTokens,
 } from "@/utils/calendar/save-calendar-tokens";
+import { safeGraphNextLink } from "@/utils/outlook/graph-next-link";
 import {
   Client,
   type AuthenticationProvider,
@@ -52,12 +53,14 @@ export const getCalendarClientWithRefresh = async ({
   refreshToken,
   expiresAt,
   emailAccountId,
+  connectionId,
   logger,
 }: {
   accessToken?: string | null;
   refreshToken: string | null;
   expiresAt: number | null;
   emailAccountId: string;
+  connectionId?: string | null;
   logger: Logger;
 }): Promise<Client> => {
   if (!refreshToken) throw new SafeError("No refresh token");
@@ -102,12 +105,13 @@ export const getCalendarClientWithRefresh = async ({
       throw new Error("Token response missing expires_in field");
     }
 
-    // Find the calendar connection to update
+    // Save to the row this client was opened for; with two Microsoft calendars
+    // on one mailbox, matching by mailbox and provider alone could offer the
+    // second one's new tokens to the first and lose them.
     const calendarConnection = await prisma.calendarConnection.findFirst({
-      where: {
-        emailAccountId,
-        provider: "microsoft",
-      },
+      where: connectionId
+        ? { id: connectionId }
+        : { emailAccountId, provider: "microsoft" },
       select: { id: true },
     });
 
@@ -152,6 +156,8 @@ export const getCalendarClientWithRefresh = async ({
   }
 };
 
+const MICROSOFT_CALENDAR_PAGE_SIZE = 100;
+
 export async function fetchMicrosoftCalendars(
   calendarClient: Client,
   logger: Logger,
@@ -164,14 +170,31 @@ export async function fetchMicrosoftCalendars(
   }>
 > {
   try {
-    const response = await calendarClient
+    const calendars: Array<{
+      id?: string;
+      name?: string;
+      description?: string;
+      isDefaultCalendar?: boolean;
+    }> = [];
+    let request = calendarClient
       .api("/me/calendars")
       .select("id,name,color,isDefaultCalendar,canEdit,owner")
-      .get();
-
-    return response.value || [];
+      .top(MICROSOFT_CALENDAR_PAGE_SIZE);
+    for (;;) {
+      const response = await request.get();
+      calendars.push(...(response.value ?? []));
+      const nextLink = response["@odata.nextLink"] as string | undefined;
+      if (!nextLink) break;
+      // Follow the next link only to a Graph address and this same list.
+      const resolved = safeGraphNextLink(nextLink, "/me/calendars");
+      if (!resolved) break;
+      request = calendarClient.api(resolved);
+    }
+    return calendars;
   } catch (error) {
-    logger.error("Error fetching Microsoft calendars", { error });
+    logger.error("Error fetching Microsoft calendars", {
+      error: error instanceof Error ? error.name : "error",
+    });
     throw new SafeError("Failed to fetch calendars");
   }
 }

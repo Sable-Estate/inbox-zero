@@ -42,9 +42,8 @@ export function liveSourcesSql() {
       AND (cc.provider <> 'SLACK' OR cc."workspaceId" = ANY(${slackWorkspaces}::text[]))
     UNION ALL
     SELECT 'calendar', cal.id, ea."userId",
-      ${Prisma.raw(hash(`'calendar:' || cal.provider || ':' || lower(cal.email)`))}, false
+      ${Prisma.raw(hash(`'calendar:' || cal.provider || ':' || lower(cal.email)`))}, NOT cal."isConnected"
     FROM "CalendarConnection" cal JOIN "EmailAccount" ea ON ea.id = cal."emailAccountId"
-    WHERE cal."isConnected"
     UNION ALL
     SELECT DISTINCT 'raven_drive', ea.id, ea."userId", ${Prisma.raw(hash(`'raven:' || ea.id`))}, false
     FROM "StorageSyncState" s JOIN "EmailAccount" ea ON ea.id = s."emailAccountId"

@@ -11,7 +11,7 @@ import {
 } from "@/utils/engine/client";
 import type { EngineClaimSubject } from "@/utils/engine/claim";
 import { ensureEngineConnection } from "@/utils/engine/identity";
-import { failureWaitMs } from "@/utils/engine/mail/reader";
+import { failureWaitMs } from "@/utils/engine/mail/lease";
 import { claimLane, releaseLane, renewLane } from "@/utils/engine/outbox";
 import type { RunClock } from "@/utils/engine/run-clock";
 import {
