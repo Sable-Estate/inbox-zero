@@ -15,10 +15,11 @@ startComposeWatcher({
         mailbox,
         account,
         popOut,
-      })) as { address?: string | null } | undefined;
-      return reply?.address ?? null;
+      })) as { address?: string | null; retry?: boolean } | undefined;
+      return { address: reply?.address ?? null, retry: reply?.retry === true };
     } catch {
-      return null;
+      return { address: null };
     }
   },
+  isActive: () => !!chrome.runtime?.id,
 });

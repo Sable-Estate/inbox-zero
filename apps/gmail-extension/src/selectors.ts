@@ -55,8 +55,9 @@ export function readAccountNumber(pathname: string): string | null {
   return pathname.match(/^\/mail\/u\/(\d{1,3})(?:\/|$)/)?.[1] ?? null;
 }
 
-// A compose window opened in its own browser window. To be checked in the real
-// Gmail.
+// Any page with its own address for a view (a compose window from a mailto
+// link, a pop-out, a print view) is not the main page, whose title says the
+// mailbox. To be checked in the real Gmail.
 export function isPopOutWindow(search: string): boolean {
-  return new URLSearchParams(search).get("view") === "btop";
+  return new URLSearchParams(search).has("view");
 }

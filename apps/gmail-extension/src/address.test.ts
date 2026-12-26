@@ -125,4 +125,25 @@ describe("createMailboxMemory", () => {
       "other@example.com",
     );
   });
+
+  it("gives a pop-out window nothing once the entry is older than two minutes", () => {
+    const mailboxFor = createMailboxMemory();
+    mailboxFor(
+      { mailbox: "person@example.com", account: "1", popOut: false },
+      1000,
+    );
+    const popOut = { mailbox: null, account: "1", popOut: true };
+    expect(mailboxFor(popOut, 1000 + 120_000)).toBe("person@example.com");
+    expect(mailboxFor(popOut, 1000 + 120_001)).toBeNull();
+  });
+
+  it("renews the entry when a main page reports the mailbox again", () => {
+    const mailboxFor = createMailboxMemory();
+    const main = { mailbox: "person@example.com", account: "1", popOut: false };
+    mailboxFor(main, 0);
+    mailboxFor(main, 100_000);
+    expect(
+      mailboxFor({ mailbox: null, account: "1", popOut: true }, 200_000),
+    ).toBe("person@example.com");
+  });
 });
