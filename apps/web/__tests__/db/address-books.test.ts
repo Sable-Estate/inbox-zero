@@ -72,6 +72,8 @@ class FakeProvider implements BookSource {
   reads: { mode: string; cursor: string | null }[] = [];
   onRead: (() => Promise<void> | void) | null = null;
   grant = "g1";
+  // The list of books was cut short.
+  incomplete = false;
 
   set(book: string, id: string, address: string, name = `Name ${id}`) {
     const entry = { entry_id: id, name, addresses: [address] };
@@ -89,6 +91,7 @@ class FakeProvider implements BookSource {
     return `${kind}:${this.grant}`;
   }
   async discover() {
+    if (this.incomplete) return { books: [], denied: [], complete: false };
     const kinds = this.kinds.filter((k) => !this.denied.includes(k));
     return {
       books: kinds.map((k) => ({ book: k, kind: k })),
@@ -360,6 +363,92 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Address books", () => {
     time += 7 * HOUR;
     await syncOnce(c, p);
     expect(entriesOf(c, "saved")).toHaveLength(3);
+  });
+
+  it("permission taken back: a 409 in the emptying run does not bring the book back", async () => {
+    const p = new FakeProvider();
+    for (let i = 0; i < 3; i++)
+      p.set("saved", `people/c${i}`, `p${i}@example.invalid`);
+    const c = await connect(users[0]);
+    await syncOnce(c, p);
+    p.denied = ["saved"];
+    const reads = p.reads.length;
+    let hits = 0;
+    engine.forced.push({
+      status: 409,
+      code: "book_restart",
+      match: (r) =>
+        r.path === "/v1/address-books" && r.method === "POST" && hits++ === 0,
+    });
+    time += 7 * HOUR;
+    await syncOnce(c, p);
+    expect(entriesOf(c, "saved")).toHaveLength(0);
+    expect(p.reads.length).toBe(reads);
+    const row = await prisma.engineAddressBook.findFirstOrThrow({
+      where: { connectionId: c, book: "saved" },
+    });
+    expect(row.restKey).not.toBeNull();
+    expect(row.runId).toBeNull();
+  });
+
+  it("linked again while the emptying run waits: the book is not left resting", async () => {
+    const p = new FakeProvider();
+    for (let i = 0; i < 3; i++)
+      p.set("saved", `people/c${i}`, `p${i}@example.invalid`);
+    const c = await connect(users[0]);
+    await syncOnce(c, p);
+    p.denied = ["saved"];
+    engine.forced.push({
+      status: 503,
+      code: "storage_unavailable",
+      match: (r) => r.path === "/v1/address-books" && r.method === "POST",
+    });
+    time += 7 * HOUR;
+    await syncOnce(c, p);
+    engine.forced.length = 0;
+    const waiting = await prisma.engineAddressBook.findFirstOrThrow({
+      where: { connectionId: c, book: "saved" },
+    });
+    expect(waiting.runMode).toBe("empty");
+
+    p.denied = [];
+    p.grant = "g2";
+    time += 24 * HOUR;
+    await syncOnce(c, p);
+    expect(entriesOf(c, "saved")).toHaveLength(3);
+    const row = await prisma.engineAddressBook.findFirstOrThrow({
+      where: { connectionId: c, book: "saved" },
+    });
+    expect(row.restKey).toBeNull();
+    expect(row.runMode).toBeNull();
+  });
+
+  it("unlinked while a page is read: nothing more is sent and no row is left", async () => {
+    const p = new FakeProvider();
+    for (let i = 0; i < 6; i++)
+      p.set("saved", `people/c${i}`, `p${i}@example.invalid`);
+    const c = await connect(users[0]);
+    p.onRead = async () => {
+      if (p.reads.length === 2) await retireConnection(c);
+    };
+    await syncOnce(c, p);
+    expect(posts()).toHaveLength(1);
+    expect(await prisma.engineAddressBook.count()).toBe(0);
+    expect(await prisma.engineBookSync.count()).toBe(0);
+  });
+
+  it("a list of books that is cut short does not drop the books it leaves out", async () => {
+    const p = new FakeProvider();
+    p.set("saved", "people/c0", "p0@example.invalid");
+    const c = await connect(users[0]);
+    await syncOnce(c, p);
+    p.incomplete = true;
+    time += 7 * HOUR;
+    await syncOnce(c, p);
+    // read as before, never emptied
+    expect(posts().at(-1)?.body.mode).toBe("changes");
+    expect(entriesOf(c, "saved")).toHaveLength(1);
+    expect(await prisma.engineAddressBook.count()).toBe(1);
   });
 
   it("service not enabled is no missing permission: tried again daily", async () => {

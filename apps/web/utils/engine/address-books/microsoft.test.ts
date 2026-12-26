@@ -117,6 +117,57 @@ describe("Microsoft book source", () => {
     expect(page.nextCursor).toBeNull();
   });
 
+  it("a folder id with = in it: the links Graph writes are followed", async () => {
+    const id = "AAMkAGI2TG93AAA=";
+    const raw = `https://graph.microsoft.com/v1.0/me/contactFolders/${id}/contacts/delta?$skiptoken=x`;
+    const encoded = raw.replace("=/", "%3D/");
+    expect(isAllowedDeltaLink(raw, id)).toBe(true);
+    expect(isAllowedDeltaLink(encoded, id)).toBe(true);
+    expect(isAllowedDeltaLink(raw, "AAMkAGI2TG93BBB=")).toBe(false);
+  });
+
+  it("a link that is not ours is a fault of the run, never a folder that is gone", async () => {
+    const { client: c } = client({
+      "/me/contactFolders/F1/contacts/delta": {
+        value: [],
+        "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/messages?x=1",
+      },
+    });
+    const source = microsoftBookSource({
+      client: c,
+      emailAccountId: "e",
+      grantedScope: "Contacts.Read",
+    });
+    await expect(
+      source.readPage({
+        book: { book: "folder:F1", kind: "saved" },
+        mode: "full",
+        syncToken: null,
+        cursor: null,
+      }),
+    ).rejects.toThrow("Unexpected address book link");
+  });
+
+  it("a folder list that stops early is not complete", async () => {
+    const many = Array.from({ length: 150 }, (_, i) => ({ id: `X${i}` }));
+    const { client: c } = client({
+      "/me/contacts": { value: [{ parentFolderId: "D" }] },
+      "/me/contactFolders": {
+        value: many,
+        "@odata.nextLink":
+          "https://graph.microsoft.com/v1.0/me/contactFolders?$skip=150",
+      },
+    });
+    const source = microsoftBookSource({
+      client: c,
+      emailAccountId: "e",
+      grantedScope: "Contacts.Read",
+    });
+    const found = await source.discover([]);
+    expect(found.complete).toBe(false);
+    expect(found.books.length).toBeLessThanOrEqual(200);
+  });
+
   it("refuses a next link that leaves the path", async () => {
     const { client: c } = client({
       "/me/contactFolders/F1/contacts/delta": {
@@ -136,7 +187,7 @@ describe("Microsoft book source", () => {
         syncToken: null,
         cursor: null,
       }),
-    ).rejects.toMatchObject({ failure: { kind: "gone" } });
+    ).rejects.toThrow("Unexpected address book link");
   });
 
   it("finds the default folder from a contact and each folder below it", async () => {

@@ -224,6 +224,19 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("LinkedIn from signatures", () => {
     );
   });
 
+  it("unlinked while the email is read: no row is left", async () => {
+    const { retireConnection } = await import("@/utils/engine/identity");
+    const clock: RunClock = {
+      now: () => new Date(time + 7 * HOUR),
+      expired: () => false,
+    };
+    await runSignatureLinks(clock, async () => {
+      await retireConnection(connectionId);
+      return signed();
+    });
+    expect(await prisma.engineContactLinkRead.count()).toBe(0);
+  });
+
   it("a person's rows go with the link", async () => {
     await run();
     expect(await prisma.engineContactLinkRead.count()).toBe(1);

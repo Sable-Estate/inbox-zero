@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import prisma from "@/utils/prisma";
 import { createScopedLogger } from "@/utils/logger";
+import { dropRowsIfUnlinked } from "@/utils/engine/address-books/sync";
 import { addressBooksSupported } from "@/utils/engine/address-books/support";
 import {
   readMailBody,
@@ -183,6 +184,8 @@ async function rememberRead(
     create: { connectionId, contactKey, itemId, readAt: clock.now() },
     update: { itemId, readAt: clock.now() },
   });
+  // Unlinked while the email was read: nothing of it stays.
+  await dropRowsIfUnlinked(connectionId);
 }
 
 // What is kept of a contact is a hash, never the address or the engine's id.

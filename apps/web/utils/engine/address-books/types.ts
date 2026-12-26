@@ -31,9 +31,12 @@ export class BookReadError extends Error {
 export type BookSource = {
   // The books that may be read now, and the kinds this mailbox has no
   // permission for.
+  // `complete: false`: the list of books may be cut short, so a book that is
+  // not in it is not taken to be gone.
   discover(known: BookRef[]): Promise<{
     books: BookRef[];
     denied: AddressBookKind[];
+    complete?: boolean;
   }>;
   readPage(input: {
     book: BookRef;

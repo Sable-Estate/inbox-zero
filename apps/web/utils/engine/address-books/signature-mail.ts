@@ -51,6 +51,7 @@ export const readMailBody: ReadMailBody = async (connection, itemId) => {
       html: parsed.textHtml,
       text: parsed.textPlain,
       list: headers.has("list-id") || headers.has("list-unsubscribe"),
+      reply: headers.has("in-reply-to") || headers.has("references"),
     };
   }
   const client = await getOutlookClientForEmail({
@@ -88,5 +89,6 @@ export const readMailBody: ReadMailBody = async (connection, itemId) => {
     html: body?.contentType === "html" ? body.content : undefined,
     text: body?.contentType === "text" ? body.content : undefined,
     list: names.has("list-id") || names.has("list-unsubscribe"),
+    reply: names.has("in-reply-to") || names.has("references"),
   };
 };

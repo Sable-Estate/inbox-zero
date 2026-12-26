@@ -49,6 +49,8 @@ export type OpenBookSource = (connection: {
 }) => Promise<BookSource>;
 
 class LeaseLost extends Error {}
+// The mailbox was unlinked while a run was under way.
+class Unlinked extends Error {}
 class MailboxStops extends Error {
   readonly waitMs: number;
   constructor(waitMs: number) {
@@ -125,7 +127,15 @@ export async function runBookSync({
       holdUntil = done.holdUntil;
     }
   } catch (error) {
-    if (error instanceof LeaseLost) return { ran: true };
+    if (error instanceof LeaseLost) {
+      await dropRowsIfUnlinked(connectionId);
+      return { ran: true };
+    }
+    if (error instanceof Unlinked) {
+      await dropRowsIfUnlinked(connectionId);
+      await releaseLane(lease);
+      return { ran: true };
+    }
     if (error instanceof MailboxStops) {
       holdUntil = new Date(clock.now().getTime() + error.waitMs);
       nextAt = holdUntil;
@@ -146,6 +156,7 @@ export async function runBookSync({
       data: { nextAt, holdUntil, tries, leaseUntil: null },
     });
     await releaseLane(lease);
+    await dropRowsIfUnlinked(connectionId);
     return { ran: true };
   }
   await prisma.engineBookSync.updateMany({
@@ -153,7 +164,22 @@ export async function runBookSync({
     data: { nextAt, holdUntil, tries: 0, leaseUntil: null },
   });
   await releaseLane(lease);
+  await dropRowsIfUnlinked(connectionId);
   return { ran: true };
+}
+
+// A run that was under way when the mailbox was unlinked may have written
+// rows after the unlinking removed them.
+export async function dropRowsIfUnlinked(connectionId: string) {
+  const retired = await prisma.engineConnection.count({
+    where: { id: connectionId, retiredAt: { not: null } },
+  });
+  if (retired === 0) return;
+  await prisma.$transaction([
+    prisma.engineAddressBook.deleteMany({ where: { connectionId } }),
+    prisma.engineBookSync.deleteMany({ where: { connectionId } }),
+    prisma.engineContactLinkRead.deleteMany({ where: { connectionId } }),
+  ]);
 }
 
 type Context = {
@@ -207,12 +233,37 @@ async function syncBooks(c: Context) {
       });
     }
   }
+  // Permission given again (or the folder back) while the emptying run still
+  // waits: it is dropped, and the book is read afresh.
+  for (const row of rows) {
+    if (row.runMode !== "empty") continue;
+    if (!found.books.some((b) => b.book === row.book)) continue;
+    await prisma.engineAddressBook.updateMany({
+      where: { connectionId: row.connectionId, book: row.book },
+      data: {
+        runId: null,
+        runMode: null,
+        runPage: 0,
+        runCursor: null,
+        runToken: null,
+        syncToken: null,
+        restKey: null,
+        nextRunAt: now,
+      },
+    });
+    row.runMode = null;
+    row.restKey = null;
+  }
   // Permission taken back, or a folder that is gone: one full run without
-  // entries. The book then rests until linked again, or is dropped.
+  // entries. The book then rests until linked again, or is dropped. A list of
+  // books that may be cut short never says a book is gone.
   for (const row of rows) {
     if (row.restKey || row.runMode === "empty") continue;
     const kindDenied = found.denied.includes(row.kind as BookRef["kind"]);
-    const gone = !kindDenied && !found.books.some((b) => b.book === row.book);
+    const gone =
+      !kindDenied &&
+      found.complete !== false &&
+      !found.books.some((b) => b.book === row.book);
     if (kindDenied || gone) await startEmptying(row, kindDenied, c);
   }
 
@@ -228,7 +279,11 @@ async function syncBooks(c: Context) {
     try {
       await runBook(book, c);
     } catch (error) {
-      if (error instanceof LeaseLost || error instanceof MailboxStops)
+      if (
+        error instanceof LeaseLost ||
+        error instanceof Unlinked ||
+        error instanceof MailboxStops
+      )
         throw error;
       if (error instanceof LocalMailSyncPausedError) throw error;
       if (error instanceof BookReadError) {
@@ -288,7 +343,7 @@ async function runBook(initial: EngineAddressBook, c: Context) {
   let restarted = false;
   for (;;) {
     if (c.clock.expired()) return;
-    if (!(await renewLane(c.lease, c.clock.now()))) throw new LeaseLost();
+    await keepLane(c);
     if (!book.runId) book = await startRun(book, c);
     const run = { id: book.runId as string, mode: book.runMode as string };
 
@@ -351,8 +406,9 @@ async function runBook(initial: EngineAddressBook, c: Context) {
       }
     }
 
-    // A read can be slow: the lane must still be ours when the page goes.
-    if (!(await renewLane(c.lease, c.clock.now()))) throw new LeaseLost();
+    // A read can be slow: the lane must still be ours, and the mailbox still
+    // linked, when the page goes.
+    await keepLane(c);
     let answer: Awaited<ReturnType<typeof sendAddressBookPage>>;
     try {
       answer = await post(book, run, page, final, c);
@@ -360,7 +416,11 @@ async function runBook(initial: EngineAddressBook, c: Context) {
       if (error instanceof EngineHttpError && RESTART_CODES.has(error.code)) {
         if (restarted) throw error;
         restarted = true;
-        book = await restartFull(book);
+        // An emptying run stays one: nothing is read again.
+        book =
+          run.mode === "empty"
+            ? await restartEmpty(book)
+            : await restartFull(book);
         continue;
       }
       throw error;
@@ -378,6 +438,14 @@ async function runBook(initial: EngineAddressBook, c: Context) {
     await finishRun(book, run, answer.entry_count, c);
     return;
   }
+}
+
+async function keepLane(c: Context) {
+  if (!(await renewLane(c.lease, c.clock.now()))) throw new LeaseLost();
+  const live = await prisma.engineConnection.count({
+    where: { id: c.connection.id, retiredAt: null },
+  });
+  if (live === 0) throw new Unlinked();
 }
 
 async function post(
@@ -452,6 +520,15 @@ function engineWantsFull(book: EngineAddressBook, listing: AddressBookListing) {
     (b) => b.connection_id === book.connectionId && b.book === book.book,
   );
   return !theirs || theirs.needs_full || theirs.last_run !== book.lastRunId;
+}
+
+function restartEmpty(book: EngineAddressBook) {
+  return updateBook(book, {
+    runId: randomUUID(),
+    runMode: "empty",
+    runPage: 0,
+    runToken: null,
+  });
 }
 
 function restartFull(book: EngineAddressBook) {

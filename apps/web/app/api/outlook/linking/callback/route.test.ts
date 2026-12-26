@@ -1,6 +1,6 @@
 import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
 import { createTestLogger } from "@/__tests__/helpers";
-import { NextRequest } from "next/server";
+import { NextRequest, type NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/utils/__mocks__/prisma";
 import { clearMailboxCache } from "@/utils/redis/mailbox-keys";
@@ -293,7 +293,9 @@ describe("outlook linking callback route", () => {
     const redirectLocation = response.headers.get("location");
     expect(redirectLocation).toContain("error=admin_consent_required");
     expect(redirectLocation).toContain("admin+approval");
-    expect(response.cookies.get("outlook_consent_error")?.value).toBe("1");
+    expect(
+      (response as NextResponse).cookies.get("outlook_consent_error")?.value,
+    ).toBe("1");
     expect(mockValidateOAuthCallback).not.toHaveBeenCalled();
     expect(mockHandleAccountLinking).not.toHaveBeenCalled();
   });

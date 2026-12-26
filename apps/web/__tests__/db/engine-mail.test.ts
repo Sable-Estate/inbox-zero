@@ -312,6 +312,43 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine mail reader", () => {
     expect(JSON.stringify(engine.visibleItems(conn))).toContain("bcc9@");
   });
 
+  it("an engine that blips is not an engine without the routes: sent mail is not sent again", async () => {
+    a.add({ id: "s1", labelIds: ["SENT"], bcc: "bcc1@example.invalid" });
+    await step();
+    await step();
+    await step();
+    const conn = await connectionOf("engine-a");
+    const sends = () =>
+      engine
+        .ingestRequests()
+        .flatMap((r) => r.body.items)
+        .filter((i: { item_id: string }) => i.item_id === "s1").length;
+    expect(
+      (
+        await prisma.engineMailReader.findFirstOrThrow({
+          where: { connectionId: conn },
+        })
+      ).bccDone,
+    ).toBe(true);
+    const before = sends();
+    // the answer to the question is lost, not "no"
+    forgetAddressBookSupport();
+    engine.down = 503;
+    await step();
+    engine.down = null;
+    expect(
+      (
+        await prisma.engineMailReader.findFirstOrThrow({
+          where: { connectionId: conn },
+        })
+      ).bccDone,
+    ).toBe(true);
+    forgetAddressBookSupport();
+    await step();
+    await step();
+    expect(sends()).toBe(before);
+  });
+
   it("two people: the same message id in both mailboxes, each finds only their own, a failing mailbox holds up no one", async () => {
     a.add({ id: "same-1", subject: "alphaword plan" });
     b.add({ id: "same-1", subject: "betaword plan" });

@@ -104,13 +104,15 @@ export function microsoftBookSource({
               // An empty default folder gives no id; a known one is kept.
               ids.add(b.book.slice(PREFIX.length));
             }
-        await listFolders(null, 0, ids, get, api);
+        const state = { complete: true };
+        await listFolders(null, 0, ids, get, api, state);
         return {
           books: [...ids].map((id) => ({
             book: `${PREFIX}${id}`,
             kind: "saved" as const,
           })),
           denied: [] as "saved"[],
+          complete: state.complete,
         };
       }
     },
@@ -119,20 +121,26 @@ export function microsoftBookSource({
       const folder = book.book.slice(PREFIX.length);
       const path = `/me/contactFolders/${encodeURIComponent(folder)}/contacts/delta`;
       const link = cursor ?? (mode === "changes" ? syncToken : null);
-      if (link && !isAllowedDeltaLink(link, folder))
-        throw new BookReadError({ kind: "gone" });
+      if (link && !isAllowedDeltaLink(link, folder)) {
+        // A stored token we would not follow is no use: start again.
+        if (!cursor) throw new BookReadError({ kind: "expired_token" });
+        throw new Error("Unexpected address book link");
+      }
       const prefer = `IdType="ImmutableId", odata.maxpagesize=${PAGE}`;
-      const page = await get<GraphList<GraphContact>>((signal) =>
-        link
-          ? api(link, signal, prefer).get()
-          : api(path, signal, prefer).select(SELECT).get(),
+      const page: GraphList<GraphContact> = await get<GraphList<GraphContact>>(
+        (signal) =>
+          link
+            ? api(link, signal, prefer).get()
+            : api(path, signal, prefer).select(SELECT).get(),
       );
       const next = page["@odata.nextLink"] ?? null;
       const delta = page["@odata.deltaLink"] ?? null;
-      if (next && !isAllowedDeltaLink(next, folder))
-        throw new BookReadError({ kind: "gone" });
-      if (delta && !isAllowedDeltaLink(delta, folder))
-        throw new BookReadError({ kind: "gone" });
+      // Not a folder that is gone: this run is at fault, and it is tried again.
+      if (
+        (next && !isAllowedDeltaLink(next, folder)) ||
+        (delta && !isAllowedDeltaLink(delta, folder))
+      )
+        throw new Error("Unexpected address book link");
       return {
         ...mapContacts(page.value ?? [], mode),
         nextCursor: next,
@@ -148,28 +156,44 @@ async function listFolders(
   ids: Set<string>,
   get: <T>(r: (s: AbortSignal) => Promise<T>) => Promise<T>,
   api: (path: string, signal: AbortSignal) => GraphRequest,
-) {
-  if (depth >= MAX_DEPTH) return;
+  state: { complete: boolean },
+): Promise<void> {
+  if (depth >= MAX_DEPTH) {
+    state.complete = false;
+    return;
+  }
   const base = parent
     ? `/me/contactFolders/${encodeURIComponent(parent)}/childFolders`
     : "/me/contactFolders";
   let link: string | null = null;
   for (let i = 0; i < 20; i++) {
     const current: string | null = link;
-    const page = await get<GraphList<{ id?: string }>>((signal) =>
+    const page: GraphList<{ id?: string }> = await get<
+      GraphList<{ id?: string }>
+    >((signal) =>
       (current
         ? api(current, signal)
         : api(base, signal).select("id").top(100)
       ).get(),
     );
     for (const folder of page.value ?? []) {
-      if (!folder.id || ids.has(folder.id) || ids.size >= MAX_FOLDERS) continue;
+      if (!folder.id || ids.has(folder.id)) continue;
+      if (ids.size >= MAX_FOLDERS) {
+        state.complete = false;
+        continue;
+      }
       ids.add(folder.id);
-      await listFolders(folder.id, depth + 1, ids, get, api);
+      await listFolders(folder.id, depth + 1, ids, get, api, state);
     }
     link = page["@odata.nextLink"] ?? null;
-    if (!link || !isAllowedFolderLink(link)) return;
+    if (!link) return;
+    if (!isAllowedFolderLink(link)) {
+      state.complete = false;
+      return;
+    }
   }
+  // Pages were left over.
+  state.complete = false;
 }
 
 function mapContacts(list: GraphContact[], mode: "full" | "changes") {
@@ -209,14 +233,19 @@ function mapContacts(list: GraphContact[], mode: "full" | "changes") {
 export function isAllowedDeltaLink(link: string, folderId: string) {
   try {
     const url = new URL(link);
+    const path =
+      /^\/v1\.0\/me\/contactfolders\/([^/]+)\/contacts\/delta$/i.exec(
+        url.pathname,
+      );
+    // Graph writes an id with = in it either way.
     return (
       url.protocol === "https:" &&
       url.hostname.toLowerCase() === "graph.microsoft.com" &&
       !url.port &&
       !url.username &&
       !url.password &&
-      url.pathname.toLowerCase() ===
-        `/v1.0/me/contactfolders/${encodeURIComponent(folderId)}/contacts/delta`.toLowerCase()
+      path !== null &&
+      decodeURIComponent(path[1] as string) === folderId
     );
   } catch {
     return false;

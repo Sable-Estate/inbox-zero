@@ -49,23 +49,33 @@ export function googleBookSource({
           requestSyncToken: true,
           syncToken: mode === "changes" ? (syncToken ?? undefined) : undefined,
         };
-        const { data } =
+        const result =
           book.kind === "saved"
-            ? await people.people.connections.list({
-                ...common,
-                resourceName: "people/me",
-                personFields: "names,emailAddresses,urls,metadata",
-              })
-            : await people.otherContacts.list({
-                ...common,
-                readMask: "names,emailAddresses,metadata",
-              });
-        const list =
-          book.kind === "saved" ? data.connections : data.otherContacts;
+            ? await people.people.connections
+                .list({
+                  ...common,
+                  resourceName: "people/me",
+                  personFields: "names,emailAddresses,urls,metadata",
+                })
+                .then(({ data }) => ({
+                  list: data.connections,
+                  nextPageToken: data.nextPageToken,
+                  nextSyncToken: data.nextSyncToken,
+                }))
+            : await people.otherContacts
+                .list({
+                  ...common,
+                  readMask: "names,emailAddresses,metadata",
+                })
+                .then(({ data }) => ({
+                  list: data.otherContacts,
+                  nextPageToken: data.nextPageToken,
+                  nextSyncToken: data.nextSyncToken,
+                }));
         return {
-          ...mapPeople(list ?? [], mode),
-          nextCursor: data.nextPageToken ?? null,
-          token: data.nextPageToken ? null : (data.nextSyncToken ?? null),
+          ...mapPeople(result.list ?? [], mode),
+          nextCursor: result.nextPageToken ?? null,
+          token: result.nextPageToken ? null : (result.nextSyncToken ?? null),
         } satisfies BookPage;
       } catch (error) {
         throw classifyGoogleBookError(error);

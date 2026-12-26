@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { EngineMailItem } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
-import { addressBooksSupported } from "@/utils/engine/address-books/support";
+import { addressBookSupport } from "@/utils/engine/address-books/support";
 import { createScopedLogger } from "@/utils/logger";
 import { LocalMailSyncPausedError } from "@/utils/email/local-mail-sync-budget";
 import {
@@ -81,11 +81,13 @@ export async function runMailReader(connectionId: string, clock: RunClock) {
   try {
     // Only while the engine has the address-book routes; an unreachable
     // engine counts as not having them for this run.
-    const bcc = await addressBooksSupported({
+    const support = await addressBookSupport({
       personId: link.personId,
       orgId: link.orgId,
-    }).catch(() => false);
-    if (!bcc && reader.bccDone) {
+    }).catch(() => ({ supported: false, definitive: false }));
+    const bcc = support.supported;
+    // Only a sure "no" starts the list of sent mail over; a blip does not.
+    if (!support.supported && support.definitive && reader.bccDone) {
       // Mail read without its Bcc meanwhile: the sent list goes once more later.
       await prisma.engineMailReader.updateMany({
         where: { connectionId, leaseUntil: lease.until },

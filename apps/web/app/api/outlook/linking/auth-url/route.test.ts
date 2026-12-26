@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, type NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseSignedOAuthState } from "@/utils/oauth/state";
 
@@ -97,6 +97,8 @@ describe("outlook linking auth-url route", () => {
       expect.objectContaining({ requiredOnly: true }),
     );
     // used once
-    expect(retry.cookies.get("outlook_consent_error")?.value ?? "").toBe("");
+    expect(
+      (retry as NextResponse).cookies.get("outlook_consent_error")?.value ?? "",
+    ).toBe("");
   });
 });

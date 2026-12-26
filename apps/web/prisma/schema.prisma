@@ -3638,7 +3638,7 @@ model EngineAddressBook {
 // What was last read of a signature for one contact: ids and times only.
 model EngineContactLinkRead {
   connectionId String
-  contactKey   String // hash of the address
+  contactKey   String // hash of the engine's contact id
   itemId       String? // the email last read
   readAt       DateTime
   connection   EngineConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)

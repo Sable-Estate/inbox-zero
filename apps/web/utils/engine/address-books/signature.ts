@@ -35,7 +35,13 @@ const FORWARD_MARKERS = [
   /^_{10,}\s*$/,
 ];
 
-export type MailText = { html?: string | null; text?: string | null };
+export type MailText = {
+  html?: string | null;
+  text?: string | null;
+  // The message answers another one: a quote is there, even if it cannot be
+  // told apart from what they wrote.
+  reply?: boolean;
+};
 
 // The one LinkedIn person address of what the sender wrote, or null: nothing,
 // two different people, or only a company page. No link is opened; wrapped
@@ -52,17 +58,23 @@ export function linkedinFromSignature(mail: MailText): string | null {
 
 // Only what the sender wrote: their marked signature, else the last lines
 // before the quote.
-function ownArea({ html, text }: MailText): string {
+function ownArea({ html, text, reply }: MailText): string {
   if (html?.trim()) {
     const signature = getOwnSignatureHtml(html);
-    if (signature) return `${linkedText(signature)}`;
-    return lastLines(linkedText(withoutQuotes(html)));
+    if (signature) return linkedText(signature);
+    const own = withoutQuotes(html);
+    // The last lines of a reply are the quote's if no quote could be found.
+    if (reply && !own.quoted) return "";
+    return lastLines(linkedText(own.html));
   }
-  return lastLines(ownPlainText(text ?? ""));
+  const own = ownPlainText(text ?? "");
+  if (reply && !own.quoted) return "";
+  return lastLines(own.text);
 }
 
 function withoutQuotes(html: string) {
   const $ = load(html, null, false);
+  const quoted = $(`${QUOTE_SELECTORS}, ${QUOTE_STARTS}`).length > 0;
   $(QUOTE_SELECTORS).remove();
   $(QUOTE_STARTS)
     .toArray()
@@ -77,7 +89,7 @@ function withoutQuotes(html: string) {
       }
       $(start).remove();
     });
-  return $.root().html() ?? "";
+  return { html: $.root().html() ?? "", quoted };
 }
 
 // Text with the address of each link written after the link's own words.
@@ -100,13 +112,15 @@ function ownPlainText(text: string) {
     FORWARD_MARKERS.some((marker) => marker.test(line.trim())),
   );
   const own = cut === -1 ? lines : lines.slice(0, cut);
-  const parser = new EmailReplyParser().read(own.join("\n"));
+  const fragments = new EmailReplyParser().read(own.join("\n")).getFragments();
   // The signature is not visible text to the parser, but it is theirs.
-  return parser
-    .getFragments()
-    .filter((fragment) => !fragment.isQuoted())
-    .map((fragment) => fragment.getContent())
-    .join("\n");
+  return {
+    text: fragments
+      .filter((fragment) => !fragment.isQuoted())
+      .map((fragment) => fragment.getContent())
+      .join("\n"),
+    quoted: cut !== -1 || fragments.some((fragment) => fragment.isQuoted()),
+  };
 }
 
 function lastLines(text: string) {

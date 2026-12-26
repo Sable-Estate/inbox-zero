@@ -93,4 +93,26 @@ describe("linkedinFromSignature", () => {
     const html = `<div>Thanks,</div><div>Mia<br><a href="${mia}">LinkedIn</a></div><div class="gmail_quote"><blockquote>old <a href="https://www.linkedin.com/in/other">x</a></blockquote></div>`;
     expect(linkedinFromSignature({ html })).toBe(mia);
   });
+
+  it("a reply whose quote cannot be told apart gives nothing", () => {
+    // no marker of a quote, but it is a reply: the tail may be someone else's
+    const text = `Thanks, see you.\n\n${"filler line\n".repeat(14)}Other Person\nhttps://www.linkedin.com/in/other-person\n`;
+    expect(linkedinFromSignature({ text, reply: true })).toBeNull();
+    // the same text that is not a reply is read as before
+    expect(linkedinFromSignature({ text, reply: false })).toBe(
+      "https://www.linkedin.com/in/other-person",
+    );
+    // a recognised quote is cut, and the own part is read
+    const withQuote =
+      "Thanks.\nMia https://www.linkedin.com/in/mia-made-up\n\nOn Mon, 1 Dec 2026, Other <o@example.invalid> wrote:\n> hi\n> https://www.linkedin.com/in/other-person\n";
+    expect(linkedinFromSignature({ text: withQuote, reply: true })).toBe(
+      "https://www.linkedin.com/in/mia-made-up",
+    );
+    // other languages
+    const german =
+      "Danke.\nMia https://www.linkedin.com/in/mia-made-up\n\nAm 01.12.2026 um 10:00 schrieb Other <o@example.invalid>:\n> hi\n> https://www.linkedin.com/in/other-person\n";
+    expect(linkedinFromSignature({ text: german, reply: true })).toBe(
+      "https://www.linkedin.com/in/mia-made-up",
+    );
+  });
 });
