@@ -45,6 +45,7 @@ beforeEach(() => {
       }) as never,
   );
   vi.mocked(pdsCall).mockResolvedValue({ used_size: 10, total_size: 100 });
+  vi.mocked(listTeamSpaces).mockResolvedValue([]);
 });
 
 describe("Raven Drive spaces", () => {
@@ -88,6 +89,59 @@ describe("Raven Drive spaces", () => {
       canShare: true,
       organizationId: "org-one",
     });
+  });
+
+  it("keeps working spaces available when another team cannot be loaded", async () => {
+    vi.mocked(listTeamSpaces).mockResolvedValue([
+      {
+        id: "broken-space",
+        name: "Broken",
+        teamId: "team-broken",
+        organizationId: "org-one",
+        kind: "team",
+        totalBytes: 100,
+      },
+      {
+        id: "working-space",
+        name: "Working",
+        teamId: "team-working",
+        organizationId: "org-one",
+        kind: "team",
+        totalBytes: 100,
+      },
+    ]);
+    vi.mocked(pdsCall).mockImplementation(async (_config, _path, body) => {
+      if ((body as { drive_id?: string }).drive_id === "broken-space")
+        throw new Error("made-up provider failure");
+      return { used_size: 10, total_size: 100 };
+    });
+    const result = await listRavenDriveSpaces({
+      userId: "person-one",
+      emailAccountId: "mailbox-one",
+      logger,
+    });
+    expect(
+      result.spaces.map(({ id, unavailable }) => ({ id, unavailable })),
+    ).toEqual([
+      { id: "own-space", unavailable: undefined },
+      { id: "broken-space", unavailable: true },
+      { id: "working-space", unavailable: undefined },
+    ]);
+  });
+
+  it("hides every drive entry when the personal switch is off", async () => {
+    vi.mocked(getPersonalRavenDriveAvailability).mockResolvedValue({
+      ready: false,
+      reason: "off",
+    });
+    await expect(
+      listRavenDriveSpaces({
+        userId: "person-one",
+        emailAccountId: "mailbox-one",
+        logger,
+      }),
+    ).resolves.toEqual({ spaces: [], availability: "off" });
+    expect(listTeamSpaces).not.toHaveBeenCalled();
   });
 
   it("reports setup and unavailable states without resolving or creating a drive", async () => {
