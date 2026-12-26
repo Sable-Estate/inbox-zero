@@ -4,14 +4,15 @@ import { Overview } from "./overview";
 import { MessagePart } from "./message-part";
 import { ActivityGroup } from "./activity-group";
 import { MessagingChannelHint } from "./messaging-channel-hint";
+import { SaveReplyButton } from "./save-reply-button";
 import type { UseChatHelpers } from "@ai-sdk/react";
 import type { ChatMessage } from "@/components/assistant-chat/types";
 import {
   EmailLookupProvider,
   KnownThreadIdsProvider,
-  collectToolThreadIds,
   type EmailLookup,
 } from "@/components/assistant-chat/email-lookup-context";
+import { collectToolThreads } from "@/components/assistant-chat/tool-threads";
 import {
   Conversation,
   ConversationContent,
@@ -21,6 +22,7 @@ import { Message, MessageContent } from "@/components/ai-elements/message";
 import { Loader } from "@/components/ai-elements/loader";
 import { SearchInboxResult } from "@/components/assistant-chat/tools";
 import { isToolErrorHiddenFromUser } from "@/utils/ai/assistant/tool-error-visibility";
+import { stripAssistantMarkup } from "@/utils/outputs/sanitize-text";
 
 interface MessagesProps {
   footer?: ReactNode;
@@ -43,7 +45,7 @@ export function Messages({
   const disableConfirm = status === "streaming" || status === "submitted";
   const emailLookup = useMemo(() => buildEmailLookup(messages), [messages]);
   const knownThreadIds = useMemo(
-    () => collectToolThreadIds(messages),
+    () => new Set(collectToolThreads(messages).keys()),
     [messages],
   );
   const firstAssistantIndex = useMemo(
@@ -62,45 +64,52 @@ export function Messages({
             <div className="flex flex-1 flex-col gap-4">
               {messages.length === 0 && <Overview setInput={setInput} />}
 
-              {messages.map((message, index) => (
-                <Fragment key={message.id}>
-                  <Message from={message.role}>
-                    <MessageContent variant="flat">
-                      {groupActivity(message.parts ?? []).map((segment) => {
-                        const renderPart = (partIndex: number) =>
-                          renderMessagePart({
-                            message,
-                            partIndex,
-                            status,
-                            disableConfirm,
-                            isPersistedMessage: persistedMessageIds.has(
-                              message.id,
-                            ),
-                            emailLookup,
-                          });
-                        if (segment.type === "part") {
-                          return renderPart(segment.partIndex);
-                        }
-                        const isLastMessage = index === messages.length - 1;
-                        return (
-                          <ActivityGroup
-                            key={`${message.id}-activity-${segment.partIndexes[0]}`}
-                            stepCount={segment.stepCount}
-                            isActive={
-                              isLastMessage &&
-                              status === "streaming" &&
-                              segment.isTrailing
-                            }
-                          >
-                            {segment.partIndexes.map(renderPart)}
-                          </ActivityGroup>
-                        );
-                      })}
-                    </MessageContent>
-                  </Message>
-                  {index === firstAssistantIndex && <MessagingChannelHint />}
-                </Fragment>
-              ))}
+              {messages.map((message, index) => {
+                const isLastMessage = index === messages.length - 1;
+                const isPersistedMessage = persistedMessageIds.has(message.id);
+                const canSave =
+                  message.role === "assistant" &&
+                  isPersistedMessage &&
+                  !(isLastMessage && status === "streaming") &&
+                  hasTextToSave(message);
+                return (
+                  <Fragment key={message.id}>
+                    <Message from={message.role}>
+                      <MessageContent variant="flat">
+                        {groupActivity(message.parts ?? []).map((segment) => {
+                          const renderPart = (partIndex: number) =>
+                            renderMessagePart({
+                              message,
+                              partIndex,
+                              status,
+                              disableConfirm,
+                              isPersistedMessage,
+                              emailLookup,
+                            });
+                          if (segment.type === "part") {
+                            return renderPart(segment.partIndex);
+                          }
+                          return (
+                            <ActivityGroup
+                              key={`${message.id}-activity-${segment.partIndexes[0]}`}
+                              stepCount={segment.stepCount}
+                              isActive={
+                                isLastMessage &&
+                                status === "streaming" &&
+                                segment.isTrailing
+                              }
+                            >
+                              {segment.partIndexes.map(renderPart)}
+                            </ActivityGroup>
+                          );
+                        })}
+                      </MessageContent>
+                    </Message>
+                    {canSave && <SaveReplyButton messageId={message.id} />}
+                    {index === firstAssistantIndex && <MessagingChannelHint />}
+                  </Fragment>
+                );
+              })}
 
               {status === "submitted" &&
                 messages.length > 0 &&
@@ -368,4 +377,21 @@ function isSuccessfulToolPart(part: ChatMessage["parts"][number]) {
   if (!isFinishedToolPart(part)) return false;
   const output = "output" in part ? part.output : undefined;
   return !(output && typeof output === "object" && "error" in output);
+}
+
+const textToSaveByMessage = new WeakMap<ChatMessage, boolean>();
+
+// A finished reply keeps its message object across renders, so its text is checked once.
+function hasTextToSave(message: ChatMessage): boolean {
+  const cached = textToSaveByMessage.get(message);
+  if (cached !== undefined) return cached;
+
+  const hasText = (message.parts ?? []).some(
+    (part) =>
+      part.type === "text" &&
+      typeof part.text === "string" &&
+      stripAssistantMarkup(part.text).length > 0,
+  );
+  textToSaveByMessage.set(message, hasText);
+  return hasText;
 }
