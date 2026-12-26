@@ -28,12 +28,20 @@ describe("a file of a project", () => {
     mocks.read.mockResolvedValue({
       name: "plan one.html",
       mime: "text/html",
-      data: Buffer.from("<script>1</script>"),
+      size: 18,
+      stream: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("<script>"));
+          controller.enqueue(new TextEncoder().encode("1</script>"));
+          controller.close();
+        },
+      }),
     });
     const response = await call();
     expect(response.headers.get("content-disposition")).toMatch(
       /^attachment; filename\*=UTF-8''plan%20one\.html$/,
     );
+    expect(response.headers.get("content-length")).toBe("18");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("content-security-policy")).toContain(
       "sandbox",
