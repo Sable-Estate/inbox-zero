@@ -75,7 +75,11 @@ export async function findNewItems({
     try {
       result = await searchEngine(userId, { ...request, cursor });
     } catch (error) {
-      if (error instanceof EngineHttpError && error.status === 404) return [];
+      if (error instanceof EngineHttpError && error.status === 404) {
+        // A later page that is gone keeps what the earlier pages gave.
+        if (page === 0) return [];
+        break;
+      }
       throw error;
     }
     for (const item of result.items) {

@@ -81,6 +81,8 @@ export async function advanceRun({
     next: RunState,
     extra: { engineRunId?: string; nextTryAt?: Date; finishedAt?: Date } = {},
   ) => {
+    // A new state is progress: the next trouble starts the waits again.
+    if (next !== state) tries = 0;
     const ok = await writeRun(lease, { state: next, tries, ...extra });
     if (!ok) throw new LeaseLost();
     state = next;
@@ -331,6 +333,14 @@ async function stopRun({
       now,
     });
     if (signal.kind === "settled") {
+      if (signal.notice) {
+        await sendNotice({
+          userId: env.person.userId,
+          workflowName: "Workflow",
+          ...signal.notice,
+          logger: log,
+        });
+      }
       if (stop.deleted) {
         await persist(
           {
@@ -606,6 +616,14 @@ async function settleAfterTrouble({
         status: "failed",
         now,
       });
+      if (signal.kind === "settled" && signal.notice) {
+        await sendNotice({
+          userId: person.userId,
+          workflowName: "Workflow",
+          ...signal.notice,
+          logger: log,
+        });
+      }
       if (signal.kind === "settled" && !signal.deleted) {
         await persist(
           transition(state, {

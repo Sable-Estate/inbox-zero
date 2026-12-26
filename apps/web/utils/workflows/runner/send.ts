@@ -39,6 +39,7 @@ import type {
 import {
   type StepEnv,
   type StepResult,
+  hasModelAccess,
   itemBlocks,
   modelAccount,
 } from "@/utils/workflows/runner/steps";
@@ -164,6 +165,10 @@ export async function prepareLetter({
   let modelCalls = 0;
   let text = ctx.draft;
   if (!text) {
+    if (!(await hasModelAccess(env.person.userId))) {
+      return skip("no_ai_access", true);
+    }
+    if (env.modelCallsLeft() <= 0) return skip("daily_limit", true);
     const account = await modelAccount(
       env.person,
       sending.mailbox.emailAccountId,
@@ -297,7 +302,25 @@ export async function continueSend({
     return fromLetter(letter, id, env, now);
   }
 
-  // stages "saved" and "claimed": claim, then hold.
+  // stages "saved" and "claimed": claim, then hold. A letter that is already
+  // waiting under this id (the process stopped before the stage was saved) is
+  // taken on as held, so nothing here can settle a letter that is still on its way.
+  const waiting = await findScheduledEmail(letter.emailAccountId, id);
+  if (waiting) return fromWaiting(waiting, letter, id, env, now);
+
+  if (
+    letter.conversationKey &&
+    (await answeredRecently(
+      env.person.personId,
+      env.workflowId,
+      letter.conversationKey,
+      env.runRowId,
+    ))
+  ) {
+    await dropForwardDraft(env, letter);
+    return settled({ status: "skipped", code: "answered_already" }, true);
+  }
+
   const recheck = await recipientsNow({ step, ctx, env });
   if (!recheck || !sameRecipients(recheck, letter.recipients)) {
     await dropForwardDraft(env, letter);
@@ -307,8 +330,10 @@ export async function continueSend({
   const answer = await claimTwice(env, id, send.stepId);
   if (answer === "gone")
     return { kind: "settled", report: null, ends: true, deleted: true };
+  // The engine does not answer: nothing is sent, and the caller counts it as
+  // trouble so that the run is not kept open for ever.
   if (answer === "silent")
-    return { kind: "wait", until: new Date(now.getTime() + 60_000) };
+    throw new Error("the engine did not answer the claim");
 
   await runnerHooks.after("claim");
   if (answer.may_send) {
@@ -344,22 +369,30 @@ export async function continueSend({
 
   // Claim uncertain (or answered otherwise): by the letter if one exists.
   const row = await findScheduledEmail(letter.emailAccountId, id);
-  if (row) {
-    // A letter still waiting goes the way of a held one: allowed again, then
-    // released here, so it does not depend on the general cron being fast.
-    if (row.heldForUndo && row.status === "PENDING") {
-      return {
-        kind: "stage",
-        stage: "held",
-        waitUntil: new Date(row.sendAt.getTime() + AFTER_UNDO_MS),
-      };
-    }
-    return fromLetter(letter, id, env, now);
-  }
+  if (row) return fromWaiting(row, letter, id, env, now);
   const cancelled = await cancelHeldEmail(letter.emailAccountId, id);
   if (cancelled === "cancelled") {
     await dropForwardDraft(env, letter);
     return settled({ status: "failed", code: "send_interrupted" }, true);
+  }
+  return fromLetter(letter, id, env, now);
+}
+
+// A letter still waiting goes the way of a held one: allowed again, then
+// released here, so it does not depend on the general cron being fast.
+function fromWaiting(
+  row: NonNullable<Awaited<ReturnType<typeof findScheduledEmail>>>,
+  letter: SavedLetter,
+  id: string,
+  env: SendEnv,
+  now: Date,
+): Promise<SendSignal> | SendSignal {
+  if (row.heldForUndo && row.status === "PENDING") {
+    return {
+      kind: "stage",
+      stage: "held",
+      waitUntil: new Date(row.sendAt.getTime() + AFTER_UNDO_MS),
+    };
   }
   return fromLetter(letter, id, env, now);
 }
@@ -614,12 +647,14 @@ async function answeredRecently(
   personId: string,
   workflowId: string,
   key: string,
+  exceptRowId?: string,
 ) {
   const since = new Date(Date.now() - ANSWERED_WITHIN_MS);
   const rows = await prisma.$queryRaw<{ n: bigint }[]>`
     SELECT COUNT(*) AS n FROM "WorkflowRun"
     WHERE "personId" = ${personId} AND "workflowId" = ${workflowId}
       AND "createdAt" >= ${since}
+      AND "id" IS DISTINCT FROM ${exceptRowId ?? null}
       AND (COALESCE(state->'counts'->'answered', state->'ctx'->'answered', '[]'::jsonb)) @> to_jsonb(${key}::text)`;
   return Number(rows[0]?.n ?? 0) > 0;
 }

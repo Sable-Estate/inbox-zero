@@ -258,6 +258,16 @@ describe("findNewItems", () => {
     expect(await look()).toEqual([]);
   });
 
+  it("keeps what earlier pages gave when a later page answers 404", async () => {
+    vi.mocked(searchEngine)
+      .mockResolvedValueOnce({
+        items: [mail({ item_id: "first" })],
+        next_cursor: "p2",
+      } as never)
+      .mockRejectedValueOnce(new EngineHttpError(404, "not_found"));
+    expect((await look()).map((hit) => hit.runKey)).toEqual(["item:c1:first"]);
+  });
+
   it("passes on any other error", async () => {
     vi.mocked(searchEngine).mockRejectedValueOnce(
       new EngineHttpError(0, "no_answer"),

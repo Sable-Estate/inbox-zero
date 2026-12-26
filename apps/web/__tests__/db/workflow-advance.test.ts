@@ -85,6 +85,7 @@ vi.mock("@/utils/mobile-push", () => ({
 vi.mock("@/utils/workflows/runner/steps", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/workflows/runner/steps")>()),
   itemBlocks: vi.fn(async () => []),
+  hasModelAccess: vi.fn(async () => true),
   modelAccount: vi.fn(async () => ({ id: "acc", email: "x", user: {} })),
 }));
 vi.mock("@/utils/workflows/runner/mail", async (importOriginal) => ({

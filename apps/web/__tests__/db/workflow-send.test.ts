@@ -5,6 +5,8 @@ const h = vi.hoisted(() => ({
   redis: new Map<string, unknown>(),
   mails: new Map<string, Record<string, unknown> | null>(),
   writes: 0,
+  aiAccess: true,
+  modelCalls: 100,
   engine: null as null | {
     api: Record<string, (...args: never[]) => Promise<unknown>>;
   },
@@ -64,6 +66,7 @@ vi.mock("@/utils/email/reply-body", () => ({
 }));
 vi.mock("@/utils/workflows/runner/steps", () => ({
   itemBlocks: vi.fn(async () => []),
+  hasModelAccess: vi.fn(async () => h.aiAccess),
   modelAccount: vi.fn(async () => ({ id: "acc", email: "x", user: {} })),
 }));
 vi.mock("@/utils/workflows/runner/mail", async (importOriginal) => ({
@@ -152,12 +155,11 @@ async function seedMailbox(label: string) {
 
 async function setup(
   steps: WorkflowStep[],
-  {
-    label = "a",
-    workflowId = "wf1",
-    personId = `person-${label}-${++seq}-${suffix}`,
-  } = {},
+  options: { label?: string; workflowId?: string; personId?: string } = {},
 ) {
+  const label = options.label ?? "a";
+  const workflowId = options.workflowId ?? "wf1";
+  const personId = options.personId ?? `person-${label}-${++seq}-${suffix}`;
   const box = await seedMailbox(label);
   const engine = createFakeEngine();
   h.engine = engine as never;
@@ -218,7 +220,7 @@ async function setup(
     workflowId,
     byHand: false,
     outgoingHash: started.run.outgoing_hash,
-    modelCallsLeft: () => 100,
+    modelCallsLeft: () => h.modelCalls,
     markStarted: async () => {},
   };
   return { box, engine, person, step, ctx, env, workflowId, started };
@@ -288,6 +290,8 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow sending", () => {
     vi.setSystemTime(new Date());
     h.sends = 0;
     h.writes = 0;
+    h.aiAccess = true;
+    h.modelCalls = 100;
     h.redis.clear();
     h.mails = new Map([["m1", message()]]);
     h.provider.createDraft = vi.fn(async () => ({ id: "draft1" }));
@@ -588,6 +592,36 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow sending", () => {
       expect(await scheduledCount(f)).toBe(0);
     });
 
+    it("skips no_ai_access and daily_limit for a letter that needs a new text, and ends the run", async () => {
+      const f = await setup([reply()]);
+      h.aiAccess = false;
+      expect(
+        await prepareLetter({ step: f.step, ctx: f.ctx, env: f.env }),
+      ).toMatchObject({
+        ok: false,
+        result: { report: { code: "no_ai_access" }, ends: true },
+      });
+      h.aiAccess = true;
+      h.modelCalls = 0;
+      expect(
+        await prepareLetter({ step: f.step, ctx: f.ctx, env: f.env }),
+      ).toMatchObject({
+        ok: false,
+        result: { report: { code: "daily_limit" }, ends: true },
+      });
+      expect(h.writes).toBe(0);
+    });
+
+    it("needs no model call for a letter whose text an earlier draft step wrote", async () => {
+      const f = await setup([reply()]);
+      h.modelCalls = 0;
+      h.aiAccess = false;
+      const ctx = { ...f.ctx, draft: { subject: "S", text: "T" } };
+      expect(
+        await prepareLetter({ step: f.step, ctx, env: f.env }),
+      ).toMatchObject({ ok: true });
+    });
+
     it("skips an address that cannot be one: invalid_recipient", async () => {
       const f = await setup([reply(["not an address"])]);
       expect(
@@ -701,6 +735,57 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow sending", () => {
     });
   });
 
+  describe("before the claim", () => {
+    it("goes on by the waiting letter, not by the recipients, when the stage was not saved", async () => {
+      const f = await setup([reply()]);
+      const progress = await saved(f);
+      const { holdAiSend } = await import("@/utils/mcp/send-confirmation");
+      await holdAiSend({
+        emailAccountId: f.box.emailAccountId,
+        provider: "google",
+        mutationId: progress.id,
+        threadId: progress.letter.threadId,
+        messageIds: progress.letter.messageIds,
+        email: progress.letter.email,
+        logger,
+      });
+      // The mail the recipients came from is gone before the run goes on.
+      h.mails.set("m1", null);
+      const { signal } = await drive(f, progress);
+      expect(signal).toMatchObject({ report: { status: "done" } });
+      expect(h.sends).toBe(1);
+    });
+
+    it("sends nothing when another run of the workflow answered the conversation meanwhile", async () => {
+      const f = await setup([reply()]);
+      const progress = await saved(f);
+      await prisma.workflowRun.create({
+        data: {
+          personId: f.person.personId,
+          userId: f.box.userId,
+          workflowId: f.workflowId,
+          runKey: "other-run",
+          nextTryAt: new Date(),
+          state: {
+            phase: "done",
+            counts: {
+              letters: 1,
+              modelCalls: 1,
+              answered: [progress.letter.conversationKey],
+            },
+          },
+        },
+      });
+      const { signal } = await drive(f, progress);
+      expect(signal).toMatchObject({
+        report: { status: "skipped", code: "answered_already" },
+        ends: true,
+      });
+      expect(h.sends).toBe(0);
+      expect(f.engine.count("claim")).toBe(0);
+    });
+  });
+
   describe("claim answer lost", () => {
     it("repeats the same claim at once and sends one letter", async () => {
       const f = await setup([reply()]);
@@ -774,18 +859,19 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Workflow sending", () => {
       expect(await scheduledCount(f)).toBe(1);
     });
 
-    it("waits and sends nothing when the engine does not answer", async () => {
+    it("sends nothing and raises trouble when the engine does not answer, so the waits count", async () => {
       const f = await setup([reply()]);
       f.engine.hooks.down = true;
       const progress = await saved(f);
-      const signal = await continueSend({
-        step: f.step,
-        send: progress,
-        ctx: f.ctx,
-        env: f.env,
-        now: new Date(),
-      });
-      expect(signal.kind).toBe("wait");
+      await expect(
+        continueSend({
+          step: f.step,
+          send: progress,
+          ctx: f.ctx,
+          env: f.env,
+          now: new Date(),
+        }),
+      ).rejects.toThrow("did not answer");
       expect(h.sends).toBe(0);
       expect(await scheduledCount(f)).toBe(0);
     });
