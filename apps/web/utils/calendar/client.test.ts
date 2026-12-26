@@ -247,7 +247,7 @@ describe("fetchGoogleCalendars", () => {
 
 describe("googleCalendarEnabled", () => {
   it("reads a visible calendar, not a hidden or free/busy-only one", () => {
-    expect(googleCalendarEnabled({})).toBe(true);
+    expect(googleCalendarEnabled({ accessRole: "owner" })).toBe(true);
     expect(googleCalendarEnabled({ accessRole: "reader" })).toBe(true);
     expect(googleCalendarEnabled({ hidden: true })).toBe(false);
     expect(googleCalendarEnabled({ accessRole: "freeBusyReader" })).toBe(false);
