@@ -49,6 +49,7 @@ import {
   mergeWaiting,
 } from "@/app/(app)/[emailAccountId]/today/today-merge";
 import { WaitingActions } from "@/app/(app)/[emailAccountId]/today/WaitingActions";
+import { useScheduledAnswerFailures } from "@/app/(app)/[emailAccountId]/today/use-scheduled-answer-failures";
 import { useWaitingActions } from "@/app/(app)/[emailAccountId]/today/use-waiting-actions";
 import {
   CHATS_URL,
@@ -103,6 +104,7 @@ export function TodayPage() {
   const meetings = useMeetings(now);
   const newEmails = useNewEmails();
   const waitingActions = useWaitingActions();
+  useScheduledAnswerFailures(emailAccountId);
 
   // What the lists know of each thread's newest incoming time is what an
   // answer is marked with later; it comes from the provider, not this device.

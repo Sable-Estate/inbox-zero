@@ -35,6 +35,9 @@ vi.mock("./use-today-data", async (importOriginal) => ({
   useNewEmails: hooks.fresh,
   useNowOnReturn: () => new Date(),
 }));
+vi.mock("./use-scheduled-answer-failures", () => ({
+  useScheduledAnswerFailures: () => undefined,
+}));
 vi.mock("./use-waiting-actions", () => ({
   useWaitingActions: () => waitingActions,
 }));

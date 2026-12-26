@@ -17,6 +17,8 @@ type AnsweredState = {
    */
   waitingMarks: ReadonlyMap<string, number>;
   waitingReads: number;
+  /** Answers handed to the scheduler, which can still fail after the mark. */
+  scheduledAnswers: ReadonlySet<string>;
 };
 
 const EMPTY: AnsweredState = {
@@ -24,6 +26,7 @@ const EMPTY: AnsweredState = {
   reads: 0,
   waitingMarks: new Map(),
   waitingReads: 0,
+  scheduledAnswers: new Set(),
 };
 // Newest incoming time of each thread as of the latest read of the lists. Only
 // answers look at it, so a read that changes nothing else shows needs no render.
@@ -78,7 +81,11 @@ export function isWaitingHidden(answers: AnsweredState, key: string) {
  * Without a known incoming time the thread stays hidden only until the lists
  * are read again.
  */
-export function markThreadAnswered(emailAccountId: string, threadId: string) {
+export function markThreadAnswered(
+  emailAccountId: string,
+  threadId: string,
+  options?: { scheduled?: boolean },
+) {
   const key = `${emailAccountId}:${threadId}`;
   const incomingAt = known.get(key);
   const previous = state.marks.get(key);
@@ -95,6 +102,9 @@ export function markThreadAnswered(emailAccountId: string, threadId: string) {
     ...state,
     marks: new Map(state.marks).set(key, mark),
     waitingMarks: new Map(state.waitingMarks).set(key, state.waitingReads),
+    scheduledAnswers: options?.scheduled
+      ? new Set(state.scheduledAnswers).add(key)
+      : state.scheduledAnswers,
   };
   notify();
 }
@@ -103,9 +113,11 @@ export function unmarkThreadAnswered(emailAccountId: string, threadId: string) {
   const key = `${emailAccountId}:${threadId}`;
   const marks = new Map(state.marks);
   const waitingMarks = new Map(state.waitingMarks);
+  const scheduledAnswers = new Set(state.scheduledAnswers);
+  scheduledAnswers.delete(key);
   const had = marks.delete(key);
   if (!waitingMarks.delete(key) && !had) return;
-  state = { ...state, marks, waitingMarks };
+  state = { ...state, marks, waitingMarks, scheduledAnswers };
   notify();
 }
 
