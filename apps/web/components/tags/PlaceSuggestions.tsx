@@ -88,11 +88,16 @@ export function PlaceSuggestions({
   // engine says next is read from the server again.
   const showAgain = (s: Suggestion) => setAnswered(without(keyOf(place, s)));
 
-  const undoDecision = (s: Suggestion, decisionId: string) => async () => {
-    const undone = await attempt(() =>
-      undoContactDecisionAction(emailAccountId, { decisionId }),
+  const undoDecision = (s: Suggestion, decisionIds: string[]) => async () => {
+    const results = await Promise.all(
+      decisionIds.map((decisionId) =>
+        attempt(() =>
+          undoContactDecisionAction(emailAccountId, { decisionId }),
+        ),
+      ),
     );
-    if (failed(undone)) return toastFailure(undone);
+    const undone = results.find(failed);
+    if (undone) return toastFailure(undone);
     showAgain(s);
     await refreshAllTags(ctx.mutate, [place]);
   };
@@ -109,14 +114,14 @@ export function PlaceSuggestions({
           : await attempt(() =>
               refuseProjectSuggestionAction({ place, projectId: s.id }),
             );
-      const decisionId = decisionOf(result);
-      if (!decisionId) {
+      const decisionIds = decisionsOf(result);
+      if (!decisionIds.length) {
         toastFailure(result);
         return false;
       }
       toastUndo({
         message: action === "accept" ? ctx.text.accepted : ctx.text.refused,
-        onUndo: undoDecision(s, decisionId),
+        onUndo: undoDecision(s, decisionIds),
       });
       return true;
     });
@@ -228,9 +233,13 @@ function failed(result: Result) {
   return !result || Boolean(result.serverError || result.validationErrors);
 }
 
-function decisionOf(result: unknown) {
-  const data = (result as { data?: { decisionId?: string } } | undefined)?.data;
-  return data?.decisionId;
+function decisionsOf(result: unknown) {
+  const data = (
+    result as
+      | { data?: { decisionId?: string; decisionIds?: string[] } }
+      | undefined
+  )?.data;
+  return data?.decisionIds ?? (data?.decisionId ? [data.decisionId] : []);
 }
 
 function toastFailure(result: Result) {

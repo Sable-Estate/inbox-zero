@@ -10,14 +10,17 @@ const mocks = vi.hoisted(() => ({
   getSubject: vi.fn(),
   rows: vi.fn(),
   projectItems: vi.fn(),
+  holdingWhere: vi.fn(),
 }));
 vi.mock("@/utils/prisma", () => ({
   default: {
     engineConnection: { findMany: async () => [] },
     projectHidden: { findMany: async () => [] },
     projectItem: {
-      findMany: async (args: { where: { OR?: unknown } }) =>
-        args.where.OR ? mocks.projectItems() : [{ shareId: "s1" }],
+      findMany: async (args: { where: { OR?: unknown } }) => {
+        if (args.where.OR) mocks.holdingWhere(args.where);
+        return args.where.OR ? mocks.projectItems() : [{ shareId: "s1" }];
+      },
     },
   },
 }));
@@ -461,6 +464,31 @@ describe("the scan for places of copies that stand alone", () => {
     expect(complete).toBe(false);
   }, 3000);
 
+  it("asks our own records only among the projects the reader can see", async () => {
+    mocks.listSubjects.mockResolvedValue({ subjects });
+    mocks.projectItems.mockResolvedValue([]);
+    mocks.getSubject.mockResolvedValue({ copies: [copy] });
+    await copyPlacesOf("u1", KEYS, AbortSignal.timeout(1000));
+    expect(mocks.holdingWhere.mock.calls[0][0].projectId).toEqual({
+      in: subjects.map((s) => s.id),
+    });
+  });
+
+  it("when no copy needs a place, reads the priority projects and stops, complete", async () => {
+    mocks.listSubjects.mockResolvedValue({ subjects });
+    mocks.projectItems.mockResolvedValueOnce([{ projectId: "pr03" }]);
+    mocks.getSubject.mockResolvedValue({ copies: [] });
+    const { complete } = await copyPlacesOf(
+      "u1",
+      { standing: [], originals: ["mine|m1"] },
+      AbortSignal.timeout(1000),
+    );
+    expect(complete).toBe(true);
+    // One batch of five, led by the priority project; the other seven are not read.
+    expect(mocks.getSubject).toHaveBeenCalledTimes(5);
+    expect(mocks.getSubject.mock.calls[0][1]).toBe("pr03");
+  });
+
   it("reads first the projects that hold the wanted item by our own records", async () => {
     mocks.listSubjects.mockResolvedValue({ subjects });
     mocks.projectItems.mockResolvedValueOnce([{ projectId: "pr11" }]);
@@ -568,17 +596,14 @@ describe("the look-up for the originals of copies on a page", () => {
     expect([...found]).toEqual(["conn|m1"]);
   });
 
-  it("leaves out the date of a copy that has none or can't be read, and only that date", async () => {
+  it("leaves the dates open when one copy has no date or one that can't be read; its pages stay the bound", async () => {
     mocks.search.mockResolvedValue({ items: [], next_cursor: null });
     await lookUp([
       copy("m1", "2026-12-10T10:00:00Z"),
       copy("m2"),
       copy("m3", "not a date"),
     ]);
-    expect(mocks.search.mock.calls[0][1].filters.dates).toEqual({
-      from: "2026-12-09T10:00:00.000Z",
-      to: "2026-12-11T10:00:00.000Z",
-    });
+    expect(mocks.search.mock.calls[0][1].filters.dates).toBeUndefined();
   });
 
   it("leaves the dates open when no copy has a date that can be read", async () => {

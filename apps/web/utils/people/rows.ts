@@ -135,20 +135,10 @@ export async function activityRows({
       if (copiesWithOriginKeys.has(keyOf(item))) return [];
       const place = places.get(keyOf(item));
       if (!place) {
-        if (complete) return [];
-        if (item.op === "delete") {
-          omitted++;
-          return [];
-        }
-        return [
-          {
-            ...base,
-            kind: item.kind === "file" ? "file" : "email",
-            conversation: null,
-            open: { type: "none" },
-            inProject: null,
-          },
-        ];
+        // A deleted copy is gone; any other without a place is never shown,
+        // and after an incomplete scan the page says some could not be loaded.
+        if (item.op !== "delete" && !complete) omitted++;
+        return [];
       }
       return [
         {

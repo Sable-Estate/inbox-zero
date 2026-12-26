@@ -186,13 +186,13 @@ describe("suggestions after a change of a tag", () => {
     expect(all.suggestions(suggestionsKey(other))).toBe(true);
   });
 
-  it("leaves a key it can't read alone, and reads every one after a change of the tag itself", async () => {
+  it("works out again a key it can't read, and every one after a change of the tag itself", async () => {
     const unreadable = [
       "/api/engine/tags/suggestions?place=%7Bnot-json",
       "/api/engine/tags/suggestions",
     ];
     const some = await refreshed([place]);
-    for (const key of unreadable) expect(some.suggestions(key)).toBe(false);
+    for (const key of unreadable) expect(some.suggestions(key)).toBe(true);
     const all = await refreshed("all");
     for (const key of unreadable) expect(all.suggestions(key)).toBe(true);
   });

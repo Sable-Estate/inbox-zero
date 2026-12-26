@@ -174,9 +174,10 @@ function isSuggestionsKey(key: unknown, changed: Set<string> | null) {
   if (!changed) return true;
   try {
     const raw = new URL(key, "http://local").searchParams.get("place");
-    return raw !== null && changed.has(placeKey(JSON.parse(raw) as TagPlace));
+    return raw === null || changed.has(placeKey(JSON.parse(raw) as TagPlace));
   } catch {
-    return false;
+    // A key that can't be read may be any place: work it out again.
+    return true;
   }
 }
 

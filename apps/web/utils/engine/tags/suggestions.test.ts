@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
+  refuseProject: vi.fn(),
   itemSuggestions: vi.fn(),
   searchEngine: vi.fn(),
 }));
@@ -18,7 +19,12 @@ const target = {
   ref: "t1",
 };
 
-vi.mock("@/utils/prisma", () => ({ default: {} }));
+vi.mock("@/utils/prisma", () => ({
+  default: {
+    projectHidden: { findMany: async () => [] },
+    projectItem: { findFirst: async () => null },
+  },
+}));
 vi.mock("@/utils/engine/config", () => ({
   getEngineConfig: () => ({}),
   requireEngineConfig: () => ({}),
@@ -26,8 +32,10 @@ vi.mock("@/utils/engine/config", () => ({
 vi.mock("@/utils/engine/client", () => ({
   decideTagSuggestion: (...args: unknown[]) => mocks.decide(...args),
   itemSuggestions: (...args: unknown[]) => mocks.itemSuggestions(...args),
-  listSubjects: async () => ({ subjects: [] }),
-  refuseProjectSuggestion: vi.fn(),
+  listSubjects: async () => ({
+    subjects: [{ id: "proj-1", name: "Harbor", archived: false }],
+  }),
+  refuseProjectSuggestion: (...args: unknown[]) => mocks.refuseProject(...args),
 }));
 vi.mock("@/utils/engine/search", () => ({
   keepLiveItems: async () => ({ keptItems: [] }),
@@ -47,9 +55,14 @@ vi.mock("@/utils/engine/tags/read", () => ({
     waiting: {},
   }),
 }));
-vi.mock("@/utils/projects/sources", () => ({ addableSources: () => [] }));
+vi.mock("@/utils/projects/sources", () => ({
+  addableSources: () => ["gmail"],
+}));
 
-import { decideSuggestedTag } from "@/utils/engine/tags/suggestions";
+import {
+  decideSuggestedTag,
+  refuseSuggestedProject,
+} from "@/utils/engine/tags/suggestions";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -116,5 +129,42 @@ describe("answering a suggested tag for a place", () => {
       }),
     ).rejects.toThrow("This was not found.");
     expect(mocks.decide).not.toHaveBeenCalled();
+  });
+});
+
+describe("refusing a suggested project for a place", () => {
+  beforeEach(() => {
+    let n = 0;
+    mocks.refuseProject.mockImplementation(async () => ({
+      decision: { id: `r${++n}` },
+    }));
+    mocks.itemSuggestions.mockResolvedValue({
+      suggestions: [
+        {
+          kind: "project",
+          project_id: "proj-1",
+          members_count: 2,
+          strength: 1,
+          item: { connection_id: "conn", item_id: "m1" },
+        },
+      ],
+    });
+  });
+
+  it("refuses for every item of the place, one call each, and gives all the ids for Undo", async () => {
+    const answer = await refuseSuggestedProject({
+      userId: "u1",
+      place,
+      projectId: "proj-1",
+    });
+    const items = mocks.refuseProject.mock.calls.map((c) => c[1].item.item_id);
+    expect(items.sort()).toEqual(["m1", "m2"]);
+    for (const call of mocks.refuseProject.mock.calls)
+      expect(call[1]).toMatchObject({
+        kind: "project",
+        action: "refuse",
+        project_id: "proj-1",
+      });
+    expect(answer.decisionIds.sort()).toEqual(["r1", "r2"]);
   });
 });

@@ -135,15 +135,17 @@ export async function copyPlacesOf(
     select: { projectId: true },
   });
   const hiddenIds = new Set(hidden.map((h) => h.projectId));
-  const named = await projectsHolding([...keys.standing, ...keys.originals]);
-  const visible = subjects
-    .filter((s) => !hiddenIds.has(s.id))
-    .sort(
-      (a, b) =>
-        Number(named.has(b.id)) - Number(named.has(a.id)) ||
-        a.name.localeCompare(b.name) ||
-        a.id.localeCompare(b.id),
-    );
+  const unhidden = subjects.filter((s) => !hiddenIds.has(s.id));
+  const named = await projectsHolding(
+    [...keys.standing, ...keys.originals],
+    unhidden.map((s) => s.id),
+  );
+  const visible = unhidden.sort(
+    (a, b) =>
+      Number(named.has(b.id)) - Number(named.has(a.id)) ||
+      a.name.localeCompare(b.name) ||
+      a.id.localeCompare(b.id),
+  );
   // The projects our own records name are all read before the scan may stop,
   // so the person's own items get their project name on the way.
   const priority = visible.filter((s) => named.has(s.id)).length;
@@ -212,18 +214,23 @@ export async function copyPlacesOf(
 }
 
 function allFound(needed: Set<string>, places: Map<string, unknown>) {
-  return needed.size > 0 && [...needed].every((k) => places.has(k));
+  return [...needed].every((k) => places.has(k));
 }
 
 // Projects where our own records hold one of these items as ready.
-async function projectsHolding(keys: string[]) {
+async function projectsHolding(keys: string[], visibleIds: string[]) {
   if (!keys.length) return new Set<string>();
   const pairs = keys.map((key) => {
     const at = key.indexOf("|");
     return { connectionId: key.slice(0, at), itemId: key.slice(at + 1) };
   });
   const held = await prisma.projectItem.findMany({
-    where: { OR: pairs, hiddenAt: null, state: "ready" },
+    where: {
+      projectId: { in: visibleIds },
+      OR: pairs,
+      hiddenAt: null,
+      state: "ready",
+    },
     select: { projectId: true },
   });
   return new Set(held.map((h) => h.projectId));

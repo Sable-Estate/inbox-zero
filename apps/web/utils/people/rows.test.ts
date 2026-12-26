@@ -212,38 +212,42 @@ describe("places for copies that stand alone", () => {
     expect(rows).toHaveLength(1);
   });
 
-  it("shows a copy whose place was not found with its own title and no project", async () => {
+  it("never shows the title of a copy without a place after an incomplete scan; it counts in the note", async () => {
     const { rows, omitted } = await askFull(
       [mail("c1", "mine", { shared: true })],
       unfinished,
       async () => new Set(),
     );
-    expect(rows).toHaveLength(1);
-    expect(rows[0].title).toBe("Mail c1");
-    expect(rows[0].inProject).toBeNull();
-    expect(rows[0].open).toEqual({ type: "none" });
-    expect(omitted).toBe(0);
-  });
-
-  it("leaves out a copy the engine does not name as visible and counts it", async () => {
-    const { rows, omitted } = await askFull(
-      [mail("c1", "mine", { shared: true, op: "delete" })],
-      unfinished,
-      async () => new Set(),
-    );
+    expect(JSON.stringify(rows)).not.toContain("Mail c1");
     expect(rows).toEqual([]);
     expect(omitted).toBe(1);
   });
 
-  it("treats a failed place look-up like an incomplete one: the page opens", async () => {
-    const { rows } = await askFull(
+  it("a deleted copy is gone, whatever the scan, and does not count", async () => {
+    for (const copyPlaces of [
+      unfinished,
+      async () => ({ places: new Map(), complete: true }),
+    ]) {
+      const { rows, omitted } = await askFull(
+        [mail("c1", "mine", { shared: true, op: "delete" })],
+        copyPlaces,
+        async () => new Set(),
+      );
+      expect(rows).toEqual([]);
+      expect(omitted).toBe(0);
+    }
+  });
+
+  it("treats a failed place look-up like an incomplete one: the page opens, the copy counts, no title", async () => {
+    const { rows, omitted } = await askFull(
       [mail("c1", "mine", { shared: true })],
       async () => {
         throw new Error("down");
       },
       async () => new Set(),
     );
-    expect(rows).toHaveLength(1);
+    expect(rows).toEqual([]);
+    expect(omitted).toBe(1);
   });
 
   it("leaves a copy out silently when the scan was complete and it has no place", async () => {
@@ -264,13 +268,13 @@ describe("places that are incomplete", () => {
   });
 
   it("never answers 'try again' for a copy that has no place", async () => {
-    const rows = await ask(
+    const { rows, omitted } = await askFull(
       [mail("c1", "colleague", { shared: true })],
-      undefined,
       incomplete,
       async () => new Set(),
     );
-    expect(rows).toHaveLength(1);
+    expect(rows).toEqual([]);
+    expect(omitted).toBe(1);
   });
 
   it("still lists a page without a copy, without the project's name", async () => {

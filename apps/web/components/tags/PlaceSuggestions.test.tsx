@@ -400,8 +400,10 @@ describe("suggested projects", () => {
     expect(mocks.toastUndo.mock.calls[0][0].message).toBe("Adding to Harbor");
   });
 
-  it("the x refuses the project for the one item, and nothing is added", async () => {
-    mocks.refuseProject.mockResolvedValue({ data: { decisionId: "d9" } });
+  it("the x refuses the project for the place, and Undo takes back exactly those decisions", async () => {
+    mocks.refuseProject.mockResolvedValue({
+      data: { decisionIds: ["d8", "d9"] },
+    });
     renderFor(mail, [project(4)]);
     fireEvent.click(
       await screen.findByRole("button", { name: "Don't suggest Harbor" }),
@@ -412,6 +414,11 @@ describe("suggested projects", () => {
       projectId: "p1",
     });
     expect(mocks.addToProject).not.toHaveBeenCalled();
+    await mocks.toastUndo.mock.calls[0][0].onUndo();
+    expect(mocks.undo.mock.calls).toEqual([
+      ["acc_1", { decisionId: "d8" }],
+      ["acc_1", { decisionId: "d9" }],
+    ]);
   });
 
   it("says nothing was added, and keeps the chip, when it was not saved", async () => {

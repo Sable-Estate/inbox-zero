@@ -91,7 +91,9 @@ export async function decideSuggestedTag({
   return { decisionId: answer.decision.id };
 }
 
-// "No" to a suggested project, for the one item that was suggested.
+// "No" to a suggested project, for every item of the place like "No" to a tag.
+// The engine's call takes one item, so one call per item, side by side. The
+// answer lists the decisions' ids; Undo takes back exactly these.
 export async function refuseSuggestedProject({
   userId,
   place,
@@ -107,17 +109,16 @@ export async function refuseSuggestedProject({
     id: projectId,
   });
   if (!found) throw new SafeError(NOT_FOUND);
-  const answer = await refuseProjectSuggestion(
-    found.subject,
-    {
-      kind: "project",
-      action: "refuse",
-      item: found.item,
-      project_id: projectId,
-    },
-    DECISION_MS,
+  const answers = await Promise.all(
+    found.items.map((item) =>
+      refuseProjectSuggestion(
+        found.subject,
+        { kind: "project", action: "refuse", item, project_id: projectId },
+        DECISION_MS,
+      ),
+    ),
   );
-  return { decisionId: answer.decision.id };
+  return { decisionIds: answers.map((a) => a.decision.id) };
 }
 
 // The engine's suggestion for this tag or project, worked out again with the
@@ -137,7 +138,9 @@ export async function findSuggestedItem(
   const hit = found?.good.find(
     (g) => g.shown.kind === wanted.kind && g.shown.id === wanted.id,
   );
-  return found && hit ? { subject: found.subject, item: hit.item } : null;
+  return found && hit
+    ? { subject: found.subject, item: hit.item, items: found.items }
+    : null;
 }
 
 async function goodSuggestions(
@@ -150,6 +153,7 @@ async function goodSuggestions(
   return {
     subject: loaded.subject,
     good: await stillGood(userId, place, loaded, signal),
+    items: [...loaded.known.values()].map((c) => c.item),
   };
 }
 

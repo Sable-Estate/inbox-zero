@@ -189,21 +189,22 @@ async function originalsOfCopies({
   copies: EngineRow[];
   signal: AbortSignal;
 }) {
-  // A date that can't be read leaves out only that date; the ends are padded
-  // by a day so that no rounding of the engine's range can lose an original.
-  const times = copies
-    .map((c) =>
-      Date.parse(
-        c.dates?.sent_at ?? c.dates?.created_at ?? c.dates?.start_at ?? "",
-      ),
-    )
-    .filter((t) => !Number.isNaN(t));
-  const range = times.length
-    ? {
-        from: new Date(Math.min(...times) - DAY_MS).toISOString(),
-        to: new Date(Math.max(...times) + DAY_MS).toISOString(),
-      }
-    : undefined;
+  // A copy without a readable date could be anywhere in time, so then the
+  // look-up has no date limits and its pages stay the bound. Otherwise the
+  // ends are padded by a day so that no rounding of the engine's range can
+  // lose an original.
+  const times = copies.map((c) =>
+    Date.parse(
+      c.dates?.sent_at ?? c.dates?.created_at ?? c.dates?.start_at ?? "",
+    ),
+  );
+  const range =
+    times.length && times.every((t) => !Number.isNaN(t))
+      ? {
+          from: new Date(Math.min(...times) - DAY_MS).toISOString(),
+          to: new Date(Math.max(...times) + DAY_MS).toISOString(),
+        }
+      : undefined;
   const wanted = new Set(copies.map((c) => `${c.connection_id}|${c.item_id}`));
   const found = new Set<string>();
   let next = null as string | null;
