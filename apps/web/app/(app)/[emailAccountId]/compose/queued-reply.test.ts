@@ -445,6 +445,45 @@ describe("queueReaderEmail", () => {
     });
     vi.useRealTimers();
   });
+
+  describe("a letter sent from another mailbox", () => {
+    const sendFrom = { emailAccountId: "other-account" };
+    const send = (client: ReturnType<typeof createClient>) =>
+      queueReaderEmail({
+        client,
+        email: { ...createEmail(), sendFrom },
+        emailAccountId: "account-two",
+        messageIds: ["message"],
+        online: true,
+        threadId: "thread",
+      });
+
+    it("sends nothing when the saved draft lost sendFrom, as an older tab's schema does", async () => {
+      const client = createClient();
+      client.readDraft.mockResolvedValue({
+        status: "found",
+        draftRevision: 1,
+        content: { to: "person@example.com", subject: "Re: Hello" },
+      });
+      await expect(send(client)).rejects.toThrow(
+        "Reload your other tabs, then send again.",
+      );
+      expect(client.submitSend).not.toHaveBeenCalled();
+    });
+
+    it("sends when the saved draft keeps sendFrom", async () => {
+      const client = createClient({
+        handle: createHandle({ status: "succeeded" } as never),
+      });
+      client.readDraft.mockResolvedValue({
+        status: "found",
+        draftRevision: 1,
+        content: { sendFrom },
+      });
+      await send(client).catch(() => undefined);
+      expect(client.submitSend).toHaveBeenCalledOnce();
+    });
+  });
 });
 
 function createEmail() {

@@ -156,6 +156,28 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
     expect(await prisma.engineOutbox.count()).toBe(0);
   });
 
+  it("a sent row that changed is parked once", async () => {
+    await queue("engine-a", makeItems(1));
+    const id = makeItems(1)[0].item_id;
+    refuseItems(id);
+    // Another run took the row on while the engine's answer was on its way.
+    let changed = false;
+    engine.onRequest = async (r) => {
+      if (r.path === "/v1/ingest" && !changed) {
+        changed = true;
+        await prisma.engineOutbox.updateMany({
+          data: { batchId: "changed-meanwhile" },
+        });
+      }
+    };
+    await run();
+    engine.onRequest = null;
+    // The changed row is sent again and parked then: once, with one try.
+    const rows = await prisma.engineOutbox.findMany();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ parkedCode: "invalid_ingest", tries: 1 });
+  });
+
   it("one bad item among 99 good ones: 99 arrive in order, one is parked, the next batch goes on", async () => {
     await queue("engine-a", makeItems(150));
     refuseItems("item-37");
@@ -790,12 +812,12 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
     expect(errors[0]).toContain(connectionId);
   });
 
-  it("a parked item is tried again by each daily list, not twice in a day; a newer version is tried at once", async () => {
+  it("a refused item leaves one parked row and is sent on days 0, 1, 3, 7, 15, 31; a newer version at once", async () => {
     await queue("engine-a", makeItems(4));
     await run();
     const { connectionId } = await link("engine-a");
     const parkedRows = () =>
-      prisma.engineOutbox.count({
+      prisma.engineOutbox.findMany({
         where: { connectionId, parkedCode: { not: null } },
       });
     const feed = fakeFeed([...makeItems(4), ...makeItems(1, "bad")]);
@@ -814,14 +836,19 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine link", () => {
         .flatMap((r) => r.body.items as EngineItem[])
         .filter((i) => i.item_id === "bad-0")
         .map((i) => i.version);
-    for (let day = 0; day < 3; day++) await run(1000 + day * 25 * HOUR);
-    expect(await parkedRows()).toBe(3);
-    expect(badSent()).toEqual([1, 1, 1]);
+    // A daily list every 25 hours; the item is sent on days 0, 1, 3, 7, 15, 31.
+    for (let day = 0; day <= 32; day++) await run(1000 + day * 25 * HOUR);
+    expect(badSent()).toHaveLength(6);
+    const rows = await parkedRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.tries).toBe(6);
 
     feed.items = [...makeItems(4), ...makeItems(1, "bad", 2)];
-    for (let day = 3; day < 6; day++) await run(1000 + day * 25 * HOUR);
-    expect(badSent()).toEqual([1, 1, 1, 2, 2, 2]);
-    expect(await parkedRows()).toBe(6);
+    await run(1000 + 33 * 25 * HOUR);
+    expect(badSent().at(-1)).toBe(2);
+    const after = await parkedRows();
+    expect(after).toHaveLength(1);
+    expect(after[0]!.tries).toBe(7);
   });
 
   it("a list paused for 11 minutes with a due batch sends the batch first, and ends complete with new mail in every run", async () => {

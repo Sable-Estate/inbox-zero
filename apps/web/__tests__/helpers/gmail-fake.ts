@@ -8,7 +8,7 @@ type Mail = {
   from: string;
   to: string;
   cc?: string;
-  attachments: { name: string; inline?: boolean }[];
+  attachments: { name: string; inline?: boolean; mime?: string }[];
   // Planted: never to be asked for, stored, sent or logged.
   bodyText: string;
   snippet: string;
@@ -170,7 +170,7 @@ export class FakeMailbox {
   private render(mail: Mail, masked: boolean) {
     const parts = mail.attachments.map((a, i) => ({
       partId: String(i + 1),
-      mimeType: a.inline ? "image/png" : "application/pdf",
+      mimeType: a.mime ?? (a.inline ? "image/png" : "application/pdf"),
       filename: a.name,
       headers: a.inline
         ? [
