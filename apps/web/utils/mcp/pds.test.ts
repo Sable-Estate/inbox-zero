@@ -6,9 +6,9 @@ import {
   getUploadLedgerEntry,
   uploadLedgerKey,
 } from "@/utils/mcp/upload-ledger";
+import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
 import {
   PDS_MAX_FILE_BYTES,
-  PDS_PART_BYTES,
   PdsKnownRefusal,
   createPdsShareLink,
   driveEmailFor,

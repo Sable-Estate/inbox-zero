@@ -5,7 +5,7 @@ import {
   completeBrowserUpload,
   uploadBrowserPart,
 } from "@/utils/mcp/browser-upload";
-import { PDS_PART_BYTES } from "@/utils/mcp/pds";
+import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
 
 const paramsSchema = z.object({ uploadId: z.uuid() });
 

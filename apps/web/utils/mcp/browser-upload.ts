@@ -1,11 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { redis } from "@/utils/redis";
-import {
-  PDS_PART_BYTES,
-  pdsCall,
-  putPart,
-  renewPartUploadUrl,
-} from "@/utils/mcp/pds";
+import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
+import { pdsCall, putPart, renewPartUploadUrl } from "@/utils/mcp/pds";
 import {
   clearUploadLedgerEntry,
   getUploadLedgerEntry,

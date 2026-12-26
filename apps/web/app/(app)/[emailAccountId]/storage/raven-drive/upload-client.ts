@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { PDS_PART_BYTES } from "@/utils/mcp/pds";
+import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
 import { EMAIL_ACCOUNT_HEADER } from "@/utils/config";
 
 export type UploadJob = {

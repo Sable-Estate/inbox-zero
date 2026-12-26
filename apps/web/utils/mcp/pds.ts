@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { PDS_PART_BYTES } from "@/utils/mcp/pds-browser";
 import {
   clearUploadLedgerEntry,
   contentHashOf,
@@ -43,7 +44,6 @@ export type PdsConfig = {
 };
 
 export const PDS_MAX_FILE_BYTES = 100 * 1024 * 1024;
-export const PDS_PART_BYTES = 8 * 1024 * 1024;
 
 export function getPdsConfig(
   env: Record<string, string | undefined> = process.env,
