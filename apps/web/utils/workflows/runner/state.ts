@@ -67,6 +67,8 @@ const context = z.object({
   started: z.array(z.string()),
   modelCalls: z.number().int().min(0),
   letters: z.number().int().min(0).default(0),
+  // Conversations this run has answered, for the one-answer-a-day rule.
+  answered: z.array(z.string()).default([]),
 });
 export type RunContext = z.infer<typeof context>;
 
@@ -74,7 +76,7 @@ const sendProgress = z.object({
   stepId: z.string(),
   id: z.string(),
   letter: letterSchema,
-  stage: z.enum(["saved", "claimed", "held"]),
+  stage: z.enum(["saved", "held"]),
   waitUntil: z.string().nullable(),
 });
 export type SendProgress = z.infer<typeof sendProgress>;
@@ -95,7 +97,11 @@ export const runStateSchema = z.discriminatedUnion("phase", [
   }),
   z.object({
     phase: z.literal("done"),
-    counts: z.object({ letters: z.number(), modelCalls: z.number() }),
+    counts: z.object({
+      letters: z.number(),
+      modelCalls: z.number(),
+      answered: z.array(z.string()),
+    }),
   }),
 ]);
 export type RunState = z.infer<typeof runStateSchema>;
@@ -158,6 +164,7 @@ export function transition(state: RunState, event: RunEvent): RunState {
           started: [],
           modelCalls: 0,
           letters: 0,
+          answered: [],
         },
       };
     }
@@ -194,7 +201,13 @@ export function transition(state: RunState, event: RunEvent): RunState {
       if (state.phase !== "running") break;
       return {
         phase: "sending",
-        ctx: { ...state.ctx, letters: state.ctx.letters + 1 },
+        ctx: {
+          ...state.ctx,
+          letters: state.ctx.letters + 1,
+          answered: event.send.letter.conversationKey
+            ? [...state.ctx.answered, event.send.letter.conversationKey]
+            : state.ctx.answered,
+        },
         send: { ...event.send, stage: "saved", waitUntil: null },
       };
     }
@@ -278,6 +291,7 @@ export function transition(state: RunState, event: RunEvent): RunState {
         counts: {
           letters: state.ctx.letters,
           modelCalls: state.ctx.modelCalls,
+          answered: state.ctx.answered,
         },
       };
     }
