@@ -25,6 +25,8 @@ const joinedMock = vi.hoisted(() => ({
   undoWorkflowSend: vi.fn(),
   copyWorkflowToDrive: vi.fn(),
   trashWorkflowCopy: vi.fn(),
+  hasWorkflowCopy: vi.fn(),
+  hasWaitingMail: vi.fn(),
 }));
 vi.mock("@/utils/workflows/joined", () => joinedMock);
 
@@ -47,6 +49,8 @@ beforeEach(() => {
   vi.mocked(after).mockImplementation(((work: () => Promise<void>) =>
     work()) as never);
   joinedMock.joined.runner = true;
+  joinedMock.hasWorkflowCopy.mockResolvedValue(true);
+  joinedMock.hasWaitingMail.mockResolvedValue(false);
   prisma.emailAccount.findUnique.mockResolvedValue({
     email: "ann@example.com",
     account: { userId: "ann", provider: "google" },
@@ -197,6 +201,33 @@ describe("workflow actions and the other jobs", () => {
       emailAccountId: "acc-1",
       workflowId: w.id,
     });
+  });
+
+  it("does nothing for a workflow id that has no copy and no waiting mail for this person", async () => {
+    joinedMock.hasWorkflowCopy.mockResolvedValue(false);
+    joinedMock.hasWaitingMail.mockResolvedValue(false);
+    const done = await cleanUpGoneWorkflowAction("acc-1", {
+      id: "somebody-elses-workflow",
+    });
+    expect(done?.data).toEqual({ ok: true, value: false });
+    expect(joinedMock.hasWorkflowCopy).toHaveBeenCalledWith({
+      userId: "ann",
+      emailAccountId: "acc-1",
+      workflowId: "somebody-elses-workflow",
+    });
+    expect(joinedMock.stopWorkflow).not.toHaveBeenCalled();
+    expect(joinedMock.trashWorkflowCopy).not.toHaveBeenCalled();
+  });
+
+  it("cleans up a gone workflow that only has waiting mail left", async () => {
+    const w = await created();
+    await removeWorkflowAction("acc-1", { id: w.id });
+    joinedMock.stopWorkflow.mockClear();
+    joinedMock.hasWorkflowCopy.mockResolvedValue(false);
+    joinedMock.hasWaitingMail.mockResolvedValue(true);
+    const done = await cleanUpGoneWorkflowAction("acc-1", { id: w.id });
+    expect(done?.data).toEqual({ ok: true, value: true });
+    expect(joinedMock.stopWorkflow).toHaveBeenCalledTimes(1);
   });
 
   it("touches nothing of a workflow that is still there", async () => {

@@ -27,6 +27,8 @@ import {
 import type { DraftResult } from "@/utils/workflows/draft/types";
 import {
   copyWorkflowToDrive,
+  hasWaitingMail,
+  hasWorkflowCopy,
   joined,
   startWorkflowByHand,
   stopWorkflow,
@@ -153,6 +155,10 @@ export const cleanUpGoneWorkflowAction = actionClient
       ctx: { userId, emailAccountId, logger },
       parsedInput: { id },
     }): Promise<Outcome<boolean>> => {
+      const leftovers =
+        (await hasWorkflowCopy({ userId, emailAccountId, workflowId: id })) ||
+        (await hasWaitingMail({ userId, workflowId: id }));
+      if (!leftovers) return { ok: true, value: false };
       if (!(await service.isDeleted(userId, id)))
         return { ok: true, value: false };
       await cleanUpGone({

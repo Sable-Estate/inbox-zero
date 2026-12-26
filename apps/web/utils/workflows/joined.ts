@@ -1,5 +1,6 @@
 import {
   copyWorkflowToDrive as copyToDrive,
+  hasWorkflowCopy as hasCopy,
   trashWorkflowCopy as trashCopy,
 } from "@/utils/workflows/drive-copy";
 
@@ -44,4 +45,16 @@ export async function copyWorkflowToDrive(input: DriveCopyInput) {
 
 export async function trashWorkflowCopy(input: DriveCopyInput) {
   await trashCopy(input);
+}
+
+export async function hasWorkflowCopy(input: DriveCopyInput) {
+  return hasCopy(input);
+}
+
+// The runner holds the mail that waits; the stand-in has none.
+export async function hasWaitingMail(_input: {
+  userId: string;
+  workflowId: string;
+}): Promise<boolean> {
+  return false;
 }

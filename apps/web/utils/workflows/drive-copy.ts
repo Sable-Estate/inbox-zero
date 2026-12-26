@@ -96,6 +96,23 @@ export async function trashWorkflowCopy(input: CopyInput) {
   }
 }
 
+// True when a copy of this workflow is in this person's own Workflows folder.
+// When the drive can't be read the answer is true, so a clean-up still runs.
+export async function hasWorkflowCopy(input: CopyInput) {
+  const logger = input.logger ?? defaultLogger;
+  let found = false;
+  let answered = false;
+  await guarded(logger, () =>
+    withDrive(input, logger, async () => {
+      answered = true;
+      const folderId = await findFolder(input, logger);
+      if (!folderId) return;
+      found = (await listCopies(input, folderId, logger)).length > 0;
+    }),
+  );
+  return found || !answered;
+}
+
 export function describeWorkflowStart(trigger: WorkflowTrigger) {
   if (trigger.type === "hand") return "Starts when you ask for it.";
   if (trigger.type === "schedule") {
