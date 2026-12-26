@@ -430,6 +430,19 @@ describe("a person's page", () => {
     ).toBeTruthy();
   });
 
+  it("says on the page that some shared items couldn't be loaded", async () => {
+    mocks.answers["/api/user/people/c1"] = person();
+    mocks.answers["/api/user/people/c1/timeline"] = ok({
+      rows: [],
+      omitted: 2,
+      nextCursor: null,
+    });
+    renderIn(<ContactPage contactId="c1" />);
+    expect(
+      await screen.findByText("Some shared items couldn't be loaded."),
+    ).toBeTruthy();
+  });
+
   it("links only web addresses and shows anything else as plain text", async () => {
     mocks.answers["/api/user/people/c1"] = person();
     mocks.answers["/api/user/people/c1/timeline"] = ok({
@@ -492,6 +505,38 @@ describe("a person's page", () => {
     const open = screen.getByRole("tab", { name: "Open items" });
     expect(open.className).toContain("text-xs");
     expect(open.className).toContain("min-[430px]:text-sm");
+  });
+
+  it("brings the tab named in the address into view on a phone", async () => {
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.textContent ?? "");
+    };
+    try {
+      mocks.isPhone.value = true;
+      mocks.answers["/api/user/people/c1"] = person();
+      mocks.answers["/api/user/people/c1/open-items"] = ok([]);
+      mocks.answers["/api/user/people/c1/emails"] = ok({
+        rows: [],
+        nextCursor: null,
+      });
+      render(
+        <NuqsTestingAdapter searchParams={{ tab: "open" }}>
+          <SWRConfig
+            value={{ fetcher, dedupingInterval: 0, provider: () => new Map() }}
+          >
+            <ContactPage contactId="c1" />
+          </SWRConfig>
+        </NuqsTestingAdapter>,
+      );
+      await screen.findByText("Ana Quill");
+      expect(scrolled).toEqual(["Open items"]);
+      fireEvent.click(screen.getByRole("tab", { name: "Emails" }));
+      await waitFor(() => expect(scrolled).toEqual(["Open items", "Emails"]));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 
   it("has no Projects tab without an organization", async () => {

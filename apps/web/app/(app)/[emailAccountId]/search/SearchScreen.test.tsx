@@ -187,6 +187,27 @@ function streamResponse(lines: SearchStreamLine[]): Response {
   );
 }
 
+// The first lines at once, the rest when released.
+function gatedStream(first: SearchStreamLine[], rest: SearchStreamLine[]) {
+  const encoder = new TextEncoder();
+  let release = () => {};
+  const response = new Response(
+    new ReadableStream({
+      start(controller) {
+        for (const line of first)
+          controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+        release = () => {
+          for (const line of rest)
+            controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+          controller.close();
+        };
+      },
+    }),
+    { status: 200 },
+  );
+  return { response, release: () => release() };
+}
+
 function renderScreen(searchParams: string) {
   return render(
     <NuqsTestingAdapter searchParams={searchParams} hasMemory>
@@ -440,6 +461,148 @@ describe("SearchScreen", () => {
     const rows = screen.getAllByRole("link").map((link) => link.textContent);
     expect(rows[0]).toContain("Older subject");
     expect(screen.queryByText("Newest first")).toBeNull();
+  });
+
+  describe("when the answer is whole under a reader", () => {
+    const older = emailItem(
+      "older",
+      "Older subject",
+      "2026-12-01T00:00:00.000Z",
+    );
+    const newer = emailItem(
+      "newer",
+      "Newer subject",
+      "2026-12-20T00:00:00.000Z",
+    );
+
+    async function arriveThenFinish(act: () => void) {
+      const sources = [status()];
+      const { response, release } = gatedStream(
+        [sourceLine(sources[0], [older, newer])],
+        [doneLine([older, newer], sources)],
+      );
+      mocks.fetch.mockResolvedValue(response);
+      renderScreen("?q=lease");
+      await waitFor(() => expect(screen.getAllByRole("link").length).toBe(2));
+      act();
+      release();
+      await waitFor(() => expect(screen.queryByText("Searching…")).toBeNull());
+      // The answer is whole once the heading no longer says "so far".
+      await waitFor(() => expect(screen.queryByText("so far")).toBeNull());
+      return screen.getAllByRole("link").map((link) => link.textContent);
+    }
+
+    it("keeps the rows where they are when the reader has scrolled, and does not say Newest first", async () => {
+      Object.defineProperty(window, "scrollY", {
+        value: 120,
+        configurable: true,
+      });
+      try {
+        const rows = await arriveThenFinish(() => {});
+        expect(rows[0]).toContain("Older subject");
+        expect(screen.queryByText("Newest first")).toBeNull();
+      } finally {
+        Object.defineProperty(window, "scrollY", {
+          value: 0,
+          configurable: true,
+        });
+      }
+    });
+
+    it("a new search begins at the top of the page, and sorts as before", async () => {
+      Object.defineProperty(window, "scrollY", {
+        value: 120,
+        configurable: true,
+      });
+      const scrollTo = vi.fn(() => {
+        Object.defineProperty(window, "scrollY", {
+          value: 0,
+          configurable: true,
+        });
+      });
+      vi.stubGlobal("scrollTo", scrollTo);
+      try {
+        const sources = [status()];
+        mocks.fetch.mockImplementation(async () =>
+          streamResponse([
+            sourceLine(sources[0], [older, newer]),
+            doneLine([older, newer], sources),
+          ]),
+        );
+        const view = renderScreen("?q=lease");
+        await waitFor(() => expect(screen.queryByText("so far")).toBeNull());
+        await waitFor(() => expect(screen.getAllByRole("link").length).toBe(2));
+        expect(scrollTo).not.toHaveBeenCalled();
+        expect(screen.queryByText("Newest first")).toBeNull();
+        view.rerender(
+          <NuqsTestingAdapter searchParams="?q=rent" hasMemory>
+            <SearchScreen emailAccountId="account-work" />
+          </NuqsTestingAdapter>,
+        );
+        await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+        await waitFor(() =>
+          expect(screen.getByText("Newest first")).toBeTruthy(),
+        );
+      } finally {
+        Object.defineProperty(window, "scrollY", {
+          value: 0,
+          configurable: true,
+        });
+      }
+    });
+
+    it("keeps the rows where they are when the focus is inside the list", async () => {
+      const rows = await arriveThenFinish(() =>
+        screen.getAllByRole("link")[1].focus(),
+      );
+      expect(rows[0]).toContain("Older subject");
+      expect(screen.queryByText("Newest first")).toBeNull();
+    });
+
+    it("still sorts when the focus is on a filter button, not in the list", async () => {
+      const rows = await arriveThenFinish(() =>
+        screen.getByRole("button", { name: /^Emails/ }).focus(),
+      );
+      expect(rows[0]).toContain("Newer subject");
+      expect(screen.getByText("Newest first")).toBeTruthy();
+    });
+
+    it("keeps the rows where they are while a finger is on the list", async () => {
+      const rows = await arriveThenFinish(() =>
+        fireEvent.touchStart(screen.getAllByRole("link")[0]),
+      );
+      expect(rows[0]).toContain("Older subject");
+      expect(screen.queryByText("Newest first")).toBeNull();
+    });
+
+    it("sorts when nobody is reading the list", async () => {
+      const rows = await arriveThenFinish(() => {});
+      expect(rows[0]).toContain("Newer subject");
+      expect(screen.getByText("Newest first")).toBeTruthy();
+    });
+  });
+
+  it("shows two different people with the same name, and one person once", async () => {
+    const item = {
+      ...emailItem("twins", "Two Danas"),
+      people: [
+        "Dana Quill <dana@one.example>",
+        "Dana Quill <dana@two.example>",
+        "Dana Quill <DANA@one.example>",
+      ],
+    };
+    const sources = [status()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [item]),
+        doneLine([item], sources),
+      ]),
+    );
+    renderScreen("?q=lease");
+    await waitFor(() => {
+      expect(screen.getByText(/Dana Quill, Dana Quill/)).toBeTruthy();
+    });
+    expect(screen.queryByText(/Dana Quill, Dana Quill, Dana Quill/)).toBeNull();
   });
 
   it("has:file filters the rows that arrived and says so", async () => {

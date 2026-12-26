@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   confirmPlaceChange: vi.fn(),
   setTagAction: vi.fn(),
   restoreTagStatesAction: vi.fn(),
+  refreshAllTags: vi.fn(),
 }));
 vi.mock("@/components/Toast", () => ({
   toastUndo: mocks.toastUndo,
@@ -15,7 +16,7 @@ vi.mock("@/components/Toast", () => ({
 }));
 vi.mock("@/components/tags/use-tags", () => ({
   confirmPlaceChange: mocks.confirmPlaceChange,
-  refreshAllTags: vi.fn(),
+  refreshAllTags: mocks.refreshAllTags,
   setPlaceTagsLocally: vi.fn(),
 }));
 vi.mock("@/utils/actions/engine-tags", () => ({
@@ -168,5 +169,9 @@ describe("deleteTag", () => {
     expect(mocks.toastError).toHaveBeenCalledWith({
       description: "Some of them may have been changed",
     });
+    // Some of the places did change: their suggestions are read again.
+    expect(mocks.refreshAllTags).toHaveBeenLastCalledWith(expect.anything(), [
+      { kind: "file", fileId: "f1" },
+    ]);
   });
 });

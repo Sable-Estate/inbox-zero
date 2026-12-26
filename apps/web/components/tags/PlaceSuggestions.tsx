@@ -9,7 +9,11 @@ import { watch } from "@/components/AddToProject";
 import { toastError, toastUndo } from "@/components/Toast";
 import { TagChip } from "@/components/tags/TagChips";
 import { useTagContext } from "@/components/tags/use-tag-text";
-import { refreshAllTags } from "@/components/tags/use-tags";
+import {
+  refreshAllTags,
+  suggestionsKey,
+  useSuggestionsRefreshing,
+} from "@/components/tags/use-tags";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import { undoContactDecisionAction } from "@/utils/actions/contact-linkedin";
 import {
@@ -40,19 +44,34 @@ export function PlaceSuggestions({
   const ctx = useTagContext();
   const { emailAccountId } = useAccount();
   const { data } = useSWR<GetEngineTagSuggestionsResponse>(
-    enabled && place.kind !== "conversation"
-      ? `/api/engine/tags/suggestions?place=${encodeURIComponent(JSON.stringify(place))}`
-      : null,
+    enabled && place.kind !== "conversation" ? suggestionsKey(place) : null,
     { revalidateOnFocus: false, shouldRetryOnError: false },
   );
   // Answered and not yet read back: hidden at once, shown again if not saved.
   const [answered, setAnswered] = useState<Set<string>>(new Set());
   const busy = useRef(new Set<string>());
+  const refreshing = useSuggestionsRefreshing(place);
+
+  // An answer is forgotten once fresh data no longer holds that suggestion, so
+  // a later suggestion of the same tag or project shows again.
+  if (data) {
+    const held = new Set(data.suggestions.map((s) => keyOf(place, s)));
+    const read = [...answered].filter(
+      (key) =>
+        key.startsWith(`${placeKey(place)}|`) &&
+        !held.has(key) &&
+        !busy.current.has(key),
+    );
+    if (read.length)
+      setAnswered(
+        (now) => new Set([...now].filter((key) => !read.includes(key))),
+      );
+  }
 
   const shown = (data?.suggestions ?? []).filter(
     (s) => !answered.has(keyOf(place, s)),
   );
-  if (shown.length === 0) return null;
+  if (shown.length === 0 || refreshing) return null;
 
   const run = async (s: Suggestion, work: () => Promise<boolean>) => {
     const key = keyOf(place, s);
@@ -62,20 +81,26 @@ export function PlaceSuggestions({
     const kept = await work().catch(() => false);
     if (!kept) setAnswered(without(key));
     busy.current.delete(key);
-    await refreshAllTags(ctx.mutate);
+    await refreshAllTags(ctx.mutate, [place]);
   };
 
   // Gone from the screen only while the answer is on its way; whatever the
   // engine says next is read from the server again.
   const showAgain = (s: Suggestion) => setAnswered(without(keyOf(place, s)));
 
-  const undoDecision = (s: Suggestion, decisionId: string) => async () => {
-    const undone = await attempt(() =>
-      undoContactDecisionAction(emailAccountId, { decisionId }),
+  const undoDecision = (s: Suggestion, decisionIds: string[]) => async () => {
+    const results = await Promise.all(
+      decisionIds.map((decisionId) =>
+        attempt(() =>
+          undoContactDecisionAction(emailAccountId, { decisionId }),
+        ),
+      ),
     );
-    if (failed(undone)) return toastFailure(undone);
+    const undone = results.find(failed);
+    if (undone) toastFailure(undone);
+    if (results.every(failed)) return;
     showAgain(s);
-    await refreshAllTags(ctx.mutate);
+    await refreshAllTags(ctx.mutate, [place]);
   };
 
   const decide = (s: Suggestion, action: "accept" | "refuse") => {
@@ -90,14 +115,14 @@ export function PlaceSuggestions({
           : await attempt(() =>
               refuseProjectSuggestionAction({ place, projectId: s.id }),
             );
-      const decisionId = decisionOf(result);
-      if (!decisionId) {
+      const decisionIds = decisionsOf(result);
+      if (!decisionIds.length) {
         toastFailure(result);
         return false;
       }
       toastUndo({
         message: action === "accept" ? ctx.text.accepted : ctx.text.refused,
-        onUndo: undoDecision(s, decisionId),
+        onUndo: undoDecision(s, decisionIds),
       });
       return true;
     });
@@ -138,7 +163,7 @@ export function PlaceSuggestions({
           if (failed(undone)) return toastFailure(undone);
         }
         showAgain(s);
-        await refreshAllTags(ctx.mutate);
+        await refreshAllTags(ctx.mutate, [place]);
       },
     });
     watch(
@@ -209,9 +234,13 @@ function failed(result: Result) {
   return !result || Boolean(result.serverError || result.validationErrors);
 }
 
-function decisionOf(result: unknown) {
-  const data = (result as { data?: { decisionId?: string } } | undefined)?.data;
-  return data?.decisionId;
+function decisionsOf(result: unknown) {
+  const data = (
+    result as
+      | { data?: { decisionId?: string; decisionIds?: string[] } }
+      | undefined
+  )?.data;
+  return data?.decisionIds ?? (data?.decisionId ? [data.decisionId] : []);
 }
 
 function toastFailure(result: Result) {

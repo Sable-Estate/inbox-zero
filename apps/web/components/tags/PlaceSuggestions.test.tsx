@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { SWRConfig } from "swr";
+import { SWRConfig, useSWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 (globalThis as { React?: typeof React }).React = React;
@@ -49,7 +49,8 @@ vi.mock("@/utils/actions/projects", () => ({
 vi.mock("@/utils/actions/contact-linkedin", () => ({
   undoContactDecisionAction: (...args: unknown[]) => mocks.undo(...args),
 }));
-vi.mock("@/components/tags/use-tags", () => ({
+vi.mock("@/components/tags/use-tags", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/tags/use-tags")>()),
   refreshAllTags: (...args: unknown[]) => mocks.refresh(...args),
 }));
 vi.mock("@/utils/error", () => ({
@@ -58,6 +59,7 @@ vi.mock("@/utils/error", () => ({
 }));
 
 import { PlaceSuggestions } from "@/components/tags/PlaceSuggestions";
+import { suggestionsKey } from "@/components/tags/use-tags";
 
 const mail = {
   kind: "email" as const,
@@ -73,6 +75,13 @@ const project = (people: number) => ({
   people,
 });
 
+const probed = { mutate: undefined as undefined | (() => Promise<unknown>) };
+function Probe() {
+  const { mutate } = useSWRConfig();
+  probed.mutate = () => mutate(() => true);
+  return null;
+}
+
 function renderFor(place: object, suggestions: unknown[]) {
   mocks.answer.value = { suggestions };
   return render(
@@ -87,6 +96,7 @@ function renderFor(place: object, suggestions: unknown[]) {
         },
       }}
     >
+      <Probe />
       <PlaceSuggestions place={place as never} enabled />
     </SWRConfig>,
   );
@@ -124,6 +134,24 @@ describe("suggested tags", () => {
     );
   });
 
+  it("works out the suggestions again only for its own place after its answers", async () => {
+    mocks.decideTag.mockResolvedValue({ data: { decisionId: "d1" } });
+    renderFor(mail, [tag]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Accept Acme/ }),
+    );
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+    expect(mocks.refresh.mock.calls[0][1]).toEqual([mail]);
+  });
+
+  it("gives both buttons of a chip a larger tap area on a phone", async () => {
+    renderFor(mail, [tag]);
+    const accept = await screen.findByRole("button", { name: /^Accept Acme/ });
+    const refuse = screen.getByRole("button", { name: "Refuse tag Acme" });
+    expect(accept.className).toContain("max-sm:after:-inset-");
+    expect(refuse.className).toContain("max-sm:after:-inset-");
+  });
+
   it("Yes hides the chip at once, sends the decision for the place and offers Undo", async () => {
     mocks.decideTag.mockResolvedValue({ data: { decisionId: "d1" } });
     renderFor(mail, [tag]);
@@ -155,6 +183,76 @@ describe("suggested tags", () => {
     expect(screen.queryByText("Acme")).toBeNull();
     await mocks.toastUndo.mock.calls[0][0].onUndo();
     expect(mocks.undo).toHaveBeenCalledWith("acc_1", { decisionId: "d2" });
+    expect(await screen.findByText("Acme")).toBeTruthy();
+  });
+
+  it("shows a chip again when it is suggested again after the answer was read back", async () => {
+    mocks.decideTag.mockResolvedValue({ data: { decisionId: "d3" } });
+    renderFor(file, [tag]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Refuse tag Acme" }),
+    );
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
+    expect(screen.queryByText("Acme")).toBeNull();
+    mocks.answer.value = { suggestions: [] };
+    await probed.mutate?.();
+    mocks.answer.value = { suggestions: [tag] };
+    await probed.mutate?.();
+    expect(await screen.findByText("Acme")).toBeTruthy();
+  });
+
+  it("keeps the answer for another place until that place's data says it is gone", async () => {
+    mocks.decideTag.mockResolvedValue({ data: { decisionId: "d4" } });
+    const view = renderFor(file, [tag]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Refuse tag Acme" }),
+    );
+    await waitFor(() => expect(mocks.toastUndo).toHaveBeenCalled());
+    mocks.answer.value = { suggestions: [tag] };
+    view.rerender(
+      <SWRConfig
+        value={{
+          provider: () => new Map(),
+          dedupingInterval: 0,
+          fetcher: async () => mocks.answer.value,
+        }}
+      >
+        <PlaceSuggestions place={mail as never} enabled />
+      </SWRConfig>,
+    );
+    await screen.findByText("Acme");
+    view.rerender(
+      <SWRConfig
+        value={{
+          provider: () => new Map(),
+          dedupingInterval: 0,
+          fetcher: async () => mocks.answer.value,
+        }}
+      >
+        <PlaceSuggestions place={file as never} enabled />
+      </SWRConfig>,
+    );
+    expect(await screen.findByText("Acme")).toBeTruthy();
+  });
+
+  it("hides the chips of a place while its suggestions are read again", async () => {
+    renderFor(file, [tag]);
+    expect(await screen.findByText("Acme")).toBeTruthy();
+    const { refreshAllTags: real } = await vi.importActual<
+      typeof import("@/components/tags/use-tags")
+    >("@/components/tags/use-tags");
+    let finish = () => {};
+    const mutate = vi.fn((filter: (key: unknown) => boolean) =>
+      filter(suggestionsKey(file))
+        ? new Promise<void>((resolve) => {
+            finish = resolve;
+          })
+        : Promise.resolve(),
+    );
+    const refreshing = real(mutate as never, [file]);
+    await waitFor(() => expect(screen.queryByText("Acme")).toBeNull());
+    finish();
+    await refreshing;
     expect(await screen.findByText("Acme")).toBeTruthy();
   });
 
@@ -302,8 +400,10 @@ describe("suggested projects", () => {
     expect(mocks.toastUndo.mock.calls[0][0].message).toBe("Adding to Harbor");
   });
 
-  it("the x refuses the project for the one item, and nothing is added", async () => {
-    mocks.refuseProject.mockResolvedValue({ data: { decisionId: "d9" } });
+  it("the x refuses the project for the place, and Undo takes back exactly those decisions", async () => {
+    mocks.refuseProject.mockResolvedValue({
+      data: { decisionIds: ["d8", "d9"] },
+    });
     renderFor(mail, [project(4)]);
     fireEvent.click(
       await screen.findByRole("button", { name: "Don't suggest Harbor" }),
@@ -314,6 +414,11 @@ describe("suggested projects", () => {
       projectId: "p1",
     });
     expect(mocks.addToProject).not.toHaveBeenCalled();
+    await mocks.toastUndo.mock.calls[0][0].onUndo();
+    expect(mocks.undo.mock.calls).toEqual([
+      ["acc_1", { decisionId: "d8" }],
+      ["acc_1", { decisionId: "d9" }],
+    ]);
   });
 
   it("says nothing was added, and keeps the chip, when it was not saved", async () => {

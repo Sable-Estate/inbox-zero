@@ -64,6 +64,11 @@ export function ActivityTab({
           </Button>
         </div>
       )}
+      {status === "ok" && list.omitted > 0 && (
+        <p className="border-b border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+          <Trans>Some shared items couldn&apos;t be loaded.</Trans>
+        </p>
+      )}
       {status === "ok" && rows.length === 0 && !list.hasMore && (
         <p className="px-4 py-4 text-sm text-muted-foreground">
           <Empty kind={kind} />

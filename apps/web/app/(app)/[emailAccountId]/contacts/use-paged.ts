@@ -16,7 +16,11 @@ export function refreshPeople(mutate: ScopedMutator) {
   );
 }
 
-type Page<Row> = PeopleOutcome<{ rows: Row[]; nextCursor: string | null }>;
+type Page<Row> = PeopleOutcome<{
+  rows: Row[];
+  omitted?: number;
+  nextCursor: string | null;
+}>;
 
 // Pages of one request, newest first, each asked with the cursor of the one
 // before. A cursor lasts only a short while: when the engine no longer knows
@@ -80,6 +84,10 @@ export function usePaged<Row>(base: string | null) {
 
   return {
     rows: pages.flatMap((page) => (page.status === "ok" ? page.data.rows : [])),
+    omitted: pages.reduce(
+      (n, page) => n + (page.status === "ok" ? (page.data.omitted ?? 0) : 0),
+      0,
+    ),
     status,
     hasMore,
     loadingMore: isValidating && size > pages.length,

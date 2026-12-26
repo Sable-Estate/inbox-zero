@@ -80,7 +80,7 @@ export async function pressTag({
       }),
     );
     if (!result?.data) {
-      await failed(ctx, result);
+      await failed(ctx, result, places);
       // What went through can still be undone.
       if (before.length) offerUndo(ctx, state, before);
       return;
@@ -91,7 +91,7 @@ export async function pressTag({
   if (settled)
     for (const place of places) confirmPlaceChange(place, tag, state);
   offerUndo(ctx, state, before);
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, places);
 }
 
 // An unknown name: one press makes the tag and puts it on.
@@ -119,7 +119,7 @@ export async function pressNewTag({
   const result = await attempt(() =>
     createTagAction({ name, kind, places: first }),
   );
-  if (!result?.data) return await failed(ctx, result);
+  if (!result?.data) return await failed(ctx, result, places);
   const { tag, created, before } = result.data;
   const all: Before = [...before];
   let settled = result.data.settled;
@@ -132,7 +132,7 @@ export async function pressNewTag({
       }),
     );
     if (!more?.data) {
-      await failed(ctx, more);
+      await failed(ctx, more, places);
       // What went through can still be undone, and the tag taken away again.
       offerNewTagUndo(ctx, all, tag.id, created);
       return;
@@ -142,7 +142,7 @@ export async function pressNewTag({
   }
   if (settled) for (const place of places) confirmPlaceChange(place, tag, "on");
   offerNewTagUndo(ctx, all, tag.id, created);
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, places);
   return tag;
 }
 
@@ -179,7 +179,7 @@ export async function acceptOrRefuse({
       state,
     }),
   );
-  if (!result?.data) return await failed(ctx, result);
+  if (!result?.data) return await failed(ctx, result, [place]);
   const before = result.data.before;
   if (result.data.settled)
     confirmPlaceChange(place, { ...tag, id: tagId }, state);
@@ -187,7 +187,7 @@ export async function acceptOrRefuse({
     message: state === "on" ? ctx.text.accepted : ctx.text.refused,
     onUndo: () => undo(ctx, before),
   });
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, [place]);
 }
 
 export async function renameTag(ctx: TagContext, tagId: string, name: string) {
@@ -196,7 +196,7 @@ export async function renameTag(ctx: TagContext, tagId: string, name: string) {
     await failed(ctx, result);
     return false;
   }
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, "all");
   return true;
 }
 
@@ -205,7 +205,7 @@ export async function deleteTag(ctx: TagContext, tagId: string) {
   if (!result?.data) return await failed(ctx, result);
   const { tag, uses, truncated } = result.data;
   offerDeleteUndo(ctx, { tag, uses, truncated });
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, "all");
 }
 
 type DeletedTag = {
@@ -232,7 +232,7 @@ function offerDeleteUndo(ctx: TagContext, deleted: DeletedTag) {
         await failed(ctx, undone);
         return;
       }
-      await refreshAllTags(ctx.mutate);
+      await refreshAllTags(ctx.mutate, "all");
     },
   });
 }
@@ -249,7 +249,7 @@ function offerNewTagUndo(
       await undo(ctx, all);
       // Also deleted when nothing else has it.
       if (created) await attempt(() => deleteTagIfUnusedAction({ tagId }));
-      await refreshAllTags(ctx.mutate);
+      await refreshAllTags(ctx.mutate, "all");
     },
   });
 }
@@ -276,7 +276,11 @@ async function undo(ctx: TagContext, before: Before) {
         message: ctx.text.failed,
         onUndo: () => undo(ctx, before.slice(i)),
       });
-      return await failed(ctx, undone);
+      return await failed(
+        ctx,
+        undone,
+        before.map((entry) => entry.place),
+      );
     }
     // Said once and not offered again: it cannot be done any more.
     if (undone.data.outdated) cantUndo = true;
@@ -288,7 +292,10 @@ async function undo(ctx: TagContext, before: Before) {
           confirmPlaceChange(entry.place, { id: entry.tagId }, entry.state);
   }
   if (cantUndo) toastError({ description: ctx.text.cantUndo });
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(
+    ctx.mutate,
+    before.map((entry) => entry.place),
+  );
 }
 
 // The place keeps its other tags; a place whose tags are not known yet is
@@ -315,7 +322,13 @@ async function changeLocally(
   );
 }
 
-async function failed(ctx: TagContext, result: Result) {
+// A press that partly went through changed some places: their suggestions are
+// read again with everything else.
+async function failed(
+  ctx: TagContext,
+  result: Result,
+  suggestionsOf: TagPlace[] | "all" = [],
+) {
   toastError({
     description:
       result?.serverError === PARTLY_CHANGED_MESSAGE
@@ -328,7 +341,7 @@ async function failed(ctx: TagContext, result: Result) {
             ctx.text.failed,
           ),
   });
-  await refreshAllTags(ctx.mutate);
+  await refreshAllTags(ctx.mutate, suggestionsOf);
 }
 
 // A call that never reached the server (offline) is a failed press like any

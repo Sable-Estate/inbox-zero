@@ -33,6 +33,7 @@ export default async function OnboardingPage(props: {
     force?: string | string[];
   }>;
 }) {
+  await initLingui();
   const [searchParams, { emailAccountId }, cookieStore] = await Promise.all([
     props.searchParams,
     props.params,

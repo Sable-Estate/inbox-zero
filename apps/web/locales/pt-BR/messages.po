@@ -14810,6 +14810,10 @@ msgstr "Algumas regras foram excluídas por padrões aprendidos."
 msgid "Some rules were skipped because this email is part of a thread."
 msgstr "Algumas regras foram ignoradas porque este e-mail faz parte de uma conversa."
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "Some shared items couldn't be loaded."
+msgstr "Não foi possível carregar alguns itens compartilhados."
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Something came up on my end. Would Friday morning work instead?"
 msgstr "Surgiu um imprevisto aqui. Sexta de manhã funcionaria para você?"

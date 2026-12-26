@@ -14810,6 +14810,10 @@ msgstr "Bazı kurallar öğrenilen kalıplar nedeniyle hariç tutuldu."
 msgid "Some rules were skipped because this email is part of a thread."
 msgstr "Bu e-posta bir konuşmanın parçası olduğu için bazı kurallar atlandı."
 
+#: app/(app)/[emailAccountId]/contacts/ActivityTab.tsx
+msgid "Some shared items couldn't be loaded."
+msgstr "Bazı paylaşılan öğeler yüklenemedi."
+
 #: app/(app)/[emailAccountId]/onboarding/illustrations/SplitInboxIllustration.tsx
 msgid "Something came up on my end. Would Friday morning work instead?"
 msgstr "Benim tarafımda bir şey çıktı. Bunun yerine cuma sabahı uygun olur mu?"

@@ -452,15 +452,15 @@ export function FilesScreen() {
                   ))}
                   {files.length === 0 && (
                     <div className="px-4 py-8 text-sm text-muted-foreground">
-                      {driveFiltered &&
-                      !tag &&
-                      !query.trim() &&
-                      !type &&
-                      !folder ? (
+                      {driveFiltered && !tag ? (
                         <p>
-                          <Trans>No files here yet.</Trans>
+                          {query.trim() || type || folder ? (
+                            <Trans>No files match.</Trans>
+                          ) : (
+                            <Trans>No files here yet.</Trans>
+                          )}
                         </p>
-                      ) : noDrives ? (
+                      ) : noDrives && !driveFiltered ? (
                         <>
                           <p>
                             <Trans>

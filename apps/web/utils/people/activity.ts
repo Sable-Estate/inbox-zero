@@ -1,14 +1,32 @@
+import { keepLiveItems } from "@/utils/engine/search";
+import type { EngineClaimSubject } from "@/utils/engine/claim";
 import { readTimeline, search } from "@/utils/engine/client";
 import type { SearchResponse } from "@/utils/engine/types";
-import { requestLimit, viaPeople, wasStopped } from "@/utils/people/access";
+import {
+  requestLimit,
+  stepLimit,
+  viaPeople,
+  wasStopped,
+} from "@/utils/people/access";
 import { identitiesOf, readContact } from "@/utils/people/person";
 import { copyPlacesOf } from "@/utils/people/projects";
-import { type ActivityRow, activityRows } from "@/utils/people/rows";
+import {
+  type ActivityRow,
+  activityRows,
+  type EngineRow,
+} from "@/utils/people/rows";
 
 const PAGE = 50;
 const MAX_READS = 5;
+const LOOKUP_LIMIT = 100;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-type Page = { rows: ActivityRow[]; nextCursor: string | null };
+// omitted: shared items that could not be placed or shown on this page.
+type Page = {
+  rows: ActivityRow[];
+  omitted: number;
+  nextCursor: string | null;
+};
 
 // Everything with this person, newest first, as the engine orders it.
 export async function readEverything(
@@ -26,16 +44,24 @@ export async function readEverything(
       { signal },
     ),
   );
-  const rows = await activityRows({
+  const { rows, omitted } = await activityRows({
     userId,
     emailAccountId,
     personId: subject.personId,
     items: answer.items,
-    // Its own limit: what is left of the page's time may be none, and the
-    // colleagues' rows would be gone for good.
-    copyPlaces: () => copyPlacesOf(userId),
+    // The page's time is shared by the timeline, the look-up and the places;
+    // each of the last two gets at least a short while when none is left.
+    copyPlaces: (keys) => copyPlacesOf(userId, keys, stepLimit(signal)),
+    originalsOf: (copies) =>
+      originalsOfCopies({
+        userId,
+        subject,
+        identities: identitiesOf(contact),
+        copies,
+        signal: stepLimit(signal),
+      }),
   });
-  return { rows, nextCursor: answer.next_cursor };
+  return { rows, omitted, nextCursor: answer.next_cursor };
 }
 
 // Emails with them, newest first; the page groups them by conversation.
@@ -106,7 +132,7 @@ async function readKind({
 }): Promise<Page> {
   const { subject, contact } = await readContact(userId, contactId, signal);
   const identities = identitiesOf(contact);
-  if (!identities.length) return { rows: [], nextCursor: null };
+  if (!identities.length) return { rows: [], omitted: 0, nextCursor: null };
   const lowered = identities.map((v) => v.toLowerCase());
   // The engine cannot filter by who wrote or owns: it is read on, at most
   // five pages, until the page is full or the cursor ends. All reads share the
@@ -135,12 +161,85 @@ async function readKind({
     next = result.next_cursor;
     kept.push(...result.items.filter((i) => keep(i, lowered)));
   } while (next && kept.length < PAGE && reads < MAX_READS && !signal.aborted);
-  const rows = await activityRows({
+  const { rows } = await activityRows({
     userId,
     emailAccountId,
     personId: subject.personId,
     items: kept,
-    copyPlaces: async () => new Map(),
+    copyPlaces: async () => ({ places: new Map(), complete: true }),
+    originalsOf: async () => new Set(),
   });
-  return { rows, nextCursor: next };
+  return { rows, omitted: 0, nextCursor: next };
+}
+
+// One look-up for all copies of the page: the person's own items in the dates
+// the copies span, read on by cursor until every copy's original is found, the
+// list ends or MAX_READS pages are read. Gives the keys of the originals that
+// are there and live.
+async function originalsOfCopies({
+  userId,
+  subject,
+  identities,
+  copies,
+  signal,
+}: {
+  userId: string;
+  subject: EngineClaimSubject;
+  identities: string[];
+  copies: EngineRow[];
+  signal: AbortSignal;
+}) {
+  // A copy without a readable date could be anywhere in time, so then the
+  // look-up has no date limits and its pages stay the bound. Otherwise the
+  // ends are padded by a day so that no rounding of the engine's range can
+  // lose an original.
+  const times = copies.map((c) =>
+    Date.parse(
+      c.dates?.sent_at ?? c.dates?.created_at ?? c.dates?.start_at ?? "",
+    ),
+  );
+  const range =
+    times.length && times.every((t) => !Number.isNaN(t))
+      ? {
+          from: new Date(Math.min(...times) - DAY_MS).toISOString(),
+          to: new Date(Math.max(...times) + DAY_MS).toISOString(),
+        }
+      : undefined;
+  const wanted = new Set(copies.map((c) => `${c.connection_id}|${c.item_id}`));
+  const found = new Set<string>();
+  let next = null as string | null;
+  let reads = 0;
+  do {
+    const answer: SearchResponse | null = await viaPeople(() =>
+      search(
+        subject,
+        {
+          filters: {
+            people: [identities],
+            ...(range && { dates: range }),
+          },
+          limit: LOOKUP_LIMIT,
+          ...(next && { cursor: next }),
+        },
+        { signal },
+      ).catch((error) => {
+        // What earlier pages found stays: a copy twice beats a row gone.
+        if (reads > 0) return null;
+        throw error;
+      }),
+    );
+    if (!answer) break;
+    reads++;
+    next = answer.next_cursor;
+    const { keptItems } = await keepLiveItems(
+      userId,
+      subject.personId,
+      answer.items.filter((i) => i.op !== "delete"),
+    );
+    for (const i of keptItems) {
+      const key = `${i.connection_id}|${i.item_id}`;
+      if (wanted.has(key)) found.add(key);
+    }
+  } while (next && found.size < wanted.size && reads < MAX_READS);
+  return found;
 }

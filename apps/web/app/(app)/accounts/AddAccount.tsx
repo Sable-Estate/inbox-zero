@@ -81,7 +81,7 @@ export function AddAccount({ helperText }: { helperText: ReactNode }) {
         </Button>
       </div>
 
-      <MutedText>{helperText}</MutedText>
+      {helperText ? <MutedText>{helperText}</MutedText> : null}
     </div>
   );
 }
