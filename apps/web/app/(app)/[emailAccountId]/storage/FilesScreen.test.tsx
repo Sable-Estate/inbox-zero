@@ -87,6 +87,9 @@ function file(
     name: `${fileId}.pdf`,
     source: "google",
     sourceLabel: "Google Drive",
+    spaceId: null,
+    spaceName: null,
+    openUrl: `https://drive.google.com/file/d/${fileId}/view`,
     mimeType: "application/pdf",
     folder: "/Contracts",
     sizeBytes: 2048,
@@ -282,7 +285,7 @@ describe("FilesScreen open file", () => {
 
   it("shows a reason instead of Open when the file has no link", async () => {
     net.files = {
-      files: [file("row-a", "f1", { link: null })],
+      files: [file("row-a", "f1", { link: null, openUrl: null })],
       sources: ["google"],
     };
     renderScreen();

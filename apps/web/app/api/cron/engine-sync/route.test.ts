@@ -24,6 +24,9 @@ import { NextRequest } from "next/server";
 import { GET, POST } from "./route";
 
 const URL = "http://localhost:3000/api/cron/engine-sync";
+const context = { params: Promise.resolve({}) };
+const callGet = (request: NextRequest) => GET(request, context);
+const callPost = (request: NextRequest) => POST(request, context);
 
 describe("engine sync cron route", () => {
   beforeEach(() => {
@@ -33,16 +36,16 @@ describe("engine sync cron route", () => {
   });
 
   it("rejects requests without the cron secret", async () => {
-    expect((await GET(new NextRequest(URL))).status).toBe(401);
-    const post = await POST(
+    expect((await callGet(new NextRequest(URL))).status).toBe(401);
+    const postResponse = await callPost(
       new NextRequest(URL, { method: "POST", body: JSON.stringify({}) }),
     );
-    expect(post.status).toBe(401);
+    expect(postResponse.status).toBe(401);
     expect(runEngineSyncMock).not.toHaveBeenCalled();
   });
 
   it("runs one pass for GET with the bearer token", async () => {
-    const response = await GET(
+    const response = await callGet(
       new NextRequest(URL, {
         headers: { authorization: "Bearer cron-secret" },
       }),
@@ -58,7 +61,7 @@ describe("engine sync cron route", () => {
 
   it("a store feed crash does not stop the engine sync", async () => {
     runStoreFeedsMock.mockRejectedValue(new Error("made-up crash"));
-    const response = await GET(
+    const response = await callGet(
       new NextRequest(URL, {
         headers: { authorization: "Bearer cron-secret" },
       }),
@@ -68,7 +71,7 @@ describe("engine sync cron route", () => {
   });
 
   it("runs one pass for POST with the cron secret in the body", async () => {
-    const response = await POST(
+    const response = await callPost(
       new NextRequest(URL, {
         method: "POST",
         body: JSON.stringify({ CRON_SECRET: "cron-secret" }),

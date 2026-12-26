@@ -309,12 +309,12 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine store feeds", () => {
 
     const original = prisma.$queryRaw.bind(prisma);
     const raw = vi.spyOn(prisma, "$queryRaw");
-    raw.mockImplementation(async (query, ...values) => {
+    raw.mockImplementation((query, ...values) => {
       // The link's row id is what reaches prisma.$queryRaw (ensureEngineConnection);
       // the engine connection id only ever reaches the transaction client.
       if (JSON.stringify(values).includes("drive-a"))
         throw new Error("made-up stop");
-      return await original(query, ...values);
+      return original(query, ...values);
     });
     await file("drive-a", "blocked", "blocked file");
     await file("drive-b", "after-failure", "after failure");
