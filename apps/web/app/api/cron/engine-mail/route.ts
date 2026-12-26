@@ -29,5 +29,6 @@ export const POST = withError("cron/engine-mail", async (request) => {
 // reader then has its own 200 of the route's 300.
 async function runCron() {
   const projects = await runProjectWorker({ budgetMs: 40_000 });
-  return { projects, ...(await runEngineMail()) };
+  const mail = await runEngineMail();
+  return projects.engine === "on" ? { ...mail, projects } : mail;
 }

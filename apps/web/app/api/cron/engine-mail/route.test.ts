@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { runEngineMailMock } = vi.hoisted(() => ({
+const { runEngineMailMock, runProjectWorkerMock, order } = vi.hoisted(() => ({
   runEngineMailMock: vi.fn(),
+  runProjectWorkerMock: vi.fn(),
+  order: [] as string[],
 }));
 
 vi.mock("@/env", () => ({ env: { CRON_SECRET: "cron-secret" } }));
 vi.mock("@/utils/error", () => ({ captureException: vi.fn() }));
 vi.mock("@/utils/engine/mail/run", () => ({
   runEngineMail: (...args: unknown[]) => runEngineMailMock(...args),
+}));
+vi.mock("@/utils/projects/worker", () => ({
+  runProjectWorker: (...args: unknown[]) => runProjectWorkerMock(...args),
 }));
 vi.mock("@/utils/middleware", async () => {
   const { createWithErrorTestMiddleware } = await vi.importActual<
@@ -23,7 +28,35 @@ const URL = "http://localhost:3000/api/cron/engine-mail";
 describe("engine sync cron route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    runEngineMailMock.mockResolvedValue({ engine: "off" });
+    order.length = 0;
+    runEngineMailMock.mockImplementation(async () => {
+      order.push("mail");
+      return { engine: "off" };
+    });
+    runProjectWorkerMock.mockImplementation(async () => {
+      order.push("projects");
+      return { engine: "off" };
+    });
+  });
+
+  it("runs the project worker first, for at most 40 seconds, and then the mail reader", async () => {
+    runProjectWorkerMock.mockImplementation(async () => {
+      order.push("projects");
+      return { engine: "on", advanced: 2, removed: 0, confirmed: 1 };
+    });
+    runEngineMailMock.mockImplementation(async () => {
+      order.push("mail");
+      return { engine: "on", mailboxes: 1 };
+    });
+    const response = await GET(
+      new Request(URL, { headers: { authorization: "Bearer cron-secret" } }),
+    );
+    expect(order).toEqual(["projects", "mail"]);
+    expect(runProjectWorkerMock).toHaveBeenCalledWith({ budgetMs: 40_000 });
+    await expect(response.json()).resolves.toMatchObject({
+      mailboxes: 1,
+      projects: { advanced: 2, confirmed: 1 },
+    });
   });
 
   it("rejects requests without the cron secret", async () => {

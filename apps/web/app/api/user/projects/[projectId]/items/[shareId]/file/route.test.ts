@@ -19,7 +19,9 @@ const call = () =>
     context,
   );
 
-beforeEach(() => mocks.read.mockReset());
+beforeEach(() => {
+  mocks.read.mockReset();
+});
 
 describe("a file of a project", () => {
   it("is a download, never shown, and never sniffed", async () => {
@@ -40,7 +42,9 @@ describe("a file of a project", () => {
   });
 
   it("gives the same answer for an unknown project, a stranger and a wrong item", async () => {
-    mocks.read.mockRejectedValue(new ProjectUnavailableError());
+    mocks.read.mockImplementation(async () => {
+      throw new ProjectUnavailableError();
+    });
     const response = await call();
     expect(response.status).toBe(404);
     expect(await response.text()).toBe("This page isn't available");
