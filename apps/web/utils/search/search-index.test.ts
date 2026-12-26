@@ -16,6 +16,9 @@ vi.mock("@/utils/engine/config", () => ({
   requireEngineConfig: vi.fn(),
   EngineOffError: class extends Error {},
 }));
+vi.mock("@/utils/mcp/mailbox-budget", () => ({
+  createMcpEmailProvider: vi.fn((input) => createEmailProvider(input)),
+}));
 vi.mock("@/utils/engine/search", () => ({ searchEngine: vi.fn() }));
 vi.mock("@/utils/email/provider", () => ({ createEmailProvider: vi.fn() }));
 vi.mock("@/utils/mcp/account-selection", () => ({
@@ -41,6 +44,7 @@ import {
   resolveMcpEmailAccount,
 } from "@/utils/mcp/account-selection";
 import { searchStorageFiles } from "@/utils/storage-ledger/search";
+import { searchEverythingForMcp } from "@/utils/mcp/search-everything-tool";
 import { searchEverything } from "./search-everything";
 import { ENGINE_SOURCE_LINES, type EngineSearchRow } from "./engine-sources";
 
@@ -203,6 +207,45 @@ describe("searchEverything with the index on", () => {
     );
 
     const pending = searchEverything({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+    await vi.waitFor(() => expect(createEmailProvider).toHaveBeenCalled());
+    resolveEngine(indexResult());
+    const result = await pending;
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].id).toBe("m1");
+  });
+
+  it("one mail from index and live stands once through the AI tool (index first)", async () => {
+    liveMail([makeMessage()]);
+    vi.mocked(searchEngine).mockResolvedValue(indexResult());
+
+    const result = await searchEverythingForMcp({
+      userId: "user_1",
+      text: "harbor",
+      sources: ["mail"],
+      logger,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].id).toBe("m1");
+  });
+
+  it("one mail from index and live stands once through the AI tool (live first)", async () => {
+    liveMail([makeMessage()]);
+    let resolveEngine!: (value: SearchResult) => void;
+    vi.mocked(searchEngine).mockImplementation(
+      () =>
+        new Promise<SearchResult>((resolve) => {
+          resolveEngine = resolve;
+        }),
+    );
+
+    const pending = searchEverythingForMcp({
       userId: "user_1",
       text: "harbor",
       sources: ["mail"],
