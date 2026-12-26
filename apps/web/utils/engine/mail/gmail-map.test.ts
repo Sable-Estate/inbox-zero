@@ -23,6 +23,7 @@ describe("mapGmailMessage", () => {
         { filename: "a.pdf", mimeType: "application/pdf", body: { size: 5 } },
         {
           filename: "logo.png",
+          mimeType: "image/png",
           headers: [{ name: "Content-ID", value: "<c>" }],
           body: { size: 1 },
         },
@@ -62,6 +63,47 @@ describe("mapGmailMessage", () => {
     ]);
     expect(JSON.stringify(mapped)).not.toContain("secret@");
     expect(mapped.mark).toBe("77");
+  });
+
+  it("leaves out only pictures shown inside the text", () => {
+    const part = (filename: string, mimeType: string, headers: object[]) => ({
+      filename,
+      mimeType,
+      headers,
+      body: { size: 1 },
+    });
+    const mapped = mapGmailMessage({
+      message: {
+        id: "m",
+        internalDate: "1",
+        payload: {
+          headers: [],
+          parts: [
+            part("cid.pdf", "application/pdf", [
+              { name: "Content-ID", value: "<c>" },
+            ]),
+            part("inline.pdf", "application/pdf", [
+              { name: "Content-Disposition", value: "inline" },
+            ]),
+            part("pic.png", "image/png", [
+              { name: "Content-Disposition", value: "inline" },
+            ]),
+            part("cid.png", "image/png", [
+              { name: "Content-ID", value: "<c>" },
+            ]),
+            part("real.png", "image/png", [
+              { name: "Content-Disposition", value: "attachment" },
+              { name: "Content-ID", value: "<c>" },
+            ]),
+          ],
+        },
+      },
+      userLabels: new Map(),
+      version: 1,
+    });
+    expect(
+      mapped.items.filter((i) => i.kind === "file").map((i) => i.title),
+    ).toEqual(["cid.pdf", "inline.pdf", "real.png"]);
   });
 
   it("asks Gmail for headers, sizes and names only", () => {
