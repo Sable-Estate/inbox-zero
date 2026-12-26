@@ -1,6 +1,6 @@
 import { readTimeline, search } from "@/utils/engine/client";
 import type { SearchResponse } from "@/utils/engine/types";
-import { viaPeople } from "@/utils/people/access";
+import { requestLimit, viaPeople, wasStopped } from "@/utils/people/access";
 import { identitiesOf, readContact } from "@/utils/people/person";
 import { copyPlacesOf } from "@/utils/people/projects";
 import { type ActivityRow, activityRows } from "@/utils/people/rows";
@@ -16,14 +16,15 @@ export async function readEverything(
   emailAccountId: string,
   contactId: string,
   cursor?: string,
+  signal: AbortSignal = requestLimit(),
 ): Promise<Page> {
-  const { subject, contact } = await readContact(userId, contactId);
+  const { subject, contact } = await readContact(userId, contactId, signal);
   const answer = await viaPeople(() =>
-    readTimeline(subject, {
-      contact: contact.id,
-      limit: PAGE,
-      ...(cursor && { cursor }),
-    }),
+    readTimeline(
+      subject,
+      { contact: contact.id, limit: PAGE, ...(cursor && { cursor }) },
+      { signal },
+    ),
   );
   const rows = await activityRows({
     userId,
@@ -41,12 +42,14 @@ export async function readEmails(
   emailAccountId: string,
   contactId: string,
   cursor?: string,
+  signal: AbortSignal = requestLimit(),
 ): Promise<Page> {
   return readKind({
     userId,
     emailAccountId,
     contactId,
     cursor,
+    signal,
     kind: "email",
     keep: () => true,
   });
@@ -59,12 +62,14 @@ export async function readFiles(
   emailAccountId: string,
   contactId: string,
   cursor?: string,
+  signal: AbortSignal = requestLimit(),
 ): Promise<Page> {
   return readKind({
     userId,
     emailAccountId,
     contactId,
     cursor,
+    signal,
     kind: "file",
     keep: (item, identities) =>
       (item.people ?? []).some(
@@ -82,6 +87,7 @@ async function readKind({
   emailAccountId,
   contactId,
   cursor,
+  signal,
   kind,
   keep,
 }: {
@@ -89,33 +95,44 @@ async function readKind({
   emailAccountId: string;
   contactId: string;
   cursor?: string;
+  signal: AbortSignal;
   kind: "email" | "file";
   keep: (
     item: SearchResponse["items"][number],
     identities: string[],
   ) => boolean;
 }): Promise<Page> {
-  const { subject, contact } = await readContact(userId, contactId);
+  const { subject, contact } = await readContact(userId, contactId, signal);
   const identities = identitiesOf(contact);
   if (!identities.length) return { rows: [], nextCursor: null };
   const lowered = identities.map((v) => v.toLowerCase());
   // The engine cannot filter by who wrote or owns: it is read on, at most
-  // five pages, until the page is full or the cursor ends.
+  // five pages, until the page is full or the cursor ends. All reads share the
+  // request's limit; when it is over, what was read is the page and the cursor
+  // is the one of the next unread page.
   const kept: SearchResponse["items"] = [];
   let next: string | null = cursor ?? null;
   let reads = 0;
   do {
     const result = await viaPeople(() =>
-      search(subject, {
-        filters: { people: [identities], kinds: [kind] },
-        limit: PAGE,
-        ...(next && { cursor: next }),
+      search(
+        subject,
+        {
+          filters: { people: [identities], kinds: [kind] },
+          limit: PAGE,
+          ...(next && { cursor: next }),
+        },
+        { signal },
+      ).catch((error) => {
+        if (reads > 0 && wasStopped(error, signal)) return null;
+        throw error;
       }),
     );
+    if (!result) break;
     reads++;
     next = result.next_cursor;
     kept.push(...result.items.filter((i) => keep(i, lowered)));
-  } while (next && kept.length < PAGE && reads < MAX_READS);
+  } while (next && kept.length < PAGE && reads < MAX_READS && !signal.aborted);
   const rows = await activityRows({
     userId,
     emailAccountId,

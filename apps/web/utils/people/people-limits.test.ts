@@ -242,14 +242,23 @@ describe("the activity reads share one limit", () => {
 
 describe("what counts as an answer", () => {
   it("counts a project that says not found as an answer", async () => {
-    mocks.listProjectsFor.mockResolvedValue([
-      { id: "a", name: "a", kind: "project" },
-    ]);
-    mocks.search.mockRejectedValue(new EngineHttpError(404, "not_found"));
+    mocks.listProjectsFor.mockResolvedValue(
+      ["a", "b"].map((id) => ({ id, name: id, kind: "project" })),
+    );
+    mocks.search.mockImplementation((_s, request, options) =>
+      request.filters.project === "a"
+        ? Promise.reject(new EngineHttpError(404, "not_found"))
+        : slow(options?.signal),
+    );
     await expect(
-      projectsWithPerson("u1", subject, ["ana@example.test"]),
+      projectsWithPerson(
+        "u1",
+        subject,
+        ["ana@example.test"],
+        AbortSignal.timeout(100),
+      ),
     ).resolves.toEqual([]);
-  });
+  }, 3000);
 
   it("goes on with an error that is not a stopped call, even when the limit is over", async () => {
     mocks.listOpenItems.mockResolvedValue({

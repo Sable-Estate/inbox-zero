@@ -346,19 +346,28 @@ export function createSubject(
   });
 }
 
-export function listSubjects(subject: EngineClaimSubject) {
+export function listSubjects(
+  subject: EngineClaimSubject,
+  options?: { signal?: AbortSignal },
+) {
   return call<{ subjects: EngineSubject[] }>({
     method: "GET",
     path: "/v1/subjects",
     subject,
+    signal: options?.signal,
   });
 }
 
-export function getSubject(subject: EngineClaimSubject, id: string) {
+export function getSubject(
+  subject: EngineClaimSubject,
+  id: string,
+  options?: { signal?: AbortSignal },
+) {
   return call<EngineSubjectDetail>({
     method: "GET",
     path: subjectPath(id),
     subject,
+    signal: options?.signal,
   });
 }
 

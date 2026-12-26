@@ -1,7 +1,7 @@
 import { listOpenItems, search } from "@/utils/engine/client";
 import type { EngineClaimSubject } from "@/utils/engine/claim";
 import type { EngineOpenItem } from "@/utils/engine/types";
-import { requestLimit, viaPeople } from "@/utils/people/access";
+import { requestLimit, viaPeople, wasStopped } from "@/utils/people/access";
 import { identitiesOf, readContact } from "@/utils/people/person";
 import { keepLiveItems, liveConnections } from "@/utils/engine/search";
 
@@ -39,29 +39,25 @@ export async function readOpenItems(
   if (!open.length) return [];
 
   const titles = new Map<string, string>();
-  try {
-    const identities = identitiesOf(contact);
-    if (identities.length)
-      await remember(userId, subject, titles, signal, {
-        filters: { people: [identities], kinds: ["email"] },
-        limit: 50,
-      });
+  const identities = identitiesOf(contact);
+  if (identities.length)
+    await remember(userId, subject, titles, signal, {
+      filters: { people: [identities], kinds: ["email"] },
+      limit: 50,
+    });
 
-    const missing = open
-      .filter((i) => !titles.has(`${i.item.connection_id}|${i.item.item_id}`))
-      .slice(0, MAX_TITLE_SEARCHES);
-    for (let at = 0; at < missing.length && !signal.aborted; at += PARALLEL)
-      await Promise.all(
-        missing.slice(at, at + PARALLEL).map((i) =>
-          remember(userId, subject, titles, signal, {
-            filters: { thread: i.thread, kinds: ["email"] },
-            limit: 50,
-          }),
-        ),
-      );
-  } catch (error) {
-    if (!signal.aborted) throw error;
-  }
+  const missing = open
+    .filter((i) => !titles.has(`${i.item.connection_id}|${i.item.item_id}`))
+    .slice(0, MAX_TITLE_SEARCHES);
+  for (let at = 0; at < missing.length && !signal.aborted; at += PARALLEL)
+    await Promise.all(
+      missing.slice(at, at + PARALLEL).map((i) =>
+        remember(userId, subject, titles, signal, {
+          filters: { thread: i.thread, kinds: ["email"] },
+          limit: 50,
+        }),
+      ),
+    );
 
   return open
     .map((i) => view(i, titles))
@@ -87,7 +83,13 @@ async function remember(
   signal: AbortSignal,
   request: Parameters<typeof search>[1],
 ) {
-  const answer = await viaPeople(() => search(subject, request, { signal }));
+  const answer = await viaPeople(() =>
+    search(subject, request, { signal }).catch((error) => {
+      if (wasStopped(error, signal)) return null;
+      throw error;
+    }),
+  );
+  if (!answer) return;
   const { keptItems } = await keepLiveItems(
     userId,
     subject.personId,

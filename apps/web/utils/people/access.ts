@@ -21,6 +21,13 @@ export function requestLimit() {
   return AbortSignal.timeout(REQUEST_LIMIT_MS);
 }
 
+// A call that ran out with the request's limit; any other error is a real one.
+export function wasStopped(error: unknown, signal: AbortSignal) {
+  return (
+    signal.aborted && error instanceof EngineHttpError && error.status === 0
+  );
+}
+
 class CursorExpiredError extends Error {}
 
 export async function peopleOutcome<T>(
