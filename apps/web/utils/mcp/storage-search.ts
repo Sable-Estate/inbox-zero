@@ -4,6 +4,7 @@ import { createMcpEmailProvider } from "@/utils/mcp/mailbox-budget";
 import type { Logger } from "@/utils/logger";
 import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
+import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
 import {
   dedupeStorageFiles,
   searchStorageFiles,
@@ -76,7 +77,7 @@ export async function searchStorageFilesForMcp({
   return {
     files: files.map((file) => ({
       name: file.name,
-      source: file.sourceLabel,
+      source: sourceWithSpace(file),
       folder: file.folder,
       modified: file.modifiedAt?.toISOString() ?? null,
       sizeBytes: file.sizeBytes,

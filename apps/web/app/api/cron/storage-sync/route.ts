@@ -3,8 +3,11 @@ import { withError } from "@/utils/middleware";
 import { hasCronSecret, hasPostCronSecret } from "@/utils/cron";
 import { captureException } from "@/utils/error";
 import prisma from "@/utils/prisma";
+import type { StorageProvider } from "@/generated/prisma/client";
 import type { Logger } from "@/utils/logger";
 import { syncStorageForEmailAccount } from "@/utils/storage-ledger/run";
+import { getPdsConfig } from "@/utils/mcp/pds";
+import { isStorageProviderEnabled } from "@/utils/storage/oauth";
 import { provisionMissingDrives } from "@/utils/mcp/drive-provisioning";
 
 export const maxDuration = 300;
@@ -38,19 +41,34 @@ async function syncStaleAccounts(logger: Logger) {
     select: { emailAccountId: true },
     distinct: ["emailAccountId"],
   });
+  const enabledProviders = (
+    ["dropbox", "box"] satisfies StorageProvider[]
+  ).filter(isStorageProviderEnabled);
   const storageConnections = await prisma.storageConnection.findMany({
-    where: { isConnected: true },
+    where: { isConnected: true, provider: { in: enabledProviders } },
     select: { emailAccountId: true },
     distinct: ["emailAccountId"],
   });
-  const ravenStates = await prisma.storageSyncState.findMany({
-    where: { source: "raven_drive" },
-    select: { emailAccountId: true },
-  });
-  const teamMembers = await prisma.orgTeamMember.findMany({
-    where: { team: { spaceStatus: "READY", pdsDriveId: { not: null } } },
-    select: { member: { select: { emailAccountId: true } } },
-  });
+  // Only mailboxes that will really try Raven Drive count: otherwise one that
+  // never records an attempt would keep a place at the front for ever.
+  const ravenOn = getPdsConfig()
+    ? { emailAccount: { user: { ravenDriveEnabled: true } } }
+    : null;
+  const ravenStates = ravenOn
+    ? await prisma.storageSyncState.findMany({
+        where: { source: "raven_drive", ...ravenOn },
+        select: { emailAccountId: true },
+      })
+    : [];
+  const teamMembers = ravenOn
+    ? await prisma.orgTeamMember.findMany({
+        where: {
+          team: { spaceStatus: "READY", pdsDriveId: { not: null } },
+          member: ravenOn,
+        },
+        select: { member: { select: { emailAccountId: true } } },
+      })
+    : [];
   const accountIds = [
     ...new Set([
       ...connections.map((c) => c.emailAccountId),

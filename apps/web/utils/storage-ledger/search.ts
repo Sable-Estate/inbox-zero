@@ -1,6 +1,7 @@
 import { z } from "zod";
 import prisma from "@/utils/prisma";
 import type { Prisma } from "@/generated/prisma/client";
+import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
 import {
   storageSpaceLabel,
   teamSpaceAccessWhere,
@@ -325,7 +326,7 @@ export function storageFilesToCsv(
   ];
   const rows = dedupeStorageFiles(files).map((file) => [
     file.name,
-    file.sourceLabel,
+    sourceWithSpace(file),
     file.folder ?? "",
     file.mimeType ?? "",
     file.sizeBytes ?? "",

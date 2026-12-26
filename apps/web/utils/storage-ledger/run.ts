@@ -157,7 +157,10 @@ export async function syncStorageForEmailAccount({
     }
 
     // A space this mailbox no longer belongs to loses its rows and state.
-    const liveSpaceIds = new Set(teamSpaces.map((space) => space.id));
+    // Read again: a person who joined a team during the walks above keeps the space.
+    const liveSpaceIds = new Set(
+      (await listTeamSpaces(emailAccountId)).map((space) => space.id),
+    );
     const spaceStates = await prisma.storageSyncState.findMany({
       where: { emailAccountId, source: "raven_drive", spaceId: { not: null } },
       select: { spaceId: true },

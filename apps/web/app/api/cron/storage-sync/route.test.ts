@@ -3,6 +3,10 @@ import { provisionMissingDrives } from "@/utils/mcp/drive-provisioning";
 import { syncStorageForEmailAccount } from "@/utils/storage-ledger/run";
 
 vi.mock("@/env", () => ({ env: { CRON_SECRET: "cron-secret" } }));
+vi.mock("@/utils/mcp/pds", () => ({ getPdsConfig: () => null }));
+vi.mock("@/utils/storage/oauth", () => ({
+  isStorageProviderEnabled: () => true,
+}));
 vi.mock("@/utils/error", () => ({ captureException: vi.fn() }));
 vi.mock("@/utils/mcp/drive-provisioning", () => ({
   provisionMissingDrives: vi.fn(),

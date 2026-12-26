@@ -14,7 +14,10 @@ import {
   syncStorageConnection,
   type StorageSyncOutcome,
 } from "@/utils/storage-ledger/sync";
-import type { RunSource } from "@/utils/storage-ledger/types";
+import {
+  StorageSyncHttpError,
+  type RunSource,
+} from "@/utils/storage-ledger/types";
 
 type Outcome = { source: string; outcome: StorageSyncOutcome };
 
@@ -48,19 +51,24 @@ export async function syncGoogleConnection({
       source: "google",
       spaceId: { not: null },
     },
-    select: { spaceId: true, spaceName: true },
+    select: { spaceId: true, spaceName: true, lastFullSyncAt: true },
   });
-  const spaces = new Map<string, string | null>(
-    stored.flatMap((state) =>
-      state.spaceId ? [[state.spaceId, state.spaceName] as const] : [],
-    ),
-  );
+  const spaces = new Map<string, string | null>();
+  // Only a drive that has been listed in full is left to its own pass; until
+  // then its files stay with the person's own pass, so a failing first listing
+  // cannot make files that were already shown disappear.
+  const listedBefore = new Set<string>();
+  for (const state of stored) {
+    if (!state.spaceId) continue;
+    spaces.set(state.spaceId, state.spaceName);
+    if (state.lastFullSyncAt) listedBefore.add(state.spaceId);
+  }
 
-  let limited = false;
+  let discover = false;
   try {
     const listing = await listGoogleDrives({ token: await tokenOf() });
     if (listing.kind === "limited") {
-      limited = true;
+      discover = true;
     } else {
       const known = new Map(
         listing.drives.map((drive: GoogleDrive) => [
@@ -69,24 +77,42 @@ export async function syncGoogleConnection({
         ]),
       );
       // Only a complete list may say that a drive is no longer there.
-      for (const driveId of spaces.keys()) {
+      for (const driveId of [...spaces.keys()]) {
         if (!known.has(driveId)) {
           await removeGoogleSpace({ linkKey, driveId });
           spaces.delete(driveId);
+          listedBefore.delete(driveId);
         }
       }
       for (const [driveId, name] of known) spaces.set(driveId, name);
     }
   } catch (error) {
-    logger.warn("Could not list Shared Drives; nothing was removed", { error });
+    logger.warn("Could not list Shared Drives; nothing was removed", {
+      error: describeFailure(error),
+    });
     outcomes.push({ source: "google", outcome: { status: "error" } });
+    discover = true;
   }
 
-  const skipDriveIds = new Set(spaces.keys());
+  const readDrive = async (driveId: string, name: string | null) => {
+    const result = await syncDrive({
+      connection,
+      emailAccountId,
+      driveId,
+      name,
+      logger,
+    });
+    outcomes.push({ source: "google", outcome: result.outcome });
+    if (result.lost) {
+      spaces.delete(driveId);
+      listedBefore.delete(driveId);
+    }
+  };
+
+  // Drives read before only need their change list; the person's own pass
+  // follows, and drives with a first listing still to do come after it.
   for (const [driveId, name] of [...spaces]) {
-    outcomes.push(
-      await syncDrive({ connection, emailAccountId, driveId, name, logger }),
-    );
+    if (listedBefore.has(driveId)) await readDrive(driveId, name);
   }
 
   const seen = new Set<string>();
@@ -102,8 +128,8 @@ export async function syncGoogleConnection({
         runGoogleSource({
           token: await tokenOf(),
           cursor,
-          skipDriveIds,
-          findDrives: limited,
+          skipDriveIds: listedBefore,
+          findDrives: discover,
           onDriveSeen: (driveId) => seen.add(driveId),
           onPage,
         }),
@@ -111,26 +137,32 @@ export async function syncGoogleConnection({
     }),
   });
 
-  if (limited) {
+  for (const [driveId, name] of [...spaces]) {
+    if (!listedBefore.has(driveId)) await readDrive(driveId, name);
+  }
+
+  if (discover) {
+    let incomplete = false;
     for (const driveId of seen) {
-      if (skipDriveIds.has(driveId)) continue;
+      if (spaces.has(driveId)) continue;
       try {
         const reachable =
           (await probeGoogleDrive({ token: await tokenOf(), driveId })) ===
           "reachable";
-        if (!reachable) continue;
-        outcomes.push(
-          await syncDrive({
-            connection,
-            emailAccountId,
-            driveId,
-            name: null,
-            logger,
-          }),
-        );
+        if (reachable) await readDrive(driveId, null);
       } catch (error) {
-        logger.warn("Could not check a Shared Drive", { error });
+        incomplete = true;
+        logger.warn("Could not check a Shared Drive", {
+          error: describeFailure(error),
+        });
       }
+    }
+    // A drive that could not be checked is looked for again with the next pass.
+    if (incomplete) {
+      await prisma.storageSyncState.updateMany({
+        where: { connectionKey: linkKey },
+        data: { cursor: null },
+      });
     }
   }
   return outcomes;
@@ -148,7 +180,7 @@ async function syncDrive({
   driveId: string;
   name: string | null;
   logger: Logger;
-}): Promise<Outcome> {
+}): Promise<{ outcome: StorageSyncOutcome; lost: boolean }> {
   let lost = false;
   const run: RunSource = async (cursor, onPage) => {
     const token = (
@@ -183,7 +215,14 @@ async function syncDrive({
       driveId,
     });
   }
-  return { source: "google", outcome };
+  return { outcome, lost };
+}
+
+// Provider error bodies can carry names; only the status and reason are logged.
+function describeFailure(error: unknown) {
+  return error instanceof StorageSyncHttpError
+    ? { status: error.status, reason: error.reason }
+    : { name: error instanceof Error ? error.name : "UnknownError" };
 }
 
 /**

@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/utils/prisma";
 import type { Logger } from "@/utils/logger";
-import type {
-  LedgerEntry,
-  PassPage,
-  RunSource,
-  StorageSourceName,
+import {
+  StorageSyncHttpError,
+  type LedgerEntry,
+  type PassPage,
+  type RunSource,
+  type StorageSourceName,
 } from "@/utils/storage-ledger/types";
 
 const UPSERT_BATCH = 50;
@@ -64,14 +65,13 @@ export async function syncStorageConnection({
     return { status: "skipped" };
   }
 
-  await refreshSpaceName(target, connectionKey);
-
   const heartbeat = setInterval(() => {
     renewLease(stateKey, leaseToken).catch(() => undefined);
   }, LEASE_DURATION_MS / 3);
   heartbeat.unref();
 
   try {
+    await refreshSpaceName(target, connectionKey);
     const state = await prisma.storageSyncState.findUnique({
       where: { connectionKey: stateKey },
       select: { cursor: true },
@@ -136,7 +136,11 @@ export async function syncStorageConnection({
       });
       return { status: "disconnected" };
     }
-    logger.error("Storage sync failed", { connectionKey, error });
+    logger.error("Storage sync failed", {
+      connectionKey,
+      error:
+        error instanceof StorageSyncHttpError ? describeError(error) : error,
+    });
     // Keep the cursor so the next run resumes where this one stopped.
     await saveState({
       stateKey,

@@ -47,28 +47,27 @@ type ChangeList = {
 /** The Shared Drive was deleted or this person lost access to it. */
 export class GoogleDriveLostError extends Error {}
 
-const RATE_LIMIT_REASONS = new Set([
-  "rateLimitExceeded",
-  "userRateLimitExceeded",
-  "dailyLimitExceeded",
-  "sharingRateLimitExceeded",
-  "quotaExceeded",
+/**
+ * Only an answer that says "not found" or names a missing permission means
+ * access is gone. A 403 with any other or no reason (a rate limit, a project
+ * refusal, an HTML error page) is treated as temporary and removes nothing.
+ */
+const NO_ACCESS_REASONS = new Set([
+  "forbidden",
+  "insufficientFilePermissions",
+  "insufficientPermissions",
+  "teamDriveMembershipRequired",
+  "notFound",
 ]);
 
-/** 429 and the 403 forms of a rate limit are never a sign that access is gone. */
-function isRateLimit(error: StorageSyncHttpError) {
-  return (
-    error.status === 429 ||
-    (error.status === 403 && RATE_LIMIT_REASONS.has(error.reason))
-  );
+function isNoAccess(error: StorageSyncHttpError) {
+  return error.status === 403 && NO_ACCESS_REASONS.has(error.reason);
 }
 
-/** Only an answer that says "not found" or "no access" means the drive is lost. */
 function isDriveLost(error: unknown) {
   return (
     error instanceof StorageSyncHttpError &&
-    !isRateLimit(error) &&
-    (error.status === 404 || error.status === 403)
+    (error.status === 404 || isNoAccess(error))
   );
 }
 
@@ -133,11 +132,17 @@ export async function runGoogleSource({
   };
   // Inside a Shared Drive pass a 404 or a refusal that is not a rate limit
   // means the drive is gone for this person.
-  const guard = async <T>(call: () => Promise<T>) => {
+  // A 404 on a change token only says the token is stale; the fresh listing
+  // then decides whether the drive itself is gone.
+  const guard = async <T>(call: () => Promise<T>, tokenCall = false) => {
     try {
       return await call();
     } catch (error) {
-      if (driveId && isDriveLost(error)) throw new GoogleDriveLostError();
+      const gone =
+        tokenCall && error instanceof StorageSyncHttpError
+          ? isNoAccess(error)
+          : isDriveLost(error);
+      if (driveId && gone) throw new GoogleDriveLostError();
       throw error;
     }
   };
@@ -210,8 +215,9 @@ export async function runGoogleSource({
         includeItemsFromAllDrives: "true",
         ...(driveId ? { driveId } : {}),
       });
-      const list: ChangeList = await guard(() =>
-        get<ChangeList>(`${API}/changes?${query}`),
+      const list: ChangeList = await guard(
+        () => get<ChangeList>(`${API}/changes?${query}`),
+        true,
       );
       const upserts: LedgerEntry[] = [];
       const deletedIds: string[] = [];
@@ -260,7 +266,7 @@ async function folderPathOf(
     // A folder this person cannot read (a drive they are not in) has no known path.
     const unreadable =
       error instanceof StorageSyncHttpError &&
-      (error.status === 404 || (error.status === 403 && !isRateLimit(error)));
+      (error.status === 404 || isNoAccess(error));
     if (!unreadable) throw error;
   }
   cache.set(parentId, path);
@@ -302,11 +308,8 @@ export async function listGoogleDrives({
       pageToken = list.nextPageToken;
     } while (pageToken);
   } catch (error) {
-    if (
-      error instanceof StorageSyncHttpError &&
-      error.status === 403 &&
-      !isRateLimit(error)
-    )
+    // "List all files" and drive.file links are refused with a permission reason.
+    if (error instanceof StorageSyncHttpError && isNoAccess(error))
       return { kind: "limited" };
     throw error;
   }

@@ -644,6 +644,159 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Storage spaces", () => {
     expect(await engineFileIds("sp-a")).toEqual(["f1", "f2"]);
   });
 
+  it("a limited link: after the person leaves a drive, files still shared singly come back", async () => {
+    google.mode = "limited";
+    google.addDrive("drive-1", "Made-up drive", "sp-b", "sp-a");
+    google.put({
+      id: "s-in",
+      name: "single.pdf",
+      driveId: "drive-1",
+      viewers: new Set(["sp-a"]),
+    });
+    await syncGoogle("sp-a");
+    await syncGoogle("sp-a");
+    expect(await liveRows("s-in")).toEqual(["drive-1"]);
+
+    google.leave("drive-1", "sp-a");
+    await syncGoogle("sp-a");
+    await syncGoogle("sp-a");
+    expect(await liveRows("s-in")).toEqual([null]);
+  });
+
+  it("a first listing that fails leaves the files already shown, until the drive has been listed once", async () => {
+    google.addDrive("drive-1", "Made-up drive", "sp-a");
+    google.put({ id: "old", name: "old.pdf", driveId: "drive-1" });
+    // Before spaces existed, a Shared Drive's file was an own row.
+    await prisma.storageFile.create({
+      data: {
+        connectionKey: "sp-conn-a",
+        source: "google",
+        emailAccountId: "sp-a",
+        driveConnectionId: "sp-conn-a",
+        fileId: "old",
+        name: "old.pdf",
+        folderPath: "/",
+      },
+    });
+    google.failNext(
+      (url) => url.searchParams.get("corpora") === "drive",
+      () => new Response("{}", { status: 500 }),
+      5,
+    );
+    await syncGoogle("sp-a");
+    expect(await liveRows("old")).toEqual([null]);
+    google.clearFailures();
+    await syncGoogle("sp-a");
+    expect(await liveRows("old")).toEqual(["drive-1"]);
+  });
+
+  it("a rejected change token relists the drive; it does not remove it", async () => {
+    google.addDrive("drive-1", "Made-up drive", "sp-a");
+    google.put({ id: "g1", name: "kept.pdf", driveId: "drive-1" });
+    await syncGoogle("sp-a");
+    google.failNext(
+      (url) =>
+        url.pathname.endsWith("/changes") && url.searchParams.has("driveId"),
+      () => new Response("{}", { status: 404 }),
+    );
+    await syncGoogle("sp-a");
+    expect(await spaceFiles("sp-a", "drive-1")).toEqual(["g1"]);
+    expect(
+      await prisma.storageSyncState.count({ where: { spaceId: "drive-1" } }),
+    ).toBe(1);
+  });
+
+  it("a 403 with no known reason removes nothing; a permission reason does", async () => {
+    google.addDrive("drive-1", "Made-up drive", "sp-a");
+    google.put({ id: "g1", name: "kept.pdf", driveId: "drive-1" });
+    await syncGoogle("sp-a");
+    google.failNext(
+      () => true,
+      () => new Response("<html>denied</html>", { status: 403 }),
+      100,
+    );
+    await syncGoogle("sp-a");
+    google.clearFailures();
+    expect(await spaceFiles("sp-a", "drive-1")).toEqual(["g1"]);
+
+    google.failNext(
+      (url) =>
+        url.searchParams.has("driveId") && url.pathname.endsWith("/changes"),
+      () =>
+        new Response(
+          JSON.stringify({ error: { errors: [{ reason: "forbidden" }] } }),
+          { status: 403 },
+        ),
+    );
+    await syncGoogle("sp-a");
+    expect(await spaceFiles("sp-a", "drive-1")).toEqual([]);
+  });
+
+  it("a drive that could not be checked is looked for again with the next pass", async () => {
+    google.mode = "limited";
+    google.addDrive("drive-1", "Made-up drive", "sp-a");
+    google.put({ id: "g1", name: "found.pdf", driveId: "drive-1" });
+    google.failNext(
+      "startPageToken?supportsAllDrives=true&driveId=drive-1",
+      () => new Response("{}", { status: 500 }),
+      4,
+    );
+    await syncGoogle("sp-a");
+    expect(await spaceFiles("sp-a", "drive-1")).toEqual([]);
+    google.clearFailures();
+    await syncGoogle("sp-a");
+    expect(await spaceFiles("sp-a", "drive-1")).toEqual(["g1"]);
+  });
+
+  it("mailboxes that will not sync do not take the cron's places", async () => {
+    ravenFile("team-1", "f1", "Quarterly plan.pdf");
+    const org = await prisma.organization.findUniqueOrThrow({
+      where: { id: "sp-org" },
+    });
+    for (let i = 0; i < 22; i++) {
+      const id = `sp-off-${i}`;
+      await prisma.user.create({
+        data: { id, email: `${id}@example.invalid` },
+      });
+      const account = await prisma.account.create({
+        data: { userId: id, provider: "google", providerAccountId: id },
+      });
+      await prisma.emailAccount.create({
+        data: {
+          id,
+          email: `${id}@example.invalid`,
+          userId: id,
+          accountId: account.id,
+        },
+      });
+      const member = await prisma.member.create({
+        data: { organizationId: org.id, emailAccountId: id },
+      });
+      await prisma.orgTeamMember.create({
+        data: { teamId: "team-1", memberId: member.id },
+      });
+    }
+    try {
+      await runCron(
+        new Request("http://localhost/api/cron/storage-sync", {
+          headers: { authorization: "Bearer cron-secret" },
+        }) as never,
+        { params: Promise.resolve({}) },
+      );
+      expect(await spaceFiles("sp-a", "team-1", "raven_drive")).toEqual(["f1"]);
+    } finally {
+      await prisma.orgTeamMember.deleteMany({
+        where: { member: { emailAccountId: { startsWith: "sp-off-" } } },
+      });
+      await prisma.member.deleteMany({
+        where: { emailAccountId: { startsWith: "sp-off-" } },
+      });
+      await prisma.user.deleteMany({
+        where: { id: { startsWith: "sp-off-" } },
+      });
+    }
+  });
+
   it("no file name, space name or address in a log line", async () => {
     ravenFile("team-1", "f1", "Secret Plan.pdf");
     google.addDrive("drive-1", "Secret Drive", "sp-a");
