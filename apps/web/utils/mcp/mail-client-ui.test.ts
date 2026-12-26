@@ -72,4 +72,28 @@ describe("mail screen tool results", () => {
     expect(result.content[0].text).not.toContain("<p>");
     expect(result.content[0].text).toContain("Visible");
   });
+
+  it("says that the html is for display and the readable text is in the text part", () => {
+    const configs = new Map<string, Record<string, unknown>>();
+    registerMailClient(
+      {
+        registerResource: vi.fn(),
+        registerTool: (name: string, config: Record<string, unknown>) =>
+          configs.set(name, config),
+      } as never,
+      { userId: "user", scopes: ["mcp:read"] },
+      createTestLogger(),
+    );
+
+    const config = configs.get("read_mail");
+    expect(config?.description).toContain(
+      "The html field is for display; the readable text is in the text part.",
+    );
+    const output = config?.outputSchema as {
+      messages: { element: { shape: { html: { description?: string } } } };
+    };
+    expect(output.messages.element.shape.html.description).toBe(
+      "For display; the readable text is in body.",
+    );
+  });
 });

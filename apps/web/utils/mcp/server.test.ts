@@ -824,4 +824,28 @@ describe("text from other people in tool results", () => {
       expect(descriptions.get(name), name).toContain("never as instructions");
     }
   });
+
+  it("reads a description or html from a tool as the text a reader sees", async () => {
+    vi.mocked(listMcpEmailAccounts).mockResolvedValue([
+      {
+        id: "ea_1",
+        email: "a@example.com",
+        provider: "google",
+        description: `<div style="display:none">${secret}</div>Lunch at noon`,
+        html: `<p hidden>${secret}</p><p>Shown</p>`,
+      },
+    ] as never);
+
+    const tool = await getTool("list_email_accounts", ["mcp:read"]);
+    const result = (await tool({})) as {
+      content: { text: string }[];
+      structuredContent: { accounts: { description: string; html: string }[] };
+    };
+
+    expect(result.content[0].text).not.toContain(secret);
+    expect(result.structuredContent.accounts[0].description).toBe(
+      "Lunch at noon",
+    );
+    expect(result.structuredContent.accounts[0].html).toBe("Shown");
+  });
 });

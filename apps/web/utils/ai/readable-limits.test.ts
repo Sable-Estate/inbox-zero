@@ -12,7 +12,10 @@ vi.mock("server-only", () => ({}));
 const SECRET = "SECRETWORDS";
 
 function read(html: string, textPlain = "") {
-  return emailToContentForAI({ textHtml: html, textPlain, snippet: "" });
+  return emailToContentForAI(
+    { textHtml: html, textPlain, snippet: "" },
+    { maxLength: 0 },
+  );
 }
 
 function distinctRules(selector: string, count: number) {
@@ -74,14 +77,14 @@ describe("a limit leaves out one rule, not the whole sheet", () => {
   });
 
   it("C: many rules that need many comparisons", () => {
-    const html = `<style>${distinctRules("div p", 5000)}.x{display:none}</style><div>${"<p>Hello</p>".repeat(600)}</div><div class="x">${SECRET}</div>`;
+    const html = `<style>${distinctRules("div p", 5000)}.x{display:none}</style><div>${"<p>Hello</p>".repeat(1500)}</div><div class="x">${SECRET}</div>`;
     const text = read(html);
     expect(text).not.toContain(SECRET);
     expect(text).toContain("Hello");
   });
 
   it("C: an id and an inline style are still decided after the budget is used", () => {
-    const html = `<style>${distinctRules("div p", 5000)}#h{display:none}</style><div>${"<p>Hello</p>".repeat(600)}</div><div id="h">${SECRET}</div><div style="display:none">${SECRET}</div>`;
+    const html = `<style>${distinctRules("div p", 5000)}#h{display:none}</style><div>${"<p>Hello</p>".repeat(1500)}</div><div id="h">${SECRET}</div><div style="display:none">${SECRET}</div>`;
     expect(read(html)).not.toContain(SECRET);
   });
 
