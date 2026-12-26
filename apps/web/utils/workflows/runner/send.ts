@@ -302,7 +302,7 @@ export async function continueSend({
     return fromLetter(letter, id, env, now);
   }
 
-  // stages "saved" and "claimed": claim, then hold. A letter that is already
+  // stage "saved": claim, then hold. A letter that is already
   // waiting under this id (the process stopped before the stage was saved) is
   // taken on as held, so nothing here can settle a letter that is still on its way.
   const waiting = await findScheduledEmail(letter.emailAccountId, id);
