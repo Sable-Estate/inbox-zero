@@ -1722,7 +1722,9 @@ async function withSupportedProtocolVersion(request: Request) {
 function createToolResult(data: ToolResultData) {
   // Pictures go back as an image block so the AI can look at them.
   const { imageBase64, imageMimeType, ...rest } = data;
-  const readable = readableData(rest);
+  const readable = readableData(rest, {
+    htmlKeys: ["description", "html", "textHtml"],
+  });
   const image =
     typeof imageBase64 === "string" && typeof imageMimeType === "string"
       ? [

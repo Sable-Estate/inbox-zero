@@ -8,12 +8,19 @@ import { readableText } from "@/utils/ai/readable-text";
 import type { ParsedMessage } from "@/utils/types";
 
 const PREVIEW_MAX_LENGTH = 200;
+const PREVIEW_HTML_LENGTH = 32_000;
 const EMPTY_HTML = "<p></p>";
-const HTML_TAG = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/i;
+const TAG_OR_COMMENT =
+  /<(?:\/?([a-z][a-z0-9-]*)(?:\s[^<>]*)?\/?>|!--|!doctype\b)/gi;
+const HTML_TAG_NAMES = new Set(
+  "a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption center cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure font footer form h1 h2 h3 h4 h5 h6 head header hr html i iframe img input ins kbd label legend li link main map mark menu meta meter nav noscript object ol optgroup option output p param picture pre progress q rp rt ruby s samp script section select small source span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul var video wbr".split(
+    " ",
+  ),
+);
 const ROUGH_HIDDEN_SCAN_LIMIT = 1_000_000;
 const VOID_TAGS = new Set(["br", "hr", "img", "input", "meta", "link", "wbr"]);
 const HIDDEN_ATTRIBUTES =
-  /\shidden\b|display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|opacity\s*:\s*0/i;
+  /\shidden\b|display\s*:\s*none|visibility\s*:\s*hidden|(?:font-size|opacity)\s*:\s*0(?:\.0+)?(?:px|%)?(?![\w.%])/i;
 
 type EmailText = Pick<ParsedMessage, "textHtml" | "textPlain" | "snippet">;
 
@@ -23,7 +30,28 @@ export function emailToContentForAI(
   contentOptions?: EmailToContentOptions,
 ) {
   try {
-    return readableText(emailToContent(readableEmail(email), contentOptions));
+    const { readable, hiddenText } = readableEmail(email);
+    const content = readableText(emailToContent(readable, contentOptions));
+    // A html part with nothing left in it gives way to the plain text part,
+    // minus the text the html part hides.
+    if (content.trim() || !readable.textHtml || !readable.textPlain) {
+      return content;
+    }
+    const plain =
+      hiddenText.length > 0
+        ? dropHiddenPieces(readable.textPlain, hiddenText)
+        : null;
+    return readableText(
+      emailToContent(
+        {
+          ...readable,
+          textHtml: undefined,
+          snippet: "",
+          textPlain: plain ?? readable.textPlain,
+        },
+        contentOptions,
+      ),
+    );
   } catch {
     return readableText(
       emailToContent(
@@ -47,7 +75,9 @@ export function readablePreview(email: EmailText): string {
   if (!snippet || !email.textHtml) return snippet;
 
   try {
-    const { html, hiddenText } = removeHiddenHtml(email.textHtml);
+    const { html, hiddenText } = removeHiddenHtml(
+      email.textHtml.slice(0, PREVIEW_HTML_LENGTH),
+    );
     if (hiddenText.length === 0) return snippet;
     const preview = dropHiddenPieces(snippet, hiddenText);
     if (preview === null) return snippet;
@@ -65,11 +95,19 @@ export function readablePreview(email: EmailText): string {
 
 /** A description that may be html, such as a calendar entry's, as a reader sees it. */
 export function readableDescription(text: string): string {
-  if (!HTML_TAG.test(text)) return readableText(text);
+  if (!hasHtmlTag(text)) return readableText(text);
   return emailToContentForAI(
     { textHtml: text, textPlain: "", snippet: "" },
     { maxLength: 0 },
   );
+}
+
+// A name between angle brackets is a tag only when html has a tag of that name.
+function hasHtmlTag(text: string) {
+  for (const match of text.matchAll(TAG_OR_COMMENT)) {
+    if (!match[1] || HTML_TAG_NAMES.has(match[1].toLowerCase())) return true;
+  }
+  return false;
 }
 
 // Null when the preview holds none of the hidden text.
@@ -116,21 +154,27 @@ function collapseSpaces(text: string) {
 
 /**
  * Every string in a tool result, cleaned the same way. `dropKeys` removes
- * fields meant only for a screen.
+ * fields meant only for a screen; a string under one of `htmlKeys` is read as
+ * html when it holds a tag.
  */
 export function readableData<T>(
   value: T,
-  { dropKeys }: { dropKeys?: string[] } = {},
+  options: { dropKeys?: string[]; htmlKeys?: string[] } = {},
 ): T {
   if (typeof value === "string") return readableText(value) as T;
   if (Array.isArray(value)) {
-    return value.map((item) => readableData(item, { dropKeys })) as T;
+    return value.map((item) => readableData(item, options)) as T;
   }
   if (value && typeof value === "object" && isPlainObject(value)) {
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([key]) => !dropKeys?.includes(key))
-        .map(([key, item]) => [key, readableData(item, { dropKeys })]),
+        .filter(([key]) => !options.dropKeys?.includes(key))
+        .map(([key, item]) => [
+          key,
+          typeof item === "string" && options.htmlKeys?.includes(key)
+            ? readableDescription(item)
+            : readableData(item, options),
+        ]),
     ) as T;
   }
   return value;
@@ -141,24 +185,32 @@ function isPlainObject(value: object) {
   return prototype === Object.prototype || prototype === null;
 }
 
-function readableEmail(email: EmailText): EmailText {
+function readableEmail(email: EmailText): {
+  readable: EmailText;
+  hiddenText: string[];
+} {
   const snippet = email.snippet ? readableText(email.snippet) : email.snippet;
   const textPlain = email.textPlain
     ? readableText(email.textPlain)
     : email.textPlain;
-  if (!email.textHtml) return { ...email, textPlain, snippet };
+  if (!email.textHtml) {
+    return { readable: { ...email, textPlain, snippet }, hiddenText: [] };
+  }
 
   try {
+    const { html, hiddenText } = removeHiddenHtml(email.textHtml);
     return {
-      textHtml: removeHiddenHtml(email.textHtml).html || EMPTY_HTML,
-      textPlain,
-      snippet,
+      readable: { textHtml: html || EMPTY_HTML, textPlain, snippet },
+      hiddenText,
     };
   } catch {
     return {
-      textHtml: undefined,
-      textPlain: textPlain || roughText(email.textHtml),
-      snippet,
+      readable: {
+        textHtml: undefined,
+        textPlain: textPlain || roughText(email.textHtml),
+        snippet,
+      },
+      hiddenText: [],
     };
   }
 }

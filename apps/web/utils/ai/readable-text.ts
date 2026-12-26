@@ -3,6 +3,9 @@ const ALWAYS_INVISIBLE =
 // Cheap test that lets plain text skip the replacements below.
 const MAY_NEED_CLEANING =
   /[\u00AD\u061C\u115F\u1160\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF\uFFA0\uFFF9-\uFFFB\uD834\uDB40-\uDB43]|\u034F|\u17B4|\u17B5|[\u180B-\u180F]|[\uFE00-\uFE0F]/;
+const WORD_CHARACTER = /^[\p{L}\p{N}]$/u;
+const WRITTEN_WITHOUT_SPACES =
+  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}]$/u;
 const SELECTOR_OR_MARK_RUN = /[\uFE0E\uFE0F]{2,}|[\u200E\u200F\u061C]{3,}/g;
 const VARIATION_SELECTOR_RUN =
   /[\u180B-\u180D\uFE00-\uFE0D\u{E0100}-\u{E01EF}]+/gu;
@@ -23,6 +26,17 @@ export function readableText(text: string): string {
   if (!text || !MAY_NEED_CLEANING.test(text)) return text;
 
   return text
+    .replace(/\u200B+/g, (run, offset: number, whole: string) =>
+      separatesWords(
+        lastCharBefore(whole, offset),
+        firstCharAt(whole, offset + run.length),
+        whole,
+        offset,
+        run.length,
+      )
+        ? " "
+        : "",
+    )
     .replace(ALWAYS_INVISIBLE, "")
     .replace(SELECTOR_OR_MARK_RUN, "")
     .replace(VARIATION_SELECTOR_RUN, (run, offset: number, whole: string) =>
@@ -45,6 +59,40 @@ export function readableText(text: string): string {
         return run;
       return "";
     });
+}
+
+// A zero-width space ends a word when it follows or precedes punctuation, or
+// when whole words of four letters or more stand on both sides; a shorter
+// piece is read as part of one word. Scripts written without spaces are not
+// split.
+function separatesWords(
+  before: string,
+  after: string,
+  whole: string,
+  offset: number,
+  length: number,
+) {
+  if (WRITTEN_WITHOUT_SPACES.test(before) || WRITTEN_WITHOUT_SPACES.test(after))
+    return false;
+  const beforeIsWord = WORD_CHARACTER.test(before);
+  const afterIsWord = WORD_CHARACTER.test(after);
+  if (beforeIsWord !== afterIsWord) {
+    const other = beforeIsWord ? after : before;
+    return /^[\p{P}\p{S}]$/u.test(other);
+  }
+  if (!beforeIsWord) return false;
+  return (
+    wordLength(
+      Array.from(whole.slice(Math.max(0, offset - 8), offset)).reverse(),
+    ) >= 4 &&
+    wordLength(Array.from(whole.slice(offset + length, offset + length + 8))) >=
+      4
+  );
+}
+
+function wordLength(chars: string[]) {
+  const end = chars.findIndex((char) => !WORD_CHARACTER.test(char));
+  return end === -1 ? chars.length : end;
 }
 
 function lastCharBefore(text: string, offset: number) {

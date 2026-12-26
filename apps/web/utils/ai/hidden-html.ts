@@ -575,7 +575,13 @@ function collectStyleSheet($: CheerioAPI) {
   }
 
   const candidates: StyleRule[] = [];
+  // The same rule written twice decides nothing the later one does not.
+  const lastOfKind = new Map<string, number>();
   parsedRules.forEach((parsed, order) => {
+    lastOfKind.set(ruleKey(parsed), order);
+  });
+  parsedRules.forEach((parsed, order) => {
+    if (lastOfKind.get(ruleKey(parsed)) !== order) return;
     if (IGNORED_PSEUDO.test(parsed.selector)) return;
     const paints = hasPaintProperty(parsed.declarations);
     const selector = parseSelector(parsed.selector);
@@ -765,6 +771,10 @@ function noteLeftOut(
 
 // The class, id or tag that the last part of a selector names; "<*>" when it
 // cannot be told.
+function ruleKey(rule: ParsedRule) {
+  return `${rule.selector}{${[...rule.declarations].join(";")}|${[...rule.important].join(",")}}`;
+}
+
 function keyOfLastCompound(selector: string) {
   if (selector.includes("(")) return "<*>";
   const tail =
@@ -818,9 +828,26 @@ function appliesToScreen(media: string | undefined) {
   if (parts.length === 0) return "always";
   if (parts.some((part) => /^(?:only\s+)?(?:screen|all)$/.test(part)))
     return "always";
-  if (parts.every((part) => /^(?:only\s+)?(?:print|speech)$/.test(part)))
+  if (
+    parts.every(
+      (part) =>
+        /^(?:only\s+)?(?:print|speech)$/.test(part) || isImpossibleQuery(part),
+    )
+  )
     return "never";
   return "maybe";
+}
+
+// A width condition that no screen meets, such as a maximum width of one pixel.
+function isImpossibleQuery(query: string) {
+  if (/\bor\b|\bnot\b/.test(query)) return false;
+  for (const match of query.matchAll(
+    /\(\s*(max|min)-(?:device-)?width\s*:\s*(\d*\.?\d+)(px|em|rem)\s*\)/g,
+  )) {
+    const pixels = Number(match[2]) * (match[3] === "px" ? 1 : 16);
+    if (match[1] === "max" ? pixels < 100 : pixels > 20_000) return true;
+  }
+  return false;
 }
 
 function parseStyleRules(css: string, depth: number): ParsedStyleRules {
@@ -1075,8 +1102,21 @@ function matchesCompound(element: ElementNode, compound: Compound) {
       return false;
   }
   if (compound.classes.length === 0) return true;
-  const present = new Set(element.attribs.class?.split(/\s+/));
-  return compound.classes.every((className) => present.has(className));
+  const present = classText(element);
+  return compound.classes.every((className) =>
+    present.includes(` ${className} `),
+  );
+}
+
+const classTexts = new WeakMap<ElementNode, string>();
+
+function classText(element: ElementNode) {
+  let text = classTexts.get(element);
+  if (text === undefined) {
+    text = ` ${(element.attribs.class ?? "").trim().replace(/\s+/g, " ")} `;
+    classTexts.set(element, text);
+  }
+  return text;
 }
 
 function matchesSelector(
