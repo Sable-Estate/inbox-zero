@@ -315,6 +315,9 @@ describe("CSV export", () => {
         sourceMessageId: null,
         owner: null,
         sourceSenderName: "@sender",
+        spaceId: null,
+        spaceName: null,
+        openUrl: null,
       },
     ]);
     expect(csv).toContain("'=1+1");

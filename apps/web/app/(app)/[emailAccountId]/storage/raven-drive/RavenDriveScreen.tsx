@@ -1138,9 +1138,7 @@ function ShareDialog({
 
 type DriveActionResult = {
   data?: unknown;
-  serverError?: unknown;
-  validationErrors?: unknown;
-};
+} & Parameters<typeof getActionErrorMessage>[0];
 
 type DriveResult = {
   completed?: boolean;
@@ -1162,15 +1160,21 @@ function toStorageFile(item: RavenDriveFileItem): StorageFileItem {
     emailAccountId: "",
     name: item.name,
     source: "raven_drive",
-    sourceLabel: item.kind === "folder" ? "Folder" : "",
+    sourceLabel: "Raven Drive",
     mimeType: item.kind === "folder" ? null : mimeOf(item),
     folder: item.kind === "folder" ? "Folder" : null,
     sizeBytes: item.size ?? null,
-    modifiedAt: item.trashedAt ?? item.updatedAt ?? null,
+    modifiedAt:
+      item.trashedAt || item.updatedAt
+        ? new Date(item.trashedAt ?? item.updatedAt!)
+        : null,
     link: null,
     sourceMessageId: null,
     owner: null,
     sourceSenderName: null,
+    spaceId: null,
+    spaceName: null,
+    openUrl: null,
   };
 }
 

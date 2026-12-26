@@ -318,7 +318,7 @@ export async function saveToDriveForMcp({
           driveConfig,
           "/v2/share_link/cancel",
           { drive_id: file.driveId, share_id: providerLink.shareId },
-          fetchFn,
+          fetchFn ?? fetch,
           { retryable: false, logger },
         ).catch(() => undefined);
         throw error;

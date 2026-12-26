@@ -85,7 +85,7 @@ describe("own-space drive folders", () => {
   });
 
   it("reports the switch off before configuration or link availability", async () => {
-    prisma.user.findUnique.mockResolvedValue({
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
       pdsUserId: "u9",
       ravenDriveEnabled: false,
     } as never);

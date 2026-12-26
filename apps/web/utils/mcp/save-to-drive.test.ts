@@ -16,6 +16,7 @@ import {
   openUrlPartSource,
 } from "@/utils/mcp/attach-draft";
 import { provisionDriveForUser } from "@/utils/mcp/drive-provisioning";
+import type { Logger } from "@/utils/logger";
 import {
   assertDriveLinkActive,
   checkDriveAccountMatch,
@@ -60,7 +61,11 @@ vi.mock("@/utils/mcp/pds", async (importOriginal) => ({
   pdsCall: vi.fn(),
 }));
 
-const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
+const logger = {
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+} as unknown as Logger;
 const adminConfig = {
   domainId: "gfm",
   accessKeyId: "kid",
