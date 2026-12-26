@@ -1,4 +1,4 @@
-import { UNCHANGED_BODIES } from "@/utils/email/unchanged-bodies";
+import { UNCHANGED_BODIES } from "@/__tests__/unchanged-bodies";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asSchema } from "ai";
 import type { ParsedMessage } from "@/utils/types";

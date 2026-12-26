@@ -8,6 +8,9 @@ type Edit = { start: number; end: number; text: string };
 type OpenElement = {
   name: string;
   start: number;
+  // Where the parser says the tag starts: a closing tag of an element with no
+  // content reports the same place.
+  reportedStart: number;
   openEnd: number;
   removed: boolean;
   closeWithTag: boolean;
@@ -43,11 +46,15 @@ export function removeLoadingHtml(html: string): string {
   const edits: Edit[] = [];
   const stack: OpenElement[] = [];
   let attributeEdits: Edit[] = [];
+  let tagStart = 0;
+  let ended = false;
   // Index in `stack` of the element being removed; what is inside it is skipped.
   let removedAt = -1;
 
   const parser: Parser = new Parser({
     onopentagname() {
+      // The parser reports the end of the name; the tag starts at the `<` before it.
+      tagStart = html.lastIndexOf("<", parser.endIndex - 1);
       attributeEdits = [];
     },
     onattribute(name, value) {
@@ -56,24 +63,27 @@ export function removeLoadingHtml(html: string): string {
       const start = withLeadingSpace(html, parser.startIndex);
       const end = parser.endIndex;
       if (LOADING_ATTRIBUTES.has(name)) {
-        attributeEdits.push({ start, end, text: "" });
+        attributeEdits.push({ start, end, text: separator(html, end) });
       } else if (name === "style") {
         const kept = withoutLoadingDeclarations(value);
         if (kept !== value) {
           attributeEdits.push({
             start,
             end,
-            text: kept.trim() ? ` style="${escapeAttribute(kept)}"` : "",
+            text: kept.trim()
+              ? ` style="${escapeAttribute(kept)}"${separator(html, end)}`
+              : separator(html, end),
           });
         }
       }
     },
     onopentag(name, attributes) {
-      const start = parser.startIndex;
+      const start = tagStart;
       const openEnd = parser.endIndex + 1;
       const element: OpenElement = {
         name,
         start,
+        reportedStart: parser.startIndex,
         openEnd,
         removed: false,
         closeWithTag: false,
@@ -110,15 +120,13 @@ export function removeLoadingHtml(html: string): string {
     onclosetag(_name, implied) {
       const element = stack.pop();
       if (!element) return;
-      // A closing tag ends at its `>`; an element closed by something else
-      // ends where that starts, and one with no content where its tag ends.
       const closedByTag = !implied;
-      const end =
-        parser.startIndex === element.start
-          ? element.openEnd
-          : closedByTag
-            ? parser.endIndex + 1
-            : parser.startIndex;
+      const closeStart = html.lastIndexOf("<", parser.endIndex - 1);
+      const closeEnd = closedByTag ? tagEnd(html, parser.endIndex) : closeStart;
+      let end: number;
+      if (parser.startIndex === element.reportedStart) end = element.openEnd;
+      else if (ended) end = html.length;
+      else end = closedByTag ? closeEnd : closeStart;
 
       if (element.removed) {
         removedAt = -1;
@@ -127,16 +135,13 @@ export function removeLoadingHtml(html: string): string {
         if (element.style && cssLoadsByItself(element.style.join(""))) {
           edits.push({ start: element.start, end, text: "" });
         } else if (element.closeWithTag && closedByTag) {
-          edits.push({
-            start: parser.startIndex,
-            end: parser.endIndex + 1,
-            text: "",
-          });
+          edits.push({ start: closeStart, end: closeEnd, text: "" });
         }
       }
     },
   });
   parser.write(html);
+  ended = true;
   parser.end();
 
   if (!edits.length) return html;
@@ -168,6 +173,16 @@ function isRemoved(name: string, attributes: Record<string, string>) {
 function altText(alt: string | undefined) {
   if (!alt?.trim()) return "";
   return alt.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function tagEnd(html: string, from: number) {
+  const close = html.indexOf(">", from);
+  return close === -1 ? html.length : close + 1;
+}
+
+// Taking out an attribute must not join what is before it to what follows.
+function separator(html: string, end: number) {
+  return /[\s/>]/.test(html[end] ?? ">") ? "" : " ";
 }
 
 function withLeadingSpace(html: string, start: number) {

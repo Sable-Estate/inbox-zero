@@ -15,7 +15,7 @@ import {
   ReasoningContent,
 } from "@/components/ai-elements/reasoning";
 import { Streamdown } from "streamdown";
-import { UNCHANGED_BODIES } from "@/utils/email/unchanged-bodies";
+import { UNCHANGED_BODIES } from "@/__tests__/unchanged-bodies";
 import { AiText } from "@/components/ai-elements/ai-text";
 import { Response } from "@/components/ai-elements/response";
 import { AssistantInlineEmailResponse } from "@/components/assistant-chat/assistant-inline-email-response";

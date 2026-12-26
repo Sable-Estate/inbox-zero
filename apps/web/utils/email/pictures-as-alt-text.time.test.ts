@@ -51,7 +51,7 @@ describe("picturesAsAltText time", () => {
     expect(ratio).toBeLessThan((LONG / SHORT) * 4);
   });
 
-  it("still replaces 50 pictures in a 50,000 character answer", () => {
+  it("replaces 50 pictures in a 50,000 character answer", () => {
     const paragraph = `${"Some words here. ".repeat(40)}![cat](https://pictures.example/a.png) end.\n\n`;
     const input = paragraph.repeat(50);
     const output = picturesAsAltText(input.padEnd(50_000, "x"));
@@ -70,10 +70,10 @@ describe("picturesAsAltText time", () => {
     }
   });
 
-  it("returns a text nested too deep to read as it was", () => {
+  it("replaces a picture in a text with a deeply nested quote after it", () => {
     const input = `![a](u)\n\n${">".repeat(2000)}`;
 
-    expect(picturesAsAltText(input)).toBeTypeOf("string");
+    expect(picturesAsAltText(input)).toBe(`a\n\n${">".repeat(2000)}`);
   });
 });
 

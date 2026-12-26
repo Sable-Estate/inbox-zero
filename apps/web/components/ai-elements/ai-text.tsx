@@ -7,10 +7,7 @@ import { withoutLoadingDeclarations } from "@/utils/email/loading-css";
 type AiTextProps = Omit<
   ComponentProps<typeof Streamdown>,
   "rehypePlugins" | "plugins" | "urlTransform"
-> & {
-  /** Raw HTML in the text is read as markup. When false it shows as text. */
-  rawHtml?: boolean;
-};
+>;
 
 type HastNode = {
   type: string;
@@ -52,7 +49,6 @@ const LOADING_PROPERTIES = new Set(["background", "ping", "poster"]);
  */
 export const AiText = memo(
   ({
-    rawHtml = true,
     allowedTags,
     // These can't be handed in: they would change what the text may fetch.
     plugins: _plugins,
@@ -61,8 +57,8 @@ export const AiText = memo(
     ...props
   }: AiTextProps) => {
     const rehypePlugins = useMemo(
-      () => buildRehypePlugins({ rawHtml, allowedTags }),
-      [rawHtml, allowedTags],
+      () => buildRehypePlugins(allowedTags),
+      [allowedTags],
     );
 
     return (
@@ -77,13 +73,7 @@ export const AiText = memo(
 
 AiText.displayName = "AiText";
 
-function buildRehypePlugins({
-  rawHtml,
-  allowedTags,
-}: {
-  rawHtml: boolean;
-  allowedTags: Record<string, string[]> | undefined;
-}) {
+function buildRehypePlugins(allowedTags: Record<string, string[]> | undefined) {
   const schema = allowedTags
     ? {
         ...sanitizeSchema,
@@ -95,7 +85,7 @@ function buildRehypePlugins({
       }
     : sanitizeSchema;
   return [
-    ...(rawHtml ? [defaultRehypePlugins.raw] : []),
+    defaultRehypePlugins.raw,
     [sanitizePlugin, schema],
     [picturesAsText, { customTags: Object.keys(allowedTags ?? {}) }],
     defaultRehypePlugins.harden,

@@ -54,11 +54,18 @@ function splitDeclarations(style: string) {
 function readCss(css: string) {
   const parts: string[] = [];
   let from = 0;
+  let quote = "";
 
   for (let at = 0; at < css.length; ) {
     const character = css[at];
 
-    if (character === "/" && css[at + 1] === "*") {
+    if (quote) {
+      if (character === quote || character === "\n") quote = "";
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    }
+
+    if (!quote && character === "/" && css[at + 1] === "*") {
       parts.push(css.slice(from, at));
       const close = css.indexOf("*/", at + 2);
       at = close === -1 ? css.length : close + 2;

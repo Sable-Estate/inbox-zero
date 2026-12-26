@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { removeLoadingHtml } from "./remove-loading-html";
-import { UNCHANGED_BODIES } from "./unchanged-bodies";
+import { UNCHANGED_BODIES } from "@/__tests__/unchanged-bodies";
 
 const ADDRESS = "https://pictures.example/a.png";
 
@@ -90,6 +90,47 @@ describe("removeLoadingHtml", () => {
       '<div style="color:red">x</div>',
     ],
   ])("takes out %s", (_name, html, expected) => {
+    expect(removeLoadingHtml(html)).toBe(expected);
+  });
+
+  it.each([
+    [
+      "a closing tag with a space",
+      '<p>Hi</p ><img src="u" alt="cat"> Hello <b>you</b>',
+      "<p>Hi</p >cat Hello <b>you</b>",
+    ],
+    [
+      "a removed element closed with a space",
+      '<video src="u"></video >after',
+      "after",
+    ],
+    [
+      "a picture closed with a space",
+      '<picture ><img src="u" alt="k"></picture >x',
+      "kx",
+    ],
+    [
+      "attributes with no space between",
+      '<td background="u"id="a">x</td>',
+      '<td id="a">x</td>',
+    ],
+    [
+      "a style with no space after it",
+      '<div background="u"style="color:red">x</div>',
+      '<div style="color:red">x</div>',
+    ],
+    ["a slash after an attribute", '<img src="u"/>x', "x"],
+    [
+      "an address after a slash in a string",
+      '<style>a::after{content:"/*"} b{background:url(u)}</style>',
+      "",
+    ],
+    [
+      "an address after a slash in a style attribute",
+      `<div style='content:"/*" url(u)'>x</div>`,
+      "<div>x</div>",
+    ],
+  ])("keeps the markup around %s", (_name, html, expected) => {
     expect(removeLoadingHtml(html)).toBe(expected);
   });
 

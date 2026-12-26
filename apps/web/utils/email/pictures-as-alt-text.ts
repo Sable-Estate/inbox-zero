@@ -68,7 +68,7 @@ export function picturesAsAltText(input: string): string {
 }
 
 // One pass over the lines: finds code and definitions, and pairs every
-// bracket and parenthesis, so no later step has to search for a closing one.
+// bracket and parenthesis, so each closing one is found once.
 function readStructure(source: string): Scan {
   const length = source.length;
   const scan: Scan = {
@@ -502,7 +502,7 @@ function altText(scan: Scan, start: number, end: number, depth: number) {
 }
 
 // Past the depth limit: every picture inside shows as its own alt text, read
-// with a list of open pictures instead of nested calls.
+// one picture after the other.
 function flatAltText(scan: Scan, start: number, end: number) {
   const { source, mask } = scan;
   const open: { close: number; end: number }[] = [];
