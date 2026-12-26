@@ -82,7 +82,14 @@ async function firstRedirectFor(pathname: string) {
 describe("hidden landing pages", () => {
   const hiddenPaths = [
     "/app",
+    "/app/x/y",
     "/home",
+    "/home/x/y",
+    "/brand/x/y",
+    "/pricing/x/y",
+    "/oss-friends/x/y",
+    "/thank-you/x/y",
+    "/checkout-complete/x/y",
     "/components",
     "/components/chat",
     ...LANDING_LOCALES.flatMap((locale) => [
@@ -117,6 +124,8 @@ describe("hidden landing pages", () => {
     "/mcp/consent",
     "/app-review/sign-in",
     "/automation",
+    "/api/user/me",
+    "/.well-known/x",
   ];
 
   it.each(openPaths)("%s stays open", async (pathname) => {

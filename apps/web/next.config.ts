@@ -451,12 +451,12 @@ const nextConfig: NextConfig = {
       {
         destination: "/automation",
         permanent: false,
-        source: "/brand",
+        source: "/brand/:path*",
       },
       {
         destination: "/automation",
         permanent: false,
-        source: "/pricing",
+        source: "/pricing/:path*",
       },
       {
         destination: "/automation",
@@ -466,17 +466,17 @@ const nextConfig: NextConfig = {
       {
         destination: "/automation",
         permanent: false,
-        source: "/oss-friends",
+        source: "/oss-friends/:path*",
       },
       {
         destination: "/automation",
         permanent: false,
-        source: "/thank-you",
+        source: "/thank-you/:path*",
       },
       {
         destination: "/automation",
         permanent: false,
-        source: "/checkout-complete",
+        source: "/checkout-complete/:path*",
       },
       {
         destination: "/automation",
@@ -486,12 +486,12 @@ const nextConfig: NextConfig = {
       {
         destination: "/automation",
         permanent: false,
-        source: "/app",
+        source: "/app/:path*",
       },
       {
         destination: "/automation",
         permanent: false,
-        source: "/home",
+        source: "/home/:path*",
       },
       // Translated landing pages, and the internal route tree behind them, are
       // hidden. Only the language codes match: /<mailbox id>/... stays open.
