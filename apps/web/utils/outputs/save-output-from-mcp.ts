@@ -59,7 +59,7 @@ export async function saveOutputFromMcp({
   return { outputId: output.id, href: `${env.NEXT_PUBLIC_BASE_URL}${path}` };
 }
 
-async function resolveAppName(clientId: string | undefined) {
+export async function resolveAppName(clientId: string | undefined) {
   if (!clientId) return AI_APP_FALLBACK_NAME;
   const client = await prisma.oauthClient.findUnique({
     where: { clientId },

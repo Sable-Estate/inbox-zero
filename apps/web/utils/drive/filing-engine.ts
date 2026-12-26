@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@/utils/branding";
 import prisma from "@/utils/prisma";
 import type { DriveConnection } from "@/generated/prisma/client";
 import type { EmailProvider } from "@/utils/email/types";
@@ -437,7 +438,22 @@ interface FolderTarget {
   folderPath: string;
 }
 
-const DEFAULT_NEW_FOLDER_PATH = "Inbox Zero Filed";
+const DEFAULT_NEW_FOLDER_PATH = `${BRAND_NAME} Filed`;
+/** Folder name drives got before the product was renamed. */
+const LEGACY_DEFAULT_NEW_FOLDER_PATH = "Inbox Zero Filed";
+
+/**
+ * A drive that already has the folder from before the rename keeps using it;
+ * nothing in a drive is renamed or moved.
+ */
+function existingFiledFolderPath(
+  folders: { name: string; path?: string | null }[],
+) {
+  const existing = folders.find(
+    (folder) => folder.name === LEGACY_DEFAULT_NEW_FOLDER_PATH,
+  );
+  return existing ? existing.path || existing.name : undefined;
+}
 
 type AttachmentFiling = NonNullable<
   Awaited<ReturnType<typeof findAttachmentFiling>>
@@ -674,6 +690,7 @@ function resolveFolderTarget(
     // Use the folder name from our records if available, otherwise use a default
     const staleFolderName =
       folders.find((f) => f.id === analysis.folderId)?.name ||
+      existingFiledFolderPath(folders) ||
       DEFAULT_NEW_FOLDER_PATH;
     logger.warn("Could not find folder from AI response, creating new folder", {
       folderId: analysis.folderId,
@@ -688,7 +705,10 @@ function resolveFolderTarget(
     };
   }
 
-  const requestedPath = analysis.folderPath?.trim() || DEFAULT_NEW_FOLDER_PATH;
+  const requestedPath =
+    analysis.folderPath?.trim() ||
+    existingFiledFolderPath(folders) ||
+    DEFAULT_NEW_FOLDER_PATH;
   const parentFolder = analysis.parentFolderId
     ? folders.find((f) => f.id === analysis.parentFolderId)
     : undefined;

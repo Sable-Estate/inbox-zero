@@ -55,6 +55,7 @@ async function getThreadData(emailAccountId: string, threadId: string) {
     },
     select: {
       id: true,
+      threadId: true,
       status: true,
       sendAt: true,
       remindAt: true,

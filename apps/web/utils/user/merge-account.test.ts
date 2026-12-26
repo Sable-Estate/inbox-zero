@@ -8,6 +8,10 @@ import { getPremiumTransferOperations } from "@/utils/user/merge-premium";
 
 vi.mock("@/utils/prisma");
 vi.mock("@/utils/user/merge-premium");
+vi.mock("@/utils/projects/merge", () => ({
+  prepareProjectsForMerge: async () => [],
+  assertPartialReassignSafe: async () => undefined,
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("@/utils/redis", () => ({
   redis: {

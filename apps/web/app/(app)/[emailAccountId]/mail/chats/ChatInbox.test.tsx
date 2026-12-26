@@ -194,6 +194,9 @@ describe("ChatInbox", () => {
     mocks.connections = [];
     renderChatInbox();
     expect(screen.getByText(/Connect Slack or Teams/)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Settings" }).getAttribute("href"),
+    ).toBe("/mailbox-1/channels");
   });
 
   it("uses the route openUrl and never renders raw Slack mention code", () => {

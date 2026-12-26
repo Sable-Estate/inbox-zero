@@ -42,6 +42,7 @@ import { RuleImportExportSetting } from "@/app/(app)/[emailAccountId]/assistant/
 import { ToggleAllRulesSection } from "@/app/(app)/[emailAccountId]/settings/ToggleAllRulesSection";
 import type { GetEmailAccountsResponse } from "@/app/api/user/email-accounts/route";
 import { LoadingContent } from "@/components/LoadingContent";
+import { OpenSourceNoticesSection } from "@/app/(app)/settings/OpenSourceNoticesSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -188,6 +189,20 @@ export function SettingsContent() {
           <Item size="sm">
             <ItemContent>
               <ItemTitle>
+                <Trans>Devices and connected apps</Trans>
+              </ItemTitle>
+            </ItemContent>
+            <ItemActions>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/settings/devices">
+                  <Trans>Open</Trans>
+                </Link>
+              </Button>
+            </ItemActions>
+          </Item>
+          <Item size="sm">
+            <ItemContent>
+              <ItemTitle>
                 <Trans>Beta Features</Trans>
               </ItemTitle>
             </ItemContent>
@@ -201,6 +216,8 @@ export function SettingsContent() {
           </Item>
         </ItemCard>
         <ItemCard>
+          <OpenSourceNoticesSection />
+
           <DeleteSection />
         </ItemCard>
       </SettingsGroup>

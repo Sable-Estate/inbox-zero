@@ -5,8 +5,7 @@ import {
   type MenuItemConstructorOptions,
   type WebContents,
 } from "electron";
-
-const PRODUCT_NAME = "Inbox Zero";
+import { PRODUCT_NAME } from "./product-name";
 
 export function configureDesktopApplicationMenu({
   checkForUpdates,

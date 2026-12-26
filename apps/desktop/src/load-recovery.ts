@@ -1,4 +1,5 @@
 import type { WebContents } from "electron";
+import { PRODUCT_NAME } from "./product-name";
 
 const NAVIGATION_TIMEOUT_MS = 15_000;
 // Measured from commit, so it covers subresources and hydration. A page that
@@ -331,13 +332,13 @@ function getDesktopRecoveryPage(targetUrl: string) {
   return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>Inbox Zero</title><style>
+<title>${PRODUCT_NAME}</title><style>
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fafafa; color: #18181b; font: 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 main { max-width: 420px; padding: 40px; text-align: center; }
 h1 { font-size: 24px; letter-spacing: -.5px; } p { color: #52525b; line-height: 1.6; }
 a { display: inline-block; margin: 16px 0; padding: 12px 24px; background: #18181b; color: white; border-radius: 8px; text-decoration: none; }
 small { display: block; color: #71717a; }
-</style></head><body><main><h1>Connecting to Inbox Zero</h1>
+</style></head><body><main><h1>Connecting to ${PRODUCT_NAME}</h1>
 <p>We couldn't load your mailbox. Check your connection. We'll retry automatically.</p>
 <a href="${href}">Retry now</a><small>You can also use View → Reload.</small>
 </main></body></html>`)}`;

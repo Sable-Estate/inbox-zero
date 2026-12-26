@@ -54,10 +54,12 @@ import {
   messageContentRetentionCutoffMs,
   recentlyOpenedRetentionCutoffMs,
 } from "@inboxzero/mail-core/retention";
-import type {
-  BodyObservation,
-  ProviderChange,
-  SyncPage,
+import {
+  type BodyObservation,
+  type MessageSignals,
+  messageSignalsSchema,
+  type ProviderChange,
+  type SyncPage,
 } from "@inboxzero/mail-core/sync";
 import type { SqlTransaction, SqliteDriver } from "./driver";
 import {
@@ -1273,7 +1275,7 @@ export async function createSqliteMailStore(
         );
         const slice = rows.slice(0, page.pageSize);
         const contents = await tx.query(
-          `SELECT message_id, html, text, attachments_json, is_meeting_invitation, last_opened_at_ms FROM message_content WHERE account_id = ? AND message_id IN (${slice.map(() => "?").join(",") || "NULL"})`,
+          `SELECT message_id, html, text, attachments_json, is_meeting_invitation, signals_json, last_opened_at_ms FROM message_content WHERE account_id = ? AND message_id IN (${slice.map(() => "?").join(",") || "NULL"})`,
           [key.accountId, ...slice.map((row) => String(row.message_id))],
         );
         const openedIds: string[] = [];
@@ -1299,6 +1301,7 @@ export async function createSqliteMailStore(
                   text: await decodeMessageBody(bodyCodec, row.text),
                   attachments: parseStoredAttachments(row.attachments_json),
                   isMeetingInvitation: Number(row.is_meeting_invitation) === 1,
+                  signals: parseStoredSignals(row.signals_json),
                 },
               ] as const;
             }),
@@ -3736,12 +3739,13 @@ async function insertMessageContentRow(
   entry: PreEncodedBody,
 ) {
   await tx.execute(
-    `INSERT INTO message_content(account_id, message_id, version, html, text, attachments_json, is_meeting_invitation)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO message_content(account_id, message_id, version, html, text, attachments_json, is_meeting_invitation, signals_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(account_id, message_id) DO UPDATE SET
        version = excluded.version, html = excluded.html, text = excluded.text,
        attachments_json = excluded.attachments_json,
-       is_meeting_invitation = excluded.is_meeting_invitation`,
+       is_meeting_invitation = excluded.is_meeting_invitation,
+       signals_json = excluded.signals_json`,
     [
       entry.body.key.accountId,
       entry.body.key.messageId,
@@ -3750,6 +3754,7 @@ async function insertMessageContentRow(
       entry.encodedText,
       JSON.stringify(entry.body.attachments ?? []),
       entry.body.isMeetingInvitation ? 1 : 0,
+      entry.body.signals ? JSON.stringify(entry.body.signals) : null,
     ],
   );
 }
@@ -4036,6 +4041,18 @@ function parseOperationPayload(value: import("./driver").SqlValue) {
       conversationIds: [],
       messageIds: [],
     };
+  }
+}
+
+function parseStoredSignals(
+  value: import("./driver").SqlValue,
+): MessageSignals | undefined {
+  if (value === null || value === undefined) return;
+  try {
+    const result = messageSignalsSchema.safeParse(JSON.parse(String(value)));
+    return result.success ? result.data : undefined;
+  } catch {
+    return;
   }
 }
 

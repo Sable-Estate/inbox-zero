@@ -13,11 +13,16 @@ describe("MCP connections", () => {
 
   it("revokes one client without clearing other grants", async () => {
     prisma.oauthConsent.findFirst.mockResolvedValue({
-      clientId: "client-1",
+      client: { name: "Notes helper" },
     } as never);
     prisma.$transaction.mockResolvedValue([]);
 
-    await revokeMcpConnection({ userId: "user-1", clientId: "client-1" });
+    const result = await revokeMcpConnection({
+      userId: "user-1",
+      clientId: "client-1",
+    });
+
+    expect(result).toEqual({ appName: "Notes helper" });
 
     expect(prisma.$transaction).toHaveBeenCalled();
     expect(prisma.oauthAccessToken.deleteMany).toHaveBeenCalledWith({

@@ -59,6 +59,7 @@ import {
   SentMessageOpenStatus,
   type SentMessageOpenState,
 } from "@/components/email-list/SentMessageOpenStatus";
+import { countSentMessageRecipients } from "@/utils/email/sent-message-open/sent-message-open";
 import {
   getMessageTranslation,
   useThreadTranslation,
@@ -96,6 +97,9 @@ export function EmailMessage({
   onSelect,
   onNavigateMessage,
   sentMessageOpen,
+  notDeliveredAt,
+  notDeliveredToSome,
+  repliedAt,
   replyAnchor,
   composerSessionMessageId,
   onReplySent,
@@ -140,6 +144,9 @@ export function EmailMessage({
   onSelect?: () => void;
   onNavigateMessage?: (direction: -1 | 1) => void;
   sentMessageOpen?: SentMessageOpenState;
+  notDeliveredAt?: string;
+  notDeliveredToSome?: { address?: string };
+  repliedAt?: string;
   /** For a reply the provider hasn't sent yet: the message replies thread on. */
   replyAnchor?: ThreadMessage;
   /** Keeps a composer's draft when this message's id changes under it. */
@@ -478,6 +485,9 @@ export function EmailMessage({
         toggleDetails={toggleDetails}
         hasDraft={hasDraft || visibleDrafts.length > 0}
         sentMessageOpen={sentMessageOpen}
+        notDeliveredAt={notDeliveredAt}
+        notDeliveredToSome={notDeliveredToSome}
+        repliedAt={repliedAt}
       />
 
       {expanded && (
@@ -624,6 +634,9 @@ function MessageHeader({
   onToggleKeyDown,
   hasDraft,
   sentMessageOpen,
+  notDeliveredAt,
+  notDeliveredToSome,
+  repliedAt,
 }: {
   message: ParsedMessage;
   menu?: React.ReactNode;
@@ -639,6 +652,9 @@ function MessageHeader({
   onToggleKeyDown: React.KeyboardEventHandler<HTMLElement>;
   hasDraft: boolean;
   sentMessageOpen?: SentMessageOpenState;
+  notDeliveredAt?: string;
+  notDeliveredToSome?: { address?: string };
+  repliedAt?: string;
 }) {
   const { t, i18n } = useLingui();
   const { emailAccount, emailAccountId, userEmail } = useAccount();
@@ -836,9 +852,15 @@ function MessageHeader({
             {menu}
           </span>
         )}
-        {isSent &&
-          !message.labelIds?.includes(GmailLabel.DRAFT) &&
-          sentMessageOpen && <SentMessageOpenStatus open={sentMessageOpen} />}
+        {isSent && !message.labelIds?.includes(GmailLabel.DRAFT) && (
+          <SentMessageOpenStatus
+            open={sentMessageOpen}
+            notDeliveredAt={notDeliveredAt}
+            notDeliveredToSome={notDeliveredToSome}
+            repliedAt={repliedAt}
+            recipientCount={countSentMessageRecipients(message.headers)}
+          />
+        )}
         <time
           className="shrink-0 whitespace-nowrap text-muted-foreground text-xs"
           dateTime={message.headers.date}

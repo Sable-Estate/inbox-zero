@@ -23,6 +23,7 @@ import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { captureAiGeneration } from "@posthog/ai";
 import { jsonrepair } from "jsonrepair";
 import { saveAiUsage } from "@/utils/usage";
+import { readableRequest, readableTools } from "@/utils/llms/readable-request";
 import type { EmailAccountWithAI, UserAIFields } from "@/utils/llms/types";
 import {
   addUserErrorMessageWithNotification,
@@ -307,7 +308,7 @@ export function createGenerateText({
         promptHardening,
       });
       const protectedOptions = enforceSensitiveDataPolicy({
-        options: { ...options, instructions: systemText },
+        options: readableRequest({ ...options, instructions: systemText }),
         policy: emailAccount.sensitiveDataPolicy,
         logger,
         label,
@@ -495,7 +496,7 @@ export function createGenerateObject({
       });
       const protectedOptions = appendOllamaOnlySystemGuidance(
         enforceSensitiveDataPolicy({
-          options: { ...options, instructions: systemText },
+          options: readableRequest({ ...options, instructions: systemText }),
           policy: emailAccount.sensitiveDataPolicy,
           logger,
           label,
@@ -762,7 +763,7 @@ export async function chatCompletionStream(
     promptHardening,
   });
   const protectedMessages = enforceSensitiveDataPolicy({
-    options: { messages: hardenedMessages },
+    options: readableRequest({ messages: hardenedMessages }),
     policy: sensitiveDataPolicy,
     logger,
     label,
@@ -919,7 +920,7 @@ export async function toolCallAgentStream(options: ToolCallAgentStreamOptions) {
     promptHardening,
   });
   const protectedMessages = enforceSensitiveDataPolicy({
-    options: { messages: hardenedMessages },
+    options: readableRequest({ messages: hardenedMessages }),
     policy: sensitiveDataPolicy,
     logger,
     label,
@@ -1114,9 +1115,11 @@ function wrapToolsWithSensitiveDataPolicy<TTools extends ToolSet | undefined>({
   userId?: string;
   emailAccountId: string;
 }): TTools {
-  if (!tools || resolveSensitiveDataPolicy(policy) === "ALLOW") return tools;
+  if (!tools) return tools;
+  const readable = readableTools(tools);
+  if (resolveSensitiveDataPolicy(policy) === "ALLOW") return readable;
 
-  const protectedTools: ToolSet = { ...tools };
+  const protectedTools: ToolSet = { ...readable };
 
   for (const [toolName, toolDefinition] of Object.entries(protectedTools)) {
     const execute = toolDefinition.execute;

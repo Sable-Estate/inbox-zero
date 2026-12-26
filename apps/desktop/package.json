@@ -1,9 +1,9 @@
 {
   "name": "@inboxzero/desktop",
-  "productName": "Inbox Zero",
+  "productName": "Raven Elite",
   "private": true,
   "version": "0.1.0",
-  "description": "Electron shell for the Inbox Zero web app",
+  "description": "Electron shell for the Raven Elite web app",
   "author": "Inbox Zero",
   "type": "module",
   "main": "dist/main.js",

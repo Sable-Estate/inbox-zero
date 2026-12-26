@@ -365,7 +365,7 @@ describe("SearchScreen", () => {
     expect(screen.getByRole("link", { name: "Sign in again" })).toBeTruthy();
   });
 
-  it("sorts newest first on click once all is done", async () => {
+  it("sorts each group newest first once all sources have answered, and says so", async () => {
     const older = emailItem(
       "older",
       "Older subject",
@@ -385,14 +385,61 @@ describe("SearchScreen", () => {
     );
     renderScreen("?q=lease");
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Newest first" })).toBeTruthy();
+      expect(screen.getByText("Newest first")).toBeTruthy();
     });
-    const before = screen.getAllByRole("link").map((link) => link.textContent);
-    expect(before[0]).toContain("Older subject");
-    fireEvent.click(screen.getByRole("button", { name: "Newest first" }));
     const after = screen.getAllByRole("link").map((link) => link.textContent);
     expect(after[0]).toContain("Newer subject");
     expect(after[1]).toContain("Older subject");
+  });
+
+  it("shows names for every row and an address only where there is no name", async () => {
+    const live = {
+      ...emailItem("live", "From the app"),
+      people: [
+        "Dana Quill <dana@example.com>",
+        '"Park, Lee" <lee@example.com>',
+      ],
+    };
+    const indexed = {
+      ...emailItem("indexed", "From the index"),
+      people: ["Dana Quill", "kim@example.com"],
+    };
+    const sources = [status()];
+    mocks.fetch.mockResolvedValue(
+      streamResponse([
+        sourceLine(sources[0], [live, indexed]),
+        doneLine([live, indexed], sources),
+      ]),
+    );
+    renderScreen("?q=lease");
+    await waitFor(() => {
+      expect(screen.getByText(/Dana Quill, Park, Lee/)).toBeTruthy();
+    });
+    expect(screen.getByText(/Dana Quill, kim@example.com/)).toBeTruthy();
+    expect(screen.queryByText(/dana@example.com/)).toBeNull();
+  });
+
+  it("keeps rows where they arrived, and does not say Newest first, before the answer is whole", async () => {
+    const older = emailItem(
+      "older",
+      "Older subject",
+      "2026-12-01T00:00:00.000Z",
+    );
+    const newer = emailItem(
+      "newer",
+      "Newer subject",
+      "2026-12-20T00:00:00.000Z",
+    );
+    mocks.fetch.mockResolvedValue(
+      streamResponse([sourceLine(status(), [older, newer])]),
+    );
+    renderScreen("?q=lease");
+    await waitFor(() => {
+      expect(screen.getAllByRole("link").length).toBe(2);
+    });
+    const rows = screen.getAllByRole("link").map((link) => link.textContent);
+    expect(rows[0]).toContain("Older subject");
+    expect(screen.queryByText("Newest first")).toBeNull();
   });
 
   it("has:file filters the rows that arrived and says so", async () => {

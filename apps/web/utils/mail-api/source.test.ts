@@ -777,6 +777,57 @@ describe("createEmailProviderMailboxSource", () => {
     });
   });
 
+  it("reads a whole conversation with the message class for the open email", async () => {
+    const getThread = vi.fn().mockResolvedValue({ messages: [] });
+    const source = createEmailProviderMailboxSource({
+      accountId: "acc-1",
+      provider: {
+        name: "microsoft",
+        getThread,
+        async getThreadMessages() {
+          return [];
+        },
+      } as unknown as EmailProvider,
+    });
+    await source.readConversationMembership({
+      session: { accountId: "acc-1", generation: "g1" },
+      requestId: "r1",
+      signal: new AbortController().signal,
+      conversation: { accountId: "acc-1", conversationId: "c1" },
+      resolutionId: "res",
+      page: null,
+      pageSize: 2,
+    });
+    expect(getThread).toHaveBeenCalledWith("c1", {
+      complete: true,
+      includeMessageClass: true,
+    });
+  });
+
+  it("asks for the message class when the conversation read comes back empty", async () => {
+    const getThreadMessages = vi.fn().mockResolvedValue([]);
+    const source = createEmailProviderMailboxSource({
+      accountId: "acc-1",
+      provider: {
+        name: "microsoft",
+        getThread: vi.fn().mockResolvedValue({ messages: [] }),
+        getThreadMessages,
+      } as unknown as EmailProvider,
+    });
+    await source.readConversationMembership({
+      session: { accountId: "acc-1", generation: "g1" },
+      requestId: "r1",
+      signal: new AbortController().signal,
+      conversation: { accountId: "acc-1", conversationId: "c1" },
+      resolutionId: "res",
+      page: null,
+      pageSize: 2,
+    });
+    expect(getThreadMessages).toHaveBeenCalledWith("c1", {
+      includeMessageClass: true,
+    });
+  });
+
   it("enumerates mailbox pages including drafts", async () => {
     const getMessagesWithPagination = vi.fn().mockResolvedValue({
       messages: [],
@@ -1152,6 +1203,48 @@ describe("createEmailProviderMailboxSource", () => {
     ]);
     expect(result.value.requiredHydration).toEqual([
       { accountId: "acc-1", messageId: "empty-1" },
+    ]);
+  });
+
+  it("reads an automatic Outlook message again on its own so its message class is known", async () => {
+    const source = createEmailProviderMailboxSource({
+      accountId: "acc-1",
+      provider: {
+        name: "microsoft",
+        async getMessagesWithPagination() {
+          return {
+            messages: ["auto", "normal"].map((id) => ({
+              id,
+              threadId: "t1",
+              historyId: "9",
+              headers: { from: "ada@example.com" },
+              labelIds: ["INBOX"],
+              snippet: "Hi",
+              textPlain: "Hello",
+              automatic: id === "auto",
+            })),
+            nextPageToken: "next",
+          };
+        },
+        async getMailboxSyncPage() {
+          throw new Error("unused");
+        },
+      } as unknown as EmailProvider,
+    });
+    const result = await source.enumerate({
+      session: { accountId: "acc-1", generation: "g1" },
+      requestId: "r1",
+      signal: new AbortController().signal,
+      bootstrapId: "mailbox",
+      page: "{}",
+      pageSize: 50,
+    });
+    if (result.status !== "ok") throw new Error("expected ok");
+    expect(result.value.requiredHydration).toEqual([
+      { accountId: "acc-1", messageId: "auto" },
+    ]);
+    expect(result.value.bodies.map((body) => body.key.messageId)).toEqual([
+      "normal",
     ]);
   });
 

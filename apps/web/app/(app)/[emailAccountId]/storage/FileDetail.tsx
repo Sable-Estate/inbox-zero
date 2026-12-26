@@ -12,6 +12,7 @@ import {
   MoreHorizontalIcon,
   TagsIcon,
 } from "lucide-react";
+import { AddToProjectMenuItem } from "@/components/AddToProject";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toastSuccess } from "@/components/Toast";
+import { PlaceSuggestions } from "@/components/tags/PlaceSuggestions";
 import { tagChipElements } from "@/components/tags/TagChips";
 import { acceptOrRefuse } from "@/components/tags/tag-actions";
 import { TagPicker } from "@/components/tags/TagPicker";
@@ -31,8 +33,15 @@ import {
 } from "@/components/tags/use-tags";
 import { prefixPath } from "@/utils/path";
 import type { GetStorageSourceMessageResponse } from "@/app/api/user/storage/source-message/route";
+import type { EngineSource } from "@/utils/engine/types";
 import { formatFileSize, formatWhen, type StorageFileItem } from "./file-list";
 import { sourceWithSpace } from "@/utils/storage-ledger/space-label";
+
+const ENGINE_SOURCE_OF_FILE: Record<string, EngineSource> = {
+  raven_drive: "raven_drive",
+  google: "google_drive",
+  microsoft: "onedrive",
+};
 
 export function FileDetail({
   file,
@@ -131,6 +140,11 @@ export function FileDetail({
                 <Trans>Copy link</Trans>
               </DropdownMenuItem>
             )}
+            <AddToProjectMenuItem
+              target={{ kind: "file", storageFileId: file.id }}
+              source={ENGINE_SOURCE_OF_FILE[file.source] ?? "dropbox"}
+              canAdd={file.source in ENGINE_SOURCE_OF_FILE}
+            />
             {folder && (
               <DropdownMenuItem
                 onSelect={() => onShowFolder(folder, file.spaceId)}
@@ -171,6 +185,11 @@ export function FileDetail({
                 }
               </span>
             ))}
+          </div>
+        ) : null}
+        {canTag ? (
+          <div className="mt-2">
+            <PlaceSuggestions enabled place={place} />
           </div>
         ) : null}
 

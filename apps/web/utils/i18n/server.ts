@@ -70,6 +70,10 @@ const i18nInstances = Object.fromEntries(
   ]),
 ) as Record<Locale, I18n>;
 
+export function getI18nForLocale(locale: Locale): I18n {
+  return i18nInstances[locale];
+}
+
 export async function getLocale(): Promise<Locale> {
   const cookieStore = await cookies();
   return toLocale(cookieStore.get(LOCALE_COOKIE)?.value);

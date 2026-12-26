@@ -3,7 +3,6 @@
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useAction } from "next-safe-action/hooks";
 import Link from "next/link";
 import { Trash2, MoreVertical, Settings } from "lucide-react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
@@ -26,7 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAccounts } from "@/hooks/useAccounts";
-import { deleteEmailAccountAction } from "@/utils/actions/user";
+import { useDeleteEmailAccount } from "@/hooks/useDeleteEmailAccount";
 import { toastSuccess, toastError } from "@/components/Toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { prefixPath } from "@/utils/path";
@@ -35,17 +34,13 @@ import { getAddAccountBillingText } from "@/app/(app)/premium/config";
 import { usePremium } from "@/hooks/usePremium";
 import { PageHeader } from "@/components/PageHeader";
 import { PageWrapper } from "@/components/PageWrapper";
-import { logOut } from "@/utils/user";
 import { getAndClearAuthErrorCookie } from "@/utils/auth-cookies";
-import { getActionErrorMessage } from "@/utils/error";
 import { BRAND_NAME } from "@/utils/branding";
 import {
   CALENDAR_SCOPES,
   SCOPES as MICROSOFT_EMAIL_SCOPES,
 } from "@/utils/outlook/scopes";
 import { MICROSOFT_DRIVE_SCOPES } from "@/utils/drive/scopes";
-import { clearLocalMailAccountState } from "@/utils/mail-engine/clear-local-mail-account";
-import { clearOfflineMailCacheForAccount } from "@/utils/offline/clear-mail-cache";
 
 export default function AccountsPage() {
   const { t } = useLingui();
@@ -166,34 +161,9 @@ function AccountOptionsDropdown({
   onAccountDeleted: () => void;
 }) {
   const { t } = useLingui();
-  const { execute, isExecuting } = useAction(deleteEmailAccountAction, {
-    onSuccess: async () => {
-      toastSuccess({
-        title: t`Email account deleted`,
-        description: t`The email account has been deleted successfully.`,
-      });
-      onAccountDeleted();
-      if (emailAccount.isPrimary) {
-        await logOut("/login");
-      } else {
-        try {
-          await clearLocalMailAccountState(emailAccount.id);
-        } catch {
-          toastError({
-            title: t`Local mailbox still on this device`,
-            description: t`The account was deleted. Sign out to finish removing its mail from this device.`,
-          });
-        }
-        await clearOfflineMailCacheForAccount(emailAccount.id);
-      }
-    },
-    onError: (error) => {
-      toastError({
-        title: t`Error deleting email account`,
-        description: getActionErrorMessage(error.error),
-      });
-      onAccountDeleted();
-    },
+  const { execute, isExecuting } = useDeleteEmailAccount({
+    emailAccount,
+    onAccountDeleted,
   });
 
   return (

@@ -4,6 +4,8 @@ import { resolveMcpEmailAccount } from "@/utils/mcp/account-selection";
 import { mcpAccountSelectorShape } from "@/utils/mcp/email-tools";
 import { loadAttachmentSource } from "@/utils/mcp/attach-draft";
 import { archiveKindFor, listArchive } from "@/utils/mcp/archive";
+import { readableDescription } from "@/utils/ai/content-sanitizer";
+import { readableText } from "@/utils/ai/readable-text";
 import { extractPptxText, extractXlsxText } from "@/utils/mcp/office-text";
 import { extractTextFromDocument } from "@/utils/drive/document-extraction";
 import type { Logger } from "@/utils/logger";
@@ -111,7 +113,42 @@ const MAX_LISTED = 200;
 const PREVIEW_ENTRY_BYTES = 5 * 1024 * 1024;
 
 /** Reads one file's bytes (or lists an archive), whatever its type. */
-export async function readContent({
+export async function readContent(
+  input: Parameters<typeof readContentAsFound>[0],
+): Promise<Content> {
+  const found = await readContentAsFound(readableHtmlFile(input));
+  return {
+    ...found,
+    text: found.text === undefined ? undefined : readableText(found.text),
+    archive: found.archive && {
+      ...found.archive,
+      entries: found.archive.entries.map((entry) => ({
+        ...entry,
+        path: readableText(entry.path),
+      })),
+    },
+  };
+}
+
+// A web page is read as the text a reader sees, not as markup.
+function readableHtmlFile<
+  T extends { content: Buffer; filename: string; mimeType: string },
+>(input: T): T {
+  const isHtml =
+    input.mimeType.toLowerCase().startsWith("text/html") ||
+    /\.x?html?$/i.test(input.filename);
+  if (!isHtml) return input;
+  const { content } = input;
+  const utf16 = content[0] === 0xff && content[1] === 0xfe;
+  const text = content.toString(utf16 ? "utf16le" : "utf8");
+  return {
+    ...input,
+    content: Buffer.from(readableDescription(text)),
+    mimeType: "text/plain",
+  };
+}
+
+async function readContentAsFound({
   content,
   filename,
   mimeType,

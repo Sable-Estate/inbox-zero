@@ -3,6 +3,7 @@ import { msg } from "@lingui/core/macro";
 import {
   ArchiveIcon,
   BarChartBigIcon,
+  BriefcaseIcon,
   CalendarIcon,
   FileTextIcon,
   FolderIcon,
@@ -19,7 +20,10 @@ import {
   ShieldCheckIcon,
   SmartphoneIcon,
   SparklesIcon,
+  SunIcon,
   Users2Icon,
+  UsersIcon,
+  WorkflowIcon,
   ZapIcon,
 } from "lucide-react";
 import { prefixPath } from "@/utils/path";
@@ -34,6 +38,9 @@ export type NavigationFlags = {
   google: boolean;
   feedback: boolean;
   hasOrganization: boolean;
+  workflows: boolean;
+  projects: boolean;
+  contacts: boolean;
 };
 
 export type AppNavigationItem = {
@@ -70,7 +77,8 @@ export function getAppNavigation(
     (item) =>
       item.built &&
       (item.name !== "Messages" || flags.chatRead) &&
-      (item.name !== "Files" || flags.smartFiling),
+      (item.name !== "Files" || flags.smartFiling) &&
+      (item.name !== "Projects" || flags.projects),
   );
 }
 
@@ -91,9 +99,16 @@ export function getMoreItems(
     }));
 }
 
+/**
+ * `shownNames` are the destinations the bar being drawn really has. A page that
+ * is in the bar belongs to that item, so More only claims pages the bar lacks.
+ */
 export function isAppNavigationActive(
   item: { name: string; href: string },
   pathname: string,
+  shownNames: readonly string[] = APP_NAVIGATION.filter(
+    (navItem) => navItem.built,
+  ).map((navItem) => navItem.name),
 ) {
   const path = pathname.split("?")[0];
   if (item.name === "Emails")
@@ -104,6 +119,7 @@ export function isAppNavigationActive(
     if (isPathOrChild(path, item.href)) return true;
     const accountPath = item.href.slice(0, -"/more".length);
     return MORE_ITEMS.some((moreItem) => {
+      if (shownNames.includes(moreItem.name)) return false;
       const href = moreItem.path
         ? `${accountPath}${moreItem.path}`
         : moreItem.href;
@@ -113,6 +129,28 @@ export function isAppNavigationActive(
   return isPathOrChild(path, item.href);
 }
 
+/**
+ * `quietNames` are items a screen with its own, more specific menu keeps from
+ * showing as chosen, so only one row of the whole sidebar is.
+ */
+export function markActiveItems<T extends { name: string; href: string }>(
+  items: T[],
+  pathname: string,
+  quietNames: readonly string[] = [],
+) {
+  return items.map((item) => ({
+    ...item,
+    active:
+      !quietNames.includes(item.name) && isAppNavigationActive(item, pathname),
+  }));
+}
+
+/** The round compose button belongs to the two screens where writing starts. */
+export function showsMobileCompose(pathname: string) {
+  const [, , page, child] = pathname.split("?")[0].split("/");
+  return page === "today" || (page === "mail" && child !== "chats");
+}
+
 const APP_NAVIGATION: Array<
   Omit<AppNavigationItem, "condition"> & { href?: string }
 > = [
@@ -120,8 +158,8 @@ const APP_NAVIGATION: Array<
     name: "Today",
     label: msg`Today`,
     path: "/today",
-    icon: CalendarIcon,
-    built: false,
+    icon: SunIcon,
+    built: true,
   },
   {
     name: "Emails",
@@ -155,8 +193,8 @@ const APP_NAVIGATION: Array<
     name: "Projects",
     label: msg`Projects`,
     path: "/projects",
-    icon: FolderIcon,
-    built: false,
+    icon: BriefcaseIcon,
+    built: true,
   },
   {
     name: "More",
@@ -164,20 +202,6 @@ const APP_NAVIGATION: Array<
     path: "/more",
     icon: MoreHorizontalIcon,
     built: true,
-  },
-  {
-    name: "Contacts",
-    label: msg`Contacts`,
-    path: "/contacts",
-    icon: Users2Icon,
-    built: false,
-  },
-  {
-    name: "Workflows",
-    label: msg`Workflows`,
-    path: "/workflows",
-    icon: ZapIcon,
-    built: false,
   },
   {
     name: "Iris",
@@ -199,11 +223,33 @@ function moreItem(
 
 const MORE_ITEMS = [
   moreItem({
+    name: "Projects",
+    label: msg`Projects`,
+    description: msg`Share emails and files with colleagues`,
+    path: "/projects",
+    icon: BriefcaseIcon,
+  }),
+  moreItem({
+    name: "Contacts",
+    label: msg`Contacts`,
+    description: msg`People, across all your mailboxes`,
+    path: "/contacts",
+    icon: UsersIcon,
+  }),
+  moreItem({
     name: "Outputs",
     label: msg`Outputs`,
     description: msg`Answers from the assistant that you saved`,
     path: "/outputs",
     icon: FileTextIcon,
+  }),
+  moreItem({
+    name: "Workflows",
+    label: msg`Workflows`,
+    description: msg`Steps that run for you, by hand or on a schedule`,
+    path: "/workflows",
+    icon: WorkflowIcon,
+    condition: false,
   }),
   moreItem({
     name: "Rules and assistant",
@@ -291,7 +337,7 @@ const MORE_ITEMS = [
     name: "Discussions",
     label: msg`Discussions`,
     description: msg`Talk with your team`,
-    path: "/shared",
+    href: "/shared",
     icon: MessagesSquareIcon,
     condition: false,
   }),
@@ -358,8 +404,11 @@ export function withNavigationFlags(
     if (item.name === "Create organization") condition = !flags.hasOrganization;
     if (item.name === "Deep Clean") condition = flags.cleaner && flags.google;
     if (item.name === "Filing rules") condition = flags.smartFiling;
+    if (item.name === "Projects") condition = flags.projects;
+    if (item.name === "Contacts") condition = flags.contacts;
     if (item.name === "Cold Email Blocker") condition = flags.google;
     if (item.name === "Feedback") condition = flags.feedback;
+    if (item.name === "Workflows") condition = flags.workflows;
     return { ...item, condition };
   });
 }

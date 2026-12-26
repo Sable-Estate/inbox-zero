@@ -1,5 +1,6 @@
 import { addDays } from "date-fns/addDays";
 import { subDays } from "date-fns/subDays";
+import { readableDescription } from "@/utils/ai/content-sanitizer";
 import { createCalendarEventProviders } from "@/utils/calendar/event-provider";
 import type { CalendarEvent } from "@/utils/calendar/event-types";
 import type { Logger } from "@/utils/logger";
@@ -140,7 +141,8 @@ export async function getMeetingContext({
     ): MeetingContext => ({
       eventTitle: event.title,
       eventTime: event.startTime,
-      eventDescription: event.description,
+      eventDescription:
+        event.description && readableDescription(event.description),
       eventLocation: event.location,
       isPast,
     });

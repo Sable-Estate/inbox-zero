@@ -26,7 +26,8 @@ vi.mock("@/utils/prisma");
 vi.mock("@/env", () => ({
   env: {
     DIGEST_MAX_SUMMARIES_PER_24H: 50,
-    RESEND_FROM_EMAIL: "digest@example.com",
+    RESEND_FROM_EMAIL: "Made-Up Brand <digest@example.com>",
+    WHITELIST_FROM: "partner@example.com",
   },
 }));
 
@@ -144,7 +145,64 @@ describe("digest route action ownership", () => {
   });
 });
 
-function createRequest(actionId: string) {
+describe("digest route skips our own mail", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetEmailAccountWithAi.mockResolvedValue({
+      ...getEmailAccount(),
+      id: "account-a",
+      userId: "user-a",
+    });
+    mockCheckHasAccess.mockResolvedValue(true);
+    prisma.executedAction.findFirst.mockResolvedValue({
+      executedRule: { rule: { name: "Newsletters" } },
+    } as unknown as Awaited<
+      ReturnType<typeof prisma.executedAction.findFirst>
+    >);
+  });
+
+  it.each([
+    ["the configured sender, exactly", "Made-Up Brand <digest@example.com>"],
+    [
+      "the configured sender with another display name",
+      "Digest <digest@example.com>",
+    ],
+    [
+      "the sender this product shipped under",
+      "Inbox Zero <updates@transactional.getinboxzero.com>",
+    ],
+  ])("skips %s", async (_label, from) => {
+    const response = await POST(createRequest("owned-action-id", from));
+
+    expect(response.status).toBe(200);
+    expect(mockReserveDigestSummarySlot).not.toHaveBeenCalled();
+    expect(mockAiSummarizeEmailForDigest).not.toHaveBeenCalled();
+  });
+
+  it("still summarizes a foreign sender, also one on the whitelist", async () => {
+    prisma.digest.findFirst.mockResolvedValue({
+      id: "digest-a",
+      items: [],
+    } as unknown as Awaited<ReturnType<typeof prisma.digest.findFirst>>);
+    mockReserveDigestSummarySlot.mockResolvedValue({
+      reserved: true,
+      reservationId: null,
+      reservationSource: null,
+    });
+    mockAiSummarizeEmailForDigest.mockResolvedValue({ content: "Summarized" });
+
+    for (const from of [
+      "Partner <partner@example.com>",
+      "sender@example.com",
+    ]) {
+      await POST(createRequest("owned-action-id", from));
+    }
+
+    expect(mockAiSummarizeEmailForDigest).toHaveBeenCalledTimes(2);
+  });
+});
+
+function createRequest(actionId: string, from = "sender@example.com") {
   return new NextRequest("http://localhost:3000/api/ai/digest", {
     method: "POST",
     body: JSON.stringify({
@@ -153,7 +211,7 @@ function createRequest(actionId: string) {
       message: {
         id: "message-1",
         threadId: "thread-1",
-        from: "sender@example.com",
+        from,
         to: "user@example.com",
         subject: "Important update",
         content: "Please summarize this.",

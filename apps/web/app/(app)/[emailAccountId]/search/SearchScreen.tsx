@@ -58,6 +58,7 @@ import {
   type SearchPageState,
 } from "@/utils/search/search-url";
 import { cn } from "@/utils";
+import { extractNameFromEmail } from "@/utils/email";
 
 export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   const { t } = useLingui();
@@ -140,7 +141,6 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   const [state, setState] = useState<SearchStreamState>(
     initialSearchStreamState,
   );
-  const [sorted, setSorted] = useState(false);
   const runnerRef = useRef<ReturnType<typeof createSearchStreamRunner> | null>(
     null,
   );
@@ -150,23 +150,22 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
     const runner = runnerRef.current;
     if (!runner) return;
     if (!apiUrl) return;
-    setSorted(false);
     runner.start(apiUrl, setState);
     return () => runner.stop();
   }, [apiUrl]);
 
   const searchAgain = () => {
     if (!apiUrl) return;
-    setSorted(false);
     runnerRef.current?.start(apiUrl, setState);
   };
 
   const arrivedItems = hasFile
     ? state.items.filter((item) => item.kind === "file")
     : state.items;
-  const items = sorted
-    ? sortSearchItemsNewestFirst(arrivedItems)
-    : arrivedItems;
+  const done = state.phase === "done";
+  // Rows stay where they arrived while the index and the apps still answer, so
+  // nothing moves under a reader; once both are in, each group goes by date.
+  const items = done ? sortSearchItemsNewestFirst(arrivedItems) : arrivedItems;
   // Events come only from the index, so its group and chip wait for the index.
   const indexOn = state.sources.some((source) => source.id === "index");
   const groups = groupSearchItems(items).filter(
@@ -178,7 +177,6 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
   const running = state.phase === "running" && Boolean(apiUrl);
   const broken = state.phase === "broken";
   const signedOut = broken && state.httpStatus === 401;
-  const done = state.phase === "done";
 
   const kindCount = (kind: SearchKindFilter) =>
     kind === "all"
@@ -514,14 +512,10 @@ export function SearchScreen({ emailAccountId }: { emailAccountId: string }) {
                 </div>
               ) : (
                 <>
-                  {done && !sorted && visibleCount > 1 ? (
-                    <button
-                      type="button"
-                      onClick={() => setSorted(true)}
-                      className="mt-2 text-xs text-muted-foreground underline-offset-4 hover:underline"
-                    >
+                  {done && visibleCount > 1 ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
                       <Trans>Newest first</Trans>
-                    </button>
+                    </p>
                   ) : null}
                   {groups.map((group) =>
                     group.items.length === 0 && !running ? null : (
@@ -585,7 +579,8 @@ function ResultRow({
       ? mailboxes.find((candidate) => item.accounts.includes(candidate.email))
       : undefined;
   const meta = [
-    item.people.join(", "),
+    // A live row carries "Name <address>"; the address only stands where there is no name.
+    [...new Set(item.people.map(extractNameFromEmail))].join(", "),
     item.event ? formatEventWhen(item.event) : formatResultDate(item.date),
     item.event?.place ?? "",
     item.accounts.join(", "),

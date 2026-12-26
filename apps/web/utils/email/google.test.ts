@@ -189,6 +189,24 @@ describe("GmailProvider.sendEmail", () => {
     ).resolves.toEqual({ messageId: "sent-message-1" });
   });
 
+  it("does not fail a reply the provider accepted without an id", async () => {
+    gmailMailMock.replyToEmail.mockResolvedValueOnce({ data: {} });
+    const provider = new GmailProvider({} as any);
+    vi.spyOn(
+      provider as unknown as {
+        getReplyFromAddress: () => Promise<string | undefined>;
+      },
+      "getReplyFromAddress",
+    ).mockResolvedValue("me@example.com");
+
+    await expect(
+      provider.replyToEmail(
+        { id: "m1", threadId: "t1", headers: {} } as any,
+        "Hi",
+      ),
+    ).resolves.toEqual({ messageId: "" });
+  });
+
   it("fails when the provider omits the message ID", async () => {
     gmailMailMock.sendEmailWithPlainText.mockResolvedValueOnce({ data: {} });
     const provider = new GmailProvider({} as any);

@@ -41,42 +41,8 @@ export async function searchEngine(
     throw error;
   });
   if (!response) return emptyResult();
-  const existing = await prisma.$queryRaw<
-    { id: string; source: EngineSource; sourceRowId: string }[]
-  >`
-    SELECT c.id, c.source, c."sourceRowId" FROM "EngineConnection" c
-    WHERE c."personId" = ${person.id} AND c."retiredAt" IS NULL
-      AND EXISTS (
-        SELECT 1 FROM (${liveSourcesSql()}) l
-        WHERE l.source = c.source AND l.row_id = c."sourceRowId"
-          AND l.account_hash = c."accountHash" AND l.user_id = ${userId})`;
-  const connectionIds = new Set(existing.map((c) => c.id));
-  const sources = new Set(existing.map((c) => c.source));
-  const rowIdByConnection = new Map(existing.map((c) => [c.id, c.sourceRowId]));
-
-  // A file item is kept only while a live, allowed StorageFile row stands behind
-  // it; a team-space file whose member was taken off the team goes at once.
-  // Attachments of mail are file items too, but no StorageFile row stands behind them.
-  const isStoredFile = (i: { kind: string; source: EngineSource }) =>
-    i.kind === "file" && FILE_SOURCES.some((source) => source === i.source);
-  const fileItems = response.items.filter(isStoredFile);
-  const allowedFiles = await liveFileKeys({
-    userId,
-    fileItems,
-    rowIdByConnection,
-  });
-  const keptItems = response.items.filter((i) => {
-    if (!connectionIds.has(i.connection_id)) return false;
-    if (!isStoredFile(i)) return true;
-    const rowId = rowIdByConnection.get(i.connection_id);
-    return (
-      rowId !== undefined &&
-      allowedFiles.has(`${fileConnectionKey(i.source, rowId)}:${i.item_id}`)
-    );
-  });
-  const droppedFile = fileItems.some(
-    (i) => connectionIds.has(i.connection_id) && !keptItems.includes(i),
-  );
+  const { existing, connectionIds, sources, keptItems, droppedFile } =
+    await keepLiveItems(userId, person.id, response.items);
 
   // A link that is gone on our side but not yet retired counts as waiting too.
   const unretired = await prisma.engineConnection.findMany({
@@ -96,6 +62,62 @@ export async function searchEngine(
       : null,
     connections: existing,
   };
+}
+
+// The person's links that still exist on our side, with the row each opens in.
+export async function liveConnections(userId: string, personId: string) {
+  return prisma.$queryRaw<
+    { id: string; source: EngineSource; sourceRowId: string }[]
+  >`
+    SELECT c.id, c.source, c."sourceRowId" FROM "EngineConnection" c
+    WHERE c."personId" = ${personId} AND c."retiredAt" IS NULL
+      AND EXISTS (
+        SELECT 1 FROM (${liveSourcesSql()}) l
+        WHERE l.source = c.source AND l.row_id = c."sourceRowId"
+          AND l.account_hash = c."accountHash" AND l.user_id = ${userId})`;
+}
+
+// The one step that decides which rows the engine named are still the
+// person's to see: a row of a link that no longer exists on our side goes, and
+// so does a stored file without a live, allowed row behind it. A colleague's
+// copy has no connection of the person's and goes too.
+export async function keepLiveItems<
+  T extends {
+    item_id: string;
+    kind: string;
+    source: EngineSource;
+    connection_id: string;
+  },
+>(userId: string, personId: string, items: T[]) {
+  const existing = await liveConnections(userId, personId);
+  const connectionIds = new Set(existing.map((c) => c.id));
+  const sources = new Set(existing.map((c) => c.source));
+  const rowIdByConnection = new Map(existing.map((c) => [c.id, c.sourceRowId]));
+
+  // A file item is kept only while a live, allowed StorageFile row stands behind
+  // it; a team-space file whose member was taken off the team goes at once.
+  // Attachments of mail are file items too, but no StorageFile row stands behind them.
+  const isStoredFile = (i: { kind: string; source: EngineSource }) =>
+    i.kind === "file" && FILE_SOURCES.some((source) => source === i.source);
+  const fileItems = items.filter(isStoredFile);
+  const allowedFiles = await liveFileKeys({
+    userId,
+    fileItems,
+    rowIdByConnection,
+  });
+  const keptItems = items.filter((i) => {
+    if (!connectionIds.has(i.connection_id)) return false;
+    if (!isStoredFile(i)) return true;
+    const rowId = rowIdByConnection.get(i.connection_id);
+    return (
+      rowId !== undefined &&
+      allowedFiles.has(`${fileConnectionKey(i.source, rowId)}:${i.item_id}`)
+    );
+  });
+  const droppedFile = fileItems.some(
+    (i) => connectionIds.has(i.connection_id) && !keptItems.includes(i),
+  );
+  return { existing, connectionIds, sources, keptItems, droppedFile };
 }
 
 async function liveFileKeys({

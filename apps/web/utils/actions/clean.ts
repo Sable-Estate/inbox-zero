@@ -8,14 +8,14 @@ import {
 } from "@/utils/actions/clean.validation";
 import { bulkPublishToQstash } from "@/utils/upstash";
 import {
-  getLabel,
+  getLabelsByNames,
   getOrCreateInboxZeroLabel,
   GmailLabel,
   labelThread,
 } from "@/utils/gmail/label";
 import type { CleanThreadBody } from "@/app/api/clean/controller";
 import { isDefined } from "@/utils/types";
-import { inboxZeroLabels } from "@/utils/label";
+import { systemLabelNames } from "@/utils/label";
 import prisma from "@/utils/prisma";
 import { CleanAction } from "@/generated/prisma/enums";
 import { updateThread } from "@/utils/redis/clean";
@@ -107,7 +107,7 @@ export const cleanInboxAction = actionClient
                   type === "inbox"
                     ? [GmailLabel.INBOX]
                     : [GmailLabel.INBOX, GmailLabel.UNREAD],
-                excludeLabelNames: [inboxZeroLabels.processed.name],
+                excludeLabelNames: systemLabelNames("processed"),
               },
               maxResults: Math.min(maxEmails || 100, 100),
               pageToken: nextPageToken ?? undefined,
@@ -186,14 +186,17 @@ export const undoCleanInboxAction = actionClient
       // nothing to do atm if wasn't marked done
       if (!markedDone) return { success: true };
 
-      // get the label to remove
-      const markedDoneLabel = await getLabel({
-        name:
-          action === CleanAction.ARCHIVE
-            ? inboxZeroLabels.archived.name
-            : inboxZeroLabels.marked_read.name,
-        gmail,
-      });
+      // get the labels to remove, under either product name
+      const markedDoneLabelIds = (
+        await getLabelsByNames({
+          names: systemLabelNames(
+            action === CleanAction.ARCHIVE ? "archived" : "marked_read",
+          ),
+          gmail,
+        })
+      )
+        .map((label) => label.id)
+        .filter(isDefined);
 
       await labelThread({
         gmail,
@@ -204,7 +207,9 @@ export const undoCleanInboxAction = actionClient
             ? [GmailLabel.INBOX]
             : [GmailLabel.UNREAD],
         // undo our own labelling
-        removeLabelIds: markedDoneLabel?.id ? [markedDoneLabel.id] : undefined,
+        removeLabelIds: markedDoneLabelIds.length
+          ? markedDoneLabelIds
+          : undefined,
       });
 
       // Update Redis to mark this thread as undone

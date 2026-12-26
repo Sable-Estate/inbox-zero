@@ -52,6 +52,12 @@ export type DraftAttachmentUploadStart =
       totalBytes: number;
     };
 
+/**
+ * Runs on the finished HTML of a reply or forward right before it is sent, so
+ * the caller can add what belongs in the sent mail (the open-tracking picture).
+ */
+export type FinishOutgoingHtml = (html: string) => Promise<string> | string;
+
 export type SendEmailOptions = {
   /** Keep the provider's reply subject when changing it would break threading. */
   preserveThreadSubject?: boolean;
@@ -164,6 +170,8 @@ export type GetThreadOptions = {
   complete?: boolean;
   signal?: AbortSignal;
   includeDrafts?: boolean;
+  /** Outlook: also read each message's class, for the status line of the open email. */
+  includeMessageClass?: boolean;
 };
 
 export type ProviderMailboxSearch = {
@@ -291,6 +299,7 @@ export interface EmailProvider {
       bcc?: string;
       content?: string;
       from?: string;
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }>;
   getAccessToken(): string;
@@ -417,7 +426,10 @@ export interface EmailProvider {
   getSnoozeFolderIds?(): Promise<SnoozeFolderIds | null>;
   // Thread messages are returned in chronological order with drafts excluded unless requested.
   getThread(threadId: string, options?: GetThreadOptions): Promise<EmailThread>;
-  getThreadMessages(threadId: string): Promise<ParsedMessage[]>;
+  getThreadMessages(
+    threadId: string,
+    options?: Pick<GetThreadOptions, "includeMessageClass">,
+  ): Promise<ParsedMessage[]>;
   getThreadMessagesInInbox(threadId: string): Promise<ParsedMessage[]>;
   getThreads(folderId?: string): Promise<EmailThread[]>;
   getThreadsFromSenderWithSubject(
@@ -496,6 +508,7 @@ export interface EmailProvider {
       cc?: string;
       bcc?: string;
       attachments?: MailAttachment[];
+      finishHtml?: FinishOutgoingHtml;
     },
   ): Promise<{ messageId: string }>;
   searchContacts(query: string): Promise<EmailContact[]>;

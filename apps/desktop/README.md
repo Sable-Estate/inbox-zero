@@ -34,7 +34,7 @@ The app must remain running; hiding the Mac window is supported, fully quitting 
 
 ## Record diagnostics
 
-Help → Record Diagnostics… captures 30 seconds of performance data while the user reproduces a slowdown (clicking the progress notification stops early). It writes an `Inbox-Zero-Diagnostics-<timestamp>` folder to Downloads and reveals it:
+Help → Record Diagnostics… captures 30 seconds of performance data while the user reproduces a slowdown (clicking the progress notification stops early). It writes a `Raven-Elite-Diagnostics-<timestamp>` folder to Downloads and reveals it:
 
 - `trace.json.gz`: a Chromium trace of the main and renderer processes (timeline, task, IPC, and sampled JS stack categories). Open it in the DevTools Performance panel or [Perfetto](https://ui.perfetto.dev). Paint, layer, and screenshot categories are excluded, and URL query strings are stripped.
 - `diagnostics.json`: app, Electron, and OS versions, per-process CPU and memory, system memory, mail database file sizes, and local mail engine sync and queue counts. It contains no messages, subjects, or addresses.
@@ -60,7 +60,7 @@ repository access. If you have access, use a revision that supports
 with a Developer ID provisioning profile for the helper. The script produces
 `ios/build/menubar/InboxZeroMenuBar.app`. Stage the signed bundle in
 `apps/desktop/build/menubar/` before running the macOS packaging command. The
-packager places it in `Inbox Zero.app/Contents/Library/LoginItems/` and preserves
+packager places it in `Raven Elite.app/Contents/Library/LoginItems/` and preserves
 the helper signature and entitlements so the outer app's notarization can cover both.
 The hosted Desktop Release workflow stages an encrypted, checksum-pinned copy of
 the signed bundle. It uses the `MENUBAR_ARTIFACT_KEY` secret in the

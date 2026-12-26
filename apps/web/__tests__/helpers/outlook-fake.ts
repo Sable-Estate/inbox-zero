@@ -5,6 +5,7 @@ export type FakeOutlookMail = {
   from: { name: string; address: string };
   to: string[];
   cc: string[];
+  bcc?: string[];
   received: number;
   modified: number;
   changeKey: string;
@@ -36,6 +37,7 @@ const MESSAGE_FIELDS = new Set([
   "from",
   "toRecipients",
   "ccRecipients",
+  "bccRecipients",
   "receivedDateTime",
   "lastModifiedDateTime",
   "changeKey",
@@ -188,6 +190,7 @@ export class FakeOutlook {
     if (!/IdType="ImmutableId"/.test(headers.Prefer ?? ""))
       throw new Error("FakeOutlook: Prefer IdType ImmutableId is missing");
     const link = this.parseLink(url);
+    if (link && "value" in (link as object)) return link;
     if (link) return this.listMessages(link.params, link.skip);
     const path = url.split("?")[0]!;
     const wellKnown = /^\/me\/mailFolders\/(\w+)$/.exec(path);
@@ -212,13 +215,46 @@ export class FakeOutlook {
         });
       return this.render(mail, params);
     }
+    if (path === "/me/mailFolders/sentitems/messages")
+      return this.listSent(params, Number(params.$skip ?? 0));
     if (path === "/me/messages")
       return this.listMessages(params, Number(params.$skip ?? 0));
     throw new Error(`FakeOutlook: refused request ${url}`);
   }
 
+  // The ids of the sent folder, a page at a time.
+  private listSent(params: Record<string, string>, skip: number) {
+    const sent = this.folderId("sentitems");
+    const found = [...this.mails.values()]
+      .filter((m) => m.parentFolderId === sent && !this.hidden.has(m.id))
+      .sort((a, b) => (a.id < b.id ? -1 : 1));
+    const top = Number(params.$top);
+    if (!(top > 0)) throw new Error("FakeOutlook: $top is missing");
+    if ((params.$select ?? "") !== "id")
+      throw new Error("FakeOutlook: the sent list selects the id only");
+    const result: Record<string, unknown> = {
+      value: found.slice(skip, skip + top).map((m) => ({ id: m.id })),
+    };
+    if (skip + top < found.length) {
+      result["@odata.nextLink"] =
+        `https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages?$skip=${skip + top}&$top=${top}&$select=id`;
+    }
+    return result;
+  }
+
   private parseLink(url: string) {
     if (!/^https?:\/\//.test(url)) return null;
+    if (
+      url.startsWith(
+        "https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages",
+      )
+    ) {
+      const u = new URL(url);
+      return this.listSent(
+        { $top: u.searchParams.get("$top") ?? "", $select: "id" },
+        Number(u.searchParams.get("$skip") ?? 0),
+      ) as never;
+    }
     if (!url.startsWith("https://graph.microsoft.com/v1.0/me/messages")) {
       throw new Error(`FakeOutlook: refused link ${url}`);
     }
@@ -337,6 +373,7 @@ export class FakeOutlook {
       },
       toRecipients: mail.to.map(person),
       ccRecipients: mail.cc.map(person),
+      bccRecipients: (mail.bcc ?? []).map(person),
       receivedDateTime: seconds(mail.received),
       lastModifiedDateTime: seconds(mail.modified),
       changeKey: mail.changeKey,

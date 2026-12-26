@@ -7,6 +7,10 @@ import type { ContactsResponse } from "@/app/api/user/contacts/route";
 import { matchRecentSearches } from "@/store/mail-search-history";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { env } from "@/env";
+import {
+  mergeContactSuggestions,
+  useEngineContacts,
+} from "../compose/contact-suggestions";
 import { cn } from "@/utils";
 
 export type MailSearchSuggestion = {
@@ -59,6 +63,12 @@ export function useMailSearchSuggestions({
     },
   );
 
+  const engineContacts = useEngineContacts({
+    emailAccountId,
+    query: debouncedDraft,
+    active: enabled,
+  });
+
   // SWR runs onSuccess only for the hook that starts a request, so a cached or
   // deduplicated response has to latch from the data instead of a callback.
   if (contacts?.reconnectRequired && !contactsUnavailable) {
@@ -76,7 +86,12 @@ export function useMailSearchSuggestions({
   // pointer, so they only show once the debounced fetch matches the input.
   const matchedContacts =
     normalizedDraft && normalizedDraft === debouncedDraft
-      ? (contacts?.contacts ?? [])
+      ? mergeContactSuggestions(
+          [],
+          engineContacts,
+          contacts?.contacts ?? [],
+          new Set(),
+        )
       : [];
   const contactSuggestions: MailSearchSuggestion[] = matchedContacts.map(
     (contact) => ({

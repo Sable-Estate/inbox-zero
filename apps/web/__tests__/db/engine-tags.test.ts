@@ -28,13 +28,20 @@ vi.mock("@/env", async (importOriginal) => {
 
 import prisma from "@/utils/prisma";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
-import { ingest, putTagOn } from "@/utils/engine/client";
+import {
+  decideTagSuggestion,
+  type EngineHttpError,
+  ingest,
+  putTagOn,
+} from "@/utils/engine/client";
 import { ensureEngineConnection } from "@/utils/engine/identity";
 import {
   applyTagStates,
   createTagOnPlaces,
   deletePersonTag,
   deleteTagIfUnused,
+  getSubject,
+  PartlyChangedError,
   listPersonTags,
   renamePersonTag,
   restoreDeletedTag,
@@ -96,6 +103,21 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
     vi.restoreAllMocks();
   });
   afterAll(cleanup);
+
+  it("an Undo for a person the engine has none of says it cannot be undone", async () => {
+    const result = await applyTagStates({
+      userId: "tags-nobody",
+      entries: [
+        {
+          place: thread("tags-nobody", 0),
+          tagId: "t-none",
+          state: "suggested",
+          decisionIds: ["d-none"],
+        },
+      ],
+    });
+    expect(result).toEqual({ applied: 0, settled: false, outdated: true });
+  });
 
   it("two people: neither sees, puts on, filters by or deletes the other's tag, also with the other's mailbox, file, conversation or tag id", async () => {
     const mine = await tag("tags-a", "Secret plan", "project");
@@ -282,6 +304,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
   });
 
   it("Undo restores the mixed state of ten emails in two mailboxes", async () => {
+    // An engine that does not know lists in decisions: the plain way.
+    engine.decisionsOn = true;
+    engine.decisionListsOn = false;
     const t = await tag("tags-a", "Mixed", "project");
     const places = [
       ...Array.from({ length: 5 }, (_, n) => thread("tags-a", n)),
@@ -315,6 +340,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
   });
 
   it("a refused suggestion comes back", async () => {
+    // An engine that does not know lists in decisions: the plain way.
+    engine.decisionsOn = true;
+    engine.decisionListsOn = false;
     const t = await tag("tags-a", "Refuse", "topic");
     const place: TagPlace = { kind: "file", fileId: "sf-a-0" };
     await applyTagStates({
@@ -336,6 +364,9 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
   });
 
   it("a refused suggestion on an email conversation comes back as a suggestion, not accepted", async () => {
+    // An engine that does not know lists in decisions: the plain way.
+    engine.decisionsOn = true;
+    engine.decisionListsOn = false;
     const t = await tag("tags-a", "Refuse mail", "topic");
     const place = thread("tags-a", 5);
     await applyTagStates({
@@ -364,6 +395,562 @@ describe.skipIf(!process.env.RUN_DB_TESTS)("Engine tags", () => {
         (u) => !!u.suggested,
       ),
     ).toEqual([true]);
+  });
+
+  it("newest engine: refuse a suggestion, undo, refuse again; the suggestion comes back each time", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Refuse twice", "topic");
+    const places: TagPlace[] = [
+      { kind: "file", fileId: "sf-a-0" },
+      thread("tags-a", 6),
+    ];
+    await applyTagStates({
+      userId: "tags-a",
+      entries: places.map((place) => ({
+        place,
+        tagId: t.id,
+        state: "suggested" as const,
+      })),
+    });
+    // The engine keeps a plain take-off as a refusal: only a decision comes back.
+    engine.refusesTakeOff = true;
+    const read = async () =>
+      Object.values((await readPlaceTags("tags-a", places)).tags).map((v) =>
+        v.map((u) => !!u.suggested),
+      );
+    for (let round = 0; round < 2; round++) {
+      const { before, settled } = await setTagOnPlaces({
+        userId: "tags-a",
+        places,
+        tagId: t.id,
+        state: "off",
+      });
+      expect(settled).toBe(true);
+      expect(before.every((b) => b.decisionIds)).toBe(true);
+      expect(await read()).toEqual([[], []]);
+      expect(await rows()).toBe(0);
+      await applyTagStates({ userId: "tags-a", entries: before });
+      expect(await read()).toEqual([[true], [true]]);
+    }
+    expect(
+      engine.requests.filter((r) => r.path === "/v1/decisions"),
+    ).toHaveLength(2);
+  });
+
+  it("the fake engine is as strict as the engine: other fields throw, an unknown action is 400", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Strict", "topic");
+    const subject = (await getSubject("tags-a"))!;
+    const items = [{ connection_id: "x", item_id: "y" }];
+    const status = (action: string, extra: object) =>
+      decideTagSuggestion(
+        subject,
+        t.id,
+        action as "refuse",
+        {
+          items,
+          ...extra,
+        } as never,
+      ).then(
+        () => 200,
+        (e: EngineHttpError) => e.status,
+      );
+    // The fake throws, which the client reports as no answer at all.
+    expect(await status("refuse", { answer: "refuse" })).toBe(0);
+    expect(await status("refuse", { note: "x" })).toBe(0);
+    expect(engine.unknownFields).toHaveLength(2);
+    engine.unknownFields = [];
+    expect(await status("forget", {})).toBe(400);
+    expect(await status("refuse", { items: "no" })).toBe(400);
+    expect(await status("refuse", {})).toBe(200);
+  });
+
+  it("an engine that does not know lists in decisions answers 400: one plain take-off or put-on, no error", async () => {
+    engine.decisionsOn = true;
+    engine.decisionListsOn = false;
+    const places: TagPlace[] = [
+      { kind: "file", fileId: "sf-a-0" },
+      thread("tags-a", 7),
+    ];
+    for (const state of ["off", "on"] as const) {
+      // A refusal is kept, so each round has a tag of its own.
+      const t = await tag("tags-a", `No lists ${state}`, "topic");
+      await applyTagStates({
+        userId: "tags-a",
+        entries: places.map((place) => ({
+          place,
+          tagId: t.id,
+          state: "suggested" as const,
+        })),
+      });
+      engine.requests.length = 0;
+      const { settled } = await setTagOnPlaces({
+        userId: "tags-a",
+        places,
+        tagId: t.id,
+        state,
+      });
+      expect(settled).toBe(true);
+      const paths = engine.requests.map((r) => r.path);
+      expect(paths.filter((p) => p === "/v1/decisions")).toHaveLength(1);
+      // The plain way, as before decisions: one request per mailbox or drive
+      // (a suggestion first goes on, then off), together the same items and threads.
+      const plain = engine.requests.filter((r) =>
+        /^\/v1\/tags\/[^/]+\/items(\/remove)?$/.test(r.path),
+      );
+      const last = plain.filter((r) =>
+        r.path.endsWith(state === "off" ? "/items/remove" : "/items"),
+      );
+      expect(last.flatMap((r) => r.body.items ?? []).length).toBeGreaterThan(0);
+      expect(last.flatMap((r) => r.body.threads ?? []).length).toBeGreaterThan(
+        0,
+      );
+    }
+  });
+
+  it("newest engine: refusing a conversation and undoing it brings the suggestion back; a later change says Can't undo once", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Thread refuse", "topic");
+    const place = thread("tags-a", 8);
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    engine.refusesTakeOff = true;
+    const read = async () =>
+      (await readPlaceTags("tags-a", [place])).tags[placeKey(place)].map(
+        (u) => !!u.suggested,
+      );
+    const first = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    expect(first.before[0].decisionIds).toBeTruthy();
+    expect(await read()).toEqual([]);
+    expect(
+      (await applyTagStates({ userId: "tags-a", entries: first.before }))
+        .settled,
+    ).toBe(true);
+    expect(await read()).toEqual([true]);
+
+    const second = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    const undone = await applyTagStates({
+      userId: "tags-a",
+      entries: second.before,
+    });
+    expect(undone).toMatchObject({ settled: false, outdated: true });
+    expect(await read()).toEqual([false]);
+  });
+
+  it("Undo after another change is outdated and the screen shows the tag as it is", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Outdated", "topic");
+    const place: TagPlace = { kind: "file", fileId: "sf-a-1" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    // Put on by hand meanwhile.
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    const undone = await applyTagStates({ userId: "tags-a", entries: before });
+    expect(undone.settled).toBe(false);
+    expect(
+      engine.requests.some(
+        (r) => r.path.endsWith("/undo") && r.method === "POST",
+      ),
+    ).toBe(true);
+    expect(
+      (await readPlaceTags("tags-a", [place])).tags[placeKey(place)].map(
+        (u) => !!u.suggested,
+      ),
+    ).toEqual([false]);
+  });
+
+  it("Undo while the engine does not answer still puts the accepted tags back", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Mixed undo", "topic");
+    const accepted = thread("tags-a", 7);
+    const suggested: TagPlace = { kind: "file", fileId: "sf-a-1" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [
+        { place: accepted, tagId: t.id, state: "on" },
+        { place: suggested, tagId: t.id, state: "suggested" },
+      ],
+    });
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [accepted, suggested],
+      tagId: t.id,
+      state: "off",
+    });
+    engine.forced.push({
+      status: 503,
+      code: "storage_unavailable",
+      match: (r) => r.path.endsWith("/undo"),
+    });
+    await expect(
+      applyTagStates({ userId: "tags-a", entries: before }),
+    ).rejects.toMatchObject({ status: 503 });
+    const read = (await readPlaceTags("tags-a", [accepted])).tags[
+      placeKey(accepted)
+    ];
+    expect(read.map((u) => !!u.suggested)).toEqual([false]);
+  });
+
+  it("an Undo that is outdated for one place is not recorded as done for the others", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Outdated batch", "topic");
+    const places: TagPlace[] = [
+      thread("tags-a", 8),
+      { kind: "file", fileId: "sf-a-1" },
+    ];
+    await applyTagStates({
+      userId: "tags-a",
+      entries: places.map((place) => ({
+        place,
+        tagId: t.id,
+        state: "suggested" as const,
+      })),
+    });
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places,
+      tagId: t.id,
+      state: "off",
+    });
+    await setTagOnPlaces({
+      userId: "tags-a",
+      places: [places[0]],
+      tagId: t.id,
+      state: "on",
+    });
+    const undone = await applyTagStates({ userId: "tags-a", entries: before });
+    expect(undone.settled).toBe(false);
+  });
+
+  it("newest engine: accepting a suggestion is a decision too, and Undo brings the suggestion back", async () => {
+    engine.decisionsOn = true;
+    engine.refusesTakeOff = true;
+    const t = await tag("tags-a", "Accept undo", "topic");
+    const place: TagPlace = { kind: "file", fileId: "sf-a-0" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    expect(before[0].decisionIds).toBeTruthy();
+    const read = async () =>
+      (await readPlaceTags("tags-a", [place])).tags[placeKey(place)].map(
+        (u) => !!u.suggested,
+      );
+    expect(await read()).toEqual([false]);
+    await applyTagStates({ userId: "tags-a", entries: before });
+    expect(await read()).toEqual([true]);
+  });
+
+  it("a refusal whose first answer is late is still one decision", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Late answer", "topic");
+    const place: TagPlace = { kind: "file", fileId: "sf-a-0" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    let first = true;
+    engine.onRequest = async (r) => {
+      if (r.path === "/v1/decisions" && first) {
+        first = false;
+        await new Promise((resolve) => setTimeout(resolve, 3500));
+      }
+    };
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "off",
+    });
+    expect(before[0].decisionIds).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(engine.decisions.size).toBe(1);
+  });
+
+  it("a press that waits is not overtaken by a decision: the newest press goes the plain way", async () => {
+    engine.decisionsOn = true;
+    const t = await tag("tags-a", "Waiting", "topic");
+    const place: TagPlace = { kind: "file", fileId: "sf-a-0" };
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested" }],
+    });
+    // An Undo that has not gone yet.
+    await applyTagStates({
+      userId: "tags-a",
+      entries: [{ place, tagId: t.id, state: "suggested", prelude: "on,off" }],
+      delaySend: true,
+    });
+    expect(await rows()).toBeGreaterThan(0);
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places: [place],
+      tagId: t.id,
+      state: "on",
+    });
+    expect(before[0].decisionIds).toBeUndefined();
+    expect(engine.requests.some((r) => r.path === "/v1/decisions")).toBe(false);
+  });
+
+  it("an engine without the route (404) or failing (500): the person is told, one warning with the code, no tag in the log, no plain press", async () => {
+    for (const [status, code] of [
+      [404, "not_found"],
+      [500, "internal_error"],
+    ] as const) {
+      engine.decisionsOn = true;
+      engine.forced = [
+        {
+          status,
+          code,
+          match: (r) => r.path === "/v1/decisions",
+        },
+      ];
+      logged.length = 0;
+      const t = await tag("tags-a", `Secret topic ${status}`, "topic");
+      const place: TagPlace = { kind: "file", fileId: "sf-a-0" };
+      await applyTagStates({
+        userId: "tags-a",
+        entries: [{ place, tagId: t.id, state: "suggested" }],
+      });
+      engine.requests.length = 0;
+      await expect(
+        setTagOnPlaces({
+          userId: "tags-a",
+          places: [place],
+          tagId: t.id,
+          state: "off",
+        }),
+      ).rejects.toMatchObject({ status, code });
+      expect(
+        engine.requests.filter((r) => /\/v1\/tags\/[^/]+\/items/.test(r.path)),
+      ).toEqual([]);
+      const warnings = logged.filter((l) =>
+        l.includes("Tag decision not sent"),
+      );
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain(code);
+      expect(logged.join("\n")).not.toContain("Secret topic");
+      engine.forced = [];
+    }
+  });
+
+  it("more than 500 conversations in one click: parts of 500, one undo takes them all back", async () => {
+    engine.decisionsOn = true;
+    await index("tags-a", 520, 10);
+    const t = await tag("tags-a", "Many", "topic");
+    const places = Array.from({ length: 520 }, (_, i) => thread("tags-a", i));
+    for (let i = 0; i < places.length; i += 100)
+      await applyTagStates({
+        userId: "tags-a",
+        entries: places.slice(i, i + 100).map((place) => ({
+          place,
+          tagId: t.id,
+          state: "suggested" as const,
+        })),
+      });
+    engine.requests.length = 0;
+    const { before } = await setTagOnPlaces({
+      userId: "tags-a",
+      places,
+      tagId: t.id,
+      state: "off",
+    });
+    const decisions = engine.requests.filter((r) => r.path === "/v1/decisions");
+    expect(decisions.map((r) => (r.body.threads ?? []).length)).toEqual([
+      500, 20,
+    ]);
+    expect(engine.decisions.size).toBe(2);
+    expect(before[0].decisionIds).toHaveLength(1);
+    expect(before[519].decisionIds).toHaveLength(1);
+    const { settled, outdated } = await applyTagStates({
+      userId: "tags-a",
+      entries: before,
+    });
+    expect({ settled, outdated }).toEqual({ settled: true, outdated: false });
+    expect([...engine.decisions.values()].every((d) => d.undone)).toBe(true);
+    const read = await readPlaceTags("tags-a", [places[0], places[519]]);
+    expect(
+      Object.values(read.tags).map((u) => u.map((x) => !!x.suggested)),
+    ).toEqual([[true], [true]]);
+  });
+
+  describe("a click of two parts", () => {
+    const secondPart = (r: { path: string; body?: any }) =>
+      r.path === "/v1/decisions" && (r.body?.threads ?? []).length === 20;
+    const setup = async (name: string) => {
+      engine.decisionsOn = true;
+      await index("tags-a", 520, 10);
+      const t = await tag("tags-a", name, "topic");
+      const places = Array.from({ length: 520 }, (_, i) => thread("tags-a", i));
+      for (let i = 0; i < places.length; i += 100)
+        await applyTagStates({
+          userId: "tags-a",
+          entries: places.slice(i, i + 100).map((place) => ({
+            place,
+            tagId: t.id,
+            state: "suggested" as const,
+          })),
+        });
+      logged.length = 0;
+      return { t, places };
+    };
+
+    it("the second part fails: nothing stays decided, one warning", async () => {
+      const { t, places } = await setup("Secret many a");
+      engine.forced = [
+        { status: 500, code: "internal_error", match: secondPart },
+      ];
+      await expect(
+        setTagOnPlaces({
+          userId: "tags-a",
+          places,
+          tagId: t.id,
+          state: "off",
+        }),
+      ).rejects.toMatchObject({ status: 500, code: "internal_error" });
+      engine.forced = [];
+      expect(engine.decisions.size).toBe(1);
+      expect([...engine.decisions.values()].every((d) => d.undone)).toBe(true);
+      const warnings = logged.filter((l) =>
+        l.includes("Tag decision not sent"),
+      );
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("internal_error");
+      expect(logged.join("\n")).not.toContain("Secret many");
+    });
+
+    it("the second part fails and taking back the first fails too: the person is told some may have changed", async () => {
+      const { t, places } = await setup("Secret many b");
+      engine.forced = [
+        { status: 500, code: "internal_error", match: secondPart },
+        {
+          status: 500,
+          code: "internal_error",
+          match: (r) => /^\/v1\/decisions\/[^/]+\/undo$/.test(r.path),
+        },
+      ];
+      await expect(
+        setTagOnPlaces({
+          userId: "tags-a",
+          places,
+          tagId: t.id,
+          state: "off",
+        }),
+      ).rejects.toBeInstanceOf(PartlyChangedError);
+      engine.forced = [];
+      const warnings = logged.filter((l) =>
+        l.includes("Tag decision partly done and not taken back"),
+      );
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("internal_error");
+      expect(warnings[0]).toContain("partsLeft");
+      expect(warnings[0]).toMatch(/partsLeft\W+1\b/);
+      expect(
+        [...engine.decisions.values()].filter((d) => !d.undone),
+      ).toHaveLength(1);
+      expect(logged.some((l) => l.includes("Tag decision not sent"))).toBe(
+        false,
+      );
+      expect(logged.join("\n")).not.toContain("Secret many");
+    });
+
+    it.each([
+      [404, "not_found"],
+      [409, "undo_outdated"],
+    ])("the second part fails and taking back the first answers %s: the plain failure, no partly done", async (status, code) => {
+      const { t, places } = await setup(`Secret many ${status}`);
+      engine.forced = [
+        { status: 500, code: "internal_error", match: secondPart },
+        {
+          status,
+          code,
+          match: (r) => /^\/v1\/decisions\/[^/]+\/undo$/.test(r.path),
+        },
+      ];
+      await expect(
+        setTagOnPlaces({
+          userId: "tags-a",
+          places,
+          tagId: t.id,
+          state: "off",
+        }),
+      ).rejects.toMatchObject({ status: 500, code: "internal_error" });
+      engine.forced = [];
+      expect(
+        logged.some((l) =>
+          l.includes("Tag decision partly done and not taken back"),
+        ),
+      ).toBe(false);
+      expect(
+        logged.filter((l) => l.includes("Tag decision not sent")),
+      ).toHaveLength(1);
+    });
+
+    it("Undo pressed twice, the second part failing the first time: the second press ends well", async () => {
+      const { t, places } = await setup("Many c");
+      const { before } = await setTagOnPlaces({
+        userId: "tags-a",
+        places,
+        tagId: t.id,
+        state: "off",
+      });
+      let undos = 0;
+      engine.forced = [
+        {
+          status: 500,
+          code: "internal_error",
+          match: (r) =>
+            /^\/v1\/decisions\/[^/]+\/undo$/.test(r.path) && ++undos === 2,
+        },
+      ];
+      await expect(
+        applyTagStates({ userId: "tags-a", entries: before }),
+      ).rejects.toMatchObject({ status: 500 });
+      engine.forced = [];
+      const again = await applyTagStates({ userId: "tags-a", entries: before });
+      expect({ settled: again.settled, outdated: again.outdated }).toEqual({
+        settled: true,
+        outdated: false,
+      });
+      expect([...engine.decisions.values()].every((d) => d.undone)).toBe(true);
+    });
   });
 
   it("engine down: Undo does not take away the tags that were there before", async () => {

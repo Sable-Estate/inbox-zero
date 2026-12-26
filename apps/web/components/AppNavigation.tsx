@@ -22,6 +22,8 @@ import {
   useMeetingRecorderEnabled,
 } from "@/hooks/useFeatureFlags";
 import { useFolders } from "@/hooks/useFolders";
+import { usePeopleEnabled } from "@/hooks/usePeopleEnabled";
+import { useProjectsEnabled } from "@/hooks/useProjectsEnabled";
 import { useCurrentOrganization } from "@/hooks/useCurrentOrganization";
 import { useLabelCounts } from "@/hooks/useLabelCounts";
 import { useLabels } from "@/hooks/useLabels";
@@ -31,10 +33,11 @@ import { useComposeModal } from "@/providers/ComposeModalProvider";
 import { isGoogleProvider } from "@/utils/email/provider-types";
 import { getShortcutHint } from "@/lib/shortcuts/registry";
 import { useTeamNav } from "@/components/team-comments/use-team-nav";
+import { useWorkflowsEnabled } from "@/hooks/useWorkflowsEnabled";
 import {
   getAppNavigation,
   getMoreItems,
-  isAppNavigationActive,
+  markActiveItems,
   type NavigationFlags,
 } from "./app-navigation";
 
@@ -72,9 +75,11 @@ export function useAppNavigation() {
 export function AppNavigation({
   collapsed = false,
   onCompose,
+  quietNames,
 }: {
   collapsed?: boolean;
   onCompose?: () => void;
+  quietNames?: readonly string[];
 }) {
   const { t } = useLingui();
   const { onOpen } = useComposeModal();
@@ -117,23 +122,24 @@ export function AppNavigation({
         </SidebarMenu>
       </SidebarGroup>
       <SidebarGroup className="py-0">
-        <AppNavigationLinks />
+        <AppNavigationLinks quietNames={quietNames} />
       </SidebarGroup>
     </>
   );
 }
 
-export function AppNavigationLinks() {
+export function AppNavigationLinks({
+  quietNames,
+}: {
+  quietNames?: readonly string[];
+}) {
   const { t } = useLingui();
   const { pathname, items } = useNavigationItems();
   return (
     <nav aria-label={t`Primary navigation`}>
       <SideNavMenu
         aria-label="Primary"
-        items={items.map((item) => ({
-          ...item,
-          active: isAppNavigationActive(item, pathname),
-        }))}
+        items={markActiveItems(items, pathname, quietNames)}
         activeHref={pathname}
       />
     </nav>
@@ -158,5 +164,8 @@ export function useNavigationFlags(chatRead: boolean): NavigationFlags {
     google: isGoogleProvider(provider),
     feedback: true,
     hasOrganization: Boolean(useCurrentOrganization()),
+    workflows: useWorkflowsEnabled(),
+    projects: useProjectsEnabled(),
+    contacts: usePeopleEnabled(),
   };
 }

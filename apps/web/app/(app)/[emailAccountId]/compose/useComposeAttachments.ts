@@ -629,7 +629,7 @@ function createComposeAttachmentMetadata(
     disposition,
     ...(disposition === "inline"
       ? {
-          contentId: `${id}@inboxzero.local`,
+          contentId: `${id}@ravenelite.local`,
         }
       : {}),
   };

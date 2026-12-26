@@ -10,6 +10,7 @@ import {
   forwardEmailText,
 } from "@/utils/gmail/forward";
 import type { ParsedMessage } from "@/utils/types";
+import type { FinishOutgoingHtml } from "@/utils/email/types";
 import { createReplyContent } from "@/utils/gmail/reply";
 import { redirectToEmailTestSink } from "@/utils/email/test-sink";
 import { renderReplyBodyHtml } from "@/utils/email/reply-body-html";
@@ -42,6 +43,7 @@ import {
   buildQuotedPlainText,
   quotePlainTextContent,
 } from "@/utils/email/quoted-plain-text";
+import { BRAND_NAME } from "@/utils/branding";
 
 const logger = createScopedLogger("gmail/mail");
 
@@ -102,7 +104,7 @@ const createRawMailMessage = async ({
       headerMessageId: replyToEmail?.headerMessageId || "",
       references: replyToEmail?.references,
     }),
-    headers: { "X-Mailer": "Inbox Zero Web" },
+    headers: { "X-Mailer": `${BRAND_NAME} Web` },
   });
 };
 
@@ -227,6 +229,7 @@ export async function replyToEmail(
     bcc?: string;
     attachments?: Attachment[];
     timeZone?: string;
+    finishHtml?: FinishOutgoingHtml;
   },
 ) {
   ensureEmailSendingEnabled();
@@ -252,7 +255,7 @@ export async function replyToEmail(
     replyTo: options?.replyTo,
     subject: formatReplySubject(message.headers.subject),
     messageText,
-    messageHtml: html,
+    messageHtml: await finishHtml(html, options?.finishHtml),
     attachments: options?.attachments,
     replyToEmail: {
       threadId: message.threadId,
@@ -284,6 +287,7 @@ export async function forwardEmail(
     content?: string;
     from?: string;
     timeZone?: string;
+    finishHtml?: FinishOutgoingHtml;
   },
 ) {
   ensureEmailSendingEnabled();
@@ -334,11 +338,14 @@ export async function forwardEmail(
       message,
       timeZone: options.timeZone,
     }),
-    messageHtml: forwardEmailHtml({
-      content: options.content ?? "",
-      message,
-      timeZone: options.timeZone,
-    }),
+    messageHtml: await finishHtml(
+      forwardEmailHtml({
+        content: options.content ?? "",
+        message,
+        timeZone: options.timeZone,
+      }),
+      options.finishHtml,
+    ),
     replyToEmail: {
       threadId: message.threadId || "",
       references: "",
@@ -606,4 +613,8 @@ function getGmailSendMetadata(raw: string, body: MailSendEmailBody) {
     mimeBytes: mime.length,
     attachmentCount: body.attachments?.length ?? 0,
   };
+}
+
+async function finishHtml(html: string, finish?: FinishOutgoingHtml) {
+  return finish ? await finish(html) : html;
 }

@@ -87,13 +87,15 @@ export async function expectThreadReaderBody(
 }
 
 /**
- * Mailboxes other than the inbox sit behind the collapsed "More" group, which
+ * Mailboxes other than the inbox sit behind the collapsed "More folders" group, which
  * stays open once a view inside it is showing.
  */
 export async function openMailboxFromSidebar(page: Page, name: string) {
   const link = page.getByRole("link", { name: new RegExp(`^${name}`) });
   if (!(await link.isVisible())) {
-    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page
+      .getByRole("button", { name: "More folders", exact: true })
+      .click();
   }
   // Clicking a clipped row scrolls the expanding group and moves the target.
   await expect(link).toBeInViewport({ ratio: 1 });

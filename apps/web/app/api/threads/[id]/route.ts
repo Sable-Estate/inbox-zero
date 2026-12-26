@@ -51,6 +51,7 @@ export const GET = withEmailProvider(
         id,
         {
           includeDrafts,
+          includeMessageClass: true,
           ...(searchParams.get("complete") === "true"
             ? { complete: true, signal: request.signal }
             : {}),

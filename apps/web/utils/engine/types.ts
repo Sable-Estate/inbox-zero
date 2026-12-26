@@ -98,6 +98,7 @@ export type SearchRequest = {
     dates?: { from?: string; to?: string };
     source?: EngineSource[];
     thread?: string;
+    project?: string;
   };
   cursor?: string;
   limit?: number;
@@ -165,3 +166,218 @@ export type TagItemsResponse = {
   removed?: number;
   missing?: { items: TagItemRef[]; threads: TagThreadRef[] };
 };
+
+export type ProjectKind = "project" | "legal";
+
+export type EngineSubject = {
+  id: string;
+  org_id: string;
+  owner_id: string | null;
+  name: string;
+  type: ProjectKind;
+  archived: boolean;
+  needs_owner: boolean;
+};
+
+export type EngineSharedItem = {
+  id: string;
+  person_id: string;
+  org_id: string;
+  subject_id: string;
+  shared_by: string;
+  connection_id: string;
+  item_id: string;
+  source: EngineSource;
+  shared_at: string;
+  live_only: boolean;
+  container_ids: string[];
+  item: EngineItem | Record<string, never>;
+  sharer_left: boolean;
+};
+
+export type EngineSubjectDetail = EngineSubject & {
+  members: {
+    subject_id: string;
+    person_id: string;
+    role: string;
+    org_id: string;
+  }[];
+  copies: EngineSharedItem[];
+  live_refs: EngineSharedItem[];
+  count: number;
+};
+
+export type AddressBookKind = "saved" | "other";
+
+export type AddressBookEntry = {
+  entry_id: string;
+  name?: string;
+  addresses: string[];
+  linkedin?: string;
+};
+
+export type AddressBookPageRequest = {
+  connection_id: string;
+  epoch: string;
+  book: string;
+  kind: AddressBookKind;
+  mode: "full" | "changes";
+  run_id: string;
+  after?: string;
+  page: number;
+  final: boolean;
+  entries: AddressBookEntry[];
+  removed: string[];
+};
+
+export type AddressBookPageResponse = {
+  run_id: string;
+  page: number;
+  complete: boolean;
+  entry_count: number;
+};
+
+export type AddressBookListing = {
+  books: {
+    connection_id: string;
+    book: string;
+    kind: AddressBookKind;
+    last_run: string | null;
+    needs_full: boolean;
+    entry_count: number;
+  }[];
+};
+
+export type ContactLinkRequest = {
+  links: {
+    connection_id: string;
+    item_id: string;
+    address: string;
+    linkedin: string;
+  }[];
+};
+
+export type ContactLinkResponse = { saved: number; skipped: number };
+
+export type LinkedinSource = "hand" | "address_book" | "signature";
+
+export type EngineContact = {
+  id: string;
+  name: string | null;
+  names: string[];
+  addresses: string[];
+  // Chat ids; never shown.
+  handles: string[];
+  item_count: number;
+  newest_date: string | null;
+  automatic: boolean;
+  me: boolean;
+  saved: boolean;
+  written_to: boolean;
+  linkedin: { url: string; from: LinkedinSource } | null;
+  suggestions: ContactSuggestion[];
+};
+
+// "These two are the same person". `contacts` and `addresses` are not in the
+// same order; an address may be a chat id, so the other person is read for
+// what is shown.
+export type ContactSuggestion = {
+  kind: "same_person";
+  contacts: string[];
+  name: string | null;
+  addresses: string[];
+};
+
+export type ContactsRequest = {
+  words?: string;
+  cursor?: string;
+  limit?: number;
+  address?: string;
+  written_to?: true;
+  linkedin?: "none";
+};
+
+export type ContactsResponse = {
+  contacts: EngineContact[];
+  next_cursor: string | null;
+};
+
+export type DecisionAction = "refuse" | "set";
+
+export type LinkedinDecisionRequest = {
+  kind: "linkedin";
+  action: DecisionAction;
+  // Left out when the engine gave no id: null is a 400.
+  contact: string;
+  url: string;
+};
+
+export type OpenItemDecisionRequest = {
+  kind: "open_item";
+  action: "done" | "keep" | "them_waiting";
+  thread: string;
+  contact?: string;
+};
+
+export type SamePersonDecisionRequest = {
+  kind: "same_person";
+  action: "accept" | "refuse";
+  contacts: [string, string];
+};
+
+export type ProjectRefusalRequest = {
+  kind: "project";
+  action: "refuse";
+  item: { connection_id: string; item_id: string };
+  project_id: string;
+};
+
+export type ItemSuggestion = {
+  item: { connection_id: string; item_id: string };
+  name: string;
+  reason: string;
+  strength: number;
+} & (
+  | { kind: "tag"; tag_id: string; tag_kind: TagKind }
+  | { kind: "project"; project_id: string; members_count: number }
+);
+
+export type ItemSuggestionsResponse = { suggestions: ItemSuggestion[] };
+
+export type DecisionResponse = { decision: { id: string } };
+
+export type TimelineRequest = {
+  contact: string;
+  cursor?: string;
+  limit?: number;
+};
+
+export type TimelineDirection = "from" | "to" | "with";
+
+// The same items a search gives, plus how the person stands to each.
+export type TimelineItem = SearchResponse["items"][number] & {
+  direction: TimelineDirection;
+  // A colleague's copy in a project of the person's.
+  shared?: boolean;
+  // The address of theirs this item came from, when the engine names it.
+  address?: string;
+};
+
+export type TimelineResponse = {
+  items: TimelineItem[];
+  next_cursor: string | null;
+};
+
+export type OpenItemsRequest = { contact: string };
+
+export type EngineOpenItem = {
+  kind: string;
+  thread: string;
+  waiting_on: "me" | "them";
+  contact_id: string | null;
+  item: { connection_id: string; item_id: string };
+  date: string | null;
+  quiet: boolean;
+};
+
+export type OpenItemsResponse = { items: EngineOpenItem[] };

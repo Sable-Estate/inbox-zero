@@ -89,6 +89,7 @@ vi.mock("@/utils/redis", () => ({
 }));
 
 import prisma from "@/utils/prisma";
+import { forgetAddressBookSupport } from "@/utils/engine/address-books/support";
 import { FakeEngine } from "@/__tests__/helpers/engine-fake";
 import { FakeOutlook } from "@/__tests__/helpers/outlook-fake";
 import { unregisterEngineFeed } from "@/utils/engine/feed";
@@ -137,6 +138,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
         });
       }
       clock = new Date("2026-12-25T10:00:00Z");
+      forgetAddressBookSupport();
       registerEngineFeed("microsoft_mail", mailFeed);
       a = new FakeOutlook();
       b = new FakeOutlook();
@@ -262,6 +264,75 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect((await readerOf("engine-b")).tries).toBe(0);
     });
 
+    it("Bcc of sent mail goes, of received mail never; old sent mail once more, once only", async () => {
+      const sentFolder = a.folderId("sentitems");
+      engine.books.absent = true;
+      a.add({
+        id: "s1",
+        parentFolderId: sentFolder,
+        bcc: ["bcc1@example.invalid"],
+      });
+      a.add({ id: "r1", bcc: ["stranger@example.invalid"] });
+      await step();
+      const everything = () => JSON.stringify(engine.requests);
+      expect(everything()).not.toContain("bcc1@");
+      const reads = (id: string) =>
+        engine
+          .ingestRequests()
+          .flatMap((r) => r.body.items)
+          .filter((i: { item_id: string }) => i.item_id === id).length;
+      expect([reads("s1"), reads("r1")]).toEqual([1, 1]);
+
+      engine.books.absent = false;
+      forgetAddressBookSupport();
+      await step();
+      await step();
+      await step();
+      expect(everything()).toContain("bcc1@");
+      expect(everything()).not.toContain("stranger@");
+      expect([reads("s1"), reads("r1")]).toEqual([2, 1]);
+      await step();
+      await step();
+      expect([reads("s1"), reads("r1")]).toEqual([2, 1]);
+    });
+
+    it("an engine that blips does not take the Bcc of sent mail away", async () => {
+      const sentFolder = a.folderId("sentitems");
+      a.add({
+        id: "s1",
+        parentFolderId: sentFolder,
+        bcc: ["bcc1@example.invalid"],
+      });
+      await step();
+      await step();
+      await step();
+      const conn = await link();
+      expect((await readerOf("engine-a")).bccDone).toBe(true);
+      const sends = () =>
+        engine
+          .ingestRequests()
+          .flatMap((r) => r.body.items)
+          .filter((i: { item_id: string }) => i.item_id === "s1");
+      const before = sends().length;
+      forgetAddressBookSupport();
+      engine.down = 503;
+      // the permanent-deletion check and a change meet an engine that is not answering
+      await step(2 * 24 * 60 * MINUTE);
+      engine.down = null;
+      forgetAddressBookSupport();
+      await step();
+      await step();
+      const people = engine
+        .visibleItems(conn.id)
+        .filter((i) => i.item_id === "s1")
+        .flatMap((i) => (i.people ?? []) as { role: string }[]);
+      expect(people.some((p) => p.role === "bcc")).toBe(true);
+      // not sent again without its Bcc
+      const last = sends().at(-1) as { people?: { role: string }[] };
+      expect(last.people?.some((p) => p.role === "bcc")).toBe(true);
+      expect(sends().length).toBeLessThanOrEqual(before + 1);
+    });
+
     it("words planted in body, preview and attachment data are never requested, stored, sent or logged; no address or subject in logs", async () => {
       a.add({
         id: "p1",
@@ -282,7 +353,7 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       await step(HOUR());
       world.broken.clear();
       const urls = JSON.stringify(a.calls);
-      for (const word of ["body", "Preview", "contentBytes", "bcc", "Bcc"])
+      for (const word of ["body", "Preview", "contentBytes"])
         expect(urls).not.toContain(word);
       const everything = JSON.stringify(
         [

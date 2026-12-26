@@ -4,6 +4,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThreadActionsMenu } from "./ThreadActionsMenu";
 
+vi.mock("@/utils/actions/projects", () => ({
+  addToProjectAction: {},
+  createProjectAction: {},
+}));
 vi.mock("@/providers/EmailAccountProvider", () => ({
   useAccount: () => ({ provider: "google", userEmail: "user@example.com" }),
 }));

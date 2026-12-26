@@ -16,6 +16,7 @@ import {
   SectionHeader,
 } from "@/components/Typography";
 import { Button } from "@/components/ui/button";
+import { useWorkflowsEnabled } from "@/hooks/useWorkflowsEnabled";
 import { useAccount } from "@/providers/EmailAccountProvider";
 import {
   deleteOutputAction,
@@ -30,6 +31,7 @@ export function OutputDetail({ outputId }: { outputId: string }) {
   const { t } = useLingui();
   const { emailAccountId } = useAccount();
   const router = useRouter();
+  const workflowsEnabled = useWorkflowsEnabled();
 
   const { mutate } = useSWRConfig();
   const outputKey = `/api/user/outputs/${outputId}`;
@@ -109,6 +111,22 @@ export function OutputDetail({ outputId }: { outputId: string }) {
             <SavedOutputText text={data.text} />
 
             <div className="flex gap-2 max-[820px]:flex-col">
+              {workflowsEnabled && (
+                <Button
+                  asChild
+                  size="lg"
+                  className="max-[820px]:min-h-11 max-[820px]:w-full"
+                >
+                  <Link
+                    href={prefixPath(
+                      emailAccountId,
+                      `/workflows/new?output=${encodeURIComponent(outputId)}`,
+                    )}
+                  >
+                    <Trans>Make a workflow</Trans>
+                  </Link>
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="lg"

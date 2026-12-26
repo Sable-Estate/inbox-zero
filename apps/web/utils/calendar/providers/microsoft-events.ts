@@ -59,6 +59,7 @@ type MicrosoftEvent = {
   onlineMeetingProvider?: string;
   isCancelled?: boolean;
   isAllDay?: boolean;
+  originalStartTimeZone?: string;
   singleValueExtendedProperties?: Array<{ id: string; value: string }>;
   responseStatus?: { response?: string };
 };
@@ -396,7 +397,12 @@ export class MicrosoftCalendarEventProvider implements CalendarEventProvider {
         ),
       startTime: new Date(event.start?.dateTime || Date.now()),
       endTime: new Date(event.end?.dateTime || Date.now()),
-      ...(event.isAllDay ? { isAllDay: true } : {}),
+      ...(event.isAllDay
+        ? {
+            isAllDay: true,
+            originalTimeZone: event.originalStartTimeZone || undefined,
+          }
+        : {}),
       organizerEmail: event.organizer?.emailAddress?.address || undefined,
       isOrganizer: event.isOrganizer,
       userDeclined: event.responseStatus?.response

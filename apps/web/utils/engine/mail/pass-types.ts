@@ -30,6 +30,9 @@ export type ReaderState = {
   checkCursor: string | null;
   checkNumber: number;
   checkNextAt: Date | null;
+  bccCursor: string | null;
+  bccDone: boolean;
+  bccOn: boolean;
 };
 
 export type MappedMail = {
@@ -92,6 +95,8 @@ export type MailAdapter<M> = {
   map(message: M, version: number): MappedMail;
   changes(): Promise<void>;
   catchUpPage(): Promise<void>;
+  // One page of the list of sent mail, to read it once more with its Bcc.
+  sentPage?(): Promise<void>;
   // After catch-up and the due rows: more work of its own, or false.
   more?(): Promise<boolean>;
 };
@@ -102,6 +107,8 @@ export type PassTools = {
   emailAccountId: string;
   clock: RunClock;
   state: ReaderState;
+  // The engine takes the Bcc of mail the person sent.
+  bcc: boolean;
   commit(change: Commit): Promise<void>;
   keepLease(): Promise<void>;
   versionNow(): number;
