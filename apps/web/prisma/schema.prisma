@@ -3438,7 +3438,7 @@ model EngineMailItem {
   messageId    String
   seq          Int     @default(autoincrement())
   version      BigInt? // empty until sent
-  mark         String? // Gmail historyId of the message when it was read
+  mark         String? // provider history id or stored-feed payload hash
   files        Int     @default(0)
   due          Int     @default(0)
 
