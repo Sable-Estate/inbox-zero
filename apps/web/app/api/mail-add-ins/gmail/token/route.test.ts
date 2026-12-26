@@ -81,6 +81,19 @@ describe("Gmail extension token route", () => {
     );
   });
 
+  it("logs nothing, on success or failure", async () => {
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map(
+      (method) => vi.spyOn(console, method).mockImplementation(() => {}),
+    );
+    await post({ emailAddress: "a@example.com" });
+    prisma.emailAccount.findFirst.mockRejectedValue(
+      new Error("failed for a@example.com"),
+    );
+    await post({ emailAddress: "a@example.com" });
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
   it("answers nothing when the database fails", async () => {
     prisma.emailAccount.findFirst.mockRejectedValue(new Error("down"));
     await expectEmpty(await post({ emailAddress: "a@example.com" }));
