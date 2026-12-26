@@ -115,7 +115,9 @@ function indexResult(overrides: Partial<SearchResult> = {}): SearchResult {
   };
 }
 
-function attachmentRow(overrides: Partial<EngineItem> = {}): EngineItem {
+function attachmentRow(
+  overrides: Partial<SearchResult["items"][number]> = {},
+): SearchResult["items"][number] {
   return {
     item_id: "m1/file/0",
     kind: "file",
@@ -131,7 +133,7 @@ function attachmentRow(overrides: Partial<EngineItem> = {}): EngineItem {
     source: "gmail",
     matched: ["query:harbor", "query:harbor:title"],
     ...overrides,
-  } as EngineItem;
+  };
 }
 
 function liveMail(messages: ParsedMessage[]) {
