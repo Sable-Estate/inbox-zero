@@ -1,19 +1,12 @@
-// Mail that a person or a program set up to be answered by nobody: out of
-// office, bulk, failed delivery. Headers are lowercase keys.
-export function isAutomaticMail(headers: Record<string, string | undefined>) {
-  const get = (name: string) => headers[name]?.trim().toLowerCase();
+import { getAutomaticKind } from "@/utils/reply-tracker/automatic-message";
 
-  const autoSubmitted = get("auto-submitted");
-  if (autoSubmitted && autoSubmitted !== "no") return true;
-  if (headers["x-autoreply"] !== undefined) return true;
-  if (headers["x-autorespond"] !== undefined) return true;
-  const precedence = get("precedence");
-  if (
-    precedence &&
-    ["auto_reply", "bulk", "junk", "list"].includes(precedence)
-  ) {
+// Mail that a person or a program set up to be answered by nobody: out of
+// office, bulk, failed delivery. Headers are lowercase keys. The base function
+// leaves out Precedence bulk, junk and list on purpose; for sending they count.
+export function isAutomaticMail(headers: Record<string, string | undefined>) {
+  if (getAutomaticKind({ headers } as Parameters<typeof getAutomaticKind>[0])) {
     return true;
   }
-  const from = get("from") ?? "";
-  return /(^|[<\s])(mailer-daemon|postmaster)@/.test(from);
+  const precedence = headers.precedence?.trim().toLowerCase();
+  return !!precedence && ["bulk", "junk", "list"].includes(precedence);
 }

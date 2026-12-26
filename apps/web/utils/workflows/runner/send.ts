@@ -127,7 +127,7 @@ export async function prepareLetter({
   const resolved = resolveRecipients({
     to: step.to ?? [],
     sendingMailbox: sending.mailbox,
-    target,
+    target: triggerMailOnly(ctx, target),
     ownAddresses: env.person.filter.ownAddresses,
   });
   if (!resolved.ok) return skip(resolved.code);
@@ -344,7 +344,18 @@ export async function continueSend({
 
   // Claim uncertain (or answered otherwise): by the letter if one exists.
   const row = await findScheduledEmail(letter.emailAccountId, id);
-  if (row) return fromLetter(letter, id, env, now);
+  if (row) {
+    // A letter still waiting goes the way of a held one: allowed again, then
+    // released here, so it does not depend on the general cron being fast.
+    if (row.heldForUndo && row.status === "PENDING") {
+      return {
+        kind: "stage",
+        stage: "held",
+        waitUntil: new Date(row.sendAt.getTime() + AFTER_UNDO_MS),
+      };
+    }
+    return fromLetter(letter, id, env, now);
+  }
   const cancelled = await cancelHeldEmail(letter.emailAccountId, id);
   if (cancelled === "cancelled") {
     await dropForwardDraft(env, letter);
@@ -546,7 +557,7 @@ async function recipientsNow({
   const resolved = resolveRecipients({
     to: step.to ?? [],
     sendingMailbox: sending.mailbox,
-    target,
+    target: triggerMailOnly(ctx, target),
     ownAddresses: env.person.filter.ownAddresses,
   });
   return resolved.ok ? resolved.recipients : null;
@@ -584,6 +595,12 @@ function chooseMailbox(
   if (fromTrigger) return { mailbox: fromTrigger };
   if (person.mailboxes.length === 1) return { mailbox: person.mailboxes[0] };
   return { code: "choose_mailbox" };
+}
+
+// `sender` and `thread` mean the mail that started the run, never a mail a
+// search found.
+function triggerMailOnly<T>(ctx: RunContext, target: T | null) {
+  return ctx.trigger && isMailItem(ctx.trigger) ? target : null;
 }
 
 function prefixed(prefix: string, subject: string) {

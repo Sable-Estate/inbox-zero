@@ -81,6 +81,7 @@ export function createFakeEngine() {
       version: 1,
       name: "Test workflow",
       kind: "workflow",
+      trigger: { type: "hand" },
       app: "raven-elite",
       confirmed: true,
       state: "ready",
