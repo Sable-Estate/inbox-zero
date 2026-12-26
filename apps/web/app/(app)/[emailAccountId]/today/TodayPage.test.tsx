@@ -1,12 +1,23 @@
 /** @vitest-environment jsdom */
 
 import type React from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@lingui/react";
 import { i18n } from "@lingui/core";
 import { TodayPage } from "./TodayPage";
 
+const waitingActions = vi.hoisted(() => ({
+  finish: vi.fn(),
+  followUp: vi.fn(),
+  busy: [] as string[],
+}));
 const hooks = vi.hoisted(() => ({
   needs: vi.fn(),
   chats: vi.fn(),
@@ -23,6 +34,9 @@ vi.mock("./use-today-data", async (importOriginal) => ({
   useMeetings: hooks.meetings,
   useNewEmails: hooks.fresh,
   useNowOnReturn: () => new Date(),
+}));
+vi.mock("./use-waiting-actions", () => ({
+  useWaitingActions: () => waitingActions,
 }));
 vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.ComponentProps<"a">) => (
@@ -150,6 +164,75 @@ beforeEach(() => {
   hooks.fresh.mockReturnValue(ok(threads(0)));
 });
 afterEach(cleanup);
+
+const waitingRow = (id: string, extra = {}) => ({
+  threadId: id,
+  emailAccountId: "box-a",
+  name: "Pat Example",
+  subject: `Subject ${id}`,
+  snippet: "words",
+  date: "2026-12-20T10:00:00Z",
+  messageId: `${id}-m`,
+  lateDays: null as number | null,
+  ...extra,
+});
+
+describe("late rows in Waiting on others", () => {
+  const showWaiting = (rows: unknown[]) =>
+    hooks.waiting.mockReturnValue(
+      ok({ rows, failedAccountIds: [], moreAccountIds: [], rules: rulesOn }),
+    );
+  const block = () => screen.getByRole("region", { name: "Waiting on others" });
+
+  it("says how long a late email has waited, with the real number", () => {
+    hooks.needs.mockReturnValue(ok(threads(0)));
+    showWaiting([
+      waitingRow("a", { lateDays: 4 }),
+      waitingRow("b", { lateDays: 1 }),
+    ]);
+    renderPage();
+    expect(within(block()).getByText("No reply after 4 days")).toBeTruthy();
+    expect(within(block()).getByText("No reply after 1 day")).toBeTruthy();
+  });
+
+  it("gives a row that is not late neither a note nor buttons", () => {
+    hooks.needs.mockReturnValue(ok(threads(0)));
+    showWaiting([waitingRow("a")]);
+    renderPage();
+    expect(within(block()).queryByText(/No reply after/)).toBeNull();
+    expect(within(block()).queryByRole("button")).toBeNull();
+  });
+
+  it("offers Done and Follow up on a late row, named for the person", () => {
+    hooks.needs.mockReturnValue(ok(threads(0)));
+    showWaiting([waitingRow("a", { lateDays: 4 })]);
+    renderPage();
+    fireEvent.click(
+      within(block()).getByRole("button", { name: "Done with Pat Example" }),
+    );
+    expect(waitingActions.finish).toHaveBeenCalledWith({
+      emailAccountId: "box-a",
+      threadId: "a",
+      messageId: "a-m",
+    });
+    fireEvent.click(
+      within(block()).getByRole("button", {
+        name: "Follow up with Pat Example",
+      }),
+    );
+    expect(waitingActions.followUp).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the person to the other mailbox's Today for a follow-up there", () => {
+    hooks.needs.mockReturnValue(ok(threads(0)));
+    showWaiting([waitingRow("a", { lateDays: 4, emailAccountId: "box-b" })]);
+    renderPage();
+    const link = within(block()).getByRole("link", {
+      name: "Follow up with Pat Example",
+    });
+    expect(link.getAttribute("href")).toBe("/box-b/today");
+  });
+});
 
 describe("Today page", () => {
   it("one, five, more than five", () => {

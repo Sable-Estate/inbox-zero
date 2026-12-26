@@ -7,7 +7,9 @@ import { useAccount } from "@/providers/EmailAccountProvider";
 import { useAccounts } from "@/hooks/useAccounts";
 import {
   isAnsweredSince,
+  isWaitingHidden,
   noteThreadsRead,
+  noteWaitingRead,
   useAnsweredThreads,
 } from "@/store/answered-threads";
 import { Button } from "@/components/ui/button";
@@ -46,13 +48,15 @@ import {
   mergeThreads,
   mergeWaiting,
 } from "@/app/(app)/[emailAccountId]/today/today-merge";
+import { WaitingActions } from "@/app/(app)/[emailAccountId]/today/WaitingActions";
+import { useWaitingActions } from "@/app/(app)/[emailAccountId]/today/use-waiting-actions";
 import {
   CHATS_URL,
   meetingsUrl,
   NEEDS_ANSWER_URL,
   NEW_EMAILS_URL,
   useMailboxRetry,
-  WAITING_URL,
+  waitingUrl,
   useMeetings,
   useNowOnReturn,
   useNeedsAnswerEmails,
@@ -98,6 +102,7 @@ export function TodayPage() {
   const waiting = useWaiting();
   const meetings = useMeetings(now);
   const newEmails = useNewEmails();
+  const waitingActions = useWaitingActions();
 
   // What the lists know of each thread's newest incoming time is what an
   // answer is marked with later; it comes from the provider, not this device.
@@ -113,6 +118,10 @@ export function TodayPage() {
         );
   }, [needsEmails.data, newEmails.data, ownAddresses]);
 
+  useEffect(() => {
+    if (waiting.data) noteWaitingRead(waiting.data);
+  }, [waiting.data]);
+
   const needsRetry = useMailboxRetry({
     mutate: needsEmails.mutate,
     url: NEEDS_ANSWER_URL,
@@ -125,7 +134,7 @@ export function TodayPage() {
   });
   const waitingRetry = useMailboxRetry({
     mutate: waiting.mutate,
-    url: WAITING_URL,
+    url: waitingUrl(),
     merge: mergeWaiting,
   });
   const meetingsRetry = useMailboxRetry({
@@ -153,6 +162,10 @@ export function TodayPage() {
       threadKey(thread),
       newestIncomingAt(thread, ownAddresses),
     );
+  const waitingRows = (waiting.data?.rows ?? []).filter(
+    (row) =>
+      !isWaitingHidden(answered, `${row.emailAccountId}:${row.threadId}`),
+  );
   const noAllClear = !accountsKnown || lostIds.length > 0;
   const needsEmailRows = (needsEmails.data?.threads ?? [])
     .filter((thread) => !isHidden(thread))
@@ -317,14 +330,34 @@ export function TodayPage() {
           names={failedNames}
           onRetry={waitingRetry.retry}
         />
-        {waiting.data?.rows.length ? (
+        {waitingRows.length ? (
           <RowList>
-            {waiting.data.rows.map((row) => {
+            {waitingRows.map((row) => {
               const data = waitingToRow(row);
+              const late = data.late && {
+                emailAccountId: row.emailAccountId,
+                threadId: row.threadId,
+                messageId: row.messageId,
+              };
               return (
                 <TodayRow
                   key={data.key}
                   {...toRow(data)}
+                  actions={
+                    late ? (
+                      <WaitingActions
+                        currentAccountId={emailAccountId}
+                        emailAccountId={row.emailAccountId}
+                        name={row.name}
+                        onDone={() => waitingActions.finish(late)}
+                        onFollowUp={() => waitingActions.followUp(late)}
+                        working={waitingActions.busy.includes(
+                          `${row.emailAccountId}:${row.threadId}`,
+                        )}
+                      />
+                    ) : undefined
+                  }
+                  lateDays={data.late?.days}
                   time={formatWaitingTime(row.date, now, i18n.locale)}
                 />
               );
